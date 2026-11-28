@@ -597,7 +597,7 @@ On `main`, CI's release job runs once every check has passed. It publishes each 
 
 npm lets the job publish without a token because each package has this repository's `ci.yml` as its trusted publisher, with publishing that skips 2FA turned off.
 
-Once the packages are on npm, two steps are by hand:
+Once the packages are on npm, three steps are by hand:
 
 - **The CDN example, in Firefox and Safari.** The three-browser suites test the source, not the published files, so open the published build by hand, once CI has published it and before the docs site moves or the release is announced. Copy `apps/docs/docs/_quick-start/cdn/index.html` and `apps/docs/docs/_quick-start/starter-email.js` into one folder outside the repository, so no copy is committed, and serve it with `npx serve <folder>` or `python3 -m http.server`. Open the page in each browser and check that the editor loads, a change keeps its place after a reload, and Export HTML shows HTML. If it doesn't load, don't move `docs-live` or announce the release. A published version can't be replaced, so fix the cause and release a patch version.
 - **The docs site.** The live site is built from the `docs-live` branch, so its docs match the packages on npm. Move the branch to the release commit: `git push origin <release commit>:docs-live`.
