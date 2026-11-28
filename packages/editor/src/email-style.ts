@@ -100,7 +100,8 @@ const REACHES: Record<
 > = {
   buttonBackgroundColor: ({ type }) =>
     type === "button" ? { own: "backgroundColor" } : undefined,
-  buttonBorderRadius: ({ type }) => (type === "button" ? {} : undefined),
+  buttonBorderRadius: ({ type }) =>
+    type === "button" ? { own: "borderRadius" } : undefined,
   fontFamily: (block, style) =>
     block.type === "text" ||
     block.type === "button" ||
@@ -274,9 +275,15 @@ export interface OwnValue {
   shared: number | string;
 }
 
-/** Each kind of Block's own props that win over Email style, size before color. */
+/**
+ * Each kind of Block's own props that win over Email style, size before color,
+ * and a Button's corners after its fill, as the panel has them.
+ */
 const OWN_KEYS = {
-  button: [["buttonBackgroundColor", "backgroundColor"]],
+  button: [
+    ["buttonBackgroundColor", "backgroundColor"],
+    ["buttonBorderRadius", "borderRadius"],
+  ],
   heading: [
     ["heading", "fontSize"],
     ["textColor", "color"],

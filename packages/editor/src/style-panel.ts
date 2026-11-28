@@ -147,6 +147,18 @@ const CORNERS = [
   radius: number;
 }[];
 
+/**
+ * The control that takes a setting's focus: its button, or for Button corners
+ * the one that's picked, or else the first, as a radio group has it.
+ */
+const settingAction = (key: StyleKey, value: number | string) => {
+  if (key !== CORNERS_SETTING.key) {
+    return `style-${key}`;
+  }
+  const corner = CORNERS.find(({ radius }) => radius === value) ?? CORNERS[0];
+  return `style-corner-${corner.radius}`;
+};
+
 const settingOf = (key: StyleKey) =>
   SETTINGS.find((setting) => setting.key === key);
 
@@ -366,8 +378,13 @@ const colorsIn = (email: BlocksDocument) => {
   return [...found];
 };
 
-/** Whether a Block's own value, by its prop, is a size or a color. */
-const ownKind = (prop: string) => (prop === "fontSize" ? "size" : "color");
+/** Whether a Block's own value, by its prop, is a size, corners or a color. */
+const OWN_KINDS: Partial<Record<string, Kind>> = {
+  borderRadius: "corners",
+  fontSize: "size",
+};
+
+const ownKind = (prop: string): Kind => OWN_KINDS[prop] ?? "color";
 
 /** The title of a Block's own color, by its type, where it isn't Text's. */
 const COLOR_TITLES: Partial<Record<Block["type"], StringId>> = {
@@ -380,15 +397,26 @@ const calloutCopy = (
   block: Block,
   { own, prop, shared }: OwnValue,
   text: Text
-): { title: string; why: string; share: string } => {
+): { title: string; why: string; match: string; share: string } => {
   const kind = ownKind(prop);
   const values = {
     level: "level" in block.props ? String(block.props.level) : "",
     own: shown(kind, own, text),
     shared: shown(kind, shared, text),
   };
+  const match = text("style.own.makeIt", values);
+  if (prop === "borderRadius") {
+    return {
+      // "Make it 3px" would read as the Button's size.
+      match: text("style.own.buttonCornersMatch", values),
+      share: text("style.own.buttonCornersShare", values),
+      title: text("style.own.buttonCorners", values),
+      why: text("style.own.buttonCornersWhy", values),
+    };
+  }
   if (block.type === "button") {
     return {
+      match,
       share: text("style.own.buttonShare", values),
       title: text("style.own.button", values),
       why: text("style.own.buttonWhy", values),
@@ -396,6 +424,7 @@ const calloutCopy = (
   }
   if (prop === "fontSize" && block.type === "menu") {
     return {
+      match,
       share: text("style.own.textSizeShare", values),
       title: text("style.own.menuSize", values),
       why: text("style.own.textSizeWhy", values),
@@ -404,17 +433,20 @@ const calloutCopy = (
   if (prop === "fontSize") {
     return block.type === "heading"
       ? {
+          match,
           share: text("style.own.headingSizeShare", values),
           title: text("style.own.headingSize", values),
           why: text("style.own.headingSizeWhy", values),
         }
       : {
+          match,
           share: text("style.own.textSizeShare", values),
           title: text("style.own.textSize", values),
           why: text("style.own.textSizeWhy", values),
         };
   }
   return {
+    match,
     share: text("style.own.colorShare", values),
     title: text(COLOR_TITLES[block.type] ?? "style.own.textColor", values),
     why: text("style.own.colorWhy", values),
@@ -1916,12 +1948,16 @@ export const createStylePanel = ({
             props: { [value.prop]: null },
             type: "updateBlockProps",
           });
-          const done = () => {
+          /**
+           * `now` is the setting's value after the change, which picks the
+           * corner that takes focus.
+           */
+          const done = (now: number | string) => {
             // On a phone, in the section that has it, which may not show.
             phoneSection = sectionOf(value.key);
             requestUpdate();
             focus.focusWhenRendered({
-              action: `style-${value.key}`,
+              action: settingAction(value.key, now),
               on: "style",
             });
           };
@@ -1935,12 +1971,10 @@ export const createStylePanel = ({
                   type="button"
                   @click=${() => {
                     apply(clearOwn());
-                    done();
+                    done(value.shared);
                   }}
                 >
-                  ${text("style.own.makeIt", {
-                    shared: shown(ownKind(value.prop), value.shared, text),
-                  })}
+                  ${copy.match}
                 </button>
                 <button
                   class="text-button"
@@ -1953,7 +1987,7 @@ export const createStylePanel = ({
                       apply(clearOwn(), mergeKey);
                     }
                     session += 1;
-                    done();
+                    done(value.own);
                   }}
                 >
                   ${copy.share}

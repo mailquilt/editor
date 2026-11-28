@@ -324,6 +324,10 @@ export const STRINGS = {
   "style.own.button": "This Button is {own}",
   "style.own.buttonWhy": "Other Buttons are {shared}.",
   "style.own.buttonShare": "Make every Button {own}",
+  "style.own.buttonCorners": "This Button has {own} corners",
+  "style.own.buttonCornersWhy": "Other Buttons have {shared} corners.",
+  "style.own.buttonCornersMatch": "Give it {shared} corners",
+  "style.own.buttonCornersShare": "Give every Button {own} corners",
 
   // The Rows list, beside the Canvas, and the email with no Rows.
   "rows.list": "Rows",
