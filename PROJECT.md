@@ -582,10 +582,16 @@ pnpm changeset version   # bumps the versions in package.json and writes the cha
 # 1. The CDN links. The install checks fail until each one in this file, the
 #    docs pages, the READMEs and the skill matches. These are the files:
 git grep -l "/@mailquilt/editor@[0-9]" -- PROJECT.md README.md apps/docs/docs "packages/*/README.md" skills
+#    The renderer's icon URL has its own version, in the same way, so change
+#    `renderer@` in apps/docs/docs/social-icons.mdx too:
+git grep -n "/@mailquilt/renderer@[0-9]" -- apps/docs/docs
 # 2. The version placeholder in the bug report form, .github/ISSUE_TEMPLATE/bug.yml.
 # 3. The roadmap in this file: take out what shipped, and add it to "What's released".
 # 4. The roadmap page, apps/docs/pages/roadmap.astro: move what shipped from
 #    "Next" to "Now".
+# 5. The CDN example, apps/docs/docs/_quick-start/cdn/index.html: open it by
+#    hand in Firefox and Safari before publishing. The three-browser suites
+#    test the source, not the published files.
 git add -A && git commit -m "chore: release"
 # Push, open a pull request, and merge it once CI passes.
 ```
