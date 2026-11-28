@@ -582,6 +582,9 @@ pnpm changeset version   # bumps the versions in package.json and writes the cha
 # 1. The CDN links. The install checks fail until each one in this file, the
 #    docs pages, the READMEs and the skill matches. These are the files:
 git grep -l "/@mailquilt/editor@[0-9]" -- PROJECT.md README.md apps/docs/docs "packages/*/README.md" skills
+#    The renderer's icon URL has its own version, in the same way, so change
+#    `renderer@` in apps/docs/docs/social-icons.mdx too:
+git grep -n "/@mailquilt/renderer@[0-9]" -- apps/docs/docs
 # 2. The version placeholder in the bug report form, .github/ISSUE_TEMPLATE/bug.yml.
 # 3. The roadmap in this file: take out what shipped, and add it to "What's released".
 # 4. The roadmap page, apps/docs/pages/roadmap.astro: move what shipped from
@@ -594,8 +597,9 @@ On `main`, CI's release job runs once every check has passed. It publishes each 
 
 npm lets the job publish without a token because each package has this repository's `ci.yml` as its trusted publisher, with publishing that skips 2FA turned off.
 
-Once the packages are on npm, two steps are by hand:
+Once the packages are on npm, three steps are by hand:
 
+- **The CDN example, in Firefox and Safari.** The three-browser suites test the source, not the published files, so open the published build by hand, once CI has published it and before the docs site moves or the release is announced. Copy `apps/docs/docs/_quick-start/cdn/index.html` and `apps/docs/docs/_quick-start/starter-email.js` into one folder outside the repository, so no copy is committed, and serve it with `npx serve <folder>` or `python3 -m http.server`. Open the page in each browser and check that the editor loads, a change keeps its place after a reload, and Export HTML shows HTML. If it doesn't load, don't move `docs-live` or announce the release. A published version can't be replaced, so fix the cause and release a patch version.
 - **The docs site.** The live site is built from the `docs-live` branch, so its docs match the packages on npm. Move the branch to the release commit: `git push origin <release commit>:docs-live`.
 - **The GitHub release.** Make one named `Mail Quilt <version>`, on the tag `@mailquilt/editor@<version>`, with a line on what the release brings, the install command, links to the docs and the Playground, and each package's changelog entry.
 
