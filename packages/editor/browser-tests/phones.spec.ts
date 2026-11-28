@@ -19,6 +19,7 @@ import {
   openEmail,
   PHONE_VIEWPORT,
   selectionBar,
+  serveImages,
   setValue,
   sheet,
   structure,
@@ -224,8 +225,12 @@ test.describe("on a phone", () => {
   });
 
   test("marks a refused switch in More invalid, as its field would be", async ({
+    context,
     page,
   }) => {
+    // Served, as an image that fails to load is taken off the Canvas, which
+    // could happen while openBlocks waits for it to load.
+    await serveImages(context);
     await openBlocks(page, ["image"]);
     await blockGroup(page, "Image").focus();
     await moreButton(page).click();
