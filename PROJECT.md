@@ -589,9 +589,6 @@ git grep -n "/@mailquilt/renderer@[0-9]" -- apps/docs/docs
 # 3. The roadmap in this file: take out what shipped, and add it to "What's released".
 # 4. The roadmap page, apps/docs/pages/roadmap.astro: move what shipped from
 #    "Next" to "Now".
-# 5. The CDN example, apps/docs/docs/_quick-start/cdn/index.html: open it by
-#    hand in Firefox and Safari before publishing. The three-browser suites
-#    test the source, not the published files.
 git add -A && git commit -m "chore: release"
 # Push, open a pull request, and merge it once CI passes.
 ```
@@ -602,6 +599,7 @@ npm lets the job publish without a token because each package has this repositor
 
 Once the packages are on npm, two steps are by hand:
 
+- **The CDN example, in Firefox and Safari.** The three-browser suites test the source, not the published files, so open the published build by hand, once CI has published it and before the docs site moves or the release is announced. Copy `apps/docs/docs/_quick-start/cdn/index.html` and `apps/docs/docs/_quick-start/starter-email.js` into one folder outside the repository, so no copy is committed, and serve it with `npx serve <folder>` or `python3 -m http.server`. Open the page in each browser and check that the editor loads, a change keeps its place after a reload, and Export HTML shows HTML. If it doesn't load, don't move `docs-live` or announce the release. A published version can't be replaced, so fix the cause and release a patch version.
 - **The docs site.** The live site is built from the `docs-live` branch, so its docs match the packages on npm. Move the branch to the release commit: `git push origin <release commit>:docs-live`.
 - **The GitHub release.** Make one named `Mail Quilt <version>`, on the tag `@mailquilt/editor@<version>`, with a line on what the release brings, the install command, links to the docs and the Playground, and each package's changelog entry.
 
