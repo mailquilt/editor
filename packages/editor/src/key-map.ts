@@ -332,9 +332,9 @@ const duplicate = (action: "duplicateBlock" | "duplicateRow"): Entry => ({
 });
 
 /**
- * Delete and Backspace, as the Delete buttons. Only on a Block or a Row's
- * toolbar, not on a Block's toolbar, and never in text or a field, where they're
- * the text's own. Held down, they delete once: the next Block or Row is where
+ * Delete and Backspace, as the Delete buttons. Only on a Block, and in the
+ * Selection bar with a Row selected, not in it with a Block selected, and never
+ * in text or a field, where they're the text's own. Held down, they delete once: the next Block or Row is where
  * focus goes, so each repeat would delete another.
  */
 const remove = (action: "deleteBlock" | "deleteRow"): Entry[] => {
