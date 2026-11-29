@@ -468,6 +468,53 @@ test.describe("the Style Mode", () => {
     await expect(buttonFace(page)).toHaveCSS("border-top-left-radius", "3px");
   });
 
+  test("a Button's own corners stay as Button corners change, and it says so", async ({
+    page,
+  }) => {
+    const email = emailWithOwnHeading();
+    email.rows[0]?.columns[0]?.blocks.splice(0, 2, {
+      id: "own",
+      props: { borderRadius: 12, label: "Own" },
+      type: "button",
+    });
+    await openStyled(page, email);
+
+    const own = await boxOf(
+      canvas(page).getByTestId("email").getByText("Own", { exact: true })
+    );
+    await page.mouse.click(own.x + 5, own.y + 5);
+    await expect(
+      stylePanel(page).getByText("This Button has 12px corners")
+    ).toBeVisible();
+    await expect(
+      stylePanel(page).getByText("Other Buttons have 3px corners.")
+    ).toBeVisible();
+    await expect(
+      stylePanel(page).getByRole("button", { name: "Give it 3px corners" })
+    ).toBeVisible();
+
+    await stylePanel(page).getByRole("radiogroup").hover();
+    await expect(canvas(page).getByTestId("style-tag")).toHaveText([
+      "Keeps its own · 12px",
+      "Button corners · 3px",
+    ]);
+
+    // 12px isn't one of the three, so none of them is picked, as for a saved
+    // email's.
+    await stylePanel(page)
+      .getByRole("button", { name: "Give every Button 12px corners" })
+      .click();
+    expect(await styleOf(page)).toStrictEqual({ buttonBorderRadius: 12 });
+    expect(await firstBlockProps(page)).not.toHaveProperty("borderRadius");
+    await expect(buttonFace(page)).toHaveCSS("border-top-left-radius", "12px");
+    await expect(
+      stylePanel(page).getByRole("radio", { checked: true })
+    ).toHaveCount(0);
+    await expect(
+      stylePanel(page).getByRole("radio", { name: "Square" })
+    ).toBeFocused();
+  });
+
   test("in Edit, a Block's settings show the Email style's value where it sets none, as the Canvas draws it", async ({
     page,
   }) => {

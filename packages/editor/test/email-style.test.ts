@@ -39,7 +39,8 @@ const paragraph = (
 /**
  * Row a, without a color of its own: a Heading 1, a Heading 1 at 36px of its
  * own color, a Heading 2, Text, Text with a link, Text of its own color and size,
- * and two Buttons, one with its own fill. Row b has its own color and an Image.
+ * and two Buttons, one with its own fill and corners. Row b has its own color
+ * and an Image.
  */
 const email = (style: EmailStyle = {}): BlocksDocument => ({
   kind: "blocks",
@@ -92,7 +93,11 @@ const email = (style: EmailStyle = {}): BlocksDocument => ({
             { id: "button", props: { label: "G" }, type: "button" },
             {
               id: "buttonOwn",
-              props: { backgroundColor: "#445566", label: "H" },
+              props: {
+                backgroundColor: "#445566",
+                borderRadius: 12,
+                label: "H",
+              },
               type: "button",
             },
           ],
@@ -148,7 +153,7 @@ describe("what an Email style setting reaches", () => {
       [["textOwn", 18]],
     ],
     ["headingFontFamily", ["h1", "h1Own", "h2"], []],
-    ["buttonBorderRadius", ["button", "buttonOwn"], []],
+    ["buttonBorderRadius", ["button"], [["buttonOwn", 12]]],
   ] as const)(
     "%s changes %j and leaves %j their own",
     (key, changes, keeps) => {
@@ -321,6 +326,7 @@ describe("a Block's own values", () => {
         prop: "backgroundColor",
         shared: "#2563eb",
       },
+      { key: "buttonBorderRadius", own: 12, prop: "borderRadius", shared: 3 },
     ]);
   });
 
