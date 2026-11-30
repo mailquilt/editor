@@ -76,23 +76,56 @@ export const withWebFont = (
 export type FontLoad = "failed" | "loaded" | "loading";
 
 /** Each stylesheet, added to the page once for every editor on it. */
-const stylesheets = new Map<string, Promise<boolean>>();
+const stylesheets = new Map<
+  string,
+  { link: HTMLLinkElement; loaded: Promise<boolean>; settled: boolean }
+>();
 
-const loadStylesheet = (url: string) => {
-  const loading =
-    stylesheets.get(url) ??
-    // oxlint-disable-next-line promise/avoid-new -- A link's load and error events, which nothing turns into a promise for us.
-    new Promise<boolean>((resolve) => {
-      const link = document.createElement("link");
-      link.rel = "stylesheet";
-      link.href = url;
-      link.addEventListener("load", () => resolve(true), { once: true });
-      link.addEventListener("error", () => resolve(false), { once: true });
-      // The page's, as a font declared in a shadow root isn't used in it.
-      document.head.append(link);
-    });
-  stylesheets.set(url, loading);
-  return loading;
+/**
+ * Adds `url`'s stylesheet to the page, or, `again`, adds it once more if it has
+ * loaded or failed. The new link takes the old one's place once it loads, so
+ * the fonts the old one declared are drawn meanwhile, and a new one that fails
+ * goes, leaving the old, and says whether the old one loaded. A new link is needed, as one that has failed isn't
+ * fetched again, and a font face that has failed isn't loaded again.
+ */
+const loadStylesheet = (url: string, again = false) => {
+  const previous = stylesheets.get(url);
+  if (previous && !(again && previous.settled)) {
+    return previous.loaded;
+  }
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = url;
+  const sheet = { link, loaded: Promise.resolve(false), settled: false };
+  // oxlint-disable-next-line promise/avoid-new -- A link's load and error events, which nothing turns into a promise for us.
+  sheet.loaded = new Promise<boolean>((resolve) => {
+    link.addEventListener(
+      "load",
+      () => {
+        sheet.settled = true;
+        previous?.link.remove();
+        resolve(true);
+      },
+      { once: true }
+    );
+    link.addEventListener(
+      "error",
+      () => {
+        sheet.settled = true;
+        if (previous) {
+          link.remove();
+          stylesheets.set(url, previous);
+        }
+        // What the old link did, for a font's first load that waited on this.
+        resolve(previous?.loaded ?? false);
+      },
+      { once: true }
+    );
+  });
+  stylesheets.set(url, sheet);
+  // The page's, as a font declared in a shadow root isn't used in it.
+  document.head.append(link);
+  return sheet.loaded;
 };
 
 /** How each font has loaded, by its URL and name, for every editor on the page. */
@@ -106,8 +139,8 @@ const keyOf = ({ name, url }: WebFont) => `${url} ${name}`;
  * script, isn't asked for until they're drawn, so it counts as loaded, and so
  * does a name the stylesheet doesn't declare, which shows the fallback.
  */
-const loadFont = async (font: WebFont) => {
-  if (!(await loadStylesheet(font.url))) {
+const loadFont = async (font: WebFont, again: boolean) => {
+  if (!(await loadStylesheet(font.url, again))) {
     return false;
   }
   try {
@@ -139,37 +172,51 @@ export const createWebFonts = ({
     waiting.delete(key);
     requestUpdate();
   };
+  const isOffered = (font: WebFont) =>
+    offered().some(
+      ({ name, url }) => isSameName(name, font.name) && url === font.url
+    );
+  /**
+   * Loads `font`, its stylesheet again too if it failed before, and says how
+   * it has loaded. Only a load that has ended is replaced, so a load's end
+   * never takes away the redraw of the one after it.
+   */
+  const startOrShare = (font: WebFont, again: boolean) => {
+    const key = keyOf(font);
+    let load = loads.get(key);
+    if (!load || (again && load.state === "failed")) {
+      const started = {
+        done: Promise.resolve(),
+        state: "loading" as FontLoad,
+      };
+      started.done = (async () => {
+        started.state = (await loadFont(font, again)) ? "loaded" : "failed";
+      })();
+      load = started;
+      loads.set(key, load);
+    }
+    if (load.state === "loading" && !waiting.has(key)) {
+      waiting.add(key);
+      redrawWhenDone(key, load.done);
+    }
+    return load.state;
+  };
   return {
     /**
      * Starts loading `font` if nothing has, and says how it has loaded, or
-     * nothing for a font the Host app doesn't offer, which isn't loaded.
+     * nothing for a font the Host app doesn't offer, which isn't loaded. A
+     * font that failed stays failed, as each render asks, and trying it again
+     * then would try it over and over while its server is down.
      */
     load(font: WebFont): FontLoad | undefined {
-      if (
-        !offered().some(
-          ({ name, url }) => isSameName(name, font.name) && url === font.url
-        )
-      ) {
-        return;
-      }
-      const key = keyOf(font);
-      let load = loads.get(key);
-      if (!load) {
-        const started = {
-          done: Promise.resolve(),
-          state: "loading" as FontLoad,
-        };
-        started.done = (async () => {
-          started.state = (await loadFont(font)) ? "loaded" : "failed";
-        })();
-        load = started;
-        loads.set(key, load);
-      }
-      if (load.state === "loading" && !waiting.has(key)) {
-        waiting.add(key);
-        redrawWhenDone(key, load.done);
-      }
-      return load.state;
+      return isOffered(font) ? startOrShare(font, false) : undefined;
+    },
+    /**
+     * As load(), but tries `font` again if it failed, as when the person
+     * picks it again.
+     */
+    retry(font: WebFont): FontLoad | undefined {
+      return isOffered(font) ? startOrShare(font, true) : undefined;
     },
   };
 };

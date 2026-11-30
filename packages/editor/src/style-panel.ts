@@ -1532,6 +1532,8 @@ export const createStylePanel = ({
       return;
     }
     if (web && value !== null) {
+      // Picked again after it failed, its server may be back.
+      webFonts.retry(web);
       const { settings } = email;
       const fonts = withWebFont(settings.fonts, web);
       // With its URL, as one undo step.
