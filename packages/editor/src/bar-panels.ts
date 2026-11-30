@@ -1,0 +1,170 @@
+import type { Place } from "./editor-places.js";
+import type { EditorFocus } from "./focus.js";
+
+/** The start of the `data-action` of a popover's button in More. */
+export const IN_MORE = "more-";
+
+/** The popover, menu or panel the Selection bar has open. */
+export interface BarPanelsState {
+  /** The bar's popover that's open, by its button's `data-action`. */
+  popover: string | undefined;
+  /** Whether the chip's menu is open. */
+  menuOpen: boolean;
+  /** Whether More is open. It stays open as the selection changes. */
+  moreOpen: boolean;
+  /**
+   * The Rows whose padding shows each side, as the person turned "Same on
+   * every side" off, though every side is the same.
+   */
+  paddingBySide: ReadonlySet<string>;
+}
+
+interface BarPanelsHost {
+  focus: Pick<EditorFocus, "focusWhenRendered">;
+  requestUpdate: () => void;
+}
+
+export type BarPanels = ReturnType<typeof createBarPanels>;
+
+/** Whether `element` is in what's open from the bar, or its button. */
+const isInOpen = (element: Element, opened: Place, button: string) =>
+  element.closest(`[data-place="${opened}"]`) !== null ||
+  element.closest(`[data-action="${CSS.escape(button)}"]`) !== null;
+
+/**
+ * What the Selection bar has open. A popover and the chip's menu close when
+ * the selection changes, a press lands outside them, or focus leaves them, and
+ * Escape closes them back to their button. More stays open until it's closed.
+ */
+export const createBarPanels = ({ focus, requestUpdate }: BarPanelsHost) => {
+  const paddingBySide = new Set<string>();
+  const state: BarPanelsState = {
+    menuOpen: false,
+    moreOpen: false,
+    paddingBySide,
+    popover: undefined,
+  };
+
+  const closePopover = (returnFocus: boolean) => {
+    const { popover } = state;
+    if (popover === undefined) {
+      return;
+    }
+    state.popover = undefined;
+    requestUpdate();
+    if (returnFocus) {
+      focus.focusWhenRendered({
+        action: popover,
+        on: popover.startsWith(IN_MORE) ? "more" : "bar",
+      });
+    }
+  };
+
+  const closeMenu = (returnFocus: boolean) => {
+    if (!state.menuOpen) {
+      return;
+    }
+    state.menuOpen = false;
+    requestUpdate();
+    if (returnFocus) {
+      focus.focusWhenRendered({ action: "chip", on: "bar" });
+    }
+  };
+
+  return {
+    closeMenu,
+
+    closeMore: (returnFocus: boolean) => {
+      if (!state.moreOpen) {
+        return;
+      }
+      state.moreOpen = false;
+      requestUpdate();
+      if (returnFocus) {
+        focus.focusWhenRendered({ action: "more", on: "bar" });
+      }
+    },
+
+    closePopover,
+
+    /** Focus that leaves a popover or the menu, and its button, closes it. */
+    onFocusout({ relatedTarget }: FocusEvent) {
+      if (!(relatedTarget instanceof Element)) {
+        return;
+      }
+      const { popover } = state;
+      if (
+        popover !== undefined &&
+        !isInOpen(relatedTarget, "barPopover", popover)
+      ) {
+        closePopover(false);
+      }
+      if (state.menuOpen && !isInOpen(relatedTarget, "barMenu", "chip")) {
+        closeMenu(false);
+      }
+    },
+
+    /** A press outside a popover or the menu, and its button, closes it. */
+    onPointerdown({ target }: PointerEvent) {
+      if (!(target instanceof Element)) {
+        return;
+      }
+      const { popover } = state;
+      if (popover !== undefined && !isInOpen(target, "barPopover", popover)) {
+        closePopover(false);
+      }
+      if (state.menuOpen && !isInOpen(target, "barMenu", "chip")) {
+        closeMenu(false);
+      }
+    },
+
+    /** Shows a Row's padding by side, or as one value while it's the same. */
+    showPaddingBySide(rowId: string, bySide: boolean) {
+      if (bySide) {
+        paddingBySide.add(rowId);
+      } else {
+        paddingBySide.delete(rowId);
+      }
+      requestUpdate();
+    },
+
+    /** A new selection has its own bar, with nothing of the last one's open. */
+    onSelect() {
+      state.popover = undefined;
+      state.menuOpen = false;
+    },
+
+    state,
+
+    /** Opens the chip's menu with focus on its first item, or closes it. */
+    toggleMenu() {
+      state.menuOpen = !state.menuOpen;
+      state.popover = undefined;
+      requestUpdate();
+      if (state.menuOpen) {
+        focus.focusWhenRendered({ on: "barMenu" });
+      }
+    },
+
+    /** Opens More, with focus in it from the keyboard, or closes it. */
+    toggleMore(fromKeyboard: boolean) {
+      state.moreOpen = !state.moreOpen;
+      state.popover = undefined;
+      state.menuOpen = false;
+      requestUpdate();
+      if (state.moreOpen && fromKeyboard) {
+        focus.focusWhenRendered({ on: "more" });
+      }
+    },
+
+    /** Opens a popover with focus on its first field, or closes it. */
+    togglePopover(id: string) {
+      state.popover = state.popover === id ? undefined : id;
+      state.menuOpen = false;
+      requestUpdate();
+      if (state.popover !== undefined) {
+        focus.focusWhenRendered({ on: "barPopover" });
+      }
+    },
+  };
+};

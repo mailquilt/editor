@@ -30,7 +30,7 @@ import { ICONS } from "./icons.js";
 import { renderMergeTagPicker } from "./merge-tag-picker.js";
 import type { PanelApi } from "./panel-api.js";
 import { blocksIn, columnPlace, placeIn } from "./positions.js";
-import { renderThumbnail } from "./selection-bar.js";
+import { renderThumbnail } from "./row-thumbnail.js";
 import type { StyleMark } from "./style-panel.js";
 import { styleProperties } from "./style-properties.js";
 import { blockTypeName } from "./text.js";

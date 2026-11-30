@@ -1,11 +1,12 @@
 import type { BlocksDocument } from "@mailquilt/core";
 import type { Problem } from "@mailquilt/renderer";
 
+import { fieldShownIn } from "./bar-controls.js";
+import type { BarPanels } from "./bar-panels.js";
+import { blockDraftKey } from "./bar-sections.js";
 import type { FixNote } from "./check-mode.js";
 import type { EditorFocus, FocusTarget } from "./focus.js";
 import { locate } from "./positions.js";
-import { blockDraftKey, fieldShownIn } from "./selection-bar.js";
-import type { BarPanels } from "./selection-bar.js";
 import type { EditorSelection } from "./selection.js";
 import { draftKey } from "./settings-panel.js";
 import type { Text } from "./text.js";

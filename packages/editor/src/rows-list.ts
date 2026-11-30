@@ -20,7 +20,7 @@ import { roomFor } from "./geometry.js";
 import { ICONS } from "./icons.js";
 import { keyLabel, keysInWords } from "./key-map.js";
 import type { PanelApi } from "./panel-api.js";
-import { renderThumbnail } from "./selection-bar.js";
+import { renderThumbnail } from "./row-thumbnail.js";
 import { renderSheet, renderSheetHead } from "./sheet.js";
 import { styleProperties } from "./style-properties.js";
 import { blockTypeName } from "./text.js";

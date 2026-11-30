@@ -15,7 +15,7 @@ Which module owns what, and why, is in `docs/adr/`:
 - Rich text, ADR 0001 and 0003, and Merge Tags in it, ADR 0017.
 - What a copy puts on the clipboard, ADR 0018.
 - Where the Social Block's icons come from, ADR 0019.
-- The editor's Modes and Selection bar, ADR 0021.
+- The editor's Modes and Selection bar, ADR 0021, and the Selection bar's modules, ADR 0023.
 - Email style, and the order a Block's look comes from, ADR 0022.
 
 ## Keys and focus
@@ -64,7 +64,7 @@ Which module owns what, and why, is in `docs/adr/`:
 
 - The panels' interface, `PanelApi`, isn't exported or documented yet. (#147)
 - The selected Block's format bar and Merge Tag picker, and the picker between two Blocks, are fitted back inside the canvas by `tool-fitting.ts`, on a page that scales the editor too, and below the Selection bar, which sticks over the canvas's top. The format bar goes above the Block rather than be cut off. (#162, #315)
-- The Selection bar shows each Block's two to four most-used settings, as the picked frames draw them, and More the rest, with no field shown twice: one list in `selection-bar.ts` says which keys the bar shows, and More shows every field of core's that isn't one of them. A setting of several fields, or a color, opens a popover from its button. (#315)
+- The Selection bar shows each Block's two to four most-used settings, as the picked frames draw them, and More the rest, with no field shown twice: one list in `bar-controls.ts` says which keys the bar shows, and More shows every field of core's that isn't one of them. A setting of several fields, or a color, opens a popover from its button. (#315)
 - A list setting that adds its first item, a Menu's links, is the accent's "Add link" while it has none and its popover is closed, as frame `k03` draws it, and adds a link with focus in its label, opening the popover. Once the popover is open it stays, so removing the last link leaves its own Add link. A popover from the Selection bar that would reach past the Canvas, such as a Menu's 520px Links, moves back inside it and is no wider than it. (#326)
 - More docks beside the email where the email, its gutters, More and the Rows list, or a docked Add panel in its place, fit side by side, and floats under the bar's end where they don't. Where the bar's controls don't fit with each field at its least, its Move, Duplicate and Delete go into More, and then its buttons with words show their icon alone. The bar measures this before it paints, and the element works out where More goes from its width, as a CSS container query can't see the docked More beside the Canvas. When a change scrolls a Block or Row into view, the bar comes into view first, so on a page that scrolls around a Shell it isn't left above the window. (#315)
 - A Text Block's bar has its size, color and alignment, and the format bar stays at the text, as #315 says, rather than the formatting in the bar that frame `2-edit-text` draws. The email's bar has its preheader, language and width (frame `g03`). Its background and font are Page and Body in Style, so with nothing selected the bar has no More, and More closes when nothing is selected. (#315, #318)

@@ -2,6 +2,7 @@ import type { BlocksDocument, RowLayout } from "@mailquilt/core";
 import type { TemplateResult } from "lit";
 
 import type { AddingState, AddPlace } from "./adding.js";
+import type { BarPanelsState } from "./bar-panels.js";
 import type { NotOnDevice } from "./canvas.js";
 import type { ShownFieldPicker } from "./field-merge-tags.js";
 import type {
@@ -12,7 +13,6 @@ import type {
 } from "./positions.js";
 import type { RowsListState } from "./rows-list.js";
 import type { OfferedSavedRow } from "./saved-rows.js";
-import type { BarPanelsState } from "./selection-bar.js";
 import type { SettingsDrafts } from "./settings-panel.js";
 import type { ShownMergeTagPicker } from "./text-block-view.js";
 import type { ListType, TextFormats, ToggleableMark } from "./text-commands.js";

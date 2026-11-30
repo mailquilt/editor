@@ -24,6 +24,8 @@ import {
   renderAddPanel,
 } from "./adding.js";
 import { createAnnouncements } from "./announcements.js";
+import { createBarPanels } from "./bar-panels.js";
+import { blockDraftKey } from "./bar-sections.js";
 import { BLOCK_VIEWS, blockTypeStyles, hasRichText } from "./block-types.js";
 import {
   ADD_WIDTH_PX,
@@ -64,11 +66,13 @@ import {
   mergeTagPickerStyles,
   showHighlightedTag,
 } from "./merge-tag-picker.js";
+import { renderMoreDock } from "./more-panel.js";
 import type { PanelApi } from "./panel-api.js";
 import { createPasteBelow } from "./paste-below.js";
 import { createPhoneSheet } from "./phone-sheet.js";
 import { blocksIn, locate, locateColumn, locateRow } from "./positions.js";
 import { createPresses } from "./presses.js";
+import { rowThumbnailStyles } from "./row-thumbnail.js";
 import {
   createRowPictures,
   createRowsList,
@@ -81,13 +85,7 @@ import {
 import type { PictureContext } from "./rows-list.js";
 import { usableSavedRows } from "./saved-rows.js";
 import type { OfferedSavedRow } from "./saved-rows.js";
-import {
-  blockDraftKey,
-  createBarPanels,
-  renderMoreDock,
-  renderSelectionBar,
-  selectionBarStyles,
-} from "./selection-bar.js";
+import { renderSelectionBar, selectionBarStyles } from "./selection-bar.js";
 import { createSelection } from "./selection.js";
 import { createSettingsDrafts, settingsPanelStyles } from "./settings-panel.js";
 import { openSheets, PHONE_LAYOUT_WIDTH, sheetStyles } from "./sheet.js";
@@ -377,6 +375,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     addingStyles,
     rowsListStyles,
     startScreenStyles,
+    rowThumbnailStyles,
     selectionBarStyles,
     stylePanelStyles,
     blockTypeStyles,
