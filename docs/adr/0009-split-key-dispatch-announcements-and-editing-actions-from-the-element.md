@@ -26,3 +26,14 @@ Before, the element's file was 990 lines. Beside its own work, it dispatched eve
 ## Amendment, 2026-11-28
 
 The Side panel is gone ([ADR 0021](./0021-three-modes-and-a-selection-bar.md)). The toolbars' and the Selection bar's buttons call the same actions without a key, through the panels' interface, as the Side panel did. The split stands.
+
+## Amendment, 2026-11-30
+
+The element's file had grown to 2,174 lines. Beside what this ADR says it holds, it worked out where the Canvas's panels go at its width, routed Check's fix buttons, read the clipboard for Paste below, and ran the phone's top bar menu and Rows sheet. Each is now a module of its own, made with a small host interface, as the others are (#391):
+
+- `canvas-layout.ts` says whether the Add panel, More and the Style panel dock beside the email at a width, how the Rows list is shown, and whether any of that changes between two widths. The element still observes its width, and asks it.
+- `check-fix.ts` opens Edit for a Problem, with what it's about selected and focus in the field that fixes it.
+- `paste-below.ts` reads the clipboard once the browser allows it, and pastes it into the email it was asked for.
+- `phone-sheet.ts` has which of the phone's menu and Rows sheet is open, how one leads to the other and back, and what each shows. The element still draws it in its place, a new dialog for each, and opens sheets after each update, before focus moves.
+
+The element is 1,906 lines. What each key, press, fix and paste does doesn't change. The split stands.
