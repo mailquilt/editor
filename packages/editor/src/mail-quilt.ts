@@ -13,7 +13,6 @@ import {
   isMergeTagName,
 } from "@mailquilt/core/internal";
 import { renderEmail, renderText } from "@mailquilt/renderer";
-import type { Problem } from "@mailquilt/renderer";
 import { css, html, LitElement, nothing, unsafeCSS } from "lit";
 import type { PropertyValues } from "lit";
 import { keyed } from "lit/directives/keyed.js";
@@ -27,12 +26,19 @@ import {
 import { createAnnouncements } from "./announcements.js";
 import { BLOCK_VIEWS, blockTypeStyles, hasRichText } from "./block-types.js";
 import {
+  ADD_WIDTH_PX,
+  CANVAS_GUTTER_PX,
+  createCanvasLayout,
+  PANEL_WIDTH_PX,
+} from "./canvas-layout.js";
+import {
   canvasStyles,
   drawnEmail,
   renderFloatingToolbar,
   renderRows,
 } from "./canvas.js";
 import type { CanvasEvents, CanvasState, NotOnDevice } from "./canvas.js";
+import { createCheckFix } from "./check-fix.js";
 import {
   CHECK_PANEL_WIDTH_PX,
   CHECK_STAGE_PADDING_PX,
@@ -42,15 +48,12 @@ import {
   checkZoom,
   renderCheck,
 } from "./check-mode.js";
-import type { FixNote } from "./check-mode.js";
-import { readPasted } from "./clipboard.js";
 import { createDragging } from "./dragging.js";
 import type { Dragging } from "./dragging.js";
 import { createEditingActions } from "./editing-actions.js";
 import { findPlace, findPlaces, place } from "./editor-places.js";
 import { createFieldMergeTags } from "./field-merge-tags.js";
 import { createFocus } from "./focus.js";
-import type { FocusTarget } from "./focus.js";
 import { createLinkForm, formatBarStyles } from "./format-bar.js";
 import type { HostAppProperties } from "./host-app.js";
 import { createImageUploads } from "./image-uploads.js";
@@ -62,6 +65,8 @@ import {
   showHighlightedTag,
 } from "./merge-tag-picker.js";
 import type { PanelApi } from "./panel-api.js";
+import { createPasteBelow } from "./paste-below.js";
+import { createPhoneSheet } from "./phone-sheet.js";
 import { blocksIn, locate, locateColumn, locateRow } from "./positions.js";
 import { createPresses } from "./presses.js";
 import {
@@ -71,27 +76,20 @@ import {
   drawText,
   renderEmailPicture,
   renderRowsList,
-  renderRowsSheet,
-  ROWS_LIST_COLLAPSED_WIDTH_PX,
-  ROWS_LIST_WIDTH_PX,
   rowsListStyles,
 } from "./rows-list.js";
+import type { PictureContext } from "./rows-list.js";
 import { usableSavedRows } from "./saved-rows.js";
 import type { OfferedSavedRow } from "./saved-rows.js";
 import {
   blockDraftKey,
   createBarPanels,
-  fieldShownIn,
   renderMoreDock,
   renderSelectionBar,
   selectionBarStyles,
 } from "./selection-bar.js";
 import { createSelection } from "./selection.js";
-import {
-  createSettingsDrafts,
-  draftKey,
-  settingsPanelStyles,
-} from "./settings-panel.js";
+import { createSettingsDrafts, settingsPanelStyles } from "./settings-panel.js";
 import { openSheets, PHONE_LAYOUT_WIDTH, sheetStyles } from "./sheet.js";
 import {
   createEmailPictures,
@@ -120,7 +118,6 @@ import {
   modeTabId,
   PHONE_WIDTH,
   renderTopBar,
-  renderTopMenu,
   topBarStyles,
 } from "./top-bar.js";
 import type { Device, Mode, TopBarEvents } from "./top-bar.js";
@@ -137,18 +134,6 @@ const CLIPBOARD_EVENTS = ["copy", "cut", "paste"] as const;
 
 /** Outside Style, nothing on the Canvas is marked for a setting. */
 const NO_MARKS: ReadonlyMap<string, StyleMark> = new Map();
-
-/** Beside the email on the Canvas, each side. */
-const CANVAS_GUTTER_PX = 40;
-
-/** More's width. */
-const PANEL_WIDTH_PX = 320;
-
-/**
- * The Add panel's width: four tiles across, and narrower than More, so it
- * docks beside the usual email from 968px wide, on a small laptop too.
- */
-const ADD_WIDTH_PX = 288;
 
 /**
  * Whether a value from the host, such as `starterEmails`, changed. A React host
@@ -585,11 +570,29 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   /** Laid out for a phone, as on one or in a narrow part of a page. */
   #phone = false;
   /** On a phone, the top bar's menu, or the Rows sheet from it, while open. */
-  #phoneSheet: "menu" | "rows" | undefined;
+  readonly #phoneSheet = createPhoneSheet({
+    emailWidth: () => this.#layout.canvasWidths()?.email,
+    focus: this.#focus,
+    moveRow: (rowId, direction) => this.#editing.moveRow(rowId, direction),
+    openAddPanel: (fromKeyboard) =>
+      this.#adding.openPanel(fromKeyboard, fromKeyboard),
+    panelApi: (email) => this.#panelApi(email),
+    pictures: () => this.#rowPictureContext(),
+    requestUpdate: () => this.requestUpdate(),
+    selection: this.#selection,
+    toEdit: () => this.#topBarEvents.selectMode("edit"),
+  });
   /** The element's width, which More docks beside the email where it fits. */
   #width = 0;
   /** The element's height, which More floating over the email stays inside. */
   #height = 0;
+  /** Where the Canvas's panels go at the element's width. */
+  readonly #layout = createCanvasLayout({
+    addOpen: () => this.#adding.state.panel !== undefined,
+    device: () => this.#device,
+    rowsListExpanded: () => this.#rowsList.state.expanded,
+    settings: () => this.#rendered?.settings,
+  });
   /** What the person last used in the editor: its keys or a pointer. */
   #lastInput: "keys" | "pointer" = "pointer";
   /** Edit until the person picks another, and with nothing in the email. */
@@ -618,30 +621,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       }
     },
     stepHistory: (step) => this.#stepHistory(step),
-    toggleMenu: (fromKeyboard) => {
-      if (this.#phoneSheet) {
-        this.#closePhoneSheet();
-      } else {
-        this.#phoneSheet = "menu";
-        this.requestUpdate();
-        if (fromKeyboard) {
-          this.#focus.focusWhenRendered({
-            action: "view-desktop",
-            on: "topMenu",
-          });
-        }
-      }
-    },
-  };
-
-  /** Closes the top bar's menu, or the Rows sheet from it, back to ⋯. */
-  readonly #closePhoneSheet = () => {
-    if (this.#phoneSheet === undefined) {
-      return;
-    }
-    this.#phoneSheet = undefined;
-    this.requestUpdate();
-    this.#focus.focusWhenRendered({ on: "topMenu" });
+    toggleMenu: (fromKeyboard) => this.#phoneSheet.toggle(fromKeyboard),
   };
 
   /** Made on the page, as a server rendering the editor has no ResizeObserver. */
@@ -884,7 +864,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       if (
         this.#lastInput === "keys" &&
         this.#barPanels.state.moreOpen &&
-        !this.#docksMore(this.#width)
+        !this.#layout.docksMore(this.#width)
       ) {
         this.#barPanels.closeMore(false);
       }
@@ -1018,16 +998,12 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       const changed =
         phone !== this.#phone ||
         height !== this.#height ||
-        this.#docksMore(width) !== this.#docksMore(this.#width) ||
-        JSON.stringify(this.#rowsListShape(width)) !==
-          JSON.stringify(this.#rowsListShape(this.#width)) ||
-        this.#docksAdd(width) !== this.#docksAdd(this.#width) ||
-        this.#docksStyle(width) !== this.#docksStyle(this.#width) ||
+        this.#layout.fitChanged(this.#width, width) ||
         // Check draws its inbox smaller to fit, but on a phone.
         (this.#mode === "check" && !phone && width !== this.#width);
       // What's only on a phone closes with the phone layout.
       if (!phone) {
-        this.#phoneSheet = undefined;
+        this.#phoneSheet.forget();
       }
       this.#phone = phone;
       // As the keyboard may be open already, with no viewport event to come.
@@ -1273,7 +1249,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       mode,
       phone: phone
         ? {
-            menuOpen: this.#phoneSheet !== undefined,
+            menuOpen: this.#phoneSheet.open !== undefined,
             typing: mode === "edit" && this.#selection.editingText,
           }
         : undefined,
@@ -1326,7 +1302,10 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         ${
           // A new dialog for each, so the one opening takes focus.
           phone
-            ? keyed(this.#phoneSheet, this.#renderPhoneSheet(email, topBar))
+            ? keyed(
+                this.#phoneSheet.open,
+                this.#phoneSheet.render(email, topBar, this.#topBarEvents)
+              )
             : nothing
         }
         <div
@@ -1337,77 +1316,6 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         ></div>
       </div>
     `;
-  }
-
-  /** On a phone, the top bar's menu, or the Rows sheet from it, while open. */
-  #renderPhoneSheet(
-    email: BlocksDocument | undefined,
-    topBar: Parameters<typeof renderTopBar>[0]
-  ) {
-    if (this.#phoneSheet === "menu" || (this.#phoneSheet && !email)) {
-      return renderTopMenu(
-        { ...topBar, rowCount: email?.rows.length ?? 0 },
-        {
-          ...this.#topBarEvents,
-          close: this.#closePhoneSheet,
-          openRows: () => {
-            this.#phoneSheet = "rows";
-            this.requestUpdate();
-          },
-        }
-      );
-    }
-    if (this.#phoneSheet !== "rows" || !email) {
-      return nothing;
-    }
-    const { settings } = email;
-    const toEdit = () => {
-      this.#phoneSheet = undefined;
-      this.#topBarEvents.selectMode("edit");
-    };
-    return renderRowsSheet(
-      this.#panelApi(email),
-      {
-        background: settings.backgroundColor,
-        font: settings.fontFamily,
-        width: this.#canvasWidths()?.email ?? settings.width,
-      },
-      {
-        emailLang: this.#emailLang,
-        failedImages: this.#failedImages,
-        socialIconsUrl: this.socialIconsUrl,
-        textPicture: (block) => this.#rowsList.textPicture(block),
-      },
-      {
-        addRow: (fromKeyboard) => {
-          toEdit();
-          this.#adding.openPanel(fromKeyboard, fromKeyboard);
-        },
-        back: () => {
-          this.#phoneSheet = "menu";
-          this.requestUpdate();
-          this.#focus.focusWhenRendered({ action: "rows", on: "topMenu" });
-        },
-        close: this.#closePhoneSheet,
-        move: (rowId, direction) => {
-          this.#editing.moveRow(rowId, direction);
-          this.#focus.focusWhenRendered({
-            move: direction,
-            on: "rowsSheet",
-            rowId,
-          });
-        },
-        select: (rowId, fromKeyboard) => {
-          toEdit();
-          this.#selection.select({ rowId });
-          this.#focus.revealRow(rowId);
-          this.#focus.focusWhenRendered(
-            { action: "chip", on: "bar" },
-            { focusVisible: fromKeyboard }
-          );
-        },
-      }
-    );
   }
 
   /** Whether the start screen shows in Edit's place, as an email starts. */
@@ -1508,29 +1416,24 @@ export class MailQuilt extends LitElement implements HostAppProperties {
           // The Add panel takes the Rows list's place where it docks, and
           // otherwise opens over it. On a phone, it's a sheet from the top
           // bar's menu.
-          styling || phone || this.#docksAdd(this.#width)
+          styling || phone || this.#layout.docksAdd(this.#width)
             ? nothing
             : renderRowsList(
                 api,
                 {
-                  ...this.#shownRowsList(),
+                  ...this.#layout.shownRowsList(this.#width),
                   email: {
                     background: settings.backgroundColor,
                     font: settings.fontFamily,
                     width,
                   },
                 },
-                {
-                  emailLang: this.#emailLang,
-                  failedImages: this.#failedImages,
-                  socialIconsUrl: this.socialIconsUrl,
-                  textPicture: (block) => this.#rowsList.textPicture(block),
-                }
+                this.#rowPictureContext()
               )
         }
         ${
           api.adding.panel && !styling
-            ? renderAddPanel(api, this.#docksAdd(this.#width))
+            ? renderAddPanel(api, this.#layout.docksAdd(this.#width))
             : nothing
         }
         <div
@@ -1596,88 +1499,26 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     });
   }
 
+  readonly #checkFix = createCheckFix({
+    barPanels: this.#barPanels,
+    email: () => this.#editor?.getDocument(),
+    fixNote: this.#fixNote,
+    focus: this.#focus,
+    phone: () => this.#phone,
+    say: (words) => this.#announcements.say(words),
+    selection: this.#selection,
+    text: this.#text,
+    toEdit: () => this.#topBarEvents.selectMode("edit"),
+  });
+
   readonly #checkEvents = {
-    onFix: (problem: Problem, note: FixNote) => this.#fix(problem, note),
+    onFix: this.#checkFix.fix,
     onSamples: (on: boolean) => this.#check.toggleSamples(on),
   };
 
-  /**
-   * Opens Edit with what a Problem is about selected and focus in the field
-   * that fixes it, opening the popover or More it's in, with the Problem
-   * under it. An unsubscribe link has no field, so it selects the last Row,
-   * where an email's footer is.
-   */
-  #fix(problem: Problem, note: FixNote) {
-    const email = this.#editor?.getDocument();
-    if (!email) {
-      return;
-    }
-    this.#topBarEvents.selectMode("edit");
-    const { blockId, field } = problem;
-    const position = blockId === undefined ? undefined : locate(email, blockId);
-    let target: FocusTarget | undefined;
-    if (position && field === "content") {
-      this.#selection.select({ blockId: position.block.id });
-      target = { blockId: position.block.id, on: "text" };
-    } else if (position && field) {
-      this.#selection.select({ blockId: position.block.id });
-      this.#openFieldIn(fieldShownIn(position.block, field, this.#phone));
-      // A Menu's link that says too little is the one with those words, of
-      // those the email shows, as only they're checked.
-      const { block } = position;
-      const item =
-        block.type === "menu" && problem.linkText !== undefined
-          ? block.props.links.findIndex(
-              ({ label, url }) =>
-                url !== undefined && label?.trim() === problem.linkText
-            )
-          : -1;
-      target = {
-        draftKey: blockDraftKey(
-          block.id,
-          field,
-          item === -1 ? undefined : { item: String(item), key: "label" }
-        ),
-        on: "field",
-      };
-    } else if (field && blockId === undefined) {
-      this.#selection.select(undefined);
-      this.#openFieldIn(fieldShownIn("email", field, this.#phone));
-      target = {
-        draftKey: draftKey({ id: "email", targetId: "" }, { key: field }),
-        on: "field",
-      };
-    } else if (problem.code === "no-unsubscribe-link") {
-      const last = email.rows.at(-1);
-      if (last) {
-        this.#selection.selectRow(last.id, true);
-        this.#focus.revealRow(last.id);
-      }
-    }
-    if (position) {
-      this.#focus.revealBlock(position.block.id);
-    }
-    if (target) {
-      this.#focus.focusWhenRendered(target, { focusVisible: true });
-    }
-    this.#fixNote.open(note);
-    // The field's own name is heard as focus reaches it, and this after.
-    this.#announcements.say(this.#text("check.fixSaid", { ...note }));
-  }
-
-  /** Opens the popover or More a field is shown in, if it's in one. */
-  #openFieldIn(shownIn: ReturnType<typeof fieldShownIn>) {
-    const { state } = this.#barPanels;
-    if (shownIn.in === "popover" && state.popover !== shownIn.id) {
-      this.#barPanels.togglePopover(shownIn.id);
-    } else if (shownIn.in === "more" && !state.moreOpen) {
-      this.#barPanels.toggleMore(true);
-    }
-  }
-
   /** Docked beside the email where both fit, and otherwise over the Canvas's edge. */
   #renderStylePanel(email: BlocksDocument, api: PanelApi) {
-    const docked = this.#docksStyle(this.#width);
+    const docked = this.#layout.docksStyle(this.#width);
     const panel = this.#stylePanel.render({
       email,
       floating: !docked,
@@ -1718,143 +1559,32 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#selection.select(blockId === undefined ? undefined : { blockId });
   };
 
-  /** Whether the Style panel docks beside the email at `width`. */
-  #docksStyle(width: number) {
-    const widths = this.#canvasWidths();
-    return widths !== undefined && width >= widths.withGutters + PANEL_WIDTH_PX;
-  }
-
-  /**
-   * The email's width on the Canvas, and with its gutters. From the email as
-   * last rendered, as a copy of the whole email for its width alone costs
-   * more than a resize or a keystroke should.
-   */
-  #canvasWidths() {
-    const settings = this.#rendered?.settings;
-    if (!settings) {
-      return;
-    }
-    const email =
-      this.#device === "phone"
-        ? Math.min(settings.width, PHONE_WIDTH)
-        : settings.width;
-    return { email, withGutters: email + 2 * CANVAS_GUTTER_PX };
-  }
-
-  /**
-   * Whether the Add panel, while it's open, docks beside the email at
-   * `width`: where the email, its gutters and the panel fit side by side.
-   * Below that, it floats over the Canvas's edge.
-   */
-  #docksAdd(width: number) {
-    const widths = this.#canvasWidths();
-    return (
-      this.#adding.state.panel !== undefined &&
-      widths !== undefined &&
-      width >= widths.withGutters + ADD_WIDTH_PX
-    );
-  }
-
-  /**
-   * Whether the Rows list is expanded at `width`, and whether, expanded, it's
-   * over the Canvas's start rather than beside the email. Until the person
-   * expands or collapses it, it's expanded where it fits beside the email
-   * with More docked too, and collapsed below that.
-   */
-  #rowsListShape(width: number) {
-    const widths = this.#canvasWidths();
-    const room = (list: number) =>
-      widths !== undefined && width >= widths.withGutters + list;
-    const expanded =
-      this.#rowsList.state.expanded ??
-      room(ROWS_LIST_WIDTH_PX + PANEL_WIDTH_PX);
-    return { expanded, floating: expanded && !room(ROWS_LIST_WIDTH_PX) };
-  }
-
-  /**
-   * The Rows list as it's drawn. Where it would open over the Canvas, it stays
-   * collapsed while the Add panel is open over the Canvas there too.
-   */
-  #shownRowsList() {
-    const shape = this.#rowsListShape(this.#width);
-    return shape.floating && this.#adding.state.panel
-      ? { expanded: false, floating: false }
-      : shape;
-  }
-
-  /** How wide the Add panel or the Rows list is beside the email at `width`. */
-  #startWidth(width: number) {
-    if (this.#docksAdd(width)) {
-      return ADD_WIDTH_PX;
-    }
-    const { expanded, floating } = this.#rowsListShape(width);
-    return expanded && !floating
-      ? ROWS_LIST_WIDTH_PX
-      : ROWS_LIST_COLLAPSED_WIDTH_PX;
-  }
-
   /**
    * The Add panel over the Canvas's start closes once it adds, as what it
    * added could be under it. Docked, it stays open to add another.
    */
   #closeFloatingAdd() {
-    if (!this.#docksAdd(this.#width)) {
+    if (!this.#layout.docksAdd(this.#width)) {
       this.#adding.closePanel(false);
     }
   }
 
-  /**
-   * Whether More docks beside the email at `width`: where the email, its
-   * gutters, More and the Rows list or a docked Add panel fit side by side.
-   * Below that, it floats.
-   */
-  #docksMore(width: number) {
-    const widths = this.#canvasWidths();
-    return (
-      widths !== undefined &&
-      width >= widths.withGutters + PANEL_WIDTH_PX + this.#startWidth(width)
-    );
-  }
+  /** More's Paste below. */
+  readonly #pasteBelow = createPasteBelow({
+    editor: () => this.#editor,
+    paste: (pasted) => this.#editing.paste(pasted),
+    say: (words) => this.#announcements.say(words),
+    text: this.#text,
+  });
 
-  /**
-   * More's Paste below: what's on the clipboard, once the browser lets the
-   * editor read it, pasted as Ctrl/⌘+V would paste it.
-   */
-  async #pasteBelow() {
-    // The email the paste is for, as the host can give another while the
-    // browser asks the person.
-    const editor = this.#editor;
-    const data = new DataTransfer();
-    try {
-      const items = await navigator.clipboard.read();
-      // What a paste event's data has: HTML and text, and image files.
-      const formats = await Promise.all(
-        items.flatMap((item) =>
-          item.types.map(async (type) => {
-            const blob = await item.getType(type);
-            return {
-              blob,
-              text: type.startsWith("text/") ? await blob.text() : "",
-              type,
-            };
-          })
-        )
-      );
-      for (const { blob, text, type } of formats) {
-        if (type.startsWith("image/")) {
-          data.items.add(new File([blob], "pasted", { type }));
-        } else if (type === "text/html" || type === "text/plain") {
-          data.setData(type, text);
-        }
-      }
-    } catch {
-      this.#announcements.say(this.#text("paste.notAllowed"));
-      return;
-    }
-    if (this.#editor !== editor) {
-      return;
-    }
-    this.#editing.paste(readPasted(data));
+  /** What a Row's picture in the Rows list or its sheet is drawn with, besides the Row. */
+  #rowPictureContext(): Omit<PictureContext, "api"> {
+    return {
+      emailLang: this.#emailLang,
+      failedImages: this.#failedImages,
+      socialIconsUrl: this.socialIconsUrl,
+      textPicture: (block) => this.#rowsList.textPicture(block),
+    };
   }
 
   /**
@@ -1892,7 +1622,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       phone: this.#phone,
       bar: {
         ...this.#barPanels.state,
-        docked: this.#docksMore(this.#width),
+        docked: this.#layout.docksMore(this.#width),
       },
       canRedo: this.#editor?.canRedo() ?? false,
       canUndo: this.#editor?.canUndo() ?? false,
@@ -2032,7 +1762,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       {
         mergeKey: `${blockId}:${this.#typingSession}`,
         // The Rows list's picture of it, where the list shows pictures.
-        render: !this.#docksAdd(this.#width) && this.#shownRowsList().expanded,
+        render:
+          !this.#layout.docksAdd(this.#width) &&
+          this.#layout.shownRowsList(this.#width).expanded,
       }
     );
   }
