@@ -240,4 +240,66 @@ test.describe("web fonts", () => {
       expect(await violations(page)).toStrictEqual([]);
     }
   });
+
+  test("tries a font that failed again when it's picked again, and not before", async ({
+    page,
+  }) => {
+    await openWithFonts(page, [FAILING]);
+    let requests = 0;
+    let working = false;
+    await page.route(FAILING.url, async (route: Route) => {
+      requests += 1;
+      await (working
+        ? route.fulfill({
+            body: stylesheet(FAILING.name),
+            contentType: "text/css",
+          })
+        : route.fulfill({
+            headers: { "Cache-Control": "no-store" },
+            status: 404,
+          }));
+    });
+    const failed =
+      "Fraunces couldn't be loaded, so you see Georgia, its fallback. Readers may see Georgia too.";
+    /** Draws the editor again, as any change does. */
+    const redraw = (theme: string) =>
+      canvas(page).evaluate(async (element, chosen) => {
+        element.setAttribute("theme", chosen);
+        await (element as MailQuilt).updateComplete;
+      }, theme);
+
+    // The list fetches it to draw its option, and the pick may again once
+    // that has failed.
+    await pick(page, "Body", FAILING.name);
+    await expect(styleSetting(page, "Body")).toHaveAccessibleDescription(
+      failed
+    );
+    const first = requests;
+    await redraw("dark");
+    await styleSetting(page, "Body").click();
+    await expect(stylePanel(page).getByRole("listbox")).toBeVisible();
+    expect(requests).toBe(first);
+
+    await stylePanel(page)
+      .getByRole("option", { name: /^Fraunces/u })
+      .click();
+    await expect.poll(() => requests).toBe(first + 1);
+    await expect(styleSetting(page, "Body")).toHaveAccessibleDescription(
+      failed
+    );
+
+    working = true;
+    await redraw("light");
+    expect(requests).toBe(first + 1);
+    await pick(page, "Body", FAILING.name);
+    await expect(styleSetting(page, "Body")).not.toHaveAccessibleDescription(
+      /./u
+    );
+    expect(requests).toBe(first + 2);
+    await expect(emailText(page)).toHaveCSS("font-family", /^"?'?Fraunces/u);
+    await expect.poll(() => hasLoaded(page, FAILING.name)).toBe(true);
+    expect(await page.locator(`head link[href="${FAILING.url}"]`).count()).toBe(
+      1
+    );
+  });
 });
