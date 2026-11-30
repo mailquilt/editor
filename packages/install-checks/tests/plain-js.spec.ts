@@ -37,7 +37,13 @@ test("a plain JS project's Shell opens, saves and reopens", async ({
   await checkShell(page, `${url}shell/`);
 });
 
-test("the published JSON Schema accepts version 4 emails and refuses a bad one", () => {
+test("the published JSON Schema accepts version 4 emails and refuses a bad one", ({
+  browserName,
+}) => {
+  test.skip(
+    browserName !== "chromium",
+    "Opens no page, so Chromium alone runs it."
+  );
   const dir = freshProjectDir("plain-js");
   const schema = readJson(
     createRequire(path.join(dir, "package.json")).resolve(
@@ -84,7 +90,13 @@ test("the published JSON Schema accepts version 4 emails and refuses a bad one",
   );
 });
 
-test("the docs' server code builds, renders and refuses an email in Node", async () => {
+test("the docs' server code builds, renders and refuses an email in Node", async ({
+  browserName,
+}) => {
+  test.skip(
+    browserName !== "chromium",
+    "Opens no page, so Chromium alone runs it."
+  );
   const { stdout } = await promisify(execFile)(
     "node",
     [
@@ -105,7 +117,13 @@ test("the docs' server code builds, renders and refuses an email in Node", async
   expect(refusal).toMatch(/^This email can't be sent/u);
 });
 
-test("the docs' Merge Tag code fills and escapes each value, in text and in a link, with spaces inside its braces, and refuses a tag with no value", async () => {
+test("the docs' Merge Tag code fills and escapes each value, in text and in a link, with spaces inside its braces, and refuses a tag with no value", async ({
+  browserName,
+}) => {
+  test.skip(
+    browserName !== "chromium",
+    "Opens no page, so Chromium alone runs it."
+  );
   const { stdout } = await promisify(execFile)(
     "node",
     [

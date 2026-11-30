@@ -5,14 +5,30 @@ import { defineConfig, devices } from "@playwright/test";
 import { freshProjectDir } from "./fresh-projects.ts";
 import { cdnPort, freshProjects } from "./ports.ts";
 
+/** The CDN and plain JS pages, and the plain JS page that saves. */
+const inEveryBrowser = ["cdn.spec.ts", "plain-js.spec.ts", "save.spec.ts"];
+
 export default defineConfig({
   // A test that passes only on a retry fails the run, so a flake is seen and
   // fixed. The retries are kept to tell a flake from a test that always fails.
   failOnFlakyTests: Boolean(process.env.CI),
   forbidOnly: Boolean(process.env.CI),
-  // These check the packages, and the browser tests of each package cover the
-  // other browsers.
-  projects: [{ name: "chromium", use: devices["Desktop Chrome"] }],
+  // The packages' own browser tests run their source, not the built packages,
+  // so the pages with no framework of their own, which load the built editor
+  // as it's published, run in Firefox and WebKit too.
+  projects: [
+    { name: "chromium", use: devices["Desktop Chrome"] },
+    {
+      name: "firefox",
+      testMatch: inEveryBrowser,
+      use: devices["Desktop Firefox"],
+    },
+    {
+      name: "webkit",
+      testMatch: inEveryBrowser,
+      use: devices["Desktop Safari"],
+    },
+  ],
   retries: process.env.CI ? 2 : 0,
   testDir: "tests",
   // The fresh projects are the quick-start code the docs show, which marks its

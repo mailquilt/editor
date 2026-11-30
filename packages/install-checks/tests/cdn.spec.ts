@@ -69,8 +69,13 @@ test("MJML loads from beside the CDN build, only for export", async ({
 });
 
 test("the CDN build lists the license of each package it bundles", async ({
+  browserName,
   request,
 }) => {
+  test.skip(
+    browserName !== "chromium",
+    "Opens no page, so Chromium alone runs it."
+  );
   const cdnEntry = await request.get(`${cdnBuildUrl}index.js`);
   expect(cdnEntry.ok()).toBe(true);
   const code = await cdnEntry.text();
@@ -109,7 +114,13 @@ test("the CDN build lists the license of each package it bundles", async ({
   expect(withoutText).toStrictEqual([]);
 });
 
-test("every CDN URL in the docs and READMEs names the editor's version", () => {
+test("every CDN URL in the docs and READMEs names the editor's version", ({
+  browserName,
+}) => {
+  test.skip(
+    browserName !== "chromium",
+    "Opens no page, so Chromium alone runs it."
+  );
   const { version } = JSON.parse(
     readFileSync(
       path.join(
