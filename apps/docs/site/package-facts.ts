@@ -4,10 +4,10 @@
 import { BLOCK_TYPES, ROW_LAYOUTS } from "@mailquilt/core";
 
 import site from "../package.json" with { type: "json" };
-import { BLOCK_NAMES, inWords, MOST_COLUMNS } from "./core-facts";
+import { inWords, MOST_COLUMNS } from "./core-facts";
 import { examples } from "./examples";
 
-export { BLOCK_NAMES, inWords, MOST_COLUMNS };
+export { BLOCK_NAMES, inWords, MOST_COLUMNS } from "./core-facts";
 
 /** Each published package, as the site installs every one of them. */
 const packages = Object.keys(site.dependencies).filter((name) =>
