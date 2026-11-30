@@ -85,7 +85,7 @@ const stylesheets = new Map<
  * Adds `url`'s stylesheet to the page, or, `again`, adds it once more if it has
  * loaded or failed. The new link takes the old one's place once it loads, so
  * the fonts the old one declared are drawn meanwhile, and a new one that fails
- * goes, leaving the old. A new link is needed, as one that has failed isn't
+ * goes, leaving the old, and says whether the old one loaded. A new link is needed, as one that has failed isn't
  * fetched again, and a font face that has failed isn't loaded again.
  */
 const loadStylesheet = (url: string, again = false) => {
@@ -116,7 +116,8 @@ const loadStylesheet = (url: string, again = false) => {
           link.remove();
           stylesheets.set(url, previous);
         }
-        resolve(false);
+        // What the old link did, for a font's first load that waited on this.
+        resolve(previous?.loaded ?? false);
       },
       { once: true }
     );
