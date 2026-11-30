@@ -376,7 +376,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     rowsListStyles,
     startScreenStyles,
     rowThumbnailStyles,
-    selectionBarStyles,
+    ...selectionBarStyles,
     stylePanelStyles,
     blockTypeStyles,
     formatBarStyles,
