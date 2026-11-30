@@ -116,7 +116,6 @@ import type { Tooltips } from "./tooltips.js";
 import {
   modePanelId,
   modeTabId,
-  PHONE_WIDTH,
   renderTopBar,
   topBarStyles,
 } from "./top-bar.js";
@@ -1394,10 +1393,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     const styling = canvasMode === "style";
     // The Phone view's email is a phone's width. Its Rows stack and hide as on
     // a phone once the Canvas draws Phone values.
-    const width =
-      this.#device === "phone"
-        ? Math.min(settings.width, PHONE_WIDTH)
-        : settings.width;
+    const width = this.#layout.canvasWidths()?.email ?? settings.width;
     return html`
       <div
         aria-labelledby=${modeTabId(canvasMode)}
