@@ -1,5 +1,11 @@
 import { loadDocument } from "@mailquilt/core";
-import type { Block, Column, EmailStyle, Row } from "@mailquilt/core";
+import type {
+  Block,
+  BlocksDocument,
+  Column,
+  EmailStyle,
+  Row,
+} from "@mailquilt/core";
 import {
   blockBoxStyles,
   blockStyles,
@@ -20,6 +26,8 @@ import {
 } from "@mailquilt/core/internal";
 import type { BlockProps } from "@mailquilt/core/internal";
 
+import { over, solidBackground, WHITE } from "./color.js";
+import type { Rgba } from "./color.js";
 import { escapeAttribute, escapeText } from "./escape.js";
 import {
   BOXED_BLOCK,
@@ -68,7 +76,12 @@ export interface RenderEmailOptions {
 /** What every Block is rendered with. */
 interface BlockContext {
   fontFamily: string;
+  hasHeading: boolean;
+  hasHiddenOnPhone: boolean;
+  hasPhoneOnlyBlock: boolean;
+  hasPhoneOnlyRow: boolean;
   headingFontFamily: string;
+  page: Rgba;
   socialIconsUrl: string | undefined;
   style: EmailStyle;
   /**
@@ -226,6 +239,7 @@ const classAttribute = (...classes: (string | false | undefined)[]) => {
 const boxAttributes = (
   block: Block,
   context: BlockContext,
+  rowHiddenOnPhone: boolean,
   /** One more class, after the Box's, for `finishHtml`. */
   marker?: string
 ) => {
@@ -243,13 +257,20 @@ const boxAttributes = (
   if (rest) {
     boxes.push(rest);
   }
+  const blockHiddenOnPhone =
+    (block.props as { showOn?: string }).showOn === "desktop";
+  if (blockHiddenOnPhone) {
+    context.hasHiddenOnPhone = true;
+  }
+  const hiddenOnPhone = rowHiddenOnPhone || blockHiddenOnPhone;
   // The Box's class first, as `finishHtml` finds it by its start.
   const classes = classAttribute(
     rest && BOXED_BLOCK,
     marker,
-    (block.props as { showOn?: string }).showOn === "desktop" &&
-      HIDDEN_ON_PHONES,
-    "phone" in block.props && phoneClass(context, blockPhoneRules(block, style))
+    blockHiddenOnPhone && HIDDEN_ON_PHONES,
+    !hiddenOnPhone &&
+      "phone" in block.props &&
+      phoneClass(context, blockPhoneRules(block, style))
   );
   return (
     mjmlAttributes({
@@ -261,23 +282,22 @@ const boxAttributes = (
   );
 };
 
+const socialLinksWithUrl = (links: BlockProps["social"]["links"]) =>
+  links.filter(
+    (link): link is typeof link & { url: string } => link.url !== undefined
+  );
+
 /**
  * Each link that has a URL, as an icon with the network's name as its alt text.
  * Each icon's image is given, so MJML loads none from Mailjet.
  */
 const socialToMjml = (
   props: BlockProps["social"],
+  links: ReturnType<typeof socialLinksWithUrl>,
   attributes: string,
   { socialIconsUrl }: BlockContext
 ) => {
   const { blockPadding, iconPadding, size, style } = socialIcons(props);
-  const links = props.links.filter(
-    (link): link is typeof link & { url: string } => link.url !== undefined
-  );
-  // As an Image without a URL, until a link has one.
-  if (links.length === 0) {
-    return "";
-  }
   const icons = links.map(({ network, url }) => {
     const label = SOCIAL_NETWORKS[network];
     return `<mj-social-element alt="${escapeAttribute(label)}" href="${escapeAttribute(url)}" padding="${iconPadding}px" src="${escapeAttribute(socialIconUrl(network, style, socialIconsUrl))}"></mj-social-element>`;
@@ -294,7 +314,7 @@ const socialToMjml = (
  * each link is a cell of a table.
  */
 const menuToMjml = (
-  props: BlockProps["menu"],
+  { blockPadding, linkPadding, shown }: ReturnType<typeof menuLinks>,
   attributes: string,
   {
     color,
@@ -304,7 +324,6 @@ const menuToMjml = (
   }: Record<string, string>,
   fontFamily: string
 ) => {
-  const { blockPadding, linkPadding, shown } = menuLinks(props);
   const cell = `padding:0px ${linkPadding}px;`;
   const links = shown.map(
     ({ label, url }) =>
@@ -338,13 +357,11 @@ const videoLine = (
  */
 const videoToMjml = (
   block: Extract<Block, { type: "video" }>,
+  shown: NonNullable<ReturnType<typeof videoShown>>,
   context: BlockContext,
-  blockCss: Record<string, string>
+  blockCss: Record<string, string>,
+  rowHiddenOnPhone: boolean
 ) => {
-  const shown = videoShown(block.props);
-  if (!shown) {
-    return "";
-  }
   if (shown.line) {
     context.videoLines.push(
       videoLine(block.props, shown.url, blockCss, context.fontFamily)
@@ -353,63 +370,38 @@ const videoToMjml = (
   const attributes = boxAttributes(
     block,
     context,
+    rowHiddenOnPhone,
     shown.line ? VIDEO_LINE : undefined
   );
   return `<mj-image${attributes} alt="${escapeAttribute(videoAlt(block.props))}" href="${escapeAttribute(shown.url)}" src="${escapeAttribute(shown.picture)}"></mj-image>`;
 };
 
 /**
- * Whether the email leaves a Block out until it has what it shows: an Image
- * its image, a Social or Menu Block a link, and a Video its link and thumbnail.
+ * A Block as MJML, wherever it shows. Blocks omitted until they have content
+ * return `""` before allocating Box or Phone CSS state. The casts are safe, as
+ * core's styles for a type always set the same properties.
  */
-const isLeftOut = (block: Block) => {
-  switch (block.type) {
-    case "image": {
-      return block.props.src === undefined;
-    }
-    case "social": {
-      return block.props.links.every(({ url }) => url === undefined);
-    }
-    case "menu": {
-      return menuLinks(block.props).shown.length === 0;
-    }
-    case "video": {
-      return !videoShown(block.props);
-    }
-    default: {
-      return false;
-    }
-  }
-};
-
-/**
- * A Block as MJML, wherever it shows. The casts are safe, as core's styles for
- * a type always set the same properties.
- */
-const blockMjml = (block: Block, context: BlockContext) => {
-  if (isLeftOut(block)) {
-    return "";
-  }
+const blockMjml = (
+  block: Block,
+  context: BlockContext,
+  rowHiddenOnPhone: boolean
+) => {
   const { fontFamily, headingFontFamily, style } = context;
-  const blockCss = blockStyles(block, style);
-  // A Video's styles are its line's, which MJML's image doesn't take, and its
-  // Box has the class that marks its line.
-  const attributes =
-    block.type === "video"
-      ? ""
-      : mjmlAttributes(blockCss) + boxAttributes(block, context);
+  const attributesFor = (blockCss: Record<string, string>) =>
+    mjmlAttributes(blockCss) + boxAttributes(block, context, rowHiddenOnPhone);
   switch (block.type) {
     case "text": {
-      const textCss = blockCss as TextCss;
-      return `<mj-text${attributes}>${richTextToHtml(block.props.content, fontFamily, textCss, linkColor(block.props, style, textCss.color))}</mj-text>`;
+      const textCss = blockStyles(block, style) as TextCss;
+      return `<mj-text${attributesFor(textCss)}>${richTextToHtml(block.props.content, fontFamily, textCss, linkColor(block.props, style, textCss.color))}</mj-text>`;
     }
     case "heading": {
-      const textCss = blockCss as TextCss;
-      return `<mj-text${attributes}>${headingToHtml(block.props, headingFontFamily, textCss, linkColor(block.props, style, textCss.color))}</mj-text>`;
+      context.hasHeading = true;
+      const textCss = blockStyles(block, style) as TextCss;
+      return `<mj-text${attributesFor(textCss)}>${headingToHtml(block.props, headingFontFamily, textCss, linkColor(block.props, style, textCss.color))}</mj-text>`;
     }
     case "button": {
       const { href, label } = block.props;
-      return `<mj-button${attributes}${linkAttribute(href)}>${plainTextToHtml(label)}</mj-button>`;
+      return `<mj-button${attributesFor(blockStyles(block, style))}${linkAttribute(href)}>${plainTextToHtml(label)}</mj-button>`;
     }
     case "image": {
       const { alt = "", href, src } = block.props;
@@ -417,22 +409,47 @@ const blockMjml = (block: Block, context: BlockContext) => {
       if (src === undefined) {
         return "";
       }
-      return `<mj-image${attributes} alt="${escapeAttribute(alt)}" src="${escapeAttribute(src)}"${linkAttribute(href)}></mj-image>`;
+      return `<mj-image${attributesFor(blockStyles(block, style))} alt="${escapeAttribute(alt)}" src="${escapeAttribute(src)}"${linkAttribute(href)}></mj-image>`;
     }
     case "divider": {
-      return `<mj-divider${attributes}></mj-divider>`;
+      return `<mj-divider${attributesFor(blockStyles(block, style))}></mj-divider>`;
     }
     case "spacer": {
-      return `<mj-spacer${attributes}></mj-spacer>`;
+      return `<mj-spacer${attributesFor(blockStyles(block, style))}></mj-spacer>`;
     }
     case "social": {
-      return socialToMjml(block.props, attributes, context);
+      const links = socialLinksWithUrl(block.props.links);
+      // As an Image without a URL, until a link has one.
+      if (links.length === 0) {
+        return "";
+      }
+      return socialToMjml(
+        block.props,
+        links,
+        attributesFor(blockStyles(block, style)),
+        context
+      );
     }
     case "menu": {
-      return menuToMjml(block.props, attributes, blockCss, fontFamily);
+      const menu = menuLinks(block.props);
+      if (menu.shown.length === 0) {
+        return "";
+      }
+      const blockCss = blockStyles(block, style);
+      return menuToMjml(menu, attributesFor(blockCss), blockCss, fontFamily);
     }
     case "video": {
-      return videoToMjml(block, context, blockCss);
+      const shown = videoShown(block.props);
+      if (!shown) {
+        return "";
+      }
+      return videoToMjml(
+        block,
+        shown,
+        context,
+        blockStyles(block, style),
+        rowHiddenOnPhone
+      );
     }
     // Never reached, as core checked each Block's type. A type this doesn't
     // handle fails to compile here.
@@ -448,22 +465,35 @@ const blockMjml = (block: Block, context: BlockContext) => {
  * it's for phones only. A Block the email leaves out, such as an Image without
  * a URL, has no Box either.
  */
-const blockToMjml = (block: Block, context: BlockContext) => {
-  const mjml = blockMjml(block, context);
-  return mjml && block.props.showOn === "phone"
-    ? phonesOnly("block", mjml)
-    : mjml;
+const blockToMjml = (
+  block: Block,
+  context: BlockContext,
+  rowHiddenOnPhone: boolean
+) => {
+  const mjml = blockMjml(block, context, rowHiddenOnPhone);
+  if (!mjml) {
+    return "";
+  }
+  if (block.props.showOn === "phone") {
+    if (!rowHiddenOnPhone) {
+      context.hasPhoneOnlyBlock = true;
+    }
+    return phonesOnly("block", mjml);
+  }
+  return mjml;
 };
 
 const columnToMjml = (
   column: Column,
   context: BlockContext,
-  shared: boolean
+  shared: boolean,
+  rowHiddenOnPhone: boolean
 ) => {
   const { blocks, props, width } = column;
   const { phone, verticalAlign } = props;
   const styles = columnStyles(column);
   const phoneName =
+    !rowHiddenOnPhone &&
     phone &&
     phoneClass(context, boxPhoneRules(styles, columnStyles(onPhone(column))));
   const attributes = mjmlAttributes({
@@ -474,7 +504,9 @@ const columnToMjml = (
     ...styles,
     ...(verticalAlign === undefined ? {} : { "vertical-align": verticalAlign }),
   });
-  const rendered = blocks.map((block) => blockToMjml(block, context));
+  const rendered = blocks.map((block) =>
+    blockToMjml(block, context, rowHiddenOnPhone)
+  );
   // A Block the email leaves out has no Box to round.
   const rounded = blocks.some(
     (block, index) =>
@@ -499,14 +531,33 @@ const stacksColumns = ({ columns, props }: Row) =>
 
 const rowToMjml = (row: Row, context: BlockContext) => {
   const { phone, showOn, stackOnPhone } = row.props;
+  const hiddenOnPhone = showOn === "desktop";
+  if (hiddenOnPhone) {
+    context.hasHiddenOnPhone = true;
+  }
+  if (showOn === "phone") {
+    context.hasPhoneOnlyRow = true;
+  }
   const shared = stacksColumns(row);
-  const styles = rowStyles(row);
+  const rawStyles = rowStyles(row);
+  const styles =
+    rawStyles["background-color"] === undefined
+      ? rawStyles
+      : {
+          ...rawStyles,
+          "background-color": solidBackground(
+            rawStyles["background-color"],
+            context.page
+          ),
+        };
   const classes = classAttribute(
-    showOn === "desktop" && HIDDEN_ON_PHONES,
-    phone && phoneClass(context, boxPhoneRules(styles, rowStyles(onPhone(row))))
+    hiddenOnPhone && HIDDEN_ON_PHONES,
+    !hiddenOnPhone &&
+      phone &&
+      phoneClass(context, boxPhoneRules(styles, rowStyles(onPhone(row))))
   );
   const columns = row.columns
-    .map((column) => columnToMjml(column, context, shared))
+    .map((column) => columnToMjml(column, context, shared, hiddenOnPhone))
     .join("");
   const section = `<mj-section${mjmlAttributes(styles)}${classes}>${stackOnPhone === false ? `<mj-group>${columns}</mj-group>` : columns}</mj-section>`;
   return showOn === "phone" ? phonesOnly("row", section) : section;
@@ -522,26 +573,29 @@ const innerWidth = ({ props }: Row, emailWidth: number) => {
  * The tags that load web fonts, written as MJML writes them for an `mj-font`,
  * which loads a font only where it finds the name in the body's HTML, so one
  * used only by a Video's line, which `finishHtml` writes after, would be left
- * out. The URL isn't escaped, because it goes into both the link's href and
- * `@import`'s `url()`, where &amp; would stay &amp;. Core checked that it holds
- * nothing to end either.
+ * out. Each unique stylesheet URL is loaded once; `<link href>` escapes HTML
+ * attributes such as `&`, while `@import url()` writes the validated URL as it
+ * is, where `&amp;` would stay `&amp;`. Core checked that it holds nothing to
+ * end either.
  */
-const fontTags = (fonts: readonly { url: string }[]) =>
-  `<mj-raw><!--[if !mso]><!-->${fonts.map(({ url }) => `<link href="${url}" rel="stylesheet" type="text/css">`).join("")}<style type="text/css"> ${fonts.map(({ url }) => `@import url(${url});`).join(" ")} </style><!--<![endif]--></mj-raw>`;
+const fontTags = (urls: readonly string[]) =>
+  `<mj-raw><!--[if !mso]><!-->${urls.map((url) => `<link href="${escapeAttribute(url)}" rel="stylesheet" type="text/css">`).join("")}<style type="text/css"> ${urls.map((url) => `@import url(${url});`).join(" ")} </style><!--<![endif]--></mj-raw>`;
 
-/** Throws if the document can't be trusted, and renders migrated older ones. */
-export const toMjml = (
-  document: unknown,
+/** Builds MJML from a document already accepted by `loadDocument`. */
+export const documentToMjml = (
+  { rows, settings }: BlocksDocument,
   { socialIconsUrl }: RenderEmailOptions = {}
 ) => {
-  const loaded = loadDocument(document);
-  if (!loaded.ok) {
-    throw new Error(loaded.reason);
-  }
-  const { rows, settings } = loaded.document;
   const style = settings.style ?? {};
+  const page = over(settings.backgroundColor, WHITE);
+  const pageBackground = solidBackground(settings.backgroundColor, WHITE);
   const context: BlockContext = {
     boxes: [],
+    hasHeading: false,
+    hasHiddenOnPhone: false,
+    hasPhoneOnlyBlock: false,
+    hasPhoneOnlyRow: false,
+    page,
     phoneRules: [],
     videoLines: [],
     fontFamily: settings.fontFamily,
@@ -551,26 +605,21 @@ export const toMjml = (
   };
   // Behind every Row, unless a Row sets its own.
   const sectionColor = style.emailBackgroundColor
-    ? ` background-color="${escapeAttribute(style.emailBackgroundColor)}"`
+    ? ` background-color="${escapeAttribute(solidBackground(style.emailBackgroundColor, page))}"`
     : "";
   const body = rows.map((row) => rowToMjml(row, context)).join("");
-  const things = rows.flatMap((row) => [
-    row,
-    ...row.columns.flatMap(({ blocks }) => blocks),
-  ]);
-  const shownOn = (device: string) =>
-    things.some(
-      ({ props }) => (props as { showOn?: string }).showOn === device
-    );
   const phoneRules = [
-    rows.some(stacksColumns)
+    rows.some((row) => stacksColumns(row) && row.props.showOn !== "desktop")
       ? `.${SHARED_COLUMN} { max-width:100% !important; }`
       : "",
-    shownOn("desktop")
+    context.hasHiddenOnPhone
       ? `.${HIDDEN_ON_PHONES} { display:none !important; }`
       : "",
-    shownOn("phone")
-      ? `.${SHOWN_ON_PHONES} { display:block !important; max-height:none !important; overflow:visible !important; } .${SHOWN_ON_PHONES_BLOCK} { display:table-row !important; }`
+    context.hasPhoneOnlyRow
+      ? `.${SHOWN_ON_PHONES} { display:block !important; max-height:none !important; overflow:visible !important; }`
+      : "",
+    context.hasPhoneOnlyBlock
+      ? `.${SHOWN_ON_PHONES_BLOCK} { display:table-row !important; }`
       : "",
     ...context.phoneRules,
   ].filter(Boolean);
@@ -589,14 +638,18 @@ export const toMjml = (
   // Headings.
   const drawnIn = [
     settings.fontFamily,
-    ...(things.some((thing) => "type" in thing && thing.type === "heading")
-      ? [context.headingFontFamily]
-      : []),
+    ...(context.hasHeading ? [context.headingFontFamily] : []),
   ].flatMap(fontFamilyNames);
-  const usedFonts = (settings.fonts ?? []).filter(({ name }) =>
-    drawnIn.some((family) => sameFontName(family, name))
-  );
-  const fonts = usedFonts.length > 0 ? fontTags(usedFonts) : "";
+  const fontUrls = [
+    ...new Set(
+      (settings.fonts ?? [])
+        .filter(({ name }) =>
+          drawnIn.some((family) => sameFontName(family, name))
+        )
+        .map(({ url }) => url)
+    ),
+  ];
+  const fonts = fontUrls.length > 0 ? fontTags(fontUrls) : "";
   const mjml = `<mjml${language}>
   <mj-head>
     ${preheader}
@@ -613,7 +666,7 @@ export const toMjml = (
       <mj-social-element border-radius="0" />
     </mj-attributes>
   </mj-head>
-  <mj-body background-color="${escapeAttribute(settings.backgroundColor)}" width="${settings.width}px">
+  <mj-body background-color="${escapeAttribute(pageBackground)}" width="${settings.width}px">
     ${body}
   </mj-body>
 </mjml>`;
@@ -627,4 +680,13 @@ export const toMjml = (
     sharedRowWidths,
     videoLines: context.videoLines,
   };
+};
+
+/** Throws if the document can't be trusted, and renders migrated older ones. */
+export const toMjml = (document: unknown, options: RenderEmailOptions = {}) => {
+  const loaded = loadDocument(document);
+  if (!loaded.ok) {
+    throw new Error(loaded.reason);
+  }
+  return documentToMjml(loaded.document, options);
 };

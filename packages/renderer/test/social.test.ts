@@ -1,9 +1,19 @@
 import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import nodePath from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { SOCIAL_NETWORKS } from "@mailquilt/core/internal";
 import sharp from "sharp";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 import packageJson from "../package.json" with { type: "json" };
 import { renderEmail } from "../src/index.js";
@@ -135,29 +145,42 @@ const showsOn = (pixels: Buffer | undefined, background: number) => {
 };
 
 describe("the Social icons", () => {
+  const pkgRoot = fileURLToPath(new URL("..", import.meta.url));
+  let packedFilesCache: Set<string> | undefined;
+  const packedFiles = () => {
+    if (packedFilesCache === undefined) {
+      const { files } = JSON.parse(
+        execFileSync("pnpm", ["pack", "--dry-run", "--json"], {
+          cwd: pkgRoot,
+          encoding: "utf-8",
+        })
+      ) as { files: { path: string }[] };
+      packedFilesCache = new Set(files.map(({ path }) => path));
+    }
+    return packedFilesCache;
+  };
+
   // jsDelivr serves the icons from the published package, so an icon the
   // renderer names and the package leaves out would be a broken image.
-  it("are each in the package's files, in both styles", () => {
-    const { files } = JSON.parse(
-      execFileSync("pnpm", ["pack", "--dry-run", "--json"], {
-        cwd: fileURLToPath(new URL("..", import.meta.url)),
-        encoding: "utf-8",
-      })
-    ) as { files: { path: string }[] };
-    const packed = new Set(files.map(({ path }) => path));
+  it(
+    "are each in the package's files, in both styles",
+    { timeout: 20_000 },
+    () => {
+      const packed = packedFiles();
 
-    const missing = (
-      Object.keys(SOCIAL_NETWORKS) as (keyof typeof SOCIAL_NETWORKS)[]
-    )
-      .flatMap((network) =>
-        (["color", "white"] as const).map((style) =>
-          socialIconUrl(network, style, "icons")
-        )
+      const missing = (
+        Object.keys(SOCIAL_NETWORKS) as (keyof typeof SOCIAL_NETWORKS)[]
       )
-      .filter((icon) => !packed.has(icon));
+        .flatMap((network) =>
+          (["color", "white"] as const).map((style) =>
+            socialIconUrl(network, style, "icons")
+          )
+        )
+        .filter((icon) => !packed.has(icon));
 
-    expect(missing).toStrictEqual([]);
-  });
+      expect(missing).toStrictEqual([]);
+    }
+  );
 
   // Dark mode in Outlook, Yahoo and the Gmail app on iPhone turns a white
   // background near-black and leaves the images as they are.
@@ -188,4 +211,55 @@ describe("the Social icons", () => {
 
     expect(hidden).toStrictEqual([]);
   });
+
+  it(
+    "ships internal/package.json for legacy resolvers that ignore exports",
+    { timeout: 20_000 },
+    async () => {
+      const manifestPath = nodePath.join(pkgRoot, "internal/package.json");
+      const manifest = JSON.parse(readFileSync(manifestPath, "utf-8")) as {
+        main: string;
+        types: string;
+      };
+
+      expect(manifest).toStrictEqual({
+        main: "../dist/internal.js",
+        types: "../dist/internal.d.ts",
+      });
+      expect(packageJson.files).toContain("internal");
+
+      expect(packedFiles().has("internal/package.json")).toBeTruthy();
+
+      const tempPkg = mkdtempSync(
+        nodePath.join(tmpdir(), "mq-renderer-internal-")
+      );
+      onTestFinished(() => {
+        rmSync(tempPkg, { force: true, recursive: true });
+      });
+      const { build } = await import("tsdown");
+      await build({
+        cwd: pkgRoot,
+        dts: true,
+        logLevel: "silent",
+        outDir: nodePath.join(tempPkg, "dist"),
+      });
+      const internalDir = nodePath.join(tempPkg, "internal");
+      mkdirSync(internalDir, { recursive: true });
+      writeFileSync(
+        nodePath.join(internalDir, "package.json"),
+        JSON.stringify(manifest)
+      );
+
+      const resolvedMain = nodePath.resolve(internalDir, manifest.main);
+      const resolvedTypes = nodePath.resolve(internalDir, manifest.types);
+      expect(existsSync(resolvedTypes)).toBeTruthy();
+
+      const imported = (await import(pathToFileURL(resolvedMain).href)) as {
+        socialIconUrl?: typeof socialIconUrl;
+      };
+      expect(imported.socialIconUrl?.("x", "color")).toBe(
+        socialIconUrl("x", "color")
+      );
+    }
+  );
 });

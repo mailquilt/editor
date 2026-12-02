@@ -153,8 +153,8 @@ const WEB_FONT_URL_PATTERN = new RegExp(
 );
 
 /**
- * An allowlist, because the renderer writes the URL as it is into a stylesheet
- * `<link>`'s `href` attribute and an `@import`'s `url()`, so a quote, a
+ * An allowlist, because the renderer writes the URL into a stylesheet `<link>`'s
+ * `href` attribute and unescaped into an `@import`'s `url()`, so a quote, a
  * bracket, a space or a backslash would end it there. Only `https:`, which a
  * secure page loads. The host uses nonempty ASCII labels without edge hyphens,
  * as punycode writes any other, with no user name in front to hide it, and a

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { renderText } from "../src/index.js";
 import { emailWith } from "./email-with.js";
@@ -20,6 +20,20 @@ const text = (...content: Record<string, unknown>[]) => ({
   props: { content: { content, type: "doc" } },
   type: "text" as const,
 });
+
+const headingText = (word: string, language?: string) => {
+  const email = emailWith({
+    props: {
+      content: { content: [paragraph(words(word))], type: "doc" },
+      level: 1,
+    },
+    type: "heading",
+  });
+  if (language !== undefined) {
+    email.settings.language = language;
+  }
+  return renderText(email);
+};
 
 describe("the plain text", () => {
   it("writes a Heading in capitals and a Text Block's paragraphs as lines, with Merge Tags as written", () => {
@@ -119,6 +133,96 @@ describe("the plain text", () => {
     expect(renderText(email)).toBe(
       "https://shop.example/Sale OR www.shop.example/Spring\n\nİNDİRİM"
     );
+  });
+
+  it("uppercases a Heading with braces across a line break rather than treating them as a Merge Tag", () => {
+    const email = emailWith({
+      props: {
+        content: {
+          content: [
+            paragraph(
+              words("hello {{"),
+              { type: "hardBreak" },
+              words("world}}")
+            ),
+          ],
+          type: "doc",
+        },
+        level: 1,
+      },
+      type: "heading",
+    });
+
+    expect(renderText(email)).toBe("HELLO {{\nWORLD}}");
+  });
+
+  it("preserves explicit Merge Tag nodes with line breaks and URLs after a Merge Tag in Headings", () => {
+    const email = emailWith({
+      props: {
+        content: {
+          content: [
+            paragraph(
+              words("Hello "),
+              { attrs: { name: "\nfirst_name\n" }, type: "mergeTag" },
+              words(" visit "),
+              { attrs: { name: "greeting" }, type: "mergeTag" },
+              words("https://x.test/AbC and {{tag}}www.example.com/AbC")
+            ),
+          ],
+          type: "doc",
+        },
+        level: 1,
+      },
+      type: "heading",
+    });
+    email.settings.language = "en";
+
+    expect(renderText(email)).toBe(
+      "HELLO {{\nfirst_name\n}} VISIT {{greeting}}https://x.test/AbC AND {{tag}}www.example.com/AbC"
+    );
+  });
+
+  it.each([
+    ["empty", ""],
+    ["a Merge Tag", "{{language}}"],
+    ["not a language tag", "not a locale"],
+  ])(
+    "writes a Heading in capitals without throwing when the language is %s",
+    (_name, language) => {
+      const email = emailWith({
+        props: {
+          content: {
+            content: [paragraph(words("Visit https://x.test {{name}}"))],
+            type: "doc",
+          },
+          level: 1,
+        },
+        type: "heading",
+      });
+      email.settings.language = language;
+
+      expect(renderText(email)).toBe("VISIT https://x.test {{name}}");
+    }
+  );
+
+  it("uppercases a Heading without the host's locale when no valid language is set", () => {
+    const original = String.prototype.toLocaleUpperCase;
+    const spy = vi
+      .spyOn(String.prototype, "toLocaleUpperCase")
+      .mockImplementation(function upperCase(
+        this: string,
+        locale?: Intl.LocalesArgument
+      ) {
+        return original.call(this, locale ?? "tr");
+      });
+    onTestFinished(() => {
+      spy.mockRestore();
+    });
+
+    expect(headingText("title")).toBe("TITLE");
+    expect(headingText("title", "")).toBe("TITLE");
+    expect(headingText("title", "{{language}}")).toBe("TITLE");
+    expect(headingText("indirim", "tr")).toBe("İNDİRİM");
   });
 
   it("writes a link across a line break once", () => {

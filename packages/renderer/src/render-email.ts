@@ -1,6 +1,32 @@
+import type { BlocksDocument } from "@mailquilt/core";
+
 import { finishHtml } from "./finish-html.js";
-import { toMjml } from "./to-mjml.js";
+import { documentToMjml, toMjml } from "./to-mjml.js";
 import type { RenderEmailOptions } from "./to-mjml.js";
+
+const compileMjml = async ({
+  boxes,
+  mjml,
+  sharedRowWidths,
+  videoLines,
+}: ReturnType<typeof documentToMjml>) => {
+  // `mjml-browser` requires `cheerio` but doesn't list it, so this package does,
+  // until https://github.com/mjmlio/mjml/issues/3158 is fixed.
+  const { default: compile } = await import("mjml-browser");
+  const { html } = await compile(mjml, {
+    // MJML would otherwise load some fonts, such as Roboto, from Google.
+    // `documentToMjml` writes the email's own web fonts inside `mj-raw`.
+    fonts: {},
+    validationLevel: "strict",
+  });
+  return finishHtml(html, sharedRowWidths, boxes, videoLines);
+};
+
+/** Renders a document already accepted by `loadDocument`. */
+export const renderLoadedDocument = (
+  document: BlocksDocument,
+  options: RenderEmailOptions = {}
+) => compileMjml(documentToMjml(document, options));
 
 /**
  * Renders a saved email as HTML for email clients. `document` can be any value,
@@ -14,18 +40,7 @@ export const renderEmail = async (
   options: RenderEmailOptions = {}
 ) => {
   // First, so that a refused document never loads MJML.
-  const { boxes, mjml, sharedRowWidths, videoLines } = toMjml(
-    document,
-    options
-  );
-  // `mjml-browser` requires `cheerio` but doesn't list it, so this package does,
-  // until https://github.com/mjmlio/mjml/issues/3158 is fixed.
-  const { default: compile } = await import("mjml-browser");
-  const { html } = await compile(mjml, {
-    // MJML would otherwise load some fonts, such as Roboto, from Google.
-    // `toMjml` writes the email's own web fonts inside `mj-raw`.
-    fonts: {},
-    validationLevel: "strict",
-  });
-  return finishHtml(html, sharedRowWidths, boxes, videoLines);
+  const built = toMjml(document, options);
+  const html = await compileMjml(built);
+  return html;
 };

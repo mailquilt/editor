@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { checkEmail } from "../src/index.js";
 import { emailWith } from "./email-with.js";
@@ -296,6 +298,42 @@ describe(checkEmail, () => {
       ]);
     });
 
+    it("doesn't read braces across a line break as a Merge Tag", async () => {
+      const email = ready({
+        props: paragraph(
+          { text: "Hello {{", type: "text" },
+          { type: "hardBreak" },
+          { text: "frist_name}}", type: "text" }
+        ),
+        type: "text",
+      });
+
+      await expect(
+        codes(email, { mergeTags: [{ name: "first_name" }] })
+      ).resolves.toStrictEqual([]);
+    });
+
+    it("reads an explicit Merge Tag node whose name contains line breaks", async () => {
+      const email = ready({
+        props: paragraph({
+          attrs: { name: "\nfrist_name\n" },
+          type: "mergeTag",
+        }),
+        type: "text",
+      });
+
+      const problems = await checkEmail(email, {
+        mergeTags: [{ name: "first_name" }],
+      });
+
+      expect(problems).toStrictEqual([
+        expect.objectContaining({
+          code: "unknown-merge-tag",
+          mergeTag: "frist_name",
+        }),
+      ]);
+    });
+
     // As a sending service's tags can have spaces, as in {{ first_name }}.
     it("reads a tag's name without the spaces around it", async () => {
       const email = ready({
@@ -315,16 +353,72 @@ describe(checkEmail, () => {
     });
 
     // An Image with no image is left out of the email, with its link.
-    it("doesn't count the link of an Image with no image", async () => {
+    it("doesn't count the link or read Merge Tags of an Image with no image", async () => {
       await expect(
         codes(
           ready({
-            props: { alt: "Unsubscribe", href: "{{unsubscribe_url}}" },
+            props: {
+              alt: "Unsubscribe",
+              href: "{{unsubscribe_url}}",
+            },
             type: "image",
           }),
           { mergeTags: MERGE_TAGS }
         )
       ).resolves.toStrictEqual(["image-without-src", "no-unsubscribe-link"]);
+
+      await expect(
+        codes(
+          ready({
+            props: {
+              alt: "Hi {{frist}}",
+              href: "https://example.com/{{oops}}",
+            },
+            type: "image",
+          }),
+          { mergeTags: [{ name: "first_name" }] }
+        )
+      ).resolves.toStrictEqual(["image-without-src"]);
+    });
+
+    it("reports an unknown Merge Tag in a Video's drawn play thumbnail under the thumbnail field, and skips the replaced thumbnail", async () => {
+      const drawnProblems = await checkEmail(
+        ready({
+          props: {
+            alt: "Clip",
+            play: "on",
+            playThumbnail: "https://example.com/{{bad_thumb}}.png",
+            thumbnail: "https://example.com/a.png",
+            url: "https://youtu.be/a",
+          },
+          type: "video",
+        }),
+        { mergeTags: [{ name: "first_name" }] }
+      );
+      expect(drawnProblems).toStrictEqual([
+        expect.objectContaining({
+          blockId: "block-0",
+          code: "unknown-merge-tag",
+          field: "thumbnail",
+          mergeTag: "bad_thumb",
+        }),
+      ]);
+
+      await expect(
+        codes(
+          ready({
+            props: {
+              alt: "Clip",
+              play: "on",
+              playThumbnail: "https://example.com/drawn.png",
+              thumbnail: "https://example.com/{{unused_thumb}}.png",
+              url: "https://youtu.be/a",
+            },
+            type: "video",
+          }),
+          { mergeTags: [{ name: "first_name" }] }
+        )
+      ).resolves.toStrictEqual([]);
     });
 
     it("doesn't read the tags of a Menu's link the email leaves out", async () => {
@@ -531,7 +625,136 @@ describe(checkEmail, () => {
       await expect(
         codes(ready(), { mergeTags: [{ name: "unsubscribe_url" }] })
       ).resolves.toStrictEqual([]);
+      await expect(
+        codes(ready(), {
+          mergeTags: [{ name: "unsubscribe_url", unsubscribe: undefined }],
+        })
+      ).resolves.toStrictEqual([]);
     });
+
+    it("requires unsubscribe coverage on both desktop and phone views", async () => {
+      const linkProps = paragraph({
+        marks: [{ attrs: { href: "{{unsubscribe_url}}" }, type: "link" }],
+        text: "Unsubscribe",
+        type: "text",
+      });
+      const emailWithRows = (
+        ...entries: {
+          rowProps: Record<string, unknown>;
+          blockProps?: Record<string, unknown>;
+        }[]
+      ) => {
+        const email = ready();
+        email.rows = entries.map(({ blockProps, rowProps }, index) => {
+          const [base] = ready({
+            props: { ...linkProps, ...blockProps },
+            type: "text",
+          }).rows;
+          const row = base as (typeof email.rows)[number];
+          const [col] = row.columns;
+          const column = col as (typeof row.columns)[number];
+          const [blk] = column.blocks;
+          return {
+            ...row,
+            columns: [
+              {
+                ...column,
+                blocks: [
+                  {
+                    ...(blk as (typeof column.blocks)[number]),
+                    id: `b${index + 1}`,
+                  },
+                ],
+                id: `c${index + 1}`,
+              },
+            ],
+            id: `r${index + 1}`,
+            props: rowProps,
+          };
+        });
+        return email;
+      };
+
+      const desktopOnlyRow = emailWithRows({
+        rowProps: { showOn: "desktop" },
+      });
+      await expect(
+        checkEmail(desktopOnlyRow, { mergeTags: MERGE_TAGS })
+      ).resolves.toStrictEqual([
+        expect.objectContaining({
+          code: "no-unsubscribe-link",
+          message: expect.stringContaining("on phones"),
+        }),
+      ]);
+
+      const desktopOnlyBlock = ready({
+        props: { ...linkProps, showOn: "desktop" },
+        type: "text",
+      });
+      await expect(
+        checkEmail(desktopOnlyBlock, { mergeTags: MERGE_TAGS })
+      ).resolves.toStrictEqual([
+        expect.objectContaining({
+          code: "no-unsubscribe-link",
+          message: expect.stringContaining("on phones"),
+        }),
+      ]);
+
+      const phoneOnlyRow = emailWithRows({ rowProps: { showOn: "phone" } });
+      await expect(
+        checkEmail(phoneOnlyRow, { mergeTags: MERGE_TAGS })
+      ).resolves.toStrictEqual([
+        expect.objectContaining({
+          code: "no-unsubscribe-link",
+          message: expect.stringContaining("on desktops"),
+        }),
+      ]);
+
+      const contradictory = emailWithRows({
+        blockProps: { showOn: "phone" },
+        rowProps: { showOn: "desktop" },
+      });
+      await expect(
+        codes(contradictory, { mergeTags: MERGE_TAGS })
+      ).resolves.toStrictEqual(["no-unsubscribe-link"]);
+
+      const complementary = emailWithRows(
+        { rowProps: { showOn: "desktop" } },
+        { rowProps: { showOn: "phone" } }
+      );
+      await expect(
+        codes(complementary, { mergeTags: MERGE_TAGS })
+      ).resolves.toStrictEqual([]);
+    });
+  });
+
+  it("loads and migrates a saved document only once when rendering HTML", async () => {
+    vi.resetModules();
+    onTestFinished(() => {
+      vi.doUnmock(import("@mailquilt/core"));
+      vi.resetModules();
+    });
+    const actual = await import("@mailquilt/core");
+    const loadSpy = vi.fn<typeof actual.loadDocument>(actual.loadDocument);
+    vi.doMock(import("@mailquilt/core"), () => ({
+      ...actual,
+      loadDocument: loadSpy,
+    }));
+    const fresh = await import("../src/index.js");
+    const v3Email: unknown = JSON.parse(
+      readFileSync(
+        new URL("../../core/test/fixtures/version-3.json", import.meta.url),
+        "utf-8"
+      )
+    );
+
+    const problems = await fresh.checkEmail(v3Email);
+
+    expect(loadSpy).toHaveBeenCalledOnce();
+    const renderedProblems = await fresh.checkEmail(v3Email, {
+      html: await fresh.renderEmail(v3Email),
+    });
+    expect(problems).toStrictEqual(renderedProblems);
   });
 
   // Ratios on white: #767676 is 4.54:1, #777777 4.48:1 and #949494 3.03:1.
@@ -566,6 +789,30 @@ describe(checkEmail, () => {
         showOn: "desktop",
       });
       await expect(codes(ready(block))).resolves.toStrictEqual([]);
+    });
+
+    it("doesn't read desktop size inside a phone-only Row or contradictory visibility", async () => {
+      const phoneRow = ready(
+        text({ color: "#888888", fontSize: 12, phone: { fontSize: 24 } })
+      );
+      (phoneRow.rows[0] as { props: object }).props = { showOn: "phone" };
+      await expect(codes(phoneRow)).resolves.toStrictEqual([]);
+
+      const contradictoryPhoneRow = ready(
+        text({ color: "#777777", showOn: "desktop" })
+      );
+      (contradictoryPhoneRow.rows[0] as { props: object }).props = {
+        showOn: "phone",
+      };
+      await expect(codes(contradictoryPhoneRow)).resolves.toStrictEqual([]);
+
+      const contradictoryDesktopRow = ready(
+        text({ color: "#777777", showOn: "phone" })
+      );
+      (contradictoryDesktopRow.rows[0] as { props: object }).props = {
+        showOn: "desktop",
+      };
+      await expect(codes(contradictoryDesktopRow)).resolves.toStrictEqual([]);
     });
 
     it.each([
@@ -847,6 +1094,49 @@ describe(checkEmail, () => {
           blockId: "block-2",
           code: "low-text-contrast",
         }),
+      ]);
+    });
+
+    it("treats equivalent link and text color spellings as one color, while keeping distinct alpha separate", async () => {
+      const mixed = text({
+        content: {
+          content: [
+            {
+              content: [
+                { text: "Body ", type: "text" },
+                {
+                  marks: [
+                    { attrs: { href: "https://example.com" }, type: "link" },
+                  ],
+                  text: "the menu",
+                  type: "text",
+                },
+              ],
+              type: "paragraph",
+            },
+          ],
+          type: "doc",
+        },
+      });
+      const equivalent = ready(mixed);
+      equivalent.version = 4;
+      equivalent.settings.style = {
+        linkColor: "rgb(119, 119, 119)",
+        textColor: "#777",
+      };
+      await expect(codes(equivalent)).resolves.toStrictEqual([
+        "low-text-contrast",
+      ]);
+
+      const distinctAlpha = ready(mixed);
+      distinctAlpha.version = 4;
+      distinctAlpha.settings.style = {
+        linkColor: "#777777",
+        textColor: "rgba(119, 119, 119, 0.5)",
+      };
+      await expect(codes(distinctAlpha)).resolves.toStrictEqual([
+        "low-text-contrast",
+        "low-link-contrast",
       ]);
     });
   });
