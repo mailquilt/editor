@@ -1,5 +1,6 @@
 import * as v from "valibot";
 
+import { MAX_CORNERS } from "./box-settings.js";
 import type { EmailSettings, EmailStyle } from "./document.js";
 import { MERGE_TAG } from "./rich-text.js";
 import { BACKGROUND_COLOR_FIELD, pixelField } from "./settings-fields.js";
@@ -9,6 +10,7 @@ import {
   fontFamilyNames,
   fontFamilySchema,
   fontSizeSchema,
+  nonNegativePixelSchema,
   pixelSchema,
   plainObject,
   solidColorSchema,
@@ -19,19 +21,9 @@ import {
 /** Wider than any inbox shows, so a mistyped width is refused. */
 const MAX_EMAIL_WIDTH = 1200;
 
-/** Rounder than this, a button of any height is already a pill. */
-const MAX_BUTTON_BORDER_RADIUS = 100;
-
 const emailStyleSchema = v.strictObject({
   buttonBackgroundColor: v.optional(solidColorSchema),
-  buttonBorderRadius: v.optional(
-    v.pipe(
-      v.number(),
-      v.safeInteger(),
-      v.minValue(0),
-      v.maxValue(MAX_BUTTON_BORDER_RADIUS)
-    )
-  ),
+  buttonBorderRadius: v.optional(nonNegativePixelSchema(MAX_CORNERS)),
   emailBackgroundColor: v.optional(colorSchema),
   heading1FontSize: v.optional(fontSizeSchema),
   heading2FontSize: v.optional(fontSizeSchema),

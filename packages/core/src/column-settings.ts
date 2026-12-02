@@ -31,10 +31,7 @@ export const columnPropsSchema = v.strictObject({
   ),
 });
 
-/**
- * A Column's props, as its schema checks them.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
- */
+/** A Column's props, as its schema checks them. */
 export type ColumnProps = v.InferOutput<typeof columnPropsSchema>;
 
 /**
@@ -64,7 +61,7 @@ export const COLUMN_SETTINGS_FIELDS: readonly SettingsField[] = [
 export const columnStyles = ({
   props,
 }: Pick<Column, "props">): Record<string, string> => {
-  const { backgroundColor, ...rest } = props as ColumnProps;
+  const { backgroundColor, ...rest } = props;
   return {
     ...(backgroundColor === undefined
       ? {}

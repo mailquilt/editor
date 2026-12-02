@@ -464,6 +464,50 @@ describe(checkEmail, () => {
       ).resolves.toStrictEqual([]);
     });
 
+    it("checks the fallback label in a Video's alt when the line is hidden and alt is empty", async () => {
+      const problems = await checkEmail(
+        ready({
+          props: {
+            label: "Watch {{promo}}",
+            play: "none",
+            thumbnail: "https://example.com/a.png",
+            url: "https://youtu.be/a",
+          },
+          type: "video",
+        }),
+        { mergeTags: [{ name: "first_name" }] }
+      );
+
+      expect(problems).toContainEqual(
+        expect.objectContaining({
+          code: "unknown-merge-tag",
+          field: "alt",
+          mergeTag: "promo",
+        })
+      );
+    });
+
+    it("checks a Video's label once when the line shows and alt is empty", async () => {
+      const problems = await checkEmail(
+        ready({
+          props: {
+            label: "Watch {{promo}}",
+            play: "below",
+            thumbnail: "https://example.com/a.png",
+            url: "https://youtu.be/a",
+          },
+          type: "video",
+        }),
+        { mergeTags: [{ name: "first_name" }] }
+      );
+
+      expect(
+        problems
+          .filter(({ code }) => code === "unknown-merge-tag")
+          .map(({ field, mergeTag }) => ({ field, mergeTag }))
+      ).toStrictEqual([{ field: "label", mergeTag: "promo" }]);
+    });
+
     it("doesn't count the link of a Video without a thumbnail", async () => {
       await expect(
         codes(ready({ props: { url: "{{unsubscribe_url}}" }, type: "video" }), {

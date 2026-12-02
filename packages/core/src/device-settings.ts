@@ -6,11 +6,8 @@ import { plainObject } from "./value-schemas.js";
 // Showing on a device, and Phone values: what a Block, a Row or a Column has
 // apart from the desktop, below the phone breakpoint.
 
-/**
- * The devices a Block or Row can show on alone. Unset, it shows on all.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
- */
-export const SHOW_ON = ["desktop", "phone"] as const;
+/** The devices a Block or Row can show on alone. Unset, it shows on all. */
+const SHOW_ON = ["desktop", "phone"] as const;
 
 export type ShowOn = (typeof SHOW_ON)[number];
 

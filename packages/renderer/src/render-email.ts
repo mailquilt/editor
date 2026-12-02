@@ -14,8 +14,8 @@ const compileMjml = async ({
   // until https://github.com/mjmlio/mjml/issues/3158 is fixed.
   const { default: compile } = await import("mjml-browser");
   const { html } = await compile(mjml, {
-    // MJML would otherwise load some fonts, such as Roboto, from Google. The
-    // email's own web fonts are its mj-font elements.
+    // MJML would otherwise load some fonts, such as Roboto, from Google.
+    // `documentToMjml` writes the email's own web fonts inside `mj-raw`.
     fonts: {},
     validationLevel: "strict",
   });

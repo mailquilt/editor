@@ -4,6 +4,7 @@ import {
   loadCopied,
   menuLinks,
   SOCIAL_NETWORKS,
+  videoAlt,
   videoLabel,
   videoShown,
 } from "@mailquilt/core/internal";
@@ -120,7 +121,7 @@ const htmlOf = (doc: Document, block: Block): Node[] => {
       }
       const image = doc.createElement("img");
       image.src = shown.picture;
-      image.alt = block.props.alt ?? "";
+      image.alt = videoAlt(block.props);
       const line = doc.createElement("p");
       line.append(
         linked(doc, shown.url, doc.createTextNode(videoLabel(block.props)))

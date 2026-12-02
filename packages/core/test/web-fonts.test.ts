@@ -131,7 +131,7 @@ const pickInterFrom = (url: string) =>
   });
 
 // The URL goes into the export as a stylesheet's link and an @import's url(),
-// which MJML writes without escaping it.
+// which the renderer writes without escaping it.
 describe("a web font's URL", () => {
   it.each([
     [
@@ -139,7 +139,14 @@ describe("a web font's URL", () => {
       "https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap",
     ],
     ["a port and a path", "https://cdn.example.com:8443/fonts/brand.css"],
+    ["port 0", "https://fonts.example.com:0/a.css"],
+    ["port 65535", "https://fonts.example.com:65535/a.css"],
+    ["an ASCII punycode host", "https://xn--bcher-kva.example/a.css"],
     ["the scheme in capitals", "HTTPS://cdn.example.com/brand.css"],
+    [
+      "uppercase HTTPS with query ampersands",
+      "HTTPS://cdn.example.com/brand.css?a=1&b=2",
+    ],
     ["an escaped character", "https://cdn.example.com/Brand%20Sans.css"],
     ["a host alone", "https://fonts.example.com"],
   ])("is accepted as %s", (_name, url) => {
@@ -172,6 +179,17 @@ describe("a web font's URL", () => {
     ["a \\", String.raw`https://cdn.example.com/a\.css`],
     ["a Merge Tag", "https://{{font_host}}/a.css"],
     ["letters other than ASCII in its host", "https://exämple.com/a.css"],
+    ["port 65536", "https://fonts.example.com:65536/a.css"],
+    ["port 99999", "https://fonts.example.com:99999/a.css"],
+    ["an empty port", "https://fonts.example.com:/a.css"],
+    ["an empty host label", "https://a..b/a.css"],
+    ["a host label starting with a hyphen", "https://a.-b.com/a.css"],
+    ["a host label ending with a hyphen", "https://a-.b.com/a.css"],
+    ["a leading host label with a hyphen", "https://-a.com/a.css"],
+    [
+      "an out-of-range IPv4 host rejected by URL parsing",
+      "https://256.256.256.256/a.css",
+    ],
   ])("is refused as %s", (_name, url) => {
     expect(pickInterFrom(url)).toStrictEqual({
       code: "invalidProps",
@@ -212,12 +230,15 @@ describe("a saved web font", () => {
     expect(editor.getDocument().settings.fonts).toStrictEqual([FRAUNCES]);
   });
 
-  it("with a URL that isn't https: is refused", () => {
-    expect(
-      loadDocument(
-        savedWith([{ ...FRAUNCES, url: "http://example.com/a.css" }])
-      )
-    ).toMatchObject({ ok: false, reason: expect.stringMatching(/fonts/u) });
+  it.each([
+    ["a URL that isn't https:", "http://example.com/a.css"],
+    ["an empty host label in its URL", "https://a..b/a.css"],
+    ["an IPv4 host rejected by URL parsing", "https://256.256.256.256/a.css"],
+  ])("with %s is refused", (_name, url) => {
+    expect(loadDocument(savedWith([{ ...FRAUNCES, url }]))).toMatchObject({
+      ok: false,
+      reason: expect.stringMatching(/fonts/u),
+    });
   });
 });
 
@@ -230,6 +251,7 @@ describe(fontFamilyNames, () => {
     ],
     [`"Brand, Sans",Arial`, ["Brand, Sans", "Arial"]],
     [`Arial, 'Brand, Sans', serif`, ["Arial", "Brand, Sans", "serif"]],
+    ["'21st Century', Arial", ["21st Century", "Arial"]],
     ["  Open Sans  ", ["Open Sans"]],
     // CSS reads an unquoted name's spaces as one, but not a quoted name's.
     ["Open   Sans, 'Brand  Sans'", ["Open Sans", "Brand  Sans"]],

@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { createEditor, createEmail } from "../src/index.js";
 import type { EmailStyle, Operation } from "../src/index.js";
-import { blockStyles } from "../src/internal.js";
+import {
+  blockBoxFields,
+  blockSettingsFields,
+  blockStyles,
+} from "../src/internal.js";
+import type { SettingsField } from "../src/internal.js";
 
 const setup = () => {
   const editor = createEditor({ document: createEmail() });
@@ -95,6 +100,11 @@ describe("updateEmailStyle", () => {
     [
       "a heading font that adds a CSS rule",
       { headingFontFamily: "Arial;display:none" },
+      /style\.headingFontFamily/u,
+    ],
+    [
+      "a heading font with a trailing comma",
+      { headingFontFamily: "Arial," },
       /style\.headingFontFamily/u,
     ],
     ["a size of zero", { heading1FontSize: 0 }, /style\.heading1FontSize/u],
@@ -239,5 +249,94 @@ describe("a Block's look with an Email style", () => {
       { color: "#2b1d14", "font-size": "40px" },
       { "background-color": "#00ff00" },
     ]);
+  });
+});
+
+const defaultsByKey = (fields: readonly SettingsField[]) =>
+  Object.fromEntries(
+    fields
+      .filter(({ default: value }) => value !== undefined)
+      .map(({ default: value, key }) => [key, value])
+  );
+
+describe("field defaults with an Email style", () => {
+  const text = {
+    content: {
+      content: [{ type: "paragraph" as const }],
+      type: "doc" as const,
+    },
+  };
+
+  it("use the built-in look when no Email style is given", () => {
+    expect(
+      defaultsByKey(blockSettingsFields({ props: text, type: "text" }))
+    ).toStrictEqual({
+      align: "left",
+      color: "#000000",
+      fontSize: 16,
+    });
+    expect(defaultsByKey(blockBoxFields("button"))).toMatchObject({
+      borderRadius: 3,
+    });
+  });
+
+  it("use the Email style for Text, Headings, Buttons and Menus", () => {
+    expect(
+      defaultsByKey(
+        blockSettingsFields({ props: text, type: "text" }, EVERY_FIELD)
+      )
+    ).toMatchObject({ color: "#2b1d14", fontSize: 15 });
+    expect(
+      defaultsByKey(
+        blockSettingsFields(
+          { props: { ...text, level: 2 }, type: "heading" },
+          EVERY_FIELD
+        )
+      )
+    ).toMatchObject({ color: "#2b1d14", fontSize: 26 });
+    expect(
+      defaultsByKey(
+        blockSettingsFields(
+          { props: { label: "Go" }, type: "button" },
+          EVERY_FIELD
+        )
+      )
+    ).toMatchObject({ backgroundColor: "#2b1d14", color: "#ffffff" });
+    expect(
+      defaultsByKey(
+        blockSettingsFields({ props: { links: [] }, type: "menu" }, EVERY_FIELD)
+      )
+    ).toMatchObject({ color: "#2b1d14", fontSize: 15 });
+  });
+
+  it("use the Email style for Video lines and Button/Text corners", () => {
+    expect(
+      defaultsByKey(
+        blockSettingsFields(
+          { props: { color: "#123456" }, type: "video" },
+          EVERY_FIELD
+        )
+      )
+    ).toMatchObject({ color: "#b5652b" });
+    expect(
+      defaultsByKey(
+        blockSettingsFields(
+          { props: {}, type: "video" },
+          { textColor: "#2b1d14" }
+        )
+      )
+    ).toMatchObject({ color: "#2b1d14" });
+    expect(
+      blockSettingsFields(
+        { props: { play: "none" }, type: "video" },
+        EVERY_FIELD
+      ).map(({ key }) => key)
+    ).not.toContain("color");
+    expect(defaultsByKey(blockBoxFields("button", EVERY_FIELD))).toMatchObject({
+      borderRadius: 0,
+    });
+    expect(defaultsByKey(blockBoxFields("text", EVERY_FIELD))).toMatchObject({
+      borderRadius: 0,
+    });
   });
 });

@@ -10,15 +10,16 @@ import packageJson from "./package.json" with { type: "json" };
 import type * as Core from "./src/internal.js";
 
 /**
- * Rules JSON Schema can't express. The document format page lists each one,
- * beside those `loadDocument` checks across the whole email, and the schema's
- * description links there.
+ * Rules JSON Schema can't express (cross-value checks and runtime URL parsing).
+ * The document format page lists each one, beside those `loadDocument` checks
+ * across the whole email, and the schema's description links there.
  */
 const ACROSS_VALUES = new Set([
   "A Social Block can link each network only once",
   "A decorative Image can't have alt text or a link",
   "A linked Image needs alt text",
   "An email can have each web font only once",
+  "Must be a valid https: URL",
   "Text can't have the same mark twice",
 ]);
 

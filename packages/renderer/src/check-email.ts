@@ -12,10 +12,11 @@ import {
   linkColor,
   menuLinks,
   onPhone,
+  relativeLuminance,
+  videoAlt,
   videoLabel,
   videoShown,
 } from "@mailquilt/core/internal";
-import type { ColumnProps, RowProps } from "@mailquilt/core/internal";
 
 import { hexOf, over, parseColor, sameColor, WHITE } from "./color.js";
 import type { Rgba } from "./color.js";
@@ -209,12 +210,9 @@ const unknownMergeTags = (
           }))
       );
 
-const linear = (channel: number) =>
-  channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-
 /** WCAG 2.2's relative luminance. */
 const luminance = ([red, green, blue]: Rgba) =>
-  0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
+  relativeLuminance(red, green, blue);
 
 const contrast = (first: Rgba, second: Rgba) => {
   const [light, dark] = [luminance(first), luminance(second)].toSorted(
@@ -257,8 +255,7 @@ const behindRow = (
   style: EmailStyle
 ) => {
   const page = over(backgroundColor, WHITE);
-  const rowColor =
-    (props as RowProps).backgroundColor ?? style.emailBackgroundColor;
+  const rowColor = props.backgroundColor ?? style.emailBackgroundColor;
   return rowColor === undefined ? page : over(rowColor, page);
 };
 
@@ -496,8 +493,9 @@ const vagueLinks = (block: Block): BlockProblem[] => {
 /**
  * A Block's props that are in the email: nothing for an Image without an image
  * or a Video the email leaves out, a Menu's links with a label and a URL, and a
- * Video's link, alt text, active picture (mapped to `thumbnail`, the editable
- * field) and line words when shown.
+ * Video's link, exported alt text (falling back to `videoAlt` when the line is
+ * hidden), active picture (mapped to `thumbnail`, the editable field) and line
+ * words when shown.
  */
 const shownProps = (block: Block): Record<string, unknown> => {
   if (block.type === "image" && block.props.src === undefined) {
@@ -514,7 +512,7 @@ const shownProps = (block: Block): Record<string, unknown> => {
     return {};
   }
   return {
-    alt: block.props.alt,
+    alt: shown.line ? block.props.alt : videoAlt(block.props),
     // `shown.picture` is `playThumbnail` when drawn on the picture, or
     // `thumbnail` otherwise; `thumbnail` is the field a person edits to replace
     // either.
@@ -601,7 +599,7 @@ const blockProblems = (
           code: "image-without-alt",
           field: "alt",
           message:
-            "A Video's thumbnail has no alt text, so readers who can't see it, or whose email client blocks images, don't know what the link is.",
+            "A Video's thumbnail has no alt text, so readers who can't see it, or whose email client blocks images, only get the fallback label instead of a description of the picture.",
         });
       }
       break;
@@ -756,10 +754,7 @@ export const checkEmail = async (
     const rowHiddenOnPhone = isHiddenOn(row, "phone");
     const behindColumns = behindRow(row, settings, style);
     for (const column of row.columns) {
-      const behindBlocks = over(
-        (column.props as ColumnProps).backgroundColor,
-        behindColumns
-      );
+      const behindBlocks = over(column.props.backgroundColor, behindColumns);
       for (const block of column.blocks) {
         // A Block's own Box background, over its Column's.
         const behind = over(

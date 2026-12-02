@@ -26,3 +26,7 @@ Before, a Block's `type` was any string and its `props` any object. The renderer
 ## Amendment, 2026-11-28
 
 This ADR says that a type core adds and the renderer or the editor doesn't handle fails to compile. That holds for the renderer's `blockMjml` and `blockToText`, whose `switch` ends in a `never`, and for the editor's `BLOCK_VIEWS`, which is typed by `BlockType`. It doesn't hold for every place that decides by type. `isLeftOut`, `ownPadding`, core's `paddingFallback`, the editor's `REACHES` and `OWN_KEYS` and the clipboard's `htmlOf` test the type as a string and have a default, which a new type falls into with no error. Their defaults are the right ones for a type that needs nothing special, so a new Block type is also checked against each of them by hand. The decision to have one list stands.
+
+## Amendment, 2026-12-02
+
+`Command`'s `insertBlock` and `insertBlockInNewRow` take `blockType: BlockType`, and `NewBlock.type` is `BlockType`, so TypeScript callers catch misspelled Block types at compile time instead of waiting for `unknownBlockType`. The runtime `commandSchema` keeps `v.string()` for those fields and looks up the definition in `blockDefinitions`, so JavaScript and JSON callers still receive `unknownBlockType` rather than `invalidCommand`.

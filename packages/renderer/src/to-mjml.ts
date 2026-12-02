@@ -20,14 +20,11 @@ import {
   sameFontName,
   SOCIAL_NETWORKS,
   socialIcons,
+  videoAlt,
   videoLabel,
   videoShown,
 } from "@mailquilt/core/internal";
-import type {
-  BlockProps,
-  ColumnProps,
-  RowProps,
-} from "@mailquilt/core/internal";
+import type { BlockProps } from "@mailquilt/core/internal";
 
 import { over, solidBackground, WHITE } from "./color.js";
 import type { Rgba } from "./color.js";
@@ -376,7 +373,7 @@ const videoToMjml = (
     rowHiddenOnPhone,
     shown.line ? VIDEO_LINE : undefined
   );
-  return `<mj-image${attributes} alt="${escapeAttribute(block.props.alt ?? "")}" href="${escapeAttribute(shown.url)}" src="${escapeAttribute(shown.picture)}"></mj-image>`;
+  return `<mj-image${attributes} alt="${escapeAttribute(videoAlt(block.props))}" href="${escapeAttribute(shown.url)}" src="${escapeAttribute(shown.picture)}"></mj-image>`;
 };
 
 /**
@@ -493,7 +490,7 @@ const columnToMjml = (
   rowHiddenOnPhone: boolean
 ) => {
   const { blocks, props, width } = column;
-  const { phone, verticalAlign } = props as ColumnProps;
+  const { phone, verticalAlign } = props;
   const styles = columnStyles(column);
   const phoneName =
     !rowHiddenOnPhone &&
@@ -530,10 +527,10 @@ const columnToMjml = (
  * side, which puts them in MJML's group, with their widths inline (ADR 0005).
  */
 const stacksColumns = ({ columns, props }: Row) =>
-  columns.length > 1 && (props as RowProps).stackOnPhone !== false;
+  columns.length > 1 && props.stackOnPhone !== false;
 
 const rowToMjml = (row: Row, context: BlockContext) => {
-  const { phone, showOn, stackOnPhone } = row.props as RowProps;
+  const { phone, showOn, stackOnPhone } = row.props;
   const hiddenOnPhone = showOn === "desktop";
   if (hiddenOnPhone) {
     context.hasHiddenOnPhone = true;
@@ -568,7 +565,7 @@ const rowToMjml = (row: Row, context: BlockContext) => {
 
 /** The room a Row leaves its Columns, inside its padding. */
 const innerWidth = ({ props }: Row, emailWidth: number) => {
-  const { paddingLeft = 0, paddingRight = 0 } = props as RowProps;
+  const { paddingLeft = 0, paddingRight = 0 } = props;
   return emailWidth - paddingLeft - paddingRight;
 };
 
@@ -612,10 +609,7 @@ export const documentToMjml = (
     : "";
   const body = rows.map((row) => rowToMjml(row, context)).join("");
   const phoneRules = [
-    rows.some(
-      (row) =>
-        stacksColumns(row) && (row.props as RowProps).showOn !== "desktop"
-    )
+    rows.some((row) => stacksColumns(row) && row.props.showOn !== "desktop")
       ? `.${SHARED_COLUMN} { max-width:100% !important; }`
       : "",
     context.hasHiddenOnPhone

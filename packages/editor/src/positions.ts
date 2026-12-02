@@ -1,4 +1,9 @@
-import type { BlocksDocument, Command, RowLayout } from "@mailquilt/core";
+import type {
+  BlocksDocument,
+  BlockType,
+  Command,
+  RowLayout,
+} from "@mailquilt/core";
 import { findBlockPosition } from "@mailquilt/core/internal";
 
 /**
@@ -57,7 +62,7 @@ export type ColumnPosition = NonNullable<ReturnType<typeof locateColumn>>;
  */
 export type DragSource =
   | { blockId: string }
-  | { blockType: string }
+  | { blockType: BlockType }
   | { rowId: string }
   | { rowLayout: string }
   | { savedRow: number };

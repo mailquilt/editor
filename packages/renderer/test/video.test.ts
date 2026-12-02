@@ -51,8 +51,31 @@ describe("a Video Block", () => {
     expect(html).not.toContain("<a ");
   });
 
-  // MJML loads a font only where it finds its name in the HTML it renders, and
-  // the line is written after, so a Video's line alone must still load its font.
+  it("names a linked thumbnail with its label or default when alt text is missing or blank", async () => {
+    const html = await renderEmail(
+      emailWith(
+        video({
+          play: "none",
+          thumbnail: LINKED.thumbnail,
+          url: LINKED.url,
+        }),
+        video({
+          alt: "   ",
+          label: "Watch the roast",
+          play: "none",
+          thumbnail: LINKED.thumbnail,
+          url: LINKED.url,
+        })
+      )
+    );
+
+    expect(html).toContain('alt="Watch the video"');
+    expect(html).toContain('alt="Watch the roast"');
+    expect(html).not.toContain('alt=""');
+  });
+
+  // `toMjml` selects web fonts from the email's font lists before finishing
+  // HTML with the Video's line, so a Video's line alone must still load its font.
   it("loads the web font its line is drawn in, when no other Block uses it", async () => {
     const email = emailWith(video(LINKED));
     email.version = 4;

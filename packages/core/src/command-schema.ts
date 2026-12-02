@@ -1,5 +1,6 @@
 import * as v from "valibot";
 
+import type { BlockType } from "./blocks.js";
 import { ROW_LAYOUTS } from "./row-layouts.js";
 import type { RowLayout } from "./row-layouts.js";
 import { isPlainObject } from "./value-schemas.js";
@@ -25,7 +26,7 @@ const changesSchema = v.pipe(
 
 /** A new Block's content, for `insertRow`. Core gives it an ID. */
 export interface NewBlock {
-  type: string;
+  type: BlockType;
   /** Its props, or else its type's defaults. */
   props?: Record<string, unknown>;
 }
@@ -55,7 +56,7 @@ export type Command =
   | { type: "updateEmailStyle"; style: Record<string, unknown> }
   | {
       type: "insertBlock";
-      blockType: string;
+      blockType: BlockType;
       columnId: string;
       index: number;
       /** The new Block's props, or else its type's defaults. */
@@ -72,7 +73,7 @@ export type Command =
   | { type: "moveBlockToNewRow"; blockId: string; rowIndex: number }
   | {
       type: "insertBlockInNewRow";
-      blockType: string;
+      blockType: BlockType;
       rowIndex: number;
       /** The new Block's props, or else its type's defaults. */
       props?: Record<string, unknown>;
@@ -95,6 +96,29 @@ export type Command =
       rowId: string;
     }
   | { type: "setRowLayout"; layout: RowLayout; rowId: string };
+
+/**
+ * Runtime Command shape with string Block types so `newBlock` can keep
+ * refusing an unknown type from JavaScript or JSON callers with
+ * `unknownBlockType`.
+ */
+type CommandInput =
+  | Exclude<
+      Command,
+      { type: "insertBlock" | "insertBlockInNewRow" | "insertRow" }
+    >
+  | (Omit<Extract<Command, { type: "insertBlock" }>, "blockType"> & {
+      blockType: string;
+    })
+  | (Omit<Extract<Command, { type: "insertBlockInNewRow" }>, "blockType"> & {
+      blockType: string;
+    })
+  | (Omit<Extract<Command, { type: "insertRow" }>, "columns"> & {
+      columns?: {
+        blocks: { type: string; props?: Record<string, unknown> }[];
+        props?: Record<string, unknown>;
+      }[];
+    });
 
 // Written out above, so hosts see Commands rather than the library's types.
 export const commandSchema = v.variant("type", [
@@ -182,4 +206,6 @@ export const commandSchema = v.variant("type", [
     rowId: v.string(),
     type: v.literal("setRowLayout"),
   }),
-]) satisfies v.GenericSchema<unknown, Command>;
+]) satisfies v.GenericSchema<unknown, CommandInput>;
+
+export type ParsedCommand = v.InferOutput<typeof commandSchema>;

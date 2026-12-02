@@ -2,7 +2,11 @@ import * as v from "valibot";
 
 import { colorField, pixelField } from "./settings-fields.js";
 import type { SettingsField } from "./settings-fields.js";
-import { colorSchema, pixelSchema } from "./value-schemas.js";
+import {
+  colorSchema,
+  nonNegativePixelSchema,
+  pixelSchema,
+} from "./value-schemas.js";
 
 // The settings a Block, a Row or a Column has around its content: padding, a
 // background, a border and, for a Block, corners. Flat props, as a Row's
@@ -13,14 +17,23 @@ const MAX_PADDING = 200;
 
 const MAX_BORDER_WIDTH = 20;
 
-/** Past half a Block's height, more rounds it no further. */
+/**
+ * Past half a Block's height, more rounds it no further.
+ * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ */
 export const MAX_CORNERS = 100;
 
-const PADDING_SIDES = ["Top", "Right", "Bottom", "Left"] as const;
+export const PADDING_SIDES = ["Top", "Right", "Bottom", "Left"] as const;
 
-const paddingSchema = v.optional(
-  v.pipe(v.number(), v.safeInteger(), v.minValue(0), v.maxValue(MAX_PADDING))
-);
+export type PaddingSide = (typeof PADDING_SIDES)[number];
+
+const paddingSchema = v.optional(nonNegativePixelSchema(MAX_PADDING));
+
+/** One CSS value while every side is the same, else all four in order. */
+export const paddingCss = (sides: readonly number[]) => {
+  const values = sides.map((pixels) => `${pixels}px`);
+  return new Set(values).size === 1 ? (values[0] as string) : values.join(" ");
+};
 
 export const paddingEntries = {
   paddingBottom: paddingSchema,
@@ -45,9 +58,7 @@ export const borderEntries = {
 export const blockBoxEntries = {
   ...paddingEntries,
   ...borderEntries,
-  borderRadius: v.optional(
-    v.pipe(v.number(), v.safeInteger(), v.minValue(0), v.maxValue(MAX_CORNERS))
-  ),
+  borderRadius: v.optional(nonNegativePixelSchema(MAX_CORNERS)),
   boxBackgroundColor: v.optional(colorSchema),
 };
 
