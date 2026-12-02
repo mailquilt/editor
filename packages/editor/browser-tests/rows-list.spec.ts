@@ -392,11 +392,12 @@ test.describe("in forced colors, the current Row stays visible", () => {
       .click();
 
     const rowsSheet = sheet(page, "Rows");
-    const current = rowsSheet.locator(
-      ".rows-sheet-row:has(> [aria-current='true'])"
-    );
-    const styles = await current.evaluate((row) => {
-      const { outlineStyle, outlineWidth } = getComputedStyle(row);
+    const current = rowsSheet.getByRole("button", { name: /^Row 2 of 2/u });
+    await expect(current).toHaveAttribute("aria-current", "true");
+    const styles = await current.evaluate((button) => {
+      const { outlineStyle, outlineWidth } = getComputedStyle(
+        button.parentElement as Element
+      );
       return {
         outlineStyle,
         outlineWidth: Number(outlineWidth.replace("px", "")),

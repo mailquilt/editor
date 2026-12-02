@@ -436,11 +436,7 @@ test.describe("showing on a device", () => {
         canvas(page).getByRole("listbox", { name: "Merge Tags" })
       )
     ).toBe(1);
-    expect(
-      await effectiveOpacity(
-        blockWith(page, "Phones {{").locator(".text-block")
-      )
-    ).toBe(0.38);
+    expect(await effectiveOpacity(textOf(page, "Phones {{"))).toBe(0.38);
 
     await canvas(page).getByTestId("add-blocks").click();
     await expect(canvas(page).getByTestId("add-picker")).toBeVisible();

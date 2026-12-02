@@ -715,7 +715,9 @@ test.describe("the Style Mode", () => {
     await styleSetting(page, "Headings").focus();
     await page.keyboard.press("Enter");
     await page.keyboard.press("ArrowDown");
-    const activeOption = stylePanel(page).locator(".font-option[data-active]");
+    const activeOption = stylePanel(page)
+      .getByRole("option")
+      .and(stylePanel(page).locator("[data-active]"));
     const optionStyles = await activeOption.evaluate((option) => {
       const { outlineStyle, outlineWidth } = getComputedStyle(option);
       return {
