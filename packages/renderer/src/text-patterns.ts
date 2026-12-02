@@ -72,6 +72,13 @@ const EMAIL_ADDRESS = String.raw`(?<!${LETTER}|[_'./+}@-])(?:${LETTER}|_)(?:${LE
 const URL_BOUNDARY = String.raw`(?<!${LETTER}|[_./@}-])`;
 
 /**
+ * What can't sit straight before a URL or `www.` whose casing plain-text
+ * Heading capitalization preserves: allows `}` so a URL straight after a
+ * Merge Tag keeps its path case.
+ */
+const PLAIN_TEXT_URL_BOUNDARY = String.raw`(?<!${LETTER}|[_./@-])`;
+
+/**
  * A URL or email address written as text, or a Merge Tag, which is tried first
  * so that one written inside a tag, such as its default, stays part of it. The
  * letters of the scheme and `www.` may be capitals, spelled out because the u
@@ -80,5 +87,15 @@ const URL_BOUNDARY = String.raw`(?<!${LETTER}|[_./@}-])`;
  */
 export const ADDRESS_IN_TEXT = new RegExp(
   String.raw`${TAG}|(?<url>${URL_BOUNDARY}[Hh][Tt]{2}[Pp][Ss]?://${URL_REST})|(?<email>${EMAIL_ADDRESS})|(?<www>${URL_BOUNDARY}[Ww]{3}\.${URL_REST})`,
+  "gu"
+);
+
+/**
+ * What plain-text Heading capitalization leaves as written: single-line Merge
+ * Tags, email addresses, and URLs or `www.` addresses (including one straight
+ * after `}`).
+ */
+export const KEEP_CASE_IN_TEXT = new RegExp(
+  String.raw`${TAG}|(?<url>${PLAIN_TEXT_URL_BOUNDARY}[Hh][Tt]{2}[Pp][Ss]?://${URL_REST})|(?<email>${EMAIL_ADDRESS})|(?<www>${PLAIN_TEXT_URL_BOUNDARY}[Ww]{3}\.${URL_REST})`,
   "gu"
 );

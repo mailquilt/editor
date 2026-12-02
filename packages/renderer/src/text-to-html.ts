@@ -131,18 +131,22 @@ const addressAt = (
 type Inline = NonNullable<RichTextParagraph["content"]>[number];
 
 /** Text and line breaks, as the passes below read them. */
-type TextOrBreak = Exclude<Inline, { type: "mergeTag" }>;
+type InlinePiece =
+  | (Extract<Inline, { type: "text" }> & { mergeTag?: true })
+  | Extract<Inline, { type: "hardBreak" }>;
 
 /**
  * Each Merge Tag as the text `{{name}}`, with its marks, so it keeps the spaces,
  * escaping and break points a tag in text has always had, and an email saved
- * before tags were nodes exports the same.
+ * before tags were nodes exports the same. Explicit `mergeTag` nodes stay
+ * marked so line breaks accepted in their names remain whole too.
  */
-const tagsAsText = (inline: Inline[] = []): TextOrBreak[] =>
+const tagsAsText = (inline: Inline[] = []): InlinePiece[] =>
   inline.map((node) =>
     node.type === "mergeTag"
       ? {
           ...(node.marks ? { marks: node.marks } : {}),
+          mergeTag: true as const,
           text: `{{${node.attrs.name}}}`,
           type: "text",
         }
@@ -158,13 +162,16 @@ const tagsAsText = (inline: Inline[] = []): TextOrBreak[] =>
  * goes somewhere else from a part of it. Each node and address is read once.
  * Each piece comes with where it starts in the text.
  */
-const linkWrittenAddresses = (inline: TextOrBreak[]) => {
+const linkWrittenAddresses = (inline: InlinePiece[]) => {
   let offset = 0;
   const spans = inline.map((node) => {
     const start = offset;
     offset += node.type === "text" ? node.text.length : 1;
     return { end: offset, node, start };
   });
+  const mergeTagSpans = spans.filter(
+    ({ node }) => node.type === "text" && node.mergeTag
+  );
   // A line break ends a URL or address, as a space would.
   const text = inline
     .map((node) => (node.type === "text" ? node.text : "\n"))
@@ -176,6 +183,15 @@ const linkWrittenAddresses = (inline: TextOrBreak[]) => {
     if (address !== undefined) {
       const start = match.index;
       const end = start + address.written.length;
+      if (
+        mergeTagSpans.some(
+          (tag) =>
+            (tag.start <= start && start < tag.end) ||
+            (tag.start < end && end < tag.end)
+        )
+      ) {
+        continue;
+      }
       while ((spans[first]?.end ?? end) <= start) {
         first += 1;
       }
@@ -192,7 +208,7 @@ const linkWrittenAddresses = (inline: TextOrBreak[]) => {
   }
   let next = 0;
   const pieces = spans.flatMap(({ end, node, start }) => {
-    const parts: { node: TextOrBreak; start: number }[] = [];
+    const parts: { node: InlinePiece; start: number }[] = [];
     let from = start;
     while (node.type === "text" && from < end) {
       while ((links[next]?.end ?? end) <= from) {
@@ -272,8 +288,10 @@ const inlineToHtml = (
         html += openTag(mark, linkColor);
         open.push(mark);
       }
-      html += keepSpaces(withBreaks(node.text, start, breaks), afterSpace);
-      afterSpace = node.text.endsWith(" ");
+      html += node.mergeTag
+        ? escapeText(node.text)
+        : keepSpaces(withBreaks(node.text, start, breaks), afterSpace);
+      afterSpace = !node.mergeTag && node.text.endsWith(" ");
     }
   }
   closeFrom(0);

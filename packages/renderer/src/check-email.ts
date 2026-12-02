@@ -155,6 +155,26 @@ const linksIn = (value: unknown): string[] => {
   );
 };
 
+const isMergeTag = (
+  value: object
+): value is Extract<Inline, { type: "mergeTag" }> =>
+  "type" in value && value.type === "mergeTag";
+
+/**
+ * Every explicit `mergeTag` node's trimmed name in `value`, including any with
+ * line breaks that Core's schema accepts (`MERGE_TAG` excludes them for text).
+ */
+const explicitMergeTagsIn = (value: unknown): string[] => {
+  if (typeof value !== "object" || value === null) {
+    return [];
+  }
+  const children = Array.isArray(value) ? value : Object.values(value);
+  return [
+    ...(isMergeTag(value) ? [value.attrs.name.trim()] : []),
+    ...children.flatMap(explicitMergeTagsIn),
+  ];
+};
+
 /**
  * The names of the Merge Tags in each text, once each, without the spaces
  * around them, as a sending service reads `{{ first_name }}` as `first_name`.
@@ -174,7 +194,12 @@ const unknownMergeTags = (
   known === undefined
     ? []
     : Object.entries(fields).flatMap(([field, value]) =>
-        [...mergeTagsIn(textsIn(value))]
+        [
+          ...new Set([
+            ...mergeTagsIn(textsIn(value)),
+            ...explicitMergeTagsIn(value),
+          ]),
+        ]
           .filter((name) => !known.has(name))
           .map((name) => ({
             code: "unknown-merge-tag" as const,

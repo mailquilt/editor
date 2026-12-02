@@ -8,7 +8,7 @@ import {
   videoShown,
 } from "@mailquilt/core/internal";
 
-import { ADDRESS_IN_TEXT } from "./text-patterns.js";
+import { KEEP_CASE_IN_TEXT } from "./text-patterns.js";
 
 // An email as plain text, for email apps that show only text: its words, each
 // link's URL, and each Merge Tag as written, so a sending service still fills
@@ -19,13 +19,18 @@ type Inline = NonNullable<RichTextParagraph["content"]>[number];
 const hrefOf = ({ marks }: Inline) =>
   marks?.find((mark) => mark.type === "link")?.attrs.href;
 
+interface Span {
+  end: number;
+  start: number;
+}
+
 /** Writes a Heading's words in capitals, in the email's language. */
-type Capitals = (text: string) => string;
+type Capitals = (text: string, preserved?: readonly Span[]) => string;
 
 /**
  * Capitals in `language`, or in no language in particular when it isn't a
  * code a browser knows, such as a Merge Tag. Each URL, email address and Merge
- * Tag written in the text stays as written, as one could stop working.
+ * Tag stays as written, as one could stop working.
  */
 const capitalsIn = (language: string | undefined): Capitals => {
   let locale: string | undefined;
@@ -40,12 +45,25 @@ const capitalsIn = (language: string | undefined): Capitals => {
     locale === undefined
       ? piece.toUpperCase()
       : piece.toLocaleUpperCase(locale);
-  return (text) => {
+  return (text, preserved = []) => {
+    const spans = [
+      ...preserved,
+      ...Array.from(text.matchAll(KEEP_CASE_IN_TEXT), ({ 0: kept, index }) => ({
+        end: index + kept.length,
+        start: index,
+      })),
+    ].toSorted((a, b) => a.start - b.start || a.end - b.end);
     let capitals = "";
     let from = 0;
-    for (const { 0: kept, index } of text.matchAll(ADDRESS_IN_TEXT)) {
-      capitals += upper(text.slice(from, index)) + kept;
-      from = index + kept.length;
+    for (const { end, start } of spans) {
+      if (start > from) {
+        capitals += upper(text.slice(from, start));
+      }
+      if (end > from) {
+        const keepFrom = Math.max(start, from);
+        capitals += text.slice(keepFrom, end);
+        from = end;
+      }
     }
     return capitals + upper(text.slice(from));
   };
@@ -58,10 +76,11 @@ const capitalsIn = (language: string | undefined): Capitals => {
 const runToText = (
   run: string,
   href: string | undefined,
-  capitals: Capitals | undefined
+  capitals: Capitals | undefined,
+  preserved: readonly Span[] = []
 ) => {
   const isUrl = href === run.trim() || href === `mailto:${run.trim()}`;
-  const written = capitals && !isUrl ? capitals(run) : run;
+  const written = capitals && !isUrl ? capitals(run, preserved) : run;
   return href === undefined || isUrl ? written : `${written} (${href})`;
 };
 
@@ -74,6 +93,7 @@ const lineToText = (inline: Inline[] = [], capitals?: Capitals) => {
   let line = "";
   // Text with the same link, or none.
   let run = "";
+  let preserved: Span[] = [];
   let href: string | undefined;
   // Line breaks wait for the next text, to join its run if it has the same
   // link, or else to follow the URL of the run before.
@@ -87,14 +107,21 @@ const lineToText = (inline: Inline[] = [], capitals?: Capitals) => {
     if (nodeHref === href) {
       run += breaks;
     } else {
-      line += runToText(run, href, capitals) + breaks;
+      line += runToText(run, href, capitals, preserved) + breaks;
       run = "";
+      preserved = [];
       href = nodeHref;
     }
     breaks = "";
-    run += node.type === "mergeTag" ? `{{${node.attrs.name}}}` : node.text;
+    if (node.type === "mergeTag") {
+      const tag = `{{${node.attrs.name}}}`;
+      preserved.push({ end: run.length + tag.length, start: run.length });
+      run += tag;
+    } else {
+      run += node.text;
+    }
   }
-  return line + runToText(run, href, capitals) + breaks;
+  return line + runToText(run, href, capitals, preserved) + breaks;
 };
 
 /** A Block as text, or nothing for one with no words. */

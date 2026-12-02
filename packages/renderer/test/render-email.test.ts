@@ -798,6 +798,20 @@ describe(renderEmail, () => {
     );
   });
 
+  it("preserves explicit Merge Tag nodes with line breaks without auto-linking or breaking them", async () => {
+    const html = await renderEmail(
+      emailWithInline(plain("See "), {
+        attrs: { name: "\nhttps://x.test/very_long_merge_tag_name_here\n" },
+        type: "mergeTag",
+      })
+    );
+
+    expect(html).toContain(
+      ">See {{&#10;https://x.test/very_long_merge_tag_name_here&#10;}}</p>"
+    );
+    expect(html).not.toContain("<a ");
+  });
+
   it("links an email address written as text as mailto:, so its break points don't stop it working", async () => {
     const html = await renderEmail(
       emailWithText(

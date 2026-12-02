@@ -313,6 +313,27 @@ describe(checkEmail, () => {
       ).resolves.toStrictEqual([]);
     });
 
+    it("reads an explicit Merge Tag node whose name contains line breaks", async () => {
+      const email = ready({
+        props: paragraph({
+          attrs: { name: "\nfrist_name\n" },
+          type: "mergeTag",
+        }),
+        type: "text",
+      });
+
+      const problems = await checkEmail(email, {
+        mergeTags: [{ name: "first_name" }],
+      });
+
+      expect(problems).toStrictEqual([
+        expect.objectContaining({
+          code: "unknown-merge-tag",
+          mergeTag: "frist_name",
+        }),
+      ]);
+    });
+
     // As a sending service's tags can have spaces, as in {{ first_name }}.
     it("reads a tag's name without the spaces around it", async () => {
       const email = ready({

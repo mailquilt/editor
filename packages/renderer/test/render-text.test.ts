@@ -156,6 +156,32 @@ describe("the plain text", () => {
     expect(renderText(email)).toBe("HELLO {{\nWORLD}}");
   });
 
+  it("preserves explicit Merge Tag nodes with line breaks and URLs after a Merge Tag in Headings", () => {
+    const email = emailWith({
+      props: {
+        content: {
+          content: [
+            paragraph(
+              words("Hello "),
+              { attrs: { name: "\nfirst_name\n" }, type: "mergeTag" },
+              words(" visit "),
+              { attrs: { name: "greeting" }, type: "mergeTag" },
+              words("https://x.test/AbC and {{tag}}www.example.com/AbC")
+            ),
+          ],
+          type: "doc",
+        },
+        level: 1,
+      },
+      type: "heading",
+    });
+    email.settings.language = "en";
+
+    expect(renderText(email)).toBe(
+      "HELLO {{\nfirst_name\n}} VISIT {{greeting}}https://x.test/AbC AND {{tag}}www.example.com/AbC"
+    );
+  });
+
   it.each([
     ["empty", ""],
     ["a Merge Tag", "{{language}}"],
