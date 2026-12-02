@@ -6,14 +6,17 @@ import { createRef, ref } from "lit/directives/ref.js";
 import { repeat } from "lit/directives/repeat.js";
 
 import type { NotOnDevice } from "./canvas.js";
+import { place, placeOf } from "./editor-places.js";
 import {
   hasHostListChanged,
   hasStringsChanged,
   HOST_APP_PROPERTIES,
 } from "./host-app.js";
 import type { HostAppProperties } from "./host-app.js";
-import "./mail-quilt.js";
 import { ICONS } from "./icons.js";
+import { claim, hasShellKeys, keyFor } from "./key-map.js";
+import type { Action } from "./key-map.js";
+import { hasRefusedValue, onSuppressedChange } from "./mail-quilt.js";
 import type { MailQuilt } from "./mail-quilt.js";
 import { refuseFiles } from "./refuse-files.js";
 import type { StringId } from "./strings.js";
@@ -567,11 +570,12 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
    * How the editor shows what isn't on the device being viewed: as the
    * person chose, or as they chose before where the Shell keeps it.
    */
-  #notOnDevice: NotOnDevice | undefined;
+  #notOnDevice: NotOnDevice = "fold";
 
   /** Sets how what isn't on the device shows, and keeps it where it can. */
   #chooseNotOnDevice(choice: NotOnDevice) {
     this.#notOnDevice = choice;
+    this.#editor.notOnDevice = choice;
     // Never in place of an email kept under the same key.
     if (this.saveKey && this.saveKey !== NOT_ON_DEVICE_KEY) {
       try {
@@ -608,6 +612,11 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
    */
   #saved = false;
   /**
+   * Set after edits whose `mq-change` was withheld because the host last set a
+   * refused `value`, so the status shows "Not saved" without claiming storage failed.
+   */
+  #unsaved = false;
+  /**
    * A `save-key` whose saved email couldn't be opened or copied where nothing
    * saves, so nothing is saved over it.
    */
@@ -633,14 +642,16 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     takeValueSetEarly(this);
     // The Shell's top bar is the editor's, so `header` still styles it.
     this.#editor.setAttribute("exportparts", "top-bar: header");
+    onSuppressedChange(this.#editor, (email) =>
+      this.#onSuppressedChange(email)
+    );
     this.#editor.addEventListener("mq-change", ({ detail }) => {
       this.#keep(detail.document);
-      // Export is off with nothing in the email.
-      if ((detail.document.rows.length === 0) !== this.#drawnEmpty) {
-        this.requestUpdate();
-      }
     });
     this.#editor.addEventListener("mq-error", ({ detail }) => {
+      if (hasRefusedValue(this.#editor)) {
+        this.#saved = false;
+      }
       this.#showNotice("refused", (text) =>
         text("shell.cantOpen", { reason: detail.reason })
       );
@@ -650,9 +661,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   get value(): BlocksDocument | undefined {
     // Started early if need be, as for `exportHtml()`, so this is the email the
     // editor opens: with `save-key`, the saved one.
-    if (this.#opening.state === "waiting") {
-      this.#openSaved();
-    }
+    this.#ensureOpened();
     return this.#editor.value;
   }
 
@@ -669,13 +678,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
 
   /** As on `<mail-quilt>`, and also straight after `value` is set. */
   async exportHtml() {
-    // The email reaches the editor at the first update, which can be yet to come.
-    if (this.#opening.state === "waiting") {
-      this.#openSaved();
-    }
-    if (!this.#editor.value) {
-      throw new Error("<mail-quilt-shell> has no document to export");
-    }
+    this.#requireDocument();
     // As the first update would pass it on, which can be yet to come too.
     this.#editor.socialIconsUrl = this.socialIconsUrl;
     return await this.#editor.exportHtml();
@@ -683,12 +686,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
 
   /** As on `<mail-quilt>`, and also straight after `value` is set. */
   exportText() {
-    if (this.#opening.state === "waiting") {
-      this.#openSaved();
-    }
-    if (!this.#editor.value) {
-      throw new Error("<mail-quilt-shell> has no document to export");
-    }
+    this.#requireDocument();
     return this.#editor.exportText();
   }
 
@@ -728,9 +726,6 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
    */
   protected override updated() {
     const first = this.#editor.childElementCount === 0;
-    this.#notOnDevice ??=
-      (this.saveKey ? keptNotOnDevice() : undefined) ?? "fold";
-    this.#editor.notOnDevice = this.#notOnDevice;
     render(this.#renderSlotted(), this.#editor, { host: this });
     // With no email, the editor draws its top bar only once these are in it.
     if (first) {
@@ -754,11 +749,38 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
 
   protected override render() {
     return html`
-      <div class="ui frame shell" part="frame">
+      <div class="ui frame shell" part="frame" @keydown=${this.#onKeydown}>
         <div class="body thin-scrollbar" data-testid="body" ${ref(this.#body)}>
           ${this.#editor}
         </div>
       </div>
+    `;
+  }
+
+  /** The heading's text, language and direction, shared by top bar and phone menu. */
+  #heading() {
+    return {
+      dir: this.heading ? ("auto" as const) : nothing,
+      label: this.heading || this.#text("shell.email"),
+      lang: this.heading ? nothing : this.#text("language"),
+    };
+  }
+
+  /** Save status in the Shell's UI language, shared by top bar and phone menu. */
+  #renderStatus(part?: "status") {
+    const failed = this.#cantSave || this.#unsaved;
+    if (!(this.saveKey && (failed || this.#saved))) {
+      return nothing;
+    }
+    return html`
+      <span
+        class="status"
+        lang=${this.#text("language")}
+        part=${part ?? nothing}
+        ?data-failed=${failed}
+      >
+        ${this.#text(failed ? "shell.notSaved" : "shell.saved")}
+      </span>
     `;
   }
 
@@ -790,6 +812,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
       },
     ].filter(({ action }) => shows(action));
 
+    const heading = this.#heading();
     return html`
       <div class="ui bar-start" slot="top-bar-start">
         <!--
@@ -798,26 +821,13 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
         -->
         <h2
           class="heading"
-          dir=${this.heading ? "auto" : nothing}
-          lang=${this.heading ? nothing : language}
+          dir=${heading.dir}
+          lang=${heading.lang}
           part="heading"
         >
-          ${this.heading || text("shell.email")}
+          ${heading.label}
         </h2>
-        ${
-          this.saveKey && (this.#cantSave || this.#saved)
-            ? html`
-                <span
-                  class="status"
-                  lang=${language}
-                  part="status"
-                  ?data-failed=${this.#cantSave}
-                >
-                  ${text(this.#cantSave ? "shell.notSaved" : "shell.saved")}
-                </span>
-              `
-            : nothing
-        }
+        ${this.#renderStatus("status")}
         <span aria-hidden="true" class="divider"></span>
       </div>
       <div
@@ -896,7 +906,13 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
         }
       </div>
       ${this.#renderPhoneMenu(exports, shows("import-json"), isEmpty)}
-      <div class="ui messages" lang=${language} part="messages" slot="messages">
+      <div
+        class="ui messages"
+        data-place=${place("shellControls")}
+        lang=${language}
+        part="messages"
+        slot="messages"
+      >
         ${
           this.#cantSave
             ? html`
@@ -946,20 +962,18 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   #renderPhoneMenu(exports: MenuItem[], imports: boolean, isEmpty: boolean) {
     const text = this.#text;
     const language = text("language");
+    const heading = this.#heading();
     return html`
-      <span class="ui phone-title" lang=${language} slot="phone-menu-title">
-        <span dir=${this.heading ? "auto" : nothing}
-          >${this.heading || text("shell.email")}</span
-        >
-        ${
-          this.saveKey && (this.#cantSave || this.#saved)
-            ? html`<span class="status" ?data-failed=${this.#cantSave}>
-                ${text(this.#cantSave ? "shell.notSaved" : "shell.saved")}
-              </span>`
-            : nothing
-        }
+      <span class="ui phone-title" slot="phone-menu-title">
+        <span dir=${heading.dir} lang=${heading.lang}>${heading.label}</span>
+        ${this.#renderStatus()}
       </span>
-      <div class="ui phone-view" lang=${language} slot="phone-menu-view">
+      <div
+        class="ui phone-view"
+        data-place=${place("shellControls")}
+        lang=${language}
+        slot="phone-menu-view"
+      >
         <p class="phone-heading" id="phone-not-on-device">
           ${text("shell.notOnDevice")}
         </p>
@@ -986,6 +1000,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
         exports.length > 0 || imports
           ? html`<div
               class="ui phone-actions"
+              data-place=${place("shellControls")}
               lang=${language}
               slot="phone-menu-actions"
             >
@@ -1065,12 +1080,14 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     const open = this.#openMenu === menu;
     const why = button.off ? button.tooltip : undefined;
     const whyId = `${menu}-off`;
+    const menuStatePlace = open ? "shellMenuButtonOpen" : "shellMenuButton";
+    const buttonPlace = button.off ? "shellControls" : menuStatePlace;
     return html`
       <div
         class="menu-anchor"
+        data-menu=${menu}
         id=${`${menu}-anchor`}
         @focusout=${this.#onMenuFocusout}
-        @keydown=${this.#onMenuKeydown}
         @mousedown=${keepFocus}
       >
         <button
@@ -1081,6 +1098,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
           aria-haspopup="menu"
           aria-label=${button.label ?? nothing}
           class=${button.className}
+          data-place=${place(buttonPlace)}
           data-tooltip=${button.tooltip ?? nothing}
           id=${`${menu}-button`}
           part=${button.part ?? nothing}
@@ -1101,6 +1119,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
         <div
           aria-labelledby=${`${menu}-button`}
           class="menu"
+          data-place=${place("shellMenu")}
           id=${`${menu}-menu`}
           role="menu"
           ?hidden=${!open}
@@ -1197,65 +1216,83 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
    * press anywhere else, which takes focus from the item that has it.
    */
   readonly #onMenuFocusout = ({ currentTarget, relatedTarget }: FocusEvent) => {
-    const anchor = currentTarget as Element;
+    const anchor = currentTarget as HTMLElement;
     // Only its own menu, as focus leaves one menu's button for another's.
     if (
-      anchor.id === `${this.#openMenu}-anchor` &&
+      anchor.dataset.menu === this.#openMenu &&
       !(relatedTarget instanceof Node && anchor.contains(relatedTarget))
     ) {
       this.#closeMenu();
     }
   };
 
-  /** A menu's keys, as a menu in any app has them. */
-  readonly #onMenuKeydown = (event: KeyboardEvent) => {
-    const anchor = event.currentTarget as Element;
-    const menu = anchor.id.replace(/-anchor$/u, "") as Menu;
-    const target = event.target as HTMLElement;
-    const items = [
-      ...anchor.querySelectorAll<HTMLElement>('[role^="menuitem"]'),
-    ];
-    const index = items.indexOf(target);
-    const { altKey, ctrlKey, key, metaKey, shiftKey } = event;
-    // With any modifiers, as Escape acts elsewhere in the editor. It closes the
-    // menu and goes no further, so a host's dialog stays open.
-    if (key === "Escape" && this.#openMenu === menu) {
-      event.preventDefault();
-      event.stopPropagation();
+  /** Answers keys in the Shell's own menus and controls from the shared key map. */
+  readonly #onKeydown = (event: KeyboardEvent) => {
+    const { target } = event;
+    if (!(target instanceof HTMLElement)) {
+      return;
+    }
+    const scope = placeOf(target, hasShellKeys);
+    const binding = scope && keyFor(scope, event);
+    if (!binding) {
+      return;
+    }
+    claim(event, binding);
+    if (binding.action === "keepPage") {
+      return;
+    }
+    if (binding.action === "closeMenu") {
       this.#closeMenu("button");
       return;
     }
-    if (altKey || ctrlKey || metaKey || shiftKey) {
+    const anchor = target.closest<HTMLElement>("[data-menu]");
+    const menu = anchor?.dataset.menu as Menu | undefined;
+    if (!(anchor && menu)) {
       return;
     }
+    const items = [
+      ...anchor.querySelectorAll<HTMLElement>('[role^="menuitem"]'),
+    ];
+    if (scope === "shellMenuButton") {
+      this.#toggleMenu(
+        menu,
+        binding.action === "firstButton" ? "first" : "last",
+        true
+      );
+      return;
+    }
+    if (scope === "shellMenuButtonOpen") {
+      (binding.action === "firstButton" ? items[0] : items.at(-1))?.focus();
+      return;
+    }
+    const index = items.indexOf(target);
     if (index === -1) {
-      // On the button: the arrows open it too, at either end, or go into it
-      // when it's open.
-      if (
-        (key === "ArrowDown" || key === "ArrowUp") &&
-        target.getAttribute("aria-disabled") !== "true"
-      ) {
-        event.preventDefault();
-        if (this.#openMenu === menu) {
-          (key === "ArrowDown" ? items[0] : items.at(-1))?.focus();
-        } else {
-          this.#toggleMenu(menu, key === "ArrowDown" ? "first" : "last", true);
-        }
-      }
       return;
     }
     const last = items.length - 1;
-    const next: Record<string, HTMLElement | undefined> = {
-      ArrowDown: items[index === last ? 0 : index + 1],
-      ArrowUp: items[index === 0 ? last : index - 1],
-      End: items[last],
-      Home: items[0],
+    const next: Partial<Record<Action, HTMLElement | undefined>> = {
+      firstButton: items[0],
+      lastButton: items[last],
+      nextButton: items[index === last ? 0 : index + 1],
+      previousButton: items[index === 0 ? last : index - 1],
     };
-    if (key in next) {
-      event.preventDefault();
-      next[key]?.focus();
-    }
+    next[binding.action]?.focus();
   };
+
+  /** Starts the Shell early if a caller reads or exports before the first update. */
+  #ensureOpened() {
+    if (this.#opening.state === "waiting") {
+      this.#openSaved();
+    }
+  }
+
+  /** Starts the Shell early if needed and ensures there is a document to export. */
+  #requireDocument() {
+    this.#ensureOpened();
+    if (!this.#editor.value) {
+      throw new Error("<mail-quilt-shell> has no document to export");
+    }
+  }
 
   /** Until the first update, the host's `value` waits for `#openSaved()`. */
   #hostSets(value: unknown) {
@@ -1284,9 +1321,14 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     this.#opening = { key: opening.key, state, value };
     const shown = this.#editor.value;
     this.#editor.value = value;
-    // The same email again, as a controlled host sets it, is still saved.
-    if (!isSameDocument(this.#editor.value, shown)) {
+    if (hasRefusedValue(this.#editor)) {
       this.#saved = false;
+    } else {
+      this.#unsaved = false;
+      // The same email again, as a controlled host sets it, is still saved.
+      if (!isSameDocument(this.#editor.value, shown)) {
+        this.#saved = false;
+      }
     }
     // Export is off with nothing in the email.
     this.requestUpdate();
@@ -1304,9 +1346,17 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     if (opening.state !== "waiting" && key === opening.key) {
       return;
     }
+    if (key && key !== NOT_ON_DEVICE_KEY) {
+      const kept = keptNotOnDevice();
+      if (kept) {
+        this.#notOnDevice = kept;
+      }
+    }
+    this.#editor.notOnDevice = this.#notOnDevice;
     // Both were about the last key. Saving under another key, or none, may
     // work, which its next change says.
     this.#cantSave = false;
+    this.#unsaved = false;
     this.#notices.delete("saved");
     const saved = key ? this.#readSavedEmail(key) : undefined;
     this.#saved = Boolean(saved);
@@ -1372,6 +1422,30 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     return loaded.document;
   }
 
+  /** Clears ordinary notices and refreshes Export when emptiness changes. */
+  #afterChange(email: BlocksDocument) {
+    let update = (email.rows.length === 0) !== this.#drawnEmpty;
+    // Only when there are any, as this runs on every keystroke.
+    if (this.#notices.size > 0) {
+      this.#notices.clear();
+      update = true;
+    }
+    if (update) {
+      this.requestUpdate();
+    }
+  }
+
+  /** Updates local UI state when an edit's `mq-change` was withheld after a refusal. */
+  #onSuppressedChange(email: BlocksDocument) {
+    const unsaved = Boolean(this.saveKey);
+    if (this.#saved || this.#unsaved !== unsaved) {
+      this.#saved = false;
+      this.#unsaved = unsaved;
+      this.requestUpdate();
+    }
+    this.#afterChange(email);
+  }
+
   /** Saves a changed email, which also answers whatever went wrong before it. */
   #keep(email: BlocksDocument) {
     if (this.saveKey) {
@@ -1383,17 +1457,21 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
           cantSave = true;
         }
       }
-      if (cantSave !== this.#cantSave || cantSave === this.#saved) {
+      if (
+        cantSave !== this.#cantSave ||
+        cantSave === this.#saved ||
+        this.#unsaved
+      ) {
         this.#cantSave = cantSave;
         this.#saved = !cantSave;
+        this.#unsaved = false;
         this.requestUpdate();
       }
-    }
-    // Only when there are any, as this runs on every keystroke.
-    if (this.#notices.size > 0) {
-      this.#notices.clear();
+    } else if (this.#unsaved) {
+      this.#unsaved = false;
       this.requestUpdate();
     }
+    this.#afterChange(email);
   }
 
   /**

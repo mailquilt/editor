@@ -152,6 +152,17 @@ const PLACES = {
   colorArea: {},
   /** The search in a font popover, which picks from the fonts under it. */
   fontSearch: {},
+  /**
+   * Shell controls outside an enabled menu, such as a disabled Export button,
+   * the failed-save Export JSON button, and the Shell's controls in the phone menu.
+   */
+  shellControls: {},
+  /** An open menu in `<mail-quilt-shell>` (More or Export). */
+  shellMenu: {},
+  /** An enabled menu button in `<mail-quilt-shell>` while its menu is closed. */
+  shellMenuButton: {},
+  /** A menu button in `<mail-quilt-shell>` while its menu is open. */
+  shellMenuButtonOpen: {},
   /** The editor's one tooltip. */
   tooltip: {},
   /** The workspace around the email. */

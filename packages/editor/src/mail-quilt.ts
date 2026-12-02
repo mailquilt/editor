@@ -320,6 +320,35 @@ const elementStyles = css`
   }
 `;
 
+/**
+ * Editors whose last host `value` was refused, so `mq-change` is withheld
+ * until the host sets a value the editor takes.
+ */
+const refusedEditors = new WeakSet<MailQuilt>();
+
+const suppressedChangeListeners = new WeakMap<
+  MailQuilt,
+  (document: BlocksDocument) => void
+>();
+
+/**
+ * Package-private: whether `editor` is withholding `mq-change` after a refused
+ * host `value`.
+ */
+export const hasRefusedValue = (editor: MailQuilt) =>
+  refusedEditors.has(editor);
+
+/**
+ * Package-private: notifies `<mail-quilt-shell>` of local edits whose public
+ * `mq-change` was withheld after a refused host `value`.
+ */
+export const onSuppressedChange = (
+  editor: MailQuilt,
+  listener: (document: BlocksDocument) => void
+) => {
+  suppressedChangeListeners.set(editor, listener);
+};
+
 export class MailQuilt extends LitElement implements HostAppProperties {
   static override properties = {
     // As mergeTags.
@@ -413,11 +442,6 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   /** Each of the editor's texts, in the Host app's words where it gives them. */
   readonly #text = createText(() => this.strings);
   #editor: Editor | undefined;
-  /**
-   * The host last set a `value` the editor refused, so the email still open
-   * isn't the one the host has, and its changes aren't sent.
-   */
-  #refused = false;
   readonly #views = new Map<string, TextBlockView>();
   /** Edits in the same typing session merge into one undo step. */
   #typingSession = 0;
@@ -929,7 +953,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
    * checked, such as a saved email read back from JSON, so any is allowed.
    */
   set value(value: unknown) {
-    this.#refused = false;
+    refusedEditors.delete(this);
     const current = this.#editor?.getDocument();
     // Checked first, because a controlled host does this after every keystroke.
     if (isSameDocument(value, current)) {
@@ -942,7 +966,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     }
     const loaded = loadDocument(value);
     if (!loaded.ok) {
-      this.#refused = true;
+      refusedEditors.add(this);
       this.#emitError(loaded.reason);
       return;
     }
@@ -1878,7 +1902,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   #emitChange(email: BlocksDocument) {
     this.#check.forget();
     this.#fixNote.close();
-    if (this.#refused) {
+    if (refusedEditors.has(this)) {
+      suppressedChangeListeners.get(this)?.(email);
       return;
     }
     this.dispatchEvent(

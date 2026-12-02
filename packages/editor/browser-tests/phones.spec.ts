@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import type { MailQuilt } from "../src/index.js";
+import type { MailQuilt, MailQuiltShell } from "../src/index.js";
 import {
   blockGroup,
   blockWith,
@@ -12,12 +12,14 @@ import {
   checkTab,
   currentValue,
   emailWith,
+  focusStartOfTextBlock,
   hostEvents,
   linkUrlField,
   moreButton,
   openBlocks,
   openEmail,
   PHONE_VIEWPORT,
+  pretendPlatform,
   selectionBar,
   serveImages,
   setValue,
@@ -30,6 +32,7 @@ import {
   topMenuButton,
   undoButton,
   violations,
+  watchPrevented,
 } from "./helpers.js";
 
 /** Whether focus is on `locator` or inside it, looking through shadow roots. */
@@ -1067,6 +1070,10 @@ test.describe("the Shell on a phone", () => {
   test("marks empty-email Export actions disabled with a programmatic reason in the phone menu", async ({
     page,
   }) => {
+    let downloads = 0;
+    page.on("download", () => {
+      downloads += 1;
+    });
     await page.goto("/shell.html?narrow&refused-first");
     await expect(
       page.locator("mail-quilt-shell").getByRole("alert")
@@ -1080,6 +1087,103 @@ test.describe("the Shell on a phone", () => {
       await expect(item).toHaveAccessibleDescription(
         "Add something to the email first"
       );
+    }
+    await menu
+      .getByRole("button", { exact: true, name: "Export HTML file" })
+      .click({ force: true });
+    await page.waitForTimeout(150);
+    expect(downloads).toBe(0);
+
+    await page.locator("mail-quilt-shell").evaluate(
+      (element, email) => {
+        (element as MailQuiltShell).value = email;
+      },
+      emailWith([[["Filled"]]])
+    );
+    for (const label of ["Export HTML file", "Export JSON file"]) {
+      const item = menu.getByRole("button", { exact: true, name: label });
+      await expect(item).not.toHaveAttribute("aria-disabled");
+      await expect(item).toHaveAccessibleDescription("");
+    }
+  });
+
+  test("keeps a host heading's language from the page, and marks its fallback and save status with the editor's language", async ({
+    page,
+  }) => {
+    await page.goto("/shell.html?narrow&save-key=test:phone-lang");
+    await expect(textBlock(page)).toBeVisible();
+    await page.evaluate(() => {
+      document.documentElement.setAttribute("lang", "de");
+    });
+    await page.locator("mail-quilt-shell").evaluate((element) => {
+      element.setAttribute("heading", "בריכה");
+    });
+
+    await topMenuButton(page).click();
+    const menu = canvas(page);
+    const title = menu.locator(".phone-title");
+    await expect(title).not.toHaveAttribute("lang");
+    const heading = title.locator("span").first();
+    await expect(heading).toHaveText("בריכה");
+    await expect(heading).not.toHaveAttribute("lang");
+    await expect(heading).toHaveAttribute("dir", "auto");
+    await expect(heading).toHaveCSS("direction", "rtl");
+
+    await page.locator("mail-quilt-shell").evaluate((element) => {
+      element.setAttribute("heading", "Welcome email");
+    });
+    await expect(heading).toHaveText("Welcome email");
+    await expect(heading).not.toHaveAttribute("lang");
+    await expect(heading).toHaveCSS("direction", "ltr");
+
+    await menu.getByRole("button", { exact: true, name: "Done" }).click();
+    await page.locator("mail-quilt-shell").evaluate((element) => {
+      element.removeAttribute("heading");
+    });
+    await focusStartOfTextBlock(page);
+    await page.keyboard.type("Saved ");
+    await menu.getByRole("button", { exact: true, name: "Done" }).click();
+    await topMenuButton(page).click();
+
+    await expect(title).not.toHaveAttribute("lang");
+    await expect(heading).toHaveText("Email");
+    await expect(heading).toHaveAttribute("lang", "en");
+    const status = title.locator(".status");
+    await expect(status).toHaveText("Saved");
+    await expect(status).toHaveAttribute("lang", "en");
+  });
+
+  test("prevents Alt+Left and Alt+Right browser navigation from Shell controls in the phone menu, and passes accessibility checks", async ({
+    page,
+  }) => {
+    await pretendPlatform(page, "Win32");
+    await page.goto("/");
+    await page.goto("/shell.html?narrow");
+    await expect(textBlock(page)).toBeVisible();
+    await page.goto("/shell.html?narrow&next");
+    await page.goBack();
+    await expect(textBlock(page)).toBeVisible();
+    const stayedAt = page.url();
+
+    await topMenuButton(page).click();
+    const menuSheet = sheet(page, /^Email/u);
+    await expect(menuSheet).toBeVisible();
+    expect(await violations(page, "mail-quilt-shell")).toEqual([]);
+
+    const menu = canvas(page);
+    for (const name of ["Fade", "Export HTML file", "Import JSON…"]) {
+      const control = menu.getByRole("button", { exact: true, name });
+      await control.focus();
+      await expect(control).toBeFocused();
+      const leftPrevented = await watchPrevented(page, "ArrowLeft");
+      const rightPrevented = await watchPrevented(page, "ArrowRight");
+      await page.keyboard.press("Alt+ArrowLeft");
+      await expect.poll(leftPrevented).toBe(true);
+      await page.keyboard.press("Alt+ArrowRight");
+      await expect.poll(rightPrevented).toBe(true);
+      await expect(control).toBeFocused();
+      await expect(menuSheet).toBeVisible();
+      expect(page.url()).toBe(stayedAt);
     }
   });
 

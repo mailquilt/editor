@@ -8,7 +8,7 @@ import type { EditorFocus, ToolbarStep } from "./focus.js";
 import {
   claim,
   clipboardFor,
-  hasKeys,
+  hasEditorKeys,
   historyInput,
   keyFor,
   keyHeardFirst,
@@ -358,7 +358,7 @@ export const createKeyDispatch = ({
       const focused = focus.focused();
       // A ClipboardEvent, or in a test an Event with the same data.
       const data = (event as ClipboardEvent).clipboardData;
-      const scope = focused && placeOf(focused, hasKeys);
+      const scope = focused && placeOf(focused, hasEditorKeys);
       const action =
         pendingClipboard ??
         (scope &&
@@ -408,7 +408,7 @@ export const createKeyDispatch = ({
         act(keydown, picking);
         return;
       }
-      const scope = placeOf(keydown.target as Element, hasKeys);
+      const scope = placeOf(keydown.target as Element, hasEditorKeys);
       const binding = scope && keyFor(scope, keydown, context());
       if (binding) {
         act(keydown, binding);

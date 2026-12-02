@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from "vitest";
 import {
   claim,
   clipboardFor,
+  hasEditorKeys,
   hasKeys,
+  hasShellKeys,
   historyInput,
   KEY_MAP,
   KEY_SCOPES,
@@ -919,9 +921,89 @@ describe("the places with keys of their own", () => {
     expect(SCOPES.every(hasKeys)).toBeTruthy();
   });
 
+  it("separate the editor's scopes from the Shell's", () => {
+    const shellScopes = [
+      "shellControls",
+      "shellMenuButton",
+      "shellMenuButtonOpen",
+      "shellMenu",
+    ] as const;
+    expect(shellScopes.every(hasShellKeys)).toBeTruthy();
+    expect(shellScopes.some(hasEditorKeys)).toBeFalsy();
+    expect(hasShellKeys("editor")).toBeFalsy();
+    expect(hasShellKeys("barMenu")).toBeFalsy();
+    expect(hasEditorKeys("editor")).toBeTruthy();
+  });
+
   it("aren't a place with none, or a name every object has", () => {
     expect(hasKeys("dragHandle")).toBeFalsy();
     expect(hasKeys("constructor")).toBeFalsy();
+  });
+});
+
+describe("in the Shell's menus and controls", () => {
+  it("on a closed menu button, ↑ and ↓ open it at either end, and Escape reaches the host page", () => {
+    expect(keyIn("shellMenuButton", press("ArrowDown"))).toStrictEqual(
+      acts("firstButton")
+    );
+    expect(keyIn("shellMenuButton", press("ArrowUp"))).toStrictEqual(
+      acts("lastButton")
+    );
+    expect(keyIn("shellMenuButton", press("Shift-ArrowDown"))).toBeUndefined();
+    expect(keyIn("shellMenuButton", press("Escape"))).toBeUndefined();
+    expect(keyIn("shellMenuButton", press("Mod-z"))).toBeUndefined();
+  });
+
+  it("on an open menu button, Escape closes it and stops there, and ↑ and ↓ enter it", () => {
+    expect(keyIn("shellMenuButtonOpen", press("Escape"))).toStrictEqual(
+      acts("closeMenu", { stops: true })
+    );
+    expect(keyIn("shellMenuButtonOpen", press("Shift-Escape"))).toStrictEqual(
+      acts("closeMenu", { stops: true })
+    );
+    expect(keyIn("shellMenuButtonOpen", press("ArrowDown"))).toStrictEqual(
+      acts("firstButton")
+    );
+    expect(keyIn("shellMenuButtonOpen", press("ArrowUp"))).toStrictEqual(
+      acts("lastButton")
+    );
+  });
+
+  it("in a menu, ↑, ↓, Home and End go along its items, and Escape closes it", () => {
+    expect(
+      [press("ArrowUp"), press("ArrowDown"), press("Home"), press("End")].map(
+        (each) => keyIn("shellMenu", each)
+      )
+    ).toStrictEqual([
+      acts("previousButton"),
+      acts("nextButton"),
+      acts("firstButton"),
+      acts("lastButton"),
+    ]);
+    expect(
+      [press("Escape"), press("Shift-Escape")].map((each) =>
+        keyIn("shellMenu", each)
+      )
+    ).toStrictEqual([
+      acts("closeMenu", { stops: true }),
+      acts("closeMenu", { stops: true }),
+    ]);
+    expect(
+      [press("ArrowLeft"), press("Tab"), press("Mod-z")].map((each) =>
+        keyIn("shellMenu", each)
+      )
+    ).toStrictEqual([undefined, undefined, undefined]);
+  });
+
+  it("in other Shell controls, Alt+← and Alt+→ keep the page without inheriting editor shortcuts", () => {
+    expect(keyIn("shellControls", press("Alt-ArrowLeft"))).toStrictEqual(
+      acts("keepPage")
+    );
+    expect(keyIn("shellControls", press("Alt-ArrowRight"))).toStrictEqual(
+      acts("keepPage")
+    );
+    expect(keyIn("shellControls", press("Escape"))).toBeUndefined();
+    expect(keyIn("shellControls", press("Mod-z"))).toBeUndefined();
   });
 });
 
