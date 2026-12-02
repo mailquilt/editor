@@ -1,10 +1,11 @@
 // Writes mjml-browser-licenses.txt: the licenses of the packages mjml-browser
 // bundles into its own file, which the CDN build passes on. The bundle doesn't
 // say which those are, so they're found from MJML's build for the browser:
-// every package `mjml` can reach, less those it leaves out. That can list a
-// package it doesn't use, but never misses one. MJML's dependencies install
-// afresh, so a version, and its license text, can be newer than the one
-// bundled. Run it when mjml-browser changes version:
+// every package `mjml` can reach, less those it leaves out, plus the webpack
+// Node polyfills and mjml-browser's own dependencies. That can list a package
+// it doesn't use, but never misses one. MJML's dependencies install afresh, so
+// a version, and its license text, can be newer than the one bundled. Run it
+// when mjml-browser changes version:
 // node scripts/mjml-browser-licenses.ts
 import { execFileSync } from "node:child_process";
 import {
@@ -28,19 +29,34 @@ const fromRenderer = createRequire(
 );
 const mjmlBrowser = JSON.parse(
   readFileSync(fromRenderer.resolve("mjml-browser/package.json"), "utf-8")
-);
+) as { dependencies?: Record<string, string>; version: string };
 const { version } = mjmlBrowser;
+
+// Webpack 4 Node polyfills bundled into mjml-browser alongside its own
+// manifest dependencies (html-minifier-terser, buffer, path-browserify, process).
+const WEBPACK_POLYFILLS = [
+  "core-util-is",
+  "events",
+  "inherits",
+  "readable-stream",
+  "safe-buffer",
+  "setimmediate",
+  "string_decoder",
+  "timers-browserify",
+  "util-deprecate",
+];
 
 // From its webpack.config.js: what it starts from, the polyfills it adds, and
 // what it leaves out or replaces with an empty stand-in.
 const STARTS = [
-  "mjml-core",
-  "mjml-preset-core",
-  "mjml-validator",
-  "buffer",
-  "os-browserify",
-  "path-browserify",
-  "process",
+  ...new Set([
+    "mjml-core",
+    "mjml-preset-core",
+    "mjml-validator",
+    "os-browserify",
+    ...Object.keys(mjmlBrowser.dependencies ?? {}),
+    ...WEBPACK_POLYFILLS,
+  ]),
 ];
 const LEFT_OUT = new Set([
   "cheerio",
@@ -70,13 +86,13 @@ const scriptsIn = (directory: string): string[] =>
   });
 
 /** Packages named in its scripts that it depends on: what a bundler follows. */
-const importsOf = (root: string, dependencies: string[]) => {
+export const importsOf = (root: string, dependencies: string[]) => {
   const wanted = new Set(dependencies);
   const found = new Set<string>();
   for (const file of scriptsIn(root)) {
     const source = readFileSync(file, "utf-8");
     for (const { groups } of source.matchAll(
-      /(?:require\(|require\.resolve\(|from |import\(|import )\s*["'](?<specifier>[^"'.][^"']*)["']/gu
+      /(?:\b(?:require(?:\.resolve)?|import)\s*\(\s*|\b(?:from|import)\b\s*)["'](?<specifier>[^"'.][^"']*)["']/gu
     )) {
       const name = packageName(groups?.specifier ?? "");
       if (wanted.has(name)) {
@@ -87,67 +103,82 @@ const importsOf = (root: string, dependencies: string[]) => {
   return found;
 };
 
-const workspace = mkdtempSync(path.join(tmpdir(), "mjml-browser-"));
-try {
-  writeFileSync(path.join(workspace, "package.json"), "{}");
-  const dependencies = Object.entries(mjmlBrowser.dependencies ?? {}).map(
-    ([name, range]) => `${name}@${range}`
-  );
-  execFileSync(
-    "npm",
-    [
-      "install",
-      "--ignore-scripts",
-      "--no-audit",
-      "--no-fund",
-      `mjml@${version}`,
-      "os-browserify",
-      ...dependencies,
-    ],
-    { cwd: workspace, stdio: "inherit" }
-  );
-
-  /** As Node finds it from `from`: in the nearest node_modules that has it. */
-  const locate = (name: string, from: string) => {
-    for (let directory = from; ; directory = path.dirname(directory)) {
-      const root = path.join(directory, "node_modules", name);
-      if (existsSync(root)) {
-        return root;
+if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
+  const workspace = mkdtempSync(path.join(tmpdir(), "mjml-browser-"));
+  try {
+    writeFileSync(
+      path.join(workspace, "package.json"),
+      JSON.stringify({
+        dependencies: {
+          ...Object.fromEntries(WEBPACK_POLYFILLS.map((name) => [name, "*"])),
+          "os-browserify": "*",
+          mjml: version,
+          ...mjmlBrowser.dependencies,
+        },
+      })
+    );
+    execFileSync(
+      process.platform === "win32" ? "npm.cmd" : "npm",
+      ["install", "--ignore-scripts", "--no-audit", "--no-fund"],
+      {
+        cwd: workspace,
+        shell: process.platform === "win32",
+        stdio: "inherit",
       }
-      if (directory === workspace) {
-        return;
+    );
+
+    /** As Node finds it from `from`: in the nearest node_modules that has it. */
+    const locate = (name: string, from: string) => {
+      for (let directory = from; ; directory = path.dirname(directory)) {
+        const root = path.join(directory, "node_modules", name);
+        if (existsSync(root)) {
+          return root;
+        }
+        if (directory === workspace) {
+          return;
+        }
+      }
+    };
+
+    const startSet = new Set(STARTS);
+    const reached = new Set<string>();
+    const queue = STARTS.map((name) => ({ from: workspace, name }));
+    for (let next = queue.shift(); next; next = queue.shift()) {
+      if (LEFT_OUT.has(next.name)) {
+        continue;
+      }
+      const root = locate(next.name, next.from);
+      if (!root) {
+        if (next.from === workspace && startSet.has(next.name)) {
+          throw new Error(
+            `Missing required mjml-browser dependency: ${next.name}`
+          );
+        }
+        continue;
+      }
+      if (!reached.has(root)) {
+        reached.add(root);
+        const manifest = JSON.parse(
+          readFileSync(path.join(root, "package.json"), "utf-8")
+        ) as { dependencies?: Record<string, string> };
+        for (const name of importsOf(
+          root,
+          Object.keys(manifest.dependencies ?? {})
+        )) {
+          queue.push({ from: root, name });
+        }
       }
     }
-  };
 
-  const reached = new Set<string>();
-  const queue = STARTS.map((name) => ({ from: workspace, name }));
-  for (let next = queue.shift(); next; next = queue.shift()) {
-    const root = LEFT_OUT.has(next.name)
-      ? undefined
-      : locate(next.name, next.from);
-    if (root && !reached.has(root)) {
-      reached.add(root);
-      const manifest = JSON.parse(
-        readFileSync(path.join(root, "package.json"), "utf-8")
-      );
-      for (const name of importsOf(
-        root,
-        Object.keys(manifest.dependencies ?? {})
-      )) {
-        queue.push({ from: root, name });
-      }
-    }
+    // Copies of one version in two places are listed once.
+    const licenses = [...new Set([...reached].map(licenseOf))].toSorted();
+    writeFileSync(
+      new URL("../mjml-browser-licenses.txt", import.meta.url),
+      `Bundled in mjml-browser@${version}:\n\n${licenses.join(
+        `\n\n${"-".repeat(72)}\n\n`
+      )}\n`
+    );
+  } finally {
+    rmSync(workspace, { force: true, recursive: true });
   }
-
-  // Copies of one version in two places are listed once.
-  const licenses = [...new Set([...reached].map(licenseOf))].toSorted();
-  writeFileSync(
-    new URL("../mjml-browser-licenses.txt", import.meta.url),
-    `Bundled in mjml-browser@${version}:\n\n${licenses.join(
-      `\n\n${"-".repeat(72)}\n\n`
-    )}\n`
-  );
-} finally {
-  rmSync(workspace, { force: true, recursive: true });
 }

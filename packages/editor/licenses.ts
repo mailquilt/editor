@@ -33,12 +33,49 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.`,
 };
 
+/**
+ * Distinctive code markers for packages prebundled inside mjml-browser that
+ * survive Rolldown minification in the CDN chunks.
+ */
+export const BUNDLED_MJML_MARKERS: readonly (readonly [
+  pkg: string,
+  marker: string,
+])[] = [
+  ["buffer", "TYPED_ARRAY_SUPPORT"],
+  ["clean-css", "clean-css"],
+  ["core-util-is", "isPrimitive"],
+  ["events", "EventEmitter"],
+  ["html-minifier-terser", "collapseBooleanAttributes"],
+  ["inherits", "super_"],
+  ["os-browserify", "endianness"],
+  ["path-browserify", "posix"],
+  ["process", "process.binding is not supported"],
+  ["readable-stream", "ReadableState"],
+  ["relateurl", "removeDirectoryIndexes"],
+  ["safe-buffer", "Argument must be a number"],
+  ["setimmediate", "setImmediate$"],
+  ["string_decoder", "StringDecoder"],
+  ["timers-browserify", "unenroll"],
+  ["util-deprecate", "noDeprecation"],
+];
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const nonEmptyString = (value: unknown): string | undefined => {
+  if (typeof value !== "string") {
+    return;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+};
+
 /** For a package with no license file: its copyright line, then its license. */
 const standardText = (name: string, license: string, author?: string) => {
-  // Such as slick's "MIT (http://mootools.net/license.txt)", but not "MIT-0".
-  const id = /^(?:ISC|MIT)(?=$|\s)/u.exec(license)?.[0] as
-    | keyof typeof STANDARD_TEXTS
-    | undefined;
+  // Such as slick's "MIT (http://mootools.net/license.txt)", but not "MIT-0"
+  // or compound SPDX expressions like "MIT AND BSD-3-Clause".
+  const match = /^(?<id>ISC|MIT)(?:\s+\(https?:\/\/\S+\))?$/u.exec(license);
+  const id = match?.groups?.id as keyof typeof STANDARD_TEXTS | undefined;
   if (!(id && author)) {
     throw new Error(
       `${name} has no license file. Add the standard text for ${license}, with its copyright holder.`
@@ -49,19 +86,70 @@ const standardText = (name: string, license: string, author?: string) => {
 
 /** A package's name, version and license, from its folder. */
 export const licenseOf = (root: string) => {
-  const manifest = JSON.parse(
+  const manifest: unknown = JSON.parse(
     readFileSync(path.join(root, "package.json"), "utf-8")
   );
-  const { author, name, version } = manifest;
-  const license: string | undefined =
-    manifest.license?.type ?? manifest.license ?? manifest.licenses?.[0]?.type;
+  if (!isRecord(manifest)) {
+    throw new Error(`Invalid package.json in ${root}.`);
+  }
+  const name = nonEmptyString(manifest.name);
+  if (!name) {
+    throw new Error(`Invalid package name in ${root}/package.json.`);
+  }
+  const version = nonEmptyString(manifest.version);
+  if (!version) {
+    throw new Error(`${name} has no valid version in its package.json.`);
+  }
+  const license =
+    nonEmptyString(manifest.license) ??
+    (isRecord(manifest.license)
+      ? nonEmptyString(manifest.license.type)
+      : undefined) ??
+    (Array.isArray(manifest.licenses) && isRecord(manifest.licenses[0])
+      ? nonEmptyString(manifest.licenses[0].type)
+      : undefined);
   if (!license) {
     throw new Error(`${name} has no license in its package.json.`);
   }
-  const file = readdirSync(root).find((each) => /^licen[cs]e/iu.test(each));
+  const author =
+    nonEmptyString(manifest.author) ??
+    (isRecord(manifest.author)
+      ? nonEmptyString(manifest.author.name)
+      : undefined);
+  const [file] = readdirSync(root, { withFileTypes: true })
+    .filter((each) => each.isFile() && /^licen[cs]e/iu.test(each.name))
+    .map((each) => each.name)
+    .toSorted();
   return `${name}@${version} (${license})\n\n${
     file
       ? readFileSync(path.join(root, file), "utf-8").trim()
-      : standardText(name, license, author?.name ?? author)
+      : standardText(name, license, author)
   }`;
+};
+
+/**
+ * Verifies every package whose marker appears in the built CDN chunks has a
+ * matching notice heading in `THIRD-PARTY-LICENSES.txt`.
+ */
+export const verifyBundledLicenses = (
+  chunksCode: string,
+  licensesText: string,
+  markers: readonly (readonly [
+    pkg: string,
+    marker: string,
+  ])[] = BUNDLED_MJML_MARKERS
+) => {
+  const listed = new Set(
+    [...licensesText.matchAll(/^(?<pkg>(?:@[^/\s@]+\/)?[^@\s]+)@/gmu)]
+      .map((match) => match.groups?.pkg)
+      .filter((pkg): pkg is string => pkg !== undefined)
+  );
+  const missing = markers
+    .filter(([pkg, marker]) => chunksCode.includes(marker) && !listed.has(pkg))
+    .map(([pkg]) => pkg);
+  if (missing.length > 0) {
+    throw new Error(
+      `THIRD-PARTY-LICENSES.txt is missing notices for bundled packages: ${missing.join(", ")}. Run: node scripts/mjml-browser-licenses.ts`
+    );
+  }
 };

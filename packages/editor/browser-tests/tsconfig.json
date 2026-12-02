@@ -5,6 +5,6 @@
     "jsx": "react-jsx",
     "types": ["node"]
   },
-  "include": [".", "../playwright.config.ts", "../vitest.config.ts"],
+  "include": [".", "../playwright.config.ts"],
   "exclude": ["host/dist"]
 }

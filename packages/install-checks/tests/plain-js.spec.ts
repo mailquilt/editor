@@ -149,6 +149,36 @@ test("the docs' server code builds, renders and refuses an email in Node", async
   expect(refusal).toMatch(/^This email can't be sent/u);
 });
 
+test("@mailquilt/editor/strings imports in Node without defining elements", async ({
+  browserName,
+}) => {
+  test.skip(
+    browserName !== "chromium",
+    "Opens no page, so Chromium alone runs it."
+  );
+  const { stdout } = await promisify(execFile)(
+    "node",
+    [
+      "--input-type=module",
+      "--eval",
+      `const { STRINGS } = await import("@mailquilt/editor/strings");
+       console.log("RESULT" + JSON.stringify({
+         hasCustomElements: "customElements" in globalThis,
+         language: STRINGS.language,
+         undo: STRINGS["topBar.undo"],
+       }));`,
+    ],
+    { cwd: freshProjectDir("plain-js") }
+  );
+  const { hasCustomElements, language, undo } = JSON.parse(
+    stdout.slice(stdout.indexOf("RESULT") + "RESULT".length)
+  );
+
+  expect(hasCustomElements).toBe(false);
+  expect(language).toBe("en");
+  expect(undo).toBe("Undo");
+});
+
 test("the docs' Merge Tag code fills and escapes each value, in text and in a link, with spaces inside its braces, and refuses a tag with no value", async ({
   browserName,
 }) => {

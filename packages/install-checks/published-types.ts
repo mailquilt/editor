@@ -19,6 +19,7 @@ import type {
   MailQuiltShell,
   MailQuiltTheme,
 } from "@mailquilt/editor";
+import { STRINGS } from "@mailquilt/editor/strings";
 import type { MailQuiltProps, MailQuiltShellProps } from "@mailquilt/react";
 import { checkEmail, renderEmail } from "@mailquilt/renderer";
 
@@ -238,3 +239,7 @@ export const wrongHostAppProps: MailQuiltProps[] = [
   // @ts-expect-error The subject is text.
   { subject: 1 },
 ];
+
+export const defaultUndoLabel: string = STRINGS["topBar.undo"];
+// @ts-expect-error Only known string IDs exist on STRINGS.
+export const missingStringId: string = STRINGS["not.a.string"];

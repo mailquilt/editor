@@ -5,5 +5,10 @@
     "lib": ["es2023"],
     "types": ["node"]
   },
-  "include": [".", "../licenses.ts", "../tsdown.config.ts"]
+  "include": [
+    ".",
+    "../licenses.ts",
+    "../oxlint.config.ts",
+    "../tsdown.config.ts"
+  ]
 }

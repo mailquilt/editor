@@ -129,7 +129,7 @@ export type ToolbarStep = "first" | "last" | "leave" | "next" | "previous";
  * The Selection bar that `element` is one of the controls of, if any: not in a
  * popover, the chip's menu or More, which are in the bar but have their own.
  */
-export const barOf = (element: Element) => {
+const barOf = (element: Element) => {
   const owner = closestPlace(
     element,
     "barPopover",

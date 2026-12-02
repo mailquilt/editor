@@ -85,14 +85,27 @@ test("the CDN build lists the license of each package it bundles", async ({
   expect(response.ok()).toBe(true);
   const licenses = await response.text();
 
-  // lodash and juice are inside mjml-browser's own file.
+  // lodash, juice, html-minifier-terser, and the webpack polyfills are inside
+  // mjml-browser's own file.
   for (const name of [
     "cheerio",
+    "clean-css",
+    "core-util-is",
+    "events",
+    "html-minifier-terser",
+    "inherits",
     "juice",
     "lit",
     "lodash",
     "mjml-browser",
     "prosemirror-view",
+    "readable-stream",
+    "relateurl",
+    "safe-buffer",
+    "setimmediate",
+    "string_decoder",
+    "timers-browserify",
+    "util-deprecate",
   ]) {
     expect(licenses).toMatch(new RegExp(`^${name}@`, "mu"));
   }
