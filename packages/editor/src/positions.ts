@@ -57,6 +57,42 @@ export const locateColumn = (email: BlocksDocument, columnId: string) => {
 export type ColumnPosition = NonNullable<ReturnType<typeof locateColumn>>;
 
 /**
+ * The Row of what's selected: the selected Row, or the selected Column's or
+ * Block's Row, checked in that order against `email`.
+ */
+export const selectedRowPosition = (
+  email: BlocksDocument,
+  {
+    blockId,
+    columnId,
+    rowId,
+  }: {
+    blockId?: string | undefined;
+    columnId?: string | undefined;
+    rowId?: string | undefined;
+  }
+): RowPosition | undefined => {
+  if (rowId !== undefined) {
+    const found = locateRow(email, rowId);
+    if (found) {
+      return found;
+    }
+  }
+  if (columnId !== undefined) {
+    const found = locateColumn(email, columnId);
+    if (found) {
+      return { row: found.row, rowIndex: found.rowIndex };
+    }
+  }
+  if (blockId !== undefined) {
+    const found = locate(email, blockId);
+    if (found) {
+      return { row: found.row, rowIndex: found.rowIndex };
+    }
+  }
+};
+
+/**
  * What a drag brings: a Block or Row on the canvas, or a new Block or Row from
  * the Add panel, an empty one or a Saved Row, by its place in the list.
  */

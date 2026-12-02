@@ -775,7 +775,7 @@ const renderStyleTag = (mark: StyleMark | undefined) =>
  * on the Block, and its padding on what's inside, which a Social Block's
  * icons take their own share of.
  */
-const boxLook = (block: Block) => {
+export const blockBoxLook = (block: Block) => {
   const {
     "padding-top": _top,
     "padding-right": _right,
@@ -786,12 +786,27 @@ const boxLook = (block: Block) => {
   return { ...box, "--_mq-block-padding": blockPaddingCss(block) };
 };
 
+/** A Block's wrapper CSS: rich text look (for Heading/Text) plus its Box. */
+export const blockLook = (block: Block, style: EmailStyle) => ({
+  ...(hasRichText(block) ? textBlockLook(block, style) : {}),
+  ...blockBoxLook(block),
+});
+
 /** Where a Column's Blocks sit, as its `verticalAlign` says. */
 const COLUMN_ALIGN = {
   bottom: "flex-end",
   middle: "center",
   top: "flex-start",
 } as const;
+
+/** A Column's outer flex-wrapper CSS: width and vertical alignment. */
+export const columnFrameLook = ({ props, width }: Column) => ({
+  "justify-content": COLUMN_ALIGN[props.verticalAlign ?? "top"],
+  width: `${width}%`,
+});
+
+/** A Column's inner box CSS: background, padding and border. */
+export const columnBoxLook = (column: Column) => columnStyles(column);
 
 /**
  * A Block that isn't on the device being viewed, folded: a strip in its
@@ -868,10 +883,7 @@ const renderBlock = (
       data-style-mark=${mark?.kind ?? nothing}
       ?data-style-tagged=${mark?.tag !== undefined}
       role="group"
-      style=${styleProperties({
-        ...(hasRichText(drawn) ? textBlockLook(drawn, style) : {}),
-        ...boxLook(drawn),
-      })}
+      style=${styleProperties(blockLook(drawn, style))}
       tabindex=${isTabStop ? "0" : "-1"}
       @focus=${() => events.onBlockFocus(block.id)}
       @focusout=${events.onBlockFocusout}
@@ -917,9 +929,8 @@ const renderColumn = (
   state: CanvasState,
   events: CanvasEvents
 ) => {
-  const { blocks, id, width } = column;
+  const { blocks, id } = column;
   const empty = isColumnEmpty(column, api);
-  const { verticalAlign = "top" } = column.props;
   /** A press on the Column itself, not on what's in it, selects it. */
   const onClick = (event: MouseEvent) => {
     if (event.target === event.currentTarget) {
@@ -933,10 +944,7 @@ const renderColumn = (
       data-place=${place("column")}
       ?data-column-selected=${id === api.selectedColumn?.column.id}
       data-testid="column"
-      style=${styleProperties({
-        "justify-content": COLUMN_ALIGN[verticalAlign],
-        width: `${width}%`,
-      })}
+      style=${styleProperties(columnFrameLook(column))}
       @click=${onClick}
     >
       <div
@@ -944,7 +952,7 @@ const renderColumn = (
         data-testid="column-box"
         data-label=${api.text("canvas.column", { column: where.column })}
         style=${styleProperties(
-          columnStyles(api.device === "phone" ? onPhone(column) : column)
+          columnBoxLook(api.device === "phone" ? onPhone(column) : column)
         )}
         @click=${onClick}
       >

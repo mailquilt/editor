@@ -27,7 +27,13 @@ const ROUNDING_PX = 1;
 
 /** How much the host page scales a length, such as with a CSS transform. */
 export const scaleOf = (onScreen: number, laidOut: number) =>
-  Math.abs(onScreen - laidOut) > ROUNDING_PX ? onScreen / laidOut : 1;
+  Number.isFinite(onScreen) &&
+  Number.isFinite(laidOut) &&
+  onScreen > 0 &&
+  laidOut > 0 &&
+  Math.abs(onScreen - laidOut) > ROUNDING_PX
+    ? onScreen / laidOut
+    : 1;
 
 /**
  * `root` and each shadow root around it, up to the page. What the page has, such
@@ -49,7 +55,7 @@ export const shadowRootsUpFrom = (root: ShadowRoot) => {
  * The room a popover has: the editor, which clips it, below its top bar, which
  * stays in sight as the page scrolls, and in the window.
  */
-export const roomFor = (anchor: Element) => {
+export const roomFor = (anchor: Element, scale = 1) => {
   const editor = closestPlace(anchor, "editor")?.getBoundingClientRect();
   // Such as "52px".
   const topBar = Number(
@@ -60,6 +66,6 @@ export const roomFor = (anchor: Element) => {
   );
   return {
     bottom: Math.min(editor?.bottom ?? innerHeight, innerHeight),
-    top: Math.max(editor?.top ?? 0, 0) + (topBar || 0),
+    top: Math.max(editor?.top ?? 0, 0) + (topBar || 0) * scale,
   };
 };

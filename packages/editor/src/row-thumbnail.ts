@@ -3,7 +3,7 @@ import { css, html } from "lit";
 
 import { styleProperties } from "./style-properties.js";
 
-/** A layout as its Column widths, in the bar, the Add panel and the Rows list. */
+/** A layout as its Column widths, in the bar, the Add panel, the Canvas and the Rows list. */
 export const rowThumbnailStyles = css`
   .thumbnail {
     display: flex;
