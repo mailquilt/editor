@@ -34,17 +34,23 @@ const { version } = mjmlBrowser;
 
 // Webpack 4 Node polyfills bundled into mjml-browser alongside its own
 // manifest dependencies (html-minifier-terser, buffer, path-browserify, process).
-const WEBPACK_POLYFILLS = [
-  "core-util-is",
-  "events",
-  "inherits",
-  "readable-stream",
-  "safe-buffer",
-  "setimmediate",
-  "string_decoder",
-  "timers-browserify",
-  "util-deprecate",
-];
+// Pin major/minor ranges matching webpack 4's node-libs-browser (specifically
+// stream-browserify 2.x / readable-stream 2.x, which pulls in isarray and
+// process-nextick-args).
+const WEBPACK_POLYFILLS: Record<string, string> = {
+  "core-util-is": "^1.0.2",
+  events: "^3.0.0",
+  inherits: "^2.0.3",
+  isarray: "~1.0.0",
+  "process-nextick-args": "^2.0.0",
+  "readable-stream": "^2.3.8",
+  "safe-buffer": "^5.1.2",
+  setimmediate: "^1.0.5",
+  "stream-browserify": "^2.0.2",
+  string_decoder: "~1.1.1",
+  "timers-browserify": "^2.0.0",
+  "util-deprecate": "^1.0.1",
+};
 
 // From its webpack.config.js: what it starts from, the polyfills it adds, and
 // what it leaves out or replaces with an empty stand-in.
@@ -55,7 +61,7 @@ const STARTS = [
     "mjml-validator",
     "os-browserify",
     ...Object.keys(mjmlBrowser.dependencies ?? {}),
-    ...WEBPACK_POLYFILLS,
+    ...Object.keys(WEBPACK_POLYFILLS),
   ]),
 ];
 const LEFT_OUT = new Set([
@@ -110,7 +116,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
       path.join(workspace, "package.json"),
       JSON.stringify({
         dependencies: {
-          ...Object.fromEntries(WEBPACK_POLYFILLS.map((name) => [name, "*"])),
+          ...WEBPACK_POLYFILLS,
           "os-browserify": "*",
           mjml: version,
           ...mjmlBrowser.dependencies,
