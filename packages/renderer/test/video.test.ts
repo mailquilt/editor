@@ -65,7 +65,7 @@ describe("a Video Block", () => {
     ];
 
     await expect(renderEmail(email)).resolves.toContain(
-      '<link href="https://fonts.googleapis.com/css2?family=Inter&display=swap" rel="stylesheet" type="text/css">'
+      '<link href="https://fonts.googleapis.com/css2?family=Inter&amp;display=swap" rel="stylesheet" type="text/css">'
     );
   });
 });

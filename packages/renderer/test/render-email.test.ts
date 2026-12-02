@@ -299,6 +299,71 @@ describe(renderEmail, () => {
     expect(html.match(/Row on phones|Phones only/gu)).toHaveLength(2);
   });
 
+  it("emits no visibility CSS and keeps Boxes aligned when only omitted Blocks set showOn", async () => {
+    const email = emailWith(
+      { props: { borderWidth: 1, showOn: "desktop" }, type: "image" },
+      {
+        props: { borderWidth: 1, showOn: "phone", url: "https://youtu.be/a" },
+        type: "video",
+      },
+      {
+        props: {
+          borderWidth: 2,
+          content: {
+            content: [{ content: [plain("Visible")], type: "paragraph" }],
+            type: "doc",
+          },
+        },
+        type: "text",
+      }
+    );
+    email.version = 4;
+
+    const html = await renderEmail(email);
+
+    expect(html).not.toMatch(
+      /mq-hide-phone|mq-show-phone|mq-phone-|max-width:479px\) \{ \.mq-/u
+    );
+    expect(html).toContain("border:2px solid");
+    expect(html).not.toContain("border:1px solid");
+  });
+
+  it("skips Phone value rules and phone-only display rules inside desktop-only content", async () => {
+    const email = emailWithColumns(
+      { texts: ["Desktop row text", "Contradictory child"], width: 50 },
+      { texts: ["Right"], width: 50 }
+    );
+    email.version = 4;
+    const desktopRow = email.rows[0] as BlocksDocument["rows"][0];
+    desktopRow.props = { phone: { paddingTop: 4 }, showOn: "desktop" };
+    const firstColumn = desktopRow
+      .columns[0] as BlocksDocument["rows"][0]["columns"][0];
+    firstColumn.props = { phone: { paddingLeft: 4 } };
+    const [rowText, contradictory] = firstColumn.blocks as Block[];
+    Object.assign(rowText?.props ?? {}, { phone: { fontSize: 12 } });
+    Object.assign(contradictory?.props ?? {}, {
+      phone: { fontSize: 12 },
+      showOn: "phone",
+    });
+    email.rows.push(
+      rowWith("plain", {}, { texts: ["Desktop block"], width: 100 })
+    );
+    const desktopBlock = email.rows[1]?.columns[0]?.blocks[0] as Block;
+    Object.assign(desktopBlock.props, {
+      phone: { fontSize: 12, paddingTop: 4 },
+      showOn: "desktop",
+    });
+
+    const html = await renderEmail(email);
+
+    expect(html).toContain(".mq-hide-phone { display:none !important; }");
+    expect(html).not.toMatch(/mq-phone-|\.mq-show-phone-block|\.mq-column \{/u);
+    expect(html).toContain("max-width:300px;");
+    expect(html).toContain(
+      '<tr class="mq-show-phone-block" style="display:none;">'
+    );
+  });
+
   it("adds no border to a label that reads like a Block's Box markup", async () => {
     const markup = '<td align="left" class="mq-box" style="';
     const email = emailWith(
@@ -467,7 +532,6 @@ describe(renderEmail, () => {
 
   it.each([
     ["rgb()", "rgb(1, 2, 3)"],
-    ["rgba()", "rgba(1,2,3,0.5)"],
     ["short hex", "#FFF"],
   ])("exports %s as a Text and Row color", async (_name, color) => {
     const email = emailWithText("Hi");
@@ -480,6 +544,65 @@ describe(renderEmail, () => {
 
     expect(html).toContain(`;color:${color}`);
     expect(html).toContain(`background-color:${color}`);
+  });
+
+  it("mixes a semi-transparent Row background once over the page while keeping foreground rgba()", async () => {
+    const color = "rgba(1,2,3,0.5)";
+    const email = emailWithText("Hi");
+    const row = email.rows[0] as BlocksDocument["rows"][0];
+    row.props = { backgroundColor: color };
+    const block = row.columns[0]?.blocks[0] as Block;
+    block.props = { ...block.props, color };
+
+    const html = await renderEmail(email);
+
+    expect(html).toContain(`;color:${color}`);
+    expect(html).toContain("background-color:#7b7b7c");
+    expect(html).toContain('bgcolor="#7b7b7c"');
+    expect(html).not.toMatch(/bgcolor="rgba\(|background(?:-color)?:rgba\(/iu);
+  });
+
+  it("mixes semi-transparent page, Email style and Row backgrounds into opaque HTML and Outlook colors", async () => {
+    const email = emailWithColumns({ texts: ["Row"], width: 100 });
+    email.version = 4;
+    email.settings.backgroundColor = "rgba(0, 0, 0, 0.5)";
+    email.settings.style = {
+      emailBackgroundColor: "rgba(255, 255, 255, 0.5)",
+    };
+    const [firstRow] = email.rows as [BlocksDocument["rows"][0]];
+    email.rows = [
+      { ...firstRow, props: { backgroundColor: "rgba(255, 0, 0, 0.5)" } },
+      {
+        ...firstRow,
+        columns: [
+          {
+            blocks: [
+              { id: "block-2", props: { label: "Inherited" }, type: "button" },
+            ],
+            id: "column-2",
+            props: {},
+            width: 100,
+          },
+        ],
+        id: "row-2",
+        props: {},
+      },
+    ];
+
+    const html = await renderEmail(email);
+    const [beforeOwn, rest] = html.split("Row");
+    const [between] = (rest ?? "").split("Inherited");
+
+    expect(beforeOwn).toMatch(
+      /<body\s+style="word-spacing:normal;background-color:#808080;">[\s\S]*role="article"[^>]*style="word-spacing:normal;background-color:#808080;"/u
+    );
+    expect(beforeOwn).toMatch(
+      /bgcolor="#c04040"[\s\S]*background-color:#c04040;/u
+    );
+    expect(between).toMatch(
+      /bgcolor="#c0c0c0"[\s\S]*background-color:#c0c0c0;/u
+    );
+    expect(html).not.toMatch(/bgcolor="rgba\(|background(?:-color)?:rgba\(/iu);
   });
 
   it("escapes text so it can't become markup", async () => {
@@ -647,6 +770,46 @@ describe(renderEmail, () => {
     expect(html).toContain(
       '>Visit <a href="http://www.x.test/a" target="_blank" style="color:#000000;text-decoration:underline">www.x.test/a</a>, <a href="HTTPS://X.TEST" target="_blank" style="color:#000000;text-decoration:underline">HTTPS://X.TEST</a>, <a href="http://WWW.X.TEST" target="_blank" style="color:#000000;text-decoration:underline">WWW.X.TEST</a>, swww.x.test or éwww.x.test.</p>'
     );
+  });
+
+  it("doesn't link a URL or www. address embedded straight after another token", async () => {
+    const html = await renderEmail(
+      emailWithText(
+        "Keep shttps://x.test, myhttp://x.test, {{prefix}}https://x.test, a@https://x.test, foo/https://x.test, {{prefix}}www.example.com and a@www.example.com_bad, but link 'https://x.test' and a@www.example.com."
+      )
+    );
+
+    expect(html).toContain(
+      `>Keep shttps://x.test, myhttp://x.test, {{prefix}}https://&#8203;x.&#8203;test, a@https://x.test, foo/https://x.test, {{prefix}}www.&#8203;example.&#8203;com and a@www.&#8203;example.&#8203;com_&#8203;bad, but link '<a href="https://x.test" target="_blank" style="color:#000000;text-decoration:underline">https://x.test</a>' and <a href="mailto:a@www.example.com" target="_blank" style="color:#000000;text-decoration:underline">a@www.example.com</a>.</p>`
+    );
+  });
+
+  it("doesn't treat braces across a line break as a Merge Tag", async () => {
+    const html = await renderEmail(
+      emailWithInline(
+        plain("See {{"),
+        { type: "hardBreak" },
+        plain("https://x.test and }}")
+      )
+    );
+
+    expect(html).toContain(
+      '>See {{<br /><a href="https://x.test" target="_blank" style="color:#000000;text-decoration:underline">https://x.test</a> and }}</p>'
+    );
+  });
+
+  it("preserves explicit Merge Tag nodes with line breaks without auto-linking or breaking them", async () => {
+    const html = await renderEmail(
+      emailWithInline(plain("See "), {
+        attrs: { name: "\nhttps://x.test/very_long_merge_tag_name_here\n" },
+        type: "mergeTag",
+      })
+    );
+
+    expect(html).toContain(
+      ">See {{&#10;https://x.test/very_long_merge_tag_name_here&#10;}}</p>"
+    );
+    expect(html).not.toContain("<a ");
   });
 
   it("links an email address written as text as mailto:, so its break points don't stop it working", async () => {
