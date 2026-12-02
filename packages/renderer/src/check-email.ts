@@ -14,10 +14,10 @@ import {
   menuLinks,
   MERGE_TAG,
   onPhone,
+  relativeLuminance,
   videoLabel,
   videoShown,
 } from "@mailquilt/core/internal";
-import type { ColumnProps, RowProps } from "@mailquilt/core/internal";
 
 import { renderEmail } from "./render-email.js";
 import { drawnPieces } from "./text-to-html.js";
@@ -211,12 +211,9 @@ const over = (color: string | undefined, behind: Rgba): Rgba => {
 
 const WHITE: Rgba = [1, 1, 1, 1];
 
-const linear = (channel: number) =>
-  channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-
 /** WCAG 2.2's relative luminance. */
 const luminance = ([red, green, blue]: Rgba) =>
-  0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
+  relativeLuminance(red, green, blue);
 
 const contrast = (first: Rgba, second: Rgba) => {
   const [light, dark] = [luminance(first), luminance(second)].toSorted(
@@ -269,8 +266,7 @@ const behindRow = (
   style: EmailStyle
 ) => {
   const page = over(backgroundColor, WHITE);
-  const rowColor =
-    (props as RowProps).backgroundColor ?? style.emailBackgroundColor;
+  const rowColor = props.backgroundColor ?? style.emailBackgroundColor;
   return rowColor === undefined ? page : over(rowColor, page);
 };
 
@@ -604,7 +600,7 @@ const blockProblems = (
           code: "image-without-alt",
           field: "alt",
           message:
-            "A Video's thumbnail has no alt text, so readers who can't see it, or whose email client blocks images, don't know what the link is.",
+            "A Video's thumbnail has no alt text, so readers who can't see it, or whose email client blocks images, only get the fallback label instead of a description of the picture.",
         });
       }
       break;
@@ -701,10 +697,7 @@ export const checkEmail = async (
   for (const row of rows) {
     const behindColumns = behindRow(row, settings, style);
     for (const column of row.columns) {
-      const behindBlocks = over(
-        (column.props as ColumnProps).backgroundColor,
-        behindColumns
-      );
+      const behindBlocks = over(column.props.backgroundColor, behindColumns);
       for (const block of column.blocks) {
         // A Block's own Box background, over its Column's.
         const behind = over(

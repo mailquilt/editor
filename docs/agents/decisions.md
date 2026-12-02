@@ -9,7 +9,7 @@ Which module owns what, and why, is in `docs/adr/`:
 - Selection, focus and presses, and focus after an update, ADR 0011 and 0016, and the email as one Tab stop, ADR 0020.
 - What `<mail-quilt>` holds, and the modules it makes, ADR 0009 and 0012.
 - The panels' interface, ADR 0004 and 0016.
-- Block types across the packages, ADR 0013.
+- Block types across the packages, ADR 0013, and core's Block modules, ADR 0024.
 - The canvas's styles, ADR 0006.
 - The renderer's modules, and Columns' width, ADR 0005 and 0010.
 - Rich text, ADR 0001 and 0003, and Merge Tags in it, ADR 0017.
@@ -155,7 +155,7 @@ Which module owns what, and why, is in `docs/adr/`:
 
 ## Rendering
 
-- MJML is given `fonts: {}`, so an exported email never loads MJML's own default fonts, such as Roboto from Google. The email's [web fonts](../../apps/docs/docs/document-format.mdx) are `mj-font` elements, which MJML loads only where a font-family in the HTML names them, inside `<!--[if !mso]>`. Their URLs go in unescaped, as MJML writes them into an `@import`'s `url()` too, where `&amp;` would stay `&amp;`, so core's check refuses anything that would end the link or the `url()`. (#52, #328)
+- MJML is given `fonts: {}`, so an exported email never loads MJML's own default fonts, such as Roboto from Google. `toMjml`'s `fontTags` selects the email's used [web fonts](../../apps/docs/docs/document-format.mdx) by whole family name (for body text, Buttons, Menu links and a Video's line, plus Headings when the email has one) and writes `<link>` and `@import url(...)` inside `<mj-raw><!--[if !mso]>`. Their URLs go in unescaped, as `@import url(...)` would keep `&amp;` as `&amp;`, so core's check refuses anything that would end the link or the `url()`. (#52, #328, #378, #407)
 - `mjml-browser` is pinned to one version, as the pass over its HTML reads its exact class and style text. A new one is taken on purpose. (#211, ADR 0010)
 - `prosemirror-view` is held to 1.42 (`~1.42.9`). With 1.43.0, which handles mouse selection itself, a click back into a text put the cursor at its start in WebKit, and the install checks, which install with no lockfile, turned `main` red on it. Three editor browser tests fail on 1.43.0, so they say when a newer one can be taken. (#259)
 - Dependabot keeps the lockfile current each week, a week after a release comes out, so the tests meet a new version of a package before a fresh install does. It was the install checks, which install with no lockfile, that found the `prosemirror-view` change, a day after it came out.

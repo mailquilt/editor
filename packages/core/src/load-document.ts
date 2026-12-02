@@ -119,7 +119,7 @@ const copyData = (value: unknown): unknown => {
 };
 
 const migrate = (
-  input: object,
+  input: Record<string, unknown>,
   savedVersion: number,
   currentVersion: number,
   migrations: Migrations
@@ -153,7 +153,7 @@ const migrate = (
 export const createDocumentLoader =
   (currentVersion: number, migrations: Migrations) =>
   (input: unknown): LoadResult => {
-    if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    if (!isPlainObject(input)) {
       return { ok: false, reason: "A document must be an object" };
     }
 

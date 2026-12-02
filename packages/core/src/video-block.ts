@@ -1,0 +1,199 @@
+import * as v from "valibot";
+
+import {
+  ALT_TEXT_FIELD,
+  lineHeightFor,
+  linkColor,
+  TEXT_LOOK,
+} from "./block-look.js";
+import type { BlockDefinition } from "./block-look.js";
+import { blockBoxEntries } from "./box-settings.js";
+import { hexLuminance } from "./color.js";
+import { deviceEntries } from "./device-settings.js";
+import type { EmailStyle } from "./document.js";
+import { imageSrcSchema, linkHrefSchema } from "./rich-text.js";
+import { colorField } from "./settings-fields.js";
+import type { SettingsField } from "./settings-fields.js";
+import { colorSchema, hexColor } from "./value-schemas.js";
+
+/** What a Video's line under its picture looks like until a person changes it. */
+const VIDEO_LOOK = { color: "#000000", label: "Watch the video" } as const;
+
+/** The play button's choices, each with what it means, as the bar shows them. */
+const PLAY_OPTIONS = [
+  {
+    descriptionId: "play.below.description",
+    labelId: "play.below",
+    value: "below",
+  },
+  { descriptionId: "play.on.description", labelId: "play.on", value: "on" },
+  {
+    descriptionId: "play.none.description",
+    labelId: "play.none",
+    value: "none",
+  },
+] as const;
+
+export const videoBlockSchema = v.strictObject({
+  ...blockBoxEntries,
+  ...deviceEntries(),
+  alt: v.optional(v.string()),
+  /** The line's color. */
+  color: v.optional(colorSchema),
+  /** The line's words. Plain text, as the whole line is the link. Not blank. */
+  label: v.optional(
+    v.pipe(v.string(), v.regex(/\S/u, "A Video's line can't be blank"))
+  ),
+  play: v.optional(v.picklist(PLAY_OPTIONS.map(({ value }) => value))),
+  /**
+   * A copy of the thumbnail with a play button drawn on it, which the editor
+   * uploads. Shown in its place while `play` is `"on"`.
+   */
+  playThumbnail: v.optional(imageSrcSchema),
+  // Optional, as a new Video has neither until a person gives them.
+  thumbnail: v.optional(imageSrcSchema),
+  url: v.optional(linkHrefSchema),
+});
+
+export type VideoBlockProps = v.InferOutput<typeof videoBlockSchema>;
+
+/** The line's fields are there only while the line shows. */
+const videoFields = (
+  line: boolean,
+  style: EmailStyle
+): readonly SettingsField[] => [
+  {
+    descriptionId: "field.videoUrl.description",
+    invalidMessageId: "invalid.link",
+    key: "url",
+    labelId: "field.videoUrl",
+    type: "text",
+  },
+  {
+    descriptionId: "field.thumbnail.description",
+    invalidMessageId: "invalid.imageUrl",
+    key: "thumbnail",
+    labelId: "field.thumbnail",
+    type: "text",
+  },
+  { ...ALT_TEXT_FIELD, descriptionId: "field.videoAlt.description" },
+  {
+    default: "below",
+    invalidMessageId: "invalid.play",
+    key: "play",
+    labelId: "field.play",
+    options: PLAY_OPTIONS,
+    type: "select",
+  },
+  ...(line
+    ? [
+        {
+          default: VIDEO_LOOK.label,
+          invalidMessageId: "invalid.videoLabel",
+          key: "label",
+          labelId: "field.videoLabel",
+          type: "text",
+        } satisfies SettingsField,
+        colorField({
+          fallback: style.linkColor ?? style.textColor ?? VIDEO_LOOK.color,
+          labelId: "field.lineColor",
+        }),
+      ]
+    : []),
+];
+
+/**
+ * Which picture a Video shows, and whether the line shows under it, whether
+ * or not it has a link yet, as the canvas draws it.
+ * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ */
+export const videoLook = ({
+  play,
+  playThumbnail,
+  thumbnail,
+}: VideoBlockProps) => {
+  const drawn = play === "on" && playThumbnail !== undefined;
+  return {
+    line: play !== "none" && !drawn,
+    picture: drawn ? playThumbnail : thumbnail,
+  };
+};
+
+export const videoBlock = {
+  // A new thumbnail forgets the copy drawn on the old one, unless a non-null
+  // copy comes with it. While the play button was on the picture, the line
+  // shows until one is drawn on the new thumbnail, so the email never shows
+  // the old picture, nor a video with no sign it's one.
+  changes: (props, changes) =>
+    !("thumbnail" in changes) ||
+    (changes.thumbnail ?? undefined) === props.thumbnail ||
+    (changes.playThumbnail !== undefined && changes.playThumbnail !== null)
+      ? changes
+      : {
+          ...changes,
+          ...(props.play === "on" && !("play" in changes)
+            ? { play: "below" }
+            : {}),
+          playThumbnail: null,
+        },
+  defaults: {} satisfies VideoBlockProps,
+  fields: (props, style) => videoFields(videoLook(props).line, style),
+  label: "Video",
+  schema: videoBlockSchema,
+  // The line's look: its own color, or else the email's links', and the
+  // email's text size.
+  styles: (props, style) => {
+    const fontSize = style.textFontSize ?? TEXT_LOOK.fontSize;
+    return {
+      color: linkColor(
+        props,
+        style,
+        props.color ?? style.textColor ?? VIDEO_LOOK.color
+      ),
+      "font-size": `${fontSize}px`,
+      "line-height": lineHeightFor(fontSize),
+    };
+  },
+} satisfies BlockDefinition<VideoBlockProps>;
+
+/**
+ * What the email shows of a Video: its picture, the drawn copy if it has one
+ * and the play button is on the picture, and whether the line shows under it,
+ * which it does too while the play button is meant to be on the picture but
+ * no copy is drawn. Nothing for a Video without a link or a thumbnail, which
+ * the email leaves out.
+ * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ */
+export const videoShown = (props: VideoBlockProps) => {
+  const { url } = props;
+  const { line, picture } = videoLook(props);
+  return url === undefined || props.thumbnail === undefined
+    ? undefined
+    : { line, picture: picture as string, url };
+};
+
+/**
+ * The color of the ▶ on a Video's line, white or black, whichever has more
+ * contrast with the circle it's on, which is the line's color.
+ * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ */
+export const playMarkColor = (lineColor: string) => {
+  const light = hexLuminance(hexColor(lineColor) ?? VIDEO_LOOK.color);
+  return 1.05 / (light + 0.05) >= (light + 0.05) / 0.05 ? "#ffffff" : "#000000";
+};
+
+/**
+ * The words of a Video's line.
+ * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ */
+export const videoLabel = ({ label = VIDEO_LOOK.label }: VideoBlockProps) =>
+  label;
+
+/**
+ * Accessible name for a Video's linked thumbnail: explicit non-blank alt,
+ * falling back to the Video's label (or the built-in default) so the link
+ * around the picture is never unnamed.
+ * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ */
+export const videoAlt = (props: VideoBlockProps) =>
+  props.alt?.trim() ? props.alt : videoLabel(props);

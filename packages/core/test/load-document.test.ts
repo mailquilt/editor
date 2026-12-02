@@ -107,6 +107,11 @@ describe("refusing a document", () => {
     ["nothing", () => null, /object/iu],
     ["a list instead of an email", () => [], /object/iu],
     [
+      "a Date instead of an email",
+      () => new Date(0),
+      /A document must be an object/u,
+    ],
+    [
       "a document of another kind",
       (email) => ({ ...email, kind: "html" }),
       /kind/u,
@@ -273,6 +278,34 @@ describe("refusing a document", () => {
         return email;
       },
       /settings\.width/u,
+    ],
+    [
+      "a font family with a trailing comma",
+      (email) => {
+        email.settings.fontFamily = "Arial,";
+        return email;
+      },
+      /settings\.fontFamily/u,
+    ],
+    [
+      "a web font URL with a port above 65535",
+      (email) => {
+        email.settings.fonts = [
+          { name: "Inter", url: "https://fonts.example.com:65536/a.css" },
+        ];
+        return email;
+      },
+      /settings\.fonts\.0\.url/u,
+    ],
+    [
+      "a web font URL that fails URL parsing",
+      (email) => {
+        email.settings.fonts = [
+          { name: "Inter", url: "https://256.256.256.256/a.css" },
+        ];
+        return email;
+      },
+      /settings\.fonts\.0\.url/u,
     ],
     [
       "a Column width too small to render",

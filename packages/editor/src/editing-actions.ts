@@ -2,6 +2,7 @@ import { ROW_LAYOUTS } from "@mailquilt/core";
 import type {
   ApplyResult,
   BlocksDocument,
+  BlockType,
   Command,
   Operation,
   Row,
@@ -267,7 +268,7 @@ export const createEditingActions = ({
      * where it went. By default it goes where `defaultBlockPosition` says.
      */
     addBlock: (
-      blockType: string,
+      blockType: BlockType,
       position?: { columnId: string; index: number }
     ) => {
       const email = current();
@@ -290,7 +291,11 @@ export const createEditingActions = ({
      * New Blocks of one type where a drop landed, one after another, in one new
      * Row if it landed outside any Column. Returns their IDs.
      */
-    addBlocksAt: (blockType: string, count: number, position: DropPosition) => {
+    addBlocksAt: (
+      blockType: BlockType,
+      count: number,
+      position: DropPosition
+    ) => {
       const blockIds: string[] = [];
       let at = position;
       while (blockIds.length < count) {

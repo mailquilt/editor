@@ -3,7 +3,7 @@ import * as v from "valibot";
 import { blockChanges, blockDefinitions, validateProps } from "./blocks.js";
 import { columnPropsSchema } from "./column-settings.js";
 import { commandSchema } from "./command-schema.js";
-import type { NewColumn } from "./command-schema.js";
+import type { ParsedCommand } from "./command-schema.js";
 import { createId } from "./document.js";
 import type { Block, BlocksDocument, Column, Row } from "./document.js";
 import {
@@ -20,7 +20,7 @@ import {
   findRowIndex,
   noSuchItem,
 } from "./operations.js";
-import type { Operation, PropsTarget } from "./operations.js";
+import type { Operation, SetPropsOperation } from "./operations.js";
 import { LAYOUT_WIDTHS, rowLayoutOf } from "./row-layouts.js";
 import type { RowLayout } from "./row-layouts.js";
 import { rowPropsSchema } from "./row-settings.js";
@@ -55,21 +55,31 @@ const refused = (code: RefusalCode, reason: string) => ({
 const noSuch = (kind: "Block" | "Column" | "Row", id: string) =>
   refused(`noSuch${kind}`, noSuchItem(kind, id));
 
+/** Merges top-level `changes` onto `current`, dropping keys set to `null`. */
+const mergeChanges = (
+  current: object | undefined,
+  changes: Record<string, unknown>
+): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries({ ...current, ...changes }).filter(
+      ([, value]) => value !== null
+    )
+  );
+
 /**
  * Plans what `changes` makes of `current`. Only the top-level keys merge, so a
  * nested value is replaced whole. A null removes a property, so that a Command
  * stays plain JSON, and the schema decides whether that property can go.
  */
-const planProps = (
-  target: PropsTarget,
-  current: object,
+const planProps = <Props extends object>(
+  current: Props,
   changes: Record<string, unknown>,
-  validate: (props: Record<string, unknown>) => ReturnType<typeof parseProps>
+  validate: (
+    props: Record<string, unknown>
+  ) => { ok: true; props: Props } | { ok: false; reason: string },
+  toOperation: (props: Props, previousProps: Props) => SetPropsOperation
 ): CommandPlan => {
-  const merged = Object.entries({ ...current, ...changes }).filter(
-    ([, value]) => value !== null
-  );
-  const validated = validate(Object.fromEntries(merged));
+  const validated = validate(mergeChanges(current, changes));
   if (!validated.ok) {
     return refused("invalidProps", validated.reason);
   }
@@ -78,14 +88,7 @@ const planProps = (
   }
   return {
     ok: true,
-    operations: [
-      {
-        ...target,
-        previousProps: { ...current },
-        props: validated.props,
-        type: "setProps",
-      },
-    ],
+    operations: [toOperation(validated.props, { ...current })],
   };
 };
 
@@ -97,10 +100,15 @@ const planUpdateBlockProps = (
   const block = findBlock(document, blockId);
   return block
     ? planProps(
-        { blockId },
         block.props,
         blockChanges(block, props),
-        (merged) => validateProps(block, merged)
+        (merged) => validateProps(block, merged),
+        (next, previousProps) => ({
+          blockId,
+          previousProps,
+          props: next,
+          type: "setProps",
+        })
       )
     : noSuch("Block", blockId);
 };
@@ -112,8 +120,16 @@ const planUpdateRowProps = (
 ): CommandPlan => {
   const row = findRow(document, rowId);
   return row
-    ? planProps({ rowId }, row.props, props, (merged) =>
-        parseProps(rowPropsSchema, merged, `Row "${rowId}"`)
+    ? planProps(
+        row.props,
+        props,
+        (merged) => parseProps(rowPropsSchema, merged, `Row "${rowId}"`),
+        (next, previousProps) => ({
+          previousProps,
+          props: next,
+          rowId,
+          type: "setProps",
+        })
       )
     : noSuch("Row", rowId);
 };
@@ -125,8 +141,17 @@ const planUpdateColumnProps = (
 ): CommandPlan => {
   const column = findColumn(document, columnId);
   return column
-    ? planProps({ columnId }, column.props, props, (merged) =>
-        parseProps(columnPropsSchema, merged, `Column "${columnId}"`)
+    ? planProps(
+        column.props,
+        props,
+        (merged) =>
+          parseProps(columnPropsSchema, merged, `Column "${columnId}"`),
+        (next, previousProps) => ({
+          columnId,
+          previousProps,
+          props: next,
+          type: "setProps",
+        })
       )
     : noSuch("Column", columnId);
 };
@@ -135,21 +160,32 @@ const planUpdateEmailSettings = (
   document: BlocksDocument,
   settings: Record<string, unknown>
 ): CommandPlan =>
-  planProps({ emailSettings: true }, document.settings, settings, (merged) => {
-    const parsed = parseProps(
-      // A saved language sent back unchanged keeps its pass.
-      "language" in settings && settings.language !== document.settings.language
-        ? newLanguageSettingsSchema
-        : emailSettingsSchema,
-      merged,
-      "the email's settings"
-    );
-    // Settings sent back unchanged are refused as unchanged, even with a font
-    // nothing names, which only a change drops.
-    return parsed.ok && !isSameDocument(parsed.props, document.settings)
-      ? { ...parsed, props: { ...withUsedFonts(parsed.props) } }
-      : parsed;
-  });
+  planProps(
+    document.settings,
+    settings,
+    (merged) => {
+      const parsed = parseProps(
+        // A saved language sent back unchanged keeps its pass.
+        "language" in settings &&
+          settings.language !== document.settings.language
+          ? newLanguageSettingsSchema
+          : emailSettingsSchema,
+        merged,
+        "the email's settings"
+      );
+      // Settings sent back unchanged are refused as unchanged, even with a font
+      // nothing names, which only a change drops.
+      return parsed.ok && !isSameDocument(parsed.props, document.settings)
+        ? { ...parsed, props: withUsedFonts(parsed.props) }
+        : parsed;
+    },
+    (next, previousProps) => ({
+      emailSettings: true,
+      previousProps,
+      props: next,
+      type: "setProps",
+    })
+  );
 
 /**
  * Merges `style` into the Email style as `planProps` merges props, and leaves
@@ -160,12 +196,9 @@ const planUpdateEmailStyle = (
   document: BlocksDocument,
   style: Record<string, unknown>
 ): CommandPlan => {
-  const merged = Object.entries({
-    ...document.settings.style,
-    ...style,
-  }).filter(([, value]) => value !== null);
+  const merged = mergeChanges(document.settings.style, style);
   return planUpdateEmailSettings(document, {
-    style: merged.length > 0 ? Object.fromEntries(merged) : null,
+    style: Object.keys(merged).length > 0 ? merged : null,
   });
 };
 
@@ -288,7 +321,7 @@ const newRow = (columns: Column[]): Row => ({
 const planNewRow = (
   layout: RowLayout,
   props: Record<string, unknown> | undefined,
-  columns: NewColumn[] | undefined
+  columns: Extract<ParsedCommand, { type: "insertRow" }>["columns"]
 ) => {
   const widths = LAYOUT_WIDTHS[layout];
   if (columns !== undefined && columns.length !== widths.length) {

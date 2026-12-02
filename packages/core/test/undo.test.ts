@@ -486,7 +486,8 @@ describe("subscribing to Operations", () => {
     editor.subscribe((operations) => {
       for (const operation of operations) {
         if (operation.type === "setProps") {
-          operation.previousProps.content = "damaged";
+          (operation.previousProps as Record<string, unknown>).content =
+            "damaged";
         }
       }
     });
@@ -656,5 +657,47 @@ describe("subscribing to Operations", () => {
     expect(editor.getDocument()).toStrictEqual(afterFirst);
     editor.undo();
     expect(editor.getDocument()).toStrictEqual(document);
+  });
+
+  it("delivers each change to a snapshot of listeners, not one subscribed mid-delivery", () => {
+    const { editor, setText } = setup();
+    const lateCalls: string[] = [];
+    let added = false;
+    editor.subscribe(() => {
+      if (!added) {
+        added = true;
+        editor.subscribe((operations) => {
+          lateCalls.push(JSON.stringify(operations));
+        });
+        setText("Queued");
+      }
+    });
+
+    setText("First");
+
+    expect(lateCalls).toHaveLength(1);
+    expect(lateCalls[0]).toContain("Queued");
+  });
+
+  it("still notifies a listener unsubscribed mid-delivery for the current change, not later ones", () => {
+    const { editor, setText } = setup();
+    const removedCalls: string[] = [];
+    const stop: { current?: () => void } = {};
+    let unsubscribed = false;
+    editor.subscribe(() => {
+      if (!unsubscribed) {
+        unsubscribed = true;
+        stop.current?.();
+        setText("Queued");
+      }
+    });
+    stop.current = editor.subscribe((operations) => {
+      removedCalls.push(JSON.stringify(operations));
+    });
+
+    setText("First");
+
+    expect(removedCalls).toHaveLength(1);
+    expect(removedCalls[0]).toContain("First");
   });
 });

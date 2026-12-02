@@ -14,14 +14,11 @@ import {
   sameFontName,
   SOCIAL_NETWORKS,
   socialIcons,
+  videoAlt,
   videoLabel,
   videoShown,
 } from "@mailquilt/core/internal";
-import type {
-  BlockProps,
-  ColumnProps,
-  RowProps,
-} from "@mailquilt/core/internal";
+import type { BlockProps } from "@mailquilt/core/internal";
 
 import { escapeAttribute, escapeText } from "./escape.js";
 import {
@@ -358,7 +355,7 @@ const videoToMjml = (
     context,
     shown.line ? VIDEO_LINE : undefined
   );
-  return `<mj-image${attributes} alt="${escapeAttribute(block.props.alt ?? "")}" href="${escapeAttribute(shown.url)}" src="${escapeAttribute(shown.picture)}"></mj-image>`;
+  return `<mj-image${attributes} alt="${escapeAttribute(videoAlt(block.props))}" href="${escapeAttribute(shown.url)}" src="${escapeAttribute(shown.picture)}"></mj-image>`;
 };
 
 /**
@@ -464,7 +461,7 @@ const columnToMjml = (
   shared: boolean
 ) => {
   const { blocks, props, width } = column;
-  const { phone, verticalAlign } = props as ColumnProps;
+  const { phone, verticalAlign } = props;
   const styles = columnStyles(column);
   const phoneName =
     phone &&
@@ -498,10 +495,10 @@ const columnToMjml = (
  * side, which puts them in MJML's group, with their widths inline (ADR 0005).
  */
 const stacksColumns = ({ columns, props }: Row) =>
-  columns.length > 1 && (props as RowProps).stackOnPhone !== false;
+  columns.length > 1 && props.stackOnPhone !== false;
 
 const rowToMjml = (row: Row, context: BlockContext) => {
-  const { phone, showOn, stackOnPhone } = row.props as RowProps;
+  const { phone, showOn, stackOnPhone } = row.props;
   const shared = stacksColumns(row);
   const styles = rowStyles(row);
   const classes = classAttribute(
@@ -517,7 +514,7 @@ const rowToMjml = (row: Row, context: BlockContext) => {
 
 /** The room a Row leaves its Columns, inside its padding. */
 const innerWidth = ({ props }: Row, emailWidth: number) => {
-  const { paddingLeft = 0, paddingRight = 0 } = props as RowProps;
+  const { paddingLeft = 0, paddingRight = 0 } = props;
   return emailWidth - paddingLeft - paddingRight;
 };
 
@@ -525,9 +522,9 @@ const innerWidth = ({ props }: Row, emailWidth: number) => {
  * The tags that load web fonts, written as MJML writes them for an `mj-font`,
  * which loads a font only where it finds the name in the body's HTML, so one
  * used only by a Video's line, which `finishHtml` writes after, would be left
- * out. The URL isn't escaped, as MJML writes it as it is into an @import's
- * url() too, where &amp; would stay &amp;. Core checked that it holds nothing
- * to end either.
+ * out. The URL isn't escaped, because it goes into both the link's href and
+ * `@import`'s `url()`, where &amp; would stay &amp;. Core checked that it holds
+ * nothing to end either.
  */
 const fontTags = (fonts: readonly { url: string }[]) =>
   `<mj-raw><!--[if !mso]><!-->${fonts.map(({ url }) => `<link href="${url}" rel="stylesheet" type="text/css">`).join("")}<style type="text/css"> ${fonts.map(({ url }) => `@import url(${url});`).join(" ")} </style><!--<![endif]--></mj-raw>`;

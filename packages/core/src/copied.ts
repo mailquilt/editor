@@ -1,7 +1,8 @@
-import { createEmail } from "./create-email.js";
+import { NEW_EMAIL_WIDTH } from "./create-email.js";
 import { createId, DOCUMENT_VERSION } from "./document.js";
-import type { Block, Row } from "./document.js";
+import type { Block, EmailSettings, Row } from "./document.js";
 import { loadDocument } from "./load-document.js";
+import { isPlainObject } from "./value-schemas.js";
 
 /**
  * What a copy of a Block or Row carries on the clipboard, as JSON, with the
@@ -29,6 +30,16 @@ const notCopied = (reason: string) => ({
 
 const NOT_COPIED = "Copied content holds one Block or one Row";
 
+/**
+ * Minimal valid settings for checking a copied Block or Row via
+ * `loadDocument`, matching fields unchanged across versions 1–4.
+ */
+const CLIPBOARD_SETTINGS: Readonly<EmailSettings> = {
+  backgroundColor: "#ffffff",
+  fontFamily: "Arial, Helvetica, sans-serif",
+  width: NEW_EMAIL_WIDTH,
+};
+
 /** The JSON that a copy of a Block or Row carries. */
 export const copiedJson = (copied: Copied) =>
   JSON.stringify({ ...copied, version: DOCUMENT_VERSION });
@@ -45,7 +56,7 @@ export const loadCopied = (json: string): PastedResult => {
   } catch {
     return notCopied("The copied content isn't JSON");
   }
-  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+  if (!isPlainObject(input)) {
     return notCopied(NOT_COPIED);
   }
   const { block, row, version, ...rest } = input as Record<string, unknown>;
@@ -73,7 +84,7 @@ export const loadCopied = (json: string): PastedResult => {
   const loaded = loadDocument({
     kind: "blocks",
     rows: [holder],
-    settings: createEmail().settings,
+    settings: { ...CLIPBOARD_SETTINGS },
     version,
   });
   if (!loaded.ok) {

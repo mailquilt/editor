@@ -1,7 +1,6 @@
-import type { Block, Command, EmailStyle } from "@mailquilt/core";
+import type { Command, EmailStyle } from "@mailquilt/core";
 import {
   blockBoxFields,
-  blockStyles,
   blockSettingsFields,
   COLUMN_SETTINGS_FIELDS,
   EMAIL_LOOK,
@@ -9,11 +8,7 @@ import {
   phoneValueKeys,
   rowSettingsFields,
 } from "@mailquilt/core/internal";
-import type {
-  ColumnProps,
-  RowProps,
-  SettingsField,
-} from "@mailquilt/core/internal";
+import type { PhoneValueTarget, SettingsField } from "@mailquilt/core/internal";
 
 import { renderUpload } from "./bar-control-views.js";
 import type { PanelApi } from "./panel-api.js";
@@ -55,9 +50,6 @@ export const targetOf = ({
     : { kind: "email" };
 };
 
-/** MJML's corners on a Button, which the Canvas draws too, in px. */
-const BUTTON_CORNERS = "3px";
-
 /** The Block section's ID, which keeps what's typed with the Block it's for. */
 const BLOCK_SECTION_ID = "block";
 
@@ -76,41 +68,6 @@ export const blockDraftKey = (
     part
   );
 
-/** The CSS a Block's prop is drawn as, where Email style can give its value. */
-const SHARED_PROPS = {
-  backgroundColor: "background-color",
-  color: "color",
-  fontSize: "font-size",
-} as const;
-
-/**
- * A Block's fields, each showing what the Canvas draws while the Block sets
- * none of its own: Email style's value, or else the built-in look.
- */
-const withSharedDefaults = (block: Block, style: EmailStyle) => {
-  // Its other props stay, such as a Heading's level, which its size is for.
-  const others = Object.fromEntries(
-    Object.entries(block.props).filter(
-      ([key]) => !Object.hasOwn(SHARED_PROPS, key)
-    )
-  );
-  const shared = blockStyles(
-    { props: others, type: block.type } as Block,
-    style
-  );
-  return blockSettingsFields(block).map((field) => {
-    const property = SHARED_PROPS[field.key as keyof typeof SHARED_PROPS];
-    const value = property && shared[property];
-    if (value === undefined) {
-      return field;
-    }
-    return {
-      ...field,
-      default: field.type === "number" ? Number(value.slice(0, -2)) : value,
-    };
-  });
-};
-
 /**
  * In the Phone view, `section` as a phone shows it: each field that can have
  * a Phone value shows and changes that, or the setting's own value while it
@@ -120,13 +77,13 @@ const withSharedDefaults = (block: Block, style: EmailStyle) => {
 const onDevice = (
   section: SettingsSection,
   props: Record<string, unknown>,
-  type: string | undefined,
+  target: PhoneValueTarget,
   api: PanelApi
 ): SettingsSection => {
   if (api.device !== "phone") {
     return section;
   }
-  const keys = new Set(phoneValueKeys(type));
+  const keys = new Set(phoneValueKeys(target));
   const set = (props.phone ?? {}) as Record<string, unknown>;
   return {
     ...section,
@@ -170,7 +127,7 @@ export const blockSection = (position: BlockPosition, api: PanelApi) =>
   onDevice(
     desktopBlockSection(position, api),
     position.block.props as Record<string, unknown>,
-    position.block.type,
+    { kind: "block", type: position.block.type },
     api
   );
 
@@ -217,7 +174,7 @@ const desktopBlockSection = (
     video: { thumbnail: uploadExtra(block.id, api) },
   }[block.type as string],
   fields: [
-    ...withSharedDefaults(block, api.email.settings.style ?? {}),
+    ...blockSettingsFields(block, api.email.settings.style ?? {}),
     ...(block.type === "button" && api.device === "phone"
       ? [buttonFontSizeOnPhones(api.email.settings.style ?? {})]
       : []),
@@ -232,7 +189,7 @@ export const rowSection = (position: RowPosition, api: PanelApi) =>
   onDevice(
     desktopRowSection(position, api),
     position.row.props as Record<string, unknown>,
-    undefined,
+    { kind: "row" },
     api
   );
 
@@ -254,7 +211,7 @@ const desktopRowSection = (
 
 /** What's behind a Column without a color of its own: its Row's, or the email's. */
 const behindColumn = ({ row }: ColumnPosition, api: PanelApi) =>
-  (row.props as RowProps).backgroundColor ??
+  row.props.backgroundColor ??
   api.email.settings.style?.emailBackgroundColor ??
   api.email.settings.backgroundColor;
 
@@ -262,7 +219,7 @@ const columnSection = (position: ColumnPosition, api: PanelApi) =>
   onDevice(
     desktopColumnSection(position, api),
     position.column.props as Record<string, unknown>,
-    undefined,
+    { kind: "column" },
     api
   );
 
@@ -291,7 +248,7 @@ export const boxSection = (position: BlockPosition, api: PanelApi) =>
   onDevice(
     desktopBoxSection(position, api),
     position.block.props as Record<string, unknown>,
-    position.block.type,
+    { kind: "block", type: position.block.type },
     api
   );
 
@@ -302,23 +259,10 @@ const desktopBoxSection = (
   command: (props) => ({ blockId: block.id, props, type: "updateBlockProps" }),
   // Behind a Box without its own color: its Column's, or what's behind that.
   unsetColor:
-    (column.props as ColumnProps).backgroundColor ??
+    column.props.backgroundColor ??
     behindColumn({ column, columnIndex: 0, row, rowIndex: 0 }, api),
   // A Button's corners are its own shape's, so unset they're what it shows.
-  fields: blockBoxFields(block.type).map((field) =>
-    field.key === "borderRadius" && block.type === "button"
-      ? {
-          ...field,
-          default: Number(
-            (
-              blockStyles(block, api.email.settings.style ?? {})[
-                "border-radius"
-              ] ?? BUTTON_CORNERS
-            ).slice(0, -"px".length)
-          ),
-        }
-      : field
-  ),
+  fields: blockBoxFields(block.type, api.email.settings.style ?? {}),
   id: "box",
   legend: api.text("more.box"),
   targetId: block.id,

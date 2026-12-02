@@ -1,3 +1,4 @@
+import type { ColumnProps } from "./column-settings.js";
 import type {
   Block,
   BlocksDocument,
@@ -5,6 +6,7 @@ import type {
   EmailSettings,
   Row,
 } from "./document.js";
+import type { RowProps } from "./row-settings.js";
 
 interface BlockPosition {
   columnId: string;
@@ -20,12 +22,32 @@ type Placement =
   | { at: { index: number; rowId: string }; column: Column }
   | { at: { index: number }; row: Row };
 
-/** What a setProps changes. */
-export type PropsTarget =
-  | { blockId: string }
-  | { rowId: string }
-  | { columnId: string }
-  | { emailSettings: true };
+/** What a setProps changes, with its complete before and after properties. */
+export type SetPropsOperation =
+  | {
+      type: "setProps";
+      blockId: string;
+      props: Block["props"];
+      previousProps: Block["props"];
+    }
+  | {
+      type: "setProps";
+      rowId: string;
+      props: RowProps;
+      previousProps: RowProps;
+    }
+  | {
+      type: "setProps";
+      columnId: string;
+      props: ColumnProps;
+      previousProps: ColumnProps;
+    }
+  | {
+      type: "setProps";
+      emailSettings: true;
+      props: EmailSettings;
+      previousProps: EmailSettings;
+    };
 
 /**
  * A recorded change that actually happened to an email. This is the fixed set
@@ -48,11 +70,7 @@ export type Operation =
       /** The index once the Row has left `from`. */
       to: { index: number };
     }
-  | ({
-      type: "setProps";
-      props: Record<string, unknown>;
-      previousProps: Record<string, unknown>;
-    } & PropsTarget)
+  | SetPropsOperation
   | {
       type: "setColumnWidth";
       columnId: string;
@@ -196,9 +214,7 @@ export const applyOperation = (
     }
     case "setProps": {
       if ("emailSettings" in operation) {
-        // Safe: the Command that planned it checked these against the email
-        // settings' schema, and undo gives back settings that were checked.
-        document.settings = operation.props as unknown as EmailSettings;
+        document.settings = operation.props;
       } else if ("rowId" in operation) {
         getRow(document, operation.rowId).props = operation.props;
       } else if ("columnId" in operation) {
@@ -208,7 +224,8 @@ export const applyOperation = (
         if (!block) {
           throw new Error(noSuchItem("Block", operation.blockId));
         }
-        block.props = operation.props;
+        // Safe: `planUpdateBlockProps` checked these props against `block.type`'s schema.
+        (block as { props: Block["props"] }).props = operation.props;
       }
       break;
     }
@@ -237,6 +254,27 @@ export const reverseOperation = (operation: Operation): Operation => {
         : { ...operation, from: operation.to, to: operation.from };
     }
     case "setProps": {
+      if ("emailSettings" in operation) {
+        return {
+          ...operation,
+          previousProps: operation.props,
+          props: operation.previousProps,
+        };
+      }
+      if ("rowId" in operation) {
+        return {
+          ...operation,
+          previousProps: operation.props,
+          props: operation.previousProps,
+        };
+      }
+      if ("columnId" in operation) {
+        return {
+          ...operation,
+          previousProps: operation.props,
+          props: operation.previousProps,
+        };
+      }
       return {
         ...operation,
         previousProps: operation.props,

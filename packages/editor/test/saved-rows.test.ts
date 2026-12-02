@@ -75,4 +75,16 @@ describe(usableSavedRows, () => {
       );
     }
   );
+
+  it("reports a missing row without clipboard wording", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect(
+      usableSavedRows([{ name: "Missing", version } as never])
+    ).toHaveLength(0);
+    expect(error).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining("it has no row")
+    );
+    expect(error.mock.calls[0]?.[0]).not.toContain("Copied content");
+  });
 });

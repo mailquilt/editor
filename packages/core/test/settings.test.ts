@@ -6,7 +6,7 @@ import {
   createEmail,
   loadDocument,
 } from "../src/index.js";
-import type { BlocksDocument, Operation } from "../src/index.js";
+import type { BlocksDocument, BlockType, Operation } from "../src/index.js";
 import {
   blockBoxStyles,
   blockSettingsFields,
@@ -18,7 +18,7 @@ import {
   rowSettingsFields,
   rowStyles,
 } from "../src/internal.js";
-import type { SettingsField } from "../src/internal.js";
+import type { PhoneValueTarget, SettingsField } from "../src/internal.js";
 
 const setup = () => {
   const document = createEmail();
@@ -306,7 +306,7 @@ describe("Box settings", () => {
 });
 
 /** Inserts a new Block of a type with `props`, as the first in the email. */
-const insert = (blockType: string, props: Record<string, unknown>) => {
+const insert = (blockType: BlockType, props: Record<string, unknown>) => {
   const editor = createEditor({ document: createEmail() });
   const columnId = editor.getDocument().rows[0]?.columns[0]?.id as string;
   return editor.apply({
@@ -318,8 +318,9 @@ const insert = (blockType: string, props: Record<string, unknown>) => {
   });
 };
 
-/** A type's settings that can have a Phone value, in order. */
-const sorted = (type?: string) => [...phoneValueKeys(type)].toSorted();
+/** A target's settings that can have a Phone value, in order. */
+const sorted = (target: PhoneValueTarget) =>
+  [...phoneValueKeys(target)].toSorted();
 
 describe(phoneValueKeys, () => {
   it("names the settings each kind of thing can have a Phone value for", () => {
@@ -330,10 +331,17 @@ describe(phoneValueKeys, () => {
       "paddingTop",
     ];
 
-    expect(sorted("heading")).toStrictEqual(["fontSize", ...padding]);
-    expect(sorted("image")).toStrictEqual([...padding, "width"]);
-    expect(sorted("divider")).toStrictEqual(padding);
-    expect(sorted()).toStrictEqual(padding);
+    expect(sorted({ kind: "block", type: "heading" })).toStrictEqual([
+      "fontSize",
+      ...padding,
+    ]);
+    expect(sorted({ kind: "block", type: "image" })).toStrictEqual([
+      ...padding,
+      "width",
+    ]);
+    expect(sorted({ kind: "block", type: "divider" })).toStrictEqual(padding);
+    expect(sorted({ kind: "column" })).toStrictEqual(padding);
+    expect(sorted({ kind: "row" })).toStrictEqual(padding);
   });
 });
 
@@ -371,7 +379,7 @@ describe("showing on a device, and Phone values", () => {
     ["a Phone font size on a Divider", "divider", { fontSize: 14 }],
     ["a Phone font size past the limit", "button", { fontSize: 201 }],
     ["Phone padding past 200", "spacer", { paddingTop: 201 }],
-  ])("refuses %s", (_name, blockType, phone) => {
+  ] as const)("refuses %s", (_name, blockType, phone) => {
     expect(
       insert(blockType, {
         ...(blockType === "button" ? { label: "Go" } : {}),
@@ -616,6 +624,69 @@ describe("Email settings", () => {
       /fontFamily/u,
     ],
     ["no font name", { fontFamily: " , " }, /fontFamily/u],
+    ["a trailing comma in fontFamily", { fontFamily: "Arial," }, /fontFamily/u],
+    ["a leading comma in fontFamily", { fontFamily: ",Arial" }, /fontFamily/u],
+    [
+      "a doubled comma in fontFamily",
+      { fontFamily: "Arial,,Helvetica" },
+      /fontFamily/u,
+    ],
+    ["an empty quoted font name", { fontFamily: "'', Arial" }, /fontFamily/u],
+    ["a blank quoted font name", { fontFamily: "'   ', Arial" }, /fontFamily/u],
+    [
+      "adjacent quoted and unquoted font names",
+      { fontFamily: "'Arial'Helvetica" },
+      /fontFamily/u,
+    ],
+    [
+      "adjacent quoted font names",
+      { fontFamily: "'Arial''Helvetica'" },
+      /fontFamily/u,
+    ],
+    [
+      "an unquoted name running into a quoted one",
+      { fontFamily: "Arial'Helvetica'" },
+      /fontFamily/u,
+    ],
+    [
+      "an unquoted font starting with a digit",
+      { fontFamily: "123, Arial" },
+      /fontFamily/u,
+    ],
+    [
+      "a multiword unquoted font with a digit-leading word",
+      { fontFamily: "Hawaii 5-0" },
+      /fontFamily/u,
+    ],
+    [
+      "an unquoted font starting with a hyphen and a digit",
+      { fontFamily: "-1, Arial" },
+      /fontFamily/u,
+    ],
+    ["an unquoted bare hyphen font", { fontFamily: "-, Arial" }, /fontFamily/u],
+    ["the CSS-wide keyword inherit", { fontFamily: "inherit" }, /fontFamily/u],
+    [
+      "the CSS-wide keyword initial",
+      { fontFamily: "Arial, initial" },
+      /fontFamily/u,
+    ],
+    ["the CSS-wide keyword unset", { fontFamily: "unset" }, /fontFamily/u],
+    ["the CSS-wide keyword revert", { fontFamily: "revert" }, /fontFamily/u],
+    [
+      "the CSS-wide keyword revert-layer",
+      { fontFamily: "revert-layer" },
+      /fontFamily/u,
+    ],
+    [
+      "the reserved font keyword default",
+      { fontFamily: "default" },
+      /fontFamily/u,
+    ],
+    [
+      "a CSS-wide keyword in capitals",
+      { fontFamily: "INHERIT, sans-serif" },
+      /fontFamily/u,
+    ],
     [
       "a font with a quote that doesn't close",
       { fontFamily: '"Helvetica Neue, Arial' },
@@ -655,6 +726,21 @@ describe("Email settings", () => {
       ).toStrictEqual({ ok: true });
     }
   );
+
+  it.each([
+    "'21st Century', Arial",
+    '"Brand, Sans", Arial',
+    "-apple-system, BlinkMacSystemFont, sans-serif",
+    "'inherit', sans-serif",
+    "Default Sans, sans-serif",
+    "  Open   Sans  ",
+  ])("accepts valid font stack %s", (fontFamily) => {
+    const { editor } = setup();
+
+    expect(
+      editor.apply({ settings: { fontFamily }, type: "updateEmailSettings" })
+    ).toStrictEqual({ ok: true });
+  });
 });
 
 const saved = (change: (email: BlocksDocument) => void) => {
@@ -678,7 +764,7 @@ describe("saved settings", () => {
   it("refuses a Row setting it doesn't know", () => {
     expect(
       saved((email) => {
-        (email.rows[0] as BlocksDocument["rows"][0]).props = { padding: 8 };
+        (email.rows[0] as { props: object }).props = { padding: 8 };
       })
     ).toStrictEqual({
       ok: false,

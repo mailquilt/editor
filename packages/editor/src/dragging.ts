@@ -1,3 +1,5 @@
+import type { BlockType } from "@mailquilt/core";
+
 import { createAutoScroll } from "./auto-scroll.js";
 import type { AutoScroll } from "./auto-scroll.js";
 import { createDragGhost } from "./drag-ghost.js";
@@ -75,7 +77,7 @@ const grabAt = (target: Element): Grab | undefined => {
   if (tile) {
     const { blockType, rowLayout, savedRow } = tile.dataset;
     if (blockType !== undefined) {
-      return { element: tile, source: { blockType } };
+      return { element: tile, source: { blockType: blockType as BlockType } };
     }
     if (savedRow !== undefined) {
       return { element: tile, source: { savedRow: Number(savedRow) } };

@@ -5,6 +5,7 @@ import type { BlocksDocument } from "../src/index.js";
 import {
   blockSettingsFields,
   playMarkColor,
+  videoAlt,
   videoShown,
 } from "../src/internal.js";
 
@@ -146,6 +147,74 @@ describe("Video Block", () => {
     expect(propsOf(editor.getDocument())).toStrictEqual(props);
   });
 
+  it("resets play from on to below when a new thumbnail passes playThumbnail: null, and undoes in one step", () => {
+    const editor = createEditor({ document: withVideo() });
+    const apply = (props: Record<string, unknown>) =>
+      editor.apply({ blockId: "video-1", props, type: "updateBlockProps" });
+    apply({
+      play: "on",
+      playThumbnail: "https://a.co/p.jpg",
+      thumbnail: "https://a.co/old.jpg",
+    });
+    const before = editor.getDocument();
+
+    expect(
+      apply({ playThumbnail: null, thumbnail: "https://a.co/new.jpg" })
+    ).toStrictEqual({ ok: true });
+    expect(propsOf(editor.getDocument())).toStrictEqual({
+      play: "below",
+      thumbnail: "https://a.co/new.jpg",
+    });
+
+    editor.undo();
+    expect(editor.getDocument()).toStrictEqual(before);
+  });
+
+  it("keeps an explicit play choice when replacing a thumbnail with playThumbnail: null", () => {
+    const editor = createEditor({ document: withVideo() });
+    const apply = (props: Record<string, unknown>) =>
+      editor.apply({ blockId: "video-1", props, type: "updateBlockProps" });
+    apply({
+      play: "on",
+      playThumbnail: "https://a.co/p.jpg",
+      thumbnail: "https://a.co/old.jpg",
+    });
+
+    expect(
+      apply({
+        play: "on",
+        playThumbnail: null,
+        thumbnail: "https://a.co/new.jpg",
+      })
+    ).toStrictEqual({ ok: true });
+    expect(propsOf(editor.getDocument())).toStrictEqual({
+      play: "on",
+      thumbnail: "https://a.co/new.jpg",
+    });
+  });
+
+  it("still refuses an invalid non-null playThumbnail given with a new thumbnail", () => {
+    const editor = createEditor({ document: withVideo() });
+    const apply = (props: Record<string, unknown>) =>
+      editor.apply({ blockId: "video-1", props, type: "updateBlockProps" });
+    apply({
+      play: "on",
+      playThumbnail: "https://a.co/p.jpg",
+      thumbnail: "https://a.co/old.jpg",
+    });
+
+    expect(
+      apply({
+        playThumbnail: "data:image/png;base64,AAAA",
+        thumbnail: "https://a.co/new.jpg",
+      })
+    ).toStrictEqual({
+      code: "invalidProps",
+      ok: false,
+      reason: expect.stringMatching(/playThumbnail/u),
+    });
+  });
+
   it("has the line's fields only while the line shows", () => {
     expect(fieldKeys({})).toContain("label");
     expect(fieldKeys({ play: "none" })).not.toContain("label");
@@ -196,5 +265,23 @@ describe(playMarkColor, () => {
     ["a light line written as rgb()", "rgb(255, 255, 255)", "#000000"],
   ])("draws the ▶ in the color that reads best on %s", (_name, line, mark) => {
     expect(playMarkColor(line)).toBe(mark);
+  });
+});
+
+describe(videoAlt, () => {
+  it.each([
+    [
+      "keeps explicit alt text",
+      { alt: "Roaster tipping beans" },
+      "Roaster tipping beans",
+    ],
+    ["uses the default label when alt is omitted", {}, "Watch the video"],
+    [
+      "uses the Video's label when alt is blank",
+      { alt: "   ", label: "Watch the roast" },
+      "Watch the roast",
+    ],
+  ] as const)("%s", (_name, props, expected) => {
+    expect(videoAlt(props)).toBe(expected);
   });
 });

@@ -1,7 +1,6 @@
 import { ROW_LAYOUTS } from "@mailquilt/core";
 import type { Block, EmailStyle, Row } from "@mailquilt/core";
 import { EMAIL_LOOK, isHiddenOn } from "@mailquilt/core/internal";
-import type { RowProps } from "@mailquilt/core/internal";
 import { css, html, nothing, unsafeCSS } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { DOMSerializer } from "prosemirror-model";
@@ -883,7 +882,7 @@ export const renderEmailPicture = (context: PictureContext) => {
 
 /** A badge for a Row that shows on one device: "Desktop only" or "Phones only". */
 const renderShownOnBadge = (row: Row, className: string, api: PanelApi) => {
-  const { showOn } = row.props as RowProps;
+  const { showOn } = row.props;
   return showOn === undefined
     ? nothing
     : html`<span
@@ -913,7 +912,7 @@ const rowName = (row: Row, index: number, count: number, api: PanelApi) => {
   const { text } = api;
   const blocks = blockNames(row, text) ?? text("rows.noBlocks");
   const values = { blocks, count, position: index + 1 };
-  const { showOn } = row.props as RowProps;
+  const { showOn } = row.props;
   return showOn === undefined
     ? text("rows.item", values)
     : text("rows.itemShownOn", {
@@ -1228,7 +1227,7 @@ export const renderRowsSheet = (
                 rows,
                 (row) => row.id,
                 (row, index) => {
-                  const { showOn } = row.props as RowProps;
+                  const { showOn } = row.props;
                   const move = (direction: "down" | "up") => {
                     const off =
                       direction === "up"
