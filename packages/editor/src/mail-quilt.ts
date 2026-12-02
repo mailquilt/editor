@@ -33,6 +33,7 @@ import {
   CANVAS_GUTTER_PX,
   createCanvasLayout,
   PANEL_WIDTH_PX,
+  PHONE_LAYOUT_WIDTH,
 } from "./canvas-layout.js";
 import {
   canvasStyles,
@@ -89,7 +90,7 @@ import type { OfferedSavedRow } from "./saved-rows.js";
 import { renderSelectionBar, selectionBarStyles } from "./selection-bar.js";
 import { createSelection } from "./selection.js";
 import { createSettingsDrafts, settingsPanelStyles } from "./settings-panel.js";
-import { openSheets, PHONE_LAYOUT_WIDTH, sheetStyles } from "./sheet.js";
+import { openSheets, sheetStyles } from "./sheet.js";
 import {
   createEmailPictures,
   renderStartScreen,
@@ -796,8 +797,11 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     deleteRow: (rowId, fromKeyboard) =>
       this.#editing.deleteRow(rowId, fromKeyboard),
     drafts: this.#drafts.fields,
-    duplicateBlock: (fromKeyboard) =>
-      this.#editing.duplicateBlock(fromKeyboard),
+    duplicateBlock: (fromKeyboard) => {
+      if (this.#editing.duplicateBlock(fromKeyboard) && this.#phone) {
+        this.#barPanels.closeMore(false);
+      }
+    },
     duplicateRow: (rowId) => this.#editing.duplicateRow(rowId),
     insertLineBreak: () => this.#selection.selectedText?.insertLineBreak(),
     moveBlock: (direction) => this.#editing.moveBlock(direction),
@@ -826,8 +830,12 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     },
     selectColumn: (columnId, fromKeyboard) =>
       this.#selection.selectColumn(columnId, fromKeyboard),
-    selectRow: (rowId, fromKeyboard) =>
-      this.#selection.selectRow(rowId, fromKeyboard),
+    selectRow: (rowId, fromKeyboard) => {
+      if (this.#phone) {
+        this.#barPanels.closeMore(false);
+      }
+      this.#selection.selectRow(rowId, fromKeyboard);
+    },
     selectRowInList: (rowId, fromKeyboard) => {
       this.#selection.select({ rowId });
       this.#focus.focusWhenRendered(
@@ -1295,11 +1303,18 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       text,
     };
 
+    const fixNoteInSheet =
+      phone &&
+      mode === "edit" &&
+      (this.#barPanels.state.popover !== undefined ||
+        this.#barPanels.state.moreOpen);
+
     return html`
       ${
         email
           ? html`
-              ${this.#announcements.render()} ${this.#fixNote.render()}
+              ${this.#announcements.render()}
+              ${fixNoteInSheet ? nothing : this.#fixNote.render()}
               <p hidden id="block-keys" lang=${language}>
                 ${text("canvas.blockKeys", keys)}
               </p>
@@ -1608,7 +1623,11 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   /** More's Paste below. */
   readonly #pasteBelow = createPasteBelow({
     editor: () => this.#editor,
-    paste: (pasted) => this.#editing.paste(pasted),
+    paste: (pasted) => {
+      if (this.#editing.paste(pasted) && this.#phone) {
+        this.#barPanels.closeMore(false);
+      }
+    },
     say: (words) => this.#announcements.say(words),
     text: this.#text,
   });
@@ -1654,6 +1673,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       ...this.#panelActions,
       adding: this.#adding.state,
       device: this.#device,
+      fixNote:
+        this.#phone && this.#mode === "edit" ? this.#fixNote.render() : nothing,
       notOnDevice: this.#notOnDevice,
       phone: this.#phone,
       bar: {

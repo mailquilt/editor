@@ -165,6 +165,11 @@ export interface OwnPanelsApi {
    */
   phone: boolean;
   /**
+   * Check's Problem fix note, mounted inside an open phone sheet so the
+   * top-layer `<dialog>` doesn't cover it.
+   */
+  fixNote?: unknown;
+  /**
    * What the Selection bar has open, and whether More is docked beside the
    * email, where it fits, rather than floating over it.
    */

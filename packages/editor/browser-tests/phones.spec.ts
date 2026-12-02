@@ -28,6 +28,7 @@ import {
   textBlock,
   textOf,
   topMenuButton,
+  undoButton,
   violations,
 } from "./helpers.js";
 
@@ -213,6 +214,79 @@ test.describe("on a phone", () => {
     expect(pickerBox.y).toBeGreaterThanOrEqual(0);
     expect(pickerBox.y + pickerBox.height).toBeLessThanOrEqual(barBox.y);
     expect(pickerBox.y + pickerBox.height).toBeLessThanOrEqual(formatBox.y);
+  });
+
+  test("activating Duplicate, Select Row or Paste below in More closes More and focuses the target", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A"]]]);
+    await selectBlock(page, "A");
+    await moreButton(page).click();
+    const more = sheet(page, "Text");
+    await more.getByRole("button", { exact: true, name: "Duplicate" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(more).toBeHidden();
+    await expect(structure(page)).resolves.toEqual([[["A", "A"]]]);
+    await expect(
+      canvas(page).getByRole("group", {
+        exact: true,
+        name: "Text Block, Row 1, Column 1, position 2 of 2",
+      })
+    ).toBeFocused();
+
+    // Select Row from a Block's More closes More and focuses the Row chip.
+    await moreButton(page).click();
+    await more
+      .getByRole("button", { exact: true, name: "Select Row 1" })
+      .focus();
+    await page.keyboard.press("Enter");
+    await expect(more).toBeHidden();
+    const chip = selectionBar(page).locator('[data-action="chip"]');
+    await expect(chip).toHaveAccessibleName("Row 1");
+    await expect(chip).toBeFocused();
+
+    // Denied Paste below keeps More open with focus inside it.
+    await blockWith(page, "A").first().focus();
+    await moreButton(page).click();
+    await page.evaluate(() => {
+      Object.defineProperty(navigator.clipboard, "read", {
+        configurable: true,
+        value: () =>
+          Promise.reject(new DOMException("Denied", "NotAllowedError")),
+      });
+    });
+    const paste = more.getByRole("button", {
+      exact: true,
+      name: "Paste below",
+    });
+    await paste.focus();
+    await page.keyboard.press("Enter");
+    await expect(more).toBeVisible();
+    await expect.poll(() => holdsFocus(more)).toBe(true);
+
+    // Allowed Paste below closes More and focuses the pasted Block.
+    await page.evaluate(() => {
+      Object.defineProperty(navigator.clipboard, "read", {
+        configurable: true,
+        value: () =>
+          Promise.resolve([
+            {
+              getType: (type: string) =>
+                Promise.resolve(
+                  new Blob([type === "text/html" ? "<p>Pasted</p>" : "x"], {
+                    type,
+                  })
+                ),
+              types: ["text/html", "text/plain"],
+            },
+          ]),
+      });
+    });
+    await paste.focus();
+    await page.keyboard.press("Enter");
+    await expect(more).toBeHidden();
+    await expect(structure(page)).resolves.toEqual([[["A", "Pasted", "A"]]]);
+    await expect(blockWith(page, "Pasted")).toBeFocused();
   });
 
   for (const width of [390, 320]) {
@@ -489,8 +563,93 @@ test.describe("on a phone", () => {
 
     await rows.getByRole("button", { exact: true, name: "Back" }).click();
     await expect(menu.getByRole("button", { name: /^Rows/u })).toBeFocused();
+
+    // Done, Escape and clicking the dimmed backdrop all return to the menu with focus on Rows.
+    await menu.getByRole("button", { name: /^Rows/u }).click();
+    await expect.poll(() => holdsFocus(rows)).toBe(true);
+    await rows.getByRole("button", { exact: true, name: "Done" }).click();
+    await expect(menu.getByRole("button", { name: /^Rows/u })).toBeFocused();
+
+    await menu.getByRole("button", { name: /^Rows/u }).click();
+    await expect.poll(() => holdsFocus(rows)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(menu.getByRole("button", { name: /^Rows/u })).toBeFocused();
+
+    await menu.getByRole("button", { name: /^Rows/u }).click();
+    await expect.poll(() => holdsFocus(rows)).toBe(true);
+    const box = await boxOf(rows);
+    await page.mouse.click(box.x + 10, box.y - 20);
+    await expect(menu.getByRole("button", { name: /^Rows/u })).toBeFocused();
+
     await menu.getByRole("button", { exact: true, name: "Done" }).click();
     await expect(topMenuButton(page)).toBeFocused();
+  });
+
+  test("exhausting Redo in the top bar's menu keeps focus inside the menu sheet", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A"]]]);
+    await textOf(page, "A").click();
+    await page.keyboard.type("B");
+    await canvas(page)
+      .getByRole("button", { exact: true, name: "Done" })
+      .click();
+    await undoButton(page).click();
+
+    await topMenuButton(page).click();
+    const menu = sheet(page, "More");
+    const redo = menu.getByRole("button", { exact: true, name: "Redo" });
+    await expect(redo).toBeEnabled();
+    await redo.focus();
+    await page.keyboard.press("Enter");
+
+    await expect(redo).toBeDisabled();
+    await expect(menu).toBeVisible();
+    await expect.poll(() => holdsFocus(menu)).toBe(true);
+  });
+
+  test("undoing a focused Row in the Rows sheet keeps focus inside the sheet", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await setValue(page, emailWith([]));
+    await canvas(page)
+      .getByRole("button", { exact: true, name: "Add 100 Row" })
+      .click();
+    await topMenuButton(page).click();
+    await sheet(page, "More").getByRole("button", { name: /^Rows/u }).click();
+    await sheet(page, "Rows")
+      .getByRole("button", { exact: true, name: "Add a Row" })
+      .click();
+    await sheet(page, "Add")
+      .getByRole("button", { exact: true, name: "Add 100 Row" })
+      .click();
+    await expect(structure(page)).resolves.toEqual([[[]], [[]]]);
+
+    await topMenuButton(page).click();
+    await sheet(page, "More").getByRole("button", { name: /^Rows/u }).click();
+    const rows = sheet(page, "Rows");
+    const row2 = rows.getByRole("button", {
+      exact: true,
+      name: "Row 2 of 2: no Blocks yet",
+    });
+    await row2.focus();
+    await page.keyboard.press("ControlOrMeta+z");
+
+    await expect(rows).toBeVisible();
+    await expect(
+      rows.getByRole("button", {
+        exact: true,
+        name: "Row 1 of 1: no Blocks yet",
+      })
+    ).toBeFocused();
+
+    // Undoing the only Row left keeps focus on Add a Row inside the sheet.
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(rows).toBeVisible();
+    await expect(
+      rows.getByRole("button", { exact: true, name: "Add a Row" })
+    ).toBeFocused();
   });
 
   test("switches the view from the top bar's menu, the Phone view first", async ({
@@ -687,10 +846,50 @@ test.describe("on a phone", () => {
       .getByRole("button", { exact: true, name: "Add a preheader" })
       .click();
 
-    await expect(sheet(page, "Email")).toBeVisible();
+    const more = sheet(page, "Email");
+    await expect(more).toBeVisible();
     await expect(
       canvas(page).getByRole("textbox", { exact: true, name: "Preheader" })
     ).toBeFocused();
+    const note = more.locator('[data-place="fixNote"]');
+    await expect(note).toBeVisible();
+    await expect(note).toBeInViewport();
+    await expect(note).toContainText("No preheader");
+    expect(await violations(page, "mail-quilt")).toEqual([]);
+
+    await page.keyboard.press("Escape");
+    await expect(more).toBeHidden();
+    await expect(canvas(page).locator('[data-place="fixNote"]')).toHaveCount(0);
+  });
+
+  test("shows Check's fix note inside a bar popover sheet", async ({
+    page,
+  }) => {
+    const email = emailWith([[[]]]);
+    email.rows[0]?.columns[0]?.blocks.push({
+      id: "menu-1",
+      props: {
+        links: [{ label: "Click here", url: "https://northbound.co/go" }],
+      },
+      type: "menu",
+    });
+    await page.goto("/");
+    await setValue(page, email);
+    await checkTab(page).click();
+
+    await checkPanel(page)
+      .getByRole("button", { exact: true, name: "Change the text" })
+      .click();
+
+    const links = sheet(page, "Links");
+    await expect(links).toBeVisible();
+    await expect(
+      links.getByRole("textbox", { exact: true, name: "Click here Label" })
+    ).toBeFocused();
+    const note = links.locator('[data-place="fixNote"]');
+    await expect(note).toBeVisible();
+    await expect(note).toBeInViewport();
+    await expect(note).toContainText("Click here");
   });
 
   test("shows Check's Problems over the inbox, and only their head over the text", async ({
@@ -733,6 +932,13 @@ test.describe("on a phone", () => {
     await expect(menu).toBeVisible();
 
     const grab = await boxOf(menu.getByTestId("sheet-grab"));
+    await page.mouse.move(grab.x + grab.width / 2, grab.y + grab.height / 2);
+    await page.mouse.down({ button: "right" });
+    await page.mouse.move(grab.x + grab.width / 2, grab.y + 150, { steps: 5 });
+    await expect(menu).toHaveCSS("translate", "none");
+    await page.mouse.up({ button: "right" });
+    await expect(menu).toBeVisible();
+
     await page.mouse.move(grab.x + grab.width / 2, grab.y + grab.height / 2);
     await page.mouse.down();
     await page.mouse.move(grab.x + grab.width / 2, grab.y + 150, { steps: 5 });

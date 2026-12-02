@@ -226,9 +226,7 @@ export const addingStyles = css`
     background: var(--mq-color-surface);
     display: flex;
     flex-direction: column;
-    max-height: calc(
-      min(100dvh, var(--_mq-visible-height, 100dvh)) - var(--_mq-top-bar-height)
-    );
+    max-height: var(--_mq-panel-height);
     position: sticky;
     top: var(--_mq-top-bar-height);
   }

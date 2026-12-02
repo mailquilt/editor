@@ -467,8 +467,7 @@ export const controlViewStyles = css`
 
   .bar-popover {
     max-height: calc(
-      min(100dvh, var(--_mq-visible-height, 100dvh)) -
-        var(--_mq-top-bar-height) - var(--_mq-selection-bar-height) -
+      var(--_mq-panel-height) - var(--_mq-selection-bar-height) -
         var(--mq-space-5)
     );
     overflow-y: auto;
@@ -557,9 +556,7 @@ export const controlViewStyles = css`
   /* Over the room and the place tool-fitting.ts gives a popover under its button. */
   dialog.sheet.bar-popover,
   dialog.sheet.bar-popover.wide {
-    max-height: calc(
-      min(100dvh, var(--_mq-visible-height, 100dvh)) - var(--_mq-top-bar-height)
-    );
+    max-height: var(--_mq-panel-height);
     max-width: none !important;
     translate: none !important;
     width: 100%;
@@ -955,6 +952,7 @@ const renderPopoverBox = (
       api.text
     ),
     labelledBy: "bar-popover-title",
+    note: api.fixNote,
     onClose: close,
     sheetPlace: "barPopover",
   });

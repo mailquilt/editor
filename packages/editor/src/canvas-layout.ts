@@ -14,6 +14,9 @@ import type { Device } from "./top-bar.js";
  * says.
  */
 
+/** Narrower than this, the editor is laid out for a phone. */
+export const PHONE_LAYOUT_WIDTH = 640;
+
 /** Beside the email on the Canvas, each side. */
 export const CANVAS_GUTTER_PX = 40;
 

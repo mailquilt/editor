@@ -61,9 +61,16 @@ export type FocusTarget =
   | { on: "topMenu"; action?: string }
   /**
    * On a phone, a Row in the Rows sheet: its button that moves it that way
-   * while it can, or else its other one, or the Row itself.
+   * while it can, or else its other one, or the Row itself, or the nearest
+   * Row left if it went, or another control such as Add a Row.
    */
-  | { on: "rowsSheet"; rowId: string; move?: "down" | "up" }
+  | {
+      on: "rowsSheet";
+      rowId?: string;
+      move?: "down" | "up";
+      index?: number;
+      action?: string;
+    }
   /**
    * In the Rows list: a Row, by its ID, or its toggle, its +, or the first of
    * the +'s layouts, by their `data-action`, or else the toggle.
@@ -173,7 +180,9 @@ const popoverStart = (popover: Element | null | undefined) =>
   ) ??
   popover?.querySelector<HTMLElement>(
     'input:not([type="color"], :disabled), button:not([data-action^="sheet-"])'
-  );
+  ) ??
+  popover?.querySelector<HTMLElement>("button:not(:disabled)") ??
+  (popover instanceof HTMLElement ? popover : undefined);
 
 /**
  * Goes along the Selection bar's controls from `from`. In a field, only from
@@ -307,9 +316,35 @@ const styleTargetOf = (element: Element): FocusTarget | undefined => {
     : undefined;
 };
 
-/** In a list field's item toolbar, the Rows list or the Style panel. */
+/** On a phone: the top bar's menu or the Rows sheet, by what focus is on. */
+const phoneSheetTargetOf = (element: Element): FocusTarget | undefined => {
+  const { action, move } = (element as HTMLElement).dataset;
+  if (closestPlace(element, "topMenu")) {
+    return { action, on: "topMenu" };
+  }
+  const rowsSheet = closestPlace(element, "rowsSheet");
+  if (!rowsSheet) {
+    return;
+  }
+  const row = element.closest<HTMLElement>("[data-row-id]");
+  if (row?.dataset.rowId !== undefined) {
+    const rows = [...rowsSheet.querySelectorAll<HTMLElement>("[data-row-id]")];
+    return {
+      index: rows.indexOf(row),
+      move: move === "up" || move === "down" ? move : undefined,
+      on: "rowsSheet",
+      rowId: row.dataset.rowId,
+    };
+  }
+  return { action, on: "rowsSheet" };
+};
+
+/** In a list field's item toolbar, the Rows list, the Style panel or a phone sheet. */
 const listTargetOf = (element: Element) =>
-  listToolOf(element) ?? rowsListTargetOf(element) ?? styleTargetOf(element);
+  listToolOf(element) ??
+  rowsListTargetOf(element) ??
+  styleTargetOf(element) ??
+  phoneSheetTargetOf(element);
 
 /**
  * What focus on an element in the editor is on, or else the floating toolbar.
@@ -337,14 +372,15 @@ const targetOf = (element: Element): FocusTarget => {
   if (columnId) {
     return { columnId, on: "emptyColumn" };
   }
-  if (closestPlace(element, "morePanel")) {
-    return { action, on: "more" };
-  }
+  // A popover from More sits inside More in the DOM, so check it first.
   if (closestPlace(element, "barPopover")) {
     return { on: "barPopover" };
   }
+  if (closestPlace(element, "morePanel")) {
+    return { action, on: "more" };
+  }
   if (closestPlace(element, "barMenu")) {
-    return { action: "chip", on: "bar" };
+    return { on: "barMenu" };
   }
   const bar = barOf(element);
   if (bar) {
@@ -458,7 +494,8 @@ export const createFocus = ({
         ({ dataset }) =>
           dataset.action !== "close-more" && dataset.action !== "sheet-done"
       ) ??
-      controls[0]
+      controls[0] ??
+      (panel instanceof HTMLElement ? panel : undefined)
     );
   };
 
@@ -533,30 +570,91 @@ export const createFocus = ({
   /** On a phone, a control in the top bar's menu, or else its ⋯ button. */
   const topMenuControl = ({
     action,
-  }: Extract<FocusTarget, { on: "topMenu" }>) =>
-    (action === undefined
-      ? undefined
-      : findPlace(root(), "topMenu")?.querySelector<HTMLElement>(
-          `[data-action="${CSS.escape(action)}"]:not(:disabled)`
-        )) ?? findPlace(root(), "topMenuButton");
+  }: Extract<FocusTarget, { on: "topMenu" }>) => {
+    const menu = findPlace(root(), "topMenu");
+    if (menu) {
+      return (
+        (action === undefined
+          ? undefined
+          : menu.querySelector<HTMLElement>(
+              `[data-action="${CSS.escape(action)}"]:not(:disabled)`
+            )) ??
+        menu.querySelector<HTMLElement>(
+          '[data-action="rows"]:not(:disabled)'
+        ) ??
+        menu.querySelector<HTMLElement>(
+          'button:not(:disabled):not([data-action="sheet-done"])'
+        ) ??
+        menu.querySelector<HTMLElement>("button:not(:disabled)") ??
+        menu
+      );
+    }
+    return findPlace(root(), "topMenuButton");
+  };
 
-  /** On a phone, a Row's button in the Rows sheet, by the way it moved. */
+  /** On a phone, a Row's button in the Rows sheet, or another control in it. */
   const rowsSheetControl = ({
+    action,
+    index,
     move,
     rowId,
   }: Extract<FocusTarget, { on: "rowsSheet" }>) => {
-    const row = findPlace(root(), "rowsSheet")?.querySelector<HTMLElement>(
-      `[data-row-id="${CSS.escape(rowId)}"]`
-    );
-    const ways =
-      move === undefined ? [] : [move, move === "up" ? "down" : "up"];
+    const sheet = findPlace(root(), "rowsSheet");
+    if (!sheet) {
+      return;
+    }
+    if (rowId !== undefined) {
+      const row = sheet.querySelector<HTMLElement>(
+        `[data-row-id="${CSS.escape(rowId)}"]`
+      );
+      if (row) {
+        const ways =
+          move === undefined ? [] : [move, move === "up" ? "down" : "up"];
+        return (
+          ways
+            .map((way) =>
+              row.querySelector<HTMLElement>(
+                `[data-move="${way}"]:not(:disabled)`
+              )
+            )
+            .find(Boolean) ??
+          row.querySelector<HTMLElement>('[data-action="select-row"]')
+        );
+      }
+      const rows = [...sheet.querySelectorAll<HTMLElement>("[data-row-id]")];
+      const neighbour =
+        rows.length > 0
+          ? rows[Math.min(index ?? 0, rows.length - 1)]
+          : undefined;
+      const selectNeighbour = neighbour?.querySelector<HTMLElement>(
+        '[data-action="select-row"]'
+      );
+      if (selectNeighbour) {
+        return selectNeighbour;
+      }
+    } else if (action !== undefined) {
+      const control = sheet.querySelector<HTMLElement>(
+        `[data-action="${CSS.escape(action)}"]:not(:disabled)`
+      );
+      if (control) {
+        return control;
+      }
+    }
     return (
-      ways
-        .map((way) =>
-          row?.querySelector<HTMLElement>(`[data-move="${way}"]:not(:disabled)`)
-        )
-        .find(Boolean) ??
-      row?.querySelector<HTMLElement>('[data-action="select-row"]')
+      sheet.querySelector<HTMLElement>(
+        '[data-action="add-row"]:not(:disabled)'
+      ) ??
+      sheet.querySelector<HTMLElement>("button:not(:disabled)") ??
+      sheet
+    );
+  };
+
+  /** Its first item, rather than a sheet's Done, on a phone. */
+  const barMenuControl = () => {
+    const menu = findPlace(root(), "barMenu");
+    return (
+      menu?.querySelector<HTMLElement>("[role^='menuitem']:not(:disabled)") ??
+      menu?.querySelector<HTMLElement>("button:not(:disabled)")
     );
   };
 
@@ -578,10 +676,7 @@ export const createFocus = ({
         return popoverStart(findPlace(root(), "barPopover"));
       }
       case "barMenu": {
-        // Its first item, rather than a sheet's Done, on a phone.
-        return findPlace(root(), "barMenu")?.querySelector<HTMLElement>(
-          "[role^='menuitem']:not(:disabled)"
-        );
+        return barMenuControl();
       }
       case "more": {
         return moreControl(target.action);
@@ -677,6 +772,9 @@ export const createFocus = ({
     if (found) {
       return found;
     }
+    if (target.on === "barMenu") {
+      return find({ action: "chip", on: "bar" });
+    }
     if (target.on === "more") {
       return find({ action: "more", on: "bar" });
     }
@@ -685,6 +783,10 @@ export const createFocus = ({
     }
     return undefined;
   };
+
+  /** The topmost open modal sheet on a phone, if one is open. */
+  const topmostSheet = () =>
+    [...root().querySelectorAll<HTMLDialogElement>("dialog[open]")].at(-1);
 
   /**
    * Once the next update has rendered a Block's or Row's tools. Focus alone
@@ -734,7 +836,22 @@ export const createFocus = ({
         found.focus(named.options);
       } else if (target && (!element || element.matches(":disabled"))) {
         restoring = true;
-        (find(target) ?? focusableFor({ on: "emailTools" }))?.focus();
+        const sheet = topmostSheet();
+        if (sheet) {
+          find(target)?.focus();
+          const landed = focused();
+          if (!(landed && sheet.contains(landed))) {
+            (
+              sheet.querySelector<HTMLElement>(
+                'input:not(:disabled), select:not(:disabled), button:not(:disabled):not([data-action^="sheet-"])'
+              ) ??
+              sheet.querySelector<HTMLElement>("button:not(:disabled)") ??
+              sheet
+            ).focus();
+          }
+        } else {
+          (find(target) ?? focusableFor({ on: "emailTools" }))?.focus();
+        }
         restoring = false;
       }
       if (shown) {
