@@ -97,12 +97,10 @@ export const morePanelStyles = css`
     inset-inline-end: var(--mq-space-3);
     max-height: calc(
       min(
-          100dvh,
-          var(--_mq-visible-height, 100dvh),
-          var(--_mq-editor-height, 100dvh)
+          var(--_mq-panel-height),
+          var(--_mq-editor-height, 100dvh) - var(--_mq-top-bar-height)
         ) -
-        var(--_mq-top-bar-height) - var(--_mq-selection-bar-height) -
-        var(--mq-space-5)
+        var(--_mq-selection-bar-height) - var(--mq-space-5)
     );
     position: absolute;
     transform-origin: top right;
@@ -118,9 +116,7 @@ export const morePanelStyles = css`
   }
 
   .more-panel.docked {
-    max-height: calc(
-      min(100dvh, var(--_mq-visible-height, 100dvh)) - var(--_mq-top-bar-height)
-    );
+    max-height: var(--_mq-panel-height);
     position: sticky;
     top: var(--_mq-top-bar-height);
   }
@@ -719,6 +715,7 @@ export const renderMore = (api: PanelApi) => {
         text
       ),
       labelledBy: "more-title",
+      note: api.bar.popover === undefined ? api.fixNote : nothing,
       onClose: () => api.closeMore(true),
       sheetPlace: "morePanel",
       testId: "more-panel",

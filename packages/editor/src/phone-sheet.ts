@@ -17,7 +17,7 @@ import type { TopBarEvents, TopBarState } from "./top-bar.js";
 interface PhoneSheetHost {
   focus: Pick<EditorFocus, "focusWhenRendered" | "revealRow">;
   requestUpdate: () => void;
-  selection: Pick<EditorSelection, "select">;
+  selection: Pick<EditorSelection, "selectRow">;
   /** Opens Edit, which the Rows sheet leaves for. */
   toEdit: () => void;
   openAddPanel: (fromKeyboard: boolean) => void;
@@ -28,8 +28,6 @@ interface PhoneSheetHost {
   /** What a Row's picture is drawn with, besides the Row. */
   pictures: () => Omit<PictureContext, "api">;
 }
-
-export type PhoneSheet = ReturnType<typeof createPhoneSheet>;
 
 export const createPhoneSheet = ({
   emailWidth,
@@ -54,6 +52,13 @@ export const createPhoneSheet = ({
     focus.focusWhenRendered({ on: "topMenu" });
   };
 
+  /** Returns from the Rows sheet back to the top bar's menu, on Rows. */
+  const backToMenu = () => {
+    open = "menu";
+    requestUpdate();
+    focus.focusWhenRendered({ action: "rows", on: "topMenu" });
+  };
+
   /** From the Rows sheet to Edit, with nothing open. */
   const leaveForEdit = () => {
     open = undefined;
@@ -75,12 +80,7 @@ export const createPhoneSheet = ({
           leaveForEdit();
           openAddPanel(fromKeyboard);
         },
-        back: () => {
-          open = "menu";
-          requestUpdate();
-          focus.focusWhenRendered({ action: "rows", on: "topMenu" });
-        },
-        close,
+        close: backToMenu,
         move: (rowId, direction) => {
           moveRow(rowId, direction);
           focus.focusWhenRendered({
@@ -91,12 +91,8 @@ export const createPhoneSheet = ({
         },
         select: (rowId, fromKeyboard) => {
           leaveForEdit();
-          selection.select({ rowId });
+          selection.selectRow(rowId, fromKeyboard);
           focus.revealRow(rowId);
-          focus.focusWhenRendered(
-            { action: "chip", on: "bar" },
-            { focusVisible: fromKeyboard }
-          );
         },
       }
     );

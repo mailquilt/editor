@@ -481,9 +481,7 @@ export const stylePanelStyles = css`
     background: var(--mq-color-surface);
     display: flex;
     flex-direction: column;
-    max-height: calc(
-      min(100dvh, var(--_mq-visible-height, 100dvh)) - var(--_mq-top-bar-height)
-    );
+    max-height: var(--_mq-panel-height);
     pointer-events: auto;
     position: sticky;
     top: var(--_mq-top-bar-height);
@@ -516,9 +514,7 @@ export const stylePanelStyles = css`
   /* Its popovers are sheets, over the room and place a popover has. */
   dialog.sheet.style-popover:is(.color, .font, .size) {
     inset: auto 0 0;
-    max-height: calc(
-      min(100dvh, var(--_mq-visible-height, 100dvh)) - var(--_mq-top-bar-height)
-    );
+    max-height: var(--_mq-panel-height);
     padding: var(--mq-space-2) 0 env(safe-area-inset-bottom);
     width: 100%;
   }
@@ -553,10 +549,7 @@ export const stylePanelStyles = css`
     border-radius: var(--mq-radius);
     box-shadow: var(--mq-shadow);
     margin-block-start: var(--mq-space-3);
-    max-height: calc(
-      min(100dvh, var(--_mq-visible-height, 100dvh)) -
-        var(--_mq-top-bar-height) - var(--mq-space-5)
-    );
+    max-height: calc(var(--_mq-panel-height) - var(--mq-space-5));
     top: calc(var(--_mq-top-bar-height) + var(--mq-space-3));
     width: var(--_mq-panel-width);
   }
