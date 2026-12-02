@@ -8,7 +8,11 @@ import { emailSettingsSchema } from "./email-settings.js";
 import { MERGE_TAG } from "./rich-text.js";
 import { rowPropsSchema } from "./row-settings.js";
 import { describeIssues } from "./validation.js";
-import { isPlainObject, plainObject } from "./value-schemas.js";
+import {
+  isPlainObject,
+  migrateFontFamily,
+  plainObject,
+} from "./value-schemas.js";
 
 export type LoadResult =
   | { ok: true; document: BlocksDocument }
@@ -286,12 +290,19 @@ const fromVersion2 = (document: Record<string, unknown>) => {
 
 /**
  * Version 4 adds Email style, and other optional fields, which no version 3
- * email has. Its one rewrite is a Row's `hideOnPhone`, which `showOn` replaces:
- * `true` shows the Row on desktop only, and `false` on every device, as unset
- * does. Any other value stays, for the schema to refuse.
+ * email has. It rewrites a Row's `hideOnPhone` into `showOn` (`true` shows
+ * on desktop only; `false` on every device, as unset does; any other value
+ * stays for the schema to refuse), and rewrites a `settings.fontFamily` that
+ * 0.3.0 accepted outside `fontFamilySchema` into a valid CSS font list.
  */
 const fromVersion3 = (document: Record<string, unknown>) => {
-  const { rows } = document;
+  const { rows, settings } = document;
+  if (isPlainObject(settings) && typeof settings.fontFamily === "string") {
+    document.settings = {
+      ...settings,
+      fontFamily: migrateFontFamily(settings.fontFamily),
+    };
+  }
   if (!Array.isArray(rows)) {
     return document;
   }

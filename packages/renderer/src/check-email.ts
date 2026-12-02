@@ -15,6 +15,7 @@ import {
   MERGE_TAG,
   onPhone,
   relativeLuminance,
+  videoAlt,
   videoLabel,
   videoShown,
 } from "@mailquilt/core/internal";
@@ -503,8 +504,9 @@ const vagueLinks = (block: Block): BlockProblem[] => {
 
 /**
  * A Block's props that are in the email: a Menu's links with a label and a
- * URL, and a Video's link, alt text, the picture it shows and its line's
- * words while it shows one, or nothing for a Video the email leaves out.
+ * URL, and a Video's link, exported alt text (falling back to `videoAlt` when
+ * the line is hidden), the picture it shows and its line's words while it
+ * shows one, or nothing for a Video the email leaves out.
  */
 const shownProps = (block: Block): Record<string, unknown> => {
   if (block.type === "menu") {
@@ -519,7 +521,7 @@ const shownProps = (block: Block): Record<string, unknown> => {
   }
   const { alt, playThumbnail, thumbnail } = block.props;
   return {
-    alt,
+    alt: shown.line ? alt : videoAlt(block.props),
     url: shown.url,
     ...(shown.picture === thumbnail ? { thumbnail } : { playThumbnail }),
     ...(shown.line ? { label: videoLabel(block.props) } : {}),

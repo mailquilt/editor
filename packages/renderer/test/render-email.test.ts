@@ -601,6 +601,19 @@ describe(renderEmail, () => {
     ).resolves.toMatchFileSnapshot("expected/version-3.html");
   });
 
+  it("exports a version 3 email whose fontFamily ends with a comma the same as without it", async () => {
+    const clean = JSON.parse(
+      readFileSync(
+        new URL("../../core/test/fixtures/version-3.json", import.meta.url),
+        "utf-8"
+      )
+    ) as { settings: { fontFamily: string } };
+    const trailing = structuredClone(clean);
+    trailing.settings.fontFamily = `${clean.settings.fontFamily},`;
+
+    await expect(renderEmail(trailing)).resolves.toBe(await renderEmail(clean));
+  });
+
   it("keeps a Merge Tag with spaces inside its braces whole, so it's still filled in", async () => {
     const html = await renderEmail(
       emailWithText(

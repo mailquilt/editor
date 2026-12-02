@@ -584,6 +584,48 @@ describe("a Row hidden on phones in version 3", () => {
   });
 });
 
+describe("a fontFamily saved with version 3", () => {
+  it.each([
+    ["Arial,", "Arial"],
+    [", Arial,, Helvetica ,", "Arial, Helvetica"],
+    ["'Open, Sans', '' , - , Georgia", "'Open, Sans', Georgia"],
+    [
+      "20th Century, inherit, default, -1, sans-serif",
+      "'20th Century', 'inherit', 'default', '-1', sans-serif",
+    ],
+    [
+      `'Foo''Bar', "O'Reilly"Sans, 'a"b'"c'd"`,
+      `'FooBar', "O'ReillySans", 'a"bcd'`,
+    ],
+  ])("rewrites %s into %s", (fontFamily, expected) => {
+    const email = readFixture("version-3");
+    email.settings.fontFamily = fontFamily;
+
+    const loaded = loadDocument(email);
+
+    expect(loaded.ok && loaded.document.settings.fontFamily).toBe(expected);
+  });
+
+  it("still refuses values that version 3 never accepted", () => {
+    for (const fontFamily of ["Arial; color: red", "'Arial", ",,,"]) {
+      const email = readFixture("version-3");
+      email.settings.fontFamily = fontFamily;
+
+      expect(loadDocument(email)).toMatchObject({ ok: false });
+    }
+  });
+
+  it("also upgrades a version 1 or 2 email's fontFamily", () => {
+    const email = version1();
+    email.settings.fontFamily = "Arial,";
+
+    const loaded = loadDocument(email);
+
+    expect(loaded.ok && loaded.document.version).toBe(DOCUMENT_VERSION);
+    expect(loaded.ok && loaded.document.settings.fontFamily).toBe("Arial");
+  });
+});
+
 describe("opening an email saved with 0.1.0", () => {
   it("writes each color and URL that 0.1.0 accepted as the current checks take it", () => {
     const email = upgraded("version-3");

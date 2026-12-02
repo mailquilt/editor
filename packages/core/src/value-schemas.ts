@@ -62,6 +62,63 @@ export const fontFamilySchema = v.pipe(
   )
 );
 
+const LEGACY_FONT_FAMILY = /^(?=.*\w)(?:[\w ,-]|'[\w ,"-]*'|"[\w ,'-]*")*$/u;
+const FONT_ENTRY_PATTERN = new RegExp(`^${FONT_ENTRY}$`, "u");
+
+const splitUnquotedCommas = (value: string) => {
+  const segments: string[] = [];
+  let quote: string | undefined;
+  let start = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    const character = value[index];
+    if (quote !== undefined) {
+      if (character === quote) {
+        quote = undefined;
+      }
+    } else if (character === "'" || character === '"') {
+      quote = character;
+    } else if (character === ",") {
+      segments.push(value.slice(start, index));
+      start = index + 1;
+    }
+  }
+  segments.push(value.slice(start));
+  return segments;
+};
+
+const normalizeFontEntry = (raw: string): string[] => {
+  const trimmed = raw.trim();
+  if (!/\w/u.test(trimmed)) {
+    return [];
+  }
+  if (FONT_ENTRY_PATTERN.test(trimmed)) {
+    return [trimmed];
+  }
+  const unquoted = trimmed
+    .replaceAll(/'(?<single>[^']*)'|"(?<double>[^"]*)"/gu, "$<single>$<double>")
+    .trim();
+  if (!unquoted.includes("'")) {
+    return [`'${unquoted}'`];
+  }
+  if (!unquoted.includes('"')) {
+    return [`"${unquoted}"`];
+  }
+  return [`'${unquoted.replaceAll("'", "")}'`];
+};
+
+/**
+ * Rewrites a `fontFamily` saved under 0.3.0 into one `fontFamilySchema`
+ * accepts, dropping blank entries and quoting legacy entries that don't match
+ * CSS font syntax. Values outside what 0.3.0 accepted stay untouched for the
+ * schema to refuse.
+ */
+export const migrateFontFamily = (value: string) => {
+  if (v.is(fontFamilySchema, value) || !LEGACY_FONT_FAMILY.test(value)) {
+    return value;
+  }
+  return splitUnquotedCommas(value).flatMap(normalizeFontEntry).join(", ");
+};
+
 /**
  * The families a font family names, in order, without their quotes, which
  * `fontFamilySchema` has checked close. A comma inside quotes is part of a name.
