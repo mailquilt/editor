@@ -166,27 +166,34 @@ export const createAdding = ({
     },
 
     /**
-     * Before an update, with each Column's Blocks by ID: the picker follows
-     * the Block it adds after, and closes once its place is gone, as an undo
-     * or a new email can take it away. A place after a Block needs that Block
-     * still in the Column, and an empty Column's needs the Column still empty.
+     * Before an update, with each Column's Blocks by ID (all Blocks in the
+     * document and those drawn on the viewed device): the picker follows the
+     * Block it adds after, and closes once its place is gone, as an undo, a
+     * device change or a new email can take it away. A place after a Block
+     * needs that Block still drawn in the Column, and an empty Column's needs
+     * the Column drawn with no Blocks.
      */
-    beforeUpdate(blocksByColumn: ReadonlyMap<string, readonly string[]>) {
+    beforeUpdate(
+      blocksByColumn: ReadonlyMap<
+        string,
+        { all: readonly string[]; drawn: readonly string[] | undefined }
+      >
+    ) {
       if (!picker) {
         return;
       }
       const { afterBlockId, columnId } = picker.at;
-      const blockIds = blocksByColumn.get(columnId);
-      if (blockIds === undefined) {
+      const column = blocksByColumn.get(columnId);
+      if (column?.drawn === undefined) {
         picker = undefined;
       } else if (afterBlockId === undefined) {
-        if (blockIds.length > 0) {
+        if (column.drawn.length > 0) {
           picker = undefined;
         }
       } else {
-        const after = blockIds.indexOf(afterBlockId);
+        const after = column.all.indexOf(afterBlockId);
         picker =
-          after === -1
+          after === -1 || !column.drawn.includes(afterBlockId)
             ? undefined
             : { ...picker, at: { ...picker.at, index: after + 1 } };
       }
@@ -262,7 +269,8 @@ export const addingStyles = css`
 
   .add-search:focus-within {
     border-color: var(--mq-color-accent);
-    box-shadow: 0 0 0 1px var(--mq-color-accent);
+    outline: 2px solid var(--mq-color-accent);
+    outline-offset: -2px;
   }
 
   .add-search input {
@@ -592,10 +600,19 @@ export const addingStyles = css`
   }
 
   /*
-   * Forced colors drop the line's background and the button's, which are all
-   * they're drawn with.
+   * Forced colors drop the line's background, the button's background and the
+   * search field's border color, so give each its own high-contrast mark.
    */
   @media (forced-colors: active) {
+    .add-search {
+      border: 1px solid ButtonBorder;
+    }
+
+    .add-search:focus-within {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+
     .insert-zone::before,
     .insert-button {
       background: CanvasText;

@@ -629,6 +629,8 @@ export const STRINGS = {
   "check.sendingTest": "Sending…",
   /** Why Send a test is off while the email is checked. */
   "check.testWaits": "Wait for the check to finish",
+  /** Why Send a test is off while a test is already sending. */
+  "check.testSending": "Wait for the test to finish sending",
   "check.testSent": "Test sent.",
   /** When the Host app's rejection has no message of its own. */
   "check.testFailed": "The test wasn't sent. Try again.",

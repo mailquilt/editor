@@ -533,6 +533,20 @@ export const rowsListStyles = css`
   }
 
   @media (forced-colors: active) {
+    .rows-card {
+      border: 1px solid CanvasText;
+    }
+
+    .rows-item[aria-current="true"] .rows-card,
+    .rows-number-button[aria-current="true"] {
+      border: 2px solid Highlight;
+    }
+
+    .rows-sheet-row:has(> [aria-current="true"]) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+
     .rows-drop,
     .rows-drop::before {
       background: CanvasText;

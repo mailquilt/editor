@@ -177,6 +177,9 @@ export const topBarStyles = css`
   .top-bar .segment[aria-disabled="true"] {
     color: var(--mq-color-text-muted);
     cursor: default;
+  }
+
+  .top-bar .segment[aria-disabled="true"] > * {
     opacity: 0.45;
   }
 
@@ -222,6 +225,8 @@ export interface TopBarEvents {
   doneTyping: () => void;
 }
 
+const EMPTY_EMAIL_WHY_ID = "modes-empty-off";
+
 /**
  * One Tab stop, with arrow keys between the Modes, which are chosen as focus
  * reaches them, as in any tab list. A Mode that's off still takes
@@ -247,6 +252,7 @@ const renderModes = (
       return html`
         <button
           aria-controls=${modePanelId(mode)}
+          aria-describedby=${off ? EMPTY_EMAIL_WHY_ID : nothing}
           aria-disabled=${off ? "true" : nothing}
           aria-selected=${mode === current ? "true" : "false"}
           class="segment"
@@ -262,7 +268,7 @@ const renderModes = (
           @click=${select}
           @focus=${select}
         >
-          ${text(label)}${
+          <span>${text(label)}</span>${
             mode === "check" && checkCount
               ? html`<span aria-hidden="true" class="count">${checkCount}</span
                   ><span class="visually-hidden">
@@ -274,6 +280,13 @@ const renderModes = (
       `;
     })}
   </div>
+  ${
+    isEmpty
+      ? html`<span class="visually-hidden" id=${EMPTY_EMAIL_WHY_ID}
+          >${text("topBar.emptyEmail")}</span
+        >`
+      : nothing
+  }
 `;
 
 const renderDevices = (

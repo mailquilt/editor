@@ -1,12 +1,13 @@
 import {
+  BAR_PLACES,
   closestPlace,
   findBlock,
   findPlace,
   findPlaces,
   findRow,
+  findSelectionBar,
   isOfText,
 } from "./editor-places.js";
-import type { Place } from "./editor-places.js";
 import type { ListFocus } from "./settings-panel.js";
 import type { TextBlockView } from "./text-block-view.js";
 
@@ -116,14 +117,6 @@ interface FocusHost {
  * from.
  */
 export type ToolbarStep = "first" | "last" | "leave" | "next" | "previous";
-
-/** The Selection bar, which is one of three places by what's selected. */
-const BAR_PLACES = [
-  "blockBar",
-  "rowBar",
-  "columnBar",
-  "emailBar",
-] as const satisfies Place[];
 
 /**
  * The Selection bar that `element` is one of the controls of, if any: not in a
@@ -440,7 +433,7 @@ export const createFocus = ({
     action?: string;
     index?: number;
   }) => {
-    const bar = BAR_PLACES.map((name) => findPlace(root(), name)).find(Boolean);
+    const bar = findSelectionBar(root());
     const controls = bar ? barControls(bar) : [];
     return (
       controls.find((control) => control.dataset.action === action) ??

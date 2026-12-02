@@ -7,6 +7,7 @@ import {
   canvas,
   checkPanel,
   checkTab,
+  contrast,
   emailWith,
   emailWithLink,
   exportHtml,
@@ -737,6 +738,22 @@ test.describe("Send a test", () => {
     await expect(sendTestButton(page)).toHaveAccessibleDescription(
       "Wait for the check to finish"
     );
+    await page.keyboard.press("Tab");
+    for (const theme of ["light", "dark"] as const) {
+      await canvas(page).evaluate((element, chosen) => {
+        element.setAttribute("theme", chosen);
+      }, theme);
+      await sendTestButton(page).focus();
+      await expect(sendTestButton(page)).toHaveCSS("opacity", "1");
+      await expect(sendTestButton(page)).toHaveCSS("outline-style", "solid");
+      const [outline = "", surface = ""] = await sendTestButton(page).evaluate(
+        (button) => [
+          getComputedStyle(button).outlineColor,
+          getComputedStyle(button).backgroundColor,
+        ]
+      );
+      expect(contrast(outline, surface)).toBeGreaterThanOrEqual(3);
+    }
     await sendTestButton(page).press("Enter");
     await release();
     await expect(sendTestButton(page)).not.toHaveAttribute("aria-disabled");
@@ -747,6 +764,10 @@ test.describe("Send a test", () => {
     const sending = checkPanel(page).getByRole("button", { name: "Sending…" });
     await expect(sending).toBeFocused();
     await expect(sending).toHaveAttribute("aria-disabled", "true");
+    await expect(sending).toHaveAccessibleDescription(
+      "Wait for the test to finish sending"
+    );
+    await expect(sending).not.toHaveClass(/waiting/u);
     await sending.press("Enter");
     await settleTest(page);
     await expect(checkPanel(page)).toContainText("Test sent.");
@@ -774,6 +795,9 @@ test.describe("Send a test", () => {
     await expect(inboxEmail(page)).toContainText("Changed");
     const sending = checkPanel(page).getByRole("button", { name: "Sending…" });
     await expect(sending).toHaveAttribute("aria-disabled", "true");
+    await expect(sending).toHaveAccessibleDescription(
+      "Wait for the test to finish sending"
+    );
     await sending.press("Enter");
     await settleTest(page);
 

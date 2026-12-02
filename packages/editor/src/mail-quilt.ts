@@ -10,6 +10,7 @@ import type {
 import {
   EMAIL_LOOK,
   editorOfLoaded,
+  isHiddenOn,
   isMergeTagName,
 } from "@mailquilt/core/internal";
 import { renderEmail, renderText } from "@mailquilt/renderer";
@@ -1025,6 +1026,19 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     }
     this.#dragging = createDragging({
       acceptsFiles: () => Boolean(this.uploadImage),
+      itemIds: (columnId) => {
+        const email = this.#rendered;
+        if (!email) {
+          return [];
+        }
+        if (columnId !== undefined) {
+          return (
+            locateColumn(email, columnId)?.column.blocks.map(({ id }) => id) ??
+            []
+          );
+        }
+        return email.rows.map(({ id }) => id);
+      },
       onDrop: (source, position) => {
         if (!("savedRow" in source)) {
           this.#editing.drop(source, position);
@@ -1123,6 +1137,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.#syncFormats();
     }
     // The export names the icons' folder, and the check reads the Merge Tags.
+    if (changed.has("socialIconsUrl")) {
+      this.#failedImages.clear();
+    }
     if (changed.has("socialIconsUrl") || changed.has("mergeTags")) {
       this.#check.forget();
     }
@@ -1142,12 +1159,36 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     const blockIds = new Set(blocks.map(({ id }) => id));
     this.#focus.beforeUpdate();
     if (email) {
+      const drawnByColumn = new Map(
+        email.rows.flatMap((row) =>
+          isHiddenOn(row, this.#device) && this.#notOnDevice !== "fade"
+            ? []
+            : row.columns.map(
+                (column) =>
+                  [
+                    column.id,
+                    (this.#notOnDevice === "hide"
+                      ? column.blocks.filter(
+                          (block) => !isHiddenOn(block, this.#device)
+                        )
+                      : column.blocks
+                    ).map(({ id }) => id),
+                  ] as const
+              )
+        )
+      );
       this.#adding.beforeUpdate(
         new Map(
           email.rows.flatMap(({ columns }) =>
             columns.map(
               (column) =>
-                [column.id, column.blocks.map(({ id }) => id)] as const
+                [
+                  column.id,
+                  {
+                    all: column.blocks.map(({ id }) => id),
+                    drawn: drawnByColumn.get(column.id),
+                  },
+                ] as const
             )
           )
         )

@@ -13,6 +13,7 @@ import {
   letGo,
   moveTo,
   openEmail,
+  PHONE_VIEWPORT,
   pickUp,
   rowFrame,
   rowTag,
@@ -20,10 +21,12 @@ import {
   selectRow,
   setValue,
   settle,
+  sheet,
   structure,
   test,
   textOf,
   tooltip,
+  topMenuButton,
   undoByKey,
   violations,
 } from "./helpers.js";
@@ -340,4 +343,66 @@ test.describe("automated accessibility checks of the Rows list", () => {
       expect(await violations(page)).toEqual([]);
     });
   }
+});
+
+test.describe("in forced colors, the current Row stays visible", () => {
+  test("in expanded and collapsed desktop lists", async ({ page }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+    await open(page, [[["A"]], [["B"]]]);
+    await selectRow(page, 2);
+
+    const expandedItem = listRow(page, "Row 2 of 2: Text");
+    await page.keyboard.press("Tab");
+    await expandedItem.focus();
+    const expandedStyles = await expandedItem.evaluate((item) => {
+      const card = item.querySelector(".rows-card") as Element;
+      const { borderTopStyle, borderTopWidth, outlineStyle } =
+        getComputedStyle(card);
+      return {
+        borderTopStyle,
+        borderWidth: Number(borderTopWidth.replace("px", "")),
+        outlineStyle,
+      };
+    });
+    expect(expandedStyles.borderTopStyle).not.toBe("none");
+    expect(expandedStyles.borderWidth).toBeGreaterThanOrEqual(2);
+    expect(expandedStyles.outlineStyle).not.toBe("none");
+
+    await toggle(page, "Collapse").click();
+    const collapsedItem = listRow(page, "Row 2 of 2: Text");
+    const collapsedStyles = await collapsedItem.evaluate((button) => {
+      const { borderTopStyle, borderTopWidth } = getComputedStyle(button);
+      return {
+        borderTopStyle,
+        borderWidth: Number(borderTopWidth.replace("px", "")),
+      };
+    });
+    expect(collapsedStyles.borderTopStyle).not.toBe("none");
+    expect(collapsedStyles.borderWidth).toBeGreaterThanOrEqual(2);
+  });
+
+  test("in the phone Rows sheet", async ({ page }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+    await openEmail(page, [[["A"]], [["B"]]]);
+    await selectRow(page, 2);
+    await page.setViewportSize(PHONE_VIEWPORT);
+    await topMenuButton(page).click();
+    await sheet(page, "More")
+      .getByRole("button", { name: /^Rows\b/u })
+      .click();
+
+    const rowsSheet = sheet(page, "Rows");
+    const current = rowsSheet.locator(
+      ".rows-sheet-row:has(> [aria-current='true'])"
+    );
+    const styles = await current.evaluate((row) => {
+      const { outlineStyle, outlineWidth } = getComputedStyle(row);
+      return {
+        outlineStyle,
+        outlineWidth: Number(outlineWidth.replace("px", "")),
+      };
+    });
+    expect(styles.outlineStyle).not.toBe("none");
+    expect(styles.outlineWidth).toBeGreaterThanOrEqual(2);
+  });
 });

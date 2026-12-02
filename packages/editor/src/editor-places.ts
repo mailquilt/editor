@@ -181,6 +181,16 @@ interface Traits {
 
 export type Place = keyof typeof PLACES;
 
+/** The Selection bar's four places, one per selection target. */
+export const BAR_PLACES = [
+  "blockBar",
+  "rowBar",
+  "columnBar",
+  "emailBar",
+] as const satisfies readonly Place[];
+
+export type BarPlace = (typeof BAR_PLACES)[number];
+
 /** The places that belong to the text being edited. */
 const OF_TEXT = (Object.keys(PLACES) as Place[]).filter(
   (name) => "ofText" in PLACES[name]
@@ -208,6 +218,17 @@ export const isOfText = (element: Element) =>
 /** The first place called `name` in `root`, in document order. */
 export const findPlace = (root: ParentNode, name: Place) =>
   root.querySelector<HTMLElement>(selectorOf([name]));
+
+/** The Selection bar currently in `root`, whichever target is selected. */
+export const findSelectionBar = (root: ParentNode) => {
+  for (const name of BAR_PLACES) {
+    const bar = findPlace(root, name);
+    if (bar) {
+      return bar;
+    }
+  }
+  return null;
+};
 
 /** Every place called `name` in `root`, in document order. */
 export const findPlaces = (root: ParentNode, name: Place) => [

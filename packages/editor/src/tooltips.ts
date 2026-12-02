@@ -116,12 +116,23 @@ export const createTooltips = ({ root, tooltip }: TooltipsHost): Tooltips => {
       : undefined;
   };
 
+  const activeTrigger = () => {
+    if (hovered && !hovered.isConnected) {
+      hovered = undefined;
+    }
+    return hovered ?? focused();
+  };
+
   const update = () => {
-    const trigger = hovered ?? focused();
+    const trigger = activeTrigger();
     if (!trigger?.isConnected || trigger === dismissed) {
       show(false);
       return;
     }
+    // Clear prior coordinates before measuring so a previous edge placement
+    // doesn't narrow wrapping for the next tooltip.
+    tooltip.style.removeProperty("left");
+    tooltip.style.removeProperty("top");
     tooltip.textContent = trigger.dataset.tooltip ?? "";
     show(true);
     moveBeside(trigger);
@@ -163,14 +174,15 @@ export const createTooltips = ({ root, tooltip }: TooltipsHost): Tooltips => {
 
   const onPointerDown = () => {
     if (!tooltip.hidden) {
-      dismissed = hovered ?? focused();
+      dismissed = activeTrigger();
       update();
     }
   };
 
-  /** Focus from the keyboard on a control opens its tooltip again. */
+  /** Focus from the keyboard on a control clears hover and opens its tooltip. */
   const onFocusIn = () => {
     if (focused()) {
+      hovered = undefined;
       dismissed = undefined;
     }
     update();
@@ -184,7 +196,7 @@ export const createTooltips = ({ root, tooltip }: TooltipsHost): Tooltips => {
     if (tooltip.hidden) {
       return;
     }
-    const shown = hovered ?? focused();
+    const shown = activeTrigger();
     const binding = keyHeardFirst(
       shown === focused() ? "focusedTooltip" : "hoveredTooltip",
       event

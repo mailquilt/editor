@@ -290,6 +290,7 @@ export const createTextBlockView = ({
   schema,
 }: TextBlockViewHost): TextBlockView => {
   const element = document.createElement("div");
+  element.className = "text-block";
   // Unknown until set, as in the export of an email with no language.
   let lang = "";
   const commands = createTextCommands(schema, { canBold });

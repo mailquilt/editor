@@ -6,6 +6,7 @@ import {
   boxOf,
   canvas,
   change,
+  contrast,
   currentValue,
   emailWith,
   EXPORT_VIEWPORT,
@@ -627,5 +628,102 @@ test.describe("the Style Mode", () => {
         await page.keyboard.press("Escape");
       }
     }
+  });
+
+  test("moving keyboard focus with Tab overrides a hovered Style setting tag", async ({
+    page,
+  }) => {
+    const base = emailWithOwnHeading();
+    const [firstRow] = base.rows;
+    const [firstColumn] = firstRow?.columns ?? [];
+    await openStyled(page, {
+      ...base,
+      rows:
+        firstRow && firstColumn
+          ? [
+              {
+                ...firstRow,
+                columns: [
+                  {
+                    ...firstColumn,
+                    blocks: [
+                      ...firstColumn.blocks,
+                      {
+                        id: "h2",
+                        props: { content: paragraph("Sub"), level: 2 },
+                        type: "heading",
+                      },
+                    ],
+                  },
+                ],
+              },
+            ]
+          : base.rows,
+    } as BlocksDocument);
+
+    await styleSetting(page, "Heading 1").hover();
+    await expect(canvas(page).getByTestId("style-tag")).toHaveText([
+      "Keeps its own · 36px",
+      "Heading 1 · 32px",
+    ]);
+
+    await styleSetting(page, "Heading 1").focus();
+    await page.keyboard.press("Tab");
+
+    await expect(styleSetting(page, "Heading 2")).toBeFocused();
+    await expect(canvas(page).getByTestId("style-tag")).toHaveText([
+      "Heading 2 · 24px",
+    ]);
+  });
+
+  test("in forced colors, checked Button corners and active Font options stay visible", async ({
+    browserName,
+    page,
+  }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+    await openStyled(page);
+
+    const rounded = stylePanel(page).getByRole("radio", { name: "Rounded" });
+    await rounded.check();
+    const cornerStyles = await rounded.evaluate((input) => {
+      const tile = input.nextElementSibling as Element;
+      const preview = tile.querySelector("i") as Element;
+      const {
+        backgroundColor: tileBg,
+        borderTopStyle,
+        borderTopWidth,
+      } = getComputedStyle(tile);
+      const { backgroundColor: previewBg, forcedColorAdjust } =
+        getComputedStyle(preview);
+      return {
+        borderTopStyle,
+        borderWidth: Number(borderTopWidth.replace("px", "")),
+        forcedColorAdjust,
+        previewBg,
+        tileBg,
+      };
+    });
+    expect(cornerStyles.borderTopStyle).not.toBe("none");
+    expect(cornerStyles.borderWidth).toBeGreaterThanOrEqual(2);
+    expect(
+      contrast(cornerStyles.previewBg, cornerStyles.tileBg)
+    ).toBeGreaterThanOrEqual(3);
+    if (browserName !== "webkit") {
+      expect(cornerStyles.forcedColorAdjust).toBe("none");
+    }
+
+    await styleSetting(page, "Headings").focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("ArrowDown");
+    const activeOption = stylePanel(page).locator(".font-option[data-active]");
+    const optionStyles = await activeOption.evaluate((option) => {
+      const { outlineStyle, outlineWidth } = getComputedStyle(option);
+      return {
+        outlineStyle,
+        outlineWidth: Number(outlineWidth.replace("px", "")),
+      };
+    });
+    expect(optionStyles.outlineStyle).not.toBe("none");
+    expect(optionStyles.outlineWidth).toBeGreaterThanOrEqual(2);
   });
 });
