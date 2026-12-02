@@ -6,7 +6,7 @@ import { isSameDocument } from "./is-same-document.js";
 import { loadDocument } from "./load-document.js";
 import type { LoadResult } from "./load-document.js";
 import { applyOperation, reverseOperation } from "./operations.js";
-import type { Operation, PropsTarget } from "./operations.js";
+import type { Operation, SetPropsOperation } from "./operations.js";
 
 export type ApplyResult =
   | {
@@ -22,17 +22,18 @@ export type ApplyResult =
       ok: false;
       /** What kind of refusal this is, for code to match on. */
       code: RefusalCode;
-      /** Why, in English, for a person to read. */
+      /** Why, in English, for developers (use `code` to show your own message to users). */
       reason: string;
     };
 
 export interface ApplyOptions {
   /**
-   * Joins this Command to the undo step made by the Command just before it, if
-   * that one had the same key. Undo and redo end a step, so it can't be joined.
-   * Property changes that end where they started leave no step, and the next
-   * Command with the key starts a new one. That holds when changes to several
-   * things take turns, too.
+   * Joins this Command to the undo step made by the last accepted Command
+   * with the same key. A refused Command in between doesn't end the step,
+   * while undo and redo do, so a step can't be joined after either. Property
+   * changes that end where they started leave no step, and the next Command
+   * with the key starts a new one. That holds when changes to several things
+   * take turns, too.
    */
   mergeKey?: string;
 }
@@ -43,15 +44,16 @@ export interface Editor {
   undo: () => boolean;
   /** Returns false when there is nothing to redo. */
   redo: () => boolean;
-  /** Whether `undo()` would change the email. */
+  /** Whether there is a step to undo. */
   canUndo: () => boolean;
-  /** Whether `redo()` would change the email. */
+  /** Whether there is a step to redo. */
   canRedo: () => boolean;
   getDocument: () => BlocksDocument;
   /**
    * Calls `listener` with the Operations of each change, including undo and
    * redo. Returns a function that ends the subscription. Subscribing a function
-   * that's already subscribed adds nothing, so one call ends it. A listener
+   * that's already subscribed adds nothing, so one call ends it. Each change is
+   * delivered to the listeners subscribed when its delivery starts. A listener
    * that throws doesn't stop the others hearing of the change. Once they all
    * have, the first error is thrown from the `apply()`, `undo()` or `redo()`
    * that made it. A Command that a listener applies is heard of once every
@@ -62,18 +64,31 @@ export interface Editor {
   subscribe: (listener: (operations: Operation[]) => void) => () => void;
 }
 
-/** Whether two setProps Operations change the same thing. */
-const isSameTarget = (a: PropsTarget, b: PropsTarget) => {
-  if ("blockId" in a) {
-    return "blockId" in b && a.blockId === b.blockId;
+/** Joins two setProps Operations if they change the same target. */
+const mergeSetProps = (
+  earlier: SetPropsOperation,
+  later: SetPropsOperation
+): SetPropsOperation | undefined => {
+  if ("emailSettings" in earlier && "emailSettings" in later) {
+    return { ...earlier, props: later.props };
   }
-  if ("rowId" in a) {
-    return "rowId" in b && a.rowId === b.rowId;
+  if ("rowId" in earlier && "rowId" in later && earlier.rowId === later.rowId) {
+    return { ...earlier, props: later.props };
   }
-  if ("columnId" in a) {
-    return "columnId" in b && a.columnId === b.columnId;
+  if (
+    "columnId" in earlier &&
+    "columnId" in later &&
+    earlier.columnId === later.columnId
+  ) {
+    return { ...earlier, props: later.props };
   }
-  return "emailSettings" in b;
+  if (
+    "blockId" in earlier &&
+    "blockId" in later &&
+    earlier.blockId === later.blockId
+  ) {
+    return { ...earlier, props: later.props };
+  }
 };
 
 /**
@@ -116,7 +131,8 @@ export const editorOfLoaded = ({
     notifying = true;
     let failure: { error: unknown } | undefined;
     for (let next = unheard.shift(); next; next = unheard.shift()) {
-      for (const listener of listeners) {
+      const snapshot = [...listeners];
+      for (const listener of snapshot) {
         try {
           listener(structuredClone(next));
         } catch (error) {
@@ -154,16 +170,20 @@ export const editorOfLoaded = ({
               ? openStep.findLastIndex(
                   (earlier) =>
                     earlier.type === "setProps" &&
-                    isSameTarget(earlier, operation)
+                    mergeSetProps(earlier, operation) !== undefined
                 )
               : -1;
           const earlier = openStep[index];
-          if (earlier?.type === "setProps" && operation.type === "setProps") {
+          const merged =
+            earlier?.type === "setProps" && operation.type === "setProps"
+              ? mergeSetProps(earlier, operation)
+              : undefined;
+          if (merged) {
             // Back where it started, as when a character is typed and deleted.
-            if (isSameDocument(operation.props, earlier.previousProps)) {
+            if (isSameDocument(merged.props, merged.previousProps)) {
               openStep.splice(index, 1);
             } else {
-              openStep[index] = { ...earlier, props: operation.props };
+              openStep[index] = merged;
             }
           } else {
             openStep.push(operation);

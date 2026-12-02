@@ -88,6 +88,38 @@ test("the published JSON Schema accepts version 4 emails and refuses a bad one",
   expect(validate.errors).toContainEqual(
     expect.objectContaining({ keyword: "pattern" })
   );
+
+  const schemaInvalid = {
+    "a trailing comma in fontFamily": {
+      ...emails["the docs' example email"],
+      settings: {
+        ...(emails["the docs' example email"] as { settings: object }).settings,
+        fontFamily: "Arial,",
+      },
+    },
+    "an empty host label in a web font URL": {
+      ...emails["the docs' example email"],
+      settings: {
+        ...(emails["the docs' example email"] as { settings: object }).settings,
+        fonts: [{ name: "Inter", url: "https://a..b/a.css" }],
+      },
+    },
+    "a port above 65535 in a web font URL": {
+      ...emails["the docs' example email"],
+      settings: {
+        ...(emails["the docs' example email"] as { settings: object }).settings,
+        fonts: [
+          { name: "Inter", url: "https://fonts.example.com:65536/a.css" },
+        ],
+      },
+    },
+  };
+  for (const [name, email] of Object.entries(schemaInvalid)) {
+    expect(validate(email), name).toBe(false);
+    expect(validate.errors, name).toContainEqual(
+      expect.objectContaining({ keyword: "pattern" })
+    );
+  }
 });
 
 test("the docs' server code builds, renders and refuses an email in Node", async ({

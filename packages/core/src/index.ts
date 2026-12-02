@@ -10,6 +10,8 @@ export type {
   Row,
   WebFont,
 } from "./document.js";
+export type { ColumnProps } from "./column-settings.js";
+export type { RowProps } from "./row-settings.js";
 export type {
   RichTextDocument,
   RichTextHardBreak,

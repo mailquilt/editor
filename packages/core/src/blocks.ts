@@ -1,19 +1,30 @@
 import * as v from "valibot";
 
 import {
-  BORDER_FIELDS,
-  blockBoxEntries,
-  borderStyles,
-  MAX_CORNERS,
-  paddingFields,
-  paddingStyles,
-} from "./box-settings.js";
+  MAX_MENU_GAP,
+  MENU_LOOK,
+  SOCIAL_LOOK,
+  SOCIAL_NETWORKS,
+} from "./block-geometry.js";
+import {
+  alignField,
+  alignSchema,
+  ALT_TEXT_FIELD,
+  fontSizeField,
+  hasAltText,
+  lineHeightFor,
+  LINK_FIELD,
+  TEXT_LOOK,
+} from "./block-look.js";
+import type { BlockDefinition } from "./block-look.js";
+import { blockBoxEntries } from "./box-settings.js";
+import { columnPropsSchema } from "./column-settings.js";
 import { deviceEntries } from "./device-settings.js";
 import type { Block, EmailStyle } from "./document.js";
 import {
+  headingTextSchema,
   imageSrcSchema,
   linkHrefSchema,
-  headingTextSchema,
   richTextSchema,
 } from "./rich-text.js";
 import { rowPropsSchema } from "./row-settings.js";
@@ -23,79 +34,12 @@ import { parseProps } from "./validation.js";
 import {
   colorSchema,
   fontSizeSchema,
-  hexColor,
-  MAX_FONT_SIZE,
   plainObject,
   pixelSchema,
   solidColorSchema,
   wholePixelsSchema,
 } from "./value-schemas.js";
-
-/** The alignment dropdown, whose values are all the schema accepts. */
-const ALIGN_OPTIONS = [
-  { labelId: "align.left", value: "left" },
-  { labelId: "align.center", value: "center" },
-  { labelId: "align.right", value: "right" },
-] as const;
-
-const alignSchema = v.picklist(ALIGN_OPTIONS.map(({ value }) => value));
-
-const alignField = (fallback: string): SettingsField => ({
-  default: fallback,
-  invalidMessageId: "invalid.alignment",
-  key: "align",
-  labelId: "field.alignment",
-  options: ALIGN_OPTIONS,
-  type: "select",
-});
-
-const fontSizeField = (fallback: number) =>
-  pixelField("fontSize", "field.fontSize", { fallback, max: MAX_FONT_SIZE });
-
-const LINK_FIELD: SettingsField = {
-  descriptionId: "field.link.description",
-  invalidMessageId: "invalid.link",
-  key: "href",
-  labelId: "field.link",
-  type: "text",
-};
-
-/** One type of Block's part of the definition that lives in `core`. */
-interface BlockDefinition<
-  Props extends Record<string, unknown> = Record<string, unknown>,
-> {
-  label: string;
-  defaults: Props;
-  schema: v.GenericSchema<unknown, Props>;
-  /** The settings panel's fields, whose defaults can depend on the properties. */
-  fields: (props: Props) => readonly SettingsField[];
-  /**
-   * The Block's CSS, for both the canvas and the email output, from its own
-   * props, then the Email style, then the built-in look.
-   */
-  styles: (props: Props, style: EmailStyle) => Record<string, string>;
-  /**
-   * What a change to its props sets, where one prop follows another, before
-   * it's checked. Without it, the change as it's given.
-   */
-  changes?: (
-    props: Props,
-    changes: Record<string, unknown>
-  ) => Record<string, unknown>;
-}
-
-/** Text's line height, as a multiple of its font size. */
-const LINE_HEIGHT = 1.5;
-
-/**
- * A text's line height in pixels, rounded up. Classic Outlook draws a thin line
- * under text whose line height is 1.5, and squeezes its lines (#95).
- */
-const lineHeightFor = (fontSize: number) =>
-  `${Math.ceil(fontSize * LINE_HEIGHT)}px`;
-
-/** What a Text Block looks like until a person changes it. */
-const TEXT_LOOK = { align: "left", color: "#000000", fontSize: 16 } as const;
+import { videoBlock } from "./video-block.js";
 
 const textBlockSchema = v.strictObject({
   ...blockBoxEntries,
@@ -108,17 +52,15 @@ const textBlockSchema = v.strictObject({
 
 type TextBlockProps = v.InferOutput<typeof textBlockSchema>;
 
-const TEXT_FIELDS: readonly SettingsField[] = [
-  alignField(TEXT_LOOK.align),
-  colorField({ fallback: TEXT_LOOK.color }),
-  fontSizeField(TEXT_LOOK.fontSize),
-];
-
 export const textBlock = {
   defaults: {
     content: { content: [{ type: "paragraph" }], type: "doc" },
   } satisfies TextBlockProps,
-  fields: () => TEXT_FIELDS,
+  fields: (_props, style): readonly SettingsField[] => [
+    alignField(TEXT_LOOK.align),
+    colorField({ fallback: style.textColor ?? TEXT_LOOK.color }),
+    fontSizeField(style.textFontSize ?? TEXT_LOOK.fontSize),
+  ],
   label: "Text",
   schema: textBlockSchema,
   styles: (props, { textColor, textFontSize }) => {
@@ -160,32 +102,25 @@ const headingBlockSchema = v.strictObject({
 
 type HeadingBlockProps = v.InferOutput<typeof headingBlockSchema>;
 
-const headingFields = (fontSize: number): readonly SettingsField[] => [
-  {
-    invalidMessageId: "invalid.level",
-    key: "level",
-    labelId: "field.level",
-    options: LEVEL_OPTIONS,
-    type: "select",
-  },
-  alignField(HEADING_LOOK.align),
-  colorField({ fallback: HEADING_LOOK.color }),
-  fontSizeField(fontSize),
-];
-
-/** One list for each level, as the font size a field shows depends on it. */
-const HEADING_FIELDS = {
-  1: headingFields(HEADING_FONT_SIZES[1]),
-  2: headingFields(HEADING_FONT_SIZES[2]),
-  3: headingFields(HEADING_FONT_SIZES[3]),
-};
-
 const headingBlock = {
   defaults: {
     content: { content: [{ type: "paragraph" }], type: "doc" },
     level: 1,
   } satisfies HeadingBlockProps,
-  fields: ({ level }) => HEADING_FIELDS[level],
+  fields: ({ level }, style): readonly SettingsField[] => [
+    {
+      invalidMessageId: "invalid.level",
+      key: "level",
+      labelId: "field.level",
+      options: LEVEL_OPTIONS,
+      type: "select",
+    },
+    alignField(HEADING_LOOK.align),
+    colorField({ fallback: style.textColor ?? HEADING_LOOK.color }),
+    fontSizeField(
+      style[`heading${level}FontSize`] ?? HEADING_FONT_SIZES[level]
+    ),
+  ],
   label: "Heading",
   schema: headingBlockSchema,
   styles: (props, style) => {
@@ -229,27 +164,34 @@ const buttonBlockSchema = v.strictObject({
 
 type ButtonBlockProps = v.InferOutput<typeof buttonBlockSchema>;
 
-const BUTTON_FIELDS: readonly SettingsField[] = [
-  {
-    invalidMessageId: "invalid.buttonLabel",
-    key: "label",
-    labelId: "field.buttonLabel",
-    type: "text",
-  },
-  LINK_FIELD,
-  colorField({
-    fallback: BUTTON_LOOK.backgroundColor,
-    invalidMessageId: "invalid.solidColor",
-    key: "backgroundColor",
-    labelId: "field.backgroundColor",
-  }),
-  colorField({ fallback: BUTTON_LOOK.color, labelId: "field.textColor" }),
-  alignField(BUTTON_LOOK.align),
-];
+const BUTTON_LABEL_FIELD: SettingsField = {
+  invalidMessageId: "invalid.buttonLabel",
+  key: "label",
+  labelId: "field.buttonLabel",
+  type: "text",
+};
+
+const BUTTON_TEXT_COLOR_FIELD = colorField({
+  fallback: BUTTON_LOOK.color,
+  labelId: "field.textColor",
+});
+
+const BUTTON_ALIGN_FIELD = alignField(BUTTON_LOOK.align);
 
 const buttonBlock = {
   defaults: { label: "Button" } satisfies ButtonBlockProps,
-  fields: () => BUTTON_FIELDS,
+  fields: (_props, style): readonly SettingsField[] => [
+    BUTTON_LABEL_FIELD,
+    LINK_FIELD,
+    colorField({
+      fallback: style.buttonBackgroundColor ?? BUTTON_LOOK.backgroundColor,
+      invalidMessageId: "invalid.solidColor",
+      key: "backgroundColor",
+      labelId: "field.backgroundColor",
+    }),
+    BUTTON_TEXT_COLOR_FIELD,
+    BUTTON_ALIGN_FIELD,
+  ],
   label: "Button",
   schema: buttonBlockSchema,
   styles: (props, style) => {
@@ -280,9 +222,6 @@ const buttonBlock = {
   },
 } satisfies BlockDefinition<ButtonBlockProps>;
 
-const hasAltText = (alt: unknown) =>
-  typeof alt === "string" && alt.trim() !== "";
-
 const imageBlockSchema = v.pipe(
   v.strictObject({
     ...blockBoxEntries,
@@ -312,14 +251,6 @@ const imageBlockSchema = v.pipe(
 );
 
 type ImageBlockProps = v.InferOutput<typeof imageBlockSchema>;
-
-const ALT_TEXT_FIELD: SettingsField = {
-  descriptionId: "field.altText.description",
-  invalidMessageId: "invalid.altText",
-  key: "alt",
-  labelId: "field.altText",
-  type: "text",
-};
 
 /** A decorative Image has no alt text field, as it can't have any. */
 const imageFields = (
@@ -438,32 +369,6 @@ const spacerBlock = {
   styles: ({ height = DEFAULT_SPACER_HEIGHT }) => ({ height: `${height}px` }),
 } satisfies BlockDefinition<SpacerBlockProps>;
 
-/**
- * The networks a Social Block has an icon for, in the order a person picks
- * from, each with its name. Each icon's file is named for its network, and its
- * name is its alt text.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
- */
-export const SOCIAL_NETWORKS = {
-  bluesky: "Bluesky",
-  facebook: "Facebook",
-  instagram: "Instagram",
-  linkedin: "LinkedIn",
-  pinterest: "Pinterest",
-  threads: "Threads",
-  tiktok: "TikTok",
-  website: "Website",
-  x: "X",
-  youtube: "YouTube",
-} as const;
-
-/** What a Social Block looks like until a person changes it. */
-const SOCIAL_LOOK = {
-  align: "left",
-  iconSize: 32,
-  iconStyle: "color",
-} as const;
-
 const ICON_STYLE_OPTIONS = [
   { labelId: "iconStyle.color", value: "color" },
   { labelId: "iconStyle.white", value: "white" },
@@ -555,16 +460,6 @@ const socialBlock = {
   styles: ({ align = SOCIAL_LOOK.align }) => ({ "text-align": align }),
 } satisfies BlockDefinition<SocialBlockProps>;
 
-/** What a Menu looks like until a person changes it. */
-const MENU_LOOK = {
-  align: "left",
-  color: "#000000",
-  fontSize: 16,
-  gap: 24,
-} as const;
-
-const MAX_MENU_GAP = 100;
-
 const menuBlockSchema = v.strictObject({
   ...blockBoxEntries,
   ...deviceEntries({ fontSize: v.optional(fontSizeSchema) }),
@@ -594,42 +489,49 @@ const menuBlockSchema = v.strictObject({
 
 type MenuBlockProps = v.InferOutput<typeof menuBlockSchema>;
 
-const MENU_FIELDS: readonly SettingsField[] = [
-  {
-    addLabelId: "field.menuLinks.add",
-    descriptionId: "field.menuLinks.description",
-    invalidMessageId: "invalid.menuLinks",
-    itemFields: [
-      {
-        invalidMessageId: "invalid.menuLabel",
-        key: "label",
-        labelId: "field.menuLabel",
-        type: "text",
-      },
-      {
-        invalidMessageId: "invalid.link",
-        key: "url",
-        labelId: "field.link",
-        type: "text",
-      },
-    ],
-    itemNameId: "field.menuLinks.item",
-    key: "links",
-    labelId: "field.menuLinks",
-    type: "list",
-  },
-  alignField(MENU_LOOK.align),
-  colorField({ fallback: MENU_LOOK.color, labelId: "field.textColor" }),
-  fontSizeField(MENU_LOOK.fontSize),
-  pixelField("gap", "field.menuGap", {
-    fallback: MENU_LOOK.gap,
-    max: MAX_MENU_GAP,
-  }),
-];
+const MENU_LINKS_FIELD: SettingsField = {
+  addLabelId: "field.menuLinks.add",
+  descriptionId: "field.menuLinks.description",
+  invalidMessageId: "invalid.menuLinks",
+  itemFields: [
+    {
+      invalidMessageId: "invalid.menuLabel",
+      key: "label",
+      labelId: "field.menuLabel",
+      type: "text",
+    },
+    {
+      invalidMessageId: "invalid.link",
+      key: "url",
+      labelId: "field.link",
+      type: "text",
+    },
+  ],
+  itemNameId: "field.menuLinks.item",
+  key: "links",
+  labelId: "field.menuLinks",
+  type: "list",
+};
+
+const MENU_ALIGN_FIELD = alignField(MENU_LOOK.align);
+
+const MENU_GAP_FIELD = pixelField("gap", "field.menuGap", {
+  fallback: MENU_LOOK.gap,
+  max: MAX_MENU_GAP,
+});
 
 const menuBlock = {
   defaults: { links: [] } satisfies MenuBlockProps,
-  fields: () => MENU_FIELDS,
+  fields: (_props, style): readonly SettingsField[] => [
+    MENU_LINKS_FIELD,
+    MENU_ALIGN_FIELD,
+    colorField({
+      fallback: style.textColor ?? MENU_LOOK.color,
+      labelId: "field.textColor",
+    }),
+    fontSizeField(style.textFontSize ?? MENU_LOOK.fontSize),
+    MENU_GAP_FIELD,
+  ],
   label: "Menu",
   schema: menuBlockSchema,
   styles: (props, { textColor, textFontSize }) => {
@@ -646,265 +548,6 @@ const menuBlock = {
     };
   },
 } satisfies BlockDefinition<MenuBlockProps>;
-
-/** What a Video's line under its picture looks like until a person changes it. */
-const VIDEO_LOOK = { color: "#000000", label: "Watch the video" } as const;
-
-/** The play button's choices, each with what it means, as the bar shows them. */
-const PLAY_OPTIONS = [
-  {
-    descriptionId: "play.below.description",
-    labelId: "play.below",
-    value: "below",
-  },
-  { descriptionId: "play.on.description", labelId: "play.on", value: "on" },
-  {
-    descriptionId: "play.none.description",
-    labelId: "play.none",
-    value: "none",
-  },
-] as const;
-
-const videoBlockSchema = v.strictObject({
-  ...blockBoxEntries,
-  ...deviceEntries(),
-  alt: v.optional(v.string()),
-  /** The line's color. */
-  color: v.optional(colorSchema),
-  /** The line's words. Plain text, as the whole line is the link. Not blank. */
-  label: v.optional(
-    v.pipe(v.string(), v.regex(/\S/u, "A Video's line can't be blank"))
-  ),
-  play: v.optional(v.picklist(PLAY_OPTIONS.map(({ value }) => value))),
-  /**
-   * A copy of the thumbnail with a play button drawn on it, which the editor
-   * uploads. Shown in its place while `play` is `"on"`.
-   */
-  playThumbnail: v.optional(imageSrcSchema),
-  // Optional, as a new Video has neither until a person gives them.
-  thumbnail: v.optional(imageSrcSchema),
-  url: v.optional(linkHrefSchema),
-});
-
-type VideoBlockProps = v.InferOutput<typeof videoBlockSchema>;
-
-/** The line's fields are there only while the line shows. */
-const videoFields = (line: boolean): readonly SettingsField[] => [
-  {
-    descriptionId: "field.videoUrl.description",
-    invalidMessageId: "invalid.link",
-    key: "url",
-    labelId: "field.videoUrl",
-    type: "text",
-  },
-  {
-    descriptionId: "field.thumbnail.description",
-    invalidMessageId: "invalid.imageUrl",
-    key: "thumbnail",
-    labelId: "field.thumbnail",
-    type: "text",
-  },
-  { ...ALT_TEXT_FIELD, descriptionId: "field.videoAlt.description" },
-  {
-    default: "below",
-    invalidMessageId: "invalid.play",
-    key: "play",
-    labelId: "field.play",
-    options: PLAY_OPTIONS,
-    type: "select",
-  },
-  ...(line
-    ? [
-        {
-          default: VIDEO_LOOK.label,
-          invalidMessageId: "invalid.videoLabel",
-          key: "label",
-          labelId: "field.videoLabel",
-          type: "text",
-        } satisfies SettingsField,
-        colorField({ fallback: VIDEO_LOOK.color, labelId: "field.lineColor" }),
-      ]
-    : []),
-];
-
-const VIDEO_FIELDS = { line: videoFields(true), noLine: videoFields(false) };
-
-const videoBlock = {
-  // A new thumbnail forgets the copy drawn on the old one, unless a copy comes
-  // with it. While the play button was on the picture, the line shows until
-  // one is drawn on the new thumbnail, so the email never shows the old
-  // picture, nor a video with no sign it's one.
-  changes: (props, changes) =>
-    !("thumbnail" in changes) ||
-    (changes.thumbnail ?? undefined) === props.thumbnail ||
-    "playThumbnail" in changes
-      ? changes
-      : {
-          ...changes,
-          ...(props.play === "on" && !("play" in changes)
-            ? { play: "below" }
-            : {}),
-          playThumbnail: null,
-        },
-  defaults: {} satisfies VideoBlockProps,
-  fields: (props) =>
-    videoLook(props).line ? VIDEO_FIELDS.line : VIDEO_FIELDS.noLine,
-  label: "Video",
-  schema: videoBlockSchema,
-  // The line's look: its own color, or else the email's links', and the
-  // email's text size.
-  styles: (props, style) => {
-    const fontSize = style.textFontSize ?? TEXT_LOOK.fontSize;
-    return {
-      color: linkColor(
-        props,
-        style,
-        props.color ?? style.textColor ?? VIDEO_LOOK.color
-      ),
-      "font-size": `${fontSize}px`,
-      "line-height": lineHeightFor(fontSize),
-    };
-  },
-} satisfies BlockDefinition<VideoBlockProps>;
-
-/**
- * Which picture a Video shows, and whether the line shows under it, whether
- * or not it has a link yet, as the canvas draws it.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
- */
-export const videoLook = ({
-  play,
-  playThumbnail,
-  thumbnail,
-}: VideoBlockProps) => {
-  const drawn = play === "on" && playThumbnail !== undefined;
-  return {
-    line: play !== "none" && !drawn,
-    picture: drawn ? playThumbnail : thumbnail,
-  };
-};
-
-/**
- * What the email shows of a Video: its picture, the drawn copy if it has one
- * and the play button is on the picture, and whether the line shows under it,
- * which it does too while the play button is meant to be on the picture but
- * no copy is drawn. Nothing for a Video without a link or a thumbnail, which
- * the email leaves out.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
- */
-export const videoShown = (props: VideoBlockProps) => {
-  const { url } = props;
-  const { line, picture } = videoLook(props);
-  return url === undefined || props.thumbnail === undefined
-    ? undefined
-    : { line, picture: picture as string, url };
-};
-
-/** WCAG 2.2's relative luminance of a `#rrggbb` color. */
-const luminanceOf = (hex: string) => {
-  const [red = 0, green = 0, blue = 0] = [1, 3, 5].map((start) => {
-    const channel = Number.parseInt(hex.slice(start, start + 2), 16) / 255;
-    return channel <= 0.04045
-      ? channel / 12.92
-      : ((channel + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-};
-
-/**
- * The color of the ▶ on a Video's line, white or black, whichever has more
- * contrast with the circle it's on, which is the line's color.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
- */
-export const playMarkColor = (lineColor: string) => {
-  const light = luminanceOf(hexColor(lineColor) ?? VIDEO_LOOK.color);
-  return 1.05 / (light + 0.05) >= (light + 0.05) / 0.05 ? "#ffffff" : "#000000";
-};
-
-/**
- * The words of a Video's line.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
- */
-export const videoLabel = ({ label = VIDEO_LOOK.label }: VideoBlockProps) =>
-  label;
-
-/** The space around a Block's content, in px, on each side it doesn't set. */
-const BLOCK_PADDING = 16;
-
-const BLOCK_SIDES = ["Top", "Right", "Bottom", "Left"] as const;
-
-/** What a Block's padding is on a side it doesn't set: none for a Spacer. */
-const paddingFallback = (type: string) =>
-  type === "spacer" ? 0 : BLOCK_PADDING;
-
-type Side = (typeof BLOCK_SIDES)[number];
-
-/** A Block's padding on each side, in px, its own or the built-in. */
-const blockPadding = (
-  props: Partial<Record<`padding${Side}`, number>>,
-  type: string
-) =>
-  Object.fromEntries(
-    BLOCK_SIDES.map((side) => [
-      side,
-      props[`padding${side}`] ?? paddingFallback(type),
-    ])
-  ) as Record<Side, number>;
-
-/**
- * A Social Block's icons, with each one's size and the gap between them, which
- * is half that size. Half the gap is on every side of each icon, so lines that
- * wrap have the gap between them and each line ends at the same place, whatever
- * the alignment. The Block's padding is that much less on every side, so the
- * icons are as far from its edges as a Block's content is. Each icon keeps
- * half the gap on every side, so a padding less than that leaves the icons
- * that far in, never further out.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
- */
-export const socialIcons = (props: SocialBlockProps) => {
-  const { iconSize = SOCIAL_LOOK.iconSize, iconStyle = SOCIAL_LOOK.iconStyle } =
-    props;
-  const gap = iconSize / 2;
-  const padding = blockPadding(props, "social");
-  const sides = BLOCK_SIDES.map(
-    (side) => `${Math.max(padding[side] - gap / 2, 0)}px`
-  );
-  return {
-    // One value while every side is the same, as most are.
-    blockPadding:
-      new Set(sides).size === 1 ? (sides[0] as string) : sides.join(" "),
-    iconPadding: gap / 2,
-    size: iconSize,
-    style: iconStyle,
-  };
-};
-
-/**
- * A Menu's links that the email shows, those with a label and a URL, with half
- * the gap between links on either side of each. Lines that wrap then end at
- * the same place, whatever the alignment. The Block's padding on its left and
- * right is that much less, so the links are as far from its edges as a
- * Block's content is, and never further out.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
- */
-export const menuLinks = (props: MenuBlockProps) => {
-  const half = (props.gap ?? MENU_LOOK.gap) / 2;
-  const padding = blockPadding(props, "menu");
-  const sides = BLOCK_SIDES.map((side) =>
-    side === "Top" || side === "Bottom"
-      ? `${padding[side]}px`
-      : `${Math.max(padding[side] - half, 0)}px`
-  );
-  return {
-    blockPadding:
-      new Set(sides).size === 1 ? (sides[0] as string) : sides.join(" "),
-    linkPadding: half,
-    shown: props.links.filter(
-      (link): link is { label: string; url: string } =>
-        link.label !== undefined && link.url !== undefined
-    ),
-  };
-};
 
 /** Each type of Block, in the order the palette shows them. */
 const BLOCKS = [
@@ -957,13 +600,38 @@ const entriesOf = (schema: v.GenericSchema): v.ObjectEntries => {
 };
 
 /**
- * The settings of a type of Block that can have a Phone value, from its
- * schema, or a Row's with no type.
+ * What `phoneValueKeys` asks for Phone-only settings of.
  * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
  */
-export const phoneValueKeys = (type?: string): readonly string[] => {
-  const schema =
-    type === undefined ? rowPropsSchema : blockDefinitions.get(type)?.schema;
+export type PhoneValueTarget =
+  | { kind: "row" }
+  | { kind: "column" }
+  | { kind: "block"; type: BlockType };
+
+const targetSchema = (target: PhoneValueTarget) => {
+  switch (target.kind) {
+    case "row": {
+      return rowPropsSchema;
+    }
+    case "column": {
+      return columnPropsSchema;
+    }
+    case "block": {
+      return blockDefinitions.get(target.type)?.schema;
+    }
+    default: {
+      throw new Error("Unknown Phone target");
+    }
+  }
+};
+
+/**
+ * The settings of a Row, Column, or Block type that can have a Phone value,
+ * from its schema.
+ * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ */
+export const phoneValueKeys = (target: PhoneValueTarget): readonly string[] => {
+  const schema = targetSchema(target);
   const phone = schema && entriesOf(schema).phone;
   return phone
     ? Object.keys(entriesOf((phone as { wrapped: v.GenericSchema }).wrapped))
@@ -979,29 +647,24 @@ export const blockChanges = (
   changes: Record<string, unknown>
 ) => blockDefinitions.get(type)?.changes?.(props, changes) ?? changes;
 
+const definitionOf = (type: BlockType) => {
+  const definition = blockDefinitions.get(type);
+  if (!definition) {
+    throw new Error(`Unknown Block type "${type}"`);
+  }
+  return definition;
+};
+
 export const validateProps = (
   block: Pick<Block, "id" | "type">,
   props: unknown
-) => {
-  const definition = blockDefinitions.get(block.type);
-  return definition
-    ? parseProps(definition.schema, props, `Block "${block.id}"`)
-    : {
-        ok: false as const,
-        reason: `Block "${block.id}" has unknown type "${block.type}"`,
-      };
-};
-
-/**
- * What every Block shares, on the canvas and in the email output: the space
- * around its content, and the size and height of its text unless it sets its own.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
- */
-export const EMAIL_LOOK = {
-  blockPadding: `${BLOCK_PADDING}px`,
-  fontSize: `${TEXT_LOOK.fontSize}px`,
-  lineHeight: String(LINE_HEIGHT),
-} as const;
+) =>
+  parseProps(
+    // Safe: `block.type` selects that Block type's own props schema.
+    definitionOf(block.type).schema as v.GenericSchema<unknown, Block["props"]>,
+    props,
+    `Block "${block.id}"`
+  );
 
 /**
  * A Block's CSS, for both the canvas and the email output, from its own props,
@@ -1015,82 +678,11 @@ export const blockStyles = (
 ) => blockDefinitions.get(type)?.styles(props, style) ?? {};
 
 /**
- * A Block's padding on every side as one CSS value, its own or the built-in,
- * for the canvas, which draws every side.
+ * The settings panel's fields for a Block, with defaults reflecting `style`
+ * when given.
  * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
  */
-export const blockPaddingCss = ({
-  props,
-  type,
-}: Pick<Block, "props" | "type">) => {
-  const padding = blockPadding(props as BlockProps["text"], type);
-  const sides = BLOCK_SIDES.map((side) => `${padding[side]}px`);
-  return new Set(sides).size === 1 ? (sides[0] as string) : sides.join(" ");
-};
-
-/**
- * The fields of a Block's Box: its padding, background, border and
- * corners. A Block's own fields are `blockSettingsFields`'.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
- */
-export const blockBoxFields = (type: string): readonly SettingsField[] => [
-  ...paddingFields(paddingFallback(type)),
-  colorField({
-    key: "boxBackgroundColor",
-    labelId: "field.boxBackgroundColor",
-  }),
-  ...BORDER_FIELDS,
-  pixelField("borderRadius", "field.borderRadius", {
-    fallback: 0,
-    max: MAX_CORNERS,
-    min: 0,
-  }),
-];
-
-/**
- * A Block's Box as CSS, for both the canvas and the email output: the padding
- * of each side it sets, which is otherwise the built-in, and its background,
- * border and corners. A Button's corners are its own shape's, in
- * `blockStyles`, so they aren't the Box's.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
- */
-export const blockBoxStyles = ({
-  props,
-  type,
-}: Pick<Block, "props" | "type">): Record<string, string> => {
-  const box = props as BlockProps["text"];
-  const { boxBackgroundColor, borderRadius } = box;
-  return {
-    ...paddingStyles(box),
-    ...(boxBackgroundColor === undefined
-      ? {}
-      : { "background-color": boxBackgroundColor }),
-    ...borderStyles(box),
-    ...(borderRadius === undefined || type === "button"
-      ? {}
-      : { "border-radius": `${borderRadius}px` }),
-  };
-};
-
-/**
- * The color of the links in a Text Block or Heading whose text is `textColor`.
- * A Block that sets its own text color keeps its links in it, as that color was
- * chosen for the Block's own background. Otherwise links are in the Email
- * style's link color, or else the text's.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
- */
-export const linkColor = (
-  { color }: { color?: string | undefined },
-  { linkColor: emailLinkColor }: EmailStyle,
-  textColor: string
-) => (color === undefined ? (emailLinkColor ?? textColor) : textColor);
-
-/**
- * The settings panel's fields for a Block.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
- */
-export const blockSettingsFields = ({
-  props,
-  type,
-}: Pick<Block, "props" | "type">) =>
-  blockDefinitions.get(type)?.fields(props) ?? [];
+export const blockSettingsFields = (
+  { props, type }: Pick<Block, "props" | "type">,
+  style: EmailStyle = {}
+) => blockDefinitions.get(type)?.fields(props, style) ?? [];

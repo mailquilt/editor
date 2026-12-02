@@ -9,7 +9,7 @@ export const describeIssues = (issues: readonly v.BaseIssue<unknown>[]) =>
     .join("; ");
 
 /** Checks what `owner`'s properties would become. */
-export const parseProps = <Output extends Record<string, unknown>>(
+export const parseProps = <Output extends object>(
   schema: v.GenericSchema<unknown, Output>,
   props: unknown,
   owner: string

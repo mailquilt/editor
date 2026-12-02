@@ -5,19 +5,22 @@ export {
   blockBoxFields,
   blockBoxStyles,
   blockPaddingCss,
-  blockSettingsFields,
-  blockStyles,
-  EMAIL_LOOK,
-  linkColor,
   menuLinks,
-  phoneValueKeys,
-  playMarkColor,
   SOCIAL_NETWORKS,
   socialIcons,
+} from "./block-geometry.js";
+export { EMAIL_LOOK, linkColor } from "./block-look.js";
+export { blockSettingsFields, blockStyles, phoneValueKeys } from "./blocks.js";
+export type { BlockProps, PhoneValueTarget } from "./blocks.js";
+export { MAX_CORNERS } from "./box-settings.js";
+export { relativeLuminance } from "./color.js";
+export {
+  playMarkColor,
+  videoAlt,
   videoLabel,
   videoLook,
   videoShown,
-} from "./blocks.js";
+} from "./video-block.js";
 export { isHiddenOn, onPhone } from "./device-settings.js";
 export type { ShowOn } from "./device-settings.js";
 export { NEW_EMAIL_WIDTH } from "./create-email.js";
@@ -34,7 +37,6 @@ export { rowSettingsFields, rowStyles } from "./row-settings.js";
 export { COLUMN_SETTINGS_FIELDS, columnStyles } from "./column-settings.js";
 export type { ColumnProps } from "./column-settings.js";
 export { fontFamilyNames, hexColor } from "./value-schemas.js";
-export type { BlockProps } from "./blocks.js";
 export type { RowProps } from "./row-settings.js";
 export type { SettingsField } from "./settings-fields.js";
 export { editorOfLoaded } from "./editor.js";

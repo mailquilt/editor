@@ -8,3 +8,5 @@ declare function structuredClone<T>(value: T): T;
 declare const crypto: {
   getRandomValues: <T extends ArrayBufferView>(array: T) => T;
 };
+
+declare const URL: new (url: string) => object;

@@ -10,6 +10,7 @@ import {
   blockSettingsFields,
   EMAIL_SETTINGS_FIELDS,
   hexColor,
+  MAX_CORNERS,
 } from "@mailquilt/core/internal";
 import { css, html, nothing } from "lit";
 import type { TemplateResult } from "lit";
@@ -139,7 +140,7 @@ const SETTINGS: readonly Setting[] = [
 const CORNERS = [
   { drawn: 0, label: "style.square", radius: 0 },
   { drawn: 4, label: "style.rounded", radius: 8 },
-  { drawn: 8, label: "style.pill", radius: 100 },
+  { drawn: 8, label: "style.pill", radius: MAX_CORNERS },
 ] as const satisfies readonly {
   /** On its tile's 16px bar, so the three look apart. */
   drawn: number;

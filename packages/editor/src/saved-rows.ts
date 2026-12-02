@@ -44,13 +44,17 @@ export const usableSavedRows = (given: readonly SavedRow[] | undefined) => {
   // an empty slot, which `for...of` gives as `undefined`.
   for (const each of given ?? []) {
     const { name, row, version }: Partial<SavedRow> = each ?? {};
-    const loaded = load(row, version);
     if (!(typeof name === "string" && name.trim())) {
       console.error(leftOut(name, "it has no name"));
-    } else if (!loaded.ok) {
-      console.error(leftOut(name, loaded.reason));
-    } else if ("row" in loaded) {
-      usable.push({ name, row: loaded.row });
+    } else if (row === undefined) {
+      console.error(leftOut(name, "it has no row"));
+    } else {
+      const loaded = load(row, version);
+      if (!loaded.ok) {
+        console.error(leftOut(name, loaded.reason));
+      } else if ("row" in loaded) {
+        usable.push({ name, row: loaded.row });
+      }
     }
   }
   return usable;

@@ -18,10 +18,7 @@ export const rowPropsSchema = v.strictObject({
   stackOnPhone: v.optional(v.boolean()),
 });
 
-/**
- * A Row's props, as its schema checks them.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
- */
+/** A Row's props, as its schema checks them. */
 export type RowProps = v.InferOutput<typeof rowPropsSchema>;
 
 const ROW_FIELDS: readonly SettingsField[] = [
@@ -57,7 +54,7 @@ export const rowSettingsFields = ({ columns }: Pick<Row, "columns">) =>
 export const rowStyles = ({
   props,
 }: Pick<Row, "props">): Record<string, string> => {
-  const { backgroundColor, ...padding } = props as RowProps;
+  const { backgroundColor, ...padding } = props;
   return {
     ...(backgroundColor === undefined
       ? {}

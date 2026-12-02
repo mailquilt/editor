@@ -107,6 +107,11 @@ describe("refusing a document", () => {
     ["nothing", () => null, /object/iu],
     ["a list instead of an email", () => [], /object/iu],
     [
+      "a Date instead of an email",
+      () => new Date(0),
+      /A document must be an object/u,
+    ],
+    [
       "a document of another kind",
       (email) => ({ ...email, kind: "html" }),
       /kind/u,
@@ -273,6 +278,34 @@ describe("refusing a document", () => {
         return email;
       },
       /settings\.width/u,
+    ],
+    [
+      "a font family with a trailing comma",
+      (email) => {
+        email.settings.fontFamily = "Arial,";
+        return email;
+      },
+      /settings\.fontFamily/u,
+    ],
+    [
+      "a web font URL with a port above 65535",
+      (email) => {
+        email.settings.fonts = [
+          { name: "Inter", url: "https://fonts.example.com:65536/a.css" },
+        ];
+        return email;
+      },
+      /settings\.fonts\.0\.url/u,
+    ],
+    [
+      "a web font URL that fails URL parsing",
+      (email) => {
+        email.settings.fonts = [
+          { name: "Inter", url: "https://256.256.256.256/a.css" },
+        ];
+        return email;
+      },
+      /settings\.fonts\.0\.url/u,
     ],
     [
       "a Column width too small to render",
@@ -548,6 +581,48 @@ describe("a Row hidden on phones in version 3", () => {
 
   it("is refused when its hiding isn't yes or no, rather than dropped", () => {
     expect(loadDocument(withHiding("yes"))).toMatchObject({ ok: false });
+  });
+});
+
+describe("a fontFamily saved with version 3", () => {
+  it.each([
+    ["Arial,", "Arial"],
+    [", Arial,, Helvetica ,", "Arial, Helvetica"],
+    ["'Open, Sans', '' , - , Georgia", "'Open, Sans', Georgia"],
+    [
+      "20th Century, inherit, default, -1, sans-serif",
+      "'20th Century', 'inherit', 'default', '-1', sans-serif",
+    ],
+    [
+      `'Foo''Bar', "O'Reilly"Sans, 'a"b'"c'd"`,
+      `'FooBar', "O'ReillySans", 'a"bcd'`,
+    ],
+  ])("rewrites %s into %s", (fontFamily, expected) => {
+    const email = readFixture("version-3");
+    email.settings.fontFamily = fontFamily;
+
+    const loaded = loadDocument(email);
+
+    expect(loaded.ok && loaded.document.settings.fontFamily).toBe(expected);
+  });
+
+  it("still refuses values that version 3 never accepted", () => {
+    for (const fontFamily of ["Arial; color: red", "'Arial", ",,,"]) {
+      const email = readFixture("version-3");
+      email.settings.fontFamily = fontFamily;
+
+      expect(loadDocument(email)).toMatchObject({ ok: false });
+    }
+  });
+
+  it("also upgrades a version 1 or 2 email's fontFamily", () => {
+    const email = version1();
+    email.settings.fontFamily = "Arial,";
+
+    const loaded = loadDocument(email);
+
+    expect(loaded.ok && loaded.document.version).toBe(DOCUMENT_VERSION);
+    expect(loaded.ok && loaded.document.settings.fontFamily).toBe("Arial");
   });
 });
 

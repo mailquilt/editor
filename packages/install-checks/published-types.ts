@@ -1,7 +1,16 @@
 // No page imports this. It's copied into each project with TypeScript, whose
 // build type-checks it, so each package's published types are read here as an
 // app's own TypeScript reads them.
-import type { Command } from "@mailquilt/core";
+import type {
+  Column,
+  ColumnProps,
+  Command,
+  EmailSettings,
+  NewBlock,
+  Operation,
+  Row,
+  RowProps,
+} from "@mailquilt/core";
 import { isAllowedLinkHref } from "@mailquilt/core/internal";
 import type {
   MailQuilt,
@@ -17,6 +26,32 @@ export const command: Command = {
   blockId: "block-1",
   props: { color: "#ff0000" },
   type: "updateBlockProps",
+};
+
+export const rowPropsFromRow = (row: Row): RowProps => row.props;
+export const columnPropsFromColumn = (column: Column): ColumnProps =>
+  column.props;
+
+export const badInsertType: Command = {
+  // @ts-expect-error BlockType forbids misspelled insertion types.
+  blockType: "imgae",
+  columnId: "c1",
+  index: 0,
+  type: "insertBlock",
+};
+
+export const badNewBlockType: NewBlock = {
+  // @ts-expect-error NewBlock.type forbids misspelled Block types.
+  type: "imgae",
+};
+
+export const readOperationSettings = (operation: Operation) => {
+  if (operation.type === "setProps" && "emailSettings" in operation) {
+    const settings: EmailSettings = operation.props;
+    // @ts-expect-error EmailSettings has no stackOnPhone field.
+    const invalid: boolean | undefined = operation.previousProps.stackOnPhone;
+    return [settings, invalid];
+  }
 };
 
 export const changedRows = ({ detail }: MailQuiltChangeEvent) =>

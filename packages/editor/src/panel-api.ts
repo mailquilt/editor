@@ -1,4 +1,4 @@
-import type { BlocksDocument, RowLayout } from "@mailquilt/core";
+import type { BlocksDocument, BlockType, RowLayout } from "@mailquilt/core";
 import type { TemplateResult } from "lit";
 
 import type { AddingState, AddPlace } from "./adding.js";
@@ -64,9 +64,9 @@ export interface EmailPanelApi {
    * it went. It goes after the selected Block, at the end of the selected
    * Row's first Column, or else at the end of the email.
    */
-  addBlock: (blockType: string) => void;
+  addBlock: (blockType: BlockType) => void;
   /** Adds a Block at a place, as `addBlock` does, and closes the picker. */
-  addBlockAt: (blockType: string, at: AddPlace) => void;
+  addBlockAt: (blockType: BlockType, at: AddPlace) => void;
   /** After the selected Row or Block's Row, or else at the end, and selects it. */
   addRow: (layout: RowLayout, fromKeyboard: boolean) => void;
   /** A copy of a Saved Row where `addRow` adds one, selected, and said. */

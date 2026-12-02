@@ -15,7 +15,7 @@ import {
   onPhone,
   rowStyles,
 } from "@mailquilt/core/internal";
-import type { ColumnProps, RowProps, ShowOn } from "@mailquilt/core/internal";
+import type { ShowOn } from "@mailquilt/core/internal";
 import { css, html, nothing, unsafeCSS } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 
@@ -919,7 +919,7 @@ const renderColumn = (
 ) => {
   const { blocks, id, width } = column;
   const empty = isColumnEmpty(column, api);
-  const { verticalAlign = "top" } = column.props as ColumnProps;
+  const { verticalAlign = "top" } = column.props;
   /** A press on the Column itself, not on what's in it, selects it. */
   const onClick = (event: MouseEvent) => {
     if (event.target === event.currentTarget) {
@@ -1137,7 +1137,7 @@ const renderRow = (
     `;
   }
   const drawn = api.device === "phone" ? onPhone(row) : row;
-  const { showOn, stackOnPhone } = row.props as RowProps;
+  const { showOn, stackOnPhone } = row.props;
   const emptyRowId = row.columns.every((col) => isColumnEmpty(col, api))
     ? row.id
     : undefined;

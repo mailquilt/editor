@@ -661,7 +661,7 @@ export const STRINGS = {
   "problem.videoThumbnailFix": "Add a thumbnail",
   "problem.videoAlt": "Video's thumbnail has no alt text",
   "problem.videoAltWhy":
-    "If images are blocked, or for screen readers, the link to the video in Row {row} says nothing.",
+    "If images are blocked, or for screen readers, Row {row}'s video link falls back to its label instead of describing the picture.",
   "problem.videoLink": "Video has no link",
   "problem.videoLinkWhy":
     "It's left out of the email until it has one, so readers don't see Row {row}'s video.",

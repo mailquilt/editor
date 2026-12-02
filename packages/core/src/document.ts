@@ -1,4 +1,6 @@
 import type { BlockProps, BlockType } from "./blocks.js";
+import type { ColumnProps } from "./column-settings.js";
+import type { RowProps } from "./row-settings.js";
 
 /** The version of the saved format that this code writes. */
 export const DOCUMENT_VERSION = 4;
@@ -18,9 +20,9 @@ export const createId = () => {
 export interface EmailStyle {
   /** Behind the email's Rows. The page around them is the settings' `backgroundColor`. */
   emailBackgroundColor?: string;
-  /** Text and Headings. */
+  /** Text Blocks, Headings, Menu links and, without `linkColor`, a Video's line. */
   textColor?: string;
-  /** Links in text. Without it, a link is in its Block's text color. */
+  /** Links in text and a Video's line. Without it, a link is in its Block's text color. */
   linkColor?: string;
   buttonBackgroundColor?: string;
   /** In pixels. */
@@ -30,7 +32,7 @@ export interface EmailStyle {
   heading1FontSize?: number;
   heading2FontSize?: number;
   heading3FontSize?: number;
-  /** Text Blocks and Buttons. */
+  /** Text Blocks, Buttons, Menu links and a Video's line. */
   textFontSize?: number;
 }
 
@@ -68,13 +70,13 @@ export interface Column {
   id: string;
   /** Percentage. A Row's Column widths add up to 100. */
   width: number;
-  props: Record<string, unknown>;
+  props: ColumnProps;
   blocks: Block[];
 }
 
 export interface Row {
   id: string;
-  props: Record<string, unknown>;
+  props: RowProps;
   columns: Column[];
 }
 
