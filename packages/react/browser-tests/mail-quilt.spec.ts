@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
 
+import { MailQuilt, MailQuiltShell } from "../src/index.js";
 import type { MailQuiltElement, MailQuiltShellElement } from "../src/index.js";
 import { afterAFrame, focusStartOfTextBlock, textBlock } from "./helpers.js";
 
@@ -73,6 +76,16 @@ test("a later value replaces the email in the editor", async ({ page }) => {
   await expect(textBlock(page)).toHaveText("Replaced");
 });
 
+test("boolean aria-* props render as strings on the server", () => {
+  const props = { "aria-busy": true, "aria-hidden": false };
+  expect(renderToString(createElement(MailQuilt, props))).toBe(
+    '<mail-quilt aria-busy="true" aria-hidden="false"></mail-quilt>'
+  );
+  expect(renderToString(createElement(MailQuiltShell, props))).toBe(
+    '<mail-quilt-shell aria-busy="true" aria-hidden="false"></mail-quilt-shell>'
+  );
+});
+
 test("other props reach the element, and a key pressed inside it reaches onKeyDown", async ({
   page,
 }) => {
@@ -83,14 +96,29 @@ test("other props reach the element, and a key pressed inside it reaches onKeyDo
     await page.goto(query);
     const element = page.locator(tag);
     await expect(element).toHaveClass("host-editor");
+    await expect(element).toHaveAttribute("aria-busy", "true");
+    await expect(element).toHaveAttribute("aria-hidden", "false");
     await expect(element).toHaveAttribute("aria-label", "Newsletter");
     await expect(element).toHaveAttribute("id", "newsletter");
     await expect(element).toHaveAttribute("role", "region");
+    await expect(element).toHaveAttribute("theme", "dark");
     await expect(element).toHaveAttribute("title", "Weekly");
     await expect(element).toHaveCSS("min-height", "123px");
     // `false` leaves them off, as React 18 would write the text "false".
     await expect(element).not.toHaveAttribute("hidden");
     await expect(element).not.toHaveAttribute("inert");
+
+    if (query === "/") {
+      await page.getByRole("button", { name: "Toggle hidden" }).click();
+      await expect(element).toHaveAttribute("hidden");
+      await page.getByRole("button", { name: "Toggle hidden" }).click();
+      await expect(element).not.toHaveAttribute("hidden");
+
+      await page.getByRole("button", { name: "Toggle inert" }).click();
+      await expect(element).toHaveAttribute("inert");
+      await page.getByRole("button", { name: "Toggle inert" }).click();
+      await expect(element).not.toHaveAttribute("inert");
+    }
 
     await expect(textBlock(page)).toHaveText("Hello");
     await textBlock(page).click();
@@ -108,175 +136,116 @@ test("theme can change after the editor has started", async ({ page }) => {
   await expect(page.locator("mail-quilt")).toHaveAttribute("theme", "light");
 });
 
-test("uploadImage reaches the element", async ({ page }) => {
+test("Host app properties reach the element, unchanged ones aren't rewritten, and removing one clears it", async ({
+  page,
+}) => {
   for (const [query, tag] of [
     ["/", "mail-quilt"],
     ["/?shell", "mail-quilt-shell"],
   ] as const) {
     await page.goto(query);
     await expect(textBlock(page)).toHaveText("Hello");
-    const uploaded = await page.locator(tag).evaluate(
-      async (element: MailQuiltElement | MailQuiltShellElement) =>
-        await element.uploadImage?.(new File(["x"], "photo.png"), {
-          signal: new AbortController().signal,
-        })
-    );
-    expect(uploaded).toEqual({ url: "https://cdn.example/photo.png" });
-  }
-});
 
-test("sendTest reaches the element", async ({ page }) => {
-  for (const [query, tag] of [
-    ["/", "mail-quilt"],
-    ["/?shell", "mail-quilt-shell"],
-  ] as const) {
-    await page.goto(query);
-    await expect(textBlock(page)).toHaveText("Hello");
-    const sent = await page.locator(tag).evaluate(
-      async (element: MailQuiltElement | MailQuiltShellElement) =>
-        await element.sendTest?.({
+    const element = page.locator(tag);
+    const snapshot = await element.evaluate(
+      async (el: MailQuiltElement | MailQuiltShellElement) => ({
+        fonts: el.fonts,
+        mergeTags: el.mergeTags,
+        savedRows: el.savedRows?.map(({ name }) => name),
+        sender: el.sender,
+        sent: await el.sendTest?.({
           html: "<p>Hello</p>",
           subject: "Spring roast",
           text: "Hello",
-        })
+        }),
+        socialIconsUrl: el.socialIconsUrl,
+        starterEmails: el.starterEmails?.map(({ name }) => name),
+        strings: el.strings,
+        subject: el.subject,
+        uploaded: await el.uploadImage?.(new File(["x"], "photo.png"), {
+          signal: new AbortController().signal,
+        }),
+      })
     );
-    expect(sent).toBe("Sent Spring roast");
-  }
-});
 
-test("mergeTags reaches the element", async ({ page }) => {
-  for (const [query, tag] of [
-    ["/", "mail-quilt"],
-    ["/?shell", "mail-quilt-shell"],
-  ] as const) {
-    await page.goto(query);
-    await expect(textBlock(page)).toHaveText("Hello");
-    const given = await page
-      .locator(tag)
-      .evaluate(
-        (element: MailQuiltElement | MailQuiltShellElement) => element.mergeTags
+    expect(snapshot).toEqual({
+      fonts: [
+        {
+          fallback: "Georgia, serif",
+          name: "Fraunces",
+          url: "https://fonts.googleapis.com/css2?family=Fraunces",
+        },
+      ],
+      mergeTags: [
+        { label: "First name", name: "first_name", sample: "Ana" },
+        { name: "unsubscribe_url", unsubscribe: true },
+      ],
+      savedRows: ["Footer"],
+      sender: "Northbound",
+      sent: "Sent Spring roast",
+      socialIconsUrl: "https://cdn.example/mail-icons/",
+      starterEmails: ["Letter"],
+      strings: { "topBar.undo": "Annuler" },
+      subject: "Spring roast",
+      uploaded: { url: "https://cdn.example/photo.png" },
+    });
+
+    if (query === "/") {
+      await element.evaluate((el) => {
+        const counts = { sender: 0, socialIconsUrl: 0 };
+        for (const name of ["sender", "socialIconsUrl"] as const) {
+          let proto: object | null = Object.getPrototypeOf(el);
+          let descriptor: PropertyDescriptor | undefined;
+          while (proto && !descriptor) {
+            descriptor = Object.getOwnPropertyDescriptor(proto, name);
+            proto = Object.getPrototypeOf(proto);
+          }
+          Object.defineProperty(el, name, {
+            configurable: true,
+            get() {
+              return descriptor?.get?.call(this);
+            },
+            set(next: unknown) {
+              counts[name] += 1;
+              descriptor?.set?.call(this, next);
+            },
+          });
+        }
+        (
+          window as unknown as { __setterCounts: typeof counts }
+        ).__setterCounts = counts;
+      });
+
+      await page.getByRole("button", { name: "Replace email" }).click();
+      await expect(textBlock(page)).toHaveText("Replaced");
+      const afterValueChange = await page.evaluate(
+        () =>
+          (window as unknown as { __setterCounts: Record<string, number> })
+            .__setterCounts
       );
-    expect(given).toEqual([
-      { label: "First name", name: "first_name", sample: "Ana" },
-      { name: "unsubscribe_url", unsubscribe: true },
-    ]);
-  }
-});
+      expect(afterValueChange).toEqual({ sender: 0, socialIconsUrl: 0 });
+    }
 
-test("sender and subject reach the element", async ({ page }) => {
-  for (const [query, tag] of [
-    ["/", "mail-quilt"],
-    ["/?shell", "mail-quilt-shell"],
-  ] as const) {
-    await page.goto(query);
-    await expect(textBlock(page)).toHaveText("Hello");
-    const given = await page
-      .locator(tag)
-      .evaluate((element: MailQuiltElement | MailQuiltShellElement) => [
-        element.sender,
-        element.subject,
-      ]);
-    expect(given).toEqual(["Northbound", "Spring roast"]);
-  }
-});
+    await page
+      .getByRole("button", { name: "Remove optional host props" })
+      .click();
+    await expect
+      .poll(() =>
+        element.evaluate((el: MailQuiltElement | MailQuiltShellElement) => [
+          el.sender,
+          el.uploadImage,
+        ])
+      )
+      .toEqual([undefined, undefined]);
 
-test("strings reaches the element", async ({ page }) => {
-  for (const [query, tag] of [
-    ["/", "mail-quilt"],
-    ["/?shell", "mail-quilt-shell"],
-  ] as const) {
-    await page.goto(query);
-    await expect(textBlock(page)).toHaveText("Hello");
-    const given = await page
-      .locator(tag)
-      .evaluate(
-        (element: MailQuiltElement | MailQuiltShellElement) => element.strings
+    if (query === "/") {
+      const afterRemoval = await page.evaluate(
+        () =>
+          (window as unknown as { __setterCounts: Record<string, number> })
+            .__setterCounts
       );
-    expect(given).toEqual({ "topBar.undo": "Annuler" });
-  }
-});
-
-test("theme reaches the element, and the Shell passes it to its editor", async ({
-  page,
-}) => {
-  for (const [query, editor] of [
-    ["/", page.locator("mail-quilt")],
-    ["/?shell", page.locator("mail-quilt-shell mail-quilt")],
-  ] as const) {
-    await page.goto(query);
-    await expect(textBlock(page)).toHaveText("Hello");
-    await expect(editor).toHaveAttribute("theme", "dark");
-  }
-});
-
-test("fonts reaches the element", async ({ page }) => {
-  for (const [query, tag] of [
-    ["/", "mail-quilt"],
-    ["/?shell", "mail-quilt-shell"],
-  ] as const) {
-    await page.goto(query);
-    await expect(textBlock(page)).toHaveText("Hello");
-    const given = await page
-      .locator(tag)
-      .evaluate(
-        (element: MailQuiltElement | MailQuiltShellElement) => element.fonts
-      );
-    expect(given).toEqual([
-      {
-        fallback: "Georgia, serif",
-        name: "Fraunces",
-        url: "https://fonts.googleapis.com/css2?family=Fraunces",
-      },
-    ]);
-  }
-});
-
-test("starterEmails reaches the element", async ({ page }) => {
-  for (const [query, tag] of [
-    ["/", "mail-quilt"],
-    ["/?shell", "mail-quilt-shell"],
-  ] as const) {
-    await page.goto(query);
-    await expect(textBlock(page)).toHaveText("Hello");
-    const given = await page
-      .locator(tag)
-      .evaluate((element: MailQuiltElement | MailQuiltShellElement) =>
-        element.starterEmails?.map(({ name }) => name)
-      );
-    expect(given).toEqual(["Letter"]);
-  }
-});
-
-test("savedRows reaches the element", async ({ page }) => {
-  for (const [query, tag] of [
-    ["/", "mail-quilt"],
-    ["/?shell", "mail-quilt-shell"],
-  ] as const) {
-    await page.goto(query);
-    await expect(textBlock(page)).toHaveText("Hello");
-    const given = await page
-      .locator(tag)
-      .evaluate((element: MailQuiltElement | MailQuiltShellElement) =>
-        element.savedRows?.map(({ name }) => name)
-      );
-    expect(given).toEqual(["Footer"]);
-  }
-});
-
-test("socialIconsUrl reaches the element", async ({ page }) => {
-  for (const [query, tag] of [
-    ["/", "mail-quilt"],
-    ["/?shell", "mail-quilt-shell"],
-  ] as const) {
-    await page.goto(query);
-    await expect(textBlock(page)).toHaveText("Hello");
-    const given = await page
-      .locator(tag)
-      .evaluate(
-        (element: MailQuiltElement | MailQuiltShellElement) =>
-          element.socialIconsUrl
-      );
-    expect(given).toBe("https://cdn.example/mail-icons/");
+      expect(afterRemoval).toEqual({ sender: 1, socialIconsUrl: 0 });
+    }
   }
 });
 

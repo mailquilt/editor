@@ -25,6 +25,31 @@ export const shell: SvelteHTMLElements["mail-quilt-shell"] = {
   theme: "auto",
 };
 
+export const emptyEditor: SvelteHTMLElements["mail-quilt"] = {
+  mergeTags: [
+    {
+      label: undefined,
+      name: "first_name",
+      sample: undefined,
+      unsubscribe: undefined,
+    },
+  ],
+  strings: { "topBar.undo": undefined },
+  value: null,
+};
+
+export const undefinedEditor: SvelteHTMLElements["mail-quilt"] = {
+  value: undefined,
+};
+
+export const emptyShell: SvelteHTMLElements["mail-quilt-shell"] = {
+  value: null,
+};
+
+export const undefinedShell: SvelteHTMLElements["mail-quilt-shell"] = {
+  value: undefined,
+};
+
 // @ts-expect-error The theme is light, dark or auto.
 export const unknownTheme: SvelteHTMLElements["mail-quilt"] = { theme: "blue" };
 

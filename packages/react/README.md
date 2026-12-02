@@ -50,7 +50,10 @@ On the server it renders an empty `<mail-quilt>`, and the editor loads in the br
 `MailQuiltShell` is a whole editor page: the editor with a header, Import and Export, and messages. Give its parent a height. With `saveKey`, it keeps the email in the browser. `actions` picks its buttons, and `heading` is the text in its header:
 
 ```tsx
+import { createEmail } from "@mailquilt/core";
 import { MailQuiltShell } from "@mailquilt/react";
+
+const initialEmail = createEmail();
 
 export const EmailPage = () => (
   <div style={{ height: "100dvh" }}>
@@ -58,6 +61,7 @@ export const EmailPage = () => (
       actions={["export-html", "export-json"]}
       heading="Newsletter"
       saveKey="my-app:email"
+      value={initialEmail}
     />
   </div>
 );

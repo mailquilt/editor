@@ -96,6 +96,8 @@ const firstEmail = () =>
 
 /** Other props the element takes, which React 18 and 19 are both to pass on. */
 const elementProps = {
+  "aria-busy": true,
+  "aria-hidden": false,
   hidden: false,
   id: "newsletter",
   inert: false,
@@ -115,6 +117,9 @@ const Host = () => {
   const [errors, setErrors] = useState<string[]>([]);
   const [changes, setChanges] = useState(0);
   const [shown, setShown] = useState(true);
+  const [hidden, setHidden] = useState(false);
+  const [inert, setInert] = useState(false);
+  const [withOptionalHostProps, setWithOptionalHostProps] = useState(true);
   const [keys, setKeys] = useState(0);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
 
@@ -122,6 +127,15 @@ const Host = () => {
     <main>
       <button onClick={() => setShown((now) => !now)} type="button">
         Toggle editor
+      </button>
+      <button onClick={() => setHidden((now) => !now)} type="button">
+        Toggle hidden
+      </button>
+      <button onClick={() => setInert((now) => !now)} type="button">
+        Toggle inert
+      </button>
+      <button onClick={() => setWithOptionalHostProps(false)} type="button">
+        Remove optional host props
       </button>
       <button onClick={() => setDocument(emailWith("Replaced"))} type="button">
         Replace email
@@ -138,6 +152,8 @@ const Host = () => {
           {...elementProps}
           aria-label="Newsletter"
           className="host-editor"
+          hidden={hidden}
+          inert={inert}
           onKeyDown={() => setKeys((count) => count + 1)}
           // A new function each render, so the wrapper replaces its listener.
           onChange={(next) => {
@@ -153,14 +169,15 @@ const Host = () => {
           savedRows={savedRows()}
           starterEmails={starterEmails()}
           mergeTags={mergeTags()}
-          sender="Northbound"
           sendTest={sendTest}
           socialIconsUrl={SOCIAL_ICONS_URL}
           strings={strings()}
           subject="Spring roast"
           theme={theme}
-          uploadImage={uploadImage}
           value={document}
+          {...(withOptionalHostProps
+            ? { sender: "Northbound", uploadImage }
+            : {})}
         />
       )}
     </main>
@@ -201,6 +218,7 @@ const ShellHost = () => {
   const [document, setDocument] = useState(firstEmail);
   const [ready, setReady] = useState(false);
   const [changed, setChanged] = useState(false);
+  const [withOptionalHostProps, setWithOptionalHostProps] = useState(true);
   const [keys, setKeys] = useState(0);
   // The wrapper hands over the element only after it has set `value`.
   const attach = useCallback((element: MailQuiltShellElement | null) => {
@@ -225,6 +243,9 @@ const ShellHost = () => {
       <button onClick={() => setChanged(true)} type="button">
         Change props
       </button>
+      <button onClick={() => setWithOptionalHostProps(false)} type="button">
+        Remove optional host props
+      </button>
       <MailQuiltShell
         {...elementProps}
         actions={actions}
@@ -238,15 +259,19 @@ const ShellHost = () => {
         savedRows={savedRows()}
         starterEmails={starterEmails()}
         mergeTags={mergeTags()}
-        sender="Northbound"
         sendTest={sendTest}
         saveKey={saveKey}
         socialIconsUrl={SOCIAL_ICONS_URL}
         strings={strings()}
         subject="Spring roast"
         theme="dark"
-        uploadImage={uploadImage}
         value={document}
+        {...(withOptionalHostProps
+          ? {
+              sender: "Northbound",
+              uploadImage: (file: File) => uploadImage(file),
+            }
+          : {})}
       />
     </main>
   );

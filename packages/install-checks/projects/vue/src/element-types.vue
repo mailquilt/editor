@@ -10,17 +10,34 @@ const keep = (email: BlocksDocument) => email;
 const show = (reason: string) => reason;
 const count = (value: number) => value;
 const uploadImage = (file: File) => Promise.resolve({ url: file.name });
+const empty: BlocksDocument | null = null;
+const maybeEmail: BlocksDocument | undefined = undefined;
 </script>
 
 <template>
   <mail-quilt
     :merge-tags="[{ label: 'First name', name: 'first_name' }]"
     :upload-image="uploadImage"
+    :value.prop="null"
     theme="dark"
     @mq-change="keep($event.detail.document)"
     @mq-error="show($event.detail.reason)"
   />
+  <mail-quilt
+    :merge-tags="[
+      {
+        label: undefined,
+        name: 'first_name',
+        sample: undefined,
+        unsubscribe: undefined,
+      },
+    ]"
+    :strings="{ 'topBar.undo': undefined }"
+    :value.prop="empty"
+  />
+  <mail-quilt :value.prop="maybeEmail" />
   <mail-quilt-shell
+    :value.prop="null"
     actions="export-html"
     heading="Newsletter"
     save-key="my-app:email"
@@ -28,6 +45,8 @@ const uploadImage = (file: File) => Promise.resolve({ url: file.name });
     @mq-change="keep($event.detail.document)"
     @mq-error="show($event.detail.reason)"
   />
+  <mail-quilt-shell :value.prop="empty" />
+  <mail-quilt-shell :value.prop="maybeEmail" />
 
   <!-- @vue-expect-error The theme is light, dark or auto. -->
   <mail-quilt theme="blue" />

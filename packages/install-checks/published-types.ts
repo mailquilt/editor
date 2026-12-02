@@ -20,7 +20,7 @@ import type {
   MailQuiltTheme,
 } from "@mailquilt/editor";
 import type { MailQuiltProps, MailQuiltShellProps } from "@mailquilt/react";
-import { renderEmail } from "@mailquilt/renderer";
+import { checkEmail, renderEmail } from "@mailquilt/renderer";
 
 export const command: Command = {
   blockId: "block-1",
@@ -153,6 +153,54 @@ export const unnamedTag: MailQuiltProps = {
 
 /** JSON from a database is `unknown` until the renderer has checked it. */
 export const htmlFor = (saved: unknown): Promise<string> => renderEmail(saved);
+
+export const emptyAndOptionalProps: [MailQuiltProps, MailQuiltShellProps] = [
+  {
+    inert: undefined,
+    mergeTags: [
+      {
+        label: undefined,
+        name: "first_name",
+        sample: undefined,
+        unsubscribe: undefined,
+      },
+    ],
+    onChange: undefined,
+    onError: undefined,
+    ref: undefined,
+    strings: { "topBar.undo": undefined },
+    theme: undefined,
+    value: null,
+  },
+  {
+    actions: undefined,
+    heading: undefined,
+    inert: undefined,
+    onChange: undefined,
+    onError: undefined,
+    ref: undefined,
+    saveKey: undefined,
+    theme: undefined,
+    value: null,
+  },
+];
+
+export const undefinedValueProps: [MailQuiltProps, MailQuiltShellProps] = [
+  { value: undefined },
+  { value: undefined },
+];
+
+export const badReactValues: [MailQuiltProps, MailQuiltShellProps] = [
+  // @ts-expect-error An email isn't a number.
+  { value: 42 },
+  // @ts-expect-error An email isn't a number.
+  { value: 42 },
+];
+
+export const checkEmailOptionalUnsubscribe = (saved: unknown) =>
+  checkEmail(saved, {
+    mergeTags: [{ name: "unsubscribe_url", unsubscribe: undefined }],
+  });
 
 /** The rest of the Host app's properties, each of a type that isn't `any`. */
 export const hostAppProps: [MailQuiltProps, MailQuiltShellProps] = [

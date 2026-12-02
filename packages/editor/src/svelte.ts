@@ -3,7 +3,10 @@
 // Only types, as `svelte` is the app's own.
 import type { HTMLAttributes } from "svelte/elements";
 
-import type { HostAppProperties } from "./host-app.js";
+import type {
+  MailQuiltShellTemplateProps,
+  MailQuiltTemplateProps,
+} from "./element-props.js";
 import type { MailQuiltShell } from "./mail-quilt-shell.js";
 import type {
   MailQuilt,
@@ -17,27 +20,19 @@ import type {
  */
 type SvelteElement<
   Element extends EventTarget,
-  Props extends keyof Element,
+  Props,
 > = HTMLAttributes<Element> &
-  Partial<Pick<Element, Props>> & {
+  Props & {
     "onmq-change"?: ((event: MailQuiltChangeEvent) => void) | null | undefined;
     "onmq-error"?: ((event: MailQuiltErrorEvent) => void) | null | undefined;
   };
 
 declare module "svelte/elements" {
   interface SvelteHTMLElements {
-    "mail-quilt": SvelteElement<
-      MailQuilt,
-      "theme" | "value" | keyof HostAppProperties
-    >;
+    "mail-quilt": SvelteElement<MailQuilt, MailQuiltTemplateProps>;
     "mail-quilt-shell": SvelteElement<
       MailQuiltShell,
-      | "actions"
-      | "heading"
-      | "saveKey"
-      | "theme"
-      | "value"
-      | keyof HostAppProperties
+      MailQuiltShellTemplateProps
     >;
   }
 }

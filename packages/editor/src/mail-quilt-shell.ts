@@ -6,7 +6,11 @@ import { createRef, ref } from "lit/directives/ref.js";
 import { repeat } from "lit/directives/repeat.js";
 
 import type { NotOnDevice } from "./canvas.js";
-import { HOST_APP_PROPERTIES } from "./host-app.js";
+import {
+  hasHostListChanged,
+  hasStringsChanged,
+  HOST_APP_PROPERTIES,
+} from "./host-app.js";
 import type { HostAppProperties } from "./host-app.js";
 import "./mail-quilt.js";
 import { ICONS } from "./icons.js";
@@ -198,6 +202,13 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     ...Object.fromEntries(
       HOST_APP_PROPERTIES.map((name) => [name, { attribute: false }])
     ),
+    fonts: { attribute: false, hasChanged: hasHostListChanged },
+    mergeTags: { attribute: false, hasChanged: hasHostListChanged },
+    savedRows: { attribute: false, hasChanged: hasHostListChanged },
+    sendTest: { attribute: false, noAccessor: true },
+    starterEmails: { attribute: false, hasChanged: hasHostListChanged },
+    strings: { attribute: false, hasChanged: hasStringsChanged },
+    uploadImage: { attribute: false, noAccessor: true },
   };
 
   static override styles = [
@@ -529,13 +540,25 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   /** As on `<mail-quilt>`. */
   declare starterEmails: HostAppProperties["starterEmails"];
   /** As on `<mail-quilt>`. */
-  declare sendTest: HostAppProperties["sendTest"];
+  get sendTest(): HostAppProperties["sendTest"] {
+    return this.#editor.sendTest;
+  }
+
+  set sendTest(value: HostAppProperties["sendTest"]) {
+    this.#editor.sendTest = value;
+  }
   declare socialIconsUrl: HostAppProperties["socialIconsUrl"];
   /** As on `<mail-quilt>`, and for the Shell's own words too. */
   declare strings: HostAppProperties["strings"];
   declare subject: HostAppProperties["subject"];
   /** As on `<mail-quilt>`. */
-  declare uploadImage: HostAppProperties["uploadImage"];
+  get uploadImage(): HostAppProperties["uploadImage"] {
+    return this.#editor.uploadImage;
+  }
+
+  set uploadImage(value: HostAppProperties["uploadImage"]) {
+    this.#editor.uploadImage = value;
+  }
 
   /** The Shell's own words, in the Host app's where it gives them. */
   readonly #text = createText(() => this.strings);

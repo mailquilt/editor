@@ -54,6 +54,7 @@ test("renders on a React 18 server with nothing for the element there, and no wa
   );
 
   expect(JSON.parse(stdout)).toStrictEqual({
+    ariaHtml: '<mail-quilt aria-busy="true" aria-hidden="false"></mail-quilt>',
     html: "<mail-quilt></mail-quilt>",
     shellHtml: "<mail-quilt-shell></mail-quilt-shell>",
   });
