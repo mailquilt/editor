@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { defineConfig } from "tsdown";
 import type { Rolldown } from "tsdown";
 
-import { licenseOf } from "./licenses.ts";
+import { licenseOf, verifyBundledLicenses } from "./licenses.ts";
 
 const packageRoot = /^.*[/\\]node_modules[/\\](?:@[^/\\]+[/\\])?[^/\\]+/u;
 
@@ -36,9 +36,14 @@ const thirdPartyLicenses: Rolldown.Plugin = {
         ? [licenseOf(root), bundledInMjml(root)]
         : [licenseOf(root)]
     );
+    const source = `${licenses.join(`\n\n${"-".repeat(72)}\n\n`)}\n`;
+    const chunksCode = Object.values(bundle)
+      .flatMap((file) => (file.type === "chunk" ? [file.code] : []))
+      .join("\n");
+    verifyBundledLicenses(chunksCode, source);
     this.emitFile({
       fileName: "THIRD-PARTY-LICENSES.txt",
-      source: `${licenses.join(`\n\n${"-".repeat(72)}\n\n`)}\n`,
+      source,
       type: "asset",
     });
   },
@@ -47,9 +52,6 @@ const thirdPartyLicenses: Rolldown.Plugin = {
 
 export default defineConfig([
   {
-    // Vue's and Svelte's types are the app's own, which the entries that type
-    // the elements for them import, so they're never bundled.
-    deps: { neverBundle: ["vue", /^svelte\//u] },
     dts: true,
     // The texts and internal helpers are entries of their own, which define no
     // elements, so a server can read them.

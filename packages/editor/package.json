@@ -61,7 +61,7 @@
   },
   "scripts": {
     "build": "tsdown",
-    "check-types": "tsc --noEmit && tsc --noEmit -p browser-tests && tsc --noEmit -p scripts",
+    "check-types": "tsc --noEmit && tsc --noEmit -p test && tsc --noEmit -p browser-tests && tsc --noEmit -p scripts",
     "test": "playwright test",
     "test:unit": "vitest run"
   },

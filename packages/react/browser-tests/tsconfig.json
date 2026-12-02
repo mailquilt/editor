@@ -1,8 +1,14 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
+    "allowImportingTsExtensions": true,
     "types": ["node"]
   },
-  "include": [".", "../playwright.config.ts", "../tsdown.config.ts"],
+  "include": [
+    ".",
+    "../oxlint.config.ts",
+    "../playwright.config.ts",
+    "../tsdown.config.ts"
+  ],
   "exclude": ["host/dist"]
 }

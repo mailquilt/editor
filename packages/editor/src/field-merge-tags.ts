@@ -34,7 +34,7 @@ const queryIn = ({ selectionEnd, selectionStart, value }: HTMLInputElement) => {
 };
 
 /** A field that opens the picker. */
-export const takesMergeTags = (
+const takesMergeTags = (
   target: EventTarget | null
 ): target is HTMLInputElement =>
   target instanceof HTMLInputElement && target.dataset.mergeTags !== undefined;

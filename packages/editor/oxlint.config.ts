@@ -3,7 +3,7 @@ import vitest from "ultracite/oxlint/vitest";
 
 import { playwrightPackage } from "../../oxlint.config.mts";
 
-// Its browser tests are Playwright tests. Only the key map's, in test, are
+// Its browser tests are Playwright tests. Its unit tests, in test, are
 // Vitest ones.
 export default defineConfig({
   ...playwrightPackage,

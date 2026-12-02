@@ -25,6 +25,7 @@
     "browser-tests",
     "blume.config.ts",
     "components.ts",
+    "oxlint.config.ts",
     "playwright.config.ts"
   ]
 }
