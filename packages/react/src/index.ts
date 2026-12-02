@@ -8,6 +8,7 @@ import type {
   MailQuiltShell as MailQuiltShellElement,
   ShellAction,
 } from "@mailquilt/editor";
+import { HOST_APP_PROPERTIES } from "@mailquilt/editor/internal";
 import {
   createElement,
   forwardRef,
@@ -40,25 +41,6 @@ export type {
 } from "@mailquilt/editor";
 
 /**
- * Each Host app property, so the components pass on every one. A property
- * `HostAppProperties` adds and this leaves out is a type error.
- */
-const HOST_APP_PROPERTIES = Object.keys({
-  fonts: true,
-  mergeTags: true,
-  savedRows: true,
-  sender: true,
-  sendTest: true,
-  socialIconsUrl: true,
-  starterEmails: true,
-  strings: true,
-  subject: true,
-  uploadImage: true,
-} satisfies {
-  [Name in keyof HostAppProperties]-?: true;
-}) as readonly (keyof HostAppProperties)[];
-
-/**
  * The Host app's properties, each of them, even when left out, so one taken
  * away is taken off the element, and the props that are left for the element.
  */
@@ -75,21 +57,21 @@ const splitHostApp = <Props extends HostAppProperties>(props: Props) => ({
 
 /** What both components take, the Host app's properties among them. */
 interface EditorProps<Host> extends HostAppProperties {
-  onChange?: (document: BlocksDocument) => void;
+  onChange?: ((document: BlocksDocument) => void) | undefined;
   /**
    * Why the editor refused a document, as `mq-error` says it, or why the
    * editor's code couldn't load.
    */
-  onError?: (reason: string) => void;
+  onError?: ((reason: string) => void) | undefined;
   /** The element, once the editor has loaded in the browser. */
-  ref?: Ref<Host>;
+  ref?: Ref<Host> | undefined;
   /**
    * The editor's built-in theme: `light`, the default, `dark`, or `auto`,
    * which follows the person's system. An attribute, so it's in the server's
    * HTML too.
    */
   theme?: MailQuiltTheme | undefined;
-  value?: BlocksDocument;
+  value?: BlocksDocument | null | undefined;
 }
 
 /**
@@ -99,7 +81,7 @@ interface EditorProps<Host> extends HostAppProperties {
  */
 type ElementAttributes = AriaAttributes & {
   /** Declared here, because React 18's types don't have it. */
-  inert?: boolean;
+  inert?: boolean | undefined;
 } & Omit<
     DOMAttributes<HTMLElement>,
     "children" | "dangerouslySetInnerHTML" | "onChange" | "onError"
@@ -122,11 +104,11 @@ export type MailQuiltProps = EditorProps<MailQuiltElement> & ElementAttributes;
 export interface MailQuiltShellProps
   extends EditorProps<MailQuiltShellElement>, ElementAttributes {
   /** The Shell's buttons to show. All of them when left out, none when empty. */
-  actions?: readonly ShellAction[];
+  actions?: readonly ShellAction[] | undefined;
   /** The text in the Shell's header. "Email" when left out. */
-  heading?: string;
+  heading?: string | undefined;
   /** Where the Shell keeps the email in the browser. Without it, nothing is stored. */
-  saveKey?: string;
+  saveKey?: string | undefined;
 }
 
 /**
@@ -159,6 +141,10 @@ const useEditorElement = <
   const editor = loaded ? element : null;
   // The newest, for a load that fails after a later render.
   const reportError = useRef(onError);
+  const appliedHostApp = useRef<{
+    editor: Host;
+    values: HostAppProperties;
+  } | null>(null);
   useLayoutEffect(() => {
     reportError.current = onError;
   });
@@ -168,7 +154,9 @@ const useEditorElement = <
     const load = async () => {
       try {
         await loadEditor();
-        setLoaded(true);
+        if (!unmounted) {
+          setLoaded(true);
+        }
       } catch (error) {
         // Unmounted, or mounted again by StrictMode, which reports it instead.
         if (unmounted) {
@@ -210,11 +198,24 @@ const useEditorElement = <
     return () => editor.removeEventListener("mq-error", listener);
   }, [editor, onError]);
 
-  // At each commit, as the element ignores what it already has.
+  // Only write Host app properties that changed since the last commit (or on
+  // first mount of an element), avoiding redundant writes on every render.
   useLayoutEffect(() => {
-    if (editor) {
-      Object.assign(editor, hostApp);
+    if (!editor) {
+      appliedHostApp.current = null;
+      return;
     }
+    const previous =
+      appliedHostApp.current?.editor === editor
+        ? appliedHostApp.current.values
+        : undefined;
+    for (const name of HOST_APP_PROPERTIES) {
+      const next = hostApp[name];
+      if (!previous || !Object.is(previous[name], next)) {
+        Object.assign(editor, { [name]: next });
+      }
+    }
+    appliedHostApp.current = { editor, values: hostApp };
   });
 
   // In the commit, because an effect can run after the next key. The editor
@@ -249,7 +250,14 @@ const elementAttributes = ({
   inert,
   ...rest
 }: ElementAttributes) => ({
-  ...rest,
+  ...Object.fromEntries(
+    Object.entries(rest).map(([name, value]) => [
+      name,
+      name.startsWith("aria-") && typeof value === "boolean"
+        ? String(value)
+        : value,
+    ])
+  ),
   class: className,
   hidden: hidden || undefined,
   inert: inert || undefined,

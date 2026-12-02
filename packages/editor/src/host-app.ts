@@ -34,9 +34,9 @@ export interface HostAppProperties {
   mergeTags?:
     | readonly {
         name: string;
-        label?: string;
-        sample?: string;
-        unsubscribe?: boolean;
+        label?: string | undefined;
+        sample?: string | undefined;
+        unsubscribe?: boolean | undefined;
       }[]
     | undefined;
   /**
@@ -129,3 +129,22 @@ export const HOST_APP_PROPERTIES = Object.keys({
 } satisfies {
   [Name in keyof HostAppProperties]-?: true;
 }) as readonly (keyof HostAppProperties)[];
+
+/**
+ * Whether a value from the host, such as `starterEmails`, changed. A React host
+ * gives a new one at each render. One JSON can't hold, such as with a BigInt,
+ * is a change, so the check leaves it out.
+ */
+export const hasHostListChanged = (next: unknown, previous: unknown) => {
+  try {
+    return JSON.stringify(next) !== JSON.stringify(previous);
+  } catch {
+    return true;
+  }
+};
+
+/** Whether the Host app's `strings` changed, treating unset as empty. */
+export const hasStringsChanged = (
+  next: MailQuiltStrings | undefined,
+  previous: MailQuiltStrings | undefined
+) => hasHostListChanged(next ?? {}, previous ?? {});

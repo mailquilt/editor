@@ -10,7 +10,10 @@ import type {
   VNodeProps,
 } from "vue";
 
-import type { HostAppProperties } from "./host-app.js";
+import type {
+  MailQuiltShellTemplateProps,
+  MailQuiltTemplateProps,
+} from "./element-props.js";
 import type { MailQuiltShell } from "./mail-quilt-shell.js";
 import type {
   MailQuilt,
@@ -22,10 +25,10 @@ import type {
  * An element as Vue's templates read a component: its properties as props, and
  * the events both elements fire, as Vue's guide to Web Components types them.
  */
-type VueElement<Element, Props extends keyof Element> = new () => Element & {
+type VueElement<Element, Props> = new () => Element & {
   /** @deprecated Not on the element. Vue's templates read its props from here. */
   $props: HTMLAttributes &
-    Partial<Pick<Element, Props>> &
+    Props &
     VNodeProps &
     AllowedComponentProps &
     ComponentCustomProps;
@@ -36,18 +39,7 @@ type VueElement<Element, Props extends keyof Element> = new () => Element & {
 
 declare module "vue" {
   interface GlobalComponents {
-    "mail-quilt": VueElement<
-      MailQuilt,
-      "theme" | "value" | keyof HostAppProperties
-    >;
-    "mail-quilt-shell": VueElement<
-      MailQuiltShell,
-      | "actions"
-      | "heading"
-      | "saveKey"
-      | "theme"
-      | "value"
-      | keyof HostAppProperties
-    >;
+    "mail-quilt": VueElement<MailQuilt, MailQuiltTemplateProps>;
+    "mail-quilt-shell": VueElement<MailQuiltShell, MailQuiltShellTemplateProps>;
   }
 }

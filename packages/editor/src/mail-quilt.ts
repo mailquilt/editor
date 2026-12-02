@@ -59,6 +59,7 @@ import { findPlace, findPlaces, place } from "./editor-places.js";
 import { createFieldMergeTags } from "./field-merge-tags.js";
 import { createFocus } from "./focus.js";
 import { createLinkForm, formatBarStyles } from "./format-bar.js";
+import { hasHostListChanged, hasStringsChanged } from "./host-app.js";
 import type { HostAppProperties } from "./host-app.js";
 import { createImageUploads } from "./image-uploads.js";
 import { createKeyDispatch } from "./key-dispatch.js";
@@ -98,7 +99,6 @@ import {
 } from "./start-screen.js";
 import { startFrom, usableStarters } from "./starter-emails.js";
 import type { OfferedStarter } from "./starter-emails.js";
-import type { MailQuiltStrings } from "./strings.js";
 import { createStylePanel, stylePanelStyles } from "./style-panel.js";
 import type { StyleMark } from "./style-panel.js";
 import { styleProperties } from "./style-properties.js";
@@ -133,19 +133,6 @@ const CLIPBOARD_EVENTS = ["copy", "cut", "paste"] as const;
 
 /** Outside Style, nothing on the Canvas is marked for a setting. */
 const NO_MARKS: ReadonlyMap<string, StyleMark> = new Map();
-
-/**
- * Whether a value from the host, such as `starterEmails`, changed. A React host
- * gives a new one at each render. One JSON can't hold, such as with a BigInt,
- * is a change, so the check leaves it out.
- */
-const hasHostListChanged = (next: unknown, previous: unknown) => {
-  try {
-    return JSON.stringify(next) !== JSON.stringify(previous);
-  } catch {
-    return true;
-  }
-};
 
 /** Typing after a gap this long starts a new undo step. */
 const TYPING_PAUSE_MS = 1000;
@@ -346,11 +333,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     socialIconsUrl: { attribute: false },
     starterEmails: { attribute: false, hasChanged: hasHostListChanged },
     // A React host gives a new object at each render.
-    strings: {
-      attribute: false,
-      hasChanged: (next: MailQuiltStrings, previous: MailQuiltStrings) =>
-        hasHostListChanged(next ?? {}, previous ?? {}),
-    },
+    strings: { attribute: false, hasChanged: hasStringsChanged },
     // Only whether there's one changes what shows, and a React host may give
     // a new function at each render, such as on each key.
     uploadImage: {

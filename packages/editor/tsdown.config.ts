@@ -51,9 +51,15 @@ export default defineConfig([
     // the elements for them import, so they're never bundled.
     deps: { neverBundle: ["vue", /^svelte\//u] },
     dts: true,
-    // The texts are an entry of their own, which defines no elements, so a
-    // server can read them.
-    entry: ["src/index.ts", "src/strings.ts", "src/svelte.ts", "src/vue.ts"],
+    // The texts and internal helpers are entries of their own, which define no
+    // elements, so a server can read them.
+    entry: [
+      "src/index.ts",
+      "src/internal.ts",
+      "src/strings.ts",
+      "src/svelte.ts",
+      "src/vue.ts",
+    ],
     platform: "browser",
     // The target @repo/typescript-config states.
     target: "es2023",

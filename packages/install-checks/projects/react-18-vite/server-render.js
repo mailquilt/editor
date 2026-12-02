@@ -6,4 +6,7 @@ import { renderToString } from "react-dom/server";
 
 const html = renderToString(createElement(MailQuilt));
 const shellHtml = renderToString(createElement(MailQuiltShell));
-console.log(JSON.stringify({ html, shellHtml }));
+const ariaHtml = renderToString(
+  createElement(MailQuilt, { "aria-busy": true, "aria-hidden": false })
+);
+console.log(JSON.stringify({ ariaHtml, html, shellHtml }));

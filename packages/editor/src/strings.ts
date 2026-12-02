@@ -740,4 +740,6 @@ export type StringId = keyof typeof STRINGS;
  * Texts that replace the editor's English, by ID, as `STRINGS` lists them. Any
  * left out keep their English.
  */
-export type MailQuiltStrings = Readonly<Partial<Record<StringId, string>>>;
+export type MailQuiltStrings = Readonly<
+  Partial<Record<StringId, string | undefined>>
+>;

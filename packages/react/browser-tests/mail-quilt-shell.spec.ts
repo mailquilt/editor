@@ -1,11 +1,14 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { focusStartOfTextBlock, textBlock } from "./helpers.js";
+import type { MailQuiltShellElement } from "../src/index.js";
+import { afterAFrame, focusStartOfTextBlock, textBlock } from "./helpers.js";
 
 const shell = (page: Page) => page.locator("mail-quilt-shell");
 
-test("shows the email in value, with the heading", async ({ page }) => {
+test("shows the email in value, with the heading, and ignores unchanged inline Host app props", async ({
+  page,
+}) => {
   await page.goto("/?shell");
 
   await expect(textBlock(page)).toHaveText("Hello");
@@ -13,6 +16,32 @@ test("shows the email in value, with the heading", async ({ page }) => {
   await expect(
     shell(page).getByRole("button", { exact: true, name: "Export" })
   ).toBeVisible();
+
+  await expect(page.getByTestId("ready")).toHaveText("yes");
+  await afterAFrame(page);
+  await shell(page).evaluate((element: MailQuiltShellElement) => {
+    let updates = 0;
+    const host = element as unknown as {
+      __updates?: () => number;
+      performUpdate: () => void;
+    };
+    const original = host.performUpdate.bind(element);
+    host.performUpdate = () => {
+      updates += 1;
+      original();
+    };
+    host.__updates = () => updates;
+  });
+
+  await textBlock(page).click();
+  await page.keyboard.press("Shift");
+  await expect(page.getByTestId("key-count")).toHaveText("1");
+  await afterAFrame(page);
+
+  const updates = await shell(page).evaluate((element: MailQuiltShellElement) =>
+    (element as unknown as { __updates?: () => number }).__updates?.()
+  );
+  expect(updates).toBe(0);
 });
 
 test("actions picks the Shell's exports, and an empty list shows none", async ({
