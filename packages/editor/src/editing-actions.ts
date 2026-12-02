@@ -438,11 +438,11 @@ export const createEditingActions = ({
      * keyboard, focus goes to the copy itself, ready for the next key, and
      * otherwise into its text, as for a new Block.
      */
-    duplicateBlock: (fromKeyboard: boolean) => {
+    duplicateBlock: (fromKeyboard: boolean): boolean => {
       const email = current();
       const selected = email && selectedBlock(email);
       if (!selected) {
-        return;
+        return false;
       }
       const { block, columnId, index } = selected;
       const result = apply({
@@ -453,7 +453,7 @@ export const createEditingActions = ({
         type: "insertBlock",
       });
       if (!result?.ok || result.createdId === undefined) {
-        return;
+        return false;
       }
       const blockId = result.createdId;
       if (fromKeyboard) {
@@ -463,6 +463,7 @@ export const createEditingActions = ({
         selection.selectLanded(blockId);
       }
       announcements.blockMoved(blockId, "said.blockDuplicated");
+      return true;
     },
 
     /**
@@ -561,14 +562,14 @@ export const createEditingActions = ({
      * Row where a Row would go. Pasted in a Row's toolbar, `afterRow` is that
      * Row, which counts as selected.
      */
-    paste: (pasted: Pasted, afterRow?: string) => {
+    paste: (pasted: Pasted, afterRow?: string): boolean => {
       const email = current();
       if (!email) {
-        return;
+        return false;
       }
       if ("refused" in pasted) {
         announcements.say(text(`paste.${pasted.refused}`));
-        return;
+        return false;
       }
       const block = afterRow === undefined ? selectedBlock(email) : undefined;
       const row =
@@ -585,8 +586,9 @@ export const createEditingActions = ({
         const blockId = pasteFiles(pasted.files, position);
         if (blockId !== undefined) {
           announcements.blockMoved(blockId, "said.blockPasted");
+          return true;
         }
-        return;
+        return false;
       }
       if ("row" in pasted) {
         const command = copyRowCommand(pasted.row, nextRowIndex);
@@ -594,8 +596,9 @@ export const createEditingActions = ({
         if (result?.ok && result.createdId !== undefined) {
           selection.selectRow(result.createdId, true);
           announcements.rowMoved(result.createdId, "said.rowPasted");
+          return true;
         }
-        return;
+        return false;
       }
       const { props, type: blockType } = pasted.block;
       const result = apply(
@@ -608,7 +611,9 @@ export const createEditingActions = ({
         selection.select({ blockId });
         focus.focusWhenRendered({ blockId, on: "block" });
         announcements.blockMoved(blockId, "said.blockPasted");
+        return true;
       }
+      return false;
     },
 
     /** Focuses the selected Block's neighbour, if it has one that way. */

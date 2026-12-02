@@ -16,9 +16,6 @@ import type { Text } from "./text.js";
  * focus, so the dialog is only ever opened here and taken away by an update.
  */
 
-/** Narrower than this, the editor is laid out for a phone. */
-export const PHONE_LAYOUT_WIDTH = 640;
-
 export const sheetStyles = css`
   /* After .ui, which takes every property back to its initial value. */
   dialog.sheet {
@@ -31,9 +28,7 @@ export const sheetStyles = css`
     flex-direction: column;
     inset: auto 0 0;
     margin: 0;
-    max-height: calc(
-      min(100dvh, var(--_mq-visible-height, 100dvh)) - var(--_mq-top-bar-height)
-    );
+    max-height: var(--_mq-panel-height);
     max-width: none;
     overflow: hidden;
     padding: var(--mq-space-2) 0 env(safe-area-inset-bottom);
@@ -218,6 +213,9 @@ const CLOSE_DRAG_PX = 80;
  * `CLOSE_DRAG_PX`, or else puts it back. Done and Escape close it too.
  */
 const dragToClose = (event: PointerEvent, onClose: () => void) => {
+  if (!event.isPrimary || event.button !== 0) {
+    return;
+  }
   const grab = event.currentTarget as HTMLElement;
   const sheet = grab.closest("dialog");
   if (!sheet) {
@@ -265,6 +263,7 @@ export const renderSheet = ({
   className = "",
   head,
   labelledBy,
+  note,
   onClose,
   sheetPlace,
   style,
@@ -275,6 +274,8 @@ export const renderSheet = ({
   head?: TemplateResult;
   /** The ID of what names it, which is its title. */
   labelledBy: string;
+  /** Check's Problem fix note, mounted in flow above the scrolling body. */
+  note?: unknown;
   onClose: () => void;
   sheetPlace?: Place;
   /** Custom properties for what's in it. */
@@ -316,7 +317,7 @@ export const renderSheet = ({
       data-testid="sheet-grab"
       @pointerdown=${(event: PointerEvent) => dragToClose(event, onClose)}
     ></span>
-    ${head ?? nothing}
+    ${head ?? nothing} ${note ?? nothing}
     <div class="sheet-body thin-scrollbar">${body}</div>
   </dialog>
 `;

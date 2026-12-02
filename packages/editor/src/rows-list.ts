@@ -59,8 +59,6 @@ interface RowsListHost {
   requestUpdate: () => void;
 }
 
-export type RowsList = ReturnType<typeof createRowsList>;
-
 export const createRowsList = ({ focus, requestUpdate }: RowsListHost) => {
   let expanded: boolean | undefined;
   let addOpen = false;
@@ -261,9 +259,7 @@ export const rowsListStyles = css`
     background: var(--mq-color-surface);
     display: flex;
     flex-direction: column;
-    max-height: calc(
-      min(100dvh, var(--_mq-visible-height, 100dvh)) - var(--_mq-top-bar-height)
-    );
+    max-height: var(--_mq-panel-height);
     position: sticky;
     top: var(--_mq-top-bar-height);
   }
@@ -756,7 +752,7 @@ export const rowsListStyles = css`
 /** What a Row's picture is drawn with, besides the Row. */
 export interface PictureContext {
   api: PanelApi;
-  /** A text Block's picture, as `RowsList.textPicture` makes it. */
+  /** A text Block's picture, as `createRowsList`'s `textPicture` makes it. */
   textPicture: (
     block: Extract<Block, { type: "heading" | "text" }>
   ) => HTMLElement;
@@ -1203,7 +1199,6 @@ export const renderRowsSheet = (
   context: Omit<PictureContext, "api">,
   events: {
     addRow: (fromKeyboard: boolean) => void;
-    back: () => void;
     close: () => void;
     /** Moves a Row one step, keeping focus with it. */
     move: (rowId: string, direction: "down" | "up") => void;
@@ -1297,7 +1292,7 @@ export const renderRowsSheet = (
     className: "rows-sheet",
     head: renderSheetHead(
       {
-        back: events.back,
+        back: events.close,
         done: events.close,
         title: text("rows.list"),
         titleId,

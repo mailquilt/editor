@@ -24,7 +24,10 @@ interface CheckFixHost {
   /** Opens Edit. */
   toEdit: () => void;
   selection: Pick<EditorSelection, "select" | "selectRow">;
-  barPanels: Pick<BarPanels, "state" | "toggleMore" | "togglePopover">;
+  barPanels: Pick<
+    BarPanels,
+    "closeMore" | "closePopover" | "state" | "toggleMore" | "togglePopover"
+  >;
   focus: Pick<EditorFocus, "focusWhenRendered" | "revealBlock" | "revealRow">;
   fixNote: { open: (note: FixNote) => void };
   say: (words: string) => void;
@@ -45,10 +48,23 @@ export const createCheckFix = ({
   /** Opens the popover or More a field is shown in, if it's in one. */
   const openFieldIn = (shownIn: ReturnType<typeof fieldShownIn>) => {
     const { state } = barPanels;
-    if (shownIn.in === "popover" && state.popover !== shownIn.id) {
-      barPanels.togglePopover(shownIn.id);
-    } else if (shownIn.in === "more" && !state.moreOpen) {
-      barPanels.toggleMore(true);
+    if (shownIn.in === "popover") {
+      if (phone()) {
+        barPanels.closeMore(false);
+      }
+      if (state.popover !== shownIn.id) {
+        barPanels.togglePopover(shownIn.id);
+      }
+    } else if (shownIn.in === "more") {
+      barPanels.closePopover(false);
+      if (!state.moreOpen) {
+        barPanels.toggleMore(true);
+      }
+    } else {
+      barPanels.closePopover(false);
+      if (phone()) {
+        barPanels.closeMore(false);
+      }
     }
   };
 
@@ -68,6 +84,10 @@ export const createCheckFix = ({
     const position = blockId === undefined ? undefined : locate(email, blockId);
     let target: FocusTarget | undefined;
     if (position && field === "content") {
+      barPanels.closePopover(false);
+      if (phone()) {
+        barPanels.closeMore(false);
+      }
       selection.select({ blockId: position.block.id });
       target = { blockId: position.block.id, on: "text" };
     } else if (position && field) {
@@ -99,6 +119,10 @@ export const createCheckFix = ({
         on: "field",
       };
     } else if (problem.code === "no-unsubscribe-link") {
+      barPanels.closePopover(false);
+      if (phone()) {
+        barPanels.closeMore(false);
+      }
       const last = email.rows.at(-1);
       if (last) {
         selection.selectRow(last.id, true);

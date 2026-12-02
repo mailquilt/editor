@@ -105,11 +105,7 @@ export const checkStyles = css`
     --_mq-inbox-zoom: 1;
     /* How tall the inbox is drawn: as the window shows, under the top bar,
      * the switch and the captions, with a gap below. */
-    --_mq-inbox-height: max(
-      480px,
-      min(100dvh, var(--_mq-visible-height, 100dvh)) -
-        var(--_mq-top-bar-height) - 140px
-    );
+    --_mq-inbox-height: max(480px, var(--_mq-panel-height) - 140px);
     background: var(--mq-color-workspace);
     display: flex;
     flex: 1 0 auto;
@@ -463,9 +459,7 @@ export const checkStyles = css`
   }
 
   .check-panel {
-    max-height: calc(
-      min(100dvh, var(--_mq-visible-height, 100dvh)) - var(--_mq-top-bar-height)
-    );
+    max-height: var(--_mq-panel-height);
     overflow-y: auto;
     position: sticky;
     top: var(--_mq-top-bar-height);
@@ -691,6 +685,19 @@ export const checkStyles = css`
 
   .fix-note span {
     color: var(--mq-color-text-muted);
+  }
+
+  /* Inside a phone modal sheet: in flow below the head so the top layer never covers or clips it. */
+  dialog.sheet > .fix-note {
+    background: var(--mq-color-surface-muted);
+    border: 1px solid var(--mq-color-border);
+    box-shadow: none;
+    display: block;
+    flex: none;
+    inset: auto;
+    margin: 0 var(--mq-space-4) var(--mq-space-3);
+    max-width: none;
+    position: static;
   }
 
   /*
@@ -1899,6 +1906,7 @@ export const createFixNote = ({
   requestUpdate: () => void;
 }) => {
   let note: FixNote | undefined;
+  let focusedField: HTMLElement | undefined;
   let stop: (() => void) | undefined;
 
   const shownNote = () =>
@@ -1909,19 +1917,24 @@ export const createFixNote = ({
       return;
     }
     note = undefined;
+    focusedField = undefined;
     stop?.();
     stop = undefined;
     requestUpdate();
   };
 
-  /** Under `anchor`, where it is now. */
+  /** Under `anchor`, where it is now, or in flow when inside a phone sheet. */
   const moveUnder = (anchor: Element) => {
     const shown = shownNote();
     if (!shown) {
       return;
     }
-    const box = anchor.getBoundingClientRect();
     shown.hidden = false;
+    if (shown.closest("dialog.sheet")) {
+      shown.style.removeProperty("translate");
+      return;
+    }
+    const box = anchor.getBoundingClientRect();
     shown.style.translate = `${Math.round(box.left)}px ${Math.round(box.bottom + 6)}px`;
   };
 
@@ -1944,20 +1957,38 @@ export const createFixNote = ({
 
     /** After an update: under the focused field, once focus has reached it. */
     sync() {
-      const element = note && !stop ? root()?.activeElement : undefined;
+      if (!note) {
+        return;
+      }
+      if (stop) {
+        if (
+          !focusedField?.isConnected ||
+          root()?.activeElement !== focusedField
+        ) {
+          close();
+          return;
+        }
+        moveUnder(focusedField.closest("label") ?? focusedField);
+        return;
+      }
+      const element = root()?.activeElement;
       if (!(element instanceof HTMLElement)) {
         return;
       }
+      focusedField = element;
       const anchor = element.closest("label") ?? element;
       moveUnder(anchor);
       const view = element.ownerDocument.defaultView ?? window;
+      const inSheet = Boolean(shownNote()?.closest("dialog.sheet"));
       // A scroll isn't composed, so one in a Shell's shadow root never
-      // reaches the window.
+      // reaches the window. Inside a phone sheet the note is in flow.
       const shadow = element.getRootNode();
-      const scrolled: EventTarget[] = [
-        view,
-        ...(shadow instanceof ShadowRoot ? shadowRootsUpFrom(shadow) : []),
-      ];
+      const scrolled: EventTarget[] = inSheet
+        ? []
+        : [
+            view,
+            ...(shadow instanceof ShadowRoot ? shadowRootsUpFrom(shadow) : []),
+          ];
       const onScroll = () => moveUnder(anchor);
       element.addEventListener("focusout", close, { once: true });
       for (const target of scrolled) {

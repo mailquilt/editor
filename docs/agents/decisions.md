@@ -110,6 +110,7 @@ Which module owns what, and why, is in `docs/adr/`:
 - The link sheet keeps the words every link field uses when it refuses a link. Frame `p17` offers "northbound.co/guji" or an email address, which the editor refused without a scheme when this was decided, so its words would have been untrue. Since #333 link fields fill in the scheme, so they are true. The sheet still uses the shared words, but only because one string is simpler than a second to keep in step.
 - While a Block's text is typed in, the format bar is at the bottom, over the keyboard, by the visual viewport, and the top bar has Done in place of the Modes and ⋯, as frame `p06` draws it. Done keeps focus in the text when pressed, as the format bar does, and then goes to the Block.
 - The Playground gives the Shell the window's height at every width, so on a phone the Selection bar stays in sight at its bottom. A Shell with no height of its own grows with the email, and then its bar is at the email's end.
+- On a phone, Duplicate, Select Row and Paste below in More close More when they add or select, so focus reaches the new Block or the Selection bar's chip instead of an inert background element. When Check's fix button opens a field in More or a bar popover, its note sits inside the open modal sheet below its head so the top layer doesn't cover it. (#411)
 ## Editing
 
 - Links accept any `https:`, `http:`, `mailto:` or `tel:` URL, or a Merge Tag. (#36)
