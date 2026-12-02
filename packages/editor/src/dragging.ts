@@ -168,7 +168,8 @@ interface DraggingHost {
 /**
  * Translates a visible DOM boundary (after `afterId` / before `beforeId`) into
  * a document index, counting any hidden items omitted in `hide` mode while
- * keeping an in-place drop of a moved item at its own index.
+ * keeping a drop inside a moved item's own visible slot at its own document
+ * index so intervening hidden items keep their order.
  */
 export const resolveDropIndex = (
   documentIds: readonly string[],
@@ -176,27 +177,25 @@ export const resolveDropIndex = (
   afterId: string | undefined,
   movedId?: string
 ): number => {
+  const ownIndex = movedId === undefined ? -1 : documentIds.indexOf(movedId);
   const ids =
     movedId === undefined
       ? documentIds
       : documentIds.filter((id) => id !== movedId);
-  if (beforeId !== undefined) {
-    const index = ids.indexOf(beforeId);
-    if (index !== -1) {
-      return index;
-    }
-  }
-  if (afterId !== undefined) {
-    const index = ids.indexOf(afterId);
-    if (index !== -1) {
-      return index + 1;
-    }
-  }
-  if (movedId !== undefined) {
-    const ownIndex = documentIds.indexOf(movedId);
-    if (ownIndex !== -1) {
+  const afterIndex = afterId === undefined ? -1 : ids.indexOf(afterId);
+  const beforeIndex = beforeId === undefined ? -1 : ids.indexOf(beforeId);
+  if (ownIndex !== -1) {
+    const minIndex = afterIndex === -1 ? 0 : afterIndex + 1;
+    const maxIndex = beforeIndex === -1 ? ids.length : beforeIndex;
+    if (ownIndex >= minIndex && ownIndex <= maxIndex) {
       return ownIndex;
     }
+  }
+  if (beforeIndex !== -1) {
+    return beforeIndex;
+  }
+  if (afterIndex !== -1) {
+    return afterIndex + 1;
   }
   return 0;
 };

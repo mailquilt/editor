@@ -158,8 +158,12 @@ test("a Video play line's space between mark and words scales with the Email sty
     const line = video(page).getByTestId("video-line");
     await expect(line).toHaveCSS("font-size", `${textFontSize}px`);
     return line.evaluate((container) => {
-      const play = container.querySelector(".play") as Element;
-      const words = container.querySelector(".words") as Element;
+      const play = container.querySelector(
+        '[data-testid="video-play"]'
+      ) as Element;
+      const words = container.querySelector(
+        '[data-testid="video-words"]'
+      ) as Element;
       return (
         words.getBoundingClientRect().left - play.getBoundingClientRect().right
       );

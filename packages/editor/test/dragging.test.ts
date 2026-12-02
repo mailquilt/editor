@@ -11,6 +11,16 @@ describe(resolveDropIndex, () => {
     ]).toStrictEqual([2, 1, 1]);
   });
 
+  it("preserves hidden item positions when dropping a moved item in its own visible slot", () => {
+    expect([
+      resolveDropIndex(["a", "h", "b"], "b", undefined, "a"),
+      resolveDropIndex(["a", "h", "b"], undefined, "b", "a"),
+      resolveDropIndex(["b", "h", "a"], undefined, "b", "a"),
+      resolveDropIndex(["b", "h", "a"], "b", undefined, "a"),
+      resolveDropIndex(["h0", "a", "h1", "b"], "b", undefined, "a"),
+    ]).toStrictEqual([0, 2, 2, 0, 1]);
+  });
+
   it("maps new inserts relative to visible items or all-hidden lists", () => {
     expect([
       resolveDropIndex(["h0", "v1", "v2"], "v2", "v1"),

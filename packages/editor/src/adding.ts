@@ -655,7 +655,7 @@ const renderSearch = (
   const label = text(where === "panel" ? "add.searchAll" : "add.searchBlocks");
   const keys = keyLabel("block", "openAddPanel");
   return html`
-    <label class="add-search">
+    <label class="add-search" data-testid="add-search">
       ${ICONS.search}
       <input
         aria-label=${label}

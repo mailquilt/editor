@@ -98,7 +98,7 @@ const applyAddPickerFit = (
   const gapToLine = box.top - lineTop;
   const above = gapToLine + box.height + gapToLine;
   const lift =
-    box.top - above >= room.top
+    box.top - above >= room.top && box.bottom - above <= room.bottom
       ? above
       : -shiftInto(box.top, box.bottom, room.top, room.bottom);
   addPicker.style.setProperty("--_mq-picker-lift", `${-lift / scaleY}px`);

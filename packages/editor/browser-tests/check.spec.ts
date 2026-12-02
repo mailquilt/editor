@@ -738,6 +738,7 @@ test.describe("Send a test", () => {
     await expect(sendTestButton(page)).toHaveAccessibleDescription(
       "Wait for the check to finish"
     );
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.keyboard.press("Tab");
     for (const theme of ["light", "dark"] as const) {
       await canvas(page).evaluate((element, chosen) => {

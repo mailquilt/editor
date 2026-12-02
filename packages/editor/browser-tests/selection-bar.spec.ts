@@ -648,6 +648,7 @@ test.describe("More", () => {
     await expect(right).toHaveAccessibleDescription("It's in the only Column");
     await right.hover();
     await expect(tooltip(page)).toHaveText("It's in the only Column");
+    await page.emulateMedia({ reducedMotion: "reduce" });
     for (const theme of ["light", "dark"] as const) {
       await canvas(page).evaluate((element, chosen) => {
         element.setAttribute("theme", chosen);

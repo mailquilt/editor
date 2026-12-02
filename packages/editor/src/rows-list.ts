@@ -859,7 +859,7 @@ const renderPictureRow = (row: Row, context: PictureContext) => {
 
 /** A Row as the Canvas draws it, but nothing in it to press or reach. */
 const renderPicture = (row: Row, context: PictureContext) => html`
-  <span class="rows-card">
+  <span class="rows-card" data-testid="rows-card">
     <span
       aria-hidden="true"
       class="rows-picture"

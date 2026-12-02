@@ -317,7 +317,7 @@ test("in forced colors, the Add panel search field renders a focus outline", asy
   await expect(search).toBeFocused();
 
   const styles = await search.evaluate((input) => {
-    const wrapper = input.closest(".add-search") as Element;
+    const wrapper = input.closest('[data-testid="add-search"]') as Element;
     const { borderTopStyle, outlineStyle, outlineWidth } =
       getComputedStyle(wrapper);
     return {

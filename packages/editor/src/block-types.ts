@@ -522,12 +522,16 @@ const drawVideo = (
               <span
                 aria-hidden="true"
                 class="play"
+                data-testid="video-play"
                 style=${styleProperties({
                   "background-color": color,
                   color: color && playMarkColor(color),
                 })}
                 >${PLAY_MARK}</span
-              >${"\u00A0\u00A0"}<span class="words" lang=${lang}
+              >${"\u00A0\u00A0"}<span
+                class="words"
+                data-testid="video-words"
+                lang=${lang}
                 >${videoLabel(props)}</span
               >
             </div>`

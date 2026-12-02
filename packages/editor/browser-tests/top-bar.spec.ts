@@ -90,6 +90,7 @@ test.describe("the Modes", () => {
     );
     expect(await violations(page)).toEqual([]);
 
+    await page.emulateMedia({ reducedMotion: "reduce" });
     for (const theme of ["light", "dark"] as const) {
       await canvas(page).evaluate((element, chosen) => {
         element.setAttribute("theme", chosen);

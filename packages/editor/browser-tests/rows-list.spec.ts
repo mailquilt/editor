@@ -355,7 +355,7 @@ test.describe("in forced colors, the current Row stays visible", () => {
     await page.keyboard.press("Tab");
     await expandedItem.focus();
     const expandedStyles = await expandedItem.evaluate((item) => {
-      const card = item.querySelector(".rows-card") as Element;
+      const card = item.querySelector('[data-testid="rows-card"]') as Element;
       const { borderTopStyle, borderTopWidth, outlineStyle } =
         getComputedStyle(card);
       return {

@@ -15,9 +15,14 @@ import {
   exportHtml,
   field,
   handleOf,
+  hoverRow,
+  letGo,
+  moveTo,
   openEmail,
   openMore,
   openPopover,
+  pickUp,
+  rowFrame,
   rowTag,
   selectionBar,
   selectRow,
@@ -26,6 +31,7 @@ import {
   TALL_VIEWPORT,
   test,
   textOf,
+  topOf,
   violations,
 } from "./helpers.js";
 
@@ -402,6 +408,7 @@ test.describe("showing on a device", () => {
   test("faded Blocks and Rows fade only content so nested toolbars stay opaque, and don't multiply opacities", async ({
     page,
   }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
     const email = emailWith([[["Phones"]], [[]]]);
     email.rows = email.rows.map((row) => ({
       ...row,
@@ -513,6 +520,55 @@ test.describe("showing on a device", () => {
 
     expect(await structure(page)).toStrictEqual([
       [["Hidden", "Visible2", "Visible1"]],
+    ]);
+  });
+
+  test("in hide mode, dropping a Block or Row in its own visible slot preserves intervening hidden order", async ({
+    page,
+  }) => {
+    await page.setViewportSize(TALL_VIEWPORT);
+    const blockEmail = emailWith([[["A", "Hidden", "B"]]]);
+    const hiddenBlock = blockEmail.rows[0]?.columns[0]?.blocks[1];
+    if (hiddenBlock) {
+      hiddenBlock.props = { ...hiddenBlock.props, showOn: "phone" };
+    }
+    await page.goto("/");
+    await canvas(page).evaluate((element) => {
+      (element as MailQuilt).notOnDevice = "hide";
+    });
+    await setValue(page, blockEmail);
+
+    await drag(page, handleOf(page, "A"), await topOf(blockWith(page, "B")));
+    expect(await structure(page)).toStrictEqual([[["A", "Hidden", "B"]]]);
+
+    await drag(page, handleOf(page, "A"), await bottomOf(blockWith(page, "B")));
+    expect(await structure(page)).toStrictEqual([[["Hidden", "B", "A"]]]);
+
+    const rowEmail = emailWith([[["RowA"]], [["HiddenRow"]], [["RowB"]]]);
+    const [, hiddenRow] = rowEmail.rows;
+    if (hiddenRow) {
+      hiddenRow.props = { ...hiddenRow.props, showOn: "phone" };
+    }
+    await setValue(page, rowEmail);
+
+    await hoverRow(page, 1);
+    await pickUp(page, rowTag(page, 1));
+    await moveTo(page, await topOf(rowFrame(page, 2)));
+    await letGo(page);
+    expect(await structure(page)).toStrictEqual([
+      [["RowA"]],
+      [["HiddenRow"]],
+      [["RowB"]],
+    ]);
+
+    await hoverRow(page, 1);
+    await pickUp(page, rowTag(page, 1));
+    await moveTo(page, await bottomOf(rowFrame(page, 2)));
+    await letGo(page);
+    expect(await structure(page)).toStrictEqual([
+      [["HiddenRow"]],
+      [["RowB"]],
+      [["RowA"]],
     ]);
   });
 });
