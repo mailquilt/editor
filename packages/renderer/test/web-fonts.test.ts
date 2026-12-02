@@ -1,3 +1,4 @@
+import { load } from "cheerio";
 import { describe, expect, it } from "vitest";
 
 import { renderEmail } from "../src/index.js";
@@ -83,5 +84,30 @@ describe("an email with web fonts", () => {
     );
 
     expect(html).not.toMatch(/<link|@import|@font-face/u);
+  });
+
+  it("loads a shared web font stylesheet once and escapes & in its link href", async () => {
+    const sharedUrl =
+      "https://fonts.example.com/css?family=Inter&copy=1&family=Fraunces";
+    const email = withFonts(
+      { props: { ...text("Heading"), level: 1 }, type: "heading" },
+      { props: text("Body"), type: "text" }
+    );
+    email.settings.fonts = [
+      { name: "Fraunces", url: sharedUrl },
+      { name: "Inter", url: sharedUrl },
+    ];
+
+    const html = await renderEmail(email);
+    const links = load(html)('link[rel="stylesheet"]');
+
+    expect(links).toHaveLength(1);
+    expect(links.attr("href")).toBe(sharedUrl);
+    expect(html).toContain(
+      '<link href="https://fonts.example.com/css?family=Inter&amp;copy=1&amp;family=Fraunces" rel="stylesheet" type="text/css">'
+    );
+    expect(html.match(/@import url\([^)]+\);/gu)).toStrictEqual([
+      `@import url(${sharedUrl});`,
+    ]);
   });
 });

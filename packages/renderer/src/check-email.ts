@@ -8,18 +8,19 @@ import type {
 } from "@mailquilt/core";
 import {
   blockStyles,
-  hexColor,
   isHiddenOn,
   linkColor,
   menuLinks,
-  MERGE_TAG,
   onPhone,
   videoLabel,
   videoShown,
 } from "@mailquilt/core/internal";
 import type { ColumnProps, RowProps } from "@mailquilt/core/internal";
 
-import { renderEmail } from "./render-email.js";
+import { hexOf, over, parseColor, sameColor, WHITE } from "./color.js";
+import type { Rgba } from "./color.js";
+import { renderLoadedDocument } from "./render-email.js";
+import { MERGE_TAG } from "./text-patterns.js";
 import { drawnPieces } from "./text-to-html.js";
 import type { RenderEmailOptions } from "./to-mjml.js";
 
@@ -84,7 +85,9 @@ export interface CheckEmailOptions extends RenderEmailOptions {
    * the list is a Problem. A tag with `unsubscribe` is the unsubscribe link, and
    * an email with no link to it is a Problem.
    */
-  mergeTags?: readonly { name: string; unsubscribe?: boolean }[] | undefined;
+  mergeTags?:
+    | readonly { name: string; unsubscribe?: boolean | undefined }[]
+    | undefined;
 }
 
 type BlockProblem = Pick<
@@ -181,36 +184,6 @@ const unknownMergeTags = (
           }))
       );
 
-/** A color's red, green, blue and alpha, each from 0 to 1. */
-type Rgba = readonly [number, number, number, number];
-
-/** A color the schema accepts, with its alpha, if it's `rgba()`. */
-const parseColor = (color: string): Rgba => {
-  const hex = hexColor(color) as string;
-  const channel = (at: number) =>
-    Number.parseInt(hex.slice(at, at + 2), 16) / 255;
-  // An alpha over 1 is drawn as 1.
-  const alpha = /^rgba/iu.test(color)
-    ? Math.min(Number(color.slice(color.lastIndexOf(",") + 1, -1)), 1)
-    : 1;
-  return [channel(1), channel(3), channel(5), alpha];
-};
-
-/** `color` drawn over `behind`, or `behind` alone where there's no color. */
-const over = (color: string | undefined, behind: Rgba): Rgba => {
-  if (color === undefined) {
-    return behind;
-  }
-  const [red, green, blue, alpha] = parseColor(color);
-  // Each channel is the 8-bit value the screen draws, so the hex and the ratio
-  // are of the same color.
-  const mix = (channel: number, under: number) =>
-    Math.round((channel * alpha + under * (1 - alpha)) * 255) / 255;
-  return [mix(red, behind[0]), mix(green, behind[1]), mix(blue, behind[2]), 1];
-};
-
-const WHITE: Rgba = [1, 1, 1, 1];
-
 const linear = (channel: number) =>
   channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
 
@@ -224,16 +197,6 @@ const contrast = (first: Rgba, second: Rgba) => {
   ) as [number, number];
   return (light + 0.05) / (dark + 0.05);
 };
-
-const hexOf = (rgba: Rgba) =>
-  `#${rgba
-    .slice(0, 3)
-    .map((channel) =>
-      Math.round(channel * 255)
-        .toString(16)
-        .padStart(2, "0")
-    )
-    .join("")}`;
 
 /**
  * Text's contrast, and what WCAG AA asks: 4.5:1, or 3:1 for large text, which
@@ -322,7 +285,7 @@ const lowContrast = (
       const color = css.color as string;
       const links = linkColor(block.props, style, color);
       // Links in the text's own color are checked as text.
-      const sameColor = links === color;
+      const linksMatchText = sameColor(links, color);
       /** The first of `inRuns` too hard to read in `runColor`. */
       const unreadable = (runColor: string, inRuns: Run[]) =>
         inRuns
@@ -337,9 +300,9 @@ const lowContrast = (
           .find((found) => !isReadable(found));
       const textFails = unreadable(
         color,
-        runs.filter((run) => sameColor || !run.link)
+        runs.filter((run) => linksMatchText || !run.link)
       );
-      const linksFail = sameColor
+      const linksFail = linksMatchText
         ? undefined
         : unreadable(
             links,
@@ -506,11 +469,15 @@ const vagueLinks = (block: Block): BlockProblem[] => {
 };
 
 /**
- * A Block's props that are in the email: a Menu's links with a label and a
- * URL, and a Video's link, alt text, the picture it shows and its line's
- * words while it shows one, or nothing for a Video the email leaves out.
+ * A Block's props that are in the email: nothing for an Image without an image
+ * or a Video the email leaves out, a Menu's links with a label and a URL, and a
+ * Video's link, alt text, active picture (mapped to `thumbnail`, the editable
+ * field) and line words when shown.
  */
 const shownProps = (block: Block): Record<string, unknown> => {
+  if (block.type === "image" && block.props.src === undefined) {
+    return {};
+  }
   if (block.type === "menu") {
     return { ...block.props, links: menuLinks(block.props).shown };
   }
@@ -521,11 +488,13 @@ const shownProps = (block: Block): Record<string, unknown> => {
   if (!shown) {
     return {};
   }
-  const { alt, playThumbnail, thumbnail } = block.props;
   return {
-    alt,
+    alt: block.props.alt,
+    // `shown.picture` is `playThumbnail` when drawn on the picture, or
+    // `thumbnail` otherwise; `thumbnail` is the field a person edits to replace
+    // either.
+    thumbnail: shown.picture,
     url: shown.url,
-    ...(shown.picture === thumbnail ? { thumbnail } : { playThumbnail }),
     ...(shown.line ? { label: videoLabel(block.props) } : {}),
   };
 };
@@ -538,11 +507,13 @@ const contrastProblems = (
   block: Block,
   behind: Rgba,
   style: EmailStyle,
+  rowHiddenOnDesktop: boolean,
   rowHiddenOnPhone: boolean
 ): BlockProblem[] => {
-  const desktop = isHiddenOn(block, "desktop")
-    ? []
-    : lowContrast(block, behind, style);
+  const desktop =
+    rowHiddenOnDesktop || isHiddenOn(block, "desktop")
+      ? []
+      : lowContrast(block, behind, style);
   const phone =
     rowHiddenOnPhone || isHiddenOn(block, "phone")
       ? []
@@ -560,6 +531,7 @@ const blockProblems = (
   knownTags: ReadonlySet<string> | undefined,
   behind: Rgba,
   style: EmailStyle,
+  rowHiddenOnDesktop: boolean,
   rowHiddenOnPhone: boolean
 ): BlockProblem[] => {
   const problems: BlockProblem[] = [];
@@ -622,10 +594,16 @@ const blockProblems = (
     default:
   }
   problems.push(
-    ...contrastProblems(block, behind, style, rowHiddenOnPhone),
+    ...contrastProblems(
+      block,
+      behind,
+      style,
+      rowHiddenOnDesktop,
+      rowHiddenOnPhone
+    ),
     ...vagueLinks(block),
-    // A Menu's link without a label or a URL isn't in the email, nor what a
-    // Video doesn't show.
+    // A Menu's link without a label or a URL isn't in the email, nor what an
+    // omitted Image or Video doesn't show.
     ...unknownMergeTags(shownProps(block), knownTags)
   );
   return problems;
@@ -678,6 +656,55 @@ const utf8Bytes = (text: string) => {
 };
 
 /**
+ * The URLs a Block links to, leaving out an Image with no image, a Menu's link
+ * without a label and a Video without a thumbnail.
+ */
+const blockLinksIn = (block: Block) => {
+  if (block.type === "menu") {
+    return linksIn(menuLinks(block.props).shown);
+  }
+  if (block.type === "video") {
+    return linksIn({ url: videoShown(block.props)?.url });
+  }
+  if (block.type !== "image" || block.props.src !== undefined) {
+    return [...linksIn(block.props), ...writtenLinksIn(block)];
+  }
+  return [];
+};
+
+const missingUnsubscribeProblem = (
+  mergeTags: CheckEmailOptions["mergeTags"],
+  desktopLinks: readonly string[],
+  phoneLinks: readonly string[]
+): Problem[] => {
+  const unsubscribe = mergeTags
+    ?.filter((tag) => tag.unsubscribe)
+    .map(({ name }) => name);
+  if (unsubscribe === undefined || unsubscribe.length === 0) {
+    return [];
+  }
+  const desktopTags = mergeTagsIn(desktopLinks);
+  const phoneTags = mergeTagsIn(phoneLinks);
+  const hasDesktop = unsubscribe.some((name) => desktopTags.has(name));
+  const hasPhone = unsubscribe.some((name) => phoneTags.has(name));
+  if (hasDesktop && hasPhone) {
+    return [];
+  }
+  let where = "";
+  if (hasDesktop) {
+    where = " on phones,";
+  } else if (hasPhone) {
+    where = " on desktops,";
+  }
+  return [
+    {
+      code: "no-unsubscribe-link",
+      message: `The email has no link to the unsubscribe Merge Tag, {{${unsubscribe[0]}}},${where} which the law and sending services ask for.`,
+    },
+  ];
+};
+
+/**
  * Lists an email's Problems: first the email's settings, then each Block in
  * order, then the email as a whole. `document` is checked as `renderEmail`
  * checks it, and the promise rejects with the reason if it isn't an email Mail
@@ -697,8 +724,11 @@ export const checkEmail = async (
     ? new Set(mergeTags.map(({ name }) => name))
     : undefined;
   const problems = settingsProblems(settings, knownTags);
-  const links: string[] = [];
+  const desktopLinks: string[] = [];
+  const phoneLinks: string[] = [];
   for (const row of rows) {
+    const rowHiddenOnDesktop = isHiddenOn(row, "desktop");
+    const rowHiddenOnPhone = isHiddenOn(row, "phone");
     const behindColumns = behindRow(row, settings, style);
     for (const column of row.columns) {
       const behindBlocks = over(
@@ -711,21 +741,24 @@ export const checkEmail = async (
           (block.props as { boxBackgroundColor?: string }).boxBackgroundColor,
           behindBlocks
         );
-        // An Image with no image is left out, with its link, as is a Menu's
-        // link without a label and a Video without a thumbnail.
-        if (block.type === "menu") {
-          links.push(...linksIn(menuLinks(block.props).shown));
-        } else if (block.type === "video") {
-          links.push(...linksIn({ url: videoShown(block.props)?.url }));
-        } else if (block.type !== "image" || block.props.src !== undefined) {
-          links.push(...linksIn(block.props), ...writtenLinksIn(block));
+        const onDesktop = !rowHiddenOnDesktop && !isHiddenOn(block, "desktop");
+        const onPhoneView = !rowHiddenOnPhone && !isHiddenOn(block, "phone");
+        if (onDesktop || onPhoneView) {
+          const blockLinks = blockLinksIn(block);
+          if (onDesktop) {
+            desktopLinks.push(...blockLinks);
+          }
+          if (onPhoneView) {
+            phoneLinks.push(...blockLinks);
+          }
         }
         for (const problem of blockProblems(
           block,
           knownTags,
           behind,
           style,
-          isHiddenOn(row, "phone")
+          rowHiddenOnDesktop,
+          rowHiddenOnPhone
         )) {
           problems.push({
             ...problem,
@@ -738,8 +771,9 @@ export const checkEmail = async (
     }
   }
   if (
-    utf8Bytes(html ?? (await renderEmail(document, renderOptions))) >
-    GMAIL_CLIP_BYTES
+    utf8Bytes(
+      html ?? (await renderLoadedDocument(loaded.document, renderOptions))
+    ) > GMAIL_CLIP_BYTES
   ) {
     problems.push({
       code: "html-too-large",
@@ -747,19 +781,8 @@ export const checkEmail = async (
         "The email's HTML is over 102 KB, so Gmail cuts it off and hides the rest behind a link.",
     });
   }
-  const unsubscribe = mergeTags
-    ?.filter((tag) => tag.unsubscribe)
-    .map(({ name }) => name);
-  const linkedTags = mergeTagsIn(links);
-  if (
-    unsubscribe !== undefined &&
-    unsubscribe.length > 0 &&
-    !unsubscribe.some((name) => linkedTags.has(name))
-  ) {
-    problems.push({
-      code: "no-unsubscribe-link",
-      message: `The email has no link to the unsubscribe Merge Tag, {{${unsubscribe[0]}}}, which the law and sending services ask for.`,
-    });
-  }
+  problems.push(
+    ...missingUnsubscribeProblem(mergeTags, desktopLinks, phoneLinks)
+  );
   return problems;
 };

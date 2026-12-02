@@ -29,19 +29,25 @@ type Capitals = (text: string) => string;
  */
 const capitalsIn = (language: string | undefined): Capitals => {
   let locale: string | undefined;
-  try {
-    locale = language && Intl.getCanonicalLocales(language)[0];
-  } catch {
-    locale = undefined;
+  if (language) {
+    try {
+      [locale] = Intl.getCanonicalLocales(language);
+    } catch {
+      locale = undefined;
+    }
   }
+  const upper = (piece: string) =>
+    locale === undefined
+      ? piece.toUpperCase()
+      : piece.toLocaleUpperCase(locale);
   return (text) => {
     let capitals = "";
     let from = 0;
     for (const { 0: kept, index } of text.matchAll(ADDRESS_IN_TEXT)) {
-      capitals += text.slice(from, index).toLocaleUpperCase(locale) + kept;
+      capitals += upper(text.slice(from, index)) + kept;
       from = index + kept.length;
     }
-    return capitals + text.slice(from).toLocaleUpperCase(locale);
+    return capitals + upper(text.slice(from));
   };
 };
 

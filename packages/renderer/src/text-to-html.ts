@@ -1,5 +1,6 @@
 import type {
   RichTextDocument,
+  RichTextHeadingDocument,
   RichTextMark,
   RichTextParagraph,
 } from "@mailquilt/core";
@@ -338,7 +339,7 @@ export const richTextToHtml = (
     .join("");
 };
 
-const hasText = ({ content }: RichTextDocument) =>
+const hasText = ({ content }: RichTextHeadingDocument) =>
   content.some((paragraph) =>
     paragraph.content?.some(
       (node) =>

@@ -1,8 +1,12 @@
-import { MERGE_TAG } from "@mailquilt/core/internal";
-
 // The patterns that read an email's text, each built from the parts above it.
 // Each is a regex as written, in `String.raw`, so `\s` reads as it would in a
 // regex literal.
+
+/**
+ * A Merge Tag on one line. A line break never sits inside a tag, so `{{`
+ * before a hard break and `}}` after it stay separate.
+ */
+export const MERGE_TAG = /\{\{[^{}\r\n]+\}\}/u;
 
 const TAG = MERGE_TAG.source;
 
@@ -64,6 +68,9 @@ const DOMAIN_PART = `${LETTER}(?:(?:${LETTER}|-)*${LETTER})?`;
  */
 const EMAIL_ADDRESS = String.raw`(?<!${LETTER}|[_'./+}@-])(?:${LETTER}|_)(?:${LETTER}|[_'+-])*(?:\.(?:${LETTER}|[_'+-])+)*@${DOMAIN_PART}(?:\.${DOMAIN_PART})+(?!${LETTER}|[_@-]|\.${LETTER})`;
 
+/** What can't sit straight before a URL or `www.` address. */
+const URL_BOUNDARY = String.raw`(?<!${LETTER}|[_./@}-])`;
+
 /**
  * A URL or email address written as text, or a Merge Tag, which is tried first
  * so that one written inside a tag, such as its default, stays part of it. The
@@ -72,6 +79,6 @@ const EMAIL_ADDRESS = String.raw`(?<!${LETTER}|[_'./+}@-])(?:${LETTER}|_)(?:${LE
  * starting with it is still an address.
  */
 export const ADDRESS_IN_TEXT = new RegExp(
-  String.raw`${TAG}|(?<url>[Hh][Tt]{2}[Pp][Ss]?://${URL_REST})|(?<email>${EMAIL_ADDRESS})|(?<www>(?<!${LETTER}|[_./-])[Ww]{3}\.${URL_REST})`,
+  String.raw`${TAG}|(?<url>${URL_BOUNDARY}[Hh][Tt]{2}[Pp][Ss]?://${URL_REST})|(?<email>${EMAIL_ADDRESS})|(?<www>${URL_BOUNDARY}[Ww]{3}\.${URL_REST})`,
   "gu"
 );
