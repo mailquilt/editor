@@ -475,12 +475,12 @@ export const uiStyles = css`
     inset: 0 auto auto 0;
     margin: 0;
     max-width: 240px;
-    overflow: visible;
+    overflow-wrap: anywhere;
     padding: 5px 8px;
     /* So it never covers a control that's pressed. See tooltips.ts. */
     pointer-events: none;
     position: fixed;
-    white-space: nowrap;
+    white-space: normal;
     z-index: var(--_mq-layer-tooltip);
   }
 `;

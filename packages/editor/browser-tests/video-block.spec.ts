@@ -118,6 +118,63 @@ test("a new Video says what goes in it, and its thumbnail waits for the link", a
   expect(await violations(page)).toStrictEqual([]);
 });
 
+test("a Video with a thumbnail but no link draws the link prompt, and setting a link shows its thumbnail", async ({
+  page,
+}) => {
+  await openVideo(page, { thumbnail: READABLE });
+
+  await expect(video(page).getByTestId("video-slot")).toContainText(
+    "Add a video"
+  );
+  await expect(video(page).locator("img")).toHaveCount(0);
+  await expect(video(page).getByTestId("video-line")).toHaveCount(0);
+
+  await change(
+    selectionBar(page).getByRole("textbox", { name: "Video link" }),
+    LINK
+  );
+  await expect(video(page).locator("img")).toHaveAttribute("src", READABLE);
+  await expect(video(page).getByTestId("video-line")).toHaveText(
+    /Watch the video/u
+  );
+});
+
+test("a Video play line's space between mark and words scales with the Email style's font size", async ({
+  page,
+}) => {
+  const email = emailWith([[[]]]);
+  email.rows[0]?.columns[0]?.blocks.push({
+    id: "video-1",
+    props: { thumbnail: READABLE, url: LINK },
+    type: "video",
+  });
+  await page.goto("/");
+
+  const gapForSize = async (textFontSize: number) => {
+    await setValue(page, {
+      ...email,
+      settings: { ...email.settings, style: { textFontSize } },
+    });
+    const line = video(page).getByTestId("video-line");
+    await expect(line).toHaveCSS("font-size", `${textFontSize}px`);
+    return line.evaluate((container) => {
+      const play = container.querySelector(
+        '[data-testid="video-play"]'
+      ) as Element;
+      const words = container.querySelector(
+        '[data-testid="video-words"]'
+      ) as Element;
+      return (
+        words.getBoundingClientRect().left - play.getBoundingClientRect().right
+      );
+    });
+  };
+
+  const smallGap = await gapForSize(12);
+  const largeGap = await gapForSize(28);
+  expect(largeGap).toBeGreaterThan(smallGap);
+});
+
 test("a YouTube link fills in its thumbnail, the one every video has when it has no large one", async ({
   context,
   page,

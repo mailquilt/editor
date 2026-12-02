@@ -1,16 +1,13 @@
-import { closestPlace, findPlace, findPlaces } from "./editor-places.js";
-import type { Place } from "./editor-places.js";
+import {
+  BAR_PLACES,
+  closestPlace,
+  findPlace,
+  findPlaces,
+  findSelectionBar,
+} from "./editor-places.js";
 import { scaleOf } from "./geometry.js";
 import { PICKER_GAP_PX } from "./merge-tag-picker.js";
 import { fitSelectionBar } from "./selection-bar.js";
-
-/** The Selection bar, whichever is showing. */
-const BAR_PLACES: readonly Place[] = [
-  "blockBar",
-  "rowBar",
-  "columnBar",
-  "emailBar",
-];
 
 /** Space kept between a tool and the canvas's edge, its Block or the other tool. */
 const GAP_PX = 6;
@@ -25,6 +22,32 @@ export interface ToolFitting {
 const shiftInto = (start: number, end: number, min: number, max: number) =>
   Math.max(min - start, Math.min(0, max - end));
 
+/**
+ * The vertical span inside `canvas` clear of the Selection bar: below the
+ * sticky top bar on desktop, or above the bottom-docked bar (and any fixed
+ * bottom `bottomLimit`, such as the phone format bar) on a phone.
+ */
+export const verticalRoom = (
+  canvas: { bottom: number; top: number },
+  selectionBar: { bottom: number; top: number } | undefined,
+  gap: number,
+  barAtBottom: boolean,
+  bottomLimit?: number
+) => {
+  if (barAtBottom) {
+    const limit = Math.min(
+      canvas.bottom,
+      selectionBar?.top ?? canvas.bottom,
+      bottomLimit ?? canvas.bottom
+    );
+    return { bottom: limit - gap, top: canvas.top + gap };
+  }
+  return {
+    bottom: canvas.bottom - gap,
+    top: Math.max(canvas.top, selectionBar?.bottom ?? canvas.top) + gap,
+  };
+};
+
 interface ToolFittingHost {
   onMove: () => void;
   root: ShadowRoot;
@@ -35,168 +58,258 @@ interface ToolFittingHost {
  * adds a Block, are put beside what they're for by CSS, which can't know how
  * much room is there. The editor clips what reaches
  * past the canvas, such as a format bar under a narrow first Column, and the
- * Selection bar covers the canvas's top. This moves each back in, and keeps the
- * format bar next to its text.
+ * Selection bar covers the canvas's top or bottom. This moves each back in,
+ * and keeps the format bar next to its text.
  *
  * They move again when the canvas, the email or the Block changes size, as
  * when the host resizes or the text gets another line. `onMove` follows that,
  * so a tooltip showing for one of them can move too.
  */
+interface FitContext {
+  barAtBottom: boolean;
+  canvas: DOMRect;
+  gap: number;
+  scaleX: number;
+  scaleY: number;
+  selectionBar: DOMRect | undefined;
+  workspaceWidth: number;
+}
+
+const applyAddPickerFit = (
+  addPicker: HTMLElement,
+  box: DOMRect,
+  lineTop: number,
+  { barAtBottom, canvas, gap, scaleX, scaleY, selectionBar }: FitContext
+) => {
+  const shift = shiftInto(
+    box.left,
+    box.right,
+    canvas.left + GAP_PX * scaleX,
+    canvas.right - GAP_PX * scaleX
+  );
+  if (shift !== 0) {
+    addPicker.style.setProperty("--_mq-picker-shift", `${shift / scaleX}px`);
+  }
+  const room = verticalRoom(canvas, selectionBar, gap, barAtBottom);
+  if (box.bottom <= room.bottom) {
+    return;
+  }
+  // As far above the line as it was below it, or else as far in as it goes.
+  const gapToLine = box.top - lineTop;
+  const above = gapToLine + box.height + gapToLine;
+  const lift =
+    box.top - above >= room.top && box.bottom - above <= room.bottom
+      ? above
+      : -shiftInto(box.top, box.bottom, room.top, room.bottom);
+  addPicker.style.setProperty("--_mq-picker-lift", `${-lift / scaleY}px`);
+};
+
+const applyBarPopoverFit = (
+  popover: HTMLElement,
+  box: DOMRect,
+  width: number,
+  { canvas, scaleX, workspaceWidth }: FitContext
+) => {
+  // No wider than the Canvas, which a docked panel beside it can narrow.
+  const maxPx = workspaceWidth - 2 * GAP_PX;
+  popover.style.maxWidth = `${maxPx}px`;
+  const effectiveWidth = Math.min(width, maxPx);
+  // Its own width, as it may still be growing in from its start.
+  const shift = shiftInto(
+    box.left,
+    box.left + effectiveWidth * scaleX,
+    canvas.left + GAP_PX * scaleX,
+    canvas.right - GAP_PX * scaleX
+  );
+  if (shift !== 0) {
+    popover.style.translate = `${shift / scaleX}px 0`;
+  }
+};
+
+const applyBlockToolsFit = (
+  {
+    bar,
+    blockBox,
+    from,
+    listed,
+    picker,
+  }: {
+    bar: HTMLElement | null;
+    blockBox: DOMRect;
+    from: DOMRect | undefined;
+    listed: DOMRect | undefined;
+    picker: HTMLElement | null;
+  },
+  { barAtBottom, canvas, gap, scaleX, scaleY, selectionBar }: FitContext
+) => {
+  const area = {
+    ...verticalRoom(
+      canvas,
+      selectionBar,
+      gap,
+      barAtBottom,
+      barAtBottom ? from?.top : undefined
+    ),
+    left: canvas.left + GAP_PX * scaleX,
+    right: canvas.right - GAP_PX * scaleX,
+  };
+
+  // Below its line, as CSS puts it, or else above it, or else as far in as
+  // it goes. It's over the format bar while it's open.
+  if (picker && listed) {
+    const line = Number(picker.dataset.lineHeight) * scaleY;
+    const gapY = PICKER_GAP_PX * scaleY;
+    const above = listed.top - gapY - line - gapY - listed.height;
+    let pickerY = 0;
+    if (listed.bottom > area.bottom) {
+      pickerY =
+        above >= area.top
+          ? above - listed.top
+          : shiftInto(listed.top, listed.bottom, area.top, area.bottom);
+    }
+    const pickerX = shiftInto(listed.left, listed.right, area.left, area.right);
+    picker.style.translate = `${pickerX / scaleX}px ${pickerY / scaleY}px`;
+  }
+  if (!(bar && from) || barAtBottom) {
+    return;
+  }
+
+  const { height, width } = from;
+  // At the Block's end, as CSS puts it. Wider than the Block, it starts where
+  // the Block does instead.
+  let left = Math.max(from.left, blockBox.left);
+  left += shiftInto(left, left + width, area.left, area.right);
+  const fits = (top: number) => top >= area.top && top + height <= area.bottom;
+  // Below the text, as CSS puts it, then above the Block. With room for
+  // neither, it stays inside the canvas.
+  const top =
+    [from.top, blockBox.top - gap - height].find(fits) ??
+    from.top + shiftInto(from.top, from.bottom, area.top, area.bottom);
+  bar.style.translate = `${(left - from.left) / scaleX}px ${(top - from.top) / scaleY}px`;
+};
+
+const findFitElements = (root: ShadowRoot) => {
+  const foundAdd = findPlace(root, "addPicker");
+  // In an empty Column, it's as wide as the Column.
+  const addPicker =
+    foundAdd && closestPlace(foundAdd, "insertPoint") ? foundAdd : null;
+  const foundPopover = findPlace(root, "barPopover");
+  const barPopover =
+    foundPopover && BAR_PLACES.some((name) => closestPlace(foundPopover, name))
+      ? foundPopover
+      : null;
+  const bar = findPlace(root, "formatBar");
+  const picker = findPlace(root, "mergeTagPicker");
+  const block =
+    (bar ?? picker)?.closest<HTMLElement>("[data-block-id]") ?? null;
+  return { addPicker, bar, barPopover, block, picker };
+};
+
+const resetFitElements = ({
+  addPicker,
+  bar,
+  barPopover,
+  picker,
+}: ReturnType<typeof findFitElements>) => {
+  addPicker?.style.removeProperty("--_mq-picker-shift");
+  addPicker?.style.removeProperty("--_mq-picker-lift");
+  barPopover?.style.removeProperty("translate");
+  barPopover?.style.removeProperty("max-width");
+  bar?.style.removeProperty("translate");
+  picker?.style.removeProperty("translate");
+};
+
+const readAddPicker = (addPicker: HTMLElement | null) =>
+  addPicker
+    ? {
+        box: addPicker.getBoundingClientRect(),
+        element: addPicker,
+        lineTop:
+          addPicker.parentElement?.getBoundingClientRect().top ??
+          addPicker.getBoundingClientRect().top,
+      }
+    : undefined;
+
+const readBarPopover = (barPopover: HTMLElement | null) =>
+  barPopover
+    ? {
+        box: barPopover.getBoundingClientRect(),
+        element: barPopover,
+        width: barPopover.offsetWidth,
+      }
+    : undefined;
+
+const readBlockTools = ({
+  bar,
+  block,
+  picker,
+}: Pick<ReturnType<typeof findFitElements>, "bar" | "block" | "picker">) =>
+  block
+    ? {
+        bar,
+        blockBox: block.getBoundingClientRect(),
+        from: bar?.getBoundingClientRect(),
+        listed: picker?.getBoundingClientRect(),
+        picker,
+      }
+    : undefined;
+
 export const createToolFitting = ({
   onMove,
   root,
 }: ToolFittingHost): ToolFitting => {
   let observed: Element[] = [];
 
-  /**
-   * The picker between two Blocks is centred on its Column, which near the
-   * Canvas's edge can put it past it, where it would be clipped.
-   */
-  const fitAddPicker = (workspace: HTMLElement) => {
-    const picker = findPlace(root, "addPicker");
-    // In an empty Column, it's as wide as the Column.
-    if (!(picker && closestPlace(picker, "insertPoint"))) {
-      return;
-    }
-    picker.style.removeProperty("--_mq-picker-shift");
-    picker.style.removeProperty("--_mq-picker-lift");
-    const canvas = workspace.getBoundingClientRect();
-    const box = picker.getBoundingClientRect();
-    const scaleX = scaleOf(canvas.width, workspace.offsetWidth);
-    const scaleY = scaleOf(canvas.height, workspace.offsetHeight);
-    const shift = shiftInto(
-      box.left,
-      box.right,
-      canvas.left + GAP_PX * scaleX,
-      canvas.right - GAP_PX * scaleX
-    );
-    if (shift !== 0) {
-      picker.style.setProperty("--_mq-picker-shift", `${shift / scaleX}px`);
-    }
-    // Below its line, or else above it, where the Canvas ends too soon, but
-    // never under the Selection bar, which sticks over the Canvas's top.
-    const line = picker.parentElement?.getBoundingClientRect().top ?? box.top;
-    const bottom = canvas.bottom - GAP_PX * scaleY;
-    if (box.bottom > bottom) {
-      const selectionBar = BAR_PLACES.map((name) => findPlace(root, name))
-        .find(Boolean)
-        ?.getBoundingClientRect();
-      const top =
-        Math.max(canvas.top, selectionBar?.bottom ?? canvas.top) +
-        GAP_PX * scaleY;
-      // As far above the line as it was below it, or else as far in as it goes.
-      const gap = box.top - line;
-      const above = gap + box.height + gap;
-      const lift =
-        box.top - above >= top
-          ? above
-          : -shiftInto(box.top, box.bottom, top, bottom);
-      picker.style.setProperty("--_mq-picker-lift", `${-lift / scaleY}px`);
-    }
-  };
-
-  /**
-   * A popover from the Selection bar starts under its button, so a wide one,
-   * such as a Menu's links, can reach past the Canvas's end, where it would be
-   * clipped. One in More is where More puts it.
-   */
-  const fitBarPopover = (workspace: HTMLElement) => {
-    const popover = findPlace(root, "barPopover");
-    if (!(popover && BAR_PLACES.some((name) => closestPlace(popover, name)))) {
-      return;
-    }
-    popover.style.removeProperty("translate");
-    const canvas = workspace.getBoundingClientRect();
-    const scaleX = scaleOf(canvas.width, workspace.offsetWidth);
-    // No wider than the Canvas, which a docked panel beside it can narrow.
-    popover.style.maxWidth = `${workspace.offsetWidth - 2 * GAP_PX}px`;
-    const box = popover.getBoundingClientRect();
-    // Its own width, as it may still be growing in from its start.
-    const shift = shiftInto(
-      box.left,
-      box.left + popover.offsetWidth * scaleX,
-      canvas.left + GAP_PX * scaleX,
-      canvas.right - GAP_PX * scaleX
-    );
-    if (shift !== 0) {
-      popover.style.translate = `${shift / scaleX}px 0`;
-    }
-  };
-
   const fit = () => {
     const workspace = findPlace(root, "workspace");
-    if (workspace) {
-      fitAddPicker(workspace);
-      fitBarPopover(workspace);
-    }
-    const bar = findPlace(root, "formatBar");
-    const picker = findPlace(root, "mergeTagPicker");
-    for (const tool of [bar, picker]) {
-      tool?.style.removeProperty("translate");
-    }
-    const block = (bar ?? picker)?.closest<HTMLElement>("[data-block-id]");
-    if (!(workspace && block)) {
+    const found = workspace ? findFitElements(root) : undefined;
+    if (
+      !(
+        workspace &&
+        found &&
+        (found.addPicker || found.barPopover || found.block)
+      )
+    ) {
       return;
     }
-    // Every box is read before anything moves, so the page is laid out once.
+
+    // 1. Reset every fitting property before any geometry read.
+    resetFitElements(found);
+
+    // 2. Read every box in one batch so the page is laid out at most once.
+    const barAtBottom = findPlace(root, "editor")?.dataset.phone !== undefined;
     const canvas = workspace.getBoundingClientRect();
-    const selectionBar = findPlaces(
-      root,
-      "blockBar"
-    )[0]?.getBoundingClientRect();
-    const box = block.getBoundingClientRect();
-    const from = bar?.getBoundingClientRect();
-    const listed = picker?.getBoundingClientRect();
+    const workspaceWidth = workspace.offsetWidth;
+    const workspaceHeight = workspace.offsetHeight;
+    const selectionBar = findSelectionBar(root)?.getBoundingClientRect();
+    const add = readAddPicker(found.addPicker);
+    const popover = readBarPopover(found.barPopover);
+    const tools = readBlockTools(found);
+
+    // 3. Compute & apply every adjustment without reading layout again.
     // Boxes are on screen, and a translate isn't, where a host page scales
     // the editor.
-    const scaleX = scaleOf(canvas.width, workspace.offsetWidth);
-    const scaleY = scaleOf(canvas.height, workspace.offsetHeight);
-    const gap = GAP_PX * scaleY;
-    const area = {
-      bottom: canvas.bottom - gap,
-      left: canvas.left + GAP_PX * scaleX,
-      right: canvas.right - GAP_PX * scaleX,
-      top: Math.max(canvas.top, selectionBar?.bottom ?? canvas.top) + gap,
+    const scaleX = scaleOf(canvas.width, workspaceWidth);
+    const scaleY = scaleOf(canvas.height, workspaceHeight);
+    const context: FitContext = {
+      barAtBottom,
+      canvas,
+      gap: GAP_PX * scaleY,
+      scaleX,
+      scaleY,
+      selectionBar,
+      workspaceWidth,
     };
 
-    // Below its line, as CSS puts it, or else above it, or else as far in as
-    // it goes. It's over the format bar while it's open.
-    if (picker && listed) {
-      const line = Number(picker.dataset.lineHeight) * scaleY;
-      const gapY = PICKER_GAP_PX * scaleY;
-      const above = listed.top - gapY - line - gapY - listed.height;
-      let pickerY = 0;
-      if (listed.bottom > area.bottom) {
-        pickerY =
-          above >= area.top
-            ? above - listed.top
-            : shiftInto(listed.top, listed.bottom, area.top, area.bottom);
-      }
-      const pickerX = shiftInto(
-        listed.left,
-        listed.right,
-        area.left,
-        area.right
-      );
-      picker.style.translate = `${pickerX / scaleX}px ${pickerY / scaleY}px`;
+    if (add) {
+      applyAddPickerFit(add.element, add.box, add.lineTop, context);
     }
-    if (!(bar && from)) {
-      return;
+    if (popover) {
+      applyBarPopoverFit(popover.element, popover.box, popover.width, context);
     }
-
-    const { height, width } = from;
-    // At the Block's end, as CSS puts it. Wider than the Block, it starts where
-    // the Block does instead.
-    let left = Math.max(from.left, box.left);
-    left += shiftInto(left, left + width, area.left, area.right);
-    const fits = (top: number) =>
-      top >= area.top && top + height <= area.bottom;
-    // Below the text, as CSS puts it, then above the Block. With room for
-    // neither, it stays inside the canvas.
-    const top =
-      [from.top, box.top - gap - height].find(fits) ??
-      from.top + shiftInto(from.top, from.bottom, area.top, area.bottom);
-    bar.style.translate = `${(left - from.left) / scaleX}px ${(top - from.top) / scaleY}px`;
+    if (tools) {
+      applyBlockToolsFit(tools, context);
+    }
   };
 
   let barFrame = 0;

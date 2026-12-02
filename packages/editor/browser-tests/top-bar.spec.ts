@@ -5,6 +5,7 @@ import {
   boxOf,
   canvas,
   checkTab,
+  contrast,
   emailWith,
   openBlocks,
   openEmail,
@@ -73,7 +74,13 @@ test.describe("the Modes", () => {
     // Playwright waits for a control that's off, so the click is sent as is.
     await mode(page, "Style").click({ force: true });
     await expect(mode(page, "Edit")).toHaveAttribute("aria-selected", "true");
-    // Still a stop for the arrow keys, so its tooltip can say why.
+    // Still a stop for the arrow keys, so its tooltip and description say why.
+    await expect(mode(page, "Style")).toHaveAccessibleDescription(
+      "Add something to the email first"
+    );
+    await expect(mode(page, "Check")).toHaveAccessibleDescription(
+      "Add something to the email first"
+    );
     await mode(page, "Edit").focus();
     await page.keyboard.press("ArrowRight");
     await expect(mode(page, "Style")).toBeFocused();
@@ -81,6 +88,28 @@ test.describe("the Modes", () => {
     await expect(canvas(page).getByRole("tooltip")).toHaveText(
       "Add something to the email first"
     );
+    expect(await violations(page)).toEqual([]);
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const theme of ["light", "dark"] as const) {
+      await canvas(page).evaluate((element, chosen) => {
+        element.setAttribute("theme", chosen);
+      }, theme);
+      await mode(page, "Style").focus();
+      await expect(mode(page, "Style")).toHaveCSS("opacity", "1");
+      await expect(mode(page, "Style")).toHaveCSS("outline-style", "solid");
+      const [outline = "", track = ""] = await mode(page, "Style").evaluate(
+        (button) => [
+          getComputedStyle(button).outlineColor,
+          getComputedStyle(button.closest('[role="tablist"]') as Element)
+            .backgroundColor,
+        ]
+      );
+      expect(contrast(outline, track)).toBeGreaterThanOrEqual(3);
+    }
+
+    await setValue(page, emailWith([[["A"]]]));
+    await expect(mode(page, "Style")).toHaveAccessibleDescription("");
   });
 });
 

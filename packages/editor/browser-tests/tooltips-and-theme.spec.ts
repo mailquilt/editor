@@ -150,6 +150,55 @@ test.describe("a tooltip", () => {
     await expect(hostDialog).toBeHidden();
   });
 
+  test("wraps long localized tooltips inside 240px without horizontal overflow", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A"]]]);
+    await canvas(page).evaluate((element) => {
+      (element as MailQuilt).strings = {
+        "topBar.modeKeys":
+          "{mode} (← → zum Wechseln zwischen den Modi und noch ein längerer Text)",
+      };
+    });
+
+    await canvas(page).getByRole("tab", { exact: true, name: "Style" }).hover();
+
+    const tip = tooltip(page);
+    await expect(tip).toBeVisible();
+    const box = await boxOf(tip);
+    const fit = await tip.evaluate(({ clientWidth, scrollWidth }) => ({
+      clientWidth,
+      scrollWidth,
+    }));
+    expect(box.width).toBeLessThanOrEqual(240);
+    expect(box.height).toBeGreaterThan(36);
+    expect(fit.scrollWidth).toBeLessThanOrEqual(fit.clientWidth);
+  });
+
+  test("keyboard focus overrides a resting hover tooltip, even after Escape dismissed it", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A"]]]);
+    const edit = canvas(page).getByRole("tab", { exact: true, name: "Edit" });
+    await page.mouse.move(0, 0);
+    await undoButton(page).hover();
+    await expect(tooltip(page)).toHaveText(/Undo/u);
+
+    await edit.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(tooltip(page)).toHaveText(/Style/u);
+
+    await page.mouse.move(0, 0);
+    await undoButton(page).hover();
+    await expect(tooltip(page)).toHaveText(/Undo/u);
+    await page.keyboard.press("Escape");
+    await expect(tooltip(page)).toBeHidden();
+
+    await edit.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(tooltip(page)).toHaveText(/Style/u);
+  });
+
   test("closes on a press, and doesn't open while the pointer is held", async ({
     page,
   }) => {

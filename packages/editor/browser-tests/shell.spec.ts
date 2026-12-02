@@ -335,6 +335,9 @@ test.describe("moving an email with JSON", () => {
     await expect(shell(page).getByRole("alert")).toContainText("newer");
 
     await expect(exportButton(page)).toHaveAttribute("aria-disabled", "true");
+    await expect(exportButton(page)).toHaveAccessibleDescription(
+      "Add something to the email first"
+    );
     await exportButton(page).hover({ force: true });
     await expect(canvas(page).getByRole("tooltip")).toHaveText(
       "Add something to the email first"
@@ -351,6 +354,7 @@ test.describe("moving an email with JSON", () => {
     // A download is reported a moment after it starts, so one that does start
     // afterwards shows whether any started before it.
     await openShell(page);
+    await expect(exportButton(page)).toHaveAccessibleDescription("");
     await exportFile(page, "JSON file");
     expect(downloads).toBe(1);
   });

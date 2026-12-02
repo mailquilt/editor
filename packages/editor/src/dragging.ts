@@ -3,7 +3,12 @@ import type { BlockType } from "@mailquilt/core";
 import { createAutoScroll } from "./auto-scroll.js";
 import type { AutoScroll } from "./auto-scroll.js";
 import { createDragGhost } from "./drag-ghost.js";
-import { closestPlace, findPlace, findPlaces } from "./editor-places.js";
+import {
+  BAR_PLACES,
+  closestPlace,
+  findPlace,
+  findPlaces,
+} from "./editor-places.js";
 import { contains, scaleOf, shadowRootsUpFrom } from "./geometry.js";
 import type { Point } from "./geometry.js";
 import { claim, keyHeardFirst } from "./key-map.js";
@@ -151,12 +156,78 @@ interface Drag {
 interface DraggingHost {
   /** Whether files can be dropped, as each needs the Host app to upload it. */
   acceptsFiles: () => boolean;
+  /** Document IDs in a Column (or Row IDs when `columnId` is omitted). */
+  itemIds: (columnId?: string) => readonly string[];
   onDrop: (source: DragSource, position: DropPosition) => void;
   onDropFiles: (files: File[], target: FileDropTarget) => void;
   root: ShadowRoot;
   /** Whether a Block takes a file dropped on it, as an Image Block does. */
   takesFiles: (blockId: string) => boolean;
 }
+
+/**
+ * Translates a visible DOM boundary (after `afterId` / before `beforeId`) into
+ * a document index, counting any hidden items omitted in `hide` mode while
+ * keeping a drop inside a moved item's own visible slot at its own document
+ * index so intervening hidden items keep their order.
+ */
+export const resolveDropIndex = (
+  documentIds: readonly string[],
+  beforeId: string | undefined,
+  afterId: string | undefined,
+  movedId?: string
+): number => {
+  const ownIndex = movedId === undefined ? -1 : documentIds.indexOf(movedId);
+  const ids =
+    movedId === undefined
+      ? documentIds
+      : documentIds.filter((id) => id !== movedId);
+  const afterIndex = afterId === undefined ? -1 : ids.indexOf(afterId);
+  const beforeIndex = beforeId === undefined ? -1 : ids.indexOf(beforeId);
+  if (ownIndex !== -1) {
+    const minIndex = afterIndex === -1 ? 0 : afterIndex + 1;
+    const maxIndex = beforeIndex === -1 ? ids.length : beforeIndex;
+    if (ownIndex >= minIndex && ownIndex <= maxIndex) {
+      return ownIndex;
+    }
+  }
+  if (beforeIndex !== -1) {
+    return beforeIndex;
+  }
+  if (afterIndex !== -1) {
+    return afterIndex + 1;
+  }
+  return 0;
+};
+
+const resolveDropPosition = (
+  column: HTMLElement | undefined,
+  next: HTMLElement | undefined,
+  previous: HTMLElement | undefined,
+  source: DragSource,
+  itemIds: (columnId?: string) => readonly string[]
+): DropPosition => {
+  if (column) {
+    const columnId = column.dataset.columnId as string;
+    return {
+      columnId,
+      index: resolveDropIndex(
+        itemIds(columnId),
+        next?.dataset.blockId,
+        previous?.dataset.blockId,
+        "blockId" in source ? source.blockId : undefined
+      ),
+    };
+  }
+  return {
+    rowIndex: resolveDropIndex(
+      itemIds(),
+      next?.dataset.rowId,
+      previous?.dataset.rowId,
+      "rowId" in source ? source.rowId : undefined
+    ),
+  };
+};
 
 /** What's under a drop, and the line that shows where it lands, if any. */
 interface Shown {
@@ -213,6 +284,7 @@ const listLanding = (
  */
 export const createDragging = ({
   acceptsFiles,
+  itemIds,
   onDrop,
   onDropFiles,
   root,
@@ -263,10 +335,7 @@ export const createDragging = ({
         closestPlace(picker, "insertPoint")
       ),
       ...findPlaces(root, "emailTools"),
-      ...findPlaces(root, "blockBar"),
-      ...findPlaces(root, "rowBar"),
-      ...findPlaces(root, "columnBar"),
-      ...findPlaces(root, "emailBar"),
+      ...BAR_PLACES.flatMap((name) => findPlaces(root, name)),
       // Hanging from the bar over the email, outside the bar's own box.
       ...findPlaces(root, "barPopover"),
       ...findPlaces(root, "barMenu"),
@@ -287,8 +356,11 @@ export const createDragging = ({
     const items = findPlaces(parent, column ? "block" : "row").filter(
       (each) => each !== dragged && !isMoved(each, source)
     );
-    const index = items.filter((each) => midpointY(each) < pointer.y).length;
-    const next = items[index];
+    const visibleIndex = items.filter(
+      (each) => midpointY(each) < pointer.y
+    ).length;
+    const next = items[visibleIndex];
+    const previous = items[visibleIndex - 1];
     const box = parent.getBoundingClientRect();
     return {
       line: {
@@ -300,9 +372,7 @@ export const createDragging = ({
           box.top,
       },
       over: column,
-      position: column
-        ? { columnId: column.dataset.columnId as string, index }
-        : { rowIndex: index },
+      position: resolveDropPosition(column, next, previous, source, itemIds),
     };
   };
 

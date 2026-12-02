@@ -16,7 +16,7 @@ import { socialIconUrl } from "@mailquilt/renderer/internal";
 import { css, html, nothing, svg, unsafeCSS } from "lit";
 import type { TemplateResult } from "lit";
 
-import { icon } from "./icons.js";
+import { icon, ICONS } from "./icons.js";
 import { styleProperties } from "./style-properties.js";
 import { createTextSchema } from "./text-schema.js";
 import type { TextSchema } from "./text-schema.js";
@@ -210,7 +210,6 @@ export const blockTypeStyles = css`
     font-size: 10px;
     height: 24px;
     line-height: 24px;
-    margin-inline-end: 8px;
     text-align: center;
     vertical-align: middle;
     width: 24px;
@@ -448,9 +447,10 @@ const thumbnailStandIn = (
 /**
  * A Video as the export draws it: its picture, the copy with the play button
  * on it once there is one, and the line under it, with no link, because a
- * click on the canvas selects it. A new Video, with no link or thumbnail,
- * shows a slot that says what goes there. While a play button is drawn, the
- * thumbnail waits behind a pill that says so, and the line goes, as it will.
+ * click on the canvas selects it. Without a video link (even if a thumbnail
+ * is stored, as the export omits it without a link), shows a slot that says
+ * what goes there. While a play button is drawn, the thumbnail waits behind
+ * a pill that says so, and the line goes, as it will.
  */
 const drawVideo = (
   props: BlockProps["video"],
@@ -463,7 +463,7 @@ const drawVideo = (
 ) => {
   const { alt = "", thumbnail, url } = props;
   const { addingPlay, lang, text } = context;
-  if (url === undefined && thumbnail === undefined && !context.uploading) {
+  if (url === undefined && !context.uploading) {
     return html`
       <div class="padded-block">
         <div class="video-placeholder" data-testid="video-slot">
@@ -522,12 +522,18 @@ const drawVideo = (
               <span
                 aria-hidden="true"
                 class="play"
+                data-testid="video-play"
                 style=${styleProperties({
                   "background-color": color,
                   color: color && playMarkColor(color),
                 })}
                 >${PLAY_MARK}</span
-              ><span class="words" lang=${lang}>${videoLabel(props)}</span>
+              >${"\u00A0\u00A0"}<span
+                class="words"
+                data-testid="video-words"
+                lang=${lang}
+                >${videoLabel(props)}</span
+              >
             </div>`
           : nothing
       }
@@ -548,7 +554,7 @@ const SOCIAL_ICON = icon(
 const drawSocial = (
   props: BlockProps["social"],
   { "text-align": align }: Record<string, string>,
-  { socialIconsUrl, text }: DrawContext
+  { failedImages, lang, onImageError, socialIconsUrl, text }: DrawContext
 ) => {
   const { links } = props;
   if (!links.some(({ url }) => url !== undefined)) {
@@ -568,6 +574,21 @@ const drawSocial = (
     `;
   }
   const { blockPadding, iconPadding, size, style } = socialIcons(props);
+  const icons = links.map((link) => ({
+    ...link,
+    src: socialIconUrl(link.network, style, socialIconsUrl),
+  }));
+  const failed = icons.find(({ src }) => failedImages.has(src))?.src;
+  if (failed !== undefined) {
+    return html`
+      <div class="padded-block">
+        <div class="social-placeholder">
+          ${SOCIAL_ICON}
+          <span>${text("image.failed", { url: failed })}</span>
+        </div>
+      </div>
+    `;
+  }
   return html`
     <div
       class="padded-block social-icons"
@@ -576,8 +597,8 @@ const drawSocial = (
         "text-align": align,
       })}
     >
-      ${links.map(
-        ({ network, url }) =>
+      ${icons.map(
+        ({ network, src, url }) =>
           html`<img
             alt=${
               url === undefined
@@ -588,12 +609,14 @@ const drawSocial = (
             }
             class=${url === undefined ? "unlinked" : ""}
             draggable="false"
-            src=${socialIconUrl(network, style, socialIconsUrl)}
+            lang=${url === undefined ? nothing : lang}
+            src=${src}
             style=${styleProperties({
               height: `${size}px`,
               margin: `${iconPadding}px`,
               width: `${size}px`,
             })}
+            @error=${() => onImageError(src)}
           />`
       )}
     </div>
@@ -603,8 +626,6 @@ const drawSocial = (
 const MENU_ICON = icon(
   svg`<rect height="9" rx="2" width="19" x="2.5" y="7.5" /><path d="M6.5 12h2.5M10.8 12h2.5M15 12h2.5" />`
 );
-
-const PLUS_ICON = icon(svg`<path d="M12 5v14M5 12h14" />`);
 
 /**
  * Each link's label, as the export writes it, and no link, because a click on
@@ -624,7 +645,7 @@ const drawMenu = (
         style=${styleProperties({ "text-align": align })}
       >
         <span class="menu-placeholder">
-          ${PLUS_ICON}<span>${textOf("menu.noLinks")}</span>
+          ${ICONS.plus}<span>${textOf("menu.noLinks")}</span>
         </span>
       </div>
     `;
@@ -676,8 +697,7 @@ const drawSpacer = (
 
 /**
  * Each type of Block's view. Text and Heading each have a text schema of their
- * own, though they hold the same for now, so one can change without the other,
- * such as Text getting lists.
+ * own so one can differ from the other (Text allows lists; Heading doesn't).
  */
 export const BLOCK_VIEWS = {
   button: {

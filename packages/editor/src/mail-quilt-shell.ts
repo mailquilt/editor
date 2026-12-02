@@ -970,9 +970,11 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
               ${exports.map(
                 ({ action, label, run }) => html`
                   <button
+                    aria-describedby=${isEmpty ? "phone-export-off" : nothing}
                     aria-disabled=${isEmpty ? "true" : nothing}
                     class="sheet-item"
                     data-action=${`phone-${action}`}
+                    data-tooltip=${isEmpty ? text("topBar.emptyEmail") : nothing}
                     type="button"
                     @click=${() => {
                       if (!isEmpty) {
@@ -986,6 +988,13 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
                   </button>
                 `
               )}
+              ${
+                isEmpty
+                  ? html`<span class="visually-hidden" id="phone-export-off">
+                      ${text("topBar.emptyEmail")}
+                    </span>`
+                  : nothing
+              }
               ${
                 imports
                   ? html`<button
@@ -1031,6 +1040,8 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     sections: readonly MenuSection[]
   ) {
     const open = this.#openMenu === menu;
+    const why = button.off ? button.tooltip : undefined;
+    const whyId = `${menu}-off`;
     return html`
       <div
         class="menu-anchor"
@@ -1041,6 +1052,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
       >
         <button
           aria-controls=${`${menu}-menu`}
+          aria-describedby=${why ? whyId : nothing}
           aria-disabled=${button.off ? "true" : nothing}
           aria-expanded=${open ? "true" : "false"}
           aria-haspopup="menu"
@@ -1058,6 +1070,11 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
         >
           ${button.content}
         </button>
+        ${
+          why
+            ? html`<span class="visually-hidden" id=${whyId}>${why}</span>`
+            : nothing
+        }
         <div
           aria-labelledby=${`${menu}-button`}
           class="menu"

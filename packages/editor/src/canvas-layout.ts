@@ -42,8 +42,6 @@ interface CanvasLayoutHost {
   rowsListExpanded: () => boolean | undefined;
 }
 
-export type CanvasLayout = ReturnType<typeof createCanvasLayout>;
-
 export const createCanvasLayout = ({
   addOpen,
   device,

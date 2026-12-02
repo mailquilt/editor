@@ -61,6 +61,9 @@ export const morePanelStyles = css`
   .more-action[aria-disabled="true"] {
     color: var(--mq-color-text-muted);
     cursor: default;
+  }
+
+  .more-action[aria-disabled="true"] > * {
     opacity: 0.45;
   }
 
@@ -258,29 +261,38 @@ const renderMoreAction = ({
   onClick: (event: MouseEvent) => void;
   /** On a phone, as a tile that has no shortcut to show. */
   tile?: boolean;
-}) => html`
-  <button
-    aria-disabled=${disabledWhy ? "true" : nothing}
-    aria-keyshortcuts=${keys?.shortcuts ?? nothing}
-    class=${[
-      tile ? "more-tile" : "more-action",
-      danger ? "danger" : "",
-      narrowOnly ? "narrow-only" : "",
-    ]
-      .filter(Boolean)
-      .join(" ")}
-    data-action=${`more-${action}`}
-    data-tooltip=${disabledWhy ?? nothing}
-    type="button"
-    @click=${(event: MouseEvent) => {
-      if (!disabledWhy) {
-        onClick(event);
-      }
-    }}
-  >
-    ${icon}<span>${label}</span>${tile ? nothing : html`<kbd aria-hidden="true">${keys?.keys ?? ""}</kbd>`}
-  </button>
-`;
+}) => {
+  const whyId = `more-${action}-off`;
+  return html`
+    <button
+      aria-describedby=${disabledWhy ? whyId : nothing}
+      aria-disabled=${disabledWhy ? "true" : nothing}
+      aria-keyshortcuts=${keys?.shortcuts ?? nothing}
+      class=${[
+        tile ? "more-tile" : "more-action",
+        danger ? "danger" : "",
+        narrowOnly ? "narrow-only" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      data-action=${`more-${action}`}
+      data-tooltip=${disabledWhy ?? nothing}
+      type="button"
+      @click=${(event: MouseEvent) => {
+        if (!disabledWhy) {
+          onClick(event);
+        }
+      }}
+    >
+      ${icon}<span>${label}</span>${tile ? nothing : html`<kbd aria-hidden="true">${keys?.keys ?? ""}</kbd>`}
+    </button>
+    ${
+      disabledWhy
+        ? html`<span class="visually-hidden" id=${whyId}>${disabledWhy}</span>`
+        : nothing
+    }
+  `;
+};
 
 /** On a phone, a short name for each of the bar's actions, as a tile in More. */
 const TILE_LABELS: Readonly<Record<string, StringId>> = {

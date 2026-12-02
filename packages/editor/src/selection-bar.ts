@@ -9,8 +9,8 @@ import type { ActionButton } from "./bar-controls.js";
 import { sectionOf, targetOf } from "./bar-sections.js";
 import type { Target } from "./bar-sections.js";
 import { BLOCK_VIEWS } from "./block-types.js";
-import { findPlace, place } from "./editor-places.js";
-import type { Place } from "./editor-places.js";
+import { findPlace, findSelectionBar, place } from "./editor-places.js";
+import type { BarPlace } from "./editor-places.js";
 import { ICONS } from "./icons.js";
 import { keyLabel, withKeys } from "./key-map.js";
 import { morePanelStyles, renderMore } from "./more-panel.js";
@@ -828,7 +828,7 @@ const nameOf = (target: Target, text: Text) => {
   }
 };
 
-const BAR_PLACE: Record<Target["kind"], Place> = {
+const BAR_PLACE: Record<Target["kind"], BarPlace> = {
   block: "blockBar",
   column: "columnBar",
   email: "emailBar",
@@ -907,12 +907,7 @@ export const renderSelectionBar = (api: PanelApi) => {
  * is drawn, so the bar never shows a step on the way.
  */
 export const fitSelectionBar = (root: ParentNode) => {
-  const bar = [
-    findPlace(root, "blockBar"),
-    findPlace(root, "rowBar"),
-    findPlace(root, "columnBar"),
-    findPlace(root, "emailBar"),
-  ].find(Boolean);
+  const bar = findSelectionBar(root);
   const content = bar?.firstElementChild;
   if (!(bar && content instanceof HTMLElement)) {
     return;

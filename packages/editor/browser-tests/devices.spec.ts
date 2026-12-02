@@ -1,24 +1,37 @@
 import { expect } from "@playwright/test";
 import type { Browser, Locator, Page } from "@playwright/test";
 
+import type { MailQuilt } from "../src/index.js";
 import { PHONE_WIDTH } from "../src/top-bar.js";
 import {
+  blockTypes,
   blockWith,
+  bottomOf,
   canvas,
   change,
   currentValue,
+  drag,
   emailWith,
   exportHtml,
   field,
+  handleOf,
+  hoverRow,
+  letGo,
+  moveTo,
   openEmail,
   openMore,
   openPopover,
+  pickUp,
+  rowFrame,
   rowTag,
   selectionBar,
   selectRow,
   setValue,
+  structure,
+  TALL_VIEWPORT,
   test,
   textOf,
+  topOf,
   violations,
 } from "./helpers.js";
 
@@ -35,6 +48,20 @@ const firstRowProps = async (page: Page) => {
   const { rows } = await currentValue(page);
   return rows[0]?.props;
 };
+
+const effectiveOpacity = (locator: Locator) =>
+  locator.evaluate((element) => {
+    let opacity = 1;
+    let at: Element | null = element;
+    while (
+      at &&
+      (!(at instanceof HTMLElement) || at.dataset.place !== "email")
+    ) {
+      opacity *= Number(getComputedStyle(at).opacity);
+      at = at.parentElement;
+    }
+    return Number(opacity.toFixed(2));
+  });
 
 const firstBlockProps = async (page: Page) => {
   const { rows } = await currentValue(page);
@@ -376,5 +403,172 @@ test.describe("showing on a device", () => {
     await blockWith(page, "One").focus();
     await page.keyboard.press("ArrowDown");
     await expect(blockWith(page, "Three")).toBeFocused();
+  });
+
+  test("faded Blocks and Rows fade only content so nested toolbars stay opaque, and don't multiply opacities", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const email = emailWith([[["Phones"]], [[]]]);
+    email.rows = email.rows.map((row) => ({
+      ...row,
+      props: { showOn: "phone" },
+    }));
+    const block = email.rows[0]?.columns[0]?.blocks[0];
+    if (block) {
+      block.props = { ...block.props, showOn: "phone" };
+    }
+    await page.goto("/");
+    await canvas(page).evaluate((element) => {
+      const editor = element as MailQuilt;
+      editor.notOnDevice = "fade";
+      editor.mergeTags = [{ name: "first_name" }];
+    });
+    await setValue(page, email);
+
+    await textOf(page, "Phones").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" {{");
+
+    await expect(
+      canvas(page).getByRole("toolbar", { name: "Text formatting" })
+    ).toBeVisible();
+    expect(
+      await effectiveOpacity(
+        canvas(page).getByRole("toolbar", { name: "Text formatting" })
+      )
+    ).toBe(1);
+    expect(
+      await effectiveOpacity(
+        canvas(page).getByRole("listbox", { name: "Merge Tags" })
+      )
+    ).toBe(1);
+    expect(await effectiveOpacity(textOf(page, "Phones {{"))).toBe(0.38);
+
+    await canvas(page).getByTestId("add-blocks").click();
+    await expect(canvas(page).getByTestId("add-picker")).toBeVisible();
+    expect(await effectiveOpacity(canvas(page).getByTestId("add-picker"))).toBe(
+      1
+    );
+  });
+
+  test("a folded Block with asymmetric padding keeps its inline strip margins", async ({
+    page,
+  }) => {
+    const email = emailWith([[["Phones"]]]);
+    const block = email.rows[0]?.columns[0]?.blocks[0];
+    if (block) {
+      block.props = { ...block.props, paddingTop: 4, showOn: "phone" };
+    }
+    await page.goto("/");
+    await setValue(page, email);
+
+    const strip = canvas(page).getByTestId("away-strip");
+    await expect(strip).toHaveCSS("margin-left", "16px");
+    await expect(strip).toHaveCSS("margin-right", "16px");
+  });
+
+  test("in hide mode, a Column with only hidden Blocks shows its placeholder, selects its empty Row on focus, and adds at index 0", async ({
+    page,
+  }) => {
+    const email = emailWith([[["Phones"]]]);
+    const block = email.rows[0]?.columns[0]?.blocks[0];
+    if (block) {
+      block.props = { ...block.props, showOn: "phone" };
+    }
+    await page.goto("/");
+    await canvas(page).evaluate((element) => {
+      (element as MailQuilt).notOnDevice = "hide";
+    });
+    await setValue(page, email);
+
+    const placeholder = canvas(page).getByTestId("add-blocks");
+    await expect(placeholder).toBeVisible();
+    await placeholder.focus();
+    await expect(selectionBar(page)).toHaveAccessibleName("Row 1 settings");
+
+    await placeholder.click();
+    const picker = canvas(page).getByTestId("add-picker");
+    await expect(picker).toBeVisible();
+    await picker
+      .getByRole("button", { exact: true, name: "Add Spacer Block" })
+      .click();
+
+    expect(await blockTypes(page, 0, 0)).toStrictEqual(["spacer", "text"]);
+  });
+
+  test("in hide mode, dragging a visible Block past another moves past leading hidden Blocks", async ({
+    page,
+  }) => {
+    await page.setViewportSize(TALL_VIEWPORT);
+    const email = emailWith([[["Hidden", "Visible1", "Visible2"]]]);
+    const hidden = email.rows[0]?.columns[0]?.blocks[0];
+    if (hidden) {
+      hidden.props = { ...hidden.props, showOn: "phone" };
+    }
+    await page.goto("/");
+    await canvas(page).evaluate((element) => {
+      (element as MailQuilt).notOnDevice = "hide";
+    });
+    await setValue(page, email);
+
+    await drag(
+      page,
+      handleOf(page, "Visible1"),
+      await bottomOf(blockWith(page, "Visible2"))
+    );
+
+    expect(await structure(page)).toStrictEqual([
+      [["Hidden", "Visible2", "Visible1"]],
+    ]);
+  });
+
+  test("in hide mode, dropping a Block or Row in its own visible slot preserves intervening hidden order", async ({
+    page,
+  }) => {
+    await page.setViewportSize(TALL_VIEWPORT);
+    const blockEmail = emailWith([[["A", "Hidden", "B"]]]);
+    const hiddenBlock = blockEmail.rows[0]?.columns[0]?.blocks[1];
+    if (hiddenBlock) {
+      hiddenBlock.props = { ...hiddenBlock.props, showOn: "phone" };
+    }
+    await page.goto("/");
+    await canvas(page).evaluate((element) => {
+      (element as MailQuilt).notOnDevice = "hide";
+    });
+    await setValue(page, blockEmail);
+
+    await drag(page, handleOf(page, "A"), await topOf(blockWith(page, "B")));
+    expect(await structure(page)).toStrictEqual([[["A", "Hidden", "B"]]]);
+
+    await drag(page, handleOf(page, "A"), await bottomOf(blockWith(page, "B")));
+    expect(await structure(page)).toStrictEqual([[["Hidden", "B", "A"]]]);
+
+    const rowEmail = emailWith([[["RowA"]], [["HiddenRow"]], [["RowB"]]]);
+    const [, hiddenRow] = rowEmail.rows;
+    if (hiddenRow) {
+      hiddenRow.props = { ...hiddenRow.props, showOn: "phone" };
+    }
+    await setValue(page, rowEmail);
+
+    await hoverRow(page, 1);
+    await pickUp(page, rowTag(page, 1));
+    await moveTo(page, await topOf(rowFrame(page, 2)));
+    await letGo(page);
+    expect(await structure(page)).toStrictEqual([
+      [["RowA"]],
+      [["HiddenRow"]],
+      [["RowB"]],
+    ]);
+
+    await hoverRow(page, 1);
+    await pickUp(page, rowTag(page, 1));
+    await moveTo(page, await bottomOf(rowFrame(page, 2)));
+    await letGo(page);
+    expect(await structure(page)).toStrictEqual([
+      [["HiddenRow"]],
+      [["RowB"]],
+      [["RowA"]],
+    ]);
   });
 });

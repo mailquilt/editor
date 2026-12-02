@@ -11,6 +11,7 @@ import {
   blockWith,
   boxOf,
   canvas,
+  contrast,
   currentValue,
   editorOf,
   emailWith,
@@ -644,8 +645,25 @@ test.describe("More", () => {
 
     const right = await moreAction(page, "Move to the next Column");
     await expect(right).toHaveAttribute("aria-disabled", "true");
+    await expect(right).toHaveAccessibleDescription("It's in the only Column");
     await right.hover();
     await expect(tooltip(page)).toHaveText("It's in the only Column");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const theme of ["light", "dark"] as const) {
+      await canvas(page).evaluate((element, chosen) => {
+        element.setAttribute("theme", chosen);
+      }, theme);
+      await right.focus();
+      await expect(right).toHaveCSS("opacity", "1");
+      await expect(right).toHaveCSS("outline-style", "solid");
+      const [outline = "", panel = ""] = await right.evaluate((button) => [
+        getComputedStyle(button).outlineColor,
+        getComputedStyle(
+          button.closest('[data-testid="more-panel"]') as Element
+        ).backgroundColor,
+      ]);
+      expect(contrast(outline, panel)).toBeGreaterThanOrEqual(3);
+    }
     // Off, though still reachable, so a press does nothing.
     await right.click({ force: true });
     await expect(structure(page)).resolves.toEqual([[["A"]], [["B"], []]]);

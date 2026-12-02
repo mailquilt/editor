@@ -303,3 +303,30 @@ test.describe("an empty Column", () => {
     );
   });
 });
+
+test("in forced colors, the Add panel search field renders a focus outline", async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await openBlocks(page, ["text"]);
+  await openAddPanel(page);
+
+  const search = addPanel(page).getByRole("textbox", {
+    name: "Search Blocks and Rows",
+  });
+  await expect(search).toBeFocused();
+
+  const styles = await search.evaluate((input) => {
+    const wrapper = input.closest('[data-testid="add-search"]') as Element;
+    const { borderTopStyle, outlineStyle, outlineWidth } =
+      getComputedStyle(wrapper);
+    return {
+      borderTopStyle,
+      outlineStyle,
+      outlineWidth: Number(outlineWidth.replace("px", "")),
+    };
+  });
+  expect(styles.borderTopStyle).not.toBe("none");
+  expect(styles.outlineStyle).not.toBe("none");
+  expect(styles.outlineWidth).toBeGreaterThanOrEqual(2);
+});

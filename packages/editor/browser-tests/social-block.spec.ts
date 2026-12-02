@@ -121,6 +121,63 @@ test("a new Social Block says it has no links, as the email shows nothing", asyn
   expect(await exportHtml(page)).not.toContain("<img");
 });
 
+test("draws a failed-load stand-in when socialIconsUrl fails, and recovers when it succeeds", async ({
+  context,
+  page,
+}) => {
+  const broken = "https://broken-icons.example/";
+  await context.route(`${broken}*`, (route) => route.fulfill({ status: 404 }));
+  const email = emailWith([[[]]]);
+  email.rows[0]?.columns[0]?.blocks.push({
+    id: "social-1",
+    props: {
+      links: [{ network: "facebook", url: "https://facebook.com/shop" }],
+    },
+    type: "social",
+  });
+  await page.goto("/");
+  await canvas(page).evaluate((element, url) => {
+    (element as MailQuilt).socialIconsUrl = url;
+  }, broken);
+  await setValue(page, email);
+
+  await expect(blockGroup(page, "Social")).toContainText(
+    `Couldn't load ${broken}facebook-color.png`
+  );
+  await expect(icons(page)).toHaveCount(0);
+
+  await canvas(page).evaluate((element, url) => {
+    (element as MailQuilt).socialIconsUrl = url;
+  }, ICONS);
+  await expect(icons(page)).toHaveCount(1);
+  await expect(icons(page)).toHaveJSProperty("complete", true);
+});
+
+test("sets the email's language on linked Social icons and leaves unlinked ones in the editor's language", async ({
+  page,
+}) => {
+  const email = emailWith([[[]]]);
+  email.settings.language = "fr";
+  email.rows[0]?.columns[0]?.blocks.push({
+    id: "social-1",
+    props: {
+      links: [
+        { network: "website", url: "https://shop.example" },
+        { network: "instagram" },
+      ],
+    },
+    type: "social",
+  });
+  await page.goto("/");
+  await canvas(page).evaluate((element, url) => {
+    (element as MailQuilt).socialIconsUrl = url;
+  }, ICONS);
+  await setValue(page, email);
+
+  await expect(icons(page).nth(0)).toHaveAttribute("lang", "fr");
+  await expect(icons(page).nth(1)).not.toHaveAttribute("lang");
+});
+
 test("the icons take the size chosen in the Selection bar", async ({
   page,
 }) => {

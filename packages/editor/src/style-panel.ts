@@ -1091,6 +1091,35 @@ export const stylePanelStyles = css`
       transform: scale(0.97);
     }
   }
+
+  /* Forced colors drop the shadows and backgrounds that mark choices. */
+  @media (forced-colors: active) {
+    .style-corner .tile {
+      border: 1px solid ButtonBorder;
+    }
+
+    .style-corner input:checked + .tile {
+      border: 2px solid Highlight;
+    }
+
+    .style-corner .tile i {
+      background: CanvasText;
+      forced-color-adjust: none;
+    }
+
+    .font-option {
+      border: 1px solid transparent;
+    }
+
+    .font-option[aria-selected="true"] {
+      border-color: Highlight;
+    }
+
+    .font-option[data-active] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
 `;
 
 /** A popover that's open, and what's in it that isn't the email's yet. */
@@ -1666,7 +1695,8 @@ export const createStylePanel = ({
 
   /**
    * The pointer and focus each mark their setting, and a mark goes only once
-   * neither is on it.
+   * neither is on it. Keyboard focus clears any resting hover mark so Tab
+   * moves the Canvas tag to the focused setting.
    */
   const markEvents = (key: StyleKey) => {
     const leaving = (current: StyleKey | undefined) =>
@@ -1676,6 +1706,9 @@ export const createStylePanel = ({
       if (input === "pointer") {
         hovered = on ? key : leaving(hovered);
       } else {
+        if (on) {
+          hovered = undefined;
+        }
         focused = on ? key : leaving(focused);
       }
       if (marked() !== before) {

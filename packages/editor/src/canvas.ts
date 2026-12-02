@@ -10,12 +10,13 @@ import {
   blockBoxStyles,
   blockPaddingCss,
   columnStyles,
+  EMAIL_LOOK,
   isHiddenOn,
   onPhone,
   rowStyles,
 } from "@mailquilt/core/internal";
 import type { ShowOn } from "@mailquilt/core/internal";
-import { css, html, nothing } from "lit";
+import { css, html, nothing, unsafeCSS } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 
 import { renderAddPicker, renderInsertPoint } from "./adding.js";
@@ -171,7 +172,6 @@ export const canvasStyles = css`
     display: none;
   }
 
-  /* What's opened in the Column, the picker, hangs from it. */
   /*
    * As tall as its Row, so a drop anywhere in it lands there. What the email
    * shows of it, its background, padding and border, is only as tall as its
@@ -454,7 +454,9 @@ export const canvasStyles = css`
   .block > .away-strip {
     border: 0;
     border-radius: var(--mq-radius-small);
-    margin: var(--mq-space-2) var(--_mq-block-padding, 16px);
+    margin-block: var(--mq-space-2);
+    margin-inline: var(--_mq-strip-left, ${unsafeCSS(EMAIL_LOOK.blockPadding)})
+      var(--_mq-strip-right, ${unsafeCSS(EMAIL_LOOK.blockPadding)});
     min-height: 30px;
   }
 
@@ -469,8 +471,13 @@ export const canvasStyles = css`
     width: 14px;
   }
 
-  /* Faded: full size, with a tag that says where it shows. */
-  [data-away="fade"] > :not(.away-tag, .row-tag, .drag-handle) {
+  /*
+   * Faded: only Block content fades, so nested toolbars (format bar, Merge
+   * Tag picker, add pickers), tags and handles stay at full opacity, and a
+   * faded Block in a faded Row doesn't multiply opacities.
+   */
+  .block[data-away="fade"] > :is(.padded-block, .text-block),
+  .row-frame[data-away="fade"] .block > :is(.padded-block, .text-block) {
     opacity: 0.38;
   }
 
@@ -514,8 +521,8 @@ export const canvasStyles = css`
   }
 
   /*
-   * The Preview, at the bottom left of the canvas while it shows, as far from
-   * the canvas's left edge as from the window's bottom.
+   * The Check button, at the bottom left of the canvas while it shows, as far
+   * from the canvas's left edge as from the window's bottom.
    */
   .floating-toolbar {
     align-self: flex-start;
@@ -731,8 +738,8 @@ export interface CanvasState {
 export interface CanvasEvents {
   onBlockFocus: (blockId: string) => void;
   /**
-   * Focus in an empty Column's toolbar, in a Row with no Blocks, which then
-   * has no other way in from the keyboard.
+   * Focus on an empty Column's button, in a Row with no visible Blocks, which
+   * then has no other way in from the keyboard.
    */
   onEmptyRowFocus: (rowId: string) => void;
   onBlockFocusout: () => void;
@@ -800,6 +807,7 @@ const renderFoldedBlock = (
   const { text } = api;
   const type = blockTypeName(block.type, text);
   const drawn = api.device === "phone" ? onPhone(block) : block;
+  const box = blockBoxStyles(drawn);
   return html`
     <div
       aria-current=${block.id === api.selectedBlock?.block.id ? "true" : nothing}
@@ -811,7 +819,10 @@ const renderFoldedBlock = (
       data-label=${type}
       data-place=${place("block")}
       role="group"
-      style=${styleProperties({ "--_mq-block-padding": blockPaddingCss(drawn) })}
+      style=${styleProperties({
+        "--_mq-strip-left": box["padding-left"],
+        "--_mq-strip-right": box["padding-right"],
+      })}
       tabindex=${isTabStop ? "0" : "-1"}
       @focus=${() => events.onBlockFocus(block.id)}
       @focusout=${events.onBlockFocusout}
@@ -884,11 +895,15 @@ const renderBlock = (
   `;
 };
 
+/** Whether a Column has no Blocks drawn on the device being viewed. */
+const isColumnEmpty = (column: Column, api: PanelApi) =>
+  column.blocks.every((block) => awayOf(block, api) === "hide");
+
 /**
  * A Column, with its Blocks, and after each a + that adds a Block there. An
  * empty one has a button that opens the picker in it, one stop for Tab. In a
- * Row with no Blocks, focus there selects the Row, so Tab goes on to the
- * Selection bar with its settings.
+ * Row with no visible Blocks, focus there selects the Row, so Tab goes on to
+ * the Selection bar with its settings.
  */
 const renderColumn = (
   column: Column,
@@ -896,13 +911,14 @@ const renderColumn = (
   where: TextValues,
   /** The Block that's the email's one stop for Tab, if any. */
   tabStop: string | undefined,
-  /** Its Row's, when the Row has no Blocks at all. */
+  /** Its Row's, when the Row has no visible Blocks at all. */
   emptyRowId: string | undefined,
   api: PanelApi,
   state: CanvasState,
   events: CanvasEvents
 ) => {
   const { blocks, id, width } = column;
+  const empty = isColumnEmpty(column, api);
   const { verticalAlign = "top" } = column.props;
   /** A press on the Column itself, not on what's in it, selects it. */
   const onClick = (event: MouseEvent) => {
@@ -912,7 +928,7 @@ const renderColumn = (
   };
   return html`
     <div
-      class=${blocks.length === 0 ? "column empty" : "column"}
+      class=${empty ? "column empty" : "column"}
       data-column-id=${id}
       data-place=${place("column")}
       ?data-column-selected=${id === api.selectedColumn?.column.id}
@@ -958,7 +974,7 @@ const renderColumn = (
                 `
         )}
         ${
-          blocks.length === 0
+          empty
             ? html`
                 <div class="ui placeholder" data-testid="placeholder">
                   ${
@@ -1055,7 +1071,7 @@ const renderStartRow = (api: PanelApi) => {
  * Of the Blocks, one is a stop for Tab: the selected Block, or with nothing
  * selected the first, and the arrow keys go to the others. So Tab from the
  * selected Block selects no other Block on its way to the Selection bar,
- * stopping only at the empty Columns' toolbars after it. With a Row selected
+ * stopping only at the empty Columns' buttons after it. With a Row selected
  * no Block is a stop.
  */
 export const renderRows = (
@@ -1122,6 +1138,9 @@ const renderRow = (
   }
   const drawn = api.device === "phone" ? onPhone(row) : row;
   const { showOn, stackOnPhone } = row.props;
+  const emptyRowId = row.columns.every((col) => isColumnEmpty(col, api))
+    ? row.id
+    : undefined;
   return html`
     <div
       class="row-frame"
@@ -1167,9 +1186,7 @@ const renderRow = (
               column,
               columnPlace(rowIndex, columnIndex),
               tabStop,
-              row.columns.every(({ blocks }) => blocks.length === 0)
-                ? row.id
-                : undefined,
+              emptyRowId,
               api,
               state,
               events

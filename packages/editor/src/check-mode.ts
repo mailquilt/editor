@@ -510,8 +510,8 @@ export const checkStyles = css`
     cursor: default;
   }
 
-  /* Off until the check ends, it's faded, as the Modes are when off. */
-  .send-test.waiting {
+  /* Off until the check ends, its parts fade, as the Modes do when off. */
+  .send-test.waiting > * {
     opacity: 0.45;
   }
 
@@ -1499,26 +1499,28 @@ const renderSendTest = ({ check, text }: CheckView) => {
   const result = check.run?.result;
   const { sending } = check;
   let why: string | undefined;
-  if (!result) {
+  if (sending) {
+    why = text("check.testSending");
+  } else if (!result) {
     why = text("check.testWaits");
   } else if ("failure" in result) {
     why = text("check.cantCheck");
   }
-  const off = sending || why !== undefined;
+  const off = why !== undefined;
+  const waiting = !sending && off;
   return html`<button
       aria-describedby=${why === undefined ? nothing : SEND_TEST_WHY_ID}
       aria-disabled=${off ? "true" : nothing}
-      class=${why === undefined ? "text-button send-test" : "text-button send-test waiting"}
+      class=${waiting ? "text-button send-test waiting" : "text-button send-test"}
       data-tooltip=${why ?? nothing}
       type="button"
       @click=${check.sendTest}
     >
       ${
         sending
-          ? html`<span aria-hidden="true" class="spinner"></span>${text(
-                "check.sendingTest"
-              )}`
-          : html`${ICONS.send}${text("check.sendTest")}`
+          ? html`<span aria-hidden="true" class="spinner"></span
+              ><span>${text("check.sendingTest")}</span>`
+          : html`${ICONS.send}<span>${text("check.sendTest")}</span>`
       }</button
     >${
       why === undefined

@@ -528,6 +528,20 @@ export const rowsListStyles = css`
   }
 
   @media (forced-colors: active) {
+    .rows-card {
+      border: 1px solid CanvasText;
+    }
+
+    .rows-item[aria-current="true"] .rows-card,
+    .rows-number-button[aria-current="true"] {
+      border: 2px solid Highlight;
+    }
+
+    .rows-sheet-row:has(> [aria-current="true"]) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+
     .rows-drop,
     .rows-drop::before {
       background: CanvasText;
@@ -841,7 +855,7 @@ const renderPictureRow = (row: Row, context: PictureContext) => {
 
 /** A Row as the Canvas draws it, but nothing in it to press or reach. */
 const renderPicture = (row: Row, context: PictureContext) => html`
-  <span class="rows-card">
+  <span class="rows-card" data-testid="rows-card">
     <span
       aria-hidden="true"
       class="rows-picture"

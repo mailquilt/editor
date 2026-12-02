@@ -171,6 +171,51 @@ test.describe("on a phone", () => {
     expect(await blockCount()).toBe(count + 1);
   });
 
+  test("exposes disabled reasons on phone More tiles and places Merge Tag picker above the bottom bar", async ({
+    page,
+  }) => {
+    await openEmail(page, [
+      [["Row 1"]],
+      [["Row 2"]],
+      [["Row 3"]],
+      [["Row 4"]],
+      [["Bottom"]],
+    ]);
+    await canvas(page).evaluate((element) => {
+      (element as MailQuilt).mergeTags = [
+        { label: "First name", name: "first_name" },
+        { label: "Last name", name: "last_name" },
+        { name: "company" },
+      ];
+    });
+    await selectBlock(page, "Row 1");
+    const chip = selectionBar(page).locator('[data-action="chip"]');
+    await chip.click();
+    await canvas(page).getByRole("menuitemradio", { name: "Row 1" }).click();
+    await moreButton(page).click();
+    const rowMore = sheet(page, "Row 1");
+    await expect(
+      rowMore.getByRole("button", { exact: true, name: "Move up" })
+    ).toHaveAccessibleDescription("It's the first Row");
+    await rowMore.getByRole("button", { exact: true, name: "Done" }).click();
+
+    await textOf(page, "Bottom").scrollIntoViewIfNeeded();
+    await textOf(page, "Bottom").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" {{");
+
+    const picker = canvas(page).getByRole("listbox", { name: "Merge Tags" });
+    await expect(picker).toBeVisible();
+    const pickerBox = await boxOf(picker);
+    const barBox = await boxOf(selectionBar(page));
+    const formatBox = await boxOf(
+      canvas(page).getByRole("toolbar", { name: "Text formatting" })
+    );
+    expect(pickerBox.y).toBeGreaterThanOrEqual(0);
+    expect(pickerBox.y + pickerBox.height).toBeLessThanOrEqual(barBox.y);
+    expect(pickerBox.y + pickerBox.height).toBeLessThanOrEqual(formatBox.y);
+  });
+
   test("activating Duplicate, Select Row or Paste below in More closes More and focuses the target", async ({
     page,
   }) => {
@@ -1017,6 +1062,25 @@ test.describe("the Shell on a phone", () => {
     const fade = menu.getByRole("button", { exact: true, name: "Fade" });
     await fade.click();
     await expect(fade).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("marks empty-email Export actions disabled with a programmatic reason in the phone menu", async ({
+    page,
+  }) => {
+    await page.goto("/shell.html?narrow&refused-first");
+    await expect(
+      page.locator("mail-quilt-shell").getByRole("alert")
+    ).toContainText("newer");
+
+    await topMenuButton(page).click();
+    const menu = canvas(page);
+    for (const label of ["Export HTML file", "Export JSON file"]) {
+      const item = menu.getByRole("button", { exact: true, name: label });
+      await expect(item).toHaveAttribute("aria-disabled", "true");
+      await expect(item).toHaveAccessibleDescription(
+        "Add something to the email first"
+      );
+    }
   });
 
   test("says in the Shell's menu why a file couldn't be imported", async ({
