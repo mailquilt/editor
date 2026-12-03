@@ -14,6 +14,7 @@ import type { HtmlPart } from "./html-lines.js";
 import { ICONS } from "./icons.js";
 import { claim, keyFor } from "./key-map.js";
 import { locate } from "./positions.js";
+import { renderRefusalNotice } from "./refusal-notice.js";
 import { refuseFiles } from "./refuse-files.js";
 import type { StringId } from "./strings.js";
 import { styleProperties } from "./style-properties.js";
@@ -1047,6 +1048,8 @@ export const createCheck = ({
   /** The view whose copy button says it copied, for a moment. */
   let copied: CheckViewName | undefined;
   let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The code view whose last Copy attempt was refused by the browser. */
+  let copyFailed: CheckViewName | undefined;
   /** Whether a test is sending, of this email or one before a change. */
   let sending = false;
 
@@ -1116,10 +1119,12 @@ export const createCheck = ({
     /** The email, or what it's checked with, changed. */
     forget: () => {
       current = undefined;
+      copyFailed = undefined;
     },
 
     /** Leaving Check: a check that failed is tried again on the next visit. */
     leave: () => {
+      copyFailed = undefined;
       if (current?.result && "failure" in current.result) {
         current = undefined;
       }
@@ -1154,11 +1159,24 @@ export const createCheck = ({
       return copied;
     },
 
+    get copyFailed() {
+      return copyFailed;
+    },
+
+    dismissCopyFailed: () => {
+      if (copyFailed === undefined) {
+        return;
+      }
+      copyFailed = undefined;
+      requestUpdate();
+    },
+
     selectView: (next: CheckViewName) => {
       if (next !== view) {
         view = next;
         problemsShown = next === "inbox";
         copied = undefined;
+        copyFailed = undefined;
         requestUpdate();
       }
     },
@@ -1166,9 +1184,14 @@ export const createCheck = ({
     /** Copies what the view shows, and says so on its button and aloud. */
     copy: (shown: CheckViewName, value: string) => {
       if (!copyToClipboard(value)) {
+        clearTimeout(copiedTimer);
+        copied = undefined;
+        copyFailed = shown;
         say(text("check.cantCopy"));
+        requestUpdate();
         return;
       }
+      copyFailed = undefined;
       copied = shown;
       clearTimeout(copiedTimer);
       copiedTimer = setTimeout(() => {
@@ -1312,6 +1335,7 @@ const renderInboxEmail = (
 };
 
 interface CheckEvents {
+  onDismissCopyFailed: (fromKeyboard: boolean) => void;
   onFix: (problem: Problem, note: FixNote) => void;
   onSamples: (on: boolean) => void;
 }
@@ -1597,7 +1621,7 @@ const renderPanel = (view: CheckView) => {
     `;
   }
   return html`
-    <div class="check-dock">
+    <div class="check-dock" data-testid="check-dock">
       ${
         view.phone
           ? html`<button
@@ -1750,7 +1774,7 @@ const renderInbox = (
  * focus so the keyboard scrolls it too.
  */
 const renderCode = (
-  { check, text }: CheckView,
+  { check, events, text }: CheckView,
   shown: Exclude<CheckViewName, "inbox">,
   {
     body,
@@ -1760,14 +1784,15 @@ const renderCode = (
 ) => {
   const copied = check.copied === shown;
   return html`
-    <div class=${`check-code ${shown}`}>
-      <div class="check-code-head">
+    <div class=${`check-code ${shown}`} data-testid="check-code">
+      <div class="check-code-head" data-testid="check-code-head">
         <p>${note}</p>
         ${
           copy === undefined
             ? nothing
             : html`<button
                 class=${copied ? "text-button copied" : "text-button"}
+                data-place=${place("checkCopy")}
                 type="button"
                 @click=${() => check.copy(shown, copy)}
               >
@@ -1781,6 +1806,16 @@ const renderCode = (
               </button>`
         }
       </div>
+      ${
+        check.copyFailed === shown
+          ? renderRefusalNotice({
+              message: text("check.cantCopy"),
+              onClose: ({ detail }) => events.onDismissCopyFailed(detail === 0),
+              text,
+              variant: "inline",
+            })
+          : nothing
+      }
       <div
         aria-labelledby=${viewTabId(shown)}
         class="check-code-body thin-scrollbar"

@@ -1007,6 +1007,76 @@ describe("in the Shell's menus and controls", () => {
   });
 });
 
+describe("on a visible refusal notice", () => {
+  it("Escape closes the notice and stops there, while editor shortcuts keep working", () => {
+    expect(keyIn("refusalNotice", press("Escape"))).toStrictEqual(
+      acts("closeRefusal", { stops: true })
+    );
+    expect(keyIn("refusalNotice", press("Shift-Escape"))).toStrictEqual(
+      acts("closeRefusal", { stops: true })
+    );
+    expect(keyIn("refusalNotice", press("Mod-z"))).toStrictEqual(
+      acts("undo", { stops: true })
+    );
+  });
+
+  it("Escape from triggering controls closes an active refusal before backing out, unless a higher-priority popover owns Escape", () => {
+    for (const scope of [
+      "block",
+      "blockBar",
+      "rowBar",
+      "columnBar",
+      "editor",
+      "emailTools",
+    ] as const) {
+      expect(keyIn(scope, press("Escape"), { hasRefusal: true })).toStrictEqual(
+        acts("closeRefusal", { stops: true })
+      );
+    }
+    expect(
+      keyIn("blockBar", press("Escape"), { hasRefusal: false })
+    ).toStrictEqual(acts("backToBlock", { stops: true }));
+    expect(
+      keyIn("editor", press("Escape"), { hasRefusal: false })
+    ).toBeUndefined();
+    expect(
+      keyIn("barPopover", press("Escape"), { hasRefusal: true })
+    ).toStrictEqual(acts("closePopover", { stops: true }));
+  });
+
+  it("in More, Escape closes a refusal only when the refusal belongs to More", () => {
+    expect(
+      keyIn("morePanel", press("Escape"), {
+        hasMoreRefusal: true,
+        hasRefusal: true,
+      })
+    ).toStrictEqual(acts("closeRefusal", { stops: true }));
+    expect(
+      keyIn("morePanel", press("Escape"), {
+        hasMoreRefusal: false,
+        hasRefusal: true,
+      })
+    ).toStrictEqual(acts("closeMore", { stops: true }));
+    expect(
+      keyIn("morePanel", press("Escape"), { hasMoreRefusal: false })
+    ).toStrictEqual(acts("closeMore", { stops: true }));
+  });
+
+  it("leaves Escape to modal phone sheets and clean Selection bar fields even when a refusal notice is active", () => {
+    for (const scope of ["topMenu", "rowsSheet", "barField"] as const) {
+      expect(
+        [press("Escape"), press("Mod-z"), press("Alt-ArrowLeft")].map((each) =>
+          keyIn(scope, each, { hasRefusal: true })
+        )
+      ).toStrictEqual([
+        undefined,
+        acts("undo", { stops: true }),
+        acts("keepPage"),
+      ]);
+    }
+  });
+});
+
 /** A press the browser could act on, and whether it was stopped. */
 const keydown = () => {
   const event = new Event("keydown", { cancelable: true });

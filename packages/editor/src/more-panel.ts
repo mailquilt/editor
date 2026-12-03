@@ -670,14 +670,11 @@ const renderShowOn = (
 export const renderMoreDock = (api: PanelApi) =>
   html`<div class="more-dock">${renderMore(api)}</div>`;
 
-/**
- * More: the settings of what's selected that the bar doesn't show, then its
- * less common actions. It shows whatever is selected while it's open.
- */
-export const renderMore = (api: PanelApi) => {
-  const { text } = api;
-  const target = targetOf(api);
-  const section = sectionOf(target, api);
+const renderMoreBody = (
+  target: Target,
+  section: SettingsSection,
+  api: PanelApi
+) => {
   // On a phone, a Video's play button is in More, as frame p20 draws it,
   // with the bar's own control, which draws it on the picture.
   const playInMore =
@@ -687,8 +684,7 @@ export const renderMore = (api: PanelApi) => {
   const fields = moreFieldsOf(target, section, api).filter(
     ({ key }) => !(playInMore && key === "play")
   );
-  const { subtitle, title } = headingOf(target, text);
-  const body = html`
+  return html`
     ${
       api.phone && (target.kind === "block" || target.kind === "row")
         ? renderActionTiles(target, api)
@@ -702,7 +698,13 @@ export const renderMore = (api: PanelApi) => {
     ${playInMore ? renderPlayMore(target, section, api) : nothing}
     ${
       fields.length > 0 && !(api.phone && target.kind === "column")
-        ? renderSettingsPanel(section, api.drafts, fieldTags(api), text, fields)
+        ? renderSettingsPanel(
+            section,
+            api.drafts,
+            fieldTags(api),
+            api.text,
+            fields
+          )
         : nothing
     }
     ${target.kind === "block" ? renderBox(target.position, api) : nothing}
@@ -713,6 +715,18 @@ export const renderMore = (api: PanelApi) => {
     }
     ${target.kind === "email" ? nothing : renderMoreActions(target, api)}
   `;
+};
+
+/**
+ * More: the settings of what's selected that the bar doesn't show, then its
+ * less common actions. It shows whatever is selected while it's open.
+ */
+export const renderMore = (api: PanelApi) => {
+  const { text } = api;
+  const target = targetOf(api);
+  const section = sectionOf(target, api);
+  const { subtitle, title } = headingOf(target, text);
+  const body = renderMoreBody(target, section, api);
   if (api.phone) {
     return renderSheet({
       body: html`<div class="more-body">${body}</div>`,
@@ -727,7 +741,11 @@ export const renderMore = (api: PanelApi) => {
         text
       ),
       labelledBy: "more-title",
-      note: api.bar.popover === undefined ? api.fixNote : nothing,
+      note: html`${api.refusalStatus}${
+        api.bar.popover === undefined
+          ? html`${api.fixNote}${api.refusalNotice}`
+          : nothing
+      }`,
       onClose: () => api.closeMore(true),
       sheetPlace: "morePanel",
       testId: "more-panel",
@@ -756,6 +774,11 @@ export const renderMore = (api: PanelApi) => {
           ${ICONS.close}
         </button>
       </div>
+      ${
+        !api.bar.docked && api.bar.popover === undefined
+          ? api.refusalNotice
+          : nothing
+      }
       <div class="more-body thin-scrollbar">${body}</div>
     </section>
   `;

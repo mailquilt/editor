@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import type { MailQuilt, MailQuiltShell } from "../src/index.js";
 import {
+  announcement,
   blockGroup,
   blockWith,
   boxOf,
@@ -16,6 +17,7 @@ import {
   hostEvents,
   linkUrlField,
   moreButton,
+  morePanel,
   openBlocks,
   openEmail,
   PHONE_VIEWPORT,
@@ -251,6 +253,9 @@ test.describe("on a phone", () => {
     // Denied Paste below keeps More open with focus inside it.
     await blockWith(page, "A").first().focus();
     await moreButton(page).click();
+    // Modal sheet mounts its status region empty before any refusal arrives.
+    await expect(more.getByRole("status")).toHaveCount(1);
+    await expect(more.getByRole("status")).toHaveText("");
     await page.evaluate(() => {
       Object.defineProperty(navigator.clipboard, "read", {
         configurable: true,
@@ -266,6 +271,53 @@ test.describe("on a phone", () => {
     await page.keyboard.press("Enter");
     await expect(more).toBeVisible();
     await expect.poll(() => holdsFocus(more)).toBe(true);
+    const sheetNotice = more.getByTestId("refusal-notice");
+    await expect(sheetNotice).toBeVisible();
+    await expect(sheetNotice).toContainText(
+      "Can't paste. The browser didn't let the editor read the clipboard. Paste with the keyboard or the browser's Edit menu instead."
+    );
+    await expect(sheetNotice.getByRole("status")).toHaveCount(0);
+    await expect(more.getByRole("status")).toHaveText(
+      "Can't paste. The browser didn't let the editor read the clipboard. Paste with the keyboard or the browser's Edit menu instead."
+    );
+    expect(
+      await canvas(page)
+        .locator('[role="status"]')
+        .evaluateAll((els) => els.filter((el) => el.textContent?.trim()).length)
+    ).toBe(1);
+    expect(await violations(page)).toStrictEqual([]);
+    await canvas(page).evaluate((element) => {
+      (element as MailQuilt).theme = "dark";
+    });
+    expect(await violations(page)).toStrictEqual([]);
+    await canvas(page).evaluate((element) => {
+      (element as MailQuilt).theme = "light";
+    });
+    // Escape directly from Paste below dismisses the notice first while keeping More open.
+    await paste.focus();
+    await page.keyboard.press("Escape");
+    await expect(sheetNotice).toHaveCount(0);
+    await expect(more).toBeVisible();
+    await expect(paste).toBeFocused();
+
+    // Re-trigger and dismiss from the notice's Close button with Enter.
+    await page.keyboard.press("Enter");
+    await expect(sheetNotice).toBeVisible();
+    await sheetNotice
+      .getByRole("button", { exact: true, name: "Close" })
+      .focus();
+    await page.keyboard.press("Enter");
+    await expect(sheetNotice).toHaveCount(0);
+    await expect(paste).toBeFocused();
+
+    // Closing More clears any active sheet refusal so reopening starts clean.
+    await paste.focus();
+    await page.keyboard.press("Enter");
+    await expect(sheetNotice).toBeVisible();
+    await more.getByRole("button", { exact: true, name: "Done" }).click();
+    await expect(more).toBeHidden();
+    await moreButton(page).click();
+    await expect(more.getByTestId("refusal-notice")).toHaveCount(0);
 
     // Allowed Paste below closes More and focuses the pasted Block.
     await page.evaluate(() => {
@@ -290,6 +342,205 @@ test.describe("on a phone", () => {
     await expect(more).toBeHidden();
     await expect(structure(page)).resolves.toEqual([[["A", "Pasted", "A"]]]);
     await expect(blockWith(page, "Pasted")).toBeFocused();
+  });
+
+  test("preserves a rejected-image refusal card and announcement when phone Paste below accepts another image and closes More", async ({
+    context,
+    page,
+  }) => {
+    await serveImages(context);
+    await openEmail(page, [[["A"]]]);
+    await canvas(page).evaluate((element) => {
+      (element as MailQuilt).uploadImage = () =>
+        // oxlint-disable-next-line promise/avoid-new -- Defer completion so the initial paste announcement stays readable.
+        new Promise((resolve) => {
+          Object.assign(window, { finishPasteUpload: resolve });
+        });
+    });
+    await selectBlock(page, "A");
+    await moreButton(page).click();
+    const more = morePanel(page);
+    await expect(more).toBeVisible();
+
+    await page.evaluate(() => {
+      Object.defineProperty(navigator.clipboard, "read", {
+        configurable: true,
+        value: () =>
+          Promise.resolve([
+            {
+              getType: (type: string) =>
+                Promise.resolve(new Blob(["image-bytes"], { type })),
+              types: ["image/png", "image/webp"],
+            },
+          ]),
+      });
+    });
+
+    await more
+      .getByRole("button", { exact: true, name: "Paste below" })
+      .click();
+
+    await expect(more).toBeHidden();
+    await expect(blockGroup(page, "Image")).toHaveCount(1);
+    const notice = canvas(page).getByTestId("refusal-notice");
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText("pasted: Use a PNG, JPEG or GIF image.");
+    await expect(announcement(page)).toContainText(
+      "pasted: Use a PNG, JPEG or GIF image."
+    );
+
+    await page.evaluate(() => {
+      (
+        window as unknown as {
+          finishPasteUpload: (result: { url: string }) => void;
+        }
+      ).finishPasteUpload({
+        url: "https://cdn.example/pasted.png",
+      });
+    });
+    await expect(announcement(page)).toHaveText("Image uploaded.");
+    await expect(notice).toBeVisible();
+  });
+
+  test("shows a refused paste notice above the phone Selection bar at 390px without overflowing", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 800, width: 390 });
+    await openFullWidth(page);
+    await textBlock(page).first().click();
+    await canvas(page)
+      .getByRole("button", { exact: true, name: "Done" })
+      .click();
+    await canvas(page).evaluate(() => {
+      const target = document
+        .querySelector("mail-quilt-shell")
+        ?.shadowRoot?.querySelector("mail-quilt")
+        ?.shadowRoot?.querySelector('[data-place="block"]');
+      if (!target) {
+        throw new Error("No block");
+      }
+      const clipboardData = new DataTransfer();
+      clipboardData.setData("text/plain", "   ");
+      const event = new Event("paste", {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      });
+      Object.defineProperty(event, "clipboardData", { value: clipboardData });
+      target.dispatchEvent(event);
+    });
+
+    const notice = canvas(page).getByTestId("refusal-notice");
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText(
+      "Can't paste. Nothing in what's copied can go in the email."
+    );
+    const noticeBox = await boxOf(notice);
+    const barBox = await boxOf(selectionBar(page));
+    expect(noticeBox.y + noticeBox.height).toBeLessThanOrEqual(barBox.y);
+    expect(noticeBox.x).toBeGreaterThanOrEqual(0);
+    expect(noticeBox.x + noticeBox.width).toBeLessThanOrEqual(390);
+    for (const theme of ["light", "dark"]) {
+      await page.locator("mail-quilt-shell").evaluate((element, chosen) => {
+        element.setAttribute("theme", chosen);
+      }, theme);
+      expect(await violations(page, "mail-quilt-shell")).toStrictEqual([]);
+    }
+    await page.locator("mail-quilt-shell").evaluate((element) => {
+      element.setAttribute("theme", "light");
+    });
+
+    // Opening a modal top menu or Rows sheet lets Escape close each dialog on the first press.
+    await topMenuButton(page).click();
+    const topMenu = sheet(page, /^Email/u);
+    await expect(topMenu).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(topMenu).toBeHidden();
+    await expect(notice).toBeVisible();
+
+    await topMenuButton(page).click();
+    await topMenu.getByRole("button", { name: /^Rows\b/u }).click();
+    const rowsDialog = sheet(page, "Rows");
+    await expect(rowsDialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(rowsDialog).toBeHidden();
+    await expect(topMenu).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(topMenu).toBeHidden();
+    await expect(notice).toBeVisible();
+
+    // Opening phone More prunes the occluded Canvas refusal card, so Escape closes More first.
+    await moreButton(page).click();
+    const more = morePanel(page);
+    await expect(more).toBeVisible();
+    await expect(more.getByTestId("refusal-notice")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(more).toBeHidden();
+    await expect(notice).toHaveCount(0);
+  });
+
+  test("keeps a drop refusal notice clear of the wrapped 320px Selection bar when nothing is selected", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 800, width: 320 });
+    await openFullWidth(page);
+    await page.locator("mail-quilt-shell").evaluate((element) => {
+      const shell = element as MailQuiltShell;
+      const ed = shell.shadowRoot?.querySelector("mail-quilt") as
+        | MailQuilt
+        | null
+        | undefined;
+      if (!ed) {
+        throw new Error("No editor");
+      }
+      shell.strings = {
+        "canvas.tapBlock": "Tap a Block in the email to change what it holds",
+      };
+      shell.uploadImage = (file: File) =>
+        Promise.resolve({ url: `https://example.com/${file.name}` });
+      ed.uploadImage = shell.uploadImage;
+    });
+    await canvas(page).evaluate(() => {
+      const ed = document
+        .querySelector("mail-quilt-shell")
+        ?.shadowRoot?.querySelector("mail-quilt");
+      const email = ed?.shadowRoot?.querySelector('[data-testid="email"]');
+      const target = email?.querySelector('[data-place="block"]') ?? email;
+      if (!(ed && target)) {
+        throw new Error("No drop target");
+      }
+      const rect = target.getBoundingClientRect();
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(
+        new File(["%PDF"], "notes.pdf", { type: "application/pdf" })
+      );
+      const init = {
+        bubbles: true,
+        cancelable: true,
+        clientX: rect.left + rect.width / 2,
+        clientY: rect.top + rect.height / 2,
+        composed: true,
+        dataTransfer,
+      };
+      target.dispatchEvent(new DragEvent("dragover", init));
+      target.dispatchEvent(new DragEvent("drop", init));
+    });
+
+    const notice = canvas(page).getByTestId("refusal-notice");
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText(
+      "notes.pdf: Use a PNG, JPEG or GIF image."
+    );
+    const barBox = await boxOf(selectionBar(page));
+    expect(barBox.height).toBeGreaterThan(60);
+    await expect
+      .poll(async () => {
+        const noticeBox = await boxOf(notice);
+        const latestBarBox = await boxOf(selectionBar(page));
+        return noticeBox.y + noticeBox.height <= latestBarBox.y;
+      })
+      .toBe(true);
+    expect(await violations(page, "mail-quilt-shell")).toStrictEqual([]);
   });
 
   for (const width of [390, 320]) {
@@ -796,6 +1047,50 @@ test.describe("on a phone", () => {
     await expect(styleSetting(page, "Body text")).toBeFocused();
   });
 
+  for (const width of [390, 320]) {
+    test(`shows a custom Button corners tile in one row without overflowing at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ height: 800, width });
+      const email = emailWith([[[]]]);
+      email.rows[0]?.columns[0]?.blocks.push({
+        id: "button-1",
+        props: { label: "Shop" },
+        type: "button",
+      });
+      email.settings.style = { buttonBorderRadius: 12 };
+      await openFullWidth(page);
+      await page.locator("mail-quilt-shell").evaluate((element, value) => {
+        (element as MailQuiltShell).value = value;
+      }, email);
+      await canvas(page)
+        .getByRole("tab", { exact: true, name: "Style" })
+        .click();
+      const panel = canvas(page).getByTestId("style-panel");
+      await panel
+        .getByRole("button", { exact: true, name: "Button corners" })
+        .click();
+
+      const custom = panel.getByRole("radio", { name: "12px" });
+      await expect(panel.getByRole("radio")).toHaveCount(4);
+      await expect(custom).toBeChecked();
+      await expect(custom).toBeVisible();
+      expect(
+        await panel
+          .getByRole("radiogroup")
+          .evaluate(
+            ({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth
+          )
+      ).toBe(true);
+      for (const theme of ["light", "dark"]) {
+        await page.locator("mail-quilt-shell").evaluate((element, chosen) => {
+          element.setAttribute("theme", chosen);
+        }, theme);
+        expect(await violations(page, "mail-quilt-shell")).toStrictEqual([]);
+      }
+    });
+  }
+
   test("keeps the font the arrow keys are on in sight, in the font sheet", async ({
     page,
   }) => {
@@ -965,6 +1260,50 @@ test.describe("on a phone", () => {
       .getByRole("button", { exact: true, name: "Show what Check found" })
       .click();
     await expect(fix).toBeVisible();
+  });
+
+  test("shows Check's failed Copy text notice inline inside the phone code card at 390px without colliding with Problems", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 800, width: 390 });
+    await openFullWidth(page);
+    await checkTab(page).click();
+    await canvas(page)
+      .getByRole("tab", { exact: true, name: "Plain text" })
+      .click();
+    await page.evaluate(() => {
+      document.execCommand = () => false;
+    });
+
+    await canvas(page).getByRole("button", { name: "Copy text" }).click();
+
+    const codeCard = canvas(page).getByTestId("check-code");
+    const notice = codeCard.getByTestId("refusal-notice");
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText(
+      "Couldn't copy. Select the text and copy it instead."
+    );
+    expect(
+      await codeCard.evaluate(
+        ({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth
+      )
+    ).toBe(true);
+    const noticeBox = await boxOf(notice);
+    const dockBox = await boxOf(canvas(page).getByTestId("check-dock"));
+    expect(noticeBox.y + noticeBox.height).toBeLessThanOrEqual(dockBox.y);
+    // Opening the phone top menu closes it on first Escape while leaving Check's notice intact.
+    await topMenuButton(page).click();
+    const topMenu = sheet(page, /^Email/u);
+    await expect(topMenu).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(topMenu).toBeHidden();
+    await expect(notice).toBeVisible();
+    for (const theme of ["light", "dark"]) {
+      await page.locator("mail-quilt-shell").evaluate((element, chosen) => {
+        element.setAttribute("theme", chosen);
+      }, theme);
+      expect(await violations(page, "mail-quilt-shell")).toStrictEqual([]);
+    }
   });
 
   test("closes a sheet dragged down by its grab, but not a drag that starts in it", async ({

@@ -33,6 +33,7 @@ import type {
   DropPosition,
   RowPosition,
 } from "./positions.js";
+import type { PasteRefusal } from "./refusal-notice.js";
 import type { OfferedSavedRow } from "./saved-rows.js";
 import type { EditorSelection } from "./selection.js";
 import type { StringId } from "./strings.js";
@@ -63,6 +64,10 @@ interface EditingHost {
    * it, as a drop does, and returns the one selected. Refused without
    * `uploadImage`.
    */
+  /** Called when a paste was refused, with the reason's string ID. */
+  onPasteRefused?: (reason: PasteRefusal) => void;
+  /** Called right before applying a paste that could alter the email or upload files. */
+  onPasteStart?: () => void;
   pasteFiles: (files: File[], position: DropPosition) => string | undefined;
   focus: Pick<
     EditorFocus,
@@ -126,6 +131,8 @@ export const createEditingActions = ({
   drawnEmail,
   email: current,
   focus,
+  onPasteRefused,
+  onPasteStart,
   pasteFiles,
   selection,
   text,
@@ -258,6 +265,24 @@ export const createEditingActions = ({
         })
       );
     }
+  };
+
+  const pasteLanding = (
+    email: BlocksDocument,
+    afterRow?: string
+  ): { nextRowIndex: number; position: DropPosition } => {
+    const block = afterRow === undefined ? selectedBlock(email) : undefined;
+    const row =
+      afterRow === undefined ? selectedRow(email) : locateRow(email, afterRow);
+    const rowIndex = (row ?? block)?.rowIndex;
+    const nextRowIndex =
+      rowIndex === undefined ? email.rows.length : rowIndex + 1;
+    return {
+      nextRowIndex,
+      position: block
+        ? { columnId: block.columnId, index: block.index + 1 }
+        : { rowIndex: nextRowIndex },
+    };
   };
 
   return {
@@ -566,20 +591,13 @@ export const createEditingActions = ({
         return false;
       }
       if ("refused" in pasted) {
-        announcements.say(text(`paste.${pasted.refused}`));
+        const reason: PasteRefusal = `paste.${pasted.refused}`;
+        announcements.say(text(reason));
+        onPasteRefused?.(reason);
         return false;
       }
-      const block = afterRow === undefined ? selectedBlock(email) : undefined;
-      const row =
-        afterRow === undefined
-          ? selectedRow(email)
-          : locateRow(email, afterRow);
-      const rowIndex = (row ?? block)?.rowIndex;
-      const nextRowIndex =
-        rowIndex === undefined ? email.rows.length : rowIndex + 1;
-      const position: DropPosition = block
-        ? { columnId: block.columnId, index: block.index + 1 }
-        : { rowIndex: nextRowIndex };
+      onPasteStart?.();
+      const { nextRowIndex, position } = pasteLanding(email, afterRow);
       if ("files" in pasted) {
         const blockId = pasteFiles(pasted.files, position);
         if (blockId !== undefined) {

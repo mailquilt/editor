@@ -445,3 +445,55 @@ In each, More starts with the bar's own actions as four buttons ("Move up", "Mov
 ### Q6. A link that isn't one
 
 Not a new direction: build it to `p17-errors`. Its sheet is titled "Link", with "Apply" in Done's place, in the accent and dimmed while the link is refused; the field has the error edge and a link icon; under it, "That isn’t a web address. Try one like northbound.co/guji, an email address, or a Merge Tag.", with no icon; then a full-width "Remove link".
+
+---
+
+## 15. Custom Style Button corners and visible refusal notices (#417)
+
+**Picked by the maintainer on 2026-12-03: Part 1 — 1A (4th custom radio tile), Part 2 — 2A (contextual card in Edit + inline strip in phone More sheet and Check).** The picked frames (`u01a-*`, `u02a-*`) are the visual spec; the others stay for the record.
+
+### Part 1: Custom Style Button corners (`S25B-1`)
+
+**Job.** Show any non-preset `buttonBorderRadius` (such as `12px` from a saved email or "Give every Button 12px corners") clearly in Style's Button corners section alongside Square (`0px`), Rounded (`8px`), and Pill (`100px`), without losing keyboard or screen-reader `radiogroup` semantics.
+
+**Arrives.** Opening Style with an email whose Button corners aren't 0, 8, or 100px, or clicking "Give every Button 12px corners" in a selected Button's callout (`#396`), or switching to the `Button corners` tab on a phone (`q03b`).
+
+**States.** Built-in default unset (`Default 3px`, none checked); preset chosen (`Square`, `Rounded`, or `Pill` checked + `Use the default (3px)`); custom value stored (e.g., `12px`, shown + checked or editable + `Use the default (3px)`).
+
+**Defaults questioned & reuse.** Keeps native `<input type="radio">` inside `[role="radiogroup"]` so arrow keys, Home/End, and `:checked` / `:focus-visible` outlines work uniformly. `1C` reuses Style's `.style-setting` + `renderSize` pixel popover pattern (`s11-size-field`). On phones (`q03b`), inputs remain >= 16px if an input field is used.
+
+| Direction | Frames | Notes |
+|---|---|---|
+| **1A (Recommended).** Fourth custom radio tile (`12px`) appears beside Square, Rounded, and Pill when a non-preset radius is active, with its drawn preview at `Math.min(8, Math.max(0, Math.round(value / 2)))`px. Selecting any preset clears the custom tile back to the 3 presets. | `u01a-corners-custom`, `u01a-corners-custom-phone` | Preserves one `radiogroup`, moves focus right onto the checked custom radio after "Give every Button … corners", and keeps the section single-row on both 320px/390px panels and 390px phone sheets. |
+| 1B. Value pill (`12px`) in the Button corners section heading beside `Use the default (3px)`; the 3 preset radios remain unchecked. | `u01b-corners-header`, `u01b-corners-header-phone` | Smallest DOM change, but leaves no checked radio in the `radiogroup` and hides the heading row on phone tabs unless adapted. |
+| 1C. Dedicated "Custom" setting row under the 3 presets that opens a pixel size popover (`s11-size-field`), allowing arbitrary `0–100px` editing directly in Style. | `u01c-corners-row`, `u01c-corners-row-phone` | Adds an extra editing surface and tab stop; goes slightly beyond displaying an existing custom value. |
+
+**Copy.** Section title: "Button corners", reset link: "Use the default (3px)", custom radio / badge / value: `{value}px` (e.g. `12px`), custom row label (1C): "Custom".
+
+---
+
+### Part 2: Visible refusal notices (`F7-01`, `P10-2`, `P10-3`)
+
+**Job.** Tell sighted users plainly why a clipboard paste, dropped non-image file, or Check Copy text/HTML action was refused, paired cleanly with the existing screen-reader live-region announcement (`announcements.ts`).
+
+**Arrives.** Pressing Ctrl/⌘+V or More's Paste below with unreadable/incompatible/unuploadable clipboard data (`F7-01`), dropping non-image files onto the Canvas or alongside an image onto an Image Block (`P10-3`), or clicking Check's Copy text / Copy HTML when `copyToClipboard(value)` returns false (`P10-2`).
+
+**States.** Refused paste on desktop/phone Canvas; refused Paste below inside open More sheet on phone (modal `<dialog>` top layer); rejected non-image drop on desktop/phone; failed Copy text / Copy HTML in Check on desktop/phone; dismissed by ✕, Escape, Mode/view switch, or next accepted edit.
+
+**Defaults questioned & reuse.**
+- **Single-announcement rule:** Because `mail-quilt.ts` already pushes refusals to `<div class="visually-hidden" role="status">` via `announcements.say(...)`, the visible notice uses a visual container (or `role="status"` only if replacing `announcements.say` for that notice) so screen readers never announce the message twice.
+- **No auto-dismiss timer (WCAG 2.2.1):** Refusals contain recovery instructions (e.g., Copy's `"Select the text and copy it instead."` and Paste below's keyboard/Edit-menu hint), so they stay visible until dismissed (`✕` or `Escape` when no higher-priority popover/sheet handles it) or replaced by the next user action / mode change.
+- **Tokens:** Uses `--mq-color-danger` (`#c42b1c` light / `#ff7a6e` dark) per `docs/agents/decisions.md` rather than `--mq-color-warning` (`--warn`).
+- **Phone modal top layer (`#411`):** On phones, More renders inside `<dialog.sheet>.showModal()`. Placing Paste below's refusal inline below the sheet header guarantees the modal backdrop never obscures or dims it.
+
+| Direction | Frames | Notes |
+|---|---|---|
+| **2A (Recommended).** Contextual placement: floating refusal card at Canvas bottom in Edit (`u02a-*`), inline failure strip below the phone More sheet header (`u02a-paste-more-phone`), and inline failure strip below `.check-code-head` in Check (`u02a-check-copy-failed`, `u02a-check-copy-failed-phone`). | `u02a-paste-refused`, `u02a-drop-refused`, `u02a-paste-more-phone`, `u02a-canvas-refused-phone`, `u02a-check-copy-failed`, `u02a-check-copy-failed-phone` | Zero layout shift on Canvas, puts Check Copy's fallback instruction right next to the text box users must select from, and respects modal `<dialog>` top-layering on phones. |
+| 2B. Full-width Shell-style top message bar directly beneath the top bar (`mail-quilt-shell.ts` `.message` pattern) across both Edit and Check. | `u02b-banner-edit`, `u02b-banner-check`, `u02b-banner-phone`, `u02b-banner-check-phone` | Unifies with Shell save/import notices, but shifts the Selection bar and Canvas down on appearance and still needs special handling inside phone modal sheets. |
+| 2C. Floating accent-striped toast (`3px` leading danger bar) at the workspace bottom across both Edit and Check. | `u02c-toast-edit`, `u02c-toast-check`, `u02c-toast-check-phone` | One component everywhere, but in Check it floats far from the Copy button and risks overlapping `.mpeek` / phone preview areas. |
+
+**Copy.** Exact existing strings from `packages/editor/src/strings.ts`:
+- `paste.newerVersion`: "Can't paste. It was copied from a newer version of the editor."
+- `paste.notAllowed`: "Can't paste. The browser didn't let the editor read the clipboard. Paste with the keyboard or the browser's Edit menu instead."
+- `upload.ofFiles` + `upload.wrongType`: "{files}: Use a PNG, JPEG or GIF image."
+- `check.cantCopy`: "Couldn't copy. Select the text and copy it instead." (plus `paste.notCopied`, `paste.invalid`, `paste.nothing`, `paste.noUploads`). Dismiss button label: `bar.close` ("Close").

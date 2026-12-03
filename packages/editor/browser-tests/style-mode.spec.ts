@@ -500,20 +500,126 @@ test.describe("the Style Mode", () => {
       "Button corners · 3px",
     ]);
 
-    // 12px isn't one of the three, so none of them is picked, as for a saved
-    // email's.
+    // 12px isn't one of the three presets, so a 4th custom tile is shown,
+    // checked, and focused.
     await stylePanel(page)
       .getByRole("button", { name: "Give every Button 12px corners" })
       .click();
     expect(await styleOf(page)).toStrictEqual({ buttonBorderRadius: 12 });
     expect(await firstBlockProps(page)).not.toHaveProperty("borderRadius");
     await expect(buttonFace(page)).toHaveCSS("border-top-left-radius", "12px");
+    await expect(stylePanel(page).getByRole("radio")).toHaveCount(4);
+    const custom = stylePanel(page).getByRole("radio", { name: "12px" });
+    await expect(custom).toBeChecked();
+    await expect(custom).toBeFocused();
+  });
+
+  test("shows a saved custom Button corners tile checked, navigates with arrow keys, undoes back, and passes checks", async ({
+    browserName,
+    page,
+  }) => {
+    const email = emailWithOwnHeading();
+    email.settings.style = { buttonBorderRadius: 12 };
+    await openStyled(page, email);
+
+    const radios = stylePanel(page).getByRole("radio");
+    const custom = stylePanel(page).getByRole("radio", { name: "12px" });
+    await expect(radios).toHaveCount(4);
+    await expect(custom).toBeChecked();
+    await expect(buttonFace(page)).toHaveCSS("border-top-left-radius", "12px");
+
+    // Host strings can format the pixel label.
+    await canvas(page).evaluate((element) => {
+      (element as { strings?: Record<string, string> }).strings = {
+        "style.pixels": "{value} px",
+      };
+    });
+    await expect(
+      stylePanel(page).getByRole("radio", { name: "12 px" })
+    ).toBeVisible();
+    await canvas(page).evaluate((element) => {
+      (element as { strings?: Record<string, string> }).strings = undefined;
+    });
+
+    // Passes WCAG 2.2 AA in light and dark themes, and stays visible in forced colors.
+    for (const theme of ["light", "dark"]) {
+      await canvas(page).evaluate((element, chosen) => {
+        element.setAttribute("theme", chosen);
+      }, theme);
+      expect(await violations(page)).toStrictEqual([]);
+    }
+
+    await custom.focus();
+    await page.keyboard.press("ArrowLeft");
+    const pill = stylePanel(page).getByRole("radio", { name: "Pill" });
+    await expect(pill).toBeChecked();
+    await expect(pill).toBeFocused();
+    await expect(radios).toHaveCount(3);
+    expect(await styleOf(page)).toStrictEqual({ buttonBorderRadius: 100 });
+
+    await undo(page);
+    await expect(radios).toHaveCount(4);
+    await expect(custom).toBeChecked();
+    expect(await styleOf(page)).toStrictEqual({ buttonBorderRadius: 12 });
+
+    const square = stylePanel(page).getByRole("radio", { name: "Square" });
+    await custom.focus();
+    await expect(custom).toBeFocused();
+    if (browserName === "webkit") {
+      // Safari/WebKit clamps arrow-key navigation at the ends of a native radio group,
+      // so ArrowRight from the 4th tile stays on it; check Square with Space (one undo step from 12px).
+      await page.keyboard.press("ArrowRight");
+      await expect(custom).toBeChecked();
+      await square.focus();
+      await page.keyboard.press(" ");
+    } else {
+      // ArrowRight wraps from the custom 4th radio back to Square.
+      await page.keyboard.press("ArrowRight");
+    }
+    await expect(square).toBeChecked();
+    await expect(square).toBeFocused();
+    await expect(radios).toHaveCount(3);
+
+    await undo(page);
+    await expect(radios).toHaveCount(4);
+    await stylePanel(page)
+      .getByRole("button", { name: "Use the default (3px)" })
+      .click();
+    await expect(radios).toHaveCount(3);
     await expect(
       stylePanel(page).getByRole("radio", { checked: true })
     ).toHaveCount(0);
-    await expect(
-      stylePanel(page).getByRole("radio", { name: "Square" })
-    ).toBeFocused();
+    await expect(square).toBeFocused();
+    expect(await styleOf(page)).toBeUndefined();
+
+    // Forced colors keeps the custom checked radio visible.
+    await undo(page);
+    await page.emulateMedia({ forcedColors: "active" });
+    await expect(custom).toBeChecked();
+    const forced = await custom.evaluate((input) => {
+      const tile = input.nextElementSibling as Element;
+      const preview = tile.querySelector("i") as Element;
+      const {
+        backgroundColor: tileBg,
+        borderTopStyle,
+        borderTopWidth,
+      } = getComputedStyle(tile);
+      const { backgroundColor: previewBg, forcedColorAdjust } =
+        getComputedStyle(preview);
+      return {
+        borderTopStyle,
+        borderWidth: Number(borderTopWidth.replace("px", "")),
+        forcedColorAdjust,
+        previewBg,
+        tileBg,
+      };
+    });
+    expect(forced.borderTopStyle).not.toBe("none");
+    expect(forced.borderWidth).toBeGreaterThanOrEqual(2);
+    expect(contrast(forced.previewBg, forced.tileBg)).toBeGreaterThanOrEqual(3);
+    if (browserName !== "webkit") {
+      expect(forced.forcedColorAdjust).toBe("none");
+    }
   });
 
   test("in Edit, a Block's settings show the Email style's value where it sets none, as the Canvas draws it", async ({

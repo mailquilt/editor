@@ -5,6 +5,7 @@ import type { FileDropTarget } from "./dragging.js";
 import type { HostAppProperties } from "./host-app.js";
 import { blocksIn, locate } from "./positions.js";
 import type { DropPosition } from "./positions.js";
+import { refusalMessage } from "./refusal-notice.js";
 import type { StringId } from "./strings.js";
 import type { Text } from "./text.js";
 
@@ -28,6 +29,8 @@ export const UPLOADABLE_TYPES = ["image/png", "image/jpeg", "image/gif"];
 interface UploadsHost {
   /** Adds empty Image Blocks where a drop landed, and returns their IDs. */
   addImageBlocks: (count: number, position: DropPosition) => string[];
+  onDropStart?: () => void;
+  onRefusedFiles?: (files: readonly string[]) => void;
   /** Selects a Block that's taken a dropped file. */
   select: (blockId: string) => void;
   uploadImage: () => HostAppProperties["uploadImage"];
@@ -50,6 +53,8 @@ export const createImageUploads = ({
   addImageBlocks,
   announcements,
   email: current,
+  onDropStart,
+  onRefusedFiles,
   select,
   setImage,
   text,
@@ -152,6 +157,9 @@ export const createImageUploads = ({
      * returned.
      */
     drop: (files: File[], target: FileDropTarget) => {
+      if (files.length > 0) {
+        onDropStart?.();
+      }
       const email = current();
       let rest = files;
       let position: DropPosition;
@@ -181,15 +189,9 @@ export const createImageUploads = ({
       }
       const refused = rest.filter((file) => !isUploadable(file));
       if (refused.length > 0) {
-        const names = new Intl.ListFormat(text("language")).format(
-          refused.map(({ name }) => name)
-        );
-        announcements.say(
-          text("upload.ofFiles", {
-            files: names,
-            message: text("upload.wrongType"),
-          })
-        );
+        const names = refused.map(({ name }) => name);
+        announcements.say(refusalMessage({ files: names }, text));
+        onRefusedFiles?.(names);
       }
       return selected;
     },

@@ -580,6 +580,59 @@ test.describe("More", () => {
     await expect(announcement(page)).toHaveText(
       "Can't paste. The browser didn't let the editor read the clipboard. Paste with the keyboard or the browser's Edit menu instead."
     );
+    const notice = canvas(page).getByTestId("refusal-notice");
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText(
+      "Can't paste. The browser didn't let the editor read the clipboard. Paste with the keyboard or the browser's Edit menu instead."
+    );
+
+    await clipboardHolds(page, "<p>Recovered</p>");
+    await paste.click();
+    await expect(notice).toHaveCount(0);
+    await expect
+      .poll(() => structure(page))
+      .toEqual([[["A", "Pasted", "Recovered", "B"]]]);
+  });
+
+  test("Paste below shows its refusal inline inside a floating More panel, clears on Escape, and passes checks", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A", "B"]]]);
+    await editorOf(page, 768);
+    await blockWith(page, "A").focus();
+
+    await clipboardHolds(page, undefined);
+    const paste = await moreAction(page, "Paste below");
+    await paste.click();
+
+    const panel = morePanel(page);
+    const notice = panel.getByTestId("refusal-notice");
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText(
+      "Can't paste. The browser didn't let the editor read the clipboard."
+    );
+    await expect(canvas(page).getByTestId("refusal-notice")).toHaveCount(1);
+
+    for (const theme of ["light", "dark"]) {
+      await canvas(page).evaluate((element, chosen) => {
+        element.setAttribute("theme", chosen);
+      }, theme);
+      expect(await violations(page)).toStrictEqual([]);
+    }
+    await canvas(page).evaluate((element) => {
+      element.setAttribute("theme", "light");
+    });
+
+    const close = notice.getByRole("button", { exact: true, name: "Close" });
+    await panel.locator('[data-action="close-more"]').focus();
+    await page.keyboard.press("Tab");
+    await expect(close).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(notice).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(notice).toHaveCount(0);
+    await expect(panel).toBeVisible();
+    await expect(paste).toBeFocused();
   });
 
   test("Paste below drops what it read when the host gave another email meanwhile", async ({
@@ -635,6 +688,131 @@ test.describe("More", () => {
 
     await expect(blockWith(page, "Other")).toBeVisible();
     expect(await structure(page)).toEqual([[["Other"]]]);
+  });
+
+  test("Paste below ignores a clipboard result or denial once the user switches out of Edit", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A"]]]);
+    await blockWith(page, "A").focus();
+
+    await page.evaluate(() => {
+      Object.defineProperty(navigator.clipboard, "read", {
+        configurable: true,
+        value: () =>
+          // oxlint-disable-next-line promise/avoid-new -- The test settles the read.
+          new Promise((resolve, reject) => {
+            Object.assign(window, {
+              denyRead: () =>
+                reject(new DOMException("Denied", "NotAllowedError")),
+              allowRead: () =>
+                resolve([
+                  {
+                    getType: () =>
+                      Promise.resolve(
+                        new Blob(["<p>Pasted</p>"], { type: "text/html" })
+                      ),
+                    types: ["text/html"],
+                  },
+                ]),
+            });
+          }),
+      });
+    });
+
+    const paste = await moreAction(page, "Paste below");
+    await paste.click();
+    await canvas(page).getByRole("tab", { exact: true, name: "Style" }).click();
+    await page.evaluate(() =>
+      (window as unknown as { denyRead: () => void }).denyRead()
+    );
+    await page.evaluate(
+      () =>
+        // oxlint-disable-next-line promise/avoid-new -- Let the rejected promise settle.
+        new Promise((resolve) => {
+          setTimeout(resolve, 0);
+        })
+    );
+    await expect(announcement(page)).toHaveText("");
+    await expect(canvas(page).getByTestId("refusal-notice")).toHaveCount(0);
+    await canvas(page).getByRole("tab", { exact: true, name: "Edit" }).click();
+    await expect(canvas(page).getByTestId("refusal-notice")).toHaveCount(0);
+
+    await blockWith(page, "A").focus();
+    const pasteAgain = await moreAction(page, "Paste below");
+    await pasteAgain.click();
+    await canvas(page).getByRole("tab", { exact: true, name: "Style" }).click();
+    await page.evaluate(() =>
+      (window as unknown as { allowRead: () => void }).allowRead()
+    );
+    await page.evaluate(
+      () =>
+        // oxlint-disable-next-line promise/avoid-new -- Let the resolved promise settle.
+        new Promise((resolve) => {
+          setTimeout(resolve, 0);
+        })
+    );
+    await canvas(page).getByRole("tab", { exact: true, name: "Edit" }).click();
+    expect(await structure(page)).toEqual([[["A"]]]);
+  });
+
+  test("clears an occluded Canvas refusal card when floating Add or More opens or a docked panel narrows", async ({
+    page,
+  }) => {
+    const refusePasteOnBlock = () =>
+      canvas(page).evaluate(() => {
+        const target = document
+          .querySelector("mail-quilt")
+          ?.shadowRoot?.querySelector('[data-place="block"]');
+        if (!target) {
+          throw new Error("No block");
+        }
+        const clipboardData = new DataTransfer();
+        clipboardData.setData("text/plain", "   ");
+        const event = new Event("paste", {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+        });
+        Object.defineProperty(event, "clipboardData", { value: clipboardData });
+        target.dispatchEvent(event);
+      });
+
+    await openEmail(page, [[["A"]]]);
+    await editorOf(page, 768);
+    await blockWith(page, "A").focus();
+    await clipboardHolds(page, undefined);
+    // Open Add after a Canvas paste refusal on a Block.
+    await refusePasteOnBlock();
+    const notice = canvas(page).getByTestId("refusal-notice");
+    await expect(notice).toBeVisible();
+    await openAddPanel(page);
+    await expect(addPanel(page)).toBeVisible();
+    await expect(notice).toHaveCount(0);
+
+    await page.keyboard.press("Escape");
+    await expect(addPanel(page)).toBeHidden();
+
+    // Open floating More over a Canvas refusal card clears it too.
+    await blockWith(page, "A").focus();
+    await refusePasteOnBlock();
+    await expect(notice).toBeVisible();
+    await moreButton(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(morePanel(page)).toBeVisible();
+    await expect(notice).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(morePanel(page)).toBeHidden();
+
+    // Narrowing from wide docked More to floating More prunes the Canvas card instead of burying it.
+    await editorOf(page, WIDE);
+    await blockWith(page, "A").focus();
+    const paste = await moreAction(page, "Paste below");
+    await paste.click();
+    await expect(notice).toBeVisible();
+    await editorOf(page, 768);
+    await expect(morePanel(page)).toBeVisible();
+    await expect(notice).toHaveCount(0);
   });
 
   test("moves the Block into the next Column, and says why it can't in the only one", async ({

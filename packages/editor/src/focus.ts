@@ -92,6 +92,8 @@ export type FocusTarget =
    * Selection bar, a popover from it, or More.
    */
   | { on: "field"; draftKey: string }
+  /** Check's Copy button, to return focus to when its failure notice closes. */
+  | { on: "checkCopy" }
   /**
    * The floating toolbar, which keeps keyboard undo working, or in Style and
    * Check, where it isn't shown, the Mode's tab.
@@ -492,7 +494,9 @@ export const createFocus = ({
       // Its first field, or its first action, past its Close button.
       controls.find(
         ({ dataset }) =>
-          dataset.action !== "close-more" && dataset.action !== "sheet-done"
+          dataset.action !== "close-more" &&
+          dataset.action !== "sheet-done" &&
+          dataset.action !== "close-refusal"
       ) ??
       controls[0] ??
       (panel instanceof HTMLElement ? panel : undefined)
@@ -704,6 +708,9 @@ export const createFocus = ({
       case "history": {
         return historyStep(target.action);
       }
+      case "checkCopy": {
+        return findPlace(root(), "checkCopy");
+      }
       case "emailTools": {
         return emailTools();
       }
@@ -843,7 +850,7 @@ export const createFocus = ({
           if (!(landed && sheet.contains(landed))) {
             (
               sheet.querySelector<HTMLElement>(
-                'input:not(:disabled), select:not(:disabled), button:not(:disabled):not([data-action^="sheet-"])'
+                'input:not(:disabled), select:not(:disabled), button:not(:disabled):not([data-action^="sheet-"], [data-action="close-refusal"])'
               ) ??
               sheet.querySelector<HTMLElement>("button:not(:disabled)") ??
               sheet

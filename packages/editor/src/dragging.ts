@@ -340,6 +340,7 @@ export const createDragging = ({
       ...findPlaces(root, "barPopover"),
       ...findPlaces(root, "barMenu"),
       ...findPlaces(root, "morePanel"),
+      ...findPlaces(root, "refusalNotice"),
     ];
     if (
       !email ||
