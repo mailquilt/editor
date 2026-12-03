@@ -10,7 +10,7 @@ Breaking: web fonts from the Host app's list. `<mail-quilt>` and `<mail-quilt-sh
 What changes for a host:
 
 - The settings gain optional `fonts`, part of format version 4, and the `WebFont` type describes each. Core refuses a `url` that isn't `https:`, or holds a quote, bracket, space or backslash, and two fonts with the same name. After every `updateEmailSettings` and `updateEmailStyle`, it drops a font neither the body nor the heading font names, so picking another font takes its URL out in the same undo step.
-- The renderer writes each stored font as an `mj-font`, so the exported HTML links its stylesheet where the email uses it. An email with no `fonts` exports as before.
+- The renderer writes `<link>` and `@import` tags inside a non-MSO `<mj-raw>` block in `<mj-head>` for each stored web font whose whole family name is used by the email's body font or (when the email has a Heading) heading font, deduplicating stylesheet URLs and escaping link attributes. An email with no `fonts` exports as before.
 - The editor adds each font's stylesheet to your page's `<head>`. A Content Security Policy needs `style-src` to allow the stylesheets and `font-src` the font files, such as `https://fonts.googleapis.com` and `https://fonts.gstatic.com`.
 - A font in `fonts` whose name, URL or fallback the editor can't use, or whose name an earlier one has, is left out, and said on the console.
 - `HostFont`, from `@mailquilt/editor`, is the type of each font in the list, and `HostAppProperties` gains `fonts`.

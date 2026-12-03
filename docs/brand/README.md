@@ -30,6 +30,7 @@
 | `svg/favicon.svg` | Browser favicon; switches to light blocks when the browser is in dark mode |
 | `favicon.ico` | Favicon fallback for older browsers (16, 32 and 48 px) |
 | `png/apple-touch-icon.png` | iOS home-screen icon (180 px) |
+| `svg/social-preview.svg` | Editable vector source for the GitHub social preview |
 | `png/social-preview.png` | GitHub social preview, 1280 × 640. Upload in the repo's Settings → Social preview |
 
 All lettering is converted to shapes, so the SVGs look the same everywhere, with no font needed. The gap between the envelope and the dotted slot is a real cut-out, so the symbol sits cleanly on any colour.

@@ -44,4 +44,4 @@ Before designing or changing the editor's interface or the site, read `docs/agen
 Two gates apply to every ticket, `ready-for-agent` ones included:
 
 - **Stop at mockups.** Any new screen, panel, toolbar, menu, dialog or site section is shown as rendered mockups (desktop and phone, light and dark, every state) and waits for the maintainer's pick before any code. Only copy, spacing and token changes inside an existing component skip this.
-- **Done means checked.** UI is done only after the evidence `docs/agents/design.md` lists has been made and inspected, and a fresh design reviewer has worked through it. The pull request says what was checked and found. Make the evidence with the `editor-screens` skill.
+- **Done means checked.** UI is done only after the evidence `docs/agents/design.md` lists has been made and inspected, and a fresh design reviewer has worked through it. The pull request says what was checked and found. Make the evidence with the `editor-screens` skill (`.claude/skills/editor-screens/SKILL.md`).

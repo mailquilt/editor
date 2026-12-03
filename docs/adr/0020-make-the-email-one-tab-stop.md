@@ -22,3 +22,7 @@ Until now every Block and every Block's text was a stop, and focus on either sel
 - From the selected Block, Tab reaches the Selection bar after its text and any empty Column's toolbar after it, as the Block and Row toolbars are gone ([ADR 0021](./0021-three-modes-and-a-selection-bar.md)). The bar is one stop, with arrow keys between its controls, and its settings are there, so Tab's path through the email ends at the bar, then the button that opens Check. Until 0.4.0 it ended at the side panel's settings, after the Block's toolbar, the later Rows' toolbars and Preview.
 - With a Row selected, the Blocks need Escape, or a click, to reach. Escape in the Selection bar does that, as it did in a Row's toolbar.
 - A Row is selected by its tag, or from the keyboard by the bar's chip, whose menu names the Row and the email. A Row of empty Columns has no Block to start from, so its Columns' toolbars stay stops, and focus in one selects that Row, which "Focus on them selects nothing" above no longer says of them.
+
+## Amendment, 2026-12-04
+
+Where lines 11, 22, and 24 say "an empty Column's toolbar" or "its Columns' toolbars", the live `0.4.0` element is each empty Column's **Add a Block** button (`data-place="addBlocks"` in `packages/editor/src/canvas.ts`), one Tab stop per empty Column, as Row and Block toolbars were removed in [ADR 0021](./0021-three-modes-and-a-selection-bar.md). Focusing any empty Column's button in a Row whose Columns are all empty selects that Row (`onEmptyRowFocus`).

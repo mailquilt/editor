@@ -36,3 +36,10 @@ An email can't carry its icons inline: Gmail and Outlook drop SVG and `data:` im
 ## Amendment, 2026-11-28
 
 The Side panel is gone ([ADR 0021](./0021-three-modes-and-a-selection-bar.md)), so the warning about white icons that the Side panel gave is now the description of the Social Block's Icon style field. The decision stands.
+
+## Amendment, 2026-12-04
+
+Two corrections against the live `0.4.0` codebase:
+
+- **White-icon dark-mode warning (`D-3`, `S33B-01`):** Core's `SOCIAL_FIELDS` (`packages/core/src/blocks.ts`) attaches `descriptionId: "field.iconStyle.description"` to `iconStyle`, and `packages/editor/src/strings.ts` holds the dark-mode warning there. On **desktop**, however, `iconStyle` sits in the Selection bar as segmented choice buttons (`bar-control-views.ts` `renderChoiceControl`), which do not render or attach `field.descriptionId`. On **phones**, `PHONE_BAR.social` leaves `iconStyle` out of the bar so it renders in `More` via `settings-panel.ts`'s `renderField`, which shows the description and attaches `aria-describedby`. `apps/docs/docs/social-icons.mdx` ("Dark mode") also documents this limitation.
+- **Tiled color icons (`S33A-08`):** Line 19 says "In color, X, Threads and TikTok are black, as their own color is, on their tile", contradicting line 18 and `packages/renderer/scripts/social-icons.ts`. In color, X, Threads, and TikTok are white marks on a black rounded square (`#000000`).

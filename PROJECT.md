@@ -152,7 +152,7 @@ The [document format reference](apps/docs/docs/document-format.mdx) lists every 
 - **Links are limited** to `http:`, `https:`, `mailto:`, `tel:` and Merge Tags such as `{{cta_url}}`, so a link can't run code. Image URLs are limited to `http:`, `https:` and Merge Tags.
 - **An Image without a URL** shows a placeholder on the canvas and is left out of the export. An Image needs alt text before it can have a link, because alt text is all that can name that link.
 - **Documents that can't be trusted are refused, never repaired:** malformed ones, unknown Block types and versions newer than the package supports. Nothing changes them, so a host's auto-save can't overwrite the original.
-- **Whatever loads also exports,** so values follow what MJML accepts. Colors are `#rgb`, `#rrggbb`, `rgb()` or `rgba()`, the email width is a whole number of pixels up to 1200, and a Column is at least 1% wide. A language set by a Command must be a code such as `en` or `pt-BR`, or one Merge Tag as its whole value, such as `{{language}}`. A saved one loads whatever it is, so the email can still be opened and fixed, and the renderer escapes it.
+- **Whatever loads also exports,** so values follow what MJML accepts. Colors are `#rgb`, `#rrggbb`, `rgb()` or `rgba()`—except Button `backgroundColor` and Email style `buttonBackgroundColor`, which use `solidColorSchema` and refuse `rgba()` because MJML paints buttons in two layers—the email width is a whole number of pixels up to 1200, and a Column is at least 1% wide. A language set by a Command must be a code such as `en` or `pt-BR`, or one Merge Tag as its whole value, such as `{{language}}`. A saved one loads whatever it is, so the email can still be opened and fixed, and the renderer escapes it.
 
 ### Planned additions
 
@@ -166,10 +166,15 @@ Version 4 adds Email style, fuller settings with Phone values, decorative images
 | **Blocks** | Text (with Lists), Heading, Image, Button, Divider, Spacer, Social | Menu and Video Blocks in `0.4.0`. Tables, headers and footers, custom HTML |
 | **Settings** | Alignment, colors, font size, sizes, links and alt text. Email width, background, font, preheader and language. Row background and padding, and hiding or stacking a Row on phones | Email style, spacing, borders, corners, Column settings, showing on one device and Phone values in `0.4.0`. Background images, more Phone values |
 
-Settings are defined as data and drawn by one shared panel:
+Settings are defined as data (`SettingsField`, using `labelId` and `invalidMessageId` for `strings.ts`) and drawn by the Selection bar, its popovers, and `More`:
 
 ```ts
-{ type: "color", key: "backgroundColor", label: "Background color" }
+{
+  type: "color",
+  key: "backgroundColor",
+  labelId: "field.backgroundColor",
+  invalidMessageId: "invalid.color",
+}
 ```
 
 ### How a Block is defined
@@ -259,7 +264,7 @@ Planned packages are added when their work starts: `checker`, `ai`, `react-email
 - `renderer` depends on `core` and MJML.
 - `editor` depends on `core` and `renderer`, and loads MJML only when it's needed.
 - Framework wrappers depend only on `editor`, and take their framework as a peer dependency.
-- `packages/*` never import from `apps/*`.
+- `packages/*` runtime code never imports from `apps/*`. Test-only exceptions (`packages/editor/test/keyboard-page.test.ts` and `packages/install-checks/tests/` specs for CDN, Next.js, plain JS, save, and starter-email) read files from `apps/docs` to verify docs and examples against the code, with matching `inputs` in `packages/editor/turbo.json` and `packages/install-checks/turbo.json`.
 - Planned: `checker` and `ai` depend on `core`, and `ai` holds no API keys and requires no AI provider. `react-email` depends on `core`, so apps that don't use React never install it.
 
 ### Technology
@@ -521,7 +526,7 @@ Custom Blocks and settings fields, custom checker rules, a media library adapter
 
 - **Unit tests (Vitest):** Commands, undo and redo, migrations, the renderer and the editor's key map.
 - **Browser tests (Playwright):** drag and drop, the keyboard, undo, settings, export and the React wrapper, in Chromium, Firefox and WebKit, with automated accessibility checks.
-- **Install checks:** the packed packages are installed in fresh plain JavaScript, CDN, React with Vite, and Next.js projects, and tested there.
+- **Install checks:** the packed packages are installed in fresh CDN, plain JavaScript, React with Vite, React 18 with Vite, Next.js, Vue, Svelte, and Angular projects, and tested there.
 - **Email clients:** the export is checked in Email on Acid, in Gmail, Apple Mail, iOS Mail, every version of Outlook, Yahoo, AOL and European webmail, in light and dark mode. The docs list the clients, when they were checked, and the known limits.
 - **By hand, before each release that adds a Block or changes what the renderer writes:** the same check in Email on Acid, with a fixed set of test emails that use every Block and layout. The docs' page of tested clients then gets the new date.
 - **By hand, before `1.0.0`:** typing Japanese in Safari, Firefox and Chrome (automated tests can only simulate it in Chromium), and touch.
@@ -589,7 +594,13 @@ git grep -n "/@mailquilt/renderer@[0-9]" -- apps/docs/docs
 # 3. The roadmap in this file: take out what shipped, and add it to "What's released".
 # 4. The roadmap page, apps/docs/pages/roadmap.astro: move what shipped from
 #    "Next" to "Now".
-# 5. Bundled CDN dependencies: build the editor first so dist/ is current,
+# 5. The accessibility statement, apps/docs/docs/accessibility.mdx: update the
+#    release version, scope, and Reflow wording for what shipped.
+# 6. The home page, apps/docs/pages/index.astro, and package grid,
+#    apps/docs/components/home/packages.astro: move shipped features out of
+#    "Planned next", and verify package descriptions, dependencies, and install
+#    examples against the release.
+# 7. Bundled CDN dependencies: build the editor first so dist/ is current,
 #    then compare the package/version header lines of
 #    packages/editor/dist/cdn/THIRD-PARTY-LICENSES.txt against the previous
 #    release's published tarball (or tag) and note any lockfile-only bumped
@@ -599,13 +610,13 @@ git add -A && git commit -m "chore: release"
 # Push, open a pull request, and merge it once CI passes.
 ```
 
-On `main`, CI's release job runs once every check has passed. It publishes each package whose version isn't on npm yet, with provenance, and pushes a tag for each. Any other commit on `main` publishes nothing, as its versions are already on npm. If a publish fails, rerun the job. If `release-pack` itself fails before packing (for example, because unconsumed changesets remain on the commit), recover with a new version pull request that consumes them rather than rerunning the job.
+On `main`, CI's `release-pack` and `release` jobs run only for a commit that raised a published package's version (the version pull request's squash merge), once every check has passed. `release` publishes each package whose version isn't on npm yet, with provenance, and pushes a tag for each. Any non-version commit on `main` skips `release-pack` and `release` altogether, even if a prior release failed—later commits never publish an earlier commit's version. If `release` fails after packing, rerun the job on that version commit's run. If checks or `release-pack` fail (for example, because unconsumed changesets remain on the commit), fix `main` and recover with a new version pull request once checks pass rather than rerunning or waiting on a later commit.
 
 npm lets the job publish without a token because each package has this repository's `ci.yml` as its trusted publisher, with publishing that skips 2FA turned off.
 
 Once the packages are on npm, three steps are by hand:
 
-- **The CDN example, in Firefox and Safari.** The three-browser suites test the source, not the published files, so open the published build by hand, once CI has published it and before the docs site moves or the release is announced. Copy `apps/docs/docs/_quick-start/cdn/index.html` and `apps/docs/docs/_quick-start/starter-email.js` into one folder outside the repository, so no copy is committed, and serve it with `npx serve <folder>` or `python3 -m http.server`. Open the page in each browser and check that the editor loads, a change keeps its place after a reload, and Export HTML shows HTML. If it doesn't load, don't move `docs-live` or announce the release. A published version can't be replaced, so fix the cause and release a patch version.
+- **The CDN example, in Firefox and Safari.** Since `#392`, the install checks already test the packed CDN, plain JavaScript, and save pages in Chromium, Firefox, and WebKit (checks that open no page, and the framework-specific targets, run in Chromium alone). After CI publishes, still open the live served CDN artifact by hand in Firefox and Safari before the docs site moves or the release is announced. Copy `apps/docs/docs/_quick-start/cdn/index.html` and `apps/docs/docs/_quick-start/starter-email.js` into one folder outside the repository, so no copy is committed, and serve it with `npx serve <folder>` or `python3 -m http.server`. Open the page in each browser and check that the editor loads, a change keeps its place after a reload, and Export HTML shows HTML. If it doesn't load, don't move `docs-live` or announce the release. A published version can't be replaced, so fix the cause and release a patch version.
 - **The docs site.** The live site is built from the `docs-live` branch, so its docs match the packages on npm. Move the branch to the release commit: `git push origin <release commit>:docs-live`.
 - **The GitHub release.** Make one named `Mail Quilt <version>`, on the tag `@mailquilt/editor@<version>`, with a line on what the release brings, the install command, links to the docs and the Playground, and each package's changelog entry.
 

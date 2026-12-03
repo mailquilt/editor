@@ -30,3 +30,17 @@ This ADR says that a type core adds and the renderer or the editor doesn't handl
 ## Amendment, 2026-12-02
 
 `Command`'s `insertBlock` and `insertBlockInNewRow` take `blockType: BlockType`, and `NewBlock.type` is `BlockType`, so TypeScript callers catch misspelled Block types at compile time instead of waiting for `unknownBlockType`. The runtime `commandSchema` keeps `v.string()` for those fields and looks up the definition in `blockDefinitions`, so JavaScript and JSON callers still receive `unknownBlockType` rather than `invalidCommand`.
+
+## Amendment, 2026-12-04
+
+The 2026-11-28 amendment named `isLeftOut` (removed in `#406`, as `blockMjml`'s exhaustive `switch` now returns `""` directly for omitted Blocks) and `OWN_KEYS` (replaced in `#416` by `ownValuesOf` in `packages/editor/src/email-style.ts`). The complete set of places that branch on a Block's `type` with a default—so a new Block type compiles without error and silently takes the default—is:
+
+- `packages/core/src/block-geometry.ts`: `paddingFallback` and `blockBoxStyles` (checking `type === "button"`).
+- `packages/renderer/src/to-mjml.ts`: `ownPadding` and `blockPhoneRules` (checking `text` and `image`).
+- `packages/renderer/src/check-email.ts`: `lowContrast` (`switch` with `default: return []`), `writtenLinksIn`, `linkTextsOf` (`switch` with `default: return ["", []]`), `shownProps`, `blockProblems` (`switch` with `default`), and `blockLinksIn` (per-Block link collection for unsubscribe checks).
+- `packages/editor/src/email-style.ts`: `REACHES` (`block.type` checks per `StyleKey`) and `ownValuesOf` (`switch` with `default: return []`).
+- `packages/editor/src/style-panel.ts`: `COLOR_TITLES` (`Partial<Record<Block["type"], StringId>>`) and `calloutCopy`.
+- `packages/editor/src/clipboard.ts`: `htmlOf` (`switch` with `default: return []`), `textOf`, and `linksOf`.
+- `packages/editor/src/check-fix.ts`: `listPartForProblem`.
+
+Exhaustive checks (`blockDefinitions`, `blockMjml`, `blockToText`, `BLOCK_VIEWS`, `CONTROLS`, `PHONE_BAR`) still fail to compile when a type is added to `BLOCKS`; a new Block type must also be checked by hand against the non-exhaustive branches above.
