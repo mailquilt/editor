@@ -1,5 +1,5 @@
 /**
- * A file dropped where the editor doesn't take it, such as on the Preview's
+ * A file dropped where the editor doesn't take it, such as on Check's
  * email or the Shell's header, would open in the tab, instead of the page and
  * the email. Dragged text still moves.
  */

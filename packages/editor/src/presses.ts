@@ -24,7 +24,13 @@ export const createPresses = ({ focus, selection }: PressesHost) => {
     const element = focus.focused();
     if (
       element &&
-      closestPlace(element, "settings", "settingsDraft", "barField")
+      closestPlace(
+        element,
+        "settings",
+        "settingsDraft",
+        "barField",
+        "styleField"
+      )
     ) {
       (element as HTMLElement).blur();
     }
@@ -34,7 +40,7 @@ export const createPresses = ({ focus, selection }: PressesHost) => {
    * Pressing a control leaves focus and the selection in the Block. With no
    * focus in the editor, the control takes it, without a ring as for any other
    * press with the pointer, because keyboard undo only reaches the editor from
-   * inside it. The Preview returns focus there too, when it closes.
+   * inside it.
    */
   const onControlMousedown = (event: MouseEvent, target: Element) => {
     // A field, or a dropdown, which opens as the press lands.

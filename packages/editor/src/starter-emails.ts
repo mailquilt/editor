@@ -43,7 +43,7 @@ export const startFrom = (
       type: "updateEmailSettings",
     },
     // Every Row has one, as a Row has 1 to 4 Columns.
-    ...starter.rows.flatMap((row, index) => copyRowCommand(row, index) ?? []),
+    ...starter.rows.map((row, index) => copyRowCommand(row, index)),
   ];
   return editor.applyAll(commands);
 };

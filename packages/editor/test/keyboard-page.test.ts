@@ -72,10 +72,10 @@ const entries = [
  */
 const named = new Set(
   [
-    ...entries.flatMap(({ keys, platform }) =>
+    ...entries.flatMap(({ aliases = [], keys, platform }) =>
       keys === "any"
         ? []
-        : keys.map((key) =>
+        : [...keys, ...aliases].map((key) =>
             platform === "other" ? key.replace("Mod", "Ctrl") : key
           )
     ),

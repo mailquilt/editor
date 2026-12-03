@@ -134,12 +134,12 @@ export interface EmailPanelApi {
   /** Puts the selected Block or Row on the clipboard, as Ctrl/⌘+C does. */
   copySelected: () => void;
   /** Copies the selected Block or Row, then deletes it, as Ctrl/⌘+X does. */
-  cutSelected: () => void;
+  cutSelected: (fromKeyboard: boolean) => void;
   /**
    * Pastes what's on the clipboard after the selected Block or Row, as Ctrl/⌘+V
    * does, once the browser lets the editor read it.
    */
-  pasteBelow: () => void;
+  pasteBelow: (fromKeyboard: boolean) => void;
   /** Opens Check, where the email is shown as it's exported. */
   openCheck: () => void;
 }

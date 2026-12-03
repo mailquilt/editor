@@ -314,20 +314,7 @@ export const createDragging = ({
   ): (Shown & { position: DropPosition }) | undefined => {
     const email = findPlace(root, "email");
     const list = findPlace(root, "rowsItems");
-    // A Row over the Rows list's Rows lands among them there, and nothing
-    // else lands on the list. Its Rows scroll inside it, under its head.
-    if (
-      list?.parentElement &&
-      contains(list.parentElement, pointer) &&
-      contains(list, pointer) &&
-      autoScroll.shows(pointer)
-    ) {
-      return isRowSource(source)
-        ? listLanding(list, pointer, source)
-        : undefined;
-    }
-    const controls = [
-      ...findPlaces(root, "rowsList"),
+    const overlays = [
       ...findPlaces(root, "addPanel"),
       // The picker between Blocks, over the email. One in an empty Column is
       // that Column, which still takes a drop.
@@ -341,10 +328,29 @@ export const createDragging = ({
       ...findPlaces(root, "barMenu"),
       ...findPlaces(root, "morePanel"),
       ...findPlaces(root, "refusalNotice"),
+      ...findPlaces(root, "formatBar"),
+      ...findPlaces(root, "linkField"),
+      ...findPlaces(root, "mergeTagPicker"),
+      ...findPlaces(root, "rowsAdd"),
     ];
+    if (overlays.some((overlay) => contains(overlay, pointer))) {
+      return;
+    }
+    // A Row over the Rows list's Rows lands among them there, and nothing
+    // else lands on the list. Its Rows scroll inside it, under its head.
+    if (
+      list?.parentElement &&
+      contains(list.parentElement, pointer) &&
+      contains(list, pointer) &&
+      autoScroll.shows(pointer)
+    ) {
+      return isRowSource(source)
+        ? listLanding(list, pointer, source)
+        : undefined;
+    }
     if (
       !email ||
-      controls.some((control) => contains(control, pointer)) ||
+      findPlaces(root, "rowsList").some((panel) => contains(panel, pointer)) ||
       !contains(root.host, pointer, DROP_MARGIN_PX) ||
       !autoScroll.shows(pointer)
     ) {
@@ -633,9 +639,9 @@ export const createDragging = ({
   let fileScroll: AutoScroll | undefined;
 
   /**
-   * Where files dragged in from outside would land: where a new Block from the
-   * Add panel would, unless it's on a Block that takes them. Only over the canvas,
-   * as the browser says, and not over the Preview above it.
+   * Where files dragged in from outside would land: only in Edit over the
+   * Canvas (not over overlays, Style or Check), on a Block that takes them or
+   * else between Blocks, without running auto-scroll.
    */
   const fileLanding = (
     event: DragEvent
@@ -675,6 +681,10 @@ export const createDragging = ({
     showIndicator(target);
   };
 
+  const staysInside = (target: EventTarget | null) =>
+    target instanceof Node &&
+    (root.contains(target) || root.host.contains(target));
+
   /**
    * Files dragged in from outside come as the browser's own drag events, which
    * pointer events don't see. Heard on their way in, before a Block's text, which
@@ -686,8 +696,12 @@ export const createDragging = ({
     if (!dataTransfer?.types.includes("Files")) {
       return;
     }
-    // Leaving one element for another, the next comes straight after.
+    // Leaving one child for another inside the editor keeps the cached
+    // scrollers until the pointer leaves the editor.
     if (event.type === "dragleave") {
+      if (staysInside(event.relatedTarget)) {
+        return;
+      }
       fileScroll = undefined;
       if (!drag) {
         showFileDrag();
@@ -722,6 +736,7 @@ export const createDragging = ({
   return {
     destroy: () => {
       presses.abort();
+      fileScroll = undefined;
       release(false);
     },
     isDragging: () => drag !== undefined,

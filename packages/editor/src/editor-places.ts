@@ -6,7 +6,7 @@
  * is one of these, and a place with keys of its own has them in the key map
  * under its name, which has to be one of these too.
  */
-const PLACES = {
+export const PLACES = {
   /** The button in an empty Column that opens the picker there. */
   addBlocks: {},
   /** The Add panel, of Block types and empty Rows. */
@@ -52,7 +52,7 @@ const PLACES = {
   dragHandle: { press: "grabs" },
   /** The line that shows where a drop would land. */
   dropIndicator: {},
-  /** The editor's frame, with the top bar and the Modes, beside the Preview. */
+  /** The editor's frame, with the top bar and the Modes. */
   editor: {},
   /** The email on the canvas. */
   email: {},
@@ -87,8 +87,6 @@ const PLACES = {
    * the less common actions.
    */
   morePanel: { press: "keepsFocus" },
-  /** Check's panel of Problems, and what passed. */
-  checkPanel: {},
   /** Check's Copy text / Copy HTML button. */
   checkCopy: {},
   /** Check's tabs, Inbox, Plain text and HTML, one Tab stop. */
@@ -100,8 +98,8 @@ const PLACES = {
   /** A + between two Blocks, which opens the picker there. */
   insertPoint: { press: "keepsFocus" },
   /**
-   * A tile in the Add panel, which a drag adds. Its `data-block-type` or
-   * `data-row-layout` names it.
+   * A tile in the Add panel, which a drag adds. Its `data-block-type`,
+   * `data-row-layout` or `data-saved-row` names it.
    */
   paletteItem: {},
   /** The email in Check's inbox, at desktop or phone width. */
@@ -150,6 +148,8 @@ const PLACES = {
   text: {},
   /** The Style Mode's panel, of the email's Email style. */
   stylePanel: {},
+  /** Inputs in Style popovers, which commit on change. */
+  styleField: {},
   /** A popover from the Style panel, with a color, size or font to pick. */
   stylePopover: {},
   /** The square in a color popover that picks a color's shade. */

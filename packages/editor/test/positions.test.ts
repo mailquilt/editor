@@ -141,6 +141,98 @@ describe("the Command that moves a Block one step", () => {
   it("for a Block that isn't in the email is none", () => {
     expect(moveCommand(email, "gone", "down")).toBeUndefined();
   });
+
+  it("skips hidden Blocks within a Column and aligns across Columns using visible Blocks", () => {
+    const full: BlocksDocument = {
+      ...createEmail(),
+      rows: [
+        {
+          columns: [
+            column("c-left", "a", "h1", "b"),
+            column("c-right", "h2", "c", "d"),
+          ],
+          id: "r1",
+          props: {},
+        },
+      ],
+    };
+    const visible: BlocksDocument = {
+      ...full,
+      rows: [
+        {
+          columns: [column("c-left", "a", "b"), column("c-right", "c", "d")],
+          id: "r1",
+          props: {},
+        },
+      ],
+    };
+
+    expect(moveCommand(full, "a", "down", visible)).toStrictEqual({
+      blockId: "a",
+      columnId: "c-left",
+      index: 2,
+      type: "moveBlock",
+    });
+    expect(moveCommand(full, "b", "up", visible)).toStrictEqual({
+      blockId: "b",
+      columnId: "c-left",
+      index: 0,
+      type: "moveBlock",
+    });
+    expect(moveCommand(full, "b", "right", visible)).toStrictEqual({
+      blockId: "b",
+      columnId: "c-right",
+      index: 2,
+      type: "moveBlock",
+    });
+  });
+
+  it("skips hidden or folded Rows and stops at visible edges when alone", () => {
+    const full: BlocksDocument = {
+      ...createEmail(),
+      rows: [
+        { columns: [column("hidden-top", "ht")], id: "r-top", props: {} },
+        {
+          columns: [column("c-left", "a", "h1", "b"), column("c-right", "c")],
+          id: "r1",
+          props: {},
+        },
+        { columns: [column("hidden-mid", "hm")], id: "r-mid", props: {} },
+        { columns: [column("c-last", "e")], id: "r2", props: {} },
+        { columns: [column("hidden-bot", "hb")], id: "r-bot", props: {} },
+      ],
+    };
+    const visible: BlocksDocument = {
+      ...full,
+      rows: [
+        {
+          columns: [column("c-left", "a", "b"), column("c-right", "c")],
+          id: "r1",
+          props: {},
+        },
+        { columns: [column("c-last", "e")], id: "r2", props: {} },
+      ],
+    };
+
+    expect(moveCommand(full, "b", "down", visible)).toStrictEqual({
+      blockId: "b",
+      columnId: "c-last",
+      index: 0,
+      type: "moveBlock",
+    });
+    expect(moveCommand(full, "e", "up", visible)).toStrictEqual({
+      blockId: "e",
+      columnId: "c-left",
+      index: 3,
+      type: "moveBlock",
+    });
+    expect(moveCommand(full, "a", "up", visible)).toStrictEqual({
+      blockId: "a",
+      rowIndex: 1,
+      type: "moveBlockToNewRow",
+    });
+    expect(moveCommand(full, "e", "down", visible)).toBeUndefined();
+  });
 });
 
 describe("the Command that moves a Row one step", () => {

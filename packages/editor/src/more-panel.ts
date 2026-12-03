@@ -382,14 +382,14 @@ const renderMoreActions = (
         icon: ICONS.cut,
         keys: barKeys(scope, isBlock ? "cutBlock" : "cutRow"),
         label: text("more.cut"),
-        onClick: () => api.cutSelected(),
+        onClick: ({ detail }) => api.cutSelected(detail === 0),
       })}
       ${renderMoreAction({
         action: "paste",
         icon: ICONS.down,
         keys: barKeys(scope, isBlock ? "paste" : "pasteAfterRow"),
         label: text("more.paste"),
-        onClick: () => api.pasteBelow(),
+        onClick: ({ detail }) => api.pasteBelow(detail === 0),
       })}
       ${
         target.kind === "block"

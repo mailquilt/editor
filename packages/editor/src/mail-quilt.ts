@@ -37,6 +37,7 @@ import {
 } from "./canvas-layout.js";
 import {
   canvasStyles,
+  drawableEmail,
   drawnEmail,
   renderFloatingToolbar,
   renderRows,
@@ -55,7 +56,13 @@ import {
 import { createDragging } from "./dragging.js";
 import type { Dragging } from "./dragging.js";
 import { createEditingActions } from "./editing-actions.js";
-import { closestPlace, findPlace, findPlaces, place } from "./editor-places.js";
+import {
+  closestPlace,
+  findBlock,
+  findPlace,
+  findPlaces,
+  place,
+} from "./editor-places.js";
 import { createEmailPictures } from "./email-pictures.js";
 import { createFieldMergeTags } from "./field-merge-tags.js";
 import { createFocus } from "./focus.js";
@@ -445,6 +452,18 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     return email && drawnEmail(email, this.#device, this.#notOnDevice);
   }
 
+  /** The email whose Rows and Columns can take an added or moved Block. */
+  #drawableEmail() {
+    const email = this.#editor?.getDocument();
+    return email && drawableEmail(email, this.#device, this.#notOnDevice);
+  }
+
+  /** A Block's text view while it is drawn on the Canvas (connected to the DOM). */
+  #connectedTextOf(blockId: string) {
+    const view = this.#views.get(blockId);
+    return view?.element.isConnected ? view : undefined;
+  }
+
   /** Each of the editor's texts, in the Host app's words where it gives them. */
   readonly #text = createText(() => this.strings);
   #editor: InternalEditor | undefined;
@@ -465,7 +484,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     requestUpdate: () => this.requestUpdate(),
     root: () => this.renderRoot,
     selectedBlockId: () => this.#selection.blockId,
-    textOf: (blockId) => this.#views.get(blockId),
+    textOf: (blockId) => this.#connectedTextOf(blockId),
   });
   readonly #selection = createSelection({
     focus: this.#focus,
@@ -484,16 +503,13 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.requestUpdate();
     },
     requestUpdate: () => this.requestUpdate(),
-    textOf: (blockId) => this.#views.get(blockId),
+    textOf: (blockId) => this.#connectedTextOf(blockId),
   });
   readonly #adding = createAdding({
     focus: this.#focus,
-    selected: () => {
-      if (this.#selection.blockId !== undefined) {
-        return "block";
-      }
-      return this.#selection.rowId === undefined ? undefined : "row";
-    },
+    hasSelectedBlock: () =>
+      this.#selection.blockId !== undefined &&
+      findBlock(this.renderRoot, this.#selection.blockId) !== null,
     requestUpdate: () => this.requestUpdate(),
   });
   readonly #rowsList = createRowsList({
@@ -666,6 +682,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.style.setProperty("--_mq-keyboard-inset", `${Math.round(covered)}px`);
   };
 
+  readonly #onWindowFocus = () => this.#selection.onWindowFocus();
+
   readonly #announcements = createAnnouncements({
     email: () => this.#editor?.getDocument(),
     requestUpdate: () => this.requestUpdate(),
@@ -674,6 +692,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   readonly #editing = createEditingActions({
     announcements: this.#announcements,
     apply: (command) => this.#apply(command),
+    drawableEmail: () => this.#drawableEmail(),
     drawnEmail: () => this.#drawnEmail(),
     email: () => this.#editor?.getDocument(),
     focus: this.#focus,
@@ -831,9 +850,10 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.#keys.runClipboard(
         this.#selection.rowId === undefined ? "copyBlock" : "copyRow"
       ),
-    cutSelected: () =>
+    cutSelected: (fromKeyboard) =>
       this.#keys.runClipboard(
-        this.#selection.rowId === undefined ? "cutBlock" : "cutRow"
+        this.#selection.rowId === undefined ? "cutBlock" : "cutRow",
+        fromKeyboard
       ),
     deleteBlock: (fromKeyboard) => this.#editing.deleteBlock(fromKeyboard),
     deleteRow: (rowId, fromKeyboard) =>
@@ -857,8 +877,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       // The button is hidden with the Canvas, so focus goes to Check's tab.
       this.#focus.focusWhenRendered({ on: "emailTools" });
     },
-    pasteBelow: () => {
-      void this.#pasteBelow();
+    pasteBelow: (fromKeyboard) => {
+      void this.#pasteBelow(fromKeyboard);
     },
     pickMergeTag: (index) => this.#selection.selectedText?.pickMergeTag(index),
     removeLink: () => this.#linkForm.remove(),
@@ -936,6 +956,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     for (const type of ["click", "input", "keyup"]) {
       root.addEventListener(type, this.#fieldMergeTags.onFieldEvent);
     }
+    root.addEventListener("focusin", () => this.#selection.onFocusin());
     root.addEventListener("focusout", (event) => {
       this.#adding.onFocusout(event as FocusEvent);
       this.#rowsList.onFocusout(event as FocusEvent);
@@ -1066,7 +1087,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       }
     });
     this.#resizeObserver.observe(this);
-    const viewport = this.ownerDocument.defaultView?.visualViewport;
+    const view = this.ownerDocument.defaultView;
+    const viewport = view?.visualViewport;
+    view?.addEventListener("focus", this.#onWindowFocus);
     viewport?.addEventListener("resize", this.#onViewport);
     viewport?.addEventListener("scroll", this.#onViewport);
     for (const type of CLIPBOARD_EVENTS) {
@@ -1075,7 +1098,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       });
     }
     this.#dragging = createDragging({
-      acceptsFiles: () => Boolean(this.uploadImage),
+      acceptsFiles: () => this.#mode === "edit" && Boolean(this.uploadImage),
       itemIds: (columnId) => {
         const email = this.#rendered;
         if (!email) {
@@ -1121,7 +1144,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   override disconnectedCallback() {
     super.disconnectedCallback();
     this.#resizeObserver?.disconnect();
-    const viewport = this.ownerDocument.defaultView?.visualViewport;
+    const view = this.ownerDocument.defaultView;
+    const viewport = view?.visualViewport;
+    view?.removeEventListener("focus", this.#onWindowFocus);
     viewport?.removeEventListener("resize", this.#onViewport);
     viewport?.removeEventListener("scroll", this.#onViewport);
     for (const type of CLIPBOARD_EVENTS) {
@@ -1603,9 +1628,11 @@ export class MailQuilt extends LitElement implements HostAppProperties {
 
   readonly #checkFix = createCheckFix({
     barPanels: this.#barPanels,
+    device: () => this.#device,
     email: () => this.#editor?.getDocument(),
     fixNote: this.#fixNote,
     focus: this.#focus,
+    notOnDevice: () => this.#notOnDevice,
     phone: () => this.#phone,
     say: (words) => this.#announcements.say(words),
     selection: this.#selection,
@@ -1678,8 +1705,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     active: () => this.#mode === "edit",
     editor: () => this.#editor,
     onNotAllowed: () => this.#showRefusal("paste.notAllowed"),
-    paste: (pasted) => {
-      if (this.#editing.paste(pasted) && this.#phone) {
+    paste: (pasted, fromKeyboard) => {
+      if (this.#editing.paste(pasted, { fromKeyboard }) && this.#phone) {
         this.#barPanels.closeMore(false);
         if (this.#refusal?.inMore) {
           this.#refusal = { ...this.#refusal, inMore: false };

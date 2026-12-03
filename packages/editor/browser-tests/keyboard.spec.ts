@@ -704,6 +704,22 @@ test.describe("labels and focus states", () => {
     );
   });
 
+  test("Add button announces / as its shortcut, and both / and Shift+/ open the panel", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A"]]]);
+    await selectNothing(page);
+
+    await expect(barButton(page, "Add")).toHaveAttribute(
+      "aria-keyshortcuts",
+      "/"
+    );
+
+    await barButton(page, "Add").focus();
+    await page.keyboard.press("Shift+/");
+    await expect(addPanel(page)).toBeVisible();
+  });
+
   test("an empty Column is one Tab stop, a button named for where it is", async ({
     page,
   }) => {

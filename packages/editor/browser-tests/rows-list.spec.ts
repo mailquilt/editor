@@ -142,16 +142,13 @@ test.describe("the Rows list", () => {
     await undoByKey(page);
     await expect(structure(page)).resolves.toEqual([[["B"]], [["A"]], [["C"]]]);
 
-    // / opens the Add panel, and Escape goes to the selected Row's chip, as
-    // from anywhere.
+    // / opens the Add panel, and Escape returns focus to the Row in the list.
     await listRow(page, "Row 2 of 3: Text").focus();
     await page.keyboard.press("/");
     await expect(canvas(page).getByTestId("add-panel")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(canvas(page).getByTestId("add-panel")).toBeHidden();
-    await expect(
-      rowTools(page, 2).getByRole("button", { name: /^Row 2/u })
-    ).toBeFocused();
+    await expect(listRow(page, "Row 2 of 3: Text")).toBeFocused();
   });
 
   test("dragging a Row moves it, as one undo step, and says where", async ({

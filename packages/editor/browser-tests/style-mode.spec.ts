@@ -376,6 +376,26 @@ test.describe("the Style Mode", () => {
     await expect(styleSetting(page, "Heading 1")).toBeFocused();
   });
 
+  test("typing a hex color or size and clicking Undo commits the value before undoing", async ({
+    page,
+  }) => {
+    await openStyled(page);
+
+    await styleSetting(page, "Text").click();
+    const hex = stylePanel(page).getByLabel("Hex");
+    await change(hex, "#112233");
+    await hex.fill("#445566");
+    await undo(page);
+    expect(await textColorOf(page)).toBe("#112233");
+
+    await styleSetting(page, "Heading 1").click();
+    const size = stylePanel(page).getByLabel("Heading 1 size (px)");
+    await change(size, "36");
+    await size.fill("44");
+    await undo(page);
+    expect(await fontSizeOf(page, "Shared")).toBe("36px");
+  });
+
   test("picks a font from the keyboard, and the Headings' default is the body font", async ({
     page,
   }) => {

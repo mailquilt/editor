@@ -1,3 +1,4 @@
+import { PLACES } from "./editor-places.js";
 import type { Place } from "./editor-places.js";
 import type { Direction } from "./positions.js";
 import type { StringId } from "./strings.js";
@@ -137,6 +138,11 @@ export type KeyPress = Pick<
 >;
 
 interface EntryOptions {
+  /**
+   * Keys that work too, but aren't named in tooltips or aria-keyshortcuts,
+   * such as Shift+/ where a keyboard layout requires Shift to type /.
+   */
+  aliases?: readonly string[];
   /** Matches with Shift, Ctrl, Alt or ⌘ held too. */
   anyModifiers?: boolean;
   /**
@@ -340,8 +346,9 @@ const duplicate = (action: "duplicateBlock" | "duplicateRow"): Entry => ({
 /**
  * Delete and Backspace, as the Delete buttons. Only on a Block, and in the
  * Selection bar with a Row selected, not in it with a Block selected, and never
- * in text or a field, where they're the text's own. Held down, they delete once: the next Block or Row is where
- * focus goes, so each repeat would delete another.
+ * in text or a field, where they're the text's own. Held down, they delete
+ * once: the next Block or Row is where focus goes, so each repeat would delete
+ * another.
  */
 const remove = (action: "deleteBlock" | "deleteRow"): Entry[] => {
   const keys = {
@@ -381,7 +388,8 @@ const PASTE = clipboard("paste", "paste");
  */
 const OPEN_ADD: Entry = {
   action: "openAddPanel",
-  keys: ["/", "Shift-/"],
+  aliases: ["Shift-/"],
+  keys: ["/"],
   stops: true,
   waitsForDrag: true,
 };
@@ -422,7 +430,7 @@ type Within =
   | "field"
   /** A Block's text, whose own keys answer what this doesn't. */
   | "text"
-  /** Outside the editor, such as the Preview. */
+  /** Outside the editor, such as the host page. */
   | "outside";
 
 // oxlint-disable-next-line sort-keys -- From the email outwards.
@@ -918,12 +926,15 @@ const applies = (
   ) {
     return false;
   }
-  return entry.keys.some((name) => matches(name, press, entry, apple));
+  return (
+    entry.keys.some((name) => matches(name, press, entry, apple)) ||
+    Boolean(entry.aliases?.some((name) => matches(name, press, entry, apple)))
+  );
 };
 
 /** Whether a place in the editor has keys of its own here. */
 export const hasKeys = (place: string): place is Extract<KeyScope, Place> =>
-  Object.hasOwn(KEY_MAP, place);
+  Object.hasOwn(PLACES, place) && Object.hasOwn(KEY_MAP, place);
 
 export type ShellKeyScope =
   | "shellControls"

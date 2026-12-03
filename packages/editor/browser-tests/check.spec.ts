@@ -4,6 +4,8 @@ import type { Page } from "@playwright/test";
 import type { MailQuilt } from "../src/index.js";
 import {
   announcement,
+  barButton,
+  blockGroup,
   boxOf,
   canvas,
   checkPanel,
@@ -21,6 +23,7 @@ import {
   openCheck,
   openEmail,
   openTestPage,
+  selectionBar,
   serveImages,
   setValue,
   stopClock,
@@ -358,6 +361,113 @@ test("a fix button opens Edit with focus in the field to fix, and the Problem un
   await expect(checkPanel(page)).toContainText(
     "Every Image and thumbnail has alt text or is decorative"
   );
+});
+
+const linkMark = (href: string) => [{ attrs: { href }, type: "link" as const }];
+
+test("a content fix on an undrawn text Block falls back to its strip or bar chip without an invisible note", async ({
+  page,
+}) => {
+  const email = emailWith([[["click here"]], [["click here"]]]);
+  const [row1, row2] = email.rows;
+  const block1 = row1?.columns[0]?.blocks[0];
+  if (block1 && block1.type === "text") {
+    block1.props = {
+      content: {
+        content: [
+          {
+            content: [
+              {
+                marks: linkMark("https://example.com"),
+                text: "click here",
+                type: "text",
+              },
+            ],
+            type: "paragraph",
+          },
+        ],
+        type: "doc",
+      },
+      showOn: "phone",
+    };
+  }
+  const block2 = row2?.columns[0]?.blocks[0];
+  if (row2 && block2 && block2.type === "text") {
+    row2.props = { showOn: "phone" };
+    block2.props = {
+      content: {
+        content: [
+          {
+            content: [
+              {
+                marks: linkMark("https://example.org"),
+                text: "click here",
+                type: "text",
+              },
+            ],
+            type: "paragraph",
+          },
+        ],
+        type: "doc",
+      },
+    };
+  }
+  await page.goto("/");
+  await setValue(page, email);
+  await openCheck(page);
+
+  const fixButtons = checkPanel(page)
+    .getByRole("listitem")
+    .filter({ hasText: "doesn't say where it goes" })
+    .getByRole("button", { name: "Change the text" });
+  await expect(fixButtons).toHaveCount(2);
+
+  // First Problem is a folded Block in a visible Row: focuses its strip with no fix note.
+  await fixButtons.first().click();
+  await expect(editTab(page)).toHaveAttribute("aria-selected", "true");
+  await expect(blockGroup(page, "Text").first()).toBeFocused();
+  await expect(selectionBar(page)).toHaveAccessibleName("Text settings");
+  await expect(
+    canvas(page).getByText("“click here” doesn't say where it goes", {
+      exact: true,
+    })
+  ).toHaveCount(0);
+  await expect(announcement(page)).toContainText(
+    "“click here” doesn't say where it goes."
+  );
+
+  // Second Problem is in a folded Row: keeps the Block selected and focuses the bar chip.
+  await openCheck(page);
+  await fixButtons.nth(1).click();
+  await expect(editTab(page)).toHaveAttribute("aria-selected", "true");
+  await expect(barButton(page, "Row 2 / Text")).toBeFocused();
+  await expect(
+    canvas(page).getByText("“click here” doesn't say where it goes", {
+      exact: true,
+    })
+  ).toHaveCount(0);
+  await expect(announcement(page)).toContainText(
+    "“click here” doesn't say where it goes."
+  );
+
+  // Switching to Phone view makes that text visible, so fixing focuses the text and shows the note.
+  await canvas(page)
+    .getByRole("group", { name: "View" })
+    .getByRole("button", { name: "Phone" })
+    .click();
+  await openCheck(page);
+  await checkPanel(page)
+    .getByRole("listitem")
+    .filter({ hasText: "doesn't say where it goes" })
+    .first()
+    .getByRole("button", { name: "Change the text" })
+    .click();
+  await expect(textBlock(page).first()).toBeFocused();
+  await expect(
+    canvas(page).getByText("“click here” doesn't say where it goes", {
+      exact: true,
+    })
+  ).toBeVisible();
 });
 
 test("the button below the email opens Check from the keyboard, with focus on Check's tab", async ({

@@ -32,6 +32,7 @@ import {
   settle,
   TALL_VIEWPORT,
   test,
+  textOf,
   topOf,
   undo,
 } from "./helpers.js";
@@ -638,5 +639,139 @@ test.describe("dropping image files", () => {
     await expect(
       dropFileOn(checkPanel(page), await centerOf(checkPanel(page)))
     ).resolves.toBe("refused");
+  });
+
+  test("a file dropped on the email in Style is refused", async ({ page }) => {
+    await openBlocks(page, ["text", "image"]);
+    await giveUploadImage(page);
+    await canvas(page).getByRole("tab", { exact: true, name: "Style" }).click();
+
+    await expect(
+      dropFilesAt(page, await centerOf(blockGroup(page, "Text")))
+    ).resolves.toBe("refused");
+    await expect(
+      dropFilesAt(page, await centerOf(blockGroup(page, "Image")))
+    ).resolves.toBe("refused");
+    await expect(uploadCalls(page)).resolves.toStrictEqual([]);
+    await expect(blockTypes(page)).resolves.toStrictEqual(["text", "image"]);
+  });
+
+  test("a file dropped over the format bar or link field is refused", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["One"], ["Two"]]]);
+    await giveUploadImage(page);
+    await textOf(page, "One").click();
+    const formatBar = canvas(page).getByRole("toolbar", {
+      name: "Text formatting",
+    });
+    await expect(formatBar).toBeVisible();
+
+    await expect(dropFilesAt(page, await centerOf(formatBar))).resolves.toBe(
+      "refused"
+    );
+
+    await formatBar.getByRole("button", { name: "Link" }).click();
+    const linkField = canvas(page).getByLabel("Link URL", { exact: true });
+    await expect(linkField).toBeVisible();
+    await expect(dropFilesAt(page, await centerOf(linkField))).resolves.toBe(
+      "refused"
+    );
+    await expect(uploadCalls(page)).resolves.toStrictEqual([]);
+    await expect(
+      canvas(page).getByRole("group", { name: /^Text Block/u })
+    ).toHaveCount(2);
+  });
+
+  test("internal child dragleave during a file drag keeps its scroll lookup and still uploads", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["One"]]]);
+    await giveUploadImage(page);
+    const point = await bottomOf(blockWith(page, "One"));
+
+    const stats = await page.evaluate((pt) => {
+      const host = document.querySelector<HTMLElement>("mail-quilt");
+      if (!host?.shadowRoot) {
+        throw new Error("No host");
+      }
+      const rootBlock = host.shadowRoot.querySelector('[data-place="block"]');
+      const childText = rootBlock?.querySelector('[data-place="text"]');
+      if (!(rootBlock && childText)) {
+        throw new Error("No block/text");
+      }
+      const slotted = document.createElement("span");
+      host.append(slotted);
+      let internalLeavesReachedHost = 0;
+      const onHostDragLeave = (event: DragEvent) => {
+        if (event.relatedTarget === slotted) {
+          internalLeavesReachedHost += 1;
+        }
+      };
+      host.addEventListener("dragleave", onHostDragLeave, { capture: true });
+      let docStyleReads = 0;
+      const original = window.getComputedStyle.bind(window);
+      window.getComputedStyle = (element, pseudo) => {
+        if (element === host) {
+          docStyleReads += 1;
+        }
+        return original(element, pseudo);
+      };
+
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(
+        new File(["x"], "photo.png", { type: "image/png" })
+      );
+      const eventInit = (relatedTarget: EventTarget | null = null) => ({
+        bubbles: true,
+        cancelable: true,
+        clientX: pt.x,
+        clientY: pt.y,
+        composed: true,
+        dataTransfer,
+        relatedTarget,
+      });
+
+      try {
+        childText.dispatchEvent(new DragEvent("dragover", eventInit()));
+        const afterFirst = docStyleReads;
+        docStyleReads = 0;
+
+        // Crossing from shadow DOM into a light-DOM child of host reaches onFileDrag,
+        // where staysInside() keeps fileScroll.
+        childText.dispatchEvent(new DragEvent("dragleave", eventInit(slotted)));
+        rootBlock.dispatchEvent(new DragEvent("dragover", eventInit()));
+        const afterInternalLeave = docStyleReads;
+
+        // Leaving to document.body exits editor and resets fileScroll.
+        rootBlock.dispatchEvent(
+          new DragEvent("dragleave", eventInit(document.body))
+        );
+        rootBlock.dispatchEvent(new DragEvent("dragover", eventInit()));
+        const afterExternalLeave = docStyleReads;
+
+        rootBlock.dispatchEvent(new DragEvent("drop", eventInit()));
+        return {
+          afterExternalLeave,
+          afterFirst,
+          afterInternalLeave,
+          internalLeavesReachedHost,
+        };
+      } finally {
+        window.getComputedStyle = original;
+        host.removeEventListener("dragleave", onHostDragLeave, {
+          capture: true,
+        });
+        slotted.remove();
+      }
+    }, point);
+
+    expect(stats.afterFirst).toBeGreaterThan(0);
+    expect(stats.internalLeavesReachedHost).toBe(1);
+    expect(stats.afterInternalLeave).toBe(0);
+    expect(stats.afterExternalLeave).toBeGreaterThan(0);
+    await expect
+      .poll(() => uploadCalls(page))
+      .toStrictEqual([{ name: "photo.png", type: "image/png" }]);
   });
 });

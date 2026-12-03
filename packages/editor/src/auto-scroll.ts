@@ -40,10 +40,18 @@ const SCROLLS = /auto|scroll|overlay/u;
  */
 const scrollContainersOf = (host: Element) => {
   const containers: ScrollContainer[] = [];
+  const htmlStyle = getComputedStyle(document.documentElement);
+  const bodyPropagates =
+    document.scrollingElement === document.body ||
+    (htmlStyle.overflowX === "visible" && htmlStyle.overflowY === "visible");
   let element: Element | null = host;
   while (element) {
-    // The page's own overflow is the window's, which comes last.
-    if (element !== document.body && element !== document.documentElement) {
+    // Skip html (owned by scrollingElement) and body when its overflow
+    // propagates to the viewport rather than making body its own scroller.
+    if (
+      element !== document.documentElement &&
+      !(element === document.body && bodyPropagates)
+    ) {
       const { overflowX, overflowY } = getComputedStyle(element);
       const sideways = SCROLLS.test(overflowX);
       const upAndDown = SCROLLS.test(overflowY);

@@ -1641,7 +1641,6 @@ const renderPanel = (view: CheckView) => {
       <div
         aria-labelledby="check-title"
         class="check-panel thin-scrollbar"
-        data-place=${place("checkPanel")}
         role="region"
       >
         <div class="check-head">

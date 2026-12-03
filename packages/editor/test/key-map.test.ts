@@ -914,11 +914,24 @@ describe("how a key is named, for a tooltip and for aria-keyshortcuts", () => {
       shortcuts: "Control+B",
     });
   });
+
+  it("leaves Shift-/ out of Add's tooltip and aria-keyshortcuts while still handling it", () => {
+    expect(
+      keyLabel("emailBar", "openAddPanel", { apple: false })
+    ).toStrictEqual({
+      keys: "/",
+      shortcuts: "/",
+    });
+    expect(keyIn("block", press("Shift-/"))?.action).toBe("openAddPanel");
+  });
 });
 
 describe("the places with keys of their own", () => {
-  it("are the key map's key scopes", () => {
-    expect(SCOPES.every(hasKeys)).toBeTruthy();
+  it("are the key map's place scopes, excluding non-place states", () => {
+    expect(
+      SCOPES.filter((scope) => scope !== "pickerOpen").every(hasKeys)
+    ).toBeTruthy();
+    expect(hasKeys("pickerOpen")).toBeFalsy();
   });
 
   it("separate the editor's scopes from the Shell's", () => {

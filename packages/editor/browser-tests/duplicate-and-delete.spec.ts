@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+import type { MailQuilt } from "../src/index.js";
 import {
   announcement,
   barButton,
@@ -8,11 +9,14 @@ import {
   blockWith,
   canvas,
   currentValue,
+  emailWith,
   openEmail,
   rowTools,
   selectedBlock,
   selectedText,
+  selectionBar,
   selectRow,
+  setValue,
   structure,
   test,
   TALL_VIEWPORT,
@@ -187,5 +191,31 @@ test.describe("Delete and Backspace", () => {
 
     expect(await structure(page)).toStrictEqual([[["B", "C"]]]);
     await expect(blockWith(page, "B")).toBeFocused();
+  });
+
+  test("in Phone hide mode, deleting a Row skips an intervening hidden Row when selecting the next Row", async ({
+    page,
+  }) => {
+    const email = emailWith([[["A"]], [["Hidden"]], [["B"]]]);
+    const [, hiddenRow] = email.rows;
+    if (hiddenRow) {
+      hiddenRow.props = { ...hiddenRow.props, showOn: "desktop" };
+    }
+    await openEmail(page, [[["A"]]]);
+    await canvas(page).evaluate((element) => {
+      (element as MailQuilt).notOnDevice = "hide";
+    });
+    await setValue(page, email);
+    await canvas(page)
+      .getByRole("group", { name: "View" })
+      .getByRole("button", { name: "Phone" })
+      .click();
+
+    await selectRow(page, 1);
+    await page.keyboard.press("Delete");
+
+    expect(await structure(page)).toStrictEqual([[["Hidden"]], [["B"]]]);
+    await expect(selectionBar(page)).toHaveAccessibleName("Row 2 settings");
+    await expect(barButton(page, "Row 2")).toBeFocused();
   });
 });
