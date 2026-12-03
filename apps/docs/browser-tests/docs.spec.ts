@@ -91,6 +91,7 @@ test("typing during a slow landing export keeps the snapshot marked stale", asyn
 
   await exportAgain.click();
   await sawChunkRequest.promise;
+  await expect(exportAgain).toHaveAttribute("aria-busy", "true");
 
   await text.click();
   await page.keyboard.type("Second edit. ");
@@ -101,6 +102,7 @@ test("typing during a slow landing export keeps the snapshot marked stale", asyn
   chunkPaused.resolve();
   await expect(html).toContainText("First edit.");
   await expect(html).not.toContainText("Second edit.");
+  await expect(exportAgain).not.toHaveAttribute("aria-busy");
   await expect(status).toContainText(
     "You've changed the email since this export."
   );

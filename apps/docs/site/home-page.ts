@@ -206,6 +206,7 @@ const startEditor = async (stage: HTMLElement) => {
       return;
     }
     exporting = true;
+    exportAgain.setAttribute("aria-busy", "true");
     const exportedRevision = revision;
     // Emptied while it works, so the same result said again is still heard.
     htmlNote.textContent = "";
@@ -223,6 +224,7 @@ const startEditor = async (stage: HTMLElement) => {
       htmlNote.textContent = "The export didn't work. Try it again.";
     } finally {
       exporting = false;
+      exportAgain.removeAttribute("aria-busy");
     }
   });
   editor.value = homeEmail;

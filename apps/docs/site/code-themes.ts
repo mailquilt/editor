@@ -102,7 +102,7 @@ export const codeDark = codeTheme("mailquilt-dark", "dark", {
   comment: "#7e7e89",
   keyword: sitePalette.dark["--blume-muted-foreground"],
   property: sitePalette.dark["--site-body"],
-  strong: sitePalette.light["--site-surface"],
+  strong: sitePalette.dark["--blume-foreground"],
   text: "#e4e4e7",
   value: sitePalette.dark["--site-accent-text"],
 });

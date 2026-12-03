@@ -38,6 +38,7 @@ const LIGHT_TOKENS = [
 ] as const;
 
 const DARK_TOKENS = [
+  "--blume-foreground",
   "--blume-muted-foreground",
   "--site-accent-text",
   "--site-body",
