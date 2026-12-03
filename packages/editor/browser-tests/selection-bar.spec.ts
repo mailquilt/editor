@@ -342,29 +342,6 @@ test.describe("a Row's padding", () => {
     await expect(top).toHaveValue("0");
     await expect(top).toHaveAttribute("aria-invalid", "false");
   });
-
-  test("resets Same on every side when a new email replaces it with the same Row ID", async ({
-    page,
-  }) => {
-    await page.goto("/");
-    const first = emailWith([[["A"]]]);
-    const id = first.rows[0]?.id as string;
-    await setValue(page, first);
-    await selectRow(page, 1);
-    await barButton(page, "Padding").click();
-    await sameOnEverySide(page).click();
-    await expect(sameOnEverySide(page)).not.toBeChecked();
-
-    const replacement = emailWith([[["B"]]]);
-    if (replacement.rows[0]) {
-      replacement.rows[0] = { ...replacement.rows[0], id };
-    }
-    await setValue(page, replacement);
-    await selectRow(page, 1);
-    await barButton(page, "Padding").click();
-
-    await expect(sameOnEverySide(page)).toBeChecked();
-  });
 });
 
 test.describe("a Row of empty Columns", () => {

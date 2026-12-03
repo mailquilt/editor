@@ -10,7 +10,7 @@ const setup = () => {
 };
 
 describe(createBarPanels, () => {
-  it("prunes and clears per-side padding IDs for deleted targets or replaced emails", () => {
+  it("prunes per-side padding IDs for deleted targets", () => {
     const { panels } = setup();
     panels.showPaddingBySide("row-1", true);
     panels.showPaddingBySide("col-1", true);
@@ -18,9 +18,6 @@ describe(createBarPanels, () => {
 
     panels.prunePaddingBySide(new Set(["col-1", "block-2"]));
     expect([...panels.state.paddingBySide]).toStrictEqual(["col-1"]);
-
-    panels.clearPaddingBySide();
-    expect(panels.state.paddingBySide.size).toBe(0);
   });
 
   it("closes an in-More popover when More closes", () => {

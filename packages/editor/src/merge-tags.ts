@@ -244,6 +244,8 @@ export const usableMergeTags = (
     return undefined;
   }
   return usableHostList(given, {
+    // A tag's name is any text without braces, spaces alone too.
+    allowBlankName: true,
     check: (entry, name) => {
       if (!isMergeTagName(name)) {
         return {

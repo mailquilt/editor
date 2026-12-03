@@ -1178,4 +1178,73 @@ test.describe("the Style Mode", () => {
       "phone"
     );
   });
+
+  test("keeps a Heading's Phone size when removing it would show the desktop one", async ({
+    page,
+  }) => {
+    const doc: BlocksDocument = {
+      ...emailWith([]),
+      rows: [
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "headingPhone",
+                  props: {
+                    content: {
+                      content: [
+                        {
+                          content: [{ text: "Big", type: "text" }],
+                          type: "paragraph",
+                        },
+                      ],
+                      type: "doc",
+                    },
+                    fontSize: 24,
+                    level: 1,
+                    phone: { fontSize: 18 },
+                  },
+                  type: "heading",
+                },
+              ],
+              id: "c1",
+              props: {},
+              width: 100,
+            },
+          ],
+          id: "r1",
+          props: {},
+        },
+      ],
+      settings: {
+        ...emailWith([]).settings,
+        style: { heading1FontSize: 16 },
+      },
+    } as BlocksDocument;
+    await openStyled(page, doc);
+
+    await canvas(page)
+      .getByRole("group", { name: "View" })
+      .getByRole("button", { name: "Phone" })
+      .click();
+    const bigBox = await canvas(page)
+      .getByTestId("email")
+      .getByText("Big")
+      .boundingBox();
+    await page.mouse.click((bigBox?.x ?? 0) + 5, (bigBox?.y ?? 0) + 5);
+    await expect(
+      stylePanel(page).getByText("This Heading is 18px")
+    ).toBeVisible();
+
+    await stylePanel(page)
+      .getByRole("button", { name: "Make it 16px" })
+      .click();
+
+    const saved = await currentValue(page);
+    expect(saved.rows[0]?.columns[0]?.blocks[0]?.props).toMatchObject({
+      fontSize: 24,
+      phone: { fontSize: 16 },
+    });
+  });
 });

@@ -35,10 +35,13 @@ const leftOut = (
 export const usableHostList = <Given extends { name?: unknown }, Offered>(
   given: Iterable<Given> | undefined,
   {
+    allowBlankName = false,
     check,
     item,
     property,
   }: {
+    /** Whether a name may be only spaces, which Merge Tags take. */
+    allowBlankName?: boolean;
     check: (
       entry: HostListEntry<Given>,
       name: string
@@ -64,7 +67,7 @@ export const usableHostList = <Given extends { name?: unknown }, Offered>(
     const entry: HostListEntry<Given> =
       each !== null && typeof each === "object" ? each : {};
     const { name } = entry;
-    if (!(typeof name === "string" && name.trim())) {
+    if (!(typeof name === "string" && (allowBlankName || name.trim()))) {
       console.error(leftOut(item, property, name, "it has no name"));
       continue;
     }

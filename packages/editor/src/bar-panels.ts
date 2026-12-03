@@ -72,10 +72,6 @@ export const createBarPanels = ({ focus, requestUpdate }: BarPanelsHost) => {
   };
 
   return {
-    clearPaddingBySide: () => {
-      paddingBySide.clear();
-    },
-
     closeMenu,
 
     closeMore: (returnFocus: boolean) => {

@@ -725,7 +725,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.#pickingPicker = true;
     }
     if (!inPicker) {
-      this.#closeTextPickersExcept((view) => path.includes(view.element));
+      // Text pickers close with the text's focus, through its blur and the
+      // focus that follows, so a press that keeps focus there, such as a drag
+      // handle's, leaves its picker open.
       this.#fieldMergeTags.dismissIfOutside(path);
     }
     if (!this.#phone && !path.includes(this)) {
@@ -2235,7 +2237,6 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#uploads.clear();
     this.#videos.clear();
     this.#rowsList.forget();
-    this.#barPanels.clearPaddingBySide();
     this.#stylePanel.forget();
     this.#started = false;
     this.#reset();

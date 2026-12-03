@@ -329,6 +329,20 @@ describe(usableMergeTags, () => {
     );
   });
 
+  it("keeps a whitespace-only name, which is still a valid tag", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const usable = usableMergeTags([
+      { label: "Blank tag", name: " " },
+    ] as never);
+
+    expect(usable).toStrictEqual([{ label: "Blank tag", name: " " }]);
+    expect(matching(usable ?? [], "blank")).toStrictEqual([
+      { label: "Blank tag", name: " " },
+    ]);
+    expect(error).not.toHaveBeenCalled();
+  });
+
   it("skips malformed entries in matching without throwing", () => {
     const filtered = matching(
       [

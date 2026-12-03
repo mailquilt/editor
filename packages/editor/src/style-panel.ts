@@ -27,6 +27,7 @@ import {
   hsvOf,
   ownValuesOf,
   reachOf,
+  sameValue,
 } from "./email-style.js";
 import type { Hsv, OwnValue, StyleKey } from "./email-style.js";
 import { renderRefusalAlert } from "./field-controls.js";
@@ -2183,7 +2184,7 @@ export const createStylePanel = ({
       <div class="style-callouts">
         ${own.map((value) => {
           const copy = calloutCopy(block, value, text);
-          const clearOwn = (): Command => {
+          const clearOwn = (desired: number | string): Command => {
             if (!value.phone) {
               return {
                 blockId: block.id,
@@ -2197,11 +2198,23 @@ export const createStylePanel = ({
             const entries = Object.entries(existing ?? {}).filter(
               ([key]) => key !== value.prop
             );
+            // Without the Phone value, the Block shows its desktop one, or
+            // else the shared one, which may not be the value asked for.
+            const desktop = (block.props as Record<string, unknown>)[
+              value.prop
+            ];
+            const fallback =
+              typeof desktop === "number" || typeof desktop === "string"
+                ? desktop
+                : desired;
+            const others =
+              entries.length > 0 ? Object.fromEntries(entries) : null;
+            const nextPhone = sameValue(fallback, desired)
+              ? others
+              : { ...others, [value.prop]: desired };
             return {
               blockId: block.id,
-              props: {
-                phone: entries.length > 0 ? Object.fromEntries(entries) : null,
-              },
+              props: { phone: nextPhone },
               type: "updateBlockProps",
             };
           };
@@ -2227,7 +2240,7 @@ export const createStylePanel = ({
                   class="text-button"
                   type="button"
                   @click=${() => {
-                    apply(clearOwn());
+                    apply(clearOwn(value.shared));
                     done(valueOf(value.key, settings));
                   }}
                 >
@@ -2244,7 +2257,7 @@ export const createStylePanel = ({
                       apply(setCommand(value.key, value.own), mergeKey)?.ok
                     );
                     if (applied) {
-                      apply(clearOwn(), mergeKey);
+                      apply(clearOwn(value.own), mergeKey);
                     }
                     session += 1;
                     done(applied ? value.own : valueOf(value.key, settings));

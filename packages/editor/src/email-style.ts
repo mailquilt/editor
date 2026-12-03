@@ -291,7 +291,7 @@ export interface OwnValue {
   phone?: true;
 }
 
-const sameValue = (a: number | string, b: number | string) =>
+export const sameValue = (a: number | string, b: number | string) =>
   typeof a === "string" && typeof b === "string"
     ? (sameColor(a, b) ?? a === b)
     : a === b;
