@@ -2,9 +2,12 @@
 # and Dependabot moves the pin and its version comment together.
 #
 # Keeps the lockfile current too, so the tests run on a new version of a
-# package before a fresh install gets it. A version outside a package's range,
-# such as the next prosemirror-view, comes as a change to its package.json,
-# which needs a changeset and so is taken on purpose.
+# package before a fresh install gets it. Lockfile-only bumps of dependencies
+# bundled into `@mailquilt/editor`'s CDN build need no changeset of their own
+# and are recorded in `packages/editor/CHANGELOG.md` at release time
+# (`PROJECT.md` §14). A version outside a package's range, such as the next
+# prosemirror-view, comes as a change to its package.json, which needs a
+# changeset and so is taken on purpose.
 version: 2
 updates:
   - package-ecosystem: npm

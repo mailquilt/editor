@@ -6,7 +6,7 @@ Breaking: a Block is added where the person is working, and the side panel is go
 
 What changes for a host:
 
-- The side panel and its Content and Rows tabs are gone, and with them the editor's 320px on the right. More docks beside the email from 1000px wide for the usual 600px email, where it needed 1320px, or 1288px with the Add panel docked too. The Add panel docks from 968px.
+- The side panel and its Content and Rows tabs are gone, and with them the editor's 320px on the right. For the usual 600px email, the Add panel docks from 968px, and More docks beside the email from 1052px with the Rows list collapsed, 1232px with it expanded, or 1288px with the Add panel docked (where it needed 1320px with the side panel).
 - `/` is the editor's on a Block, in the Selection bar outside its fields, on an empty Column's button and in the toolbar below the email, so it no longer reaches your page from there. In text and fields it's still typed.
 - A test of your own that clicked the Content or Rows tab, a tile named "Add Text Block" in the side panel, or an empty Column's "Add Text Block here", now opens the Add panel with Add or `/`, or presses the empty Column's button, named "Add a Block, or drop one here, in Row 1, Column 2", and picks "Add Text Block" in the picker.
 - No theme token is added or changed. The Add panel and the picker use the side panel's tokens.

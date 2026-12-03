@@ -9,11 +9,17 @@ publicHoistPattern:
   - astro
 
 # Fixes for advisories in the docs site's build. The latest @vercel/routing-utils
-# and @tailwindcss/typography pin these exact versions, and nothing else asks for
-# them. Each override stops applying once its dependent moves off that version.
+# and @tailwindcss/typography pin these exact versions, @mapbox/node-pre-gyp
+# 2.0.3 caps tar at ^7.4.0, and blume 2.2.7, @modelcontextprotocol/sdk 1.32.2,
+# and execa 5.1.1 resolve cross-spawn 7.0.6; nothing else asks for them. Each
+# override stops applying once its dependent moves off that version.
 overrides:
   path-to-regexp@6.1.0: 6.3.0
   postcss-selector-parser@6.0.10: 6.1.6
+  "@mapbox/node-pre-gyp@2.0.3>tar": "^8.0.2"
+  "blume@2.2.7>cross-spawn": "^7.1.2"
+  "@modelcontextprotocol/sdk@1.32.2>cross-spawn": "^7.1.2"
+  "execa@5.1.1>cross-spawn": "^7.1.2"
 
 # @astrojs/astro2tsx, which `blume check` uses, depends on @emnapi/core 1.11.3
 # but not on the @emnapi/runtime that goes with it, so it got whichever one

@@ -589,6 +589,10 @@ git grep -n "/@mailquilt/renderer@[0-9]" -- apps/docs/docs
 # 3. The roadmap in this file: take out what shipped, and add it to "What's released".
 # 4. The roadmap page, apps/docs/pages/roadmap.astro: move what shipped from
 #    "Next" to "Now".
+# 5. Bundled CDN dependencies: compare the package/version header lines of
+#    packages/editor/dist/cdn/THIRD-PARTY-LICENSES.txt against the previous
+#    release's published tarball (or tag) and note any lockfile-only bumped
+#    bundled dependencies in packages/editor/CHANGELOG.md.
 git add -A && git commit -m "chore: release"
 # Push, open a pull request, and merge it once CI passes.
 ```
