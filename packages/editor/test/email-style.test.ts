@@ -342,4 +342,141 @@ describe("a Block's own values", () => {
   it("are none for a Block that sets nothing", () => {
     expect(ownValuesOf(blockOf("h1"), {})).toStrictEqual([]);
   });
+
+  it("includes a Video's own line color as text or links color, and ignores Videos without a line", () => {
+    expect(
+      ownValuesOf({ id: "v", props: { color: "#9a4a1c" }, type: "video" }, {})
+    ).toStrictEqual([
+      { key: "textColor", own: "#9a4a1c", prop: "color", shared: "#000000" },
+    ]);
+    expect(
+      ownValuesOf(
+        { id: "v", props: { color: "#9a4a1c" }, type: "video" },
+        { linkColor: "#0000ff" }
+      )
+    ).toStrictEqual([
+      { key: "linkColor", own: "#9a4a1c", prop: "color", shared: "#0000ff" },
+    ]);
+    expect(
+      ownValuesOf(
+        { id: "v", props: { color: "#9a4a1c", play: "none" }, type: "video" },
+        { linkColor: "#0000ff" }
+      )
+    ).toStrictEqual([]);
+  });
+
+  it("treats Text and Heading own colors as overriding Links color when links have a shared color", () => {
+    const style = { linkColor: "#0000ff", textColor: "#2b1d14" };
+    // All-links text uses linkColor in REACHES, not textColor.
+    expect(reachOf("textColor", email(style)).keeps).toStrictEqual([
+      { id: "h1Own", value: "#b5652b" },
+    ]);
+    expect(reachOf("linkColor", email(style)).keeps).toStrictEqual([
+      { id: "textOwn", value: "#112233" },
+    ]);
+    expect(ownValuesOf(blockOf("textOwn"), style)).toStrictEqual([
+      { key: "textFontSize", own: 18, prop: "fontSize", shared: 16 },
+      { key: "linkColor", own: "#112233", prop: "color", shared: "#0000ff" },
+    ]);
+
+    // A mixed paragraph containing text + a link still shares linkColor.
+    const mixedHeading: Block = {
+      id: "hMixed",
+      props: {
+        color: "#2b1d14",
+        content: {
+          content: [
+            {
+              content: [
+                { text: "See ", type: "text" },
+                {
+                  marks: [
+                    { attrs: { href: "https://a.example" }, type: "link" },
+                  ],
+                  text: "more",
+                  type: "text",
+                },
+              ],
+              type: "paragraph",
+            },
+          ],
+          type: "doc",
+        },
+        level: 2,
+      },
+      type: "heading",
+    };
+    expect(ownValuesOf(mixedHeading, style)).toStrictEqual([
+      { key: "linkColor", own: "#2b1d14", prop: "color", shared: "#0000ff" },
+    ]);
+  });
+
+  it("keeps rgba alpha differences as distinct from solid colors", () => {
+    expect(
+      ownValuesOf(
+        {
+          id: "tAlpha",
+          props: {
+            color: "rgba(0, 0, 0, 0.5)",
+            content: paragraph("Half"),
+          },
+          type: "text",
+        },
+        { textColor: "#000000" }
+      )
+    ).toStrictEqual([
+      {
+        key: "textColor",
+        own: "rgba(0, 0, 0, 0.5)",
+        prop: "color",
+        shared: "#000000",
+      },
+    ]);
+  });
+
+  it("reads Phone values when evaluating reaches in Phone view", () => {
+    const doc = email();
+    doc.rows[0]?.columns[0]?.blocks.push(
+      {
+        id: "textPhoneSize",
+        props: { content: paragraph("Phone"), phone: { fontSize: 20 } },
+        type: "text",
+      },
+      {
+        id: "buttonPhoneSize",
+        props: { label: "Tap", phone: { fontSize: 18 } },
+        type: "button",
+      }
+    );
+
+    expect(reachOf("textFontSize", doc, "desktop").changes).toContain(
+      "buttonPhoneSize"
+    );
+    const phoneReach = reachOf("textFontSize", doc, "phone");
+    expect(phoneReach.changes).not.toContain("buttonPhoneSize");
+    expect(phoneReach.keeps).toContainEqual({
+      id: "buttonPhoneSize",
+      value: 18,
+    });
+    expect(phoneReach.keeps).toContainEqual({ id: "textPhoneSize", value: 20 });
+  });
+
+  it("reports Phone-only overrides as own values in Phone view only", () => {
+    const button: Block = {
+      id: "buttonPhoneSize",
+      props: { label: "Tap", phone: { fontSize: 18 } },
+      type: "button",
+    };
+
+    expect(ownValuesOf(button, {}, "desktop")).toStrictEqual([]);
+    expect(ownValuesOf(button, {}, "phone")).toStrictEqual([
+      {
+        key: "textFontSize",
+        own: 18,
+        phone: true,
+        prop: "fontSize",
+        shared: 16,
+      },
+    ]);
+  });
 });

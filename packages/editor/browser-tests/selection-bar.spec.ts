@@ -24,6 +24,7 @@ import {
   openMore,
   selectionBar,
   selectRow,
+  serveImages,
   setValue,
   structure,
   test,
@@ -409,6 +410,28 @@ test.describe("a popover from the Selection bar", () => {
 
     await expect(canvas(page).getByRole("dialog")).toHaveCount(0);
   });
+
+  test("moves focus into a Link popover whose text field is disabled rather than leaving focus on the button", async ({
+    context,
+    page,
+  }) => {
+    await serveImages(context);
+    await openBlocks(page, ["image"]);
+    await blockGroup(page, "Image").focus();
+    const link = barButton(page, "Link");
+    await link.focus();
+
+    await page.keyboard.press("Enter");
+
+    const popover = canvas(page).getByRole("dialog", { name: "Link" });
+    await expect(popover).toBeVisible();
+    await expect(popover).toBeFocused();
+    await expect(popover).toHaveAccessibleDescription(/Add alt text first/u);
+
+    await page.keyboard.press("Escape");
+    await expect(popover).toHaveCount(0);
+    await expect(link).toBeFocused();
+  });
 });
 
 test.describe("the Selection bar's chip", () => {
@@ -525,7 +548,7 @@ test.describe("More", () => {
     await expect(moreButton(page)).toBeFocused();
   });
 
-  test("shows whatever is selected while it's open, and closes with nothing selected", async ({
+  test("shows whatever is selected while it's open, including a Column, and closes with nothing selected", async ({
     page,
   }) => {
     await openBlocks(page, ["button"]);
@@ -534,6 +557,14 @@ test.describe("More", () => {
     await expect(morePanel(page).getByLabel("Label")).toBeVisible();
 
     await barButton(page, "Row 1 / Button").click();
+    await canvas(page).getByRole("menuitem", { name: "Column 1" }).click();
+
+    await expect(morePanel(page)).toBeVisible();
+    await expect(
+      morePanel(page).getByRole("heading", { name: "Column 1" })
+    ).toBeVisible();
+
+    await barButton(page, "Row 1 / Column 1").click();
     await canvas(page).getByRole("menuitem", { name: "Email" }).click();
 
     // The email's settings all fit its bar, which has no More.
@@ -592,6 +623,19 @@ test.describe("More", () => {
     await expect
       .poll(() => structure(page))
       .toEqual([[["A", "Pasted", "Recovered", "B"]]]);
+  });
+
+  test("More buttons omit shortcuts that do not execute inside More", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A"], ["B"]]]);
+    await editorOf(page, 650);
+    await blockWith(page, "A").focus();
+
+    const more = await openMore(page);
+    await expect(more).toBeVisible();
+    await expect(more.locator("[aria-keyshortcuts]")).toHaveCount(0);
+    await expect(more.locator("kbd")).toHaveCount(0);
   });
 
   test("mouse Cut doesn't move focus or selection to the next Block or Row, while keyboard Cut does", async ({

@@ -3,13 +3,12 @@ import { css, html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 
 import { place } from "./editor-places.js";
+import { renderLinkSaves } from "./field-controls.js";
 import { ICONS } from "./icons.js";
-import type { KeyLabel } from "./key-map.js";
-import { keyLabel, textKeyLabel, withKeys } from "./key-map.js";
+import { keyLabel, withKeys } from "./key-map.js";
 import { linkToSave } from "./links.js";
 import { fieldTags } from "./merge-tag-picker.js";
 import type { OwnPanelsApi, PanelApi } from "./panel-api.js";
-import { renderLinkSaves } from "./settings-panel.js";
 import { renderSheet, renderSheetHead } from "./sheet.js";
 import type { StringId } from "./strings.js";
 import type { TextBlockView } from "./text-block-view.js";
@@ -153,38 +152,23 @@ export const formatBarStyles = css`
 `;
 
 const MARK_BUTTONS: {
-  keys: KeyLabel;
   label: StringId;
   mark: ToggleableMark;
 }[] = [
-  { keys: textKeyLabel("bold"), label: "format.bold", mark: "bold" },
-  { keys: textKeyLabel("italic"), label: "format.italic", mark: "italic" },
-  {
-    keys: textKeyLabel("underline"),
-    label: "format.underline",
-    mark: "underline",
-  },
+  { label: "format.bold", mark: "bold" },
+  { label: "format.italic", mark: "italic" },
+  { label: "format.underline", mark: "underline" },
 ];
 
 const LIST_BUTTONS: {
-  keys: KeyLabel;
   label: StringId;
   list: ListType;
 }[] = [
-  {
-    keys: textKeyLabel("bulletList"),
-    label: "format.bulletList",
-    list: "bulletList",
-  },
-  {
-    keys: textKeyLabel("orderedList"),
-    label: "format.numberedList",
-    list: "orderedList",
-  },
+  { label: "format.bulletList", list: "bulletList" },
+  { label: "format.numberedList", list: "orderedList" },
 ];
 
-const LINK_KEYS = keyLabel("text", "openLinkField");
-const LINE_BREAK_KEYS = textKeyLabel("lineBreak");
+const LINK_KEYS = keyLabel("formatBar", "openLinkField");
 
 interface LinkFormHost {
   /** The selected Block's text, where the link goes. */
@@ -411,13 +395,12 @@ export const renderFormatBar = (api: PanelApi) => {
       role="toolbar"
     >
       ${MARK_BUTTONS.map(
-        ({ keys, label, mark }) => html`
+        ({ label, mark }) => html`
           <button
-            aria-keyshortcuts=${keys.shortcuts}
             aria-label=${text(label)}
             aria-pressed=${formats?.[mark] ? "true" : "false"}
             class="icon-button"
-            data-tooltip=${withKeys(text(label), keys.keys, text)}
+            data-tooltip=${text(label)}
             ?disabled=${!formats || (mark === "bold" && !formats.canBold)}
             tabindex="-1"
             type="button"
@@ -429,13 +412,12 @@ export const renderFormatBar = (api: PanelApi) => {
       )}
       <span class="separator"></span>
       ${LIST_BUTTONS.map(
-        ({ keys, label, list }) => html`
+        ({ label, list }) => html`
           <button
-            aria-keyshortcuts=${keys.shortcuts}
             aria-label=${text(label)}
             aria-pressed=${formats?.list === list ? "true" : "false"}
             class="icon-button"
-            data-tooltip=${withKeys(text(label), keys.keys, text)}
+            data-tooltip=${text(label)}
             ?disabled=${!formats?.canList}
             tabindex="-1"
             type="button"
@@ -461,14 +443,9 @@ export const renderFormatBar = (api: PanelApi) => {
         ${ICONS.link}
       </button>
       <button
-        aria-keyshortcuts=${LINE_BREAK_KEYS.shortcuts}
         aria-label=${text("format.lineBreak")}
         class="icon-button"
-        data-tooltip=${withKeys(
-          text("format.lineBreak"),
-          LINE_BREAK_KEYS.keys,
-          text
-        )}
+        data-tooltip=${text("format.lineBreak")}
         ?disabled=${!formats}
         tabindex="-1"
         type="button"

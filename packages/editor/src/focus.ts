@@ -8,7 +8,7 @@ import {
   findSelectionBar,
   isOfText,
 } from "./editor-places.js";
-import type { ListFocus } from "./settings-panel.js";
+import type { ListFocus } from "./settings-drafts.js";
 import type { TextBlockView } from "./text-block-view.js";
 
 /**
@@ -164,26 +164,34 @@ const barControls = (bar: Element) =>
       control.getClientRects().length > 0
   );
 
+const firstVisible = (
+  root: Element | null | undefined,
+  selector: string
+): HTMLElement | undefined =>
+  [...(root?.querySelectorAll<HTMLElement>(selector) ?? [])].find(
+    (element) => element.getClientRects().length > 0
+  );
+
 /**
  * Where a popover from the bar takes focus: its first field to type in, as a
  * color's hex field rather than its picker, which opens a dialog, or else its
- * first control, such as a switch.
+ * first control, such as a switch. Disabled and hidden inputs are skipped.
  */
 const popoverStart = (popover: Element | null | undefined) =>
   // What it says to start at, such as the layout a Row has.
-  popover?.querySelector<HTMLElement>("[data-start]:not(:disabled)") ??
+  firstVisible(popover, "[data-start]:not(:disabled)") ??
   // Of choices, the one chosen, as Tab reaches a group of them there. A
   // control that's off can't take focus, so it's passed over.
-  popover?.querySelector<HTMLElement>(
-    'input[type="radio"]:checked:not(:disabled)'
+  firstVisible(popover, 'input[type="radio"]:checked:not(:disabled)') ??
+  firstVisible(
+    popover,
+    'input:not([type="color"], [type="checkbox"], [type="radio"], [type="hidden"], :disabled), select:not(:disabled)'
   ) ??
-  popover?.querySelector<HTMLElement>(
-    'input:not([type="color"], [type="checkbox"], [type="radio"]), select'
+  firstVisible(
+    popover,
+    'input:not([type="color"], [type="hidden"], :disabled), button:not(:disabled, [data-action^="sheet-"])'
   ) ??
-  popover?.querySelector<HTMLElement>(
-    'input:not([type="color"], :disabled), button:not([data-action^="sheet-"])'
-  ) ??
-  popover?.querySelector<HTMLElement>("button:not(:disabled)") ??
+  firstVisible(popover, "button:not(:disabled)") ??
   (popover instanceof HTMLElement ? popover : undefined);
 
 /**
@@ -494,7 +502,7 @@ export const createFocus = ({
     // Not the actions it only shows where the bar is short of room.
     const controls = [
       ...(panel?.querySelectorAll<HTMLElement>(
-        "input, select, button:not(:disabled)"
+        'input:not([type="hidden"], :disabled), select:not(:disabled), button:not(:disabled)'
       ) ?? []),
     ].filter((control) => control.getClientRects().length > 0);
     return (

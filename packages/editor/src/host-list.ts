@@ -5,6 +5,18 @@ export type HostCheckResult<Offered> =
   | { ok: true; value: Offered }
   | { ok: false; reason: string };
 
+/** Turns an arbitrary host value into a readable string without throwing. */
+const describeName = (name: unknown) => {
+  if (typeof name === "string") {
+    return name;
+  }
+  try {
+    return String(name);
+  } catch {
+    return Object.prototype.toString.call(name);
+  }
+};
+
 /** What the console says of an item a Host app list leaves out. */
 const leftOut = (
   item: string,
@@ -12,20 +24,24 @@ const leftOut = (
   name: unknown,
   reason: string
 ) =>
-  `<mail-quilt> left out ${item} in ${property}, "${String(name)}": ${reason}`;
+  `<mail-quilt> left out ${item} in ${property}, "${describeName(name)}": ${reason}`;
 
 /**
- * Validates a Host app list property (`savedRows`, `starterEmails`) once per
- * list: treats `null`/`undefined` as absent, rejects non-iterable values with
- * one property-specific console error, and leaves out invalid or unnamed items.
+ * Validates a Host app list property (`fonts`, `mergeTags`, `savedRows`,
+ * `starterEmails`) once per list: treats `null`/`undefined` as absent,
+ * rejects non-iterable values with one property-specific console error, and
+ * leaves out invalid or unnamed items.
  */
 export const usableHostList = <Given extends { name?: unknown }, Offered>(
   given: Iterable<Given> | undefined,
   {
+    allowBlankName = false,
     check,
     item,
     property,
   }: {
+    /** Whether a name may be only spaces, which Merge Tags take. */
+    allowBlankName?: boolean;
     check: (
       entry: HostListEntry<Given>,
       name: string
@@ -51,7 +67,7 @@ export const usableHostList = <Given extends { name?: unknown }, Offered>(
     const entry: HostListEntry<Given> =
       each !== null && typeof each === "object" ? each : {};
     const { name } = entry;
-    if (!(typeof name === "string" && name.trim())) {
+    if (!(typeof name === "string" && (allowBlankName || name.trim()))) {
       console.error(leftOut(item, property, name, "it has no name"));
       continue;
     }

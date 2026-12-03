@@ -10,7 +10,7 @@ import type { FixNote } from "./check-mode.js";
 import type { EditorFocus, FocusTarget } from "./focus.js";
 import { locate } from "./positions.js";
 import type { EditorSelection } from "./selection.js";
-import { draftKey } from "./settings-panel.js";
+import { draftKey } from "./settings-drafts.js";
 import type { Text } from "./text.js";
 import type { Device } from "./top-bar.js";
 

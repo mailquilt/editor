@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { createEmail, loadDocument } from "../src/index.js";
-import { isAllowedLinkHref } from "../src/internal.js";
+import { isAllowedLinkHref, isMergeTagName } from "../src/internal.js";
 
 /** An email whose Text holds `content`, which may be wrong, as loading checks it. */
 const emailWithContent = (content: unknown) => {
@@ -255,4 +255,17 @@ describe(isAllowedLinkHref, () => {
   ])("refuses %j", (href) => {
     expect(isAllowedLinkHref(href)).toBeFalsy();
   });
+});
+
+describe(isMergeTagName, () => {
+  it("accepts non-empty text without braces", () => {
+    expect(isMergeTagName("first_name")).toBeTruthy();
+  });
+
+  it.each([undefined, null, 42, "", "{{first_name}}"])(
+    "rejects non-strings and braced or empty names (%j)",
+    (name) => {
+      expect(isMergeTagName(name)).toBeFalsy();
+    }
+  );
 });

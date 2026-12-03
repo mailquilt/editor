@@ -1,5 +1,13 @@
 import type { Block, BlocksDocument, EmailStyle } from "@mailquilt/core";
-import { blockStyles, hexColor, videoLook } from "@mailquilt/core/internal";
+import {
+  blockStyles,
+  BUTTON_CORNERS,
+  hexColor,
+  onPhone,
+  sameColor,
+  videoLook,
+} from "@mailquilt/core/internal";
+import type { ShowOn } from "@mailquilt/core/internal";
 
 import { blocksIn } from "./positions.js";
 
@@ -128,16 +136,17 @@ const REACHES: Record<
     (isText(block) &&
       !(
         style.linkColor !== undefined &&
-        (block.props as { color?: string }).color === undefined &&
         isAllLinks((block.props as { content: unknown }).content)
       ))
       ? { own: "color" }
       : undefined,
   textFontSize: (block) => {
-    if (block.type === "button" || hasVideoLine(block)) {
+    if (hasVideoLine(block)) {
       return {};
     }
-    return block.type === "text" || block.type === "menu"
+    return block.type === "text" ||
+      block.type === "menu" ||
+      block.type === "button"
       ? { own: "fontSize" }
       : undefined;
   },
@@ -147,7 +156,11 @@ const REACHES: Record<
  * The Rows or Blocks a setting changes, in the email's order, and those that
  * keep a value of their own, which wins over it.
  */
-export const reachOf = (key: StyleKey, email: BlocksDocument): Reach => {
+export const reachOf = (
+  key: StyleKey,
+  email: BlocksDocument,
+  device: ShowOn = "desktop"
+): Reach => {
   const reach: Reach = { changes: [], keeps: [] };
   const add = (id: string, own: unknown) => {
     if (own === undefined) {
@@ -161,28 +174,30 @@ export const reachOf = (key: StyleKey, email: BlocksDocument): Reach => {
     return reach;
   }
   if (key === "emailBackgroundColor") {
-    for (const { id, props } of email.rows) {
-      add(id, (props as { backgroundColor?: string }).backgroundColor);
+    for (const row of email.rows) {
+      const effective = device === "phone" ? onPhone(row) : row;
+      add(
+        row.id,
+        (effective.props as { backgroundColor?: string }).backgroundColor
+      );
     }
     return reach;
   }
   const style = email.settings.style ?? {};
   for (const block of blocksIn(email)) {
-    const found = REACHES[key](block, style);
+    const effective = device === "phone" ? onPhone(block) : block;
+    const found = REACHES[key](effective, style);
     if (found) {
       add(
         block.id,
         found.own === undefined
           ? undefined
-          : (block.props as Record<string, unknown>)[found.own]
+          : (effective.props as Record<string, unknown>)[found.own]
       );
     }
   }
   return reach;
 };
-
-/** MJML's corners for a Button, which the export keeps until Email style sets its own. */
-const MJML_BUTTON_CORNERS = 3;
 
 /**
  * Whether every piece of a Block's text is a link, and it has some, outside a
@@ -259,7 +274,7 @@ export const builtInOf = (key: StyleKey): number | string | undefined => {
       ];
     }
     case "buttonBorderRadius": {
-      return MJML_BUTTON_CORNERS;
+      return BUTTON_CORNERS;
     }
     default: {
       return undefined;
@@ -273,56 +288,92 @@ export interface OwnValue {
   prop: string;
   own: number | string;
   shared: number | string;
+  phone?: true;
 }
 
-/**
- * Each kind of Block's own props that win over Email style, size before color,
- * and a Button's corners after its fill, as the panel has them.
- */
-const OWN_KEYS = {
-  button: [
-    ["buttonBackgroundColor", "backgroundColor"],
-    ["buttonBorderRadius", "borderRadius"],
-  ],
-  heading: [
-    ["heading", "fontSize"],
-    ["textColor", "color"],
-  ],
-  menu: [
-    ["textFontSize", "fontSize"],
-    ["textColor", "color"],
-  ],
-  text: [
-    ["textFontSize", "fontSize"],
-    ["textColor", "color"],
-  ],
-} as const;
-
-const sameValue = (a: number | string, b: number | string) =>
+export const sameValue = (a: number | string, b: number | string) =>
   typeof a === "string" && typeof b === "string"
-    ? (hexColor(a) ?? a) === (hexColor(b) ?? b)
+    ? (sameColor(a, b) ?? a === b)
     : a === b;
 
 /**
  * The values `block` sets of its own that differ from what Email style, or
  * else the built-in look, gives every Block like it.
  */
-export const ownValuesOf = (block: Block, style: EmailStyle): OwnValue[] => {
-  if (!(block.type in OWN_KEYS)) {
-    return [];
-  }
-  const props = block.props as Record<string, unknown>;
-  return OWN_KEYS[block.type as keyof typeof OWN_KEYS].flatMap(
-    ([which, prop]) => {
-      const key: StyleKey =
-        which === "heading"
-          ? (`heading${props.level as 1 | 2 | 3}FontSize` as const)
-          : which;
-      const own = props[prop] as number | string | undefined;
-      const shared = style[key as keyof EmailStyle] ?? builtInOf(key);
-      return own === undefined || shared === undefined || sameValue(own, shared)
-        ? []
-        : [{ key, own, prop, shared }];
+export const ownValuesOf = (
+  block: Block,
+  style: EmailStyle,
+  device: ShowOn = "desktop"
+): OwnValue[] => {
+  const phoneProps =
+    device === "phone"
+      ? ((block.props as { phone?: Record<string, unknown> }).phone ?? {})
+      : {};
+  const effective = device === "phone" ? onPhone(block) : block;
+  const props = effective.props as Record<string, unknown>;
+  const ownEntry = (
+    key: StyleKey,
+    prop: string,
+    sharedOverride?: number | string
+  ): OwnValue[] => {
+    const own = props[prop] as number | string | undefined;
+    const shared =
+      sharedOverride ?? style[key as keyof EmailStyle] ?? builtInOf(key);
+    return own === undefined || shared === undefined || sameValue(own, shared)
+      ? []
+      : [
+          {
+            key,
+            own,
+            ...(device === "phone" && phoneProps[prop] !== undefined
+              ? { phone: true as const }
+              : {}),
+            prop,
+            shared,
+          },
+        ];
+  };
+  switch (effective.type) {
+    case "video": {
+      if (!hasVideoLine(effective)) {
+        return [];
+      }
+      return style.linkColor === undefined
+        ? ownEntry("textColor", "color")
+        : ownEntry("linkColor", "color", style.linkColor);
     }
-  );
+    case "button": {
+      return [
+        ...ownEntry("textFontSize", "fontSize"),
+        ...ownEntry("buttonBackgroundColor", "backgroundColor"),
+        ...ownEntry("buttonBorderRadius", "borderRadius"),
+      ];
+    }
+    case "menu": {
+      return [
+        ...ownEntry("textFontSize", "fontSize"),
+        ...ownEntry("textColor", "color"),
+      ];
+    }
+    case "heading":
+    case "text": {
+      const sizeKey: StyleKey =
+        effective.type === "heading"
+          ? (`heading${props.level as 1 | 2 | 3}FontSize` as const)
+          : "textFontSize";
+      const entries = [...ownEntry(sizeKey, "fontSize")];
+      if (style.linkColor !== undefined && hasLink(props.content)) {
+        if (!isAllLinks(props.content)) {
+          entries.push(...ownEntry("textColor", "color"));
+        }
+        entries.push(...ownEntry("linkColor", "color", style.linkColor));
+      } else {
+        entries.push(...ownEntry("textColor", "color"));
+      }
+      return entries;
+    }
+    default: {
+      return [];
+    }
+  }
 };

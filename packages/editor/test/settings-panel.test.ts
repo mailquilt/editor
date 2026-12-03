@@ -1,7 +1,12 @@
 import type { SettingsField } from "@mailquilt/core/internal";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { changeList, fieldValue } from "../src/settings-panel.js";
+import {
+  changeList,
+  createSettingsDrafts,
+  draftKey,
+  fieldValue,
+} from "../src/settings-drafts.js";
 import { createText } from "../src/text.js";
 
 const field = (type: "number" | "text"): SettingsField =>
@@ -217,5 +222,79 @@ describe("a change to the items of a list without options", () => {
       renamed: [["2", "1"]],
       said: "Link 2 removed.",
     });
+  });
+});
+
+describe(createSettingsDrafts, () => {
+  const menuSection = {
+    command: () => ({
+      blockId: "m1",
+      props: {},
+      type: "updateBlockProps" as const,
+    }),
+    fields: [menuLinks],
+    id: "block",
+    legend: "Menu",
+    targetId: "m1",
+    values: { links: [shop] },
+  };
+
+  it("drops per-item list drafts alongside whole-field drafts", () => {
+    const store = createSettingsDrafts({
+      apply: () => ({ ok: true }),
+      focusInList: vi.fn<() => void>(),
+      onEnter: vi.fn<() => void>(),
+      requestUpdate: vi.fn<() => void>(),
+      say: vi.fn<() => void>(),
+      text,
+    });
+    const labelPart = { item: "0", key: "label" };
+    const urlPart = { item: "0", key: "url" };
+
+    store.fields.onInput(menuSection, menuLinks, typed("Draft"), labelPart);
+    store.fields.onInput(menuSection, menuLinks, typed("example"), urlPart);
+    expect(
+      store.fields.draftOf(draftKey(menuSection, menuLinks, labelPart))
+    ).toBeDefined();
+
+    store.fields.drop(menuSection, [menuLinks]);
+    expect(
+      store.fields.draftOf(draftKey(menuSection, menuLinks, labelPart))
+    ).toBeUndefined();
+    expect(
+      store.fields.draftOf(draftKey(menuSection, menuLinks, urlPart))
+    ).toBeUndefined();
+  });
+
+  it("discards a refused select draft on Escape without expecting an input element", () => {
+    const selectSection = {
+      command: () => ({
+        blockId: "t1",
+        props: {},
+        type: "updateBlockProps" as const,
+      }),
+      fields: [select],
+      id: "block",
+      legend: "Block",
+      targetId: "t1",
+      values: { width: 400 },
+    };
+    const store = createSettingsDrafts({
+      apply: () => ({ code: "invalidProps", ok: false, reason: "Invalid" }),
+      focusInList: vi.fn<() => void>(),
+      onEnter: vi.fn<() => void>(),
+      requestUpdate: vi.fn<() => void>(),
+      say: vi.fn<() => void>(),
+      text,
+    });
+    const key = draftKey(selectSection, select);
+
+    store.fields.onCommit(selectSection, select, typed("500"));
+    expect(store.fields.draftOf(key)?.refusals).toBe(1);
+
+    store.discard({
+      target: { dataset: { draftKey: key }, validity: { badInput: false } },
+    } as unknown as KeyboardEvent);
+    expect(store.fields.draftOf(key)).toBeUndefined();
   });
 });

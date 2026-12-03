@@ -9,12 +9,14 @@ import {
   canvas,
   changesSince,
   contrast,
+  field,
   setting,
   formatButton,
   latestDocument,
   linkUrlField,
   openBlocks,
   openTestPage,
+  selectionBar,
   settle,
   test,
   textBlock,
@@ -192,6 +194,33 @@ test("another window taking focus leaves the list open for when it comes back", 
   await expect
     .poll(() => savedInline(page))
     .toStrictEqual([mergeTag("first_name")]);
+});
+
+test("closes the text Merge Tag picker when returning after window blur by clicking a settings field", async ({
+  page,
+}) => {
+  await typeInText(page, "{{");
+  await expect(picker(page)).toBeVisible();
+
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hasFocus", {
+      configurable: true,
+      value: () => false,
+    });
+  });
+  await page.mouse.click(5, 5);
+  await settle(page);
+  await expect(picker(page)).toBeVisible();
+
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hasFocus", {
+      configurable: true,
+      value: () => true,
+    });
+  });
+  await field(page, "Font size (px)").click();
+
+  await expect(picker(page)).toHaveCount(0);
 });
 
 test.describe("the format bar's Merge Tag button", () => {
@@ -385,6 +414,39 @@ test.describe("in a field", () => {
     await expect(picker(page).getByRole("option")).toHaveText(["company"]);
   });
 
+  test("closes a field Merge Tag picker when returning after window blur by clicking another control for the same Block", async ({
+    page,
+  }) => {
+    await openBlocks(page, ["button"]);
+    await giveMergeTags(page, TAGS);
+    await blockGroup(page, "Button").focus();
+    const label = await setting(page, "Label");
+    await label.fill("{{");
+    await expect(picker(page)).toBeVisible();
+
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hasFocus", {
+        configurable: true,
+        value: () => false,
+      });
+    });
+    await page.mouse.click(5, 5);
+    await settle(page);
+    await expect(picker(page)).toBeVisible();
+
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hasFocus", {
+        configurable: true,
+        value: () => true,
+      });
+    });
+    await selectionBar(page)
+      .getByRole("button", { name: /^Fill:/u })
+      .click();
+
+    await expect(picker(page)).toHaveCount(0);
+  });
+
   test("the link field opens the list on {{, and Escape closes the list before the field", async ({
     page,
   }) => {
@@ -505,3 +567,34 @@ for (const theme of ["default", "dark"] as const) {
     expect(contrast(edge, email)).toBeGreaterThanOrEqual(3);
   });
 }
+
+test("malformed host mergeTags leaves out invalid items and non-lists without crashing", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      errors.push(message.text());
+    }
+  });
+
+  await giveMergeTags(page, { name: "first_name" } as never);
+  await expect(
+    canvas(page).getByRole("button", { name: "Merge Tag" })
+  ).toHaveCount(0);
+
+  await giveMergeTags(page, [
+    { label: "Missing name" },
+    { name: 42 },
+    { name: "{{braces}}" },
+    { label: "First name", name: "first_name" },
+  ] as never);
+  await typeInText(page, "{{");
+  await expect(picker(page).getByRole("option")).toHaveText([
+    "First name {{first_name}}",
+  ]);
+  expect(errors.some((e) => e.includes("left out mergeTags"))).toBe(true);
+  expect(
+    errors.some((e) => e.includes("left out a Merge Tag in mergeTags"))
+  ).toBe(true);
+});

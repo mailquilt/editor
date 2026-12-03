@@ -13,7 +13,7 @@ import type {
 } from "./positions.js";
 import type { RowsListState } from "./rows-list.js";
 import type { OfferedSavedRow } from "./saved-rows.js";
-import type { SettingsDrafts } from "./settings-panel.js";
+import type { SettingsDrafts } from "./settings-drafts.js";
 import type { ShownMergeTagPicker } from "./text-block-view.js";
 import type { ListType, TextFormats, ToggleableMark } from "./text-commands.js";
 import type { Text } from "./text.js";
@@ -222,8 +222,8 @@ export interface OwnPanelsApi {
   searchAdd: (where: "panel" | "picker", query: string) => void;
   /** Opens a popover from the Selection bar, by its button's `data-action`. */
   togglePopover: (id: string) => void;
-  /** Shows a Row's padding by side, or as one value while it's the same. */
-  showPaddingBySide: (rowId: string, bySide: boolean) => void;
+  /** Shows a Row's, Column's, or Block's padding by side, or as one value while it's the same. */
+  showPaddingBySide: (targetId: string, bySide: boolean) => void;
   /** Opens the chip's menu, or closes it. */
   toggleMenu: () => void;
   /** Closes the chip's menu, with focus back on the chip if `returnFocus`. */

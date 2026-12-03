@@ -13,6 +13,7 @@ import {
   EMAIL_LOOK,
   isHiddenOn,
   onPhone,
+  rowBackground,
   rowStyles,
 } from "@mailquilt/core/internal";
 import type { ShowOn } from "@mailquilt/core/internal";
@@ -1061,9 +1062,9 @@ const renderColumn = (
  * As in the export, where a Row without a color of its own takes the Email
  * style's, and for what's dragged out of it, which has no Row behind it.
  */
-export const rowLook = (row: Row, { emailBackgroundColor }: EmailStyle) => {
+export const rowLook = (row: Row, style: EmailStyle) => {
   const styles = rowStyles(row);
-  const background = styles["background-color"] ?? emailBackgroundColor;
+  const background = rowBackground(row, style);
   return {
     ...styles,
     "--_mq-row-background": background,

@@ -13,8 +13,8 @@ export interface BarPanelsState {
   /** Whether More is open. It stays open as the selection changes. */
   moreOpen: boolean;
   /**
-   * The Rows whose padding shows each side, as the person turned "Same on
-   * every side" off, though every side is the same.
+   * Rows, Columns, and Blocks whose padding shows each side because "Same on
+   * every side" was turned off, even when every side holds the same value.
    */
   paddingBySide: ReadonlySet<string>;
 }
@@ -79,6 +79,9 @@ export const createBarPanels = ({ focus, requestUpdate }: BarPanelsHost) => {
         return;
       }
       state.moreOpen = false;
+      if (state.popover?.startsWith(IN_MORE)) {
+        state.popover = undefined;
+      }
       requestUpdate();
       if (returnFocus) {
         focus.focusWhenRendered({ action: "more", on: "bar" });
@@ -118,12 +121,21 @@ export const createBarPanels = ({ focus, requestUpdate }: BarPanelsHost) => {
       }
     },
 
-    /** Shows a Row's padding by side, or as one value while it's the same. */
-    showPaddingBySide(rowId: string, bySide: boolean) {
+    /** Removes per-side padding tracking for targets no longer in the email. */
+    prunePaddingBySide: (liveIds: ReadonlySet<string>) => {
+      for (const id of paddingBySide) {
+        if (!liveIds.has(id)) {
+          paddingBySide.delete(id);
+        }
+      }
+    },
+
+    /** Shows a target's padding by side, or as one value while it's the same. */
+    showPaddingBySide(targetId: string, bySide: boolean) {
       if (bySide) {
-        paddingBySide.add(rowId);
+        paddingBySide.add(targetId);
       } else {
-        paddingBySide.delete(rowId);
+        paddingBySide.delete(targetId);
       }
       requestUpdate();
     },

@@ -322,17 +322,39 @@ test.describe("the toolbar", () => {
     await expect(textBlock(page).first()).toHaveText("x");
   });
 
-  test("its Bold button names its shortcut", async ({ page }) => {
+  test("advertises shortcuts only on format bar buttons that execute while focused in the toolbar", async ({
+    page,
+  }) => {
     await selectAllInBlock(page);
     const apple = await page.evaluate(() =>
       /Mac|iPhone|iPod|iPad/u.test(navigator.platform)
     );
     const mod = apple ? "Meta" : "Control";
 
-    await expect(formatButton(page, "Bold")).toHaveAttribute(
+    const bold = formatButton(page, "Bold");
+    await bold.focus();
+    await expect(formatButton(page, "Link")).toHaveAttribute(
       "aria-keyshortcuts",
-      `${mod}+B`
+      `${mod}+K`
     );
+    for (const label of [
+      "Bold",
+      "Italic",
+      "Underline",
+      "Bulleted list",
+      "Numbered list",
+      "Line break",
+    ]) {
+      await expect(formatButton(page, label)).not.toHaveAttribute(
+        "aria-keyshortcuts"
+      );
+    }
+
+    await bold.hover();
+    await expect(tooltip(page)).toHaveText("Bold");
+
+    await page.keyboard.press("ControlOrMeta+k");
+    await expect(linkUrlField(page)).toBeFocused();
   });
 
   test("by keyboard with only a cursor, typing continues where it was, formatted", async ({

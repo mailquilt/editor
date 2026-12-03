@@ -14,9 +14,13 @@ import {
   columnStyles,
   EMAIL_SETTINGS_FIELDS,
   hexColor,
+  isSolidColor,
+  parseColor,
   phoneValueKeys,
+  rowBackground,
   rowSettingsFields,
   rowStyles,
+  sameColor,
 } from "../src/internal.js";
 import type { PhoneValueTarget, SettingsField } from "../src/internal.js";
 
@@ -847,6 +851,33 @@ describe(hexColor, () => {
   });
 });
 
+describe("RGBA colors and solid colors", () => {
+  it("parses channels and alpha, clamping alpha over 1 and rejecting unknown colors", () => {
+    expect(parseColor("rgba(0, 0, 0, 0.5)")).toStrictEqual([0, 0, 0, 0.5]);
+    expect(parseColor("rgba(255, 0, 0, 1.5)")).toStrictEqual([1, 0, 0, 1]);
+    expect(parseColor("#2563eb")).toStrictEqual([
+      37 / 255,
+      99 / 255,
+      235 / 255,
+      1,
+    ]);
+    expect(parseColor("red")).toBeUndefined();
+  });
+
+  it("compares RGBA channels without dropping alpha", () => {
+    expect(sameColor("rgba(0, 0, 0, 0.5)", "#000000")).toBeFalsy();
+    expect(sameColor("rgba(37, 99, 235, 1)", "#2563eb")).toBeTruthy();
+    expect(sameColor("rgba(0,0,0,0.5)", "rgba(0, 0, 0, 0.5)")).toBeTruthy();
+    expect(sameColor("red", "#ff0000")).toBeUndefined();
+  });
+
+  it("checks whether a color is solid", () => {
+    expect(isSolidColor("#fff")).toBeTruthy();
+    expect(isSolidColor("rgb(0, 0, 0)")).toBeTruthy();
+    expect(isSolidColor("rgba(0, 0, 0, 0.5)")).toBeFalsy();
+  });
+});
+
 describe(blockStyles, () => {
   it("treats a setting that's undefined as not set", () => {
     expect(
@@ -895,6 +926,21 @@ describe(columnStyles, () => {
 describe(rowStyles, () => {
   it("adds nothing for a Row with no background color", () => {
     expect(rowStyles({ props: {} })).toStrictEqual({});
+  });
+});
+
+describe(rowBackground, () => {
+  it("uses the Row's own background color, or else the Email style's", () => {
+    expect(
+      rowBackground(
+        { props: { backgroundColor: "#112233" } },
+        { emailBackgroundColor: "#eeeeee" }
+      )
+    ).toBe("#112233");
+    expect(
+      rowBackground({ props: {} }, { emailBackgroundColor: "#eeeeee" })
+    ).toBe("#eeeeee");
+    expect(rowBackground({ props: {} }, {})).toBeUndefined();
   });
 });
 

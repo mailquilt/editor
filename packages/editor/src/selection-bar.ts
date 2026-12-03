@@ -20,8 +20,8 @@ import { blockTypeName } from "./text.js";
 import type { Text } from "./text.js";
 
 /**
- * The Selection bar above the Canvas: the selected Block's or Row's main
- * settings and its actions, or the email's settings with nothing selected.
+ * The Selection bar above the Canvas: the selected Block's, Column's, or Row's
+ * main settings and actions, or the email's settings with nothing selected.
  * What doesn't fit is one press away under More, in a panel docked beside the
  * email where it fits, and floating under the bar where it doesn't. A bar
  * setting with more than one field, such as a Row's padding, opens in a
@@ -346,11 +346,6 @@ const barStyles = css`
     width: auto;
   }
 
-  /* Inputs under 16px make Safari on a phone zoom the page. */
-  .app[data-phone] :is(input, select, textarea) {
-    font-size: max(16px, 1em);
-  }
-
   /* What's selected is its icon, in the accent, and a Row or Column its name. */
   .app[data-phone] .bar-chip {
     padding: 0 var(--mq-space-2) 0 0;
@@ -481,6 +476,26 @@ const renderSeparator = () =>
   html`<span aria-hidden="true" class="bar-separator"></span>`;
 
 /** What's selected, and where: the chip, with its menu of what's around it. */
+/** What a screen reader calls the bar or target: Block type name, Column N, Row N, or Email. */
+const nameOf = (target: Target, text: Text) => {
+  switch (target.kind) {
+    case "block": {
+      return blockTypeName(target.position.block.type, text);
+    }
+    case "column": {
+      return text("canvas.column", {
+        column: target.position.columnIndex + 1,
+      });
+    }
+    case "row": {
+      return text("canvas.row", { row: target.position.rowIndex + 1 });
+    }
+    default: {
+      return text("bar.email");
+    }
+  }
+};
+
 const renderChip = (target: Target, api: PanelApi) => {
   const { text } = api;
   if (target.kind === "email") {
@@ -553,21 +568,16 @@ const renderChip = (target: Target, api: PanelApi) => {
       }
     }
   };
+  const current = nameOf(target, text);
   const chipWords = () => {
     switch (target.kind) {
       case "block": {
         return html`<span class="chip-path">${text("bar.path", { row })}</span>
-          <span class="chip-name"
-            >${blockTypeName(target.position.block.type, text)}</span
-          >`;
+          <span class="chip-name">${current}</span>`;
       }
       case "column": {
         return html`<span class="chip-path">${text("bar.path", { row })}</span>
-          <span>
-            ${text("canvas.column", {
-              column: target.position.columnIndex + 1,
-            })}
-          </span>`;
+          <span>${current}</span>`;
       }
       default: {
         return html`<span>${row}</span>`;
@@ -614,14 +624,6 @@ const renderChip = (target: Target, api: PanelApi) => {
    * marked, and goes out from there: its Column, its Row, the email.
    */
   const renderPhoneChipMenu = () => {
-    let current = row;
-    if (target.kind === "block") {
-      current = blockTypeName(target.position.block.type, text);
-    } else if (target.kind === "column") {
-      current = text("canvas.column", {
-        column: target.position.columnIndex + 1,
-      });
-    }
     let subtitle: string | undefined;
     if (target.kind === "block") {
       subtitle = text("bar.aroundBlock", { block: current });
@@ -635,22 +637,14 @@ const renderChip = (target: Target, api: PanelApi) => {
         role="menu"
       >
         ${radio(chipIcon(), current, undefined)}
-        ${
-          target.kind === "block"
-            ? columns.map(({ id, name }) =>
-                radio(ICONS.column, name, (fromKeyboard) =>
-                  api.selectColumn(id, fromKeyboard)
-                )
-              )
-            : nothing
-        }
+        ${columns.map(({ id, name }) =>
+          radio(ICONS.column, name, (fromKeyboard) =>
+            api.selectColumn(id, fromKeyboard)
+          )
+        )}
         ${
           target.kind === "row"
-            ? columns.map(({ id, name }) =>
-                radio(ICONS.column, name, (fromKeyboard) =>
-                  api.selectColumn(id, fromKeyboard)
-                )
-              )
+            ? nothing
             : radio(ICONS.rows, row, (fromKeyboard) =>
                 api.selectRow(target.position.row.id, fromKeyboard)
               )
@@ -689,7 +683,7 @@ const renderChip = (target: Target, api: PanelApi) => {
     <span class="bar-anchor">
       <button
         aria-expanded=${api.bar.menuOpen ? "true" : "false"}
-        aria-haspopup="menu"
+        aria-haspopup=${api.phone ? "dialog" : "menu"}
         class="bar-chip"
         data-action="chip"
         tabindex="0"
@@ -808,26 +802,6 @@ const renderActions = (target: Target, api: PanelApi) => {
   `;
 };
 
-/** What a screen reader calls the bar: what it's the settings of. */
-const nameOf = (target: Target, text: Text) => {
-  switch (target.kind) {
-    case "block": {
-      return blockTypeName(target.position.block.type, text);
-    }
-    case "column": {
-      return text("canvas.column", {
-        column: target.position.columnIndex + 1,
-      });
-    }
-    case "row": {
-      return text("canvas.row", { row: target.position.rowIndex + 1 });
-    }
-    default: {
-      return text("bar.email");
-    }
-  }
-};
-
 const BAR_PLACE: Record<Target["kind"], BarPlace> = {
   block: "blockBar",
   column: "columnBar",
@@ -903,8 +877,8 @@ export const renderSelectionBar = (api: PanelApi) => {
  * Where the Selection bar is short of room for what it shows, it puts its own
  * actions in More, and then, if it's still short, leaves out what a switch
  * that's on means, and then shows its buttons' icons without their words.
- * Measured after each update and as the Canvas changes size, before the page
- * is drawn, so the bar never shows a step on the way.
+ * Measured after each update before the page is painted, and on resize in a
+ * `requestAnimationFrame` scheduled from its `ResizeObserver`.
  */
 export const fitSelectionBar = (root: ParentNode) => {
   const bar = findSelectionBar(root);

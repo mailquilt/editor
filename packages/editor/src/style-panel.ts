@@ -10,8 +10,12 @@ import {
   blockSettingsFields,
   EMAIL_SETTINGS_FIELDS,
   hexColor,
+  isSolidColor,
   MAX_CORNERS,
+  parseColor,
+  sameColor,
 } from "@mailquilt/core/internal";
+import type { ShowOn } from "@mailquilt/core/internal";
 import { css, html, nothing } from "lit";
 import type { TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
@@ -23,10 +27,12 @@ import {
   hsvOf,
   ownValuesOf,
   reachOf,
+  sameValue,
 } from "./email-style.js";
 import type { Hsv, OwnValue, StyleKey } from "./email-style.js";
+import { renderRefusalAlert } from "./field-controls.js";
 import type { EditorFocus } from "./focus.js";
-import { roomFor } from "./geometry.js";
+import { roomFor, scaleOf } from "./geometry.js";
 import { ICONS } from "./icons.js";
 import type { Direction } from "./positions.js";
 import { renderSheet, renderSheetHead } from "./sheet.js";
@@ -42,6 +48,9 @@ import type { FontLoad, HostFont, WebFonts } from "./web-fonts.js";
 
 /** How a setting is picked. */
 type Kind = "color" | "corners" | "font" | "size";
+
+/** A setting kind that opens a popover or sheet (corners are inline radios). */
+type PopoverKind = Exclude<Kind, "corners">;
 
 interface Setting {
   key: StyleKey;
@@ -216,9 +225,8 @@ interface Placed {
 }
 
 /** About how tall each popover is with all it holds. */
-const POPOVER_HEIGHTS: Record<Kind, number> = {
+const POPOVER_HEIGHTS: Record<PopoverKind, number> = {
   color: 360,
-  corners: 0,
   font: 420,
   size: 150,
 };
@@ -229,28 +237,34 @@ const POPOVER_HEIGHTS: Record<Kind, number> = {
  * it where there's less room below than they need and more above. Each
  * scrolls in what room it has.
  */
-const placeBy = (kind: Kind, anchor: HTMLElement): Placed => {
-  const panel = closestPlace(anchor, "stylePanel")?.getBoundingClientRect();
+const placeBy = (kind: PopoverKind, anchor: HTMLElement): Placed => {
+  const panelEl = closestPlace(anchor, "stylePanel") as HTMLElement | null;
+  const panel = panelEl?.getBoundingClientRect();
+  const scaleY =
+    panelEl && panel ? scaleOf(panel.height, panelEl.offsetHeight) : 1;
   const panelTop = panel?.top ?? 0;
   const panelBottom = panel?.bottom ?? 0;
   const box = anchor.getBoundingClientRect();
-  const room = roomFor(anchor);
+  const room = roomFor(anchor, scaleY);
   const gap = 8;
   const needs = POPOVER_HEIGHTS[kind];
   if (kind === "color") {
-    const maxHeight = Math.min(needs, room.bottom - room.top - 2 * gap);
-    const top = Math.max(
-      room.top + gap,
-      Math.min(box.top, room.bottom - gap - maxHeight)
+    const maxHeight = Math.max(
+      0,
+      Math.min(needs, (room.bottom - room.top) / scaleY - 2 * gap)
     );
-    return { maxHeight, top: top - panelTop };
+    const top = Math.max(
+      room.top + gap * scaleY,
+      Math.min(box.top, room.bottom - (gap + maxHeight) * scaleY)
+    );
+    return { maxHeight, top: (top - panelTop) / scaleY };
   }
-  const below = room.bottom - box.bottom - 4 - gap;
-  const above = box.top - 4 - room.top - gap;
+  const below = Math.max(0, (room.bottom - box.bottom) / scaleY - 4 - gap);
+  const above = Math.max(0, (box.top - room.top) / scaleY - 4 - gap);
   if (below >= needs || below >= above) {
-    return { maxHeight: below, top: box.bottom + 4 - panelTop };
+    return { maxHeight: below, top: (box.bottom - panelTop) / scaleY + 4 };
   }
-  return { bottom: panelBottom - box.top + 4, maxHeight: above };
+  return { bottom: (panelBottom - box.top) / scaleY + 4, maxHeight: above };
 };
 
 /** The email's own settings, which always have a value, rather than Email style's. */
@@ -290,18 +304,15 @@ const LOAD_MARKS: Record<FontLoad, unknown> = {
 };
 
 /** The system fonts, as the email's font has always offered them. */
-const SYSTEM_FONTS =
-  EMAIL_SETTINGS_FIELDS.find(({ key }) => key === "fontFamily")?.type ===
-  "select"
-    ? (
-        EMAIL_SETTINGS_FIELDS.find(({ key }) => key === "fontFamily") as {
-          options: readonly { labelId: string; value: number | string }[];
-        }
-      ).options.map(({ labelId, value }) => ({
+const SYSTEM_FONTS = (() => {
+  const field = EMAIL_SETTINGS_FIELDS.find(({ key }) => key === "fontFamily");
+  return field?.type === "select"
+    ? field.options.map(({ labelId, value }) => ({
         label: labelId as StringId,
         value: String(value),
       }))
     : [];
+})();
 
 /** The limits of a font size, as core checks them for a Text Block's. */
 const FONT_SIZE_LIMITS = (() => {
@@ -322,11 +333,20 @@ const fontName = (value: string, text: Text) => {
     : (value.split(",")[0] ?? value).trim().replaceAll(/^["']|["']$/gu, "");
 };
 
+/** Formats a color for display, keeping non-opaque RGBA alpha intact. */
+const formatColor = (value: string) => {
+  const parsed = parseColor(value);
+  if (parsed && parsed[3] < 1) {
+    return value.trim();
+  }
+  return (hexColor(value) ?? value).toUpperCase();
+};
+
 /** A value as the panel writes it. */
 const shown = (kind: Kind, value: number | string, text: Text) => {
   switch (kind) {
     case "color": {
-      return (hexColor(String(value)) ?? String(value)).toUpperCase();
+      return formatColor(String(value));
     }
     case "size": {
       return text("style.pixels", { value: String(value) });
@@ -377,13 +397,20 @@ const swatchOf = (key: StyleKey, settings: EmailSettings): string => {
   return String(builtInOf(key) ?? "");
 };
 
-/** Each color the email uses, once, for the color popover's swatches. */
+/** Each color the email uses, once, preserving RGBA alpha. */
 const colorsIn = (email: BlocksDocument) => {
-  const found = new Set<string>();
+  const found: string[] = [];
   const add = (color: unknown) => {
-    const hex = typeof color === "string" ? hexColor(color) : undefined;
-    if (hex) {
-      found.add(hex);
+    if (typeof color !== "string") {
+      return;
+    }
+    const parsed = parseColor(color);
+    if (!parsed) {
+      return;
+    }
+    const canonical = parsed[3] < 1 ? color.trim() : (hexColor(color) ?? color);
+    if (!found.some((existing) => sameColor(existing, canonical))) {
+      found.push(canonical);
     }
   };
   add(email.settings.backgroundColor);
@@ -391,16 +418,23 @@ const colorsIn = (email: BlocksDocument) => {
     add(value);
   }
   for (const row of email.rows) {
-    add((row.props as { backgroundColor?: unknown }).backgroundColor);
+    const rowProps = row.props as Record<string, unknown>;
+    add(rowProps.backgroundColor);
+    add(rowProps.borderColor);
     for (const column of row.columns) {
+      const colProps = column.props as Record<string, unknown>;
+      add(colProps.backgroundColor);
+      add(colProps.borderColor);
       for (const block of column.blocks) {
         const props = block.props as Record<string, unknown>;
         add(props.color);
         add(props.backgroundColor);
+        add(props.boxBackgroundColor);
+        add(props.borderColor);
       }
     }
   }
-  return [...found];
+  return found;
 };
 
 /** Whether a Block's own value, by its prop, is a size, corners or a color. */
@@ -420,7 +454,7 @@ const COLOR_TITLES: Partial<Record<Block["type"], StringId>> = {
 /** The copy of a callout for a Block's own value, by the Block's type and prop. */
 const calloutCopy = (
   block: Block,
-  { own, prop, shared }: OwnValue,
+  { key, own, prop, shared }: OwnValue,
   text: Text
 ): { title: string; why: string; match: string; share: string } => {
   const kind = ownKind(prop);
@@ -437,6 +471,42 @@ const calloutCopy = (
       share: text("style.own.buttonCornersShare", values),
       title: text("style.own.buttonCorners", values),
       why: text("style.own.buttonCornersWhy", values),
+    };
+  }
+  if (block.type === "video") {
+    return key === "linkColor"
+      ? {
+          match: text("style.own.linkColorMatch", values),
+          share: text("style.own.linkColorShare", values),
+          title: text("style.own.videoColor", values),
+          why: text("style.own.linkColorWhy", values),
+        }
+      : {
+          match,
+          share: text("style.own.colorShare", values),
+          title: text("style.own.videoColor", values),
+          why: text("style.own.colorWhy", values),
+        };
+  }
+  if (key === "linkColor") {
+    return {
+      match: text("style.own.linkColorMatch", values),
+      share: text("style.own.linkColorShare", values),
+      title: text(
+        block.type === "heading"
+          ? "style.own.headingLinkColor"
+          : "style.own.textLinkColor",
+        values
+      ),
+      why: text("style.own.linkColorWhy", values),
+    };
+  }
+  if (block.type === "button" && prop === "fontSize") {
+    return {
+      match,
+      share: text("style.own.textSizeShare", values),
+      title: text("style.own.buttonSize", values),
+      why: text("style.own.textSizeWhy", values),
     };
   }
   if (block.type === "button") {
@@ -879,7 +949,6 @@ export const stylePanelStyles = css`
   .style-popover.font {
     display: flex;
     flex-direction: column;
-    max-height: 420px;
     padding: 6px;
     width: 300px;
   }
@@ -1172,7 +1241,7 @@ export const stylePanelStyles = css`
 /** A popover that's open, and what's in it that isn't the email's yet. */
 interface Open {
   key: StyleKey;
-  kind: Kind;
+  kind: PopoverKind;
   /** Where it is from the panel's top or bottom, and how tall it can be. */
   placed: Placed;
   /** The color being picked, which keeps its hue where a gray has none. */
@@ -1203,7 +1272,8 @@ interface StylePanelHost {
 }
 
 /** What the panel shows, besides its own state. */
-export interface StylePanelView {
+interface StylePanelView {
+  device: ShowOn;
   email: BlocksDocument;
   /** The Block selected on the Canvas, whose own values the panel says. */
   selected: Block | undefined;
@@ -1214,8 +1284,6 @@ export interface StylePanelView {
    */
   phone: { done: () => void } | undefined;
 }
-
-export type StylePanel = ReturnType<typeof createStylePanel>;
 
 export const createStylePanel = ({
   apply,
@@ -1229,6 +1297,11 @@ export const createStylePanel = ({
   /** The setting the pointer or focus is on, which the Canvas marks. */
   let hovered: StyleKey | undefined;
   let focused: StyleKey | undefined;
+  /** Refused typed values kept per setting after leaving its popover, until fixed or discarded. */
+  const refused = new Map<
+    StyleKey,
+    { message: string; refusals: number; typed: string }
+  >();
   /** What the pointer is on, or else what focus is on, which the Canvas marks. */
   const marked = () => hovered ?? focused;
   /** Changes in one go, such as a drag of the shade, are one undo step. */
@@ -1242,11 +1315,14 @@ export const createStylePanel = ({
   /** On a phone, the one section shown, as frame q03b draws it. */
   let phoneSection: PhoneSection = "colors";
 
-  const close = (returnFocus: boolean) => {
+  const close = (returnFocus: boolean, discard = false) => {
     if (!open) {
       return;
     }
     const { key } = open;
+    if (discard) {
+      refused.delete(key);
+    }
     open = undefined;
     session += 1;
     if (returnFocus) {
@@ -1261,7 +1337,10 @@ export const createStylePanel = ({
       merging ? `style:${key}:${session}` : undefined
     );
 
-  const toggle = (setting: Setting, anchor: HTMLElement) => {
+  const toggle = (
+    setting: Setting & { kind: PopoverKind },
+    anchor: HTMLElement
+  ) => {
     // What's typed in the open popover is set first, as focus leaving it
     // would set it, since a press on a setting keeps focus where it is.
     const typing = (anchor.getRootNode() as ShadowRoot).activeElement;
@@ -1275,13 +1354,15 @@ export const createStylePanel = ({
       close(true);
       return;
     }
+    const saved = refused.get(setting.key);
     session += 1;
     open = {
       active: -1,
       key: setting.key,
       kind: setting.kind,
       query: "",
-      refusals: 0,
+      refusals: saved?.refusals ?? 0,
+      typed: saved?.typed,
       placed: placeBy(setting.kind, anchor),
     };
     focus.focusWhenRendered({ on: "style" });
@@ -1308,6 +1389,7 @@ export const createStylePanel = ({
     open.hsv = hsv;
     open.typed = undefined;
     open.refusals = 0;
+    refused.delete(open.key);
     set(open.key, hexOfHsv(hsv), true);
   };
 
@@ -1322,6 +1404,12 @@ export const createStylePanel = ({
     const builtIn = builtInOf(key);
     const errorId = "style-hex-error";
     const solid = key === "buttonBackgroundColor";
+    const rawValue = valueOf(key, settings);
+    const hexShown =
+      current.typed ??
+      (typeof rawValue === "string" && !current.hsv && !isSolidColor(rawValue)
+        ? formatColor(rawValue)
+        : hexOfHsv(hsv).toUpperCase());
     return html`
       <div
         class="shade"
@@ -1341,6 +1429,9 @@ export const createStylePanel = ({
           session += 1;
         }}
         @pointerdown=${(event: PointerEvent) => {
+          if (event.pointerType === "mouse" && event.button !== 0) {
+            return;
+          }
           // A drag is a step of its own, apart from keys pressed before it.
           session += 1;
           const element = event.currentTarget as HTMLElement;
@@ -1403,11 +1494,13 @@ export const createStylePanel = ({
           data-place=${place("styleField")}
           data-start
           spellcheck="false"
-          .value=${live(current.typed ?? hexOfHsv(hsv).toUpperCase())}
+          .value=${live(hexShown)}
           @change=${({ currentTarget }: Event) => {
             const typed = (currentTarget as HTMLInputElement).value.trim();
             if (!typed) {
               current.typed = undefined;
+              current.refusals = 0;
+              refused.delete(key);
               requestUpdate();
               return;
             }
@@ -1417,9 +1510,15 @@ export const createStylePanel = ({
               current.typed = undefined;
               current.refusals = 0;
               current.hsv = undefined;
+              refused.delete(key);
             } else {
               current.typed = typed;
               current.refusals += 1;
+              refused.set(key, {
+                message: text(solid ? "invalid.solidColor" : "invalid.color"),
+                refusals: current.refusals,
+                typed,
+              });
             }
             requestUpdate();
           }}
@@ -1428,37 +1527,39 @@ export const createStylePanel = ({
           }}
         />
       </div>
-      ${
-        current.refusals > 0
-          ? html`<p class="error" id=${errorId} role="alert">
-              ${text(solid ? "invalid.solidColor" : "invalid.color")}
-            </p>`
-          : nothing
-      }
+      ${renderRefusalAlert(
+        errorId,
+        current.refusals,
+        text(solid ? "invalid.solidColor" : "invalid.color"),
+        "error"
+      )}
       <p class="swatch-label" id="style-swatches">
         ${text("style.inThisEmail")}
       </p>
       <div aria-labelledby="style-swatches" class="swatches" role="group">
-        ${colorsIn(shownEmail).map(
-          (color) => html`
-            <button
-              aria-label=${color.toUpperCase()}
-              style=${styleProperties({ "background-color": color })}
-              type="button"
-              @click=${() => {
-                session += 1;
-                const result = set(key, color);
-                // What was typed in Hex, and refused, gives way to the swatch.
-                if (result?.ok || result?.code === "unchanged") {
-                  current.hsv = undefined;
-                  current.typed = undefined;
-                  current.refusals = 0;
-                  requestUpdate();
-                }
-              }}
-            ></button>
-          `
-        )}
+        ${colorsIn(shownEmail)
+          .filter((color) => !solid || isSolidColor(color))
+          .map(
+            (color) => html`
+              <button
+                aria-label=${formatColor(color)}
+                style=${styleProperties({ "background-color": color })}
+                type="button"
+                @click=${() => {
+                  session += 1;
+                  const result = set(key, color);
+                  // What was typed in Hex, and refused, gives way to the swatch.
+                  if (result?.ok || result?.code === "unchanged") {
+                    current.hsv = undefined;
+                    current.typed = undefined;
+                    current.refusals = 0;
+                    refused.delete(key);
+                    requestUpdate();
+                  }
+                }}
+              ></button>
+            `
+          )}
       </div>
       ${
         isEmailSetting(key) || valueOf(key, settings) === undefined
@@ -1468,6 +1569,7 @@ export const createStylePanel = ({
                 class="use-default"
                 type="button"
                 @click=${() => {
+                  refused.delete(key);
                   set(key, null);
                   close(true);
                 }}
@@ -1519,9 +1621,18 @@ export const createStylePanel = ({
               if (result?.ok || result?.code === "unchanged") {
                 current.typed = undefined;
                 current.refusals = 0;
+                refused.delete(key);
               } else {
                 current.typed = typed;
                 current.refusals += 1;
+                refused.set(key, {
+                  message: text("invalid.pixelsBetween", {
+                    max: String(FONT_SIZE_LIMITS.max),
+                    min: String(FONT_SIZE_LIMITS.min),
+                  }),
+                  refusals: current.refusals,
+                  typed,
+                });
               }
               requestUpdate();
             }}
@@ -1535,16 +1646,15 @@ export const createStylePanel = ({
           >${text("style.defaultIs", { value: builtIn })}</span
         >
       </div>
-      ${
-        current.refusals > 0
-          ? html`<p class="error" id=${errorId} role="alert">
-              ${text("invalid.pixelsBetween", {
-                max: String(FONT_SIZE_LIMITS.max),
-                min: String(FONT_SIZE_LIMITS.min),
-              })}
-            </p>`
-          : nothing
-      }
+      ${renderRefusalAlert(
+        errorId,
+        current.refusals,
+        text("invalid.pixelsBetween", {
+          max: String(FONT_SIZE_LIMITS.max),
+          min: String(FONT_SIZE_LIMITS.min),
+        }),
+        "error"
+      )}
       ${
         value === undefined
           ? nothing
@@ -1553,6 +1663,7 @@ export const createStylePanel = ({
                 class="use-default"
                 type="button"
                 @click=${() => {
+                  refused.delete(key);
                   set(key, null);
                   close(true);
                 }}
@@ -1625,6 +1736,25 @@ export const createStylePanel = ({
     close(true);
   };
 
+  /** Index of the active font option (or the chosen font when none was arrowed yet). */
+  const activeFontIndex = (
+    current: Open,
+    fonts: readonly Font[],
+    settings: EmailSettings
+  ) => {
+    if (current.active >= 0) {
+      return Math.min(
+        Math.max(0, current.active),
+        Math.max(0, fonts.length - 1)
+      );
+    }
+    const value = valueOf(current.key, settings) ?? null;
+    return Math.max(
+      0,
+      fonts.findIndex((font) => font.value === value)
+    );
+  };
+
   const renderFont = (
     current: Open,
     { settings }: BlocksDocument,
@@ -1633,13 +1763,7 @@ export const createStylePanel = ({
     const { key } = current;
     const fonts = fontsFor(key, settings);
     const value = valueOf(key, settings) ?? null;
-    const active =
-      current.active >= 0
-        ? current.active
-        : Math.max(
-            0,
-            fonts.findIndex((font) => font.value === value)
-          );
+    const active = activeFontIndex(current, fonts, settings);
     const listId = "style-font-list";
     /** What's under a font's name: the body font, or a web font's fallback. */
     const under = (font: Font) => {
@@ -1776,7 +1900,7 @@ export const createStylePanel = ({
   };
 
   const renderSetting = (
-    setting: Setting,
+    setting: Setting & { kind: PopoverKind },
     settings: EmailSettings,
     /** Its name and value, with "Default" before the value while it's unset. */
     body: (
@@ -1820,23 +1944,46 @@ export const createStylePanel = ({
     `;
   };
 
-  const renderColorSetting = (setting: Setting, settings: EmailSettings) =>
-    renderSetting(
-      setting,
-      settings,
-      (words, unset) => html`
-        <span>${text(setting.label)}</span>
-        <span class="style-value">
-          ${unset}${words}
-          <span
-            class="style-swatch"
-            style=${styleProperties({
-              "background-color": swatchOf(setting.key, settings),
-            })}
-          ></span>
-        </span>
-      `
-    );
+  /** Persisted refusal alert under a setting trigger while its popover is closed. */
+  const settingRefusal = (key: StyleKey) => {
+    const entry = open?.key === key ? undefined : refused.get(key);
+    const id = `style-refusal-${key}`;
+    return {
+      alert: entry
+        ? renderRefusalAlert(
+            id,
+            entry.refusals,
+            entry.message,
+            "style-note failed"
+          )
+        : nothing,
+      describedBy: entry ? id : undefined,
+    };
+  };
+
+  const renderColorSetting = (setting: Setting, settings: EmailSettings) => {
+    const refusal = settingRefusal(setting.key);
+    return html`
+      ${renderSetting(
+        setting as Setting & { kind: PopoverKind },
+        settings,
+        (words, unset) => html`
+          <span>${text(setting.label)}</span>
+          <span class="style-value">
+            ${unset}${words}
+            <span
+              class="style-swatch"
+              style=${styleProperties({
+                "background-color": swatchOf(setting.key, settings),
+              })}
+            ></span>
+          </span>
+        `,
+        refusal.describedBy
+      )}
+      ${refusal.alert}
+    `;
+  };
 
   /** What's said under a setting whose web font is loading, or didn't load. */
   const loadNote = (load: FontLoad, font: string, fallback?: string) => {
@@ -1863,7 +2010,7 @@ export const createStylePanel = ({
       web && load && loadNote(load, web.name, fallbackOf(String(value)));
     return html`
       ${renderSetting(
-        setting,
+        setting as Setting & { kind: PopoverKind },
         settings,
         (words, unset) => html`
           <span>${text(setting.label)}</span>
@@ -1899,23 +2046,28 @@ export const createStylePanel = ({
     const font = setting.heading
       ? (settings.style?.headingFontFamily ?? settings.fontFamily)
       : settings.fontFamily;
-    return renderSetting(
-      setting,
-      settings,
-      (words, unset) => html`
-        <span
-          class="style-sample"
-          style=${styleProperties({
-            "font-family": font,
-            // The email's sizes, drawn smaller, as the panel is narrow.
-            "font-size": `${Math.min(26, Math.max(14, Number(value) * 0.75))}px`,
-            "font-weight": setting.heading ? "700" : "400",
-          })}
-          >${text(setting.label)}</span
-        >
-        <span class="style-value">${unset}${words}</span>
-      `
-    );
+    const refusal = settingRefusal(setting.key);
+    return html`
+      ${renderSetting(
+        setting as Setting & { kind: PopoverKind },
+        settings,
+        (words, unset) => html`
+          <span
+            class="style-sample"
+            style=${styleProperties({
+              "font-family": font,
+              // The email's sizes, drawn smaller, as the panel is narrow.
+              "font-size": `${Math.min(26, Math.max(14, Number(value) * 0.75))}px`,
+              "font-weight": setting.heading ? "700" : "400",
+            })}
+            >${text(setting.label)}</span
+          >
+          <span class="style-value">${unset}${words}</span>
+        `,
+        refusal.describedBy
+      )}
+      ${refusal.alert}
+    `;
   };
 
   /**
@@ -2021,9 +2173,10 @@ export const createStylePanel = ({
 
   const renderCallouts = (
     block: Block | undefined,
-    settings: EmailSettings
+    settings: EmailSettings,
+    device: ShowOn
   ) => {
-    const own = block ? ownValuesOf(block, settings.style ?? {}) : [];
+    const own = block ? ownValuesOf(block, settings.style ?? {}, device) : [];
     if (!(block && own.length > 0)) {
       return nothing;
     }
@@ -2031,11 +2184,40 @@ export const createStylePanel = ({
       <div class="style-callouts">
         ${own.map((value) => {
           const copy = calloutCopy(block, value, text);
-          const clearOwn = (): Command => ({
-            blockId: block.id,
-            props: { [value.prop]: null },
-            type: "updateBlockProps",
-          });
+          const clearOwn = (desired: number | string): Command => {
+            if (!value.phone) {
+              return {
+                blockId: block.id,
+                props: { [value.prop]: null },
+                type: "updateBlockProps",
+              };
+            }
+            const existing = (
+              block.props as { phone?: Record<string, unknown> }
+            ).phone;
+            const entries = Object.entries(existing ?? {}).filter(
+              ([key]) => key !== value.prop
+            );
+            // Without the Phone value, the Block shows its desktop one, or
+            // else the shared one, which may not be the value asked for.
+            const desktop = (block.props as Record<string, unknown>)[
+              value.prop
+            ];
+            const fallback =
+              typeof desktop === "number" || typeof desktop === "string"
+                ? desktop
+                : desired;
+            const others =
+              entries.length > 0 ? Object.fromEntries(entries) : null;
+            const nextPhone = sameValue(fallback, desired)
+              ? others
+              : { ...others, [value.prop]: desired };
+            return {
+              blockId: block.id,
+              props: { phone: nextPhone },
+              type: "updateBlockProps",
+            };
+          };
           /**
            * `now` is the setting's value after the change, which picks the
            * corner that takes focus.
@@ -2058,7 +2240,7 @@ export const createStylePanel = ({
                   class="text-button"
                   type="button"
                   @click=${() => {
-                    apply(clearOwn());
+                    apply(clearOwn(value.shared));
                     done(valueOf(value.key, settings));
                   }}
                 >
@@ -2075,7 +2257,7 @@ export const createStylePanel = ({
                       apply(setCommand(value.key, value.own), mergeKey)?.ok
                     );
                     if (applied) {
-                      apply(clearOwn(), mergeKey);
+                      apply(clearOwn(value.own), mergeKey);
                     }
                     session += 1;
                     done(applied ? value.own : valueOf(value.key, settings));
@@ -2108,10 +2290,7 @@ export const createStylePanel = ({
       font: renderFont,
       size: renderSize,
     };
-    const content =
-      open.kind === "corners"
-        ? nothing
-        : renderers[open.kind](open, shownEmail, label);
+    const content = renderers[open.kind](open, shownEmail, label);
     if (phone) {
       const back = () => close(true);
       return renderSheet({
@@ -2160,28 +2339,74 @@ export const createStylePanel = ({
     `;
   };
 
+  /** Keeps an open desktop popover anchored to its setting, or closes if scrolled out of view. */
+  const reposition = (body: Element, defer = false) => {
+    if (!open || phone) {
+      return;
+    }
+    const anchor = body.querySelector<HTMLElement>(
+      `[data-action="style-${open.key}"]`
+    );
+    if (!anchor) {
+      close(false);
+      return;
+    }
+    const bodyBox = body.getBoundingClientRect();
+    const box = anchor.getBoundingClientRect();
+    if (box.bottom <= bodyBox.top || box.top >= bodyBox.bottom) {
+      close(false);
+      return;
+    }
+    const next = placeBy(open.kind, anchor);
+    if (
+      Math.abs((next.top ?? 0) - (open.placed.top ?? 0)) > 0.5 ||
+      Math.abs((next.bottom ?? 0) - (open.placed.bottom ?? 0)) > 0.5 ||
+      Math.abs(next.maxHeight - open.placed.maxHeight) > 0.5 ||
+      (next.top === undefined) !== (open.placed.top === undefined)
+    ) {
+      open.placed = next;
+      if (defer) {
+        queueMicrotask(requestUpdate);
+      } else {
+        requestUpdate();
+      }
+    }
+  };
+
   return {
-    closePopover: close,
+    /** Clears stored refusal notices (for example after undo or redo). */
+    clearRefused() {
+      if (refused.size > 0) {
+        refused.clear();
+        requestUpdate();
+      }
+    },
+
+    closePopover: (returnFocus: boolean) => close(returnFocus, true),
 
     /** Forgets what's open, as when the email is replaced or Style is left. */
     forget() {
       open = undefined;
       hovered = undefined;
       focused = undefined;
+      refused.clear();
     },
 
     /**
      * What the setting the pointer or focus is on, or whose popover is open,
      * marks on the Canvas, by Row or Block ID.
      */
-    marks(shownEmail: BlocksDocument): ReadonlyMap<string, StyleMark> {
+    marks(
+      shownEmail: BlocksDocument,
+      device: ShowOn = "desktop"
+    ): ReadonlyMap<string, StyleMark> {
       const key = open?.key ?? marked();
       const setting = key && settingOf(key);
       const marks = new Map<string, StyleMark>();
       if (!(key && setting)) {
         return marks;
       }
-      const reach = reachOf(key, shownEmail);
+      const reach = reachOf(key, shownEmail, device);
       const label = text(setting.label);
       const value = shownSetting(setting, shownEmail.settings, text).words;
       for (const [index, id] of reach.changes.entries()) {
@@ -2207,21 +2432,12 @@ export const createStylePanel = ({
       if (!(open?.kind === "font" && email)) {
         return;
       }
-      const count = fontsFor(open.key, email.settings).length;
-      if (count === 0) {
+      const fonts = fontsFor(open.key, email.settings);
+      if (fonts.length === 0) {
         return;
       }
-      const value = valueOf(open.key, email.settings) ?? null;
-      const from =
-        open.active >= 0
-          ? open.active
-          : Math.max(
-              0,
-              fontsFor(open.key, email.settings).findIndex(
-                (font) => font.value === value
-              )
-            );
-      open.active = Math.min(count - 1, Math.max(0, from + step));
+      const from = activeFontIndex(open, fonts, email.settings);
+      open.active = Math.min(fonts.length - 1, Math.max(0, from + step));
       requestUpdate();
     },
 
@@ -2267,6 +2483,12 @@ export const createStylePanel = ({
         return;
       }
       event.preventDefault();
+      if (from instanceof HTMLInputElement) {
+        from.blur();
+      }
+      if (!open) {
+        return;
+      }
       const own = `style-${open.key}`;
       const controls = [...panel.querySelectorAll<HTMLElement>("[data-action]")]
         .filter((control) => !popover.contains(control))
@@ -2298,11 +2520,7 @@ export const createStylePanel = ({
         return;
       }
       const fonts = fontsFor(open.key, email.settings);
-      const value = valueOf(open.key, email.settings) ?? null;
-      const index =
-        open.active >= 0
-          ? open.active
-          : fonts.findIndex((font) => font.value === value);
+      const index = activeFontIndex(open, fonts, email.settings);
       const font = fonts[index];
       if (font) {
         pickFont(font);
@@ -2310,6 +2528,7 @@ export const createStylePanel = ({
     },
 
     render({
+      device,
       email: shownEmail,
       floating,
       phone: onPhone,
@@ -2320,7 +2539,9 @@ export const createStylePanel = ({
       const { settings } = shownEmail;
       overridden = new Set(
         selected
-          ? ownValuesOf(selected, settings.style ?? {}).map(({ key }) => key)
+          ? ownValuesOf(selected, settings.style ?? {}, device).map(
+              ({ key }) => key
+            )
           : []
       );
       return html`
@@ -2355,15 +2576,11 @@ export const createStylePanel = ({
           }
           <div
             class="style-body thin-scrollbar"
-            @scroll=${() => {
-              // A popover floats where its setting was. On a phone it's a
-              // sheet, which stays.
-              if (!onPhone) {
-                close(false);
-              }
+            @scroll=${({ currentTarget }: Event) => {
+              reposition(currentTarget as Element);
             }}
           >
-            ${renderCallouts(selected, settings)}
+            ${renderCallouts(selected, settings, device)}
             ${
               !onPhone || phoneSection === "colors"
                 ? html`<section class="style-section">
@@ -2394,8 +2611,16 @@ export const createStylePanel = ({
       `;
     },
 
-    /** After an update: the font the arrow keys are on stays in sight. */
+    /** After an update: the font the arrow keys are on and the desktop popover stay aligned. */
     sync(root: ParentNode) {
+      if (open && !phone) {
+        const body = findPlace(root, "stylePanel")?.querySelector(
+          ".style-body"
+        );
+        if (body) {
+          reposition(body, true);
+        }
+      }
       const option = findPlace(
         root,
         "stylePopover"

@@ -122,6 +122,28 @@ export const createFieldMergeTags = ({
         follow(target);
       }
     },
+    /**
+     * Closes the open picker when focus or a press moves outside the field and
+     * picker after the window regains focus.
+     */
+    dismissIfOutside: (path: readonly EventTarget[]) => {
+      if (!(shown && field && document.hasFocus())) {
+        return;
+      }
+      if (
+        path.some(
+          (node) =>
+            node === field ||
+            (node instanceof Element &&
+              node.closest('[data-place="fieldMergeTagPicker"]') !== null)
+        )
+      ) {
+        return;
+      }
+      field = undefined;
+      query = undefined;
+      show();
+    },
     /** Not when the window loses focus, as focus comes back to the field. */
     onFocusout: ({ target }: FocusEvent) => {
       if (target === field && document.hasFocus()) {
@@ -129,6 +151,15 @@ export const createFieldMergeTags = ({
         query = undefined;
         show();
       }
+    },
+    /** Syncs with the active element once the window regains focus. */
+    syncFocus: (active: Element | null) => {
+      if (!(shown && field && document.hasFocus()) || active === field) {
+        return;
+      }
+      field = undefined;
+      query = undefined;
+      show();
     },
     /**
      * Puts in the highlighted tag, or the one at `index`, as `{{name}}` in place

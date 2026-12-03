@@ -3,7 +3,10 @@ import {
   fontFamilyNames,
   isFontFamily,
   isWebFont,
+  sameFontName,
 } from "@mailquilt/core/internal";
+
+import { usableHostList } from "./host-list.js";
 
 // The Host app's web fonts, which Style's font lists offer, and the loading of
 // each into the page, so the Canvas and the lists draw in it.
@@ -18,34 +21,40 @@ export interface HostFont {
   fallback: string;
 }
 
-/** Font names are case-insensitive in CSS. */
-const isSameName = (one: string, other: string) =>
-  one.toLowerCase() === other.toLowerCase();
-
 /**
  * The Host app's fonts the email can store, in its order: each with a name and
  * URL core takes, a fallback that's a font family, and a name no earlier one
  * has. Each other one is left out, and said on the console, so it's called
  * once for each list the Host app gives.
  */
-export const usableFonts = (given: readonly HostFont[] | undefined) => {
-  const usable: HostFont[] = [];
-  for (const font of given ?? []) {
-    if (
-      // From plain JavaScript, it may be `null`, or an empty slot's `undefined`.
-      font &&
-      isWebFont(font) &&
-      isFontFamily(font.fallback) &&
-      !usable.some(({ name }) => isSameName(name, font.name))
-    ) {
-      usable.push(font);
-    } else {
-      console.error(
-        `<mail-quilt> left out a font in fonts, as its name, https: URL or fallback isn't one it can use, or its name is taken: ${JSON.stringify(font)}`
-      );
-    }
-  }
-  return usable;
+export const usableFonts = (
+  given: readonly HostFont[] | undefined
+): HostFont[] => {
+  const accepted: string[] = [];
+  return usableHostList(given, {
+    check: (entry, name) => {
+      const { url } = entry;
+      if (!(typeof url === "string" && isWebFont({ name, url }))) {
+        return {
+          ok: false,
+          reason: "its name or https: URL can't be used",
+        };
+      }
+      if (!isFontFamily(entry.fallback)) {
+        return { ok: false, reason: "its fallback isn't a font family" };
+      }
+      if (accepted.some((taken) => sameFontName(taken, name))) {
+        return { ok: false, reason: "an earlier font has its name" };
+      }
+      accepted.push(name);
+      return {
+        ok: true,
+        value: { fallback: entry.fallback, name, url },
+      };
+    },
+    item: "a font",
+    property: "fonts",
+  });
 };
 
 /** The font family a web font is picked as: its name, then its fallbacks. */
@@ -61,7 +70,7 @@ export const webFontOf = (
   fonts: readonly WebFont[] | undefined
 ) => {
   const [first = ""] = fontFamilyNames(family);
-  return fonts?.find(({ name }) => isSameName(name, first));
+  return fonts?.find(({ name }) => sameFontName(name, first));
 };
 
 /** The email's web fonts with `font` too, in place of one with its name. */
@@ -69,7 +78,7 @@ export const withWebFont = (
   fonts: readonly WebFont[] | undefined,
   { name, url }: WebFont
 ): WebFont[] => [
-  ...(fonts ?? []).filter((font) => !isSameName(font.name, name)),
+  ...(fonts ?? []).filter((font) => !sameFontName(font.name, name)),
   { name, url },
 ];
 
@@ -174,7 +183,7 @@ export const createWebFonts = ({
   };
   const isOffered = (font: WebFont) =>
     offered().some(
-      ({ name, url }) => isSameName(name, font.name) && url === font.url
+      ({ name, url }) => sameFontName(name, font.name) && url === font.url
     );
   /**
    * Loads `font`, its stylesheet again too if it failed before, and says how

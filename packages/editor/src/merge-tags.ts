@@ -9,6 +9,8 @@ import type {
 import { AddMarkStep, RemoveMarkStep } from "prosemirror-transform";
 import type { EditorView } from "prosemirror-view";
 
+import type { HostAppProperties } from "./host-app.js";
+import { usableHostList } from "./host-list.js";
 import type { TextSchema } from "./text-schema.js";
 
 const MERGE_TAGS = new RegExp(MERGE_TAG.source, "gu");
@@ -221,16 +223,66 @@ const queryAt = ({ selection }: EditorState): Query | undefined => {
 };
 
 /**
+ * Validates the Host app's `mergeTags` list once per list: preserves `undefined`
+ * when unset (and returns `undefined` with a console error if non-iterable),
+ * leaves out entries whose name text can't hold (`{{name}}`), and strips
+ * optional fields with wrong runtime types.
+ */
+export const usableMergeTags = (
+  given: HostAppProperties["mergeTags"]
+):
+  | readonly NonNullable<HostAppProperties["mergeTags"]>[number][]
+  | undefined => {
+  if (given === undefined || given === null) {
+    return undefined;
+  }
+  if (
+    typeof given !== "object" ||
+    typeof (given as Partial<Iterable<unknown>>)[Symbol.iterator] !== "function"
+  ) {
+    console.error("<mail-quilt> left out mergeTags: expected a list");
+    return undefined;
+  }
+  return usableHostList(given, {
+    // A tag's name is any text without braces, spaces alone too.
+    allowBlankName: true,
+    check: (entry, name) => {
+      if (!isMergeTagName(name)) {
+        return {
+          ok: false,
+          reason: "its name can't go between {{ and }}",
+        };
+      }
+      return {
+        ok: true,
+        value: {
+          name,
+          ...(typeof entry.label === "string" ? { label: entry.label } : {}),
+          ...(typeof entry.sample === "string" ? { sample: entry.sample } : {}),
+          ...(typeof entry.unsubscribe === "boolean"
+            ? { unsubscribe: entry.unsubscribe }
+            : {}),
+        },
+      };
+    },
+    item: "a Merge Tag",
+    property: "mergeTags",
+  });
+};
+
+/**
  * The tags whose name or label has `text` in it, whatever its case, leaving out
  * any whose name text can't hold.
  */
 export const matching = (tags: readonly MergeTag[], text: string) => {
   const wanted = text.trim().toLowerCase();
   return tags.filter(
-    ({ label, name }) =>
-      isMergeTagName(name) &&
-      (name.toLowerCase().includes(wanted) ||
-        (label?.toLowerCase().includes(wanted) ?? false))
+    (tag) =>
+      tag &&
+      isMergeTagName(tag.name) &&
+      (tag.name.toLowerCase().includes(wanted) ||
+        (typeof tag.label === "string" &&
+          tag.label.toLowerCase().includes(wanted)))
   );
 };
 

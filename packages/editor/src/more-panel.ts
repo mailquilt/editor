@@ -9,7 +9,6 @@ import {
 } from "./bar-control-views.js";
 import {
   actionsOf,
-  barKeys,
   BORDER_KEYS,
   borderWords,
   moreFieldsOf,
@@ -28,17 +27,13 @@ import {
 import type { Target } from "./bar-sections.js";
 import { place } from "./editor-places.js";
 import { ICONS } from "./icons.js";
-import type { KeyScope } from "./key-map.js";
 import { fieldTags } from "./merge-tag-picker.js";
 import type { PanelApi } from "./panel-api.js";
 import { columnPlace } from "./positions.js";
 import type { BlockPosition } from "./positions.js";
-import {
-  fieldText,
-  renderField,
-  renderSettingsPanel,
-} from "./settings-panel.js";
-import type { SettingsSection } from "./settings-panel.js";
+import { fieldText } from "./settings-drafts.js";
+import type { SettingsSection } from "./settings-drafts.js";
+import { renderField, renderSettingsPanel } from "./settings-panel.js";
 import { renderSheet, renderSheetHead } from "./sheet.js";
 import type { StringId } from "./strings.js";
 import { blockTypeName } from "./text.js";
@@ -65,12 +60,6 @@ export const morePanelStyles = css`
 
   .more-action[aria-disabled="true"] > * {
     opacity: 0.45;
-  }
-
-  .more-action kbd {
-    color: var(--mq-color-text-muted);
-    font: inherit;
-    font-size: var(--mq-font-size-small);
   }
 
   .more-action.danger:hover {
@@ -238,13 +227,12 @@ export const morePanelStyles = css`
   }
 `;
 
-/** One of More's actions: a row with its name, and its keys where it has them. */
+/** One of More's actions: a row with its name, or a tile on a phone. */
 const renderMoreAction = ({
   action,
   danger = false,
   disabledWhy,
   icon,
-  keys,
   label,
   narrowOnly = false,
   onClick,
@@ -255,11 +243,9 @@ const renderMoreAction = ({
   /** Why it can't be done, which its tooltip says, as it stays reachable. */
   disabledWhy?: string;
   icon: TemplateResult;
-  keys?: { keys: string; shortcuts: string };
   label: string;
   narrowOnly?: boolean;
   onClick: (event: MouseEvent) => void;
-  /** On a phone, as a tile that has no shortcut to show. */
   tile?: boolean;
 }) => {
   const whyId = `more-${action}-off`;
@@ -267,7 +253,6 @@ const renderMoreAction = ({
     <button
       aria-describedby=${disabledWhy ? whyId : nothing}
       aria-disabled=${disabledWhy ? "true" : nothing}
-      aria-keyshortcuts=${keys?.shortcuts ?? nothing}
       class=${[
         tile ? "more-tile" : "more-action",
         danger ? "danger" : "",
@@ -284,7 +269,7 @@ const renderMoreAction = ({
         }
       }}
     >
-      ${icon}<span>${label}</span>${tile ? nothing : html`<kbd aria-hidden="true">${keys?.keys ?? ""}</kbd>`}
+      ${icon}<span>${label}</span>
     </button>
     ${
       disabledWhy
@@ -314,8 +299,12 @@ const renderActionTiles = (
     ${actionsOf(target, api).map((button) => {
       const short = TILE_LABELS[button.action];
       return renderMoreAction({
-        ...button,
+        action: button.action,
+        danger: button.danger,
+        disabledWhy: button.disabledWhy,
+        icon: button.icon,
         label: short ? api.text(short) : button.label,
+        onClick: button.onClick,
         tile: true,
       });
     })}
@@ -358,8 +347,6 @@ const renderMoreActions = (
       </div>
     `;
   }
-  const isBlock = target.kind === "block";
-  const scope: KeyScope = isBlock ? "block" : "rowBar";
   return html`
     <div class="more-actions">
       <h3>${text("more.actions")}</h3>
@@ -367,27 +354,32 @@ const renderMoreActions = (
         api.phone
           ? nothing
           : actionsOf(target, api).map((button) =>
-              renderMoreAction({ ...button, narrowOnly: true })
+              renderMoreAction({
+                action: button.action,
+                danger: button.danger,
+                disabledWhy: button.disabledWhy,
+                icon: button.icon,
+                label: button.label,
+                narrowOnly: true,
+                onClick: button.onClick,
+              })
             )
       }
       ${renderMoreAction({
         action: "copy",
         icon: ICONS.duplicate,
-        keys: barKeys(scope, isBlock ? "copyBlock" : "copyRow"),
         label: text("more.copy"),
         onClick: () => api.copySelected(),
       })}
       ${renderMoreAction({
         action: "cut",
         icon: ICONS.cut,
-        keys: barKeys(scope, isBlock ? "cutBlock" : "cutRow"),
         label: text("more.cut"),
         onClick: ({ detail }) => api.cutSelected(detail === 0),
       })}
       ${renderMoreAction({
         action: "paste",
         icon: ICONS.down,
-        keys: barKeys(scope, isBlock ? "paste" : "pasteAfterRow"),
         label: text("more.paste"),
         onClick: ({ detail }) => api.pasteBelow(detail === 0),
       })}
@@ -404,7 +396,6 @@ const renderMoreActions = (
                   action: `move-${direction}`,
                   disabledWhy: cantMoveWhy(target.position, direction, text),
                   icon: ICONS[direction],
-                  keys: barKeys("block", "moveBlock", direction),
                   label: text(label),
                   onClick: () => api.moveBlock(direction),
                 })
@@ -525,6 +516,7 @@ const renderColumnMore = (
               kind: "popover",
               label: (values) => paddingWords(values, 0, text),
               name: "bar.padding",
+              padding: true,
             },
             text("bar.padding")
           )}
@@ -577,6 +569,7 @@ const renderBox = (position: BlockPosition, api: PanelApi) => {
               kind: "popover",
               label: (values) => paddingWords(values, fallback, text),
               name: "bar.padding",
+              padding: true,
             },
             text("bar.padding")
           )}

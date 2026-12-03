@@ -28,8 +28,9 @@ export interface HostAppProperties {
    * braces, and `label`, if given, is what the picker and the Canvas show.
    * `sample` is what Check shows in its place with "Show sample values" on.
    * `unsubscribe` marks the tag that's the unsubscribe link, which Check then
-   * looks for. Without the list, there's no picker, a typed tag still becomes
-   * one unit, and Check doesn't look at Merge Tags.
+   * looks for. A Merge Tag whose name text can't hold (such as empty or with
+   * braces) is left out, and said on the console. Without the list, there's no
+   * picker, a typed tag still becomes one unit, and Check doesn't look at Merge Tags.
    */
   mergeTags?:
     | readonly {

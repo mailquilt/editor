@@ -12,7 +12,8 @@ const MERGE_TAG_NAME = /^[^{}]+$/u;
  * A Merge Tag's name: any text without braces.
  * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
  */
-export const isMergeTagName = (name: string) => MERGE_TAG_NAME.test(name);
+export const isMergeTagName = (name: unknown): name is string =>
+  typeof name === "string" && MERGE_TAG_NAME.test(name);
 
 /**
  * A Merge Tag must come first and be complete. Whatever is typed after it can't
