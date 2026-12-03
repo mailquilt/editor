@@ -186,6 +186,11 @@ export const emptyAndOptionalProps: [MailQuiltProps, MailQuiltShellProps] = [
   },
 ];
 
+export const giveNullValue = (editor: MailQuilt, shell: MailQuiltShell) => {
+  editor.value = null;
+  shell.value = null;
+};
+
 export const undefinedValueProps: [MailQuiltProps, MailQuiltShellProps] = [
   { value: undefined },
   { value: undefined },

@@ -1,7 +1,6 @@
-import path from "node:path";
-
 import { defineConfig, devices } from "@playwright/test";
 
+import { playwrightPolicy } from "../../playwright-policy.ts";
 import { freshProjectDir } from "./fresh-projects.ts";
 import { cdnPort, freshProjects } from "./ports.ts";
 
@@ -9,10 +8,7 @@ import { cdnPort, freshProjects } from "./ports.ts";
 const inEveryBrowser = ["cdn.spec.ts", "plain-js.spec.ts", "save.spec.ts"];
 
 export default defineConfig({
-  // A test that passes only on a retry fails the run, so a flake is seen and
-  // fixed. The retries are kept to tell a flake from a test that always fails.
-  failOnFlakyTests: Boolean(process.env.CI),
-  forbidOnly: Boolean(process.env.CI),
+  ...playwrightPolicy,
   // The packages' own browser tests run their source, not the built packages,
   // so the pages with no framework of their own, which load the built editor
   // as it's published, run in Firefox and WebKit too.
@@ -29,16 +25,12 @@ export default defineConfig({
       use: devices["Desktop Safari"],
     },
   ],
-  retries: process.env.CI ? 2 : 0,
   testDir: "tests",
   // The fresh projects are the quick-start code the docs show, which marks its
   // outputs with ids rather than test-only attributes.
   use: {
-    // Kept for a check that fails, even when a retry then passes, as CI keeps them.
-    screenshot: "only-on-failure",
+    ...playwrightPolicy.use,
     testIdAttribute: "id",
-    // Of the first run, which is the one that failed when a retry passes.
-    trace: "retain-on-first-failure",
   },
   // Each runs directly, because Playwright's stop signal doesn't get past `pnpm`.
   webServer: [
@@ -86,7 +78,7 @@ export default defineConfig({
     },
     {
       // Angular's build has no preview, so the CDN page's server serves it.
-      command: `node ${path.join(freshProjectDir("cdn"), "serve.js")} dist ${freshProjects.angular.port}`,
+      command: `node "../cdn/serve.js" dist ${freshProjects.angular.port}`,
       cwd: freshProjectDir("angular"),
       port: freshProjects.angular.port,
     },

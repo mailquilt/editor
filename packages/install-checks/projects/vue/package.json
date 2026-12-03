@@ -6,9 +6,7 @@
     "build": "vue-tsc --noEmit && vite build"
   },
   "dependencies": {
-    "@mailquilt/core": "*",
     "@mailquilt/editor": "*",
-    "@mailquilt/renderer": "*",
     "vue": "^3.5.0"
   },
   "devDependencies": {
