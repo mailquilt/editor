@@ -10,6 +10,7 @@ import {
   currentValue,
   dropIndicator,
   handleOf,
+  inboxFrame,
   layoutTile,
   letGo,
   moveTo,
@@ -322,4 +323,6 @@ test("under a strict policy, the inbox's first words skip what only phones show"
 
   await expect(checkPanel(page)).toContainText("“Buy");
   await expect(checkPanel(page)).not.toContainText("“One");
+  await expect(inboxFrame(page)).toBeVisible();
+  expect(await blockedByPolicy(page)).toStrictEqual([]);
 });

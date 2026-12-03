@@ -98,13 +98,11 @@ test.describe("the Modes", () => {
       await mode(page, "Style").focus();
       await expect(mode(page, "Style")).toHaveCSS("opacity", "1");
       await expect(mode(page, "Style")).toHaveCSS("outline-style", "solid");
-      const [outline = "", track = ""] = await mode(page, "Style").evaluate(
-        (button) => [
-          getComputedStyle(button).outlineColor,
-          getComputedStyle(button.closest('[role="tablist"]') as Element)
-            .backgroundColor,
-        ]
-      );
+      const [outline, track] = await mode(page, "Style").evaluate((button) => [
+        getComputedStyle(button).outlineColor,
+        getComputedStyle(button.closest('[role="tablist"]') as Element)
+          .backgroundColor,
+      ]);
       expect(contrast(outline, track)).toBeGreaterThanOrEqual(3);
     }
 

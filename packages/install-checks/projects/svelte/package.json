@@ -6,9 +6,7 @@
     "build": "svelte-check --fail-on-warnings && vite build"
   },
   "dependencies": {
-    "@mailquilt/core": "*",
     "@mailquilt/editor": "*",
-    "@mailquilt/renderer": "*",
     "svelte": "^5.46.4"
   },
   "devDependencies": {

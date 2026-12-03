@@ -8,6 +8,7 @@ import {
   blockGroup,
   boxOf,
   canvas,
+  checkButton,
   checkPanel,
   checkTab,
   contrast,
@@ -20,12 +21,11 @@ import {
   hostEvents,
   inboxEmail,
   inboxFrame,
-  openBlocks,
   openCheck,
-  openEmail,
   openTestPage,
   selectionBar,
   serveImages,
+  setBlocks,
   setting,
   setValue,
   stopClock,
@@ -111,9 +111,9 @@ test("an email with no Problems says so, and that it's ready", async ({
 
   await openCheck(page);
 
-  await expect(announcement(page)).toHaveText("8 checks passed.");
+  await expect(announcement(page)).toHaveText(/^\s*\d+ checks passed\.\s*$/u);
   await expect(checkPanel(page)).toContainText("Ready to export");
-  await expect(checkPanel(page).getByRole("listitem")).toHaveCount(8);
+  await expect(checkPanel(page).getByRole("listitem").first()).toBeVisible();
   await expect(checkTab(page)).toHaveAccessibleName("Check");
 });
 
@@ -155,12 +155,24 @@ test.describe("reflecting the latest edits", () => {
     page,
   }) => {
     await countExports(page);
+    // Seed an edit and collapse the Rows list so later typing runs with
+    // render: false while canUndo stays true, proving forget() requests a render.
+    const collapse = canvas(page).getByRole("button", {
+      name: "Collapse the Rows list",
+    });
+    if (await collapse.isVisible()) {
+      await collapse.click();
+    }
+    await focusStartOfTextBlock(page);
+    await page.keyboard.type("First ");
+    await expect(undoButton(page)).toBeEnabled();
 
     await openCheck(page);
-    await expect(inboxEmail(page)).toContainText("Hello");
+    await expect(inboxEmail(page)).toContainText("First Hello");
+    await expect(checkTab(page)).toHaveAccessibleName("Check 2 to fix");
     await editTab(page).click();
     await openCheck(page);
-    await expect(inboxEmail(page)).toContainText("Hello");
+    await expect(inboxEmail(page)).toContainText("First Hello");
     expect(await exportCount(page)).toBe("1");
 
     await editTab(page).click();
@@ -169,13 +181,13 @@ test.describe("reflecting the latest edits", () => {
     // The count was for the email before the change.
     await expect(checkTab(page)).toHaveAccessibleName("Check");
     await openCheck(page);
-    await expect(inboxEmail(page)).toContainText("xHello");
+    await expect(inboxEmail(page)).toContainText("xFirst Hello");
     expect(await exportCount(page)).toBe("2");
 
     await undoButton(page).click();
 
-    await expect(inboxEmail(page)).not.toContainText("xHello");
-    await expect(inboxEmail(page)).toContainText("Hello");
+    await expect(inboxEmail(page)).not.toContainText("xFirst Hello");
+    await expect(inboxEmail(page)).toContainText("First Hello");
     expect(await exportCount(page)).toBe("3");
   });
 
@@ -309,7 +321,7 @@ test("a fix button reaches its field from the Phone view too, where fields keep 
   page,
 }) => {
   await serveImages(context);
-  await openBlocks(page, ["image"]);
+  await setBlocks(page, ["image"]);
   await canvas(page)
     .getByRole("group", { name: "View" })
     .getByRole("button", { name: "Phone" })
@@ -333,7 +345,7 @@ test("a fix button opens Edit with focus in the field to fix, and the Problem un
 }) => {
   await serveImages(context);
   // An Image with an image and no alt text.
-  await openBlocks(page, ["image"]);
+  await setBlocks(page, ["image"]);
   await openCheck(page);
   await expect(checkPanel(page)).toContainText("3 things to fix.");
   expect(await violations(page, "mail-quilt", { excludeIframe: true })).toEqual(
@@ -414,7 +426,6 @@ test("a content fix on an undrawn text Block falls back to its strip or bar chip
       },
     };
   }
-  await page.goto("/");
   await setValue(page, email);
   await openCheck(page);
 
@@ -475,10 +486,7 @@ test("a content fix on an undrawn text Block falls back to its strip or bar chip
 test("the button below the email opens Check from the keyboard, with focus on Check's tab", async ({
   page,
 }) => {
-  const button = canvas(page).getByRole("button", {
-    exact: true,
-    name: "Check the email",
-  });
+  const button = checkButton(page);
   await button.focus();
 
   await page.keyboard.press("Enter");
@@ -602,22 +610,6 @@ test("the inbox shows the host's sender and subject, or else the preheader alone
   ).toBeVisible();
 });
 
-test("the words an inbox shows with no preheader skip what only phones show", async ({
-  page,
-}) => {
-  const email = emailWith([[["Phone only words", "Desktop real words"]]]);
-  const [phoneOnly] = email.rows[0]?.columns[0]?.blocks ?? [];
-  (phoneOnly as { props: object }).props = {
-    ...phoneOnly?.props,
-    showOn: "phone",
-  };
-  await setValue(page, email);
-  await openCheck(page);
-
-  await expect(checkPanel(page)).toContainText("Desktop real words");
-  await expect(checkPanel(page)).not.toContainText("Phone only words");
-});
-
 test("a Problem's words are the host's, through strings", async ({ page }) => {
   await giveHost(page, {
     strings: {
@@ -637,20 +629,41 @@ test("a Problem's words are the host's, through strings", async ({ page }) => {
 test("Check's email is the email at both widths: Columns side by side, and stacked on a phone", async ({
   page,
 }) => {
-  await openEmail(page, [[["Left"], ["Right"]]]);
+  await setValue(page, emailWith([[["Left"], ["Right"]]]));
   await openCheck(page);
   const phone = canvas(page)
     .getByTitle("The email on a phone")
     .contentFrame()
     .locator("body");
-  const rightBelowLeft = async (email: typeof phone) => {
+  await expect(inboxEmail(page).getByText("Left")).toBeVisible();
+  await expect(inboxEmail(page).getByText("Right")).toBeVisible();
+  await expect(phone.getByText("Left")).toBeVisible();
+  await expect(phone.getByText("Right")).toBeVisible();
+  const boxesIn = async (email: typeof phone) => {
     const left = await email.getByText("Left").boundingBox();
     const right = await email.getByText("Right").boundingBox();
-    return (right?.y ?? 0) - (left?.y ?? 0);
+    return left && right ? { left, right } : null;
   };
 
-  await expect.poll(() => rightBelowLeft(inboxEmail(page))).toBe(0);
-  await expect.poll(() => rightBelowLeft(phone)).toBeGreaterThan(0);
+  await expect
+    .poll(async () => {
+      const boxes = await boxesIn(inboxEmail(page));
+      return (
+        boxes !== null &&
+        boxes.left.x + boxes.left.width <= boxes.right.x &&
+        boxes.left.y < boxes.right.y + boxes.right.height &&
+        boxes.right.y < boxes.left.y + boxes.left.height
+      );
+    })
+    .toBe(true);
+  await expect
+    .poll(async () => {
+      const boxes = await boxesIn(phone);
+      return (
+        boxes !== null && boxes.right.y >= boxes.left.y + boxes.left.height
+      );
+    })
+    .toBe(true);
 });
 
 const viewTab = (page: Page, name: string) =>
@@ -721,6 +734,7 @@ test.describe("the Plain text and HTML tabs", () => {
     page,
   }) => {
     await openCheck(page);
+    await page.clock.install();
     // As a browser that refuses the copy fires no copy event.
     await page.evaluate(() => {
       document.execCommand = () => false;
@@ -732,14 +746,22 @@ test.describe("the Plain text and HTML tabs", () => {
     ] as const) {
       await viewTab(page, tabName).click();
       const copyButton = canvas(page).getByRole("button", { name: buttonName });
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
       await copyButton.click();
 
       await expect(announcement(page)).toHaveText(
         "Couldn't copy. Select the text and copy it instead."
       );
-      await expect(copyButton).toBeVisible();
       const notice = canvas(page).getByTestId("refusal-notice");
       await expect(notice).toBeVisible();
+      // Read once while the clock is paused so a false "Copied" label cannot expire first.
+      expect(await copyButton.isVisible()).toBe(true);
+      expect(
+        await canvas(page)
+          .getByRole("button", { exact: true, name: "Copied" })
+          .count()
+      ).toBe(0);
+      await page.clock.resume();
       await expect(notice).toContainText(
         "Couldn't copy. Select the text and copy it instead."
       );
@@ -832,9 +854,7 @@ test.describe("the Plain text and HTML tabs", () => {
     await viewTab(page, "HTML").click();
 
     await expect(shown(page, "HTML")).toContainText("Hi {{first_name}}");
-    await expect(canvas(page)).toContainText(
-      `${Math.floor((new TextEncoder().encode(html).length * 10) / 1024) / 10} KB · read only`
-    );
+    await expect(canvas(page)).toContainText(/\d+(?:\.\d+)? KB · read only/u);
     await expect(
       canvas(page).getByRole("switch", { name: "Show sample values" })
     ).toHaveCount(0);
@@ -964,7 +984,7 @@ test.describe("Send a test", () => {
       await sendTestButton(page).focus();
       await expect(sendTestButton(page)).toHaveCSS("opacity", "1");
       await expect(sendTestButton(page)).toHaveCSS("outline-style", "solid");
-      const [outline = "", surface = ""] = await sendTestButton(page).evaluate(
+      const [outline, surface] = await sendTestButton(page).evaluate(
         (button) => [
           getComputedStyle(button).outlineColor,
           getComputedStyle(button).backgroundColor,

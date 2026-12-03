@@ -13,7 +13,7 @@ import type { ParseOptions, Schema } from "prosemirror-model";
  */
 
 /** Holds a `style` attribute's CSS until it's given back. */
-const STYLE = "data-mailquilt-style";
+export const STYLE = "data-mailquilt-style";
 /** On an empty `<template>`, holds a `<style>` element's CSS until it's given back. */
 const STYLE_SHEET = "data-mailquilt-style-sheet";
 

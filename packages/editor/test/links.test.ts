@@ -104,6 +104,9 @@ describe("whether a typed link entry can be saved", () => {
 
   it.each([
     "https://shop.example.com:65536",
+    "https:/shop.example.com:65536",
+    "https:///shop.example.com:65536",
+    String.raw`https:\shop.example.com:65536`,
     "http://shop.example.com:99999/shop",
     "https://[2001:db8::1]:65536",
     "shop.example.com:65536",

@@ -7,7 +7,6 @@ import {
   openAddPanel,
   palette,
   blockGroup,
-  blockTools,
   blockWith,
   boxOf,
   canvas,
@@ -21,6 +20,7 @@ import {
   openEmail,
   pickUp,
   checkButton,
+  selectionBar,
   settle,
   TALL_VIEWPORT,
   setting,
@@ -128,7 +128,7 @@ test.describe("a tooltip", () => {
     });
     await page.mouse.move(0, 0);
     await blockGroup(page, "Text").focus();
-    const moveUp = blockTools(page).getByRole("button", {
+    const moveUp = selectionBar(page).getByRole("button", {
       name: "Move Block up",
     });
     await moveUp.focus();
@@ -427,16 +427,19 @@ test("a pressed button has an edge at 3:1, so it isn't told by color alone", asy
   const bold = canvas(page).getByRole("button", { exact: true, name: "Bold" });
   await expect(bold).toHaveAttribute("aria-pressed", "true");
 
-  const [edge, bar] = await bold.evaluate((button) => [
+  const [shadow, buttonBg, bar] = await bold.evaluate((button) => [
     getComputedStyle(button).boxShadow,
+    getComputedStyle(button).backgroundColor,
     getComputedStyle(button.closest('[role="toolbar"]') as Element)
       .backgroundColor,
   ]);
 
-  expect(edge).toContain("inset");
-  expect(
-    contrast(edge?.match(/rgba?\([^)]*\)/u)?.[0] ?? "", bar ?? "")
-  ).toBeGreaterThanOrEqual(3);
+  expect(shadow).toContain("inset");
+  const edge = shadow.match(/rgba?\([^)]*\)|color\([^)]*\)/u)?.[0];
+  if (!edge) {
+    throw new Error(`Expected inset box-shadow color, got "${shadow}"`);
+  }
+  expect(contrast(edge, buttonBg, bar)).toBeGreaterThanOrEqual(3);
 });
 
 test("a settings field's edge is at 3:1 against what it's on, in the Selection bar and in More, so an empty one shows", async ({
@@ -453,7 +456,7 @@ test("a settings field's edge is at 3:1 against what it's on, in the Selection b
       getComputedStyle(drawn).backgroundColor,
     ];
   });
-  expect(contrast(barEdge ?? "", bar ?? "")).toBeGreaterThanOrEqual(3);
+  expect(contrast(barEdge, bar)).toBeGreaterThanOrEqual(3);
 
   await blockGroup(page, "Button").focus();
   const label = await setting(page, "Label");
@@ -461,7 +464,7 @@ test("a settings field's edge is at 3:1 against what it's on, in the Selection b
     getComputedStyle(field).borderTopColor,
     getComputedStyle(field).backgroundColor,
   ]);
-  expect(contrast(edge ?? "", panel ?? "")).toBeGreaterThanOrEqual(3);
+  expect(contrast(edge, panel)).toBeGreaterThanOrEqual(3);
 });
 
 test("in forced colors, the drop line stands out from the email", async ({
@@ -482,7 +485,7 @@ test("in forced colors, the drop line stands out from the email", async ({
       .backgroundColor,
   ]);
 
-  expect(contrast(drawn ?? "", email ?? "")).toBeGreaterThanOrEqual(3);
+  expect(contrast(drawn, email)).toBeGreaterThanOrEqual(3);
 });
 
 test("in forced colors, a dropdown's arrow stands out from its field", async ({
@@ -501,7 +504,7 @@ test("in forced colors, a dropdown's arrow stands out from its field", async ({
   ]);
 
   // The contrast WCAG asks of a control's parts.
-  expect(contrast(arrow ?? "", field ?? "")).toBeGreaterThanOrEqual(3);
+  expect(contrast(arrow, field)).toBeGreaterThanOrEqual(3);
 });
 
 test("a host restyles the editor's frame through its part", async ({

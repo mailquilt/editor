@@ -2,9 +2,9 @@ import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import {
+  addBlock,
   addPanel,
   addRow,
-  addText,
   announcement,
   blockWith,
   boxOf,
@@ -96,7 +96,7 @@ test.describe("the palette", () => {
     await deleteRow(page, 1);
     await expect(textBlock(page)).toHaveCount(0);
 
-    await addText(page);
+    await addBlock(page, "Text");
     await expect(textBlock(page)).toHaveCount(1);
     await page.keyboard.type("A");
     await expect(textBlock(page)).toHaveText("A");

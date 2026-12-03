@@ -130,22 +130,30 @@ test("the CDN build lists the license of each package it bundles", async ({
   expect(withoutText).toStrictEqual([]);
 });
 
-test("every CDN URL in the docs and READMEs names the editor's version", ({
+test("every CDN URL in the docs and READMEs names the editor's or renderer's version", ({
   browserName,
 }) => {
   test.skip(
     browserName !== "chromium",
     "Opens no page, so Chromium alone runs it."
   );
-  const { version } = JSON.parse(
-    readFileSync(
-      path.join(
-        freshProjectDir("cdn"),
-        "node_modules/@mailquilt/editor/package.json"
-      ),
-      "utf-8"
-    )
-  );
+  const versions = {
+    editor: JSON.parse(
+      readFileSync(
+        path.join(
+          freshProjectDir("cdn"),
+          "node_modules/@mailquilt/editor/package.json"
+        ),
+        "utf-8"
+      )
+    ).version as string,
+    renderer: JSON.parse(
+      readFileSync(
+        path.join(repoRoot, "packages/renderer/package.json"),
+        "utf-8"
+      )
+    ).version as string,
+  };
   // The places a host copies a URL from. The skill's `<version>` isn't one.
   const files = globSync(
     [
@@ -161,14 +169,24 @@ test("every CDN URL in the docs and READMEs names the editor's version", ({
     const file = path.join(each.parentPath, each.name);
     return [
       ...readFileSync(file, "utf-8").matchAll(
-        /\/@mailquilt\/editor@(?<named>\d[^/\s]*)\//gu
+        /\/@mailquilt\/(?<pkg>editor|renderer)@(?<named>\d[^/\s]*)\//gu
       ),
-    ].map((match) => ({
-      file: path.relative(repoRoot, file),
-      version: match.groups?.named,
-    }));
+    ].map((match) => {
+      const pkg = match.groups?.pkg as keyof typeof versions;
+      return {
+        expected: versions[pkg],
+        file: path.relative(repoRoot, file),
+        found: match.groups?.named,
+        package: `@mailquilt/${pkg}`,
+      };
+    });
   });
 
-  expect(urls.length).toBeGreaterThan(0);
-  expect(urls.filter((url) => url.version !== version)).toStrictEqual([]);
+  expect(
+    urls.filter((url) => url.package === "@mailquilt/editor").length
+  ).toBeGreaterThan(0);
+  expect(
+    urls.filter((url) => url.package === "@mailquilt/renderer").length
+  ).toBeGreaterThan(0);
+  expect(urls.filter((url) => url.found !== url.expected)).toStrictEqual([]);
 });

@@ -52,6 +52,8 @@ const maybeEmail: BlocksDocument | undefined = undefined;
   <mail-quilt theme="blue" />
   <!-- @vue-expect-error An email isn't a number. -->
   <mail-quilt :value.prop="42" />
+  <!-- @vue-expect-error An email isn't a number. -->
+  <mail-quilt-shell :value.prop="42" />
   <!-- @vue-expect-error The email is an object, not a number. -->
   <mail-quilt @mq-change="count($event.detail.document)" />
   <!-- @vue-expect-error A reason is text. -->

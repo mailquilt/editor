@@ -7,11 +7,12 @@ import {
   announcement,
   barButton,
   blockGroup,
-  blockTypes,
   blockWith,
   boxOf,
   canvas,
   currentValue,
+  drag,
+  editorOf,
   emailWith,
   formatBar,
   hoverRow,
@@ -137,23 +138,6 @@ test.describe("a Row on the canvas", () => {
     await expect(
       canvas(page).getByRole("textbox", { name: "Preheader" })
     ).toBeFocused();
-  });
-});
-
-test.describe("an empty Column", () => {
-  test("its button opens the picker in it, which adds a Block there", async ({
-    page,
-  }) => {
-    await openBlocks(page, ["button"], []);
-    const column = canvas(page).getByTestId("column").nth(1);
-
-    await column.getByTestId("add-blocks").click();
-    await column
-      .getByRole("button", { exact: true, name: "Add Spacer Block" })
-      .click();
-
-    expect(await blockTypes(page, 0, 1)).toEqual(["spacer"]);
-    await expect(canvas(page).getByTestId("add-picker")).toHaveCount(0);
   });
 });
 
@@ -476,12 +460,25 @@ test.describe("the selected Block's tools", () => {
   }) => {
     await page.setViewportSize({ height: 720, width: 1600 });
     await openEmail(page, [FOUR_COLUMNS]);
+    await expect(
+      canvas(page).getByRole("button", { name: "Collapse the Rows list" })
+    ).toBeVisible();
     await textOf(page, "Z").click();
     await page.keyboard.press("ControlOrMeta+k");
     await expect(linkUrlField(page)).toBeFocused();
+    const before = await boxOf(linkUrlField(page));
 
     // The Rows list collapses, and the email and its tools move.
     await page.setViewportSize({ height: 720, width: 1100 });
+    await expect(
+      canvas(page).getByRole("button", { name: "Expand the Rows list" })
+    ).toBeVisible();
+    await expect
+      .poll(async () => {
+        const box = await boxOf(linkUrlField(page));
+        return box.x;
+      })
+      .not.toBe(before.x);
 
     await expect.poll(() => unpressable(page)).toEqual([]);
   });
@@ -489,6 +486,9 @@ test.describe("the selected Block's tools", () => {
   test("a tooltip that shows for a tool moves with it", async ({ page }) => {
     await page.setViewportSize({ height: 720, width: 1600 });
     await openEmail(page, [FOUR_COLUMNS]);
+    await expect(
+      canvas(page).getByRole("button", { name: "Collapse the Rows list" })
+    ).toBeVisible();
     await textOf(page, "Z").click();
     // From focus, as content moving under the pointer can hover another control.
     await page.mouse.move(0, 0);
@@ -499,9 +499,19 @@ test.describe("the selected Block's tools", () => {
     await expect(bold).toBeFocused();
     const tooltip = canvas(page).getByRole("tooltip");
     await expect(tooltip).toBeVisible();
+    const before = await boxOf(bold);
 
     // The Rows list collapses, and the email and its tools move.
     await page.setViewportSize({ height: 720, width: 1100 });
+    await expect(
+      canvas(page).getByRole("button", { name: "Expand the Rows list" })
+    ).toBeVisible();
+    await expect
+      .poll(async () => {
+        const box = await boxOf(bold);
+        return box.x;
+      })
+      .not.toBe(before.x);
 
     await expect
       .poll(async () => {
@@ -576,18 +586,22 @@ test.describe("the selected Block's tools", () => {
 
 test.describe("the floating toolbar", () => {
   test("sits at the bottom left of the canvas", async ({ page }) => {
+    await page.setViewportSize(TALL_VIEWPORT);
     await openBlocks(page, ["text"]);
     const toolbar = canvas(page).getByRole("group", { name: "Email tools" });
 
     const box = await boxOf(toolbar);
     const area = await boxOf(canvas(page).getByTestId("workspace"));
+    const viewport = page.viewportSize();
+    if (!viewport) {
+      throw new Error("No viewport");
+    }
     // In the corner, rather than anywhere along the canvas.
+    expect(box.x - area.x).toBeGreaterThanOrEqual(0);
     expect(box.x - area.x).toBeLessThan(80);
     // At the bottom of the canvas, or of the window while the canvas goes on.
-    const bottom = Math.min(
-      area.y + area.height,
-      page.viewportSize()?.height ?? 0
-    );
+    const bottom = Math.min(area.y + area.height, viewport.height);
+    expect(bottom - (box.y + box.height)).toBeGreaterThanOrEqual(0);
     expect(bottom - (box.y + box.height)).toBeLessThan(40);
   });
 
@@ -625,10 +639,7 @@ test.describe("the floating toolbar", () => {
     ]);
     // Narrow enough that the email reaches under the toolbar.
     await page.setViewportSize({ height: 400, width: 720 });
-    await page.addStyleTag({
-      content:
-        "main { padding: 0 !important } mail-quilt { width: 680px !important }",
-    });
+    await editorOf(page, 680);
     await blockGroup(page, "Text").first().focus();
     // Once the editor has laid itself out at its new width, which sets how
     // far the page scrolls.
@@ -640,13 +651,27 @@ test.describe("the floating toolbar", () => {
         '[role="group"][aria-label="Email tools"]'
       ) as Element;
       const email = root.querySelector('[data-testid="email"]') as Element;
-      // Halfway down the email, which goes on below the window.
+      // Put the email's top at the window's top, so the email reaches under the toolbar.
       window.scrollBy(0, email.getBoundingClientRect().y);
       const { height, width, x, y } = toolbar.getBoundingClientRect();
       const under = email.getBoundingClientRect();
-      const hit = root.elementFromPoint(x + width / 2, y + height / 2);
+      const overlapLeft = Math.max(x, under.left);
+      const overlapRight = Math.min(x + width, under.right);
+      const overlapTop = Math.max(y, under.top);
+      const overlapBottom = Math.min(y + height, under.bottom);
+      const [px, py] = [
+        (overlapLeft + overlapRight) / 2,
+        (overlapTop + overlapBottom) / 2,
+      ];
+      const hit = root.elementFromPoint(px, py);
       return {
-        emailUnder: under.left < x + width && under.bottom > y,
+        emailUnder:
+          overlapRight > overlapLeft &&
+          overlapBottom > overlapTop &&
+          under.left <= px &&
+          px <= under.right &&
+          under.top <= py &&
+          py <= under.bottom,
         toolbar: toolbar.contains(hit),
       };
     });
@@ -655,7 +680,7 @@ test.describe("the floating toolbar", () => {
   });
 });
 
-test.describe("a Block's drag handle and link shortcut", () => {
+test.describe("a Block's link shortcut", () => {
   test.use({ viewport: TALL_VIEWPORT });
 
   test("Control or Command+K on a Block opens the link field in its text", async ({
@@ -693,18 +718,12 @@ test.describe("a click on the workspace, outside the email", () => {
     await page.setViewportSize(TALL_VIEWPORT);
     await openEmail(page, [[["A", "B"]]]);
     await blockGroup(page, "Text").first().focus();
-    const handle = await boxOf(selectedBlock(page).getByTestId("drag-handle"));
     const area = await boxOf(canvas(page).getByTestId("workspace"));
 
-    await page.mouse.move(handle.x + 5, handle.y + 5);
-    await page.mouse.down();
-    await page.mouse.move(handle.x + 15, handle.y + 15, { steps: 3 });
-    await page.mouse.move(area.x + area.width - 10, area.y + 80, {
-      steps: 6,
+    await drag(page, selectedBlock(page).getByTestId("drag-handle"), {
+      x: area.x + area.width - 10,
+      y: area.y + 80,
     });
-    await settle(page);
-    await page.mouse.up();
-    await settle(page);
 
     await expect(
       canvas(page).getByTestId("email").locator('[aria-current="true"]')

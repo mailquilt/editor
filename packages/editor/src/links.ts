@@ -15,7 +15,7 @@ const MAX_PORT = 65_535;
 
 /** Authority from an explicit `http:` or `https:` link, if any. */
 const httpAuthority = (href: string) =>
-  /^[Hh][Tt][Tt][Pp][Ss]?:(?:\/\/)?(?<authority>[^/?#\\]*)/u.exec(href)?.groups
+  /^[Hh][Tt][Tt][Pp][Ss]?:[/\\]*(?<authority>[^/?#\\]*)/u.exec(href)?.groups
     ?.authority;
 
 /** Whether an authority ends with a numeric port above 65535. */

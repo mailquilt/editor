@@ -12,6 +12,7 @@ import {
   boxOf,
   canvas,
   currentValue,
+  editorOf,
   layoutTile,
   openAddPanel,
   openBlocks,
@@ -95,13 +96,25 @@ test.describe("the Add panel", () => {
       name: "Search Blocks and Rows",
     });
     await expect(search).toBeFocused();
+    const liveRegion = addPanel(page).locator('[aria-live="polite"]');
+    await expect(liveRegion).toBeAttached();
+    await expect(liveRegion).toHaveText("");
+    await liveRegion.evaluate((node) => {
+      Reflect.set(window, "__addLiveRegion", node);
+    });
 
     await search.fill("tabel");
     await expect(addPanel(page)).toContainText("Nothing called “tabel”");
-    // In a live region that was there before, so a screen reader hears it.
-    await expect(addPanel(page).locator('[aria-live="polite"]')).toHaveText(
+    // In the same live region node that was there before, so a screen reader hears it.
+    await expect(liveRegion).toHaveText(
       "Nothing called “tabel”. Try Text, Image or Button."
     );
+    expect(
+      await liveRegion.evaluate(
+        (node) =>
+          node.isConnected && node === Reflect.get(window, "__addLiveRegion")
+      )
+    ).toBe(true);
     await expect(
       addPanel(page).getByRole("button", { name: /^Add/u })
     ).toHaveCount(0);
@@ -149,10 +162,7 @@ test.describe("the Add panel", () => {
     page,
   }) => {
     await openBlocks(page, ["button"]);
-    await page.addStyleTag({
-      content:
-        "main { padding: 0 !important } mail-quilt { width: 900px !important }",
-    });
+    await editorOf(page, 900);
     await openAddPanel(page);
 
     await palette(page, "Text").click();
@@ -320,7 +330,14 @@ test.describe("the picker", () => {
     await pressPlusBelow(page, "Text", "I");
 
     const box = await boxOf(picker(page));
+    const line = await boxOf(
+      canvas(page).locator('[data-testid="insert-point"][data-open]')
+    );
     const workspace = await boxOf(canvas(page).getByTestId("workspace"));
+    // Precondition: there isn't room below the + line inside the workspace.
+    expect(line.y + box.height).toBeGreaterThan(workspace.y + workspace.height);
+    expect(box.y + box.height).toBeLessThanOrEqual(line.y);
+    expect(box.y).toBeGreaterThanOrEqual(workspace.y);
     expect(box.y + box.height).toBeLessThanOrEqual(
       workspace.y + workspace.height
     );
@@ -331,9 +348,31 @@ test.describe("the picker", () => {
     await pressPlusBelow(page, "Heading");
     await expect(picker(page)).toBeVisible();
 
-    await blockGroup(page, "Heading").click();
+    const workspace = await boxOf(canvas(page).getByTestId("workspace"));
+    const point = {
+      x: workspace.x + workspace.width - 10,
+      y: workspace.y + 80,
+    };
+    const hitInfo = await canvas(page).evaluate((host, pt) => {
+      const hit = host.shadowRoot?.elementFromPoint(pt.x, pt.y);
+      return {
+        isWorkspace:
+          hit instanceof HTMLElement && hit.dataset.testid === "workspace",
+        tabIndex: hit instanceof HTMLElement ? hit.tabIndex : undefined,
+      };
+    }, point);
+    expect(hitInfo).toStrictEqual({ isWorkspace: true, tabIndex: -1 });
 
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.down();
     await expect(picker(page)).toHaveCount(0);
+    expect(
+      await canvas(page).evaluate(
+        (host) => host.shadowRoot?.activeElement === null
+      )
+    ).toBe(true);
+    await page.mouse.up();
+
     expect(await blockTypes(page)).toStrictEqual(["heading", "button"]);
   });
 });
@@ -342,10 +381,7 @@ test("the picker in a narrow first Column stays inside the Canvas", async ({
   page,
 }) => {
   await openEmail(page, [[["A", "B"], ["C"], ["D"], ["E"]]]);
-  await page.addStyleTag({
-    content:
-      "main { padding: 0 !important } mail-quilt { width: 680px !important }",
-  });
+  await editorOf(page, 680);
   await pressPlusBelow(page, "Text", "A");
 
   const box = await boxOf(picker(page));
@@ -355,7 +391,7 @@ test("the picker in a narrow first Column stays inside the Canvas", async ({
 });
 
 test.describe("an empty Column", () => {
-  test("is one stop for Tab, and opens the picker in it, which Escape closes", async ({
+  test("its button opens the picker with Enter, Escape goes back to it, and Enter adds the chosen Block", async ({
     page,
   }) => {
     await openBlocks(page, ["text"], []);

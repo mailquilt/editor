@@ -13,8 +13,11 @@ import {
   dropIndicator,
   emailWith,
   hostEvents,
+  letGo,
+  moveTo,
   openAddPanel,
   openEmail,
+  pickUp,
   rowTools,
   selectRow,
   settle,
@@ -110,16 +113,12 @@ test("the Add panel's search finds a Saved Row by its name, and a drag adds it b
   await page.keyboard.type("foot");
   const card = addPanel(page).getByRole("button", { name: "Footer" });
   await expect(addPanel(page).getByTestId("saved-row")).toHaveCount(1);
-  const from = await boxOf(card);
   const second = await boxOf(canvas(page).getByTestId("row").nth(1));
 
-  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(from.x + 20, from.y + 20, { steps: 3 });
-  await page.mouse.move(second.x + 100, second.y + 4, { steps: 8 });
-  await settle(page);
+  await pickUp(page, card);
+  await moveTo(page, { x: second.x + 100, y: second.y + 4 });
   await expect(dropIndicator(page)).toBeVisible();
-  await page.mouse.up();
+  await letGo(page, { settle: false });
 
   // At once, as a Command's result is.
   expect(await structure(page)).toStrictEqual([

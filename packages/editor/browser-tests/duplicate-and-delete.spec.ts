@@ -5,7 +5,6 @@ import type { MailQuilt } from "../src/index.js";
 import {
   announcement,
   barButton,
-  blockTool,
   blockWith,
   canvas,
   currentValue,
@@ -81,7 +80,7 @@ test.describe("duplicating a Block", () => {
     await openEmail(page, [[["A", "B"]]]);
     await textOf(page, "A").click();
 
-    await blockTool(page, "Duplicate Block").click();
+    await barButton(page, "Duplicate Block").click();
 
     expect(await structure(page)).toStrictEqual([[["A", "A", "B"]]]);
     await expect(selectedBlock(page)).toHaveAttribute(

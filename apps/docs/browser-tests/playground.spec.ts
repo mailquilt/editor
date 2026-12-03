@@ -1,11 +1,19 @@
 import type { MailQuiltShell } from "@mailquilt/editor";
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 const PLAYGROUND = "/playground";
 
 const textBlock = (page: Page) =>
   page.getByRole("textbox", { name: "Text Block" });
+
+const boxOf = async (locator: Locator) => {
+  const box = await locator.boundingBox();
+  if (!box) {
+    throw new Error("The element has no box");
+  }
+  return box;
+};
 
 test("starts with several Rows, so moving one can be tried straight away", async ({
   browserName,
@@ -55,12 +63,16 @@ test("runs on the Shell, below the page's title", async ({ page }) => {
   // The note that held its place has gone.
   await expect(page.getByText("The Playground is loading.")).toBeHidden();
 
-  const title = await page.getByRole("heading", { level: 1 }).boundingBox();
-  const box = await shell.boundingBox();
+  const title = await boxOf(page.getByRole("heading", { level: 1 }));
+  const box = await boxOf(shell);
+  const viewport = page.viewportSize();
+  if (!viewport) {
+    throw new Error("No viewport");
+  }
 
-  expect(box?.y).toBeGreaterThan((title?.y ?? 0) + (title?.height ?? 0));
+  expect(box.y).toBeGreaterThan(title.y + title.height);
   // So the whole editor fits the window once scrolled to.
-  expect(box?.height).toBeLessThanOrEqual(page.viewportSize()?.height ?? 0);
+  expect(box.height).toBeLessThanOrEqual(viewport.height);
 });
 
 test("the starter email fits without scrolling, even in a short window", async ({
@@ -93,15 +105,17 @@ test("on a phone, the Shell fits the window too, with the Selection bar at its b
   const bar = shell.getByTestId("selection-bar");
   await expect(bar).toContainText("Tap a Block to change it");
 
-  const shellBox = await shell.boundingBox();
-  const barBox = await bar.boundingBox();
-  const shellBottom = (shellBox?.y ?? 0) + (shellBox?.height ?? 0);
-  const barBottom = (barBox?.y ?? 0) + (barBox?.height ?? 0);
+  const shellBox = await boxOf(shell);
+  const barBox = await boxOf(bar);
+  const viewport = page.viewportSize();
+  if (!viewport) {
+    throw new Error("No viewport");
+  }
+  const shellBottom = shellBox.y + shellBox.height;
+  const barBottom = barBox.y + barBox.height;
 
   // So the whole editor fits the window once scrolled to, as on a laptop.
-  expect(shellBox?.height).toBeLessThanOrEqual(
-    page.viewportSize()?.height ?? 0
-  );
+  expect(shellBox.height).toBeLessThanOrEqual(viewport.height);
   expect(barBottom).toBeLessThanOrEqual(shellBottom);
   expect(barBottom).toBeGreaterThan(shellBottom - 24);
 });

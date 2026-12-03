@@ -740,9 +740,9 @@ const barPhoneMark = (
       >${ICONS.close}</span
     >`,
     description: html`
-      <div class="ui phone-card" id=${state.descriptionId}>
+      <div class="ui phone-card">
         <p class="phone-card-title">${state.title}</p>
-        <p>${state.values}</p>
+        <p id=${state.descriptionId}>${state.values}</p>
         <button
           class="text-button"
           data-action=${`phone-clear-${field.key}`}
