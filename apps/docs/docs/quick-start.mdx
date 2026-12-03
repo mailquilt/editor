@@ -21,7 +21,7 @@ npm install @mailquilt/editor
 
 Importing `@mailquilt/editor` registers the `<mail-quilt>` element. MJML, the library that turns an email into HTML, is large, so it only loads the first time someone opens Check or you call `exportHtml()`.
 
-The page opens an email, saves every change in the browser, shows the reason if the editor refuses an email, and exports the email as HTML. `starterEmail` is the email to open when nothing is saved yet. Your app can open one it already has, or the [example email](./document-format#example), which has a Block of each type. In your app, save each email to your server instead, as [Save emails to your server](./save-emails) shows.
+The page opens an email, attempts to save every change in the browser (if `localStorage` is blocked or full, failed writes leave edits unsaved so a reload may lose them, while editing and export keep working), shows the reason if the editor refuses an email, and exports the email as HTML. `starterEmail` is the email to open when nothing is saved yet. Your app can open one it already has, or the [example email](./document-format#example), which has a Block of each type. In your app, save each email to your server instead, as [Save emails to your server](./save-emails) shows.
 
 If the editor will be a page of its own, the [Shell](./shell) gives you that page ready-made: the editor with the email's name, Export and Import, messages and saving in the browser. Importing `@mailquilt/editor` registers it too.
 

@@ -131,7 +131,7 @@ export const signImageUpload = async ({ size, type }) => {
 - **The image's URL has to be public,** because every email client that opens the email loads it from there, long after the person has closed the editor.
 - **Your bucket needs a CORS rule** that allows a `PUT` with a `Content-Type` header from your app's origin.
 
-If your page has a Content Security Policy, its `connect-src` has to allow the upload URL's origin, and its `img-src` the image's, as [the API page](./api#content-security-policy) says.
+If your page has a Content Security Policy, its `connect-src` has to allow the upload URL's origin, and its `img-src` the image's, as [the API page](./api#content-security-policy) says. For a Video's "On the picture" play button, `connect-src` also has to allow the thumbnail's origin, because the editor fetches it directly with CORS before calling `uploadImage`.
 
 ## What the editor does
 

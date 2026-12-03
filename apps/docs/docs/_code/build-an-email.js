@@ -1,7 +1,7 @@
 import { createEditor, createEmail } from "@mailquilt/core";
 
-const paragraph = (text) => ({
-  content: [{ content: [{ text, type: "text" }], type: "paragraph" }],
+const doc = (content) => ({
+  content: [{ content, type: "paragraph" }],
   type: "doc",
 });
 
@@ -12,20 +12,26 @@ const [textBlock] = firstRow.columns[0].blocks;
 
 editor.apply({
   blockId: textBlock.id,
-  props: { content: paragraph("Hi {{first_name}}, your order has shipped.") },
+  props: {
+    content: doc([
+      { text: "Hi ", type: "text" },
+      { attrs: { name: "first_name" }, type: "mergeTag" },
+      { text: ", your order has shipped.", type: "text" },
+    ]),
+  },
   type: "updateBlockProps",
 });
 
 // A Command that adds a Block can give it its content too.
 editor.apply({
   blockType: "heading",
-  props: { content: paragraph("On its way"), level: 1 },
+  props: { content: doc([{ text: "On its way", type: "text" }]), level: 1 },
   rowIndex: 0,
   type: "insertBlockInNewRow",
 });
 
 // A Command the email can't take is refused, and the email stays as it was.
-const refused = editor.apply({
+export const refused = editor.apply({
   blockId: textBlock.id,
   props: { color: "not a color" },
   type: "updateBlockProps",

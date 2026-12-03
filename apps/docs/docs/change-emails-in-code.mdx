@@ -17,7 +17,7 @@ npm install @mailquilt/core
 
 <include meta='title="build-an-email.js"'>./_code/build-an-email.js</include>
 
-The last Command sets a color that isn't one, so it's refused. `refused.ok` is `false`, `refused.code` is `"invalidProps"`, and `refused.reason` reads:
+The last Command sets a color that isn't one, so it's refused. `refused.ok` is `false`, `refused.code` is `"invalidProps"`, and `refused.reason` is an English diagnostic for developers (with the newly generated Block ID):
 
 ```text
 Invalid props for Block "8f5b928cfc0fd74ae8": color: Must be a color written as #rgb, #rrggbb, rgb(255, 0, 0) or rgba(255, 0, 0, 0.5), with at most one space after each comma

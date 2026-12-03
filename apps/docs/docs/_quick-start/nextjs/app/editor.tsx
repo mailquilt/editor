@@ -31,7 +31,11 @@ export const Editor = () => {
       <MailQuilt
         onChange={(next) => {
           setEmail(next);
-          localStorage.setItem("email", JSON.stringify(next));
+          try {
+            localStorage.setItem("email", JSON.stringify(next));
+          } catch {
+            // Storage is blocked or full.
+          }
         }}
         onError={setLoadError}
         ref={editor}
