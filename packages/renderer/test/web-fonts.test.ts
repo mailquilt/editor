@@ -95,14 +95,6 @@ describe("an email with web fonts", () => {
     expect(html).not.toContain(INTER.url);
   });
 
-  it("loads no font from anywhere when it has none", async () => {
-    const html = await renderEmail(
-      emailWith({ props: text("Hello"), type: "text" })
-    );
-
-    expect(html).not.toMatch(/<link|@import|@font-face/u);
-  });
-
   it("loads a shared web font stylesheet once and escapes & in its link href", async () => {
     const sharedUrl =
       "https://fonts.example.com/css?family=Inter&copy=1&family=Fraunces";

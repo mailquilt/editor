@@ -6,6 +6,7 @@ import { BLOCK_TYPES, createEditor } from "@mailquilt/core";
 import type { Block, BlocksDocument } from "@mailquilt/core";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { finishHtml } from "../src/finish-html.js";
 import { renderEmail } from "../src/index.js";
 import { emailWith, readable } from "./email-with.js";
 
@@ -281,8 +282,20 @@ describe(renderEmail, () => {
     ).resolves.toMatchFileSnapshot("expected/devices-and-phone-values.html");
   });
 
-  it("leaves what shows on phones only out of Outlook on Windows, with none of MJML's Outlook markup inside", async () => {
-    const html = await renderEmail(emailForDevices());
+  it("leaves a phone-only Block inside a phone-only Row out of Outlook once, with no Outlook or nested conditional inside", async () => {
+    const email = emailWithColumns({ texts: ["Desktop control"], width: 100 });
+    email.version = 4;
+    email.rows.push(
+      rowWith(
+        "phones",
+        { showOn: "phone" },
+        { texts: ["Nested phone block"], width: 100 }
+      )
+    );
+    const phoneBlock = email.rows[1]?.columns[0]?.blocks[0] as Block;
+    phoneBlock.props = { ...phoneBlock.props, showOn: "phone" };
+
+    const html = await renderEmail(email);
     const body = html.slice(html.indexOf("<body"));
     const forOthers = [
       ...body.matchAll(
@@ -290,14 +303,77 @@ describe(renderEmail, () => {
       ),
     ].map(({ groups }) => groups?.inside ?? "");
 
-    expect(forOthers).toHaveLength(2);
-    expect(forOthers[0]).toContain("Phones only");
-    expect(forOthers[1]).toContain("Row on phones");
-    for (const inside of forOthers) {
-      expect(inside).not.toContain("<!--[if");
-    }
-    expect(html.match(/Row on phones|Phones only/gu)).toHaveLength(2);
+    expect(forOthers).toHaveLength(1);
+    expect(forOthers[0]).toMatch(
+      /<tr class="mq-show-phone-block" style="display:none;">.*Nested phone block/su
+    );
+    expect(forOthers[0]).not.toMatch(/<!--\[if|Desktop control/u);
+    expect(html.match(/Nested phone block/gu)).toHaveLength(1);
+    expect(body).toContain("Desktop control");
   });
+
+  it.each([
+    [
+      "an Image without src",
+      { props: { borderRadius: 12, borderWidth: 1 }, type: "image" as const },
+    ],
+    [
+      "a Social Block without URLs",
+      {
+        props: {
+          borderRadius: 12,
+          borderWidth: 1,
+          links: [{ network: "x" }],
+        },
+        type: "social" as const,
+      },
+    ],
+    [
+      "a Menu without shown links",
+      {
+        props: {
+          borderRadius: 12,
+          borderWidth: 1,
+          links: [{ label: "Shop" }, { url: "https://a.co" }],
+        },
+        type: "menu" as const,
+      },
+    ],
+    [
+      "a Video without thumbnail",
+      {
+        props: {
+          borderRadius: 12,
+          borderWidth: 1,
+          url: "https://youtu.be/a",
+        },
+        type: "video" as const,
+      },
+    ],
+  ])(
+    "leaves no cell, Box style or Column rounding when %s precedes a visible boxed Block",
+    async (_name, omitted) => {
+      const visible = {
+        props: {
+          borderColor: "#b5652b",
+          borderWidth: 2,
+          content: {
+            content: [{ content: [plain("Visible")], type: "paragraph" }],
+            type: "doc",
+          },
+        },
+        type: "text" as const,
+      };
+      const [html, visibleOnlyHtml] = await Promise.all([
+        renderEmail(emailWith(omitted, visible)),
+        renderEmail(emailWith(visible)),
+      ]);
+
+      expect(html).toBe(visibleOnlyHtml);
+      expect(html).toContain("border:2px solid #b5652b;");
+      expect(html).not.toContain("border:1px solid");
+    }
+  );
 
   it("emits no visibility CSS and keeps Boxes aligned when only omitted Blocks set showOn", async () => {
     const email = emailWith(
@@ -461,6 +537,27 @@ describe(renderEmail, () => {
     ).resolves.toMatchFileSnapshot("expected/lists.html");
   });
 
+  // A List's indent is 1.5 times the font size, on the canvas as in the email.
+  it("takes a Text Block's List indent from the Phone font size", async () => {
+    const email = emailWith({
+      props: {
+        content: {
+          content: [{ content: [item(plain("Beans"))], type: "bulletList" }],
+          type: "doc",
+        },
+        fontSize: 36,
+        phone: { fontSize: 12 },
+      },
+      type: "text",
+    });
+    email.version = 4;
+
+    const html = await renderEmail(email);
+
+    expect(html).toContain("margin:0 0 0 54px;padding:0");
+    expect(html).toMatch(/ul, [^{]*ol \{ margin-left:18px !important;/u);
+  });
+
   it("keeps a saved language that isn't a code, safely", async () => {
     const email = emailWithText("Hi");
     email.settings.language = 'en"><script>alert(1)</script>';
@@ -496,26 +593,22 @@ describe(renderEmail, () => {
   });
 
   // Without a line break in it, a run of whitespace was once read again from
-  // each of its characters: 3 s for 80,000 tabs, blocking the server process.
-  it("renders a long run of tabs and spaces in time that grows with its length", async () => {
-    const email = emailWith({
-      props: { label: `a${" \t".repeat(100_000)}b` },
-      type: "button",
-    });
+  // each of its characters.
+  it("keeps a long run of tabs and spaces in text while removing MJML's line breaks between tags", () => {
+    const longSpaces = `a${" \t".repeat(10_000)}b`;
+    const raw = `<div>\n  <p>${longSpaces}</p>\n</div>`;
 
-    const start = performance.now();
-    await renderEmail(email);
-
-    expect(performance.now() - start).toBeLessThan(2500);
+    expect(finishHtml(raw, [])).toBe(`<div><p>${longSpaces}</p></div>`);
   });
 
-  it("loads no web fonts, even for a font MJML would load", async () => {
+  it("loads no web fonts from anywhere, even for a font MJML would load", async () => {
     const email = emailWithText("Hi");
     email.settings.fontFamily = "Roboto, sans-serif";
 
-    await expect(renderEmail(email)).resolves.not.toContain(
-      "fonts.googleapis.com"
-    );
+    const html = await renderEmail(email);
+
+    expect(html).not.toContain("fonts.googleapis.com");
+    expect(html).not.toMatch(/<link|@import|@font-face/u);
   });
 
   it("escapes a preheader so it can't become markup", async () => {

@@ -8,7 +8,7 @@ import {
 } from "./block-look.js";
 import type { BlockDefinition } from "./block-look.js";
 import { blockBoxEntries } from "./box-settings.js";
-import { hexLuminance } from "./color.js";
+import { contrastRatio, hexLuminance } from "./color.js";
 import { deviceEntries } from "./device-settings.js";
 import type { EmailStyle } from "./document.js";
 import { imageSrcSchema, linkHrefSchema } from "./rich-text.js";
@@ -179,7 +179,9 @@ export const videoShown = (props: VideoBlockProps) => {
  */
 export const playMarkColor = (lineColor: string) => {
   const light = hexLuminance(hexColor(lineColor) ?? VIDEO_LOOK.color);
-  return 1.05 / (light + 0.05) >= (light + 0.05) / 0.05 ? "#ffffff" : "#000000";
+  return contrastRatio(1, light) >= contrastRatio(light, 0)
+    ? "#ffffff"
+    : "#000000";
 };
 
 /**

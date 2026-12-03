@@ -47,8 +47,7 @@ describe("a Video Block", () => {
       )
     );
 
-    expect(html).not.toContain("<img");
-    expect(html).not.toContain("<a ");
+    expect(html).toBe(await renderEmail(emailWith()));
   });
 
   it("names a linked thumbnail with its label or default when alt text is missing or blank", async () => {

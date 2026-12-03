@@ -20,6 +20,7 @@ export { blockSettingsFields, blockStyles, phoneValueKeys } from "./blocks.js";
 export type { BlockProps, PhoneValueTarget } from "./blocks.js";
 export { MAX_CORNERS } from "./box-settings.js";
 export {
+  contrastRatio,
   isSolidColor,
   parseColor,
   relativeLuminance,

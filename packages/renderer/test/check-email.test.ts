@@ -134,10 +134,26 @@ describe(checkEmail, () => {
   });
 
   it("measures the HTML it's given instead of rendering the email", async () => {
+    vi.resetModules();
+    onTestFinished(() => {
+      vi.doUnmock(import("../src/render-email.js"));
+      vi.resetModules();
+    });
+    const actual = await import("../src/render-email.js");
+    const renderSpy = vi.fn<typeof actual.renderLoadedDocument>(
+      actual.renderLoadedDocument
+    );
+    vi.doMock(import("../src/render-email.js"), () => ({
+      ...actual,
+      renderLoadedDocument: renderSpy,
+    }));
+    const fresh = await import("../src/index.js");
     const html = "x".repeat(102 * 1024 + 1);
-    await expect(codes(ready(text()), { html })).resolves.toStrictEqual([
-      "html-too-large",
-    ]);
+
+    const problems = await fresh.checkEmail(ready(text()), { html });
+
+    expect(problems.map(({ code }) => code)).toStrictEqual(["html-too-large"]);
+    expect(renderSpy).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -381,14 +397,15 @@ describe(checkEmail, () => {
       ).resolves.toStrictEqual(["image-without-src"]);
     });
 
-    it("reports an unknown Merge Tag in a Video's drawn play thumbnail under the thumbnail field, and skips the replaced thumbnail", async () => {
+    it("reports an unknown Merge Tag in a Video's drawn play thumbnail under the thumbnail field, and skips the replaced thumbnail and hidden line", async () => {
       const drawnProblems = await checkEmail(
         ready({
           props: {
             alt: "Clip",
+            label: "Watch {{hidden_label}}",
             play: "on",
             playThumbnail: "https://example.com/{{bad_thumb}}.png",
-            thumbnail: "https://example.com/a.png",
+            thumbnail: "https://example.com/{{unused_thumb}}.png",
             url: "https://youtu.be/a",
           },
           type: "video",
@@ -403,22 +420,6 @@ describe(checkEmail, () => {
           mergeTag: "bad_thumb",
         }),
       ]);
-
-      await expect(
-        codes(
-          ready({
-            props: {
-              alt: "Clip",
-              play: "on",
-              playThumbnail: "https://example.com/drawn.png",
-              thumbnail: "https://example.com/{{unused_thumb}}.png",
-              url: "https://youtu.be/a",
-            },
-            type: "video",
-          }),
-          { mergeTags: [{ name: "first_name" }] }
-        )
-      ).resolves.toStrictEqual([]);
     });
 
     it("doesn't read the tags of a Menu's link the email leaves out", async () => {
@@ -791,16 +792,29 @@ describe(checkEmail, () => {
       await expect(codes(ready(block))).resolves.toStrictEqual([]);
     });
 
-    it("doesn't read desktop size inside a phone-only Row or contradictory visibility", async () => {
+    it("doesn't read desktop size inside a phone-only Row, phone-only Block, or contradictory visibility", async () => {
       const phoneRow = ready(
         text({ color: "#888888", fontSize: 12, phone: { fontSize: 24 } })
       );
+      phoneRow.version = 4;
       (phoneRow.rows[0] as { props: object }).props = { showOn: "phone" };
       await expect(codes(phoneRow)).resolves.toStrictEqual([]);
+
+      const phoneBlock = ready(
+        text({
+          color: "#888888",
+          fontSize: 12,
+          phone: { fontSize: 24 },
+          showOn: "phone",
+        })
+      );
+      phoneBlock.version = 4;
+      await expect(codes(phoneBlock)).resolves.toStrictEqual([]);
 
       const contradictoryPhoneRow = ready(
         text({ color: "#777777", showOn: "desktop" })
       );
+      contradictoryPhoneRow.version = 4;
       (contradictoryPhoneRow.rows[0] as { props: object }).props = {
         showOn: "phone",
       };
@@ -809,10 +823,43 @@ describe(checkEmail, () => {
       const contradictoryDesktopRow = ready(
         text({ color: "#777777", showOn: "phone" })
       );
+      contradictoryDesktopRow.version = 4;
       (contradictoryDesktopRow.rows[0] as { props: object }).props = {
         showOn: "desktop",
       };
       await expect(codes(contradictoryDesktopRow)).resolves.toStrictEqual([]);
+    });
+
+    it("reads the Phone font size of a phone-only Block or Row", async () => {
+      const phoneBlock = ready(
+        text({
+          color: "#888888",
+          fontSize: 24,
+          phone: { fontSize: 12 },
+          showOn: "phone",
+        })
+      );
+      phoneBlock.version = 4;
+      await expect(checkEmail(phoneBlock)).resolves.toStrictEqual([
+        expect.objectContaining({
+          blockId: "block-0",
+          code: "low-text-contrast",
+          contrast: expect.objectContaining({ required: 4.5 }),
+        }),
+      ]);
+
+      const phoneRow = ready(
+        text({ color: "#888888", fontSize: 24, phone: { fontSize: 12 } })
+      );
+      phoneRow.version = 4;
+      (phoneRow.rows[0] as { props: object }).props = { showOn: "phone" };
+      await expect(checkEmail(phoneRow)).resolves.toStrictEqual([
+        expect.objectContaining({
+          blockId: "block-0",
+          code: "low-text-contrast",
+          contrast: expect.objectContaining({ required: 4.5 }),
+        }),
+      ]);
     });
 
     it.each([
@@ -918,7 +965,6 @@ describe(checkEmail, () => {
       await expect(codes(email)).resolves.toStrictEqual([]);
     });
 
-    // The renderer links an address written in text, in the link color.
     // #949494 is 3.03:1, enough for bold text of 18.67px or more.
     it.each([
       [
@@ -960,6 +1006,7 @@ describe(checkEmail, () => {
       await expect(codes(email)).resolves.toStrictEqual([]);
     });
 
+    // The renderer links an address written in text, in the link color.
     it("finds a link the renderer makes from an address written in text", async () => {
       const email = ready(
         text({

@@ -49,6 +49,6 @@ describe("a Menu Block", () => {
       )
     );
 
-    expect(html).not.toContain("<a ");
+    expect(html).toBe(await renderEmail(emailWith()));
   });
 });
