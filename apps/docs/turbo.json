@@ -11,7 +11,11 @@
       // it, so a run outside Turborepo can't test an old build, and building it
       // here too would build it twice.
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/skills/**"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/playwright-policy.ts",
+        "$TURBO_ROOT$/skills/**"
+      ]
     }
   }
 }

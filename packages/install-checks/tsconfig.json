@@ -14,6 +14,7 @@
     "ports.ts",
     "prepare.ts",
     "published-types.ts",
-    "run.ts"
+    "run.ts",
+    "runner.test.ts"
   ]
 }

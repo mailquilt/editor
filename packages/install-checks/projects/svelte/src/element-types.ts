@@ -56,6 +56,11 @@ export const unknownTheme: SvelteHTMLElements["mail-quilt"] = { theme: "blue" };
 // @ts-expect-error An email isn't a number.
 export const notAnEmail: SvelteHTMLElements["mail-quilt"] = { value: 42 };
 
+export const notAShellEmail: SvelteHTMLElements["mail-quilt-shell"] = {
+  // @ts-expect-error An email isn't a number.
+  value: 42,
+};
+
 export const notANumber: SvelteHTMLElements["mail-quilt-shell"] = {
   "onmq-change": (event) => {
     // @ts-expect-error The email is an object, not a number.

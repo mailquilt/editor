@@ -94,7 +94,7 @@ test("a failed load says so, and opens no email to save over the saved one", asy
   await page.route(EMAIL_URL, (route) => route.fulfill({ status: 500 }));
   await page.goto(url);
 
-  await expect(page.locator("#load-error")).toHaveText(
+  await expect(page.getByTestId("load-error")).toHaveText(
     "Not opened: The server answered 500"
   );
   await expect(page.getByRole("textbox", { name: "Text Block" })).toHaveCount(
@@ -113,7 +113,7 @@ test("typing saves once, after a pause, with every keystroke in it", async ({
   expect(await savesSent()).toBe(0);
   await page.clock.runFor(1);
 
-  await expect(page.locator("#save-status")).toHaveText("Saved");
+  await expect(page.getByTestId("save-status")).toHaveText("Saved");
   expect(saves).toHaveLength(1);
   expect(saves[0]?.body).toContain("Saved Hello");
 });
@@ -155,13 +155,13 @@ test("a failed save says so, and the next change sends the email again", async (
   });
   await openAndTypeAtStart(page, "A");
   await page.clock.runFor(SAVE_AFTER_MS);
-  await expect(page.locator("#save-status")).toHaveText(
+  await expect(page.getByTestId("save-status")).toHaveText(
     "Not saved: The server answered 500"
   );
 
   await page.keyboard.type("B");
   await page.clock.runFor(SAVE_AFTER_MS);
-  await expect(page.locator("#save-status")).toHaveText("Saved");
+  await expect(page.getByTestId("save-status")).toHaveText("Saved");
   expect(saves).toHaveLength(2);
   expect(saves[1]?.body).toContain("ABHello");
 });
@@ -230,7 +230,7 @@ test("a failed save with a newer one waiting doesn't send the older email again"
   await page.clock.runFor(SAVE_AFTER_MS);
   answer.dispatchEvent(new Event("first"));
   await expect.poll(() => saves.length).toBe(2);
-  await expect(page.locator("#save-status")).toHaveText("Saved");
+  await expect(page.getByTestId("save-status")).toHaveText("Saved");
 
   await page.evaluate(() => {
     Object.defineProperty(document, "visibilityState", { value: "hidden" });
@@ -263,8 +263,8 @@ test("it doesn't say Saved while a newer save is still waiting", async ({
 
   first.dispatchEvent(new Event("answer"));
   await expect.poll(() => saves.length).toBe(2);
-  await expect(page.locator("#save-status")).toHaveText("");
+  await expect(page.getByTestId("save-status")).toHaveText("");
 
   second.dispatchEvent(new Event("answer"));
-  await expect(page.locator("#save-status")).toHaveText("Saved");
+  await expect(page.getByTestId("save-status")).toHaveText("Saved");
 });
