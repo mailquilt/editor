@@ -13,6 +13,7 @@ import { htmlLines } from "./html-lines.js";
 import type { HtmlPart } from "./html-lines.js";
 import { ICONS } from "./icons.js";
 import { claim, keyFor } from "./key-map.js";
+import { STYLE, withoutStyles } from "./pasted-html.js";
 import { locate } from "./positions.js";
 import { renderRefusalNotice } from "./refusal-notice.js";
 import { refuseFiles } from "./refuse-files.js";
@@ -973,13 +974,17 @@ const DISPLAY_NONE = /(?:^|;)\s*display\s*:\s*none\s*(?:;|$)/iu;
 
 /** The first words a reader sees in the email, as an inbox shows them with no preheader. */
 const firstWords = (emailHtml: string, count: number) => {
-  const { body } = new DOMParser().parseFromString(emailHtml, "text/html");
+  // Move `style` attributes and `<style>` elements out of CSP's reach before
+  // parsing so strict `style-src` policies (notably WebKit) do not report
+  // violations for exported HTML's inline styles.
+  const { body } = new DOMParser().parseFromString(
+    withoutStyles(emailHtml),
+    "text/html"
+  );
   // Rows and Blocks hidden from desktop are hidden inline, so no reader of the
   // inbox's desktop email sees their words.
-  // Read from the attribute's text, as a page whose policy blocks inline
-  // styles doesn't apply them to HTML read here.
-  for (const element of body.querySelectorAll("[style]")) {
-    if (DISPLAY_NONE.test(element.getAttribute("style") ?? "")) {
+  for (const element of body.querySelectorAll(`[${STYLE}]`)) {
+    if (DISPLAY_NONE.test(element.getAttribute(STYLE) ?? "")) {
       element.remove();
     }
   }
