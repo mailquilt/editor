@@ -1,4 +1,4 @@
-import { appendFile, mkdir, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 
 import schema from "@mailquilt/core/schema.json" with { type: "json" };
 import type { AstroIntegration } from "astro";
@@ -51,11 +51,17 @@ const jsonSchema: AstroIntegration = {
     "astro:config:setup": async ({ config }) => {
       const seenPaths = new Set<string>();
       const seenVersions = new Set<number>();
+      const expectedFiles = new Set<string>();
       for (const entry of SUPPORTED_SCHEMAS) {
         const { pathname } = new URL(entry.$id);
-        if (!pathname.startsWith("/schema/")) {
+        const fileName = pathname.slice("/schema/".length);
+        if (
+          !pathname.startsWith("/schema/") ||
+          !fileName ||
+          fileName.includes("/")
+        ) {
           throw new Error(
-            `Expected schema $id path under /schema/, got ${pathname}`
+            `Expected schema $id path directly under /schema/, got ${pathname}`
           );
         }
         if (seenPaths.has(pathname)) {
@@ -63,6 +69,7 @@ const jsonSchema: AstroIntegration = {
         }
         seenPaths.add(pathname);
         seenVersions.add(entry.properties.version.const);
+        expectedFiles.add(fileName);
       }
       const currentVersion = schema.properties.version.const;
       for (
@@ -78,7 +85,6 @@ const jsonSchema: AstroIntegration = {
       }
 
       const schemaDir = new URL("schema/", config.publicDir);
-      await rm(schemaDir, { force: true, recursive: true });
       await mkdir(schemaDir, { recursive: true });
       await Promise.all(
         SUPPORTED_SCHEMAS.map((entry) =>
@@ -87,6 +93,14 @@ const jsonSchema: AstroIntegration = {
             `${JSON.stringify(entry, null, 2)}\n`
           )
         )
+      );
+      const entries = await readdir(schemaDir);
+      await Promise.all(
+        entries
+          .filter((entry) => !expectedFiles.has(entry))
+          .map((entry) =>
+            rm(new URL(entry, schemaDir), { force: true, recursive: true })
+          )
       );
     },
   },

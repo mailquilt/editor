@@ -808,12 +808,14 @@ test("clicking Copy twice resets the two-second feedback timer", async ({
   page,
 }) => {
   test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
-  await page.clock.install();
   await stubClipboard(page, false);
   await page.goto("/");
   const panel = page.getByRole("tabpanel", { name: "editor" });
   const button = panel.getByRole("button");
   const status = panel.getByRole("status");
+  await expect(button).toBeVisible();
+  await page.clock.install();
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
 
   await button.click();
   await expect(button).toHaveText("Copied");
