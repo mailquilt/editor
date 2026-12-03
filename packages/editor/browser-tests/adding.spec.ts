@@ -421,6 +421,37 @@ test.describe("an empty Column", () => {
   });
 });
 
+test.describe("the Add panel's layout", () => {
+  test("floats over the Canvas's edge rather than squeeze the email", async ({
+    page,
+  }) => {
+    await openBlocks(page, ["text"]);
+    await editorOf(page, 900);
+    await openAddPanel(page);
+    const onCanvas = canvas(page).getByTestId("email");
+    await expect(onCanvas).toHaveCSS("width", "600px");
+    const panelBox = await boxOf(addPanel(page));
+    const hostBox = await boxOf(canvas(page));
+    expect(panelBox.x).toBeCloseTo(hostBox.x, 0);
+  });
+
+  test("docks at the Canvas's start when the email fits beside it", async ({
+    page,
+  }) => {
+    await openBlocks(page, ["text"]);
+    await editorOf(page, 1100);
+    await openAddPanel(page);
+
+    const emailBox = await boxOf(canvas(page).getByTestId("email"));
+    const panelBox = await boxOf(addPanel(page));
+    const hostBox = await boxOf(canvas(page));
+    const topBar = await boxOf(canvas(page).locator('[part="top-bar"]'));
+    expect(panelBox.y).toBeCloseTo(topBar.y + topBar.height, 0);
+    expect(panelBox.x).toBeCloseTo(hostBox.x, 0);
+    expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(emailBox.x);
+  });
+});
+
 test("in forced colors, the Add panel search field renders a focus outline", async ({
   page,
 }) => {

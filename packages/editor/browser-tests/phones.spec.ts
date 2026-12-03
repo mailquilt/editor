@@ -4,26 +4,32 @@ import type { Locator, Page } from "@playwright/test";
 import type { MailQuilt, MailQuiltShell } from "../src/index.js";
 import {
   announcement,
+  barButton,
   blockGroup,
   blockWith,
   boxOf,
   canvas,
+  centerOf,
   change,
   checkPanel,
   checkTab,
   currentValue,
+  dropFilesAt,
   emailWith,
+  fireClipboard,
   focusStartOfTextBlock,
   hostEvents,
   linkUrlField,
   moreButton,
   morePanel,
+  moveCursorToLineEnd,
   openBlocks,
   openEmail,
   PHONE_VIEWPORT,
   pretendPlatform,
   selectionBar,
   serveImages,
+  settle,
   setValue,
   sheet,
   structure,
@@ -62,6 +68,20 @@ const selectBlock = async (page: Page, text: string) => {
   await expect(blockWith(page, text)).toHaveAttribute("aria-current", "true");
 };
 
+const expectBarFits = async (page: Page) => {
+  expect(
+    await selectionBar(page).evaluate(
+      ({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth
+    )
+  ).toBe(true);
+};
+
+const pickFromChip = async (page: Page, text: string, target: string) => {
+  await selectBlock(page, text);
+  await barButton(page, "Row 1 / Text").click();
+  await canvas(page).getByRole("menuitemradio", { name: target }).click();
+};
+
 /**
  * The Shell, as wide as the phone, rather than the test page's box, which is
  * narrower than any phone once its own styles have had their way.
@@ -83,7 +103,7 @@ test.describe("on a phone", () => {
     await openEmail(page, [[["A"]]]);
 
     await textOf(page, "A").click();
-    await page.keyboard.press("End");
+    await moveCursorToLineEnd(page);
     await page.keyboard.type("bc");
 
     await expect(textOf(page, "Abc")).toBeVisible();
@@ -106,7 +126,7 @@ test.describe("on a phone", () => {
     await openEmail(page, [[["A"]]]);
     await selectBlock(page, "A");
 
-    const chip = selectionBar(page).locator('[data-action="chip"]');
+    const chip = barButton(page, "Row 1 / Text");
     await chip.click();
     const select = sheet(page, "Select");
     await expect(select).toBeVisible();
@@ -120,18 +140,19 @@ test.describe("on a phone", () => {
 
     await items.nth(2).click();
     await expect(select).toBeHidden();
-    await expect(chip).toHaveAccessibleName("Row 1");
+    const rowChip = barButton(page, "Row 1");
+    await expect(rowChip).toBeVisible();
 
     // Done and Escape close it back to the chip.
-    await chip.click();
+    await rowChip.click();
     await select.getByRole("button", { exact: true, name: "Done" }).click();
     await expect(select).toBeHidden();
-    await expect(chip).toBeFocused();
-    await chip.click();
+    await expect(rowChip).toBeFocused();
+    await rowChip.click();
     await expect(items.first()).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(select).toBeHidden();
-    await expect(chip).toBeFocused();
+    await expect(rowChip).toBeFocused();
   });
 
   test("keeps a Block's bar to its main field, a color and More, with its actions in More", async ({
@@ -153,15 +174,11 @@ test.describe("on a phone", () => {
 
     const bar = selectionBar(page);
     // Not drawn there at all, rather than hidden while the bar is short.
-    await expect(bar.locator('[data-action="move-up"]')).toHaveCount(0);
-    await expect(bar.locator('[data-action^="choice-align"]')).toHaveCount(0);
+    await expect(barButton(page, "Move Block up")).toHaveCount(0);
+    await expect(bar.getByRole("group", { name: "Alignment" })).toHaveCount(0);
     await expect(bar.getByRole("button", { name: /^Color/u })).toBeVisible();
     // It all fits, so nothing scrolls out of sight.
-    expect(
-      await bar.evaluate(
-        ({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth
-      )
-    ).toBe(true);
+    await expectBarFits(page);
 
     await moreButton(page).click();
     const more = sheet(page, "Text");
@@ -219,10 +236,7 @@ test.describe("on a phone", () => {
         { name: "company" },
       ];
     });
-    await selectBlock(page, "Row 1");
-    const chip = selectionBar(page).locator('[data-action="chip"]');
-    await chip.click();
-    await canvas(page).getByRole("menuitemradio", { name: "Row 1" }).click();
+    await pickFromChip(page, "Row 1", "Row 1");
     await moreButton(page).click();
     const rowMore = sheet(page, "Row 1");
     await expect(
@@ -232,7 +246,7 @@ test.describe("on a phone", () => {
 
     await textOf(page, "Bottom").scrollIntoViewIfNeeded();
     await textOf(page, "Bottom").click();
-    await page.keyboard.press("End");
+    await moveCursorToLineEnd(page);
     await page.keyboard.type(" {{");
 
     const picker = canvas(page).getByRole("listbox", { name: "Merge Tags" });
@@ -272,8 +286,8 @@ test.describe("on a phone", () => {
       .focus();
     await page.keyboard.press("Enter");
     await expect(more).toBeHidden();
-    const chip = selectionBar(page).locator('[data-action="chip"]');
-    await expect(chip).toHaveAccessibleName("Row 1");
+    const chip = barButton(page, "Row 1");
+    await expect(chip).toBeVisible();
     await expect(chip).toBeFocused();
 
     // Denied Paste below keeps More open with focus inside it.
@@ -437,23 +451,8 @@ test.describe("on a phone", () => {
     await canvas(page)
       .getByRole("button", { exact: true, name: "Done" })
       .click();
-    await canvas(page).evaluate(() => {
-      const target = document
-        .querySelector("mail-quilt-shell")
-        ?.shadowRoot?.querySelector("mail-quilt")
-        ?.shadowRoot?.querySelector('[data-place="block"]');
-      if (!target) {
-        throw new Error("No block");
-      }
-      const clipboardData = new DataTransfer();
-      clipboardData.setData("text/plain", "   ");
-      const event = new Event("paste", {
-        bubbles: true,
-        cancelable: true,
-        composed: true,
-      });
-      Object.defineProperty(event, "clipboardData", { value: clipboardData });
-      target.dispatchEvent(event);
+    await fireClipboard(blockWith(page, "Hello"), "paste", {
+      formats: { "text/plain": "   " },
     });
 
     const notice = canvas(page).getByTestId("refusal-notice");
@@ -526,31 +525,9 @@ test.describe("on a phone", () => {
         Promise.resolve({ url: `https://example.com/${file.name}` });
       ed.uploadImage = shell.uploadImage;
     });
-    await canvas(page).evaluate(() => {
-      const ed = document
-        .querySelector("mail-quilt-shell")
-        ?.shadowRoot?.querySelector("mail-quilt");
-      const email = ed?.shadowRoot?.querySelector('[data-testid="email"]');
-      const target = email?.querySelector('[data-place="block"]') ?? email;
-      if (!(ed && target)) {
-        throw new Error("No drop target");
-      }
-      const rect = target.getBoundingClientRect();
-      const dataTransfer = new DataTransfer();
-      dataTransfer.items.add(
-        new File(["%PDF"], "notes.pdf", { type: "application/pdf" })
-      );
-      const init = {
-        bubbles: true,
-        cancelable: true,
-        clientX: rect.left + rect.width / 2,
-        clientY: rect.top + rect.height / 2,
-        composed: true,
-        dataTransfer,
-      };
-      target.dispatchEvent(new DragEvent("dragover", init));
-      target.dispatchEvent(new DragEvent("drop", init));
-    });
+    await dropFilesAt(page, await centerOf(blockWith(page, "Hello")), [
+      { name: "notes.pdf", type: "application/pdf" },
+    ]);
 
     const notice = canvas(page).getByTestId("refusal-notice");
     await expect(notice).toBeVisible();
@@ -586,11 +563,7 @@ test.describe("on a phone", () => {
       await expect(bar.getByRole("textbox")).toBeVisible();
       const fill = bar.getByRole("button", { name: /^Fill/u });
       await expect(fill).toBeInViewport({ ratio: 1 });
-      expect(
-        await bar.evaluate(
-          ({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth
-        )
-      ).toBe(true);
+      await expectBarFits(page);
       // More is at the bar's end.
       const more = await boxOf(moreButton(page));
       const box = await boxOf(bar);
@@ -662,15 +635,11 @@ test.describe("on a phone", () => {
     await canvas(page)
       .getByRole("button", { exact: true, name: "Done" })
       .click();
-    await selectionBar(page).locator('[data-action="chip"]').click();
+    await barButton(page, "Row 1 / Text").click();
     await canvas(page).getByRole("menuitemradio", { name: "Row 1" }).click();
 
     const bar = selectionBar(page);
-    expect(
-      await bar.evaluate(
-        ({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth
-      )
-    ).toBe(true);
+    await expectBarFits(page);
     const columns = bar.getByRole("button", { name: /^Columns/u });
     await columns.focus();
     await page.keyboard.press("Enter");
@@ -702,17 +671,12 @@ test.describe("on a phone", () => {
     await canvas(page)
       .getByRole("button", { exact: true, name: "Done" })
       .click();
-    const chip = selectionBar(page).locator('[data-action="chip"]');
+    const chip = barButton(page, "Row 1 / Text");
     await expect(chip).toHaveAttribute("aria-haspopup", "dialog");
     await chip.click();
     await canvas(page).getByRole("menuitemradio", { name: "Column 1" }).click();
 
-    const bar = selectionBar(page);
-    expect(
-      await bar.evaluate(
-        ({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth
-      )
-    ).toBe(true);
+    await expectBarFits(page);
     await moreButton(page).click();
     const more = sheet(page, "Column 1");
     await expect(more).toBeVisible();
@@ -804,7 +768,8 @@ test.describe("on a phone", () => {
 
     await moreButton(page).click();
     await expect(more).toBeVisible();
-    await page.mouse.click(10, 10);
+    const moreBox = await boxOf(more);
+    await page.mouse.click(moreBox.x + 10, moreBox.y - 20);
     await expect(more).toBeHidden();
   });
 
@@ -877,11 +842,7 @@ test.describe("on a phone", () => {
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
-    await selectBlock(page, "A");
-    await selectionBar(page).locator('[data-action="chip"]').click();
-    await sheet(page, "Select")
-      .getByRole("menuitemradio", { name: "Row 1" })
-      .click();
+    await pickFromChip(page, "A", "Row 1");
     await expect(selectionBar(page)).toHaveAccessibleName("Row 1 settings");
     await moreButton(page).focus();
 
@@ -1041,6 +1002,12 @@ test.describe("on a phone", () => {
     await canvas(page).getByRole("tab", { exact: true, name: "Style" }).click();
     const style = canvas(page).getByTestId("style-panel");
     await expect(style).toBeInViewport();
+    const topBar = await boxOf(canvas(page).locator('[part="top-bar"]'));
+    const styleBox = await boxOf(style);
+    expect(styleBox.y).toBeGreaterThanOrEqual(topBar.y + topBar.height);
+    expect(styleBox.y + styleBox.height).toBeGreaterThanOrEqual(
+      PHONE_VIEWPORT.height - 24
+    );
 
     await style.getByRole("button", { exact: true, name: "Done" }).click();
 
@@ -1206,11 +1173,23 @@ test.describe("on a phone", () => {
     // the browser's own controls, but never at the Style panel behind.
     await fonts.getByRole("button", { exact: true, name: "Back" }).focus();
     for (const key of ["Shift+Tab", "Tab"]) {
+      let atPage = false;
       for (let step = 0; step < 5; step += 1) {
         await page.keyboard.press(key);
         await expect(fonts).toBeVisible();
-        expect(await heldOrAtPage(page, fonts)).toBe(true);
+        const inSheet = await holdsFocus(fonts);
+        if (inSheet) {
+          atPage = false;
+        } else {
+          expect(atPage).toBe(false);
+          expect(await heldOrAtPage(page, fonts)).toBe(true);
+          atPage = true;
+        }
       }
+      if (atPage) {
+        await page.keyboard.press(key);
+      }
+      await expect.poll(() => holdsFocus(fonts)).toBe(true);
     }
   });
 
@@ -1222,6 +1201,12 @@ test.describe("on a phone", () => {
 
     await expect(checkPanel(page)).toContainText("No preheader");
     await expect(checkPanel(page)).toBeInViewport();
+    const topBar = await boxOf(canvas(page).locator('[part="top-bar"]'));
+    const checkBox = await boxOf(checkPanel(page));
+    expect(checkBox.y).toBeGreaterThan(topBar.y + topBar.height);
+    expect(checkBox.y + checkBox.height).toBeGreaterThanOrEqual(
+      PHONE_VIEWPORT.height - 24
+    );
   });
 
   test("shows the link a bar field will save above the bar, clear of its scrolling", async ({
@@ -1483,9 +1468,17 @@ test.describe("on a phone", () => {
         "mail-quilt { align-self: flex-start !important; max-width: 100% !important }",
     });
     await expect(textBlock(page)).toHaveText("Hello");
+    const { width: narrowWidth } = await boxOf(canvas(page));
+    expect(narrowWidth).toBeLessThan(PHONE_VIEWPORT.width);
 
     await page.setViewportSize({ height: 800, width: 1280 });
-
+    await expect
+      .poll(async () => {
+        const box = await boxOf(canvas(page));
+        return box.width;
+      })
+      .toBeGreaterThanOrEqual(PHONE_VIEWPORT.width);
+    await settle(page);
     await expect(textBlock(page)).toHaveText("Hello");
     expect(await reported()).toStrictEqual([]);
   });
@@ -1504,9 +1497,9 @@ test.describe("the Shell on a phone", () => {
     // The Shell's are slotted into the sheet, so they're the editor's children.
     const menu = canvas(page);
 
-    await expect(menu.locator("#phone-not-on-device")).toHaveText(
-      "Not on this device"
-    );
+    await expect(
+      menu.getByRole("group", { name: "Not on this device" })
+    ).toBeVisible();
     await expect(
       menu.getByRole("button", { exact: true, name: "Export HTML file" })
     ).toBeVisible();
@@ -1542,7 +1535,7 @@ test.describe("the Shell on a phone", () => {
     await menu
       .getByRole("button", { exact: true, name: "Export HTML file" })
       .click({ force: true });
-    await page.waitForTimeout(150);
+    await settle(page);
     expect(downloads).toBe(0);
 
     await page.locator("mail-quilt-shell").evaluate(
@@ -1556,6 +1549,13 @@ test.describe("the Shell on a phone", () => {
       await expect(item).not.toHaveAttribute("aria-disabled");
       await expect(item).toHaveAccessibleDescription("");
     }
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      menu
+        .getByRole("button", { exact: true, name: "Export JSON file" })
+        .click(),
+    ]);
+    expect(download.suggestedFilename()).toMatch(/\.json$/u);
   });
 
   test("keeps a host heading's language from the page, and marks its fallback and save status with the editor's language", async ({
@@ -1631,9 +1631,9 @@ test.describe("the Shell on a phone", () => {
       const leftPrevented = await watchPrevented(page, "ArrowLeft");
       const rightPrevented = await watchPrevented(page, "ArrowRight");
       await page.keyboard.press("Alt+ArrowLeft");
-      await expect.poll(leftPrevented).toBe(true);
+      expect(await leftPrevented()).toBe(true);
       await page.keyboard.press("Alt+ArrowRight");
-      await expect.poll(rightPrevented).toBe(true);
+      expect(await rightPrevented()).toBe(true);
       await expect(control).toBeFocused();
       await expect(menuSheet).toBeVisible();
       expect(page.url()).toBe(stayedAt);

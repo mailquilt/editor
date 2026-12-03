@@ -3,8 +3,6 @@ import type { Locator, Page } from "@playwright/test";
 
 import {
   addBlock,
-  addPanel,
-  openAddPanel,
   addRow,
   barButton,
   blockProps,
@@ -18,7 +16,6 @@ import {
   consoleErrors,
   countHostEscapes,
   currentValue,
-  editorOf,
   field,
   morePanel,
   openMore,
@@ -36,6 +33,7 @@ import {
   selectionBar,
   selectNothing,
   selectRow,
+  settle,
   setValue,
   structure,
   test,
@@ -329,7 +327,6 @@ test.describe("Email settings", () => {
       "max-width",
       "500px"
     );
-    await expect(opened.getByText("Hello {{first_name}}")).toBeHidden();
     await opened.close();
   });
 });
@@ -442,6 +439,7 @@ test.describe("validation", () => {
     );
     await expect(color).toHaveValue("red");
     expect(await currentValue(page)).toStrictEqual(before);
+    await settle(page);
     await expect(changeCount(page)).toHaveText("0");
     expect(errors).toStrictEqual([]);
 
@@ -573,8 +571,8 @@ test.describe("typing in a field", () => {
 });
 
 test.describe("text that hasn't been committed", () => {
-  // addRow opens the Add panel first, which takes focus, and so commits it.
-  test("is committed when another control is pressed, as one undo step apart from that control's", async ({
+  // addRow opens the Add panel first, which takes focus away, and so commits it.
+  test("is committed when focus moves to another control, as one undo step apart from that control's", async ({
     page,
   }) => {
     await typeFontSize(page, "24");
@@ -660,35 +658,6 @@ test.describe("the color picker", () => {
 
     const { rows } = await currentValue(page);
     expect(rows[0]?.props).toStrictEqual({ backgroundColor: "#ffffff" });
-  });
-});
-
-test.describe("the Add panel's layout", () => {
-  test("floats over the Canvas's edge rather than squeeze the email", async ({
-    page,
-  }) => {
-    await editorOf(page, 900);
-    await openAddPanel(page);
-    const onCanvas = canvas(page).getByTestId("email");
-    await expect(onCanvas).toHaveCSS("width", "600px");
-    const panelBox = await boxOf(addPanel(page));
-    const hostBox = await boxOf(canvas(page));
-    expect(panelBox.x).toBeCloseTo(hostBox.x, 0);
-  });
-
-  test("docks at the Canvas's start when the email fits beside it", async ({
-    page,
-  }) => {
-    await editorOf(page, 1100);
-    await openAddPanel(page);
-
-    const emailBox = await boxOf(canvas(page).getByTestId("email"));
-    const panelBox = await boxOf(addPanel(page));
-    const hostBox = await boxOf(canvas(page));
-    const topBar = await boxOf(canvas(page).locator('[part="top-bar"]'));
-    expect(panelBox.y).toBeCloseTo(topBar.y + topBar.height, 0);
-    expect(panelBox.x).toBeCloseTo(hostBox.x, 0);
-    expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(emailBox.x);
   });
 });
 

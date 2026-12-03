@@ -29,6 +29,7 @@ import {
   structure,
   TALL_VIEWPORT,
   test,
+  textBlockAt,
   textOf,
   undoByKey,
   violations,
@@ -54,13 +55,6 @@ const rowChip = async (page: Page, position: number) => {
   await selectRow(page, position);
   return barButton(page, `Row ${position}`);
 };
-
-/** A Text Block by where it is, as its name says. */
-const textBlockAt = (page: Page, where: string) =>
-  canvas(page).getByRole("group", {
-    exact: true,
-    name: `Text Block, ${where}`,
-  });
 
 /** Focuses `source` and dispatches a synthetic `copy` event, returning the copied formats. */
 const copyFrom = async (source: Locator) => {

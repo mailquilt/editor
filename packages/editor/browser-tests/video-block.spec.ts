@@ -10,6 +10,7 @@ import {
   canvas,
   change,
   checkPanel,
+  emailWith,
   openCheck,
   openPopover,
   selectionBar,
@@ -19,7 +20,6 @@ import {
   test,
   violations,
 } from "./helpers.js";
-import { emailWith } from "./host/email.js";
 
 /** A thumbnail whose site lets the editor read it, as YouTube's does. */
 const READABLE = "https://thumbs.example/cup.png";
@@ -36,15 +36,28 @@ const PICTURE = Buffer.from(
   "base64"
 );
 
-/** Serves thumbs.example with the CORS header YouTube's thumbnails have. */
+/** Serves thumbs.example; Playwright supplies CORS headers on fulfilled routes. */
 const serveReadable = (context: BrowserContext) =>
   context.route("https://thumbs.example/**", (route) =>
     route.fulfill({
       body: PICTURE,
       contentType: "image/png",
-      headers: { "access-control-allow-origin": "*" },
     })
   );
+
+const trackReadableFetches = (page: Page) =>
+  page.evaluate((readable) => {
+    const fetches: string[] = [];
+    Object.assign(window, { videoFetches: fetches });
+    const original = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url === readable) {
+        fetches.push(url);
+      }
+      return original(input, init);
+    };
+  }, READABLE);
 
 test.beforeEach(async ({ context }) => {
   await serveImages(context);
@@ -208,7 +221,8 @@ test("On the picture draws the play button on a copy, uploads it and shows it, a
 
   await openPopover(page, /^Play button: /u);
   await expect(choice(page, "Below the picture")).toBeFocused();
-  await choice(page, "On the picture").check();
+  // Click (not check) so the command's immediate selection isn't required before asserting.
+  await choice(page, "On the picture").click();
 
   await expect(video(page).getByTestId("adding-play")).toHaveText(
     "Adding the play button…"
@@ -281,6 +295,7 @@ test("going past On the picture with the arrow keys draws nothing", async ({
   page,
 }) => {
   await openVideo(page, { thumbnail: READABLE, url: LINK });
+  await trackReadableFetches(page);
   await playButton(page).focus();
   // The clock is the test's, so the wait before a draw needs no guess at how
   // long it is.
@@ -297,6 +312,9 @@ test("going past On the picture with the arrow keys draws nothing", async ({
   // Well past when a draw on the picture would start.
   await page.clock.fastForward(10_000);
   await settle(page);
+  expect(
+    await page.evaluate(() => Reflect.get(window, "videoFetches"))
+  ).toEqual([]);
   expect(await page.evaluate(() => window.videoUploads.length)).toBe(0);
 });
 
@@ -304,14 +322,20 @@ test("removing the editor stops a play button that was about to be drawn", async
   page,
 }) => {
   await openVideo(page, { thumbnail: READABLE, url: LINK });
+  await trackReadableFetches(page);
   await playButton(page).focus();
+  await page.clock.install();
 
   await page.keyboard.press("Enter");
   await page.keyboard.press("ArrowDown");
   await expect(choice(page, "On the picture")).toBeChecked();
   await canvas(page).evaluate((element) => element.remove());
 
-  await page.waitForTimeout(1000);
+  await page.clock.fastForward(10_000);
+  await settle(page);
+  expect(
+    await page.evaluate(() => Reflect.get(window, "videoFetches"))
+  ).toEqual([]);
   expect(await page.evaluate(() => window.videoUploads.length)).toBe(0);
 });
 

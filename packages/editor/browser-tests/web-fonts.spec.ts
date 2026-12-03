@@ -6,7 +6,10 @@ import type { HostFont, MailQuilt } from "../src/index.js";
 import {
   canvas,
   currentValue,
+  emailWith,
   openStyle,
+  pickStyleFont,
+  settle,
   setValue,
   styleSetting,
   stylePanel,
@@ -14,7 +17,6 @@ import {
   undo,
   violations,
 } from "./helpers.js";
-import { emailWith } from "./host/email.js";
 
 /**
  * A stylesheet that declares `name` from a font on the computer, one of those
@@ -109,12 +111,8 @@ const hasLoaded = (page: Page, name: string) =>
     name
   );
 
-const pick = async (page: Page, setting: string, font: string) => {
-  await styleSetting(page, setting).click();
-  await stylePanel(page)
-    .getByRole("option", { name: new RegExp(`^${font}`, "u") })
-    .click();
-};
+const pick = (page: Page, name: string, font: string) =>
+  pickStyleFont(page, name, new RegExp(`^${font}`, "u"));
 
 /** An email saved with Brand Serif as its body font. */
 const savedWithBrand = () => {
@@ -186,6 +184,7 @@ test.describe("web fonts", () => {
   test("draws a saved email's web font in Edit", async ({ page }) => {
     await openWithFonts(page, [BRAND], savedWithBrand(), { style: false });
 
+    await expect(emailText(page)).toHaveCSS("font-family", /^"?'?Brand Serif/u);
     await expect.poll(() => hasLoaded(page, BRAND.name)).toBe(true);
   });
 
@@ -259,6 +258,27 @@ test.describe("web fonts", () => {
             status: 404,
           }));
     });
+    await page.evaluate((url) => {
+      let links = 0;
+      Object.assign(window, { fontLinks: () => links });
+      const observer = new MutationObserver((mutations) => {
+        for (const mutation of mutations) {
+          for (const node of mutation.addedNodes) {
+            if (
+              node instanceof HTMLLinkElement &&
+              node.getAttribute("href") === url
+            ) {
+              links += 1;
+            }
+          }
+        }
+      });
+      observer.observe(document.head, { childList: true });
+    }, FAILING.url);
+    const linkCount = () =>
+      page.evaluate(() =>
+        (window as unknown as { fontLinks: () => number }).fontLinks()
+      );
     const failed =
       "Fraunces couldn't be loaded, so you see Georgia, its fallback. Readers may see Georgia too.";
     /** Draws the editor again, as any change does. */
@@ -275,21 +295,27 @@ test.describe("web fonts", () => {
       failed
     );
     const first = requests;
+    const firstLinks = await linkCount();
     await redraw("dark");
     await styleSetting(page, "Body").click();
     await expect(stylePanel(page).getByRole("listbox")).toBeVisible();
+    await settle(page);
+    expect(await linkCount()).toBe(firstLinks);
     expect(requests).toBe(first);
 
     await stylePanel(page)
       .getByRole("option", { name: /^Fraunces/u })
       .click();
     await expect.poll(() => requests).toBe(first + 1);
+    const secondLinks = await linkCount();
     await expect(styleSetting(page, "Body")).toHaveAccessibleDescription(
       failed
     );
 
     working = true;
     await redraw("light");
+    await settle(page);
+    expect(await linkCount()).toBe(secondLinks);
     expect(requests).toBe(first + 1);
     await pick(page, "Body", FAILING.name);
     await expect(styleSetting(page, "Body")).not.toHaveAccessibleDescription(

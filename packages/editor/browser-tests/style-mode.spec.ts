@@ -22,6 +22,7 @@ import {
   test,
   undo,
   undoByKey,
+  viewButton,
   violations,
 } from "./helpers.js";
 
@@ -292,10 +293,7 @@ test.describe("the Style Mode", () => {
     await openStyled(page);
     await styleSetting(page, "Text").click();
     const shade = stylePanel(page).getByRole("slider", { name: "Text shade" });
-    const box = await shade.boundingBox();
-    if (!box) {
-      throw new Error("No shade");
-    }
+    const box = await boxOf(shade);
 
     await page.mouse.move(box.x + 10, box.y + 10);
     await page.mouse.down();
@@ -489,31 +487,50 @@ test.describe("the Style Mode", () => {
     page,
   }) => {
     const email = emailWithOwnHeading();
-    email.rows[0]?.columns[0]?.blocks.splice(0, 2, {
-      id: "own",
-      props: { borderRadius: 12, label: "Own" },
-      type: "button",
-    });
+    email.rows[0]?.columns[0]?.blocks.splice(
+      0,
+      2,
+      {
+        id: "own",
+        props: { borderRadius: 12, label: "Own" },
+        type: "button",
+      },
+      {
+        id: "other",
+        props: { label: "Other" },
+        type: "button",
+      }
+    );
     await openStyled(page, email);
 
-    const own = await boxOf(
-      canvas(page).getByTestId("email").getByText("Own", { exact: true })
-    );
+    await stylePanel(page).getByRole("radio", { name: "Rounded" }).check();
+    const ownText = canvas(page)
+      .getByTestId("email")
+      .getByText("Own", { exact: true });
+    await expect(ownText).toHaveCSS("border-top-left-radius", "12px");
+    await expect(
+      canvas(page).getByTestId("email").getByText("Other", { exact: true })
+    ).toHaveCSS("border-top-left-radius", "8px");
+
+    await ownText.evaluate((element) => {
+      element.scrollIntoView({ block: "center" });
+    });
+    const own = await boxOf(ownText);
     await page.mouse.click(own.x + 5, own.y + 5);
     await expect(
       stylePanel(page).getByText("This Button has 12px corners")
     ).toBeVisible();
     await expect(
-      stylePanel(page).getByText("Other Buttons have 3px corners.")
+      stylePanel(page).getByText("Other Buttons have Rounded corners.")
     ).toBeVisible();
     await expect(
-      stylePanel(page).getByRole("button", { name: "Give it 3px corners" })
+      stylePanel(page).getByRole("button", { name: "Give it Rounded corners" })
     ).toBeVisible();
 
     await stylePanel(page).getByRole("radiogroup").hover();
     await expect(canvas(page).getByTestId("style-tag")).toHaveText([
       "Keeps its own · 12px",
-      "Button corners · 3px",
+      "Button corners · Rounded",
     ]);
 
     // 12px isn't one of the three presets, so a 4th custom tile is shown,
@@ -676,11 +693,10 @@ test.describe("the Style Mode", () => {
 
     // The email takes no presses, so this one is the workspace's, as a
     // person's is.
-    const own = await canvas(page)
-      .getByTestId("email")
-      .getByText("Own", { exact: true })
-      .boundingBox();
-    await page.mouse.click((own?.x ?? 0) + 5, (own?.y ?? 0) + 5);
+    const own = await boxOf(
+      canvas(page).getByTestId("email").getByText("Own", { exact: true })
+    );
+    await page.mouse.click(own.x + 5, own.y + 5);
     await page.keyboard.type("typed");
 
     // Only to look at, the email isn't offered to assistive technology, so
@@ -731,7 +747,22 @@ test.describe("the Style Mode", () => {
     expect(shown.x + shown.width).toBeLessThanOrEqual(docked.x);
 
     await page.setViewportSize({ height: 800, width: 960 });
-    await expect(stylePanel(page)).toHaveClass(/floating/u);
+    await expect
+      .poll(async () => {
+        const panel = await stylePanel(page).boundingBox();
+        const shownEmail = await email.boundingBox();
+        const workspace = await canvas(page)
+          .getByTestId("workspace")
+          .boundingBox();
+        return Boolean(
+          panel &&
+          shownEmail &&
+          workspace &&
+          panel.x < shownEmail.x + shownEmail.width &&
+          panel.x + panel.width <= workspace.x + workspace.width
+        );
+      })
+      .toBe(true);
     // The email keeps its width, rather than squeezed beside the panel.
     await expect(email).toHaveCSS("width", "600px");
   });
@@ -1011,14 +1042,10 @@ test.describe("the Style Mode", () => {
     } as BlocksDocument;
     await openStyled(page, doc);
 
-    const ownColorBox = await canvas(page)
-      .getByTestId("email")
-      .getByText("Own color", { exact: true })
-      .boundingBox();
-    await page.mouse.click(
-      (ownColorBox?.x ?? 0) + 5,
-      (ownColorBox?.y ?? 0) + 5
+    const ownColorBox = await boxOf(
+      canvas(page).getByTestId("email").getByText("Own color", { exact: true })
     );
+    await page.mouse.click(ownColorBox.x + 5, ownColorBox.y + 5);
     await expect(
       stylePanel(page).getByText("This Heading's text is #B5652B")
     ).toBeVisible();
@@ -1136,33 +1163,27 @@ test.describe("the Style Mode", () => {
     } as BlocksDocument;
     await openStyled(page, doc);
 
-    const videoBox = await canvas(page)
-      .getByTestId("email")
-      .getByText("Watch the film")
-      .boundingBox();
-    await page.mouse.click((videoBox?.x ?? 0) + 5, (videoBox?.y ?? 0) + 5);
+    const videoBox = await boxOf(
+      canvas(page).getByTestId("email").getByText("Watch the film")
+    );
+    await page.mouse.click(videoBox.x + 5, videoBox.y + 5);
     await expect(
       stylePanel(page).getByText("This Video's link is #9A4A1C")
     ).toBeVisible();
 
-    const headingBox = await canvas(page)
-      .getByTestId("email")
-      .getByText("Details")
-      .boundingBox();
-    await page.mouse.click((headingBox?.x ?? 0) + 5, (headingBox?.y ?? 0) + 5);
+    const headingBox = await boxOf(
+      canvas(page).getByTestId("email").getByText("Details")
+    );
+    await page.mouse.click(headingBox.x + 5, headingBox.y + 5);
     await expect(
       stylePanel(page).getByText("This Heading's links are #2B1D14")
     ).toBeVisible();
 
-    await canvas(page)
-      .getByRole("group", { name: "View" })
-      .getByRole("button", { name: "Phone" })
-      .click();
-    const tapBox = await canvas(page)
-      .getByTestId("email")
-      .getByText("Tap")
-      .boundingBox();
-    await page.mouse.click((tapBox?.x ?? 0) + 5, (tapBox?.y ?? 0) + 5);
+    await viewButton(page, "Phone").click();
+    const tapBox = await boxOf(
+      canvas(page).getByTestId("email").getByText("Tap")
+    );
+    await page.mouse.click(tapBox.x + 5, tapBox.y + 5);
     await expect(
       stylePanel(page).getByText("This Button's text is 18px")
     ).toBeVisible();
@@ -1220,15 +1241,11 @@ test.describe("the Style Mode", () => {
     } as BlocksDocument;
     await openStyled(page, doc);
 
-    await canvas(page)
-      .getByRole("group", { name: "View" })
-      .getByRole("button", { name: "Phone" })
-      .click();
-    const bigBox = await canvas(page)
-      .getByTestId("email")
-      .getByText("Big")
-      .boundingBox();
-    await page.mouse.click((bigBox?.x ?? 0) + 5, (bigBox?.y ?? 0) + 5);
+    await viewButton(page, "Phone").click();
+    const bigBox = await boxOf(
+      canvas(page).getByTestId("email").getByText("Big")
+    );
+    await page.mouse.click(bigBox.x + 5, bigBox.y + 5);
     await expect(
       stylePanel(page).getByText("This Heading is 18px")
     ).toBeVisible();

@@ -9,6 +9,7 @@ import {
   consoleErrors,
   emailWith,
   hostEvents,
+  PHONE_VIEWPORT,
   setValue,
   settle,
   structure,
@@ -120,6 +121,25 @@ test("a Starter email with no Rows closes the start screen too", async ({
 
   await expect(startScreen(page)).toHaveCount(0);
   await expect(canvas(page).getByTestId("start-row")).toBeVisible();
+});
+
+test("picking a Starter email from the keyboard focuses the email's toolbar, or Edit on a phone", async ({
+  page,
+}) => {
+  await openEmpty(page, [LETTER]);
+  await card(page, "Letter").focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    canvas(page).getByRole("group", { name: "Email tools" })
+  ).toBeFocused();
+
+  await page.setViewportSize(PHONE_VIEWPORT);
+  await openEmpty(page, [LETTER]);
+  await card(page, "Letter").focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    canvas(page).getByRole("tab", { exact: true, name: "Edit" })
+  ).toBeFocused();
 });
 
 test("a Starter email JSON can't hold, such as one with a BigInt, is left out, and the rest are offered", async ({

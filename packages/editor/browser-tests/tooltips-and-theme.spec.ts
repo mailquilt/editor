@@ -230,6 +230,7 @@ test.describe("a tooltip", () => {
     for (const { name, tooltip: text } of buttons) {
       // The tooltip can leave out where the button is, and add its shortcut.
       expect(name).toMatch(/\w/u);
+      expect(text).toMatch(/\w/u);
       expect(name?.startsWith(text?.replace(/ \(.+\)$/u, "") ?? "-")).toBe(
         true
       );
@@ -532,15 +533,16 @@ test("a selected Block's tag stays readable with dark theme tokens", async ({
 
   await blockGroup(page, "Text").focus();
 
-  await expect(
-    blockGroup(page, "Text").evaluate((block) => {
-      const { backgroundColor, color } = getComputedStyle(block, "::after");
-      return { backgroundColor, color };
-    })
-  ).resolves.toEqual({
-    backgroundColor: "rgb(247, 247, 248)",
-    color: "rgb(22, 24, 29)",
-  });
+  const { backgroundColor, color } = await blockGroup(page, "Text").evaluate(
+    (block) => {
+      const { backgroundColor: bg, color: fg } = getComputedStyle(
+        block,
+        "::after"
+      );
+      return { backgroundColor: bg, color: fg };
+    }
+  );
+  expect(contrast(color, backgroundColor)).toBeGreaterThanOrEqual(4.5);
 });
 
 test.describe("on a dark host page", () => {

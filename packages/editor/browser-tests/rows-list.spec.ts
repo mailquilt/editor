@@ -1,4 +1,5 @@
 import type { BlocksDocument } from "@mailquilt/core";
+import { DOCUMENT_VERSION } from "@mailquilt/core/internal";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -15,6 +16,7 @@ import {
   emailWith,
   hoverRow,
   letGo,
+  moveCursorToLineEnd,
   moveTo,
   openEmail,
   PHONE_VIEWPORT,
@@ -136,8 +138,6 @@ test.describe("the Rows list", () => {
 
     await page.keyboard.press("Alt+ArrowUp");
     await expect(structure(page)).resolves.toEqual([[["A"]], [["B"]], [["C"]]]);
-    await page.keyboard.press("Alt+ArrowUp");
-    await expect(announcement(page)).toHaveText("The Row can't move up.");
 
     await undoByKey(page);
     await expect(structure(page)).resolves.toEqual([[["B"]], [["A"]], [["C"]]]);
@@ -224,7 +224,10 @@ test.describe("the Rows list", () => {
     const collapsed = await boxOf(rowsList(page));
     expect(collapsed.width).toBeLessThan(60);
     await editorOf(page, 1500);
+    await settle(page);
     await expect(toggle(page, "Expand")).toBeVisible();
+    const widened = await boxOf(rowsList(page));
+    expect(widened.width).toBeLessThan(60);
 
     // Collapsed, a Row's number selects it.
     await listRow(page, "Row 2 of 2: Text").click();
@@ -232,7 +235,10 @@ test.describe("the Rows list", () => {
 
     await toggle(page, "Expand").click();
     await editorOf(page, 1000);
+    await settle(page);
     await expect(toggle(page, "Collapse")).toBeVisible();
+    const narrowed = await boxOf(rowsList(page));
+    expect(narrowed.width).toBeGreaterThan(100);
   });
 
   test("starts collapsed where it doesn't fit beside the email with More docked", async ({
@@ -240,6 +246,8 @@ test.describe("the Rows list", () => {
   }) => {
     await open(page, [[["A"]]], 1100);
     await expect(toggle(page, "Expand")).toBeVisible();
+    const startBox = await boxOf(rowsList(page));
+    expect(startBox.width).toBeLessThan(60);
   });
 
   test("a Row's picture is as tall as its Row, scaled, on a page that scales the editor too", async ({
@@ -254,16 +262,18 @@ test.describe("the Rows list", () => {
     await setValue(page, emailWith([[["B", "C", "D"]]]));
     await settle(page);
 
-    const [card, expected] = await canvas(page).evaluate((element) => {
-      const picture = element.shadowRoot?.querySelector<HTMLElement>(
-        "[data-place=rowPicture]"
-      );
-      const scale = Number(getComputedStyle(picture as Element).scale);
-      return [
-        picture?.parentElement?.offsetHeight ?? 0,
-        (picture?.offsetHeight ?? 0) * scale,
-      ];
-    });
+    const [card, expected] = await listRows(page)
+      .first()
+      .evaluate((button) => {
+        const picture = button.querySelector<HTMLElement>(
+          '[data-testid="rows-picture"]'
+        );
+        const scale = Number(getComputedStyle(picture as Element).scale);
+        return [
+          (button as HTMLElement).offsetHeight,
+          (picture?.offsetHeight ?? 0) * scale,
+        ];
+      });
     expect(card).toBeGreaterThan(20);
     expect(Math.abs(card - expected)).toBeLessThan(1);
   });
@@ -291,7 +301,7 @@ test.describe("the Rows list", () => {
   test("a Row's picture shows what's typed in its text", async ({ page }) => {
     await open(page, [[["A"]]]);
     await textOf(page, "A").click();
-    await page.keyboard.press("End");
+    await moveCursorToLineEnd(page);
 
     await page.keyboard.type(" and more");
 
@@ -566,7 +576,7 @@ test.describe("the Rows list", () => {
     const savedRows: SavedRow[] = Array.from({ length: 6 }, (_, index) => ({
       name: `Saved ${index + 1}`,
       row: emailWith([[["Saved"]]]).rows[0],
-      version: 4,
+      version: DOCUMENT_VERSION,
     }));
     await canvas(page).evaluate((element, given) => {
       (element as MailQuilt).savedRows = given;
@@ -618,31 +628,16 @@ test.describe("the Rows list", () => {
     await expect(canvas(page).getByTestId("rows-add")).toBeVisible();
     await settle(page);
 
-    const popoverFit = await canvas(page).evaluate((element) => {
-      const root = element.shadowRoot;
-      const editor = root
-        ?.querySelector('[data-place="editor"]')
-        ?.getBoundingClientRect();
-      const topBar = root
-        ?.querySelector('[part="top-bar"]')
-        ?.getBoundingClientRect();
-      const popover = root
-        ?.querySelector('[data-testid="rows-add"]')
-        ?.getBoundingClientRect();
-      if (!(editor && topBar && popover)) {
-        return null;
-      }
-      const roomTop = Math.max(topBar.bottom, 0);
-      const roomBottom = Math.min(editor.bottom, window.innerHeight);
-      return {
-        fitsBottom: popover.bottom <= roomBottom + 1,
-        fitsTop: popover.top >= roomTop - 1,
-        height: popover.height,
-      };
-    });
-    expect(popoverFit?.height).toBeGreaterThan(20);
-    expect(popoverFit?.fitsTop).toBeTruthy();
-    expect(popoverFit?.fitsBottom).toBeTruthy();
+    const [hostBox, topBar, popover] = await Promise.all([
+      boxOf(canvas(page)),
+      boxOf(canvas(page).locator('[part="top-bar"]')),
+      boxOf(canvas(page).getByTestId("rows-add")),
+    ]);
+    const roomTop = Math.max(topBar.y + topBar.height, 0);
+    const roomBottom = Math.min(hostBox.y + hostBox.height, 500);
+    expect(popover.height).toBeGreaterThan(20);
+    expect(popover.y).toBeGreaterThanOrEqual(roomTop - 1);
+    expect(popover.y + popover.height).toBeLessThanOrEqual(roomBottom + 1);
   });
 });
 

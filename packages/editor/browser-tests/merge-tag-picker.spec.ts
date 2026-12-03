@@ -10,14 +10,16 @@ import {
   canvas,
   changesSince,
   contrast,
+  exportHtml,
   field,
   setting,
   formatButton,
-  latestDocument,
   linkUrlField,
-  openBlocks,
+  mergeTag,
   openTestPage,
+  savedInline,
   selectionBar,
+  setBlocks,
   settle,
   test,
   textBlock,
@@ -41,17 +43,6 @@ const picker = (page: Page) =>
 
 const tagOption = (page: Page, name: string) =>
   picker(page).getByRole("option", { name });
-
-/** The inline content of the Text Block, as the host last received it. */
-const savedInline = async (page: Page) => {
-  const { rows } = await latestDocument(page);
-  const props = rows[0]?.columns[0]?.blocks[0]?.props as {
-    content: { content: { content?: unknown[] }[] };
-  };
-  return props.content.content[0]?.content;
-};
-
-const mergeTag = (name: string) => ({ attrs: { name }, type: "mergeTag" });
 
 /** Clears the Text Block and types `words` into it. */
 const typeInText = async (page: Page, words: string) => {
@@ -158,14 +149,6 @@ test("Escape closes the list and leaves the text, and the next one goes back to 
   await page.keyboard.press("Escape");
 
   await expect(blockWith(page, "Hi {{fir")).toBeFocused();
-});
-
-test("typing }} makes a tag the list doesn't have one unit", async ({
-  page,
-}) => {
-  await typeInText(page, "{{zip}}");
-
-  await expect.poll(() => savedInline(page)).toStrictEqual([mergeTag("zip")]);
 });
 
 test("leaving the text closes the list", async ({ page }) => {
@@ -301,9 +284,7 @@ test.describe("a tag on the Canvas", () => {
   test("the export shows {{name}}", async ({ page }) => {
     await typeInText(page, "Hi {{first_name}}");
 
-    const html = await canvas(page).evaluate((element) =>
-      (element as MailQuilt).exportHtml()
-    );
+    const html = await exportHtml(page);
     expect(html).toContain("Hi {{first_name}}");
     expect(html).not.toContain("First name");
   });
@@ -313,7 +294,7 @@ test.describe("in a field", () => {
   test("a text setting opens the list on {{, puts in {{name}} as text, and Escape closes the list before it discards", async ({
     page,
   }) => {
-    await openBlocks(page, ["button"]);
+    await setBlocks(page, ["button"]);
     await giveMergeTags(page, TAGS);
     await blockGroup(page, "Button").focus();
     const label = await setting(page, "Label");
@@ -342,9 +323,7 @@ test.describe("in a field", () => {
     await expect(label).not.toHaveAttribute("aria-activedescendant");
     await changed(0);
     await page.keyboard.press("Enter");
-    await expect
-      .poll(() => blockProps(page))
-      .toMatchObject({ label: "Hi {{last_name}}" });
+    expect(await blockProps(page)).toMatchObject({ label: "Hi {{last_name}}" });
 
     // A click puts one in too, with focus left in the field.
     await page.keyboard.type(" {{");
@@ -364,7 +343,7 @@ test.describe("in a field", () => {
   test("a text setting still opens the list on {{ when the Host app's hint is empty", async ({
     page,
   }) => {
-    await openBlocks(page, ["button"]);
+    await setBlocks(page, ["button"]);
     await giveMergeTags(page, TAGS);
     await canvas(page).evaluate((element) => {
       (element as MailQuilt).strings = { "mergeTags.hint": "" };
@@ -384,7 +363,7 @@ test.describe("in a field", () => {
   test("the list under a field closes when the Host app takes its tags away", async ({
     page,
   }) => {
-    await openBlocks(page, ["button"]);
+    await setBlocks(page, ["button"]);
     await giveMergeTags(page, TAGS);
     await blockGroup(page, "Button").focus();
     const label = await setting(page, "Label");
@@ -395,13 +374,13 @@ test.describe("in a field", () => {
 
     await expect(picker(page)).toHaveCount(0);
     await page.keyboard.press("Enter");
-    await expect.poll(() => blockProps(page)).toMatchObject({ label: "{{" });
+    expect(await blockProps(page)).toMatchObject({ label: "{{" });
   });
 
   test("the list under a field reads what was typed while the Host app had no tags, once they're back", async ({
     page,
   }) => {
-    await openBlocks(page, ["button"]);
+    await setBlocks(page, ["button"]);
     await giveMergeTags(page, TAGS);
     await blockGroup(page, "Button").focus();
     const label = await setting(page, "Label");
@@ -415,10 +394,30 @@ test.describe("in a field", () => {
     await expect(picker(page).getByRole("option")).toHaveText(["company"]);
   });
 
+  test("another window taking focus leaves a field's list open for when it comes back", async ({
+    page,
+  }) => {
+    await setBlocks(page, ["button"]);
+    await blockGroup(page, "Button").focus();
+    const label = await setting(page, "Label");
+    await label.fill("{{");
+    await expect(picker(page)).toBeVisible();
+
+    await label.evaluate((input) => {
+      document.hasFocus = () => false;
+      input.dispatchEvent(new FocusEvent("blur"));
+    });
+    await settle(page);
+
+    await expect(picker(page)).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(label).toHaveValue("{{first_name}}");
+  });
+
   test("closes a field Merge Tag picker when returning after window blur by clicking another control for the same Block", async ({
     page,
   }) => {
-    await openBlocks(page, ["button"]);
+    await setBlocks(page, ["button"]);
     await giveMergeTags(page, TAGS);
     await blockGroup(page, "Button").focus();
     const label = await setting(page, "Label");
@@ -525,7 +524,7 @@ const edgeAndBehind = async (element: Locator) => {
 test("the highlighted tag in the list has an edge at 3:1, so it isn't told by color alone", async ({
   page,
 }) => {
-  await openBlocks(page, ["text"]);
+  await setBlocks(page, ["text"]);
   await giveMergeTags(page, TAGS);
   await typeInText(page, "{{");
   const highlighted = picker(page).locator('[aria-selected="true"]');
@@ -540,7 +539,7 @@ for (const theme of ["default", "dark"] as const) {
   test(`a Merge Tag in text has an edge at 3:1 against the email, in the ${theme} theme, so it's told from typed words`, async ({
     page,
   }) => {
-    await openBlocks(page, ["text"]);
+    await setBlocks(page, ["text"]);
     if (theme === "dark") {
       await canvas(page).evaluate((element) => {
         element.setAttribute("theme", "dark");

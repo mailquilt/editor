@@ -79,7 +79,10 @@ const lastLineInset = (face: Locator) =>
     range.selectNodeContents(element);
     const lines = [...range.getClientRects()].filter(({ width }) => width > 0);
     const last = lines.at(-1);
-    return Math.round((last?.x ?? 0) - element.getBoundingClientRect().x);
+    if (!last) {
+      throw new Error("Button label has no line box");
+    }
+    return Math.round(last.x - element.getBoundingClientRect().x);
   });
 
 /** Browsers can differ by a fraction of a pixel between two pages. */
@@ -87,7 +90,7 @@ const toTenths = (pixels: number) => Math.round(pixels * 10) / 10;
 
 test.use({ viewport: TALL_VIEWPORT });
 
-test.describe("the palette", () => {
+test.describe("the Add panel", () => {
   test("adds a Button, selected, with its settings showing", async ({
     page,
   }) => {
@@ -297,7 +300,26 @@ test.describe("a Button", () => {
     await change(await setting(page, "Link"), "https://shop.example");
     await blockGroup(page, "Text").focus();
     await expect(field(page, "Label")).toHaveCount(0);
-    const url = page.url();
+    const navigations: string[] = [];
+    page.on("request", (request) => {
+      if (request.isNavigationRequest()) {
+        navigations.push(request.url());
+      }
+    });
+    await canvas(page).evaluate((element) => {
+      Object.assign(window, { unhandledLinkClick: false });
+      element.shadowRoot?.addEventListener("click", (event) => {
+        const hitLink = event
+          .composedPath()
+          .some(
+            (node) =>
+              node instanceof HTMLAnchorElement && node.hasAttribute("href")
+          );
+        if (hitLink && !event.defaultPrevented) {
+          Object.assign(window, { unhandledLinkClick: true });
+        }
+      });
+    });
 
     await buttonFace(page).click();
 
@@ -306,8 +328,10 @@ test.describe("a Button", () => {
       "true"
     );
     await expect(await setting(page, "Label")).toHaveValue("Buy");
-    await settle(page);
-    expect(page.url()).toBe(url);
+    expect(navigations).toStrictEqual([]);
+    await expect(
+      page.evaluate(() => Reflect.get(window, "unhandledLinkClick"))
+    ).resolves.toBe(false);
   });
 
   test("describes the keys that work on it, with none for editing text", async ({

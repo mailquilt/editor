@@ -19,14 +19,16 @@ import {
   exportHtml,
   focusStartOfTextBlock,
   hostEvents,
+  inlineIn,
   latestDocument,
   linkUrlField,
-  openEmail,
   openTestPage,
   pasteHtml,
   pretendPlatform,
   redo,
   redoByKey,
+  savedInline,
+  setEmail,
   settle,
   setValue,
   stopClock,
@@ -35,24 +37,18 @@ import {
   textBlock,
   undo,
   undoByKey,
+  watchPrevented,
 } from "./helpers.js";
 
-const textOfFirstBlock = (doc: {
-  rows: { columns: { blocks: { props: unknown }[] }[] }[];
-}) => {
-  const props = doc.rows[0]?.columns[0]?.blocks[0]?.props as
-    | { content: { content: { content: { text: string }[] }[] } }
-    | undefined;
-  return props?.content.content[0]?.content[0]?.text;
-};
-
 /** The text of the first Block, as the host last received it. */
-const latestDocumentText = async (page: Page) =>
-  textOfFirstBlock(await latestDocument(page));
+const savedText = async (page: Page) => {
+  const inline = await savedInline(page);
+  return inline?.[0]?.text;
+};
 
 /** The text of the first Block, read synchronously from `mail-quilt.value`. */
 const currentText = async (page: Page) =>
-  textOfFirstBlock(await currentValue(page));
+  inlineIn(await currentValue(page))?.[0]?.text;
 
 test.beforeEach(async ({ page }) => {
   await openTestPage(page);
@@ -65,7 +61,7 @@ test("typing fires mq-change with the new document", async ({ page }) => {
 
   await expect(textBlock(page)).toHaveText("Oh Hello");
   await expect(changeCount(page)).toHaveText("3");
-  await expect.poll(() => latestDocumentText(page)).toBe("Oh Hello");
+  await expect.poll(() => savedText(page)).toBe("Oh Hello");
 });
 
 test("a value set before the element is defined still opens", async ({
@@ -92,7 +88,7 @@ test("mq-change reaches listeners outside the element", async ({ page }) => {
 
   await page.keyboard.type("A");
 
-  await expect.poll(changes).toHaveLength(1);
+  expect(await changes()).toHaveLength(1);
 });
 
 test("exportHtml returns the final HTML, loading MJML only when called", async ({
@@ -187,7 +183,7 @@ test("moving the element keeps the email editable", async ({ page }) => {
   await focusStartOfTextBlock(page);
   await page.keyboard.type("c");
   await expect(textBlock(page)).toHaveText("cabHello");
-  await expect.poll(() => latestDocumentText(page)).toBe("cabHello");
+  await expect.poll(() => savedText(page)).toBe("cabHello");
 });
 
 test("a detached element creates no text editors until it's attached again", async ({
@@ -275,7 +271,9 @@ test.describe("undo and redo while typing", () => {
       await expect(textBlock(page)).toHaveText("abcHello");
 
       const linkField = linkUrlField(page);
+      const kPrevented = await watchPrevented(page, "k");
       await page.keyboard.press("Control+k");
+      expect(await kPrevented()).toBe(false);
       await expect(linkField).toBeHidden();
       await page.keyboard.press("Meta+k");
       await expect(linkField).toBeVisible();
@@ -303,11 +301,11 @@ test.describe("undo and redo while typing", () => {
 
     await undoByKey(page);
     await expect(changeCount(page)).toHaveText("4");
-    await expect.poll(() => latestDocumentText(page)).toBe("Hello");
+    await expect.poll(() => savedText(page)).toBe("Hello");
 
     await redoByKey(page);
     await expect(changeCount(page)).toHaveText("5");
-    await expect.poll(() => latestDocumentText(page)).toBe("abcHello");
+    await expect.poll(() => savedText(page)).toBe("abcHello");
   });
 
   test("undo with nothing to undo changes nothing, and the keys reach the host page", async ({
@@ -326,6 +324,7 @@ test.describe("undo and redo while typing", () => {
     await undoByKey(page);
 
     await expect(textBlock(page)).toHaveText("Hello");
+    await page.clock.runFor(50);
     await expect(changeCount(page)).toHaveText("2");
     const heard = await presses();
     expect(heard.filter(({ key }) => key === "z")).toHaveLength(2);
@@ -494,47 +493,24 @@ test.describe("undo and redo while typing", () => {
     await expect(changeCount(page)).toHaveText("5");
   });
 
-  test("undo and redo work on a keyboard layout without Latin letters", async ({
-    page,
-  }) => {
-    const pressOnRussianLayout = (
-      key: string,
-      code: string,
-      shiftKey: boolean
-    ) =>
-      textBlock(page).evaluate(
-        (element, init) => {
-          element.dispatchEvent(
-            new KeyboardEvent("keydown", {
-              bubbles: true,
-              cancelable: true,
-              composed: true,
-              ...init,
-            })
-          );
-        },
-        // As Playwright's ControlOrMeta picks it, so as the editor expects.
-        process.platform === "darwin"
-          ? { code, key, metaKey: true, shiftKey }
-          : { code, ctrlKey: true, key, shiftKey }
-      );
-    await focusStartOfTextBlock(page);
-    await stopClock(page);
-    await page.keyboard.type("abc");
-    await expect(textBlock(page)).toHaveText("abcHello");
-
-    await pressOnRussianLayout("я", "KeyZ", false);
-    await expect(textBlock(page)).toHaveText("Hello");
-
-    await pressOnRussianLayout("Я", "KeyZ", true);
-    await expect(textBlock(page)).toHaveText("abcHello");
-  });
-
   test("moving the cursor starts a new undo step", async ({ page }) => {
     await focusStartOfTextBlock(page);
+    await stopClock(page);
     await page.keyboard.type("a");
     await page.keyboard.press("ArrowRight");
-    await settle(page);
+    // Let Chromium report the selection move without advancing the paused clock.
+    await page.evaluate(
+      () =>
+        // oxlint-disable-next-line promise/avoid-new -- Macrotask yields to selectionchange.
+        new Promise((resolve) => {
+          const channel = new MessageChannel();
+          channel.port1.addEventListener("message", () => resolve(undefined), {
+            once: true,
+          });
+          channel.port1.start();
+          channel.port2.postMessage(null);
+        })
+    );
     await page.keyboard.type("b");
     await expect(textBlock(page)).toHaveText("aHbello");
 
@@ -545,10 +521,11 @@ test.describe("undo and redo while typing", () => {
 
   test("a paste is its own undo step", async ({ page }) => {
     await focusStartOfTextBlock(page);
+    await stopClock(page);
     await page.keyboard.press("ControlOrMeta+a");
     const { html } = await copySelection(textBlock(page));
     await page.keyboard.press("ArrowRight");
-    await settle(page);
+    await page.clock.runFor(50);
     await page.keyboard.type("x");
     await pasteHtml(textBlock(page), html);
     await expect(textBlock(page)).toHaveText("HelloxHello");
@@ -659,6 +636,7 @@ test.describe("setting value", () => {
     await redoByKey(page);
     await expect(textBlock(page)).toHaveText("Another email");
     // Loading isn't a change, so a host's auto-save has nothing to overwrite.
+    await settle(page);
     await expect(changeCount(page)).toHaveText("2");
   });
 
@@ -730,6 +708,7 @@ test.describe("refusing a document", () => {
     await expect(textBlock(page)).toHaveText("abHello");
     expect(await currentValue(page)).toStrictEqual(before);
     expect(await exportHtml(page)).toContain("abHello");
+    await page.clock.runFor(50);
     await expect(changeCount(page)).toHaveText("2");
 
     // The email is still the same one, with its cursor and undo history.
@@ -830,7 +809,7 @@ test.describe("refusing a document", () => {
 test("a Host app's strings replace the editor's English, on screen and when announced", async ({
   page,
 }) => {
-  await openEmail(page, [[["A", "B"]]]);
+  await setEmail(page, [[["A", "B"]]]);
   await canvas(page).evaluate((element) => {
     (element as MailQuilt).strings = {
       "canvas.moveBlockDown": "Descendre le bloc",

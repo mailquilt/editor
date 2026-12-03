@@ -501,8 +501,8 @@ test.describe("dropping image files", () => {
     const email = await boxOf(canvas(page).getByTestId("email"));
     expect(point.y).toBeGreaterThan(email.y);
 
-    await dropFilesAt(page, point);
-
+    await expect(dropFilesAt(page, point)).resolves.toBe("refused");
+    await expect(uploadCalls(page)).resolves.toStrictEqual([]);
     await expect(blockTypes(page)).resolves.toEqual(["text", "text", "text"]);
   });
 
@@ -636,9 +636,7 @@ test.describe("dropping image files", () => {
     await giveUploadImage(page);
     await openCheck(page);
 
-    await expect(
-      dropFileOn(checkPanel(page), await centerOf(checkPanel(page)))
-    ).resolves.toBe("refused");
+    await expect(dropFileOn(checkPanel(page))).resolves.toBe("refused");
   });
 
   test("a file dropped on the email in Style is refused", async ({ page }) => {
