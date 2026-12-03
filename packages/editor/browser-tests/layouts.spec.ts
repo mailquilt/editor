@@ -13,10 +13,10 @@ import {
   currentValue,
   deleteBlock,
   deleteRow,
+  deleteRowButton,
   emailWith,
   EXPORT_VIEWPORT,
   layoutOption,
-  openBlocks,
   openMore,
   openExport,
   openTestPage,
@@ -25,6 +25,7 @@ import {
   selectedText,
   selectionBar,
   selectRow,
+  setBlocks,
   setValue,
   structure,
   test,
@@ -39,9 +40,6 @@ const shownLayout = async (page: Page, position: number, layout: string) => {
   await selectRow(page, position);
   return layoutOption(page, layout);
 };
-
-const deleteRowButton = (page: Page, position: number) =>
-  rowTools(page, position).getByRole("button", { name: "Delete Row" });
 
 /** An empty Column's button, which opens the picker there. */
 const addToColumn = (page: Page) =>
@@ -89,7 +87,7 @@ test.beforeEach(async ({ page }) => {
   await openTestPage(page);
 });
 
-test.describe("the palette", () => {
+test.describe("the Add panel", () => {
   test("adds a Row for the Block when the email has no Rows, as one undo step", async ({
     page,
   }) => {
@@ -205,7 +203,7 @@ test.describe("an empty Column", () => {
   });
 
   test("keeps its controls inside a narrow Column", async ({ page }) => {
-    await openBlocks(page, ["text"], [], [], []);
+    await setBlocks(page, ["text"], [], [], []);
     const column = canvas(page).getByTestId("column").nth(1);
     const box = await boxOf(column);
 
@@ -328,7 +326,7 @@ test.describe("choosing a layout", () => {
 });
 
 test.describe("structure changes and the rest of the editor", () => {
-  test("the Add panel adds an empty full-width Row at the end, and a keyboard undo with nothing focused takes it back", async ({
+  test("the Add panel adds an empty full-width Row at the end, and Ctrl/⌘+Z takes it back", async ({
     page,
   }) => {
     await addRow(page);

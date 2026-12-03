@@ -42,6 +42,7 @@ import {
   test,
   textOf,
   topOf,
+  viewButton,
   violations,
   watchPrevented,
 } from "./helpers.js";
@@ -49,11 +50,6 @@ import {
 // Showing a Block or Row on one device, and Phone values: what the Phone view
 // shows and changes, and that the Canvas draws what the export shows at each
 // width.
-
-const view = (page: Page, name: "Desktop" | "Phone") =>
-  canvas(page).getByRole("group", { name: "View" }).getByRole("button", {
-    name,
-  });
 
 const firstRowProps = async (page: Page) => {
   const { rows } = await currentValue(page);
@@ -125,7 +121,7 @@ test.describe("Phone values", () => {
   }) => {
     await openEmail(page, [[["Hello"]]]);
     await textOf(page, "Hello").click();
-    await view(page, "Phone").click();
+    await viewButton(page, "Phone").click();
     const size = field(page, "Font size (px)");
 
     await change(size, "28");
@@ -150,7 +146,7 @@ test.describe("Phone values", () => {
       "28px"
     );
 
-    await view(page, "Desktop").click();
+    await viewButton(page, "Desktop").click();
     await expect(size).toHaveValue("16");
     expect(await fontSizeOf(textOf(page, "Hello"))).toBe("16px");
     expect(await exportedFontSize(browser, html, 600, "Hello")).toBe("16px");
@@ -161,7 +157,7 @@ test.describe("Phone values", () => {
   }) => {
     await openEmail(page, [[["Hello"]]]);
     await textOf(page, "Hello").click();
-    await view(page, "Phone").click();
+    await viewButton(page, "Phone").click();
     const size = field(page, "Font size (px)");
     await change(size, "28");
     await size.focus();
@@ -184,7 +180,7 @@ test.describe("Phone values", () => {
   }) => {
     await openEmail(page, [[["Hello"]]]);
     await selectRow(page, 1);
-    await view(page, "Phone").click();
+    await viewButton(page, "Phone").click();
     const dialog = await openPopover(page, /^Padding/u);
 
     await change(dialog.getByLabel("Every side (px)", { exact: true }), "8");
@@ -228,7 +224,7 @@ test.describe("Phone values in a popover", () => {
       })),
     });
     await selectRow(page, 1);
-    await view(page, "Phone").click();
+    await viewButton(page, "Phone").click();
 
     const dialog = await openPopover(page, /^Padding/u);
 
@@ -270,7 +266,7 @@ test.describe("Phone values in a popover", () => {
     await canvas(page)
       .getByRole("group", { name: /^Image Block/u })
       .click();
-    await view(page, "Phone").click();
+    await viewButton(page, "Phone").click();
 
     const dialog = await openPopover(page, /^Width/u);
 
@@ -303,7 +299,7 @@ test.describe("showing on a device", () => {
     expect(await exportShows(browser, html, 600, "Phones")).toBe(false);
     expect(await exportShows(browser, html, PHONE_WIDTH, "Phones")).toBe(true);
 
-    await view(page, "Phone").click();
+    await viewButton(page, "Phone").click();
     await expect(strip).toHaveCount(0);
     await expect(textOf(page, "Phones")).toBeVisible();
   });
@@ -325,7 +321,7 @@ test.describe("showing on a device", () => {
       })
     ).toBeVisible();
 
-    await view(page, "Phone").click();
+    await viewButton(page, "Phone").click();
 
     await expect(canvas(page).getByTestId("away-strip")).toHaveText(
       "Row 2 · Desktop only"
@@ -362,7 +358,7 @@ test.describe("showing on a device", () => {
     });
     await textOf(page, "Desk").click();
 
-    await view(page, "Phone").click();
+    await viewButton(page, "Phone").click();
 
     await expect(blockWith(page, "Shown")).toHaveAttribute("tabindex", "0");
     await expect(
@@ -606,7 +602,7 @@ test.describe("showing on a device", () => {
 
     // Select the Block in Row 2 while still on Desktop so selection stays on it in Phone view.
     await textOf(page, "RowDesk").click();
-    await view(page, "Phone").click();
+    await viewButton(page, "Phone").click();
 
     await expect(selectionBar(page)).toHaveAccessibleName("Text settings");
     await expect(textOf(page, "RowDesk")).toHaveCount(0);
@@ -642,7 +638,7 @@ test.describe("showing on a device", () => {
         (element as MailQuilt).notOnDevice = chosen;
       }, mode);
       await setValue(page, mixed);
-      await view(page, "Phone").click();
+      await viewButton(page, "Phone").click();
 
       await selectNothing(page);
       await addBlock(page, "Button");
@@ -695,7 +691,7 @@ test.describe("showing on a device", () => {
         (element as MailQuilt).notOnDevice = chosen;
       }, mode);
       await setValue(page, email);
-      await view(page, "Phone").click();
+      await viewButton(page, "Phone").click();
 
       await blockWith(page, "V1").focus();
       await page.keyboard.press("Alt+ArrowDown");

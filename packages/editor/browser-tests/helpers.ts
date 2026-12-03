@@ -29,6 +29,19 @@ export const canvas = (page: Page) => page.locator("mail-quilt");
 export const textBlock = (page: Page) =>
   page.getByRole("textbox", { name: "Text Block" });
 
+/** A Text Block by where it is, as its name says. */
+export const textBlockAt = (page: Page, where: string) =>
+  canvas(page).getByRole("group", {
+    exact: true,
+    name: `Text Block, ${where}`,
+  });
+
+/** A Desktop or Phone button in the top bar's View group. */
+export const viewButton = (page: Page, name: "Desktop" | "Phone") =>
+  canvas(page).getByRole("group", { name: "View" }).getByRole("button", {
+    name,
+  });
+
 /** The test host's unfriendly CSS pushes the canvas far down the page. */
 export const TALL_VIEWPORT = { height: 1600, width: 1280 };
 
@@ -308,6 +321,38 @@ export const latestDocument = async (page: Page) =>
     (await page.getByTestId("latest-document").textContent()) ?? ""
   ) as Document;
 
+export interface SavedParagraph {
+  content?: { marks?: { type: string }[]; text?: string; type: string }[];
+  type: string;
+}
+
+/** The paragraphs of the Block at `index` inside a Document. */
+export const paragraphsIn = (doc: Document, index = 0) => {
+  // A Block added by setting `value` is missing until the next mq-change.
+  const props = doc.rows[0]?.columns[0]?.blocks[index]?.props as
+    | { content: { content: SavedParagraph[] } }
+    | undefined;
+  return props?.content.content;
+};
+
+/** The inline content of the Text Block at `index` inside a Document. */
+export const inlineIn = (doc: Document, index = 0) =>
+  paragraphsIn(doc, index)?.[0]?.content;
+
+/** The saved content of the Block at `index`, as the host last received it. */
+export const savedParagraphs = async (page: Page, index = 0) =>
+  paragraphsIn(await latestDocument(page), index);
+
+/** The inline content of the Text Block at `index`, as the host last received it. */
+export const savedInline = async (page: Page, index = 0) =>
+  inlineIn(await latestDocument(page), index);
+
+export const mergeTag = (name: string, marks?: { type: string }[]) => ({
+  attrs: { name },
+  ...(marks ? { marks } : {}),
+  type: "mergeTag",
+});
+
 let hostListeners = 0;
 
 /**
@@ -393,13 +438,18 @@ export const editorOf = async (page: Page, width: number) => {
   });
 };
 
-/** Opens the test page with an email of these Rows of Text Blocks. */
-export const openEmail = async (page: Page, rows: string[][][]) => {
-  await page.goto("/");
+/** Gives the open editor an email of these Rows of Text Blocks. */
+export const setEmail = async (page: Page, rows: string[][][]) => {
   await setValue(page, emailWith(rows));
   await expect(textBlock(page).first()).toBeVisible();
   // An email the editor refused would leave the test working on something else.
   expect(await structure(page)).toEqual(rows);
+};
+
+/** Opens the test page with an email of these Rows of Text Blocks. */
+export const openEmail = async (page: Page, rows: string[][][]) => {
+  await page.goto("/");
+  await setEmail(page, rows);
 };
 
 /** A Row's frame. A drag's copy of it is left out. */
@@ -456,12 +506,14 @@ export const chooseLayout = async (
   await layoutOption(page, layout).click();
 };
 
+/** The Delete Row button in a Row's tools. */
+export const deleteRowButton = (page: Page, position: number) =>
+  rowTools(page, position).getByRole("button", { name: "Delete Row" });
+
 /** Deletes a Row from the Selection bar, with the mouse. */
 export const deleteRow = async (page: Page, position: number) => {
   await selectRow(page, position);
-  await rowTools(page, position)
-    .getByRole("button", { name: "Delete Row" })
-    .click();
+  await deleteRowButton(page, position).click();
 };
 
 /** The format bar, which shows while a Block's text is being edited. */
@@ -636,6 +688,9 @@ const POPOVER_OPENERS: readonly [RegExp, RegExp][] = [
   [/^Width \(px\)$/u, /^Width/u],
 ];
 
+export const sameOnEverySide = (page: Page) =>
+  canvas(page).getByRole("switch", { name: "Same on every side" });
+
 /**
  * A setting's field, opening what shows it if it isn't showing: its popover
  * from the Selection bar, or else More. A side of a Row's padding shows once
@@ -653,11 +708,9 @@ export const setting = async (page: Page, name: string) => {
   await ((await button.count()) === 1
     ? openPopover(page, opener)
     : openMore(page));
-  const sameOnEverySide = canvas(page).getByRole("switch", {
-    name: "Same on every side",
-  });
-  if (name.endsWith(" padding (px)") && (await sameOnEverySide.isChecked())) {
-    await sameOnEverySide.click();
+  const linkSides = sameOnEverySide(page);
+  if (name.endsWith(" padding (px)") && (await linkSides.isChecked())) {
+    await linkSides.click();
   }
   await expect(control).toBeVisible();
   return control;
@@ -892,9 +945,9 @@ const fireFileDrag = (element: Element, { drop, files, point }: FileDrag) => {
   return fire("drop") ? "opens" : "taken";
 };
 
-/** Drags a file over the element, at `point` or its center, and drops it there. */
-export const dropFileOn = (target: Locator, point?: Point) =>
-  target.evaluate(fireFileDrag, { drop: true, files: [PHOTO_FILE], point });
+/** Drags a file over the element's center and drops it there. */
+export const dropFileOn = (target: Locator) =>
+  target.evaluate(fireFileDrag, { drop: true, files: [PHOTO_FILE] });
 
 /**
  * Drags files over a point in the window, onto whatever's there, even inside
@@ -1219,9 +1272,16 @@ export const pickStyleColor = async (
 };
 
 /** Picks a font in Style from its setting's list. */
-export const pickStyleFont = async (page: Page, name: string, font: string) => {
+export const pickStyleFont = async (
+  page: Page,
+  name: string,
+  font: string | RegExp
+) => {
   await styleSetting(page, name).click();
   await stylePanel(page)
-    .getByRole("option", { exact: true, name: font })
+    .getByRole(
+      "option",
+      typeof font === "string" ? { exact: true, name: font } : { name: font }
+    )
     .click();
 };

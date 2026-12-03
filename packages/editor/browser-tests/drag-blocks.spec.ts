@@ -299,9 +299,7 @@ test.describe("moving a Block by its handle", () => {
     await page.mouse.move(to.x, to.y);
     await page.mouse.up();
 
-    await expect
-      .poll(() => structure(page))
-      .toStrictEqual([[["One"], ["Three", "Two"]]]);
+    expect(await structure(page)).toStrictEqual([[["One"], ["Three", "Two"]]]);
   });
 
   test("the handle isn't offered to assistive technology", async ({ page }) => {
@@ -313,8 +311,9 @@ test.describe("moving a Block by its handle", () => {
   test("a short drag of the selected Block, let go where it started, moves nothing", async ({
     page,
   }) => {
-    await openEmail(page, [[["A"], ["B"]]]);
-    await blockGroup(page, "Text").last().focus();
+    await openEmail(page, [[["A"], ["B", "C"]]]);
+    const expectChanges = await changesSince(page);
+    await blockWith(page, "B").focus();
     const handle = await boxOf(selectedBlock(page).getByTestId("drag-handle"));
 
     await page.mouse.move(handle.x + 5, handle.y + 5);
@@ -323,7 +322,8 @@ test.describe("moving a Block by its handle", () => {
     await settle(page);
     await letGo(page);
 
-    await expect(structure(page)).resolves.toEqual([[["A"], ["B"]]]);
+    expect(await structure(page)).toStrictEqual([[["A"], ["B", "C"]]]);
+    await expectChanges(0);
   });
 
   test("letting go over the Selection bar moves nothing", async ({ page }) => {
@@ -997,14 +997,15 @@ test.describe("auto-scrolling", () => {
     const handle = handleOf(page, "Block 10");
     await blockWith(page, "Block 10").scrollIntoViewIfNeeded();
     await handle.hover();
-    // Its handle 160px from the top: near it, but not at it, and below the
-    // top bar and the Selection bar, which stick over the page's top.
+    // Its handle 100px from the top: below the sticky bars, inside the old
+    // 20% zone (120px in a 600px window) and outside the 60px auto-scroll edge.
     const { y } = await centerOf(handle);
-    await page.evaluate((by) => window.scrollBy(0, by), y - 160);
+    await page.evaluate((by) => window.scrollBy(0, by), y - 100);
     await handle.hover();
     const before = await scrollTop(page);
 
     await pickUp(page, handle);
+    await expect(dragMarks(page)).toHaveCount(2);
     await settle(page);
     await settle(page);
 
@@ -1123,8 +1124,8 @@ test.describe("auto-scrolling", () => {
     const before = await scrollTop(page);
 
     await pickUp(page, handle);
-    // Below the container, near the bottom of the window.
-    await page.mouse.move(400, 595, { steps: 8 });
+    // Below the container, 640px across and 10px from the window's bottom.
+    await page.mouse.move(640, 590, { steps: 8 });
 
     await expect.poll(() => scrollTop(page)).toBeGreaterThan(before + 100);
     expect(await containerTop()).toBe(end);
@@ -1393,9 +1394,9 @@ test.describe("on a touch screen", () => {
     const { y } = await topOf(blockWith(page, "One"));
     await touchDrag(page, from, { x: from.x, y });
 
-    await expect
-      .poll(() => structure(page))
-      .toStrictEqual([[["Four", "One", "Two", "Three"]]]);
+    expect(await structure(page)).toStrictEqual([
+      [["Four", "One", "Two", "Three"]],
+    ]);
     expect(await scrollTop(page)).toBe(before);
     await expect(dragMarks(page)).toHaveCount(0);
   });
@@ -1436,6 +1437,6 @@ test.describe("on a touch screen", () => {
       await bottomOf(blockWith(page, "One"))
     );
 
-    await expect.poll(() => structure(page)).toStrictEqual([[["One", ""]]]);
+    expect(await structure(page)).toStrictEqual([[["One", ""]]]);
   });
 });

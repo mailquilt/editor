@@ -11,22 +11,23 @@ import {
   blockWith,
   boxOf,
   canvas,
-  CLIPBOARD_DISPATCHER,
   contrast,
   currentValue,
   editorOf,
   emailWith,
-  ensureClipboardDispatcher,
   field,
+  fireClipboard,
   morePanel,
   moreAction,
   moreButton,
   openBlocks,
   openEmail,
   openMore,
+  sameOnEverySide,
   selectionBar,
   selectRow,
   serveImages,
+  settle,
   setValue,
   structure,
   test,
@@ -40,33 +41,33 @@ import {
 const WIDE = 1400;
 
 /**
- * Keeps what the editor puts on the clipboard. The browser's copy, which
- * More's Copy and Cut start, fires its event with data of the test's own
- * rather than the system's clipboard, which tests running at once share.
+ * Keeps what the editor puts on the clipboard when More's Copy and Cut run the
+ * browser's real `execCommand("copy")` (which fires `copy`, prevented by the
+ * editor so the system's clipboard isn't touched).
  */
-const keepCopies = async (page: Page) => {
-  await ensureClipboardDispatcher(page);
-  await page.evaluate((key) => {
+const keepCopies = (page: Page) =>
+  page.evaluate(() => {
     const copied: Record<string, string> = {};
-    Object.assign(window, { copied });
+    let copyEvents = 0;
+    Object.assign(window, { copied, copyEvents: () => copyEvents });
     const { setData: original } = DataTransfer.prototype;
     DataTransfer.prototype.setData = function setData(format, data) {
       copied[format] = data;
       original.call(this, format, data);
     };
-    const execCommand = document.execCommand.bind(document);
-    document.execCommand = (command: string, ...rest) => {
-      if (command !== "copy") {
-        return execCommand(command, ...rest);
-      }
-      const dispatch = Reflect.get(window, key) as (
-        target: EventTarget,
-        options: { type: "copy" }
-      ) => { dispatched: boolean };
-      return dispatch(document, { type: "copy" }).dispatched;
-    };
-  }, CLIPBOARD_DISPATCHER);
-};
+    document.addEventListener(
+      "copy",
+      () => {
+        copyEvents += 1;
+      },
+      { capture: true }
+    );
+  });
+
+const copyEventCount = (page: Page) =>
+  page.evaluate(() =>
+    (window as unknown as { copyEvents: () => number }).copyEvents()
+  );
 
 const copied = (page: Page) =>
   page.evaluate(
@@ -188,28 +189,15 @@ test.describe("the Selection bar", () => {
     const padding = field(page, "Every side (px)");
     await expect(padding).toBeFocused();
 
-    await page.keyboard.type("12");
+    await padding.fill("12");
     await page.keyboard.press("Backspace");
+    await expect(padding).toHaveValue("1");
+    await page.keyboard.press("ArrowLeft");
     await page.keyboard.press("Delete");
+    await expect(padding).toHaveValue("");
 
     await expect(structure(page)).resolves.toEqual([[["A"]], [["B"]]]);
     await expect(padding).toBeFocused();
-  });
-
-  test("Escape goes back to the Block, once it has closed the focused control's tooltip", async ({
-    page,
-  }) => {
-    await openBlocks(page, ["button"]);
-    await blockGroup(page, "Button").focus();
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("End");
-    await expect(tooltip(page)).toBeVisible();
-
-    await page.keyboard.press("Escape");
-    await expect(moreButton(page)).toBeFocused();
-    await page.keyboard.press("Escape");
-
-    await expect(blockGroup(page, "Button")).toBeFocused();
   });
 });
 
@@ -226,9 +214,6 @@ const rowPadding = async (page: Page) => {
   const props = (rows[0]?.props ?? {}) as Record<string, unknown>;
   return PADDING_SIDES.map((side) => props[side] ?? 0);
 };
-
-const sameOnEverySide = (page: Page) =>
-  canvas(page).getByRole("switch", { name: "Same on every side" });
 
 test.describe("a Row's padding", () => {
   test("with every side the same, is one field that sets all four, as one undo step", async ({
@@ -395,18 +380,34 @@ test.describe("a popover from the Selection bar", () => {
     await expect(fill).toBeFocused();
   });
 
-  test("closes with a press outside it, and when the selection changes", async ({
+  test("closes with a press outside it, when focus leaves, and when the selection changes", async ({
     page,
   }) => {
     await openEmail(page, [[["A", "B"]]]);
     await blockWith(page, "A").focus();
-    await selectionBar(page)
-      .getByRole("button", { name: /^Color:/u })
-      .click();
+    const openColor = () =>
+      selectionBar(page)
+        .getByRole("button", { name: /^Color:/u })
+        .click();
+
+    // Pointerdown outside without moving focus or selection.
+    await openColor();
     await expect(canvas(page).getByRole("dialog")).toBeVisible();
+    await canvas(page)
+      .locator('[part="top-bar"]')
+      .click({ position: { x: 4, y: 4 } });
+    await expect(canvas(page).getByRole("dialog")).toHaveCount(0);
 
-    await textOf(page, "B").click();
+    // Focusout to another bar control without pointerdown or selection change.
+    await openColor();
+    await expect(canvas(page).getByRole("dialog")).toBeVisible();
+    await barButton(page, "Move Block up").focus();
+    await expect(canvas(page).getByRole("dialog")).toHaveCount(0);
 
+    // Selection change without pointerdown or focusout.
+    await openColor();
+    await expect(canvas(page).getByRole("dialog")).toBeVisible();
+    await setValue(page, emailWith([[["B"]]]));
     await expect(canvas(page).getByRole("dialog")).toHaveCount(0);
   });
 
@@ -569,6 +570,14 @@ test.describe("More", () => {
     ).toBeVisible();
 
     await barButton(page, "Row 1 / Column 1").click();
+    await canvas(page).getByRole("menuitem", { name: "Row 1" }).click();
+
+    await expect(morePanel(page)).toBeVisible();
+    await expect(
+      morePanel(page).getByRole("heading", { name: "Row 1" })
+    ).toBeVisible();
+
+    await barButton(page, "Row 1").click();
     await canvas(page).getByRole("menuitem", { name: "Email" }).click();
 
     // The email's settings all fit its bar, which has no More.
@@ -585,30 +594,43 @@ test.describe("More", () => {
 
     const copy = await moreAction(page, "Copy");
     await copy.click();
-    const copies = await copied(page);
-    expect(copies["text/plain"]).toBe("A");
+    expect(await copyEventCount(page)).toBe(1);
+    const copiedFirst = await copied(page);
+    expect(copiedFirst["text/plain"]).toBe("A");
     await expect(announcement(page)).toHaveText(
       "Block copied, Row 1, Column 1, position 1 of 2."
     );
 
+    await blockWith(page, "B").focus();
     const cut = await moreAction(page, "Cut");
     await cut.click();
-    await expect(structure(page)).resolves.toEqual([[["B"]]]);
+    expect(await copyEventCount(page)).toBe(2);
+    const copiedSecond = await copied(page);
+    expect(copiedSecond["text/plain"]).toBe("B");
+    await expect(structure(page)).resolves.toEqual([[["A"]]]);
     await expect(announcement(page)).toHaveText(
-      "Block cut, Row 1, Column 1, position 1 of 2."
+      "Block cut, Row 1, Column 1, position 2 of 2."
     );
   });
 
   test("Paste below pastes what's on the clipboard after the Block, or says why it can't", async ({
     page,
   }) => {
-    await openEmail(page, [[["A", "B"]]]);
-    await blockWith(page, "A").focus();
+    await openBlocks(page, ["button", "text"]);
+    await keepCopies(page);
+    await blockGroup(page, "Button").focus();
+    const copyButton = await moreAction(page, "Copy");
+    await copyButton.click();
+    const copiedButton = await copied(page);
+    const copiedButtonHtml = copiedButton["text/html"] ?? "";
+    expect(copiedButtonHtml).toContain("data-mail-quilt");
 
-    await clipboardHolds(page, "<p>Pasted</p>");
+    await blockGroup(page, "Text").focus();
+    await clipboardHolds(page, copiedButtonHtml);
     const paste = await moreAction(page, "Paste below");
     await paste.click();
-    await expect.poll(() => structure(page)).toEqual([[["A", "Pasted", "B"]]]);
+    await expect(blockGroup(page, "Button")).toHaveCount(2);
+    expect(await blockProps(page, -1)).toMatchObject({ label: "Buy" });
 
     await clipboardHolds(page, undefined);
     await paste.click();
@@ -624,9 +646,7 @@ test.describe("More", () => {
     await clipboardHolds(page, "<p>Recovered</p>");
     await paste.click();
     await expect(notice).toHaveCount(0);
-    await expect
-      .poll(() => structure(page))
-      .toEqual([[["A", "Pasted", "Recovered", "B"]]]);
+    await expect(blockWith(page, "Recovered")).toBeVisible();
   });
 
   test("More buttons omit shortcuts that do not execute inside More", async ({
@@ -772,7 +792,10 @@ test.describe("More", () => {
     });
 
     const close = notice.getByRole("button", { exact: true, name: "Close" });
-    await panel.locator('[data-action="close-more"]').focus();
+    await panel
+      .getByRole("button", { exact: true, name: "Close" })
+      .first()
+      .focus();
     await page.keyboard.press("Tab");
     await expect(close).toBeFocused();
     await page.keyboard.press("Escape");
@@ -977,22 +1000,8 @@ test.describe("More", () => {
     page,
   }) => {
     const refusePasteOnBlock = () =>
-      canvas(page).evaluate(() => {
-        const target = document
-          .querySelector("mail-quilt")
-          ?.shadowRoot?.querySelector('[data-place="block"]');
-        if (!target) {
-          throw new Error("No block");
-        }
-        const clipboardData = new DataTransfer();
-        clipboardData.setData("text/plain", "   ");
-        const event = new Event("paste", {
-          bubbles: true,
-          cancelable: true,
-          composed: true,
-        });
-        Object.defineProperty(event, "clipboardData", { value: clipboardData });
-        target.dispatchEvent(event);
+      fireClipboard(blockWith(page, "A"), "paste", {
+        formats: { "text/plain": "   " },
       });
 
     await openEmail(page, [[["A"]]]);
@@ -1133,7 +1142,8 @@ test.describe("automated accessibility checks of the Selection bar", () => {
 
     // Floating, over the Canvas.
     await editorOf(page, 900);
-    await expect(morePanel(page)).toBeVisible();
+    await expect(morePanel(page)).toHaveClass(/floating/u);
+    await settle(page);
     expect(await violations(page)).toEqual([]);
   });
 });

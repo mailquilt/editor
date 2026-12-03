@@ -11,6 +11,7 @@ import {
   announcement,
   blockGroup,
   blockProps,
+  boxOf,
   canvas,
   choose,
   change,
@@ -35,7 +36,7 @@ const ICONS_DIR = fileURLToPath(
 );
 
 test.beforeEach(({ context }) =>
-  context.route(`${ICONS}*`, (route) =>
+  context.route("https://icons.example/*/*", (route) =>
     route.fulfill({
       path: `${ICONS_DIR}${new URL(route.request().url()).pathname.split("/").pop()}`,
     })
@@ -47,7 +48,6 @@ const icons = (page: Page) => blockGroup(page, "Social").getByRole("img");
 /** Each alignment's name, as its button in the Selection bar has it. */
 const ALIGN_LABELS = {
   center: "Center",
-  left: "Left",
   right: "Right",
 } as const;
 
@@ -200,8 +200,7 @@ const ALL_LINKS = (
 /** The space between the first line of icons and the second, in px. */
 const spaceBetweenLines = async (images: Locator) => {
   const all = await images.all();
-  const found = await Promise.all(all.map((image) => image.boundingBox()));
-  const boxes = found.filter((box) => box !== null);
+  const boxes = await Promise.all(all.map((image) => boxOf(image)));
   const firstTop = Math.min(...boxes.map(({ y }) => y));
   const firstLine = boxes.filter(
     ({ y }) => Math.round(y) === Math.round(firstTop)
@@ -215,13 +214,9 @@ const spaceBetweenLines = async (images: Locator) => {
 
 /** The space above and below the icon, inside what holds the Block. */
 const around = async (icon: Locator, holder: Locator) => {
-  const [image, box] = await Promise.all([
-    icon.boundingBox(),
-    holder.boundingBox(),
-  ]);
-  const top = (image?.y ?? 0) - (box?.y ?? 0);
-  const bottom =
-    (box?.y ?? 0) + (box?.height ?? 0) - (image?.y ?? 0) - (image?.height ?? 0);
+  const [image, box] = await Promise.all([boxOf(icon), boxOf(holder)]);
+  const top = image.y - box.y;
+  const bottom = box.y + box.height - image.y - image.height;
   return { bottom, top };
 };
 
@@ -247,9 +242,9 @@ test("icons that wrap have the gap between icons between their lines too, on the
 /** Where each line of icons starts and ends, from the top line down, in px. */
 const lineEdges = async (images: Locator) => {
   const all = await images.all();
-  const found = await Promise.all(all.map((image) => image.boundingBox()));
+  const boxes = await Promise.all(all.map((image) => boxOf(image)));
   const lines = new Map<number, { end: number; start: number }>();
-  for (const box of found.filter((each) => each !== null)) {
+  for (const box of boxes) {
     const top = Math.round(box.y);
     const line = lines.get(top) ?? { end: -Infinity, start: Infinity };
     lines.set(top, {
@@ -287,6 +282,7 @@ for (const align of ["right", "center"] as const) {
     for (const icon of await exported.all()) {
       await expect(icon).toHaveJSProperty("complete", true);
     }
+    expect(await lineEdges(exported)).toHaveLength(2);
     expect(await places(exported)).toBe(1);
   });
 }

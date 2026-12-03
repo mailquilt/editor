@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
@@ -13,7 +15,9 @@ import {
   boxOf,
   canvas,
   change,
+  currentValue,
   drag,
+  dragMarks,
   EXPORT_VIEWPORT,
   field,
   setting,
@@ -24,6 +28,7 @@ import {
   rowTag,
   selectionBar,
   serveImages,
+  setValue,
   TALL_VIEWPORT,
   test,
   undo,
@@ -599,15 +604,22 @@ test.describe("a Spacer", () => {
   test("leaves the space its hidden handle reaches over alone, as thin as it gets", async ({
     page,
   }) => {
-    await openBlocks(page, ["spacer", "text"]);
+    await openBlocks(page, ["text", "spacer"]);
     await makeThin(page);
+    const { height, width, x, y } = await boxOf(spacerHandle(page));
     // Neither selected nor under the pointer, so its handle is hidden.
     await blockGroup(page, "Text").focus();
     await page.mouse.move(0, 0);
 
-    // Where the next Block's own handle doesn't cover it, such as at the end
-    // of a Column, a press there would otherwise grab the Spacer.
-    await expect(spacerHandle(page)).toHaveCSS("pointer-events", "none");
+    // Pressing and dragging where the hidden handle reaches over the space
+    // below the Spacer leaves the Spacer alone.
+    await page.mouse.move(x + width / 2, y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x + width / 2, y + height / 2 + 20, { steps: 4 });
+
+    await expect(dragMarks(page)).toHaveCount(0);
+    await page.mouse.up();
+    expect(await blockTypes(page)).toStrictEqual(["text", "spacer"]);
   });
 
   test.describe("as thin as it gets", () => {
@@ -727,8 +739,17 @@ test.describe("accessibility", () => {
   });
 
   test("finds no problem with an exported email of each type of Block", async ({
+    context,
     page,
   }) => {
+    const iconsDir = fileURLToPath(
+      new URL("../../renderer/icons/", import.meta.url)
+    );
+    await context.route("https://icons.example/mail/*", (route) =>
+      route.fulfill({
+        path: `${iconsDir}${new URL(route.request().url()).pathname.split("/").pop()}`,
+      })
+    );
     await openBlocks(page, [
       "heading",
       "text",
@@ -736,7 +757,24 @@ test.describe("accessibility", () => {
       "image",
       "divider",
       "spacer",
+      "menu",
+      "social",
+      "video",
     ]);
+    await canvas(page).evaluate((element) => {
+      (element as MailQuilt).socialIconsUrl = "https://icons.example/mail/";
+    });
+    const email = await currentValue(page);
+    const social = email.rows[0]?.columns[0]?.blocks.find(
+      ({ type }) => type === "social"
+    );
+    if (social?.type === "social") {
+      social.props = {
+        ...social.props,
+        links: [{ network: "facebook", url: "https://facebook.com/shop" }],
+      };
+    }
+    await setValue(page, email);
     await blockGroup(page, "Button").focus();
     await change(await setting(page, "Link"), "https://shop.example");
     await blockGroup(page, "Image").focus();
@@ -751,6 +789,9 @@ test.describe("accessibility", () => {
     await expect(
       opened.getByRole("img", { name: "A red bicycle" })
     ).toBeVisible();
+    await expect(opened.getByRole("link", { name: "Shop" })).toBeVisible();
+    await expect(opened.getByRole("img", { name: "Facebook" })).toBeVisible();
+    await expect(opened.getByRole("img", { name: "A cup" })).toBeVisible();
     expect(
       await violations(opened, "html", {
         // MJML writes an empty <title> for every email, whatever its Blocks.

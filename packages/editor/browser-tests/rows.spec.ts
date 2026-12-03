@@ -50,12 +50,18 @@ test.describe("selecting a Row", () => {
   test("gives way to a selected Block", async ({ page }) => {
     await openEmail(page, [[["A"]], [["B"]]]);
     await selectRow(page, 1);
+    await expect(
+      canvas(page).locator('[data-testid="row-frame"][data-row-selected]')
+    ).toHaveCount(1);
 
     await blockGroup(page, "Text").last().focus();
     await expect(blockGroup(page, "Text").last()).toHaveAttribute(
       "aria-current",
       "true"
     );
+    await expect(
+      canvas(page).locator('[data-testid="row-frame"][data-row-selected]')
+    ).toHaveCount(0);
     await expect(selectionBar(page)).toHaveAccessibleName("Text settings");
   });
 

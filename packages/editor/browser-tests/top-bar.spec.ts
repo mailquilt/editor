@@ -10,13 +10,16 @@ import {
   openBlocks,
   openEmail,
   redoButton,
+  settle,
   setValue,
+  stopClock,
   structure,
   test,
   textBlock,
   textOf,
   undoButton,
   undoByKey,
+  viewButton,
   violations,
 } from "./helpers.js";
 
@@ -25,11 +28,6 @@ const mode = (page: Page, name: string) =>
 
 const modePanel = (page: Page, name: string) =>
   canvas(page).getByRole("tabpanel", { name });
-
-const view = (page: Page, name: "Desktop" | "Phone") =>
-  canvas(page)
-    .getByRole("group", { name: "View" })
-    .getByRole("button", { name });
 
 test.describe("the Modes", () => {
   test("are chosen by pointer and by arrow keys, and say which one is chosen", async ({
@@ -70,24 +68,25 @@ test.describe("the Modes", () => {
     await setValue(page, emailWith([]));
 
     await expect(mode(page, "Edit")).toHaveAttribute("aria-selected", "true");
-    await expect(mode(page, "Style")).toHaveAttribute("aria-disabled", "true");
-    // Playwright waits for a control that's off, so the click is sent as is.
-    await mode(page, "Style").click({ force: true });
-    await expect(mode(page, "Edit")).toHaveAttribute("aria-selected", "true");
-    // Still a stop for the arrow keys, so its tooltip and description say why.
-    await expect(mode(page, "Style")).toHaveAccessibleDescription(
-      "Add something to the email first"
-    );
-    await expect(mode(page, "Check")).toHaveAccessibleDescription(
-      "Add something to the email first"
-    );
+    for (const target of ["Style", "Check"] as const) {
+      const tab = mode(page, target);
+      await expect(tab).toHaveAttribute("aria-disabled", "true");
+      // Playwright waits for a control that's off, so the click is sent as is.
+      await tab.click({ force: true });
+      await expect(mode(page, "Edit")).toHaveAttribute("aria-selected", "true");
+      await expect(tab).toHaveAccessibleDescription(
+        "Add something to the email first"
+      );
+    }
     await mode(page, "Edit").focus();
-    await page.keyboard.press("ArrowRight");
-    await expect(mode(page, "Style")).toBeFocused();
-    await expect(mode(page, "Edit")).toHaveAttribute("aria-selected", "true");
-    await expect(canvas(page).getByRole("tooltip")).toHaveText(
-      "Add something to the email first"
-    );
+    for (const target of ["Style", "Check"] as const) {
+      await page.keyboard.press("ArrowRight");
+      await expect(mode(page, target)).toBeFocused();
+      await expect(mode(page, "Edit")).toHaveAttribute("aria-selected", "true");
+      await expect(canvas(page).getByRole("tooltip")).toHaveText(
+        "Add something to the email first"
+      );
+    }
     expect(await violations(page)).toEqual([]);
 
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -108,6 +107,7 @@ test.describe("the Modes", () => {
 
     await setValue(page, emailWith([[["A"]]]));
     await expect(mode(page, "Style")).toHaveAccessibleDescription("");
+    await expect(mode(page, "Check")).toHaveAccessibleDescription("");
   });
 });
 
@@ -120,6 +120,8 @@ test.describe("undo and redo", () => {
     await expect(redoButton(page)).toBeDisabled();
 
     await textBlock(page).click();
+    await settle(page);
+    await stopClock(page);
     await page.keyboard.type("Hi");
     await expect(undoButton(page)).toBeEnabled();
     await expect(redoButton(page)).toBeDisabled();
@@ -172,12 +174,18 @@ test.describe("the Desktop and Phone views", () => {
     const email = canvas(page).getByTestId("email");
     await expect(email).toHaveCSS("width", "600px");
 
-    await view(page, "Phone").click();
+    await viewButton(page, "Phone").click();
 
-    await expect(view(page, "Phone")).toHaveAttribute("aria-pressed", "true");
+    await expect(viewButton(page, "Phone")).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
     await expect(email).toHaveCSS("width", "375px");
     await mode(page, "Style").click();
-    await expect(view(page, "Phone")).toHaveAttribute("aria-pressed", "true");
+    await expect(viewButton(page, "Phone")).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
     // Check shows both widths, so it has no switch.
     await checkTab(page).click();
     await expect(canvas(page).getByRole("group", { name: "View" })).toHaveCount(
@@ -186,7 +194,7 @@ test.describe("the Desktop and Phone views", () => {
     await mode(page, "Edit").click();
     await expect(email).toHaveCSS("width", "375px");
 
-    await view(page, "Desktop").click();
+    await viewButton(page, "Desktop").click();
     await expect(email).toHaveCSS("width", "600px");
   });
 });

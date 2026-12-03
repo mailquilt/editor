@@ -14,7 +14,6 @@ import {
   hoverRow,
   letGo,
   moveCursorToLineEnd,
-  moreAction,
   moveTo,
   openEmail,
   pickUp,
@@ -37,18 +36,6 @@ test.use({ viewport: TALL_VIEWPORT });
 /** A tool in the Selection bar while the Row at `position` is selected. */
 const rowTool = (page: Page, position: number, name: string) =>
   rowTools(page, position).getByRole("button", { exact: true, name });
-
-/**
- * Selects a Row, then clicks a tool of its in the Selection bar, or in More
- * where the bar is short of room, as a Row of two Columns's is here.
- */
-const clickRowTool = async (page: Page, position: number, name: string) => {
-  await selectRow(page, position);
-  const inBar = rowTool(page, position, name);
-  await (
-    (await inBar.isVisible()) ? inBar : await moreAction(page, name)
-  ).click();
-};
 
 test.describe("the Move Row buttons", () => {
   test("are off on the first and last Row, still reached by the arrow keys, and say why", async ({
@@ -98,7 +85,8 @@ test.describe("the Move Row buttons", () => {
     await openEmail(page, [[["One"], ["Two"]], [["Three"]]]);
     const expectChanges = await changesSince(page);
 
-    await clickRowTool(page, 1, "Move Row down");
+    await selectRow(page, 1);
+    await rowTool(page, 1, "Move Row down").click();
     await expect(structure(page)).resolves.toEqual([
       [["Three"]],
       [["One"], ["Two"]],
@@ -192,9 +180,9 @@ test.describe("moving a selected Row from the keyboard", () => {
 
     // A Row moves only up and down, so these say nothing.
     await page.keyboard.press("Alt+ArrowLeft");
-    await expect.poll(leftPrevented).toBe(true);
+    expect(await leftPrevented()).toBe(true);
     await page.keyboard.press("Alt+ArrowRight");
-    await expect.poll(rightPrevented).toBe(true);
+    expect(await rightPrevented()).toBe(true);
     await expect(announcement(page)).toHaveText("The Row can't move up.");
     await expect(structure(page)).resolves.toEqual([[["One"]], [["Two"]]]);
   });

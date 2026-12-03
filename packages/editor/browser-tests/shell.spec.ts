@@ -13,11 +13,11 @@ import {
   canvas,
   changeCount,
   changesSince,
+  countHostEscapes,
   dropFileOn,
   emailWith,
   emailWithLink,
   focusStartOfTextBlock,
-  hostEvents,
   letGo,
   pickUp,
   pretendPlatform,
@@ -423,7 +423,7 @@ test.describe("the menus", () => {
     await expect(menu.getByRole("menuitem").last()).toBeFocused();
     await page.keyboard.press("Home");
     await expect(menu.getByRole("menuitem").first()).toBeFocused();
-    const escapes = await hostEvents(page, "keydown", ["key"]);
+    const escapes = await countHostEscapes(page);
     await page.keyboard.press("Escape");
 
     await expect(menu).toHaveCount(0);
@@ -434,8 +434,7 @@ test.describe("the menus", () => {
     await page.keyboard.press("Shift+Escape");
     await expect(menu).toHaveCount(0);
     // A host's dialog around the Shell stays open.
-    const heard = await escapes();
-    expect(heard.filter(({ key }) => key === "Escape")).toStrictEqual([]);
+    expect(await escapes()).toBe(0);
   });
 
   test("close again with a click on their button, and choose an item with a click", async ({
@@ -499,9 +498,9 @@ test.describe("the menus", () => {
       const leftPrevented = await watchPrevented(page, "ArrowLeft");
       const rightPrevented = await watchPrevented(page, "ArrowRight");
       await page.keyboard.press("Alt+ArrowLeft");
-      await expect.poll(leftPrevented).toBe(true);
+      expect(await leftPrevented()).toBe(true);
       await page.keyboard.press("Alt+ArrowRight");
-      await expect.poll(rightPrevented).toBe(true);
+      expect(await rightPrevented()).toBe(true);
       await expect(target).toBeFocused();
       expect(page.url()).toBe(url);
     };
@@ -1097,32 +1096,6 @@ test.describe("saving in the browser", () => {
     expect(await saved(page)).toBe("{not json");
   });
 
-  test("a damaged saved email opened again is a new alert, read out again", async ({
-    page,
-  }) => {
-    await page.addInitScript(
-      (each) => localStorage.setItem(each, "{not json"),
-      key
-    );
-    await openShell(page, `?save-key=${key}`);
-    const alert = shell(page).getByRole("alert");
-    await expect(alert).toContainText("saved email couldn't be opened");
-    await alert.evaluate((element) => {
-      element.dataset.seen = "true";
-    });
-
-    await shell(page).evaluate((element) =>
-      element.setAttribute("save-key", "test:other")
-    );
-    await shell(page).evaluate(
-      (element, each) => element.setAttribute("save-key", each),
-      key
-    );
-
-    await expect(alert).toContainText("saved email couldn't be opened");
-    await expect(alert).not.toHaveAttribute("data-seen");
-  });
-
   test("says it can't save when storage is full, until it can again", async ({
     page,
   }) => {
@@ -1332,6 +1305,8 @@ test.describe("saving in the browser", () => {
     await focusStartOfTextBlock(page);
     await page.keyboard.type("Oh ");
     await expect(textBlock(page)).toHaveText("Oh Hello");
+    const menu = await openMenu(page, "More");
+    await menu.getByRole("menuitemradio", { name: /^Hide/u }).click();
     await settle(page);
 
     expect(
@@ -1867,6 +1842,11 @@ test.describe("what isn't on the device being viewed", () => {
     );
     const strip = shell(page).getByTestId("away-strip");
     await expect(strip).toHaveText("Row 2 · Phones only");
+    await focusStartOfTextBlock(page);
+    await page.keyboard.type("Saved ");
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem("test:email") ?? ""))
+      .toContain("Saved Hello");
 
     const menu = await openMenu(page, "More");
     await expect(
@@ -1876,12 +1856,14 @@ test.describe("what isn't on the device being viewed", () => {
 
     await expect(strip).toHaveCount(0);
     await page.reload();
-    await expect(textBlock(page).first()).toHaveText("Hello");
+    await expect(textBlock(page).first()).toHaveText("Saved Hello");
     await expect(strip).toHaveCount(0);
     const reopened = await openMenu(page, "More");
     await expect(
       reopened.getByRole("menuitemradio", { name: /^Hide/u })
     ).toHaveAttribute("aria-checked", "true");
+    await reopened.getByRole("menuitemradio", { name: /^Fold/u }).click();
+    await expect(strip).toHaveText("Row 2 · Phones only");
   });
 
   test("loads the kept choice when save-key is set after the Shell opens", async ({

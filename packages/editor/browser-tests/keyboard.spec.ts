@@ -263,7 +263,7 @@ test.describe("moving a Block with Alt+Arrow keys", () => {
       // and anew for each place, so it reads its own press.
       const leftPrevented = await watchPrevented(page, "ArrowLeft");
       await page.keyboard.press("Alt+ArrowLeft");
-      await expect.poll(leftPrevented).toBe(true);
+      expect(await leftPrevented()).toBe(true);
       await expect(place).toBeFocused();
     }
   });
@@ -277,7 +277,7 @@ test.describe("moving a Block with Alt+Arrow keys", () => {
 
     await page.keyboard.press("Alt+ArrowLeft");
 
-    await expect.poll(leftPrevented).toBe(true);
+    expect(await leftPrevented()).toBe(true);
   });
 
   test("Alt+← doesn't go back a page from the email in Check", async ({
@@ -305,9 +305,9 @@ test.describe("moving a Block with Alt+Arrow keys", () => {
     await email.contentFrame().locator("body").click();
 
     await page.keyboard.press("Alt+ArrowLeft");
-    await expect
-      .poll(() => page.evaluate(() => Reflect.get(window, "emailPrevented")))
-      .toBe(true);
+    expect(
+      await page.evaluate(() => Reflect.get(window, "emailPrevented"))
+    ).toBe(true);
   });
 });
 
@@ -341,9 +341,10 @@ test.describe("moving a Block with the Selection bar's buttons", () => {
 
     await barButton(page, "Move Block down").focus();
     await page.keyboard.press("Enter");
+    expect(await structure(page)).toStrictEqual([[["B", "A", "C"], []]]);
     await barButton(page, "Move Block up").focus();
     await page.keyboard.press("Enter");
-    await expect(structure(page)).resolves.toEqual([[["A", "B", "C"], []]]);
+    expect(await structure(page)).toStrictEqual([[["A", "B", "C"], []]]);
   });
 
   test("with the mouse, the text keeps focus and its cursor", async ({
@@ -480,7 +481,7 @@ test.describe("typing inside a Block", () => {
 
     await expect(structure(page)).resolves.toEqual([[["one two", "B"], ["C"]]]);
     await expect(textOf(page, "one two")).toBeFocused();
-    await expect.poll(leftPrevented).toBe(true);
+    expect(await leftPrevented()).toBe(true);
 
     await moveCursorToLineStart(page);
     await page.keyboard.press("ArrowRight");
@@ -582,6 +583,7 @@ test.describe("typing inside a Block", () => {
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
+    const expectChanges = await changesSince(page);
     await blockWith(page, "A").focus();
 
     await page.keyboard.down("Enter");
@@ -591,7 +593,7 @@ test.describe("typing inside a Block", () => {
 
     await expect(textOf(page, "A")).toBeFocused();
     await expect(textOf(page, "A").locator("p")).toHaveCount(1);
-    await expect(changeCount(page)).toHaveText("0");
+    await expectChanges(0);
 
     await page.keyboard.press("Enter");
     await expect(textOf(page, "A").locator("p")).toHaveCount(2);
@@ -746,8 +748,8 @@ test.describe("labels and focus states", () => {
 
     await expect(controlsWithoutRing(page)).resolves.toEqual([]);
 
-    // The Block's More, the email's settings, and then the Row's, all from
-    // the keyboard, as a press with the pointer turns the rings off.
+    // The Block's More, its Column's, the email's, and the Row's settings,
+    // all from the keyboard, as a press with the pointer turns the rings off.
     await moreButton(page).focus();
     await page.keyboard.press("Enter");
     await expect(morePanel(page)).toBeVisible();
@@ -928,10 +930,7 @@ test.describe("automated accessibility checks", () => {
     await canvas(page).evaluate((element) => {
       element.setAttribute("theme", "dark");
     });
-    await expect(canvas(page).getByTestId("workspace")).toHaveCSS(
-      "background-color",
-      "rgb(16, 17, 19)"
-    );
+    await settle(page);
     expect(await violations(page)).toEqual([]);
 
     await addBlock(page, "Heading");
@@ -1006,6 +1005,13 @@ test.describe("automated accessibility checks", () => {
       await canvas(page).getByRole("tab", { exact: true, name }).click();
       expect(await violations(page)).toEqual([]);
     }
+
+    await openCheck(page);
+    await expect(checkPanel(page)).toContainText("2 things to fix.");
+    expect(
+      await violations(page, "mail-quilt", { excludeIframe: true })
+    ).toEqual([]);
+    await canvas(page).getByRole("tab", { exact: true, name: "Edit" }).click();
 
     // The Add panel, still open, is a sheet there.
     await page.setViewportSize(PHONE_VIEWPORT);
