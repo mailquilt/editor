@@ -26,6 +26,7 @@ import {
   test,
   textOf,
   undoByKey,
+  violations,
 } from "./helpers.js";
 
 test.use({ viewport: TALL_VIEWPORT });
@@ -479,6 +480,9 @@ test.describe("pasting from outside", () => {
     await expect(announcement(page)).toHaveText(
       "Can't paste. This editor can't upload images."
     );
+    await expect(canvas(page).getByTestId("refusal-notice")).toContainText(
+      "Can't paste. This editor can't upload images."
+    );
   });
 
   test("a clipboard with nothing to paste is refused, and says so", async ({
@@ -490,6 +494,9 @@ test.describe("pasting from outside", () => {
 
     expect(await structure(page)).toStrictEqual([[["A"]]]);
     await expect(announcement(page)).toHaveText(
+      "Can't paste. Nothing in what's copied can go in the email."
+    );
+    await expect(canvas(page).getByTestId("refusal-notice")).toContainText(
       "Can't paste. Nothing in what's copied can go in the email."
     );
   });
@@ -512,6 +519,122 @@ test.describe("pasting from outside", () => {
     await expect(announcement(page)).toHaveText(
       "Can't paste. It was copied from a newer version of the editor."
     );
+    const notice = canvas(page).getByTestId("refusal-notice");
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText(
+      "Can't paste. It was copied from a newer version of the editor."
+    );
+    // Single live-region guarantee: announcements.ts owns the only [role="status"].
+    await expect(canvas(page).locator('[role="status"]')).toHaveCount(1);
+
+    // Clicking Close dismisses the notice without taking focus from the selected Block.
+    await notice.getByRole("button", { exact: true, name: "Close" }).click();
+    await expect(notice).toHaveCount(0);
+    await expect(blockWith(page, "A")).toBeFocused();
+  });
+
+  test("a refused paste card updates with strings, dismisses with Enter or Escape, clears on valid paste or mode switch, and passes checks", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A"]]]);
+    // Unparseable JSON gives `paste.notCopied`; valid JSON with invalid block props gives `paste.invalid`.
+    await pasteAt(blockWith(page, "A"), {
+      "text/html": '<div data-mail-quilt="{bad"><p>Bad</p></div>',
+      "text/plain": "Bad",
+    });
+
+    const notice = canvas(page).getByTestId("refusal-notice");
+    await expect(notice).toContainText(
+      "Can't paste. What's copied isn't a Block or a Row."
+    );
+
+    const invalid = JSON.stringify({
+      block: { id: "x", props: { label: 123 }, type: "button" },
+      version: 4,
+    }).replaceAll('"', "&quot;");
+    await pasteAt(blockWith(page, "A"), {
+      "text/html": `<div data-mail-quilt="${invalid}"><p>Bad</p></div>`,
+      "text/plain": "Bad",
+    });
+    await expect(notice).toContainText(
+      "Can't paste. Something in what's copied isn't valid."
+    );
+
+    // Passes WCAG 2.2 AA in light and dark themes.
+    for (const theme of ["light", "dark"]) {
+      await canvas(page).evaluate((element, chosen) => {
+        element.setAttribute("theme", chosen);
+      }, theme);
+      expect(await violations(page)).toStrictEqual([]);
+    }
+
+    // Updates live when host strings changes.
+    await canvas(page).evaluate((element) => {
+      (element as MailQuilt).strings = {
+        "paste.invalid": "Collage invalide.",
+      };
+    });
+    await expect(notice).toContainText("Collage invalide.");
+    await canvas(page).evaluate((element) => {
+      (element as MailQuilt).strings = undefined;
+    });
+
+    // Forced colors keeps the card edge visible.
+    await page.emulateMedia({ forcedColors: "active" });
+    await expect(notice).not.toHaveCSS("border-top-style", "none");
+    await page.emulateMedia({ forcedColors: "none" });
+
+    // Escape directly on the triggering Block dismisses the notice and keeps focus on the Block.
+    await pasteAt(blockWith(page, "A"), { "text/plain": "  " });
+    await expect(notice).toBeVisible();
+    await expect(blockWith(page, "A")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(notice).toHaveCount(0);
+    await expect(blockWith(page, "A")).toBeFocused();
+
+    // First Escape dismisses the focused button's tooltip; second dismisses the notice.
+    await pasteAt(blockWith(page, "A"), { "text/plain": "  " });
+    await expect(notice).toBeVisible();
+    const close = notice.getByRole("button", { exact: true, name: "Close" });
+    await close.focus();
+    await page.keyboard.press("Escape");
+    await expect(notice).toBeVisible();
+    await expect(close).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(notice).toHaveCount(0);
+    await expect(blockWith(page, "A")).toBeFocused();
+
+    // Enter on the Close button also dismisses and returns focus.
+    await pasteAt(blockWith(page, "A"), { "text/plain": "  " });
+    await expect(notice).toBeVisible();
+    await close.focus();
+    await page.keyboard.press("Enter");
+    await expect(notice).toHaveCount(0);
+    await expect(blockWith(page, "A")).toBeFocused();
+
+    // Valid paste, typing an edit, undo, and mode switch each clear an open notice.
+    await pasteAt(blockWith(page, "A"), { "text/plain": "  " });
+    await expect(notice).toBeVisible();
+    await pasteAt(blockWith(page, "A"), { "text/plain": "B" });
+    await expect(notice).toHaveCount(0);
+
+    await pasteAt(blockWith(page, "B"), { "text/plain": "  " });
+    await expect(notice).toBeVisible();
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("!");
+    await expect(notice).toHaveCount(0);
+
+    await page.keyboard.press("Escape");
+    await pasteAt(blockWith(page, "!B"), { "text/plain": "  " });
+    await expect(notice).toBeVisible();
+    await undoByKey(page);
+    await expect(notice).toHaveCount(0);
+
+    await pasteAt(blockWith(page, "A"), { "text/plain": "  " });
+    await expect(notice).toBeVisible();
+    await canvas(page).getByRole("tab", { exact: true, name: "Style" }).click();
+    await canvas(page).getByRole("tab", { exact: true, name: "Edit" }).click();
+    await expect(notice).toHaveCount(0);
   });
 });
 

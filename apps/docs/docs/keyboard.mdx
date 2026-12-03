@@ -61,13 +61,13 @@ On Windows and Linux, <kbd>Alt</kbd> + <kbd>Left</kbd> and <kbd>Alt</kbd> + <kbd
 
 Above the email, the Selection bar has what's selected: a Block's main settings and its Move up, Move down, Duplicate and Delete buttons, a Row's, or with nothing selected the email's own settings. It starts with a chip that says what's selected and where, such as "Row 3 / Button", and ends with More, for the rest.
 
-The bar is one stop for <kbd>Tab</kbd>, at its chip, or with nothing selected its first field. The arrow keys go across its controls, and <kbd>Home</kbd> and <kbd>End</kbd> go to its first and last. In a field, such as a Button's link, <kbd>Left</kbd> and <kbd>Right</kbd> move the cursor, and go on to the control before or after the field from either end of its text. A button that can't be used, such as a decorative Image's Link, stays reachable and says why in its tooltip. <kbd>Escape</kbd> goes back to the selected Block, once it has closed the tooltip of the control with focus. A tooltip that shows because the pointer is over a control closes with any <kbd>Escape</kbd>, which still does what it would have done.
+The bar is one stop for <kbd>Tab</kbd>, at its chip, or with nothing selected its first field. The arrow keys go across its controls, and <kbd>Home</kbd> and <kbd>End</kbd> go to its first and last. In a field, such as a Button's link, <kbd>Left</kbd> and <kbd>Right</kbd> move the cursor, and go on to the control before or after the field from either end of its text. A button that can't be used, such as a decorative Image's Link, stays reachable and says why in its tooltip. <kbd>Escape</kbd> goes back to the selected Block, once it has closed the tooltip of the control with focus or a visible refusal notice. A tooltip that shows because the pointer is over a control closes with any <kbd>Escape</kbd>, which still does what it would have done.
 
 The chip opens a menu of what's around what's selected: a Block's Row and Column, or a Row's Columns, and the email. <kbd>Enter</kbd> opens it with focus on its first item. <kbd>Down</kbd> doesn't, as it goes along the bar. In the menu, the arrow keys go along its items, <kbd>Home</kbd> and <kbd>End</kbd> go to its first and last, <kbd>Enter</kbd> chooses one, and <kbd>Escape</kbd> closes it and goes back to the chip. Choosing the Row or the Column selects it, and choosing the email selects nothing, so the bar shows the email's settings.
 
 A setting with more than one field, such as a Row's padding or a color, opens a popover under its button, with focus in its first field. <kbd>Escape</kbd> closes it and goes back to its button. <kbd>Tab</kbd> out of it, or a press anywhere else, closes it too.
 
-More opens a panel beside the email where there's room for it, and over the email where there isn't. From the keyboard, focus goes to its first field, or its first action. It has the settings the bar doesn't show, and for a Block its Box: Padding and Border each a button that opens their fields in a popover, as the bar's do, and Background and Corners as fields. For a Block or a Row, Show on is a row of three buttons, All devices, Desktop only and Phones only, and pressing one sets it. Then come Copy, Cut and Paste below, and for a Block, Move to the Column before, Move to the next Column and Select its Row. A Column's More has only Select its Row. One that can't be done, such as moving into the next Column from the only one, stays reachable and says why in its tooltip. Where the bar is short of room, its Move, Duplicate and Delete buttons are in More instead. <kbd>Escape</kbd> closes More and goes back to its button. It stays open as what's selected changes, and shows that instead.
+More opens a panel beside the email where there's room for it, and over the email where there isn't. From the keyboard, focus goes to its first field, or its first action. It has the settings the bar doesn't show, and for a Block its Box: Padding and Border each a button that opens their fields in a popover, as the bar's do, and Background and Corners as fields. For a Block or a Row, Show on is a row of three buttons, All devices, Desktop only and Phones only, and pressing one sets it. Then come Copy, Cut and Paste below, and for a Block, Move to the Column before, Move to the next Column and Select its Row. A Column's More has only Select its Row. One that can't be done, such as moving into the next Column from the only one, stays reachable and says why in its tooltip. Where the bar is short of room, its Move, Duplicate and Delete buttons are in More instead. <kbd>Escape</kbd> closes a visible refusal notice first, and otherwise closes More and goes back to its button. It stays open as what's selected changes, and shows that instead.
 
 ## Columns
 
@@ -77,7 +77,7 @@ While a Column is selected, no Block is a stop for <kbd>Tab</kbd>, as while a Ro
 
 | Key | What it does |
 | --- | --- |
-| <kbd>Escape</kbd> | In the Selection bar, unselects the Column and selects its first Block, with focus on it. If the Column has no Blocks, its Row is selected, and focus stays in the bar. As with a Block, it first closes the tooltip of the control with focus. |
+| <kbd>Escape</kbd> | In the Selection bar, unselects the Column and selects its first Block, with focus on it. If the Column has no Blocks, its Row is selected, and focus stays in the bar. As with a Block, it first closes the tooltip of the control with focus or a visible refusal notice. |
 
 ## Rows
 
@@ -88,7 +88,7 @@ While a Row is selected, no Block is a stop for <kbd>Tab</kbd>, so <kbd>Tab</kbd
 | Key | What it does |
 | --- | --- |
 | <kbd>Alt</kbd> + <kbd>Up</kbd> <kbd>Down</kbd> | In the Selection bar, moves the selected Row up or down with its Blocks, as one step for undo. |
-| <kbd>Escape</kbd> | In the Selection bar, unselects the Row and selects its first Block, with focus on it. If the Row has no Blocks, nothing is selected, and focus stays in the bar, which shows the email's settings. As with a Block, it first closes the tooltip of the control with focus. |
+| <kbd>Escape</kbd> | In the Selection bar, unselects the Row and selects its first Block, with focus on it. If the Row has no Blocks, nothing is selected, and focus stays in the bar, which shows the email's settings. As with a Block, it first closes the tooltip of the control with focus or a visible refusal notice. |
 
 ### The Rows list
 
@@ -127,7 +127,7 @@ These do what the Duplicate and Delete buttons in the Selection bar do, and each
 | <kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>X</kbd> | Cuts: copies the Block or Row, then deletes it as <kbd>Delete</kbd> does, and focus moves the same way. |
 | <kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>V</kbd> | On a Block, in the Selection bar outside its fields, or in the toolbar below the email, pastes. With a Column selected, it pastes nothing. What's pasted is selected, with focus on it, or for a Row on the Selection bar's chip. A pasted Block, Row or text is one step for undo, and image files are added as dropped ones are. |
 
-The browser's Edit menu does the same, and so do More's Copy, Cut and Paste below. Paste below reads the clipboard through the browser, which asks the person first, and if it says no, the editor says why. A paste goes where this table says.
+The browser's Edit menu does the same, and so do More's Copy, Cut and Paste below. Paste below reads the clipboard through the browser, which asks the person first, and if it says no, the editor shows a notice and says why. A paste goes where this table says.
 
 | What's pasted | With a Block selected | With a Row selected | With nothing selected |
 | --- | --- | --- | --- |
@@ -136,7 +136,7 @@ The browser's Edit menu does the same, and so do More's Copy, Cut and Paste belo
 | Text or HTML from another app | A new Text Block after it | A new Text Block in a new Row after it | A new Text Block in a new Row at the end |
 | An image file | A new Image Block after it | A new Image Block in a new Row after it | A new Image Block in a new Row at the end |
 
-A Block or Row pasted from a Mail Quilt editor, in this email, another one, or another tab, keeps every setting, and gets new IDs. Pasted anywhere else, such as in a document, it's text and simple HTML: text keeps its formatting and Lists, an Image is an image, and a Button is a link. Text or HTML from another app keeps only what a Text Block can hold, as when it's pasted into text, and each `{{name}}` in it becomes a Merge Tag. An image file uploads as a dropped one does, as [Upload images](./upload-images#pasting-an-image) says. Without `uploadImage` it's refused, and screen readers hear that the editor can't upload images. A copy from a newer version of the editor is refused, and screen readers hear why, as they do when nothing in what's copied can go in the email, such as only spaces.
+A Block or Row pasted from a Mail Quilt editor, in this email, another one, or another tab, keeps every setting, and gets new IDs. Pasted anywhere else, such as in a document, it's text and simple HTML: text keeps its formatting and Lists, an Image is an image, and a Button is a link. Text or HTML from another app keeps only what a Text Block can hold, as when it's pasted into text, and each `{{name}}` in it becomes a Merge Tag. An image file uploads as a dropped one does, as [Upload images](./upload-images#pasting-an-image) says. Without `uploadImage` it's refused, with a dismissible notice and an announcement that the editor can't upload images. A copy from a newer version of the editor is refused the same way, as is a copy where nothing can go in the email, such as only spaces. Press <kbd>Escape</kbd> or its Close button to dismiss the notice.
 
 In a Block's text or a settings field, these keys copy, cut and paste text as usual. A Block pasted into text gives its text.
 
@@ -170,7 +170,7 @@ In the Add panel or the Rows list's +, press <kbd>Enter</kbd> on a layout to add
 
 ## Settings
 
-A settings field, such as a Button's link or a Row's padding, changes the email when you press <kbd>Enter</kbd> or leave the field. Until then, <kbd>Escape</kbd> takes back what you typed and shows the email's value again. A value the editor refuses stays in the field with the reason, until you fix it or press <kbd>Escape</kbd>. With nothing typed, <kbd>Escape</kbd> in a popover's field or More's closes it, and in a field in the Selection bar it's left to your page. A choice of a few, such as an alignment, is a row of buttons in the Selection bar, and pressing one sets it.
+A settings field, such as a Button's link or a Row's padding, changes the email when you press <kbd>Enter</kbd> or leave the field. Until then, <kbd>Escape</kbd> takes back what you typed and shows the email's value again. A value the editor refuses stays in the field with the reason, until you fix it or press <kbd>Escape</kbd>. With nothing typed, <kbd>Escape</kbd> in a popover's field closes the popover, in More's closes a visible refusal notice or More, and in a field in the Selection bar it's left to your page. A choice of a few, such as an alignment, is a row of buttons in the Selection bar, and pressing one sets it.
 
 In the Phone view, a field that can have a [Phone value](./document-format#phone-values), a font size, padding or an Image's width, changes that, and a field with one is marked with a phone. In the Selection bar, a card under it says both values, and its Use the desktop value button, which the arrow keys reach after the field, clears the Phone value. Elsewhere, the ✕ in the field is that button.
 
@@ -184,7 +184,7 @@ A Video's Play button opens its three choices, each a line with what it means, w
 
 Style shows the email beside its Email style. The email there is only to look at: nothing in it takes focus or is typed in, and it isn't read out, as Edit has it to read and change. A press on a Block selects it, and the panel then says each value the Block keeps as its own, with a button to make it match the rest and one to give every Block like it the same value.
 
-Each setting in the panel is a button that says its value, or "Default" and what that is. Focus on one, or the pointer over it, marks on the email what it changes, and what keeps a value of its own. <kbd>Enter</kbd> opens what picks its value, with focus in it and its text selected to type over, and <kbd>Escape</kbd> closes that and goes back to the setting. <kbd>Tab</kbd> from its last control closes it and goes on to the next setting, and <kbd>Shift</kbd> + <kbd>Tab</kbd> from its first goes back to its own. A press outside it closes it too. Button corners are a group of three choices, which the arrow keys go along and choose.
+Each setting in the panel is a button that says its value, or "Default" and what that is. Focus on one, or the pointer over it, marks on the email what it changes, and what keeps a value of its own. <kbd>Enter</kbd> opens what picks its value, with focus in it and its text selected to type over, and <kbd>Escape</kbd> closes that and goes back to the setting. <kbd>Tab</kbd> from its last control closes it and goes on to the next setting, and <kbd>Shift</kbd> + <kbd>Tab</kbd> from its first goes back to its own. A press outside it closes it too. Button corners are a group of three choices (or four when the email uses another radius, until you pick a preset or reset to the default), which the arrow keys go along and choose.
 
 A color opens with focus in its Hex field, where a color typed is set with <kbd>Enter</kbd>. Before it, the shade and the hue are picked with the pointer or the keys, and the email changes as they move.
 
@@ -271,8 +271,8 @@ document.addEventListener("keydown", (event) => {
 
 Check is a Mode, reached like the others from the Modes in the top bar, or from the button below the email in Edit. Focus stays on its tab. From there, <kbd>Tab</kbd> goes to Check's tabs, Inbox, Plain text and HTML, which are one stop: the arrow keys go to the next or previous one and show it, and <kbd>Home</kbd> and <kbd>End</kbd> the first or last. Then it goes to Show sample values, when your Merge Tags have samples and the tab isn't HTML, then through the email at each width, which is a page of its own with its links, or in Plain text and HTML to the Copy button and the text, which the arrow keys scroll, and then to Send a test, when your app sends tests, and the fix button of each Problem in Before you export. Send a test keeps focus while it says it's sending, and the result is read out. A fix button opens Edit with what the Problem is about selected, and moves focus to the field that fixes it, opening the popover or More it's in, with the Problem shown under the field.
 
-<kbd>Escape</kbd> does nothing of Check's own, so it reaches your page. The
-editor hears no key pressed inside the email, but <kbd>Alt</kbd> +
+Except to dismiss a failed-copy notice, <kbd>Escape</kbd> does nothing of Check's own, so it reaches your page. The editor hears no key pressed inside the email, but <kbd>Alt</kbd> +
+
 <kbd>Left</kbd> there still doesn't go back a page, except in Safari, which runs
 no listener inside the email.
 

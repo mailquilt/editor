@@ -44,6 +44,7 @@ export type Action =
   | "closeMergeTagPicker"
   | "closeMore"
   | "closePopover"
+  | "closeRefusal"
   | "closeRowsAdd"
   | "closeStylePopover"
   | "copyBlock"
@@ -150,7 +151,12 @@ interface EntryOptions {
    * Only when the editor has what it acts on: a Block with text selected, or
    * a step to undo or redo. Otherwise the press reaches the host page.
    */
-  needs?: "canRedo" | "canUndo" | "selectedText";
+  needs?:
+    | "canRedo"
+    | "canUndo"
+    | "hasMoreRefusal"
+    | "hasRefusal"
+    | "selectedText";
   /** Only on devices other than Apple's. */
   platform?: "other";
   stops: boolean;
@@ -398,6 +404,10 @@ const STYLE_POPOVER: Entry[] = [
 
 /** Escape closes the Add panel or the picker, and focus goes back. */
 const CLOSE_ADD = escape("closeAdd");
+const CLOSE_MORE_REFUSAL = escape("closeRefusal", {
+  needs: "hasMoreRefusal",
+});
+const CLOSE_REFUSAL = escape("closeRefusal", { needs: "hasRefusal" });
 
 /**
  * What a key scope is within, which gives it the keys for there after its own.
@@ -417,8 +427,8 @@ type Within =
 
 // oxlint-disable-next-line sort-keys -- From the email outwards.
 const KEYS_WITHIN: Record<Within, readonly Entry[]> = {
-  email: [OPEN_LINK, ...HISTORY],
-  editor: HISTORY,
+  email: [OPEN_LINK, ...HISTORY, CLOSE_REFUSAL],
+  editor: [...HISTORY, CLOSE_REFUSAL],
   field: [],
   text: [],
   outside: [],
@@ -491,6 +501,7 @@ const KEY_SCOPES = {
    */
   blockBar: {
     keys: [
+      CLOSE_REFUSAL,
       escape("backToBlock"),
       ...MOVE_BLOCK,
       duplicate("duplicateBlock"),
@@ -509,8 +520,8 @@ const KEY_SCOPES = {
   /** With a Row selected, the keys a Row's toolbar had, for that Row. */
   rowBar: {
     keys: [
-      // A selected Row's Blocks aren't stops for Tab, so this is the way back
-      // to them.
+      // Close an active refusal notice first, otherwise return to the Row's Blocks.
+      CLOSE_REFUSAL,
       escape("unselectRow"),
       ...MOVE_ROW,
       duplicate("duplicateRow"),
@@ -524,17 +535,17 @@ const KEY_SCOPES = {
     ],
     within: "email",
   },
-  /** With a Column selected: Escape goes back in to its Blocks. */
+  /** With a Column selected: Escape dismisses refusal first, else goes back in to its Blocks. */
   columnBar: {
-    keys: [escape("unselectColumn"), OPEN_ADD, ...TOOLBAR],
+    keys: [CLOSE_REFUSAL, escape("unselectColumn"), OPEN_ADD, ...TOOLBAR],
     within: "email",
   },
   // With nothing selected, a paste goes at the end, as from the floating
   // toolbar.
   emailBar: { keys: [PASTE, OPEN_ADD, ...TOOLBAR], within: "editor" },
   // Undo and redo are the editor's, as in any settings field with nothing
-  // typed, and Delete and Backspace are the field's.
-  barField: { keys: BAR_FIELD, within: "editor" },
+  // typed, and Escape with nothing typed reaches the host page.
+  barField: { keys: [...BAR_FIELD, ...HISTORY], within: "outside" },
   // Escape takes back a refused change, and the arrow keys stay the bar's.
   barSwitchDraft: {
     keys: [escape("discardDraft"), ...TOOLBAR],
@@ -542,7 +553,11 @@ const KEY_SCOPES = {
   },
   barPopover: { keys: [escape("closePopover")], within: "editor" },
   barMenu: { keys: [escape("closeMenu"), ...TOOLBAR], within: "editor" },
-  morePanel: { keys: [escape("closeMore")], within: "editor" },
+  morePanel: {
+    keys: [CLOSE_MORE_REFUSAL, escape("closeMore")],
+    within: "editor",
+  },
+  refusalNotice: { keys: [escape("closeRefusal")], within: "editor" },
   addBlocks: { keys: [OPEN_ADD], within: "email" },
   /**
    * In the Add panel's or the picker's search: Enter adds the first Block or
@@ -573,6 +588,10 @@ const KEY_SCOPES = {
     keys: [escape("closeRowsAdd"), ...TOOLBAR],
     within: "editor",
   },
+  /** Phone top-bar menu sheet: keeps undo/redo while Escape cancels the dialog. */
+  topMenu: { keys: [...HISTORY], within: "outside" },
+  /** Phone Rows sheet: keeps undo/redo while Escape cancels the dialog. */
+  rowsSheet: { keys: [...HISTORY], within: "outside" },
   // One stop for Tab, with arrow keys between them, as a toolbar's.
   addTiles: { keys: [CLOSE_ADD, OPEN_ADD, ...TOOLBAR], within: "editor" },
   addPicker: { keys: [CLOSE_ADD], within: "editor" },
@@ -872,6 +891,10 @@ interface Context {
   canUndo: boolean;
   /** A Block or Row is being dragged. */
   dragging: boolean;
+  /** A visible refusal notice applies to an open More panel or docked More view. */
+  hasMoreRefusal: boolean;
+  /** A visible refusal notice is currently shown in Edit or Check. */
+  hasRefusal: boolean;
   /** The selected Block has text. */
   selectedText: boolean;
 }
@@ -934,6 +957,8 @@ const bindingIn = <Of extends string>(
     canRedo = false,
     canUndo = false,
     dragging = false,
+    hasMoreRefusal = false,
+    hasRefusal = false,
     selectedText = false,
   }: Partial<Context>
 ): Binding<Of> | undefined => {
@@ -943,6 +968,8 @@ const bindingIn = <Of extends string>(
       canRedo,
       canUndo,
       dragging,
+      hasMoreRefusal,
+      hasRefusal,
       selectedText,
     })
   );

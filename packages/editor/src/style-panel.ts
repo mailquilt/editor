@@ -148,16 +148,40 @@ const CORNERS = [
   radius: number;
 }[];
 
+type CornerChoice =
+  | { custom?: false; drawn: number; label: StringId; radius: number }
+  | { custom: true; drawn: number; label: undefined; radius: number };
+
+/** Button corners, plus a 4th choice when the email stores any other radius. */
+export const cornerChoices = (
+  value: number | undefined
+): readonly CornerChoice[] =>
+  value === undefined || CORNERS.some(({ radius }) => radius === value)
+    ? CORNERS
+    : [
+        ...CORNERS,
+        {
+          custom: true,
+          drawn: Math.min(8, Math.max(0, Math.round(value / 2))),
+          label: undefined,
+          radius: value,
+        },
+      ];
+
 /**
  * The control that takes a setting's focus: its button, or for Button corners
  * the one that's picked, or else the first, as a radio group has it.
  */
-const settingAction = (key: StyleKey, value: number | string) => {
+export const settingAction = (
+  key: StyleKey,
+  value: number | string | undefined
+) => {
   if (key !== CORNERS_SETTING.key) {
     return `style-${key}`;
   }
-  const corner = CORNERS.find(({ radius }) => radius === value) ?? CORNERS[0];
-  return `style-corner-${corner.radius}`;
+  return typeof value === "number"
+    ? `style-corner-${value}`
+    : `style-corner-${CORNERS[0].radius}`;
 };
 
 const settingOf = (key: StyleKey) =>
@@ -527,6 +551,14 @@ export const stylePanelStyles = css`
     display: none;
   }
 
+  .style-panel.phone .style-section > h3:has(#style-corners) {
+    justify-content: flex-end;
+  }
+
+  .style-panel.phone .style-section > h3:has(#style-corners) .style-link {
+    margin-inline-end: -4px;
+  }
+
   .style-panel.phone .style-section > h3 > #style-corners {
     clip-path: inset(50%);
     height: 1px;
@@ -700,11 +732,16 @@ export const stylePanelStyles = css`
     padding: 0;
   }
 
+  .style-corners.four {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
   .style-corner {
     cursor: pointer;
     display: grid;
     gap: var(--mq-space-1);
     justify-items: center;
+    min-width: 0;
     position: relative;
   }
 
@@ -723,6 +760,8 @@ export const stylePanelStyles = css`
     display: flex;
     height: 48px;
     justify-content: center;
+    min-width: 0;
+    overflow: hidden;
     transition: box-shadow 120ms;
     width: 100%;
   }
@@ -730,7 +769,12 @@ export const stylePanelStyles = css`
   .style-corner .tile i {
     background: var(--mq-color-text);
     height: 16px;
+    max-width: 100%;
     width: 52px;
+  }
+
+  .style-corners.four .tile i {
+    width: min(44px, calc(100% - 14px));
   }
 
   .style-corner input:checked + .tile {
@@ -745,6 +789,9 @@ export const stylePanelStyles = css`
   .style-corner .name {
     color: var(--mq-color-text-muted);
     font-size: var(--mq-font-size-small);
+    font-variant-numeric: tabular-nums;
+    max-width: 100%;
+    text-align: center;
   }
 
   .style-corner input:checked ~ .name {
@@ -1901,6 +1948,7 @@ export const createStylePanel = ({
     const key: StyleKey = "buttonBorderRadius";
     const events = markEvents(key);
     const builtIn = shown("size", builtInOf(key) ?? "", text);
+    const choices = cornerChoices(value);
     return html`
       <section class="style-section">
         <h3>
@@ -1929,15 +1977,15 @@ export const createStylePanel = ({
         </h3>
         <div
           aria-labelledby="style-corners"
-          class="style-corners"
+          class=${choices.length > CORNERS.length ? "style-corners four" : "style-corners"}
           role="radiogroup"
           @focusin=${events.focus}
           @focusout=${events.blur}
           @pointerenter=${events.enter}
           @pointerleave=${events.leave}
         >
-          ${CORNERS.map(
-            ({ drawn, label, radius }) => html`
+          ${choices.map(
+            ({ custom, drawn, label, radius }) => html`
               <label class="style-corner">
                 <input
                   data-action=${`style-corner-${radius}`}
@@ -1951,7 +1999,13 @@ export const createStylePanel = ({
                     style=${styleProperties({ "border-radius": `${drawn}px` })}
                   ></i>
                 </span>
-                <span class="name">${text(label)}</span>
+                <span class="name">
+                  ${
+                    custom
+                      ? text("style.pixels", { value: String(radius) })
+                      : text(label)
+                  }
+                </span>
               </label>
             `
           )}
@@ -1981,7 +2035,7 @@ export const createStylePanel = ({
            * `now` is the setting's value after the change, which picks the
            * corner that takes focus.
            */
-          const done = (now: number | string) => {
+          const done = (now: number | string | undefined) => {
             // On a phone, in the section that has it, which may not show.
             phoneSection = sectionOf(value.key);
             requestUpdate();
@@ -2000,7 +2054,7 @@ export const createStylePanel = ({
                   type="button"
                   @click=${() => {
                     apply(clearOwn());
-                    done(value.shared);
+                    done(valueOf(value.key, settings));
                   }}
                 >
                   ${copy.match}
@@ -2012,11 +2066,14 @@ export const createStylePanel = ({
                     // One undo step: the shared value, and the Block's own gone.
                     session += 1;
                     const mergeKey = `style:share:${session}`;
-                    if (apply(setCommand(value.key, value.own), mergeKey)?.ok) {
+                    const applied = Boolean(
+                      apply(setCommand(value.key, value.own), mergeKey)?.ok
+                    );
+                    if (applied) {
                       apply(clearOwn(), mergeKey);
                     }
                     session += 1;
-                    done(value.own);
+                    done(applied ? value.own : valueOf(value.key, settings));
                   }}
                 >
                   ${copy.share}

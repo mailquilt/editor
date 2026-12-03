@@ -405,6 +405,11 @@ test.describe("dropping image files", () => {
     await expect(announcement(page)).toContainText(
       "notes.pdf: Use a PNG, JPEG or GIF image."
     );
+    const notice = canvas(page).getByTestId("refusal-notice");
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText(
+      "notes.pdf: Use a PNG, JPEG or GIF image."
+    );
 
     await page.evaluate(
       (url) => window.uploads?.[0]?.resolve({ url }),
@@ -413,8 +418,14 @@ test.describe("dropping image files", () => {
 
     await expect(imageOf(page)).toHaveAttribute("src", UPLOADED);
     await expect(blockTypes(page)).resolves.toEqual(["text", "image"]);
+    // Companion upload completing must not dismiss the refused-file notice.
+    await expect(notice).toBeVisible();
+
+    await notice.getByRole("button", { exact: true, name: "Close" }).click();
+    await expect(notice).toHaveCount(0);
 
     // Alone, the file is refused by the Block, and still by its name.
+    await blockGroup(page, "Image").scrollIntoViewIfNeeded();
     await dropFilesAt(page, await centerOf(blockGroup(page, "Image")), [
       { name: "logo.svg", type: "image/svg+xml" },
     ]);
@@ -562,6 +573,10 @@ test.describe("dropping image files", () => {
     await expect(announcement(page)).toHaveText(
       "Uploading image. logo.svg: Use a PNG, JPEG or GIF image."
     );
+    const notice = canvas(page).getByTestId("refusal-notice");
+    await expect(notice).toContainText(
+      "logo.svg: Use a PNG, JPEG or GIF image."
+    );
     await expect(blockTypes(page)).resolves.toEqual(["text", "image", "image"]);
     await expect
       .poll(() => uploadCalls(page))
@@ -569,6 +584,28 @@ test.describe("dropping image files", () => {
         { name: "photo.png", type: "image/png" },
         { name: "other.png", type: "image/png" },
       ]);
+
+    // Stays visible after the parallel uploads finish, follows strings, and closes.
+    await page.evaluate((url) => {
+      for (const each of window.uploads ?? []) {
+        each.resolve({ url });
+      }
+    }, UPLOADED);
+    await expect(notice).toContainText(
+      "logo.svg: Use a PNG, JPEG or GIF image."
+    );
+    await canvas(page).evaluate((element) => {
+      (element as MailQuilt).strings = {
+        "upload.wrongType": "Not an image.",
+      };
+    });
+    await expect(notice).toContainText("logo.svg: Not an image.");
+    await canvas(page).evaluate((element) => {
+      (element as MailQuilt).strings = undefined;
+    });
+    // Subsequent accepted edit (undo) clears the drop refusal notice.
+    await undo(page);
+    await expect(notice).toHaveCount(0);
   });
 
   test("redo after undoing a new Image Block puts it back empty, without uploading again", async ({

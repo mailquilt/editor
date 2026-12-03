@@ -10,15 +10,25 @@ import type { Text } from "./text.js";
  */
 
 interface PasteBelowHost {
+  /** Whether the editor is in a mode where a paste below is still valid. */
+  active?: () => boolean;
   /** The editor of the email open now, which the host can replace. */
   editor: () => Editor | undefined;
+  onNotAllowed?: () => void;
   paste: (pasted: Pasted) => void;
   say: (words: string) => void;
   text: Text;
 }
 
 export const createPasteBelow =
-  ({ editor: current, paste, say, text }: PasteBelowHost) =>
+  ({
+    active = () => true,
+    editor: current,
+    onNotAllowed,
+    paste,
+    say,
+    text,
+  }: PasteBelowHost) =>
   async () => {
     // The email the paste is for, as the host can give another while the
     // browser asks the person.
@@ -47,10 +57,14 @@ export const createPasteBelow =
         }
       }
     } catch {
+      if (current() !== editor || !active()) {
+        return;
+      }
       say(text("paste.notAllowed"));
+      onNotAllowed?.();
       return;
     }
-    if (current() !== editor) {
+    if (current() !== editor || !active()) {
       return;
     }
     paste(readPasted(data));

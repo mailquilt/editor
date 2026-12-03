@@ -262,14 +262,21 @@ export const createToolFitting = ({
 
   const fit = () => {
     const workspace = findPlace(root, "workspace");
-    const found = workspace ? findFitElements(root) : undefined;
-    if (
-      !(
-        workspace &&
-        found &&
-        (found.addPicker || found.barPopover || found.block)
-      )
-    ) {
+    if (!workspace) {
+      return;
+    }
+    const barAtBottom = findPlace(root, "editor")?.dataset.phone !== undefined;
+    const phoneBar = barAtBottom ? findSelectionBar(root) : null;
+    if (barAtBottom && phoneBar) {
+      workspace.style.setProperty(
+        "--_mq-phone-bar-shown",
+        `${Math.ceil(phoneBar.offsetHeight)}px`
+      );
+    } else {
+      workspace.style.removeProperty("--_mq-phone-bar-shown");
+    }
+    const found = findFitElements(root);
+    if (!(found && (found.addPicker || found.barPopover || found.block))) {
       return;
     }
 
@@ -277,7 +284,6 @@ export const createToolFitting = ({
     resetFitElements(found);
 
     // 2. Read every box in one batch so the page is laid out at most once.
-    const barAtBottom = findPlace(root, "editor")?.dataset.phone !== undefined;
     const canvas = workspace.getBoundingClientRect();
     const workspaceWidth = workspace.offsetWidth;
     const workspaceHeight = workspace.offsetHeight;
@@ -331,6 +337,7 @@ export const createToolFitting = ({
       const targets = [
         findPlace(root, "workspace"),
         findPlace(root, "email"),
+        findSelectionBar(root),
         ...findPlaces(root, "block").filter(
           (block) => block.getAttribute("aria-current") === "true"
         ),

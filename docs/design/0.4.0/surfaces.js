@@ -671,3 +671,171 @@ F.push({ id: "q05b-button-more", phone: true, html: () => qBtnMore(`${qFill}${qT
 // Q5, a third direction: the bar fills in its own order until it's full, and never scrolls.
 F.push({ id: "q05c-text", phone: true, html: () => `${qTextBg}${qBar(`${qChip("text")}${qSize}${qSw("#4a3a2e")}<span class="seg">${qIb("al", true).replaceAll('class="ib', 'style="width:40px;height:40px" class="ib')}${qIb("ac").replace('class="ib', 'style="width:40px;height:40px" class="ib')}${qIb("ar").replace('class="ib', 'style="width:40px;height:40px" class="ib')}</span>${qMoreEnd}`)}` });
 F.push({ id: "q05c-text-320", phone: true, w: 320, h: 640, cls: "w320", html: () => `${qBtn320Bg.replace(/<div class="mcv">[\s\S]*$/, `<div class="mcv"><div style="margin-top:-60px">${email({ sel: "p", grip: false }, true)}</div></div>`)}${qBar320(`${qChip("text")}${qSize}${qSw("#4a3a2e")}<span style="flex:1"></span><span class="ib">${ic("more", "lg")}</span>`)}` });
+
+// ---------- #417: Custom Style Button corners & visible refusal notices ----------
+// 1. Custom Style Button corners (S25B-1)
+group("u01a-corners-custom", "Style: custom Button corners (#417)", "Picked on 2026-12-03: Part 1 — 1A fourth radio tile for showing a custom buttonBorderRadius (such as 12px) in Style's Button corners section. The other directions stay for the record.");
+const customBtnEmail = (m = false) => email({ hov: ["btn"], htag: ["btn", "Button corners · 12px"] }, m).replace('<span class="ebtn">', '<span class="ebtn" style="border-radius:12px">');
+const styleCustomCorners = (secHtml, extraPop = "") => {
+  const base = styleCore()
+    .replace(/<div class="sec"><h3>Buttons<\/h3>[\s\S]*?<\/div><\/div>/, secHtml);
+  return extraPop
+    ? base.replace('<aside class="side" style="overflow:hidden">', `<aside class="side" style="overflow:visible;position:relative">${extraPop}`)
+    : base;
+};
+const cornerTile = (name, r, { on = false, focus = false } = {}) =>
+  `<span class="shp${on ? " on" : ""}"><span class="tile${focus ? " kfocus" : ""}"><i style="border-radius:${r}px"></i></span><small>${name}</small></span>`;
+const fourCorners = (focusCustom = false) =>
+  `<div class="shape2 four">${cornerTile("Square", 0)}${cornerTile("Rounded", 5)}${cornerTile("Pill", 9)}${cornerTile("12px", 6, { on: true, focus: focusCustom })}</div>`;
+const threeCorners = () =>
+  `<div class="shape2">${cornerTile("Square", 0)}${cornerTile("Rounded", 5)}${cornerTile("Pill", 9)}</div>`;
+const qPhoneCorners = (body) =>
+  qStyleTabbed(2, body).replace('<span class="ebtn">', '<span class="ebtn" style="border-radius:12px">');
+
+// Direction 1A (Recommended): Fourth "12px" custom radio tile alongside Square / Rounded / Pill.
+F.push({
+  id: "u01a-corners-custom",
+  html: () => `<div class="app panel">${topBar({ mode: "style" })}<main class="cv"><div class="stage" style="padding-top:40px">${customBtnEmail()}</div></main>${styleCustomCorners(
+    `<div class="sec"><h3 class="hrow3">Button corners<span class="lnk">Use the default (3px)</span></h3>${fourCorners(true)}</div>`
+  )}</div>`,
+});
+F.push({
+  id: "u01a-corners-custom-phone",
+  phone: true,
+  html: () => qPhoneCorners(
+    `<div style="display:flex;justify-content:flex-end;margin-bottom:8px"><span style="color:var(--accent-2);font-size:12px;font-weight:500">Use the default (3px)</span></div>${fourCorners(false)}`
+  ),
+});
+
+// Direction 1B: Value pill in Button corners section header, existing 3 presets left unchecked.
+F.push({
+  id: "u01b-corners-header",
+  html: () => `<div class="app panel">${topBar({ mode: "style" })}<main class="cv"><div class="stage" style="padding-top:40px">${customBtnEmail()}</div></main>${styleCustomCorners(
+    `<div class="sec"><h3 class="hrow3"><span>Button corners<span class="corner-val">12px</span></span><span class="lnk">Use the default (3px)</span></h3>${threeCorners()}</div>`
+  )}</div>`,
+});
+F.push({
+  id: "u01b-corners-header-phone",
+  phone: true,
+  html: () => qPhoneCorners(
+    `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span class="corner-val" style="margin-left:0">12px</span><span style="color:var(--accent-2);font-size:12px;font-weight:500">Use the default (3px)</span></div>${threeCorners()}`
+  ),
+});
+
+// Direction 1C: 3 presets + dedicated "Custom" setting row opening a pixel size popover.
+const cornersSizePop = `<div class="pop sizepop" style="right:16px;top:560px"><div class="hd2">Button corners</div><div class="row-flex" style="gap:8px"><span class="num focus" style="width:96px;height:32px">12<span class="u">px</span></span><span style="color:var(--text-3);font-size:12px">Default is 3px</span></div><div class="def">${ic("x", "sm")}Use the default (3px)</div></div>`;
+F.push({
+  id: "u01c-corners-row",
+  html: () => `<div class="app panel">${topBar({ mode: "style" })}<main class="cv"><div class="stage" style="padding-top:40px">${customBtnEmail()}</div></main>${styleCustomCorners(
+    `<div class="sec"><h3 class="hrow3">Button corners<span class="lnk">Use the default (3px)</span></h3>${threeCorners()}<div class="corner-row"><span>Custom</span><span class="v">12px${ic("chev", "sm")}</span></div></div>`,
+    cornersSizePop
+  )}</div>`,
+});
+F.push({
+  id: "u01c-corners-row-phone",
+  phone: true,
+  html: () => qPhoneCorners(
+    `<div style="display:flex;justify-content:flex-end;margin-bottom:8px"><span style="color:var(--accent-2);font-size:12px;font-weight:500">Use the default (3px)</span></div>${threeCorners()}<div class="corner-row" style="margin:6px 0 0"><span>Custom</span><span class="v">12px${ic("right", "sm")}</span></div>`
+  ),
+});
+
+// 2. Visible refusal notices (F7-01, P10-2, P10-3)
+group("u02a-paste-refused", "Visible refusal notices (#417)", "Picked on 2026-12-03: Part 2 — 2A contextual floating card in Edit + inline strip in More sheet and Check paper. The other directions stay for the record.");
+
+const PASTE_NEWER = "Can’t paste. It was copied from a newer version of the editor.";
+const PASTE_CLIPBOARD = "Can’t paste. The browser didn’t let the editor read the clipboard. Paste with the keyboard or the browser’s Edit menu instead.";
+const DROP_FILES = "brochure.pdf and notes.txt: Use a PNG, JPEG or GIF image.";
+const COPY_FAILED = "Couldn’t copy. Select the text and copy it instead.";
+
+const refusalCard = (msg, { toast = false, style = "" } = {}) =>
+  `<div class="refusal-card${toast ? " toast" : ""}" role="status"${style ? ` style="${style}"` : ""}>${ic("alert", "sm")}<span>${msg}</span><span class="ib xbtn">${ic("x", "sm")}</span></div>`;
+const refusalInline = (msg) =>
+  `<div class="refusal-inline" role="status">${ic("alert", "sm")}<span>${msg}</span><span class="ib xbtn">${ic("x", "sm")}</span></div>`;
+const phoneTextCheckPaper = (notice = "") =>
+  `${mtopM("check")}<div class="mcv" style="background:var(--work)"><div class="mtabs"><span class="seg t" style="width:300px;background:var(--chrome);box-shadow:var(--sh-bar)"><span>Inbox</span><span class="on">Plain text</span><span>HTML</span></span></div><div class="paper" style="margin:56px 12px 0;width:auto;height:590px;display:flex;flex-direction:column"><div class="ph-h" style="flex:none"><span>Plain text · read only</span><span class="btn sm">${ic("dup", "sm")}Copy text</span></div>${notice}<pre style="flex:1;min-height:0;height:auto;padding:14px 16px;font-size:12.5px;overflow:hidden">${PLAIN.replace("Hi Ana, our first harvest of the year just landed from\nGuji, Ethiopia. Bright, floral and gone by May. Your\nprice holds until Friday.", "Hi Ana, our first harvest of the year just landed from Guji, Ethiopia. Bright, floral and gone by May. Your price holds until Friday.")}</pre></div></div><div class="mpeek"><div class="grab" style="width:36px;height:5px;border-radius:3px;background:var(--line-2);margin:0 auto 10px"></div><div class="row-flex" style="justify-content:space-between"><b style="font-size:15px">2 to fix</b><span class="btn sm">${ic("send", "sm")}Send a test</span></div></div>${qHome}`;
+
+// Direction 2A (Recommended): Contextual floating refusal card in Edit, inline in More sheet & Check paper.
+F.push({
+  id: "u02a-paste-refused",
+  html: () => app({
+    sel: 3,
+    ctx: ctxButton,
+    email: email({ sel: "btn" }),
+    over: refusalCard(PASTE_NEWER),
+  }),
+});
+F.push({
+  id: "u02a-drop-refused",
+  html: () => app({
+    sel: 4,
+    ctx: ctxImage,
+    stage: "margin-top:-330px",
+    email: email({ sel: "img1" }),
+    over: refusalCard(DROP_FILES),
+  }),
+});
+F.push({
+  id: "u02a-paste-more-phone",
+  phone: true,
+  html: () => `${qBtnBg}${scrim}<div class="sheet"><div class="grab"></div>${qHead("Button", { sub: "Row 3, Column 1" })}${refusalInline(PASTE_CLIPBOARD)}<div class="mp-s" style="border-top:0;padding-top:0"><h5>Actions</h5><div class="mi">${ic("dup", "sm")}Copy<kbd></kbd></div><div class="mi">${ic("cut", "sm")}Cut<kbd></kbd></div><div class="mi on">${ic("down", "sm")}Paste below<kbd></kbd></div><div class="mi dim">${ic("right", "sm")}Move to the next Column<kbd></kbd></div><div class="mi">${ic("rows", "sm")}Select Row 3<kbd></kbd></div></div></div>${qHome}`,
+});
+F.push({
+  id: "u02a-canvas-refused-phone",
+  phone: true,
+  html: () => `${qBtnBg}${qBar(`${qChip("button")}${qLinkFld()}${qSw("#2b1d14")}${qMoreEnd}`)}${refusalCard(PASTE_NEWER, { style: "bottom:96px" })}`,
+});
+F.push({
+  id: "u02a-check-copy-failed",
+  html: () => checkApp(
+    `${tabs("HTML", false)}<div class="paper" style="width:820px"><div class="ph-h"><span>41 KB · read only</span><span class="btn sm">${ic("dup", "sm")}Copy HTML</span></div>${refusalInline(COPY_FAILED)}<div class="code"><div class="ln">${HTML_SRC.split("\n").map((_, i) => i + 1).join("\n")}</div><pre>${hl(HTML_SRC)}</pre></div></div>`,
+    checkSide()
+  ),
+});
+F.push({
+  id: "u02a-check-copy-failed-phone",
+  phone: true,
+  html: () => phoneTextCheckPaper(refusalInline(COPY_FAILED)),
+});
+
+// Direction 2B: Full-width Shell-style top message banner under the top bar.
+F.push({
+  id: "u02b-banner-edit",
+  html: () => `<div class="app rail msg">${topBar({ mode: "edit" })}<div class="msgbar danger">${ic("alert", "sm")}<span class="msgtext">${PASTE_NEWER}</span><span class="ib xbtn">${ic("x", "sm")}</span></div>${rail(3)}<main class="cv">${ctxButton}<div class="stage">${email({ sel: "btn" })}</div></main></div>`,
+});
+F.push({
+  id: "u02b-banner-check",
+  html: () => `<div class="app panel msg">${topBar({ mode: "check" })}<div class="msgbar danger">${ic("alert", "sm")}<span class="msgtext">${COPY_FAILED}</span><span class="ib xbtn">${ic("x", "sm")}</span></div><main class="cv">${tabs("HTML", false)}<div class="paper" style="width:820px"><div class="ph-h"><span>41 KB · read only</span><span class="btn sm">${ic("dup", "sm")}Copy HTML</span></div><div class="code"><div class="ln">${HTML_SRC.split("\n").map((_, i) => i + 1).join("\n")}</div><pre>${hl(HTML_SRC)}</pre></div></div></main>${checkSide()}</div>`,
+});
+F.push({
+  id: "u02b-banner-phone",
+  phone: true,
+  html: () => `${mtopM("edit")}<div class="msgbar danger" style="position:absolute;top:52px;left:0;right:0;height:auto;padding:10px 10px 10px 14px;font-size:13px;line-height:1.4;z-index:7;align-items:flex-start">${ic("alert", "sm")}<span class="msgtext">${PASTE_NEWER}</span><span class="ib xbtn">${ic("x", "sm")}</span></div><div class="mcv" style="top:108px">${email({ sel: "btn", grip: false }, true)}</div>${qBar(`${qChip("button")}${qLinkFld()}${qSw("#2b1d14")}${qMoreEnd}`)}`,
+});
+F.push({
+  id: "u02b-banner-check-phone",
+  phone: true,
+  html: () => `${mtopM("check")}<div class="msgbar danger" style="position:absolute;top:52px;left:0;right:0;height:auto;padding:10px 10px 10px 14px;font-size:13px;line-height:1.4;z-index:7;align-items:flex-start">${ic("alert", "sm")}<span class="msgtext">${COPY_FAILED}</span><span class="ib xbtn">${ic("x", "sm")}</span></div><div class="mcv" style="top:108px;background:var(--work)"><div class="mtabs"><span class="seg t" style="width:300px;background:var(--chrome);box-shadow:var(--sh-bar)"><span>Inbox</span><span class="on">Plain text</span><span>HTML</span></span></div><div class="paper" style="margin:56px 12px 0;width:auto;height:540px"><div class="ph-h"><span>Plain text · read only</span><span class="btn sm">${ic("dup", "sm")}Copy text</span></div><pre style="height:auto;padding:14px 16px;font-size:12.5px">${PLAIN.replace("Hi Ana, our first harvest of the year just landed from\nGuji, Ethiopia. Bright, floral and gone by May. Your\nprice holds until Friday.", "Hi Ana, our first harvest of the year just landed from Guji, Ethiopia. Bright, floral and gone by May. Your price holds until Friday.")}</pre></div></div><div class="mpeek"><div class="grab" style="width:36px;height:5px;border-radius:3px;background:var(--line-2);margin:0 auto 10px"></div><div class="row-flex" style="justify-content:space-between"><b style="font-size:15px">2 to fix</b><span class="btn sm">${ic("send", "sm")}Send a test</span></div></div>${qHome}`,
+});
+
+// Direction 2C: Accent-striped floating toast at the workspace bottom in both Edit and Check.
+F.push({
+  id: "u02c-toast-edit",
+  html: () => app({
+    sel: 3,
+    ctx: ctxButton,
+    email: email({ sel: "btn" }),
+    over: refusalCard(PASTE_NEWER, { toast: true }),
+  }),
+});
+F.push({
+  id: "u02c-toast-check",
+  html: () => checkApp(
+    `${tabs("HTML", false)}<div class="paper" style="width:820px"><div class="ph-h"><span>41 KB · read only</span><span class="btn sm">${ic("dup", "sm")}Copy HTML</span></div><div class="code"><div class="ln">${HTML_SRC.split("\n").map((_, i) => i + 1).join("\n")}</div><pre>${hl(HTML_SRC)}</pre></div></div>${refusalCard(COPY_FAILED, { toast: true })}`,
+    checkSide()
+  ),
+});
+F.push({
+  id: "u02c-toast-check-phone",
+  phone: true,
+  html: () => `${phoneTextCheckPaper()}${refusalCard(COPY_FAILED, { toast: true, style: "bottom:104px" })}`,
+});

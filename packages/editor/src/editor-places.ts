@@ -89,8 +89,12 @@ const PLACES = {
   morePanel: { press: "keepsFocus" },
   /** Check's panel of Problems, and what passed. */
   checkPanel: {},
+  /** Check's Copy text / Copy HTML button. */
+  checkCopy: {},
   /** Check's tabs, Inbox, Plain text and HTML, one Tab stop. */
   checkViews: {},
+  /** Visible refusal notice for paste, non-image drops, or Check copy. */
+  refusalNotice: { press: "keepsFocus" },
   /** The Problem a fix button opened Edit for, under the field to fix. */
   fixNote: {},
   /** A + between two Blocks, which opens the picker there. */

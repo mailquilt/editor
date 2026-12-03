@@ -55,10 +55,11 @@ import {
 import { createDragging } from "./dragging.js";
 import type { Dragging } from "./dragging.js";
 import { createEditingActions } from "./editing-actions.js";
-import { findPlace, findPlaces, place } from "./editor-places.js";
+import { closestPlace, findPlace, findPlaces, place } from "./editor-places.js";
 import { createEmailPictures } from "./email-pictures.js";
 import { createFieldMergeTags } from "./field-merge-tags.js";
 import { createFocus } from "./focus.js";
+import type { FocusTarget } from "./focus.js";
 import { createLinkForm, formatBarStyles } from "./format-bar.js";
 import { hasHostListChanged, hasStringsChanged } from "./host-app.js";
 import type { HostAppProperties } from "./host-app.js";
@@ -76,6 +77,12 @@ import { createPasteBelow } from "./paste-below.js";
 import { createPhoneSheet } from "./phone-sheet.js";
 import { blocksIn, locate, locateColumn, locateRow } from "./positions.js";
 import { createPresses } from "./presses.js";
+import {
+  refusalMessage,
+  refusalNoticeStyles,
+  renderRefusalNotice,
+} from "./refusal-notice.js";
+import type { RefusalReason } from "./refusal-notice.js";
 import { rowThumbnailStyles } from "./row-thumbnail.js";
 import {
   createRowPictures,
@@ -241,6 +248,7 @@ const elementStyles = css`
     min-width: 0;
     /* The Selection bar spans the top, so the gutters are only at the sides. */
     padding: 0 var(--_mq-gutter) var(--mq-space-4);
+    position: relative;
   }
 
   /* In Style, with no Selection bar above it, the email keeps a gutter there too. */
@@ -389,6 +397,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     rowThumbnailStyles,
     ...selectionBarStyles,
     stylePanelStyles,
+    refusalNoticeStyles,
     blockTypeStyles,
     formatBarStyles,
     mergeTagPickerStyles,
@@ -590,6 +599,10 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   #width = 0;
   /** The element's height, which More floating over the email stays inside. */
   #height = 0;
+  /** Sequence number so repeated in-sheet refusals produce a fresh status element. */
+  #refusalSeq = 0;
+  /** Visible refusal notice for paste or dropped non-image files in Edit. */
+  #refusal: { id: number; inMore: boolean; reason: RefusalReason } | undefined;
   /** Where the Canvas's panels go at the element's width. */
   readonly #layout = createCanvasLayout({
     addOpen: () => this.#adding.state.panel !== undefined,
@@ -619,6 +632,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         if (this.#mode === "check") {
           this.#check.leave();
         }
+        this.#clearRefusal();
         this.#mode = mode;
         this.#stylePanel.forget();
         this.requestUpdate();
@@ -664,11 +678,14 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     email: () => this.#editor?.getDocument(),
     focus: this.#focus,
     // Refused without uploadImage, as a dropped file is.
+    onPasteRefused: (reason) => this.#showRefusal(reason),
+    onPasteStart: () => this.#clearRefusal(),
     pasteFiles: (files, position) => {
       if (this.uploadImage) {
         return this.#uploads.drop(files, position);
       }
       this.#announcements.say(this.#text("paste.noUploads"));
+      this.#showRefusal("paste.noUploads");
     },
     selection: this.#selection,
     text: this.#text,
@@ -678,6 +695,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.#editing.addBlocksAt("image", count, position),
     announcements: this.#announcements,
     email: () => this.#editor?.getDocument(),
+    onDropStart: () => this.#clearRefusal(),
+    onRefusedFiles: (files) => this.#showRefusal({ files }),
     select: (blockId) => this.#selection.selectLanded(blockId),
     setImage: (blockId, src) => {
       // A Video's image is its thumbnail.
@@ -694,7 +713,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
           props: { [key]: src },
           type: "updateBlockProps",
         },
-        { refusable: true }
+        { keepRefusal: true, refusable: true }
       );
       // The field shows the new URL, rather than what was typed and refused,
       // and the canvas tries it again, as it may not have been there before.
@@ -714,7 +733,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     apply: (blockId, props) =>
       this.#apply(
         { blockId, props, type: "updateBlockProps" },
-        { refusable: true }
+        { keepRefusal: true, refusable: true }
       ),
     email: () => this.#editor?.getDocument(),
     requestUpdate: () => this.requestUpdate(),
@@ -735,6 +754,13 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       step === "undo"
         ? (this.#editor?.canUndo() ?? false)
         : (this.#editor?.canRedo() ?? false),
+    closeRefusal: () => {
+      if (this.#mode === "check") {
+        this.#dismissCheckCopyFailed(true);
+        return;
+      }
+      this.#dismissRefusal(true);
+    },
     drafts: this.#drafts,
     editing: this.#editing,
     fieldMergeTags: this.#fieldMergeTags,
@@ -755,6 +781,18 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       );
     },
     focus: this.#focus,
+    hasMoreRefusal: () =>
+      this.#mode === "edit" &&
+      this.#phoneSheet.open === undefined &&
+      this.#refusal !== undefined &&
+      (this.#moreOverlaysCanvas()
+        ? this.#refusal.inMore
+        : !this.#refusal.inMore),
+    hasRefusal: () =>
+      this.#phoneSheet.open === undefined &&
+      (this.#mode === "check"
+        ? this.#check.copyFailed !== undefined
+        : this.#mode === "edit" && this.#refusal !== undefined),
     isDragging: () => this.#dragging?.isDragging() ?? false,
     linkForm: this.#linkForm,
     checking: () => this.#mode === "check",
@@ -1162,6 +1200,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.#mode = "edit";
       this.#stylePanel.forget();
     }
+    this.#pruneRefusal();
     if (this.#mode === "check" && this.isConnected) {
       this.#check.ensure();
     }
@@ -1527,6 +1566,13 @@ export class MailQuilt extends LitElement implements HostAppProperties {
               : html`${renderSelectionBar(api)}
                 ${phone ? nothing : renderFloatingToolbar(api)}`
           }
+          ${
+            !styling && this.#refusal && !this.#refusal.inMore
+              ? html`<div class="refusal-dock">
+                  ${this.#renderRefusalNotice("card")}
+                </div>`
+              : nothing
+          }
         </div>
         ${
           !styling && api.bar.moreOpen && api.bar.docked
@@ -1568,6 +1614,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   });
 
   readonly #checkEvents = {
+    onDismissCopyFailed: (fromKeyboard: boolean) =>
+      this.#dismissCheckCopyFailed(fromKeyboard),
     onFix: this.#checkFix.fix,
     onSamples: (on: boolean) => this.#check.toggleSamples(on),
   };
@@ -1627,15 +1675,151 @@ export class MailQuilt extends LitElement implements HostAppProperties {
 
   /** More's Paste below. */
   readonly #pasteBelow = createPasteBelow({
+    active: () => this.#mode === "edit",
     editor: () => this.#editor,
+    onNotAllowed: () => this.#showRefusal("paste.notAllowed"),
     paste: (pasted) => {
       if (this.#editing.paste(pasted) && this.#phone) {
         this.#barPanels.closeMore(false);
       }
     },
-    say: (words) => this.#announcements.say(words),
+    say: (words) => {
+      if (!(this.#phone && this.#moreOverlaysCanvas())) {
+        this.#announcements.say(words);
+      }
+    },
     text: this.#text,
   });
+
+  #renderRefusalNotice(variant: "card" | "inline") {
+    if (!this.#refusal) {
+      return nothing;
+    }
+    return renderRefusalNotice({
+      message: refusalMessage(this.#refusal.reason, this.#text),
+      onClose: ({ detail }) => this.#dismissRefusal(detail === 0),
+      text: this.#text,
+      variant,
+    });
+  }
+
+  /**
+   * Always mounted inside a phone More sheet so a screen reader observes text
+   * updates to an existing live region rather than a newly inserted element.
+   */
+  #renderSheetRefusalStatus() {
+    const words =
+      this.#phone && this.#refusal?.inMore && this.#moreOverlaysCanvas()
+        ? refusalMessage(this.#refusal.reason, this.#text)
+        : "";
+    return html`
+      <div class="visually-hidden" lang=${this.#text("language")} role="status">
+        ${keyed(this.#refusalSeq, html`<span>${words}</span>`)}
+      </div>
+    `;
+  }
+
+  #addOverlaysCanvas() {
+    return (
+      this.#mode === "edit" &&
+      this.#adding.state.panel !== undefined &&
+      (this.#phone || !this.#layout.docksAdd(this.#width))
+    );
+  }
+
+  #moreOverlaysCanvas() {
+    return (
+      this.#mode === "edit" &&
+      this.#barPanels.state.moreOpen &&
+      this.#barPanels.state.popover === undefined &&
+      (this.#phone || !this.#layout.docksMore(this.#width))
+    );
+  }
+
+  #showRefusal(reason: RefusalReason) {
+    this.#fixNote.close();
+    this.#refusalSeq += 1;
+    const inMore = this.#moreOverlaysCanvas();
+    this.#refusal = {
+      id: this.#refusalSeq,
+      inMore,
+      reason,
+    };
+    if (this.#phone && inMore) {
+      this.#announcements.clear();
+    }
+    this.requestUpdate();
+  }
+
+  #clearRefusal() {
+    if (!this.#refusal) {
+      return;
+    }
+    this.#refusal = undefined;
+    this.requestUpdate();
+  }
+
+  /**
+   * Drops a refusal when the surface that owns it closes, moves between
+   * inline and Canvas placement, or is covered by a floating Add or More panel.
+   */
+  #pruneRefusal() {
+    if (!this.#refusal) {
+      return;
+    }
+    const staleInMore = this.#refusal.inMore && !this.#moreOverlaysCanvas();
+    const coveredOnCanvas =
+      !this.#refusal.inMore &&
+      (this.#moreOverlaysCanvas() || this.#addOverlaysCanvas());
+    if (staleInMore || coveredOnCanvas) {
+      this.#refusal = undefined;
+    }
+  }
+
+  #dismissRefusal(fromKeyboard: boolean) {
+    const was = this.#refusal;
+    if (!was) {
+      return;
+    }
+    const focused = this.#focus.focused();
+    const inNotice =
+      focused !== null && closestPlace(focused, "refusalNotice") !== null;
+    this.#refusal = undefined;
+    if (inNotice) {
+      let returnFocus: FocusTarget = { on: "emailTools" };
+      if (was.inMore) {
+        returnFocus = { action: "more-paste", on: "more" };
+      } else if (this.#selection.blockId !== undefined) {
+        returnFocus = { on: "block" };
+      } else if (
+        this.#selection.rowId !== undefined ||
+        this.#selection.columnId !== undefined
+      ) {
+        returnFocus = { action: "chip", on: "bar" };
+      }
+      this.#focus.focusWhenRendered(returnFocus, {
+        focusVisible: fromKeyboard,
+      });
+      return;
+    }
+    this.requestUpdate();
+  }
+
+  #dismissCheckCopyFailed(fromKeyboard: boolean) {
+    if (this.#check.copyFailed === undefined) {
+      return;
+    }
+    const focused = this.#focus.focused();
+    const inNotice =
+      focused !== null && closestPlace(focused, "refusalNotice") !== null;
+    this.#check.dismissCopyFailed();
+    if (inNotice) {
+      this.#focus.focusWhenRendered(
+        { on: "checkCopy" },
+        { focusVisible: fromKeyboard }
+      );
+    }
+  }
 
   /** What a Row's picture in the Rows list or its sheet is drawn with, besides the Row. */
   #rowPictureContext(): Omit<PictureContext, "api"> {
@@ -1680,6 +1864,11 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       device: this.#device,
       fixNote:
         this.#phone && this.#mode === "edit" ? this.#fixNote.render() : nothing,
+      refusalNotice:
+        this.#refusal?.inMore && this.#moreOverlaysCanvas()
+          ? this.#renderRefusalNotice("inline")
+          : nothing,
+      refusalStatus: this.#phone ? this.#renderSheetRefusalStatus() : nothing,
       notOnDevice: this.#notOnDevice,
       phone: this.#phone,
       bar: {
@@ -1782,10 +1971,16 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   #apply(
     command: Command,
     {
+      keepRefusal = false,
       mergeKey,
       refusable = false,
       render = true,
-    }: { mergeKey?: string; refusable?: boolean; render?: boolean } = {}
+    }: {
+      keepRefusal?: boolean;
+      mergeKey?: string;
+      refusable?: boolean;
+      render?: boolean;
+    } = {}
   ) {
     const editor = this.#editor;
     if (!editor) {
@@ -1800,9 +1995,14 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       }
       return result;
     }
+    const clearedRefusal = !keepRefusal && this.#refusal !== undefined;
+    if (clearedRefusal) {
+      this.#refusal = undefined;
+    }
     // Undo and Redo show whether there's a step to take, typing included.
     if (
       render ||
+      clearedRefusal ||
       could.undo !== editor.canUndo() ||
       could.redo !== editor.canRedo()
     ) {
@@ -1851,6 +2051,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     if (!editor[step]()) {
       return;
     }
+    this.#refusal = undefined;
     // The change can move the selection the link field would apply to.
     this.#linkForm.close();
     // What was refused may be fine now, and the fields show what's come back.
@@ -1945,6 +2146,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     // The toolbar's state describes those views and their selections.
     this.#selection.select(undefined);
     this.#fixNote.close();
+    this.#refusal = undefined;
   }
 }
 

@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import type { MailQuilt } from "../src/index.js";
 import {
   announcement,
+  boxOf,
   canvas,
   checkPanel,
   checkTab,
@@ -582,23 +583,105 @@ test.describe("the Plain text and HTML tabs", () => {
     await expect(shown(page, "Plain text")).toHaveText("Hi {{first_name}}");
   });
 
-  test("a copy the browser doesn't make is said, and the button doesn't say Copied", async ({
+  test("a copy the browser doesn't make is said and shown inline for text and HTML, dismissible and checked", async ({
     page,
   }) => {
     await openCheck(page);
-    await viewTab(page, "Plain text").click();
     // As a browser that refuses the copy fires no copy event.
     await page.evaluate(() => {
       document.execCommand = () => false;
     });
 
-    await canvas(page).getByRole("button", { name: "Copy text" }).click();
+    for (const [tabName, buttonName] of [
+      ["Plain text", "Copy text"],
+      ["HTML", "Copy HTML"],
+    ] as const) {
+      await viewTab(page, tabName).click();
+      const copyButton = canvas(page).getByRole("button", { name: buttonName });
+      await copyButton.click();
 
-    await expect(announcement(page)).toHaveText(
-      "Couldn't copy. Select the text and copy it instead."
-    );
+      await expect(announcement(page)).toHaveText(
+        "Couldn't copy. Select the text and copy it instead."
+      );
+      await expect(copyButton).toBeVisible();
+      const notice = canvas(page).getByTestId("refusal-notice");
+      await expect(notice).toBeVisible();
+      await expect(notice).toContainText(
+        "Couldn't copy. Select the text and copy it instead."
+      );
+      // Inline strip sits directly between the code header and body.
+      const [headBox, noticeBox, bodyBox] = await Promise.all([
+        boxOf(canvas(page).getByTestId("check-code-head")),
+        boxOf(notice),
+        boxOf(
+          canvas(page).getByRole("tabpanel", { exact: true, name: tabName })
+        ),
+      ]);
+      expect(noticeBox.y).toBeGreaterThanOrEqual(
+        headBox.y + headBox.height - 1
+      );
+      expect(noticeBox.y + noticeBox.height).toBeLessThanOrEqual(bodyBox.y + 1);
+      // Single live-region announcement only.
+      await expect(canvas(page).locator('[role="status"]')).toHaveCount(1);
+
+      for (const theme of ["light", "dark"]) {
+        await canvas(page).evaluate((element, chosen) => {
+          element.setAttribute("theme", chosen);
+        }, theme);
+        expect(
+          await violations(page, "mail-quilt", { excludeIframe: true })
+        ).toStrictEqual([]);
+      }
+      await canvas(page).evaluate((element) => {
+        element.setAttribute("theme", "light");
+      });
+
+      const close = notice.getByRole("button", { exact: true, name: "Close" });
+      await close.focus();
+      await page.keyboard.press("Enter");
+      await expect(notice).toHaveCount(0);
+      await expect(copyButton).toBeFocused();
+
+      // Escape directly on Copy dismisses the notice while leaving Copy focused.
+      await copyButton.focus();
+      await page.keyboard.press("Enter");
+      await expect(notice).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(notice).toHaveCount(0);
+      await expect(copyButton).toBeFocused();
+
+      // Re-open by keyboard, Tab to Close (opens its focus tooltip), and test
+      // two-step Escape (first closes tooltip, second closes notice).
+      await copyButton.focus();
+      await page.keyboard.press("Enter");
+      await expect(notice).toBeVisible();
+      await page.keyboard.press("Tab");
+      await expect(close).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(notice).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(notice).toHaveCount(0);
+      await expect(copyButton).toBeFocused();
+    }
+
+    await viewTab(page, "Plain text").click();
+    await canvas(page).getByRole("button", { name: "Copy text" }).click();
+    const notice = canvas(page).getByTestId("refusal-notice");
+    await expect(notice).toBeVisible();
+    await viewTab(page, "HTML").click();
+    await expect(notice).toHaveCount(0);
+
+    // A subsequent copy that succeeds clears any copy refusal notice.
+    await canvas(page).getByRole("button", { name: "Copy HTML" }).click();
+    await expect(notice).toBeVisible();
+    await page.evaluate(() => {
+      delete (document as { execCommand?: unknown }).execCommand;
+    });
+    await keepNextCopy(page);
+    await canvas(page).getByRole("button", { name: "Copy HTML" }).click();
+    await expect(notice).toHaveCount(0);
     await expect(
-      canvas(page).getByRole("button", { name: "Copy text" })
+      canvas(page).getByRole("button", { exact: true, name: "Copied" })
     ).toBeVisible();
   });
 

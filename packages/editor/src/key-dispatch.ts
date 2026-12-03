@@ -43,6 +43,8 @@ interface KeyDispatchHost {
     closeMore: (returnFocus: boolean) => void;
     closePopover: (returnFocus: boolean) => void;
   };
+  /** Visible refusal notice, which Escape closes. */
+  closeRefusal: () => void;
   /** Whether there's a step to take that way. */
   canStep: (step: "redo" | "undo") => boolean;
   drafts: { discard: (event: KeyboardEvent) => void };
@@ -73,6 +75,8 @@ interface KeyDispatchHost {
   firstBlockInColumn: (
     columnId: string
   ) => { blockId: string | undefined; rowId: string } | undefined;
+  hasMoreRefusal: () => boolean;
+  hasRefusal: () => boolean;
   isDragging: () => boolean;
   linkForm: { cancel: () => void; open: () => void };
   /** Whether Check is shown, with the Canvas hidden behind it. */
@@ -125,12 +129,15 @@ export const createKeyDispatch = ({
   adding,
   bar,
   canStep,
+  closeRefusal,
   drafts,
   editing,
   fieldMergeTags,
   firstBlockIn,
   firstBlockInColumn,
   focus,
+  hasMoreRefusal,
+  hasRefusal,
   isDragging,
   linkForm,
   checking,
@@ -178,6 +185,7 @@ export const createKeyDispatch = ({
     closeMergeTagPicker: (event) => pickerOf(event)?.closeMergeTagPicker(),
     closeMore: () => bar.closeMore(true),
     closePopover: () => bar.closePopover(true),
+    closeRefusal,
     // The browser closes the dialog.
     closeRowsAdd: () => rowsList.closeAdd(true),
     closeStylePopover: () => style.closePopover(true),
@@ -312,6 +320,8 @@ export const createKeyDispatch = ({
     canRedo: canStep("redo"),
     canUndo: canStep("undo"),
     dragging: isDragging(),
+    hasMoreRefusal: hasMoreRefusal(),
+    hasRefusal: hasRefusal(),
     selectedText: selection.selectedText !== undefined,
   });
 
