@@ -9,15 +9,12 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 
 const SEMVER_PATTERN =
   /^(?<major>0|[1-9]\d*)\.(?<minor>0|[1-9]\d*)\.(?<patch>0|[1-9]\d*)(?:-(?<pre>[0-9A-Za-z.-]+))?(?:\+.*)?$/u;
-const FRONTMATTER_PATTERN =
-  /^\s*---(?<body>[\s\S]*?)\r?\n\s*---[ \t]*(?:\r?\n|$)/u;
-const MAJOR_BUMP_LINE =
-  /^[ \t]*[^#\s\n][^:\n]*:\s*["']?major["']?\s*(?:#.*)?$/mu;
 const DIRECT_PACKAGE_MANIFEST = /^packages\/[^/]+\/package\.json$/u;
 const NUMERIC_PART = /^\d+$/u;
 
@@ -168,9 +165,17 @@ export const findPublishedBumps = (baseRef, cwd = process.cwd()) => {
   return bumped;
 };
 
+const loadChangesetParser = () => {
+  const rootRequire = createRequire(import.meta.url);
+  const cliPkg = rootRequire.resolve("@changesets/cli/package.json");
+  const cliRequire = createRequire(cliPkg);
+  const mod = cliRequire("@changesets/parse");
+  return mod.default ?? mod;
+};
+
 /**
- * Returns `.changeset/*.md` paths (excluding README.md) whose frontmatter
- * specifies a `major` bump while any published package is still on `0.x`.
+ * Returns `.changeset/*.md` paths (excluding README.md) whose parsed
+ * releases specify a `major` bump while any published package is still on `0.x`.
  */
 export const findMajorChangesets = (cwd = process.cwd()) => {
   const published = readWorkspacePackages(cwd).filter(
@@ -188,12 +193,16 @@ export const findMajorChangesets = (cwd = process.cwd()) => {
   const files = readdirSync(changesetDir)
     .filter((name) => name.endsWith(".md") && name !== "README.md")
     .toSorted();
+  if (files.length === 0) {
+    return [];
+  }
 
+  const parseChangeset = loadChangesetParser();
   const offending = [];
   for (const fileName of files) {
     const content = readFileSync(path.join(changesetDir, fileName), "utf-8");
-    const match = FRONTMATTER_PATTERN.exec(content);
-    if (match?.groups?.body && MAJOR_BUMP_LINE.test(match.groups.body)) {
+    const { releases } = parseChangeset(content);
+    if (releases.some((release) => release.type === "major")) {
       offending.push(`.changeset/${fileName}`);
     }
   }

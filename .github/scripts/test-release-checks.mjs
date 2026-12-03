@@ -204,6 +204,10 @@ describe("findMajorChangesets", () => {
         path.join(dir, ".changeset/patch.md"),
         '---\n"@mailquilt/core": patch\n---\n\nFix bug.\n'
       );
+      writeText(
+        path.join(dir, ".changeset/flow-minor.md"),
+        '---\n{"@mailquilt/core":"minor"}\n---\n\nFlow minor.\n'
+      );
       writeText(path.join(dir, ".changeset/empty.md"), "---\n---\n");
       writeText(
         path.join(dir, ".changeset/README.md"),
@@ -224,8 +228,15 @@ describe("findMajorChangesets", () => {
         path.join(dir, ".changeset/breaking.md"),
         '---\n"@mailquilt/core": major\n---\n\nBreaking change.\n'
       );
+      writeText(
+        path.join(dir, ".changeset/flow-breaking.md"),
+        '---\n{"@mailquilt/core":"major"}\n---\n\nFlow breaking change.\n'
+      );
 
-      assert.deepEqual(findMajorChangesets(dir), [".changeset/breaking.md"]);
+      assert.deepEqual(findMajorChangesets(dir), [
+        ".changeset/breaking.md",
+        ".changeset/flow-breaking.md",
+      ]);
     });
   });
 
