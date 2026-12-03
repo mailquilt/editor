@@ -3,7 +3,7 @@
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
@@ -57,17 +57,62 @@ const isMissingProcessError = (error: unknown) =>
   "code" in error &&
   error.code === "ESRCH";
 
+const isDeadLinuxState = (state: string) =>
+  state === "Z" || state === "X" || state === "x";
+
+const parseLinuxProcStat = (stat: string) => {
+  const endOfName = stat.lastIndexOf(")");
+  if (endOfName === -1) {
+    return;
+  }
+  const [state, , pgrpText] = stat.slice(endOfName + 2).split(" ");
+  const pgrp = Number(pgrpText);
+  if (!state || Number.isNaN(pgrp)) {
+    return;
+  }
+  return { pgrp, state };
+};
+
+/**
+ * In Linux containers without a reaping PID 1, a killed orphan stays in its
+ * process group as a zombie (`Z`), and `kill(-pgid, 0)` still reports it alive.
+ */
+const linuxGroupHasLiveProcess = (pgid: number) => {
+  let entries: string[];
+  try {
+    entries = readdirSync("/proc");
+  } catch {
+    return true;
+  }
+  for (const entry of entries) {
+    if (!/^\d+$/u.test(entry)) {
+      continue;
+    }
+    try {
+      const parsed = parseLinuxProcStat(
+        readFileSync(`/proc/${entry}/stat`, "utf-8")
+      );
+      if (parsed && parsed.pgrp === pgid && !isDeadLinuxState(parsed.state)) {
+        return true;
+      }
+    } catch {
+      // Process exited while scanning /proc.
+    }
+  }
+  return false;
+};
+
 /** Whether any process the command started is still running. */
 export const groupRuns = (pid: number) => {
   try {
     process.kill(-pid, 0);
-    return true;
   } catch (error) {
     if (!isMissingProcessError(error)) {
       console.error(`Failed to check process group ${pid}:`, error);
     }
     return false;
   }
+  return process.platform === "linux" ? linuxGroupHasLiveProcess(pid) : true;
 };
 
 const signalGroup = (pid: number, signal: NodeJS.Signals) => {

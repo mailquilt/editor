@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
 import { verifyInstalledPackages, workspaceFor } from "./prepare.ts";
@@ -19,10 +19,40 @@ import { createRunner, groupRuns } from "./run.ts";
 const isAlive = (pid: number) => {
   try {
     process.kill(pid, 0);
-    return true;
   } catch {
     return false;
   }
+  if (process.platform === "linux") {
+    try {
+      const stat = readFileSync(`/proc/${pid}/stat`, "utf-8");
+      const endOfName = stat.lastIndexOf(")");
+      const state =
+        endOfName === -1 ? undefined : stat.slice(endOfName + 2).split(" ")[0];
+      if (state === "Z" || state === "X" || state === "x") {
+        return false;
+      }
+    } catch {
+      return false;
+    }
+  }
+  return true;
+};
+
+const waitUntilFreshDir = async (parentDir: string, timeoutMs = 15_000) => {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const match = readdirSync(parentDir).find((entry) =>
+      entry.startsWith("mailquilt-install-checks-")
+    );
+    if (match) {
+      return path.join(parentDir, match);
+    }
+    // oxlint-disable-next-line no-await-in-loop -- Polls for run.ts fresh-projects folder creation.
+    await setTimeout(50);
+  }
+  throw new Error(
+    `Timed out waiting for fresh-projects folder in ${parentDir}`
+  );
 };
 
 const waitUntilFile = async (file: string, timeoutMs = 3000) => {
@@ -119,6 +149,45 @@ describe("verifyInstalledPackages", () => {
 });
 
 describe("createRunner signal shutdown", () => {
+  const activeFixtures = new Set<{
+    pending: () => Promise<number> | undefined;
+    stop: () => void;
+  }>();
+  let stoppingFixtures = false;
+
+  const stopActiveFixtures = async () => {
+    if (stoppingFixtures) {
+      return;
+    }
+    stoppingFixtures = true;
+    const pendingRuns: Promise<unknown>[] = [];
+    for (const fixture of activeFixtures) {
+      fixture.stop();
+      const pending = fixture.pending();
+      if (pending) {
+        pendingRuns.push(pending.catch(() => false));
+      }
+    }
+    await Promise.allSettled(pendingRuns);
+    process.exit(1);
+  };
+
+  const handleTestSignal = () => {
+    stopActiveFixtures().catch(() => process.exit(1));
+  };
+
+  before(() => {
+    for (const signal of ["SIGHUP", "SIGINT", "SIGTERM"] as const) {
+      process.on(signal, handleTestSignal);
+    }
+  });
+
+  after(() => {
+    for (const signal of ["SIGHUP", "SIGINT", "SIGTERM"] as const) {
+      process.off(signal, handleTestSignal);
+    }
+  });
+
   it("preserves normal exit codes and spawn errors", async () => {
     const runner = createRunner({
       sigintTimeoutMs: 200,
@@ -136,21 +205,24 @@ describe("createRunner signal shutdown", () => {
 
   it("stops a cooperative child on SIGINT without waiting for the timeout", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "mq-run-coop-"));
+    const runner = createRunner({
+      sigintTimeoutMs: 5000,
+      sigkillTimeoutMs: 1000,
+    });
+    let pending: Promise<number> | undefined;
+    const fixture = { pending: () => pending, stop: runner.stop };
+    activeFixtures.add(fixture);
     try {
       const readyFile = path.join(dir, "ready");
-      const runner = createRunner({
-        sigintTimeoutMs: 5000,
-        sigkillTimeoutMs: 1000,
-      });
       const script = `
         const fs = require("node:fs");
         process.on("SIGINT", () => process.exit(0));
         fs.writeFileSync(${JSON.stringify(readyFile)}, String(process.pid));
         setInterval(() => {}, 1000);
       `;
-      const started = Date.now();
-      const pending = runner.run(process.execPath, ["-e", script]);
+      pending = runner.run(process.execPath, ["-e", script]);
       const pid = Number(await waitUntilFile(readyFile));
+      const started = Date.now();
       runner.stop();
       const code = await pending;
       assert.equal(code, 1);
@@ -158,25 +230,31 @@ describe("createRunner signal shutdown", () => {
       assert.equal(groupRuns(pid), false);
       assert.equal(await runner.run(process.execPath, ["-e", ""]), 1);
     } finally {
+      runner.stop();
+      await pending?.catch(() => false);
+      activeFixtures.delete(fixture);
       rmSync(dir, { force: true, recursive: true });
     }
   });
 
   it("escalates to SIGKILL when a child ignores SIGINT and does not reset deadline", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "mq-run-leader-"));
+    const runner = createRunner({
+      sigintTimeoutMs: 150,
+      sigkillTimeoutMs: 500,
+    });
+    let pending: Promise<number> | undefined;
+    const fixture = { pending: () => pending, stop: runner.stop };
+    activeFixtures.add(fixture);
     try {
       const readyFile = path.join(dir, "ready");
-      const runner = createRunner({
-        sigintTimeoutMs: 150,
-        sigkillTimeoutMs: 500,
-      });
       const script = `
         const fs = require("node:fs");
         process.on("SIGINT", () => {});
         fs.writeFileSync(${JSON.stringify(readyFile)}, String(process.pid));
         setInterval(() => {}, 1000);
       `;
-      const pending = runner.run(process.execPath, ["-e", script]);
+      pending = runner.run(process.execPath, ["-e", script]);
       const pid = Number(await waitUntilFile(readyFile));
       runner.stop();
       await setTimeout(100);
@@ -187,18 +265,24 @@ describe("createRunner signal shutdown", () => {
       assert.equal(isAlive(pid), false);
       assert.equal(groupRuns(pid), false);
     } finally {
+      runner.stop();
+      await pending?.catch(() => false);
+      activeFixtures.delete(fixture);
       rmSync(dir, { force: true, recursive: true });
     }
   });
 
   it("escalates to SIGKILL when a grandchild ignores SIGINT after the leader exits", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "mq-run-grandchild-"));
+    const runner = createRunner({
+      sigintTimeoutMs: 150,
+      sigkillTimeoutMs: 500,
+    });
+    let pending: Promise<number> | undefined;
+    const fixture = { pending: () => pending, stop: runner.stop };
+    activeFixtures.add(fixture);
     try {
       const grandchildFile = path.join(dir, "grandchild");
-      const runner = createRunner({
-        sigintTimeoutMs: 150,
-        sigkillTimeoutMs: 500,
-      });
       const grandchildScript = `
         const fs = require("node:fs");
         process.on("SIGINT", () => {});
@@ -211,13 +295,16 @@ describe("createRunner signal shutdown", () => {
         process.on("SIGINT", () => process.exit(0));
         setInterval(() => {}, 1000);
       `;
-      const pending = runner.run(process.execPath, ["-e", leaderScript]);
+      pending = runner.run(process.execPath, ["-e", leaderScript]);
       const grandchildPid = Number(await waitUntilFile(grandchildFile));
       runner.stop();
       const code = await pending;
       assert.equal(code, 1);
       assert.equal(isAlive(grandchildPid), false);
     } finally {
+      runner.stop();
+      await pending?.catch(() => false);
+      activeFixtures.delete(fixture);
       rmSync(dir, { force: true, recursive: true });
     }
   });
@@ -228,25 +315,30 @@ describe("createRunner signal shutdown", () => {
     async () => {
       const dir = mkdtempSync(path.join(tmpdir(), "mq-run-cli-"));
       writeFileSync(path.join(dir, "keep"), "");
+      const child = spawn(
+        process.execPath,
+        [path.join(import.meta.dirname, "run.ts")],
+        {
+          cwd: import.meta.dirname,
+          env: {
+            ...process.env,
+            TMPDIR: dir,
+          },
+          stdio: "ignore",
+        }
+      );
       try {
-        const child = spawn(
-          process.execPath,
-          [path.join(import.meta.dirname, "run.ts")],
-          {
-            cwd: import.meta.dirname,
-            env: {
-              ...process.env,
-              TMPDIR: dir,
-            },
-            stdio: "ignore",
-          }
-        );
-        await setTimeout(300);
+        const freshDir = await waitUntilFreshDir(dir);
+        writeFileSync(path.join(freshDir, "sentinel"), "created");
         child.kill("SIGTERM");
         const [code] = await once(child, "exit");
         assert.equal(code, 1);
         assert.deepEqual(readdirSync(dir), ["keep"]);
       } finally {
+        if (child.exitCode === null && child.signalCode === null) {
+          child.kill("SIGKILL");
+          await once(child, "exit").catch(() => false);
+        }
         rmSync(dir, { force: true, recursive: true });
       }
     }
