@@ -14,6 +14,27 @@ export const BASE_URL = process.env.SCREENS_URL ?? "http://localhost:4180";
 
 export const PHONE_BELOW = 700;
 
+const VALID_EDITOR_THEMES = ["light", "dark"];
+
+/** Validates `--editor` against `allowed`, defaulting to `"light"` when omitted. */
+export const parseEditorTheme = (args, allowed) => {
+  if (!Object.hasOwn(args, "editor")) {
+    return "light";
+  }
+
+  const value = args.editor;
+
+  if (typeof value === "string" && allowed.includes(value)) {
+    return value;
+  }
+
+  const shown = value === undefined ? "(missing)" : JSON.stringify(value);
+
+  throw new Error(
+    `Invalid --editor value ${shown}. Expected one of: ${allowed.join(", ")}`
+  );
+};
+
 /** Reads `--name value` pairs into an object; a repeated flag becomes an array. */
 export const readArgs = (argv) => {
   const args = {};
@@ -64,41 +85,89 @@ const darkenEditors = () => {
 const CALM_FRAMES = 6;
 
 /**
- * Waits, in the page, for fonts and for every finite animation to finish,
- * until `calmFrames` frames in a row have nothing animating, or `timeout` ms
- * pass. Endless animations, such as a spinner, are not waited for.
- * `getAnimations` includes those inside the editor's Shadow DOM.
+ * Waits, in the page, for fonts and for every finite animation to finish
+ * (across `document` and every reachable open Shadow DOM root, because
+ * `document.getAnimations()` alone misses Shadow DOM animations), until
+ * `calmFrames` frames in a row have nothing animating, or `timeout` ms pass.
+ * Endless animations, such as a spinner, are not waited for.
  */
-const waitForStillness = ({ calmFrames, timeout }) =>
-  Promise.race([
-    new Promise((resolve) => setTimeout(resolve, timeout)),
+const waitForStillness = ({ calmFrames, timeout }) => {
+  let timer;
+  let done = false;
+
+  return Promise.race([
+    new Promise((resolve) => {
+      timer = setTimeout(() => {
+        done = true;
+        resolve();
+      }, timeout);
+    }),
     (async () => {
-      await document.fonts.ready;
+      try {
+        await document.fonts.ready;
 
-      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-      const running = () =>
-        document
-          .getAnimations()
-          .filter(
-            (animation) =>
-              animation.playState === "running" &&
-              Number.isFinite(animation.effect?.getComputedTiming().endTime)
-          );
+        const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+        const collectShadowRoots = (root, seen = new Set()) => {
+          for (const element of root.querySelectorAll("*")) {
+            const shadow = element.shadowRoot;
 
-      for (let calm = 0; calm < calmFrames; ) {
-        await frame();
+            if (shadow && !seen.has(shadow)) {
+              seen.add(shadow);
+              collectShadowRoots(shadow, seen);
+            }
+          }
 
-        const animations = running();
+          return seen;
+        };
+        const isFiniteRunning = (animation) =>
+          animation.playState === "running" &&
+          Number.isFinite(animation.effect?.getComputedTiming().endTime);
+        const running = () => {
+          const animations = new Set();
 
-        if (animations.length === 0) {
-          calm += 1;
-        } else {
-          calm = 0;
-          await Promise.all(animations.map((animation) => animation.finished.catch(() => {})));
+          for (const animation of document.getAnimations()) {
+            if (isFiniteRunning(animation)) {
+              animations.add(animation);
+            }
+          }
+
+          for (const shadow of collectShadowRoots(document)) {
+            for (const child of shadow.children) {
+              for (const animation of child.getAnimations({ subtree: true })) {
+                if (isFiniteRunning(animation)) {
+                  animations.add(animation);
+                }
+              }
+            }
+          }
+
+          return [...animations];
+        };
+
+        for (let calm = 0; calm < calmFrames && !done; ) {
+          await frame();
+
+          if (done) {
+            break;
+          }
+
+          const animations = running();
+
+          if (animations.length === 0) {
+            calm += 1;
+          } else {
+            calm = 0;
+            await Promise.all(
+              animations.map((animation) => animation.finished.catch(() => {}))
+            );
+          }
         }
+      } finally {
+        clearTimeout(timer);
       }
     })(),
   ]);
+};
 
 /**
  * Opens a page `width` wide. `theme` is what the browser tells the page it
@@ -114,54 +183,66 @@ export const openPage = async ({
   editorTheme = "light",
   phone = width < PHONE_BELOW,
 }) => {
-  const browser = await chromium.launch();
-  const context = await browser.newContext({
-    colorScheme: theme,
-    deviceScaleFactor: 1,
-    hasTouch: phone,
-    isMobile: phone,
-    reducedMotion: process.env.SCREENS_REDUCED_MOTION === "1" ? "reduce" : "no-preference",
-    viewport: { height: phone ? 844 : 900, width },
-  });
-  const page = await context.newPage();
-
-  if (editorTheme === "dark") {
-    await page.addInitScript(darkenEditors);
+  if (!VALID_EDITOR_THEMES.includes(editorTheme)) {
+    throw new Error(
+      `Invalid editorTheme ${JSON.stringify(editorTheme)}. Expected one of: ${VALID_EDITOR_THEMES.join(", ")}`
+    );
   }
 
-  const inFlight = new Set();
-  let lastActivity = Date.now();
-  const done = (request) => {
-    inFlight.delete(request);
-    lastActivity = Date.now();
-  };
+  const browser = await chromium.launch();
 
-  page.on("request", (request) => {
-    inFlight.add(request);
-    lastActivity = Date.now();
-  });
-  page.on("requestfinished", done);
-  page.on("requestfailed", done);
+  try {
+    const context = await browser.newContext({
+      colorScheme: theme,
+      deviceScaleFactor: 1,
+      hasTouch: phone,
+      isMobile: phone,
+      reducedMotion: process.env.SCREENS_REDUCED_MOTION === "1" ? "reduce" : "no-preference",
+      viewport: { height: phone ? 844 : 900, width },
+    });
+    const page = await context.newPage();
 
-  const settle = async ({ quiet = 400, max = 10_000 } = {}) => {
-    const deadline = Date.now() + max;
-
-    lastActivity = Date.now();
-
-    while (
-      Date.now() < deadline &&
-      (inFlight.size > 0 || Date.now() - lastActivity < quiet)
-    ) {
-      await page.waitForTimeout(50);
+    if (editorTheme === "dark") {
+      await page.addInitScript(darkenEditors);
     }
 
-    await page.evaluate(waitForStillness, {
-      calmFrames: CALM_FRAMES,
-      timeout: Math.max(deadline - Date.now(), 0),
-    });
-  };
+    const inFlight = new Set();
+    let lastActivity = Date.now();
+    const done = (request) => {
+      inFlight.delete(request);
+      lastActivity = Date.now();
+    };
 
-  return { browser, context, page, settle };
+    page.on("request", (request) => {
+      inFlight.add(request);
+      lastActivity = Date.now();
+    });
+    page.on("requestfinished", done);
+    page.on("requestfailed", done);
+
+    const settle = async ({ quiet = 400, max = 10_000 } = {}) => {
+      const deadline = Date.now() + max;
+
+      lastActivity = Date.now();
+
+      while (
+        Date.now() < deadline &&
+        (inFlight.size > 0 || Date.now() - lastActivity < quiet)
+      ) {
+        await page.waitForTimeout(50);
+      }
+
+      await page.evaluate(waitForStillness, {
+        calmFrames: CALM_FRAMES,
+        timeout: Math.max(deadline - Date.now(), 0),
+      });
+    };
+
+    return { browser, context, page, settle };
+  } catch (error) {
+    await browser.close().catch(() => {});
+    throw error;
+  }
 };
 
 /** Opens `url`, and fails instead of capturing an error page when it can't load. */

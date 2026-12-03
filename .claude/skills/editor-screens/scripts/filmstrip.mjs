@@ -6,6 +6,7 @@ import {
   BASE_URL,
   navigate,
   openPage,
+  parseEditorTheme,
   readArgs,
   renderSheet,
   runStep,
@@ -25,17 +26,26 @@ if (!args.out) {
   process.exit(1);
 }
 
+let editorTheme;
+
+try {
+  editorTheme = parseEditorTheme(args, ["light", "dark"]);
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
+
 const out = path.resolve(args.out);
 const name = args.name ?? "load";
 const width = Number(args.width ?? 1280);
 const steps = [args.step ?? []].flat();
 const frames = [];
-let start = Date.now();
+let start = performance.now();
 
 mkdirSync(out, { recursive: true });
 
-const { browser, context, page } = await openPage({
-  editorTheme: args.editor ?? "light",
+const { browser, context, page, settle } = await openPage({
+  editorTheme,
   theme: args.theme ?? "light",
   width,
 });
@@ -52,17 +62,20 @@ try {
   });
 
   cdp.on("Page.screencastFrame", ({ data, sessionId }) => {
-    frames.push({ at: Date.now() - start, data });
+    frames.push({
+      at: Math.max(0, Math.round(performance.now() - start)),
+      data,
+    });
     cdp.send("Page.screencastFrameAck", { sessionId }).catch(() => {});
   });
 
   const record = async () => {
+    start = performance.now();
     await cdp.send("Page.startScreencast", {
       everyNthFrame: 1,
       format: "png",
       maxWidth: width,
     });
-    start = Date.now();
   };
 
   if (steps.length === 0) {
@@ -70,11 +83,11 @@ try {
     await navigate(page, `${BASE_URL}${args.path ?? "/"}`);
   } else {
     await navigate(page, `${BASE_URL}${args.path ?? "/"}`);
-    await page.waitForTimeout(1500);
+    await settle();
 
     for (const step of steps.slice(0, -1)) {
       await runStep(page, step);
-      await page.waitForTimeout(400);
+      await settle({ quiet: 300 });
     }
 
     await record();
