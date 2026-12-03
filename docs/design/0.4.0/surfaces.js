@@ -20,10 +20,10 @@ document.querySelector("svg").insertAdjacentHTML("beforeend", `
 `);
 
 const AFTER = []; window.afterRails = () => AFTER.forEach((f) => f());
-const G = [];
+const G = []; // [first frame id, title, job]
 const PASSED = ["Every Image has an image", "Preheader is set", "Every Merge Tag will be filled in", "41 KB, under Gmail’s 102 KB cut-off", "Language is set", "Text is easy to read", "Every link says where it goes", "There’s an unsubscribe link"];
 const PASSED_ALL = ["Every Image has alt text", "Every Button and link goes somewhere", ...PASSED];
-const passedSec = (list, top) => `<div class="sec"${top ? ' style="border-top:1px solid var(--line)"' : ""}><h3>Passed<span>${list.length}</span></h3><div class="passed">${list.map((x) => `<div>${ic("check", "sm")}${x}</div>`).join("")}</div><div style="height:12px"></div></div>`; // [frame id prefix, title, job]
+const passedSec = (list, top) => `<div class="sec"${top ? ' style="border-top:1px solid var(--line)"' : ""}><h3>Passed<span>${list.length}</span></h3><div class="passed">${list.map((x) => `<div>${ic("check", "sm")}${x}</div>`).join("")}</div><div style="height:12px"></div></div>`;
 const group = (id, title, job) => G.push([id, title, job]);
 const app = (o) => `<div class="app ${o.layout || "rail"}${o.msg ? " msg" : ""}">${o.top || topBar({ mode: o.mode || "edit" })}${o.left === undefined ? rail(o.sel || 0) : o.left}<main class="cv"${o.cvStyle ? ` style="${o.cvStyle}"` : ""}>${o.ctx || ""}${o.extra || ""}<div class="stage"${o.stage ? ` style="${o.stage}"` : ""}>${o.email}</div>${o.over || ""}</main>${o.right || ""}</div>`;
 const tail = `<span class="ib">${ic("up")}</span><span class="ib">${ic("down")}</span><span class="ib">${ic("dup")}</span><span class="ib">${ic("trash")}</span>`;
@@ -41,7 +41,7 @@ const savedRows = `<div class="rgrid">
   <div class="rt"><div class="mini"><div class="sc" data-clone="6"></div></div><b>Footer</b></div></div>`;
 
 // ---------- 1. Top bar and the Modes ----------
-group("t0", "Top bar and the three Modes", "Where am I, is it saved, and how do I get out. The Shell adds the name, the save status and Export; the element alone keeps undo, redo, the Modes and Desktop/Phone.");
+group("t01-saving", "Top bar and the three Modes", "Where am I, is it saved, and how do I get out. The Shell adds the name, the save status and Export; the element alone keeps undo, redo, the Modes and Desktop/Phone.");
 F.push({ id: "t01-saving", html: () => app({ ctx: ctxButton, sel: 3, top: topBar({ mode: "edit" }).replace('<span class="st">Saved</span>', '<span class="st">Saving…</span>'), email: email({ sel: "btn" }) }) });
 const elementTop = (focusMode) => topBar({ mode: "edit" })
   .replace(/<div class="doc">[\s\S]*?<\/div>\s*<span class="vr"><\/span>/, "")
@@ -65,7 +65,7 @@ F.push({ id: "t05-view-menu", html: () => app({ sel: 0, ctx: ctxNone, stage: "ma
   </div></span>$2`) }) });
 
 // ---------- 2. Rows list ----------
-group("l0", "Rows list", "The email's structure at a glance: jump to a Row, drag or Alt+↑/↓ to reorder, + to add one with a layout or a Saved Row.");
+group("l01-hover-drag", "Rows list", "The email's structure at a glance: jump to a Row, drag or Alt+↑/↓ to reorder, + to add one with a layout or a Saved Row.");
 F.push({ id: "l01-hover-drag", html: () => app({ left: rail(0, { ins: 2 }).replace('data-sel="0"', 'data-sel="0" data-lift="4" data-grip="3"').replace(/<\/aside>$/, `<div class="liftthumb" data-lift-ghost="4"><div class="sc" data-clone="4"></div></div></aside>`), email: email({}) }) });
 F.push({ id: "l02-keyboard-move", html: () => app({ stage: "margin-top:-280px", left: rail(3).replace('data-sel="3"', 'data-sel="3" data-kfocus="3"'), ctx: ctxRow.replace(">Row 4<", ">Row 3<"), email: email({ row: 3 }), over: `<div class="tip" style="left:-20px;top:300px;position:fixed" data-tipfor="3">Row 3 of 6<kbd>Alt+↑ or Alt+↓ to move</kbd></div>` }) });
 const addRowPop = (saved) => `<div class="pop addrow">
@@ -95,7 +95,7 @@ F.push({ id: "l09-add-from-collapsed", w: 1024, h: 768, html: () => `<div class=
 F.push({ id: "l07-collapsed-768", w: 768, h: 1024, html: () => `<div class="app collapsed">${topBar({ mode: "edit", compact: true })}${collapsedRail(3)}<main class="cv">${ctxButtonCompact}<div class="stage">${email({ sel: "btn" })}</div></main></div>` });
 
 // ---------- 3. Selection bar and More ----------
-group("b0", "Selection bar: More", "Settings that don't fit the bar, the fuller settings and the less common actions, one press away. Picked: a docked drawer where the email fits beside it (b02, b04), a floating panel below that (b05), a sheet on phones. The other frames show why.");
+group("b01-more-panel", "Selection bar: More", "Settings that don't fit the bar, the fuller settings and the less common actions, one press away. Picked: a docked drawer where the email fits beside it (b02, b04), a floating panel below that (b05), a sheet on phones. The other frames show why.");
 const calloutText = (s, m) => email(s, m).replace('style="margin:0 -12px 22px; padding:4px 12px"', 'style="margin:0 0 22px; padding:16px 20px; background:#efe6da; border-radius:8px"');
 const morePanel = (cls, style = "") => `<div class="${cls}"${style ? ` style="${style}"` : ""}>
   <div class="mp-h"><div><b>Text</b><small>Row 3, Column 1</small></div><span class="ib">${ic("x")}</span></div>
@@ -119,7 +119,7 @@ F.push({ id: "b01-more-panel", html: () => app({ ctx: ctxTextMore, sel: 3, email
 F.push({ id: "b02-more-drawer", html: () => app({ layout: "rail drawerapp", ctx: ctxTextMore, sel: 3, email: calloutText({ sel: "p", grip: true }), right: morePanel("drawer") }).replace('<div class="app rail drawerapp">', '<div class="app rail drawerapp" style="grid-template-columns:232px 1fr 320px">') });
 
 // ---------- 4. Adding a Block from the Canvas ----------
-group("a0", "Adding a Block from the Canvas", "Add where you're looking: the + between Blocks, the empty Column's control, or / for the Add panel.");
+group("a01-insert-hover", "Adding a Block from the Canvas", "Add where you're looking: the + between Blocks, the empty Column's control, or / for the Add panel.");
 const insAt = (inner) => (s) => email(s).replace('<div class="b" style="margin:0 -12px 30px; padding:6px 12px">', `<div class="insl"><i></i>${inner}</div><div class="b" style="margin:0 -12px 30px; padding:6px 12px">`);
 F.push({ id: "a01-insert-hover", html: () => app({ ctx: ctxNone, email: insAt(`<b>${ic("plus", "sm")}</b><span class="tip">Add a Block here</span>`)({}) }) });
 F.push({ id: "a02-insert-picker", html: () => app({ ctx: ctxNone, email: insAt(`<b>${ic("plus", "sm")}</b><div class="pop ipick"><div class="search">${ic("search", "sm")}<span>Search Blocks</span></div>${bgrid(0)}<div class="foot">Adds below the Text, in Row 3</div></div>`)({}) }) });
@@ -131,8 +131,7 @@ F.push({ id: "a04-add-in-email-bar", html: () => app({ layout: "plain", left: ""
 F.push({ id: "a05-add-panel-open", html: () => app({ layout: "plain", left: "", ctx: addInEmailBar(), email: email({}), over: addPanelAlone() }) });
 
 // ---------- 5. Style ----------
-group("s0", "Style: pickers and their states", "Set the shared look and see it change. A value not set shows the built-in default; fonts come from the system and the host's list.");
-const styleWith = (patch) => styleSide().replace(...patch);
+group("s03-color-picker", "Style: pickers and their states", "Set the shared look and see it change. A value not set shows the built-in default; fonts come from the system and the host's list.");
 const colorPop = `<div class="pop colorpop" style="right:360px;top:200px">
   <div class="sat"><i></i></div><div class="hue"><i></i></div>
   <div class="row-flex" style="gap:6px"><span class="fld" style="flex:1"><span class="lab">Hex</span>#2B1D14</span></div>
@@ -164,7 +163,7 @@ F.push({ id: "s05-font-failed", html: () => `<div class="app panel">${topBar({ m
 
 // Picked for #318: the Style states the frames above leave out. Layout and
 // Inbox stay in Edit's email bar (g03), so Style has neither.
-group("s1", "Style: what the frames above leave out (#318)", "Unset values, editing a size, corners, the Headings font's default, a Block's own values, and Style where the email and the panel don't fit side by side.");
+group("s10-style-nothing-set", "Style: what the frames above leave out (#318)", "Unset values, editing a size, corners, the Headings font's default, a Block's own values, and Style where the email and the panel don't fit side by side.");
 const styleCore = (callout) => styleSide(callout).replace(/<div class="sec"><h3>Layout<\/h3>[\s\S]*?(?=<\/aside>)/, "");
 const dflt = (words, sw) => `<span class="tagd">Default</span><span class="hex def">${words}</span><span class="sw" style="background:${sw};opacity:.45"></span>`;
 const freshSide = () => styleCore()
@@ -217,7 +216,7 @@ F.push({ id: "s16-style-1024", w: 1024, h: 768, html: () => `<div class="app pan
 F.push({ id: "s17-style-768", w: 768, h: 1024, html: () => `<div class="app plain">${topBar({ mode: "style", compact: true })}<main class="cv" style="position:relative"><div class="stage" style="padding-top:40px">${email({})}</div>${styleCore().replace('<aside class="side" style="overflow:hidden">', '<aside class="side floatp" style="overflow:hidden">')}</main></div>` });
 
 // ---------- 6. Check ----------
-group("c0", "Check: tabs, many Problems, sending a test", "See it as readers will, read the plain text and the HTML, fix what's wrong, and send a test through the host.");
+group("c04-check-many", "Check: tabs, many Problems, sending a test", "See it as readers will, read the plain text and the HTML, fix what's wrong, and send a test through the host.");
 const PROBLEMS = [
   ["Image has no image", "Readers see an empty space in Row 2.", "Add an image", "Row 2"],
   ["Image has no alt text", "If images are blocked, or for screen readers, Row 4 says nothing.", "Add alt text", "Row 4, Column 2"],
@@ -308,7 +307,7 @@ F.push({ id: "c08c-test-failed", html: () => checkApp(inboxMain(), checkSide("fa
 F.push({ id: "c09-after-fix", html: () => app({ sel: 4, ctx: ctxImage.replace('<span class="fld" style="width:230px"><span class="lab">Alt</span>Roasted Guji beans, close up</span>', `<span class="anc"><span class="fld foc" style="width:230px"><span class="lab">Alt</span><span class="caret" style="background:var(--text);height:15px;margin-left:0"></span><span class="phd" style="margin-left:-6px">Describe the image</span></span><div class="tipcard" style="top:40px;left:0"><b>Image has no alt text</b><p style="margin:0">If images are blocked, or for screen readers, Row 4 says nothing.</p></div></span>`).replace('<span class="num focus">', '<span class="num">').replace("Row 4 /</span>Image", "Row 4 /</span>Column 2 / Image"), stage: "margin-top:-330px", email: email({ sel: "img2" }) }) });
 
 // ---------- 7. Fuller settings, Show on, Phone values ----------
-group("f0", "Fuller settings, Show on and Phone values", "Columns get settings; anything can show on all devices, desktop only or phones only; font size, padding and Image width can differ on phones. What's not on this device shows folded (default), faded or hidden, as the person picks in the ⋯ menu.");
+group("f02-column", "Fuller settings, Show on and Phone values", "Columns get settings; anything can show on all devices, desktop only or phones only; font size, padding and Image width can differ on phones. What's not on this device shows folded (default), faded or hidden, as the person picks in the ⋯ menu.");
 const ctxColumn = `<div class="ctx">${chip("col", "Row 4", "Column 2")}
   <span class="lab">Background</span><span class="swf"><span class="sw none"></span><span class="dimtxt">None</span></span><span class="vr"></span>
   <span class="lab">Padding</span><span class="num">12<span class="u">px</span>${ic("chev", "sm")}</span><span class="vr"></span>
@@ -328,7 +327,7 @@ const phoneTop = () => topBar({ mode: "edit" }).replace('<span class="ib on"><sv
 F.push({ id: "f04-phone-value", html: () => app({ sel: 3, top: phoneTop(), ctx: ctxHeadPhone, extra: `<div class="pvcap">${ic("phone", "sm")}Phone, 375px</div>`, stage: "padding-top:92px", email: email({ sel: "h1", grip: false }, true).replace('<h1 class="h1">', '<h1 class="h1" style="font-size:28px">') }) });
 
 // ---------- 8. Decorative image ----------
-group("d0", "Decorative image", "Say an Image adds nothing to what the email says, so screen readers skip it and Check stops asking for alt text.");
+group("d01-decorative", "Decorative image", "Say an Image adds nothing to what the email says, so screen readers skip it and Check stops asking for alt text.");
 const ctxDeco = `<div class="ctx">${chip("img", "Row 2", "Image")}
   <span class="btn sm ghost">${ic("img", "sm")}Replace</span><span class="vr"></span>
   <span class="swl"><span class="tgl on"></span>Decorative</span><span class="hint" style="padding:0 4px 0 0">Screen readers skip it.</span><span class="vr"></span>
@@ -337,7 +336,7 @@ const ctxDeco = `<div class="ctx">${chip("img", "Row 2", "Image")}
 F.push({ id: "d01-decorative", html: () => app({ sel: 2, ctx: ctxDeco, email: email({ sel: "hero", grip: true }) }) });
 
 // ---------- 9. Menu Block ----------
-group("k0", "Menu and Video Blocks", "A row of the website's links; a video shown as a thumbnail that links to it. The Video's Play button setting: below the picture (default), on the picture, or none.");
+group("k01-menu", "Menu and Video Blocks", "A row of the website's links; a video shown as a thumbnail that links to it. The Video's Play button setting: below the picture (default), on the picture, or none.");
 const menuSel = (inner) => email({}).replace('<span class="nav"><span>Shop</span><span>Subscriptions</span><span>Journal</span></span>', inner);
 const ctxMenu = (open) => `<div class="ctx">${chip("menu", "Row 1", "Menu")}
   <span class="anc"><span class="btn sm"${open ? ' style="box-shadow:0 0 0 1px var(--accent);color:var(--accent-2)"' : ""}>${ic("link", "sm")}Links<span style="color:var(--text-3)">${open === 0 ? 0 : 3}</span>${ic("chev", "sm")}</span>${open ? open : ""}</span><span class="vr"></span>
@@ -353,7 +352,7 @@ const menuLinks = `<div class="pop" style="left:0;top:40px;width:520px;padding:8
   <div style="padding:8px 4px 2px"><span class="btn sm">${ic("plus", "sm")}Add link</span></div></div>`;
 F.push({ id: "k02-menu-links", html: () => app({ sel: 1, ctx: ctxMenu(menuLinks), email: menuSel(navSel) }) });
 F.push({ id: "k03-menu-empty", html: () => app({ sel: 1, ctx: ctxMenu(0).replace(/<span class="anc">([\s\S]*?)<\/span><span class="vr">/, `<span class="anc"><span class="btn sm acc">${ic("plus", "sm")}Add link</span></span><span class="vr">`), email: menuSel(`<span class="nav b sel" style="padding:6px"><span class="tag">Menu</span><span class="menuempty">${ic("plus", "sm")}Add the links this menu shows</span></span>`) }) });
-const videoRow = (inner, sel) => `<div class="r${sel ? "" : ""}" data-r="5"><div class="c vrow"><div class="b${sel ? " sel" : ""}" style="padding:8px;margin:-8px">${sel ? `<span class="tag">Video</span><span class="grip">${ic("grip", "sm")}</span>` : ""}${inner}</div></div></div>`;
+const videoRow = (inner, sel) => `<div class="r" data-r="5"><div class="c vrow"><div class="b${sel ? " sel" : ""}" style="padding:8px;margin:-8px">${sel ? `<span class="tag">Video</span><span class="grip">${ic("grip", "sm")}</span>` : ""}${inner}</div></div></div>`;
 const vThumb = (baked) => `<div class="vthumb"><img src="${P.board}" alt="">${baked ? `<span class="vbaked">${ic("play")}</span>` : ""}</div>${baked ? "" : `<div class="vplay"><i>${ic("play")}</i><u>Watch the video</u></div>`}`;
 const PLAY = { below: "Below the picture", on: "On the picture", none: "None" };
 const playMenu = (sel, noUpload) => `<div class="pop menu" style="right:0;top:38px;width:310px;white-space:normal">
@@ -384,7 +383,7 @@ F.push({ id: "k10-video-no-uploads", html: () => app({ sel: 5, ctx: ctxVideo(fal
 F.push({ id: "k11-video-cant-draw", html: () => app({ sel: 5, ctx: ctxVideo(false, "below").replace("youtube.com/watch?v=q8Ln2kXa", "vimeo.com/824190553"), stage: "margin-top:-975px", email: email({}).replace(ROW5, videoRow(vThumb(false), true)), over: `<div class="tipcard" style="left:calc(50% + 150px);top:58px;width:300px"><b>The play button couldn’t be added</b><p>vimeocdn.com doesn’t let the editor draw on its pictures. Upload the thumbnail instead, or keep the line below it.</p><span class="btn sm">Upload a thumbnail</span></div>` }) });
 
 // ---------- 10. Phones ----------
-group("p0", "Phones: the rest of the sheets", "Fix a typo or a link away from the desk. More, nothing selected, the top menu, the start screen, Check's tabs, fonts and Menu links.");
+group("p07-more-sheet", "Phones: the rest of the sheets", "Fix a typo or a link away from the desk. More, nothing selected, the top menu, the start screen, Check's tabs, fonts and Menu links.");
 const scrim = `<div class="scrim2"></div>`;
 F.push({ id: "p07-more-sheet", phone: true, html: () => `${mtopM("edit")}<div class="mcv">${calloutText({ sel: "p", grip: false }, true)}</div>${scrim}
   <div class="sheet"><div class="grab"></div><div class="sheet-h"><b>Text</b><span class="btn sm">Done</span></div>
@@ -400,7 +399,7 @@ F.push({ id: "p07-more-sheet", phone: true, html: () => `${mtopM("edit")}<div cl
 F.push({ id: "p08-nothing-selected", phone: true, html: () => `${mtopM("edit")}<div class="mcv">${email({}, true)}</div><div class="msel">Tap a Block to change it<span class="btn acc">${ic("plus", "sm")}Add</span></div><div class="home"></div>` });
 F.push({ id: "p09-top-menu", phone: true, html: () => `${mtopM("edit")}<div class="mcv">${email({}, true)}</div>${scrim}
   <div class="sheet"><div class="grab"></div><div class="sheet-h"><div><b>Spring roast launch</b><div style="color:var(--text-3);font-size:13px">Saved</div></div><span class="btn sm">Done</span></div>
-  <div class="mp-s" style="border:0;padding-top:4px"><h5>View</h5><div class="seg t"><span>${"Desktop"}</span><span class="on">Phone</span></div><div class="note" style="margin-top:8px">${ic("info", "sm")}Font size, padding and Image width you change in the Phone view apply on phones only.</div><h5 style="margin-top:14px">Not on this device</h5><div class="seg t"><span class="on">Fold</span><span>Fade</span><span>Hide</span></div></div>
+  <div class="mp-s" style="border:0;padding-top:4px"><h5>View</h5><div class="seg t"><span>Desktop</span><span class="on">Phone</span></div><div class="note" style="margin-top:8px">${ic("info", "sm")}Font size, padding and Image width you change in the Phone view apply on phones only.</div><h5 style="margin-top:14px">Not on this device</h5><div class="seg t"><span class="on">Fold</span><span>Fade</span><span>Hide</span></div></div>
   <div class="mp-s"><div class="mi">${ic("redo", "sm")}Redo<kbd></kbd></div><div class="mi">${ic("rows", "sm")}Rows<kbd>6</kbd></div></div>
   <div class="mp-s" style="padding-bottom:0"><div class="mi">${ic("export", "sm")}Export HTML file<kbd></kbd></div><div class="mi">${ic("file", "sm")}Export JSON file<kbd></kbd></div><div class="mi">${ic("import", "sm")}Import JSON…<kbd></kbd></div></div>
   </div><div class="home"></div>` });
@@ -457,7 +456,7 @@ F.push({ id: "p20-video", phone: true, html: () => `${mtopM("edit")}<div class="
   <div class="mbar"><span class="ib on">${ic("video", "lg")}</span><span class="fld" style="flex:1;height:44px">${ic("link", "sm")}<span>youtube.com/watch…</span></span><span class="ib">${ic("img", "lg")}</span><span class="ib">${ic("more", "lg")}</span></div><div class="home"></div>` });
 
 // Selection bar states the picked frames don't draw (#315).
-group("g0", "Selection bar: more states (#315)", "Picked on 2026-11-26 for #315: the Divider's and Spacer's bars, the email's own settings in the bar with the rest under More, More for a Button and a Row, and a Text Block's bar with the format bar staying at its text.");
+group("g01-divider", "Selection bar: more states (#315)", "Picked on 2026-11-26 for #315: the Divider's and Spacer's bars, the email's own settings in the bar with the rest under More, More for a Button and a Row, and a Text Block's bar with the format bar staying at its text.");
 
 const BTN_BLOCK = '<div class="b" style="margin:0 -12px 30px; padding:6px 12px"><span class="ebtn">Shop the roast</span></div>';
 const withBlockAfterButton = (block) => email({}).replace(BTN_BLOCK, BTN_BLOCK + block);
@@ -552,7 +551,7 @@ AFTER.push(() => {
   });
   document.querySelectorAll(".thumbs[data-kfocus]").forEach((t) => {
     const th = t.querySelectorAll(".th")[+t.dataset.kfocus - 1]; th.classList.add("kfocus");
-    const tip = t.closest(".app").querySelector("[data-tipfor]"); const fr = t.closest(".frame").getBoundingClientRect(), r = th.getBoundingClientRect(), cv = tip.parentElement.getBoundingClientRect();
+    const tip = t.closest(".app").querySelector("[data-tipfor]"); const r = th.getBoundingClientRect(), cv = tip.parentElement.getBoundingClientRect();
     tip.style.position = "absolute"; tip.style.left = "12px"; tip.style.top = (r.top - cv.top + r.height / 2 - 13) + "px";
   });
   document.querySelectorAll(".frame[id^='f03'] .th .bdg use").forEach((u) => u.setAttribute("href", "#phone"));
@@ -572,18 +571,18 @@ AFTER.push(() => {
 });
 // Group headings between frames.
 AFTER.push(() => {
-  for (const [prefix, title, job] of G) {
-    const first = document.querySelector(`section.frame[id^="${prefix}"]`);
+  for (const [id, title, job] of G) {
+    const first = document.querySelector(`section.frame[id="${id}"]`);
     if (first) first.insertAdjacentHTML("beforebegin", `<div class="group-h">${title}<small>${job}</small></div>`);
   }
   document.querySelectorAll("section.frame").forEach((f) => f.insertAdjacentHTML("beforebegin", `<div class="frame-l">${f.id}</div>`));
 });
 
-// ---------- Phones: follow-ups to #329, unpicked ----------
-// Directions for the maintainer to pick from: where the build and the picked
-// phone frames differ, and phone states no frame drew. README section 14.
+// ---------- Phones: follow-ups to #329 ----------
+// Directions where the build and the picked phone frames differed, and phone
+// states no frame drew. Picked on 2026-11-28 (README section 14, decisions.md).
 document.querySelector("svg").insertAdjacentHTML("beforeend", `<symbol id="lbreak" viewBox="0 0 24 24"><path d="M19 5v7a3 3 0 0 1-3 3H5M9 11l-4 4 4 4"/></symbol>`);
-group("q0", "Phones: follow-ups to pick (#329)", "Unpicked. The email's settings with nothing selected, the chip's menu, Style, the format bar while typing, and a Block's bar when its controls don't fit. Each direction is its own frame.");
+group("q01a-email-bar", "Phones: follow-ups (#329)", "Picked on 2026-11-28: Q1 c, Q2 b, Q3 b, Q4 b, Q5 a; Q6 builds to p17-errors. The other directions stay for the record.");
 const qHome = `<div class="home"></div>`;
 const qHead = (title, { back, sub, done = "Done" } = {}) => `<div class="sheet-h">${back ? `<span class="ib">${ic("left")}</span>` : ""}<div style="flex:1;min-width:0;${back ? "margin-left:6px" : ""}"><b>${title}</b>${sub ? `<div style="color:var(--text-3);font-size:13px">${sub}</div>` : ""}</div><span class="btn sm">${done}</span></div>`;
 const qField = (label, value, note) => `<div style="display:grid;gap:6px;margin:8px 0 6px"><span style="color:var(--text-2)">${label}</span><span class="fld" style="height:44px"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${value}</span></span>${note ? `<div class="note" style="margin:0">${note}</div>` : ""}</div>`;
@@ -596,7 +595,7 @@ const qTextBg = `${mtopM("edit")}<div class="mcv">${email({ sel: "p", grip: fals
 
 // Q1. The email's settings, with nothing selected.
 F.push({ id: "q01a-email-bar", phone: true, html: () => `${qEmailBg}<div class="msel">Tap a Block to change it<span class="ib" style="margin-left:auto;width:44px;height:44px">${ic("more", "lg")}</span><span class="btn acc" style="margin-left:0">${ic("plus", "sm")}Add</span></div>${qHome}` });
-F.push({ id: "q01a-email-sheet", phone: true, html: () => `${qEmailBg}${scrim}<div class="sheet">${'<div class="grab"></div>'}${qHead("Email")}${qEmailFields}</div>${qHome}` });
+F.push({ id: "q01a-email-sheet", phone: true, html: () => `${qEmailBg}${scrim}<div class="sheet"><div class="grab"></div>${qHead("Email")}${qEmailFields}</div>${qHome}` });
 F.push({ id: "q01b-top-menu", phone: true, html: () => F.find((f) => f.id === "p09-top-menu").html().replace(`<div class="mi">${ic("rows", "sm")}Rows<kbd>6</kbd></div>`, `<div class="mi">${ic("rows", "sm")}Rows<kbd>6</kbd></div><div class="mi" style="background:var(--hover)">${ic("mail", "sm")}Email settings<kbd>${ic("right", "sm")}</kbd></div>`) });
 F.push({ id: "q01b-email-sheet", phone: true, html: () => `${qEmailBg}${scrim}<div class="sheet"><div class="grab"></div>${qHead("Email settings", { back: true })}${qEmailFields}</div>${qHome}` });
 F.push({ id: "q01c-email-chip", phone: true, html: () => `${qEmailBg}<div class="mbar" style="gap:8px"><span class="swb" style="padding:0 10px 0 0;gap:2px;color:var(--accent-2);font-weight:600;font-size:15px;background:var(--accent-soft);border-radius:8px"><span class="ib on" style="background:none;width:40px">${ic("mail", "lg")}</span>Email<span style="margin-left:4px;display:flex">${ic("chev", "sm")}</span></span><span style="flex:1;min-width:0;color:var(--text-3);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Tap a Block to change it</span><span class="btn acc" style="height:40px;border-radius:10px;font-size:14px">${ic("plus", "sm")}Add</span></div>${qHome}` });
@@ -645,7 +644,7 @@ F.push({ id: "q04b-format-all-320", phone: true, w: 320, h: 640, cls: "w320", ht
 
 // Q5. A Block's docked bar when its controls don't fit.
 const qChip = (icon) => `<span class="ib on">${ic(icon, "lg")}</span>`;
-const qLinkFld = (w) => `<span class="fld" style="flex:1;min-width:0">${ic("link", "sm")}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">northbound.co/spring-roast</span></span>`;
+const qLinkFld = () => `<span class="fld" style="flex:1;min-width:0">${ic("link", "sm")}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">northbound.co/spring-roast</span></span>`;
 const qSw = (c) => `<span class="swb"><span class="sw" style="background:${c};width:24px;height:24px"></span></span>`;
 const qSize = `<span class="num" style="height:44px;font-size:15px">16<span class="u">px</span></span>`;
 const qMoreEnd = `<span class="ib" style="margin-left:auto">${ic("more", "lg")}</span>`;

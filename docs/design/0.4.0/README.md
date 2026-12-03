@@ -132,7 +132,7 @@ The `g` frames were picked for #315 on 2026-11-26, as states the frames above le
 
 **Copy.** Chip: "Row 3 / Button" (the path is a menu: "Row 3", "Column 1", and "Email", which selects nothing). More panel title: the Block's name ("Button"). Section titles: "Box", "Show on", "Actions". Dimmed action tooltip: "It's in the only Column". Nothing selected: the chip "Email", then "Preheader", "Language" and "Width".
 
-**On a Button, Corners in Box set the Button's own shape,** over Email style's button corners, since a Button has no box of its own worth rounding. #323 confirms this before code.
+**On a Button, Corners in Box set the Button's own shape,** over Email style's button corners, since a Button has no box of its own worth rounding (confirmed and shipped in #323).
 
 ---
 
@@ -156,7 +156,7 @@ The `g` frames were picked for #315 on 2026-11-26, as states the frames above le
 | The Add panel open, before the Rows list | `a05-add-panel-open` |
 | A drop that can't go there | `m05-refused-drop` |
 
-`a04` and `a05` were picked for #316 on 2026-11-26, as states the frames above leave out: Add at the end of the email's bar, after More, since `g03` gave that bar to the email's settings, and the Add panel open with the side panel gone, before the Rows list (#317) takes its place. Until #332, the panel has no Saved Rows.
+`a04` and `a05` were picked for #316 on 2026-11-26, as states the frames above leave out: Add at the end of the email's bar, after More, since `g03` gave that bar to the email's settings, and the Add panel open with the side panel gone, before the Rows list (#317) took its place. Saved Rows were added in #332.
 
 **Copy.** + tooltip: "Add a Block here". Picker search: "Search Blocks". Picker footer: "Adds below the Text, in Row 3". No match: "No Block called “tabel”" and "Try Text, Image or Button."
 
@@ -190,7 +190,7 @@ The `g` frames were picked for #315 on 2026-11-26, as states the frames above le
 | Hovering a setting: the Blocks it changes, and those that keep their own, marked "Keeps its own" | `s15-hover-keeps-own` |
 | Where the email and the panel fit side by side, the panel docks; narrower, it floats over the Canvas's edge, as More does | `s16-style-1024`, `s17-style-768` |
 
-The `s1` frames were picked for #318 on 2026-11-26, as states the frames above leave out. Width, preheader and language stay in Edit's email bar (`g03`), so Style has no Layout or Inbox section; the email's background and font move from that bar's More to Style, as Page and Body. In Style the Canvas is for looking: a Block can be selected by pointer, or stays selected from Edit, to see the values it keeps as its own, but nothing is typed, added, moved or deleted there. Corners are 0px, 8px and 100px. Until #328, the font lists hold only system fonts.
+The `s1` frames were picked for #318 on 2026-11-26, as states the frames above leave out. Width, preheader and language stay in Edit's email bar (`g03`), so Style has no Layout or Inbox section; the email's background and font move from that bar's More to Style, as Page and Body. In Style the Canvas is for looking: a Block can be selected by pointer, or stays selected from Edit, to see the values it keeps as its own, but nothing is typed, added, moved or deleted there. Corners are 0px, 8px and 100px. Web fonts were added to the font lists in #328.
 
 **Copy.** Title "Email style", lead "Every Block uses these unless it sets its own." Unset value: "Default" beside the built-in value. Color picker: "Hex", "In this email", "Use the default (#2563EB)" (the built-in Button color). Font picker groups: "Your fonts" (the host's) and "System fonts"; each web font shows "Falls back to Georgia". Search: "Search fonts". Loading: "Loading Inter…". Failed: "Fraunces couldn't be loaded, so you see Georgia, its fallback. Readers may see Georgia too."
 
@@ -237,7 +237,7 @@ The `s1` frames were picked for #318 on 2026-11-26, as states the frames above l
 - "“Click here” doesn't say where it goes" / "Screen reader users often jump from link to link and hear only this." / "Change the text"
 - "No unsubscribe link" / "Your sending service, or the law where your readers live, may require one." / "Add the link"
 
-Send a test: button "Send a test" in the panel's head; sending "Sending…"; sent "Test sent." (announced); failed: the host's message (the frame shows "Your plan sends 10 tests a day. You've sent 10 today."), or "The test wasn't sent. Try again." when it has none. Plain text: "What email apps that show only text get. Made from the email; it can't be edited." and "Copy text". HTML: "41 KB · read only", "Copy HTML", then "Copied". Sample values switch: "Show sample values", hidden on the HTML tab. Passed lines: "Text is easy to read", "Every link says where it goes".
+Send a test: button "Send a test" in the panel's head; sending "Sending…"; sent "Test sent." (announced); failed: the host's message (the frame shows "Your plan sends 10 tests a day. You've sent 10 today."), or "The test wasn't sent. Try again." when it has none. Plain text: "What email apps that show only text get. Made from the email; it can't be edited." and "Copy text". HTML: "41 KB · read only", "Copy HTML", then "Copied". Sample values switch: "Show sample values", hidden on the HTML tab.
 
 ---
 
@@ -318,7 +318,7 @@ Send a test: button "Send a test" in the panel's head; sending "Sending…"; sen
 
 A button laid over the picture with CSS isn't used: Can I email lists `position: absolute` as unsupported in Outlook.com and Yahoo Mail, and an overlay on a background image waits for background images, after 0.4.0.
 
-**A YouTube link fills in the thumbnail** from YouTube's fixed thumbnail address for that video, which a person can replace. Other sites need a thumbnail added. Whether YouTube's terms allow its thumbnails in email is to check in #327 before code.
+**A YouTube link fills in the thumbnail** from YouTube's fixed thumbnail address for that video (`maxresdefault.jpg`, falling back to `hqdefault.jpg`), which a person can replace. Other sites need a thumbnail added.
 
 ---
 

@@ -8,6 +8,7 @@ import {
   describeFocus,
   navigate,
   openPage,
+  parseEditorTheme,
   readArgs,
   renderSheet,
   runStep,
@@ -25,14 +26,22 @@ if (!args.out) {
   process.exit(1);
 }
 
+let editorThemeArg;
+
+try {
+  editorThemeArg = parseEditorTheme(args, ["light", "dark", "both"]);
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
+
 const out = path.resolve(args.out);
 const name = args.name ?? "screen";
 const widths = (args.widths ?? "320,390,768,1024,1440,1920,2560")
   .split(",")
   .map(Number);
 const themes = (args.themes ?? "light,dark").split(",");
-const editorThemes =
-  args.editor === "both" ? ["light", "dark"] : [args.editor ?? "light"];
+const editorThemes = editorThemeArg === "both" ? ["light", "dark"] : [editorThemeArg];
 const steps = [args.step ?? []].flat();
 const blocked = [args.block ?? []].flat();
 const wait = args.wait === undefined ? undefined : Number(args.wait);

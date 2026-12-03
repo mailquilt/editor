@@ -90,7 +90,7 @@ svg.i.lg { width: 18px; height: 18px; }
 .right { justify-content: flex-end; gap: 6px; }
 .dev { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; border: 1px solid var(--line); }
 .dev .ib { width: 28px; height: 26px; border-radius: 6px; }
-.btn { height: 32px; display: inline-flex; align-items: center; gap: 7px; padding: 0 13px; border-radius: 8px; font-weight: 550; font-weight: 600; color: var(--text); background: var(--chrome); box-shadow: inset 0 0 0 1px var(--line-2); white-space: nowrap; }
+.btn { height: 32px; display: inline-flex; align-items: center; gap: 7px; padding: 0 13px; border-radius: 8px; font-weight: 600; color: var(--text); background: var(--chrome); box-shadow: inset 0 0 0 1px var(--line-2); white-space: nowrap; }
 .btn.pri { background: var(--text); color: var(--chrome); box-shadow: none; }
 .btn.acc { background: var(--accent); color: var(--on-accent); box-shadow: none; }
 .btn.sm { height: 28px; padding: 0 10px; font-size: 12px; border-radius: 7px; }
@@ -224,7 +224,7 @@ svg.i.lg { width: 18px; height: 18px; }
 /* side panels */
 .side { background: var(--chrome); border-left: 1px solid var(--line); overflow: hidden; display: flex; flex-direction: column; }
 .side-h { padding: 16px 18px 14px; border-bottom: 1px solid var(--line); }
-.side-h h2 { margin: 0; font-size: 15px; font-weight: 650; font-weight: 600; letter-spacing: -0.01em; }
+.side-h h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
 .side-h p { margin: 3px 0 0; color: var(--text-3); font-size: 12px; }
 .sec { padding: 16px 18px 6px; border-bottom: 1px solid var(--line); }
 .sec:last-child { border: 0; }
@@ -719,7 +719,6 @@ const ctxRow = `<div class="ctx">
 const F = [];
 // 1. Edit: Button selected, label being edited
 F.push({ id: "1-edit-button", html: () => `<div class="app rail">${topBar({ mode: "edit" })}${rail(3)}<main class="cv">${ctxButton}<div class="stage">${email({ sel: "btn", edit: "btn" })}</div></main></div>` });
-F.push({ id: "1-edit-button-dark", dark: true, html: () => F[0].html() });
 // 2. Edit: text, Merge Tag picker open
 F.push({ id: "2-edit-text", html: () => `<div class="app rail">${topBar({ mode: "edit" })}${rail(3)}<main class="cv">${ctxText}<div class="stage">${email({ sel: "p", edit: "text", grip: true })}
   <div class="pop" style="left:70px; top:636px; width:300px">
@@ -774,7 +773,6 @@ const check = () => `<div class="app panel">${topBar({ mode: "check" })}<main cl
     ${passedSec(PASSED)}
   </aside></div>`;
 F.push({ id: "6-check", html: check });
-F.push({ id: "6-check-dark", dark: true, html: check });
 // 7. Start
 F.push({ id: "7-start", html: () => `<div class="app plain">${topBar({ mode: "edit", fresh: true })}<main class="cv"><div class="start"><div class="inner">
   <h1>Start an email</h1><p class="sub">Begin from a starter email, or a blank one. You can change everything after.</p>
@@ -946,7 +944,7 @@ F.push({ id: "h01-host-theme-plain-email", noDark: true, html: () => `<div class
 
 
 F.push({ id: "m01-save-failed", html: () => `<div class="app rail msg">${topBar({ mode: "edit", unsaved: true })}<div class="msgbar">${ic("alert", "sm")}This browser can’t save your email here. Export it as JSON to keep it.<span class="btn sm">Export JSON</span></div>${rail(3)}<main class="cv">${ctxButton}<div class="stage">${email({ sel: "btn" })}</div></main></div>` });
-F.push({ id: "m02-unknown-merge-tag", html: () => check().replace('<p>2 things to fix.</p>', '<p>2 things to fix.</p>')
+F.push({ id: "m02-unknown-merge-tag", html: () => check()
   .replace('<b>Image has no alt text</b><p>If images are blocked, or for screen readers, Row 4 says nothing.</p><span class="btn sm">Add alt text</span> <span class="where">Row 4, Column 2</span>',
     '<b>frst_name isn’t one of your Merge Tags</b><p>Readers would see {{frst_name}} where their name should be.</p><span class="btn sm">Fix the Merge Tag</span> <span class="where">Row 3, Column 1</span>')
   .replace(`${ic("check", "sm")}Every Merge Tag will be filled in`, `${ic("check", "sm")}Every image has alt text`)
@@ -962,7 +960,7 @@ F.push({ id: "m04-layout-change", html: () => `<div class="app rail">${topBar({ 
 F.push({ id: "m05-refused-drop", html: () => F.find((f) => f.id === "3-add-drag").html()
   .replace('<div class="dropline" style="top:-2px"><span>Drop as Row 4</span></div>', "")
   .replace('<div class="dragghost" style="left:470px; top:600px">', '<div class="dragghost" style="left:400px; top:560px; opacity:.9">')
-  .replace('<div style="position:absolute; left:716px; top:668px; color:var(--text); z-index:10">', '<div style="position:absolute;left:300px;width:624px;top:700px;opacity:.6;height:3px;border-radius:2px;background:var(--select);opacity:.45;z-index:5"></div><span class="droptip" style="left:640px; top:690px">Can’t go inside a Column. Drop it on the line.</span><div style="position:absolute; left:646px; top:628px; color:var(--text); z-index:10">') });
+  .replace('<div style="position:absolute; left:716px; top:668px; color:var(--text); z-index:10">', '<div style="position:absolute;left:300px;width:624px;top:700px;height:3px;border-radius:2px;background:var(--select);opacity:.45;z-index:5"></div><span class="droptip" style="left:640px; top:690px">Can’t go inside a Column. Drop it on the line.</span><div style="position:absolute; left:646px; top:628px; color:var(--text); z-index:10">') });
 F.push({ id: "m06-long-email", html: () => `<div class="app rail">${topBar({ mode: "edit" })}${rail(16, { total: 30, scroll: 1500 })}<main class="cv">${ctxRow.replace(">Row 4<", ">Row 16<")}<div class="stage" style="margin-top:-330px">${email({ row: 4 }).replace(">Row 4</span>", ">Row 16</span>")}</div></main></div>` });
 F.push({ id: "r2560-edit", w: 2560, h: 1440, html: () => `<div class="app rail">${topBar({ mode: "edit" })}${rail(3)}<main class="cv">${ctxButton}<div class="stage">${email({ sel: "btn" })}</div></main></div>` });
 F.push({ id: "p05-320", phone: true, w: 320, h: 640, cls: "w320", html: () => `<div class="mtop" style="padding:0 4px"><span class="ib">${ic("undo")}</span><div class="modes"><span class="on" style="padding:0 8px">Edit</span><span style="padding:0 8px">Style</span><span style="padding:0 8px">Check<span class="count">2</span></span></div><span class="ib">${ic("more")}</span></div>
@@ -979,7 +977,7 @@ F.push({ id: "p06-typing", phone: true, html: () => `<div class="mtop"><span cla
 <script src="surfaces.js"></script>
 <script>
 // Every frame also in the dark theme.
-const BASE = F.filter((f) => !f.id.endsWith("-dark"));
+const BASE = [...F];
 F.length = 0;
 for (const f of BASE) { F.push(f); if (!f.noDark) F.push({ ...f, id: f.id + "-dark", dark: true }); }
 
