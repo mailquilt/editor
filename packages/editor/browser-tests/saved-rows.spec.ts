@@ -129,6 +129,67 @@ test("the Add panel's search finds a Saved Row by its name, and a drag adds it b
   await expect(rowTools(page, 2)).toBeVisible();
 });
 
+test("changing savedRows mid-drag still drops the Saved Row that was picked up", async ({
+  page,
+}) => {
+  await openEmail(page, [[["A"]], [["B"]]]);
+  await giveSavedRows(page, [FOOTER, { ...FOOTER, name: "Second" }]);
+  await openAddPanel(page);
+  const card = addPanel(page).getByRole("button", { name: "Footer" });
+  const from = await boxOf(card);
+  const second = await boxOf(canvas(page).getByTestId("row").nth(1));
+
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 20, from.y + 20, { steps: 3 });
+
+  // Host changes savedRows while Footer is already being dragged.
+  await giveSavedRows(page, [
+    {
+      name: "Other",
+      row: {
+        columns: [
+          {
+            blocks: [
+              {
+                id: "other-b",
+                props: {
+                  content: {
+                    content: [
+                      {
+                        content: [{ text: "Other", type: "text" }],
+                        type: "paragraph",
+                      },
+                    ],
+                    type: "doc",
+                  },
+                },
+                type: "text",
+              },
+            ],
+            id: "other-c",
+            props: {},
+            width: 100,
+          },
+        ],
+        id: "other-r",
+        props: {},
+      },
+      version: 4,
+    },
+  ]);
+
+  await page.mouse.move(second.x + 100, second.y + 4, { steps: 8 });
+  await settle(page);
+  await page.mouse.up();
+
+  expect(await structure(page)).toStrictEqual([
+    [["A"]],
+    [["Thanks"], ["Unsubscribe"]],
+    [["B"]],
+  ]);
+});
+
 test("a Saved Row card renders Column, Box, alignment, and 0px Spacer styles in + and the Add panel", async ({
   page,
 }) => {

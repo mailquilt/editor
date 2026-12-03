@@ -2,9 +2,10 @@ import { closestPlace, isOfText } from "./editor-places.js";
 import type { EditorFocus } from "./focus.js";
 import type { TextBlockView } from "./text-block-view.js";
 
-/**
- * Which Block, Row or Column is selected, and whether its text is being edited. Everything else in the editor asks this module to select
- * something. Focus is the focus module's.
+/*
+ * Which Block, Row or Column is selected, and whether its text is being
+ * edited. Everything else in the editor asks this module to select something.
+ * Focus is the focus module's.
  */
 
 /** A Block, which the Selection bar acts on, a Row, a Column, or nothing. */

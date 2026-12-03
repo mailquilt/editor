@@ -40,6 +40,9 @@ export const createAnnouncements = ({
    * nothing at all says nothing.
    */
   const say = (words: string) => {
+    if (!words && !shown) {
+      return;
+    }
     if (shown || !words || !text) {
       text = words;
     } else if (words !== last) {

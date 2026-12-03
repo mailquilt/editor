@@ -253,7 +253,7 @@ test("a thumbnail whose site doesn't let the editor draw on it says so, with a w
   const failed = selectionBar(page).getByTestId("play-failed");
   await expect(failed).toContainText("The play button couldn't be added");
   await expect(failed).toContainText(
-    "unreadable.example doesn't let the editor draw"
+    "unreadable.example couldn't be read, or doesn't let the editor draw"
   );
   await expect(
     failed.getByRole("button", { name: "Upload a thumbnail" })
@@ -399,4 +399,42 @@ test("Check's fix for a Video with no thumbnail opens the Thumbnail popover at i
   await expect(
     canvas(page).getByRole("textbox", { name: "Thumbnail URL" })
   ).toBeFocused();
+});
+
+test("failing or unsupported Upload a thumbnail from the failure alert does not draw a play button on a later thumbnail", async ({
+  page,
+}) => {
+  await openVideo(page, { thumbnail: UNREADABLE, url: LINK });
+  await openPopover(page, /^Play button: /u);
+  await choice(page, "On the picture").click();
+  await page.keyboard.press("Escape");
+
+  const failed = selectionBar(page).getByTestId("play-failed");
+  await expect(failed).toBeVisible();
+
+  // Attempt recovery with an invalid URL returned by the host uploader.
+  const input = failed.locator('input[type="file"]');
+  await input.setInputFiles({
+    buffer: PICTURE,
+    mimeType: "image/png",
+    name: "thumb.png",
+  });
+  await expect
+    .poll(() => page.evaluate(() => window.videoUploads.length))
+    .toBe(1);
+  await page.evaluate(() =>
+    // oxlint-disable-next-line no-script-url -- Intentionally rejected by core.
+    window.videoUploads[0]?.resolve({ url: "javascript:alert(1)" })
+  );
+
+  // Now type a readable thumbnail URL while play is still "Below the picture":
+  // it must NOT auto-draw a play button from the failed recovery upload.
+  await openPopover(page, /^Thumbnail/u);
+  await change(
+    canvas(page).getByRole("textbox", { name: "Thumbnail URL" }),
+    READABLE
+  );
+  await expect(video(page).locator("img")).toHaveAttribute("src", READABLE);
+  await expect(video(page).getByTestId("adding-play")).toHaveCount(0);
+  expect(await page.evaluate(() => window.videoUploads.length)).toBe(1);
 });

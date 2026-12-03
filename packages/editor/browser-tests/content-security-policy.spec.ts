@@ -260,6 +260,54 @@ test("under a strict policy, text pasted from Google Docs or Word keeps its bold
   expect(await blockedByPolicy(page)).toStrictEqual([]);
 });
 
+test("under a strict policy, pasted styles respect inline vs sheet precedence, selector specificity, and skip invalid selectors", async ({
+  page,
+}) => {
+  await openUnderStrictPolicy(page);
+  await textBlock(page).click();
+  await expect(textBlock(page)).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+a");
+
+  await pasteHtml(
+    textBlock(page),
+    `<html><head><style>
+      @namespace svg "http://www.w3.org/2000/svg";
+      .make-bold { font-weight: bold; }
+      #keep-italic { font-style: italic; }
+      span { font-style: normal; }
+      .important-bold { font-weight: bold !important; }
+      svg|a, .safe-under { text-decoration: underline; }
+      .a.b, .c.d { font-style: normal; }
+      :nth-child(1 of #kept), :nth-last-child(1 of #last-kept) { font-style: italic; }
+    </style></head><body><p>
+      <span class="make-bold" style="font-weight: normal">plain</span>
+      <span id="keep-italic">italic</span>
+      <span class="important-bold" style="font-weight: normal">imp-sheet</span>
+      <span class="safe-under">under</span>
+      <span class="a b" id="kept">nth</span>
+      <span class="c d" id="last-kept">last</span>
+    </p></body></html>`
+  );
+
+  const { rows } = await currentValue(page);
+  const props = rows[0]?.columns[0]?.blocks[0]?.props as {
+    content: { content: { content: unknown[] }[] };
+  };
+  expect(props.content.content[0]?.content).toStrictEqual([
+    { text: "plain ", type: "text" },
+    { marks: [{ type: "italic" }], text: "italic", type: "text" },
+    { text: " ", type: "text" },
+    { marks: [{ type: "bold" }], text: "imp-sheet", type: "text" },
+    { text: " ", type: "text" },
+    { marks: [{ type: "underline" }], text: "under", type: "text" },
+    { text: " ", type: "text" },
+    { marks: [{ type: "italic" }], text: "nth", type: "text" },
+    { text: " ", type: "text" },
+    { marks: [{ type: "italic" }], text: "last", type: "text" },
+  ]);
+  expect(await blockedByPolicy(page)).toStrictEqual([]);
+});
+
 test("under a strict policy, the inbox's first words skip what only phones show", async ({
   page,
 }) => {

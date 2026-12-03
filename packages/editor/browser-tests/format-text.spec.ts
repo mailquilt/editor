@@ -6,6 +6,7 @@ import {
   canvas,
   changeCount,
   copySelection,
+  currentValue,
   emailWith,
   field,
   formatBar,
@@ -72,6 +73,19 @@ const savedOutline = async (page: Page) => {
         }
   );
 };
+
+const firstParagraphInline = (
+  doc: { rows: { columns: { blocks: { props: unknown }[] }[] }[] },
+  index = 0
+) => {
+  const props = doc.rows[0]?.columns[0]?.blocks[index]?.props as
+    | { content: { content: SavedParagraph[] } }
+    | undefined;
+  return props?.content.content[0]?.content;
+};
+
+const currentInline = async (page: Page, index = 0) =>
+  firstParagraphInline(await currentValue(page), index);
 
 const savedInline = async (page: Page, index = 0) => {
   const paragraphs = await savedParagraphs(page, index);
@@ -724,6 +738,41 @@ test.describe("links", () => {
           type: "text",
         },
       ]);
+  });
+
+  test("an IDN address with combining marks shows and saves https://", async ({
+    page,
+  }) => {
+    await selectAllInBlock(page);
+    await formatButton(page, "Link").click();
+    await linkUrlField(page).fill("example.भारत");
+
+    await expect(page.getByText("Links to https://example.भारत")).toBeVisible();
+    await page.keyboard.press("Enter");
+
+    expect(await currentInline(page)).toStrictEqual([
+      {
+        marks: [{ attrs: { href: "https://example.भारत" }, type: "link" }],
+        text: "Hello",
+        type: "text",
+      },
+    ]);
+  });
+
+  test("a link with a port over 65535 shows no Links to hint and is refused", async ({
+    page,
+  }) => {
+    await selectAllInBlock(page);
+    await formatButton(page, "Link").click();
+    await linkUrlField(page).fill("shop.example.com:65536");
+
+    await expect(page.getByText(/Links to/u)).toHaveCount(0);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("alert")).toBeVisible();
+
+    await linkUrlField(page).fill("https://shop.example.com:65536");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("alert")).toBeVisible();
   });
 
   test("spaces around a pasted URL are ignored", async ({ page }) => {

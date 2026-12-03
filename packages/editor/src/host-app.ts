@@ -70,8 +70,8 @@ export interface HostAppProperties {
   savedRows?: readonly SavedRow[] | undefined;
   /**
    * The URL of a folder of the Host app's own holding the Social Block's
-   * icons, copied from `@mailquilt/renderer`'s `icons`. The Canvas, the Preview
-   * and `exportHtml()` load them from there. Without it, they load from
+   * icons, copied from `@mailquilt/renderer`'s `icons`. The Canvas, Check, and
+   * `exportHtml()` load them from there. Without it, they load from
    * jsDelivr, at the renderer's exact version.
    */
   socialIconsUrl?: string | undefined;
@@ -81,8 +81,9 @@ export interface HostAppProperties {
    * `name` and `description` are what its card says. `email` is checked as
    * `value` is, and picking it makes the email a copy of it, with new IDs, in
    * one undo step. A Starter email the editor can't open, with no name, or
-   * with a description that isn't text, is left out, and said on the console. Without the list, or once the email has
-   * anything in it, there's no start screen.
+   * with a description that isn't text, is left out, and said on the console.
+   * Without the list, or once the email has anything in it, there's no start
+   * screen.
    */
   starterEmails?: readonly StarterEmail[] | undefined;
   /**
@@ -99,10 +100,11 @@ export interface HostAppProperties {
    */
   strings?: MailQuiltStrings | undefined;
   /**
-   * Uploads an image to the Host app's own storage and returns its URL, which
-   * the Image Block takes. Rejecting with an `Error` shows its message to the
-   * person. The upload is aborted through `signal` when its Image Block is
-   * gone. Without it, there's no upload.
+   * Uploads an image to the Host app's own storage and returns its URL, used
+   * for an Image Block, a Video Block's thumbnail, or a copy with a play
+   * button drawn on it. Rejecting with an `Error` shows its message to the
+   * person. The upload is aborted through `signal` when replaced, its Block is
+   * gone, or another email loads. Without it, there's no upload.
    */
   uploadImage?:
     | ((

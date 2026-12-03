@@ -269,7 +269,7 @@ test.describe("uploading an image from the Image settings", () => {
 
     await expect
       .poll(() => uploadError(page))
-      .toBe("The image couldn't be uploaded.");
+      .toContain("Use a URL that starts with https: or http:");
     await expect(blockProps(page)).resolves.toEqual({ src: PHOTO });
   });
 

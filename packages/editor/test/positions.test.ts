@@ -264,9 +264,9 @@ describe("the Command for a drop", () => {
     ],
     [
       "a new Row, between Rows",
-      { rowLayout: "50-50" },
+      { rowLayout: "50/50" },
       { rowIndex: 0 },
-      { index: 0, layout: "50-50", type: "insertRow" },
+      { index: 0, layout: "50/50", type: "insertRow" },
     ],
     [
       "a Block on the canvas, in a Column",

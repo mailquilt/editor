@@ -6,6 +6,8 @@ import type {
 } from "@mailquilt/core";
 import { findBlockPosition } from "@mailquilt/core/internal";
 
+import type { OfferedSavedRow } from "./saved-rows.js";
+
 /**
  * Where Blocks and Rows are in an email, how the editor says it in words, and
  * the Commands that move them from one position to another.
@@ -94,14 +96,14 @@ export const selectedRowPosition = (
 
 /**
  * What a drag brings: a Block or Row on the canvas, or a new Block or Row from
- * the Add panel, an empty one or a Saved Row, by its place in the list.
+ * the Add panel, an empty one or a Saved Row.
  */
 export type DragSource =
   | { blockId: string }
   | { blockType: BlockType }
   | { rowId: string }
-  | { rowLayout: string }
-  | { savedRow: number };
+  | { rowLayout: RowLayout }
+  | { savedRow: OfferedSavedRow };
 
 /** Where a drop lands: in a Column, or in a new Row of its own. */
 export type DropPosition =
@@ -291,7 +293,10 @@ export const moveRowCommand = (
 /** A Row, new or on the canvas, which only ever lands between Rows. */
 export const isRowSource = (
   source: DragSource
-): source is { rowId: string } | { rowLayout: string } | { savedRow: number } =>
+): source is
+  | { rowId: string }
+  | { rowLayout: RowLayout }
+  | { savedRow: OfferedSavedRow } =>
   "rowLayout" in source || "rowId" in source || "savedRow" in source;
 
 /**
@@ -299,7 +304,7 @@ export const isRowSource = (
  * Row's is `copyRowCommand`'s, as its Row is the editor's.
  */
 export const dropCommand = (
-  source: Exclude<DragSource, { savedRow: number }>,
+  source: Exclude<DragSource, { savedRow: OfferedSavedRow }>,
   position: DropPosition
 ): Command => {
   if (isRowSource(source)) {
@@ -307,7 +312,7 @@ export const dropCommand = (
     const { rowIndex: index } = position as { rowIndex: number };
     return "rowId" in source
       ? { index, rowId: source.rowId, type: "moveRow" }
-      : { index, layout: source.rowLayout as RowLayout, type: "insertRow" };
+      : { index, layout: source.rowLayout, type: "insertRow" };
   }
   if ("blockId" in source) {
     return "columnId" in position

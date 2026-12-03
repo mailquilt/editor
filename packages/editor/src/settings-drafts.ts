@@ -1,7 +1,7 @@
 import type { ApplyResult, Command } from "@mailquilt/core";
 import type { SettingsField } from "@mailquilt/core/internal";
 
-import { linkToSave } from "./links.js";
+import { isAllowedLinkEntry, linkToSave } from "./links.js";
 import { placeIn } from "./positions.js";
 import type { StringId } from "./strings.js";
 import type { Text, TextValues } from "./text.js";
@@ -420,10 +420,15 @@ export const createSettingsDrafts = ({
     part?: ListPart
   ) => {
     const key = draftKey(section, field, part);
-    onEnter(fieldValue(typedField(field, part), typed));
-    const result = apply(
-      section.command(changeOf(field, section.values, typed, part))
-    );
+    const target = typedField(field, part);
+    const entered = fieldValue(target, typed);
+    onEnter(entered);
+    const result =
+      LINK_KEYS.has(target.key) &&
+      typeof entered === "string" &&
+      !isAllowedLinkEntry(entered)
+        ? undefined
+        : apply(section.command(changeOf(field, section.values, typed, part)));
     if (result?.ok || result?.code === "unchanged") {
       drafts.delete(key);
     } else {

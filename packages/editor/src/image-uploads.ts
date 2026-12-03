@@ -15,12 +15,11 @@ import type { Text } from "./text.js";
  */
 type Why = StringId | { message: string };
 
-/**
- * Uploads through the Host app's `uploadImage`, each for one Image Block, from
- * the Image settings or a drop, or for a Video's thumbnail, from its settings, and why a Block's last one failed. A Block
- * shows "Uploading…" while its upload runs, and takes the URL in one Command
- * when it's done. An upload is aborted only when its Block is gone, so an abort
- * never leaves an empty Block.
+/*
+ * Uploads through the Host app's `uploadImage`, for an Image Block from Image
+ * settings or a drop, or for a Video Block's thumbnail from Video settings, and
+ * why a Block's last one failed. An upload is aborted when replaced, its Block
+ * is gone, or another email loads (`clear`).
  */
 
 /** The types every email client shows, which the file picker offers. */
@@ -36,16 +35,47 @@ interface UploadsHost {
   uploadImage: () => HostAppProperties["uploadImage"];
   /**
    * Sets an Image Block's URL, or a Video's thumbnail, which the URL's check
-   * can refuse.
+   * can refuse. With `wantPlay`, asks for the play button on a new Video
+   * thumbnail once applied.
    */
-  setImage: (blockId: string, url: string) => ApplyResult | undefined;
+  setImage: (
+    blockId: string,
+    url: string,
+    wantPlay?: boolean
+  ) => ApplyResult | undefined;
   /** The email as it is now. */
   email: () => BlocksDocument | undefined;
   announcements: Pick<Announcements, "say">;
   text: Text;
 }
 
-export type ImageUploads = ReturnType<typeof createImageUploads>;
+export type HostUploadResult =
+  | { ok: true; url: string }
+  | { ok: false; message?: string };
+
+/**
+ * Calls the Host app's `uploadImage` and checks that it resolved with a URL
+ * string, normalizing host rejections and missing URLs.
+ */
+export const uploadWithHost = async (
+  uploadImage: NonNullable<HostAppProperties["uploadImage"]>,
+  file: File,
+  signal: AbortSignal
+): Promise<HostUploadResult> => {
+  try {
+    // A JavaScript Host app can resolve with anything.
+    const result: { url?: unknown } | undefined = await uploadImage(file, {
+      signal,
+    });
+    return typeof result?.url === "string"
+      ? { ok: true, url: result.url }
+      : { ok: false };
+  } catch (error) {
+    return error instanceof Error && error.message
+      ? { message: error.message, ok: false }
+      : { ok: false };
+  }
+};
 
 const isUploadable = (file: File) => UPLOADABLE_TYPES.includes(file.type);
 
@@ -78,9 +108,19 @@ export const createImageUploads = ({
     return block?.type === "image" ? block.props.src : undefined;
   };
 
-  /** Says why, with the file's name for a Block the drop has just added. */
-  const fail = (blockId: string, why: Why, fileName?: string) => {
-    failures.set(blockId, { src: srcOf(blockId), why });
+  /**
+   * Says why, and stores the failure on the Block unless another upload is
+   * actively running on it.
+   */
+  const fail = (
+    blockId: string,
+    why: Why,
+    fileName?: string,
+    record = true
+  ) => {
+    if (record) {
+      failures.set(blockId, { src: srcOf(blockId), why });
+    }
     const message = messageOf(why);
     announcements.say(
       fileName ? text("upload.ofFiles", { files: fileName, message }) : message
@@ -93,19 +133,23 @@ export const createImageUploads = ({
   };
 
   /**
-   * Uploads a file as the Image Block's image, in place of any upload it
-   * already has running. A file of another type is refused first, and leaves a
-   * running upload as it is. With `named`, a failure is announced with the
-   * file's name, as there may be several.
+   * Uploads a file as the Image Block's image (or Video's thumbnail), in place
+   * of any upload it already has running. A file of another type is refused
+   * first, and leaves a running upload (and its status) untouched.
    */
-  const upload = async (blockId: string, file: File, named = false) => {
+  const upload = async (
+    blockId: string,
+    file: File,
+    named = false,
+    wantPlay = false
+  ) => {
     const uploadImage = hostUploadImage();
     if (!uploadImage) {
       return;
     }
     const fileName = named ? file.name : undefined;
     if (!isUploadable(file)) {
-      fail(blockId, "upload.wrongType", fileName);
+      fail(blockId, "upload.wrongType", fileName, !running.has(blockId));
       return;
     }
     abort(blockId);
@@ -114,29 +158,25 @@ export const createImageUploads = ({
     running.set(blockId, controller);
     // The canvas shows it too, where a screen reader isn't.
     announcements.say(text("upload.started"));
-    let url: unknown;
-    let why: Why = "upload.failed";
-    try {
-      // A JavaScript Host app can resolve with anything.
-      const result: { url?: unknown } | undefined = await uploadImage(file, {
-        signal: controller.signal,
-      });
-      url = result?.url;
-    } catch (error) {
-      if (error instanceof Error && error.message) {
-        why = { message: error.message };
-      }
-    }
+    const uploaded = await uploadWithHost(uploadImage, file, controller.signal);
     // Aborted, or replaced by another upload.
     if (running.get(blockId) !== controller) {
       return;
     }
     running.delete(blockId);
-    const result = typeof url === "string" ? setImage(blockId, url) : undefined;
+    if (!uploaded.ok) {
+      fail(
+        blockId,
+        uploaded.message ? { message: uploaded.message } : "upload.failed",
+        fileName
+      );
+      return;
+    }
+    const result = setImage(blockId, uploaded.url, wantPlay);
     if (result?.ok || result?.code === "unchanged") {
       announcements.say(text("upload.done"));
     } else {
-      fail(blockId, why, fileName);
+      fail(blockId, "invalid.imageUrl", fileName);
     }
   };
 

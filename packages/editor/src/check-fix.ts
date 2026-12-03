@@ -1,20 +1,20 @@
-import type { BlocksDocument } from "@mailquilt/core";
-import { isHiddenOn } from "@mailquilt/core/internal";
+import type { Block, BlocksDocument } from "@mailquilt/core";
+import { isHiddenOn, MERGE_TAG } from "@mailquilt/core/internal";
 import type { Problem } from "@mailquilt/renderer";
 
 import { fieldShownIn } from "./bar-controls.js";
 import type { BarPanels } from "./bar-panels.js";
-import { blockDraftKey } from "./bar-sections.js";
+import { blockDraftKey, emailDraftKey } from "./bar-sections.js";
 import type { NotOnDevice } from "./canvas.js";
 import type { FixNote } from "./check-mode.js";
 import type { EditorFocus, FocusTarget } from "./focus.js";
 import { locate } from "./positions.js";
 import type { EditorSelection } from "./selection.js";
-import { draftKey } from "./settings-drafts.js";
+import type { ListPart } from "./settings-drafts.js";
 import type { Text } from "./text.js";
 import type { Device } from "./top-bar.js";
 
-/**
+/*
  * What a Problem's fix button in Check does: opens Edit with what the Problem
  * is about selected and focus in the field that fixes it.
  */
@@ -40,6 +40,52 @@ interface CheckFixHost {
   say: (words: string) => void;
   text: Text;
 }
+
+const MERGE_TAGS = new RegExp(MERGE_TAG.source, "gu");
+
+const hasMergeTag = (value: string, name: string) =>
+  Array.from(value.matchAll(MERGE_TAGS), ([tag]) =>
+    tag.slice(2, -2).trim()
+  ).includes(name);
+
+/** Which item subfield in a list field holds a Problem, if any. */
+const listPartForProblem = (
+  block: Block,
+  problem: Problem
+): ListPart | undefined => {
+  if (block.type === "menu" && problem.linkText !== undefined) {
+    // Only links with both label and URL appear in the email.
+    const index = block.props.links.findIndex(
+      ({ label, url }) =>
+        url !== undefined && label?.trim() === problem.linkText
+    );
+    return index === -1 ? undefined : { item: String(index), key: "label" };
+  }
+  if (problem.code === "unknown-merge-tag" && problem.mergeTag !== undefined) {
+    if (block.type === "menu") {
+      for (const [index, { label, url }] of block.props.links.entries()) {
+        if (label === undefined || url === undefined) {
+          continue;
+        }
+        if (hasMergeTag(label, problem.mergeTag)) {
+          return { item: String(index), key: "label" };
+        }
+        if (hasMergeTag(url, problem.mergeTag)) {
+          return { item: String(index), key: "url" };
+        }
+      }
+      return undefined;
+    }
+    if (block.type === "social") {
+      const entry = block.props.links.find(
+        ({ url }) =>
+          url !== undefined && hasMergeTag(url, problem.mergeTag ?? "")
+      );
+      return entry ? { item: entry.network, key: "url" } : undefined;
+    }
+  }
+  return undefined;
+};
 
 const contentFixTarget = (
   position: NonNullable<ReturnType<typeof locate>>,
@@ -129,21 +175,12 @@ export const createCheckFix = ({
     } else if (position && field) {
       selection.select({ blockId: position.block.id });
       openFieldIn(fieldShownIn(position.block, field, phone()));
-      // A Menu's link that says too little is the one with those words, of
-      // those the email shows, as only they're checked.
       const { block } = position;
-      const item =
-        block.type === "menu" && problem.linkText !== undefined
-          ? block.props.links.findIndex(
-              ({ label, url }) =>
-                url !== undefined && label?.trim() === problem.linkText
-            )
-          : -1;
       target = {
         draftKey: blockDraftKey(
           block.id,
           field,
-          item === -1 ? undefined : { item: String(item), key: "label" }
+          listPartForProblem(block, problem)
         ),
         on: "field",
       };
@@ -151,7 +188,7 @@ export const createCheckFix = ({
       selection.select(undefined);
       openFieldIn(fieldShownIn("email", field, phone()));
       target = {
-        draftKey: draftKey({ id: "email", targetId: "" }, { key: field }),
+        draftKey: emailDraftKey(field),
         on: "field",
       };
     } else if (problem.code === "no-unsubscribe-link") {

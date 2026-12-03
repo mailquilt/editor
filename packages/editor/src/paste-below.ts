@@ -9,14 +9,21 @@ import type { Text } from "./text.js";
  * editor read it, pasted as Ctrl/⌘+V would paste it.
  */
 
+export type PasteTarget =
+  | { kind: "block"; id: string }
+  | { kind: "row"; id: string }
+  | { kind: "end" };
+
 interface PasteBelowHost {
   /** Whether the editor is in a mode where a paste below is still valid. */
   active?: () => boolean;
   /** The editor of the email open now, which the host can replace. */
   editor: () => Editor | undefined;
   onNotAllowed?: () => void;
-  paste: (pasted: Pasted, fromKeyboard: boolean) => void;
+  paste: (pasted: Pasted, target: PasteTarget, fromKeyboard: boolean) => void;
   say: (words: string) => void;
+  /** Where the paste was requested from before async clipboard reading. */
+  target: () => PasteTarget | undefined;
   text: Text;
 }
 
@@ -27,12 +34,17 @@ export const createPasteBelow =
     onNotAllowed,
     paste,
     say,
+    target: targetOf,
     text,
   }: PasteBelowHost) =>
   async (fromKeyboard = true) => {
-    // The email the paste is for, as the host can give another while the
-    // browser asks the person.
+    // The email and place the paste is for, as either can change while the
+    // browser asks the person for clipboard access.
     const editor = current();
+    const target = targetOf();
+    if (!editor || !target) {
+      return;
+    }
     const data = new DataTransfer();
     try {
       const items = await navigator.clipboard.read();
@@ -67,5 +79,5 @@ export const createPasteBelow =
     if (current() !== editor || !active()) {
       return;
     }
-    paste(readPasted(data), fromKeyboard);
+    paste(readPasted(data), target, fromKeyboard);
   };

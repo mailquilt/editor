@@ -1,15 +1,48 @@
 import { isAllowedLinkHref } from "@mailquilt/core/internal";
 
 /** Dot-separated names ending in one that starts with a letter, as `northbound.co`. */
-const DOMAIN = String.raw`(?:[\p{L}\p{N}-]+\.)+\p{L}[\p{L}\p{N}-]+`;
+const DOMAIN = String.raw`(?:[\p{L}\p{M}\p{N}-]+\.)+\p{L}[\p{L}\p{M}\p{N}-]+`;
 
 /** A domain, then maybe a port, a path, a query or a fragment. */
 const ADDRESS = new RegExp(
-  String.raw`^${DOMAIN}(?::\d{1,5})?(?:[/?#]\S*)?$`,
+  String.raw`^${DOMAIN}(?::(?<port>\d+))?(?:[/?#]\S*)?$`,
   "u"
 );
 
 const EMAIL = new RegExp(String.raw`^[^\s@:/?#]+@${DOMAIN}$`, "u");
+
+const MAX_PORT = 65_535;
+
+/** Authority from an explicit `http:` or `https:` link, if any. */
+const httpAuthority = (href: string) =>
+  /^[Hh][Tt][Tt][Pp][Ss]?:[/\\]*(?<authority>[^/?#\\]*)/u.exec(href)?.groups
+    ?.authority;
+
+/** Whether an authority ends with a numeric port above 65535. */
+const hasPortOverLimit = (authority: string) => {
+  const at = authority.lastIndexOf("@");
+  const hostPort = at === -1 ? authority : authority.slice(at + 1);
+  let tail = hostPort;
+  if (hostPort.startsWith("[")) {
+    const close = hostPort.indexOf("]");
+    tail = close === -1 ? "" : hostPort.slice(close + 1);
+  }
+  const port = /:(?<port>\d+)$/u.exec(tail)?.groups?.port;
+  return port !== undefined && Number(port) > MAX_PORT;
+};
+
+/**
+ * Whether a link typed in an editor field can be saved: core must allow it,
+ * and any numeric port in an `http:` or `https:` authority must be at most
+ * 65535.
+ */
+export const isAllowedLinkEntry = (href: string) => {
+  if (!isAllowedLinkHref(href)) {
+    return false;
+  }
+  const authority = httpAuthority(href);
+  return authority === undefined || !hasPortOverLimit(authority);
+};
 
 /**
  * What a link field saves for the text typed in it, already trimmed: an
@@ -24,7 +57,11 @@ export const linkToSave = (typed: string) => {
   if (EMAIL.test(typed)) {
     return `mailto:${typed}`;
   }
-  return ADDRESS.test(typed) ? `https://${typed}` : typed;
+  const port = ADDRESS.exec(typed)?.groups?.port;
+  if (ADDRESS.test(typed) && (port === undefined || Number(port) <= MAX_PORT)) {
+    return `https://${typed}`;
+  }
+  return typed;
 };
 
 /**

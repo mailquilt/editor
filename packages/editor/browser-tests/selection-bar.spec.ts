@@ -838,6 +838,75 @@ test.describe("More", () => {
     expect(await structure(page)).toEqual([[["Other"]]]);
   });
 
+  test("Paste below keeps the Block it started on when selection changes meanwhile, and drops if that Block is deleted", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A", "B"]]]);
+    await blockWith(page, "A").focus();
+    await page.evaluate(() => {
+      Object.defineProperty(navigator.clipboard, "read", {
+        configurable: true,
+        value: () =>
+          // oxlint-disable-next-line promise/avoid-new -- The test settles the read.
+          new Promise((resolve) => {
+            Object.assign(window, {
+              allowRead: () =>
+                resolve([
+                  {
+                    getType: () =>
+                      Promise.resolve({
+                        text: () => {
+                          Object.assign(window, { readDone: true });
+                          return Promise.resolve("<p>Pasted</p>");
+                        },
+                      }),
+                    types: ["text/html"],
+                  },
+                ]),
+            });
+          }),
+      });
+    });
+
+    const paste = await moreAction(page, "Paste below");
+    await paste.click();
+
+    // Selection moves to Block B while waiting for clipboard permission.
+    await blockWith(page, "B").focus();
+    await page.evaluate(() =>
+      (window as unknown as { allowRead: () => void }).allowRead()
+    );
+    await page.waitForFunction(
+      () => (window as unknown as { readDone?: boolean }).readDone === true
+    );
+    await expect.poll(() => structure(page)).toEqual([[["A", "Pasted", "B"]]]);
+
+    // Starting Paste below on "Pasted", then deleting "Pasted" before read finishes, drops it.
+    await page.evaluate(() => {
+      Object.assign(window, { readDone: false });
+    });
+    const paste2 = await moreAction(page, "Paste below");
+    await paste2.click();
+    await page.keyboard.press("Escape");
+    await canvas(page)
+      .getByRole("button", { exact: true, name: "Delete Block" })
+      .click();
+    await page.evaluate(() =>
+      (window as unknown as { allowRead: () => void }).allowRead()
+    );
+    await page.waitForFunction(
+      () => (window as unknown as { readDone?: boolean }).readDone === true
+    );
+    await page.evaluate(
+      () =>
+        // oxlint-disable-next-line promise/avoid-new -- A task after the paste's.
+        new Promise((resolve) => {
+          setTimeout(resolve, 0);
+        })
+    );
+    expect(await structure(page)).toEqual([[["A", "B"]]]);
+  });
+
   test("Paste below ignores a clipboard result or denial once the user switches out of Edit", async ({
     page,
   }) => {

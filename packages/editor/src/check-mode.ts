@@ -2,11 +2,12 @@ import type { BlocksDocument } from "@mailquilt/core";
 import { MERGE_TAG } from "@mailquilt/core/internal";
 import { checkEmail } from "@mailquilt/renderer";
 import type { Problem, ProblemCode } from "@mailquilt/renderer";
+import { GMAIL_CLIP_BYTES } from "@mailquilt/renderer/internal";
 import { css, html, nothing, unsafeCSS } from "lit";
 import { guard } from "lit/directives/guard.js";
 import { live } from "lit/directives/live.js";
 
-import { place } from "./editor-places.js";
+import { findPlace, place } from "./editor-places.js";
 import { shadowRootsUpFrom } from "./geometry.js";
 import type { HostAppProperties } from "./host-app.js";
 import { htmlLines } from "./html-lines.js";
@@ -903,6 +904,8 @@ interface Run {
   sampledText?: string;
   /** Unset while it renders. */
   result?: Checked | { failure: string };
+  /** Set once Check's failure was heard on screen, so leaving can forget it. */
+  heardFailure?: boolean;
   /** Set once it's time to say the email is loading. */
   saysLoading?: boolean;
   /**
@@ -912,9 +915,6 @@ interface Run {
   test?: { state: "sent" } | { state: "failed"; message?: string };
 }
 
-/** Gmail cuts off an email over this size. */
-const GMAIL_CUT_OFF_BYTES = 102 * 1024;
-
 /**
  * Bytes in KB, as Gmail counts them, to one decimal that never crosses its
  * cut-off: an email over it shows more than 102, and one under it, less.
@@ -922,7 +922,7 @@ const GMAIL_CUT_OFF_BYTES = 102 * 1024;
 export const kilobytes = (bytes: number) => {
   const tenths = (bytes * 10) / 1024;
   return (
-    (bytes > GMAIL_CUT_OFF_BYTES ? Math.ceil(tenths) : Math.floor(tenths)) / 10
+    (bytes > GMAIL_CLIP_BYTES ? Math.ceil(tenths) : Math.floor(tenths)) / 10
   );
 };
 
@@ -1019,7 +1019,7 @@ const summaryOf = ({ problems, ran }: Checked, text: Text) => {
     return text("check.allPassed", { count: checksRun(ran).length });
   }
   return problems.length === 1
-    ? text("check.toFixOne")
+    ? text("check.toFixOne", { count: problems.length })
     : text("check.toFixMany", { count: problems.length });
 };
 
@@ -1043,6 +1043,8 @@ export const createCheck = ({
   text,
 }: CheckHost) => {
   let current: Run | undefined;
+  /** Whether a finished check result was already announced on this visit. */
+  let announcedThisVisit = false;
   let showSamples = true;
   let view: CheckViewName = "inbox";
   /**
@@ -1080,7 +1082,7 @@ export const createCheck = ({
         size: kilobytes(new TextEncoder().encode(exported).length),
         words: firstWords(exported, 16),
         ran: {
-          mergeTags: tags !== undefined,
+          mergeTags: tags !== undefined && tags !== null,
           unsubscribe: tags?.some((tag) => tag.unsubscribe) ?? false,
         },
       };
@@ -1095,11 +1097,13 @@ export const createCheck = ({
       return;
     }
     if (isShown()) {
-      say(
-        "html" in run.result
-          ? summaryOf(run.result, text)
-          : text("check.cantCheck")
-      );
+      announcedThisVisit = true;
+      if ("html" in run.result) {
+        say(summaryOf(run.result, text));
+      } else {
+        run.heardFailure = true;
+        say(text("check.cantCheck"));
+      }
     }
     requestUpdate();
   };
@@ -1116,7 +1120,28 @@ export const createCheck = ({
     /** Checks the email as it is now, unless it has been checked already. */
     ensure: () => {
       const document = email();
-      if (!current && document) {
+      if (!document) {
+        return;
+      }
+      if (!current) {
+        announcedThisVisit = false;
+        void start(document);
+        return;
+      }
+      const { result } = current;
+      if (!result) {
+        return;
+      }
+      if ("html" in result) {
+        if (!announcedThisVisit) {
+          announcedThisVisit = true;
+          say(summaryOf(result, text));
+        }
+        return;
+      }
+      if (!current.heardFailure) {
+        current = undefined;
+        announcedThisVisit = false;
         void start(document);
       }
     },
@@ -1128,13 +1153,19 @@ export const createCheck = ({
       }
       current = undefined;
       copyFailed = undefined;
+      announcedThisVisit = false;
       requestUpdate();
     },
 
-    /** Leaving Check: a check that failed is tried again on the next visit. */
+    /** Leaving Check: a heard failure is tried again on the next visit. */
     leave: () => {
       copyFailed = undefined;
-      if (current?.result && "failure" in current.result) {
+      announcedThisVisit = false;
+      if (
+        current?.result &&
+        "failure" in current.result &&
+        current.heardFailure
+      ) {
         current = undefined;
       }
     },
@@ -1349,7 +1380,7 @@ interface CheckEvents {
   onSamples: (on: boolean) => void;
 }
 
-export interface CheckView {
+interface CheckView {
   check: Check;
   email: BlocksDocument;
   events: CheckEvents;
@@ -1481,11 +1512,15 @@ const problemWords = (problem: Problem, view: CheckView, checked: Checked) => {
     WORDS[problem.code];
   const where = whereOf(problem, email, text);
   const values = valuesOf(problem, view, checked, where.values);
+  const whyId =
+    problem.code === "empty-preheader" && !values.words
+      ? "problem.preheaderWhyEmpty"
+      : words.why;
   return {
     fix: words.fix && text(words.fix),
     title: text(words.title, values),
     where: where.words,
-    why: text(words.why, values),
+    why: text(whyId, values),
   };
 };
 
@@ -1954,8 +1989,10 @@ export const createFixNote = ({
   let focusedField: HTMLElement | undefined;
   let stop: (() => void) | undefined;
 
-  const shownNote = () =>
-    root()?.querySelector<HTMLElement>(`[data-place="${place("fixNote")}"]`);
+  const shownNote = () => {
+    const shadow = root();
+    return shadow ? findPlace(shadow, "fixNote") : null;
+  };
 
   const close = () => {
     if (!note) {

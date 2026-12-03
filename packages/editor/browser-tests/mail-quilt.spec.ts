@@ -37,14 +37,22 @@ import {
   undoByKey,
 } from "./helpers.js";
 
-/** The text of the first Block, as the host last received it. */
-const latestDocumentText = async (page: Page) => {
-  const { rows } = await latestDocument(page);
-  const props = rows[0]?.columns[0]?.blocks[0]?.props as
+const textOfFirstBlock = (doc: {
+  rows: { columns: { blocks: { props: unknown }[] }[] }[];
+}) => {
+  const props = doc.rows[0]?.columns[0]?.blocks[0]?.props as
     | { content: { content: { content: { text: string }[] }[] } }
     | undefined;
   return props?.content.content[0]?.content[0]?.text;
 };
+
+/** The text of the first Block, as the host last received it. */
+const latestDocumentText = async (page: Page) =>
+  textOfFirstBlock(await latestDocument(page));
+
+/** The text of the first Block, read synchronously from `mail-quilt.value`. */
+const currentText = async (page: Page) =>
+  textOfFirstBlock(await currentValue(page));
 
 test.beforeEach(async ({ page }) => {
   await openTestPage(page);
@@ -598,6 +606,37 @@ test.describe("setting value", () => {
     await expect(textBlock(page)).toHaveText("abcHello");
     await undoByKey(page);
     await expect(textBlock(page)).toHaveText("Hello");
+  });
+
+  test("setting an equivalent older-version email keeps undo and the cursor, while a different one loads", async ({
+    page,
+  }) => {
+    const older = { ...(await currentValue(page)), version: 3 };
+    await setValue(page, older);
+    await focusStartOfTextBlock(page);
+    await stopClock(page);
+    await page.keyboard.type("ab");
+    await expect(textBlock(page)).toHaveText("abHello");
+
+    const equivalentOlder = { ...(await latestDocument(page)), version: 3 };
+    await setValue(page, equivalentOlder);
+
+    await expect(textBlock(page)).toBeFocused();
+    await page.keyboard.type("c");
+    await expect(textBlock(page)).toHaveText("abcHello");
+    await undoByKey(page);
+    expect(await currentText(page)).toBe("Hello");
+    await expect(textBlock(page)).toHaveText("Hello");
+
+    const differentOlder = {
+      ...withText(await currentValue(page), "Different"),
+      version: 3,
+    };
+    await setValue(page, differentOlder);
+    await expect(textBlock(page)).toHaveText("Different");
+    await undoByKey(page);
+    expect(await currentText(page)).toBe("Different");
+    await expect(textBlock(page)).toHaveText("Different");
   });
 
   test("a different document loads and clears undo history, and focus stays in the editor", async ({

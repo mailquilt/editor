@@ -118,6 +118,40 @@ test.describe("the Selection bar's settings", () => {
     await expect(canvas(page).getByLabel("Preheader")).toBeVisible();
   });
 
+  test("refuses a settings link with a port over 65535 without saving it", async ({
+    page,
+  }) => {
+    const email = await currentValue(page);
+    await setValue(page, {
+      ...email,
+      rows: [
+        {
+          columns: [
+            {
+              blocks: [
+                { id: "button", props: { label: "Shop" }, type: "button" },
+              ],
+              id: "c1",
+              props: {},
+              width: 100,
+            },
+          ],
+          id: "r1",
+          props: {},
+        },
+      ],
+    });
+    await canvas(page).getByText("Shop", { exact: true }).click();
+
+    await change(await setting(page, "Link"), "https://shop.example.com:65536");
+
+    await expect(alerts(page)).toHaveCount(1);
+    const value = await currentValue(page);
+    expect(value.rows[0]?.columns[0]?.blocks[0]?.props).toStrictEqual({
+      label: "Shop",
+    });
+  });
+
   test("shows a saved email's settings", async ({ page }) => {
     const value = emailWith([[["Hi"]]]);
     value.settings = {

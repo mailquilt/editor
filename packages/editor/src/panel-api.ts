@@ -22,8 +22,8 @@ import type { Videos } from "./videos.js";
 
 /**
  * How the Add panel and picker, the Rows list, the Selection bar and its More
- * panel, and the format bar reach the editor. They touch nothing else of `<mail-quilt>` or the Canvas. A new copy
- * for each update.
+ * panel, and the format bar reach the editor. They touch nothing else of
+ * `<mail-quilt>` or the Canvas. A new copy for each update.
  *
  * An action that does more from the keyboard, such as moving focus or showing
  * its ring, takes `fromKeyboard`, which a button's click gives as
@@ -40,9 +40,6 @@ export type PanelApi = EmailPanelApi & OwnPanelsApi;
 export interface EmailPanelApi {
   /** The email as the editor shows it. */
   email: BlocksDocument;
-  /** Whether Undo and Redo would change the email. */
-  canUndo: boolean;
-  canRedo: boolean;
   /** The selected Block, and where it is. Unset while a Row is selected. */
   selectedBlock: BlockPosition | undefined;
   /** The selected Row, and where it is. Unset while a Block is selected. */
@@ -62,12 +59,15 @@ export interface EmailPanelApi {
   /**
    * Adds a Block, selects it, ready to type in if it has text, and says where
    * it went. It goes after the selected Block, at the end of the selected
-   * Row's first Column, or else at the end of the email.
+   * Column or the selected Row's first Column, or else at the end of the email.
    */
   addBlock: (blockType: BlockType) => void;
   /** Adds a Block at a place, as `addBlock` does, and closes the picker. */
   addBlockAt: (blockType: BlockType, at: AddPlace) => void;
-  /** After the selected Row or Block's Row, or else at the end, and selects it. */
+  /**
+   * After the selected Row, or the selected Column's or Block's Row, or else at
+   * the end, and selects it.
+   */
   addRow: (layout: RowLayout, fromKeyboard: boolean) => void;
   /** A copy of a Saved Row where `addRow` adds one, selected, and said. */
   addSavedRow: (saved: OfferedSavedRow, fromKeyboard: boolean) => void;
@@ -89,7 +89,6 @@ export interface EmailPanelApi {
   moveBlock: (direction: Direction) => void;
   moveRow: (rowId: string, direction: "down" | "up") => void;
   setRowLayout: (rowId: string, layout: RowLayout) => void;
-  stepHistory: (step: "redo" | "undo") => void;
   /** In the selected Block's text. */
   toggleMark: (mark: ToggleableMark) => void;
   /** In the selected Block's text, which a Heading's can't be. */
@@ -101,11 +100,17 @@ export interface EmailPanelApi {
    */
   insertMergeTag: (() => void) | undefined;
   /**
-   * Uploads a file through the Host app's `uploadImage`, as the Image Block's
-   * image. Unset while the Host app gives no `uploadImage`.
+   * Uploads a file through the Host app's `uploadImage`, as an Image Block's
+   * image or Video Block's thumbnail (`wantPlay` arms drawing a play button if
+   * the upload succeeds). Unset while the Host app gives no `uploadImage`.
    */
-  uploadImage: ((blockId: string, file: File) => void) | undefined;
-  /** Why an Image Block's last upload failed, until its next one or a new URL. */
+  uploadImage:
+    | ((blockId: string, file: File, wantPlay?: boolean) => void)
+    | undefined;
+  /**
+   * Why a Block's last image or thumbnail upload failed, until its next one or
+   * a new URL.
+   */
   uploadErrorOf: (blockId: string) => string | undefined;
   /**
    * A Video's play button, a thumbnail a YouTube link fills in, and what a
@@ -113,12 +118,7 @@ export interface EmailPanelApi {
    */
   videos: Pick<
     Videos,
-    | "choosePlay"
-    | "failureOf"
-    | "fillThumbnail"
-    | "isAdding"
-    | "wantPlay"
-    | "willChange"
+    "choosePlay" | "failureOf" | "fillThumbnail" | "isAdding" | "willChange"
   >;
   /** Selects a Row instead of any Block, which the Selection bar then shows. */
   selectRow: (rowId: string, fromKeyboard: boolean) => void;

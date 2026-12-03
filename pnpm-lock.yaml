@@ -119,6 +119,9 @@ importers:
       lit:
         specifier: ^3.3.3
         version: 3.3.3
+      postcss-selector-parser:
+        specifier: 6.1.6
+        version: 6.1.6
       prosemirror-commands:
         specifier: ^1.7.2
         version: 1.7.2

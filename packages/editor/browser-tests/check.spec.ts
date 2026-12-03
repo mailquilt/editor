@@ -12,6 +12,7 @@ import {
   checkPanel,
   checkTab,
   contrast,
+  currentValue,
   emailWith,
   emailWithLink,
   exportHtml,
@@ -25,6 +26,7 @@ import {
   selectionBar,
   serveImages,
   setBlocks,
+  setting,
   setValue,
   stopClock,
   test,
@@ -565,6 +567,28 @@ test.describe("Merge Tags", () => {
     await giveHost(page, { mergeTags: undefined });
 
     await expect(checkPanel(page)).not.toContainText("Merge Tag");
+
+    // null from a JS host disables the Merge Tag check too.
+    await giveHost(page, { mergeTags: [] });
+    await expect(checkPanel(page)).toContainText("Merge Tags");
+    await giveHost(page, { mergeTags: null as unknown as undefined });
+    await expect(checkPanel(page)).not.toContainText("Merge Tag");
+  });
+
+  test("attribute Merge Tag samples are HTML-escaped in the inbox while keeping raw tags in exportHtml", async ({
+    page,
+  }) => {
+    await setValue(page, emailWithLink("Read", "https://example.com/{{q}}"));
+    await giveHost(page, {
+      mergeTags: [{ name: "q", sample: `a"b&c'd<x>` }],
+    });
+
+    await openCheck(page);
+
+    expect(await exportHtml(page)).toContain("https://example.com/{{q}}");
+    await expect(
+      inboxEmail(page).getByRole("link", { name: "Read" })
+    ).toHaveAttribute("href", `https://example.com/a"b&c'd<x>`);
   });
 });
 
@@ -1051,4 +1075,198 @@ test.describe("Send a test", () => {
       "The test wasn't sent. Try again."
     );
   });
+});
+
+test("editing a Block with existing undo history clears Check's tab count immediately", async ({
+  page,
+}) => {
+  await focusStartOfTextBlock(page);
+  await page.keyboard.type("a");
+  await openCheck(page);
+  await expect(checkTab(page)).toHaveAccessibleName("Check 2 to fix");
+
+  await editTab(page).click();
+  await textBlock(page).click();
+  await page.keyboard.type("b");
+
+  await expect(checkTab(page)).toHaveAccessibleName("Check");
+});
+
+test("an email with no text and no preheader says nothing follows the subject", async ({
+  page,
+}) => {
+  const email = await currentValue(page);
+  await setValue(page, {
+    ...email,
+    rows: [
+      {
+        columns: [
+          {
+            blocks: [{ id: "spacer1", props: {}, type: "spacer" }],
+            id: "c1",
+            props: {},
+            width: 100,
+          },
+        ],
+        id: "r1",
+        props: {},
+      },
+    ],
+  });
+
+  await openCheck(page);
+
+  await expect(checkPanel(page)).toContainText(
+    "Inboxes show nothing after the subject."
+  );
+  await expect(checkPanel(page)).not.toContainText("“”");
+});
+
+test("fix buttons target Text, preheader, last Row for unsubscribe, and non-first Menu and Social items", async ({
+  page,
+}) => {
+  const email = await currentValue(page);
+  await setValue(page, {
+    ...email,
+    rows: [
+      {
+        columns: [
+          {
+            blocks: [
+              {
+                id: "t1",
+                props: {
+                  content: {
+                    content: [
+                      {
+                        content: [
+                          {
+                            marks: [
+                              {
+                                attrs: { href: "https://example.com" },
+                                type: "link",
+                              },
+                            ],
+                            text: "click here",
+                            type: "text",
+                          },
+                        ],
+                        type: "paragraph",
+                      },
+                    ],
+                    type: "doc",
+                  },
+                },
+                type: "text",
+              },
+              {
+                id: "m1",
+                props: {
+                  links: [
+                    { label: "Home", url: "https://example.com" },
+                    {
+                      label: "Offers",
+                      url: "https://example.com/{{bad_menu}}",
+                    },
+                  ],
+                },
+                type: "menu",
+              },
+              {
+                id: "s1",
+                props: {
+                  links: [
+                    { network: "facebook", url: "https://facebook.com/ok" },
+                    {
+                      network: "instagram",
+                      url: "https://instagram.com/{{bad_social}}",
+                    },
+                  ],
+                },
+                type: "social",
+              },
+            ],
+            id: "c1",
+            props: {},
+            width: 100,
+          },
+        ],
+        id: "r1",
+        props: {},
+      },
+      {
+        columns: [
+          {
+            blocks: [
+              {
+                id: "footer",
+                props: {
+                  content: {
+                    content: [
+                      {
+                        content: [{ text: "Footer", type: "text" }],
+                        type: "paragraph",
+                      },
+                    ],
+                    type: "doc",
+                  },
+                },
+                type: "text",
+              },
+            ],
+            id: "c2",
+            props: {},
+            width: 100,
+          },
+        ],
+        id: "r2",
+        props: {},
+      },
+    ],
+  });
+  await giveHost(page, {
+    mergeTags: [{ name: "unsub", sample: "https://ex.com", unsubscribe: true }],
+  });
+  await openCheck(page);
+
+  await checkPanel(page)
+    .getByRole("listitem")
+    .filter({ hasText: "bad_menu isn't one of your Merge Tags" })
+    .getByRole("button", { name: "Fix the Merge Tag" })
+    .click();
+  await expect(
+    canvas(page).getByRole("textbox", { exact: true, name: "Offers Link" })
+  ).toBeFocused();
+
+  await openCheck(page);
+  await checkPanel(page)
+    .getByRole("listitem")
+    .filter({ hasText: "bad_social isn't one of your Merge Tags" })
+    .getByRole("button", { name: "Fix the Merge Tag" })
+    .click();
+  await expect(await setting(page, "Instagram URL")).toBeFocused();
+
+  await openCheck(page);
+  await checkPanel(page)
+    .getByRole("listitem")
+    .filter({ hasText: "“click here” doesn't say where it goes" })
+    .getByRole("button", { name: "Change the text" })
+    .click();
+  await expect(textBlock(page).first()).toBeFocused();
+
+  await openCheck(page);
+  await checkPanel(page)
+    .getByRole("listitem")
+    .filter({ hasText: "No preheader" })
+    .getByRole("button", { name: "Add a preheader" })
+    .click();
+  await expect(await setting(page, "Preheader")).toBeFocused();
+
+  await openCheck(page);
+  await checkPanel(page)
+    .getByRole("listitem")
+    .filter({ hasText: "No unsubscribe link" })
+    .getByRole("button", { name: "Add the link" })
+    .click();
+  await expect(selectionBar(page)).toHaveAccessibleName("Row 2 settings");
 });

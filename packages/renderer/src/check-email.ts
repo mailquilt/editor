@@ -9,6 +9,7 @@ import type {
 import {
   blockStyles,
   contrastRatio,
+  EMAIL_LOOK,
   isHiddenOn,
   linkColor,
   menuLinks,
@@ -226,7 +227,7 @@ const contrast = (first: Rgba, second: Rgba) =>
 const contrastOf = (
   color: string,
   behind: Rgba,
-  fontSize = "16px",
+  fontSize: string = EMAIL_LOOK.fontSize,
   bold = false
 ): Contrast => {
   const pixels = Number(fontSize.slice(0, -"px".length));
@@ -655,8 +656,11 @@ const settingsProblems = (
   return problems;
 };
 
-/** Gmail shows only the start of an email whose HTML is larger, in bytes. */
-const GMAIL_CLIP_BYTES = 102 * 1024;
+/**
+ * Gmail shows only the start of an email whose HTML is larger, in bytes.
+ * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ */
+export const GMAIL_CLIP_BYTES = 102 * 1024;
 
 /** The size of `text` in UTF-8, as it's sent. */
 const utf8Bytes = (text: string) => {
