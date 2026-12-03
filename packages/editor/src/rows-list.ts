@@ -827,6 +827,7 @@ export const drawText = (
   const { schema } = BLOCK_VIEWS[block.type].text;
   const element = document.createElement("div");
   element.className = "ProseMirror";
+  element.dataset.testid = "picture-text";
   element.append(
     DOMSerializer.fromSchema(schema).serializeFragment(
       schema.nodeFromJSON(block.props.content).content
@@ -862,6 +863,7 @@ const renderPictureBlock = (
   }
   return html`<div
     class="picture-block"
+    data-testid="picture-block"
     style=${styleProperties(blockLook(block, style))}
   >
     ${
@@ -895,10 +897,12 @@ const renderPictureRow = (row: Row, context: PictureContext) => {
         (column) => html`
           <span
             class=${column.blocks.length === 0 ? "picture-column empty" : "picture-column"}
+            data-testid="picture-column"
             style=${styleProperties(columnFrameLook(column))}
           >
             <span
               class="picture-column-box"
+              data-testid="picture-column-box"
               style=${styleProperties(columnBoxLook(column))}
             >
               ${column.blocks.map((block) =>
@@ -919,6 +923,7 @@ const renderPicture = (row: Row, context: PictureContext) => html`
       aria-hidden="true"
       class="rows-picture"
       data-place=${place("rowPicture")}
+      data-testid="rows-picture"
       inert
     >
       ${renderPictureRow(row, context)}

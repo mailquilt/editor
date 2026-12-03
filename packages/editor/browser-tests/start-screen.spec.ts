@@ -250,9 +250,9 @@ test("a Starter email card renders Column, Box, alignment, and 0px Spacer styles
         paddingTop: s.paddingTop,
       };
     };
-    const cols = button.querySelectorAll(".picture-column");
-    const boxes = button.querySelectorAll(".picture-column-box");
-    const blocks = button.querySelectorAll(".picture-block");
+    const cols = button.querySelectorAll('[data-testid="picture-column"]');
+    const boxes = button.querySelectorAll('[data-testid="picture-column-box"]');
+    const blocks = button.querySelectorAll('[data-testid="picture-block"]');
     const col2Rect = cols[1]?.getBoundingClientRect();
     const box2Rect = boxes[1]?.getBoundingClientRect();
     if (!(col2Rect && box2Rect)) {
@@ -263,9 +263,13 @@ test("a Starter email card renders Column, Box, alignment, and 0px Spacer styles
       col2: readStyles(cols[1]),
       col2BottomGap: Math.abs(col2Rect.bottom - box2Rect.bottom),
       col2ShiftedDown: box2Rect.top > col2Rect.top,
-      spacerPad: readStyles(blocks[1]?.querySelector(".padded-block")),
+      spacerPad: readStyles(
+        blocks[1]?.querySelector('[data-testid="spacer-pad"]')
+      ),
       textBlock: readStyles(blocks[0]),
-      textProse: readStyles(blocks[0]?.querySelector(".ProseMirror")),
+      textProse: readStyles(
+        blocks[0]?.querySelector('[data-testid="picture-text"]')
+      ),
     };
   });
 
@@ -298,9 +302,11 @@ test("a Starter email card renders Column, Box, alignment, and 0px Spacer styles
     return {
       col1Box: readStyles(boxes?.[0]),
       col2: readStyles(cols?.[1]),
-      spacerPad: readStyles(blocks?.[1]?.querySelector(".padded-block")),
+      spacerPad: readStyles(
+        blocks?.[1]?.querySelector('[data-testid="spacer-pad"]')
+      ),
       textBlock: readStyles(blocks?.[0]),
-      textProse: readStyles(blocks?.[0]?.querySelector(".ProseMirror")),
+      textProse: readStyles(blocks?.[0]?.querySelector('[role="textbox"]')),
     };
   });
 

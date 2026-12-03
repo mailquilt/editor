@@ -428,15 +428,17 @@ test.describe("the Rows list", () => {
       return {
         col1Box: readStyles(boxes[0]),
         col2: readStyles(cols[1]),
-        spacerPad: readStyles(blocks[1]?.querySelector(".padded-block")),
+        spacerPad: readStyles(
+          blocks[1]?.querySelector('[data-testid="spacer-pad"]')
+        ),
         textBlock: readStyles(blocks[0]),
-        textProse: readStyles(blocks[0]?.querySelector(".ProseMirror")),
+        textProse: readStyles(blocks[0]?.querySelector('[role="textbox"]')),
       };
     });
 
     const picture = await canvas(page).evaluate((element) => {
       const pic = element.shadowRoot?.querySelector(
-        '[data-place="rowPicture"]'
+        '[data-testid="rows-picture"]'
       );
       if (!pic) {
         return null;
@@ -459,9 +461,9 @@ test.describe("the Rows list", () => {
           paddingTop: s.paddingTop,
         };
       };
-      const cols = pic.querySelectorAll(".picture-column");
-      const boxes = pic.querySelectorAll(".picture-column-box");
-      const blocks = pic.querySelectorAll(".picture-block");
+      const cols = pic.querySelectorAll('[data-testid="picture-column"]');
+      const boxes = pic.querySelectorAll('[data-testid="picture-column-box"]');
+      const blocks = pic.querySelectorAll('[data-testid="picture-block"]');
       const col2Rect = cols[1]?.getBoundingClientRect();
       const box2Rect = boxes[1]?.getBoundingClientRect();
       if (!(col2Rect && box2Rect)) {
@@ -472,9 +474,13 @@ test.describe("the Rows list", () => {
         col2: readStyles(cols[1]),
         col2BottomGap: Math.abs(col2Rect.bottom - box2Rect.bottom),
         col2ShiftedDown: box2Rect.top > col2Rect.top,
-        spacerPad: readStyles(blocks[1]?.querySelector(".padded-block")),
+        spacerPad: readStyles(
+          blocks[1]?.querySelector('[data-testid="spacer-pad"]')
+        ),
         textBlock: readStyles(blocks[0]),
-        textProse: readStyles(blocks[0]?.querySelector(".ProseMirror")),
+        textProse: readStyles(
+          blocks[0]?.querySelector('[data-testid="picture-text"]')
+        ),
       };
     });
 
@@ -496,7 +502,7 @@ test.describe("the Rows list", () => {
     await open(page, [[["Alpha"]], [["Beta"]]]);
     await canvas(page).evaluate((element) => {
       const texts = element.shadowRoot?.querySelectorAll(
-        '[data-place="rowPicture"] .ProseMirror'
+        '[data-testid="rows-picture"] [data-testid="picture-text"]'
       );
       Reflect.set(window, "__alphaNode", texts?.[0]);
       Reflect.set(window, "__betaNode", texts?.[1]);
@@ -509,7 +515,7 @@ test.describe("the Rows list", () => {
 
     const betaKept = await canvas(page).evaluate((element) => {
       const node = element.shadowRoot?.querySelector(
-        '[data-place="rowPicture"] .ProseMirror'
+        '[data-testid="rows-picture"] [data-testid="picture-text"]'
       );
       return node === Reflect.get(window, "__betaNode");
     });
@@ -523,7 +529,7 @@ test.describe("the Rows list", () => {
     await expect(listRows(page).first()).toContainText("Alpha");
     const alphaFresh = await canvas(page).evaluate((element) => {
       const node = element.shadowRoot?.querySelector(
-        '[data-place="rowPicture"] .ProseMirror'
+        '[data-testid="rows-picture"] [data-testid="picture-text"]'
       );
       return node !== Reflect.get(window, "__alphaNode");
     });
@@ -576,7 +582,7 @@ test.describe("the Rows list", () => {
     await settle(page);
     const bottomVisible = await canvas(page).evaluate((element) => {
       const root = element.shadowRoot;
-      const items = root?.querySelector('[data-place="rowsItems"]');
+      const items = root?.querySelector('[data-testid="rows-items"]');
       const scroller = items?.parentElement?.getBoundingClientRect();
       const current = items
         ?.querySelector('[aria-current="true"]')
@@ -594,7 +600,7 @@ test.describe("the Rows list", () => {
     await settle(page);
     const topVisible = await canvas(page).evaluate((element) => {
       const root = element.shadowRoot;
-      const items = root?.querySelector('[data-place="rowsItems"]');
+      const items = root?.querySelector('[data-testid="rows-items"]');
       const scroller = items?.parentElement?.getBoundingClientRect();
       const current = items
         ?.querySelector('[aria-current="true"]')
