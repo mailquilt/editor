@@ -691,7 +691,7 @@ test.describe("dropping image files", () => {
     const point = await bottomOf(blockWith(page, "One"));
 
     const stats = await page.evaluate((pt) => {
-      const host = document.querySelector("mail-quilt");
+      const host = document.querySelector<HTMLElement>("mail-quilt");
       if (!host?.shadowRoot) {
         throw new Error("No host");
       }
@@ -700,6 +700,15 @@ test.describe("dropping image files", () => {
       if (!(rootBlock && childText)) {
         throw new Error("No block/text");
       }
+      const slotted = document.createElement("span");
+      host.append(slotted);
+      let internalLeavesReachedHost = 0;
+      const onHostDragLeave = (event: DragEvent) => {
+        if (event.relatedTarget === slotted) {
+          internalLeavesReachedHost += 1;
+        }
+      };
+      host.addEventListener("dragleave", onHostDragLeave, { capture: true });
       let docStyleReads = 0;
       const original = window.getComputedStyle.bind(window);
       window.getComputedStyle = (element, pseudo) => {
@@ -723,28 +732,42 @@ test.describe("dropping image files", () => {
         relatedTarget,
       });
 
-      childText.dispatchEvent(new DragEvent("dragover", eventInit()));
-      const afterFirst = docStyleReads;
-      docStyleReads = 0;
+      try {
+        childText.dispatchEvent(new DragEvent("dragover", eventInit()));
+        const afterFirst = docStyleReads;
+        docStyleReads = 0;
 
-      // Crossing from text child into parent Block stays inside editor.
-      childText.dispatchEvent(new DragEvent("dragleave", eventInit(rootBlock)));
-      rootBlock.dispatchEvent(new DragEvent("dragover", eventInit()));
-      const afterInternalLeave = docStyleReads;
+        // Crossing from shadow DOM into a light-DOM child of host reaches onFileDrag,
+        // where staysInside() keeps fileScroll.
+        childText.dispatchEvent(new DragEvent("dragleave", eventInit(slotted)));
+        rootBlock.dispatchEvent(new DragEvent("dragover", eventInit()));
+        const afterInternalLeave = docStyleReads;
 
-      // Leaving to document.body exits editor and resets fileScroll.
-      rootBlock.dispatchEvent(
-        new DragEvent("dragleave", eventInit(document.body))
-      );
-      rootBlock.dispatchEvent(new DragEvent("dragover", eventInit()));
-      const afterExternalLeave = docStyleReads;
+        // Leaving to document.body exits editor and resets fileScroll.
+        rootBlock.dispatchEvent(
+          new DragEvent("dragleave", eventInit(document.body))
+        );
+        rootBlock.dispatchEvent(new DragEvent("dragover", eventInit()));
+        const afterExternalLeave = docStyleReads;
 
-      rootBlock.dispatchEvent(new DragEvent("drop", eventInit()));
-      window.getComputedStyle = original;
-      return { afterExternalLeave, afterFirst, afterInternalLeave };
+        rootBlock.dispatchEvent(new DragEvent("drop", eventInit()));
+        return {
+          afterExternalLeave,
+          afterFirst,
+          afterInternalLeave,
+          internalLeavesReachedHost,
+        };
+      } finally {
+        window.getComputedStyle = original;
+        host.removeEventListener("dragleave", onHostDragLeave, {
+          capture: true,
+        });
+        slotted.remove();
+      }
     }, point);
 
     expect(stats.afterFirst).toBeGreaterThan(0);
+    expect(stats.internalLeavesReachedHost).toBe(1);
     expect(stats.afterInternalLeave).toBe(0);
     expect(stats.afterExternalLeave).toBeGreaterThan(0);
     await expect
