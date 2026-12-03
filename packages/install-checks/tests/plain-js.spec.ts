@@ -316,6 +316,12 @@ test("editing and exporting still work when localStorage.setItem throws", async 
   await focusStartOfTextBlock(page);
   await page.keyboard.type("Still works ");
 
+  const immediateValue = await page
+    .locator("mail-quilt")
+    .evaluate((element) =>
+      JSON.stringify((element as { value?: unknown }).value)
+    );
+  expect(immediateValue).toContain("Still works Hello");
   await expect(page.getByRole("textbox", { name: "Text Block" })).toHaveText(
     "Still works Hello"
   );
