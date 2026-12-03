@@ -512,7 +512,9 @@ test.describe("the Style Mode", () => {
       canvas(page).getByTestId("email").getByText("Other", { exact: true })
     ).toHaveCSS("border-top-left-radius", "8px");
 
-    await ownText.scrollIntoViewIfNeeded();
+    await ownText.evaluate((element) => {
+      element.scrollIntoView({ block: "center" });
+    });
     const own = await boxOf(ownText);
     await page.mouse.click(own.x + 5, own.y + 5);
     await expect(

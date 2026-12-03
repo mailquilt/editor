@@ -534,7 +534,13 @@ test("a selected Block's tag stays readable with dark theme tokens", async ({
   await blockGroup(page, "Text").focus();
 
   const { backgroundColor, color } = await blockGroup(page, "Text").evaluate(
-    (block) => getComputedStyle(block, "::after")
+    (block) => {
+      const { backgroundColor: bg, color: fg } = getComputedStyle(
+        block,
+        "::after"
+      );
+      return { backgroundColor: bg, color: fg };
+    }
   );
   expect(contrast(color, backgroundColor)).toBeGreaterThanOrEqual(4.5);
 });

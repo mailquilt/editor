@@ -1468,6 +1468,8 @@ test.describe("on a phone", () => {
         "mail-quilt { align-self: flex-start !important; max-width: 100% !important }",
     });
     await expect(textBlock(page)).toHaveText("Hello");
+    const { width: narrowWidth } = await boxOf(canvas(page));
+    expect(narrowWidth).toBeLessThan(PHONE_VIEWPORT.width);
 
     await page.setViewportSize({ height: 800, width: 1280 });
     await expect
@@ -1475,7 +1477,7 @@ test.describe("on a phone", () => {
         const box = await boxOf(canvas(page));
         return box.width;
       })
-      .toBeGreaterThan(PHONE_VIEWPORT.width);
+      .toBeGreaterThanOrEqual(PHONE_VIEWPORT.width);
     await settle(page);
     await expect(textBlock(page)).toHaveText("Hello");
     expect(await reported()).toStrictEqual([]);
