@@ -541,7 +541,7 @@ describe("subscribing to Operations", () => {
     expect(editor.getDocument()).toStrictEqual(document);
   });
 
-  it("tells every listener of each change when one of them throws", () => {
+  it("tells every listener of each change when listeners throw, throwing the first error", () => {
     const { editor, setText } = setup();
     let isFirst = true;
     editor.subscribe(() => {
@@ -550,16 +550,27 @@ describe("subscribing to Operations", () => {
         setText("From listener");
       }
     });
+    const firstError = new Error("First listener failed");
+    const secondError = new Error("Second listener failed");
     editor.subscribe(() => {
-      throw new Error("Listener failed");
+      throw firstError;
+    });
+    editor.subscribe(() => {
+      throw secondError;
     });
     const heard: string[] = [];
     editor.subscribe((operations) => {
       heard.push(JSON.stringify(operations));
     });
 
-    expect(() => setText("First")).toThrow("Listener failed");
+    let thrown: unknown;
+    try {
+      setText("First");
+    } catch (error) {
+      thrown = error;
+    }
 
+    expect(thrown).toBe(firstError);
     expect(heard).toHaveLength(2);
     expect(heard[0]).toContain("First");
     expect(heard[1]).toContain("From listener");
@@ -613,27 +624,6 @@ describe("subscribing to Operations", () => {
         },
       ],
     ]);
-  });
-
-  it("tells every listener of changes in the order they were made", () => {
-    const { editor, setText } = setup();
-    let isFirst = true;
-    editor.subscribe(() => {
-      if (isFirst) {
-        isFirst = false;
-        setText("From listener");
-      }
-    });
-    const heard: string[] = [];
-    editor.subscribe((operations) => {
-      heard.push(JSON.stringify(operations));
-    });
-
-    setText("First");
-
-    expect(heard).toHaveLength(2);
-    expect(heard[0]).toContain("First");
-    expect(heard[1]).toContain("From listener");
   });
 
   it("keeps steps in order when a listener applies a Command", () => {

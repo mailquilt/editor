@@ -30,7 +30,7 @@ import {
 import { rowPropsSchema } from "./row-settings.js";
 import { colorField, pixelField } from "./settings-fields.js";
 import type { SettingsField } from "./settings-fields.js";
-import { parseProps } from "./validation.js";
+import { omitFromJsonSchema, parseProps } from "./validation.js";
 import {
   colorSchema,
   fontSizeSchema,
@@ -237,16 +237,20 @@ const imageBlockSchema = v.pipe(
   }),
   // Alt text is all that can name a link around an image. A decorative Image
   // has none, so a link on one is the next check's to refuse.
-  v.check(
-    ({ alt, decorative, href }) =>
-      decorative || href === undefined || hasAltText(alt),
-    "A linked Image needs alt text"
+  omitFromJsonSchema(
+    v.check(
+      ({ alt, decorative, href }) =>
+        decorative || href === undefined || hasAltText(alt),
+      "A linked Image needs alt text"
+    )
   ),
   // Exported with empty alt text, so nothing would name a link around it.
-  v.check(
-    ({ alt, decorative, href }) =>
-      !decorative || (alt === undefined && href === undefined),
-    "A decorative Image can't have alt text or a link"
+  omitFromJsonSchema(
+    v.check(
+      ({ alt, decorative, href }) =>
+        !decorative || (alt === undefined && href === undefined),
+      "A decorative Image can't have alt text or a link"
+    )
   )
 );
 
@@ -399,10 +403,12 @@ const socialBlockSchema = v.strictObject({
         url: v.optional(linkHrefSchema),
       })
     ),
-    v.check(
-      (links) =>
-        new Set(links.map(({ network }) => network)).size === links.length,
-      "A Social Block can link each network only once"
+    omitFromJsonSchema(
+      v.check(
+        (links) =>
+          new Set(links.map(({ network }) => network)).size === links.length,
+        "A Social Block can link each network only once"
+      )
     )
   ),
 });

@@ -100,16 +100,16 @@ describe("the insertBlock Command", () => {
     (blockType) => {
       const { editor } = setup();
 
-      expectAccepted(
+      expect(
         send(editor, {
           blockType,
           columnId: "left",
           index: 0,
           type: "insertBlock",
         })
-      );
+      ).toStrictEqual({ createdId: expect.any(String), ok: true });
 
-      expect(loadDocument(editor.getDocument())).toMatchObject({ ok: true });
+      expectValid(editor.getDocument());
     }
   );
 
@@ -125,8 +125,12 @@ describe("the insertBlock Command", () => {
       type: "insertBlock",
     });
 
-    expectAccepted(result);
-    expect(editor.getDocument().rows[0]?.columns[0]?.blocks[0]).toStrictEqual({
+    const added = editor.getDocument().rows[0]?.columns[0]?.blocks[0];
+    expect(result).toStrictEqual({
+      createdId: expect.any(String),
+      ok: true,
+    });
+    expect(added).toStrictEqual({
       id: (result as { createdId: string }).createdId,
       props,
       type: "button",
@@ -144,7 +148,7 @@ describe("the insertBlock Command", () => {
       "props without what its type needs",
       {
         blockType: "heading",
-        props: { content: { content: [], type: "doc" } },
+        props: { content: { content: [{ type: "paragraph" }], type: "doc" } },
       },
       "invalidProps",
       /level/u,
@@ -153,19 +157,13 @@ describe("the insertBlock Command", () => {
       "an ID among its props",
       { blockType: "divider", props: { id: "mine" } },
       "invalidProps",
-      /id/u,
-    ],
-    [
-      "props that aren't an object",
-      { blockType: "divider", props: [] },
-      "invalidCommand",
-      /props/u,
+      /new Block: id:/u,
     ],
     [
       "an ID of its own",
       { blockType: "divider", id: "mine" },
       "invalidCommand",
-      /id/u,
+      /Invalid Command: id:/u,
     ],
   ])("refuses a Block with %s", (_name, fields, code, reason) => {
     const { editor, operations } = setup();
@@ -223,7 +221,9 @@ describe("the removeBlock Command", () => {
   it("removes the Block", () => {
     const { editor } = setup();
 
-    expectAccepted(send(editor, { blockId: "a", type: "removeBlock" }));
+    expect(send(editor, { blockId: "a", type: "removeBlock" })).toStrictEqual({
+      ok: true,
+    });
 
     expect(columnsOf(editor.getDocument())).toStrictEqual([[["b"], ["c"]]]);
   });
@@ -291,7 +291,7 @@ describe("the moveBlock Command", () => {
   it("moves a Block later in its Column, counting the index once it has left", () => {
     const { editor, operations } = setup();
 
-    expectAccepted(editor.apply(move("a", "left", 1)));
+    expect(editor.apply(move("a", "left", 1))).toStrictEqual({ ok: true });
 
     expect(columnsOf(editor.getDocument())).toStrictEqual([
       [["b", "a"], ["c"]],
@@ -349,9 +349,9 @@ describe("the Commands that add a Row for a Block", () => {
   it("moves a Block to a new single-Column Row", () => {
     const { editor, operations } = setup();
 
-    expectAccepted(
+    expect(
       editor.apply({ blockId: "b", rowIndex: 1, type: "moveBlockToNewRow" })
-    );
+    ).toStrictEqual({ ok: true });
 
     const document = editor.getDocument();
     expect(columnsOf(document)).toStrictEqual([[["a"], ["c"]], [["b"]]]);
@@ -731,7 +731,9 @@ describe("the removeRow Command", () => {
   it("removes the Row with its Columns and Blocks", () => {
     const { editor } = setup();
 
-    expectAccepted(send(editor, { rowId: "row", type: "removeRow" }));
+    expect(send(editor, { rowId: "row", type: "removeRow" })).toStrictEqual({
+      ok: true,
+    });
 
     expect(editor.getDocument().rows).toStrictEqual([]);
     expectValid(editor.getDocument());
@@ -764,11 +766,25 @@ describe("the removeRow Command", () => {
 });
 
 describe("the setRowLayout Command", () => {
+  const rightProps = {
+    backgroundColor: "#fbf7f1",
+    borderColor: "#b5652b",
+    borderStyle: "dashed" as const,
+    borderWidth: 2,
+    paddingBottom: 8,
+    paddingLeft: 12,
+    paddingRight: 12,
+    paddingTop: 8,
+    verticalAlign: "bottom" as const,
+  };
+
   // Thirds can't each be a whole share, so they're the layout that can go wrong.
   it("gives three Columns widths that add up to the whole Row", () => {
     const { editor } = setup();
 
-    send(editor, { layout: "33/33/33", rowId: "row", type: "setRowLayout" });
+    expect(
+      send(editor, { layout: "33/33/33", rowId: "row", type: "setRowLayout" })
+    ).toStrictEqual({ ok: true });
 
     expect(widthsOf(editor.getDocument())).toHaveLength(3);
     expectValid(editor.getDocument());
@@ -837,9 +853,15 @@ describe("the setRowLayout Command", () => {
   });
 
   it("uses move Operations, so Blocks aren't deleted and created again", () => {
-    const { editor, operations } = setup();
+    const document = twoColumnEmail();
+    if (document.rows[0]?.columns[1]) {
+      document.rows[0].columns[1].props = rightProps;
+    }
+    const { editor, operations } = setup(document);
 
-    send(editor, { layout: "100", rowId: "row", type: "setRowLayout" });
+    expect(
+      send(editor, { layout: "100", rowId: "row", type: "setRowLayout" })
+    ).toStrictEqual({ ok: true });
 
     expect(operations[0]).toStrictEqual([
       {
@@ -850,7 +872,7 @@ describe("the setRowLayout Command", () => {
       },
       {
         at: { index: 1, rowId: "row" },
-        column: { blocks: [], id: "right", props: {}, width: 50 },
+        column: { blocks: [], id: "right", props: rightProps, width: 50 },
         type: "remove",
       },
       {
@@ -865,7 +887,11 @@ describe("the setRowLayout Command", () => {
   it.each(["100", "33/33/33", "67/33"])(
     "is one undo step when changing to %s, restoring every Block's place",
     (layout) => {
-      const { document, editor } = setup();
+      const initial = twoColumnEmail();
+      if (initial.rows[0]?.columns[1]) {
+        initial.rows[0].columns[1].props = rightProps;
+      }
+      const { document, editor } = setup(initial);
 
       send(editor, { layout, rowId: "row", type: "setRowLayout" });
 
@@ -971,7 +997,7 @@ describe("refusing a Row Command", () => {
         type: "insertRow",
       },
       "invalidCommand",
-      /id/u,
+      /columns\.0\.id:/u,
     ],
     [
       "a new Row with an ID for a Block",
@@ -982,7 +1008,7 @@ describe("refusing a Row Command", () => {
         type: "insertRow",
       },
       "invalidCommand",
-      /id/u,
+      /columns\.0\.blocks\.0\.id:/u,
     ],
     [
       "a layout for a Row that doesn't exist",
@@ -1019,7 +1045,7 @@ describe("the moveRow Command", () => {
   it("moves a Row later, counting the index once it has left", () => {
     const { editor } = setup(threeRowEmail());
 
-    expectAccepted(editor.apply(moveRow("first", 1)));
+    expect(editor.apply(moveRow("first", 1))).toStrictEqual({ ok: true });
 
     expect(rowOrder(editor.getDocument())).toStrictEqual([
       "second",

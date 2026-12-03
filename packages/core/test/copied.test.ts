@@ -79,7 +79,7 @@ describe(loadCopied, () => {
   it.each([
     [
       "JSON that's malformed",
-      `{"version":3,"block":`,
+      `{"version":${DOCUMENT_VERSION},"block":`,
       "The copied content isn't JSON",
       "notCopied",
     ],
@@ -103,13 +103,13 @@ describe(loadCopied, () => {
     ],
     [
       "a Row that's null",
-      JSON.stringify({ row: null, version: 3 }),
+      JSON.stringify({ row: null, version: DOCUMENT_VERSION }),
       "row: Invalid type",
       "invalid",
     ],
     [
       "both a Block and a Row",
-      JSON.stringify({ block: button, row, version: 3 }),
+      JSON.stringify({ block: button, row, version: DOCUMENT_VERSION }),
       "Copied content holds one Block or one Row",
       "notCopied",
     ],
@@ -117,7 +117,7 @@ describe(loadCopied, () => {
       "an unknown Block type",
       JSON.stringify({
         block: { id: "x", props: {}, type: "carousel" },
-        version: 3,
+        version: DOCUMENT_VERSION,
       }),
       "block.type: Invalid type",
       "invalid",
@@ -130,7 +130,7 @@ describe(loadCopied, () => {
           // oxlint-disable-next-line no-script-url -- What's being refused.
           props: { ...button.props, href: "javascript:alert(1)" },
         },
-        version: 3,
+        version: DOCUMENT_VERSION,
       }),
       "block.props.href:",
       "invalid",
@@ -151,20 +151,20 @@ describe(loadCopied, () => {
             },
           ],
         },
-        version: 3,
+        version: DOCUMENT_VERSION,
       }),
       "row.columns.0.blocks.0.props.href:",
       "invalid",
     ],
     [
       "neither a Block nor a Row",
-      JSON.stringify({ version: 3 }),
+      JSON.stringify({ version: DOCUMENT_VERSION }),
       "Copied content holds one Block or one Row",
       "notCopied",
     ],
     [
       "a field it doesn't know",
-      JSON.stringify({ block: button, script: "x", version: 3 }),
+      JSON.stringify({ block: button, script: "x", version: DOCUMENT_VERSION }),
       "Copied content holds one Block or one Row",
       "notCopied",
     ],

@@ -198,8 +198,13 @@ describe("Image Block", () => {
       expect(result).toStrictEqual({
         code: "invalidProps",
         ok: false,
-        reason: expect.not.stringMatching(/needs alt text/u),
+        reason: expect.stringMatching(
+          /decorative Image can't have alt text or a link/u
+        ),
       });
+      expect(result.ok === false && result.reason).not.toMatch(
+        /needs alt text/u
+      );
       expect(propsOf(document)).toStrictEqual({});
     });
 

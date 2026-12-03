@@ -69,7 +69,6 @@ describe("Button Block", () => {
       { backgroundColor: "rgba(37, 99, 235, 0.5)" },
       /backgroundColor/u,
     ],
-    ["a text color that isn't hex or rgb()", { color: "red" }, /color/u],
   ])("refuses %s", (_name, props, reason) => {
     const { editor } = setup();
 

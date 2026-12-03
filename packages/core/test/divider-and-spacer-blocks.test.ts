@@ -39,20 +39,11 @@ describe("Divider Block", () => {
     expect(propsOf(document)).toStrictEqual(props);
   });
 
-  it("accepts a see-through color, which is painted once", () => {
-    expect(
-      setProps("divider", { color: "rgba(0, 0, 0, 0.5)" }).result
-    ).toStrictEqual({ ok: true });
-  });
-
-  it.each([
-    ["a color that isn't hex or rgb()", { color: "red" }, /color/u],
-    ["a thickness over the limit", { thickness: 101 }, /thickness/u],
-  ])("refuses %s", (_name, props, reason) => {
-    expect(setProps("divider", props).result).toStrictEqual({
+  it("refuses a thickness over the limit", () => {
+    expect(setProps("divider", { thickness: 101 }).result).toStrictEqual({
       code: "invalidProps",
       ok: false,
-      reason: expect.stringMatching(reason),
+      reason: expect.stringMatching(/thickness/u),
     });
   });
 

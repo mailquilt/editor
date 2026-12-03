@@ -89,35 +89,47 @@ test("the published JSON Schema accepts version 4 emails and refuses a bad one",
     expect.objectContaining({ keyword: "pattern" })
   );
 
-  const schemaInvalid = {
-    "a trailing comma in fontFamily": {
-      ...emails["the docs' example email"],
-      settings: {
-        ...(emails["the docs' example email"] as { settings: object }).settings,
-        fontFamily: "Arial,",
-      },
-    },
-    "an empty host label in a web font URL": {
-      ...emails["the docs' example email"],
-      settings: {
-        ...(emails["the docs' example email"] as { settings: object }).settings,
-        fonts: [{ name: "Inter", url: "https://a..b/a.css" }],
-      },
-    },
-    "a port above 65535 in a web font URL": {
-      ...emails["the docs' example email"],
-      settings: {
-        ...(emails["the docs' example email"] as { settings: object }).settings,
-        fonts: [
-          { name: "Inter", url: "https://fonts.example.com:65536/a.css" },
-        ],
-      },
-    },
+  const v4 = structuredClone(emails["core's version 4 fixture"]) as {
+    settings: { fonts: { name: string; url: string }[] };
   };
-  for (const [name, email] of Object.entries(schemaInvalid)) {
+  v4.settings.fonts[0] = {
+    ...(v4.settings.fonts[0] as { name: string; url: string }),
+    url: "https://a..b/a.css",
+  };
+
+  const schemaInvalid: [string, unknown, string][] = [
+    [
+      "a trailing comma in fontFamily",
+      {
+        ...emails["the docs' example email"],
+        settings: {
+          ...(emails["the docs' example email"] as { settings: object })
+            .settings,
+          fontFamily: "Arial,",
+        },
+      },
+      "/settings/fontFamily",
+    ],
+    ["an empty host label in a web font URL", v4, "/settings/fonts/0/url"],
+    [
+      "a port above 65535 in a web font URL",
+      {
+        ...emails["the docs' example email"],
+        settings: {
+          ...(emails["the docs' example email"] as { settings: object })
+            .settings,
+          fonts: [
+            { name: "Inter", url: "https://fonts.example.com:65536/a.css" },
+          ],
+        },
+      },
+      "/settings/fonts/0/url",
+    ],
+  ];
+  for (const [name, email, instancePath] of schemaInvalid) {
     expect(validate(email), name).toBe(false);
     expect(validate.errors, name).toContainEqual(
-      expect.objectContaining({ keyword: "pattern" })
+      expect.objectContaining({ instancePath, keyword: "pattern" })
     );
   }
 });

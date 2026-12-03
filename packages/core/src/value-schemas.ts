@@ -1,5 +1,7 @@
 import * as v from "valibot";
 
+import { omitFromJsonSchema } from "./validation.js";
+
 /**
  * An object JSON can hold, so not a list, a Date or a Map. A Proxy of one, as
  * Vue's reactive() makes, is one too.
@@ -169,13 +171,15 @@ export const webFontUrlSchema = v.pipe(
     WEB_FONT_URL_PATTERN,
     "Must be an https: URL with no quotes, brackets, spaces or backslashes"
   ),
-  v.check((value) => {
-    try {
-      return Boolean(new URL(value));
-    } catch {
-      return false;
-    }
-  }, "Must be a valid https: URL")
+  omitFromJsonSchema(
+    v.check((value) => {
+      try {
+        return Boolean(new URL(value));
+      } catch {
+        return false;
+      }
+    }, "Must be a valid https: URL")
+  )
 );
 
 /** A whole number of pixels, 1 or more. */

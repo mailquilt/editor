@@ -12,7 +12,12 @@
     {
       "id": "row-1",
       "props": {
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#ffffff",
+        "hideOnPhone": true,
+        "paddingBottom": 12,
+        "paddingLeft": 16,
+        "paddingRight": 16,
+        "paddingTop": 12
       },
       "columns": [
         {
@@ -81,6 +86,50 @@
                     },
                     {
                       "type": "paragraph"
+                    },
+                    {
+                      "type": "bulletList",
+                      "content": [
+                        {
+                          "type": "listItem",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "First item for "
+                                },
+                                {
+                                  "type": "mergeTag",
+                                  "attrs": {
+                                    "name": "first_name"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "orderedList",
+                      "content": [
+                        {
+                          "type": "listItem",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "Step one"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
                     }
                   ]
                 }
@@ -145,6 +194,25 @@
               "props": {
                 "height": 40
               }
+            },
+            {
+              "id": "block-7",
+              "type": "social",
+              "props": {
+                "align": "center",
+                "iconSize": 40,
+                "iconStyle": "white",
+                "links": [
+                  {
+                    "network": "instagram",
+                    "url": "https://instagram.com/example"
+                  },
+                  {
+                    "network": "website",
+                    "url": "{{site_url}}"
+                  }
+                ]
+              }
             }
           ]
         }
@@ -152,7 +220,10 @@
     },
     {
       "id": "row-2",
-      "props": {},
+      "props": {
+        "hideOnPhone": false,
+        "stackOnPhone": false
+      },
       "columns": [
         {
           "id": "column-2",

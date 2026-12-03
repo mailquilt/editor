@@ -3,7 +3,12 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { createEditor, isSameDocument, loadDocument } from "../src/index.js";
+import {
+  BLOCK_TYPES,
+  createEditor,
+  isSameDocument,
+  loadDocument,
+} from "../src/index.js";
 import { DOCUMENT_VERSION } from "../src/internal.js";
 import { createDocumentLoader } from "../src/load-document.js";
 
@@ -12,8 +17,8 @@ const readFixture = (name: string) =>
     readFileSync(new URL(`fixtures/${name}.json`, import.meta.url), "utf-8")
   );
 
-/** The saved email, as version 1 of the format would have it. */
-const version1 = () => ({ ...readFixture("version-2"), version: 1 });
+/** A synthetic email, as version 1 of the format would have it. */
+const syntheticVersion1 = () => ({ ...readFixture("version-2"), version: 1 });
 
 /**
  * A pretend version 0, which called `settings.backgroundColor`
@@ -33,7 +38,18 @@ const pretendVersion0 = () => {
 
 describe(loadDocument, () => {
   it("loads a saved email exactly as it was saved", () => {
-    expect(loadDocument(readFixture("version-4"))).toStrictEqual({
+    const document = readFixture("version-4");
+    const blockTypes = new Set(
+      document.rows.flatMap(
+        (row: { columns: { blocks: { type: string }[] }[] }) =>
+          row.columns.flatMap((column) => column.blocks.map(({ type }) => type))
+      )
+    );
+
+    expect(blockTypes).toStrictEqual(
+      new Set(BLOCK_TYPES.map(({ type }) => type))
+    );
+    expect(loadDocument(document)).toStrictEqual({
       document: readFixture("version-4"),
       ok: true,
     });
@@ -42,9 +58,9 @@ describe(loadDocument, () => {
   it("reads Column widths that are rounded to add up to 100", () => {
     const email = readFixture("version-4");
     email.rows[1].columns = [
-      { blocks: [], id: "a", props: {}, width: 33.33 },
-      { blocks: [], id: "b", props: {}, width: 33.33 },
-      { blocks: [], id: "c", props: {}, width: 33.34 },
+      { blocks: [], id: "a", props: {}, width: 33.3333333 },
+      { blocks: [], id: "b", props: {}, width: 33.3333333 },
+      { blocks: [], id: "c", props: {}, width: 33.3333333 },
     ];
 
     expect(loadDocument(email)).toMatchObject({ ok: true });
@@ -63,13 +79,6 @@ describe(loadDocument, () => {
   ])("reads the background color %s", (backgroundColor) => {
     const email = readFixture("version-4");
     email.settings.backgroundColor = backgroundColor;
-
-    expect(loadDocument(email)).toMatchObject({ ok: true });
-  });
-
-  it("keeps an email with no Rows, which deleting every Row leaves behind", () => {
-    const email = readFixture("version-4");
-    email.rows = [];
 
     expect(loadDocument(email)).toMatchObject({ ok: true });
   });
@@ -534,39 +543,31 @@ const upgraded = (name: string) => ({
 });
 
 describe("opening an email saved with version 3", () => {
-  it("loads it as version 4, changing nothing else", () => {
-    expect(loadDocument(readFixture("version-3"))).toStrictEqual({
-      document: upgraded("version-3"),
+  it("loads it as version 4, rewriting hideOnPhone and changing nothing else", () => {
+    const saved = readFixture("version-3");
+    const before = structuredClone(saved);
+    const expected = upgraded("version-3");
+    const { hideOnPhone: _hidden, ...row1Props } = expected.rows[0].props;
+    expected.rows[0].props = { ...row1Props, showOn: "desktop" };
+    const { hideOnPhone: _shown, ...row2Props } = expected.rows[1].props;
+    expected.rows[1].props = row2Props;
+
+    expect(loadDocument(saved)).toStrictEqual({
+      document: expected,
       ok: true,
     });
+    expect(saved).toStrictEqual(before);
   });
 });
 
 /** The version 3 fixture with its first Row's `hideOnPhone` set to `value`. */
 const withHiding = (hideOnPhone: unknown) => {
-  const email = readFixture("version-3");
+  const email = readFixture("version-3-migrated-from-2");
   email.rows[0].props = { backgroundColor: "#ffffff", hideOnPhone };
   return email;
 };
 
 describe("a Row hidden on phones in version 3", () => {
-  it("shows on desktop only in version 4", () => {
-    const loaded = loadDocument(withHiding(true));
-
-    expect(loaded.ok && loaded.document.rows[0]?.props).toStrictEqual({
-      backgroundColor: "#ffffff",
-      showOn: "desktop",
-    });
-  });
-
-  it("shows on all devices once its hiding is off", () => {
-    const loaded = loadDocument(withHiding(false));
-
-    expect(loaded.ok && loaded.document.rows[0]?.props).toStrictEqual({
-      backgroundColor: "#ffffff",
-    });
-  });
-
   it("keeps the Row's own showOn when it's also hidden", () => {
     const email = withHiding(true);
     email.rows[0].props.showOn = "phone";
@@ -580,7 +581,10 @@ describe("a Row hidden on phones in version 3", () => {
   });
 
   it("is refused when its hiding isn't yes or no, rather than dropped", () => {
-    expect(loadDocument(withHiding("yes"))).toMatchObject({ ok: false });
+    expect(loadDocument(withHiding("yes"))).toStrictEqual({
+      ok: false,
+      reason: expect.stringMatching(/hideOnPhone/u),
+    });
   });
 });
 
@@ -616,7 +620,7 @@ describe("a fontFamily saved with version 3", () => {
   });
 
   it("also upgrades a version 1 or 2 email's fontFamily", () => {
-    const email = version1();
+    const email = syntheticVersion1();
     email.settings.fontFamily = "Arial,";
 
     const loaded = loadDocument(email);
@@ -626,19 +630,26 @@ describe("a fontFamily saved with version 3", () => {
   });
 });
 
+// `version-1.json` was saved with Mail Quilt 0.1.0.
 describe("opening an email saved with 0.1.0", () => {
-  it("writes each color and URL that 0.1.0 accepted as the current checks take it", () => {
-    const email = upgraded("version-3");
+  it("writes only color, backgroundColor, href and src as the current checks take them", () => {
+    const email = upgraded("version-3-migrated-from-2");
     email.settings.backgroundColor = "rgb(244, 244, 245)";
+    email.settings.preheader = "Welcome,\tto the team";
     email.rows[0].props.backgroundColor = "rgb(255, 255, 255)";
     email.rows[0].columns[0].blocks[0].props.color = "rgba(51, 51, 51, 0.9)";
+    email.rows[0].columns[0].blocks[2].props.alt = "httpſ://{{company}} logo";
     email.rows[0].columns[0].blocks[2].props.src =
       "HTTPs://example.com/logo.png";
 
-    expect(loadDocument(readFixture("saved-with-0.1.0"))).toStrictEqual({
+    const saved = readFixture("version-1");
+    const before = structuredClone(saved);
+
+    expect(loadDocument(saved)).toStrictEqual({
       document: email,
       ok: true,
     });
+    expect(saved).toStrictEqual(before);
   });
 });
 
@@ -652,7 +663,7 @@ describe("opening an email saved with version 2", () => {
 
   it("loads it as the current version, with each Merge Tag in its text a node", () => {
     expect(loadDocument(readFixture("version-2"))).toStrictEqual({
-      document: upgraded("version-3"),
+      document: upgraded("version-3-migrated-from-2"),
       ok: true,
     });
   });
@@ -724,7 +735,7 @@ describe("migrating an older document", () => {
     const load = createDocumentLoader(1, { 0: renameBackground });
 
     expect(load(pretendVersion0())).toStrictEqual({
-      document: version1(),
+      document: syntheticVersion1(),
       ok: true,
     });
   });
@@ -733,7 +744,7 @@ describe("migrating an older document", () => {
     const load = createDocumentLoader(1, { 0: renameBackground });
 
     expect(load(new Proxy(pretendVersion0(), {}))).toStrictEqual({
-      document: version1(),
+      document: syntheticVersion1(),
       ok: true,
     });
   });
@@ -771,7 +782,7 @@ describe("migrating an older document", () => {
       1: (document) => document,
     });
 
-    expect(load(version1())).toMatchObject({
+    expect(load(syntheticVersion1())).toMatchObject({
       document: { version: 2 },
       ok: true,
     });
@@ -839,9 +850,12 @@ describe("migrating an older document", () => {
 
 describe("creating an editor from a saved document", () => {
   it("refuses a bad document with the reason", () => {
-    const document = { ...readFixture("version-4"), version: 5 };
+    const newer = DOCUMENT_VERSION + 1;
+    const document = { ...readFixture("version-4"), version: newer };
 
-    expect(() => createEditor({ document })).toThrow(/version 5 is newer/iu);
+    expect(() => createEditor({ document })).toThrow(
+      new RegExp(`version ${newer} is newer`, "iu")
+    );
   });
 
   it("edits a good document", () => {

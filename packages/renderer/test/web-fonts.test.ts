@@ -48,6 +48,7 @@ describe("an email with web fonts", () => {
   // font names one even when there's no Heading.
   it("doesn't load a font that nothing in it is drawn in", async () => {
     const email = withFonts({ props: text("Hello"), type: "text" });
+    email.settings.fontFamily = "'inter', Arial, Helvetica, sans-serif";
     email.settings.fonts = [
       FRAUNCES,
       INTER,
@@ -59,6 +60,22 @@ describe("an email with web fonts", () => {
     expect(html).toContain(INTER.url);
     expect(html).not.toContain(FRAUNCES.url);
     expect(html).not.toContain("brand.css");
+  });
+
+  it("matches web font names case-insensitively across body and heading fonts", async () => {
+    const email = withFonts(
+      { props: { ...text("Heading"), level: 1 }, type: "heading" },
+      { props: text("Body"), type: "text" }
+    );
+    email.settings.fontFamily = "'inter', Arial, sans-serif";
+    email.settings.style = {
+      headingFontFamily: "'FRAUNCES', Georgia, serif",
+    };
+
+    const html = await renderEmail(email);
+
+    expect(html).toContain(INTER.url);
+    expect(html).toContain(FRAUNCES.url);
   });
 
   // MJML would find Inter in a font-family naming Inter Tight.

@@ -4,7 +4,17 @@
   "settings": {
     "width": 600,
     "backgroundColor": "#f4f4f5",
-    "fontFamily": "Arial, Helvetica, sans-serif",
+    "fontFamily": "'Inter', Arial, Helvetica, sans-serif",
+    "fonts": [
+      {
+        "name": "Inter",
+        "url": "https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap"
+      },
+      {
+        "name": "Fraunces",
+        "url": "https://fonts.googleapis.com/css2?family=Fraunces:wght@400;700&display=swap"
+      }
+    ],
     "preheader": "Welcome to the team",
     "language": "en",
     "style": {
@@ -13,7 +23,7 @@
       "linkColor": "#b5652b",
       "buttonBackgroundColor": "#2b1d14",
       "buttonBorderRadius": 8,
-      "headingFontFamily": "Georgia, 'Times New Roman', serif",
+      "headingFontFamily": "'Fraunces', Georgia, 'Times New Roman', serif",
       "heading1FontSize": 36,
       "heading2FontSize": 26,
       "heading3FontSize": 21,
@@ -24,7 +34,11 @@
     {
       "id": "row-1",
       "props": {
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#ffffff",
+        "paddingBottom": 16,
+        "paddingLeft": 20,
+        "paddingRight": 20,
+        "paddingTop": 16
       },
       "columns": [
         {
@@ -37,8 +51,17 @@
               "type": "text",
               "props": {
                 "align": "center",
+                "borderColor": "#d4d4d8",
+                "borderRadius": 6,
+                "borderStyle": "solid",
+                "borderWidth": 1,
+                "boxBackgroundColor": "#fbf7f1",
                 "color": "#333333",
                 "fontSize": 18,
+                "paddingBottom": 12,
+                "paddingLeft": 16,
+                "paddingRight": 16,
+                "paddingTop": 12,
                 "content": {
                   "type": "doc",
                   "content": [
@@ -93,6 +116,50 @@
                     },
                     {
                       "type": "paragraph"
+                    },
+                    {
+                      "type": "bulletList",
+                      "content": [
+                        {
+                          "type": "listItem",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "First item for "
+                                },
+                                {
+                                  "type": "mergeTag",
+                                  "attrs": {
+                                    "name": "first_name"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "orderedList",
+                      "content": [
+                        {
+                          "type": "listItem",
+                          "content": [
+                            {
+                              "type": "paragraph",
+                              "content": [
+                                {
+                                  "type": "text",
+                                  "text": "Step one"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
                     }
                   ]
                 },
@@ -123,6 +190,9 @@
                       ]
                     }
                   ]
+                },
+                "phone": {
+                  "fontSize": 22
                 }
               }
             },
@@ -145,9 +215,13 @@
               "props": {
                 "align": "right",
                 "backgroundColor": "#2563eb",
+                "borderRadius": 12,
                 "color": "#ffffff",
                 "href": "{{cta_url}}",
                 "label": "Shop now",
+                "phone": {
+                  "fontSize": 14
+                },
                 "showOn": "desktop"
               }
             },
@@ -165,6 +239,70 @@
               "props": {
                 "height": 40
               }
+            },
+            {
+              "id": "block-7",
+              "type": "image",
+              "props": {
+                "decorative": true,
+                "src": "https://example.com/divider.png",
+                "width": 120
+              }
+            },
+            {
+              "id": "block-8",
+              "type": "social",
+              "props": {
+                "align": "center",
+                "iconSize": 40,
+                "iconStyle": "white",
+                "links": [
+                  {
+                    "network": "instagram",
+                    "url": "https://instagram.com/example"
+                  },
+                  {
+                    "network": "website",
+                    "url": "{{site_url}}"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "block-9",
+              "type": "menu",
+              "props": {
+                "align": "center",
+                "color": "#2b1d14",
+                "fontSize": 14,
+                "gap": 20,
+                "links": [
+                  {
+                    "label": "Shop",
+                    "url": "https://example.com/shop"
+                  },
+                  {
+                    "label": "Account",
+                    "url": "{{account_url}}"
+                  }
+                ],
+                "phone": {
+                  "fontSize": 13
+                }
+              }
+            },
+            {
+              "id": "block-10",
+              "type": "video",
+              "props": {
+                "alt": "Product walkthrough",
+                "color": "#b5652b",
+                "label": "Watch walkthrough",
+                "play": "on",
+                "playThumbnail": "https://example.com/video-play.jpg",
+                "thumbnail": "https://i.ytimg.com/vi/q8Ln2kXa_-9/maxresdefault.jpg",
+                "url": "https://www.youtube.com/watch?v=q8Ln2kXa_-9"
+              }
             }
           ]
         }
@@ -174,18 +312,31 @@
       "id": "row-2",
       "props": {
         "phone": {
+          "paddingBottom": 0,
+          "paddingLeft": 8,
+          "paddingRight": 8,
           "paddingTop": 0
         },
-        "showOn": "phone"
+        "showOn": "phone",
+        "stackOnPhone": false
       },
       "columns": [
         {
           "id": "column-2",
           "width": 50,
           "props": {
+            "backgroundColor": "#fbf7f1",
+            "borderColor": "#b5652b",
+            "borderStyle": "dashed",
+            "borderWidth": 1,
+            "paddingBottom": 12,
+            "paddingLeft": 12,
+            "paddingRight": 12,
+            "paddingTop": 12,
             "phone": {
               "paddingLeft": 4
-            }
+            },
+            "verticalAlign": "middle"
           },
           "blocks": []
         },
