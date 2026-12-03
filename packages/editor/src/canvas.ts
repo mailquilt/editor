@@ -715,6 +715,42 @@ export const drawnEmail = (
 };
 
 /**
+ * The email whose Rows and Columns can take an added or moved Block on the
+ * device being viewed. Unlike `drawnEmail`, folded Rows are left out too, since
+ * their Columns aren't open on the Canvas.
+ */
+export const drawableEmail = (
+  email: BlocksDocument,
+  device: Device,
+  notOnDevice: NotOnDevice
+): BlocksDocument => {
+  if (notOnDevice === "fade") {
+    return email;
+  }
+  return {
+    ...email,
+    rows: email.rows.flatMap((row) => {
+      if (isHiddenOn(row, device)) {
+        return [];
+      }
+      return [
+        notOnDevice === "hide"
+          ? {
+              ...row,
+              columns: row.columns.map((column) => ({
+                ...column,
+                blocks: column.blocks.filter(
+                  (block) => !isHiddenOn(block, device)
+                ),
+              })),
+            }
+          : row,
+      ];
+    }),
+  };
+};
+
+/**
  * What the Canvas shows of its own, besides what the panel API gives it. Its
  * format bar uses only the panel API.
  */

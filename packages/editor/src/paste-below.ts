@@ -15,7 +15,7 @@ interface PasteBelowHost {
   /** The editor of the email open now, which the host can replace. */
   editor: () => Editor | undefined;
   onNotAllowed?: () => void;
-  paste: (pasted: Pasted) => void;
+  paste: (pasted: Pasted, fromKeyboard: boolean) => void;
   say: (words: string) => void;
   text: Text;
 }
@@ -29,7 +29,7 @@ export const createPasteBelow =
     say,
     text,
   }: PasteBelowHost) =>
-  async () => {
+  async (fromKeyboard = true) => {
     // The email the paste is for, as the host can give another while the
     // browser asks the person.
     const editor = current();
@@ -67,5 +67,5 @@ export const createPasteBelow =
     if (current() !== editor || !active()) {
       return;
     }
-    paste(readPasted(data));
+    paste(readPasted(data), fromKeyboard);
   };

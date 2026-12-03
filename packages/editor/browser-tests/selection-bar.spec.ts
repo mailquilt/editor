@@ -594,6 +594,106 @@ test.describe("More", () => {
       .toEqual([[["A", "Pasted", "Recovered", "B"]]]);
   });
 
+  test("mouse Cut doesn't move focus or selection to the next Block or Row, while keyboard Cut does", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A", "B"]]]);
+    await keepCopies(page);
+    await blockWith(page, "A").focus();
+
+    const cutBlockMouse = await moreAction(page, "Cut");
+    await cutBlockMouse.click();
+    await expect(structure(page)).resolves.toEqual([[["B"]]]);
+    await expect(blockWith(page, "B")).not.toBeFocused();
+    await expect(selectionBar(page)).toHaveAccessibleName("Email settings");
+
+    await openEmail(page, [[["A", "B"]]]);
+    await blockWith(page, "A").focus();
+    const cutBlockKey = await moreAction(page, "Cut");
+    await cutBlockKey.focus();
+    await page.keyboard.press("Enter");
+    await expect(structure(page)).resolves.toEqual([[["B"]]]);
+    await expect(blockWith(page, "B")).toBeFocused();
+
+    await openEmail(page, [[["A"]], [["B"]]]);
+    await selectRow(page, 1);
+    const cutRowMouse = await moreAction(page, "Cut");
+    await cutRowMouse.click();
+    await expect(structure(page)).resolves.toEqual([[["B"]]]);
+    await expect(selectionBar(page)).toHaveAccessibleName("Email settings");
+
+    await openEmail(page, [[["A"]], [["B"]]]);
+    await selectRow(page, 1);
+    const cutRowKey = await moreAction(page, "Cut");
+    await cutRowKey.focus();
+    await page.keyboard.press("Enter");
+    await expect(structure(page)).resolves.toEqual([[["B"]]]);
+    await expect(selectionBar(page)).toHaveAccessibleName("Row 1 settings");
+    await expect(cutRowKey).toBeFocused();
+  });
+
+  test("mouse Paste below of a Row omits the keyboard focus ring, while keyboard Paste below keeps it", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A"]]]);
+    await keepCopies(page);
+    await selectRow(page, 1);
+    const copy = await moreAction(page, "Copy");
+    await copy.click();
+    const copiedData = await copied(page);
+    const rowHtml = copiedData["text/html"] ?? "";
+
+    await clipboardHolds(page, rowHtml);
+    await page.evaluate(() => {
+      const focusCalls: (boolean | undefined)[] = [];
+      const originalFocus = HTMLElement.prototype.focus;
+      Object.assign(window, { focusCalls, originalFocus });
+      HTMLElement.prototype.focus = function focus(options) {
+        if (this.dataset.action === "chip") {
+          focusCalls.push(options?.focusVisible);
+        }
+        return originalFocus.call(this, options);
+      };
+    });
+    const paste = await moreAction(page, "Paste below");
+    await paste.click();
+    await expect.poll(() => structure(page)).toEqual([[["A"]], [["A"]]]);
+    const chip2 = barButton(page, "Row 2");
+    await expect(chip2).toBeFocused();
+    expect(await chip2.evaluate((el) => el.matches(":focus-visible"))).toBe(
+      false
+    );
+    expect(
+      await page.evaluate(
+        () =>
+          (window as unknown as { focusCalls: (boolean | undefined)[] })
+            .focusCalls
+      )
+    ).toStrictEqual([false]);
+
+    const pasteKey = await moreAction(page, "Paste below");
+    await pasteKey.focus();
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(() => structure(page))
+      .toEqual([[["A"]], [["A"]], [["A"]]]);
+    const chip3 = barButton(page, "Row 3");
+    await expect(chip3).toBeFocused();
+    expect(await chip3.evaluate((el) => el.matches(":focus-visible"))).toBe(
+      true
+    );
+    expect(
+      await page.evaluate(() => {
+        const win = window as unknown as {
+          focusCalls: (boolean | undefined)[];
+          originalFocus: typeof HTMLElement.prototype.focus;
+        };
+        HTMLElement.prototype.focus = win.originalFocus;
+        return win.focusCalls;
+      })
+    ).toStrictEqual([false, true]);
+  });
+
   test("Paste below shows its refusal inline inside a floating More panel, clears on Escape, and passes checks", async ({
     page,
   }) => {

@@ -1,4 +1,3 @@
-import { ROW_LAYOUTS } from "@mailquilt/core";
 import type {
   ApplyResult,
   BlocksDocument,
@@ -54,6 +53,12 @@ interface EditingHost {
   /** The email as it is now. */
   email: () => BlocksDocument | undefined;
   /**
+   * The email whose Rows and Columns can take an added or moved Block on the
+   * device being viewed (excluding folded and hidden Rows, and in hide mode,
+   * hidden Blocks).
+   */
+  drawableEmail: () => BlocksDocument | undefined;
+  /**
    * The email as the Canvas draws it on the device being viewed, which the
    * arrow keys and focus after a delete go through.
    */
@@ -88,46 +93,44 @@ const BLOCK_CANT_MOVE = {
   up: "said.blockCantMoveUp",
 } as const satisfies Record<Direction, StringId>;
 
+const EQUAL_LAYOUTS: readonly RowLayout[] = [
+  "100",
+  "50/50",
+  "33/33/33",
+  "25/25/25/25",
+];
+
 /**
  * A Row's layout, or for Column widths that aren't one, as a saved email may
  * have, the layout with as many Columns, all the same width.
  */
-const layoutOf = (row: Row) =>
-  rowLayoutOf(row) ??
-  ROW_LAYOUTS.find((layout) => layout.split("/").length === row.columns.length);
+const layoutOf = (row: Row): RowLayout =>
+  rowLayoutOf(row) ?? EQUAL_LAYOUTS[row.columns.length - 1] ?? "100";
 
 /**
  * The Command that inserts a copy of a Row at `index`, as a paste, a duplicate
  * or a Saved Row does: its props, and its Columns' and Blocks', with new IDs.
- * None for a Row with more Columns than a layout has.
  */
-export const copyRowCommand = (
-  row: Row,
-  index: number
-): Command | undefined => {
-  const layout = layoutOf(row);
-  return (
-    layout && {
-      columns: row.columns.map(({ blocks, props }) => ({
-        blocks: blocks.map((block) => ({
-          props: block.props,
-          type: block.type,
-        })),
-        props,
-      })),
-      index,
-      layout,
-      props: row.props,
-      type: "insertRow",
-    }
-  );
-};
+export const copyRowCommand = (row: Row, index: number): Command => ({
+  columns: row.columns.map(({ blocks, props }) => ({
+    blocks: blocks.map((block) => ({
+      props: block.props,
+      type: block.type,
+    })),
+    props,
+  })),
+  index,
+  layout: layoutOf(row),
+  props: row.props,
+  type: "insertRow",
+});
 
 export type EditingActions = ReturnType<typeof createEditingActions>;
 
 export const createEditingActions = ({
   announcements,
   apply,
+  drawableEmail,
   drawnEmail,
   email: current,
   focus,
@@ -166,10 +169,11 @@ export const createEditingActions = ({
     if (selected) {
       return { columnId: selected.columnId, index: selected.index + 1 };
     }
+    const visibleRow = (drawableEmail() ?? email).rows.at(-1);
     const column =
       selectedColumn(email)?.column ??
       selectedRow(email)?.row.columns[0] ??
-      email.rows.at(-1)?.columns.at(-1);
+      (visibleRow && locateRow(email, visibleRow.id)?.row.columns.at(-1));
     return column && { columnId: column.id, index: column.blocks.length };
   };
 
@@ -219,9 +223,17 @@ export const createEditingActions = ({
   ) => {
     const email = current();
     const position = email && locateRow(email, rowId);
+    const drawnIds = new Set(
+      email ? (drawnEmail() ?? email).rows.map(({ id }) => id) : undefined
+    );
     const neighbour =
       position &&
-      (email.rows[position.rowIndex + 1] ?? email.rows[position.rowIndex - 1]);
+      (email.rows
+        .slice(position.rowIndex + 1)
+        .find(({ id }) => drawnIds.has(id)) ??
+        email.rows
+          .slice(0, position.rowIndex)
+          .findLast(({ id }) => drawnIds.has(id)));
     if (apply({ rowId, type: "removeRow" })?.ok) {
       announcements.say(said);
       if (fromKeyboard && neighbour) {
@@ -302,7 +314,11 @@ export const createEditingActions = ({
       const result = apply(
         target
           ? { blockType, ...target, type: "insertBlock" }
-          : { blockType, rowIndex: 0, type: "insertBlockInNewRow" }
+          : {
+              blockType,
+              rowIndex: email.rows.length,
+              type: "insertBlockInNewRow",
+            }
       );
       if (result?.ok) {
         selection.selectLanded(result.createdId);
@@ -368,9 +384,9 @@ export const createEditingActions = ({
       rowIndex?: number
     ) => {
       const email = current();
-      const command =
-        email && copyRowCommand(saved.row, rowIndex ?? newRowIndex(email));
-      const result = command && apply(command);
+      const result =
+        email &&
+        apply(copyRowCommand(saved.row, rowIndex ?? newRowIndex(email)));
       const added = result?.ok && current();
       const position =
         added && result.createdId !== undefined
@@ -405,18 +421,18 @@ export const createEditingActions = ({
     },
 
     /** Copies the selected Block, then deletes it, as Delete Block does. */
-    cutBlock: (data: DataTransfer) => {
+    cutBlock: (data: DataTransfer, fromKeyboard = true) => {
       const where = writeBlock(data);
       if (where) {
-        deleteBlock(true, text("said.blockCut", where));
+        deleteBlock(fromKeyboard, text("said.blockCut", where));
       }
     },
 
     /** Copies a Row, then deletes it, as Delete Row does. */
-    cutRow: (rowId: string, data: DataTransfer) => {
+    cutRow: (rowId: string, data: DataTransfer, fromKeyboard = true) => {
       const where = writeRow(rowId, data);
       if (where) {
-        deleteRow(rowId, true, text("said.rowCut", where));
+        deleteRow(rowId, fromKeyboard, text("said.rowCut", where));
       }
     },
 
@@ -497,9 +513,8 @@ export const createEditingActions = ({
     duplicateRow: (rowId: string) => {
       const email = current();
       const position = email && locateRow(email, rowId);
-      const command =
-        position && copyRowCommand(position.row, position.rowIndex + 1);
-      const result = command && apply(command);
+      const result =
+        position && apply(copyRowCommand(position.row, position.rowIndex + 1));
       if (result?.ok && result.createdId !== undefined) {
         selection.select({ rowId: result.createdId });
         focus.revealRow(result.createdId);
@@ -541,7 +556,12 @@ export const createEditingActions = ({
       if (!email || blockId === undefined) {
         return;
       }
-      const command = moveCommand(email, blockId, direction);
+      const command = moveCommand(
+        email,
+        blockId,
+        direction,
+        drawableEmail() ?? email
+      );
       if (command && apply(command)?.ok) {
         announcements.blockMoved(blockId);
         focus.revealBlock(blockId);
@@ -585,9 +605,18 @@ export const createEditingActions = ({
      * Row where a Row would go. Pasted in a Row's toolbar, `afterRow` is that
      * Row, which counts as selected.
      */
-    paste: (pasted: Pasted, afterRow?: string): boolean => {
+    paste: (
+      pasted: Pasted,
+      {
+        afterRow,
+        fromKeyboard = true,
+      }: { afterRow?: string; fromKeyboard?: boolean } = {}
+    ): boolean => {
       const email = current();
       if (!email) {
+        return false;
+      }
+      if (afterRow === undefined && selection.columnId !== undefined) {
         return false;
       }
       if ("refused" in pasted) {
@@ -607,10 +636,9 @@ export const createEditingActions = ({
         return false;
       }
       if ("row" in pasted) {
-        const command = copyRowCommand(pasted.row, nextRowIndex);
-        const result = command && apply(command);
+        const result = apply(copyRowCommand(pasted.row, nextRowIndex));
         if (result?.ok && result.createdId !== undefined) {
-          selection.selectRow(result.createdId, true);
+          selection.selectRow(result.createdId, fromKeyboard);
           announcements.rowMoved(result.createdId, "said.rowPasted");
           return true;
         }
@@ -625,7 +653,10 @@ export const createEditingActions = ({
       if (result?.ok && result.createdId !== undefined) {
         const blockId = result.createdId;
         selection.select({ blockId });
-        focus.focusWhenRendered({ blockId, on: "block" });
+        focus.focusWhenRendered(
+          { blockId, on: "block" },
+          { focusVisible: fromKeyboard }
+        );
         announcements.blockMoved(blockId, "said.blockPasted");
         return true;
       }

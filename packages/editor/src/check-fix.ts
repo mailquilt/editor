@@ -1,15 +1,18 @@
 import type { BlocksDocument } from "@mailquilt/core";
+import { isHiddenOn } from "@mailquilt/core/internal";
 import type { Problem } from "@mailquilt/renderer";
 
 import { fieldShownIn } from "./bar-controls.js";
 import type { BarPanels } from "./bar-panels.js";
 import { blockDraftKey } from "./bar-sections.js";
+import type { NotOnDevice } from "./canvas.js";
 import type { FixNote } from "./check-mode.js";
 import type { EditorFocus, FocusTarget } from "./focus.js";
 import { locate } from "./positions.js";
 import type { EditorSelection } from "./selection.js";
 import { draftKey } from "./settings-panel.js";
 import type { Text } from "./text.js";
+import type { Device } from "./top-bar.js";
 
 /**
  * What a Problem's fix button in Check does: opens Edit with what the Problem
@@ -17,8 +20,12 @@ import type { Text } from "./text.js";
  */
 
 interface CheckFixHost {
+  /** The device the Canvas shows the email on. */
+  device: () => Device;
   /** The email as it is now. */
   email: () => BlocksDocument | undefined;
+  /** How the Canvas shows what isn't on the viewed device. */
+  notOnDevice: () => NotOnDevice;
   /** Laid out for a phone, where the bar shows fewer fields. */
   phone: () => boolean;
   /** Opens Edit. */
@@ -29,16 +36,40 @@ interface CheckFixHost {
     "closeMore" | "closePopover" | "state" | "toggleMore" | "togglePopover"
   >;
   focus: Pick<EditorFocus, "focusWhenRendered" | "revealBlock" | "revealRow">;
-  fixNote: { open: (note: FixNote) => void };
+  fixNote: { close: () => void; open: (note: FixNote) => void };
   say: (words: string) => void;
   text: Text;
 }
 
+const contentFixTarget = (
+  position: NonNullable<ReturnType<typeof locate>>,
+  activeDevice: Device,
+  mode: NotOnDevice
+): { showNote: boolean; target: FocusTarget } => {
+  const rowDrawn = mode === "fade" || !isHiddenOn(position.row, activeDevice);
+  const blockShown = !isHiddenOn(position.block, activeDevice);
+  if (rowDrawn && (mode === "fade" || blockShown)) {
+    return {
+      showNote: true,
+      target: { blockId: position.block.id, on: "text" },
+    };
+  }
+  if (rowDrawn && mode === "fold") {
+    return {
+      showNote: false,
+      target: { blockId: position.block.id, on: "block" },
+    };
+  }
+  return { showNote: false, target: { action: "chip", on: "bar" } };
+};
+
 export const createCheckFix = ({
   barPanels,
+  device,
   email: current,
   fixNote,
   focus,
+  notOnDevice,
   phone,
   say,
   selection,
@@ -83,13 +114,18 @@ export const createCheckFix = ({
     const { blockId, field } = problem;
     const position = blockId === undefined ? undefined : locate(email, blockId);
     let target: FocusTarget | undefined;
+    let showNote = true;
     if (position && field === "content") {
       barPanels.closePopover(false);
       if (phone()) {
         barPanels.closeMore(false);
       }
       selection.select({ blockId: position.block.id });
-      target = { blockId: position.block.id, on: "text" };
+      ({ showNote, target } = contentFixTarget(
+        position,
+        device(),
+        notOnDevice()
+      ));
     } else if (position && field) {
       selection.select({ blockId: position.block.id });
       openFieldIn(fieldShownIn(position.block, field, phone()));
@@ -135,7 +171,11 @@ export const createCheckFix = ({
     if (target) {
       focus.focusWhenRendered(target, { focusVisible: true });
     }
-    fixNote.open(note);
+    if (showNote) {
+      fixNote.open(note);
+    } else {
+      fixNote.close();
+    }
     // The field's own name is heard as focus reaches it, and this after.
     say(text("check.fixSaid", { ...note }));
   };

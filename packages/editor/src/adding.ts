@@ -43,18 +43,15 @@ export interface AddingState {
 
 interface AddingHost {
   focus: Pick<EditorFocus, "current" | "focusWhenRendered">;
+  /** Whether a Block is selected and reachable on the Canvas, to return focus to. */
+  hasSelectedBlock: () => boolean;
   requestUpdate: () => void;
-  /**
-   * What's selected, which the Add panel gives focus back to: a Block, or a
-   * Row, by the Selection bar's chip, as its Blocks aren't stops for Tab.
-   */
-  selected: () => "block" | "row" | undefined;
 }
 
 export const createAdding = ({
   focus,
+  hasSelectedBlock,
   requestUpdate,
-  selected,
 }: AddingHost) => {
   let panel: AddingState["panel"];
   let picker: AddingState["picker"];
@@ -75,19 +72,17 @@ export const createAdding = ({
 
   return {
     /**
-     * Closes the panel. Focus goes to what's selected, which may be what it
-     * added, or with nothing selected, back where it was when it opened.
+     * Closes the panel. Focus goes to the selected Block if reachable, or else
+     * back where it was when the panel opened.
      */
     closePanel(returnFocus: boolean) {
       if (!panel) {
         return;
       }
       panel = undefined;
-      const to = {
-        block: { on: "block" } as const,
-        none: panelOpenedFrom,
-        row: { action: "chip", on: "bar" } as const,
-      }[selected() ?? "none"];
+      const to = hasSelectedBlock()
+        ? ({ on: "block" } as const)
+        : panelOpenedFrom;
       if (returnFocus && to) {
         focus.focusWhenRendered(to);
       }
@@ -122,13 +117,15 @@ export const createAdding = ({
      * a touch leaves the search alone, or the keyboard would cover the sheet.
      */
     openPanel(fromKeyboard: boolean, toSearch = true) {
-      if (!panel) {
-        const from = focus.current();
+      const from = focus.current();
+      if (!(from?.on === "adding" && from.in === "addPanel")) {
         // From the picker, which closes, back where the picker came from.
         panelOpenedFrom =
           from?.on === "adding" && from.in === "addPicker"
             ? pickerOpenedFrom
             : from;
+      }
+      if (!panel) {
         panel = { query: "" };
       }
       closePicker(false);
@@ -168,10 +165,10 @@ export const createAdding = ({
     /**
      * Before an update, with each Column's Blocks by ID (all Blocks in the
      * document and those drawn on the viewed device): the picker follows the
-     * Block it adds after, and closes once its place is gone, as an undo, a
-     * device change or a new email can take it away. A place after a Block
-     * needs that Block still drawn in the Column, and an empty Column's needs
-     * the Column drawn with no Blocks.
+     * Block it adds after, even if a change moves it to another Column, and
+     * closes once its place is gone, as an undo, a device change or a new email
+     * can take it away. A place after a Block needs that Block still drawn in
+     * a Column, and an empty Column's needs the Column drawn with no Blocks.
      */
     beforeUpdate(
       blocksByColumn: ReadonlyMap<
@@ -183,20 +180,27 @@ export const createAdding = ({
         return;
       }
       const { afterBlockId, columnId } = picker.at;
-      const column = blocksByColumn.get(columnId);
-      if (column?.drawn === undefined) {
-        picker = undefined;
-      } else if (afterBlockId === undefined) {
-        if (column.drawn.length > 0) {
+      if (afterBlockId === undefined) {
+        const column = blocksByColumn.get(columnId);
+        if (column?.drawn === undefined || column.drawn.length > 0) {
           picker = undefined;
         }
-      } else {
-        const after = column.all.indexOf(afterBlockId);
-        picker =
-          after === -1 || !column.drawn.includes(afterBlockId)
-            ? undefined
-            : { ...picker, at: { ...picker.at, index: after + 1 } };
+        return;
       }
+      for (const [nextColumnId, column] of blocksByColumn) {
+        if (column.drawn === undefined) {
+          continue;
+        }
+        const after = column.all.indexOf(afterBlockId);
+        if (after !== -1 && column.drawn.includes(afterBlockId)) {
+          picker = {
+            ...picker,
+            at: { ...picker.at, columnId: nextColumnId, index: after + 1 },
+          };
+          return;
+        }
+      }
+      picker = undefined;
     },
   };
 };
@@ -767,13 +771,6 @@ export const renderSavedRows = (
   `;
 };
 
-/** What a screen reader hears when nothing matches the search. */
-const noMatchWords = (
-  query: string,
-  id: "add.noBlock" | "add.nothing",
-  text: Text
-) => `${text(id, { query: query.trim() })} ${text("add.try")}`;
-
 /**
  * A live region there from the panel's or picker's first render, apart from
  * the editor's one status for its changes, so a screen
@@ -853,7 +850,7 @@ export const renderAddPanel = (api: PanelApi, docked: boolean) => {
     }
     ${saved.length > 0 ? renderSavedRows(api, saved, true) : nothing}
     ${nothingMatches ? renderNoMatch(query, "add.nothing", text) : nothing}
-    ${renderSaid(nothingMatches ? noMatchWords(query, "add.nothing", text) : "")}
+    ${renderSaid(nothingMatches ? text("add.nothingSaid", { query: query.trim() }) : "")}
   `;
   if (api.phone) {
     return renderSheet({
@@ -939,7 +936,9 @@ export const renderAddPicker = (api: PanelApi, inColumn: boolean) => {
           : renderNoMatch(query, "add.noBlock", text)
       }
       ${renderSaid(
-        blocks.length === 0 ? noMatchWords(query, "add.noBlock", text) : ""
+        blocks.length === 0
+          ? text("add.noBlockSaid", { query: query.trim() })
+          : ""
       )}
       ${
         above && !inColumn && blocks.length > 0

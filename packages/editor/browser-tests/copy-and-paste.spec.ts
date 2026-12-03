@@ -12,7 +12,9 @@ import {
   blockTypes,
   blockWith,
   canvas,
+  changesSince,
   currentValue,
+  hostEvents,
   moveCursorToLineEnd,
   openBlocks,
   openEmail,
@@ -378,6 +380,30 @@ test.describe("pasting a copied Block", () => {
     await pasteAt(emailTools(page), copied);
     expect(await structure(page)).toStrictEqual([[["A"]], [["C"]], [["B"]]]);
   });
+
+  test("with a Column selected, Ctrl/⌘+V pastes nothing, shows no refusal, and fires no mq-change or mq-error", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A"], ["B"]], [["C"]]]);
+    const copiedBlock = await copyFrom(blockWith(page, "C"));
+    const copiedRow = await copyFrom(await rowChip(page, 2));
+
+    await blockWith(page, "A").focus();
+    await barButton(page, "Row 1 / Text").click();
+    await canvas(page).getByRole("menuitem", { name: "Column 1" }).click();
+
+    const checkChanges = await changesSince(page);
+    const errors = await hostEvents(page, "mq-error", ["detail"]);
+
+    await pasteAt(emailTools(page), copiedBlock);
+    await pasteAt(emailTools(page), copiedRow);
+    await pasteAt(emailTools(page), { "text/plain": "  " });
+
+    expect(await structure(page)).toStrictEqual([[["A"], ["B"]], [["C"]]]);
+    await expect(canvas(page).getByTestId("refusal-notice")).toHaveCount(0);
+    await checkChanges(0);
+    expect(await errors()).toStrictEqual([]);
+  });
 });
 
 test.describe("pasting a copied Row", () => {
@@ -489,6 +515,8 @@ test.describe("pasting from outside", () => {
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
+    const checkChanges = await changesSince(page);
+    const errors = await hostEvents(page, "mq-error", ["detail"]);
 
     await pasteAt(blockWith(page, "A"), { "text/plain": "  " });
 
@@ -499,12 +527,16 @@ test.describe("pasting from outside", () => {
     await expect(canvas(page).getByTestId("refusal-notice")).toContainText(
       "Can't paste. Nothing in what's copied can go in the email."
     );
+    await checkChanges(0);
+    expect(await errors()).toStrictEqual([]);
   });
 
   test("a copy from a newer version is refused, and says why", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
+    const checkChanges = await changesSince(page);
+    const errors = await hostEvents(page, "mq-error", ["detail"]);
     const json = JSON.stringify({
       block: { id: "x", props: { label: "Buy" }, type: "button" },
       version: 5,
@@ -519,6 +551,8 @@ test.describe("pasting from outside", () => {
     await expect(announcement(page)).toHaveText(
       "Can't paste. It was copied from a newer version of the editor."
     );
+    await checkChanges(0);
+    expect(await errors()).toStrictEqual([]);
     const notice = canvas(page).getByTestId("refusal-notice");
     await expect(notice).toBeVisible();
     await expect(notice).toContainText(

@@ -838,6 +838,33 @@ test.describe("on a phone", () => {
     await expect(topMenuButton(page)).toBeFocused();
   });
 
+  test("closing the phone Add sheet with Done or Escape with a Row selected returns to its opener", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A"]]]);
+    await selectBlock(page, "A");
+    await selectionBar(page).locator('[data-action="chip"]').click();
+    await sheet(page, "Select")
+      .getByRole("menuitemradio", { name: "Row 1" })
+      .click();
+    await expect(selectionBar(page)).toHaveAccessibleName("Row 1 settings");
+    await moreButton(page).focus();
+
+    await page.keyboard.press("/");
+    const add = sheet(page, "Add");
+    await expect(add).toBeVisible();
+    await add.getByRole("button", { exact: true, name: "Done" }).click();
+    await expect(add).toBeHidden();
+    await expect(moreButton(page)).toBeFocused();
+
+    await moreButton(page).focus();
+    await page.keyboard.press("/");
+    await expect(add).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(add).toBeHidden();
+    await expect(moreButton(page)).toBeFocused();
+  });
+
   test("exhausting Redo in the top bar's menu keeps focus inside the menu sheet", async ({
     page,
   }) => {

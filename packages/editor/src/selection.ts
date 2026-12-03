@@ -89,6 +89,21 @@ export const createSelection = ({
     }
   };
 
+  /**
+   * Clears `editingText` once the window has focus and focus isn't in a
+   * Block's text or a place that belongs to it.
+   */
+  const syncEditingText = () => {
+    if (!(editingText && document.hasFocus())) {
+      return;
+    }
+    const element = focus.focused();
+    if (!(element && (closestPlace(element, "text") || isOfText(element)))) {
+      editingText = false;
+      requestUpdate();
+    }
+  };
+
   return {
     /** Before an update: drops a selection that the update's email no longer has. */
     beforeUpdate(email: {
@@ -128,24 +143,26 @@ export const createSelection = ({
     /**
      * The text stops being edited once focus leaves it and what belongs to it. State
      * rather than CSS, which would hide the bar while focus is on its way there.
-     * Checked once focus has landed: the Preview opening over the text, or the
-     * window losing focus while a URL is copied elsewhere, leave the bar as it is.
+     * Checked once focus has landed: the window losing focus while a URL is
+     * copied elsewhere leaves the bar as it is, and re-entering the editor or
+     * window clears it if focus isn't back in the text.
      */
     onBlockFocusout() {
       if (!editingText) {
         return;
       }
-      setTimeout(() => {
-        const element = focus.focused();
-        if (
-          editingText &&
-          document.hasFocus() &&
-          !(element && (closestPlace(element, "text") || isOfText(element)))
-        ) {
-          editingText = false;
-          requestUpdate();
-        }
-      }, 0);
+      setTimeout(syncEditingText, 0);
+    },
+
+    onFocusin() {
+      syncEditingText();
+    },
+
+    onWindowFocus() {
+      if (!editingText) {
+        return;
+      }
+      setTimeout(syncEditingText, 0);
     },
 
     onTextFocus(blockId: string) {

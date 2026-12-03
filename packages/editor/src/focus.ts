@@ -13,8 +13,8 @@ import type { TextBlockView } from "./text-block-view.js";
 
 /**
  * Where focus is, where it goes, and what scrolls into view after an update.
- * Everything else in the editor asks this module to move focus, and none of it
- * moves focus itself.
+ * Everything else in the editor asks this module to move focus across renders,
+ * while local controls may move immediate focus directly within rendered DOM.
  */
 
 /**
@@ -448,6 +448,14 @@ export const createFocus = ({
 }: FocusHost) => {
   /** Where focus was when the current update began. */
   let focusedBeforeUpdate: FocusTarget | undefined;
+  /** Caret/selection in the Add picker's search input across an update. */
+  let pickerSelection:
+    | {
+        direction?: "backward" | "forward" | "none";
+        end: number;
+        start: number;
+      }
+    | undefined;
   /** Set while focus goes back after an update, which selects nothing new. */
   let restoring = false;
   /** Where the update that's due is to put focus, as a change named it. */
@@ -833,6 +841,8 @@ export const createFocus = ({
     afterUpdate() {
       const target = focusedBeforeUpdate;
       focusedBeforeUpdate = undefined;
+      const savedPickerSelection = pickerSelection;
+      pickerSelection = undefined;
       const named = focusAfterUpdate;
       focusAfterUpdate = undefined;
       const shown = revealAfterUpdate;
@@ -859,6 +869,20 @@ export const createFocus = ({
         } else {
           (find(target) ?? focusableFor({ on: "emailTools" }))?.focus();
         }
+        const restored = focused();
+        if (
+          target.on === "adding" &&
+          target.in === "addPicker" &&
+          savedPickerSelection &&
+          restored instanceof HTMLInputElement &&
+          restored.selectionStart !== null
+        ) {
+          restored.setSelectionRange(
+            savedPickerSelection.start,
+            savedPickerSelection.end,
+            savedPickerSelection.direction
+          );
+        }
         restoring = false;
       }
       if (shown) {
@@ -876,6 +900,16 @@ export const createFocus = ({
     beforeUpdate() {
       const element = focused();
       focusedBeforeUpdate = element ? targetOf(element) : undefined;
+      pickerSelection =
+        element instanceof HTMLInputElement &&
+        closestPlace(element, "addPicker") &&
+        element.selectionStart !== null
+          ? {
+              direction: element.selectionDirection ?? undefined,
+              end: element.selectionEnd ?? element.selectionStart,
+              start: element.selectionStart,
+            }
+          : undefined;
     },
 
     /** Moves focus to a target, or the nearest one that's there. */

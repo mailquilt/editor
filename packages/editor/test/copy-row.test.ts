@@ -30,11 +30,7 @@ const copiedTwice = () => {
     document: { ...createEmail(), rows: [ROW] },
   });
   for (const index of [1, 2]) {
-    const command = copyRowCommand(ROW, index);
-    expect(command).toBeDefined();
-    if (command) {
-      expect(editor.apply(command).ok).toBeTruthy();
-    }
+    expect(editor.apply(copyRowCommand(ROW, index)).ok).toBeTruthy();
   }
   return editor.getDocument().rows;
 };
@@ -68,7 +64,34 @@ describe(copyRowCommand, () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("has no Command for a Row with more Columns than a layout has", () => {
+  it("picks the matching even-width layout for any 1 to 4 Column Row whose widths aren't a layout's", () => {
+    for (const [count, widths] of [
+      [1, [100]],
+      [2, [50, 50]],
+      [3, [33.33, 33.33, 33.34]],
+      [4, [25, 25, 25, 25]],
+    ] as const) {
+      const custom: Row = {
+        ...ROW,
+        columns: Array.from({ length: count }, (_, index) => ({
+          blocks: [],
+          id: `custom-${index}`,
+          props: {},
+          width: 100 / count,
+        })),
+      };
+      const editor = createEditor({
+        document: { ...createEmail(), rows: [ROW] },
+      });
+      const result = editor.apply(copyRowCommand(custom, 1));
+      expect(result.ok).toBeTruthy();
+      expect(
+        editor.getDocument().rows[1]?.columns.map(({ width }) => width)
+      ).toStrictEqual([...widths]);
+    }
+  });
+
+  it("returns an insertRow Command even for an out-of-schema Row, which the editor refuses", () => {
     const wide: Row = {
       ...ROW,
       columns: ["a", "b", "c", "d", "e"].map((id) => ({
@@ -78,7 +101,11 @@ describe(copyRowCommand, () => {
         width: 20,
       })),
     };
-
-    expect(copyRowCommand(wide, 0)).toBeUndefined();
+    const editor = createEditor({
+      document: { ...createEmail(), rows: [ROW] },
+    });
+    const command = copyRowCommand(wide, 0);
+    expect(command.type).toBe("insertRow");
+    expect(editor.apply(command).ok).toBeFalsy();
   });
 });

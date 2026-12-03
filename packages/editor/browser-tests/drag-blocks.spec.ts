@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+import type { MailQuilt } from "../src/index.js";
 import {
   addBlock,
   announcement,
@@ -20,10 +21,13 @@ import {
   dragMarks,
   dropFileOn,
   dropIndicator,
+  editorOf,
   emailWith,
   handleOf,
   hostEvents,
+  layoutTile,
   letGo,
+  linkUrlField,
   moveCursorToLineEnd,
   moveTo,
   openBlocks,
@@ -341,6 +345,77 @@ test.describe("moving a Block by its handle", () => {
 
     expect(await structure(page)).toStrictEqual([[["One", "Two"]]]);
     await expectChanges(0);
+  });
+
+  test("a drag inside a floating Add panel over the Rows list doesn't land in the list", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["One"]], [["Two"]]]);
+    await editorOf(page, 800);
+    await openAddPanel(page);
+    const expectChanges = await changesSince(page);
+
+    const rowsItems = canvas(page).getByTestId("rows-items");
+    const itemsBox = await boxOf(rowsItems);
+    const tile = layoutTile(page, "50/50");
+    await pickUp(page, tile);
+    await moveTo(page, {
+      x: itemsBox.x + itemsBox.width / 2,
+      y: itemsBox.y + itemsBox.height / 2,
+    });
+
+    await expect(dropIndicator(page)).toBeHidden();
+    await expect(canvas(page).getByTestId("rows-drop")).toBeHidden();
+    await letGo(page);
+
+    expect(await structure(page)).toStrictEqual([[["One"]], [["Two"]]]);
+    await expectChanges(0);
+  });
+
+  test("dragging a Block over the format bar, link field, or Merge Tag picker doesn't land underneath", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["One"], ["Two"]]]);
+    await canvas(page).evaluate((element) => {
+      (element as MailQuilt).mergeTags = [
+        { label: "First name", name: "first_name" },
+      ];
+    });
+
+    // Over the format bar.
+    await textOf(page, "One").click();
+    const formatBar = canvas(page).getByRole("toolbar", {
+      name: "Text formatting",
+    });
+    await expect(formatBar).toBeVisible();
+    await pickUp(page, handleOf(page, "Two"));
+    await moveTo(page, await centerOf(formatBar));
+    await expect(dropIndicator(page)).toBeHidden();
+    await letGo(page);
+    expect(await structure(page)).toStrictEqual([[["One"], ["Two"]]]);
+
+    // Over the link field.
+    await formatBar.getByRole("button", { name: "Link" }).click();
+    const linkField = linkUrlField(page);
+    await expect(linkField).toBeVisible();
+    await pickUp(page, handleOf(page, "Two"));
+    await moveTo(page, await centerOf(linkField));
+    await expect(dropIndicator(page)).toBeHidden();
+    await letGo(page);
+    expect(await structure(page)).toStrictEqual([[["One"], ["Two"]]]);
+
+    // Over the Merge Tag picker.
+    await textOf(page, "One").click();
+    await formatBar.getByRole("button", { name: "Merge Tag" }).click();
+    const tagPicker = canvas(page).getByRole("listbox", {
+      name: "Merge Tags",
+    });
+    await expect(tagPicker).toBeVisible();
+    await pickUp(page, handleOf(page, "Two"));
+    await moveTo(page, await centerOf(tagPicker));
+    await expect(dropIndicator(page)).toBeHidden();
+    await letGo(page);
+    expect(await structure(page)).toStrictEqual([[["One{{"], ["Two"]]]);
   });
 
   test("Alt+↓ on another Block does nothing during the drag", async ({
@@ -1150,6 +1225,28 @@ test.describe("auto-scrolling", () => {
     const flat = after.flat().flat();
     expect(flat.indexOf("Block 1")).toBeGreaterThan(1);
     expect(flat).toHaveLength(manyBlocks.length);
+  });
+
+  test("when html hides overflow and body scrolls, dragging near body's bottom edge auto-scrolls body", async ({
+    page,
+  }) => {
+    await openEmail(page, [[manyBlocks]]);
+    await page.addStyleTag({
+      content:
+        "html { height: 100%; overflow: hidden; } body { height: 100vh; margin: 0; overflow: auto; }",
+    });
+    const handle = handleOf(page, "Block 1");
+    await handle.hover();
+    const before = await page.evaluate(() => document.body.scrollTop);
+
+    await pickUp(page, handle);
+    await page.mouse.move(640, 590, { steps: 8 });
+    await expect
+      .poll(() => page.evaluate(() => document.body.scrollTop))
+      .toBeGreaterThan(before + 100);
+
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
   });
 });
 

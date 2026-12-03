@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+import type { MailQuilt } from "../src/index.js";
 import {
   addPanel,
   announcement,
@@ -99,7 +100,7 @@ test.describe("the Add panel", () => {
     await expect(addPanel(page)).toContainText("Nothing called “tabel”");
     // In a live region that was there before, so a screen reader hears it.
     await expect(addPanel(page).locator('[aria-live="polite"]')).toHaveText(
-      "Nothing called “tabel” Try Text, Image or Button."
+      "Nothing called “tabel”. Try Text, Image or Button."
     );
     await expect(
       addPanel(page).getByRole("button", { name: /^Add/u })
@@ -113,6 +114,35 @@ test.describe("the Add panel", () => {
 
     // With nothing selected, at the end of the email.
     expect(await blockTypes(page)).toStrictEqual(["button", "image"]);
+  });
+
+  test("uses whole localized strings for no-match live-region announcements in the panel and picker", async ({
+    page,
+  }) => {
+    await openBlocks(page, ["text"]);
+    await canvas(page).evaluate((element) => {
+      (element as MailQuilt).strings = {
+        "add.noBlock": "Partial noBlock",
+        "add.noBlockSaid": "Localized picker empty: {query}!",
+        "add.nothing": "Partial nothing",
+        "add.nothingSaid": "Localized panel empty: {query}!",
+        "add.try": "Partial try",
+      };
+    });
+    await openAddPanel(page);
+    const panelSearch = addPanel(page).getByRole("textbox");
+    await panelSearch.fill("xyz");
+    await expect(addPanel(page).locator('[aria-live="polite"]')).toHaveText(
+      "Localized panel empty: xyz!"
+    );
+
+    await page.keyboard.press("Escape");
+    await pressPlusBelow(page, "Text");
+    const pickerSearch = picker(page).getByRole("textbox");
+    await pickerSearch.fill("xyz");
+    await expect(picker(page).locator('[aria-live="polite"]')).toHaveText(
+      "Localized picker empty: xyz!"
+    );
   });
 
   test("over the Canvas's start, closes once it adds, so the new Block is in sight", async ({
@@ -131,7 +161,7 @@ test.describe("the Add panel", () => {
     await expect(selectedBlock(page).getByRole("textbox")).toBeFocused();
   });
 
-  test("adds an empty Row after what's selected, and Escape goes to the Row's chip", async ({
+  test("with a Row selected, Escape and Close return focus to where it was before opening the panel", async ({
     page,
   }) => {
     await openBlocks(page, ["text"]);
@@ -139,13 +169,28 @@ test.describe("the Add panel", () => {
     await layoutTile(page, "50/50").click();
 
     await expect(selectionBar(page)).toHaveAccessibleName("Row 2 settings");
-    await addPanel(page)
-      .getByRole("textbox", { name: "Search Blocks and Rows" })
-      .click();
+    await expect(barButton(page, "Row 2")).toBeFocused();
+
+    // Reopen from a non-chip control in the Row bar, then close via Escape and Close.
+    const more = barButton(page, "More settings and actions");
+    await more.focus();
+    await page.keyboard.press("/");
+    await expect(
+      addPanel(page).getByRole("textbox", { name: "Search Blocks and Rows" })
+    ).toBeFocused();
     await page.keyboard.press("Escape");
 
     await expect(addPanel(page)).toHaveCount(0);
-    await expect(barButton(page, "Row 2")).toBeFocused();
+    await expect(more).toBeFocused();
+
+    await more.focus();
+    await page.keyboard.press("/");
+    await addPanel(page)
+      .getByRole("button", { exact: true, name: "Close" })
+      .click();
+
+    await expect(addPanel(page)).toHaveCount(0);
+    await expect(more).toBeFocused();
   });
 
   test("comes before the email for Tab, as it's drawn before it", async ({
@@ -229,6 +274,42 @@ test.describe("the picker", () => {
 
     // Not moved below C, where it would add in the wrong place.
     await expect(picker(page)).toHaveCount(0);
+  });
+
+  test("follows its anchor Block when undo moves it to another Column, keeping search focus and caret", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A", "B"], []]]);
+    await blockWith(page, "A").focus();
+    await page.keyboard.press("Alt+ArrowRight");
+
+    await pressPlusBelow(page, "Text", "A");
+    const search = picker(page).getByRole("textbox", { name: "Search Blocks" });
+    await search.fill("button");
+    await search.evaluate((input) =>
+      (input as HTMLInputElement).setSelectionRange(2, 4)
+    );
+
+    await page.keyboard.press("ControlOrMeta+z");
+
+    await expect(picker(page)).toBeVisible();
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue("button");
+    expect(
+      await search.evaluate((input) => [
+        (input as HTMLInputElement).selectionStart,
+        (input as HTMLInputElement).selectionEnd,
+      ])
+    ).toStrictEqual([2, 4]);
+
+    await picker(page)
+      .getByRole("button", { exact: true, name: "Add Button Block" })
+      .click();
+    expect(await blockTypes(page, 0, 0)).toStrictEqual([
+      "text",
+      "button",
+      "text",
+    ]);
   });
 
   test("below the email's last Block, opens above its line, inside the Canvas", async ({

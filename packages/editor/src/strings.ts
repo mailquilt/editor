@@ -247,7 +247,9 @@ export const STRINGS = {
   /** Under the picker, where what's picked goes: "Adds below the Text, in Row 3". */
   "add.below": "Adds below the {type}, in Row {row}",
   "add.noBlock": "No Block called “{query}”",
+  "add.noBlockSaid": "No Block called “{query}”. Try Text, Image or Button.",
   "add.nothing": "Nothing called “{query}”",
+  "add.nothingSaid": "Nothing called “{query}”. Try Text, Image or Button.",
   "add.try": "Try Text, Image or Button.",
 
   // The Style Mode: the email's Email style, beside the Canvas.

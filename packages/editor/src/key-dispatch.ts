@@ -154,7 +154,9 @@ export const createKeyDispatch = ({
    * What the next clipboard event does, when a button of the editor's own
    * fires it, rather than a key where focus is.
    */
-  let pendingClipboard: ClipboardAction | undefined;
+  let pendingClipboard:
+    | { action: ClipboardAction; fromKeyboard: boolean }
+    | undefined;
   /** The Row the Selection bar acts on, which a Row's keys there are for. */
   const rowOf = () => selection.rowId;
 
@@ -265,7 +267,7 @@ export const createKeyDispatch = ({
    */
   const clipboardActions: Record<
     ClipboardAction,
-    (data: DataTransfer) => void
+    (data: DataTransfer, fromKeyboard: boolean) => void
   > = {
     copyBlock: (data) => editing.copyBlock(data),
     copyRow: (data) => {
@@ -274,18 +276,19 @@ export const createKeyDispatch = ({
         editing.copyRow(rowId, data);
       }
     },
-    cutBlock: (data) => editing.cutBlock(data),
-    cutRow: (data) => {
+    cutBlock: (data, fromKeyboard) => editing.cutBlock(data, fromKeyboard),
+    cutRow: (data, fromKeyboard) => {
       const rowId = rowOf();
       if (rowId !== undefined) {
-        editing.cutRow(rowId, data);
+        editing.cutRow(rowId, data, fromKeyboard);
       }
     },
-    paste: (data) => editing.paste(readPasted(data)),
-    pasteAfterRow: (data) => {
+    paste: (data, fromKeyboard) =>
+      editing.paste(readPasted(data), { fromKeyboard }),
+    pasteAfterRow: (data, fromKeyboard) => {
       const rowId = rowOf();
       if (rowId !== undefined) {
-        editing.paste(readPasted(data), rowId);
+        editing.paste(readPasted(data), { afterRow: rowId, fromKeyboard });
       }
     },
   };
@@ -370,7 +373,7 @@ export const createKeyDispatch = ({
       const data = (event as ClipboardEvent).clipboardData;
       const scope = focused && placeOf(focused, hasEditorKeys);
       const action =
-        pendingClipboard ??
+        pendingClipboard?.action ??
         (scope &&
           clipboardFor(scope, event.type as ClipboardEventType, {
             dragging: isDragging(),
@@ -382,7 +385,7 @@ export const createKeyDispatch = ({
       // own copy is prevented, and the host page doesn't paste too.
       event.preventDefault();
       event.stopPropagation();
-      clipboardActions[action](data);
+      clipboardActions[action](data, pendingClipboard?.fromKeyboard ?? true);
     },
 
     /**
@@ -390,8 +393,11 @@ export const createKeyDispatch = ({
      * through the browser's own copy, which only a press lets a page start.
      * The copy event it fires does `action`, whatever has focus.
      */
-    runClipboard: (action: "copyBlock" | "copyRow" | "cutBlock" | "cutRow") => {
-      pendingClipboard = action;
+    runClipboard: (
+      action: "copyBlock" | "copyRow" | "cutBlock" | "cutRow",
+      fromKeyboard = true
+    ) => {
+      pendingClipboard = { action, fromKeyboard };
       try {
         // Deprecated, but the one way a page fires a copy event with its own
         // data, in every browser, without asking for a permission.

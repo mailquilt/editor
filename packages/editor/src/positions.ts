@@ -164,50 +164,115 @@ export const neighbourBlockId = (
   return blocks?.[Math.min(position.index, blocks.length - 1)]?.id;
 };
 
+const moveSideways = (
+  blockId: string,
+  position: NonNullable<ReturnType<typeof locate>>,
+  visiblePosition: NonNullable<ReturnType<typeof locate>>,
+  direction: "left" | "right"
+): Command | undefined => {
+  const step = direction === "right" ? 1 : -1;
+  const target = position.row.columns[position.columnIndex + step];
+  if (!target) {
+    return;
+  }
+  const aligned =
+    visiblePosition.row.columns[position.columnIndex + step]?.blocks[
+      visiblePosition.index
+    ];
+  const alignedIndex = aligned
+    ? target.blocks.findIndex(({ id }) => id === aligned.id)
+    : -1;
+  return {
+    blockId,
+    columnId: target.id,
+    index: alignedIndex === -1 ? target.blocks.length : alignedIndex,
+    type: "moveBlock",
+  };
+};
+
+const moveVertically = (
+  email: BlocksDocument,
+  visible: BlocksDocument,
+  blockId: string,
+  position: NonNullable<ReturnType<typeof locate>>,
+  visiblePosition: NonNullable<ReturnType<typeof locate>>,
+  direction: "down" | "up"
+): Command | undefined => {
+  const down = direction === "down";
+  const step = down ? 1 : -1;
+  const nextVisible =
+    visiblePosition.column.blocks[visiblePosition.index + step];
+  if (nextVisible) {
+    const nextIndex = position.column.blocks.findIndex(
+      ({ id }) => id === nextVisible.id
+    );
+    if (nextIndex !== -1) {
+      return {
+        blockId,
+        columnId: position.column.id,
+        index: nextIndex,
+        type: "moveBlock",
+      };
+    }
+  }
+  const nextVisibleRow = visible.rows[visiblePosition.rowIndex + step];
+  if (nextVisibleRow) {
+    const nextRow = locateRow(email, nextVisibleRow.id)?.row;
+    const target =
+      nextRow?.columns[
+        Math.min(position.columnIndex, nextRow.columns.length - 1)
+      ];
+    return (
+      target && {
+        blockId,
+        columnId: target.id,
+        index: down ? 0 : target.blocks.length,
+        type: "moveBlock",
+      }
+    );
+  }
+  if (
+    position.row.columns.length === 1 &&
+    visiblePosition.column.blocks.length === 1
+  ) {
+    return;
+  }
+  return {
+    blockId,
+    rowIndex: down ? position.rowIndex + 1 : position.rowIndex,
+    type: "moveBlockToNewRow",
+  };
+};
+
 /**
- * The Command that moves a Block one step, or nothing if it can't go further. Up
- * and down leave a Column's end for the Row beyond, the same as dragging across,
- * then a Row of its own past the top or bottom of the email. Core refuses that
- * for a Block that already has one, as every press would add an empty Row.
+ * The Command that moves a Block one step in what the Canvas draws (`visible`,
+ * or else all of `email`), or nothing if it can't go further. Up and down
+ * leave a Column's end for the next visible Row beyond, then a Row of its own
+ * past the top or bottom of what's shown. Stops if the Block is already alone
+ * in its visible 1-Column Row, as every press would add an empty Row.
  */
 export const moveCommand = (
   email: BlocksDocument,
   blockId: string,
-  direction: Direction
+  direction: Direction,
+  visible = email
 ): Command | undefined => {
   const position = locate(email, blockId);
-  if (!position) {
+  const visiblePosition = locate(visible, blockId);
+  if (!(position && visiblePosition)) {
     return;
   }
-  const { column, columnIndex, index, row, rowIndex } = position;
-  const moveTo = (columnId: string, at: number): Command => ({
-    blockId,
-    columnId,
-    index: at,
-    type: "moveBlock",
-  });
-
   if (direction === "left" || direction === "right") {
-    const target = row.columns[columnIndex + (direction === "right" ? 1 : -1)];
-    return target && moveTo(target.id, Math.min(index, target.blocks.length));
+    return moveSideways(blockId, position, visiblePosition, direction);
   }
-
-  const down = direction === "down";
-  const nextIndex = index + (down ? 1 : -1);
-  if (nextIndex >= 0 && nextIndex < column.blocks.length) {
-    return moveTo(column.id, nextIndex);
-  }
-  const nextRow = email.rows[rowIndex + (down ? 1 : -1)];
-  if (nextRow) {
-    const target =
-      nextRow.columns[Math.min(columnIndex, nextRow.columns.length - 1)];
-    return target && moveTo(target.id, down ? 0 : target.blocks.length);
-  }
-  return {
+  return moveVertically(
+    email,
+    visible,
     blockId,
-    rowIndex: down ? email.rows.length : 0,
-    type: "moveBlockToNewRow",
-  };
+    position,
+    visiblePosition,
+    direction
+  );
 };
 
 /** The Command that moves a Row one step, or nothing at either end. */

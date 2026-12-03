@@ -1400,6 +1400,7 @@ export const createStylePanel = ({
           aria-invalid=${current.refusals > 0 ? "true" : "false"}
           aria-label=${text("style.hex")}
           autocomplete="off"
+          data-place=${place("styleField")}
           data-start
           spellcheck="false"
           .value=${live(current.typed ?? hexOfHsv(hsv).toUpperCase())}
@@ -1503,6 +1504,7 @@ export const createStylePanel = ({
             aria-describedby=${current.refusals > 0 ? errorId : nothing}
             aria-invalid=${current.refusals > 0 ? "true" : "false"}
             aria-label=${text("style.sizeField", { size: label, unit: text("unit.px") })}
+            data-place=${place("styleField")}
             data-start
             max=${FONT_SIZE_LIMITS.max ?? nothing}
             min=${FONT_SIZE_LIMITS.min}
@@ -1522,6 +1524,9 @@ export const createStylePanel = ({
                 current.refusals += 1;
               }
               requestUpdate();
+            }}
+            @input=${({ currentTarget }: Event) => {
+              current.typed = (currentTarget as HTMLInputElement).value;
             }}
           />
           <span aria-hidden="true" class="unit">${text("unit.px")}</span>

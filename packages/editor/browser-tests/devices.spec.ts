@@ -4,6 +4,10 @@ import type { Browser, Locator, Page } from "@playwright/test";
 import type { MailQuilt } from "../src/index.js";
 import { PHONE_WIDTH } from "../src/top-bar.js";
 import {
+  addBlock,
+  announcement,
+  barButton,
+  blockGroup,
   blockTypes,
   blockWith,
   bottomOf,
@@ -17,6 +21,7 @@ import {
   handleOf,
   hoverRow,
   letGo,
+  linkUrlField,
   moveTo,
   openEmail,
   openMore,
@@ -24,6 +29,7 @@ import {
   pickUp,
   rowFrame,
   rowTag,
+  selectNothing,
   selectionBar,
   selectRow,
   setValue,
@@ -33,6 +39,7 @@ import {
   textOf,
   topOf,
   violations,
+  watchPrevented,
 } from "./helpers.js";
 
 // Showing a Block or Row on one device, and Phone values: what the Phone view
@@ -570,5 +577,158 @@ test.describe("showing on a device", () => {
       [["RowB"]],
       [["RowA"]],
     ]);
+  });
+
+  test("Enter and Ctrl/Cmd+K on a folded text Block or a Block in a folded Row never target detached ProseMirror text", async ({
+    page,
+  }) => {
+    const email = emailWith([[["DeskBlock"]], [["RowDesk"]]]);
+    const foldedBlock = email.rows[0]?.columns[0]?.blocks[0];
+    if (foldedBlock) {
+      foldedBlock.props = { ...foldedBlock.props, showOn: "desktop" };
+    }
+    const [, foldedRow] = email.rows;
+    if (foldedRow) {
+      foldedRow.props = { ...foldedRow.props, showOn: "desktop" };
+    }
+    await page.goto("/");
+    await setValue(page, email);
+
+    // Select the Block in Row 2 while still on Desktop so selection stays on it in Phone view.
+    await textOf(page, "RowDesk").click();
+    await view(page, "Phone").click();
+
+    await expect(selectionBar(page)).toHaveAccessibleName("Text settings");
+    await expect(textOf(page, "RowDesk")).toHaveCount(0);
+    await barButton(page, "More settings and actions").focus();
+    const kFromFoldedRow = await watchPrevented(page, "k");
+    await page.keyboard.press("ControlOrMeta+k");
+    await expect.poll(kFromFoldedRow).toBe(false);
+    await expect(linkUrlField(page)).toHaveCount(0);
+
+    // Folded Block strip in a visible Row: Enter keeps focus on the strip and Ctrl/Cmd+K reaches the page.
+    const stripBlock = blockGroup(page, "Text").first();
+    await stripBlock.focus();
+    await page.keyboard.press("Enter");
+    await expect(stripBlock).toBeFocused();
+    await expect(textOf(page, "DeskBlock")).toHaveCount(0);
+    const kFromFoldedBlock = await watchPrevented(page, "k");
+    await page.keyboard.press("ControlOrMeta+k");
+    await expect.poll(kFromFoldedBlock).toBe(false);
+    await expect(linkUrlField(page)).toHaveCount(0);
+  });
+
+  test("in Phone view with nothing selected, adding a Block goes to the last visible Row or a new Row, never inside an off-device Row", async ({
+    page,
+  }) => {
+    for (const mode of ["fold", "hide"] as const) {
+      const mixed = emailWith([[["Visible"]], [["DeskOnly"]]]);
+      const [, deskRow] = mixed.rows;
+      if (deskRow) {
+        deskRow.props = { ...deskRow.props, showOn: "desktop" };
+      }
+      await page.goto("/");
+      await canvas(page).evaluate((element, chosen) => {
+        (element as MailQuilt).notOnDevice = chosen;
+      }, mode);
+      await setValue(page, mixed);
+      await view(page, "Phone").click();
+
+      await selectNothing(page);
+      await addBlock(page, "Button");
+
+      const afterMixed = await currentValue(page);
+      expect(
+        afterMixed.rows.map((row) =>
+          row.columns.map((column) => column.blocks.map(({ type }) => type))
+        )
+      ).toStrictEqual([[["text", "button"]], [["text"]]]);
+
+      const allHidden = emailWith([[["DeskOnly"]]]);
+      const [onlyRow] = allHidden.rows;
+      if (onlyRow) {
+        onlyRow.props = { ...onlyRow.props, showOn: "desktop" };
+      }
+      await setValue(page, allHidden);
+      await selectNothing(page);
+      await addBlock(page, "Button");
+
+      const afterAllHidden = await currentValue(page);
+      expect(
+        afterAllHidden.rows.map((row) =>
+          row.columns.map((column) => column.blocks.map(({ type }) => type))
+        )
+      ).toStrictEqual([[["text"]], [["button"]]]);
+    }
+  });
+
+  test("in Phone view, Alt+Down/Up skips hidden Blocks and folded or hidden Rows, and stops at visible edges", async ({
+    page,
+  }) => {
+    for (const mode of ["fold", "hide"] as const) {
+      const email = emailWith([
+        [["V1", "DeskInCol", "V2"]],
+        [["DeskRow"]],
+        [["V3"]],
+      ]);
+      const deskBlock = email.rows[0]?.columns[0]?.blocks[1];
+      if (deskBlock) {
+        deskBlock.props = { ...deskBlock.props, showOn: "desktop" };
+      }
+      const [, deskRow] = email.rows;
+      if (deskRow) {
+        deskRow.props = { ...deskRow.props, showOn: "desktop" };
+      }
+      await page.goto("/");
+      await canvas(page).evaluate((element, chosen) => {
+        (element as MailQuilt).notOnDevice = chosen;
+      }, mode);
+      await setValue(page, email);
+      await view(page, "Phone").click();
+
+      await blockWith(page, "V1").focus();
+      await page.keyboard.press("Alt+ArrowDown");
+      if (mode === "fold") {
+        // Move past the folded DeskInCol strip to the slot after it.
+        await page.keyboard.press("Alt+ArrowDown");
+      }
+      expect(await structure(page)).toStrictEqual([
+        [["DeskInCol", "V2", "V1"]],
+        [["DeskRow"]],
+        [["V3"]],
+      ]);
+
+      // Past end of Row 1 skips DeskRow into Row 3.
+      await page.keyboard.press("Alt+ArrowDown");
+      expect(await structure(page)).toStrictEqual([
+        [["DeskInCol", "V2"]],
+        [["DeskRow"]],
+        [["V1", "V3"]],
+      ]);
+
+      // Up skips DeskRow back into Row 1.
+      await page.keyboard.press("Alt+ArrowUp");
+      expect(await structure(page)).toStrictEqual([
+        [["DeskInCol", "V2", "V1"]],
+        [["DeskRow"]],
+        [["V3"]],
+      ]);
+
+      // Edge refusal: Solo in Row 1 followed by trailing DeskAfter stays put with no empty Row.
+      const edgeEmail = emailWith([[["Solo"]], [["DeskAfter"]]]);
+      const [, trailing] = edgeEmail.rows;
+      if (trailing) {
+        trailing.props = { ...trailing.props, showOn: "desktop" };
+      }
+      await setValue(page, edgeEmail);
+      await selectNothing(page);
+      await blockWith(page, "Solo").focus();
+      await page.keyboard.press("Alt+ArrowDown");
+      expect(await structure(page)).toStrictEqual([
+        [["Solo"]],
+        [["DeskAfter"]],
+      ]);
+      await expect(announcement(page)).toHaveText("The Block can't move down.");
+    }
   });
 });
