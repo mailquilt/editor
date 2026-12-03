@@ -319,6 +319,84 @@ export const uiStyles = css`
     outline-offset: 1px;
   }
 
+  /*
+   * A switch: a track, with a knob at its end while it's on, in settings,
+   * the Selection bar, and Check's sample toggle.
+   */
+  .ui input[role="switch"] {
+    appearance: none;
+    background-color: var(--mq-color-border-strong);
+    border: 0;
+    border-radius: 10px;
+    box-shadow: none;
+    cursor: pointer;
+    flex: none;
+    height: 20px;
+    justify-self: end;
+    margin: 0;
+    padding: 0;
+    position: relative;
+    transition: background-color 120ms;
+    width: 36px;
+  }
+
+  .ui input[role="switch"]::before {
+    background-color: var(--mq-color-on-accent);
+    border-radius: 50%;
+    box-shadow: var(--mq-shadow-small);
+    content: "";
+    height: 16px;
+    inset-block-start: 2px;
+    inset-inline-start: 2px;
+    position: absolute;
+    transition: transform 120ms;
+    width: 16px;
+  }
+
+  .ui input[role="switch"]:checked {
+    background-color: var(--mq-color-accent);
+  }
+
+  .ui input[role="switch"]:checked::before {
+    transform: translateX(16px);
+  }
+
+  .ui input[role="switch"]:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+
+  .ui input[role="switch"]:focus-visible {
+    outline: 2px solid var(--mq-color-accent);
+    outline-offset: 2px;
+  }
+
+  /*
+   * Forced colors drop the track's and the knob's backgrounds, so an edge and
+   * the knob are drawn in the system's colors, which stay where it is.
+   */
+  @media (forced-colors: active) {
+    .ui input[role="switch"] {
+      border: 1px solid CanvasText;
+    }
+
+    .ui input[role="switch"]::before {
+      background-color: CanvasText;
+      forced-color-adjust: none;
+      inset-block-start: 1px;
+      inset-inline-start: 1px;
+    }
+
+    .ui input[role="switch"]:checked {
+      background-color: Highlight;
+      forced-color-adjust: none;
+    }
+
+    .ui input[role="switch"]:checked::before {
+      background-color: HighlightText;
+    }
+  }
+
   /* Something under way, such as a test sending or a web font loading. */
   .spinner {
     border: 2px solid

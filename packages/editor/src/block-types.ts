@@ -1,6 +1,7 @@
 import type { Block, BlockType, EmailStyle } from "@mailquilt/core";
 import {
   blockStyles,
+  BUTTON_CORNERS,
   EMAIL_LOOK,
   linkColor,
   menuLinks,
@@ -289,7 +290,7 @@ export const blockTypeStyles = css`
 
   /* What MJML gives a button, so that the canvas looks like the email output. */
   .button {
-    border-radius: 3px;
+    border-radius: ${unsafeCSS(BUTTON_CORNERS)}px;
     display: inline-block;
     overflow-wrap: anywhere;
     padding: 10px 25px;

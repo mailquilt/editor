@@ -209,6 +209,7 @@ export const STRINGS = {
   /** A field's Phone value, in the Phone view: "Font size on phones". */
   "phone.title": "{field} on phones",
   "phone.values": "{phone} on phones, {desktop} on desktop.",
+  "phone.description": "{title}. {values}",
   "phone.useDesktop": "Use the desktop value ({desktop})",
   /** The desktop value of an Image's width it doesn't set. */
   "phone.fillsColumn": "filling the Column",
@@ -321,6 +322,13 @@ export const STRINGS = {
   "style.own.textColor": "This Text's color is {own}",
   "style.own.menuSize": "This Menu is {own}",
   "style.own.menuColor": "This Menu's links are {own}",
+  "style.own.videoColor": "This Video's link is {own}",
+  "style.own.headingLinkColor": "This Heading's links are {own}",
+  "style.own.textLinkColor": "This Text's links are {own}",
+  "style.own.linkColorWhy": "Other links are {shared}.",
+  "style.own.linkColorMatch": "Make them {shared}",
+  "style.own.linkColorShare": "Make all links {own}",
+  "style.own.buttonSize": "This Button's text is {own}",
   "style.own.colorWhy": "Other text is {shared}.",
   "style.own.colorShare": "Make all text {own}",
   "style.own.button": "This Button is {own}",
@@ -365,6 +373,7 @@ export const STRINGS = {
   "settings.none": "None",
   "settings.picker": "{label} picker",
   "settings.unit": "({unit})",
+  "settings.numberLabel": "{label} ({unit})",
   "settings.add": "Add",
   /** A list item's field, such as a Social link's URL, named with its item. */
   "settings.listItem": "{name} {label}",

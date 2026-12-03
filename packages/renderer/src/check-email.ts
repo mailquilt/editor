@@ -13,6 +13,7 @@ import {
   menuLinks,
   onPhone,
   relativeLuminance,
+  rowBackground,
   videoAlt,
   videoLabel,
   videoShown,
@@ -250,12 +251,12 @@ const isReadable = ({ ratio, required }: Contrast) => ratio >= required;
  * email clients show by default.
  */
 const behindRow = (
-  { props }: Row,
+  row: Row,
   { backgroundColor }: EmailSettings,
   style: EmailStyle
 ) => {
   const page = over(backgroundColor, WHITE);
-  const rowColor = props.backgroundColor ?? style.emailBackgroundColor;
+  const rowColor = rowBackground(row, style);
   return rowColor === undefined ? page : over(rowColor, page);
 };
 

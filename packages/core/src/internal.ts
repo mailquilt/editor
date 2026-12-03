@@ -9,11 +9,23 @@ export {
   SOCIAL_NETWORKS,
   socialIcons,
 } from "./block-geometry.js";
-export { EMAIL_LOOK, linkColor } from "./block-look.js";
+export {
+  BUTTON_CORNERS,
+  EMAIL_LOOK,
+  fontSizeField,
+  linkColor,
+  TEXT_LOOK,
+} from "./block-look.js";
 export { blockSettingsFields, blockStyles, phoneValueKeys } from "./blocks.js";
 export type { BlockProps, PhoneValueTarget } from "./blocks.js";
 export { MAX_CORNERS } from "./box-settings.js";
-export { relativeLuminance } from "./color.js";
+export {
+  isSolidColor,
+  parseColor,
+  relativeLuminance,
+  sameColor,
+} from "./color.js";
+export type { Rgba } from "./color.js";
 export {
   playMarkColor,
   videoAlt,
@@ -33,7 +45,7 @@ export {
   isWebFont,
   sameFontName,
 } from "./email-settings.js";
-export { rowSettingsFields, rowStyles } from "./row-settings.js";
+export { rowBackground, rowSettingsFields, rowStyles } from "./row-settings.js";
 export { COLUMN_SETTINGS_FIELDS, columnStyles } from "./column-settings.js";
 export type { ColumnProps } from "./column-settings.js";
 export { fontFamilyNames, hexColor } from "./value-schemas.js";

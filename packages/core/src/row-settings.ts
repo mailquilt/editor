@@ -6,7 +6,7 @@ import {
   paddingStyles,
 } from "./box-settings.js";
 import { deviceEntries } from "./device-settings.js";
-import type { Row } from "./document.js";
+import type { EmailStyle, Row } from "./document.js";
 import { BACKGROUND_COLOR_FIELD } from "./settings-fields.js";
 import type { SettingsField } from "./settings-fields.js";
 import { colorSchema } from "./value-schemas.js";
@@ -45,6 +45,16 @@ const ROW_FIELDS_WITH_COLUMNS: readonly SettingsField[] = [
  */
 export const rowSettingsFields = ({ columns }: Pick<Row, "columns">) =>
   columns.length > 1 ? ROW_FIELDS_WITH_COLUMNS : ROW_FIELDS;
+
+/**
+ * A Row's background color in the email: its own color, or else the Email
+ * style's background color behind the Rows.
+ * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ */
+export const rowBackground = (
+  { props }: Pick<Row, "props">,
+  { emailBackgroundColor }: EmailStyle
+) => props.backgroundColor ?? emailBackgroundColor;
 
 /**
  * A Row's CSS, for both the canvas and the email output. Its props must be

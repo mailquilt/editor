@@ -1131,18 +1131,6 @@ export const keyLabel = (
     apple
   );
 
-/** How the keys for a text action are named. */
-export const textKeyLabel = (
-  action: TextAction,
-  { apple = IS_MAC }: { apple?: boolean } = {}
-) =>
-  nameAll(
-    TEXT_KEYS.filter(
-      (entry) => entry.action === action && isOnPlatform(entry, apple)
-    ).flatMap(({ keys }) => keys),
-    apple
-  );
-
 /** Undo and redo from the browser's own menu, or WebKit's, in a Block's text. */
 export const historyInput = (event: InputEvent) => {
   if (event.inputType === "historyUndo") {

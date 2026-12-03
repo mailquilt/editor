@@ -15,7 +15,6 @@ import {
   keyLabel,
   proseMirrorKeys,
   TEXT_KEYS,
-  textKeyLabel,
 } from "../src/key-map.js";
 import type { KeyPress, KeyScope } from "../src/key-map.js";
 
@@ -902,16 +901,18 @@ describe("how a key is named, for a tooltip and for aria-keyshortcuts", () => {
   });
 
   it("names Enter with Apple's symbol for it too", () => {
-    expect(textKeyLabel("lineBreak", { apple: true })).toStrictEqual({
-      keys: "⇧↩",
-      shortcuts: "Shift+Enter",
+    expect(keyLabel("block", "editText", { apple: true })).toStrictEqual({
+      keys: "↩",
+      shortcuts: "Enter",
     });
   });
 
-  it("leaves out a key that only keeps the browser from acting, such as Shift+Ctrl+B", () => {
-    expect(textKeyLabel("bold", { apple: false })).toStrictEqual({
-      keys: "Ctrl+B",
-      shortcuts: "Control+B",
+  it("leaves out an alias that only keeps another key from colliding, such as Shift+/", () => {
+    expect(
+      keyLabel("emailBar", "openAddPanel", { apple: false })
+    ).toStrictEqual({
+      keys: "/",
+      shortcuts: "/",
     });
   });
 

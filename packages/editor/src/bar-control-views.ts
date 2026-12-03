@@ -3,29 +3,28 @@ import { rowLayoutOf } from "@mailquilt/core/internal";
 import type { SettingsField } from "@mailquilt/core/internal";
 import { css, html, nothing } from "lit";
 import type { TemplateResult } from "lit";
-import { keyed } from "lit/directives/keyed.js";
 import { live } from "lit/directives/live.js";
 
 import type { Control, NamedControl } from "./bar-controls.js";
 import { IN_MORE } from "./bar-panels.js";
 import type { Target } from "./bar-sections.js";
 import { place } from "./editor-places.js";
+import {
+  phoneMarkState,
+  renderRefusalAlert,
+  renderSwitchInput,
+  renderTextInput,
+  textFieldState,
+} from "./field-controls.js";
 import { ICONS } from "./icons.js";
 import { UPLOADABLE_TYPES } from "./image-uploads.js";
-import { fieldTags, NO_FIELD_TAGS } from "./merge-tag-picker.js";
+import { fieldTags } from "./merge-tag-picker.js";
 import type { PanelApi } from "./panel-api.js";
 import type { BlockPosition, RowPosition } from "./positions.js";
 import { renderThumbnail } from "./row-thumbnail.js";
-import {
-  draftKey,
-  fieldText,
-  fieldWords,
-  renderLinkSaves,
-  phoneMark,
-  renderSettingsPanel,
-  typedIn,
-} from "./settings-panel.js";
-import type { SettingsSection } from "./settings-panel.js";
+import { fieldId, fieldText, fieldWords } from "./settings-drafts.js";
+import type { SettingsDrafts, SettingsSection } from "./settings-drafts.js";
+import { renderSettingsPanel } from "./settings-panel.js";
 import { renderSheet, renderSheetHead } from "./sheet.js";
 import type { StringId } from "./strings.js";
 import { styleProperties } from "./style-properties.js";
@@ -152,6 +151,53 @@ export const controlViewStyles = css`
     font-size: var(--mq-font-size-small);
   }
 
+  /* A bar field's Phone value: tinted, with both values in its card below. */
+  .bar-field[data-phone-value] {
+    background: var(--mq-color-accent-soft);
+    border-color: var(--mq-color-accent);
+    color: var(--mq-color-accent-strong);
+  }
+
+  .bar-field[data-phone-value] input {
+    color: inherit;
+    text-align: start;
+  }
+
+  /* Both values, and a way back to the desktop's, while it has focus or the pointer. */
+  .phone-card {
+    background: var(--mq-color-surface);
+    border: 1px solid var(--mq-color-border);
+    border-radius: var(--mq-radius);
+    box-shadow: var(--mq-shadow);
+    color: var(--mq-color-text);
+    display: none;
+    font-size: var(--mq-font-size-small);
+    inset-block-start: calc(100% + var(--mq-space-1));
+    inset-inline-start: 0;
+    padding: var(--mq-space-3);
+    position: absolute;
+    white-space: nowrap;
+    z-index: var(--_mq-layer-tooltip);
+  }
+
+  [data-phone-value]:is(:hover, :focus-within) > .phone-card {
+    align-items: flex-start;
+    display: flex;
+    flex-direction: column;
+    gap: var(--mq-space-1);
+  }
+
+  .phone-card p {
+    color: var(--mq-color-text-muted);
+    margin: 0 0 var(--mq-space-1);
+  }
+
+  .phone-card .phone-card-title {
+    color: var(--mq-color-text);
+    font-weight: 600;
+    margin: 0;
+  }
+
   /* A setting's name before its control, where the control doesn't say. */
   .bar-name {
     color: var(--mq-color-text-muted);
@@ -230,15 +276,6 @@ export const controlViewStyles = css`
     border: 0;
     margin: 0;
     padding: 0;
-  }
-
-  .play-choices legend {
-    block-size: 1px;
-    clip-path: inset(50%);
-    inline-size: 1px;
-    overflow: hidden;
-    position: absolute;
-    white-space: nowrap;
   }
 
   .play-choice {
@@ -474,19 +511,6 @@ export const controlViewStyles = css`
     width: 320px;
   }
 
-  /*
-   * One setting's popover is named by its field, so its title is only for
-   * screen readers, which hear it as the group's name.
-   */
-  .bar-popover:not(.grid) legend {
-    clip-path: inset(50%);
-    height: 1px;
-    overflow: hidden;
-    position: absolute;
-    white-space: nowrap;
-    width: 1px;
-  }
-
   /* Short number fields, such as the four sides of a padding, two by two. */
   .bar-popover.grid fieldset {
     display: grid;
@@ -562,14 +586,6 @@ export const controlViewStyles = css`
     width: 100%;
   }
 
-  dialog.sheet.bar-popover legend {
-    clip-path: inset(50%);
-    height: 1px;
-    overflow: hidden;
-    position: absolute;
-    white-space: nowrap;
-    width: 1px;
-  }
   /* In a sheet, a button that opens another sheet points on, not down. */
   dialog.sheet .bar-button[aria-haspopup] > .words ~ .icon:last-child {
     rotate: -90deg;
@@ -641,33 +657,13 @@ const renderTextControl = (
   const { drafts, text } = api;
   const placeholder = placeholderOf(control, api);
   const id = `bar-${section.id}-${field.key}`;
-  const descriptionId = `${id}-description`;
-  const errorId = `${id}-error`;
-  const key = draftKey(section, field);
-  const draft = drafts.draftOf(key);
-  const refusals = draft?.refusals ?? 0;
-  const tags =
-    field.type === "text" && !field.disabled
-      ? fieldTags(api)(id)
-      : NO_FIELD_TAGS;
-  const description = [
-    field.descriptionId && fieldWords(field.descriptionId, text),
-    tags.hint,
-  ]
-    .filter(Boolean)
-    .join(" ");
-  const saves = renderLinkSaves(field, draft, tags, `${id}-saves`, text);
-  const describedBy = [
-    saves.describedBy,
-    description ? descriptionId : "",
-    refusals ? errorId : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const state = textFieldState(section, field, drafts, fieldTags(api), text, {
+    id,
+  });
   return html`
     <label
       class="bar-field"
-      ?data-invalid=${refusals > 0}
+      ?data-invalid=${state.refused}
       style=${styleProperties({ "--_mq-field-width": `${control.width}px` })}
     >
       ${control.icon ?? nothing}
@@ -678,57 +674,91 @@ const renderTextControl = (
             </span>`
           : nothing
       }
-      <input
-        aria-activedescendant=${tags.activeDescendant}
-        aria-controls=${tags.controls}
-        aria-describedby=${describedBy || nothing}
-        aria-invalid=${refusals ? "true" : "false"}
-        aria-label=${fieldWords(field.labelId, text)}
-        autocomplete="off"
-        data-action=${`field-${field.key}`}
-        data-draft-key=${key}
-        ?data-merge-tags=${tags.takesTags}
-        data-place=${place(draft ? "settingsDraft" : "barField")}
-        ?disabled=${field.disabled ?? false}
-        id=${id}
-        placeholder=${placeholder ? text(placeholder) : nothing}
-        spellcheck="false"
-        tabindex=${isStop ? "0" : "-1"}
-        type="text"
-        .value=${live(draft?.text ?? fieldText(field, section.values))}
-        @change=${({ currentTarget }: Event) =>
-          drafts.onCommit(
-            section,
-            field,
-            typedIn(currentTarget as HTMLInputElement)
-          )}
-        @input=${({ currentTarget }: Event) =>
-          drafts.onInput(
-            section,
-            field,
-            typedIn(currentTarget as HTMLInputElement)
-          )}
-      />
+      ${renderTextInput({
+        action: `field-${field.key}`,
+        ariaLabel: fieldWords(field.labelId, text),
+        field,
+        id,
+        idlePlace: "barField",
+        placeholder: placeholder ? text(placeholder) : undefined,
+        state,
+        tabIndex: isStop ? "0" : "-1",
+        type: "text",
+      })}
       ${
-        description
-          ? html`<span class="visually-hidden" id=${descriptionId}>
-              ${description}
+        state.description
+          ? html`<span class="visually-hidden" id=${state.descriptionId}>
+              ${state.description}
             </span>`
           : nothing
       }
-      ${tags.list} ${saves.hint}
-      ${
-        refusals
-          ? keyed(
-              refusals,
-              html`<p class="bar-error" id=${errorId} role="alert">
-                ${fieldWords(field.invalidMessageId, text)}
-              </p>`
-            )
-          : nothing
-      }
+      ${state.tags.list} ${state.saves.hint}
+      ${renderRefusalAlert(
+        state.errorId,
+        state.refusals,
+        fieldWords(field.invalidMessageId, text),
+        "bar-error"
+      )}
     </label>
   `;
+};
+
+const barPhoneMark = (
+  section: SettingsSection,
+  field: Extract<SettingsField, { type: "number" }>,
+  drafts: SettingsDrafts,
+  text: PanelApi["text"],
+  id: string
+) => {
+  const state = phoneMarkState(section, field, drafts, text, id);
+  if (state.kind === "none") {
+    return {
+      clear: nothing,
+      description: nothing,
+      descriptionId: undefined,
+      icon: nothing,
+      marked: false,
+      tooltip: undefined,
+    };
+  }
+  if (state.kind === "everyDevice") {
+    return {
+      clear: nothing,
+      description: nothing,
+      descriptionId: undefined,
+      icon: nothing,
+      marked: false,
+      tooltip: state.tooltip,
+    };
+  }
+  return {
+    clear: html`<span
+      aria-hidden="true"
+      class="phone-clear"
+      data-testid="phone-clear"
+      @click=${state.clear}
+      >${ICONS.close}</span
+    >`,
+    description: html`
+      <div class="ui phone-card" id=${state.descriptionId}>
+        <p class="phone-card-title">${state.title}</p>
+        <p>${state.values}</p>
+        <button
+          class="text-button"
+          data-action=${`phone-clear-${field.key}`}
+          tabindex="-1"
+          type="button"
+          @click=${state.clear}
+        >
+          ${state.useDesktop}
+        </button>
+      </div>
+    `,
+    descriptionId: state.descriptionId,
+    icon: state.icon,
+    marked: true,
+    tooltip: undefined,
+  };
 };
 
 /** A number of px, with its name before it where the bar shows one. */
@@ -740,15 +770,12 @@ const renderNumberControl = (
 ) => {
   const { drafts, text } = api;
   const id = `bar-${section.id}-${field.key}`;
-  const errorId = `${id}-error`;
-  const key = draftKey(section, field);
-  const draft = drafts.draftOf(key);
-  const refusals = draft?.refusals ?? 0;
   const unit = text(`unit.${field.unit}`);
-  const mark = phoneMark(section, field, drafts, text, { id, inBar: true });
-  const describedBy = [refusals ? errorId : "", mark.descriptionId]
-    .filter(Boolean)
-    .join(" ");
+  const mark = barPhoneMark(section, field, drafts, text, id);
+  const state = textFieldState(section, field, drafts, fieldTags(api), text, {
+    describedByMore: mark.descriptionId,
+    id,
+  });
   return html`
     ${
       control.label
@@ -759,54 +786,43 @@ const renderNumberControl = (
     }
     <label
       class="bar-field number"
-      ?data-invalid=${refusals > 0}
+      ?data-invalid=${state.refused}
       ?data-phone-value=${mark.marked}
       data-tooltip=${mark.tooltip ?? (control.icon ? fieldWords(field.labelId, text) : nothing)}
     >
       ${control.icon ?? nothing}${mark.icon}
-      <input
-        aria-describedby=${describedBy || nothing}
-        aria-invalid=${refusals ? "true" : "false"}
-        aria-label=${`${fieldWords(field.labelId, text)} ${text("settings.unit", { unit })}`}
-        autocomplete="off"
-        data-action=${`field-${field.key}`}
-        data-draft-key=${key}
-        data-place=${place(draft ? "settingsDraft" : "barField")}
-        id=${id}
-        max=${field.max ?? nothing}
-        min=${field.min}
-        step="1"
-        tabindex="-1"
-        type="number"
-        .value=${live(draft?.text ?? fieldText(field, section.values))}
-        @change=${({ currentTarget }: Event) =>
-          drafts.onCommit(
-            section,
-            field,
-            typedIn(currentTarget as HTMLInputElement)
-          )}
-        @input=${({ currentTarget }: Event) =>
-          drafts.onInput(
-            section,
-            field,
-            typedIn(currentTarget as HTMLInputElement)
-          )}
-      />
+      ${renderTextInput({
+        action: `field-${field.key}`,
+        ariaLabel: text("settings.numberLabel", {
+          label: fieldWords(field.labelId, text),
+          unit,
+        }),
+        field,
+        id,
+        idlePlace: "barField",
+        limits: field,
+        state,
+        tabIndex: "-1",
+        type: "number",
+      })}
       <span aria-hidden="true" class="unit">${unit}</span>
       ${mark.clear} ${mark.description}
       ${
-        refusals
-          ? keyed(
-              refusals,
-              html`<p class="bar-error" id=${errorId} role="alert">
-                ${fieldWords(field.invalidMessageId, text, {
-                  max: field.max,
-                  min: field.min,
-                })}
-              </p>`
-            )
+        state.description
+          ? html`<span class="visually-hidden" id=${state.descriptionId}>
+              ${state.description}
+            </span>`
           : nothing
       }
+      ${renderRefusalAlert(
+        state.errorId,
+        state.refusals,
+        fieldWords(field.invalidMessageId, text, {
+          max: field.max,
+          min: field.min,
+        }),
+        "bar-error"
+      )}
     </label>
   `;
 };
@@ -826,45 +842,48 @@ const renderToggleControl = (
   const id = `bar-${section.id}-${field.key}`;
   const meansId = `${id}-means`;
   const errorId = `${id}-error`;
-  const key = draftKey(section, field);
-  const draft = drafts.draftOf(key);
-  const refusals = draft?.refusals ?? 0;
-  const on = fieldText(field, section.values) === "true";
+  const state = textFieldState(section, field, drafts, fieldTags(api), text, {
+    id,
+  });
+  const on = state.text === "true";
   const means = on && control.whenOn ? text(control.whenOn) : undefined;
-  const describedBy = [means ? meansId : "", refusals ? errorId : ""]
+  const describedBy = [means ? meansId : "", state.describedBy]
     .filter(Boolean)
     .join(" ");
   return html`
     <span class="bar-anchor bar-switch">
-      <input
-        aria-describedby=${describedBy || nothing}
-        aria-invalid=${refusals ? "true" : "false"}
-        data-action=${`field-${field.key}`}
-        data-draft-key=${key}
-        data-place=${draft ? place("barSwitchDraft") : nothing}
-        id=${id}
-        role="switch"
-        tabindex="-1"
-        type="checkbox"
-        .checked=${live((draft?.text ?? String(on)) === "true")}
-        @change=${({ currentTarget }: Event) =>
+      ${renderSwitchInput({
+        action: `field-${field.key}`,
+        checked: (state.draft?.text ?? String(on)) === "true",
+        describedBy,
+        draft: state.draft !== undefined,
+        draftKeyValue: state.key,
+        draftPlace: "barSwitchDraft",
+        field,
+        id,
+        onCommit: (checked) =>
           drafts.onCommit(section, field, {
             badInput: false,
-            text: String((currentTarget as HTMLInputElement).checked),
-          })}
-      />
+            text: String(checked),
+          }),
+        refused: state.refused,
+        tabIndex: "-1",
+      })}
       <label for=${id}>${fieldWords(field.labelId, text)}</label>
-      ${means ? html`<span class="means" id=${meansId}>${means}</span>` : nothing}
       ${
-        refusals
-          ? keyed(
-              refusals,
-              html`<p class="bar-error" id=${errorId} role="alert">
-                ${fieldWords(field.invalidMessageId, text)}
-              </p>`
-            )
+        state.description
+          ? html`<span class="visually-hidden" id=${state.descriptionId}>
+              ${state.description}
+            </span>`
           : nothing
       }
+      ${means ? html`<span class="means" id=${meansId}>${means}</span>` : nothing}
+      ${renderRefusalAlert(
+        errorId,
+        state.refusals,
+        fieldWords(field.invalidMessageId, text),
+        "bar-error"
+      )}
     </span>
   `;
 };
@@ -922,12 +941,17 @@ const renderChoiceControl = (
  */
 const renderPopoverBox = (
   api: PanelApi,
-  { className, legend }: { className: string; legend: string },
+  {
+    className,
+    describedBy,
+    legend,
+  }: { className: string; describedBy?: string; legend: string },
   content: unknown
 ) => {
   if (!api.phone) {
     return html`
       <div
+        aria-describedby=${describedBy || nothing}
         aria-label=${legend}
         class=${`ui bar-popover ${className}`}
         data-place=${place("barPopover")}
@@ -968,13 +992,24 @@ const renderPopover = (
     wide = false,
   }: { grid?: boolean; legend: string; wide?: boolean },
   api: PanelApi
-) =>
-  renderPopoverBox(
+) => {
+  const describedBy =
+    fields.length > 0 && fields.every((field) => field.disabled)
+      ? fields
+          .flatMap((field) =>
+            field.descriptionId
+              ? [`${fieldId(section, field)}-description`]
+              : []
+          )
+          .join(" ")
+      : undefined;
+  return renderPopoverBox(
     api,
     {
       className: [grid ? "grid" : "", wide ? "wide" : ""]
         .filter(Boolean)
         .join(" "),
+      describedBy,
       legend,
     },
     renderSettingsPanel(
@@ -982,18 +1017,21 @@ const renderPopover = (
       api.drafts,
       fieldTags(api),
       api.text,
-      fields
+      fields,
+      nothing,
+      api.phone || !grid
     )
   );
+};
 
 /** The one field a Row's padding is while it's the same on every side. */
 const EVERY_SIDE = "paddingEverySide";
 
 /**
- * A Row's padding: one field while it's the same on every side, which sets
- * all four as one step, or a field for each side once "Same on every side" is
- * off. It's on wherever every side is the same, unless the person turned it
- * off; turning it on gives every side Top's value.
+ * Padding for a Row, Column, or Block's Box: one field while it's the same on
+ * every side, which sets all four as one step, or a field for each side once
+ * "Same on every side" is off. It's on wherever every side is the same, unless
+ * the person turned it off; turning it on gives every side Top's value.
  */
 const renderPaddingPopover = (
   section: SettingsSection,
@@ -1082,7 +1120,8 @@ const renderPaddingPopover = (
       fieldTags(api),
       text,
       same ? [everySide] : sides,
-      sameSides
+      sameSides,
+      api.phone
     )
   );
 };
@@ -1201,7 +1240,7 @@ export const renderPopoverControl = (
     );
   }
   const popoverOf = () =>
-    control.id.endsWith("popover-padding")
+    control.padding
       ? renderPaddingPopover(section, fields, name, api)
       : renderPopover(
           section,
@@ -1230,9 +1269,9 @@ export const renderPopoverControl = (
         ${
           label
             ? html`<span class="words">${label}</span>${
-                  control.keys[0] === "links"
+                  control.showCount
                     ? html`<span class="count">
-                        ${(section.values.links as unknown[] | undefined)?.length ?? 0}
+                        ${(section.values[control.keys[0] ?? ""] as unknown[] | undefined)?.length ?? 0}
                       </span>`
                     : nothing
                 }${ICONS.chevronDown}`
@@ -1449,7 +1488,7 @@ export const renderPlayControl = (
     { className: "play-choices", legend: name },
     html`
       <fieldset>
-        <legend>${name}</legend>
+        <legend class="visually-hidden">${name}</legend>
         ${field.options.map(({ descriptionId, labelId, value }) => {
           const optionId = `bar-play-${value}`;
           // Choosing a copy already drawn uploads nothing.

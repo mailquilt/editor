@@ -10,7 +10,6 @@ import {
   EMAIL_LOOK,
   editorOfLoaded,
   isHiddenOn,
-  isMergeTagName,
 } from "@mailquilt/core/internal";
 import type { InternalEditor } from "@mailquilt/core/internal";
 import { renderEmail, renderText } from "@mailquilt/renderer";
@@ -78,6 +77,7 @@ import {
   mergeTagPickerStyles,
   showHighlightedTag,
 } from "./merge-tag-picker.js";
+import { usableMergeTags } from "./merge-tags.js";
 import { renderMoreDock } from "./more-panel.js";
 import type { PanelApi } from "./panel-api.js";
 import { createPasteBelow } from "./paste-below.js";
@@ -105,7 +105,8 @@ import { usableSavedRows } from "./saved-rows.js";
 import type { OfferedSavedRow } from "./saved-rows.js";
 import { renderSelectionBar, selectionBarStyles } from "./selection-bar.js";
 import { createSelection } from "./selection.js";
-import { createSettingsDrafts, settingsPanelStyles } from "./settings-panel.js";
+import { createSettingsDrafts } from "./settings-drafts.js";
+import { settingsPanelStyles } from "./settings-panel.js";
 import { openSheets, sheetStyles } from "./sheet.js";
 import { renderStartScreen, startScreenStyles } from "./start-screen.js";
 import { startFrom, usableStarters } from "./starter-emails.js";
@@ -201,6 +202,11 @@ const elementStyles = css`
 
   .app[data-phone] .canvas-area {
     padding-block-end: 0;
+  }
+
+  /* Inputs under 16px make Safari on a phone zoom the page. */
+  .app[data-phone] :is(input, select, textarea) {
+    font-size: max(16px, 1em);
   }
 
   /* A Mode's panel other than the Canvas, which fills it: Check. */
@@ -473,7 +479,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   #lastTypedAt = 0;
   #formats: TextFormats | undefined;
   #mergeTagPicker: ShownMergeTagPicker | undefined;
-  readonly #mergeTagsGiven = () => this.mergeTags ?? [];
+  #mergeTags: ReturnType<typeof usableMergeTags>;
+  readonly #mergeTagsGiven = () => this.#mergeTags ?? [];
   /** The Host app's fonts the editor can use, checked once for each list. */
   #fonts: HostFont[] = [];
   readonly #webFonts = createWebFonts({
@@ -494,7 +501,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       // With nothing selected, More has nothing to show.
       if (
         this.#selection.blockId === undefined &&
-        this.#selection.rowId === undefined
+        this.#selection.rowId === undefined &&
+        this.#selection.columnId === undefined
       ) {
         this.#barPanels.closeMore(false);
       }
@@ -578,7 +586,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     exportHtml: () => this.exportHtml(),
     exportText: () => this.exportText(),
     isShown: () => this.#mode === "check",
-    mergeTags: () => this.mergeTags,
+    mergeTags: () => this.#mergeTags,
     requestUpdate: () => this.requestUpdate(),
     say: (words) => this.#announcements.say(words),
     sendTest: () => this.sendTest,
@@ -682,7 +690,86 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.style.setProperty("--_mq-keyboard-inset", `${Math.round(covered)}px`);
   };
 
-  readonly #onWindowFocus = () => this.#selection.onWindowFocus();
+  #windowFocusTimer: ReturnType<typeof setTimeout> | undefined;
+  #pickingPicker = false;
+
+  #closeTextPickersExcept(keep?: (view: TextBlockView) => boolean) {
+    let closed = false;
+    for (const view of this.#views.values()) {
+      if (
+        view.mergeTagPicker() &&
+        !keep?.(view) &&
+        view.closeMergeTagPicker()
+      ) {
+        closed = true;
+      }
+    }
+    if (closed) {
+      this.#syncFormats();
+    }
+  }
+
+  readonly #onDocumentPointerdown = (event: PointerEvent) => {
+    if (!this.ownerDocument.hasFocus()) {
+      return;
+    }
+    const path = event.composedPath();
+    const inPicker = path.some(
+      (node) =>
+        node instanceof Element &&
+        node.closest(
+          '[data-place="mergeTagPicker"], [data-place="fieldMergeTagPicker"]'
+        ) !== null
+    );
+    if (inPicker) {
+      this.#pickingPicker = true;
+    }
+    if (!inPicker) {
+      this.#closeTextPickersExcept((view) => path.includes(view.element));
+      this.#fieldMergeTags.dismissIfOutside(path);
+    }
+    if (!this.#phone && !path.includes(this)) {
+      this.#barPanels.closePopover(false);
+      this.#barPanels.closeMenu(false);
+    }
+  };
+
+  readonly #onDocumentPointerEnd = () => {
+    this.#pickingPicker = false;
+  };
+
+  readonly #onDocumentFocusin = (event: FocusEvent) => {
+    if (!this.ownerDocument.hasFocus()) {
+      return;
+    }
+    const path = event.composedPath();
+    this.#closeTextPickersExcept((view) => path.includes(view.element));
+    this.#fieldMergeTags.dismissIfOutside(path);
+    if (!this.#phone && !path.includes(this)) {
+      this.#barPanels.closePopover(false);
+      this.#barPanels.closeMenu(false);
+    }
+  };
+
+  readonly #onWindowFocus = () => {
+    this.#selection.onWindowFocus();
+    clearTimeout(this.#windowFocusTimer);
+    // Wait until the browser finishes placing focus after the window returns.
+    this.#windowFocusTimer = setTimeout(() => {
+      if (
+        !this.isConnected ||
+        !this.ownerDocument.hasFocus() ||
+        this.#pickingPicker
+      ) {
+        return;
+      }
+      const active = this.shadowRoot?.activeElement ?? null;
+      this.#closeTextPickersExcept((view) =>
+        Boolean(active && view.element.contains(active))
+      );
+      this.#fieldMergeTags.syncFocus(active);
+    }, 0);
+  };
 
   readonly #announcements = createAnnouncements({
     email: () => this.#editor?.getDocument(),
@@ -920,8 +1007,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     toggleRowsAdd: (fromKeyboard) => this.#rowsList.toggleAdd(fromKeyboard),
     toggleRowsList: (expanded, fromKeyboard) =>
       this.#rowsList.toggleExpanded(expanded, fromKeyboard),
-    showPaddingBySide: (rowId, bySide) =>
-      this.#barPanels.showPaddingBySide(rowId, bySide),
+    showPaddingBySide: (targetId, bySide) =>
+      this.#barPanels.showPaddingBySide(targetId, bySide),
   } satisfies Partial<PanelApi>;
 
   readonly #canvasEvents: CanvasEvents = {
@@ -1090,6 +1177,19 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     const view = this.ownerDocument.defaultView;
     const viewport = view?.visualViewport;
     view?.addEventListener("focus", this.#onWindowFocus);
+    this.ownerDocument.addEventListener(
+      "pointerdown",
+      this.#onDocumentPointerdown,
+      { capture: true }
+    );
+    for (const type of ["pointercancel", "pointerup"] as const) {
+      this.ownerDocument.addEventListener(type, this.#onDocumentPointerEnd, {
+        capture: true,
+      });
+    }
+    this.ownerDocument.addEventListener("focusin", this.#onDocumentFocusin, {
+      capture: true,
+    });
     viewport?.addEventListener("resize", this.#onViewport);
     viewport?.addEventListener("scroll", this.#onViewport);
     for (const type of CLIPBOARD_EVENTS) {
@@ -1147,6 +1247,20 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     const view = this.ownerDocument.defaultView;
     const viewport = view?.visualViewport;
     view?.removeEventListener("focus", this.#onWindowFocus);
+    clearTimeout(this.#windowFocusTimer);
+    this.ownerDocument.removeEventListener(
+      "pointerdown",
+      this.#onDocumentPointerdown,
+      { capture: true }
+    );
+    for (const type of ["pointercancel", "pointerup"] as const) {
+      this.ownerDocument.removeEventListener(type, this.#onDocumentPointerEnd, {
+        capture: true,
+      });
+    }
+    this.ownerDocument.removeEventListener("focusin", this.#onDocumentFocusin, {
+      capture: true,
+    });
     viewport?.removeEventListener("resize", this.#onViewport);
     viewport?.removeEventListener("scroll", this.#onViewport);
     for (const type of CLIPBOARD_EVENTS) {
@@ -1205,6 +1319,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
 
   protected override willUpdate(changed: PropertyValues<this>) {
     if (changed.has("mergeTags")) {
+      this.#mergeTags = usableMergeTags(this.mergeTags);
       for (const view of this.#views.values()) {
         view.showMergeTags();
       }
@@ -1270,12 +1385,17 @@ export class MailQuilt extends LitElement implements HostAppProperties {
           )
         )
       );
+      const columnIds = new Set(
+        email.rows.flatMap(({ columns }) => columns.map(({ id }) => id))
+      );
+      const rowIds = new Set(email.rows.map(({ id }) => id));
+      this.#barPanels.prunePaddingBySide(
+        new Set([...blockIds, ...columnIds, ...rowIds])
+      );
       this.#selection.beforeUpdate({
         blockIds,
-        columnIds: new Set(
-          email.rows.flatMap(({ columns }) => columns.map(({ id }) => id))
-        ),
-        rowIds: new Set(email.rows.map(({ id }) => id)),
+        columnIds,
+        rowIds,
       });
     }
     // Lit still updates detached elements, and nothing would destroy these
@@ -1617,7 +1737,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       check: this.#check,
       email,
       events: this.#checkEvents,
-      mergeTags: this.mergeTags,
+      mergeTags: this.#mergeTags,
       sender: this.sender,
       sendsTests: Boolean(this.sendTest),
       subject: this.subject,
@@ -1651,6 +1771,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   #renderStylePanel(email: BlocksDocument, api: PanelApi) {
     const docked = this.#layout.docksStyle(this.#width);
     const panel = this.#stylePanel.render({
+      device: this.#device,
       email,
       floating: !docked,
       phone: this.#phone
@@ -1889,8 +2010,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   /** What the Add panel, the Selection bar and More show, and what they do. */
   #panelApi(email: BlocksDocument): PanelApi {
     // Only with a tag the picker can offer.
-    const offersTags =
-      this.mergeTags?.some(({ name }) => isMergeTagName(name)) ?? false;
+    const offersTags = (this.#mergeTags?.length ?? 0) > 0;
     return {
       ...this.#panelActions,
       adding: this.#adding.state,
@@ -1943,7 +2063,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       emailLang: this.#emailLang,
       styleMarks:
         this.#mode === "style" && email
-          ? this.#stylePanel.marks(email)
+          ? this.#stylePanel.marks(email, this.#device)
           : NO_MARKS,
       failedImages: this.#failedImages,
       isUploading: this.#uploads.isUploading,
@@ -2089,6 +2209,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#linkForm.close();
     // What was refused may be fine now, and the fields show what's come back.
     this.#drafts.clear();
+    this.#stylePanel.clearRefused();
     this.#editing.historyStepped(step);
     const email = editor.getDocument();
     for (const block of blocksIn(email)) {
@@ -2114,6 +2235,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#uploads.clear();
     this.#videos.clear();
     this.#rowsList.forget();
+    this.#barPanels.clearPaddingBySide();
     this.#stylePanel.forget();
     this.#started = false;
     this.#reset();

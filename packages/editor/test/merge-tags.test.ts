@@ -1,16 +1,18 @@
 import type { Mark, Node } from "prosemirror-model";
 import { EditorState, TextSelection } from "prosemirror-state";
 import type { Transaction } from "prosemirror-state";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   closeMergeTagPicker,
+  matching,
   mergeTagPicker,
   mergeTagsFromText,
   moveInMergeTagPicker,
   pickMergeTag,
   pickerOf,
   startMergeTag,
+  usableMergeTags,
 } from "../src/merge-tags.js";
 import type { MergeTag } from "../src/merge-tags.js";
 import { createTextSchema } from "../src/text-schema.js";
@@ -267,5 +269,79 @@ describe(startMergeTag, () => {
     );
 
     expect(inlineOf(state)).toStrictEqual([text("Hi {{")]);
+  });
+});
+
+describe(usableMergeTags, () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("treats null/undefined as absent and preserves an empty list", () => {
+    expect(usableMergeTags(undefined)).toBeUndefined();
+    expect(usableMergeTags(null as never)).toBeUndefined();
+    expect(usableMergeTags([])).toStrictEqual([]);
+  });
+
+  it.each([{ name: "first_name" }, "first_name", 42])(
+    "returns undefined and logs a console error for non-list values (%o)",
+    (given) => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      expect(usableMergeTags(given as never)).toBeUndefined();
+      expect(error).toHaveBeenCalledWith(
+        expect.stringContaining("left out mergeTags: expected a list")
+      );
+    }
+  );
+
+  it("leaves out invalid or malformed entries, logs to console, and strips wrong optional field types", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const nullProtoName = Object.create(null);
+
+    const usable = usableMergeTags([
+      { label: "First" },
+      { name: 42 },
+      { name: "{{bad}}" },
+      null,
+      { name: nullProtoName },
+      {
+        label: 123,
+        name: "first_name",
+        sample: 456,
+        unsubscribe: "yes",
+      },
+      {
+        label: "Company",
+        name: "company",
+        sample: "Acme",
+        unsubscribe: true,
+      },
+    ] as never);
+
+    expect(usable).toStrictEqual([
+      { name: "first_name" },
+      { label: "Company", name: "company", sample: "Acme", unsubscribe: true },
+    ]);
+    expect(error).toHaveBeenCalledTimes(5);
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining("left out a Merge Tag in mergeTags")
+    );
+  });
+
+  it("skips malformed entries in matching without throwing", () => {
+    const filtered = matching(
+      [
+        null,
+        { name: 42 },
+        { label: 99, name: "first_name" },
+        { label: "Company Name", name: "company" },
+      ] as unknown as MergeTag[],
+      "comp"
+    );
+
+    expect(filtered).toStrictEqual([
+      { label: "Company Name", name: "company" },
+    ]);
   });
 });

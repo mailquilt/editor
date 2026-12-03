@@ -167,13 +167,39 @@ test.describe("on a phone", () => {
     const more = sheet(page, "Text");
     await expect(more.getByText("Alignment", { exact: true })).toBeVisible();
     for (const name of ["Move up", "Move down", "Duplicate", "Delete"]) {
-      await expect(
-        more.getByRole("button", { exact: true, name })
-      ).toBeVisible();
+      const tile = more.getByRole("button", { exact: true, name });
+      await expect(tile).toBeVisible();
+      await expect(tile).not.toHaveAttribute("aria-keyshortcuts");
     }
     await more.getByRole("button", { exact: true, name: "Duplicate" }).click();
     // At once, as a Command applies.
     expect(await blockCount()).toBe(count + 1);
+  });
+
+  test("opening a phone popover whose input is disabled moves focus to Done", async ({
+    context,
+    page,
+  }) => {
+    await serveImages(context);
+    await openBlocks(page, ["image"]);
+    await blockGroup(page, "Image").focus();
+    const link = selectionBar(page).getByRole("button", {
+      exact: true,
+      name: "Link",
+    });
+
+    await link.focus();
+    await page.keyboard.press("Enter");
+
+    const dialog = sheet(page, "Link");
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog.getByRole("button", { exact: true, name: "Done" })
+    ).toBeFocused();
+
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(link).toBeFocused();
   });
 
   test("exposes disabled reasons on phone More tiles and places Merge Tag picker above the bottom bar", async ({
@@ -618,6 +644,13 @@ test.describe("on a phone", () => {
 
     await expect(decorative).toHaveAttribute("aria-invalid", "true");
     await expect(page.getByRole("alert")).toContainText("its alt text first");
+
+    await decorative.focus();
+    await page.keyboard.press("Escape");
+    await expect(more).toBeVisible();
+    await expect(decorative).not.toBeChecked();
+    await expect(decorative).toHaveAttribute("aria-invalid", "false");
+    await expect(page.getByRole("alert")).toHaveCount(0);
   });
 
   test("fits a Row's bar, its layouts in a sheet from Columns", async ({
@@ -669,7 +702,9 @@ test.describe("on a phone", () => {
     await canvas(page)
       .getByRole("button", { exact: true, name: "Done" })
       .click();
-    await selectionBar(page).locator('[data-action="chip"]').click();
+    const chip = selectionBar(page).locator('[data-action="chip"]');
+    await expect(chip).toHaveAttribute("aria-haspopup", "dialog");
+    await chip.click();
     await canvas(page).getByRole("menuitemradio", { name: "Column 1" }).click();
 
     const bar = selectionBar(page);

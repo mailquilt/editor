@@ -854,4 +854,328 @@ test.describe("the Style Mode", () => {
     expect(optionStyles.outlineStyle).not.toBe("none");
     expect(optionStyles.outlineWidth).toBeGreaterThanOrEqual(2);
   });
+
+  test("In this email swatches gather Column/Box/border colors, keep RGBA alpha, and skip non-solid colors for Buttons", async ({
+    page,
+  }) => {
+    const doc: BlocksDocument = {
+      ...emailWith([]),
+      rows: [
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "t1",
+                  props: {
+                    borderColor: "#7c2d12",
+                    borderStyle: "solid",
+                    borderWidth: 1,
+                    boxBackgroundColor: "#fef3c7",
+                    color: "rgba(37, 99, 235, 0.5)",
+                    content: paragraph("Semi"),
+                  },
+                  type: "text",
+                },
+                { id: "b1", props: { label: "Act" }, type: "button" },
+              ],
+              id: "c1",
+              props: { backgroundColor: "#e0f2fe" },
+              width: 100,
+            },
+          ],
+          id: "r1",
+          props: {},
+        },
+      ],
+    } as BlocksDocument;
+    await openStyled(page, doc);
+
+    await styleSetting(page, "Text").click();
+    const textSwatches = stylePanel(page).getByRole("group", {
+      name: "In this email",
+    });
+    await expect(
+      textSwatches.getByRole("button", { name: "#E0F2FE" })
+    ).toBeVisible();
+    await expect(
+      textSwatches.getByRole("button", { name: "#FEF3C7" })
+    ).toBeVisible();
+    await expect(
+      textSwatches.getByRole("button", { name: "#7C2D12" })
+    ).toBeVisible();
+    const rgbaSwatch = textSwatches.getByRole("button", {
+      name: "rgba(37, 99, 235, 0.5)",
+    });
+    await expect(rgbaSwatch).toBeVisible();
+
+    await rgbaSwatch.click();
+    expect(await textColorOf(page)).toBe("rgba(37, 99, 235, 0.5)");
+    await expect(styleSetting(page, "Text")).toContainText(
+      "rgba(37, 99, 235, 0.5)"
+    );
+
+    await styleSetting(page, "Buttons").click();
+    const buttonSwatches = stylePanel(page).getByRole("group", {
+      name: "In this email",
+    });
+    await expect(
+      buttonSwatches.getByRole("button", { name: "#E0F2FE" })
+    ).toBeVisible();
+    await expect(
+      buttonSwatches.getByRole("button", { name: "rgba(37, 99, 235, 0.5)" })
+    ).toHaveCount(0);
+  });
+
+  test("right-clicking the shade slider does not change the email color", async ({
+    page,
+  }) => {
+    await page.setViewportSize(TALL_VIEWPORT);
+    await openStyled(page);
+    await styleSetting(page, "Text").click();
+    const before = await textColorOf(page);
+
+    const shade = stylePanel(page).getByRole("slider", { name: "Text shade" });
+    await shade.click({ button: "right", position: { x: 20, y: 20 } });
+
+    expect(await textColorOf(page)).toBe(before);
+  });
+
+  test("persists a refused Style value cleanly in light and dark themes, restores on reopen, and clears on Escape", async ({
+    page,
+  }) => {
+    await page.setViewportSize(TALL_VIEWPORT);
+    await openStyled(page);
+
+    await styleSetting(page, "Heading 1").click();
+    await stylePanel(page).getByLabel("Heading 1 size (px)").fill("300");
+    await page.keyboard.press("Tab");
+
+    await expect(stylePanel(page).getByRole("alert")).toHaveText(
+      "Use a whole number from 1 to 200."
+    );
+    for (const theme of ["light", "dark"]) {
+      await canvas(page).evaluate((element, chosen) => {
+        element.setAttribute("theme", chosen);
+      }, theme);
+      expect(await violations(page)).toStrictEqual([]);
+    }
+
+    await styleSetting(page, "Heading 1").click();
+    await expect(
+      stylePanel(page).getByLabel("Heading 1 size (px)")
+    ).toHaveValue("300");
+    await expect(stylePanel(page).getByRole("alert")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(stylePanel(page).getByRole("alert")).toHaveCount(0);
+
+    await styleSetting(page, "Text").click();
+    await stylePanel(page).getByLabel("Hex").fill("#12");
+    await styleSetting(page, "Buttons").click();
+    await expect(stylePanel(page).getByRole("alert")).toHaveText(
+      "Use a color such as #ff0000, rgb(255, 0, 0) or rgba(255, 0, 0, 0.5)."
+    );
+    await styleSetting(page, "Text").click();
+    await page.keyboard.press("Escape");
+    await expect(stylePanel(page).getByRole("alert")).toHaveCount(0);
+  });
+
+  test("keeps a Style popover open when committing removes the callout and shrinks the panel body", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 640, width: 1280 });
+    const base = emailWithOwnHeading();
+    const [firstRow] = base.rows;
+    const [firstColumn] = firstRow?.columns ?? [];
+    const doc = {
+      ...base,
+      rows: [
+        {
+          ...firstRow,
+          columns: [
+            {
+              ...firstColumn,
+              blocks: [
+                {
+                  id: "ownColor",
+                  props: {
+                    color: "#b5652b",
+                    content: paragraph("Own color"),
+                    fontSize: 36,
+                    level: 1,
+                  },
+                  type: "heading",
+                },
+                ...(firstColumn?.blocks.slice(1) ?? []),
+              ],
+            },
+          ],
+        },
+      ],
+    } as BlocksDocument;
+    await openStyled(page, doc);
+
+    const ownColorBox = await canvas(page)
+      .getByTestId("email")
+      .getByText("Own color", { exact: true })
+      .boundingBox();
+    await page.mouse.click(
+      (ownColorBox?.x ?? 0) + 5,
+      (ownColorBox?.y ?? 0) + 5
+    );
+    await expect(
+      stylePanel(page).getByText("This Heading's text is #B5652B")
+    ).toBeVisible();
+
+    await styleSetting(page, "Text").evaluate((el) => {
+      let at = el.parentElement;
+      while (at && at.scrollHeight <= at.clientHeight) {
+        at = at.parentElement;
+      }
+      if (at) {
+        at.scrollTop = at.scrollHeight;
+      }
+    });
+
+    await styleSetting(page, "Text").click();
+    const hex = stylePanel(page).getByLabel("Hex");
+    await hex.fill("#b5652b");
+    await hex.press("Enter");
+
+    await expect(
+      stylePanel(page).getByText("This Heading's text is #B5652B")
+    ).toHaveCount(0);
+    await expect(
+      stylePanel(page).getByRole("dialog", { name: "Text" })
+    ).toBeVisible();
+  });
+
+  test("places Style popovers accurately when the host scales the editor", async ({
+    page,
+  }) => {
+    await page.setViewportSize(TALL_VIEWPORT);
+    await openStyled(page);
+    await canvas(page).evaluate((el) => {
+      el.style.transform = "scale(0.5)";
+      el.style.transformOrigin = "top left";
+    });
+
+    await styleSetting(page, "Heading 1").click();
+    const anchorBox = await boxOf(styleSetting(page, "Heading 1"));
+    const popoverBox = await boxOf(
+      stylePanel(page).getByRole("dialog", { name: "Heading 1 size" })
+    );
+    expect(
+      Math.abs(popoverBox.y - (anchorBox.y + anchorBox.height))
+    ).toBeLessThan(8);
+  });
+
+  test("offers Style callouts for Video links, mixed-link Headings, and Button Phone sizes", async ({
+    page,
+  }) => {
+    const doc: BlocksDocument = {
+      ...emailWith([]),
+      rows: [
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "videoOwn",
+                  props: {
+                    color: "#9a4a1c",
+                    label: "Watch the film",
+                    url: "https://video.example",
+                  },
+                  type: "video",
+                },
+                {
+                  id: "mixedHeading",
+                  props: {
+                    color: "#2b1d14",
+                    content: {
+                      content: [
+                        {
+                          content: [
+                            { text: "See ", type: "text" },
+                            {
+                              marks: [
+                                {
+                                  attrs: { href: "https://shop.example" },
+                                  type: "link",
+                                },
+                              ],
+                              text: "Details",
+                              type: "text",
+                            },
+                          ],
+                          type: "paragraph",
+                        },
+                      ],
+                      type: "doc",
+                    },
+                    level: 2,
+                  },
+                  type: "heading",
+                },
+                {
+                  id: "buttonPhone",
+                  props: { label: "Tap", phone: { fontSize: 18 } },
+                  type: "button",
+                },
+              ],
+              id: "c1",
+              props: {},
+              width: 100,
+            },
+          ],
+          id: "r1",
+          props: {},
+        },
+      ],
+      settings: {
+        ...emailWith([]).settings,
+        style: { linkColor: "#b5652b", textColor: "#2b1d14" },
+      },
+    } as BlocksDocument;
+    await openStyled(page, doc);
+
+    const videoBox = await canvas(page)
+      .getByTestId("email")
+      .getByText("Watch the film")
+      .boundingBox();
+    await page.mouse.click((videoBox?.x ?? 0) + 5, (videoBox?.y ?? 0) + 5);
+    await expect(
+      stylePanel(page).getByText("This Video's link is #9A4A1C")
+    ).toBeVisible();
+
+    const headingBox = await canvas(page)
+      .getByTestId("email")
+      .getByText("Details")
+      .boundingBox();
+    await page.mouse.click((headingBox?.x ?? 0) + 5, (headingBox?.y ?? 0) + 5);
+    await expect(
+      stylePanel(page).getByText("This Heading's links are #2B1D14")
+    ).toBeVisible();
+
+    await canvas(page)
+      .getByRole("group", { name: "View" })
+      .getByRole("button", { name: "Phone" })
+      .click();
+    const tapBox = await canvas(page)
+      .getByTestId("email")
+      .getByText("Tap")
+      .boundingBox();
+    await page.mouse.click((tapBox?.x ?? 0) + 5, (tapBox?.y ?? 0) + 5);
+    await expect(
+      stylePanel(page).getByText("This Button's text is 18px")
+    ).toBeVisible();
+    await stylePanel(page)
+      .getByRole("button", { name: "Make it 16px" })
+      .click();
+    const saved = await currentValue(page);
+    expect(saved.rows[0]?.columns[0]?.blocks[2]?.props).not.toHaveProperty(
+      "phone"
+    );
+  });
 });

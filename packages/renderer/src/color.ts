@@ -1,21 +1,16 @@
-import { hexColor } from "@mailquilt/core/internal";
+import {
+  parseColor as parseCoreColor,
+  sameColor as sameCoreColor,
+} from "@mailquilt/core/internal";
+import type { Rgba as CoreRgba } from "@mailquilt/core/internal";
 
-/** A color's red, green, blue and alpha, each from 0 to 1. */
-export type Rgba = readonly [number, number, number, number];
+export type Rgba = CoreRgba;
 
 export const WHITE: Rgba = [1, 1, 1, 1];
 
 /** A color the schema accepts, with its alpha, if it's `rgba()`. */
-export const parseColor = (color: string): Rgba => {
-  const hex = hexColor(color) as string;
-  const channel = (at: number) =>
-    Number.parseInt(hex.slice(at, at + 2), 16) / 255;
-  // An alpha over 1 is drawn as 1.
-  const alpha = /^rgba/iu.test(color)
-    ? Math.min(Number(color.slice(color.lastIndexOf(",") + 1, -1)), 1)
-    : 1;
-  return [channel(1), channel(3), channel(5), alpha];
-};
+export const parseColor = (color: string): Rgba =>
+  parseCoreColor(color) as Rgba;
 
 /** `color` drawn over `behind`, or `behind` alone where there's no color. */
 export const over = (color: string | undefined, behind: Rgba): Rgba => {
@@ -50,8 +45,5 @@ export const solidBackground = (color: string, behind: Rgba) =>
   /^rgba/iu.test(color) ? hexOf(over(color, behind)) : color;
 
 /** Whether two accepted colors draw the same RGBA channels. */
-export const sameColor = (first: string, second: string) => {
-  const a = parseColor(first);
-  const b = parseColor(second);
-  return a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3];
-};
+export const sameColor = (first: string, second: string) =>
+  Boolean(sameCoreColor(first, second));

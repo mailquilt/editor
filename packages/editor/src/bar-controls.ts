@@ -5,10 +5,9 @@ import type { Target } from "./bar-sections.js";
 import { BLOCK_VIEWS } from "./block-types.js";
 import { ICONS } from "./icons.js";
 import { keyLabel } from "./key-map.js";
-import type { Action, KeyScope } from "./key-map.js";
 import type { PanelApi } from "./panel-api.js";
 import type { Direction } from "./positions.js";
-import type { SettingsSection } from "./settings-panel.js";
+import type { SettingsSection } from "./settings-drafts.js";
 import type { StringId } from "./strings.js";
 import type { Text } from "./text.js";
 
@@ -60,6 +59,10 @@ export type Control =
       label?: (values: Record<string, unknown>, text: Text) => string;
       name: StringId;
       grid?: boolean;
+      /** Uses the shared per-side / all-sides padding popover. */
+      padding?: true;
+      /** Shows the item count beside the button's label. */
+      showCount?: true;
       /** Wider than a popover of one field, for a list whose items are lines. */
       wide?: boolean;
       /**
@@ -189,6 +192,7 @@ const CONTROLS: Readonly<
       label: (values, text) => paddingWords(values, 0, text),
       lead: "bar.padding",
       name: "bar.padding",
+      padding: true,
     },
     {
       icons: VERTICAL_ALIGN_ICONS,
@@ -245,6 +249,7 @@ const CONTROLS: Readonly<
       kind: "popover",
       label: (_values, text) => text("bar.links"),
       name: "field.menuLinks",
+      showCount: true,
       wide: true,
     },
     ALIGN,
@@ -302,6 +307,7 @@ const CONTROLS: Readonly<
       kind: "popover",
       label: (_values, text) => text("bar.padding"),
       name: "bar.padding",
+      padding: true,
     },
     ...(columns > 1
       ? [
@@ -325,6 +331,7 @@ const CONTROLS: Readonly<
       kind: "popover",
       label: (_values, text) => text("bar.links"),
       name: "field.socialLinks",
+      showCount: true,
     },
     { key: "iconStyle", kind: "choice" },
     { key: "iconSize", kind: "choice", short: String },
@@ -500,14 +507,6 @@ const ROW_MOVES = [
   ["down", "canvas.moveRowDown"],
 ] as const satisfies readonly ["down" | "up", StringId][];
 
-/** The keys for an action where the bar answers them. */
-export const barKeys = (
-  scope: KeyScope,
-  action: Action,
-  direction?: Direction
-): { keys: string; shortcuts: string } =>
-  keyLabel(scope, action, { direction });
-
 /** Why a Row can't move that way, at the top or the bottom, if it can't. */
 const cantMoveRowWhy = (
   rowIndex: number,
@@ -539,14 +538,14 @@ export const actionsOf = (
       ...BLOCK_MOVES.map(([direction, label]) => ({
         action: `move-${direction}`,
         icon: ICONS[direction],
-        keys: barKeys("blockBar", "moveBlock", direction),
+        keys: keyLabel("blockBar", "moveBlock", { direction }),
         label: text(label),
         onClick: () => api.moveBlock(direction),
       })),
       {
         action: "duplicate",
         icon: ICONS.duplicate,
-        keys: barKeys("blockBar", "duplicateBlock"),
+        keys: keyLabel("blockBar", "duplicateBlock"),
         label: text("canvas.duplicateBlock"),
         onClick: ({ detail }: MouseEvent) => api.duplicateBlock(detail === 0),
       },
@@ -566,14 +565,14 @@ export const actionsOf = (
       action: `move-${direction}`,
       disabledWhy: cantMoveRowWhy(rowIndex, count, direction, text),
       icon: ICONS[direction],
-      keys: barKeys("rowBar", "moveRow", direction),
+      keys: keyLabel("rowBar", "moveRow", { direction }),
       label: text(label),
       onClick: () => api.moveRow(row.id, direction),
     })),
     {
       action: "duplicate",
       icon: ICONS.duplicate,
-      keys: barKeys("rowBar", "duplicateRow"),
+      keys: keyLabel("rowBar", "duplicateRow"),
       label: text("canvas.duplicateRow"),
       onClick: () => api.duplicateRow(row.id),
     },
@@ -581,7 +580,7 @@ export const actionsOf = (
       action: "delete",
       danger: true,
       icon: ICONS.delete,
-      keys: barKeys("rowBar", "deleteRow"),
+      keys: keyLabel("rowBar", "deleteRow"),
       label: text("canvas.deleteRow"),
       onClick: ({ detail }: MouseEvent) => api.deleteRow(row.id, detail === 0),
     },

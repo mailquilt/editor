@@ -1,14 +1,16 @@
-import type { Command, EmailStyle } from "@mailquilt/core";
+import type { Block, Command, Row } from "@mailquilt/core";
 import {
   blockBoxFields,
   blockSettingsFields,
   COLUMN_SETTINGS_FIELDS,
-  EMAIL_LOOK,
   EMAIL_SETTINGS_FIELDS,
+  fontSizeField,
   phoneValueKeys,
+  rowBackground,
   rowSettingsFields,
+  TEXT_LOOK,
 } from "@mailquilt/core/internal";
-import type { PhoneValueTarget, SettingsField } from "@mailquilt/core/internal";
+import type { PhoneValueTarget } from "@mailquilt/core/internal";
 
 import { renderUpload } from "./bar-control-views.js";
 import type { PanelApi } from "./panel-api.js";
@@ -17,8 +19,8 @@ import type {
   ColumnPosition,
   RowPosition,
 } from "./positions.js";
-import { draftKey } from "./settings-panel.js";
-import type { ListPart, SettingsSection } from "./settings-panel.js";
+import { draftKey } from "./settings-drafts.js";
+import type { ListPart, SettingsSection } from "./settings-drafts.js";
 import { blockTypeName } from "./text.js";
 
 /*
@@ -108,33 +110,6 @@ const onDevice = (
   };
 };
 
-/**
- * A Button's font size, which only a Phone value sets, so its field is
- * only in the Phone view. Unset, it's the size every Block shares.
- */
-const buttonFontSizeOnPhones = (style: EmailStyle): SettingsField => ({
-  default: style.textFontSize ?? Number(EMAIL_LOOK.fontSize.slice(0, -2)),
-  invalidMessageId: "invalid.pixelsBetween",
-  key: "fontSize",
-  labelId: "field.fontSize",
-  max: 200,
-  min: 1,
-  type: "number",
-  unit: "px",
-});
-
-export const blockSection = (position: BlockPosition, api: PanelApi) =>
-  onDevice(
-    desktopBlockSection(position, api),
-    position.block.props as Record<string, unknown>,
-    { kind: "block", type: position.block.type },
-    api
-  );
-
-/**
- * Upload beside an Image's URL or a Video's thumbnail, and why its last
- * upload failed.
- */
 const uploadExtra = (blockId: string, api: PanelApi) => ({
   control: api.uploadImage
     ? renderUpload(blockId, api.uploadImage, api.text("bar.uploadImage"), {
@@ -143,6 +118,18 @@ const uploadExtra = (blockId: string, api: PanelApi) => ({
     : undefined,
   error: api.uploadErrorOf(blockId),
 });
+
+const blockExtras = (
+  block: Block,
+  api: PanelApi
+): SettingsSection["extras"] => {
+  if (block.type === "image") {
+    return { src: uploadExtra(block.id, api) };
+  }
+  return block.type === "video"
+    ? { thumbnail: uploadExtra(block.id, api) }
+    : undefined;
+};
 
 /**
  * A Video's Command from the bar: a YouTube link fills in a thumbnail it
@@ -161,6 +148,14 @@ const videoCommand = (
   return { blockId, props, type: "updateBlockProps" };
 };
 
+export const blockSection = (position: BlockPosition, api: PanelApi) =>
+  onDevice(
+    desktopBlockSection(position, api),
+    position.block.props as Record<string, unknown>,
+    { kind: "block", type: position.block.type },
+    api
+  );
+
 const desktopBlockSection = (
   { block }: BlockPosition,
   api: PanelApi
@@ -169,14 +164,15 @@ const desktopBlockSection = (
     block.type === "video"
       ? videoCommand(block.id, props, api)
       : { blockId: block.id, props, type: "updateBlockProps" },
-  extras: {
-    image: { src: uploadExtra(block.id, api) },
-    video: { thumbnail: uploadExtra(block.id, api) },
-  }[block.type as string],
+  extras: blockExtras(block, api),
   fields: [
     ...blockSettingsFields(block, api.email.settings.style ?? {}),
     ...(block.type === "button" && api.device === "phone"
-      ? [buttonFontSizeOnPhones(api.email.settings.style ?? {})]
+      ? [
+          fontSizeField(
+            api.email.settings.style?.textFontSize ?? TEXT_LOOK.fontSize
+          ),
+        ]
       : []),
   ],
   id: BLOCK_SECTION_ID,
@@ -193,6 +189,15 @@ export const rowSection = (position: RowPosition, api: PanelApi) =>
     api
   );
 
+/** Behind an email's Rows without their own color: Email style's or page's. */
+const behindEmail = ({ email: { settings } }: PanelApi) =>
+  settings.style?.emailBackgroundColor ?? settings.backgroundColor;
+
+/** Behind a Row's Columns and Blocks without their own color. */
+const behindRow = (row: Row, api: PanelApi) =>
+  rowBackground(row, api.email.settings.style ?? {}) ??
+  api.email.settings.backgroundColor;
+
 const desktopRowSection = (
   { row }: RowPosition,
   api: PanelApi
@@ -202,18 +207,9 @@ const desktopRowSection = (
   id: "row",
   legend: api.text("bar.row"),
   targetId: row.id,
-  // Behind a Row without its own: the email's color, or else the page's.
-  unsetColor:
-    api.email.settings.style?.emailBackgroundColor ??
-    api.email.settings.backgroundColor,
+  unsetColor: behindEmail(api),
   values: row.props,
 });
-
-/** What's behind a Column without a color of its own: its Row's, or the email's. */
-const behindColumn = ({ row }: ColumnPosition, api: PanelApi) =>
-  row.props.backgroundColor ??
-  api.email.settings.style?.emailBackgroundColor ??
-  api.email.settings.backgroundColor;
 
 const columnSection = (position: ColumnPosition, api: PanelApi) =>
   onDevice(
@@ -236,7 +232,7 @@ const desktopColumnSection = (
   id: "column",
   legend: api.text("bar.column"),
   targetId: position.column.id,
-  unsetColor: behindColumn(position, api),
+  unsetColor: behindRow(position.row, api),
   values: position.column.props,
 });
 
@@ -258,9 +254,7 @@ const desktopBoxSection = (
 ): SettingsSection => ({
   command: (props) => ({ blockId: block.id, props, type: "updateBlockProps" }),
   // Behind a Box without its own color: its Column's, or what's behind that.
-  unsetColor:
-    column.props.backgroundColor ??
-    behindColumn({ column, columnIndex: 0, row, rowIndex: 0 }, api),
+  unsetColor: column.props.backgroundColor ?? behindRow(row, api),
   // A Button's corners are its own shape's, so unset they're what it shows.
   fields: blockBoxFields(block.type, api.email.settings.style ?? {}),
   id: "box",
