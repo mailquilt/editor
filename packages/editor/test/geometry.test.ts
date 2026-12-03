@@ -6,10 +6,18 @@ import { verticalRoom } from "../src/tool-fitting.js";
 describe("how much the host page scales a length", () => {
   it("is how much longer it is on screen than laid out", () => {
     expect(scaleOf(150, 100)).toBe(1.5);
+    expect(scaleOf(50, 100)).toBe(0.5);
   });
 
   it("is none for a length rounded on screen, up to a pixel off", () => {
     expect(scaleOf(100.9, 100)).toBe(1);
+  });
+
+  it("falls back to 1 when either length is non-positive or not finite", () => {
+    expect(scaleOf(0, 100)).toBe(1);
+    expect(scaleOf(100, 0)).toBe(1);
+    expect(scaleOf(-50, 100)).toBe(1);
+    expect(scaleOf(Number.NaN, 100)).toBe(1);
   });
 });
 

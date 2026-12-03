@@ -1,8 +1,17 @@
-import { createEditor, createEmail } from "@mailquilt/core";
+import { createEmail, loadDocument } from "@mailquilt/core";
 import type { BlocksDocument } from "@mailquilt/core";
+import { editorOfLoaded } from "@mailquilt/core/internal";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { startFrom, usableStarters } from "../src/starter-emails.js";
+
+const editorFor = (document: BlocksDocument) => {
+  const loaded = loadDocument(document);
+  if (!loaded.ok) {
+    throw new Error(loaded.reason);
+  }
+  return editorOfLoaded(loaded);
+};
 
 /** An email with no Rows, as a Host app opens one to start from. */
 const emptyEmail = (): BlocksDocument => ({
@@ -71,22 +80,72 @@ const withoutIds = ({ rows, ...email }: BlocksDocument) => ({
 });
 
 describe(startFrom, () => {
-  it("makes the empty email the Starter email, in one undo step", () => {
-    const editor = createEditor({ document: emptyEmail() });
+  it("makes the empty email the Starter email, in one undo step, and redoes with stable IDs", () => {
+    const editor = editorFor(emptyEmail());
 
     expect(startFrom(editor, LETTER)).toStrictEqual({ ok: true });
-    expect(withoutIds(editor.getDocument())).toStrictEqual(withoutIds(LETTER));
+    const started = editor.getDocument();
+    expect(withoutIds(started)).toStrictEqual(withoutIds(LETTER));
 
-    editor.undo();
-
+    expect([editor.undo(), editor.canUndo(), editor.canRedo()]).toStrictEqual([
+      true,
+      false,
+      true,
+    ]);
     expect(editor.getDocument()).toStrictEqual(
       expect.objectContaining({ rows: [], settings: emptyEmail().settings })
     );
-    expect(editor.canUndo()).toBeFalsy();
+    expect([editor.redo(), editor.getDocument()]).toStrictEqual([
+      true,
+      started,
+    ]);
   });
 
-  it("puts the email back as it was when a later Row is refused", () => {
-    const editor = createEditor({ document: emptyEmail() });
+  it("puts the email back as it was when a later Row is refused, leaving no redo or notifications", () => {
+    const editor = editorFor(emptyEmail());
+    const listener = vi.fn<() => void>();
+    editor.subscribe(listener);
+    const [first, second] = LETTER.rows;
+    const refused = {
+      ...LETTER,
+      rows: [
+        first,
+        {
+          ...second,
+          columns: [
+            {
+              ...second?.columns[0],
+              blocks: [{ id: "b9", props: { height: -1 }, type: "spacer" }],
+            },
+          ],
+        },
+      ],
+    } as BlocksDocument;
+
+    const result = startFrom(editor, refused);
+
+    expect(result).toMatchObject({ code: "invalidProps", ok: false });
+    expect(editor.getDocument()).toStrictEqual(
+      expect.objectContaining({ rows: [], settings: emptyEmail().settings })
+    );
+    expect([editor.canUndo(), editor.canRedo(), editor.redo()]).toStrictEqual([
+      false,
+      false,
+      false,
+    ]);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("preserves an unrelated redo step when a later Row is refused", () => {
+    const editor = editorFor(emptyEmail());
+    expect(
+      editor.apply({
+        settings: { preheader: "Prior change" },
+        type: "updateEmailSettings",
+      })
+    ).toStrictEqual({ ok: true });
+    expect(editor.undo()).toBeTruthy();
+
     const [first, second] = LETTER.rows;
     const refused = {
       ...LETTER,
@@ -105,10 +164,25 @@ describe(startFrom, () => {
     } as BlocksDocument;
 
     expect(startFrom(editor, refused).ok).toBeFalsy();
-    expect(editor.getDocument()).toStrictEqual(
-      expect.objectContaining({ rows: [], settings: emptyEmail().settings })
+    expect([editor.canRedo(), editor.redo()]).toStrictEqual([true, true]);
+    expect(editor.getDocument().settings.preheader).toBe("Prior change");
+  });
+
+  it("succeeds when settings are unchanged and a Row is inserted", () => {
+    const empty = emptyEmail();
+    const editor = editorFor(empty);
+    const sameSettings: BlocksDocument = {
+      ...LETTER,
+      rows: LETTER.rows.slice(0, 1),
+      settings: { ...empty.settings },
+    };
+
+    expect(startFrom(editor, sameSettings)).toStrictEqual({ ok: true });
+    expect(withoutIds(editor.getDocument())).toStrictEqual(
+      withoutIds(sameSettings)
     );
-    expect(editor.canUndo()).toBeFalsy();
+    expect([editor.canUndo(), editor.undo()]).toStrictEqual([true, true]);
+    expect(editor.getDocument().rows).toStrictEqual([]);
   });
 });
 
@@ -168,4 +242,37 @@ describe(usableStarters, () => {
       );
     }
   );
+
+  it("treats null and undefined as an empty list without an error", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect(usableStarters(undefined)).toStrictEqual([]);
+    expect(usableStarters(null as never)).toStrictEqual([]);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a single object", { email: LETTER, name: "Letter" }],
+    ["a string", "Letter"],
+    ["a number", 42],
+  ])(
+    "returns empty and reports a console error when given %s instead of a list",
+    (_what, given) => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      expect(usableStarters(given as never)).toStrictEqual([]);
+      expect(error).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining("starterEmails")
+      );
+    }
+  );
+
+  it("leaves out a primitive entry in the list", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect(usableStarters([42 as never])).toStrictEqual([]);
+    expect(error).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining("left out a Starter email in starterEmails")
+    );
+  });
 });

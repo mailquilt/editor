@@ -64,6 +64,14 @@ export interface Editor {
   subscribe: (listener: (operations: Operation[]) => void) => () => void;
 }
 
+/**
+ * Core's own Editor, with multi-Command atomic batches (`applyAll`) for
+ * Mail Quilt's own packages. Not part of the public `Editor` type.
+ */
+export interface InternalEditor extends Editor {
+  applyAll: (commands: readonly Command[]) => ApplyResult;
+}
+
 /** Joins two setProps Operations if they change the same target. */
 const mergeSetProps = (
   earlier: SetPropsOperation,
@@ -97,7 +105,7 @@ const mergeSetProps = (
  */
 export const editorOfLoaded = ({
   document: loadedDocument,
-}: Extract<LoadResult, { ok: true }>): Editor => {
+}: Extract<LoadResult, { ok: true }>): InternalEditor => {
   let current = loadedDocument;
   const undoStack: Operation[][] = [];
   const redoStack: Operation[][] = [];
@@ -205,6 +213,31 @@ export const editorOfLoaded = ({
       notify(operations);
       return createdId === undefined ? { ok: true } : { createdId, ok: true };
     },
+    applyAll: (commands) => {
+      const working = structuredClone(current);
+      const allOperations: Operation[] = [];
+      for (const command of commands) {
+        const plan = planCommand(working, command);
+        if (!plan.ok) {
+          if (plan.code === "unchanged") {
+            continue;
+          }
+          return plan;
+        }
+        for (const operation of plan.operations) {
+          applyOperation(working, operation);
+          allOperations.push(operation);
+        }
+      }
+      if (allOperations.length > 0) {
+        current = working;
+        undoStack.push([...allOperations]);
+        openMergeKey = undefined;
+        redoStack.length = 0;
+        notify(allOperations);
+      }
+      return { ok: true };
+    },
     canRedo: () => redoStack.length > 0,
     canUndo: () => undoStack.length > 0,
     getDocument: () => structuredClone(current),
@@ -250,5 +283,7 @@ export const createEditor = ({
   if (!loaded.ok) {
     throw new Error(loaded.reason);
   }
-  return editorOfLoaded(loaded);
+  const { apply, canRedo, canUndo, getDocument, redo, subscribe, undo } =
+    editorOfLoaded(loaded);
+  return { apply, canRedo, canUndo, getDocument, redo, subscribe, undo };
 };

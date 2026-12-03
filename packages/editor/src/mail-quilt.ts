@@ -3,7 +3,6 @@ import type {
   BlocksDocument,
   BlockType,
   Command,
-  Editor,
   LoadResult,
   RichTextDocument,
 } from "@mailquilt/core";
@@ -13,6 +12,7 @@ import {
   isHiddenOn,
   isMergeTagName,
 } from "@mailquilt/core/internal";
+import type { InternalEditor } from "@mailquilt/core/internal";
 import { renderEmail, renderText } from "@mailquilt/renderer";
 import { css, html, LitElement, nothing, unsafeCSS } from "lit";
 import type { PropertyValues } from "lit";
@@ -56,6 +56,7 @@ import { createDragging } from "./dragging.js";
 import type { Dragging } from "./dragging.js";
 import { createEditingActions } from "./editing-actions.js";
 import { findPlace, findPlaces, place } from "./editor-places.js";
+import { createEmailPictures } from "./email-pictures.js";
 import { createFieldMergeTags } from "./field-merge-tags.js";
 import { createFocus } from "./focus.js";
 import { createLinkForm, formatBarStyles } from "./format-bar.js";
@@ -92,11 +93,7 @@ import { renderSelectionBar, selectionBarStyles } from "./selection-bar.js";
 import { createSelection } from "./selection.js";
 import { createSettingsDrafts, settingsPanelStyles } from "./settings-panel.js";
 import { openSheets, sheetStyles } from "./sheet.js";
-import {
-  createEmailPictures,
-  renderStartScreen,
-  startScreenStyles,
-} from "./start-screen.js";
+import { renderStartScreen, startScreenStyles } from "./start-screen.js";
 import { startFrom, usableStarters } from "./starter-emails.js";
 import type { OfferedStarter } from "./starter-emails.js";
 import { createStylePanel, stylePanelStyles } from "./style-panel.js";
@@ -412,7 +409,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
 
   /** Each of the editor's texts, in the Host app's words where it gives them. */
   readonly #text = createText(() => this.strings);
-  #editor: Editor | undefined;
+  #editor: InternalEditor | undefined;
   /**
    * The host last set a `value` the editor refused, so the email still open
    * isn't the one the host has, and its changes aren't sent.
@@ -1148,6 +1145,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#takeFonts(changed, email);
     const blocks = email ? blocksIn(email) : [];
     const blockIds = new Set(blocks.map(({ id }) => id));
+    this.#rowsList.prune(blockIds);
     this.#focus.beforeUpdate();
     if (email) {
       const drawnByColumn = new Map(

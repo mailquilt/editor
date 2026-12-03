@@ -1,12 +1,10 @@
-import { createEditor, createEmail, loadDocument } from "@mailquilt/core";
-import type {
-  ApplyResult,
-  BlocksDocument,
-  Command,
-  Editor,
-} from "@mailquilt/core";
+import { createEmail, loadDocument } from "@mailquilt/core";
+import type { ApplyResult, BlocksDocument, Command } from "@mailquilt/core";
+import { editorOfLoaded } from "@mailquilt/core/internal";
+import type { InternalEditor } from "@mailquilt/core/internal";
 
 import { copyRowCommand } from "./editing-actions.js";
+import { usableHostList } from "./host-list.js";
 
 /** A Starter email as the Host app gives it, its `email` not yet checked. */
 export interface StarterEmail {
@@ -25,20 +23,15 @@ export interface OfferedStarter {
   email: BlocksDocument;
 }
 
-/** Each pick's undo step has its own key, so no other Command joins it. */
-let picks = 0;
-
 /**
  * Makes an empty email the Starter email, in one undo step: its settings, then
- * each of its Rows, with new IDs, as a pasted Row is added. A Command refused
- * part way undoes those before it, and its refusal is returned.
+ * each of its Rows, with new IDs, as a pasted Row is added. Any refusal leaves
+ * the email and its history untouched, and returns that refusal.
  */
 export const startFrom = (
-  editor: Editor,
+  editor: InternalEditor,
   starter: BlocksDocument
 ): ApplyResult => {
-  picks += 1;
-  const mergeKey = `starter-email:${picks}`;
   const current = editor.getDocument().settings;
   const commands: Command[] = [
     {
@@ -52,25 +45,16 @@ export const startFrom = (
     // Every Row has one, as a Row has 1 to 4 Columns.
     ...starter.rows.flatMap((row, index) => copyRowCommand(row, index) ?? []),
   ];
-  let applied = false;
-  for (const command of commands) {
-    const result = editor.apply(command, { mergeKey });
-    if (result.ok) {
-      applied = true;
-    } else if (result.code !== "unchanged") {
-      if (applied) {
-        editor.undo();
-      }
-      return result;
-    }
-  }
-  return { ok: true };
+  return editor.applyAll(commands);
 };
 
 /** Why picking the email would be refused, from an empty one, or nothing. */
 const tryPick = (email: BlocksDocument) => {
-  const empty = createEditor({ document: { ...createEmail(), rows: [] } });
-  const result = startFrom(empty, email);
+  const loaded = loadDocument({ ...createEmail(), rows: [] });
+  if (!loaded.ok) {
+    return loaded.reason;
+  }
+  const result = startFrom(editorOfLoaded(loaded), email);
   return result.ok ? undefined : result.reason;
 };
 
@@ -80,32 +64,29 @@ const tryPick = (email: BlocksDocument) => {
  * core takes. Each other one is left out, and said on the console, so it's
  * called once for each list the Host app gives.
  */
-export const usableStarters = (given: readonly StarterEmail[] | undefined) => {
-  const usable: OfferedStarter[] = [];
-  // Each as the host gives it, which from plain JavaScript may be `null`, or
-  // an empty slot, which `for...of` gives as `undefined`.
-  for (const each of given ?? []) {
-    const { description, email, name }: Partial<StarterEmail> = each ?? {};
-    const loaded = loadDocument(email);
-    let reason = loaded.ok ? tryPick(loaded.document) : loaded.reason;
-    if (!(description === undefined || typeof description === "string")) {
-      reason = "its description isn't text";
-    }
-    const isNamed = typeof name === "string" && name.trim() !== "";
-    if (!isNamed) {
-      reason = "it has no name";
-    }
-    if (isNamed && reason === undefined && loaded.ok) {
-      usable.push({
-        ...(description === undefined ? {} : { description }),
-        email: loaded.document,
-        name,
-      });
-    } else {
-      console.error(
-        `<mail-quilt> left out a Starter email in starterEmails, "${String(name)}": ${reason}`
-      );
-    }
-  }
-  return usable;
-};
+export const usableStarters = (given: readonly StarterEmail[] | undefined) =>
+  usableHostList<StarterEmail, OfferedStarter>(given, {
+    check: ({ description, email }, name) => {
+      if (!(description === undefined || typeof description === "string")) {
+        return { ok: false, reason: "its description isn't text" };
+      }
+      const loaded = loadDocument(email);
+      if (!loaded.ok) {
+        return { ok: false, reason: loaded.reason };
+      }
+      const pickReason = tryPick(loaded.document);
+      if (pickReason !== undefined) {
+        return { ok: false, reason: pickReason };
+      }
+      return {
+        ok: true,
+        value: {
+          ...(description === undefined ? {} : { description }),
+          email: loaded.document,
+          name,
+        },
+      };
+    },
+    item: "a Starter email",
+    property: "starterEmails",
+  });

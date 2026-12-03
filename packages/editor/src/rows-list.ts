@@ -1,24 +1,31 @@
 import { ROW_LAYOUTS } from "@mailquilt/core";
 import type { Block, EmailStyle, Row } from "@mailquilt/core";
-import { EMAIL_LOOK, isHiddenOn } from "@mailquilt/core/internal";
+import {
+  blockBoxStyles,
+  EMAIL_LOOK,
+  isHiddenOn,
+} from "@mailquilt/core/internal";
 import { css, html, nothing, unsafeCSS } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { DOMSerializer } from "prosemirror-model";
 
 import { renderSavedRows } from "./adding.js";
+import { BLOCK_VIEWS, hasRichText, renderBlockContent } from "./block-types.js";
 import {
-  BLOCK_VIEWS,
-  hasRichText,
-  renderBlockContent,
-  textBlockLook,
-} from "./block-types.js";
-import { renderAwayStrip, rowLook, SHOWN_ONLY_ON } from "./canvas.js";
+  blockLook,
+  columnBoxLook,
+  columnFrameLook,
+  renderAwayStrip,
+  rowLook,
+  SHOWN_ONLY_ON,
+} from "./canvas.js";
 import { closestPlace, findPlace, findPlaces, place } from "./editor-places.js";
 import type { EditorFocus } from "./focus.js";
-import { roomFor } from "./geometry.js";
+import { roomFor, scaleOf } from "./geometry.js";
 import { ICONS } from "./icons.js";
 import { keyLabel, keysInWords } from "./key-map.js";
 import type { PanelApi } from "./panel-api.js";
+import { selectedRowPosition } from "./positions.js";
 import { renderThumbnail } from "./row-thumbnail.js";
 import { renderSheet, renderSheetHead } from "./sheet.js";
 import { styleProperties } from "./style-properties.js";
@@ -87,6 +94,15 @@ export const createRowsList = ({ focus, requestUpdate }: RowsListHost) => {
     forget() {
       texts.clear();
       addOpen = false;
+    },
+
+    /** Drops cached text pictures for Blocks no longer in the email. */
+    prune(liveBlockIds: ReadonlySet<string>) {
+      for (const blockId of texts.keys()) {
+        if (!liveBlockIds.has(blockId)) {
+          texts.delete(blockId);
+        }
+      }
     },
 
     textPicture(block: Extract<Block, { type: "heading" | "text" }>) {
@@ -169,16 +185,22 @@ export const placeRowsAdd = (root: ShadowRoot) => {
     return;
   }
   const gap = 8;
-  const room = roomFor(anchor);
   const box = anchor.getBoundingClientRect();
-  const maxHeight = room.bottom - room.top - 2 * gap;
-  const height = Math.min(popover.scrollHeight, maxHeight);
+  const editor = closestPlace(anchor, "editor");
+  const scaleY =
+    editor instanceof HTMLElement
+      ? scaleOf(editor.getBoundingClientRect().height, editor.offsetHeight)
+      : scaleOf(box.height, anchor.offsetHeight);
+  const room = roomFor(anchor, scaleY);
+  const screenGap = gap * scaleY;
+  const screenMaxHeight = Math.max(0, room.bottom - room.top - 2 * screenGap);
+  const height = Math.min(popover.scrollHeight * scaleY, screenMaxHeight);
   const top = Math.max(
-    room.top + gap,
-    Math.min(box.top, room.bottom - gap - height)
+    room.top + screenGap,
+    Math.min(box.top, room.bottom - screenGap - height)
   );
-  popover.style.maxHeight = `${maxHeight}px`;
-  popover.style.insetBlockStart = `${top - box.top}px`;
+  popover.style.maxHeight = `${screenMaxHeight / scaleY}px`;
+  popover.style.insetBlockStart = `${(top - box.top) / scaleY}px`;
 };
 
 /**
@@ -234,11 +256,12 @@ export const createRowPictures = (root: ShadowRoot) => {
       const scroller = items.parentElement;
       if (scroller) {
         const view = scroller.getBoundingClientRect();
+        const scaleY = scaleOf(view.height, scroller.offsetHeight);
         const box = current.getBoundingClientRect();
         if (box.top < view.top) {
-          scroller.scrollTop -= view.top - box.top;
+          scroller.scrollTop -= (view.top - box.top) / scaleY;
         } else if (box.bottom > view.bottom) {
-          scroller.scrollTop += box.bottom - view.bottom;
+          scroller.scrollTop += (box.bottom - view.bottom) / scaleY;
         }
       }
     },
@@ -459,7 +482,19 @@ export const rowsListStyles = css`
   }
 
   .rows-picture .picture-column {
+    display: flex;
+    flex-direction: column;
     min-width: 0;
+  }
+
+  .rows-picture .picture-column-box {
+    box-sizing: border-box;
+    display: block;
+    min-width: 0;
+  }
+
+  .rows-picture .picture-block {
+    position: relative;
   }
 
   /* An empty Column, as its placeholder is drawn on the email. */
@@ -468,12 +503,18 @@ export const rowsListStyles = css`
     padding: var(--mq-space-2);
   }
 
-  .rows-picture .picture-column.empty::before {
+  .rows-picture .picture-column.empty > .picture-column-box {
+    display: flex;
+    flex: 1;
+  }
+
+  .rows-picture .picture-column.empty > .picture-column-box::before {
     border: 1.5px dashed var(--mq-color-border-strong);
     border-radius: var(--mq-radius-small);
     content: "";
     display: block;
-    height: 96px;
+    flex: 1;
+    min-height: 96px;
   }
 
   /* What's dragged stays in its place, faded, while its picture moves. */
@@ -718,6 +759,7 @@ export const rowsListStyles = css`
     min-height: 52px;
     min-width: 0;
     padding: var(--mq-space-1) var(--mq-space-2);
+    position: relative;
     text-align: start;
   }
 
@@ -785,6 +827,7 @@ export const drawText = (
   const { schema } = BLOCK_VIEWS[block.type].text;
   const element = document.createElement("div");
   element.className = "ProseMirror";
+  element.dataset.testid = "picture-text";
   element.append(
     DOMSerializer.fromSchema(schema).serializeFragment(
       schema.nodeFromJSON(block.props.content).content
@@ -803,7 +846,14 @@ const renderPictureBlock = (
   style: EmailStyle
 ) => {
   if (isHiddenOn(block, context.api.device)) {
-    return html`<div class="block">
+    const box = blockBoxStyles(block);
+    return html`<div
+      class="block"
+      style=${styleProperties({
+        "--_mq-strip-left": box["padding-left"],
+        "--_mq-strip-right": box["padding-right"],
+      })}
+    >
       ${renderAwayStrip(
         block,
         blockTypeName(block.type, context.api.text),
@@ -811,24 +861,28 @@ const renderPictureBlock = (
       )}
     </div>`;
   }
-  return hasRichText(block)
-    ? html`<div style=${styleProperties(textBlockLook(block, style))}>
-        ${context.textPicture(block)}
-      </div>`
-    : html`<div>
-        ${renderBlockContent(block, {
-          failedImages: context.failedImages,
-          lang: context.emailLang,
-          onImageError: () => {
-            // The Canvas hears an image that fails, as it shows the same one.
-          },
-          socialIconsUrl: context.socialIconsUrl,
-          style,
-          text: context.api.text,
-          uploading: false,
-          addingPlay: false,
-        })}
-      </div>`;
+  return html`<div
+    class="picture-block"
+    data-testid="picture-block"
+    style=${styleProperties(blockLook(block, style))}
+  >
+    ${
+      hasRichText(block)
+        ? context.textPicture(block)
+        : renderBlockContent(block, {
+            failedImages: context.failedImages,
+            lang: context.emailLang,
+            onImageError: () => {
+              // The Canvas hears an image that fails, as it shows the same one.
+            },
+            socialIconsUrl: context.socialIconsUrl,
+            style,
+            text: context.api.text,
+            uploading: false,
+            addingPlay: false,
+          })
+    }
+  </div>`;
 };
 
 /**
@@ -840,12 +894,21 @@ const renderPictureRow = (row: Row, context: PictureContext) => {
   return html`
     <span class="picture-row" style=${styleProperties(rowLook(row, style))}>
       ${row.columns.map(
-        ({ blocks, width }) => html`
+        (column) => html`
           <span
-            class=${blocks.length === 0 ? "picture-column empty" : "picture-column"}
-            style=${styleProperties({ width: `${width}%` })}
+            class=${column.blocks.length === 0 ? "picture-column empty" : "picture-column"}
+            data-testid="picture-column"
+            style=${styleProperties(columnFrameLook(column))}
           >
-            ${blocks.map((block) => renderPictureBlock(block, context, style))}
+            <span
+              class="picture-column-box"
+              data-testid="picture-column-box"
+              style=${styleProperties(columnBoxLook(column))}
+            >
+              ${column.blocks.map((block) =>
+                renderPictureBlock(block, context, style)
+              )}
+            </span>
           </span>
         `
       )}
@@ -860,6 +923,7 @@ const renderPicture = (row: Row, context: PictureContext) => html`
       aria-hidden="true"
       class="rows-picture"
       data-place=${place("rowPicture")}
+      data-testid="rows-picture"
       inert
     >
       ${renderPictureRow(row, context)}
@@ -918,9 +982,15 @@ const blockNames = (row: Row, text: Text) => {
 };
 
 /** "Row 3 of 6: Heading, Text, Button", and where it shows if not everywhere. */
-const rowName = (row: Row, index: number, count: number, api: PanelApi) => {
+const rowName = (
+  row: Row,
+  index: number,
+  count: number,
+  api: PanelApi,
+  emptyLabel = api.text("rows.noBlocks")
+) => {
   const { text } = api;
-  const blocks = blockNames(row, text) ?? text("rows.noBlocks");
+  const blocks = blockNames(row, text) ?? emptyLabel;
   const values = { blocks, count, position: index + 1 };
   const { showOn } = row.props;
   return showOn === undefined
@@ -945,15 +1015,17 @@ const moveTooltip = (index: number, count: number, api: PanelApi) => {
 };
 
 /** The Row that what's selected is in, if anything is. */
-const currentRowId = (api: PanelApi) =>
-  api.selectedRow?.row.id ??
-  api.selectedColumn?.row.id ??
-  (api.selectedBlock && api.email.rows[api.selectedBlock.rowIndex]?.id);
+const currentRow = (api: PanelApi) =>
+  selectedRowPosition(api.email, {
+    blockId: api.selectedBlock?.block.id,
+    columnId: api.selectedColumn?.column.id,
+    rowId: api.selectedRow?.row.id,
+  });
 
 /** The + and its layouts, which add an empty Row after the current one. */
 const renderAdd = (api: PanelApi, open: boolean) => {
   const { text } = api;
-  const current = api.selectedRow ?? api.selectedColumn ?? api.selectedBlock;
+  const current = currentRow(api);
   return html`
     <span class="rows-add-anchor">
       <button
@@ -1048,7 +1120,7 @@ const renderItems = (
   context: PictureContext
 ) => {
   const { rows } = api.email;
-  const current = currentRowId(api);
+  const current = currentRow(api)?.row.id;
   const stop = rows.some(({ id }) => id === current) ? current : rows[0]?.id;
   return html`
     <div
@@ -1221,7 +1293,7 @@ export const renderRowsSheet = (
 ) => {
   const { text } = api;
   const { rows } = api.email;
-  const current = currentRowId(api);
+  const current = currentRow(api)?.row.id;
   const pictures = { ...context, api };
   const titleId = "rows-sheet-title";
   return renderSheet({
@@ -1245,9 +1317,8 @@ export const renderRowsSheet = (
                     return html`
                       <button
                         aria-label=${text(
-                          direction === "up"
-                            ? "canvas.moveRowUp"
-                            : "canvas.moveRowDown"
+                          direction === "up" ? "rows.moveUp" : "rows.moveDown",
+                          { count: rows.length, position: index + 1 }
                         )}
                         class="icon-button"
                         data-move=${direction}
@@ -1263,13 +1334,21 @@ export const renderRowsSheet = (
                     <li class="rows-sheet-row" data-row-id=${row.id}>
                       <button
                         aria-current=${row.id === current ? "true" : nothing}
-                        aria-label=${rowName(row, index, rows.length, api)}
                         class="rows-sheet-select"
                         data-action="select-row"
                         type="button"
                         @click=${({ detail }: MouseEvent) =>
                           events.select(row.id, detail === 0)}
                       >
+                        <span class="visually-hidden"
+                          >${rowName(
+                            row,
+                            index,
+                            rows.length,
+                            api,
+                            text("rows.emptyRow")
+                          )}</span
+                        >
                         <span aria-hidden="true" class="rows-number"
                           >${index + 1}</span
                         >
