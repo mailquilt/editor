@@ -70,7 +70,7 @@ describe("what's typed in a settings field means", () => {
   it("yes or no, in a switch", () => {
     const toggle: SettingsField = {
       invalidMessageId: "",
-      key: "hideOnPhone",
+      key: "stackOnPhone",
       labelId: "",
       type: "toggle",
     };

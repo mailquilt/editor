@@ -259,8 +259,8 @@ describe("the Command for a drop", () => {
     [
       "a Row on the canvas, between Rows",
       { rowId: "first" },
-      { rowIndex: 2 },
-      { index: 2, rowId: "first", type: "moveRow" },
+      { rowIndex: 1 },
+      { index: 1, rowId: "first", type: "moveRow" },
     ],
     [
       "a new Row, between Rows",
