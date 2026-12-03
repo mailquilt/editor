@@ -1,4 +1,5 @@
 import type { BlocksDocument } from "@mailquilt/core";
+import { DOCUMENT_VERSION } from "@mailquilt/core/internal";
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
@@ -266,7 +267,7 @@ test.describe("copying", () => {
         fontFamily: "Arial, Helvetica, sans-serif",
         width: 600,
       },
-      version: 4,
+      version: DOCUMENT_VERSION,
     });
 
     const copied = await copyFrom(await rowChip(page, 1));
@@ -287,7 +288,10 @@ test.describe("copying", () => {
     expect(html).toContain(
       '<p><a href="https://example.com/shop">Shop</a></p>'
     );
-    expect(await copiedJson(page, html)).toStrictEqual({ row, version: 4 });
+    expect(await copiedJson(page, html)).toStrictEqual({
+      row,
+      version: DOCUMENT_VERSION,
+    });
     await expect(announcement(page)).toHaveText("Row copied, position 1 of 1.");
   });
 
@@ -539,7 +543,7 @@ test.describe("pasting from outside", () => {
     const errors = await hostEvents(page, "mq-error", ["detail"]);
     const json = JSON.stringify({
       block: { id: "x", props: { label: "Buy" }, type: "button" },
-      version: 5,
+      version: DOCUMENT_VERSION + 1,
     }).replaceAll('"', "&quot;");
 
     await pasteAt(blockWith(page, "A"), {
@@ -584,7 +588,7 @@ test.describe("pasting from outside", () => {
 
     const invalid = JSON.stringify({
       block: { id: "x", props: { label: 123 }, type: "button" },
-      version: 4,
+      version: DOCUMENT_VERSION,
     }).replaceAll('"', "&quot;");
     await pasteAt(blockWith(page, "A"), {
       "text/html": `<div data-mail-quilt="${invalid}"><p>Bad</p></div>`,

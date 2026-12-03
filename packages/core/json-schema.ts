@@ -1,6 +1,7 @@
 // The format's JSON Schema, made from the schema `loadDocument` checks with, so
 // the two can't disagree. Any rule the conversion can't carry fails the build,
-// unless it's one of the rules below that compare values with each other.
+// unless it's marked as intentionally omitted because JSON Schema can't express
+// it (`omitFromJsonSchema`).
 import { writeFileSync } from "node:fs";
 
 import { toJsonSchema } from "@valibot/to-json-schema";
@@ -9,40 +10,37 @@ import type * as v from "valibot";
 import packageJson from "./package.json" with { type: "json" };
 import type * as Core from "./src/internal.js";
 
-/**
- * Rules JSON Schema can't express (cross-value checks and runtime URL parsing).
- * The document format page lists each one, beside those `loadDocument` checks
- * across the whole email, and the schema's description links there.
- */
-const ACROSS_VALUES = new Set([
-  "A Social Block can link each network only once",
-  "A decorative Image can't have alt text or a link",
-  "A linked Image needs alt text",
-  "An email can have each web font only once",
-  "Must be a valid https: URL",
-  "Text can't have the same mark twice",
-]);
-
-/** Writes the schema into `outDir`, from core's build there. */
-export const writeJsonSchema = async (outDir: URL) => {
-  // The build, as Node can't follow src's imports to its .ts files.
-  const { DOCUMENT_VERSION, documentSchema }: typeof Core = await import(
-    String(new URL("internal.js", outDir))
-  );
-
-  const { $schema, ...schema } = toJsonSchema(documentSchema, {
-    overrideAction: ({ jsonSchema, valibotAction }) => {
+/** Converts `schema` to JSON Schema draft 2020-12, failing on any unsupported rule. */
+export const convertToJsonSchema = (
+  schema: v.BaseSchema<unknown, unknown, v.BaseIssue<unknown>>,
+  isOmittedCheck: (requirement: unknown) => boolean
+) =>
+  toJsonSchema(schema, {
+    overrideAction: ({ errors, jsonSchema, valibotAction }) => {
       if (valibotAction.type === "regex") {
         const { requirement } = valibotAction as v.RegexAction<string, string>;
         // JSON Schema's patterns are always read as Unicode, as u reads them.
-        const isUnicode =
-          requirement.flags === "u" &&
-          jsonSchema.pattern === requirement.source;
-        return isUnicode ? jsonSchema : null;
+        if (requirement.flags !== "u") {
+          throw new Error(
+            `Regex /${requirement.source}/${requirement.flags} must use only the "u" flag for JSON Schema conversion`
+          );
+        }
+        if (jsonSchema.pattern !== requirement.source) {
+          throw new Error(
+            `JSON Schema pattern ${JSON.stringify(jsonSchema.pattern)} does not match /${requirement.source}/u`
+          );
+        }
+        const otherError = errors?.find(
+          (error) => error !== "RegExp flags are not supported by JSON Schema."
+        );
+        if (otherError) {
+          throw new Error(otherError);
+        }
+        return jsonSchema;
       }
       if (valibotAction.type === "check") {
-        const { message } = valibotAction as v.CheckAction<unknown, string>;
-        return ACROSS_VALUES.has(message) ? jsonSchema : null;
+        const { requirement } = valibotAction as v.CheckAction<unknown, string>;
+        return isOmittedCheck(requirement) ? jsonSchema : null;
       }
       return null;
     },
@@ -52,10 +50,24 @@ export const writeJsonSchema = async (outDir: URL) => {
     typeMode: "output",
   });
 
+/** Writes the schema into `outDir`, from core's build there. */
+export const writeJsonSchema = async (outDir: URL) => {
+  // The build, as Node can't follow src's imports to its .ts files.
+  const {
+    DOCUMENT_VERSION,
+    documentSchema,
+    isOmittedFromJsonSchema,
+  }: typeof Core = await import(String(new URL("internal.js", outDir)));
+
+  const { $schema, ...schema } = convertToJsonSchema(
+    documentSchema,
+    isOmittedFromJsonSchema
+  );
+
   const published = {
     $id: `${packageJson.homepage}/schema/v${DOCUMENT_VERSION}.json`,
     $schema,
-    description: `An email as Mail Quilt saves it. A few rules that compare one value with another, such as every ID being different, only the editor checks: ${packageJson.homepage}/docs/document-format#json-schema`,
+    description: `An email as Mail Quilt saves it. A few rules that compare one value with another, such as every ID being different, are checked by loadDocument in @mailquilt/core: ${packageJson.homepage}/docs/document-format#json-schema`,
     title: `Mail Quilt email, format version ${DOCUMENT_VERSION}`,
     ...schema,
     properties: {

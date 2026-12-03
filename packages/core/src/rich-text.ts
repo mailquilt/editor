@@ -1,5 +1,7 @@
 import * as v from "valibot";
 
+import { omitFromJsonSchema } from "./validation.js";
+
 /**
  * A Merge Tag, such as `{{first_name}}`.
  * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
@@ -74,9 +76,11 @@ const marksSchema = v.pipe(
       }),
     ])
   ),
-  v.check(
-    (marks) => new Set(marks.map(({ type }) => type)).size === marks.length,
-    "Text can't have the same mark twice"
+  omitFromJsonSchema(
+    v.check(
+      (marks) => new Set(marks.map(({ type }) => type)).size === marks.length,
+      "Text can't have the same mark twice"
+    )
   )
 );
 

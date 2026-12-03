@@ -27,7 +27,7 @@ type Migrations = Record<
   (document: Record<string, unknown>) => Record<string, unknown>
 >;
 
-/** Room for floating-point noise only, as in 33.33 + 33.33 + 33.34. */
+/** Room for floating-point noise only, as in 1.01 + 67.23 + 31.76. */
 const COLUMN_WIDTH_TOLERANCE = 1e-6;
 
 const idSchema = v.pipe(v.string(), v.nonEmpty());

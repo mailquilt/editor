@@ -5,7 +5,7 @@
     "width": 600,
     "backgroundColor": "rgb(244,\t244,\t245)",
     "fontFamily": "Arial, Helvetica, sans-serif",
-    "preheader": "Welcome to the team",
+    "preheader": "Welcome,\tto the team",
     "language": "en"
   },
   "rows": [
@@ -104,7 +104,7 @@
               "id": "block-3",
               "type": "image",
               "props": {
-                "alt": "{{company}} logo",
+                "alt": "httpſ://{{company}} logo",
                 "href": "https://example.com",
                 "src": "HTTPſ://example.com/logo.png",
                 "width": 200

@@ -22,3 +22,27 @@ export const parseProps = <Output extends object>(
         reason: `Invalid props for ${owner}: ${describeIssues(result.issues)}`,
       };
 };
+
+const jsonSchemaOmittedChecks = new WeakSet<object>();
+
+/**
+ * Marks a Valibot `check` action as intentionally omitted from the generated
+ * JSON Schema because JSON Schema can't express it (enforced by `loadDocument`).
+ */
+export const omitFromJsonSchema = <
+  TInput,
+  const TMessage extends v.ErrorMessage<v.CheckIssue<TInput>> | undefined =
+    undefined,
+>(
+  action: v.CheckAction<TInput, TMessage>
+): v.CheckAction<TInput, TMessage> => {
+  jsonSchemaOmittedChecks.add(action.requirement);
+  return action;
+};
+
+/**
+ * Whether a `v.check` action's requirement was marked with `omitFromJsonSchema`.
+ * For Mail Quilt's own build: not documented, and not yet a promise to hosts.
+ */
+export const isOmittedFromJsonSchema = (requirement: unknown) =>
+  typeof requirement === "function" && jsonSchemaOmittedChecks.has(requirement);

@@ -714,7 +714,10 @@ describe(renderEmail, () => {
   it("exports an email saved with version 3 as it did before Email style", async () => {
     const email: unknown = JSON.parse(
       readFileSync(
-        new URL("../../core/test/fixtures/version-3.json", import.meta.url),
+        new URL(
+          "../../core/test/fixtures/version-3-migrated-from-2.json",
+          import.meta.url
+        ),
         "utf-8"
       )
     );

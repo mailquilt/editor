@@ -58,3 +58,4 @@ export type { PasteRefusalCode } from "./copied.js";
 // What the build turns into the format's JSON Schema.
 export { DOCUMENT_VERSION } from "./document.js";
 export { documentSchema } from "./load-document.js";
+export { isOmittedFromJsonSchema } from "./validation.js";

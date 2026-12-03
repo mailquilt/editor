@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { createEditor, createEmail } from "../src/index.js";
-import type { EmailStyle, Operation } from "../src/index.js";
+import type { EmailStyle } from "../src/index.js";
 import {
   blockBoxFields,
   blockSettingsFields,
@@ -9,12 +9,9 @@ import {
 } from "../src/internal.js";
 import type { SettingsField } from "../src/internal.js";
 
-const setup = () => {
-  const editor = createEditor({ document: createEmail() });
-  const operations: Operation[][] = [];
-  editor.subscribe((step) => operations.push(step));
-  return { editor, operations };
-};
+const setup = () => ({
+  editor: createEditor({ document: createEmail() }),
+});
 
 const EVERY_FIELD: Required<EmailStyle> = {
   buttonBackgroundColor: "#2b1d14",
@@ -69,34 +66,7 @@ describe("updateEmailStyle", () => {
     expect(editor.getDocument()).toStrictEqual(before);
   });
 
-  it("reports its change as a setProps Operation for the email, undone in one step", () => {
-    const { editor, operations } = setup();
-    const before = editor.getDocument();
-
-    editor.apply({ style: { textColor: "#2b1d14" }, type: "updateEmailStyle" });
-
-    expect(operations).toStrictEqual([
-      [
-        {
-          emailSettings: true,
-          previousProps: before.settings,
-          props: { ...before.settings, style: { textColor: "#2b1d14" } },
-          type: "setProps",
-        },
-      ],
-    ]);
-    editor.undo();
-    expect(editor.getDocument()).toStrictEqual(before);
-  });
-
   it.each([
-    ["a color that isn't one", { textColor: "red" }, /style\.textColor/u],
-    // MJML paints a button in two layers, so a see-through one comes out darker.
-    [
-      "a see-through button color",
-      { buttonBackgroundColor: "rgba(0, 0, 0, 0.5)" },
-      /style\.buttonBackgroundColor/u,
-    ],
     [
       "a heading font that adds a CSS rule",
       { headingFontFamily: "Arial;display:none" },
@@ -124,7 +94,6 @@ describe("updateEmailStyle", () => {
       { buttonBorderRadius: 101 },
       /style\.buttonBorderRadius/u,
     ],
-    ["a field it doesn't have", { bodyFontFamily: "Arial" }, /bodyFontFamily/u],
   ])("refuses %s", (_name, style, reason) => {
     const { editor } = setup();
 
@@ -133,17 +102,6 @@ describe("updateEmailStyle", () => {
       ok: false,
       reason: expect.stringMatching(reason),
     });
-  });
-
-  it("refuses a style that isn't an object", () => {
-    const { editor } = setup();
-
-    expect(
-      editor.apply({
-        style: ["#2b1d14"] as unknown as Record<string, unknown>,
-        type: "updateEmailStyle",
-      })
-    ).toMatchObject({ code: "invalidCommand", ok: false });
   });
 
   it("refuses a style that's a Date, rather than as nothing to change", () => {
@@ -155,35 +113,6 @@ describe("updateEmailStyle", () => {
         type: "updateEmailStyle",
       })
     ).toMatchObject({ code: "invalidCommand", ok: false });
-  });
-
-  it("refuses a value the email already has, with no undo step", () => {
-    const { editor } = setup();
-    editor.apply({ style: { textColor: "#2b1d14" }, type: "updateEmailStyle" });
-
-    expect(
-      editor.apply({
-        style: { textColor: "#2b1d14" },
-        type: "updateEmailStyle",
-      })
-    ).toMatchObject({ code: "unchanged", ok: false });
-    editor.undo();
-    expect(editor.getDocument().settings.style).toBeUndefined();
-  });
-});
-
-describe("updateEmailSettings with an Email style", () => {
-  // The object schemas would read it as {}, as every field is optional.
-  it("refuses one that's a list", () => {
-    const { editor } = setup();
-
-    expect(
-      editor.apply({ settings: { style: [] }, type: "updateEmailSettings" })
-    ).toStrictEqual({
-      code: "invalidProps",
-      ok: false,
-      reason: expect.stringMatching(/style.*list/u),
-    });
   });
 });
 

@@ -69,7 +69,7 @@ describe("refusing a Command", () => {
       "an unknown Command type",
       () => ({ type: "explode" }),
       "invalidCommand",
-      /invalid command/iu,
+      /type:.*"explode"/u,
     ],
     [
       "a Block that doesn't exist",

@@ -5,6 +5,7 @@ import type { EmailSettings, EmailStyle } from "./document.js";
 import { MERGE_TAG } from "./rich-text.js";
 import { BACKGROUND_COLOR_FIELD, pixelField } from "./settings-fields.js";
 import type { SettingsField } from "./settings-fields.js";
+import { omitFromJsonSchema } from "./validation.js";
 import {
   colorSchema,
   fontFamilyNames,
@@ -62,13 +63,15 @@ export const isFontFamily = (value: unknown) => v.is(fontFamilySchema, value);
 
 const webFontsSchema = v.pipe(
   v.array(v.pipe(v.unknown(), plainObject, webFontSchema)),
-  v.check(
-    (fonts) =>
-      fonts.every(
-        ({ name }, index) =>
-          fonts.findIndex((font) => sameFontName(font.name, name)) === index
-      ),
-    "An email can have each web font only once"
+  omitFromJsonSchema(
+    v.check(
+      (fonts) =>
+        fonts.every(
+          ({ name }, index) =>
+            fonts.findIndex((font) => sameFontName(font.name, name)) === index
+        ),
+      "An email can have each web font only once"
+    )
   )
 );
 

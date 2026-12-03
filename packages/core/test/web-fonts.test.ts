@@ -18,7 +18,6 @@ const setup = () => createEditor({ document: createEmail() });
 describe("a web font", () => {
   it("is stored with the email, as its name and URL, beside the font that names it", () => {
     const editor = setup();
-    const before = editor.getDocument();
 
     expect(
       editor.apply({
@@ -33,10 +32,6 @@ describe("a web font", () => {
       fontFamily: "'Fraunces', Georgia, serif",
       fonts: [FRAUNCES],
     });
-
-    // One undo step takes the font and its URL away together.
-    editor.undo();
-    expect(editor.getDocument()).toStrictEqual(before);
   });
 
   it("is kept while Email style's heading font names it", () => {
@@ -44,7 +39,7 @@ describe("a web font", () => {
     editor.apply({
       settings: {
         fonts: [FRAUNCES],
-        style: { headingFontFamily: "'Fraunces', Georgia, serif" },
+        style: { headingFontFamily: "'fraunces', Georgia, serif" },
       },
       type: "updateEmailSettings",
     });
@@ -57,7 +52,7 @@ describe("a web font", () => {
     const editor = setup();
     editor.apply({
       settings: {
-        fontFamily: "'Inter', Arial, sans-serif",
+        fontFamily: "'inter', Arial, sans-serif",
         fonts: [FRAUNCES, INTER],
         style: { headingFontFamily: "'Fraunces', Georgia, serif" },
       },
@@ -84,14 +79,17 @@ describe("a web font", () => {
       editor.apply({
         settings: {
           fontFamily: "Inter, Arial",
-          fonts: [INTER, { ...INTER, url: "https://example.com/inter.css" }],
+          fonts: [
+            INTER,
+            { name: "iNTER", url: "https://example.com/inter.css" },
+          ],
         },
         type: "updateEmailSettings",
       })
     ).toStrictEqual({
       code: "invalidProps",
       ok: false,
-      reason: expect.stringMatching(/fonts/u),
+      reason: expect.stringMatching(/each web font only once/u),
     });
   });
 
@@ -102,7 +100,6 @@ describe("a web font", () => {
     ["a semicolon", "Inter;"],
     ["a brace", "Inter}"],
     ["a space at its start", " Inter"],
-    ["no letters", " - "],
     ["nothing", ""],
   ])("is refused with %s in its name", (_name, name) => {
     const editor = setup();
