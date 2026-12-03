@@ -89,6 +89,40 @@ describe(createText, () => {
 
     expect(text("topBar.undo")).toBe("Annuler");
   });
+
+  it("picks CLDR plural category overrides by count and falls back to base keys", () => {
+    const strings: MailQuiltStrings = {
+      "check.allPassed.few": "{count} testy OK.",
+      "check.tabCount.many": "{count} do poprawy",
+      "check.toFixMany.few": "{count} rzeczy.",
+      "check.toFixMany.many": "{count} rzeczy do naprawy.",
+      "check.toFixMany.one": "{count} rzecz.",
+      language: "pl",
+      "more.columns.few": "{count} kolumny",
+      "said.itemAdded.few": "{name} ({position}/{count})",
+    };
+    const text = createText(() => strings);
+
+    expect([
+      text("check.toFixOne", { count: 1 }),
+      text("check.toFixMany", { count: 2 }),
+      text("check.toFixMany", { count: 5 }),
+      text("more.columns", { count: 3 }),
+      text("check.allPassed", { count: 4 }),
+      text("check.tabCount", { count: 5 }),
+      text("said.itemAdded", { count: 3, name: "Shop", position: 3 }),
+      text("check.tabCount", { count: 2 }),
+    ]).toStrictEqual([
+      "1 rzecz.",
+      "2 rzeczy.",
+      "5 rzeczy do naprawy.",
+      "3 kolumny",
+      "4 testy OK.",
+      "5 do poprawy",
+      "Shop (3/3)",
+      STRINGS["check.tabCount"].replace("{count}", "2"),
+    ]);
+  });
 });
 
 /** The IDs of every text a field names, which core can't check. */

@@ -97,11 +97,13 @@ export const BUTTON_CORNERS = 3;
 
 /**
  * What every Block shares, on the canvas and in the email output: the space
- * around its content, and the size and height of its text unless it sets its own.
+ * around its content, and the color, size and height of its text unless it sets
+ * its own.
  * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const EMAIL_LOOK = {
   blockPadding: `${BLOCK_PADDING}px`,
+  color: TEXT_LOOK.color,
   fontSize: `${TEXT_LOOK.fontSize}px`,
   lineHeight: String(LINE_HEIGHT),
 } as const;

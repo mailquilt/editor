@@ -432,8 +432,10 @@ export const STRINGS = {
   "play.none.description":
     "Just the picture. Some readers won't know it's a video.",
   "play.failed": "The play button couldn't be added",
+  /** `{reason}` is a sentence explaining why adding the play button failed. */
+  "play.failedSaid": "The play button couldn't be added. {reason}",
   "play.cantDraw":
-    "{site} doesn't let the editor draw on its pictures. Upload the thumbnail instead, or keep the line below it.",
+    "{site} couldn't be read, or doesn't let the editor draw on its pictures. Upload the thumbnail instead, or keep the line below it.",
   "play.cantDrawThis":
     "The editor can't draw on this picture. Upload the thumbnail instead, or keep the line below it.",
   "play.added": "Play button added.",
@@ -690,6 +692,7 @@ export const STRINGS = {
   "problem.preheader": "No preheader",
   "problem.preheaderWhy":
     "Inboxes show the email's first words instead: “{words}”.",
+  "problem.preheaderWhyEmpty": "Inboxes show nothing after the subject.",
   "problem.preheaderFix": "Add a preheader",
   "problem.size": "{size} KB, over Gmail's 102 KB cut-off",
   "problem.sizeWhy":
@@ -714,6 +717,7 @@ export const STRINGS = {
 
   // The Shell.
   "shell.email": "Email",
+  "shell.emptyEmail": "Add something to the email first",
   "shell.saved": "Saved",
   "shell.notSaved": "Not saved",
   "shell.export": "Export",
@@ -751,9 +755,24 @@ export const STRINGS = {
 export type StringId = keyof typeof STRINGS;
 
 /**
- * Texts that replace the editor's English, by ID, as `STRINGS` lists them. Any
- * left out keep their English.
+ * Counted texts that accept optional CLDR plural category suffixes (`.zero`,
+ * `.one`, `.two`, `.few`, `.many`, `.other`) in `MailQuiltStrings` for
+ * languages whose plurals go beyond singular/plural.
+ */
+export type PluralStringId =
+  | "check.allPassed"
+  | "check.tabCount"
+  | "check.toFixMany"
+  | "more.columns"
+  | "said.itemAdded";
+
+export type PluralOverrideId = `${PluralStringId}.${Intl.LDMLPluralRule}`;
+
+/**
+ * Texts that replace the editor's English, by ID, as `STRINGS` lists them,
+ * plus optional CLDR plural overrides (`<id>.one`, `.few`, `.many`, ...). Any
+ * left out keep their English or fall back to the base ID.
  */
 export type MailQuiltStrings = Readonly<
-  Partial<Record<StringId, string | undefined>>
+  Partial<Record<PluralOverrideId | StringId, string | undefined>>
 >;

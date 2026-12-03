@@ -726,6 +726,43 @@ test.describe("links", () => {
       ]);
   });
 
+  test("an IDN address with combining marks shows and saves https://", async ({
+    page,
+  }) => {
+    await selectAllInBlock(page);
+    await formatButton(page, "Link").click();
+    await linkUrlField(page).fill("example.भारत");
+
+    await expect(page.getByText("Links to https://example.भारत")).toBeVisible();
+    await page.keyboard.press("Enter");
+
+    await expect
+      .poll(() => savedInline(page))
+      .toStrictEqual([
+        {
+          marks: [{ attrs: { href: "https://example.भारत" }, type: "link" }],
+          text: "Hello",
+          type: "text",
+        },
+      ]);
+  });
+
+  test("a link with a port over 65535 shows no Links to hint and is refused", async ({
+    page,
+  }) => {
+    await selectAllInBlock(page);
+    await formatButton(page, "Link").click();
+    await linkUrlField(page).fill("shop.example.com:65536");
+
+    await expect(page.getByText(/Links to/u)).toHaveCount(0);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("alert")).toBeVisible();
+
+    await linkUrlField(page).fill("https://shop.example.com:65536");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("alert")).toBeVisible();
+  });
+
   test("spaces around a pasted URL are ignored", async ({ page }) => {
     await selectAllInBlock(page);
     await formatButton(page, "Link").click();

@@ -1,3 +1,4 @@
+import selectorParser from "postcss-selector-parser";
 import { DOMParser } from "prosemirror-model";
 import type { ParseOptions, Schema } from "prosemirror-model";
 
@@ -203,30 +204,197 @@ export const inertBody = (html: string) => {
   return holder;
 };
 
+type Specificity = readonly [number, number, number];
+
+interface CascadedDeclaration {
+  important: number;
+  inline: number;
+  specificity: Specificity;
+  order: number;
+  value: string;
+}
+
+const PSEUDO_ELEMENTS = new Set([
+  ":after",
+  ":before",
+  ":first-letter",
+  ":first-line",
+]);
+
+const maxSpecificity = (a: Specificity, b: Specificity): Specificity => {
+  if (a[0] !== b[0]) {
+    return a[0] > b[0] ? a : b;
+  }
+  if (a[1] !== b[1]) {
+    return a[1] > b[1] ? a : b;
+  }
+  return a[2] >= b[2] ? a : b;
+};
+
+const specificityOf = (selector: selectorParser.Selector): Specificity => {
+  let ids = 0;
+  let attrs = 0;
+  let tags = 0;
+  for (const node of selector.nodes) {
+    switch (node.type) {
+      case "id": {
+        ids += 1;
+        break;
+      }
+      case "class":
+      case "attribute": {
+        attrs += 1;
+        break;
+      }
+      case "tag": {
+        if (node.value !== "*") {
+          tags += 1;
+        }
+        break;
+      }
+      case "pseudo": {
+        const lower = node.value.toLowerCase();
+        if (lower === ":where") {
+          break;
+        }
+        if (
+          (lower === ":is" || lower === ":not" || lower === ":has") &&
+          node.nodes.length > 0
+        ) {
+          let best: Specificity = [0, 0, 0];
+          for (const inner of node.nodes) {
+            best = maxSpecificity(best, specificityOf(inner));
+          }
+          ids += best[0];
+          attrs += best[1];
+          tags += best[2];
+          break;
+        }
+        if (node.value.startsWith("::") || PSEUDO_ELEMENTS.has(lower)) {
+          tags += 1;
+        } else {
+          attrs += 1;
+        }
+        break;
+      }
+      default: {
+        break;
+      }
+    }
+  }
+  return [ids, attrs, tags];
+};
+
+const winsOver = (
+  candidate: CascadedDeclaration,
+  current: CascadedDeclaration | undefined
+) => {
+  if (!current) {
+    return true;
+  }
+  const diff =
+    candidate.important - current.important ||
+    candidate.inline - current.inline ||
+    candidate.specificity[0] - current.specificity[0] ||
+    candidate.specificity[1] - current.specificity[1] ||
+    candidate.specificity[2] - current.specificity[2] ||
+    candidate.order - current.order;
+  return diff >= 0;
+};
+
+const selectorEntriesOf = (selectorText: string) => {
+  try {
+    return selectorParser()
+      .astSync(selectorText)
+      .nodes.flatMap((node) => {
+        const selector = String(node).trim();
+        return selector ? [{ selector, specificity: specificityOf(node) }] : [];
+      });
+  } catch {
+    return [{ selector: selectorText, specificity: [0, 0, 0] as Specificity }];
+  }
+};
+
 /**
- * Gives `withoutStyles`' styles back, as ProseMirror applies them: each
- * element's own, then each style sheet's rules after them, in order.
+ * Gives `withoutStyles`' styles back via the CSSOM, honoring `!important`,
+ * inline-vs-sheet origin precedence, selector specificity, and source order,
+ * while skipping selectors the DOM cannot query.
  */
 const restoreStyles = (dom: Node) => {
   if (!(dom instanceof Element)) {
     return;
   }
+  const winners = new Map<HTMLElement, Map<string, CascadedDeclaration>>();
+  const recordStyle = (
+    element: HTMLElement,
+    declaration: CSSStyleDeclaration,
+    inline: number,
+    specificity: Specificity,
+    order: number
+  ) => {
+    let props = winners.get(element);
+    if (!props) {
+      props = new Map();
+      winners.set(element, props);
+    }
+    for (const property of declaration) {
+      const value = declaration.getPropertyValue(property);
+      const important =
+        declaration.getPropertyPriority(property) === "important" ? 1 : 0;
+      const candidate: CascadedDeclaration = {
+        important,
+        inline,
+        order,
+        specificity,
+        value,
+      };
+      if (winsOver(candidate, props.get(property))) {
+        props.set(property, candidate);
+      }
+    }
+  };
+
   for (const element of dom.querySelectorAll<HTMLElement>(`[${STYLE}]`)) {
     element.style.cssText = element.getAttribute(STYLE) ?? "";
     element.removeAttribute(STYLE);
+    recordStyle(element, element.style, 1, [0, 0, 0], 0);
   }
+
+  let order = 0;
   for (const holder of dom.querySelectorAll(`[${STYLE_SHEET}]`)) {
     const sheet = new CSSStyleSheet();
-    sheet.replaceSync(holder.getAttribute(STYLE_SHEET) ?? "");
+    try {
+      sheet.replaceSync(holder.getAttribute(STYLE_SHEET) ?? "");
+    } catch {
+      holder.remove();
+      continue;
+    }
     holder.remove();
     for (const rule of sheet.cssRules) {
-      if (rule instanceof CSSStyleRule) {
-        for (const element of dom.querySelectorAll<HTMLElement>(
-          rule.selectorText
-        )) {
-          element.style.cssText += rule.style.cssText;
+      if (!(rule instanceof CSSStyleRule)) {
+        continue;
+      }
+      for (const { selector, specificity } of selectorEntriesOf(
+        rule.selectorText
+      )) {
+        let matched: NodeListOf<HTMLElement>;
+        try {
+          matched = dom.querySelectorAll<HTMLElement>(selector);
+        } catch {
+          continue;
+        }
+        order += 1;
+        for (const element of matched) {
+          recordStyle(element, rule.style, 0, specificity, order);
         }
       }
+    }
+  }
+
+  for (const [element, declarations] of winners) {
+    element.style.cssText = "";
+    for (const [property, { important, value }] of declarations) {
+      element.style.setProperty(property, value, important ? "important" : "");
     }
   }
 };

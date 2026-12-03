@@ -1,4 +1,3 @@
-import { isAllowedLinkHref } from "@mailquilt/core/internal";
 import { css, html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 
@@ -6,7 +5,7 @@ import { place } from "./editor-places.js";
 import { renderLinkSaves } from "./field-controls.js";
 import { ICONS } from "./icons.js";
 import { keyLabel, withKeys } from "./key-map.js";
-import { linkToSave } from "./links.js";
+import { isAllowedLinkEntry, linkToSave } from "./links.js";
 import { fieldTags } from "./merge-tag-picker.js";
 import type { OwnPanelsApi, PanelApi } from "./panel-api.js";
 import { renderSheet, renderSheetHead } from "./sheet.js";
@@ -227,7 +226,7 @@ export const createLinkForm = ({
 
   const submit = (typed: string) => {
     const href = linkToSave(typed);
-    if (!isAllowedLinkHref(href)) {
+    if (!isAllowedLinkEntry(href)) {
       state = { refusals: (state?.refusals ?? 0) + 1, typed };
       requestUpdate();
       return;

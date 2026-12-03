@@ -1,7 +1,12 @@
 import type { BlockType } from "@mailquilt/core";
 
 import { STRINGS } from "./strings.js";
-import type { MailQuiltStrings, StringId } from "./strings.js";
+import type {
+  MailQuiltStrings,
+  PluralOverrideId,
+  PluralStringId,
+  StringId,
+} from "./strings.js";
 
 /** The values a text's placeholders are filled with, by name. */
 export type TextValues = Readonly<Record<string, number | string | undefined>>;
@@ -49,15 +54,51 @@ const isLanguageTag = (language: string) => {
   }
 };
 
+const PLURAL_BASE: Partial<Record<StringId, PluralStringId>> = {
+  "check.allPassed": "check.allPassed",
+  "check.tabCount": "check.tabCount",
+  "check.toFixMany": "check.toFixMany",
+  "check.toFixOne": "check.toFixMany",
+  "more.columns": "more.columns",
+  "more.oneColumn": "more.columns",
+  "said.itemAdded": "said.itemAdded",
+};
+
+const pluralRules = new Map<string, Intl.PluralRules>();
+
+const pluralCategory = (language: string, count: number) => {
+  let rules = pluralRules.get(language);
+  if (!rules) {
+    rules = new Intl.PluralRules(language);
+    pluralRules.set(language, rules);
+  }
+  return rules.select(count);
+};
+
 /**
  * Reads `strings()` each time, so a change to it shows on the next update.
- * The English is kept for a text that isn't a string, and for a `language`
- * that isn't a language tag.
+ * Counted texts check an optional `<base>.<category>` CLDR plural override
+ * first, then fall back to the base ID or English. A `language` that isn't a
+ * language tag keeps English.
  */
 export const createText =
   (strings: () => MailQuiltStrings | undefined): Text =>
   (id, values) => {
-    const replaced = strings()?.[id];
+    const given = strings();
+    const pluralBase = PLURAL_BASE[id];
+    if (pluralBase && typeof values?.count === "number" && given) {
+      const givenLanguage = given.language;
+      const language =
+        typeof givenLanguage === "string" && isLanguageTag(givenLanguage)
+          ? givenLanguage
+          : STRINGS.language;
+      const pluralId: PluralOverrideId = `${pluralBase}.${pluralCategory(language, values.count)}`;
+      const pluralized = given[pluralId];
+      if (typeof pluralized === "string") {
+        return fill(pluralized, values);
+      }
+    }
+    const replaced = given?.[id];
     const isUsable =
       typeof replaced === "string" &&
       (id !== "language" || isLanguageTag(replaced));

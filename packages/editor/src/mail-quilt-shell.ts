@@ -19,7 +19,7 @@ import type { Action } from "./key-map.js";
 import { hasRefusedValue, onSuppressedChange } from "./mail-quilt.js";
 import type { MailQuilt } from "./mail-quilt.js";
 import { refuseFiles } from "./refuse-files.js";
-import type { StringId } from "./strings.js";
+import type { MailQuiltStrings, StringId } from "./strings.js";
 import { createText } from "./text.js";
 import type { Text } from "./text.js";
 import { themeTokens, uiStyles } from "./theme.js";
@@ -179,6 +179,16 @@ const keepFocus = (event: MouseEvent) => {
   event.preventDefault();
 };
 
+const emptyEmailText = (strings: MailQuiltStrings | undefined, text: Text) => {
+  if (typeof strings?.["shell.emptyEmail"] === "string") {
+    return text("shell.emptyEmail");
+  }
+  if (typeof strings?.["topBar.emptyEmail"] === "string") {
+    return text("topBar.emptyEmail");
+  }
+  return text("shell.emptyEmail");
+};
+
 const downloadFile = (name: string, type: string, text: string) => {
   const url = URL.createObjectURL(new Blob([text], { type }));
   const link = document.createElement("a");
@@ -191,8 +201,11 @@ const downloadFile = (name: string, type: string, text: string) => {
 
 /**
  * A ready-made editor page: `<mail-quilt>` with a header, Import and Export,
- * and messages. It offers the same `value`, `mq-change`, `mq-error` and
- * `exportHtml()`, and can keep the email in the browser under `save-key`.
+ * and messages. It takes `heading`, `actions`, `save-key` (`saveKey`) and
+ * `theme` (`"light"` or `"dark"`), passes on every host property of
+ * `<mail-quilt>` (`value`, `fonts`, `mergeTags`, `savedRows`, `sendTest`,
+ * `socialIconsUrl`, `starterEmails`, `strings`, `subject`, `uploadImage`), and
+ * offers `mq-change`, `mq-error`, `exportHtml()` and `exportText()`.
  */
 export class MailQuiltShell extends LitElement implements HostAppProperties {
   static override properties = {
@@ -884,7 +897,9 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
                   `,
                   off: isEmpty,
                   part: "export",
-                  tooltip: isEmpty ? text("topBar.emptyEmail") : undefined,
+                  tooltip: isEmpty
+                    ? emptyEmailText(this.strings, text)
+                    : undefined,
                 },
                 [{ items: exports }]
               )
@@ -1016,7 +1031,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
                     aria-disabled=${isEmpty ? "true" : nothing}
                     class="sheet-item"
                     data-action=${`phone-${action}`}
-                    data-tooltip=${isEmpty ? text("topBar.emptyEmail") : nothing}
+                    data-tooltip=${isEmpty ? emptyEmailText(this.strings, text) : nothing}
                     type="button"
                     @click=${() => {
                       if (!isEmpty) {
@@ -1033,7 +1048,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
               ${
                 isEmpty
                   ? html`<span class="visually-hidden" id="phone-export-off">
-                      ${text("topBar.emptyEmail")}
+                      ${emptyEmailText(this.strings, text)}
                     </span>`
                   : nothing
               }

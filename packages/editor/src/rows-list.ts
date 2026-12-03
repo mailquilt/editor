@@ -465,7 +465,7 @@ export const rowsListStyles = css`
 
   /* The Row as it's drawn, at the email's width, scaled to the card. */
   .rows-picture {
-    color: #000000;
+    color: ${unsafeCSS(EMAIL_LOOK.color)};
     display: block;
     font-family: var(--_mq-email-font);
     font-size: ${unsafeCSS(EMAIL_LOOK.fontSize)};

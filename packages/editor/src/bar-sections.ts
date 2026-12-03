@@ -52,8 +52,15 @@ export const targetOf = ({
     : { kind: "email" };
 };
 
+/** The email section's ID, which keeps what's typed with the email settings. */
+const EMAIL_SECTION_ID = "email";
+
 /** The Block section's ID, which keeps what's typed with the Block it's for. */
 const BLOCK_SECTION_ID = "block";
+
+/** Where what's typed in one of the email's own settings fields is kept. */
+export const emailDraftKey = (fieldKey: string) =>
+  draftKey({ id: EMAIL_SECTION_ID, targetId: "" }, { key: fieldKey });
 
 /**
  * Where what's typed in a selected Block's field is kept, or in a list
@@ -269,7 +276,7 @@ const STYLED_IN_STYLE = new Set(["backgroundColor", "fontFamily"]);
 const emailSection = (api: PanelApi): SettingsSection => ({
   command: (settings) => ({ settings, type: "updateEmailSettings" }),
   fields: EMAIL_SETTINGS_FIELDS.filter(({ key }) => !STYLED_IN_STYLE.has(key)),
-  id: "email",
+  id: EMAIL_SECTION_ID,
   legend: api.text("bar.email"),
   targetId: "",
   values: { ...api.email.settings },

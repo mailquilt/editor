@@ -353,6 +353,24 @@ test.describe("moving an email with JSON", () => {
       )
     ).rejects.toThrow("<mail-quilt-shell> has no document to export");
 
+    await shell(page).evaluate((element) => {
+      (element as MailQuiltShell).strings = {
+        "topBar.emptyEmail": "Fill the email first",
+      };
+    });
+    await expect(exportButton(page)).toHaveAccessibleDescription(
+      "Fill the email first"
+    );
+    await shell(page).evaluate((element) => {
+      (element as MailQuiltShell).strings = {
+        "shell.emptyEmail": "Shell custom empty",
+        "topBar.emptyEmail": "Fill the email first",
+      };
+    });
+    await expect(exportButton(page)).toHaveAccessibleDescription(
+      "Shell custom empty"
+    );
+
     // A download is reported a moment after it starts, so one that does start
     // afterwards shows whether any started before it.
     await openShell(page);

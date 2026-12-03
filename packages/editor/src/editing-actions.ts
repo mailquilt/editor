@@ -13,6 +13,7 @@ import type { Announcements } from "./announcements.js";
 import { writeCopy } from "./clipboard.js";
 import type { Pasted } from "./clipboard.js";
 import type { EditorFocus } from "./focus.js";
+import type { PasteTarget } from "./paste-below.js";
 import {
   blockPlace,
   dropCommand,
@@ -28,7 +29,6 @@ import {
 import type {
   ColumnPosition,
   Direction,
-  DragSource,
   DropPosition,
   RowPosition,
 } from "./positions.js";
@@ -281,8 +281,33 @@ export const createEditingActions = ({
 
   const pasteLanding = (
     email: BlocksDocument,
-    afterRow?: string
-  ): { nextRowIndex: number; position: DropPosition } => {
+    afterRow?: string,
+    target?: PasteTarget
+  ): { nextRowIndex: number; position: DropPosition } | undefined => {
+    if (target) {
+      if (target.kind === "block") {
+        const block = locate(email, target.id);
+        return block
+          ? {
+              nextRowIndex: block.rowIndex + 1,
+              position: { columnId: block.columnId, index: block.index + 1 },
+            }
+          : undefined;
+      }
+      if (target.kind === "row") {
+        const row = locateRow(email, target.id);
+        return row
+          ? {
+              nextRowIndex: row.rowIndex + 1,
+              position: { rowIndex: row.rowIndex + 1 },
+            }
+          : undefined;
+      }
+      return {
+        nextRowIndex: email.rows.length,
+        position: { rowIndex: email.rows.length },
+      };
+    }
     const block = afterRow === undefined ? selectedBlock(email) : undefined;
     const row =
       afterRow === undefined ? selectedRow(email) : locateRow(email, afterRow);
@@ -295,6 +320,48 @@ export const createEditingActions = ({
         ? { columnId: block.columnId, index: block.index + 1 }
         : { rowIndex: nextRowIndex },
     };
+  };
+
+  const applyPastedContent = (
+    pasted: Exclude<Pasted, { refused: unknown }>,
+    landing: { nextRowIndex: number; position: DropPosition },
+    fromKeyboard: boolean
+  ) => {
+    const { nextRowIndex, position } = landing;
+    if ("files" in pasted) {
+      const blockId = pasteFiles(pasted.files, position);
+      if (blockId === undefined) {
+        return false;
+      }
+      announcements.blockMoved(blockId, "said.blockPasted");
+      return true;
+    }
+    if ("row" in pasted) {
+      const result = apply(copyRowCommand(pasted.row, nextRowIndex));
+      if (!result?.ok || result.createdId === undefined) {
+        return false;
+      }
+      selection.selectRow(result.createdId, fromKeyboard);
+      announcements.rowMoved(result.createdId, "said.rowPasted");
+      return true;
+    }
+    const { props, type: blockType } = pasted.block;
+    const result = apply(
+      "columnId" in position
+        ? { blockType, props, ...position, type: "insertBlock" }
+        : { blockType, props, ...position, type: "insertBlockInNewRow" }
+    );
+    if (!result?.ok || result.createdId === undefined) {
+      return false;
+    }
+    const blockId = result.createdId;
+    selection.select({ blockId });
+    focus.focusWhenRendered(
+      { blockId, on: "block" },
+      { focusVisible: fromKeyboard }
+    );
+    announcements.blockMoved(blockId, "said.blockPasted");
+    return true;
   };
 
   return {
@@ -445,7 +512,7 @@ export const createEditingActions = ({
      * A Saved Row is the editor's to give, as `addSavedRow` takes it.
      */
     drop: (
-      source: Exclude<DragSource, { savedRow: number }>,
+      source: Parameters<typeof dropCommand>[0],
       position: DropPosition
     ) => {
       const result = apply(dropCommand(source, position));
@@ -610,13 +677,22 @@ export const createEditingActions = ({
       {
         afterRow,
         fromKeyboard = true,
-      }: { afterRow?: string; fromKeyboard?: boolean } = {}
+        target,
+      }: {
+        afterRow?: string;
+        fromKeyboard?: boolean;
+        target?: PasteTarget;
+      } = {}
     ): boolean => {
       const email = current();
       if (!email) {
         return false;
       }
-      if (afterRow === undefined && selection.columnId !== undefined) {
+      if (
+        target === undefined &&
+        afterRow === undefined &&
+        selection.columnId !== undefined
+      ) {
         return false;
       }
       if ("refused" in pasted) {
@@ -625,42 +701,12 @@ export const createEditingActions = ({
         onPasteRefused?.(reason);
         return false;
       }
+      const landing = pasteLanding(email, afterRow, target);
+      if (!landing) {
+        return false;
+      }
       onPasteStart?.();
-      const { nextRowIndex, position } = pasteLanding(email, afterRow);
-      if ("files" in pasted) {
-        const blockId = pasteFiles(pasted.files, position);
-        if (blockId !== undefined) {
-          announcements.blockMoved(blockId, "said.blockPasted");
-          return true;
-        }
-        return false;
-      }
-      if ("row" in pasted) {
-        const result = apply(copyRowCommand(pasted.row, nextRowIndex));
-        if (result?.ok && result.createdId !== undefined) {
-          selection.selectRow(result.createdId, fromKeyboard);
-          announcements.rowMoved(result.createdId, "said.rowPasted");
-          return true;
-        }
-        return false;
-      }
-      const { props, type: blockType } = pasted.block;
-      const result = apply(
-        "columnId" in position
-          ? { blockType, props, ...position, type: "insertBlock" }
-          : { blockType, props, ...position, type: "insertBlockInNewRow" }
-      );
-      if (result?.ok && result.createdId !== undefined) {
-        const blockId = result.createdId;
-        selection.select({ blockId });
-        focus.focusWhenRendered(
-          { blockId, on: "block" },
-          { focusVisible: fromKeyboard }
-        );
-        announcements.blockMoved(blockId, "said.blockPasted");
-        return true;
-      }
-      return false;
+      return applyPastedContent(pasted, landing, fromKeyboard);
     },
 
     /** Focuses the selected Block's neighbour, if it has one that way. */

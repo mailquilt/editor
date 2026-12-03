@@ -1566,9 +1566,7 @@ export const renderPlayControl = (
                   ? renderUpload(
                       block.id,
                       (blockId, file) => {
-                        // So the play button is drawn on the new one.
-                        videos.wantPlay(blockId);
-                        uploadImage(blockId, file);
+                        uploadImage(blockId, file, true);
                       },
                       text("bar.uploadThumbnail"),
                       { className: "text-button" }

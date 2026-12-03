@@ -280,7 +280,7 @@ const elementStyles = css`
     all: initial;
     box-shadow: var(--mq-shadow);
     box-sizing: border-box;
-    color: #000000;
+    color: ${unsafeCSS(EMAIL_LOOK.color)};
     display: block;
     font-size: ${unsafeCSS(EMAIL_LOOK.fontSize)};
     line-height: ${unsafeCSS(EMAIL_LOOK.lineHeight)};
@@ -806,14 +806,14 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     onDropStart: () => this.#clearRefusal(),
     onRefusedFiles: (files) => this.#showRefusal({ files }),
     select: (blockId) => this.#selection.selectLanded(blockId),
-    setImage: (blockId, src) => {
+    setImage: (blockId, src, wantPlay = false) => {
       // A Video's image is its thumbnail.
       const email = this.#editor?.getDocument();
       const isVideo =
         email !== undefined && locate(email, blockId)?.block.type === "video";
       const key = isVideo ? "thumbnail" : "src";
       if (isVideo) {
-        this.#videos.willChange(blockId, { thumbnail: src });
+        this.#videos.willChange(blockId, { thumbnail: src }, wantPlay);
       }
       const result = this.#apply(
         {
@@ -830,6 +830,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         if (this.#failedImages.delete(src)) {
           this.requestUpdate();
         }
+      } else if (isVideo && wantPlay) {
+        this.#videos.cancelWant(blockId);
       }
       return result;
     },
@@ -848,8 +850,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     text: this.#text,
     uploadImage: () => this.uploadImage,
   });
-  readonly #uploadImage = (blockId: string, file: File) => {
-    this.#uploads.upload(blockId, file);
+  readonly #uploadImage = (blockId: string, file: File, wantPlay = false) => {
+    void this.#uploads.upload(blockId, file, false, wantPlay);
   };
   readonly #fieldMergeTags = createFieldMergeTags({
     requestUpdate: () => this.requestUpdate(),
@@ -998,7 +1000,6 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     setRowLayout: (rowId, layout) => {
       this.#apply({ layout, rowId, type: "setRowLayout" });
     },
-    stepHistory: (step) => this.#stepHistory(step),
     submitLink: (href) => this.#linkForm.submit(href),
     typeLink: (typed) => this.#linkForm.type(typed),
     toggleList: (type) => this.#selection.selectedText?.toggleList(type),
@@ -1220,13 +1221,13 @@ export class MailQuilt extends LitElement implements HostAppProperties {
           return;
         }
         // A Row lands only between Rows.
-        const saved = this.#savedRows[source.savedRow];
-        if (saved && "rowIndex" in position) {
-          this.#editing.addSavedRow(saved, false, position.rowIndex);
+        if ("rowIndex" in position) {
+          this.#editing.addSavedRow(source.savedRow, false, position.rowIndex);
         }
       },
       onDropFiles: (files, target) => this.#uploads.drop(files, target),
       root: this.renderRoot,
+      savedRow: (index) => this.#savedRows[index],
       // As it's drawn, which a drag goes by.
       takesFiles: (blockId) => {
         const email = this.#rendered;
@@ -1828,8 +1829,11 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     active: () => this.#mode === "edit",
     editor: () => this.#editor,
     onNotAllowed: () => this.#showRefusal("paste.notAllowed"),
-    paste: (pasted, fromKeyboard) => {
-      if (this.#editing.paste(pasted, { fromKeyboard }) && this.#phone) {
+    paste: (pasted, target, fromKeyboard) => {
+      if (
+        this.#editing.paste(pasted, { fromKeyboard, target }) &&
+        this.#phone
+      ) {
         this.#barPanels.closeMore(false);
         if (this.#refusal?.inMore) {
           this.#refusal = { ...this.#refusal, inMore: false };
@@ -1843,6 +1847,16 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       if (!(this.#phone && this.#moreOverlaysCanvas())) {
         this.#announcements.say(words);
       }
+    },
+    target: () => {
+      const { blockId, columnId, rowId } = this.#selection;
+      if (blockId !== undefined) {
+        return { id: blockId, kind: "block" };
+      }
+      if (rowId !== undefined) {
+        return { id: rowId, kind: "row" };
+      }
+      return columnId === undefined ? { kind: "end" } : undefined;
     },
     text: this.#text,
   });
@@ -2030,8 +2044,6 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         ...this.#barPanels.state,
         docked: this.#layout.docksMore(this.#width),
       },
-      canRedo: this.#editor?.canRedo() ?? false,
-      canUndo: this.#editor?.canUndo() ?? false,
       editingText: this.#selection.editingText,
       email,
       fieldMergeTags: offersTags
@@ -2255,8 +2267,12 @@ export class MailQuilt extends LitElement implements HostAppProperties {
 
   /** With a copy of the email, which the host owns and may change. */
   #emitChange(email: BlocksDocument) {
+    const hadCheckCount = this.#check.count !== undefined;
     this.#check.forget();
     this.#fixNote.close();
+    if (hadCheckCount) {
+      this.requestUpdate();
+    }
     if (refusedEditors.has(this)) {
       suppressedChangeListeners.get(this)?.(email);
       return;

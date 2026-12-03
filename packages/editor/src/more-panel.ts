@@ -439,7 +439,7 @@ const headingOf = (target: Target, text: Text) => {
       return {
         subtitle:
           count === 1
-            ? text("more.oneColumn")
+            ? text("more.oneColumn", { count })
             : text("more.columns", { count }),
         title: text("canvas.row", { row: rowIndex + 1 }),
       };

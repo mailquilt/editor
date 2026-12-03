@@ -3,6 +3,7 @@ import { MERGE_TAG } from "@mailquilt/core/internal";
 
 import type { Announcements } from "./announcements.js";
 import type { HostAppProperties } from "./host-app.js";
+import { uploadWithHost } from "./image-uploads.js";
 import { blocksIn, locate } from "./positions.js";
 import type { StringId } from "./strings.js";
 import type { Text } from "./text.js";
@@ -234,6 +235,33 @@ export const createVideos = ({
       ? why.message
       : text(why.id, why.site ? { site: why.site } : undefined);
 
+  const finishDraw = (
+    blockId: string,
+    thumbnail: string,
+    outcome: { url: string } | { why: Why }
+  ) => {
+    running.delete(blockId);
+    wanted.delete(blockId);
+    let why: Why | undefined = "why" in outcome ? outcome.why : undefined;
+    let result: ApplyResult | undefined;
+    if ("url" in outcome && propsOf(blockId)?.thumbnail === thumbnail) {
+      result = apply(blockId, { play: "on", playThumbnail: outcome.url });
+      if (!result?.ok && result?.code !== "unchanged") {
+        why = { id: "invalid.imageUrl" };
+      }
+    }
+    if (result?.ok || result?.code === "unchanged") {
+      announcements.say(text("play.added"));
+    } else {
+      const failure = why ?? { id: "upload.failed" };
+      failures.set(blockId, { thumbnail, why: failure });
+      announcements.say(
+        text("play.failedSaid", { reason: messageOf(failure) })
+      );
+    }
+    requestUpdate();
+  };
+
   /**
    * Draws the play button on the Video's thumbnail and uploads the copy, which
    * the Video then shows with the play button on. It reads the thumbnail with
@@ -242,6 +270,7 @@ export const createVideos = ({
   const draw = async (blockId: string, thumbnail: string) => {
     const uploadImage = hostUploadImage();
     if (!uploadImage) {
+      wanted.delete(blockId);
       return;
     }
     abort(blockId);
@@ -253,42 +282,34 @@ export const createVideos = ({
     announcements.say(text("video.addingPlay"));
     const isCurrent = () => running.get(blockId)?.controller === controller;
     const copy = await drawnCopy(thumbnail, signal);
-    let why: Why = { id: "upload.failed" };
-    let url: unknown;
-    if (copy instanceof File) {
-      try {
-        // A JavaScript Host app can resolve with anything.
-        const result: { url?: unknown } | undefined = await uploadImage(copy, {
-          signal,
-        });
-        url = result?.url;
-      } catch (error) {
-        if (error instanceof Error && error.message) {
-          why = { message: error.message };
-        }
+    const stale =
+      !isCurrent() ||
+      signal.aborted ||
+      propsOf(blockId)?.thumbnail !== thumbnail;
+    if (stale) {
+      if (isCurrent()) {
+        running.delete(blockId);
+        wanted.delete(blockId);
+        requestUpdate();
       }
-    } else {
-      why = copy;
+      return;
     }
-    // Aborted, or replaced by another drawing.
+    if (!(copy instanceof File)) {
+      finishDraw(blockId, thumbnail, { why: copy });
+      return;
+    }
+    const uploaded = await uploadWithHost(uploadImage, copy, signal);
     if (!isCurrent()) {
       return;
     }
-    running.delete(blockId);
-    const result =
-      typeof url === "string" && propsOf(blockId)?.thumbnail === thumbnail
-        ? apply(blockId, { play: "on", playThumbnail: url })
-        : undefined;
-    // Either way it's no longer wanted: a failure is shown, and only its
-    // Upload a thumbnail asks again.
-    wanted.delete(blockId);
-    if (result?.ok || result?.code === "unchanged") {
-      announcements.say(text("play.added"));
-    } else {
-      failures.set(blockId, { thumbnail, why });
-      announcements.say(`${text("play.failed")}. ${messageOf(why)}`);
+    if (uploaded.ok) {
+      finishDraw(blockId, thumbnail, { url: uploaded.url });
+      return;
     }
-    requestUpdate();
+    const { message } = uploaded;
+    finishDraw(blockId, thumbnail, {
+      why: message ? { message } : { id: "upload.failed" },
+    });
   };
 
   /** Draws the play button on a wanted Video's thumbnail, unless it's drawing or failed on it. */
@@ -356,18 +377,28 @@ export const createVideos = ({
 
     /**
      * Before a change to a Video's props from the bar or an upload: a new
-     * thumbnail while the play button is on the picture, which core turns
-     * back to the line, is drawn on again.
+     * string thumbnail while the play button is on the picture (or requested
+     * via `force`), which core turns back to the line, is drawn on again.
      */
-    willChange: (blockId: string, changes: Record<string, unknown>) => {
+    willChange: (
+      blockId: string,
+      changes: Record<string, unknown>,
+      force = false
+    ) => {
       const props = propsOf(blockId);
       if (
-        props?.play === "on" &&
+        (force || props?.play === "on") &&
         "thumbnail" in changes &&
-        changes.thumbnail !== props.thumbnail
+        typeof changes.thumbnail === "string" &&
+        changes.thumbnail !== props?.thumbnail
       ) {
         wanted.add(blockId);
       }
+    },
+
+    /** Drops a pending draw request if its triggering change was refused. */
+    cancelWant: (blockId: string) => {
+      wanted.delete(blockId);
     },
 
     /** Aborts every drawing, and forgets every choice and failure, for a new email. */

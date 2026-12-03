@@ -1,4 +1,5 @@
-import type { BlockType } from "@mailquilt/core";
+import { BLOCK_TYPES, ROW_LAYOUTS } from "@mailquilt/core";
+import type { BlockType, RowLayout } from "@mailquilt/core";
 
 import { createAutoScroll } from "./auto-scroll.js";
 import type { AutoScroll } from "./auto-scroll.js";
@@ -14,6 +15,7 @@ import type { Point } from "./geometry.js";
 import { claim, keyHeardFirst } from "./key-map.js";
 import { isRowSource } from "./positions.js";
 import type { DragSource, DropPosition } from "./positions.js";
+import type { OfferedSavedRow } from "./saved-rows.js";
 
 export interface Dragging {
   isDragging: () => boolean;
@@ -45,11 +47,23 @@ interface Grab {
   source: DragSource;
 }
 
+const BLOCK_TYPE_SET = new Set<string>(BLOCK_TYPES.map(({ type }) => type));
+const ROW_LAYOUT_SET = new Set<string>(ROW_LAYOUTS);
+
+const asBlockType = (value: string): BlockType | undefined =>
+  BLOCK_TYPE_SET.has(value) ? (value as BlockType) : undefined;
+
+const asRowLayout = (value: string): RowLayout | undefined =>
+  ROW_LAYOUT_SET.has(value) ? (value as RowLayout) : undefined;
+
 /**
  * What a press on `target` picks up: a Block by its handle, a Row by its tag
  * or its picture in the Rows list, or a tile in the Add panel.
  */
-const grabAt = (target: Element): Grab | undefined => {
+const grabAt = (
+  target: Element,
+  savedRowAt: (index: number) => OfferedSavedRow | undefined
+): Grab | undefined => {
   const item =
     closestPlace(target, "rowsItems") &&
     target.closest<HTMLElement>("[data-row-id]");
@@ -82,14 +96,21 @@ const grabAt = (target: Element): Grab | undefined => {
   if (tile) {
     const { blockType, rowLayout, savedRow } = tile.dataset;
     if (blockType !== undefined) {
-      return { element: tile, source: { blockType: blockType as BlockType } };
+      const valid = asBlockType(blockType);
+      return valid
+        ? { element: tile, source: { blockType: valid } }
+        : undefined;
     }
     if (savedRow !== undefined) {
-      return { element: tile, source: { savedRow: Number(savedRow) } };
+      const saved = savedRowAt(Number(savedRow));
+      return saved ? { element: tile, source: { savedRow: saved } } : undefined;
     }
-    return rowLayout === undefined
-      ? undefined
-      : { element: tile, source: { rowLayout } };
+    if (rowLayout !== undefined) {
+      const valid = asRowLayout(rowLayout);
+      return valid
+        ? { element: tile, source: { rowLayout: valid } }
+        : undefined;
+    }
   }
   return undefined;
 };
@@ -161,6 +182,8 @@ interface DraggingHost {
   onDrop: (source: DragSource, position: DropPosition) => void;
   onDropFiles: (files: File[], target: FileDropTarget) => void;
   root: ShadowRoot;
+  /** The offered Saved Row at `index` in the Add panel, captured at drag start. */
+  savedRow: (index: number) => OfferedSavedRow | undefined;
   /** Whether a Block takes a file dropped on it, as an Image Block does. */
   takesFiles: (blockId: string) => boolean;
 }
@@ -288,6 +311,7 @@ export const createDragging = ({
   onDrop,
   onDropFiles,
   root,
+  savedRow,
   takesFiles,
 }: DraggingHost): Dragging => {
   /** A press that may still turn into a drag, and the drag once it has. */
@@ -562,7 +586,7 @@ export const createDragging = ({
     ) {
       return;
     }
-    const grab = grabAt(event.target);
+    const grab = grabAt(event.target, savedRow);
     if (!grab) {
       return;
     }

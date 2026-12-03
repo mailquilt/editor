@@ -480,6 +480,41 @@ test.describe("pasting from outside", () => {
     );
   });
 
+  test("HTML pasted outside text ignores a block's trailing <br> while keeping middle breaks", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A"]]]);
+
+    await pasteAt(blockWith(page, "A"), {
+      "text/html": "<p>Hi<br></p><p>One<br>Two<br></p>",
+      "text/plain": "Hi\nOne\nTwo",
+    });
+
+    const [, pasted] = await blocks(page);
+    expect(pasted).toMatchObject({
+      props: {
+        content: {
+          content: [
+            {
+              content: [{ text: "Hi", type: "text" }],
+              type: "paragraph",
+            },
+            {
+              content: [
+                { text: "One", type: "text" },
+                { type: "hardBreak" },
+                { text: "Two", type: "text" },
+              ],
+              type: "paragraph",
+            },
+          ],
+          type: "doc",
+        },
+      },
+      type: "text",
+    });
+  });
+
   test("an image file adds an Image Block after the selected Block, uploaded through uploadImage, and is refused without it", async ({
     page,
   }) => {

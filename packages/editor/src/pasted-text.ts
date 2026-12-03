@@ -26,9 +26,24 @@ export const asPasted = (fragment: Fragment, bold?: MarkType): Fragment =>
     })
   );
 
+const INLINE_PARENTS =
+  /^(?:a|abbr|acronym|b|cite|code|del|em|i|ins|kbd|label|output|q|ruby|s|samp|span|strong|sub|sup|time|u|tt|var)$/iu;
+
 /** HTML read through the schema's parser, as ProseMirror reads a paste. */
-const fromHtml = (schema: TextSchema, html: string) =>
-  pastedHtmlParser(schema).parse(inertBody(html));
+const fromHtml = (schema: TextSchema, html: string) => {
+  const body = inertBody(html);
+  // Match ProseMirror's clipboard parse: ignore a trailing <br> in blocks.
+  for (const br of body.querySelectorAll("br")) {
+    if (
+      !br.nextSibling &&
+      br.parentNode &&
+      !INLINE_PARENTS.test(br.parentNode.nodeName)
+    ) {
+      br.remove();
+    }
+  }
+  return pastedHtmlParser(schema).parse(body);
+};
 
 /** A paragraph for each line, as ProseMirror reads pasted plain text. */
 const fromText = (schema: TextSchema, text: string) =>
