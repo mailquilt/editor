@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { BLOCK_TYPES, loadDocument } from "@mailquilt/core";
 import schema from "@mailquilt/core/schema.json" with { type: "json" };
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import {
   DEFAULT_ACCENT,
@@ -11,12 +11,27 @@ import {
   EDITOR_PHONE_WIDTH,
 } from "../site/editor-facts";
 import { examples } from "../site/examples";
+import { PAGE_SCRIPT_ONLY, SAME_IN_EVERY_BROWSER } from "./chromium-only";
 
 /** The first version of the format published with a JSON Schema. */
 const FIRST_SCHEMA_VERSION = 4;
 
-/** For tests of the site's content, which is the same in every browser. */
-const SAME_IN_EVERY_BROWSER = "Checks content, so Chromium alone runs it.";
+const deferred = () => {
+  let release!: () => void;
+  // oxlint-disable-next-line promise/avoid-new -- Deferred gate controlled by the test.
+  const promise = new Promise<undefined>((resolve) => {
+    release = () => resolve(undefined);
+  });
+  return { promise, resolve: release };
+};
+
+const boxOf = async (locator: Locator) => {
+  const box = await locator.boundingBox();
+  if (!box) {
+    throw new Error("The element has no box");
+  }
+  return box;
+};
 
 test("the landing page's editor is live, and shows the email it would save", async ({
   page,
@@ -40,6 +55,61 @@ test("the landing page's editor is live, and shows the email it would save", asy
   await expect(
     page.getByRole("status").filter({ hasText: "the email as it is now" })
   ).toBeVisible();
+});
+
+test("typing during a slow landing export keeps the snapshot marked stale", async ({
+  browserName,
+  page,
+}) => {
+  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
+  await page.goto("/");
+  const text = page.getByRole("textbox", { name: "Text Block" }).first();
+  const html = page.getByLabel("The email as HTML");
+  const status = page
+    .getByRole("status")
+    .filter({ hasText: /You've changed the email|This is the email/u });
+  await expect(text).toBeVisible();
+
+  await text.click();
+  await page.keyboard.type("First edit. ");
+  const exportAgain = page.getByRole("button", { name: "Export it again" });
+  await expect(exportAgain).toBeVisible();
+
+  // Hold the lazy MJML/renderer chunk so an edit can land while export is in flight.
+  let holdChunk = true;
+  const chunkPaused = deferred();
+  const sawChunkRequest = deferred();
+  await page.route("**/_astro/*.js", async (route) => {
+    const response = await route.fetch();
+    if (holdChunk) {
+      holdChunk = false;
+      sawChunkRequest.resolve();
+      await chunkPaused.promise;
+    }
+    await route.fulfill({ response });
+  });
+
+  await exportAgain.click();
+  await sawChunkRequest.promise;
+  await expect(exportAgain).toHaveAttribute("aria-busy", "true");
+
+  await text.click();
+  await page.keyboard.type("Second edit. ");
+  await expect(page.getByLabel("The email as JSON")).toContainText(
+    "Second edit."
+  );
+
+  chunkPaused.resolve();
+  await expect(html).toContainText("First edit.");
+  await expect(html).not.toContainText("Second edit.");
+  await expect(exportAgain).not.toHaveAttribute("aria-busy");
+  await expect(status).toContainText(
+    "You've changed the email since this export."
+  );
+
+  await exportAgain.click();
+  await expect(html).toContainText("Second edit.");
+  await expect(status).toContainText("This is the email as it is now.");
 });
 
 test("a keyboard user can skip past the landing page's editor", async ({
@@ -93,20 +163,17 @@ test("the landing page's editor stays inside its frame as the email grows", asyn
   await expect
     .poll(() => editor.evaluate((element) => element.clientHeight))
     .toBeGreaterThan(EDITOR_MIN_HEIGHT);
-  const inner = await editor.boundingBox();
-  const outer = await frame.boundingBox();
+  const inner = await boxOf(editor);
+  const outer = await boxOf(frame);
   // Firefox can lay the frame out a fraction of a pixel taller.
-  expect(outer?.height).toBeCloseTo(inner?.height ?? 0, 0);
+  expect(outer.height).toBeCloseTo(inner.height, 0);
 });
 
 test("the landing page recolors its editor with the swatch chosen", async ({
   browserName,
   page,
 }) => {
-  test.skip(
-    browserName !== "chromium",
-    "Checks the page's own script, which is the same in every browser."
-  );
+  test.skip(browserName !== "chromium", PAGE_SCRIPT_ONLY);
   await page.goto("/");
   const editor = page.locator("mail-quilt");
   await expect(editor.getByRole("textbox").first()).toBeVisible();
@@ -135,20 +202,30 @@ test("each example shows its whole email, with nothing to scroll inside it", asy
   page,
 }) => {
   await page.goto("/examples");
-  const frame = page.locator("iframe[data-example]").first();
-  await frame.scrollIntoViewIfNeeded();
+  const frames = page.locator("iframe[data-example]");
+  await expect(frames).toHaveCount(examples.length);
 
-  await expect
-    .poll(() =>
-      frame.evaluate((element) => {
-        const iframe = element as HTMLIFrameElement;
-        const root = iframe.contentDocument?.documentElement;
-        return root && iframe.contentDocument?.URL === "about:srcdoc"
-          ? Math.abs(root.scrollHeight - iframe.clientHeight)
-          : Number.POSITIVE_INFINITY;
-      })
-    )
-    .toBeLessThanOrEqual(1);
+  const checkAllFit = async () => {
+    for (let index = 0; index < examples.length; index += 1) {
+      const frame = frames.nth(index);
+      await frame.scrollIntoViewIfNeeded();
+      await expect
+        .poll(() =>
+          frame.evaluate((element) => {
+            const iframe = element as HTMLIFrameElement;
+            const root = iframe.contentDocument?.documentElement;
+            return root && iframe.contentDocument?.URL === "about:srcdoc"
+              ? Math.abs(root.scrollHeight - iframe.clientHeight)
+              : Number.POSITIVE_INFINITY;
+          })
+        )
+        .toBeLessThanOrEqual(1);
+    }
+  };
+
+  await checkAllFit();
+  await page.setViewportSize({ height: 800, width: 390 });
+  await checkAllFit();
 });
 
 test("the landing page's editor starts when arriving from another page", async ({
@@ -188,6 +265,84 @@ test("in a narrow window, the landing page shows a picture of the editor", async
   await expect(
     page.getByText(/^This is the editor, one of the \w+ packages/u)
   ).toBeHidden();
+});
+
+test("narrowing a live landing editor keeps its edits and hides the picture notes", async ({
+  browserName,
+  page,
+}) => {
+  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
+  await page.setViewportSize({ height: 800, width: 1280 });
+  await page.goto("/");
+  const text = page.getByRole("textbox", { name: "Text Block" }).first();
+  await expect(text).toBeVisible();
+
+  await text.click();
+  await page.keyboard.type("Still live below 44rem. ");
+  await expect(page.getByLabel("The email as JSON")).toContainText(
+    "Still live below 44rem."
+  );
+
+  await page.setViewportSize({ height: 800, width: 390 });
+  await expect(page.locator("mail-quilt")).toBeVisible();
+  await expect(
+    page.getByText("This is a picture. The editor needs more room", {
+      exact: false,
+    })
+  ).toBeHidden();
+  await expect(
+    page.getByText("which starts here once the page has loaded", {
+      exact: false,
+    })
+  ).toBeHidden();
+  await expect(
+    page.getByText("Turn on JavaScript to try it here", { exact: false })
+  ).toBeHidden();
+  const violet = page
+    .getByRole("group", { name: /recolored with theme tokens/u })
+    .getByRole("button", { name: "Violet" });
+  await expect(violet).toBeVisible();
+  await violet.click();
+  await expect(violet).toHaveAttribute("aria-pressed", "true");
+
+  await page.setViewportSize({ height: 800, width: 1280 });
+  await expect(page.getByLabel("The email as JSON")).toContainText(
+    "Still live below 44rem."
+  );
+});
+
+test("the landing page shows only the default package before its script runs", async ({
+  browserName,
+  page,
+}) => {
+  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
+  const paused = deferred();
+  const scriptRequested = deferred();
+  await page.route("**/_astro/index.astro*.js", async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    if (body.includes("data-home-packages")) {
+      scriptRequested.resolve();
+      await paused.promise;
+    }
+    await route.fulfill({ body, response });
+  });
+
+  const navigation = page.goto("/");
+  await scriptRequested.promise;
+  await expect(
+    page.getByRole("heading", { name: "@mailquilt/editor" })
+  ).toBeVisible();
+  for (const name of ["react", "core", "renderer"]) {
+    await expect(
+      page.getByRole("heading", { name: `@mailquilt/${name}` })
+    ).toBeHidden();
+  }
+
+  paused.resolve();
+  await navigation;
+  await page.unroute("**/_astro/index.astro*.js");
+  await expect(page.getByRole("tabpanel", { name: "editor" })).toBeVisible();
 });
 
 test("the landing page shows one package at a time, chosen by its tab", async ({
@@ -230,7 +385,7 @@ test.describe("without JavaScript", () => {
     }
   });
 
-  test("the landing page leaves out the controls that need its script", async ({
+  test("the landing page leaves out the controls and tab roles that need its script", async ({
     browserName,
     page,
   }) => {
@@ -238,11 +393,17 @@ test.describe("without JavaScript", () => {
     await page.goto("/");
 
     await expect(page.getByRole("tab")).toHaveCount(0);
+    await expect(page.getByRole("tabpanel")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Copy" })).toHaveCount(0);
     await expect(page.getByRole("group", { name: "Row layout" })).toBeHidden();
+    for (const id of ["editor", "react", "core", "renderer"]) {
+      await expect(page.locator(`#package-${id}`)).not.toHaveAttribute(
+        "tabindex"
+      );
+    }
   });
 
-  test("the landing page says its editor is only a picture", async ({
+  test("the landing page says its editor is only a picture without promising startup", async ({
     browserName,
     page,
   }) => {
@@ -250,8 +411,13 @@ test.describe("without JavaScript", () => {
     await page.goto("/");
 
     await expect(
-      page.getByText("This is a picture of the editor", { exact: false })
+      page.getByText("This is a picture of the editor. Turn on JavaScript", {
+        exact: false,
+      })
     ).toBeVisible();
+    await expect(
+      page.getByText("starts here once the page has loaded", { exact: false })
+    ).toBeHidden();
   });
 });
 
@@ -637,14 +803,42 @@ test("the landing page says when the browser refuses to copy", async ({
   ).toHaveText("Couldn't copy");
 });
 
+test("clicking Copy twice resets the two-second feedback timer", async ({
+  browserName,
+  page,
+}) => {
+  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
+  await stubClipboard(page, false);
+  await page.goto("/");
+  const panel = page.getByRole("tabpanel", { name: "editor" });
+  const button = panel.getByRole("button");
+  const status = panel.getByRole("status");
+  await expect(button).toBeVisible();
+  await page.clock.install();
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+
+  await button.click();
+  await expect(button).toHaveText("Copied");
+  await expect(status).toHaveText("Copied");
+
+  await page.clock.runFor(1500);
+  await button.click();
+  await page.clock.runFor(600);
+
+  // Past the first 2s deadline, the second press's window is still active.
+  await expect(button).toHaveText("Copied");
+  await expect(status).toHaveText("Copied");
+
+  await page.clock.runFor(1500);
+  await expect(button).toHaveText("Copy");
+  await expect(status).toHaveText("");
+});
+
 test("the landing page's Row takes the layout chosen beside it", async ({
   browserName,
   page,
 }) => {
-  test.skip(
-    browserName !== "chromium",
-    "Checks the page's own script, which is the same in every browser."
-  );
+  test.skip(browserName !== "chromium", PAGE_SCRIPT_ONLY);
   await page.goto("/");
   const picker = page.getByRole("group", { name: "Row layout" });
   const columns = page.getByTestId("row-demo-column");
@@ -712,7 +906,7 @@ test("the sizes and accent the site states are the editor's own", async ({
   await setWidth(EDITOR_PHONE_WIDTH);
   await expect(redo).toBeVisible();
 
-  // Wide enough for the side panel beside the email, so nothing is below it.
+  // Wide enough for the short starter email and its controls, so EDITOR_MIN_HEIGHT sets the height.
   await setWidth(1200);
   await expect
     .poll(() => bare.evaluate((element) => element.clientHeight))

@@ -1,4 +1,4 @@
-import { appendFile, mkdir, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 
 import schema from "@mailquilt/core/schema.json" with { type: "json" };
 import type { AstroIntegration } from "astro";
@@ -14,7 +14,8 @@ import { DESCRIPTION, NPM, REPO, SITE_URL, SOCIAL_IMAGE } from "./site/project";
  * Security headers for every page. Cloudflare reads them from `_headers`, which
  * Blume writes with its own rules, and skips writing if `public/` has one. So
  * these are added to Blume's file once the build is done. Pages may be framed
- * only by the site itself, as the examples' previews are.
+ * only by the site itself for clickjacking protection (example previews use
+ * inline `srcdoc` iframes, which are not governed by `frame-ancestors`).
  */
 const SECURITY_HEADERS = `
 /*
@@ -33,22 +34,74 @@ const securityHeaders: AstroIntegration = {
   name: "mailquilt-security-headers",
 };
 
+/** All JSON Schema versions served by the site, from v4 through current. */
+const SUPPORTED_SCHEMAS = [schema] as const;
+const FIRST_SCHEMA_VERSION = 4;
+
 /**
  * The format's JSON Schema, from the @mailquilt/core the site is built with, at
  * the address its `$id` gives, which names its version. Written before the
  * site is, so every Blume command serves it and its links can be checked. When
- * the version goes up, the last release's package is added beside the current
- * one, so the old version's address keeps working.
+ * the version goes up, the last release's package is added to
+ * `SUPPORTED_SCHEMAS` beside the current one, so the old version's address
+ * keeps working and stale files are cleaned out.
  */
 const jsonSchema: AstroIntegration = {
   hooks: {
     "astro:config:setup": async ({ config }) => {
-      const file = new URL(
-        `.${new URL(schema.$id).pathname}`,
-        config.publicDir
+      const seenPaths = new Set<string>();
+      const seenVersions = new Set<number>();
+      const expectedFiles = new Set<string>();
+      for (const entry of SUPPORTED_SCHEMAS) {
+        const { pathname } = new URL(entry.$id);
+        const fileName = pathname.slice("/schema/".length);
+        if (
+          !pathname.startsWith("/schema/") ||
+          !fileName ||
+          fileName.includes("/")
+        ) {
+          throw new Error(
+            `Expected schema $id path directly under /schema/, got ${pathname}`
+          );
+        }
+        if (seenPaths.has(pathname)) {
+          throw new Error(`Duplicate schema $id path: ${pathname}`);
+        }
+        seenPaths.add(pathname);
+        seenVersions.add(entry.properties.version.const);
+        expectedFiles.add(fileName);
+      }
+      const currentVersion = schema.properties.version.const;
+      for (
+        let version = FIRST_SCHEMA_VERSION;
+        version <= currentVersion;
+        version += 1
+      ) {
+        if (!seenVersions.has(version)) {
+          throw new Error(
+            `Missing supported JSON Schema for format version ${version}`
+          );
+        }
+      }
+
+      const schemaDir = new URL("schema/", config.publicDir);
+      await mkdir(schemaDir, { recursive: true });
+      await Promise.all(
+        SUPPORTED_SCHEMAS.map((entry) =>
+          writeFile(
+            new URL(`.${new URL(entry.$id).pathname}`, config.publicDir),
+            `${JSON.stringify(entry, null, 2)}\n`
+          )
+        )
       );
-      await mkdir(new URL(".", file), { recursive: true });
-      await writeFile(file, `${JSON.stringify(schema, null, 2)}\n`);
+      const entries = await readdir(schemaDir);
+      await Promise.all(
+        entries
+          .filter((entry) => !expectedFiles.has(entry))
+          .map((entry) =>
+            rm(new URL(entry, schemaDir), { force: true, recursive: true })
+          )
+      );
     },
   },
   name: "mailquilt-json-schema",

@@ -6,48 +6,36 @@ import SitePage from "../components/site-page.astro";
 import { BLOCK_NAMES, COUNTS } from "../site/package-facts.ts";
 import { ISSUES } from "../site/project.ts";
 
-const stages = [
+interface Stage {
+  items: readonly string[];
+  name: string;
+  orderedItems?: readonly string[];
+  planned: boolean;
+  text: string;
+}
+
+const stages: Stage[] = [
   {
     items: [
       "The Shell, a ready-made editor page",
-      "The editor, as a Web Component and a React component",
-      "The core and the renderer, to change emails and render their HTML in code",
-      `${BLOCK_NAMES} Blocks`,
-      "Lists in text",
-      `Rows of one to ${COUNTS.mostColumns} Columns, with padding, and hiding or stacking on phones`,
-      "Drag and drop, with a keyboard path for all of it",
-      "Copy, paste and duplicate",
-      "Image upload, to storage your app supplies",
-      "A Merge Tag picker, filled with your app's tags",
-      "Undo and redo, and a preview of the exported HTML at desktop and phone widths",
+      "The editor, as a Web Component and a React component (React 18 and 19)",
+      "The core and the renderer, to change emails, check them, and render HTML in code",
+      `${BLOCK_NAMES} Blocks, and lists in text`,
+      `Rows of one to ${COUNTS.mostColumns} Columns, with padding, background, and showing on all devices, desktop only or phones only`,
+      "Three modes: Edit, Style and Check, with editing on phones",
+      "Email style: colors, fonts (including web fonts from your app), text sizes and button corners",
+      "More settings for every Block, Row and Column, with Phone values, borders, corners and decorative images",
+      "Drag and drop, copy, paste, duplicate, undo and redo, with a keyboard path for all of it",
+      "Image upload to storage your app supplies, and a Merge Tag picker with sample values",
+      "Starter emails and Saved Rows, from your app",
+      "Check before sending: desktop and phone inbox previews, plain text and HTML tabs, Problems with fixes, and a test email sent through your app",
+      "A built-in dark theme, and all editor text in one place for you to replace",
+      "A JSON Schema for the email format, and Vue, Angular and Svelte tested with types for the element",
       "HTML checked in Gmail, Apple Mail, Outlook, Yahoo and other email clients",
     ],
     name: "Now",
-    ordered: false,
     planned: false,
     text: "In the current release.",
-  },
-  {
-    items: [
-      "A redesigned editor, with three modes, Edit, Style and Check, and editing on phones",
-      "Styles for the whole email: colors, fonts, text sizes and button corners",
-      "More settings for every Block, Row and Column, with values for phones",
-      "A \"decorative\" choice for every image",
-      "Web fonts, from a list your app supplies",
-      "Menu and Video Blocks",
-      "A check before sending: the email in an inbox, its plain text and HTML, what to fix, and a test email sent through your app",
-      "Starter emails and saved Rows, from your app",
-      "The editor's text in one place, for you to replace",
-      "A built-in dark theme for the editor",
-      "React 18 in the React components",
-      "Vue, Angular and Svelte tested, with types for the element",
-      "A JSON Schema for the email format",
-      "A docs page for each sending service",
-    ],
-    name: "Next",
-    ordered: false,
-    planned: true,
-    text: "The redesign, and everything that fits it, in one release.",
   },
   {
     items: [
@@ -55,14 +43,16 @@ const stages = [
       "Phone values for more settings than font size, padding and an Image's width",
       "Table and HTML Blocks",
       "Right-to-left emails",
-      "The editor's interface in other languages",
+      "Translations of the editor's interface, shipped with it",
       "A plain-text version you can edit",
-      "More checks: client support, broken links, and rules you add",
-      "Custom Blocks",
-      "The editor in parts you arrange yourself",
-      "Saving a Row from the editor, to your app",
-      "Display rules",
-      "Parts of an email that can't be changed",
+      "More checks: client support from a maintained source, broken links, Merge Tags without a fallback, rules your app adds, and checking from a CLI and MCP server",
+    ],
+    name: "Next",
+    planned: true,
+    text: "Left out of the redesign's release on purpose. These come first next, in no order yet.",
+  },
+  {
+    items: [
       "A dark-mode preview",
       "An HTML mode",
       "Import from HTML, MJML and other editors' formats",
@@ -76,9 +66,15 @@ const stages = [
       "The pieces for editing an email together",
     ],
     name: "Later",
-    ordered: false,
+    orderedItems: [
+      "Custom Blocks",
+      "The editor in parts you arrange yourself",
+      "Saving a Row from the editor, to your app",
+      "Display rules",
+      "Parts of an email that can't be changed",
+    ],
     planned: true,
-    text: "Wanted. The first seven were left out of the redesign's release and have no order yet. The next five open the editor up to your app, so they come first, in this order. The rest have no order yet.",
+    text: "Wanted. The first five open the editor up to your app, so they come first, in this order. The rest have no order yet.",
   },
 ];
 ---
@@ -102,19 +98,35 @@ const stages = [
     <div class="site-wrap">
       <div class="site-grid">
         {
-          stages.map(({ items, name, ordered, planned, text }) => {
-            const List = ordered ? "ol" : "ul";
-            return (
-              // What isn't built yet is a slot, drawn dashed.
-              <div class="site-card site-card-body" data-slot={planned ? "" : undefined}>
-                <h2 class="site-h3">{name}</h2>
-                <p class="site-small site-muted">{text}</p>
-                <List class="site-list site-small stage">
-                  {items.map((item) => <li>{item}</li>)}
-                </List>
-              </div>
-            );
-          })
+          stages.map(({ items, name, orderedItems, planned, text }) => (
+            // What isn't built yet is a slot, drawn dashed.
+            <div
+              class="site-card site-card-body"
+              data-slot={planned ? "" : undefined}
+            >
+              <h2 class="site-h3">{name}</h2>
+              <p class="site-small site-muted">{text}</p>
+              {orderedItems && orderedItems.length > 0 && (
+                <ol class="site-list site-small stage stage-ordered">
+                  {orderedItems.map((item) => (
+                    <li>{item}</li>
+                  ))}
+                </ol>
+              )}
+              <ul
+                class:list={[
+                  "site-list",
+                  "site-small",
+                  "stage",
+                  orderedItems && orderedItems.length > 0 && "stage-after-ordered",
+                ]}
+              >
+                {items.map((item) => (
+                  <li>{item}</li>
+                ))}
+              </ul>
+            </div>
+          ))
         }
       </div>
       <p class="site-measure more">
@@ -131,7 +143,33 @@ const stages = [
     margin-top: 1.25rem;
   }
 
-  .stage > li:last-child {
+  .stage-ordered {
+    counter-reset: stage-order;
+  }
+
+  .stage-ordered > li {
+    display: flex;
+    gap: 0.625rem;
+    counter-increment: stage-order;
+  }
+
+  .stage-ordered > li::before {
+    content: counter(stage-order) ".";
+    flex: none;
+    color: var(--blume-muted-foreground);
+    font-family: var(--blume-font-mono);
+    font-size: 0.8125rem;
+  }
+
+  .stage-ordered > li:last-child {
+    border-bottom: 0;
+  }
+
+  .stage-after-ordered {
+    margin-top: 0;
+  }
+
+  .stage:not(.stage-ordered) > li:last-child {
     border-bottom: 0;
     padding-bottom: 0;
   }

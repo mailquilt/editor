@@ -23,7 +23,7 @@ const WORDS = [
 export const inWords = (count: number) => WORDS[count] ?? String(count);
 
 /** Joined as a sentence lists things, such as "a, b and c". */
-export const listed = (items: readonly string[]) =>
+const listed = (items: readonly string[]) =>
   items.length < 2
     ? items.join("")
     : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;

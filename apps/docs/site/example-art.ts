@@ -4,12 +4,16 @@
 //
 // They use the site's own colors: ink, greys, and one orange thing in each.
 
-export const INK = "#111113";
-export const ORANGE = "#d4380f";
-export const WASH = "#f4f4f5";
+import { sitePalette } from "./palette";
+
+export const BODY = sitePalette.light["--site-body"];
+export const INK = sitePalette.light["--blume-foreground"];
+export const ORANGE = sitePalette.light["--site-accent"];
+export const WASH = sitePalette.light["--blume-muted"];
+const DASH = sitePalette.light["--site-dash"];
 const LINE = "#d4d4d8";
-export const SOFT = "#e4e4e7";
-export const PAPER = "#ffffff";
+export const SOFT = sitePalette.light["--blume-border"];
+export const PAPER = sitePalette.light["--blume-background"];
 
 const svg = (width: number, height: number, body: string[]) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">${body.join("")}</svg>`;
@@ -31,7 +35,7 @@ const dashed = (
   height: number,
   radius = 12
 ) =>
-  `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${radius}" fill="none" stroke="#a1a1aa" stroke-width="3" stroke-dasharray="10 8"/>`;
+  `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${radius}" fill="none" stroke="${DASH}" stroke-width="3" stroke-dasharray="10 8"/>`;
 
 /** An image as a `data:` address, which is what a Merge Tag is filled with here. */
 const asAddress = (image: string) =>

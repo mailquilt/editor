@@ -50,7 +50,7 @@ const levels = [
     build: "You build the page around it: your own header, your own buttons, your own way of saving.",
     href: "/docs/quick-start",
     link: "Read the quick start",
-    take: "The canvas and the side panel, as one element you set an email on and listen to.",
+    take: "The canvas, with its top bar, Rows list, Selection bar and Add panel, as one element you set an email on and listen to.",
     title: "Take the editor",
   },
   {
@@ -112,11 +112,9 @@ const levels = [
         {
           packages.map(({ href, id, link, needs, when }) => (
             <div
-              aria-labelledby={`package-tab-${id}`}
               class="home-panel"
+              data-default={id === FIRST_PACKAGE ? "" : undefined}
               id={`package-${id}`}
-              role="tabpanel"
-              tabindex="0"
             >
               <h3 class="site-mono">@mailquilt/{id}</h3>
               {id === "editor" && (

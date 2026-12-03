@@ -8,9 +8,6 @@ import { homeEmail } from "./home-email";
 import { emailShape, htmlSize } from "./measure";
 import { paintHtml, paintJson } from "./paint";
 
-/** Narrower than this, the page shows the picture alone. */
-const WIDE_ENOUGH = "(min-width: 44rem)";
-
 const find = <Element extends HTMLElement>(selector: string) =>
   document.querySelector<Element>(selector);
 
@@ -29,15 +26,29 @@ const wireCopy = () => {
         status.textContent = words;
       }
     };
+    let timer: number | undefined;
+    let press = 0;
     button.addEventListener("click", async () => {
+      press += 1;
+      const current = press;
+      clearTimeout(timer);
       try {
         await navigator.clipboard.writeText(button.dataset.copy ?? "");
+        if (current !== press) {
+          return;
+        }
         say("Copied");
       } catch {
+        if (current !== press) {
+          return;
+        }
         // The browser refused, as it does on a page that isn't secure.
         say("Couldn't copy");
       }
-      setTimeout(() => {
+      timer = window.setTimeout(() => {
+        if (current !== press) {
+          return;
+        }
         button.textContent = "Copy";
         if (status) {
           status.textContent = "";
@@ -49,6 +60,7 @@ const wireCopy = () => {
 
 /** The four packages, as tabs laid out like the logo's grid. */
 const wirePackages = () => {
+  const container = find("[data-home-packages]")?.closest(".home-packages");
   const tabs = findAll<HTMLButtonElement>("[data-home-packages] [role=tab]");
   const select = (tab: HTMLButtonElement) => {
     for (const other of tabs) {
@@ -57,11 +69,15 @@ const wirePackages = () => {
       other.tabIndex = selected ? 0 : -1;
       const panel = find(`#${other.getAttribute("aria-controls")}`);
       if (panel) {
+        panel.setAttribute("role", "tabpanel");
+        panel.setAttribute("aria-labelledby", other.id);
+        panel.tabIndex = 0;
         panel.hidden = !selected;
       }
     }
   };
-  // The tabs are in reading order, two to a row. Past an edge, nothing moves.
+  // The tabs are in reading order, two to a row: Left and Right step in
+  // reading order, and Up and Down step by row. Past an edge, nothing moves.
   const steps: Record<string, number> = {
     ArrowDown: 2,
     ArrowLeft: -1,
@@ -74,6 +90,9 @@ const wirePackages = () => {
   );
   if (chosen) {
     select(chosen);
+  }
+  if (container instanceof HTMLElement) {
+    container.dataset.wired = "true";
   }
   for (const [index, tab] of tabs.entries()) {
     tab.addEventListener("click", () => select(tab));
@@ -137,7 +156,10 @@ const wireThemes = (editor: MailQuilt) => {
       other.setAttribute("aria-pressed", String(other === button));
     }
     if (token) {
-      token.textContent = `--mq-color-accent: ${accent}`;
+      const resolved =
+        getComputedStyle(editor).getPropertyValue("--mq-color-accent").trim() ||
+        accent;
+      token.textContent = `--mq-color-accent: ${resolved}`;
     }
   };
   for (const button of buttons) {
@@ -161,7 +183,10 @@ const startEditor = async (stage: HTMLElement) => {
 
   // Typing changes the email on each key, so the JSON is painted once a frame.
   let painting = 0;
+  let revision = 0;
+  let exporting = false;
   editor.addEventListener("mq-change", ({ detail }) => {
+    revision += 1;
     if (json && jsonMeta) {
       cancelAnimationFrame(painting);
       painting = requestAnimationFrame(() => {
@@ -177,9 +202,12 @@ const startEditor = async (stage: HTMLElement) => {
     }
   });
   exportAgain?.addEventListener("click", async () => {
-    if (!(html && htmlMeta && htmlNote)) {
+    if (!(html && htmlMeta && htmlNote) || exporting) {
       return;
     }
+    exporting = true;
+    exportAgain.setAttribute("aria-busy", "true");
+    const exportedRevision = revision;
     // Emptied while it works, so the same result said again is still heard.
     htmlNote.textContent = "";
     try {
@@ -188,14 +216,20 @@ const startEditor = async (stage: HTMLElement) => {
       htmlMeta.textContent = htmlSize(exported);
       showFirstMergeTag(html);
       // The button stays, so focus isn't lost from under the person who pressed it.
-      htmlNote.textContent = "This is the email as it is now.";
+      htmlNote.textContent =
+        revision === exportedRevision
+          ? "This is the email as it is now."
+          : "You've changed the email since this export.";
     } catch {
       htmlNote.textContent = "The export didn't work. Try it again.";
+    } finally {
+      exporting = false;
+      exportAgain.removeAttribute("aria-busy");
     }
   });
-  wireThemes(editor);
   editor.value = homeEmail;
   stage.replaceChildren(editor);
+  wireThemes(editor);
   // From here the page can say the editor is real, and offer to recolor it.
   stage.dataset.live = "true";
 };
@@ -215,10 +249,9 @@ const start = () => {
   }
   // The home page's editor is the desktop one, beside its code. A scrollbar
   // can take the stage under that width at the breakpoint.
-  if (
-    matchMedia(WIDE_ENOUGH).matches &&
-    stage.clientWidth >= EDITOR_PHONE_WIDTH
-  ) {
+  const wideEnough =
+    getComputedStyle(stage).getPropertyValue("--home-wide").trim() === "1";
+  if (wideEnough && stage.clientWidth >= EDITOR_PHONE_WIDTH) {
     // oxlint-disable-next-line promise/prefer-await-to-then -- Nothing here waits on the editor.
     startEditor(stage).catch(() => {
       // The picture of the editor stays where it is.

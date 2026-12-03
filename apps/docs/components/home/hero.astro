@@ -2,8 +2,9 @@
 // The top of the landing page: what Mail Quilt is, and its editor.
 import { withBase } from "blume/components/islands/base-path.ts";
 
-import { DEFAULT_ACCENT } from "../../site/editor-facts.ts";
+import { DEFAULT_ACCENT, EDITOR_MIN_HEIGHT } from "../../site/editor-facts.ts";
 import { capitalized, COUNTS } from "../../site/package-facts.ts";
+import { sitePalette } from "../../site/palette.ts";
 
 const facts = [
   { name: "License", value: "MIT, with no paid tier" },
@@ -23,7 +24,11 @@ const facts = [
  * sets any. The page mixes the tints from the accent, as on the Playground.
  */
 const themes = [
-  { accent: "#d4380f", name: "Orange, to match this site", strong: "#b5300c" },
+  {
+    accent: "var(--site-accent)",
+    name: "Orange, to match this site",
+    strong: "var(--site-accent-hover)",
+  },
   { ...DEFAULT_ACCENT, name: "Blue, the editor's default" },
   { accent: "#7c3aed", name: "Violet", strong: "#6d28d9" },
   { accent: "#16181d", name: "Graphite", strong: "#000000" },
@@ -71,14 +76,16 @@ const themes = [
     </div>
 
     <!-- The editor sits lifted out of a dashed slot, as the envelope does in the logo. -->
-    <div class="home-slot">
+    <div
+      class="home-slot"
+      style={`--home-editor-min-height:${EDITOR_MIN_HEIGHT}px`}>
       <!-- Once the editor is live, its Blocks and panels are a long way to Tab through. -->
       <a class="home-skip site-button" data-tone="quiet" href="#editor-themes"
         >Skip past the editor</a
       >
       <div class="home-editor" data-home-editor>
         <img
-          alt="The Mail Quilt editor. An email sits on a canvas, with a side panel of Blocks to drag onto it."
+          alt="The Mail Quilt editor. An email sits on the canvas, with the top bar, the Rows list beside it, and the Selection bar above it."
           height="1202"
           sizes="(min-width: 81rem) 71rem, 100vw"
           src={withBase("/editor.webp")}
@@ -95,6 +102,10 @@ const themes = [
       This is a picture of the editor, which starts here once the page has
       loaded. If it doesn't, try it in the{" "}
       <a class="site-link" href={withBase("/playground")}>Playground</a>.
+    </p>
+    <p class="home-noscript-note site-small site-muted">
+      This is a picture of the editor. Turn on JavaScript to try it here or in
+      the <a class="site-link" href={withBase("/playground")}>Playground</a>.
     </p>
     <div
       class="home-themes site-small"
@@ -120,7 +131,9 @@ const themes = [
           ))
         }
       </div>
-      <code data-home-token>--mq-color-accent: {themes[0]?.accent}</code>
+      <code data-home-token
+        >--mq-color-accent: {sitePalette.light["--site-accent"]}</code
+      >
     </div>
   </div>
 </section>
