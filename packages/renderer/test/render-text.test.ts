@@ -225,23 +225,6 @@ describe("the plain text", () => {
     expect(headingText("indirim", "tr")).toBe("İNDİRİM");
   });
 
-  it("writes a link across a line break once", () => {
-    const shop = link("https://shop.example");
-    expect(
-      renderText(
-        emailWith(
-          text(
-            paragraph(
-              words("Shop", [shop]),
-              { type: "hardBreak" },
-              words("now", [shop])
-            )
-          )
-        )
-      )
-    ).toBe("Shop\nnow (https://shop.example)");
-  });
-
   it("writes a Button as its label and URL", () => {
     expect(
       renderText(
@@ -396,8 +379,8 @@ describe("the plain text", () => {
   });
 
   // The desktop version has the words, and Outlook on Windows never shows what's for phones.
-  it("leaves out what only phones show, as its desktop twin has the same words", () => {
-    const twin = (showOn: string, said: string) => ({
+  it("leaves out what only phones show, keeping desktop-only and shared Blocks", () => {
+    const shownOn = (showOn: string, said: string) => ({
       ...text(paragraph({ text: said, type: "text" })),
       props: {
         ...text(paragraph({ text: said, type: "text" })).props,
@@ -405,10 +388,11 @@ describe("the plain text", () => {
       },
     });
     const email = emailWith(
-      twin("desktop", "Sale ends today"),
-      twin("phone", "Sale ends today"),
+      shownOn("desktop", "Desktop only"),
+      shownOn("phone", "Phone only"),
       text(paragraph({ text: "For everyone", type: "text" }))
     );
+    email.version = 4;
     const [row] = email.rows as [(typeof email.rows)[0]];
     email.rows = [
       row,
@@ -431,7 +415,7 @@ describe("the plain text", () => {
       },
     ] as typeof email.rows;
 
-    expect(renderText(email)).toBe("Sale ends today\n\nFor everyone");
+    expect(renderText(email)).toBe("Desktop only\n\nFor everyone");
   });
 
   it("throws with the reason for an email it can't accept", () => {

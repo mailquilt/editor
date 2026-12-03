@@ -11,7 +11,11 @@ import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { SOCIAL_NETWORKS } from "@mailquilt/core/internal";
+import {
+  contrastRatio,
+  relativeLuminance,
+  SOCIAL_NETWORKS,
+} from "@mailquilt/core/internal";
 import sharp from "sharp";
 import { describe, expect, it, onTestFinished } from "vitest";
 
@@ -85,7 +89,7 @@ describe("a Social Block", () => {
       )
     );
 
-    expect(html).not.toContain("<img");
+    expect(html).toBe(await renderEmail(emailWith()));
   });
 
   it("escapes its link URLs and the Host app's base URL", async () => {
@@ -113,19 +117,6 @@ describe("a Social Block", () => {
 const WHITE = 1;
 const DARK = 0.0137;
 
-const linear = (value: number) => {
-  const channel = value / 255;
-  return channel <= 0.04045
-    ? channel / 12.92
-    : ((channel + 0.055) / 1.055) ** 2.4;
-};
-
-const luminance = (red: number, green: number, blue: number) =>
-  0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
-
-const contrast = (one: number, other: number) =>
-  (Math.max(one, other) + 0.05) / (Math.min(one, other) + 0.05);
-
 /** Whether a twentieth of an icon's RGBA pixels, or more, stands out from `background` by 3:1. */
 const showsOn = (pixels: Buffer | undefined, background: number) => {
   if (pixels === undefined) {
@@ -137,7 +128,13 @@ const showsOn = (pixels: Buffer | undefined, background: number) => {
       index,
       index + 4
     );
-    if (alpha > 230 && contrast(luminance(red, green, blue), background) >= 3) {
+    if (
+      alpha > 230 &&
+      contrastRatio(
+        relativeLuminance(red / 255, green / 255, blue / 255),
+        background
+      ) >= 3
+    ) {
       standingOut += 1;
     }
   }
@@ -160,23 +157,25 @@ describe("the Social icons", () => {
     return packedFilesCache;
   };
 
-  // jsDelivr serves the icons from the published package, so an icon the
-  // renderer names and the package leaves out would be a broken image.
+  // jsDelivr serves the icons and their notice from the published package, so
+  // anything left out would be a broken image or missing licence notice.
   it(
-    "are each in the package's files, in both styles",
+    "are each in the package's files, in both styles, with their notice",
     { timeout: 20_000 },
     () => {
       const packed = packedFiles();
 
-      const missing = (
-        Object.keys(SOCIAL_NETWORKS) as (keyof typeof SOCIAL_NETWORKS)[]
-      )
-        .flatMap((network) =>
+      const required = [
+        ...(
+          Object.keys(SOCIAL_NETWORKS) as (keyof typeof SOCIAL_NETWORKS)[]
+        ).flatMap((network) =>
           (["color", "white"] as const).map((style) =>
             socialIconUrl(network, style, "icons")
           )
-        )
-        .filter((icon) => !packed.has(icon));
+        ),
+        "icons/NOTICE.md",
+      ];
+      const missing = required.filter((file) => !packed.has(file));
 
       expect(missing).toStrictEqual([]);
     }

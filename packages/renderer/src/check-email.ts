@@ -8,6 +8,7 @@ import type {
 } from "@mailquilt/core";
 import {
   blockStyles,
+  contrastRatio,
   isHiddenOn,
   linkColor,
   menuLinks,
@@ -215,12 +216,8 @@ const unknownMergeTags = (
 const luminance = ([red, green, blue]: Rgba) =>
   relativeLuminance(red, green, blue);
 
-const contrast = (first: Rgba, second: Rgba) => {
-  const [light, dark] = [luminance(first), luminance(second)].toSorted(
-    (a, b) => b - a
-  ) as [number, number];
-  return (light + 0.05) / (dark + 0.05);
-};
+const contrast = (first: Rgba, second: Rgba) =>
+  contrastRatio(luminance(first), luminance(second));
 
 /**
  * Text's contrast, and what WCAG AA asks: 4.5:1, or 3:1 for large text, which

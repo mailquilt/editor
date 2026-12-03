@@ -1,5 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import type { Block, BlockType } from "@mailquilt/core";
+import { contrastRatio, relativeLuminance } from "@mailquilt/core/internal";
 import type { BlockProps } from "@mailquilt/core/internal";
 import { expect, test as base } from "@playwright/test";
 import type { BrowserContext, Locator, Page, Route } from "@playwright/test";
@@ -1005,27 +1006,20 @@ export const violations = async (
   }));
 };
 
+const luminanceOf = (color: string) => {
+  const scale = color.startsWith("color(srgb") ? 1 : 255;
+  const [red = 0, green = 0, blue = 0] = (color.match(/[\d.]+/gu) ?? []).map(
+    (value) => Number(value) / scale
+  );
+  return relativeLuminance(red, green, blue);
+};
+
 /**
  * The contrast between two colors that `getComputedStyle` gives as `rgb()`, or
  * as `color(srgb …)` with channels from 0 to 1, as it gives a `color-mix()`.
  */
-export const contrast = (...colors: string[]) => {
-  const [lighter = 0, darker = 0] = colors
-    .map((color) => {
-      const scale = color.startsWith("color(srgb") ? 1 : 255;
-      const [red = 0, green = 0, blue = 0] = (
-        color.match(/[\d.]+/gu) ?? []
-      ).map((value) => {
-        const channel = Number(value) / scale;
-        return channel <= 0.04045
-          ? channel / 12.92
-          : ((channel + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-    })
-    .toSorted((a, b) => b - a);
-  return (lighter + 0.05) / (darker + 0.05);
-};
+export const contrast = (first: string, second: string) =>
+  contrastRatio(luminanceOf(first), luminanceOf(second));
 
 /** The Style Mode's panel, of the email's Email style. */
 export const stylePanel = (page: Page) =>

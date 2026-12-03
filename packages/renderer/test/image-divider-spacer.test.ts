@@ -58,8 +58,7 @@ describe("an Image Block", () => {
       )
     );
 
-    expect(html).not.toContain("<img");
-    expect(html).not.toContain("shop.example");
+    expect(html).toBe(await renderEmail(emailWith()));
   });
 
   it("matches the saved HTML with every setting", async () => {

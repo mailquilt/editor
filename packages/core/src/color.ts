@@ -54,6 +54,13 @@ const linear = (channel: number) =>
 export const relativeLuminance = (red: number, green: number, blue: number) =>
   0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
 
+/**
+ * WCAG 2.2 contrast ratio between two relative luminances in [0, 1].
+ * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ */
+export const contrastRatio = (first: number, second: number) =>
+  (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+
 /** WCAG 2.2's relative luminance of a `#rrggbb` color. */
 export const hexLuminance = (hex: string) => {
   const [red = 0, green = 0, blue = 0] = [1, 3, 5].map(
