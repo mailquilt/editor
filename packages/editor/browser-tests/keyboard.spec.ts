@@ -7,7 +7,6 @@ import {
   addRow,
   announcement,
   barButton,
-  blockTool,
   blockWith,
   boxOf,
   canvas,
@@ -318,15 +317,15 @@ test.describe("moving a Block with the Selection bar's buttons", () => {
   }) => {
     await openEmail(page, [[["A", "B", "C"], []]]);
     await blockWith(page, "A").focus();
-    await blockTool(page, "Move Block down").focus();
+    await barButton(page, "Move Block down").focus();
 
     await page.keyboard.press("Enter");
     await expect(structure(page)).resolves.toEqual([[["B", "A", "C"], []]]);
-    await expect(blockTool(page, "Move Block down")).toBeFocused();
+    await expect(barButton(page, "Move Block down")).toBeFocused();
 
     await page.keyboard.press("Enter");
     await expect(structure(page)).resolves.toEqual([[["B", "C", "A"], []]]);
-    await expect(blockTool(page, "Move Block down")).toBeFocused();
+    await expect(barButton(page, "Move Block down")).toBeFocused();
 
     // Into the next Column and back, from More.
     const right = await moreAction(page, "Move to the next Column");
@@ -340,9 +339,9 @@ test.describe("moving a Block with the Selection bar's buttons", () => {
     await page.keyboard.press("Enter");
     await expect(structure(page)).resolves.toEqual([[["A", "B", "C"], []]]);
 
-    await blockTool(page, "Move Block down").focus();
+    await barButton(page, "Move Block down").focus();
     await page.keyboard.press("Enter");
-    await blockTool(page, "Move Block up").focus();
+    await barButton(page, "Move Block up").focus();
     await page.keyboard.press("Enter");
     await expect(structure(page)).resolves.toEqual([[["A", "B", "C"], []]]);
   });
@@ -354,7 +353,7 @@ test.describe("moving a Block with the Selection bar's buttons", () => {
     await textOf(page, "A").click();
     await page.keyboard.type("x");
 
-    await blockTool(page, "Move Block down").click();
+    await barButton(page, "Move Block down").click();
 
     await expect(structure(page)).resolves.toEqual([[["B", "Ax"]]]);
     await expect(textOf(page, "Ax")).toBeFocused();
@@ -809,7 +808,7 @@ test.describe("labels and focus states", () => {
         (element) => getComputedStyle(element).outlineWidth
       );
     const focused = await outlineWidth();
-    await blockTool(page, "Move Block up").focus();
+    await barButton(page, "Move Block up").focus();
 
     expect(await outlineWidth()).not.toBe(focused);
   });

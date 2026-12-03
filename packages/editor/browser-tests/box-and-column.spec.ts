@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 
 import {
   barButton,
+  blockProps,
   blockWith,
   boxOf,
   canvas,
@@ -12,6 +13,7 @@ import {
   field,
   morePanel,
   openEmail,
+  openExport,
   openMore,
   selectionBar,
   selectNothing,
@@ -180,23 +182,36 @@ test.describe("a Block's Box", () => {
     await more.getByRole("button", { name: "Padding: 16 px" }).press("Enter");
     await field(page, "Every side (px)").fill("4");
     await page.keyboard.press("Enter");
+    await field(page, "Background").fill("#fef08a");
+    await page.keyboard.press("Enter");
 
-    const { rows } = await currentValue(page);
-    expect(rows[0]?.columns[0]?.blocks[0]?.props).toMatchObject({
+    expect(await blockProps(page)).toMatchObject({
       borderRadius: 8,
       borderWidth: 3,
+      boxBackgroundColor: "#fef08a",
       paddingBottom: 4,
       paddingLeft: 4,
       paddingRight: 4,
       paddingTop: 4,
     });
     const block = canvas(page).getByRole("group", { name: /^Text Block/u });
+    await expect(block).toHaveCSS("background-color", "rgb(254, 240, 138)");
     await expect(block).toHaveCSS("border-top-left-radius", "8px");
     await expect(block).toHaveCSS("border-top-width", "3px");
     await expect(block.getByRole("textbox")).toHaveCSS("padding-top", "4px");
-    expect(await exportHtml(page)).toContain(
-      'class="mq-box" style="border:3px solid #000000;border-radius:8px;'
-    );
+    const { opened } = await openExport(page);
+    try {
+      const exportedBox = opened.locator(".mq-box");
+      await expect(exportedBox).toHaveCSS(
+        "background-color",
+        "rgb(254, 240, 138)"
+      );
+      await expect(exportedBox).toHaveCSS("border-top-width", "3px");
+      await expect(exportedBox).toHaveCSS("border-top-left-radius", "8px");
+      await expect(exportedBox).toHaveCSS("padding-top", "4px");
+    } finally {
+      await opened.close();
+    }
     await expect(
       morePanel(page).getByText("Outlook on Windows shows square corners.")
     ).toBeVisible();

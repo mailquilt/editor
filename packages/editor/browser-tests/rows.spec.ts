@@ -9,14 +9,16 @@ import {
   hoverRow,
   layoutOption,
   layoutTile,
+  letGo,
+  moveTo,
   openEmail,
   openAddPanel,
+  pickUp,
   rowTag,
   rowTools,
   selectedBlock,
   selectionBar,
   selectRow,
-  settle,
   structure,
   TALL_VIEWPORT,
   test,
@@ -78,19 +80,14 @@ test.describe("dragging a layout from the Add panel", () => {
     await openEmail(page, [[["A"]], [["B"]]]);
     await openAddPanel(page);
     const tile = layoutTile(page, "50/50");
-    const from = await boxOf(tile);
     const second = await boxOf(canvas(page).getByTestId("row").nth(1));
 
-    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(from.x + 20, from.y + 20, { steps: 3 });
-    await page.mouse.move(second.x + 100, second.y + 4, { steps: 8 });
-    await settle(page);
+    await pickUp(page, tile);
+    await moveTo(page, { x: second.x + 100, y: second.y + 4 });
     await expect(dropIndicator(page)).toBeVisible();
     // A new Row lands between Rows, never in a Column.
     await expect(canvas(page).locator("[data-drop-target]")).toHaveCount(0);
-    await page.mouse.up();
-    await settle(page);
+    await letGo(page);
 
     await expect(structure(page)).resolves.toEqual([
       [["A"]],

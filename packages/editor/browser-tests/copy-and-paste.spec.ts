@@ -15,6 +15,7 @@ import {
   canvas,
   changesSince,
   currentValue,
+  fireClipboard,
   hostEvents,
   moveCursorToLineEnd,
   openBlocks,
@@ -23,6 +24,7 @@ import {
   rowTools,
   selectRow,
   serveImages,
+  settle,
   setValue,
   structure,
   TALL_VIEWPORT,
@@ -60,59 +62,16 @@ const textBlockAt = (page: Page, where: string) =>
     name: `Text Block, ${where}`,
   });
 
-/**
- * Fires a clipboard event at an element, as the browser does for its keys and
- * its Edit menu, with `formats` and `files` on it, and returns what's on it
- * after. Tests copy and paste through events, as tests running at the same
- * time could share the system's clipboard.
- */
-const fire = (
-  target: Locator,
-  type: "copy" | "cut" | "paste",
-  {
-    files = [],
-    formats = {},
-  }: {
-    files?: { name: string; type: string }[];
-    formats?: Record<string, string>;
-  } = {}
-) =>
-  target.evaluate(
-    (element, data) => {
-      const clipboardData = new DataTransfer();
-      for (const [format, value] of Object.entries(data.formats)) {
-        clipboardData.setData(format, value);
-      }
-      for (const file of data.files) {
-        clipboardData.items.add(
-          new File(["x"], file.name, { type: file.type })
-        );
-      }
-      // Not a ClipboardEvent, whose constructor ignores this data in Firefox.
-      const event = new Event(data.type, {
-        bubbles: true,
-        cancelable: true,
-        composed: true,
-      });
-      Object.defineProperty(event, "clipboardData", { value: clipboardData });
-      element.dispatchEvent(event);
-      return {
-        "text/html": clipboardData.getData("text/html"),
-        "text/plain": clipboardData.getData("text/plain"),
-      };
-    },
-    { files, formats, type }
-  );
-
-/** Copies what has focus, and pastes it where `target` has focus. */
+/** Focuses `source` and dispatches a synthetic `copy` event, returning the copied formats. */
 const copyFrom = async (source: Locator) => {
   await source.focus();
-  return await fire(source, "copy");
+  return await fireClipboard(source, "copy");
 };
 
+/** Focuses `target` and dispatches a synthetic `paste` event with `formats`. */
 const pasteAt = async (target: Locator, formats: Record<string, string>) => {
   await target.focus();
-  await fire(target, "paste", { formats });
+  await fireClipboard(target, "paste", { formats });
 };
 
 /** The JSON in a copy's HTML, as a Mail Quilt editor reads it. */
@@ -308,17 +267,26 @@ test.describe("copying", () => {
         mailQuilt.value = email;
       }
     });
+    await settle(page);
     const requested: string[] = [];
-    page.on("request", (request) => requested.push(request.url()));
+    await page.route("**/*logo_url*", async (route) => {
+      requested.push(route.request().url());
+      await route.abort();
+    });
+    page.on("request", (request) => {
+      const url = request.url();
+      if (url.includes("logo_url") || url.includes("%7B%7Blogo_url%7D%7D")) {
+        requested.push(url);
+      }
+    });
 
     const copied = await copyFrom(blockGroup(page, "Image"));
 
     expect(copied["text/html"]).toContain(
       '<img src="{{logo_url}}" alt="Logo">'
     );
-    expect(requested.filter((url) => url.includes("logo_url"))).toStrictEqual(
-      []
-    );
+    await settle(page);
+    expect(requested).toStrictEqual([]);
   });
 
   test("a Block pasted into text gives its text, as any pasted HTML does", async ({
@@ -375,14 +343,14 @@ test.describe("pasting a copied Block", () => {
     page,
   }) => {
     await openEmail(page, [[["A"]], [["B"]]]);
-    const copied = await copyFrom(blockWith(page, "B"));
+    const copied = await copyFrom(blockWith(page, "A"));
 
     await pasteAt(await rowChip(page, 1), copied);
-    expect(await structure(page)).toStrictEqual([[["A"]], [["B"]], [["B"]]]);
+    expect(await structure(page)).toStrictEqual([[["A"]], [["A"]], [["B"]]]);
 
-    await openEmail(page, [[["A"]], [["C"]]]);
+    await openEmail(page, [[["B"]], [["C"]]]);
     await pasteAt(emailTools(page), copied);
-    expect(await structure(page)).toStrictEqual([[["A"]], [["C"]], [["B"]]]);
+    expect(await structure(page)).toStrictEqual([[["B"]], [["C"]], [["A"]]]);
   });
 
   test("with a Column selected, Ctrl/⌘+V pastes nothing, shows no refusal, and fires no mq-change or mq-error", async ({
@@ -490,7 +458,7 @@ test.describe("pasting from outside", () => {
     });
 
     await blockWith(page, "A").focus();
-    await fire(blockWith(page, "A"), "paste", {
+    await fireClipboard(blockWith(page, "A"), "paste", {
       files: [{ name: "shot.png", type: "image/png" }],
     });
 
@@ -503,7 +471,7 @@ test.describe("pasting from outside", () => {
       (element as MailQuilt).uploadImage = undefined;
     });
     await blockWith(page, "A").focus();
-    await fire(blockWith(page, "A"), "paste", {
+    await fireClipboard(blockWith(page, "A"), "paste", {
       files: [{ name: "shot.png", type: "image/png" }],
     });
     expect(await blockTypes(page)).toStrictEqual(["text", "image"]);
@@ -683,7 +651,7 @@ test.describe("cutting", () => {
     await openEmail(page, [[["A", "B"]]]);
     await blockWith(page, "A").focus();
 
-    const cut = await fire(blockWith(page, "A"), "cut");
+    const cut = await fireClipboard(blockWith(page, "A"), "cut");
 
     expect(cut["text/plain"]).toBe("A");
     expect(await structure(page)).toStrictEqual([[["B"]]]);
@@ -699,7 +667,7 @@ test.describe("cutting", () => {
     await openEmail(page, [[["A"]], [["B"]]]);
     const chip = await rowChip(page, 1);
 
-    const cut = await fire(chip, "cut");
+    const cut = await fireClipboard(chip, "cut");
 
     expect(cut["text/plain"]).toBe("A");
     expect(await structure(page)).toStrictEqual([[["B"]]]);

@@ -2,10 +2,10 @@ import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import {
+  addBlock,
   addPanel,
   openAddPanel,
   addRow,
-  addText,
   barButton,
   blockProps,
   boxOf,
@@ -18,6 +18,7 @@ import {
   consoleErrors,
   countHostEscapes,
   currentValue,
+  editorOf,
   field,
   morePanel,
   openMore,
@@ -76,12 +77,6 @@ const typeFontSize = async (page: Page, size: string) => {
   await canvas(page).getByText("One", { exact: true }).click();
   const control = await setting(page, "Font size (px)");
   await control.fill(size);
-};
-
-const inHostOf = async (page: Page, width: number) => {
-  await page.addStyleTag({
-    content: `main { padding: 0 !important } mail-quilt { width: ${width}px !important }`,
-  });
 };
 
 test.beforeEach(async ({ page }) => {
@@ -246,9 +241,7 @@ test.describe("Row settings", () => {
     await expect(
       showOn.getByRole("button", { name: "Desktop only" })
     ).toHaveAttribute("aria-pressed", "true");
-    await expect(
-      rowTag(page, 1).locator('[data-tooltip="Desktop only"]')
-    ).toBeVisible();
+    await expect(rowTag(page, 1).getByTestId("row-badge")).toBeVisible();
     // Said too, as the tag isn't read.
     await expect(rowTools(page, 1)).toHaveAccessibleDescription("Desktop only");
     expect(await violations(page)).toStrictEqual([]);
@@ -594,7 +587,7 @@ test.describe("focus", () => {
     page,
   }) => {
     await setValue(page, emailWith([[[]]]));
-    await addText(page);
+    await addBlock(page, "Text");
     const language = await emailField(page, "Language");
     await language.click();
     await undoByKey(page);
@@ -640,7 +633,7 @@ test.describe("the Add panel's layout", () => {
   test("floats over the Canvas's edge rather than squeeze the email", async ({
     page,
   }) => {
-    await inHostOf(page, 900);
+    await editorOf(page, 900);
     await openAddPanel(page);
     const onCanvas = canvas(page).getByTestId("email");
     await expect(onCanvas).toHaveCSS("width", "600px");
@@ -652,7 +645,7 @@ test.describe("the Add panel's layout", () => {
   test("docks at the Canvas's start when the email fits beside it", async ({
     page,
   }) => {
-    await inHostOf(page, 1100);
+    await editorOf(page, 1100);
     await openAddPanel(page);
 
     const emailBox = await boxOf(canvas(page).getByTestId("email"));

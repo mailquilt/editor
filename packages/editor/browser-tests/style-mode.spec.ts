@@ -3,6 +3,7 @@ import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import {
+  blockProps,
   boxOf,
   canvas,
   change,
@@ -194,12 +195,6 @@ const textColorOf = async (page: Page) => {
   return style?.textColor;
 };
 
-/** The first Block's props, as saved. */
-const firstBlockProps = async (page: Page) => {
-  const { rows } = await currentValue(page);
-  return rows[0]?.columns[0]?.blocks[0]?.props;
-};
-
 /** An email of a Heading 1 at 36px of its own, a Heading 1 and a Button. */
 const emailWithOwnHeading = (): BlocksDocument =>
   ({
@@ -235,6 +230,7 @@ const emailWithOwnHeading = (): BlocksDocument =>
 const openStyled = async (page: Page, email = emailWithOwnHeading()) => {
   await page.goto("/");
   await setValue(page, email);
+  expect(await currentValue(page)).toStrictEqual(email);
   return await openStyle(page);
 };
 
@@ -526,7 +522,7 @@ test.describe("the Style Mode", () => {
       .getByRole("button", { name: "Give every Button 12px corners" })
       .click();
     expect(await styleOf(page)).toStrictEqual({ buttonBorderRadius: 12 });
-    expect(await firstBlockProps(page)).not.toHaveProperty("borderRadius");
+    expect(await blockProps(page)).not.toHaveProperty("borderRadius");
     await expect(buttonFace(page)).toHaveCSS("border-top-left-radius", "12px");
     await expect(stylePanel(page).getByRole("radio")).toHaveCount(4);
     const custom = stylePanel(page).getByRole("radio", { name: "12px" });
@@ -695,7 +691,7 @@ test.describe("the Style Mode", () => {
     await expect(
       canvas(page).getByTestId("email").getByText("Own", { exact: true })
     ).toBeVisible();
-    expect(await firstBlockProps(page)).toMatchObject({
+    expect(await blockProps(page)).toMatchObject({
       content: paragraph("Own"),
     });
     await expect(
@@ -709,13 +705,13 @@ test.describe("the Style Mode", () => {
       .getByRole("button", { name: "Make every Heading 1 36px" })
       .click();
     expect(await styleOf(page)).toStrictEqual({ heading1FontSize: 36 });
-    expect(await firstBlockProps(page)).not.toHaveProperty("fontSize");
+    expect(await blockProps(page)).not.toHaveProperty("fontSize");
     await expect(styleSetting(page, "Heading 1")).toBeFocused();
 
     // Both changes are one step.
     await undo(page);
     expect(await styleOf(page)).toBeUndefined();
-    expect(await firstBlockProps(page)).toHaveProperty("fontSize", 36);
+    expect(await blockProps(page)).toHaveProperty("fontSize", 36);
 
     await canvas(page)
       .getByTestId("workspace")

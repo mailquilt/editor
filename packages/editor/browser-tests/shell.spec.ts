@@ -18,6 +18,8 @@ import {
   emailWithLink,
   focusStartOfTextBlock,
   hostEvents,
+  letGo,
+  pickUp,
   pretendPlatform,
   selectRow,
   setting,
@@ -1748,14 +1750,11 @@ test("shows the dragging cursor over the Shell during a drag", async ({
     button.evaluate((element) => getComputedStyle(element).cursor);
   const usual = await cursor();
   await openAddPanel(page);
-  const tile = await boxWithEdges(palette(page, "Text"));
 
-  await page.mouse.move(tile.x + tile.width / 2, tile.y + tile.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(tile.x, tile.y + tile.height + 20, { steps: 4 });
+  await pickUp(page, palette(page, "Text"));
   await expect.poll(cursor).toBe("grabbing");
   await page.keyboard.press("Escape");
-  await page.mouse.up();
+  await letGo(page);
 
   await expect.poll(cursor).toBe(usual);
 });

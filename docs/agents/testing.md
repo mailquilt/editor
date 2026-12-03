@@ -69,3 +69,32 @@ test, search for one that already covers the same code, and extend it instead.
   the PR, review or library it came from.
 - When a library is removed, remove the tests that only checked its settings
   or quirks. Keep the ones our code now has to get right.
+
+## Settled assertions in browser tests
+
+A browser test must fail when the code regresses, not only when it passes.
+
+- **Read synchronous Commands once, right after the action.** A Command updates
+  `value` and fires `mq-change` before the action resolves, so read
+  `structure(page)`, `currentValue(page)` or `blockProps(page)` once without
+  `expect.poll` or `.resolves` retries. Polling lets a late or asynchronous
+  write pass. Poll only for what settles later, such as layout, saves or
+  timers.
+- **Require real bounding boxes.** Never coalesce a missing box with
+  `boundingBox() ?? 0` or optional chaining (`box?.x`), which lets a test pass
+  when an element isn't rendered. Use `boxOf(locator)`, or inside a layout poll
+  return `null`/`false` until every required box is present.
+- **Settle before negative or exact-count assertions.** Never assert "no request",
+  "no error" or an exact event count immediately after triggering work if the
+  failure runs in a later task, frame or event. Await a positive completion
+  signal, `settle(page)` or a marker queued after the work before checking.
+- **Freeze timers for transient UI.** When an unwanted state (such as a false
+  `"Copied"` label) resets after a timeout shorter than Playwright's retry
+  window, control the clock with `stopClock(page)` and read the rendered state
+  once so the unwanted state cannot expire before the assertion sees it.
+- **Test modal sheets through the active dialog.** Use real keyboard and pointer
+  input against the named active `<dialog>` (`sheet(page, ...)`), assert focus
+  actually lands inside it, check nested dismissal returns focus to the parent
+  sheet and final dismissal to the opener, and verify inline notes and actions
+  inside the active top layer. If a browser briefly moves focus to its chrome,
+  assert focus returns to the sheet before continuing.

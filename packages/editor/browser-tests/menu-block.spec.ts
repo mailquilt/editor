@@ -8,6 +8,7 @@ import {
   blockGroup,
   blockProps,
   blocks,
+  boxOf,
   canvas,
   change,
   checkPanel,
@@ -94,13 +95,12 @@ test("draws each link's label as the export writes it, with a link without a URL
 
 /** Where each link starts and ends, from the start of what holds it, in px. */
 const edges = async (links: Locator, holder: Locator) => {
-  const holderBox = await holder.boundingBox();
-  const start = holderBox?.x ?? 0;
-  const each = await links.all();
-  const boxes = await Promise.all(each.map((link) => link.boundingBox()));
-  return boxes.map((box) => [
-    Math.round((box?.x ?? 0) - start),
-    Math.round((box?.x ?? 0) + (box?.width ?? 0) - start),
+  const { x: start } = await boxOf(holder);
+  const items = await links.all();
+  const boxes = await Promise.all(items.map(boxOf));
+  return boxes.map(({ width, x }) => [
+    Math.round(x - start),
+    Math.round(x + width - start),
   ]);
 };
 
