@@ -1,31 +1,29 @@
 ---
 title: Accessibility statement
-description: How the Mail Quilt editor measures up to WCAG 2.2 at level AA, the one criterion version 0.3 doesn't meet and how main meets it, and how each one was checked.
+description: How the Mail Quilt editor measures up to WCAG 2.2 at level AA in 0.4, including Reflow on a phone and at 400% zoom, and how each criterion was checked.
 seo:
   title: "Accessibility statement: WCAG 2.2 AA for the email editor"
 ---
 
-**Version 0.3 of the editor partly meets WCAG 2.2 at level AA, and `main` meets it.** Version 0.3 meets every criterion that applies, except one: below {{editor-phone-width}} pixels wide, such as at 400% zoom, it can't be edited at all. On `main`, for 0.4, the editor is laid out for a phone below that width, and can be edited there too.
+**Mail Quilt 0.4 meets WCAG 2.2 at level AA.** Every criterion that applies is met, including Reflow below {{editor-phone-width}} pixels wide (such as at 400% zoom), where the editor uses its phone layout.
 
-This page covers `<mail-quilt>` and `<mail-quilt-shell>`, version 0.3. It makes no claim about the emails people design with them. Those are their authors' content. To make an email accessible, give every Image alt text that says what it shows, and give each Button words that make sense on their own.
+This page covers `<mail-quilt>` and `<mail-quilt-shell>`, version 0.4. It makes no claim about the emails people design with them. Those are their authors' content. To make an email accessible, give every Image alt text that says what it shows, and give each Button words that make sense on their own.
 
-## Reflow, in 0.3 and on `main`
+## Reflow at 320 pixels
 
-**1.4.10 Reflow.** In 0.3, when the editor is narrower than {{editor-phone-width}} pixels, as at 400% zoom on a 1280-pixel screen, it shows its top bar, with Undo and Redo and, in the Shell, its name, More and Export, and a notice in place of the canvas, the Rows list, the Selection bar and the Add panel. The email can still be exported, and Undo and Redo still work, but nothing else can change it. That doesn't meet 1.4.10.
-
-On `main`, the editor is laid out for a phone below {{editor-phone-width}} pixels instead. The email takes the width, the Selection bar is docked at the bottom, and the Add panel, More and the Selection bar's popovers open as sheets from the bottom, as do the top bar's menu, with Redo, the view and the Rows list, and the link field. Style and Check keep their panels at the bottom, under the email. Every action is there at 320 pixels, by touch and from the keyboard. The Selection bar keeps a Block's main setting and its color, a Row's layout and padding, or a Column's background, and More has the rest, so it fits without scrolling sideways. A sheet keeps focus in it, as a modal dialog does, until Done, Escape or a press on the dimmed email closes it, and focus goes back to the button that opened it.
+**1.4.10 Reflow.** Below {{editor-phone-width}} pixels wide, as at 400% zoom on a 1280-pixel screen, the editor is laid out for a phone instead of showing the notice that version 0.3 used (version 0.3 did not meet 1.4.10). The email takes the width, the Selection bar is docked at the bottom, and the Add panel, More and the Selection bar's popovers open as sheets from the bottom, as do the top bar's menu (with Redo, the view and the Rows list) and the link field. Style and Check keep their panels at the bottom, under the email. Every action is there at 320 pixels, by touch and from the keyboard. The Selection bar keeps a Block's main setting and its color, a Row's layout and padding, or a Column's background, and More has the rest, so it fits without scrolling sideways. A sheet keeps focus in it, as a modal dialog does, until Done, Escape or a press on the dimmed email closes it, and focus goes back to the button that opened it.
 
 At 200% zoom on a 1280-pixel screen, an editor that has the page's full width has 640 pixels, and is laid out as on a laptop. The Add panel opens over the workspace's start, and the Selection bar puts its Move, Duplicate and Delete buttons in More.
 
 ## How it was checked
 
-The audit was done on 19 November 2026, for version 0.2. Version 0.3 was checked again on 24 November 2026, as each item below says.
+The original audit ran on 19 November 2026 for version 0.2, and version 0.3 was checked on 24 November 2026, with checks extended as 0.4 was built:
 
-- **Automated checks.** [axe-core](https://github.com/dequelabs/axe-core) 4.14, with its WCAG 2.2 AA rules, ran against the Shell and the editor in Chromium 158, Firefox 159 and WebKit 27.2. It checked nothing selected, a Block selected, each tab of the side panel, the link field showing an error, and Preview open. It found no violations. For 0.3, the editor's browser tests run the same rules in the same three browsers with what 0.3 added showing too: each type of Block selected, the Merge Tag list in text and under a settings field, a Row's switch to hide it on phones, a Social Block's links with a refused URL, and Preview at each width. On `main`, they also run with the Selection bar's popover, its chip's menu and More, docked and floating, open, with the Add panel and the picker open, with the Rows list expanded, with its + open, and collapsed, and in Style with a color's, a size's and a font's popover open, in the default and the dark theme, and in Check, with Problems to fix and with none, and in its Plain text and HTML tabs, leaving out the email's own frames, and laid out for a phone, with More, the Add panel and the top bar's menu open as sheets. They find no violations.
+- **Automated checks.** [axe-core](https://github.com/dequelabs/axe-core) 4.14, with its WCAG 2.2 AA rules, ran against the Shell and the editor in Chromium 158, Firefox 159 and WebKit 27.2. The earlier runs checked nothing selected, a Block selected, each tab of the 0.3 side panel, the link field showing an error, the Merge Tag list in text and under a settings field, a Row's phone visibility switch, a Social Block's links with a refused URL, and Preview at each width. For 0.4, the editor's browser tests run the same rules in the same three browsers with the Selection bar's popover, its chip's menu and More (docked and floating) open, with the Add panel and the picker open, with the Rows list expanded, with its + open, and collapsed, and in Style with a color's, a size's and a font's popover open, in the default and the dark theme, and in Check, with Problems to fix and with none, and in its Plain text and HTML tabs, leaving out the email's own frames, and laid out for a phone, with More, the Add panel and the top bar's menu open as sheets. They find no violations.
 - **The keyboard.** The editor's browser tests press every key on the [Keyboard and screen readers](./keyboard) page in the same three browsers.
 - **Measurements in the browser.** These covered the size of every control, the contrast of control edges and states, extra text spacing, widths from 320 to 1280 pixels, and forced colors as the browser emulates them. For 0.3 they were repeated on 24 November 2026 for every control it added, in Chromium, in the default theme, the dark theme from [Theme the editor](./theme-the-editor) and forced colors. That found the highlighted tag in the Merge Tag list, and a Merge Tag in text, with an edge at about 2:1, which is now at 3:1 or more. The dark theme is now built in, as `theme="dark"`. The automated checks run in it, and on 26 November 2026 its text, field edges and focus rings were checked at the contrast this page gives, including a Block's keyboard focus on a white email.
-- **Reading the code.** Every criterion below was checked against the source, including what each control is named and what a screen reader is told. It was done again for what 0.3 added.
-- **By hand.** On 24 November 2026, the keyboard path through 0.3 was followed in Safari, Firefox and Chrome on macOS, and with VoiceOver in Safari. It covered Lists, the Merge Tag list, duplicating, deleting, copying and pasting, uploading an image, a Row's padding and phone settings, Preview's widths, a Social Block's links and empty Columns. Japanese was typed with an input method in all three browsers, with the Merge Tag list open. The same path through 0.2 was followed on 20 November 2026.
+- **Reading the code.** Every criterion below was checked against the source, including what each control is named and what a screen reader is told, updated for 0.4.
+- **By hand.** On 24 November 2026, the keyboard path through 0.3 was followed in Safari, Firefox and Chrome on macOS, and with VoiceOver in Safari (extending the 20 November 2026 check of 0.2). It covered Lists, the Merge Tag list, duplicating, deleting, copying and pasting, uploading an image, a Row's padding and phone settings, Preview's widths, a Social Block's links and empty Columns. Japanese was typed with an input method in all three browsers, with the Merge Tag list open.
 
 NVDA, real browser zoom and Windows High Contrast haven't been checked by hand yet.
 
@@ -51,15 +49,15 @@ NVDA, real browser zoom and Windows High Contrast haven't been checked by hand y
 | 1.4.3 Contrast (minimum) | AA | Meets | axe in each state |
 | 1.4.4 Resize text | AA | Meets | Measured at 640 pixels, the width at 200% zoom when the editor has the page's full width |
 | 1.4.5 Images of text | AA | Meets | Code: no text is drawn as an image |
-| 1.4.10 Reflow | AA | Meets on `main`; **doesn't meet in 0.3** | Measured at 320 pixels: see above |
+| 1.4.10 Reflow | AA | Meets | Measured at 320 pixels: see above |
 | 1.4.11 Non-text contrast | AA | Meets | Measured: field edges, switches, button states, the highlighted Merge Tag, Merge Tags in text and focus rings are at 3:1 or more |
 | 1.4.12 Text spacing | AA | Meets | Measured: no text is cut off with extra spacing |
 | 1.4.13 Content on hover or focus | AA | Meets | Code, tests: tooltips and the Merge Tag list stay while hovered and close with Escape, and the Selection bar's and Style's popovers and menu, which open only when pressed, close with Escape too |
 | 2.1.1 Keyboard | A | Meets | Keyboard tests: every drag has keys and buttons too |
 | 2.1.2 No keyboard trap | A | Meets | Keyboard tests: text, toolbars, the Selection bar, its fields, popovers, menu and More, Style's popovers, the link field, the Merge Tag list, a Social Block's and a Menu's links, and a Video's play button choices. On a phone, a sheet keeps focus in it until Escape or Done closes it |
-| 2.1.4 Character key shortcuts | A | Meets | Code: every letter key needs Ctrl or ⌘, and `/` opens the Add panel only while a Block, the Selection bar, an empty Column or the toolbar below the email has focus |
+| 2.1.4 Character key shortcuts | A | Meets | Code: every letter key needs Ctrl or ⌘, and `/` opens the Add panel (or moves to its search) only while a Block, the Selection bar outside its fields, a Row in the Rows list, "Start with a Row", an empty Column's button, the Add panel's tiles or the toolbar below the email has focus |
 | 2.2.1 Timing adjustable | A | Doesn't apply | No time limits |
-| 2.2.2 Pause, stop, hide | A | Meets | Code: the animations show for 140ms, as the Selection bar's popovers, menu and More and Style's popovers open, and for 220ms as a sheet opens on a phone, and stop for reduced motion |
+| 2.2.2 Pause, stop, hide | A | Meets | Code: the opening animations run for 140ms (Selection bar popovers, menu, More, and Style popovers) or 220ms (phone sheets), and loading spinners rotate while a Video's play button is added, a web font loads, or a test email sends; all of them stop for reduced motion |
 | 2.3.1 Three flashes or below | A | Meets | Code: nothing flashes |
 | 2.4.1 Bypass blocks | A | Doesn't apply | The host page's |
 | 2.4.2 Page titled | A | Doesn't apply | The host page's |

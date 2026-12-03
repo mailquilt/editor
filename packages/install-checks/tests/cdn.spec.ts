@@ -190,3 +190,40 @@ test("every CDN URL in the docs and READMEs names the editor's or renderer's ver
   ).toBeGreaterThan(0);
   expect(urls.filter((url) => url.found !== url.expected)).toStrictEqual([]);
 });
+
+test("active docs pages avoid retired 0.3 promises and duplicate HostFont rows", ({
+  browserName,
+}) => {
+  test.skip(
+    browserName !== "chromium",
+    "Opens no page, so Chromium alone runs it."
+  );
+  const mdxFiles = globSync("apps/docs/docs/**/*.mdx", {
+    cwd: repoRoot,
+    withFileTypes: true,
+  }).filter((each) => each.isFile());
+
+  const staleFraming: string[] = [];
+  const retiredMainOrZeroThree =
+    /(?:on `main`|Meets on `main`|Version 0\.3 of the editor|covers `<mail-quilt>` and `<mail-quilt-shell>`, version 0\.3|doesn't meet in 0\.3)/iu;
+  for (const each of mdxFiles) {
+    const file = path.join(each.parentPath, each.name);
+    const lines = readFileSync(file, "utf-8").split("\n");
+    for (const [index, line] of lines.entries()) {
+      if (retiredMainOrZeroThree.test(line)) {
+        staleFraming.push(
+          `${path.relative(repoRoot, file)}:${index + 1}: ${line.trim()}`
+        );
+      }
+    }
+  }
+  expect(staleFraming).toStrictEqual([]);
+
+  const apiPath = path.join(repoRoot, "apps/docs/docs/api.mdx");
+  const hostFontRows = readFileSync(apiPath, "utf-8")
+    .split("\n")
+    .filter((line) => /^\|\s*`HostFont`\s*\|/u.test(line));
+  expect(hostFontRows).toHaveLength(1);
+  expect(hostFontRows[0]).toContain("@mailquilt/editor");
+  expect(hostFontRows[0]).toContain("@mailquilt/react");
+});

@@ -15,7 +15,11 @@ const savedEmail = () => {
 };
 
 editor.addEventListener("mq-change", (event) => {
-  localStorage.setItem("email", JSON.stringify(event.detail.document));
+  try {
+    localStorage.setItem("email", JSON.stringify(event.detail.document));
+  } catch {
+    // Storage is blocked or full.
+  }
 });
 editor.addEventListener("mq-error", (event) => {
   document.querySelector("#load-error").textContent = event.detail.reason;

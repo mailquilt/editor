@@ -23,7 +23,11 @@ const loadError = shallowRef("");
 
 const save = (next: BlocksDocument) => {
   email.value = next;
-  localStorage.setItem("email", JSON.stringify(next));
+  try {
+    localStorage.setItem("email", JSON.stringify(next));
+  } catch {
+    // Storage is blocked or full.
+  }
 };
 
 const exportHtml = async () => {

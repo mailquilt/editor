@@ -9,34 +9,40 @@ seo:
 
 ## Fill Merge Tags yourself
 
-This function fills each tag in the HTML with a value. Mail Quilt's tests run it in Node on a rendered email, and check what it does.
+These functions fill each tag in the HTML and plain text with a value. Mail Quilt's tests run them in Node on a rendered email, and check what they do.
 
 <include meta='title="fill-merge-tags.js"'>./_code/fill-merge-tags.js</include>
 
-Render the email, fill it for one person, and send the result as the email's HTML body with your service's API:
+Render both bodies of the email, fill them from one map of values for one person, and send both with your service's API:
 
 ```js
-import { fillMergeTags } from "./fill-merge-tags.js";
+import { renderText } from "@mailquilt/renderer";
+
+import { fillMergeTags, fillTextMergeTags } from "./fill-merge-tags.js";
 import { htmlFor } from "./render.js";
 
-const html = fillMergeTags(await htmlFor(email), {
+const values = {
   first_name: "Ada",
   unsubscribe_url: "https://example.com/unsubscribe?id=4012",
-});
+};
+
+const html = fillMergeTags(await htmlFor(email), values);
+const text = fillTextMergeTags(renderText(email), values);
 ```
 
 `htmlFor()` is from [Render on a server](./render-on-a-server).
 
 ### What it does
 
-- **It fills tags in text and in URLs.** A link or image URL can start with a tag, such as `{{unsubscribe_url}}`, so that value should be a whole URL. A tag later in a URL, as in `https://example.com/u/{{user_id}}`, fills in the part it stands for.
-- **It escapes each value.** An `&`, `<`, `>`, `"` or `'` becomes an HTML entity, so a name such as `<b>Ada</b>` shows as typed rather than adding markup, and a value can't end the link it's in. An `&` in a URL becomes `&amp;`, which HTML reads as the same URL.
+- **It fills tags in text, plain text and URLs.** A link or image URL can start with a tag, such as `{{unsubscribe_url}}`, so that value should be a whole URL. A tag later in a URL, as in `https://example.com/u/{{user_id}}`, fills in the part it stands for.
+- **It escapes HTML values and keeps plain text raw.** `fillMergeTags()` turns `&`, `<`, `>`, `"` or `'` into HTML entities, so a name such as `<b>Ada</b>` shows as typed rather than adding markup, and a value can't end the link it's in. An `&` in a URL becomes `&amp;`, which HTML reads as the same URL. `fillTextMergeTags()` leaves the value unescaped for `renderText()`'s plain-text body, so a reader using a text-only mail client never sees `&lt;` or `&amp;`.
+- **It ignores tags split by line breaks or HTML markup.** Literal `{{` before a line break or `<br />` / `</p><p>` and `}}` after it stay untouched instead of being read as a tag.
 - **It refuses an email with a tag it has no value for.** It throws, and the message names the tags, such as `No value for {{frist_name}}`. Customers type their own tags, and the editor doesn't stop one that isn't yours, so leaving the tag would send `{{frist_name}}` to the reader. [`checkEmail()`](./render-on-a-server#check-an-email-before-you-send) can find such a tag before you send. A send that stops is easier to fix than an email you can't take back. To send anyway, give the tag a value, even an empty one.
 - **Spaces inside the braces don't matter,** so `{{ first_name }}` is filled from `first_name`.
 
 ### What it doesn't do
 
-- **It doesn't check a URL.** Escaping stops a value from breaking out of a link, but a value such as `javascript:alert(1)` would still become the link. Make link values on your server, rather than taking them from what someone typed.
+- **It doesn't check a URL.** Escaping HTML attributes prevents a value from breaking out of `href="..."`, but it does not validate the URL: a value such as `javascript:alert(1)` would still become the link. Make link values on your server, rather than taking them from what someone typed.
 - **It doesn't know triple braces.** It fills the two braces inside them and leaves the outer ones, so `{{{first_name}}}` becomes `{Ada}`. Tell customers to use two braces, as a service that knows triple braces wouldn't escape the value either.
 - **It only knows names.** A tag such as `{{#if vip}}` has no value, so the function throws. For logic like that, use a service's templates.
 - **It doesn't fill the subject,** which isn't part of the HTML. A subject is plain text, so put values in it without HTML escaping.

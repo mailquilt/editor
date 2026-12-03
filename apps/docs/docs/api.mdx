@@ -30,7 +30,7 @@ The editor is the `<mail-quilt>` element, and the [Shell](./shell) is `<mail-qui
 | `exportHtml()` | Returns a promise of the email's HTML, ready to send. It rejects if the editor has no email. |
 | `exportText()` | Returns the email as plain text, to send beside its HTML for email apps that show only text, as `renderText()` writes it on a [server](./render-on-a-server#plain-text). It throws if the editor has no email. |
 
-Some of those checks are stricter than CSS. A color is checked as MJML checks it, so every email the editor opens can also be exported: at most one space after each comma, an alpha written as `0.5` and not `.5`, and no named colors such as `red`. A font list goes into the email's CSS, so it holds only font names: letters A to Z, digits, spaces, hyphens, underscores, commas and quotes that close. The [document format](./document-format#colors) page has every rule.
+Some of the [document format](./document-format#colors) checks behind `mq-error` are stricter than CSS. A color is checked as MJML checks it, so every email the editor opens can also be exported: at most one space after each comma, an alpha written as `0.5` and not `.5`, and no named colors such as `red`. A font list goes into the email's CSS, so it holds only font names: letters A to Z, digits, spaces, hyphens, underscores, commas and quotes that close. The [document format](./document-format#colors) page has every rule.
 
 Opening a different email clears undo history. Setting `value` to the email the editor last sent you changes nothing, even if you copied it or its keys come back in another order. That's why you can save each change and pass it straight back.
 
@@ -168,7 +168,7 @@ editor.strings = {
 
 ## The Shell
 
-`<mail-quilt-shell>` has the editor's properties, events and method, and three attributes of its own:
+`<mail-quilt-shell>` has the editor's properties, events and methods, and three attributes of its own:
 
 | Name | What it does |
 | --- | --- |
@@ -221,7 +221,6 @@ editor.strings = {
 | `Command`, `RowLayout` | `@mailquilt/core` | One of the [Commands](./change-emails-in-code#commands), and one of the layouts in `ROW_LAYOUTS`. |
 | `WebFont` | `@mailquilt/core` | One of an email's web fonts, as the [document format](./document-format) has it: `{ name, url }`. |
 | `NewBlock`, `NewColumn` | `@mailquilt/core` | A Block and a Column for the `columns` of an [`insertRow`](./change-emails-in-code#commands) Command, each with the `props` it starts with. |
-| `HostFont` | `@mailquilt/editor` | One of `fonts`: `{ name, url, fallback }`. |
 | `Operation` | `@mailquilt/core` | A record of one change, as [`subscribe()`](./change-emails-in-code#listening-for-changes) gives it to you. |
 | `Editor` | `@mailquilt/core` | What `createEditor()` returns. |
 | `ApplyOptions`, `ApplyResult`, `RefusalCode` | `@mailquilt/core` | What `apply()` takes as its second argument, what it returns, and the [`code`](./change-emails-in-code#commands) of a refusal. |
@@ -273,7 +272,7 @@ Content-Security-Policy: style-src 'self' https://fonts.googleapis.com; font-src
 
 A font it blocks is said under its setting in Style, and the email shows the fallback. The exported HTML is unchanged.
 
-With [`uploadImage`](./upload-images), the editor makes no request of its own. Whatever your function fetches, such as your storage's upload URL, has to be allowed by `connect-src`, and the URL it returns by `img-src`.
+With [`uploadImage`](./upload-images), the editor makes no request of its own for Image Blocks or uploaded files. Whatever your function fetches, such as your storage's upload URL, has to be allowed by `connect-src`, and the URL it returns by `img-src`. The one exception is a Video Block's "On the picture" play button: to draw onto the thumbnail before passing the copy to `uploadImage`, the editor fetches the thumbnail itself with CORS, so its site must send `Access-Control-Allow-Origin` and be allowed by both `connect-src` and `img-src` (the uploaded copy still loads under `img-src`).
 
 A page using the [CDN build](./html) also needs `script-src` to allow the folder the build is in, because the build is several files. The path must end in `/`:
 

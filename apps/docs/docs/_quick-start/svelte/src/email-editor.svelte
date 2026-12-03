@@ -22,7 +22,11 @@
 
   const save = (next: BlocksDocument) => {
     email = next;
-    localStorage.setItem("email", JSON.stringify(next));
+    try {
+      localStorage.setItem("email", JSON.stringify(next));
+    } catch {
+      // Storage is blocked or full.
+    }
   };
 
   const exportHtml = async () => {

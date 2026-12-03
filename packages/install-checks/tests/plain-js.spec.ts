@@ -13,6 +13,7 @@ import {
   checkLoadSaveExport,
   checkRefusedDocument,
   checkShell,
+  focusStartOfTextBlock,
 } from "./load-save-export.ts";
 
 const url = `http://localhost:${freshProjects["plain-js"].port}/`;
@@ -146,19 +147,34 @@ test("the docs' server code builds, renders and refuses an email in Node", async
     [
       "--input-type=module",
       "--eval",
-      `const { email } = await import("./server/build-an-email.js");
+      `const { email, refused } = await import("./server/build-an-email.js");
        const { htmlFor } = await import("./server/render.js");
        const refusal = await htmlFor({ kind: "blocks" }).catch(({ message }) => message);
-       console.log("RESULT" + JSON.stringify({ html: await htmlFor(email), refusal }));`,
+       console.log("RESULT" + JSON.stringify({ email, html: await htmlFor(email), refusal, refused }));`,
     ],
     { cwd: freshProjectDir("plain-js") }
   );
-  const { html, refusal } = JSON.parse(
+  const { email, html, refusal, refused } = JSON.parse(
     stdout.slice(stdout.indexOf("RESULT") + "RESULT".length)
   );
 
+  const textParagraph =
+    email.rows[1].columns[0].blocks[0].props.content.content[0].content;
+  expect(textParagraph).toContainEqual({
+    attrs: { name: "first_name" },
+    type: "mergeTag",
+  });
   expect(html).toContain("{{first_name}}");
-  expect(refusal).toMatch(/^This email can't be sent/u);
+  expect(refusal).toBe(
+    'This email can\'t be sent: rows: Invalid key: Expected "rows" but received undefined; settings: Invalid key: Expected "settings" but received undefined; version: Invalid key: Expected "version" but received undefined'
+  );
+  expect(refused.ok).toBe(false);
+  expect(refused.code).toBe("invalidProps");
+  expect(
+    refused.reason.replace(/Block "[^"]+"/u, 'Block "8f5b928cfc0fd74ae8"')
+  ).toBe(
+    'Invalid props for Block "8f5b928cfc0fd74ae8": color: Must be a color written as #rgb, #rrggbb, rgb(255, 0, 0) or rgba(255, 0, 0, 0.5), with at most one space after each comma'
+  );
 });
 
 test("@mailquilt/editor/strings imports in Node without defining elements", async ({
@@ -191,7 +207,7 @@ test("@mailquilt/editor/strings imports in Node without defining elements", asyn
   expect(undo).toBe("Undo");
 });
 
-test("the docs' Merge Tag code fills and escapes each value, in text and in a link, with spaces inside its braces, and refuses a tag with no value", async ({
+test("the docs' Merge Tag code fills and escapes HTML, keeps plain text raw, leaves split literals untouched, and refuses a tag with no value", async ({
   browserName,
 }) => {
   test.skip(
@@ -204,21 +220,36 @@ test("the docs' Merge Tag code fills and escapes each value, in text and in a li
       "--input-type=module",
       "--eval",
       `const { createEditor } = await import("@mailquilt/core");
+       const { renderText } = await import("@mailquilt/renderer");
        const { email } = await import("./server/build-an-email.js");
        const { htmlFor } = await import("./server/render.js");
-       const { fillMergeTags } = await import("./server/fill-merge-tags.js");
+       const { fillMergeTags, fillTextMergeTags } = await import("./server/fill-merge-tags.js");
        const editor = createEditor({ document: email });
        const button = editor.apply({ blockType: "button", rowIndex: 0, type: "insertBlockInNewRow" });
        editor.apply({ blockId: button.createdId, props: { href: "{{ cta_url }}" }, type: "updateBlockProps" });
        const text = editor.apply({ blockType: "text", rowIndex: 0, type: "insertBlockInNewRow" });
-       const paragraph = { content: [{ text: "Signed up as {{ customer.preferred_name }}.", type: "text" }], type: "paragraph" };
-       editor.apply({ blockId: text.createdId, props: { content: { content: [paragraph], type: "doc" } }, type: "updateBlockProps" });
-       const html = await htmlFor(editor.getDocument());
-       const filled = fillMergeTags(html, {
+       const doc = {
+         content: [
+           { content: [{ text: "Signed up as {{ customer.preferred_name }}.", type: "text" }], type: "paragraph" },
+           { content: [{ text: "Literal {{open", type: "text" }, { type: "hardBreak" }, { text: "close}} and {{p1", type: "text" }], type: "paragraph" },
+           { content: [{ text: "p2}}", type: "text" }], type: "paragraph" },
+         ],
+         type: "doc",
+       };
+       editor.apply({ blockId: text.createdId, props: { content: doc }, type: "updateBlockProps" });
+       const docNow = editor.getDocument();
+       const html = await htmlFor(docNow);
+       const plain = renderText(docNow);
+       const values = {
          cta_url: "https://example.com/track?id=1&to=2",
          "customer.preferred_name": "Ada",
          first_name: "Ada <b>&</b> \\"Lovelace\\" O'Brien",
-       });
+       };
+       const filled = fillMergeTags(html, values);
+       const filledText = fillTextMergeTags(plain, values);
+       const boundaries = ["{{a\\nb}}", "{{a\\rb}}", "{{a\\u2028b}}", "{{a\\u2029b}}", "{{a<b>c}}"];
+       const untouchedHtml = boundaries.map((sample) => fillMergeTags(sample, values));
+       const untouchedText = boundaries.map((sample) => fillTextMergeTags(sample, values));
        let missing;
        try {
          fillMergeTags(html, { "customer.preferred_name": "Ada", first_name: "Ada" });
@@ -231,21 +262,66 @@ test("the docs' Merge Tag code fills and escapes each value, in text and in a li
        } catch ({ message }) {
          empty = message;
        }
-       console.log("RESULT" + JSON.stringify({ empty, filled, missing }));`,
+       console.log("RESULT" + JSON.stringify({ boundaries, empty, filled, filledText, missing, untouchedHtml, untouchedText }));`,
     ],
     { cwd: freshProjectDir("plain-js") }
   );
-  const { empty, filled, missing } = JSON.parse(
-    stdout.slice(stdout.indexOf("RESULT") + "RESULT".length)
-  );
+  const {
+    boundaries,
+    empty,
+    filled,
+    filledText,
+    missing,
+    untouchedHtml,
+    untouchedText,
+  } = JSON.parse(stdout.slice(stdout.indexOf("RESULT") + "RESULT".length));
 
   expect(filled).toContain(
     "Hi Ada &lt;b&gt;&amp;&lt;/b&gt; &quot;Lovelace&quot; O&#39;Brien, your order has shipped."
   );
   expect(filled).toContain('href="https://example.com/track?id=1&amp;to=2"');
   expect(filled).toContain("Signed up as Ada.");
-  expect(filled).not.toMatch(/\{\{[^{}]+\}\}/u);
+  expect(filled).toContain("Literal {{open<br />close}}");
+  expect(filled).toContain("and {{p1</p>");
+  expect(filled).toContain("p2}}");
+  expect(filledText).toContain(
+    'Hi Ada <b>&</b> "Lovelace" O\'Brien, your order has shipped.'
+  );
+  expect(filledText).toContain("https://example.com/track?id=1&to=2");
+  expect(filledText).toContain("Literal {{open\nclose}} and {{p1\np2}}");
+  expect(untouchedHtml).toStrictEqual(boundaries);
+  expect(untouchedText).toStrictEqual(boundaries);
   expect(missing).toBe("No value for {{ cta_url }}");
   // Not the word "undefined" in the reader's email.
   expect(empty).toBe("No value for {{first_name}}");
+});
+
+test("editing and exporting still work when localStorage.setItem throws", async ({
+  browserName,
+  page,
+}) => {
+  test.skip(
+    browserName !== "chromium",
+    "Checks the quick-start try/catch guard, which is identical across browsers."
+  );
+  const pageErrors: string[] = [];
+  page.on("pageerror", ({ message }) => pageErrors.push(message));
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("Storage quota exceeded", "QuotaExceededError");
+    };
+  });
+
+  await page.goto(url);
+  await focusStartOfTextBlock(page);
+  await page.keyboard.type("Still works ");
+
+  await expect(page.getByRole("textbox", { name: "Text Block" })).toHaveText(
+    "Still works Hello"
+  );
+  await page.getByRole("button", { name: "Export HTML" }).click();
+  await expect(page.getByTestId("exported-html")).toContainText(
+    "Still works Hello"
+  );
+  expect(pageErrors).toStrictEqual([]);
 });

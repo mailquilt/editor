@@ -94,11 +94,11 @@ The promise gives an array of Problems in the email's order: its settings first,
 | `html-too-large` | The HTML is over 102 KB, counted in bytes, so Gmail cuts it off and hides the rest behind a link. | None |
 | `no-unsubscribe-link` | No link on desktops, on phones, or on either goes to a Merge Tag you marked `unsubscribe`. A link counts only on the devices where both its Row and Block show, when the tag is anywhere in its URL, a URL written in a Text Block's or Heading's text included, as the renderer links it, and not when it's on an Image with no image, a Menu's link with no label, or a Video with no thumbnail, which are left out of the email. | None |
 
-Contrast is read as the email shows it: a Block's own colors, or else Email style, or else the built-in look, against the Row's color, or else Email style's color behind the Rows, or else the page's. A see-through color is mixed with what's behind it. Each piece of text is checked in the color and weight it's drawn in, so bold text counts as bold, and text that's all links isn't checked in the text color. Text is read at its size on a desktop where both its Row and Block show on desktops, and at its Phone size where both show on phones. A Block with no text in it has no contrast to check.
+Contrast is read as the email shows it: a Block's own colors, or else Email style, or else the built-in look, against its background stack in drawing order — the page's color (over white), Email style's color behind the Rows, the Row's color, the Column's background, and the Block's Box background. A see-through color is mixed with what's behind it, and a Button's label is checked against the Button's own background color. Each piece of text is checked in the color and weight it's drawn in, so bold text counts as bold, and text that's all links isn't checked in the text color. Text is read at its size on a desktop where both its Row and Block show on desktops, and at its Phone size where both show on phones. A Block with no text in it has no contrast to check.
 
 ## When the renderer refuses an email
 
-The renderer accepts what the editor accepts. If the document is malformed, has a Block type this version doesn't know, or was saved by a newer version, the promise rejects, and the error's message says what was wrong:
+The renderer accepts what the editor accepts. If the document is malformed, has a Block type this version doesn't know, or was saved by a newer version, the promise rejects, and the error's message gives a diagnostic such as:
 
 ```text
 rows: Invalid key: Expected "rows" but received undefined

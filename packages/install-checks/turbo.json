@@ -7,7 +7,8 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/apps/docs/docs/_quick-start/starter-email.*",
-        "$TURBO_ROOT$/apps/docs/docs/_quick-start/other-frameworks/starter-email.ts"
+        "$TURBO_ROOT$/apps/docs/docs/_quick-start/other-frameworks/starter-email.ts",
+        "$TURBO_ROOT$/apps/docs/site/starter-emails.ts"
       ]
     },
     "test": {
@@ -19,6 +20,7 @@
         "$TURBO_ROOT$/PROJECT.md",
         "$TURBO_ROOT$/README.md",
         "$TURBO_ROOT$/apps/docs/docs/**",
+        "$TURBO_ROOT$/apps/docs/site/starter-emails.ts",
         "$TURBO_ROOT$/packages/*/README.md",
         "$TURBO_ROOT$/playwright-policy.ts",
         "$TURBO_ROOT$/skills/**"

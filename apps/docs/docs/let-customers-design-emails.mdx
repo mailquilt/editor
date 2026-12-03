@@ -46,7 +46,7 @@ Customers type Merge Tags such as `{{first_name}}` anywhere in text, and in any 
 
 Give the editor your app's tags with [`mergeTags`](./api#merge-tags), and customers pick one from a list when they type `{{` in text or a setting, with the labels you give, such as "First name".
 
-- **Tell customers which tags work.** Mail Quilt doesn't check a tag's name, so it can't warn a customer about a tag your sending service doesn't know.
+- **Give the editor your tags so Check can catch typos.** While the editor lets customers type any tag name, when you pass `mergeTags` (including an empty array), Check and [`checkEmail()`](./render-on-a-server#check-an-email-before-you-send) warn about any tag in the email that isn't in your list (`unknown-merge-tag`). Mail Quilt never calls your sending service itself, and an unknown tag never stops an export.
 - **Keep tags to names.** An `&`, `<` or `>` inside a tag is escaped, and a `"` too in a link or image URL or alt text, as [Merge Tags](./document-format#merge-tags) explains, so your sending service would see the escaped text.
 
 [Send with your email service](./send-email) shows how to fill tags on your server instead, and which services escape the values they fill.

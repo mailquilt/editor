@@ -39,7 +39,11 @@ export class EmailEditor {
 
   protected save(email: BlocksDocument) {
     this.email.set(email);
-    localStorage.setItem("email", JSON.stringify(email));
+    try {
+      localStorage.setItem("email", JSON.stringify(email));
+    } catch {
+      // Storage is blocked or full.
+    }
   }
 
   protected async exportHtml(editor: MailQuilt) {
