@@ -8,9 +8,11 @@ import {
   announcement,
   barButton,
   blockGroup,
+  blockProps,
   blockTypes,
   blockWith,
   bottomOf,
+  boxOf,
   canvas,
   change,
   currentValue,
@@ -32,6 +34,8 @@ import {
   selectNothing,
   selectionBar,
   selectRow,
+  serveImages,
+  settle,
   setValue,
   structure,
   TALL_VIEWPORT,
@@ -69,11 +73,6 @@ const effectiveOpacity = (locator: Locator) =>
     }
     return Number(opacity.toFixed(2));
   });
-
-const firstBlockProps = async (page: Page) => {
-  const { rows } = await currentValue(page);
-  return rows[0]?.columns[0]?.blocks[0]?.props;
-};
 
 const fontSizeOf = (locator: Locator) =>
   locator.evaluate((element) => getComputedStyle(element).fontSize);
@@ -131,12 +130,20 @@ test.describe("Phone values", () => {
 
     await change(size, "28");
 
-    const props = await firstBlockProps(page);
+    const props = await blockProps(page);
     expect(props).toMatchObject({ phone: { fontSize: 28 } });
     expect(props).not.toHaveProperty("fontSize");
     await expect(size).toHaveAccessibleDescription(
-      "Font size on phones 28px on phones, 16px on desktop. Use the desktop value (16px)"
+      "28px on phones, 16px on desktop."
     );
+    await expect(
+      selectionBar(page).getByText("Font size on phones")
+    ).toBeVisible();
+    await expect(
+      selectionBar(page).getByRole("button", {
+        name: "Use the desktop value (16px)",
+      })
+    ).toBeVisible();
     const html = await exportHtml(page);
     expect(await fontSizeOf(textOf(page, "Hello"))).toBe("28px");
     expect(await exportedFontSize(browser, html, PHONE_WIDTH, "Hello")).toBe(
@@ -168,7 +175,7 @@ test.describe("Phone values", () => {
     await expect(back).toBeFocused();
     await page.keyboard.press("Enter");
 
-    expect(await firstBlockProps(page)).not.toHaveProperty("phone");
+    expect(await blockProps(page)).not.toHaveProperty("phone");
     await expect(size).toHaveValue("16");
   });
 
@@ -234,8 +241,10 @@ test.describe("Phone values in a popover", () => {
   });
 
   test("an Image's Phone width says that without it, the Image fills its Column", async ({
+    context,
     page,
   }) => {
+    await serveImages(context);
     const email = emailWith([[[]]]);
     await page.goto("/");
     await setValue(page, {
@@ -250,7 +259,7 @@ test.describe("Phone values in a popover", () => {
               props: {
                 alt: "Beans",
                 phone: { width: 120 },
-                src: "https://example.com/beans.png",
+                src: "https://cdn.example/beans.png",
               },
               type: "image",
             },
@@ -299,7 +308,7 @@ test.describe("showing on a device", () => {
     await expect(textOf(page, "Phones")).toBeVisible();
   });
 
-  test("a Row for desktop only is marked in the Rows list and on its tag, and folds in the Phone view, where Columns stack", async ({
+  test("a Row for desktop only is marked in the Rows list, and folds in the Phone view, where Columns stack", async ({
     page,
   }) => {
     const email = emailWith([[["Left"], ["Right"]], [["Desk"]]]);
@@ -315,25 +324,16 @@ test.describe("showing on a device", () => {
         name: "Row 2 of 2: Text. Desktop only",
       })
     ).toBeVisible();
-    await expect(
-      rowTag(page, 2).locator('[data-tooltip="Desktop only"]')
-    ).toBeAttached();
 
     await view(page, "Phone").click();
 
     await expect(canvas(page).getByTestId("away-strip")).toHaveText(
       "Row 2 · Desktop only"
     );
-    const [left, right] = await Promise.all(
-      ["Left", "Right"].map((text) =>
-        textOf(page, text).evaluate((element) => {
-          const { left: x, top: y } = element.getBoundingClientRect();
-          return { x, y };
-        })
-      )
-    );
-    expect(right?.y).toBeGreaterThan(left?.y ?? 0);
-    expect(right?.x).toBe(left?.x);
+    const left = await boxOf(textOf(page, "Left"));
+    const right = await boxOf(textOf(page, "Right"));
+    expect(right.y).toBeGreaterThanOrEqual(left.y + left.height);
+    expect(right.x).toBe(left.x);
     // Each as wide as the Row, as the export draws them on a phone.
     const widths = await canvas(page)
       .getByTestId("row")
@@ -365,6 +365,16 @@ test.describe("showing on a device", () => {
     await view(page, "Phone").click();
 
     await expect(blockWith(page, "Shown")).toHaveAttribute("tabindex", "0");
+    await expect(
+      canvas(page).getByTestId("email").locator('[tabindex="0"]')
+    ).toHaveCount(1);
+    await canvas(page)
+      .getByTestId("rows-list")
+      .locator('button:not([tabindex="-1"])')
+      .last()
+      .focus();
+    await page.keyboard.press("Tab");
+    await expect(blockWith(page, "Shown")).toBeFocused();
   });
 
   test("Escape from a Row whose first Block is hidden goes to the first Block drawn", async ({
@@ -375,7 +385,7 @@ test.describe("showing on a device", () => {
     const more = await openMore(page);
     await more.getByRole("button", { name: "Phones only" }).click();
     await canvas(page).evaluate((element) => {
-      (element as unknown as { notOnDevice: string }).notOnDevice = "hide";
+      (element as MailQuilt).notOnDevice = "hide";
     });
     await selectRow(page, 1);
     await selectionBar(page)
@@ -396,7 +406,7 @@ test.describe("showing on a device", () => {
     await more.getByRole("button", { name: "Phones only" }).click();
 
     await canvas(page).evaluate((element) => {
-      (element as unknown as { notOnDevice: string }).notOnDevice = "fade";
+      (element as MailQuilt).notOnDevice = "fade";
     });
     await expect(textOf(page, "Two")).toBeVisible();
     await expect(canvas(page).getByTestId("away-tag")).toHaveText(
@@ -404,7 +414,7 @@ test.describe("showing on a device", () => {
     );
 
     await canvas(page).evaluate((element) => {
-      (element as unknown as { notOnDevice: string }).notOnDevice = "hide";
+      (element as MailQuilt).notOnDevice = "hide";
     });
     await expect(blockWith(page, "Two")).toHaveCount(0);
     await blockWith(page, "One").focus();
@@ -649,6 +659,7 @@ test.describe("showing on a device", () => {
       if (onlyRow) {
         onlyRow.props = { ...onlyRow.props, showOn: "desktop" };
       }
+      await settle(page);
       await setValue(page, allHidden);
       await selectNothing(page);
       await addBlock(page, "Button");
@@ -720,6 +731,7 @@ test.describe("showing on a device", () => {
       if (trailing) {
         trailing.props = { ...trailing.props, showOn: "desktop" };
       }
+      await settle(page);
       await setValue(page, edgeEmail);
       await selectNothing(page);
       await blockWith(page, "Solo").focus();

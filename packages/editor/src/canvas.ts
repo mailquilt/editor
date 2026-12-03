@@ -1205,7 +1205,9 @@ const renderRow = (
         ${api.text("canvas.rowTag")}${
           showOn === undefined
             ? nothing
-            : html`<span data-tooltip=${api.text(SHOWN_ONLY_ON[showOn].words)}
+            : html`<span
+                data-testid="row-badge"
+                data-tooltip=${api.text(SHOWN_ONLY_ON[showOn].words)}
                 >${SHOWN_ONLY_ON[showOn].icon}</span
               >`
         }

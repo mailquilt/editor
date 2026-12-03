@@ -6,6 +6,7 @@ import {
   blockGroup,
   blockProps,
   blockWith,
+  boxOf,
   canvas,
   changesSince,
   contrast,
@@ -77,10 +78,10 @@ test("typing {{ opens the list under it, which what's typed narrows, with focus 
   ]);
   await expect(textBlock(page)).toBeFocused();
   // Below the line, starting near where the {{ is.
-  const text = await textBlock(page).boundingBox();
-  const list = await picker(page).boundingBox();
-  expect(list?.y).toBeGreaterThan((text?.y ?? 0) + 10);
-  expect(list?.x).toBeGreaterThan((text?.x ?? 0) + 10);
+  const text = await boxOf(textBlock(page));
+  const list = await boxOf(picker(page));
+  expect(list.y).toBeGreaterThan(text.y + 10);
+  expect(list.x).toBeGreaterThan(text.x + 10);
 
   await page.keyboard.type("LAST");
 
@@ -492,13 +493,9 @@ test.describe("in a field", () => {
   });
 });
 
-/** The numbers in a color that `getComputedStyle` gives, such as `rgba()`. */
-const channels = (color = "") => (color.match(/[\d.]+/gu) ?? []).map(Number);
-
 /**
- * The color of an inset edge drawn with box-shadow, as it shows over what's
- * behind it, and that color behind it: the background of the element's parent
- * nearest it that has one. An edge with alpha is blended over it.
+ * The color of an inset edge drawn with box-shadow and the opaque background
+ * behind it: the nearest ancestor backgroundColor that isn't fully transparent.
  */
 const edgeAndBehind = async (element: Locator) => {
   const [edge, back] = await element.evaluate((node) => {
@@ -512,21 +509,17 @@ const edgeAndBehind = async (element: Locator) => {
     }
     return [
       shadow.includes("inset")
-        ? (shadow.match(/rgba?\([^)]*\)/u)?.[0] ?? "")
-        : "",
-      parent ? getComputedStyle(parent).backgroundColor : "",
+        ? shadow.match(/rgba?\([^)]*\)|color\([^)]*\)/u)?.[0]
+        : undefined,
+      parent ? getComputedStyle(parent).backgroundColor : undefined,
     ];
   });
-  const [red = 0, green = 0, blue = 0, alpha = 1] = channels(edge);
-  const [backRed = 0, backGreen = 0, backBlue = 0] = channels(back);
-  const blend = (top: number, bottom: number) =>
-    Math.round(top * alpha + bottom * (1 - alpha));
-  return [
-    edge
-      ? `rgb(${blend(red, backRed)}, ${blend(green, backGreen)}, ${blend(blue, backBlue)})`
-      : "",
-    back ?? "",
-  ];
+  if (!(edge && back)) {
+    throw new Error(
+      `Expected inset edge and backing color, got ${edge} on ${back}`
+    );
+  }
+  return [edge, back] as const;
 };
 
 test("the highlighted tag in the list has an edge at 3:1, so it isn't told by color alone", async ({
@@ -538,9 +531,8 @@ test("the highlighted tag in the list has an edge at 3:1, so it isn't told by co
   const highlighted = picker(page).locator('[aria-selected="true"]');
   await expect(highlighted).toHaveCount(1);
 
-  const [edge = "", list = ""] = await edgeAndBehind(highlighted);
+  const [edge, list] = await edgeAndBehind(highlighted);
 
-  expect(edge).not.toBe("");
   expect(contrast(edge, list)).toBeGreaterThanOrEqual(3);
 });
 
@@ -561,9 +553,8 @@ for (const theme of ["default", "dark"] as const) {
       .locator("xpath=ancestor-or-self::*[@data-merge-tag]");
     await expect(tag).toBeVisible();
 
-    const [edge = "", email = ""] = await edgeAndBehind(tag);
+    const [edge, email] = await edgeAndBehind(tag);
 
-    expect(edge).not.toBe("");
     expect(contrast(edge, email)).toBeGreaterThanOrEqual(3);
   });
 }

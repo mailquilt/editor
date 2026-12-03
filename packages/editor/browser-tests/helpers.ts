@@ -195,6 +195,9 @@ export const layoutTile = (page: Page, layout: string) =>
     name: `Add ${layout} Row`,
   });
 
+const escapeRegExp = (text: string) =>
+  text.replaceAll(/[$()*+.?[\\\]^{|}]/gu, "\\$&");
+
 /**
  * Opens the Add panel, as `/` does from the Selection bar's More button, or
  * with nothing selected, its Add button, so what's selected stays selected.
@@ -203,19 +206,9 @@ export const openAddPanel = async (page: Page) => {
   if (await addPanel(page).isVisible()) {
     return;
   }
-  const bar = canvas(page).getByTestId("selection-bar");
-  await bar
-    .getByRole("button", { exact: true, name: "More settings and actions" })
-    .or(bar.locator('[data-action="add"]'))
-    .focus();
+  await moreButton(page).or(barButton(page, "Add")).focus();
   await page.keyboard.press("/");
   await expect(addPanel(page)).toBeVisible();
-};
-
-/** The Add panel's tile for a type of Block, with the panel open. */
-const showPalette = async (page: Page, name: string) => {
-  await openAddPanel(page);
-  return palette(page, name);
 };
 
 /** Adds a Block of this type from the Add panel, with a click. */
@@ -297,17 +290,15 @@ export const announcement = (page: Page) => canvas(page).getByRole("status");
 export const changeCount = (page: Page) => page.getByTestId("change-count");
 
 /**
- * Checks how many `mq-change` events the test host has had since this was
- * called, as the count it shows. For none, the page settles first, as the count
- * already shows none, and an event that comes a moment later would be missed.
+ * Checks how many `mq-change` events the host page has heard since this was
+ * called, settling once before reading the exact count.
  */
 export const changesSince = async (page: Page) => {
-  const before = Number(await changeCount(page).textContent());
+  const changes = await hostEvents(page, "mq-change", []);
   return async (count: number) => {
-    if (count === 0) {
-      await settle(page);
-    }
-    await expect(changeCount(page)).toHaveText(String(before + count));
+    await settle(page);
+    const entries = await changes();
+    expect(entries.length).toBe(count);
   };
 };
 
@@ -473,9 +464,6 @@ export const deleteRow = async (page: Page, position: number) => {
     .click();
 };
 
-/** The Selection bar, which has the selected Block's tools. */
-export const blockTools = selectionBar;
-
 /** The format bar, which shows while a Block's text is being edited. */
 export const formatBar = (page: Page) =>
   canvas(page).getByRole("toolbar", { name: "Text formatting" });
@@ -483,50 +471,102 @@ export const formatBar = (page: Page) =>
 export const formatButton = (page: Page, name: string) =>
   formatBar(page).getByRole("button", { exact: true, name });
 
-export const addText = async (page: Page) => {
-  const text = await showPalette(page, "Text");
-  await text.click();
-};
+export const CLIPBOARD_DISPATCHER = "__mqDispatchClipboard";
+
+interface ClipboardOptions {
+  files?: readonly DroppedFile[];
+  formats?: Record<string, string>;
+}
 
 /**
- * What a copy of the selection in some text would give. Tests copy and paste
- * through events, as tests running at the same time could share the system's
- * clipboard.
+ * Installs the shared browser-side clipboard event dispatcher if missing.
+ * Tests copy and paste through events, as tests running at the same time
+ * could share the system's clipboard.
  */
-export const copySelection = (target: Locator) =>
-  target.evaluate((element) => {
-    const clipboardData = new DataTransfer();
-    // Not a ClipboardEvent, whose constructor ignores this data in Firefox.
-    const event = new Event("copy", {
-      bubbles: true,
-      cancelable: true,
-      composed: true,
-    });
-    Object.defineProperty(event, "clipboardData", { value: clipboardData });
-    element.dispatchEvent(event);
-    return {
-      html: clipboardData.getData("text/html"),
-      text: clipboardData.getData("text/plain"),
-    };
-  });
+export const ensureClipboardDispatcher = async (page: Page) => {
+  await page.evaluate((key) => {
+    if (Reflect.has(window, key)) {
+      return;
+    }
+    Reflect.set(
+      window,
+      key,
+      (
+        target: EventTarget,
+        {
+          files = [],
+          formats = {},
+          type,
+        }: ClipboardOptions & { type: "copy" | "cut" | "paste" }
+      ) => {
+        const clipboardData = new DataTransfer();
+        for (const [format, value] of Object.entries(formats)) {
+          clipboardData.setData(format, value);
+        }
+        for (const file of files) {
+          clipboardData.items.add(
+            new File(["x"], file.name, { type: file.type })
+          );
+        }
+        // Not a ClipboardEvent, whose constructor ignores this data in Firefox.
+        const event = new Event(type, {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+        });
+        Object.defineProperty(event, "clipboardData", { value: clipboardData });
+        const dispatched = target.dispatchEvent(event);
+        return {
+          dispatched,
+          "text/html": clipboardData.getData("text/html"),
+          "text/plain": clipboardData.getData("text/plain"),
+        };
+      }
+    );
+  }, CLIPBOARD_DISPATCHER);
+};
+
+/** Dispatches a synthetic clipboard event at `target` and returns the copied formats. */
+export const fireClipboard = async (
+  target: Locator,
+  type: "copy" | "cut" | "paste",
+  { files = [], formats = {} }: ClipboardOptions = {}
+) => {
+  await ensureClipboardDispatcher(target.page());
+  const { "text/html": html, "text/plain": text } = await target.evaluate(
+    (element, args) => {
+      const dispatch = Reflect.get(window, args.key) as (
+        node: EventTarget,
+        options: ClipboardOptions & { type: "copy" | "cut" | "paste" }
+      ) => {
+        dispatched: boolean;
+        "text/html": string;
+        "text/plain": string;
+      };
+      return dispatch(element, {
+        files: args.files,
+        formats: args.formats,
+        type: args.type,
+      });
+    },
+    { files, formats, key: CLIPBOARD_DISPATCHER, type }
+  );
+  return { "text/html": html, "text/plain": text };
+};
+
+/** What a copy of the selection in some text would give. */
+export const copySelection = async (target: Locator) => {
+  const { "text/html": html, "text/plain": text } = await fireClipboard(
+    target,
+    "copy"
+  );
+  return { html, text };
+};
 
 /** Pastes into some text, as a paste of `type` from another app would. */
-const paste = (target: Locator, type: string, data: string) =>
-  target.evaluate(
-    (element, { format, value }) => {
-      const clipboardData = new DataTransfer();
-      clipboardData.setData(format, value);
-      // Not a ClipboardEvent, whose constructor ignores this data in Firefox.
-      const event = new Event("paste", {
-        bubbles: true,
-        cancelable: true,
-        composed: true,
-      });
-      Object.defineProperty(event, "clipboardData", { value: clipboardData });
-      element.dispatchEvent(event);
-    },
-    { format: type, value: data }
-  );
+const paste = async (target: Locator, type: string, data: string) => {
+  await fireClipboard(target, "paste", { formats: { [type]: data } });
+};
 
 /** Pastes HTML into some text, as a paste from another app would. */
 export const pasteHtml = (target: Locator, html: string) =>
@@ -536,9 +576,7 @@ export const pasteHtml = (target: Locator, html: string) =>
 export const pasteText = (target: Locator, text: string) =>
   paste(target, "text/plain", text);
 
-export const blockTool = barButton;
-
-export const deleteBlock = (page: Page) => blockTool(page, "Delete Block");
+export const deleteBlock = (page: Page) => barButton(page, "Delete Block");
 
 export const blockGroup = (page: Page, name: string) =>
   canvas(page).getByRole("group", { name: `${name} Block` });
@@ -610,10 +648,7 @@ export const setting = async (page: Page, name: string) => {
   }
   const opener =
     POPOVER_OPENERS.find(([label]) => label.test(name))?.[1] ??
-    new RegExp(
-      `^${name.replaceAll(/[$()*+.?[\\\]^{|}]/gu, "\\$&")}(?::|$)`,
-      "u"
-    );
+    new RegExp(`^${escapeRegExp(name)}(?::|$)`, "u");
   const button = selectionBar(page).getByRole("button", { name: opener });
   await ((await button.count()) === 1
     ? openPopover(page, opener)
@@ -685,8 +720,8 @@ export const blockTypes = async (page: Page, rowIndex = 0, columnIndex = 0) => {
   return found.map(({ type }) => type);
 };
 
-/** An email whose only Row's Columns hold these Blocks, by type. */
-export const openBlocks = async (page: Page, ...columns: BlockType[][]) => {
+/** Sets an email whose only Row's Columns hold these Blocks, by type. */
+export const setBlocks = async (page: Page, ...columns: BlockType[][]) => {
   const email = emailWith([[[]]]);
   const [row] = email.rows;
   if (row) {
@@ -735,17 +770,26 @@ export const openBlocks = async (page: Page, ...columns: BlockType[][]) => {
       width: 100 / columns.length,
     }));
   }
-  await page.goto("/");
   await setValue(page, email);
-  await expect(
-    canvas(page)
-      .getByRole("group", { name: / Block, Row /u })
-      .first()
-  ).toBeVisible();
+  // An email the editor refused would leave the test working on something else.
+  expect(await currentValue(page)).toStrictEqual(email);
+  if (columns.some((types) => types.length > 0)) {
+    await expect(
+      canvas(page)
+        .getByRole("group", { name: / Block, Row /u })
+        .first()
+    ).toBeVisible();
+  }
   // An image that's still loading would go on to move what's below it.
   for (const image of await canvas(page).locator("img").all()) {
     await expect(image).toHaveJSProperty("complete", true);
   }
+};
+
+/** An email whose only Row's Columns hold these Blocks, by type. */
+export const openBlocks = async (page: Page, ...columns: BlockType[][]) => {
+  await page.goto("/");
+  await setBlocks(page, ...columns);
 };
 
 /**
@@ -918,9 +962,14 @@ export const moveTo = async (page: Page, { x, y }: Point) => {
   await settle(page);
 };
 
-export const letGo = async (page: Page) => {
+export const letGo = async (
+  page: Page,
+  { settle: shouldSettle = true }: { settle?: boolean } = {}
+) => {
   await page.mouse.up();
-  await settle(page);
+  if (shouldSettle) {
+    await settle(page);
+  }
 };
 
 export const drag = async (page: Page, from: Locator, to: Point) => {
@@ -976,20 +1025,57 @@ export const violations = async (
   }: { excludeIframe?: boolean; skipRules?: string[] } = {}
 ): Promise<{ id: string; targets: unknown[] }[]> => {
   // What's opening, such as a popover that grows into place, is read once
-  // it's there, rather than at a size it has only on the way.
-  // One cancelled on the way, as by an update, ends too.
-  await page.evaluate(() => {
-    const roots = (root: ParentNode): ShadowRoot[] =>
-      [...root.querySelectorAll("mail-quilt, mail-quilt-shell")].flatMap(
-        (host) =>
-          host.shadowRoot ? [host.shadowRoot, ...roots(host.shadowRoot)] : []
+  // it's there, rather than at a size it has only on the way. Infinite
+  // spinners, paused effects and already-ended animations are skipped.
+  await page.evaluate((selector) => {
+    const scopeQueue: ParentNode[] = [document];
+    const scopes: Element[] = [];
+    while (scopeQueue.length > 0) {
+      const root = scopeQueue.pop();
+      if (!root) {
+        continue;
+      }
+      scopes.push(...root.querySelectorAll(selector));
+      for (const child of root.querySelectorAll("*")) {
+        if (child.shadowRoot) {
+          scopeQueue.push(child.shadowRoot);
+        }
+      }
+    }
+    const animations: Animation[] = [];
+    for (const scope of scopes) {
+      animations.push(...scope.getAnimations({ subtree: true }));
+      const shadowContainers: ParentNode[] = [scope];
+      if (scope.shadowRoot) {
+        animations.push(...scope.shadowRoot.getAnimations());
+        shadowContainers.push(scope.shadowRoot);
+      }
+      while (shadowContainers.length > 0) {
+        const container = shadowContainers.pop();
+        if (!container) {
+          continue;
+        }
+        for (const child of container.querySelectorAll("*")) {
+          if (child.shadowRoot) {
+            animations.push(...child.shadowRoot.getAnimations());
+            shadowContainers.push(child.shadowRoot);
+          }
+        }
+      }
+    }
+    const finiteRunning = animations.filter((animation) => {
+      if (animation.playState !== "running") {
+        return false;
+      }
+      const timing = animation.effect?.getComputedTiming();
+      return (
+        timing !== undefined &&
+        timing.iterations !== Infinity &&
+        Number.isFinite(timing.endTime)
       );
-    return Promise.allSettled(
-      roots(document).flatMap((root) =>
-        root.getAnimations().map(({ finished }) => finished)
-      )
-    );
-  });
+    });
+    return Promise.allSettled(finiteRunning.map(({ finished }) => finished));
+  }, element);
   const builder = new AxeBuilder({ page })
     .include(element)
     .disableRules(skipRules);
@@ -1006,20 +1092,102 @@ export const violations = async (
   }));
 };
 
-const luminanceOf = (color: string) => {
-  const scale = color.startsWith("color(srgb") ? 1 : 255;
-  const [red = 0, green = 0, blue = 0] = (color.match(/[\d.]+/gu) ?? []).map(
-    (value) => Number(value) / scale
-  );
-  return relativeLuminance(red, green, blue);
+interface Rgba {
+  a: number;
+  b: number;
+  g: number;
+  r: number;
+}
+
+const parseAlpha = (raw: string | undefined) => {
+  if (raw === undefined) {
+    return 1;
+  }
+  const value = raw.endsWith("%")
+    ? Number(raw.slice(0, -1)) / 100
+    : Number(raw);
+  if (!Number.isFinite(value) || value < 0 || value > 1) {
+    throw new Error(`Invalid color alpha: "${raw}"`);
+  }
+  return value;
 };
 
+const parseChannel = (raw: string | undefined, scale: number) => {
+  const value = Number(raw);
+  if (raw === undefined || !Number.isFinite(value)) {
+    throw new Error(`Invalid color channel: "${raw}"`);
+  }
+  return value / scale;
+};
+
+const parseColor = (input: string): Rgba => {
+  const trimmed = input.trim();
+  const srgb =
+    /^color\(\s*srgb\s+(?<r>[\d.+-]+)\s+(?<g>[\d.+-]+)\s+(?<b>[\d.+-]+)(?:\s*\/\s*(?<a>[\d.+-]+%?))?\s*\)$/u.exec(
+      trimmed
+    );
+  if (srgb?.groups) {
+    const { a, b, g, r } = srgb.groups;
+    return {
+      a: parseAlpha(a),
+      b: parseChannel(b, 1),
+      g: parseChannel(g, 1),
+      r: parseChannel(r, 1),
+    };
+  }
+  const rgb =
+    /^rgba?\(\s*(?<r>[\d.+-]+)(?:,\s*|\s+)(?<g>[\d.+-]+)(?:,\s*|\s+)(?<b>[\d.+-]+)(?:(?:\s*,\s*|\s*\/\s*)(?<a>[\d.+-]+%?))?\s*\)$/u.exec(
+      trimmed
+    );
+  if (rgb?.groups) {
+    const { a, b, g, r } = rgb.groups;
+    return {
+      a: parseAlpha(a),
+      b: parseChannel(b, 255),
+      g: parseChannel(g, 255),
+      r: parseChannel(r, 255),
+    };
+  }
+  throw new Error(`Expected computed rgb() or color(srgb ...), got "${input}"`);
+};
+
+const blendOver = (top: Rgba, bottom: Rgba): Rgba => ({
+  a: 1,
+  b: top.b * top.a + bottom.b * (1 - top.a),
+  g: top.g * top.a + bottom.g * (1 - top.a),
+  r: top.r * top.a + bottom.r * (1 - top.a),
+});
+
 /**
- * The contrast between two colors that `getComputedStyle` gives as `rgb()`, or
- * as `color(srgb …)` with channels from 0 to 1, as it gives a `color-mix()`.
+ * The WCAG contrast ratio between `foreground` and `background` that
+ * `getComputedStyle` gives as `rgb()`/`rgba()` or `color(srgb ...)`. When
+ * `background` has alpha < 1, an opaque `backing` color is required.
  */
-export const contrast = (first: string, second: string) =>
-  contrastRatio(luminanceOf(first), luminanceOf(second));
+export const contrast = (
+  foreground: string,
+  background: string,
+  backing?: string
+) => {
+  const fg = parseColor(foreground);
+  let bg = parseColor(background);
+  if (bg.a < 1) {
+    if (!backing) {
+      throw new Error(
+        `Translucent background "${background}" requires an opaque backing color`
+      );
+    }
+    const backingColor = parseColor(backing);
+    if (backingColor.a < 1) {
+      throw new Error(`Backing color "${backing}" must be opaque`);
+    }
+    bg = blendOver(bg, backingColor);
+  }
+  const resolvedFg = fg.a < 1 ? blendOver(fg, bg) : fg;
+  return contrastRatio(
+    relativeLuminance(resolvedFg.r, resolvedFg.g, resolvedFg.b),
+    relativeLuminance(bg.r, bg.g, bg.b)
+  );
+};
 
 /** The Style Mode's panel, of the email's Email style. */
 export const stylePanel = (page: Page) =>
@@ -1036,7 +1204,7 @@ export const openStyle = async (page: Page) => {
 export const styleSetting = (page: Page, name: string) =>
   stylePanel(page).getByRole("button", {
     // "Body" isn't "Body text".
-    name: new RegExp(`^${name} (?!text )(?:Default )?`, "u"),
+    name: new RegExp(`^${escapeRegExp(name)} (?!text )`, "u"),
   });
 
 /** Sets a color in Style, typed in its picker's Hex field, and closes it. */

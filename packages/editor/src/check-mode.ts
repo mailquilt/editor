@@ -1118,8 +1118,12 @@ export const createCheck = ({
 
     /** The email, or what it's checked with, changed. */
     forget: () => {
+      if (current === undefined && copyFailed === undefined) {
+        return;
+      }
       current = undefined;
       copyFailed = undefined;
+      requestUpdate();
     },
 
     /** Leaving Check: a check that failed is tried again on the next visit. */

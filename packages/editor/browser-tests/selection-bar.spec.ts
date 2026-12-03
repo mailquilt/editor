@@ -11,10 +11,12 @@ import {
   blockWith,
   boxOf,
   canvas,
+  CLIPBOARD_DISPATCHER,
   contrast,
   currentValue,
   editorOf,
   emailWith,
+  ensureClipboardDispatcher,
   field,
   morePanel,
   moreAction,
@@ -42,8 +44,9 @@ const WIDE = 1400;
  * More's Copy and Cut start, fires its event with data of the test's own
  * rather than the system's clipboard, which tests running at once share.
  */
-const keepCopies = (page: Page) =>
-  page.evaluate(() => {
+const keepCopies = async (page: Page) => {
+  await ensureClipboardDispatcher(page);
+  await page.evaluate((key) => {
     const copied: Record<string, string> = {};
     Object.assign(window, { copied });
     const { setData: original } = DataTransfer.prototype;
@@ -56,18 +59,14 @@ const keepCopies = (page: Page) =>
       if (command !== "copy") {
         return execCommand(command, ...rest);
       }
-      // Not a ClipboardEvent, whose constructor ignores this data in Firefox.
-      const event = new Event(command, {
-        bubbles: true,
-        cancelable: true,
-        composed: true,
-      });
-      Object.defineProperty(event, "clipboardData", {
-        value: new DataTransfer(),
-      });
-      return document.dispatchEvent(event);
+      const dispatch = Reflect.get(window, key) as (
+        target: EventTarget,
+        options: { type: "copy" }
+      ) => { dispatched: boolean };
+      return dispatch(document, { type: "copy" }).dispatched;
     };
-  });
+  }, CLIPBOARD_DISPATCHER);
+};
 
 const copied = (page: Page) =>
   page.evaluate(
@@ -498,14 +497,19 @@ test.describe("More", () => {
     // Both read in the poll, as the page scrolls once the editor narrows.
     await expect
       .poll(async () => {
+        const email = await canvas(page).getByTestId("email").boundingBox();
         const floating = await morePanel(page).boundingBox();
         const workspace = await canvas(page)
           .getByTestId("workspace")
           .boundingBox();
         return Boolean(
+          email &&
           floating &&
           workspace &&
-          floating.x + floating.width <= workspace.x + workspace.width
+          floating.x >= workspace.x &&
+          floating.x + floating.width <= workspace.x + workspace.width &&
+          floating.x < email.x + email.width &&
+          floating.x + floating.width > email.x
         );
       })
       .toBe(true);
@@ -978,7 +982,7 @@ test.describe("More", () => {
       await right.focus();
       await expect(right).toHaveCSS("opacity", "1");
       await expect(right).toHaveCSS("outline-style", "solid");
-      const [outline = "", panel = ""] = await right.evaluate((button) => [
+      const [outline, panel] = await right.evaluate((button) => [
         getComputedStyle(button).outlineColor,
         getComputedStyle(
           button.closest('[data-testid="more-panel"]') as Element
