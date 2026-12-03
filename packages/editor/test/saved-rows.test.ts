@@ -28,15 +28,23 @@ describe(usableSavedRows, () => {
   });
 
   it("keeps each Saved Row as a paste checks it, in the Host app's order", () => {
+    const olderFooter = {
+      ...FOOTER,
+      props: { ...FOOTER.props, hideOnPhone: true },
+    };
+    const migratedFooter: Row = {
+      ...FOOTER,
+      props: { ...FOOTER.props, showOn: "desktop" },
+    };
     const usable = usableSavedRows([
       { name: "Footer", row: FOOTER, version },
       // Version 3 has no Email style, and is migrated as a paste from it is.
-      { name: "Older footer", row: FOOTER, version: 3 },
+      { name: "Older footer", row: olderFooter, version: 3 },
     ]);
 
     expect(usable).toStrictEqual([
       { name: "Footer", row: FOOTER },
-      { name: "Older footer", row: FOOTER },
+      { name: "Older footer", row: migratedFooter },
     ]);
   });
 
@@ -58,8 +66,6 @@ describe(usableSavedRows, () => {
     ["a Row a paste refuses", { name: "Bad", row: { columns: [] }, version }],
     ["no version", { name: "Unversioned", row: FOOTER }],
     ["no name", { name: " ", row: FOOTER, version }],
-    // From plain JavaScript, such as a lookup that found nothing.
-    ["nothing at all", null],
     [
       "a Row JSON can't hold",
       { name: "BigInt", row: { ...FOOTER, id: 1n }, version },

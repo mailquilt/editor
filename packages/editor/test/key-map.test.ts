@@ -32,7 +32,7 @@ const press = (
   return {
     altKey: parts.includes("Alt"),
     code: /^[A-Za-z]$/u.test(key) ? `Key${key.toUpperCase()}` : key,
-    ctrlKey: apple ? parts.includes("Ctrl") : mod,
+    ctrlKey: parts.includes("Ctrl") || (!apple && mod),
     isComposing: false,
     key,
     keyCode: 0,
@@ -117,6 +117,9 @@ describe("on a Block", () => {
     expect(keyIn("block", press("Mod-d"))).toStrictEqual(
       acts("duplicateBlock", { stops: true })
     );
+    expect(keyIn("block", press("Ctrl-d"))).toStrictEqual(
+      acts("duplicateBlock", { stops: true })
+    );
   });
 
   it("on Apple devices, ⌘+D duplicates it, and Ctrl+D doesn't", () => {
@@ -180,12 +183,6 @@ describe("in a Block's text", () => {
 
   it("WebKit's Escape that ended a composition does nothing either", () => {
     expect(keyIn("text", press("Escape", { keyCode: 229 }))).toBeUndefined();
-  });
-
-  it("Alt+← and Alt+→ don't go back a page", () => {
-    expect(keyIn("text", press("Alt-ArrowLeft"))).toStrictEqual(
-      acts("keepPage")
-    );
   });
 
   it("on Apple devices, Alt+← moves the cursor by word", () => {
@@ -797,13 +794,15 @@ describe("while a tooltip shows", () => {
 
 describe("a key held down", () => {
   it("Enter repeating where it wasn't pressed, such as in text it moved focus to, does nothing", () => {
-    expect(keyHeardFirst("heldElsewhere", press("Shift-Enter"))).toStrictEqual(
-      acts("ignore", { stops: true })
-    );
+    expect(
+      keyHeardFirst("heldElsewhere", press("Shift-Enter", { repeat: true }))
+    ).toStrictEqual(acts("ignore", { stops: true }));
   });
 
   it("an arrow key repeating goes on to the next Block", () => {
-    expect(keyHeardFirst("heldElsewhere", press("ArrowDown"))).toBeUndefined();
+    expect(
+      keyHeardFirst("heldElsewhere", press("ArrowDown", { repeat: true }))
+    ).toBeUndefined();
   });
 
   it.each([

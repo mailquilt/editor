@@ -28,6 +28,10 @@ describe(youTubeId, () => {
       "a site that only ends like YouTube",
       "https://notyoutube.com/watch?v=q8Ln2kXa_-9",
     ],
+    [
+      "a watch link with a short video ID",
+      "https://www.youtube.com/watch?v=q8Ln2kXa_-",
+    ],
   ])("finds no video in %s", (_name, url) => {
     expect(youTubeId(url)).toBeUndefined();
   });

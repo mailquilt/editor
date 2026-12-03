@@ -29,22 +29,50 @@ describe(checkZoom, () => {
 
 describe(kilobytes, () => {
   it("shows an email over Gmail's cut-off as more than 102 KB, and one under as less", () => {
-    expect(kilobytes(GMAIL_CLIP_BYTES + 1)).toBeGreaterThan(102);
+    expect(kilobytes(GMAIL_CLIP_BYTES + 1)).toBe(102.1);
     expect(kilobytes(GMAIL_CLIP_BYTES)).toBe(102);
-    expect(kilobytes(GMAIL_CLIP_BYTES - 400)).toBeLessThan(102);
+    expect(kilobytes(GMAIL_CLIP_BYTES - 1)).toBe(101.9);
   });
 });
+
+class MockDOMParser {
+  readonly #gap: string;
+  readonly #tag = /<[^>]+>/gu;
+
+  constructor(gap = " ") {
+    this.#gap = gap;
+  }
+
+  parseFromString(html: string) {
+    return {
+      body: {
+        querySelectorAll: () => [],
+        textContent: html
+          .replaceAll(this.#tag, this.#gap)
+          .replaceAll("&amp;", "&"),
+      },
+    };
+  }
+}
 
 describe(withSamples, () => {
   const tags = [
     { name: "first_name", sample: "Ana" },
+    { name: "first&_name", sample: "Ana" },
     { name: "special", sample: `A "quote" & 'single' <tag>` },
   ];
 
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("fills a tag in the export, and leaves one its markup cuts in two as written", () => {
+    vi.stubGlobal("DOMParser", MockDOMParser.bind(null, ""));
+
     expect(withSamples("Hi {{first_name}}", tags, true)).toBe("Hi Ana");
-    expect(withSamples("<strong>Hi {{first</strong>_name}}", tags, true)).toBe(
-      "<strong>Hi {{first</strong>_name}}"
+    expect(withSamples("Hi {{first&amp;_name}}", tags, true)).toBe("Hi Ana");
+    expect(withSamples("<strong>Hi {{first</strong>&_name}}", tags, true)).toBe(
+      "<strong>Hi {{first</strong>&_name}}"
     );
   });
 
@@ -63,19 +91,6 @@ describe(withSamples, () => {
     );
   });
 });
-
-class MockDOMParser {
-  readonly #tag = /<[^>]+>/gu;
-
-  parseFromString(html: string) {
-    return {
-      body: {
-        querySelectorAll: () => [],
-        textContent: html.replaceAll(this.#tag, " "),
-      },
-    };
-  }
-}
 
 describe(createCheck, () => {
   beforeEach(() => {
