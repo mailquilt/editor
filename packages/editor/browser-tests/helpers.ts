@@ -977,14 +977,18 @@ export const violations = async (
   // What's opening, such as a popover that grows into place, is read once
   // it's there, rather than at a size it has only on the way.
   // One cancelled on the way, as by an update, ends too.
-  await page.evaluate(() =>
-    Promise.allSettled(
-      [...document.querySelectorAll("mail-quilt")].flatMap(
+  await page.evaluate(() => {
+    const roots = (root: ParentNode): ShadowRoot[] =>
+      [...root.querySelectorAll("mail-quilt, mail-quilt-shell")].flatMap(
         (host) =>
-          host.shadowRoot?.getAnimations().map(({ finished }) => finished) ?? []
+          host.shadowRoot ? [host.shadowRoot, ...roots(host.shadowRoot)] : []
+      );
+    return Promise.allSettled(
+      roots(document).flatMap((root) =>
+        root.getAnimations().map(({ finished }) => finished)
       )
-    )
-  );
+    );
+  });
   const builder = new AxeBuilder({ page })
     .include(element)
     .disableRules(skipRules);

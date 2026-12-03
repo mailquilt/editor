@@ -619,6 +619,39 @@ const KEY_SCOPES = {
   editor: { keys: [], within: "editor" },
   // The email in Check, whose own keys the editor never hears.
   inbox: { keys: [], within: "outside" },
+  /**
+   * Shell controls outside an enabled menu, such as phone menu buttons, the
+   * disabled Export trigger, and the failed-save Export JSON button.
+   */
+  shellControls: { keys: [], within: "outside" },
+  /** An enabled Shell menu button while its menu is closed. */
+  shellMenuButton: {
+    keys: [
+      { action: "firstButton", keys: ["ArrowDown"], stops: false },
+      { action: "lastButton", keys: ["ArrowUp"], stops: false },
+    ],
+    within: "outside",
+  },
+  /** A Shell menu button while its menu is open. */
+  shellMenuButtonOpen: {
+    keys: [
+      escape("closeMenu"),
+      { action: "firstButton", keys: ["ArrowDown"], stops: false },
+      { action: "lastButton", keys: ["ArrowUp"], stops: false },
+    ],
+    within: "outside",
+  },
+  /** Items inside an open Shell menu (More or Export). */
+  shellMenu: {
+    keys: [
+      escape("closeMenu"),
+      { action: "previousButton", keys: ["ArrowUp"], stops: false },
+      { action: "nextButton", keys: ["ArrowDown"], stops: false },
+      { action: "firstButton", keys: ["Home"], stops: false },
+      { action: "lastButton", keys: ["End"], stops: false },
+    ],
+    within: "outside",
+  },
 } satisfies Partial<Record<Place | "pickerOpen", ScopeKeys>>;
 
 /** In a field that keeps every key, a key with no rule there. */
@@ -868,6 +901,29 @@ const applies = (
 /** Whether a place in the editor has keys of its own here. */
 export const hasKeys = (place: string): place is Extract<KeyScope, Place> =>
   Object.hasOwn(KEY_MAP, place);
+
+export type ShellKeyScope =
+  | "shellControls"
+  | "shellMenu"
+  | "shellMenuButton"
+  | "shellMenuButtonOpen";
+
+const SHELL_SCOPES = new Set<string>([
+  "shellControls",
+  "shellMenu",
+  "shellMenuButton",
+  "shellMenuButtonOpen",
+]);
+
+/** Whether a place has keys of its own in `<mail-quilt-shell>`. */
+export const hasShellKeys = (place: string): place is ShellKeyScope =>
+  SHELL_SCOPES.has(place);
+
+/** Whether a place has keys of its own in `<mail-quilt>`. */
+export const hasEditorKeys = (
+  place: string
+): place is Exclude<Extract<KeyScope, Place>, ShellKeyScope> =>
+  hasKeys(place) && !SHELL_SCOPES.has(place);
 
 /** What the first of `entries` that matches a press does, if one does. */
 const bindingIn = <Of extends string>(
