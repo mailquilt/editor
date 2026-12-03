@@ -24,6 +24,7 @@ import {
   moveRowCommand,
   neighbourBlockId,
   placeIn,
+  selectedRowPosition,
 } from "./positions.js";
 import type {
   ColumnPosition,
@@ -167,11 +168,8 @@ export const createEditingActions = ({
 
   /** After the selected Row, or the selected Column's or Block's Row, or else at the end. */
   const newRowIndex = (email: BlocksDocument) => {
-    const rowIndex =
-      selectedRow(email)?.rowIndex ??
-      selectedColumn(email)?.rowIndex ??
-      selectedBlock(email)?.rowIndex;
-    return rowIndex === undefined ? email.rows.length : rowIndex + 1;
+    const row = selectedRowPosition(email, selection);
+    return row === undefined ? email.rows.length : row.rowIndex + 1;
   };
 
   /**

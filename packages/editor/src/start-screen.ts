@@ -1,7 +1,7 @@
 import { css, html, nothing } from "lit";
 import type { TemplateResult } from "lit";
 
-import { findPlaces, place } from "./editor-places.js";
+import { place } from "./editor-places.js";
 import { ICONS } from "./icons.js";
 import type { OfferedStarter } from "./starter-emails.js";
 import { styleProperties } from "./style-properties.js";
@@ -104,50 +104,6 @@ export const renderStartScreen = ({
     </div>
   </div>
 `;
-
-/** Scales a Starter email's picture to its card's width. */
-const scale = (picture: HTMLElement) => {
-  picture.style.setProperty(
-    "--_mq-picture-scale",
-    String(picture.clientWidth / Number(picture.dataset.emailWidth))
-  );
-};
-
-/**
- * Scales each Starter email's picture to its card, whose width the screen's
- * grid decides, as it changes, and after each update, which can give a card
- * another email. A ResizeObserver reports before the page is painted, so a
- * picture is never drawn at a guessed size.
- */
-export const createEmailPictures = (root: ShadowRoot) => {
-  const observed = new Set<Element>();
-  const sizes = new ResizeObserver((entries) => {
-    for (const { target } of entries) {
-      scale(target as HTMLElement);
-    }
-  });
-  return {
-    destroy: () => sizes.disconnect(),
-
-    /** After an update: the pictures it drew, and none it took away. */
-    sync() {
-      for (const picture of observed) {
-        if (!picture.isConnected) {
-          observed.delete(picture);
-          sizes.unobserve(picture);
-        }
-      }
-      for (const picture of findPlaces(root, "emailPicture")) {
-        if (observed.has(picture)) {
-          scale(picture);
-        } else {
-          observed.add(picture);
-          sizes.observe(picture);
-        }
-      }
-    },
-  };
-};
 
 export const startScreenStyles = css`
   .start-screen {

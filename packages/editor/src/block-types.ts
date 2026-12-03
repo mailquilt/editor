@@ -690,7 +690,7 @@ const drawSpacer = (
   _props: BlockProps["spacer"],
   styles: Record<string, string>
 ) => html`
-  <div class="padded-block">
+  <div class="padded-block" data-testid="spacer-pad">
     <div class="spacer" style=${styleProperties(styles)}></div>
   </div>
 `;

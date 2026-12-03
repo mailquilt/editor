@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { createEditor, createEmail } from "../src/index.js";
+import { createEditor, createEmail, loadDocument } from "../src/index.js";
+import type { Operation } from "../src/index.js";
+import { editorOfLoaded } from "../src/internal.js";
 
 const paragraph = (text: string) => ({
   content: [{ content: [{ text, type: "text" }], type: "paragraph" }],
@@ -150,4 +152,120 @@ describe("refusing a Command", () => {
       });
     }
   );
+});
+
+const internalEditorFor = (document: ReturnType<typeof createEmail>) => {
+  const loaded = loadDocument(document);
+  if (!loaded.ok) {
+    throw new Error(loaded.reason);
+  }
+  return editorOfLoaded(loaded);
+};
+
+describe("applying a batch of Commands atomically", () => {
+  it("does not expose applyAll on createEditor", () => {
+    const editor = createEditor({ document: createEmail() });
+    expect("applyAll" in editor).toBeFalsy();
+  });
+
+  it("applies multiple Commands in one undo step, notifies once, and keeps IDs on redo", () => {
+    const document = createEmail();
+    const editor = internalEditorFor(document);
+    const columnId = document.rows[0]?.columns[0]?.id as string;
+    const listener = vi.fn<(operations: Operation[]) => void>();
+    editor.subscribe(listener);
+
+    const result = editor.applyAll([
+      { settings: { preheader: "Batch" }, type: "updateEmailSettings" },
+      { blockType: "spacer", columnId, index: 1, type: "insertBlock" },
+    ]);
+
+    expect(result).toStrictEqual({ ok: true });
+    const after = editor.getDocument();
+    expect(after.settings.preheader).toBe("Batch");
+    expect(after.rows[0]?.columns[0]?.blocks).toHaveLength(2);
+    expect(listener).toHaveBeenCalledOnce();
+    expect(listener.mock.calls[0]?.[0]).toHaveLength(2);
+  });
+
+  it("undoes and redoes a batch in one step with stable IDs", () => {
+    const document = createEmail();
+    const editor = internalEditorFor(document);
+    const columnId = document.rows[0]?.columns[0]?.id as string;
+
+    editor.applyAll([
+      { settings: { preheader: "Batch" }, type: "updateEmailSettings" },
+      { blockType: "spacer", columnId, index: 1, type: "insertBlock" },
+    ]);
+    const after = editor.getDocument();
+
+    expect(editor.undo()).toBeTruthy();
+    expect(editor.getDocument()).toStrictEqual(document);
+    expect(editor.canUndo()).toBeFalsy();
+    expect(editor.redo()).toBeTruthy();
+    expect(editor.getDocument()).toStrictEqual(after);
+  });
+
+  it("skips unchanged Commands and still applies later changes", () => {
+    const document = createEmail();
+    const editor = internalEditorFor(document);
+
+    const result = editor.applyAll([
+      {
+        settings: { width: document.settings.width },
+        type: "updateEmailSettings",
+      },
+      { index: 1, layout: "100", type: "insertRow" },
+    ]);
+
+    expect(result).toStrictEqual({ ok: true });
+    expect(editor.getDocument().rows).toHaveLength(2);
+    expect(editor.canUndo()).toBeTruthy();
+  });
+
+  it("succeeds with no history or notification when every Command is unchanged", () => {
+    const document = createEmail();
+    const editor = internalEditorFor(document);
+    const listener = vi.fn<(operations: Operation[]) => void>();
+    editor.subscribe(listener);
+
+    const result = editor.applyAll([
+      {
+        settings: { width: document.settings.width },
+        type: "updateEmailSettings",
+      },
+    ]);
+
+    expect(result).toStrictEqual({ ok: true });
+    expect(editor.canUndo()).toBeFalsy();
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("leaves document, undo, redo, and subscribers untouched when a later Command is refused", () => {
+    const document = createEmail();
+    const editor = internalEditorFor(document);
+    editor.apply({
+      settings: { preheader: "Keep" },
+      type: "updateEmailSettings",
+    });
+    editor.undo();
+
+    const listener = vi.fn<(operations: Operation[]) => void>();
+    editor.subscribe(listener);
+    const columnId = document.rows[0]?.columns[0]?.id as string;
+
+    const result = editor.applyAll([
+      { settings: { preheader: "Discard" }, type: "updateEmailSettings" },
+      { blockType: "spacer", columnId, index: 99, type: "insertBlock" },
+    ]);
+
+    expect(result).toMatchObject({ code: "indexPastEnd", ok: false });
+    expect(editor.getDocument()).toStrictEqual(document);
+    expect([editor.canUndo(), editor.canRedo()]).toStrictEqual([false, true]);
+    expect(listener).not.toHaveBeenCalled();
+    expect([
+      editor.redo(),
+      editor.getDocument().settings.preheader,
+    ]).toStrictEqual([true, "Keep"]);
+  });
 });

@@ -8,6 +8,7 @@ import {
   moveCommand,
   moveRowCommand,
   neighbourBlockId,
+  selectedRowPosition,
 } from "../src/positions.js";
 
 const block = (id: string): Block => ({
@@ -221,5 +222,43 @@ describe("where a Block is, as its texts count it", () => {
 
   it("is none for a Block that isn't in the email", () => {
     expect(blockPlace(email, "gone")).toBeUndefined();
+  });
+});
+
+describe(selectedRowPosition, () => {
+  it("resolves the Row of a selected Row, Column, or Block in that order", () => {
+    expect(selectedRowPosition(email, { rowId: "second" })).toMatchObject({
+      row: { id: "second" },
+      rowIndex: 1,
+    });
+    expect(selectedRowPosition(email, { columnId: "middle" })).toMatchObject({
+      row: { id: "first" },
+      rowIndex: 0,
+    });
+    expect(selectedRowPosition(email, { blockId: "f" })).toMatchObject({
+      row: { id: "second" },
+      rowIndex: 1,
+    });
+    expect(
+      selectedRowPosition(email, {
+        blockId: "f",
+        columnId: "middle",
+        rowId: "second",
+      })
+    ).toMatchObject({ row: { id: "second" }, rowIndex: 1 });
+  });
+
+  it("falls through stale IDs and returns undefined when nothing matches", () => {
+    expect(
+      selectedRowPosition(email, { blockId: "e", rowId: "gone" })
+    ).toMatchObject({ row: { id: "second" }, rowIndex: 1 });
+    expect(selectedRowPosition(email, {})).toBeUndefined();
+    expect(
+      selectedRowPosition(email, {
+        blockId: "gone",
+        columnId: "gone",
+        rowId: "gone",
+      })
+    ).toBeUndefined();
   });
 });

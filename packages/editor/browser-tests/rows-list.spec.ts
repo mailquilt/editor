@@ -1,12 +1,16 @@
+import type { BlocksDocument } from "@mailquilt/core";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import type { MailQuilt } from "../src/index.js";
+import type { MailQuilt, SavedRow } from "../src/index.js";
 import {
   announcement,
+  barButton,
+  blockWith,
   boxOf,
   canvas,
   changesSince,
+  deleteRow,
   editorOf,
   emailWith,
   hoverRow,
@@ -295,6 +299,353 @@ test.describe("the Rows list", () => {
     await page.keyboard.type(" and more");
 
     await expect(listRows(page).first()).toContainText("A and more");
+  });
+
+  test("a Row's picture matches Canvas Column, Box, alignment, and 0px Spacer styles", async ({
+    page,
+  }) => {
+    const base = emailWith([[["Tall"], ["Short"]]]);
+    const styled: BlocksDocument = {
+      ...base,
+      rows: [
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "b-text",
+                  props: {
+                    borderColor: "#1d4ed8",
+                    borderRadius: 10,
+                    borderStyle: "solid",
+                    borderWidth: 2,
+                    boxBackgroundColor: "#dbeafe",
+                    content: {
+                      content: [
+                        {
+                          content: [{ text: "Tall", type: "text" }],
+                          type: "paragraph",
+                        },
+                      ],
+                      type: "doc",
+                    },
+                    paddingBottom: 12,
+                    paddingLeft: 20,
+                    paddingRight: 8,
+                    paddingTop: 4,
+                  },
+                  type: "text",
+                },
+                {
+                  id: "b-spacer",
+                  props: { height: 24 },
+                  type: "spacer",
+                },
+              ],
+              id: "c-left",
+              props: {
+                backgroundColor: "#fde68a",
+                borderColor: "#b45309",
+                borderStyle: "dashed",
+                borderWidth: 3,
+                paddingBottom: 14,
+                paddingLeft: 18,
+                paddingRight: 10,
+                paddingTop: 6,
+              },
+              width: 50,
+            },
+            {
+              blocks: [
+                {
+                  id: "b-short",
+                  props: {
+                    content: {
+                      content: [
+                        {
+                          content: [{ text: "Short", type: "text" }],
+                          type: "paragraph",
+                        },
+                      ],
+                      type: "doc",
+                    },
+                  },
+                  type: "text",
+                },
+              ],
+              id: "c-right",
+              props: {
+                backgroundColor: "#dcfce7",
+                borderColor: "#15803d",
+                borderStyle: "dotted",
+                borderWidth: 2,
+                paddingBottom: 12,
+                paddingLeft: 16,
+                paddingRight: 16,
+                paddingTop: 12,
+                verticalAlign: "bottom",
+              },
+              width: 50,
+            },
+          ],
+          id: "r-styled",
+          props: {},
+        },
+      ],
+    };
+    await page.goto("/");
+    await editorOf(page, WIDE);
+    await setValue(page, styled);
+    await expect(listRows(page).first()).toBeVisible();
+    await settle(page);
+
+    const onCanvas = await canvas(page).evaluate((element) => {
+      const root = element.shadowRoot;
+      if (!root) {
+        return null;
+      }
+      const readStyles = (el: Element | null | undefined) => {
+        if (!(root && el)) {
+          return null;
+        }
+        const s = getComputedStyle(el);
+        return {
+          backgroundColor: s.backgroundColor,
+          borderTopColor: s.borderTopColor,
+          borderTopLeftRadius: s.borderTopLeftRadius,
+          borderTopStyle: s.borderTopStyle,
+          borderTopWidth: s.borderTopWidth,
+          justifyContent: s.justifyContent,
+          paddingBottom: s.paddingBottom,
+          paddingLeft: s.paddingLeft,
+          paddingRight: s.paddingRight,
+          paddingTop: s.paddingTop,
+        };
+      };
+      const cols = root.querySelectorAll('[data-testid="column"]');
+      const boxes = root.querySelectorAll('[data-testid="column-box"]');
+      const blocks = root.querySelectorAll('[data-place="block"]');
+      return {
+        col1Box: readStyles(boxes[0]),
+        col2: readStyles(cols[1]),
+        spacerPad: readStyles(
+          blocks[1]?.querySelector('[data-testid="spacer-pad"]')
+        ),
+        textBlock: readStyles(blocks[0]),
+        textProse: readStyles(blocks[0]?.querySelector('[role="textbox"]')),
+      };
+    });
+
+    const picture = await canvas(page).evaluate((element) => {
+      const pic = element.shadowRoot?.querySelector(
+        '[data-testid="rows-picture"]'
+      );
+      if (!pic) {
+        return null;
+      }
+      const readStyles = (el: Element | null | undefined) => {
+        if (!(pic && el)) {
+          return null;
+        }
+        const s = getComputedStyle(el);
+        return {
+          backgroundColor: s.backgroundColor,
+          borderTopColor: s.borderTopColor,
+          borderTopLeftRadius: s.borderTopLeftRadius,
+          borderTopStyle: s.borderTopStyle,
+          borderTopWidth: s.borderTopWidth,
+          justifyContent: s.justifyContent,
+          paddingBottom: s.paddingBottom,
+          paddingLeft: s.paddingLeft,
+          paddingRight: s.paddingRight,
+          paddingTop: s.paddingTop,
+        };
+      };
+      const cols = pic.querySelectorAll('[data-testid="picture-column"]');
+      const boxes = pic.querySelectorAll('[data-testid="picture-column-box"]');
+      const blocks = pic.querySelectorAll('[data-testid="picture-block"]');
+      const col2Rect = cols[1]?.getBoundingClientRect();
+      const box2Rect = boxes[1]?.getBoundingClientRect();
+      if (!(col2Rect && box2Rect)) {
+        return null;
+      }
+      return {
+        col1Box: readStyles(boxes[0]),
+        col2: readStyles(cols[1]),
+        col2BottomGap: Math.abs(col2Rect.bottom - box2Rect.bottom),
+        col2ShiftedDown: box2Rect.top > col2Rect.top,
+        spacerPad: readStyles(
+          blocks[1]?.querySelector('[data-testid="spacer-pad"]')
+        ),
+        textBlock: readStyles(blocks[0]),
+        textProse: readStyles(
+          blocks[0]?.querySelector('[data-testid="picture-text"]')
+        ),
+      };
+    });
+
+    expect(onCanvas).not.toBeNull();
+    expect(picture).not.toBeNull();
+    expect(picture?.col1Box).toStrictEqual(onCanvas?.col1Box);
+    expect(picture?.col2?.justifyContent).toBe(onCanvas?.col2?.justifyContent);
+    expect(picture?.col2ShiftedDown).toBeTruthy();
+    expect(picture?.col2BottomGap).toBeLessThan(1);
+    expect(picture?.textBlock).toStrictEqual(onCanvas?.textBlock);
+    expect(picture?.textProse).toStrictEqual(onCanvas?.textProse);
+    expect(picture?.spacerPad?.paddingTop).toBe("0px");
+    expect(picture?.spacerPad).toStrictEqual(onCanvas?.spacerPad);
+  });
+
+  test("prunes deleted text Block pictures even while collapsed, and retains live ones", async ({
+    page,
+  }) => {
+    await open(page, [[["Alpha"]], [["Beta"]]]);
+    await canvas(page).evaluate((element) => {
+      const texts = element.shadowRoot?.querySelectorAll(
+        '[data-testid="rows-picture"] [data-testid="picture-text"]'
+      );
+      Reflect.set(window, "__alphaNode", texts?.[0]);
+      Reflect.set(window, "__betaNode", texts?.[1]);
+    });
+
+    await toggle(page, "Collapse").click();
+    await deleteRow(page, 1);
+    await toggle(page, "Expand").click();
+    await expect(listRows(page)).toHaveCount(1);
+
+    const betaKept = await canvas(page).evaluate((element) => {
+      const node = element.shadowRoot?.querySelector(
+        '[data-testid="rows-picture"] [data-testid="picture-text"]'
+      );
+      return node === Reflect.get(window, "__betaNode");
+    });
+    expect(betaKept).toBeTruthy();
+
+    // Undo restores Row 1, which draws a fresh text picture node because its
+    // deleted entry was pruned rather than kept detached in the cache.
+    await toggle(page, "Collapse").focus();
+    await undoByKey(page);
+    await expect(listRows(page)).toHaveCount(2);
+    await expect(listRows(page).first()).toContainText("Alpha");
+    const alphaFresh = await canvas(page).evaluate((element) => {
+      const node = element.shadowRoot?.querySelector(
+        '[data-testid="rows-picture"] [data-testid="picture-text"]'
+      );
+      return node !== Reflect.get(window, "__alphaNode");
+    });
+    expect(alphaFresh).toBeTruthy();
+  });
+
+  test("names the selected Column or Block's Row in the + footer and inserts below it", async ({
+    page,
+  }) => {
+    await open(page, [[["A"], ["B"]], [["C"]]]);
+    await blockWith(page, "B").focus();
+    await barButton(page, "Row 1 / Text").click();
+    await canvas(page).getByRole("menuitem", { name: "Column 2" }).click();
+
+    await rowsList(page).getByRole("button", { name: "Add a Row" }).click();
+    const layouts = canvas(page).getByTestId("rows-add");
+    await expect(layouts).toContainText("Adds below Row 1");
+    await layouts.getByRole("button", { name: "Add 100 Row" }).click();
+
+    expect(await structure(page)).toStrictEqual([
+      [["A"], ["B"]],
+      [[]],
+      [["C"]],
+    ]);
+
+    await blockWith(page, "A").focus();
+    await rowsList(page).getByRole("button", { name: "Add a Row" }).click();
+    await expect(layouts).toContainText("Adds below Row 1");
+  });
+
+  test("scrolls the current Row into view and fits + inside a scaled short host", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 500, width: WIDE + 40 });
+    const rows = Array.from({ length: 20 }, (_, index) => [[`Row${index}`]]);
+    await open(page, rows);
+    const savedRows: SavedRow[] = Array.from({ length: 6 }, (_, index) => ({
+      name: `Saved ${index + 1}`,
+      row: emailWith([[["Saved"]]]).rows[0],
+      version: 4,
+    }));
+    await canvas(page).evaluate((element, given) => {
+      (element as MailQuilt).savedRows = given;
+      element.style.transform = "scale(0.8, 0.5)";
+      element.style.transformOrigin = "0 0";
+    }, savedRows);
+    await settle(page);
+
+    await selectRow(page, 20);
+    await settle(page);
+    const bottomVisible = await canvas(page).evaluate((element) => {
+      const root = element.shadowRoot;
+      const items = root?.querySelector('[data-testid="rows-items"]');
+      const scroller = items?.parentElement?.getBoundingClientRect();
+      const current = items
+        ?.querySelector('[aria-current="true"]')
+        ?.getBoundingClientRect();
+      return Boolean(
+        scroller &&
+        current &&
+        current.top >= scroller.top - 1 &&
+        current.bottom <= scroller.bottom + 1
+      );
+    });
+    expect(bottomVisible).toBeTruthy();
+
+    await selectRow(page, 1);
+    await settle(page);
+    const topVisible = await canvas(page).evaluate((element) => {
+      const root = element.shadowRoot;
+      const items = root?.querySelector('[data-testid="rows-items"]');
+      const scroller = items?.parentElement?.getBoundingClientRect();
+      const current = items
+        ?.querySelector('[aria-current="true"]')
+        ?.getBoundingClientRect();
+      return Boolean(
+        scroller &&
+        current &&
+        current.top >= scroller.top - 1 &&
+        current.bottom <= scroller.bottom + 1
+      );
+    });
+    expect(topVisible).toBeTruthy();
+
+    // Collapsed places + at the bottom of the list, where scaling without
+    // layout conversion previously clipped it off-screen.
+    await toggle(page, "Collapse").click();
+    await rowsList(page).getByRole("button", { name: "Add a Row" }).click();
+    await expect(canvas(page).getByTestId("rows-add")).toBeVisible();
+    await settle(page);
+
+    const popoverFit = await canvas(page).evaluate((element) => {
+      const root = element.shadowRoot;
+      const editor = root
+        ?.querySelector('[data-place="editor"]')
+        ?.getBoundingClientRect();
+      const topBar = root
+        ?.querySelector('[part="top-bar"]')
+        ?.getBoundingClientRect();
+      const popover = root
+        ?.querySelector('[data-testid="rows-add"]')
+        ?.getBoundingClientRect();
+      if (!(editor && topBar && popover)) {
+        return null;
+      }
+      const roomTop = Math.max(topBar.bottom, 0);
+      const roomBottom = Math.min(editor.bottom, window.innerHeight);
+      return {
+        fitsBottom: popover.bottom <= roomBottom + 1,
+        fitsTop: popover.top >= roomTop - 1,
+        height: popover.height,
+      };
+    });
+    expect(popoverFit?.height).toBeGreaterThan(20);
+    expect(popoverFit?.fitsTop).toBeTruthy();
+    expect(popoverFit?.fitsBottom).toBeTruthy();
   });
 });
 

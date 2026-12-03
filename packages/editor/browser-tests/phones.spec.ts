@@ -554,14 +554,13 @@ test.describe("on a phone", () => {
     await expect.poll(() => holdsFocus(rows)).toBe(true);
 
     await rows
-      .getByRole("button", { exact: true, name: "Move Row down" })
-      .first()
+      .getByRole("button", { exact: true, name: "Move Row 1 of 2 down" })
       .click();
 
     await expect(structure(page)).resolves.toEqual([[["B"]], [["A"]]]);
     // Focus stays with the Row, which can't go further down.
     await expect(
-      rows.getByRole("button", { exact: true, name: "Move Row up" }).nth(1)
+      rows.getByRole("button", { exact: true, name: "Move Row 2 of 2 up" })
     ).toBeFocused();
 
     await rows.getByRole("button", { exact: true, name: "Back" }).click();
@@ -634,7 +633,7 @@ test.describe("on a phone", () => {
     const rows = sheet(page, "Rows");
     const row2 = rows.getByRole("button", {
       exact: true,
-      name: "Row 2 of 2: no Blocks yet",
+      name: "Row 2 of 2: Empty Row",
     });
     await row2.focus();
     await page.keyboard.press("ControlOrMeta+z");
@@ -643,7 +642,7 @@ test.describe("on a phone", () => {
     await expect(
       rows.getByRole("button", {
         exact: true,
-        name: "Row 1 of 1: no Blocks yet",
+        name: "Row 1 of 1: Empty Row",
       })
     ).toBeFocused();
 
@@ -653,6 +652,57 @@ test.describe("on a phone", () => {
     await expect(
       rows.getByRole("button", { exact: true, name: "Add a Row" })
     ).toBeFocused();
+  });
+
+  test("names Empty Row and every Move Row button by Row in the phone Rows sheet, and passes accessibility checks", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const base = emailWith([[[]], [["Middle"]], [["Last"]]]);
+    await setValue(page, {
+      ...base,
+      rows: base.rows.map((row, index) =>
+        index === 0 ? { ...row, props: { showOn: "desktop" } } : row
+      ),
+    });
+
+    await topMenuButton(page).click();
+    await sheet(page, "More").getByRole("button", { name: /^Rows/u }).click();
+    const rows = sheet(page, "Rows");
+
+    // Empty Row includes its visible "Empty Row" label in its accessible name.
+    await expect(
+      rows.getByRole("button", {
+        exact: true,
+        name: "Row 1 of 3: Empty Row. Desktop only",
+      })
+    ).toBeVisible();
+
+    // Every Row's move buttons have distinct Row-identifying names and boundary states.
+    await expect(
+      rows.getByRole("button", { exact: true, name: "Move Row 1 of 3 up" })
+    ).toBeDisabled();
+    await expect(
+      rows.getByRole("button", { exact: true, name: "Move Row 1 of 3 down" })
+    ).toBeEnabled();
+    await expect(
+      rows.getByRole("button", { exact: true, name: "Move Row 2 of 3 up" })
+    ).toBeEnabled();
+    await expect(
+      rows.getByRole("button", { exact: true, name: "Move Row 2 of 3 down" })
+    ).toBeEnabled();
+    await expect(
+      rows.getByRole("button", { exact: true, name: "Move Row 3 of 3 up" })
+    ).toBeEnabled();
+    await expect(
+      rows.getByRole("button", { exact: true, name: "Move Row 3 of 3 down" })
+    ).toBeDisabled();
+
+    expect(await violations(page)).toStrictEqual([]);
+    await canvas(page).evaluate((element) => {
+      (element as MailQuilt).theme = "dark";
+    });
+    expect(await violations(page)).toStrictEqual([]);
   });
 
   test("switches the view from the top bar's menu, the Phone view first", async ({

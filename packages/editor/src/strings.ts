@@ -336,6 +336,9 @@ export const STRINGS = {
   /** A Row in the list that shows on one device: "…: Text. Phones only". */
   "rows.itemShownOn": "Row {position} of {count}: {blocks}. {words}",
   "rows.noBlocks": "no Blocks yet",
+  /** Move buttons in the phone Rows sheet: "Move Row 2 of 3 up". */
+  "rows.moveUp": "Move Row {position} of {count} up",
+  "rows.moveDown": "Move Row {position} of {count} down",
   /** A Row's tooltip from the keyboard, with the keys that move it. */
   "rows.moveKeys": "Row {position} of {count} ({up} or {down} to move)",
   "rows.collapse": "Collapse the Rows list",

@@ -1,0 +1,66 @@
+/** What a Host app list entry gives before validation. */
+export type HostListEntry<Given> = Partial<Given>;
+
+export type HostCheckResult<Offered> =
+  | { ok: true; value: Offered }
+  | { ok: false; reason: string };
+
+/** What the console says of an item a Host app list leaves out. */
+const leftOut = (
+  item: string,
+  property: string,
+  name: unknown,
+  reason: string
+) =>
+  `<mail-quilt> left out ${item} in ${property}, "${String(name)}": ${reason}`;
+
+/**
+ * Validates a Host app list property (`savedRows`, `starterEmails`) once per
+ * list: treats `null`/`undefined` as absent, rejects non-iterable values with
+ * one property-specific console error, and leaves out invalid or unnamed items.
+ */
+export const usableHostList = <Given extends { name?: unknown }, Offered>(
+  given: Iterable<Given> | undefined,
+  {
+    check,
+    item,
+    property,
+  }: {
+    check: (
+      entry: HostListEntry<Given>,
+      name: string
+    ) => HostCheckResult<Offered>;
+    item: string;
+    property: string;
+  }
+): Offered[] => {
+  if (given === undefined || given === null) {
+    return [];
+  }
+  if (
+    typeof given !== "object" ||
+    typeof (given as Partial<Iterable<unknown>>)[Symbol.iterator] !== "function"
+  ) {
+    console.error(`<mail-quilt> left out ${property}: expected a list`);
+    return [];
+  }
+  const usable: Offered[] = [];
+  // Each as the host gives it, which from plain JavaScript may be `null`, a
+  // primitive, or an empty slot, which `for...of` gives as `undefined`.
+  for (const each of given) {
+    const entry: HostListEntry<Given> =
+      each !== null && typeof each === "object" ? each : {};
+    const { name } = entry;
+    if (!(typeof name === "string" && name.trim())) {
+      console.error(leftOut(item, property, name, "it has no name"));
+      continue;
+    }
+    const checked = check(entry, name);
+    if (checked.ok) {
+      usable.push(checked.value);
+    } else {
+      console.error(leftOut(item, property, name, checked.reason));
+    }
+  }
+  return usable;
+};
