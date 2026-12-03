@@ -33,7 +33,7 @@ export const playwrightPackage = defineConfig({
     {
       // A browser test's steps act on one page, each from where the last left
       // it, so they wait in turn.
-      files: ["browser-tests/**"],
+      files: ["browser-tests/**", "tests/**"],
       rules: { "no-await-in-loop": "off" },
     },
   ],

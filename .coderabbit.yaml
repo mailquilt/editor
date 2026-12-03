@@ -38,10 +38,10 @@ reviews:
         The saved document format and the public contract (value, mq-change, mq-error, exportHtml(), Operations) are promises to hosts: every email a release accepted must keep opening. A check on saved data that gets stricter needs a migration that raises the format version, and a release raises the version once. A change to a public type or the saved format is Breaking and its changeset must say so. Exports that aren't a promise to hosts come from @mailquilt/core/internal.
     - path: "packages/renderer/**/*.ts"
       instructions: >-
-        Security first: escaping and link and URL allowlists must hold for every value, Merge Tags included (& < > escaped, and " in attributes). The exported email must render in Outlook, Gmail and Apple Mail, never load web fonts, and keep mjml-browser at its pinned version (ADR 0010). Flag any change to output that the saved expected-HTML files don't reflect.
+        Security first: escaping and link and URL allowlists must hold for every value, Merge Tags included (& < > escaped, and " in attributes). The exported email must render in Outlook, Gmail and Apple Mail, never load MJML's default fonts (load only the email's configured https: web fonts that are drawn in the email, with escaped attributes, per docs/agents/decisions.md), and keep mjml-browser at its pinned version (ADR 0010). Flag any change to output that the saved expected-HTML files don't reflect.
     - path: "packages/editor/src/**"
       instructions: >-
-        A Lit Web Component in Shadow DOM (ADR 0002), styled only through its theme tokens in theme.ts; any other property of its own is named --_mq-…. Check keyboard and focus paths against the key map and focus ADRs (0004, 0007, 0008, 0011, 0014, 0016, 0020, 0021), WCAG 2.2 AA, and docs/agents/design.md.
+        A Lit Web Component in Shadow DOM (ADR 0002), styled only through its theme tokens in theme.ts; any other property of its own is named --_mq-…. Check keyboard, focus, position, text-boundary, and Selection bar paths against the ADRs (0004, 0007, 0008, 0011, 0012, 0014, 0015, 0016, 0020, 0021, 0023), WCAG 2.2 AA, and docs/agents/design.md.
     - path: "packages/react/**"
       instructions: The React components take only the props that mean something on their element, as the API page lists. Don't re-test the editor through them.
     - path: "**/test/**/*.test.ts"
@@ -50,6 +50,9 @@ reviews:
     - path: "**/browser-tests/**"
       instructions: >-
         Find elements by role and name, a documented part or a data-testid, never by class. Read a Command's result once right after the action; poll only for what settles later (layout, saves, timers). Use a unit test where one will do, as each browser test runs in three browsers.
+    - path: "packages/install-checks/tests/**"
+      instructions: >-
+        Find elements by role and name, a documented part or a data-testid, never by class. Read a Command's result once right after the action; poll only for what settles later (layout, saves, timers). Verify packed tarballs and published types rather than re-testing editor internals.
     - path: ".changeset/*.md"
       instructions: Each sentence must match the code. It says "Breaking" if a public type or the saved format changes.
     - path: "apps/docs/**"
@@ -87,7 +90,7 @@ reviews:
     title:
       mode: warning
       requirements: >-
-        Conventional Commits style (feat:, fix:, docs:, test:, chore:, ci:) followed by a plain sentence that says what changes for the user, with the issue number in brackets when there is one.
+        Conventional Commits style (feat:, fix:, docs:, perf:, refactor:, test:, chore:, ci:) followed by a plain sentence that says what changes for the user, with the issue number in brackets when there is one.
     description:
       mode: warning
     issue_assessment:

@@ -1,5 +1,5 @@
 ---
-"@mailquilt/editor": minor
+"@mailquilt/editor": patch
 ---
 
 Keyboard and screen reader fixes:
@@ -11,8 +11,3 @@ Keyboard and screen reader fixes:
 - A refused switch in More, such as Decorative on a phone, is marked `aria-invalid`, as the bar's switches and every field are.
 - The font lists group their fonts as "Your fonts" and "System fonts" for screen readers too, as a web font and a system font can have the same name.
 - The keyboard page says that a Column selected pastes nothing, and that a Block moved into a Row the view folds or hides leaves what the email shows.
-
-Breaking: `STRINGS`, `StringId` and `MailQuiltStrings` gain `paste.nothing`, as with any new text:
-
-- Still compiles: a partial translation typed `MailQuiltStrings`, and a full one spread from `STRINGS`.
-- Stops compiling: a full translation typed `Record<StringId, string>` and written out ID by ID. Add the new ID to it.

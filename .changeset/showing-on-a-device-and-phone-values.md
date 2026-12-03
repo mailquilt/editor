@@ -4,7 +4,7 @@
 "@mailquilt/editor": minor
 ---
 
-A Block or Row shows on all devices, desktop only or phones only, in its optional `showOn` prop, `"desktop"` or `"phone"`. A Block, Row or Column's optional `phone` prop holds Phone values: padding for each, a font size for Text, Heading and Button, and an Image's width. Any other key in `phone` is refused. Both are part of format version 4.
+A Block or Row shows on all devices, desktop only or phones only, in its optional `showOn` prop, `"desktop"` or `"phone"`. A Block, Row or Column's optional `phone` prop holds Phone values: padding for each, a font size for Text, Heading, Button and Menu, and an Image's width. Any other key in `phone` is refused. Both are part of format version 4.
 
 The renderer writes both as rules in the email's phone media query, under 480px. What only phones show is hidden in the HTML and left out of Outlook on Windows.
 

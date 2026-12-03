@@ -589,11 +589,17 @@ git grep -n "/@mailquilt/renderer@[0-9]" -- apps/docs/docs
 # 3. The roadmap in this file: take out what shipped, and add it to "What's released".
 # 4. The roadmap page, apps/docs/pages/roadmap.astro: move what shipped from
 #    "Next" to "Now".
+# 5. Bundled CDN dependencies: build the editor first so dist/ is current,
+#    then compare the package/version header lines of
+#    packages/editor/dist/cdn/THIRD-PARTY-LICENSES.txt against the previous
+#    release's published tarball (or tag) and note any lockfile-only bumped
+#    bundled dependencies in packages/editor/CHANGELOG.md.
+pnpm turbo run build --filter=@mailquilt/editor
 git add -A && git commit -m "chore: release"
 # Push, open a pull request, and merge it once CI passes.
 ```
 
-On `main`, CI's release job runs once every check has passed. It publishes each package whose version isn't on npm yet, with provenance, and pushes a tag for each. Any other commit on `main` publishes nothing, as its versions are already on npm. If a publish fails, rerun the job.
+On `main`, CI's release job runs once every check has passed. It publishes each package whose version isn't on npm yet, with provenance, and pushes a tag for each. Any other commit on `main` publishes nothing, as its versions are already on npm. If a publish fails, rerun the job. If `release-pack` itself fails before packing (for example, because unconsumed changesets remain on the commit), recover with a new version pull request that consumes them rather than rerunning the job.
 
 npm lets the job publish without a token because each package has this repository's `ci.yml` as its trusted publisher, with publishing that skips 2FA turned off.
 

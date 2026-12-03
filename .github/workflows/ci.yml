@@ -22,8 +22,9 @@ concurrency:
 # The check and browser jobs run in Playwright's own image, which has every
 # browser and the system libraries they need, so they install nothing from
 # Ubuntu's package servers. The image's browsers are the ones its own version
-# of Playwright runs, so its tag is read from @playwright/test in the lockfile,
-# and a Dependabot bump of the package moves the image with it.
+# of Playwright runs, so its tag is read from @playwright/test in the lockfile on
+# purpose: a Dependabot bump of the package moves the image with it. The
+# release-pack and release jobs run directly on ubuntu-latest outside it.
 
 # Each action is pinned to a commit, as a tag can be moved to other code.
 # Dependabot keeps the pins current, as .github/dependabot.yml sets out.
@@ -42,12 +43,13 @@ jobs:
         with:
           sparse-checkout: pnpm-lock.yaml
           sparse-checkout-cone-mode: false
+          persist-credentials: false
       # One version for every package, as there is one image.
       - id: version
         run: |
-          version=$(grep -oE "^  '@playwright/test@[^']+'" pnpm-lock.yaml | sed "s/.*@//; s/'//" | sort -u)
-          if [ -z "$version" ] || [ "$(echo "$version" | wc -l)" -ne 1 ]; then
-            echo "::error::Expected one version of @playwright/test in pnpm-lock.yaml, found: ${version:-none}"
+          version=$(grep -oE "^  '@playwright/test@[^(']+" pnpm-lock.yaml | sed "s/^  '@playwright\/test@//" | sort -u || true)
+          if [ -z "$version" ] || [ "$(echo "$version" | wc -l)" -ne 1 ] || ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Expected one semver version of @playwright/test in pnpm-lock.yaml, found: ${version:-none}"
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -114,10 +116,16 @@ jobs:
       # and adds none.
       - if: ${{ github.event_name == 'pull_request' }}
         run: |
-          removed=$(git diff --name-only --diff-filter=D origin/main...HEAD -- '.changeset/*.md')
-          left=$(git ls-files '.changeset/*.md')
-          # A release also raises a package's version, as the version pull request does.
-          bumped=$(git diff -U0 origin/main...HEAD -- 'packages/*/package.json' | grep '^+  "version":' || true)
+          node .github/scripts/release-checks.mjs check-no-major
+          removed=$(git diff --name-only --diff-filter=D origin/main...HEAD -- '.changeset/*.md' ':!.changeset/README.md')
+          left=$(node .github/scripts/release-checks.mjs leftover)
+          merge_base=$(git merge-base origin/main HEAD)
+          # A release also raises a published package's version, as the version pull request does.
+          bumped=$(node .github/scripts/release-checks.mjs bumped "$merge_base")
+          if [ -n "$bumped" ] && [ -n "$left" ]; then
+            echo "::error::A PR that raises a published package version must consume every changeset; leftover: $left"
+            exit 1
+          fi
           if [ -n "$removed" ] && [ -z "$left" ] && [ -n "$bumped" ]; then
             echo "A release, so no changeset is needed."
           else
@@ -126,6 +134,10 @@ jobs:
       - run: pnpm lint
       - if: ${{ needs.changes.outputs.tested == 'true' }}
         run: pnpm build
+      - if: ${{ needs.changes.outputs.tested == 'true' }}
+        run: node --test .github/scripts/test-release-checks.mjs
+      - if: ${{ needs.changes.outputs.tested == 'true' }}
+        run: node .github/scripts/release-checks.mjs verify-pack
       - if: ${{ needs.changes.outputs.tested == 'true' }}
         run: pnpm check-types
       - if: ${{ needs.changes.outputs.tested == 'true' }}
@@ -136,7 +148,7 @@ jobs:
       - if: ${{ needs.changes.outputs.tested == 'true' }}
         run: pnpm turbo run test:unit --filter=@mailquilt/editor
       # A failed install check leaves its screenshot, error snapshot and trace.
-      - if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() && needs.changes.outputs.tested == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: install-check-results
@@ -156,24 +168,28 @@ jobs:
       options: --user 1001
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: ${{ needs.changes.outputs.tested == 'true' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - if: ${{ needs.changes.outputs.tested == 'true' }}
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - if: ${{ needs.changes.outputs.tested == 'true' }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: pnpm
       - if: ${{ needs.changes.outputs.tested == 'true' }}
         run: pnpm install --frozen-lockfile
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - if: ${{ needs.changes.outputs.tested == 'true' }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
       - if: ${{ needs.changes.outputs.tested == 'true' }}
         run: pnpm turbo run test --filter=@mailquilt/core --filter=@mailquilt/renderer --filter=@repo/install-checks
         env:
           CI: true
-      - if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() && needs.changes.outputs.tested == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: install-check-results-node-22
@@ -204,11 +220,14 @@ jobs:
           - { browser: webkit, shard: 3, shards: 4 }
           - { browser: webkit, shard: 4, shards: 4 }
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: ${{ needs.changes.outputs.tested == 'true' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - if: ${{ needs.changes.outputs.tested == 'true' }}
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - if: ${{ needs.changes.outputs.tested == 'true' }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: pnpm
@@ -222,7 +241,7 @@ jobs:
           CI: true
       # A failed first try leaves its screenshot, error snapshot and trace, even
       # when a retry passes. A run where nothing failed leaves none.
-      - if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() && needs.changes.outputs.tested == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results-${{ matrix.browser }}-${{ matrix.shard }}
@@ -256,14 +275,21 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
       # The version pull request is squash-merged, so its commit's parent is main
-      # as it was. A top-level "version" line added in a package.json is a bump.
+      # as it was. Only a version rise in a non-private package releases, and a
+      # version commit that left unconsumed changesets behind fails instead of
+      # publishing out of sync with the changelogs.
       - id: commit
         run: |
-          bumped=$(git diff -U0 HEAD^ HEAD -- 'packages/*/package.json' | grep '^+  "version":' || true)
+          bumped=$(node .github/scripts/release-checks.mjs bumped HEAD^)
           if [ -n "$bumped" ]; then
+            left=$(node .github/scripts/release-checks.mjs leftover)
+            if [ -n "$left" ]; then
+              echo "::error::Version commit left unconsumed changesets behind: $left"
+              exit 1
+            fi
             echo "release=true" >> "$GITHUB_OUTPUT"
           else
-            echo "No package's version changed in this commit, so nothing is published."
+            echo "No published package's version rose in this commit, so nothing is published."
             echo "release=false" >> "$GITHUB_OUTPUT"
           fi
       - if: ${{ steps.commit.outputs.release == 'true' }}
@@ -278,8 +304,9 @@ jobs:
       # Built here, never taken from a cache.
       - if: ${{ steps.commit.outputs.release == 'true' }}
         run: pnpm turbo run build --force --filter=@mailquilt/*
-      # A tarball of each package whose version npm lacks, and a plan with the
-      # tarballs' hashes, which the next job publishes from.
+      # A tarball of each package whose version npm lacks, and a publish plan
+      # recording each tarball's integrity hash; `changeset publish --from-pack-dir`
+      # publishes the tarballs listed in the plan without verifying those hashes.
       - if: ${{ steps.commit.outputs.release == 'true' }}
         run: pnpm changeset pack --out-dir release-pack
       - if: ${{ steps.commit.outputs.release == 'true' }}
@@ -288,7 +315,7 @@ jobs:
           name: release-pack
           path: release-pack/
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 14
 
   # npm trusts this workflow as the packages' publisher, so no token is kept,
   # and each package gets provenance that names the commit it came from. This

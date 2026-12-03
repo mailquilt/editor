@@ -16,7 +16,7 @@ Four broad audits ran before `0.2.0`. Their scores never rose, because each look
 
 - Read the diff and the code it touches. For a refactor, compare what the old code did with what the new code does.
 - Check each sentence the pull request adds to the docs or a changeset against the code, by running it or by a test.
-- A change to a public type, or to the saved format, is a breaking change, and its changeset says "Breaking".
+- A change to a public type that already shipped in an earlier release, or to the saved format, is a breaking change, and its changeset says "Breaking". Additions to a type first introduced in the same unreleased release (such as `StringId` before `0.4.0`) aren't marked breaking until after that release ships.
 
 A broad review of the whole codebase is for before a major version, or when the maintainer asks for one.
 
