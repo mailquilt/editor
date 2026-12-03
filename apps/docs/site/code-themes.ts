@@ -1,6 +1,8 @@
 // The colors of code on the site: ink and greys, with the logo's orange for
 // values, which are the strings and numbers. Shiki reads these as VS Code themes.
 
+import { sitePalette } from "./palette";
+
 interface Palette {
   background: string;
   comment: string;
@@ -85,22 +87,22 @@ const codeTheme = (
 });
 
 export const codeLight = codeTheme("mailquilt-light", "light", {
-  background: "#fafafa",
+  background: sitePalette.light["--site-surface"],
   comment: "#6b6b75",
   keyword: "#71717a",
   property: "#52525b",
-  strong: "#111113",
+  strong: sitePalette.light["--blume-foreground"],
   text: "#27272a",
-  value: "#d4380f",
+  value: sitePalette.light["--site-accent"],
 });
 
 export const codeDark = codeTheme("mailquilt-dark", "dark", {
-  background: "#131316",
+  background: sitePalette.dark["--site-surface"],
   // 4.6:1 on the background, as the WCAG AA minimum for text is 4.5:1.
   comment: "#7e7e89",
-  keyword: "#a1a1aa",
-  property: "#c4c4cc",
-  strong: "#fafafa",
+  keyword: sitePalette.dark["--blume-muted-foreground"],
+  property: sitePalette.dark["--site-body"],
+  strong: sitePalette.light["--site-surface"],
   text: "#e4e4e7",
-  value: "#ff8a6b",
+  value: sitePalette.dark["--site-accent-text"],
 });

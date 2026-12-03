@@ -73,6 +73,7 @@
 }
 
 .home-start-note,
+.home-noscript-note,
 .home-themes,
 .site-button.home-skip {
   display: none;
@@ -81,6 +82,7 @@
 /* Wide enough to edit in. */
 @media (min-width: 44rem) {
   .home-slot {
+    --home-wide: 1;
     position: relative;
     margin: 5.25rem 0.875rem 0 0;
   }
@@ -104,7 +106,7 @@
     /* At least this tall. The editor grows with its email, and this with it. */
     display: flex;
     flex-direction: column;
-    min-height: 37.5rem;
+    min-height: var(--home-editor-min-height);
     border-radius: 0.75rem;
     background: var(--blume-background);
     box-shadow:
@@ -115,7 +117,7 @@
 
   /* The picture holds the editor's place, then leaves. */
   .home-editor img {
-    height: 37.5rem;
+    height: var(--home-editor-min-height);
     object-fit: cover;
     object-position: top left;
     box-shadow: none;
@@ -135,9 +137,42 @@
     max-width: 38em;
     margin-top: 1.5rem;
   }
+
+  @media (scripting: none) {
+    .home-start-note {
+      display: none;
+    }
+
+    .home-noscript-note {
+      display: block;
+      max-width: 38em;
+      margin-top: 1.5rem;
+    }
+  }
 }
 
-.home-slot:has([data-live]) ~ .home-start-note {
+.home-slot:has([data-live]) {
+  position: relative;
+}
+
+.home-slot:has([data-live]) > .home-editor {
+  display: flex;
+  flex-direction: column;
+  min-height: var(--home-editor-min-height);
+  border-radius: 0.75rem;
+  background: var(--blume-background);
+  box-shadow:
+    0 0 0 1px var(--blume-border),
+    0 2rem 3.5rem -2rem rgb(17 17 19 / 30%);
+}
+
+.home-slot:has([data-live]) > .home-editor mail-quilt {
+  flex: 1;
+}
+
+.home-slot:has([data-live]) ~ .home-phone-note,
+.home-slot:has([data-live]) ~ .home-start-note,
+.home-slot:has([data-live]) ~ .home-noscript-note {
   display: none;
 }
 
@@ -514,6 +549,13 @@
 .home-layout-picker button[aria-pressed="true"] {
   border-color: var(--site-accent);
   box-shadow: 0 0 0 1px var(--site-accent);
+}
+
+/* With scripting on, only the default package paints before wiring completes. */
+@media (scripting: enabled) {
+  .home-packages:not([data-wired]) .home-panel:not([data-default]) {
+    display: none;
+  }
 }
 
 /* These do nothing without the page's script, so without it they aren't shown. */

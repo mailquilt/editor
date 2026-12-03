@@ -2,6 +2,8 @@ import type { MailQuiltShell } from "@mailquilt/editor";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
+import { PAGE_SCRIPT_ONLY, SAME_IN_EVERY_BROWSER } from "./chromium-only";
+
 const PLAYGROUND = "/playground";
 
 const textBlock = (page: Page) =>
@@ -19,10 +21,7 @@ test("starts with several Rows, so moving one can be tried straight away", async
   browserName,
   page,
 }) => {
-  test.skip(
-    browserName !== "chromium",
-    "Checks content, so Chromium alone runs it."
-  );
+  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
   await page.goto(PLAYGROUND);
   await expect(textBlock(page)).toBeVisible();
   await expect(page.getByTestId("row")).toHaveCount(3);
@@ -31,26 +30,38 @@ test("starts with several Rows, so moving one can be tried straight away", async
   ).toHaveAccessibleName(/^Text Block, Row 2,/u);
 });
 
-test("offers a few Google Fonts", async ({ browserName, page }) => {
-  test.skip(
-    browserName !== "chromium",
-    "Checks content, so Chromium alone runs it."
+test("offers web fonts in Style that update the email", async ({
+  browserName,
+  page,
+}) => {
+  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
+  await page.route("https://fonts.googleapis.com/**", (route) =>
+    route.fulfill({
+      body: "@font-face { font-family: 'Inter'; src: local('Arial'); }",
+      contentType: "text/css",
+      status: 200,
+    })
   );
   await page.goto(PLAYGROUND);
   await expect(textBlock(page)).toBeVisible();
 
-  const fonts = await page
-    .locator("mail-quilt-shell")
-    .evaluate((element) => (element as MailQuiltShell).fonts ?? []);
+  await page.getByRole("tab", { name: "Style" }).click();
+  await page.getByRole("button", { name: "Body Arial" }).click();
+  const firstWebFont = page
+    .getByRole("group", { name: "Your fonts" })
+    .getByRole("option")
+    .first();
+  await expect(firstWebFont).toBeVisible();
+  const optionText = await firstWebFont.textContent();
+  const chosenName = optionText?.split("Falls back to")[0]?.trim() ?? "";
+  expect(chosenName.length).toBeGreaterThan(0);
+  await firstWebFont.click();
 
-  expect(fonts.map(({ name }) => name)).toStrictEqual([
-    "DM Serif Display",
-    "Fraunces",
-    "Inter",
-  ]);
-  for (const { url } of fonts) {
-    expect(url).toMatch(/^https:\/\/fonts\.googleapis\.com\//u);
-  }
+  const settings = await page
+    .locator("mail-quilt-shell")
+    .evaluate((element) => (element as MailQuiltShell).value?.settings);
+  expect(settings?.fontFamily).toContain(chosenName);
+  expect(settings?.fonts?.some((font) => font.name === chosenName)).toBe(true);
 });
 
 test("runs on the Shell, below the page's title", async ({ page }) => {
@@ -124,10 +135,7 @@ test("a slash typed in the editor's fields stays there, and doesn't open search"
   browserName,
   page,
 }) => {
-  test.skip(
-    browserName !== "chromium",
-    "Checks the page's own code, which is the same in every browser."
-  );
+  test.skip(browserName !== "chromium", PAGE_SCRIPT_ONLY);
   await page.goto(PLAYGROUND);
   await page.getByRole("group", { name: /^Button Block/u }).click();
   const link = page.getByRole("textbox", { name: "Link" });
@@ -139,7 +147,7 @@ test("a slash typed in the editor's fields stays there, and doesn't open search"
   const search = page.getByRole("combobox", { name: "Search docs" });
   await expect(search).toBeHidden();
   // Outside a field, the slash still opens it.
-  await page.locator("h1").click();
+  await page.getByRole("heading", { level: 1 }).click();
   await page.keyboard.press("/");
   await expect(search).toBeFocused();
 });
@@ -148,10 +156,7 @@ test("says so when the editor's code doesn't load", async ({
   browserName,
   page,
 }) => {
-  test.skip(
-    browserName !== "chromium",
-    "Checks the page's own code, which is the same in every browser."
-  );
+  test.skip(browserName !== "chromium", PAGE_SCRIPT_ONLY);
   // The file that defines the Shell fails, as on a dropped connection.
   await page.route("**/_astro/*.js", async (route) => {
     const response = await route.fetch();
@@ -175,10 +180,7 @@ test.describe("without JavaScript", () => {
     browserName,
     page,
   }) => {
-    test.skip(
-      browserName !== "chromium",
-      "Checks content, so Chromium alone runs it."
-    );
+    test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
     await page.goto(PLAYGROUND);
 
     await expect(page.getByText("it needs JavaScript")).toBeVisible();

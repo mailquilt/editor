@@ -24,11 +24,14 @@ export const renderedExamples = await Promise.all(
     const html = await renderEmail(document);
     // From the export, where every tag is written as {{name}}, and filled.
     const tags = [...new Set(html.match(new RegExp(MERGE_TAG.source, "gu")))];
-    // Left unfilled, a tag would show in the preview as its own name.
-    const unfilled = tags.filter((tag) => !(tag.slice(2, -2) in sample));
-    if (unfilled.length > 0) {
+    let preview: string;
+    try {
+      preview = fillMergeTags(html, sample);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
       throw new Error(
-        `The ${example.name} example has no sample value for ${unfilled.join(", ")}`
+        `The ${example.name} example can't be previewed: ${reason}`,
+        { cause: error }
       );
     }
     return {
@@ -37,7 +40,7 @@ export const renderedExamples = await Promise.all(
       download: dataUrl("application/json", json),
       html,
       htmlDownload: dataUrl("text/html", html),
-      preview: fillMergeTags(html, sample),
+      preview,
       tags,
     };
   })

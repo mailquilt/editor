@@ -18,7 +18,7 @@ The landing page, the docs and the Playground, built with [Blume](https://github
 
 The site is served from the root of `SITE_URL` in `site/project.ts`. The packages' `homepage` and READMEs link to the same address. Cloudflare builds and serves it, as `wrangler.jsonc` at the repo root sets out.
 
-Each page's date comes from the last commit that changed its file, so the build needs the whole git history. A host that checks out only the last commit leaves every page undated, so `pnpm build` runs `site/full-history.ts` first, which fetches the rest of the history when the checkout is shallow.
+Each page's date comes from the last commit that changed its source, including the shared components, data, and quick-start snippets that pages under `pages/` compose, so the build needs the whole git history. A host that checks out only the last commit leaves every page undated, so `pnpm build` runs `site/full-history.ts` first, which fetches the rest of the history when the checkout is shallow.
 
 ## Before upgrading Blume
 

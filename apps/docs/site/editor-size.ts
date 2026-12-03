@@ -15,7 +15,7 @@ const gzipped = (file: string) => gzipSync(readFileSync(file)).byteLength;
 /**
  * What a page downloads for the editor, gzipped, measured from this build so the
  * site never quotes an old number. `editor` is everything the editor needs to
- * run. `mjml` is the file it fetches the first time someone previews or exports.
+ * run. `mjml` is the file it fetches the first time someone opens Check or exports.
  */
 export const editorSize = () => {
   const directory = findCdnBuild();

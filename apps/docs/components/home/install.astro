@@ -1,5 +1,6 @@
 ---
 // The few lines it takes to add the editor, as the quick start has them.
+import { withBase } from "blume/components/islands/base-path.ts";
 import { codeBlockHtml } from "blume/components/content/code-block.ts";
 import Tab from "blume/components/content/Tab.astro";
 import Tabs from "blume/components/content/Tabs.astro";
@@ -57,8 +58,12 @@ const examples = await Promise.all(
         That's all you need to start.
       </p>
       <p class="site-small site-muted home-code-note">
-        These are the quick start's own files. The project's tests install
-        each one in a fresh project and run it in a browser.
+        These come from the{" "}
+        <a class="site-link" href={withBase("/docs/quick-start")}>quick start</a
+        >, <a class="site-link" href={withBase("/docs/html")}>HTML</a> and{" "}
+        <a class="site-link" href={withBase("/docs/nextjs")}>Next.js</a>{" "}
+        guides. The project's tests install each one in a fresh project and run
+        it in a browser.
       </p>
     </div>
     <div class="prose max-w-none home-code-tabs">

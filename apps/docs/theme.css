@@ -26,6 +26,8 @@
   --site-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   /* The space at a page's sides, wider as the window is. */
   --site-gutter: 1.25rem;
+  --site-frame: 78rem;
+  --site-rail-border: 0px;
 
   --blume-background: #ffffff;
   --blume-foreground: #111113;
@@ -82,7 +84,8 @@ h6 {
   outline-offset: 2px;
 }
 
-kbd {
+kbd,
+.prose kbd {
   display: inline-block;
   min-width: 1.625em;
   padding: 0.0625rem 0.4375rem;
@@ -93,6 +96,7 @@ kbd {
   color: var(--blume-foreground);
   font-family: var(--blume-font-mono);
   font-size: 0.8125em;
+  font-weight: 500;
   line-height: 1.5;
   text-align: center;
   box-shadow: none;
@@ -131,10 +135,11 @@ kbd {
 }
 
 /* On a page drawn on the grid, the header's ends line up with the grid's. */
-@media (min-width: 48rem) {
-  body:has(.site-page > .site-frame) [data-blume-header] {
-    padding-inline: max(1.5rem, calc((100% - 78rem) / 2 + var(--site-gutter)));
-  }
+body:has(.site-page > .site-frame) [data-blume-header] {
+  padding-inline: calc(
+    max(0px, (100% - var(--site-frame)) / 2) + var(--site-rail-border) +
+      var(--site-gutter)
+  );
 }
 
 /* ---------- Docs sidebar ---------- */
@@ -368,9 +373,42 @@ body:has(.site-page > .site-frame) .site-footer {
   border-top: 0;
 }
 
+/* Rails only where there's room beside them. In a narrower window they'd sit on its edges. */
 @media (min-width: 81rem) {
+  :root {
+    --site-rail-border: 1px;
+  }
+
+  .site-frame,
   body:has(.site-page > .site-frame) .site-footer-grid {
     border-inline: 1px solid var(--blume-border);
+  }
+
+  .site-section::before,
+  .site-section::after,
+  .site-intro::before,
+  .site-intro::after {
+    content: "";
+    position: absolute;
+    bottom: -0.34375rem;
+    z-index: 1;
+    width: 0.6875rem;
+    height: 0.6875rem;
+    background:
+      linear-gradient(var(--site-dash), var(--site-dash)) center / 1px 100%
+        no-repeat,
+      linear-gradient(var(--site-dash), var(--site-dash)) center / 100% 1px
+        no-repeat;
+  }
+
+  .site-section::before,
+  .site-intro::before {
+    left: -0.375rem;
+  }
+
+  .site-section::after,
+  .site-intro::after {
+    right: -0.375rem;
   }
 }
 
@@ -379,7 +417,7 @@ body:has(.site-page > .site-frame) .site-footer {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2.5rem 2rem;
-  max-width: 78rem;
+  max-width: var(--site-frame);
   margin-inline: auto;
   padding: 3.5rem var(--site-gutter);
 }

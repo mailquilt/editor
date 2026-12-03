@@ -16,7 +16,7 @@ import type {
   Row,
 } from "@mailquilt/core";
 
-import { art, INK, ORANGE, PAPER, SOFT, WASH } from "./example-art";
+import { art, BODY, INK, ORANGE, PAPER, SOFT, WASH } from "./example-art";
 import { paragraph, runs } from "./rich-text";
 
 /** A Block of any type, before it has an ID. */
@@ -26,7 +26,6 @@ type NewBlock = {
 
 type TextProps = Extract<Block, { type: "text" }>["props"];
 
-const BODY = "#3f3f46";
 const GREY = "#71717a";
 
 type Runs = ReturnType<typeof runs>;

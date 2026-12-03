@@ -7,6 +7,7 @@ import { withBase } from "blume/components/islands/base-path.ts";
 
 import { renderedExamples } from "../site/rendered-examples.ts";
 import ExampleEmail from "./example-email.astro";
+import PlaygroundNote from "./playground-note.astro";
 import SitePage from "./site-page.astro";
 
 interface Props {
@@ -37,11 +38,8 @@ const kind = example.name.toLowerCase();
     <div class="site-wrap site-measure">
       <h2 class="site-h2">Change it</h2>
       <p>
-        Download the JSON and open it in the{" "}
-        <a class="site-link" href={withBase("/playground")}>Playground</a> with
-        Import JSON. Its pictures come in through Merge Tags, so the Playground
-        shows placeholders until you give them addresses. To put the editor in
-        your own app, start with the{" "}
+        <PlaygroundNote action="Download the JSON and open it in the" /> To put
+        the editor in your own app, start with the{" "}
         <a class="site-link" href={withBase("/docs/quick-start")}>quick start</a>.
       </p>
       <p>
