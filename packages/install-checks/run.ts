@@ -3,7 +3,7 @@
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
@@ -47,80 +47,246 @@ const serveCdnBuildAt = (port: number) => {
   writeFileSync(page, localHtml);
 };
 
-let running: ChildProcess | undefined;
-let interrupted = false;
+const SIGINT_TIMEOUT_MS = 5000;
+const SIGKILL_TIMEOUT_MS = 1000;
+const POLL_INTERVAL_MS = 50;
 
-// Each command runs in a session of its own, so a signal sent only to this
-// process, as CI sends one, reaches it and every command it started. Ctrl+C
-// and closing the terminal reach only this process too, so each is sent once.
-const stop = () => {
-  interrupted = true;
-  if (running?.pid === undefined) {
+const isMissingProcessError = (error: unknown) =>
+  typeof error === "object" &&
+  error !== null &&
+  "code" in error &&
+  error.code === "ESRCH";
+
+const isDeadLinuxState = (state: string) =>
+  state === "Z" || state === "X" || state === "x";
+
+const parseLinuxProcStat = (stat: string) => {
+  const endOfName = stat.lastIndexOf(")");
+  if (endOfName === -1) {
     return;
   }
-  try {
-    // As Ctrl+C does. Playwright stops its web servers for SIGINT, and leaves
-    // them running for SIGTERM.
-    process.kill(-running.pid, "SIGINT");
-  } catch {
-    // It had already exited, and `run` hasn't heard yet.
+  const [state, , pgrpText] = stat.slice(endOfName + 2).split(" ");
+  const pgrp = Number(pgrpText);
+  if (!state || Number.isNaN(pgrp)) {
+    return;
   }
+  return { pgrp, state };
 };
-for (const signal of ["SIGHUP", "SIGINT", "SIGTERM"] as const) {
-  process.on(signal, stop);
-}
 
-/** Whether any process the command started is still running. */
-const groupRuns = (pid: number) => {
+/**
+ * In Linux containers without a reaping PID 1, a killed orphan stays in its
+ * process group as a zombie (`Z`), and `kill(-pgid, 0)` still reports it alive.
+ */
+const linuxGroupHasLiveProcess = (pgid: number) => {
+  let entries: string[];
   try {
-    process.kill(-pid, 0);
+    entries = readdirSync("/proc");
+  } catch {
     return true;
-  } catch {
-    return false;
   }
-};
-
-/** Runs a command until it exits, and gives its exit code, or 1 if it was stopped. */
-const run = async (command: string, args: string[]) => {
-  if (interrupted) {
-    return 1;
-  }
-  const child = spawn(command, args, { detached: true, stdio: "inherit" });
-  running = child;
-  const [code] = await once(child, "exit");
-  if (interrupted) {
-    // Once stopped, the processes it started can still be using the folder.
-    while (child.pid !== undefined && groupRuns(child.pid)) {
-      // oxlint-disable-next-line no-await-in-loop -- Waits for the last of them.
-      await setTimeout(100);
+  for (const entry of entries) {
+    if (!/^\d+$/u.test(entry)) {
+      continue;
+    }
+    try {
+      const parsed = parseLinuxProcStat(
+        readFileSync(`/proc/${entry}/stat`, "utf-8")
+      );
+      if (parsed && parsed.pgrp === pgid && !isDeadLinuxState(parsed.state)) {
+        return true;
+      }
+    } catch {
+      // Process exited while scanning /proc.
     }
   }
-  running = undefined;
-  return interrupted ? 1 : (code ?? 1);
+  return false;
 };
 
-try {
-  process.exitCode = await run(process.execPath, [
-    path.join(import.meta.dirname, "prepare.ts"),
-  ]);
-  if (process.exitCode === 0) {
-    // Picked once the projects are built, just before the servers start, so
-    // another run can't be given the same ports in between.
-    const [cdnPort = 0, ...ports] = await freePorts(projectNames.length + 1);
-    const picked: Ports = {
-      cdnPort,
-      freshProjects: Object.fromEntries(
-        projectNames.map((name, index) => [name, { port: ports[index] }])
-      ) as Ports["freshProjects"],
-    };
-    process.env[portsVariable] = JSON.stringify(picked);
-    serveCdnBuildAt(cdnPort);
-
-    process.exitCode = await run("playwright", [
-      "test",
-      ...process.argv.slice(2),
-    ]);
+/** Whether any process the command started is still running. */
+export const groupRuns = (pid: number) => {
+  try {
+    process.kill(-pid, 0);
+  } catch (error) {
+    if (!isMissingProcessError(error)) {
+      console.error(`Failed to check process group ${pid}:`, error);
+    }
+    return false;
   }
-} finally {
-  rmSync(freshProjectsDir, { force: true, recursive: true });
+  return process.platform === "linux" ? linuxGroupHasLiveProcess(pid) : true;
+};
+
+const signalGroup = (pid: number, signal: NodeJS.Signals) => {
+  try {
+    process.kill(-pid, signal);
+  } catch (error) {
+    if (!isMissingProcessError(error)) {
+      console.error(`Failed to send ${signal} to process group ${pid}:`, error);
+    }
+  }
+};
+
+const waitForGroupExit = async (
+  pid: number | undefined,
+  hasExited: () => boolean,
+  timeoutMs: number
+) => {
+  const deadline = Date.now() + timeoutMs;
+  const stillRunning = () =>
+    !hasExited() || (pid !== undefined && groupRuns(pid));
+  while (stillRunning()) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
+      return false;
+    }
+    // oxlint-disable-next-line no-await-in-loop -- Bounded poll for process group exit.
+    await setTimeout(Math.min(POLL_INTERVAL_MS, remaining));
+  }
+  return true;
+};
+
+export interface RunnerOptions {
+  sigintTimeoutMs?: number;
+  sigkillTimeoutMs?: number;
+}
+
+export const createRunner = ({
+  sigintTimeoutMs = SIGINT_TIMEOUT_MS,
+  sigkillTimeoutMs = SIGKILL_TIMEOUT_MS,
+}: RunnerOptions = {}) => {
+  const signals = new EventTarget();
+  let active: ChildProcess | undefined;
+  let stopped = false;
+  let signaled = false;
+
+  // Each command runs in a session of its own, so a signal sent only to this
+  // process, as CI sends one, reaches it and every command it started. Ctrl+C
+  // and closing the terminal reach only this process too, so each is sent once.
+  const stop = () => {
+    stopped = true;
+    if (signaled) {
+      return;
+    }
+    signaled = true;
+    signals.dispatchEvent(new Event("interrupt"));
+    if (active?.pid === undefined) {
+      return;
+    }
+    // As Ctrl+C does. Playwright stops its web servers for SIGINT, and leaves
+    // them running for SIGTERM.
+    signalGroup(active.pid, "SIGINT");
+  };
+
+  /** Runs a command until it exits, and gives its exit code, or 1 if it was stopped. */
+  const run = async (
+    command: string,
+    args: string[],
+    env?: NodeJS.ProcessEnv
+  ) => {
+    if (stopped) {
+      return 1;
+    }
+    const child = spawn(command, args, {
+      detached: true,
+      env: env ? { ...process.env, ...env } : process.env,
+      stdio: "inherit",
+    });
+    active = child;
+    let exited = false;
+    let exitCode: number | null = null;
+    const ac = new AbortController();
+    const interruptPromise = once(signals, "interrupt", {
+      signal: ac.signal,
+    }).then(() => "interrupted" as const);
+    interruptPromise.catch(() => false);
+    const exitPromise = once(child, "exit").then(([code]) => {
+      exited = true;
+      exitCode = code;
+      return "exited" as const;
+    });
+    // Avoid an unhandled rejection if the child errors after shutdown began.
+    exitPromise.catch(() => false);
+
+    try {
+      const outcome = await Promise.race([exitPromise, interruptPromise]);
+      if (outcome === "exited" && !stopped) {
+        return exitCode ?? 1;
+      }
+
+      const { pid } = child;
+      const exitedOnSigint = await waitForGroupExit(
+        pid,
+        () => exited,
+        sigintTimeoutMs
+      );
+      if (!exitedOnSigint) {
+        if (pid !== undefined) {
+          signalGroup(pid, "SIGKILL");
+        }
+        const exitedOnSigkill = await waitForGroupExit(
+          pid,
+          () => exited,
+          sigkillTimeoutMs
+        );
+        if (!exitedOnSigkill) {
+          console.error(
+            `Timed out waiting for process group ${pid ?? "unknown"} to exit after SIGKILL.`
+          );
+          child.unref();
+        }
+      }
+      return 1;
+    } finally {
+      ac.abort();
+      active = undefined;
+    }
+  };
+
+  return { run, stop };
+};
+
+const main = async () => {
+  const { run, stop } = createRunner();
+  for (const signal of ["SIGHUP", "SIGINT", "SIGTERM"] as const) {
+    process.on(signal, stop);
+  }
+
+  try {
+    process.exitCode = await run(
+      process.execPath,
+      ["--test", path.join(import.meta.dirname, "runner.test.ts")],
+      { MAILQUILT_INSTALL_CHECKS_IN_RUN: "1" }
+    );
+    if (process.exitCode === 0) {
+      process.exitCode = await run(process.execPath, [
+        path.join(import.meta.dirname, "prepare.ts"),
+      ]);
+    }
+    if (process.exitCode === 0) {
+      // Picked once the projects are built, just before the servers start, so
+      // another run can't be given the same ports in between.
+      const [cdnPort = 0, ...ports] = await freePorts(projectNames.length + 1);
+      const picked: Ports = {
+        cdnPort,
+        freshProjects: Object.fromEntries(
+          projectNames.map((name, index) => [name, { port: ports[index] }])
+        ) as Ports["freshProjects"],
+      };
+      process.env[portsVariable] = JSON.stringify(picked);
+      serveCdnBuildAt(cdnPort);
+
+      process.exitCode = await run("playwright", [
+        "test",
+        ...process.argv.slice(2),
+      ]);
+    }
+  } finally {
+    for (const signal of ["SIGHUP", "SIGINT", "SIGTERM"] as const) {
+      process.off(signal, stop);
+    }
+    rmSync(freshProjectsDir, { force: true, recursive: true });
+  }
+};
+
+if (process.argv[1] && import.meta.filename === path.resolve(process.argv[1])) {
+  await main();
 }

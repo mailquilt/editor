@@ -2,6 +2,10 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
+    "test": {
+      // Consumes the shared Playwright retry, flake, screenshot and trace policy.
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/playwright-policy.ts"]
+    },
     "test:unit": {
       // The unit tests import core, by its dist, as the editor does.
       "dependsOn": ["^build"],
