@@ -1121,20 +1121,21 @@ test.describe("the Shell on a phone", () => {
 
     await topMenuButton(page).click();
     const menu = canvas(page);
-    const title = menu.locator(".phone-title");
+    const title = menu.getByTestId("phone-menu-title");
     await expect(title).not.toHaveAttribute("lang");
-    const heading = title.locator("span").first();
-    await expect(heading).toHaveText("בריכה");
-    await expect(heading).not.toHaveAttribute("lang");
-    await expect(heading).toHaveAttribute("dir", "auto");
-    await expect(heading).toHaveCSS("direction", "rtl");
+    const hebrewHeading = title.getByText("בריכה", { exact: true });
+    await expect(hebrewHeading).toBeVisible();
+    await expect(hebrewHeading).not.toHaveAttribute("lang");
+    await expect(hebrewHeading).toHaveAttribute("dir", "auto");
+    await expect(hebrewHeading).toHaveCSS("direction", "rtl");
 
     await page.locator("mail-quilt-shell").evaluate((element) => {
       element.setAttribute("heading", "Welcome email");
     });
-    await expect(heading).toHaveText("Welcome email");
-    await expect(heading).not.toHaveAttribute("lang");
-    await expect(heading).toHaveCSS("direction", "ltr");
+    const englishHeading = title.getByText("Welcome email", { exact: true });
+    await expect(englishHeading).toBeVisible();
+    await expect(englishHeading).not.toHaveAttribute("lang");
+    await expect(englishHeading).toHaveCSS("direction", "ltr");
 
     await menu.getByRole("button", { exact: true, name: "Done" }).click();
     await page.locator("mail-quilt-shell").evaluate((element) => {
@@ -1146,10 +1147,11 @@ test.describe("the Shell on a phone", () => {
     await topMenuButton(page).click();
 
     await expect(title).not.toHaveAttribute("lang");
-    await expect(heading).toHaveText("Email");
-    await expect(heading).toHaveAttribute("lang", "en");
-    const status = title.locator(".status");
-    await expect(status).toHaveText("Saved");
+    const fallback = title.getByText("Email", { exact: true });
+    await expect(fallback).toBeVisible();
+    await expect(fallback).toHaveAttribute("lang", "en");
+    const status = title.getByText("Saved", { exact: true });
+    await expect(status).toBeVisible();
     await expect(status).toHaveAttribute("lang", "en");
   });
 

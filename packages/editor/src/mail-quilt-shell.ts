@@ -964,7 +964,11 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     const language = text("language");
     const heading = this.#heading();
     return html`
-      <span class="ui phone-title" slot="phone-menu-title">
+      <span
+        class="ui phone-title"
+        data-testid="phone-menu-title"
+        slot="phone-menu-title"
+      >
         <span dir=${heading.dir} lang=${heading.lang}>${heading.label}</span>
         ${this.#renderStatus()}
       </span>
