@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import type { MailQuilt, MailQuiltShell } from "../src/index.js";
 import {
+  announcement,
   blockGroup,
   blockWith,
   boxOf,
@@ -341,6 +342,64 @@ test.describe("on a phone", () => {
     await expect(more).toBeHidden();
     await expect(structure(page)).resolves.toEqual([[["A", "Pasted", "A"]]]);
     await expect(blockWith(page, "Pasted")).toBeFocused();
+  });
+
+  test("preserves a rejected-image refusal card and announcement when phone Paste below accepts another image and closes More", async ({
+    context,
+    page,
+  }) => {
+    await serveImages(context);
+    await openEmail(page, [[["A"]]]);
+    await canvas(page).evaluate((element) => {
+      (element as MailQuilt).uploadImage = () =>
+        // oxlint-disable-next-line promise/avoid-new -- Defer completion so the initial paste announcement stays readable.
+        new Promise((resolve) => {
+          Object.assign(window, { finishPasteUpload: resolve });
+        });
+    });
+    await selectBlock(page, "A");
+    await moreButton(page).click();
+    const more = morePanel(page);
+    await expect(more).toBeVisible();
+
+    await page.evaluate(() => {
+      Object.defineProperty(navigator.clipboard, "read", {
+        configurable: true,
+        value: () =>
+          Promise.resolve([
+            {
+              getType: (type: string) =>
+                Promise.resolve(new Blob(["image-bytes"], { type })),
+              types: ["image/png", "image/webp"],
+            },
+          ]),
+      });
+    });
+
+    await more
+      .getByRole("button", { exact: true, name: "Paste below" })
+      .click();
+
+    await expect(more).toBeHidden();
+    await expect(blockGroup(page, "Image")).toHaveCount(1);
+    const notice = canvas(page).getByTestId("refusal-notice");
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText("pasted: Use a PNG, JPEG or GIF image.");
+    await expect(announcement(page)).toContainText(
+      "pasted: Use a PNG, JPEG or GIF image."
+    );
+
+    await page.evaluate(() => {
+      (
+        window as unknown as {
+          finishPasteUpload: (result: { url: string }) => void;
+        }
+      ).finishPasteUpload({
+        url: "https://cdn.example/pasted.png",
+      });
+    });
+    await expect(announcement(page)).toHaveText("Image uploaded.");
+    await expect(notice).toBeVisible();
   });
 
   test("shows a refused paste notice above the phone Selection bar at 390px without overflowing", async ({

@@ -1681,6 +1681,12 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     paste: (pasted) => {
       if (this.#editing.paste(pasted) && this.#phone) {
         this.#barPanels.closeMore(false);
+        if (this.#refusal?.inMore) {
+          this.#refusal = { ...this.#refusal, inMore: false };
+          this.#announcements.say(
+            refusalMessage(this.#refusal.reason, this.#text)
+          );
+        }
       }
     },
     say: (words) => {
