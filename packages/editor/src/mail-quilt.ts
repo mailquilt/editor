@@ -830,6 +830,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         if (this.#failedImages.delete(src)) {
           this.requestUpdate();
         }
+        if (!result.ok && result.code === "unchanged" && isVideo && wantPlay) {
+          this.#videos.wantPlay(blockId);
+        }
       } else if (isVideo && wantPlay) {
         this.#videos.cancelWant(blockId);
       }

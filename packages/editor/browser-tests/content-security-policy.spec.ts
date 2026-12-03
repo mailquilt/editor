@@ -276,11 +276,15 @@ test("under a strict policy, pasted styles respect inline vs sheet precedence, s
       span { font-style: normal; }
       .important-bold { font-weight: bold !important; }
       svg|a, .safe-under { text-decoration: underline; }
+      .a.b, .c.d { font-style: normal; }
+      :nth-child(1 of #kept), :nth-last-child(1 of #last-kept) { font-style: italic; }
     </style></head><body><p>
       <span class="make-bold" style="font-weight: normal">plain</span>
       <span id="keep-italic">italic</span>
       <span class="important-bold" style="font-weight: normal">imp-sheet</span>
       <span class="safe-under">under</span>
+      <span class="a b" id="kept">nth</span>
+      <span class="c d" id="last-kept">last</span>
     </p></body></html>`
   );
 
@@ -295,6 +299,10 @@ test("under a strict policy, pasted styles respect inline vs sheet precedence, s
     { marks: [{ type: "bold" }], text: "imp-sheet", type: "text" },
     { text: " ", type: "text" },
     { marks: [{ type: "underline" }], text: "under", type: "text" },
+    { text: " ", type: "text" },
+    { marks: [{ type: "italic" }], text: "nth", type: "text" },
+    { text: " ", type: "text" },
+    { marks: [{ type: "italic" }], text: "last", type: "text" },
   ]);
   expect(await blockedByPolicy(page)).toStrictEqual([]);
 });

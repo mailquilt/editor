@@ -242,5 +242,12 @@ describe(createVideos, () => {
     expect(announcements.at(-1)).toBe(
       'play.failedSaid:{"reason":"invalid.imageUrl"}'
     );
+
+    // 3. Forced recovery with an unchanged thumbnail URL clears the failure and retries drawing.
+    videos.wantPlay("v1");
+    expect(videos.failureOf("v1")).toBeUndefined();
+    await vi.waitFor(() => {
+      expect(uploadSpy).toHaveBeenCalledTimes(2);
+    });
   });
 });

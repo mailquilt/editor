@@ -231,11 +231,60 @@ const maxSpecificity = (a: Specificity, b: Specificity): Specificity => {
   return a[2] >= b[2] ? a : b;
 };
 
-const specificityOf = (selector: selectorParser.Selector): Specificity => {
+const maxSpecificityOfList = (
+  nodeLists: selectorParser.Node[][]
+): Specificity => {
+  let best: Specificity = [0, 0, 0];
+  for (const list of nodeLists) {
+    best = maxSpecificity(best, specificityOfNodes(list));
+  }
+  return best;
+};
+
+const nthOfSpecificity = (node: selectorParser.Pseudo): Specificity => {
+  if (node.nodes.length === 0) {
+    return [0, 1, 0];
+  }
+  const [first, ...rest] = node.nodes;
+  const ofIndex =
+    first?.nodes.findIndex(
+      (child) => child.type === "tag" && child.value.toLowerCase() === "of"
+    ) ?? -1;
+  if (!first || ofIndex === -1) {
+    return [0, 1, 0];
+  }
+  const [ids, attrs, tags] = maxSpecificityOfList([
+    first.nodes.slice(ofIndex + 1),
+    ...rest.map((inner) => inner.nodes),
+  ]);
+  return [ids, attrs + 1, tags];
+};
+
+const pseudoSpecificity = (node: selectorParser.Pseudo): Specificity => {
+  const lower = node.value.toLowerCase();
+  if (lower === ":where") {
+    return [0, 0, 0];
+  }
+  if (
+    (lower === ":is" || lower === ":not" || lower === ":has") &&
+    node.nodes.length > 0
+  ) {
+    return maxSpecificityOfList(node.nodes.map((inner) => inner.nodes));
+  }
+  if (node.value.startsWith("::") || PSEUDO_ELEMENTS.has(lower)) {
+    return [0, 0, 1];
+  }
+  if (lower === ":nth-child" || lower === ":nth-last-child") {
+    return nthOfSpecificity(node);
+  }
+  return [0, 1, 0];
+};
+
+const specificityOfNodes = (nodes: selectorParser.Node[]): Specificity => {
   let ids = 0;
   let attrs = 0;
   let tags = 0;
-  for (const node of selector.nodes) {
+  for (const node of nodes) {
     switch (node.type) {
       case "id": {
         ids += 1;
@@ -253,28 +302,10 @@ const specificityOf = (selector: selectorParser.Selector): Specificity => {
         break;
       }
       case "pseudo": {
-        const lower = node.value.toLowerCase();
-        if (lower === ":where") {
-          break;
-        }
-        if (
-          (lower === ":is" || lower === ":not" || lower === ":has") &&
-          node.nodes.length > 0
-        ) {
-          let best: Specificity = [0, 0, 0];
-          for (const inner of node.nodes) {
-            best = maxSpecificity(best, specificityOf(inner));
-          }
-          ids += best[0];
-          attrs += best[1];
-          tags += best[2];
-          break;
-        }
-        if (node.value.startsWith("::") || PSEUDO_ELEMENTS.has(lower)) {
-          tags += 1;
-        } else {
-          attrs += 1;
-        }
+        const [pIds, pAttrs, pTags] = pseudoSpecificity(node);
+        ids += pIds;
+        attrs += pAttrs;
+        tags += pTags;
         break;
       }
       default: {
@@ -284,6 +315,9 @@ const specificityOf = (selector: selectorParser.Selector): Specificity => {
   }
   return [ids, attrs, tags];
 };
+
+const specificityOf = (selector: selectorParser.Selector): Specificity =>
+  specificityOfNodes(selector.nodes);
 
 const winsOver = (
   candidate: CascadedDeclaration,

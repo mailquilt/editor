@@ -475,7 +475,10 @@ export const createVideos = ({
      * to be uploaded from the failure's Upload a thumbnail.
      */
     wantPlay: (blockId: string) => {
+      failures.delete(blockId);
       wanted.add(blockId);
+      drawIfWanted(blockId);
+      requestUpdate();
     },
   };
 };

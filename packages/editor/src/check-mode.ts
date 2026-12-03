@@ -1135,7 +1135,6 @@ export const createCheck = ({
         return;
       }
       if (!current.heardFailure) {
-        say(text("check.cantCheck"));
         current = undefined;
         announcedThisVisit = false;
         void start(document);

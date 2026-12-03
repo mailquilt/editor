@@ -132,7 +132,7 @@ describe(createCheck, () => {
     expect(said).toHaveLength(2);
   });
 
-  it("announces an unheard late failure and retries when returning to Check", async () => {
+  it("retries after an unheard late failure and announces the retry outcome once", async () => {
     let attempt = 0;
     let rejectFirstExport!: (reason?: unknown) => void;
     // oxlint-disable-next-line promise/avoid-new -- Deferred export rejected by the test.
@@ -176,8 +176,46 @@ describe(createCheck, () => {
       expect(attempt).toBe(2);
       expect(check.run?.result && "html" in check.run.result).toBeTruthy();
     });
-    expect(said[0]).toBe("check.cantCheck");
-    expect(said).toHaveLength(2);
+    expect(said).toStrictEqual(["check.toFixMany"]);
+  });
+
+  it("retries without repeating check.cantCheck when a failed check retry also fails", async () => {
+    let attempt = 0;
+    let shown = true;
+    const said: string[] = [];
+    const check = createCheck({
+      email: () => createEmail(),
+      exportHtml: () => {
+        attempt += 1;
+        return Promise.reject(new Error(`boom-${attempt}`));
+      },
+      exportText: () => "Hi",
+      isShown: () => shown,
+      mergeTags: () => {},
+      requestUpdate: () => {},
+      say: (words) => {
+        said.push(words);
+      },
+      sendTest: () => {},
+      subject: () => {},
+      text: (id) => id,
+    });
+
+    check.ensure();
+    shown = false;
+    check.leave();
+    await vi.waitFor(() => {
+      expect(check.run?.result).toStrictEqual({ failure: "boom-1" });
+    });
+    expect(said).toStrictEqual([]);
+
+    shown = true;
+    check.ensure();
+    await vi.waitFor(() => {
+      expect(attempt).toBe(2);
+      expect(check.run?.result).toStrictEqual({ failure: "boom-2" });
+    });
+    expect(said).toStrictEqual(["check.cantCheck"]);
   });
 
   it("treats null mergeTags from a JS host as no merge tags", async () => {
@@ -199,10 +237,11 @@ describe(createCheck, () => {
     await vi.waitFor(() => {
       expect(check.run?.result).toBeDefined();
     });
-    expect(
-      check.run?.result && "ran" in check.run.result
-        ? check.run.result.ran.mergeTags
-        : undefined
-    ).toBeFalsy();
+    const { result } = check.run ?? {};
+    expect(result).toHaveProperty("ran");
+    if (!result || !("ran" in result)) {
+      throw new Error("Expected check result to include ran summary");
+    }
+    expect(result.ran).toMatchObject({ mergeTags: false });
   });
 });

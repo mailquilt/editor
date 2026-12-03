@@ -93,6 +93,7 @@ describe("whether a typed link entry can be saved", () => {
     "https://shop.example.com:65535",
     "http://localhost:3000/test",
     "https://example.com/a:99999",
+    String.raw`https://example.com\offers:99999`,
     "https://user:99999@example.com/path",
     "https://[2001:db8::1]:65535/a",
     "mailto:ana@example.com",
