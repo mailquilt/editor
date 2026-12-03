@@ -21,3 +21,9 @@ Before, the format bar and the link field were named in four lists in the select
 
 - A new popup beside the text is one place with `ofText`, and `place()` on its element.
 - What focus, selection and the Side panel do doesn't change.
+
+## Amendment, 2026-12-04
+
+`packages/editor/src/editor-places.ts` now marks three places with `ofText: true`: `formatBar`, `linkField`, and `mergeTagPicker`. (`fieldMergeTagPicker`, which opens under a settings field rather than the Canvas's text, keeps `press: "asBrowser"` and is not `ofText`.)
+
+The Side panel and Block toolbars were retired by [ADR 0021](./0021-three-modes-and-a-selection-bar.md). Where lines 5, 12, and 23 describe a press in `ofText` or on a Block's toolbar leaving the Side panel as it is, a press in an `ofText` place now keeps the Block selected and its Selection bar shown with `editingText` active; Check hides the Canvas, so no text is being edited there (`#320`).

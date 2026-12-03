@@ -38,3 +38,7 @@ Saving to `localStorage` adds about a millisecond, so the Shell still saves each
 ## Amendment, 2026-11-28
 
 The Side panel is gone ([ADR 0021](./0021-three-modes-and-a-selection-bar.md)). Where this says what the Side panel shows, read what the Selection bar and the panels beside the email show. The split of the modules and the rule that no state is kept twice stand.
+
+## Amendment, 2026-12-04
+
+Clarifying the 2026-11-28 amendment: `packages/editor/src/selection.ts` owns only which Block, Row, or Column is selected (`blockId`, `rowId`, `columnId`) and whether its text is being edited (`editingText`). What the Selection bar and the panels show, and their open state, are owned by their own modules (`bar-panels.ts`, `selection-bar.ts`, `more-panel.ts`, `adding.ts`, `rows-list.ts`, `style-panel.ts`, and `check-mode.ts`), not by `selection.ts`.

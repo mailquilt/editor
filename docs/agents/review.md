@@ -29,7 +29,7 @@ A finding blocks a release only if it:
 - stops keyboard or screen reader users from doing something
 - makes the code do something other than what the docs promise
 
-A red `main` blocks a release too, whatever made it red, a flaky test or a broken workflow included. CI publishes only a commit that passed every check, so the release waits until `main` is green again.
+A red `main` blocks a release too, whatever made it red, a flaky test or a broken workflow included. Only the version commit's own CI run on `main` packs and publishes; a later green commit on `main` never publishes an earlier commit's version (`docs/agents/decisions.md`). If the version commit's checks or packing fail, fix `main`, add a changeset that raises a published package's version (since the failed version commit already consumed earlier changesets), and make a new version commit once `main` is green. If publishing fails after packing, rerun that version commit's failed publish job—and if `git push --tags` failed after npm already received the packages, check the remote for each published version's tag and create and push any missing annotated tag on that version commit (a rerun does not tag versions already on npm; the npm packages themselves are unaffected).
 
 Anything else goes in the backlog issue, unless the maintainer asks for it.
 
@@ -56,7 +56,7 @@ Anything else goes in the backlog issue, unless the maintainer asks for it.
 
 ## Before the pull request
 
-Run `/code-review` once, when the work is finished. For a change to the editor's interface or the site, run the fresh design review (`docs/agents/design.md`, step 7) at the same time. Run either again only when the fixes changed more than the findings asked. On mailquilt, running the code review again after each round of fixes cost about 10 minutes a ticket.
+Run a pre-PR code review against the release bar above once, when the work is finished (for example with the `review-receipts` skill, checking every finding against the code before reporting it). For a change to the editor's interface or the site, run the fresh design review (`docs/agents/design.md`, step 7) at the same time. Run either again only when the fixes changed more than the findings asked. On mailquilt, running the code review again after each round of fixes cost about 10 minutes a ticket.
 
 ## On a pull request
 

@@ -16,3 +16,7 @@ Until now one side panel did three jobs: it listed Blocks and Rows to add, showe
 - Tab from the selected Block reaches the Selection bar, one stop with arrow keys between its buttons, as the toolbars are today. This changes where ADR 0020's Tab path ends.
 - Below 640px the editor works, with the Selection bar docked at the bottom and sheets for adding and the Selection bar's panels, and Style and Check at the bottom under the email, instead of the narrow notice.
 - Hosts that build their own page around `<mail-quilt>` get the Modes too. The Shell adds the email's name, its save status, Export and its messages to the same top bar.
+
+## Amendment, 2026-12-04
+
+The Consequences above reflect the initial design before Box settings (`#323`), Show on (`#324`), and the Menu (`#326`) and Video (`#327`) Blocks shipped in `0.4.0`. Every Block now has more than five settings (including Box padding, background, border, and corners, and Show on). The Selection bar (`packages/editor/src/bar-controls.ts`) shows each Block's two to four most-used controls (and fewer on phones), while `More` (`more-panel.ts`) shows the remaining settings, Box controls, Show on, and less common actions.

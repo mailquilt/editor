@@ -69,7 +69,7 @@ One of the editor's three views of an email: Edit, Style and Check. Each has one
 _Avoid_: Tab, view, step
 
 **Selection bar**:
-The bar above the Canvas that holds the settings and actions of the selected Block or Row, or of the email when nothing is selected.
+The bar above the Canvas that holds the settings and actions of the selected Block, Row or Column, or of the email when nothing is selected.
 _Avoid_: Toolbar, side panel, inspector
 
 **Rows list**:

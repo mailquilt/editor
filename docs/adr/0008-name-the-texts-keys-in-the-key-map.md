@@ -23,3 +23,7 @@ The text view was one file of over 700 lines, with one schema for Text and Headi
 - A new key in a Block's text, such as Tab in a list, is one entry in `TEXT_KEYS` and one command in `text-commands.ts`.
 - If a ProseMirror update binds another key to Enter or Delete, the key map's tests fail until it's added to `TEXT_KEYS`.
 - What each key does doesn't change.
+
+## Amendment, 2026-12-04
+
+`TEXT_KEYS` now also owns `Backspace` (`deleteBackward`, along with its platform aliases), the bullet and ordered List shortcuts (`Shift-Mod-8` for `bulletList`, `Shift-Mod-7` for `orderedList`), and `ArrowLeft`/`ArrowRight` (`toStart`/`toEnd` from an `AllSelection`). `text-schema.ts` no longer holds the same schema for Text and Heading: `createTextSchema({ lists })` enables Lists (`bulletList`, `orderedList`, `listItem`) for Text Blocks and omits them for Headings. Keys that `TEXT_KEYS` does not name still fall through to ProseMirror's `baseKeymap` in `text-block-view.ts`.
