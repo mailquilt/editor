@@ -29,7 +29,7 @@ A finding blocks a release only if it:
 - stops keyboard or screen reader users from doing something
 - makes the code do something other than what the docs promise
 
-A red `main` blocks a release too, whatever made it red, a flaky test or a broken workflow included. Only the version commit's own CI run on `main` packs and publishes; a later green commit on `main` never publishes an earlier commit's version (`docs/agents/decisions.md`). If the version commit's checks fail, fix `main` and make a new version commit once `main` is green; if publishing fails after packing, rerun that version commit's failed publish job.
+A red `main` blocks a release too, whatever made it red, a flaky test or a broken workflow included. Only the version commit's own CI run on `main` packs and publishes; a later green commit on `main` never publishes an earlier commit's version (`docs/agents/decisions.md`). If the version commit's checks or packing fail, fix `main`, add a changeset that raises a published package's version (since the failed version commit already consumed earlier changesets), and make a new version commit once `main` is green. If publishing fails after packing, rerun that version commit's failed publish job—and if `git push --tags` failed after npm already received the packages, check the remote for each published version's tag and create and push any missing annotated tag on that version commit (a rerun does not tag versions already on npm; the npm packages themselves are unaffected).
 
 Anything else goes in the backlog issue, unless the maintainer asks for it.
 
