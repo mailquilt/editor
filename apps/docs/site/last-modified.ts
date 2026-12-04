@@ -15,6 +15,7 @@ const PAGE_DEPENDENCIES: Record<string, readonly string[]> = {
   "/compare": [
     "components/choose-mail-quilt.astro",
     "components/compare-table.astro",
+    "site/core-facts.ts",
     "site/package-facts.ts",
     "site/project.ts",
   ],
@@ -23,6 +24,9 @@ const PAGE_DEPENDENCIES: Record<string, readonly string[]> = {
     "components/playground-note.astro",
     "site/example-art.ts",
     "site/examples.ts",
+    "site/measure.ts",
+    "site/package-facts.ts",
+    "site/palette.ts",
     "site/rendered-examples.ts",
   ],
   "/index": [
@@ -34,17 +38,30 @@ const PAGE_DEPENDENCIES: Record<string, readonly string[]> = {
     "public/editor-small.webp",
     "public/editor.webp",
     "site/core-facts.ts",
+    "site/editor-facts.ts",
+    "site/editor-size.ts",
     "site/home-email.ts",
+    "site/home-page.ts",
+    "site/measure.ts",
     "site/package-facts.ts",
+    "site/paint.ts",
+    "site/palette.ts",
     "site/project.ts",
+    "site/site-theme.ts",
+    "styles/home.css",
   ],
-  "/playground": ["components/playground.tsx", "site/editor-facts.ts"],
+  "/playground": [
+    "components/playground.tsx",
+    "site/editor-facts.ts",
+    "site/rich-text.ts",
+    "site/site-theme.ts",
+  ],
   "/roadmap": [
     "site/core-facts.ts",
     "site/package-facts.ts",
     "site/project.ts",
   ],
-  "/why": ["site/package-facts.ts", "site/project.ts"],
+  "/why": ["site/core-facts.ts", "site/package-facts.ts", "site/project.ts"],
 };
 
 const dependenciesFor = (name: string): readonly string[] => {
@@ -53,6 +70,7 @@ const dependenciesFor = (name: string): readonly string[] => {
       "components/choose-mail-quilt.astro",
       "components/compare-table.astro",
       "components/versus.astro",
+      "site/core-facts.ts",
       "site/package-facts.ts",
       "site/project.ts",
     ];
@@ -64,6 +82,9 @@ const dependenciesFor = (name: string): readonly string[] => {
       "components/playground-note.astro",
       "site/example-art.ts",
       "site/examples.ts",
+      "site/measure.ts",
+      "site/package-facts.ts",
+      "site/palette.ts",
       "site/rendered-examples.ts",
     ];
   }
@@ -90,14 +111,20 @@ export const pageLastModified = (route: string) => {
     return;
   }
   // A shallow clone has one commit, which `git log` gives for every file.
-  if (git(["rev-parse", "--is-shallow-repository"], root) === "true") {
-    return;
+  try {
+    if (git(["rev-parse", "--is-shallow-repository"], root) === "true") {
+      return;
+    }
+    const paths = [
+      file,
+      ...dependenciesFor(name).map((dependency) =>
+        path.join(SITE_IN_REPO, dependency)
+      ),
+    ];
+    return (
+      git(["log", "-1", "--format=%cI", "--", ...paths], root) || undefined
+    );
+  } catch {
+    // Missing commits or git errors leave the page undated.
   }
-  const paths = [
-    file,
-    ...dependenciesFor(name).map((dependency) =>
-      path.join(SITE_IN_REPO, dependency)
-    ),
-  ];
-  return git(["log", "-1", "--format=%cI", "--", ...paths], root) || undefined;
 };

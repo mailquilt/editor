@@ -24,6 +24,7 @@ import {
 
 import { hexOf, over, parseColor, sameColor, WHITE } from "./color.js";
 import type { Rgba } from "./color.js";
+import { GMAIL_CLIP_BYTES } from "./gmail-size.js";
 import { renderLoadedDocument } from "./render-email.js";
 import { drawnPieces } from "./text-to-html.js";
 import type { RenderEmailOptions } from "./to-mjml.js";
@@ -649,7 +650,7 @@ const settingsProblems = (
  * Gmail shows only the start of an email whose HTML is larger, in bytes.
  * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
  */
-export const GMAIL_CLIP_BYTES = 102 * 1024;
+export { GMAIL_CLIP_BYTES } from "./gmail-size.js";
 
 /** The size of `text` in UTF-8, as it's sent. */
 const utf8Bytes = (text: string) => {
