@@ -1,5 +1,153 @@
 # @mailquilt/react
 
+## 0.4.0
+
+### Minor Changes
+
+- 784a947: Breaking: the Preview dialog is gone, and the Check Mode takes its place. Check shows the exported email in an inbox, at the email's width and in a phone's frame at 375px, with a line for it as an inbox lists it: the host's `sender` and `subject`, then the preheader, or the email's first words without one. Beside it, "Before you export" lists the email's Problems, from `checkEmail`, each with what's wrong and why it matters, and then what passed. Each Problem but an email too large for Gmail has a fix button, which opens Edit with that part selected and focus in the field that fixes it, or for a list field, such as a Social Block's links, in its first item. With no unsubscribe link there's no field, so its button selects the last Row, where an email's footer is. With a Merge Tag that has a `sample`, "Show sample values" fills the tags with their samples. After a check, the Check tab shows how many Problems there are, and the count is announced. Problems never stop an export.
+  
+  What changes for a host:
+  
+  - The Preview dialog, and the Escape that closed it, are gone. A test of your own that clicked "Preview" now chooses the Check tab. Check's email is in sandboxed iframes titled "The email on a desktop" and "The email on a phone".
+  - The floating toolbar's button below the email is "Check the email", with a tick, and opens Check.
+  - MJML loads the first time someone opens Check or exports. Check's email still needs `'unsafe-inline'` in `style-src`, as the Preview did.
+  - Theme tokens: `--mq-color-backdrop` is removed. `--mq-color-warning` (`#c2410c`, dark `#ff9b5e`), for the Problems' icons and the Check tab's count, `--mq-color-on-warning` (`#ffffff`, dark `#101113`), for the count's number, and `--mq-color-success` (`#15803d`, dark `#4ade80`), for the ticks of what passed and the "Ready to export" mark, are added.
+  - New properties on `<mail-quilt>` and `<mail-quilt-shell>`, and props on `MailQuilt` and `MailQuiltShell`: `sender` and `subject`, for Check's inbox. A Merge Tag in `mergeTags` can have a `sample`, which Check shows in its place, and `unsubscribe: true`, which marks the unsubscribe link Check looks for. The Shell and both React components pass them to the editor.
+  - The renderer's `checkEmail` takes an `html` option, the email's HTML if it's rendered already, which it measures instead of rendering the email again. A contrast Problem has `contrast`, with the `color` and `background` as `#rrggbb`, the `ratio` and the `required` ratio, and a `vague-link-text` Problem has `linkText`, what the link says. The new `Contrast` type describes the first.
+- e2f365b: Breaking: the editor has a built-in dark theme. Turn it on with `theme`: `light`, the default, `dark`, or `auto`, which follows the person's system. It's an attribute and a property of `<mail-quilt>` and `<mail-quilt-shell>`, which passes it to the editor inside, and a prop of both React components, and the Vue and Svelte types know it. `MailQuiltTheme`, from both packages, is the type of its value. A theme token you set on the element still wins over either theme, so give the dark theme its own accent with `mail-quilt[theme="dark"] { … }`. The email keeps its own colors. Without `theme`, nothing changes. If you set every color token for a dark theme yourself, that still works, and `theme="dark"` can replace it. The theme tokens page lists each token's dark value.
+  
+  What changes for a host:
+  
+  - Without `theme`, the editor looks as before, and reading or setting its other properties, React props and `Partial<MailQuilt>` type-check as before.
+  - `MailQuilt` and `MailQuiltShell` now have a `theme` property. A subclass that declares its own `theme` of another type no longer compiles (TS2416). Rename that member.
+  - Vue's templates now check `theme` on both elements, so a value other than `light`, `dark` or `auto` there is a type error.
+  - A page that already put `theme="dark"` or `theme="auto"` on either element for its own use now gets the dark theme too. Its own tokens on the element still win.
+- 71bb21c: Breaking, for the `HostAppProperties` type and element subclasses: every word the editor and the Shell show or read out to a screen reader can be replaced through the new `strings` property, by ID, such as to translate the editor. `STRINGS`, from `@mailquilt/editor` and from `@mailquilt/editor/strings`, which defines no elements, lists every ID with its English, which stays for any you leave out. What varies, such as a Row's number, is a placeholder such as `{row}`. `language` sets the language the editor marks its words with. The Shell and both React components pass `strings` on, and the `MailQuiltStrings` and `StringId` types describe it. A refused paste now says why in the editor's own words, such as "Can't paste. It was copied from a newer version of the editor.", rather than in core's English reason.
+  
+  What changes for a host:
+  
+  - `<mail-quilt>` and `<mail-quilt-shell>` gain the `strings` property, and `MailQuilt` and `MailQuiltShell` gain the `strings` prop. A `MailQuilt` or `MailQuiltShell` subclass that declares its own `strings` of another type no longer compiles (TS2416); rename that member.
+  - The exported `HostAppProperties` type gains `strings`. Code that uses it as usual keeps compiling: `MailQuiltProps` and `MailQuiltShellProps` objects, setting properties on the element, and `implements HostAppProperties`. Code that needs every property stops compiling until it adds `strings`, such as `Required<HostAppProperties>` or a `{ [Name in keyof HostAppProperties]-?: … }` list.
+  - `STRINGS`, `StringId`, and `MailQuiltStrings` are new in `0.4.0`. A partial translation typed `MailQuiltStrings`, or a full one spread from `STRINGS`, stays compatible as releases add string IDs; once `0.4.0` ships, adding new IDs breaks an exhaustive `Record<StringId, string>` written out ID by ID.
+- b38ba82: Breaking: the saved format is version 4, with an optional Email style in the email's settings. `settings.style` sets the look every Block uses unless it sets its own: the email's color behind its Rows, the text, link and button colors, a heading font, the sizes of Heading 1 to 3 and body text, and button corners. A Block's own value wins, then Email style, then the built-in look. The new `updateEmailStyle` Command sets and clears its fields, and the `EmailStyle` type describes it. The renderer writes it into the exported HTML. An email saved with version 3 loads unchanged and exports exactly as before. An email saved with version 4 can't be opened by an older package, such as a render worker still on `0.3`.
+- 7b3a867: Breaking: `@mailquilt/editor/vue`, `@mailquilt/editor/svelte`, and `@mailquilt/react` (`EditorProps.value`) type `value` as `BlocksDocument | null | undefined` so passing `null` to empty the editor type-checks under strict TypeScript. Optional fields on `HostAppProperties["mergeTags"]` items, `MailQuiltStrings` values, `EditorProps`, `ElementAttributes.inert`, and `MailQuiltShellProps` (`actions`, `heading`, `saveKey`) now include `| undefined` to align with `exactOptionalPropertyTypes`.
+  
+  - Shares the Vue and Svelte template property definitions from one helper and exposes `HOST_APP_PROPERTIES` from a side-effect-free `@mailquilt/editor/internal` entry point so `@mailquilt/react` reuses the single list without pulling the editor into server renders.
+  - Avoids unnecessary Lit updates on `<mail-quilt-shell>` when inline Host app arrays, objects, or callbacks are passed on every render, and skips unchanged Host app property writes in `@mailquilt/react`.
+  - Stringifies boolean `aria-*` props in `@mailquilt/react` so React 18 and 19 emit `"true"` and `"false"` consistently on client and server, guards `setLoaded(true)` after unmount, and passes an initial `createEmail()` value in the `MailQuiltShell` README example.
+- 8ba2552: Breaking: `MailQuilt` and `MailQuiltShell` are now made with `forwardRef`, so `@mailquilt/react` works with React 18 as well as 19. React 18 gives a function component no `ref` prop.
+  
+  What changes for an app:
+  
+  - JSX, `ref`, `createElement(MailQuilt, props)`, `ComponentProps<typeof MailQuilt>`, `ComponentType<MailQuiltProps>` and `FC<MailQuiltProps>` work as before.
+  - Calling a component as a function, such as `MailQuilt(props)`, now throws "MailQuilt is not a function". TypeScript doesn't catch it. Render it with JSX or `createElement` instead.
+  - A variable typed as a plain function, such as `(props: MailQuiltProps) => ReactElement`, no longer accepts a component. Type it as `ComponentType<MailQuiltProps>`.
+  - With React 19, the element's HTML is the same as before.
+  
+  What React 18 apps get, besides `ref`: `className` reaches the element as its `class`, and `hidden={false}` or `inert={false}` leaves the attribute off. Before, React 18 would write a `classname` attribute, or the text "false", which still hides the editor or makes it inert. `MailQuiltProps` and `MailQuiltShellProps` declare `inert` themselves, as React 18's types don't have it.
+- 596bd67: Breaking: Saved Rows. `<mail-quilt>` and `<mail-quilt-shell>` take `savedRows`, and both React components a `savedRows` prop: a list of `{ name, row, version }`, such as your footer. Adding a Row offers them after the empty layouts, in the Rows list's +, the Add panel and the phone's Add sheet, each as a card with a picture of its top and its name. Picking one adds a copy, with new IDs, where an empty Row would go, in one undo step, with one `mq-change`, selects it and says "Footer added, position 2 of 3." In the Add panel, one can also be dragged onto the email, between two Rows, and the search finds one by its name.
+  
+  What changes for a host:
+  
+  - Each `row` is checked as a paste is, and brought up to date from its `version`. One the editor can't take, with no `version`, or with no `name`, isn't offered, and the console says why.
+  - A Saved Row whose Column widths aren't a layout's gets even Columns, as a pasted Row does.
+  - `SavedRow`, from `@mailquilt/editor` and `@mailquilt/react`, is the type of each, and `HostAppProperties` gains `savedRows`. An object typed `HostAppProperties` still compiles.
+  - The Rows list's + opens its popover level with the +, moved up as far as it needs to fit, and it scrolls where the window is too short. On the collapsed list it used to open upwards from the +.
+  - No theme token is added or changed.
+- 3dd65b3: Breaking, for the `HostAppProperties` type only: send a test from Check. A host passes `sendTest`, a function that gets `{ html, text, subject }`, the email as `exportHtml()` and `exportText()` give it and the host's `subject`, and sends it through its own sending service to whoever it chooses. Check then has a Send a test button in "Before you export", off until the email is checked. While the test sends it says "Sending…". Once the promise resolves, Check shows and announces "Test sent.". When it rejects with an `Error`, Check shows and announces its message, or "The test wasn't sent. Try again." when it has none, as an upload failure does.
+  
+  What changes for a host:
+  
+  - A new optional property `sendTest` on `<mail-quilt>` and `<mail-quilt-shell>`, and prop on `MailQuilt` and `MailQuiltShell`. The Shell and both React components pass it to the editor. Without it, there's no button. Nothing is removed or renamed.
+  - The exported `HostAppProperties` type gains `sendTest`. Code that uses it as usual keeps compiling: `MailQuiltProps` objects, setting properties on the element, and `implements HostAppProperties`. Code that needs every property stops compiling until it adds `sendTest`, such as `Required<HostAppProperties>` or a `{ [Name in keyof HostAppProperties]-?: … }` list.
+  - No theme token is added or changed.
+- d2c54f9: Breaking: Starter emails. `<mail-quilt>` and `<mail-quilt-shell>` take `starterEmails`, and both React components a `starterEmails` prop: a list of `{ name, description, email }`. While the email has no Rows and the person hasn't started it, a start screen in Edit offers Blank and then each one as a card with a picture of its top. Picking one makes the email a copy of it, settings and Rows with new IDs, in one undo step, with one `mq-change`, and says "Started from" its name. Blank shows the empty email, with focus on its first layout. Once the email has had a Row, or Blank is picked, the start screen doesn't come back until a new `value` is set.
+  
+  What changes for a host:
+  
+  - Each `email` is checked as `value` is, and brought up to date from an older version. One the editor can't open, or with no `name`, isn't offered, and the console says why.
+  - A Starter email's Row whose Column widths aren't a layout's gets even Columns, as a pasted Row does.
+  - `createEmail()` gives an email with one Row, so the start screen needs one with `rows: []`.
+  - `StarterEmail`, from `@mailquilt/editor` and `@mailquilt/react`, is the type of each, and `HostAppProperties` gains `starterEmails`.
+  - No theme token is added or changed.
+- 6e7db51: Launch the Studio v2 editor interface and Host-App DX controls:
+  
+  - **Unified Right Inspector & inline controls:** Replaces the split desktop Selection bar + hidden More panel with a single docked Right Inspector (sticky toggle pill on narrow desktop, modal sheet on phones) featuring clickable breadcrumbs, Column quick-links, architectural inline Padding schematic, progressive inline Border, inline Video Play radio group, and SVG corner presets.
+  - **Floating icon-only left rail & outer-margin chrome:** Compact `44px` left rail for Rows, Add, and direct draggable blocks; outer-margin Block/Row tag, drag grip, and quick-action capsule.
+  - **1-line `--mq-accent` theming:** Setting `--mq-accent` automatically derives the accent palette in both light and dark themes while honoring all existing `--mq-*` tokens.
+  - **Host-App DX props & Shell slots:** Adds `blocks`, `modes`, and `chrome="floating" | "docked"` on `<mail-quilt>`, `<mail-quilt-shell>`, and React wrappers (`MailQuilt`, `MailQuiltShell`), plus `slot="header-start"` and `slot="header-end"` (visible in the desktop top bar and phone menu).
+  - **Breaking (public TypeScript types only):** Adds optional `blocks` and `modes` fields to the shipped `HostAppProperties` type in `@mailquilt/editor`, and adds optional `chrome` (`MailQuiltProps`, `MailQuiltShellProps`) and `children` (`MailQuiltShellProps`) props to the shipped React wrapper prop types in `@mailquilt/react`. Existing runtime applications and optional-prop consumers require no changes, but custom TypeScript implementations that exhaustively implement `HostAppProperties` or mirror these prop interfaces may need to account for the new optional fields.
+- 3a19e4e: Breaking: web fonts from the Host app's list. `<mail-quilt>` and `<mail-quilt-shell>` take `fonts`, and both React components a `fonts` prop: a list of `{ name, url, fallback }`, where `url` is an `https:` stylesheet that declares the font, such as Google Fonts', and `fallback` is the fonts a reader sees where it doesn't load. Style's Headings and Body lists offer them as "Your fonts", above the system fonts, each with "Falls back to" its first fallback. A font picked is stored in the email, in the settings' new optional `fonts`, as its `name` and `url`, and the email's font names it first, followed by its fallback, as in `'Fraunces', Georgia, serif`. The export loads only the fonts the email uses. The Canvas and the lists draw in each font once it loads, and a setting says when its font is loading, or couldn't be loaded and the email shows its fallback.
+  
+  What changes for a host:
+  
+  - The settings gain optional `fonts`, part of format version 4, and the `WebFont` type describes each. Core refuses a `url` that isn't `https:`, or holds a quote, bracket, space or backslash, and two fonts with the same name. After every `updateEmailSettings` and `updateEmailStyle`, it drops a font neither the body nor the heading font names, so picking another font takes its URL out in the same undo step.
+  - The renderer writes `<link>` and `@import` tags inside a non-MSO `<mj-raw>` block in `<mj-head>` for each stored web font whose whole family name is used by the email's body font or (when the email has a Heading) heading font, deduplicating stylesheet URLs and escaping link attributes. An email with no `fonts` exports as before.
+  - The editor adds each font's stylesheet to your page's `<head>`. A Content Security Policy needs `style-src` to allow the stylesheets and `font-src` the font files, such as `https://fonts.googleapis.com` and `https://fonts.gstatic.com`.
+  - A font in `fonts` whose name, URL or fallback the editor can't use, or whose name an earlier one has, is left out, and said on the console.
+  - `HostFont`, from `@mailquilt/editor`, is the type of each font in the list, and `HostAppProperties` gains `fonts`.
+  - No theme token is added or changed.
+
+### Patch Changes
+
+- 21204d3: Align key-map `stops` propagation on acted-on keys with the keyboard documentation, clarify settings-field undo and Selection-bar Merge Tag hint contracts in the docs, add kebab-case `save-key` to Svelte's `<mail-quilt-shell>` element types, re-export `PluralStringId` and `PluralOverrideId`, and fix hidden-column `Escape`, multi-editor clipboard ownership, link boundary handling, and text/focus edge cases.
+- bde4ed1: `HostFont`, the type of one of `fonts`, is now exported from `@mailquilt/react` as well, like `SavedRow` and `StarterEmail`. On a React 18 server, in development, the components no longer log React's "useLayoutEffect does nothing on the server" warning. The rendered empty element is the same.
+- Updated dependencies [2c89191]
+- Updated dependencies [e192c9d]
+- Updated dependencies [a240d3c]
+- Updated dependencies [a4611b4]
+- Updated dependencies [9f996bf]
+- Updated dependencies [784a947]
+- Updated dependencies [b38ed55]
+- Updated dependencies [a1f6ca8]
+- Updated dependencies [e2f365b]
+- Updated dependencies [6dc183d]
+- Updated dependencies [2a6cd58]
+- Updated dependencies [32a5761]
+- Updated dependencies [6a094be]
+- Updated dependencies [71bb21c]
+- Updated dependencies [f882bbb]
+- Updated dependencies [62fac04]
+- Updated dependencies [e99631a]
+- Updated dependencies [6364579]
+- Updated dependencies [a8770dd]
+- Updated dependencies [21204d3]
+- Updated dependencies [238f678]
+- Updated dependencies [fd2cde8]
+- Updated dependencies [3fa9838]
+- Updated dependencies [960d72c]
+- Updated dependencies [d978a30]
+- Updated dependencies [b38ba82]
+- Updated dependencies [7b3a867]
+- Updated dependencies [89fa30d]
+- Updated dependencies [68ac1b1]
+- Updated dependencies [598eb9d]
+- Updated dependencies [db2ed8e]
+- Updated dependencies [9ab089c]
+- Updated dependencies [2a29572]
+- Updated dependencies [b815bbb]
+- Updated dependencies [bd2b9b0]
+- Updated dependencies [8034a69]
+- Updated dependencies [8f00b20]
+- Updated dependencies [5bcc5ba]
+- Updated dependencies [715566b]
+- Updated dependencies [50d2205]
+- Updated dependencies [be8bc42]
+- Updated dependencies [04ac8c7]
+- Updated dependencies [596bd67]
+- Updated dependencies [568a4c4]
+- Updated dependencies [3dd65b3]
+- Updated dependencies [2eafb43]
+- Updated dependencies [f9ded64]
+- Updated dependencies [d2c54f9]
+- Updated dependencies [6e7db51]
+- Updated dependencies [56282fe]
+- Updated dependencies [7338641]
+- Updated dependencies [a3c8841]
+- Updated dependencies [69b9126]
+- Updated dependencies [3a19e4e]
+  - @mailquilt/editor@0.4.0
+
 ## 0.3.0
 
 ### Minor Changes

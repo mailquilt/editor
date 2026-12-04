@@ -4,7 +4,7 @@ Free, MIT-licensed packages for adding a drag-and-drop email editor to any web a
 
 [Docs](https://editor.mailquilt.com/docs) · [Playground](https://editor.mailquilt.com/playground) · [Examples](https://editor.mailquilt.com/examples) · [Compared with Unlayer, Beefree and GrapesJS](https://editor.mailquilt.com/compare)
 
-[![Building an email in the Mail Quilt editor: changing the heading, adding a bulleted list, dragging in a Social Block and giving it links, then previewing the email at a phone's width](apps/docs/public/editor-demo.gif)](https://editor.mailquilt.com/playground)
+[![Using the Mail Quilt editor in the Playground: opening the Add panel in Edit mode, reviewing Email style in Style mode, checking Desktop and Phone inbox previews and pre-export checks in Check mode, and switching to Phone view](apps/docs/public/editor-demo.gif)](https://editor.mailquilt.com/playground)
 
 - **Any framework, or none.** The editor is a Web Component, with React components too.
 - **HTML that holds up in email clients.** Checked in Gmail, Apple Mail, Yahoo Mail and Outlook, classic Outlook for Windows included. See [Tested email clients](https://editor.mailquilt.com/docs/email-clients).

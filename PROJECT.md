@@ -83,7 +83,7 @@ MCP / CLI ─────┘                                    │
 HTML mode ─────────────────────> "html" document ───────────────────────> HTML
 ```
 
-Drag and drop, the keyboard and the path from Commands to HTML are released. AI, MCP, the CLI, the email checker, React Email export and HTML mode are planned.
+Drag and drop, the keyboard, the path from Commands to HTML and the email checker's first rules are released. AI, MCP, the CLI, React Email export and HTML mode are planned.
 
 ### Design principles
 
@@ -156,15 +156,15 @@ The [document format reference](apps/docs/docs/document-format.mdx) lists every 
 
 ### Planned additions
 
-Version 4 adds Email style, fuller settings with Phone values, decorative images, web fonts, and the Menu and Video Blocks, in one change to the format. Later versions add display rules, more Phone values and HTML documents, each through a migration, as its feature is built.
+Later versions add display rules, more Phone values and HTML documents, each through a migration, as its feature is built.
 
 ## 5. Blocks and settings
 
 | | Released | Planned |
 |---|---|---|
 | **Layout** | Rows, and Columns from preset layouts | — |
-| **Blocks** | Text (with Lists), Heading, Image, Button, Divider, Spacer, Social | Menu and Video Blocks in `0.4.0`. Tables, headers and footers, custom HTML |
-| **Settings** | Alignment, colors, font size, sizes, links and alt text. Email width, background, font, preheader and language. Row background and padding, and hiding or stacking a Row on phones | Email style, spacing, borders, corners, Column settings, showing on one device and Phone values in `0.4.0`. Background images, more Phone values |
+| **Blocks** | Text (with Lists), Heading, Image (with Decorative image), Button, Divider, Spacer, Social, Menu, Video | Tables, headers and footers, custom HTML |
+| **Settings** | Alignment, colors, font size, sizes, links and alt text. Email width, background, font, preheader, language, Email style and web fonts. Padding, background, border, corners, Column settings, showing on all devices / desktop only / phones only, and Phone values for font size, padding and Image width | Background images, more Phone values |
 
 Settings are defined as data (`SettingsField`, using `labelId` and `invalidMessageId` for `strings.ts`) and drawn by the Selection bar, its popovers, and `More`:
 
@@ -200,7 +200,7 @@ With a bundler, import `@mailquilt/editor`. Without one, such as in Rails, Larav
 ```html
 <mail-quilt id="builder"></mail-quilt>
 <script type="module">
-  import "https://cdn.jsdelivr.net/npm/@mailquilt/editor@0.3.0/dist/cdn/index.js";
+  import "https://cdn.jsdelivr.net/npm/@mailquilt/editor@0.4.0/dist/cdn/index.js";
 
   const builder = document.querySelector("#builder");
   builder.addEventListener("mq-change", (event) => save(event.detail.document));
@@ -288,24 +288,28 @@ Effect isn't used in the published packages, and may be reconsidered for the CLI
 
 ## 8. What's released
 
-- The packages `core`, `renderer`, `editor` (with a CDN build) and `react`
-- Text, Heading, Image, Button, Divider, Spacer and Social Blocks
-- Bulleted and numbered Lists in Text Blocks, one level deep
-- Rows of 1 to 4 Columns, from preset layouts, with padding, and settings to hide a Row on phones or keep its Columns side by side there
-- Settings for each Block, Row and the email
+- The packages `core`, `renderer`, `editor` (with a CDN build) and `react` (supporting React 18 and 19), plus Vue, Angular and Svelte tested in `install-checks` with types for the element
+- Text (with one-level bulleted and numbered Lists), Heading, Image (with Decorative image), Button, Divider, Spacer, Social, Menu and Video Blocks
+- Rows of 1 to 4 Columns, from preset layouts, with padding, background, and settings to show on all devices, desktop only or phones only, or keep Columns side by side on phones
+- Three Modes: Edit, Style and Check, with a floating left rail, a docked Right Inspector, and full editing on phones (meeting WCAG 2.2 AA including 1.4.10 Reflow)
+- Email style (page and email colors, heading and body fonts including web fonts from the Host app, text sizes and button corners)
+- Fuller settings for every Block, Row and Column: padding, background, borders, corners, Column vertical alignment, showing on one device, and Phone values for font size, padding and Image width
 - Drag and drop, with a keyboard path for every drag action
 - Copy, cut, paste and duplicate for Blocks and Rows, in one email, between emails and from other apps
 - Image upload to the Host app's storage, from the Image settings or by dropping files on the email
 - Undo and redo
-- Merge Tags as one unit in text, a list of the Host app's Merge Tags that typing `{{` opens in text and in every text or URL setting, and tags kept through rendering, with any `&`, `<` or `>` in them escaped, and a `"` too in a link or image URL
-- Save and load as JSON
-- Preview of the real exported HTML, in a sandboxed iframe, at desktop or phone width
+- Merge Tags as one unit in text, a list of the Host app's Merge Tags (with optional `sample` values and `unsubscribe` flag) that typing `{{` opens in text and in every text or URL setting, and tags kept through rendering, with any `&`, `<` or `>` in them escaped, and a `"` too in a link or image URL
+- Starter emails and Saved Rows supplied by the Host app
+- Save and load as JSON (format version 4), with a published JSON Schema generated from core's checks
+- Check Mode: desktop and phone inbox previews, plain-text version (`renderText` / `exportText`), read-only HTML, `checkEmail` Problems with fixes, and sending a test email through a Host app callback
 - HTML export, tested in Gmail, Apple Mail, Outlook and other major email clients
-- Theme tokens to match the editor to the host app
+- Theme tokens, 1-line `--mq-accent` theming, and a built-in dark theme (`theme="dark"` / `"auto"`)
+- All editor English strings in one place (`STRINGS`), replaceable through `strings`
+- Host-app controls (`blocks`, `modes`, `chrome`) and Shell header slots (`header-start`, `header-end`)
 - An editor that works on a page with a strict Content Security Policy
 - In `core`: `canUndo()`, `canRedo()`, and a code for each Command it refuses
 - The Shell: a ready-made editor page with Import, Export and messages
-- The docs and the Playground
+- The docs (including sending-service sections in Send an email) and the Playground
 
 It doesn't include anything in [Planned features](#10-planned-features).
 
@@ -317,38 +321,9 @@ It doesn't include anything in [Planned features](#10-planned-features).
 
 There are no dates, and items can move. Each item is tracked in GitHub Issues.
 
-**Next: `0.4.0`**
+**Next**
 
-The redesign, and everything that fits it, in one release with one change to the saved format, version 4. The line under a feature is what its spec has to settle first, because the code doesn't allow for it yet.
-
-1. A redesign of the editor's interface ([ADR 0021](docs/adr/0021-three-modes-and-a-selection-bar.md))
-   - Three Modes: Edit, Style and Check. Edit has the Rows list and one Selection bar above the email for what's selected, in place of the side panel and the Block toolbars, and works on phones. The Rows list, the Selection bar and the Canvas are built as separate parts, so they can be offered to hosts later without a rewrite.
-   - A start screen of Starter emails, and Saved Rows to add, when the Host app supplies them. One sample value for each Merge Tag, which Check can show.
-2. Email style ([ADR 0022](docs/adr/0022-email-style-between-a-block-and-the-defaults.md))
-   - The email's own colors, a heading and a body font, Heading 1 to 3 and body sizes, and button corners, which a Block's own value overrides.
-   - First: one place where the Canvas and the export look up a value a Block leaves unset, as each Block falls straight back to its built-in look today.
-3. Fuller settings for every Block, Row and Column
-   - Padding, a background color, a border and corners for every Block. Settings for a Column: background color, padding, vertical alignment and a border. Every Block and Row shows on all devices, on desktop only or on phones only. A Phone value for font size, padding and an Image's width.
-   - First: settings for a Column, as it has none. What each setting falls back to in Outlook on Windows, which ignores rounded corners.
-4. A "decorative" choice for every image, exported with empty alt text and never linked
-5. Web fonts, from a list the Host app supplies, for Email style's fonts
-6. Menu and Video Blocks
-7. Check
-   - The email in an inbox at desktop and phone width, its plain-text version, and its HTML, read-only. Sending a test email, through a function the Host app supplies.
-   - Its first Problems: an Image with no image or no alt text, a Button with no link, a Merge Tag not in the Host app's list, an empty preheader, HTML over 102 KB, no language, low contrast, link text such as "click here", and no unsubscribe link when the Host app names its unsubscribe Merge Tag. Each warns, and says what to fix.
-   - First: the rules as a function of their own in the renderer, outside the editor, so a host's server, the CLI and the MCP server can run them too.
-8. The editor's English strings in one place, which a Host app can replace
-   - First: about 90 strings in the editor and 35 in core are written inline and joined together. Core's own messages stay in English, for developers.
-9. A built-in dark theme for the editor, which a Host app turns on
-10. React 18 in `@mailquilt/react`
-    - First: where the components rely on React 19, such as taking `ref` as a plain prop.
-11. Vue, Angular and Svelte tested in `install-checks`, with types for the element
-12. A JSON Schema for the email format, generated from core's own checks
-13. A section for each sending service in Send an email
-
-**After `0.4.0`**
-
-Left out of `0.4.0` on purpose, to keep it to what fits the redesign. These come first in the release after it, in no order yet.
+Left out of `0.4.0` on purpose, to keep it to what fits the redesign. These come first next, in no order yet.
 
 - Background images for Rows and Columns
   - First: the VML that Outlook on Windows needs to draw them.
