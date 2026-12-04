@@ -100,6 +100,8 @@ describe(createText, () => {
       language: "pl",
       "more.columns.few": "{count} kolumny",
       "said.itemAdded.few": "{name} ({position}/{count})",
+      "said.itemMoved.few": "{name} -> {position}/{count}",
+      "said.savedRowAdded.few": "{name} +{position}/{count}",
     };
     const text = createText(() => strings);
 
@@ -111,6 +113,8 @@ describe(createText, () => {
       text("check.allPassed", { count: 4 }),
       text("check.tabCount", { count: 5 }),
       text("said.itemAdded", { count: 3, name: "Shop", position: 3 }),
+      text("said.itemMoved", { count: 3, name: "Shop", position: 2 }),
+      text("said.savedRowAdded", { count: 3, name: "Footer", position: 2 }),
       text("check.tabCount", { count: 2 }),
     ]).toStrictEqual([
       "1 rzecz.",
@@ -120,6 +124,8 @@ describe(createText, () => {
       "4 testy OK.",
       "5 do poprawy",
       "Shop (3/3)",
+      "Shop -> 2/3",
+      "Footer +2/3",
       STRINGS["check.tabCount"].replace("{count}", "2"),
     ]);
   });

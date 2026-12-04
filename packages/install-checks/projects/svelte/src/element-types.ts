@@ -25,6 +25,11 @@ export const shell: SvelteHTMLElements["mail-quilt-shell"] = {
   theme: "auto",
 };
 
+export const shellWithSaveKeyAttribute: SvelteHTMLElements["mail-quilt-shell"] =
+  {
+    "save-key": "my-app:email",
+  };
+
 export const emptyEditor: SvelteHTMLElements["mail-quilt"] = {
   mergeTags: [
     {

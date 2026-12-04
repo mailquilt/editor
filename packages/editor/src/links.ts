@@ -57,8 +57,9 @@ export const linkToSave = (typed: string) => {
   if (EMAIL.test(typed)) {
     return `mailto:${typed}`;
   }
-  const port = ADDRESS.exec(typed)?.groups?.port;
-  if (ADDRESS.test(typed) && (port === undefined || Number(port) <= MAX_PORT)) {
+  const match = ADDRESS.exec(typed);
+  const port = match?.groups?.port;
+  if (match && (port === undefined || Number(port) <= MAX_PORT)) {
     return `https://${typed}`;
   }
   return typed;

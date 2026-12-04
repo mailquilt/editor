@@ -55,7 +55,7 @@ editor.mergeTags = [
   it in too. Focus stays in the text throughout, which tells a screen reader the
   highlighted tag.
 - The format bar's Merge Tag button types `{{` at the cursor, which opens the same list.
-- Every setting that holds text or a URL opens the same list on `{{`: a Button's label and link, an Image's URL, alt text and link, the email's preheader and language, and the link field in text. There a tag goes in as the text `{{name}}`, which edits like any other text. <kbd>Enter</kbd> puts in the tag without applying the field, and the first <kbd>Escape</kbd> closes the list. The next one takes back what was typed, or closes the link field. With `mergeTags`, each of these fields says under it that `{{` adds a Merge Tag.
+- Every setting that holds text or a URL opens the same list on `{{`: a Button's label and link, an Image's URL, alt text and link, the email's preheader and language, and the link field in text. There a tag goes in as the text `{{name}}`, which edits like any other text. <kbd>Enter</kbd> puts in the tag without applying the field, and the first <kbd>Escape</kbd> closes the list. The next one takes back what was typed, or closes the link field. With `mergeTags`, fields in More, popovers, and the link field show under them that `{{` adds a Merge Tag, while fields in the Selection bar expose that hint to screen readers.
 - A URL can start with a Merge Tag, but no scheme can follow it, so a tag can't wrap a whole URL, as in `{{#if vip}}https://example.com{{/if}}`. [Merge Tags](./document-format#merge-tags) has the rule.
 - A tag typed by hand still becomes one unit when its `}}` is typed, whether it's in your list or not.
 - A tag whose name is empty or has a brace in it isn't offered, and the editor says so on the console, as text can't hold it. Give the name without its braces.
@@ -159,6 +159,7 @@ editor.strings = {
 ```
 
 - A word in braces, such as `{row}`, is filled in by the editor. Your text can put it anywhere, or leave it out. A Merge Tag in an example, such as `{{cta_url}}`, has two braces and is never filled in.
+- Counted texts (`PluralStringId`: `check.allPassed`, `check.tabCount`, `check.toFixMany`, `more.columns`, `said.itemAdded`, `said.itemMoved`, `said.savedRowAdded`) also accept optional CLDR plural override keys (`<id>.zero`, `.one`, `.two`, `.few`, `.many`, `.other`), chosen by `Intl.PluralRules` for `language` and falling back to the base ID.
 - `language` is the language your texts are in, `en` until you set it. The editor marks its own words with it, so a screen reader reads them in that language, and joins lists in it, such as the names of files it can't upload. It's a language tag, such as `fr` or `pt-BR`. One that isn't, such as `en_US`, is left out, so the words stay marked `en`, and the editor says so on the console.
 - Key names in tooltips and in what a screen reader is told to press have IDs too, such as `key.ctrl`, which a German keyboard calls `Strg`.
 - A message about a refused email, such as the Shell's `shell.cantOpen`, fills `{reason}` with the reason in English, which is for developers. Leave `{reason}` out to show only your words. `mq-error` always gives the English reason.
@@ -232,7 +233,7 @@ editor.strings = {
 | `MailQuiltProps`, `MailQuiltShellProps` | `@mailquilt/react` | The components' props. |
 | `ShellAction` | `@mailquilt/editor` and `@mailquilt/react` | One of the Shell's button names. |
 | `HostAppProperties` | `@mailquilt/editor` and `@mailquilt/react` | The properties through which your app gives the editor what it can't do itself, such as `uploadImage`. |
-| `MailQuiltStrings`, `StringId` | `@mailquilt/editor` and `@mailquilt/react` | What `strings` takes, and the ID of one of the editor's texts, as `STRINGS` lists them. |
+| `MailQuiltStrings`, `StringId`, `PluralStringId`, `PluralOverrideId` | `@mailquilt/editor`, `@mailquilt/editor/strings` and `@mailquilt/react` | What `strings` takes, the ID of one of the editor's texts (`STRINGS`), the counted IDs that accept CLDR plural suffixes, and their `<id>.<category>` override keys. |
 | `HostFont` | `@mailquilt/editor` and `@mailquilt/react` | One of `fonts`: `{ name, url, fallback }`. |
 | `StarterEmail` | `@mailquilt/editor` and `@mailquilt/react` | One of `starterEmails`: `{ name, description, email }`. |
 | `SavedRow` | `@mailquilt/editor` and `@mailquilt/react` | One of `savedRows`: `{ name, row, version }`. |

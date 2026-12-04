@@ -242,15 +242,15 @@ const TOOLBAR: Entry[] = [
   {
     action: "previousButton",
     keys: ["ArrowLeft", "ArrowUp"],
-    stops: false,
+    stops: true,
   },
   {
     action: "nextButton",
     keys: ["ArrowDown", "ArrowRight"],
-    stops: false,
+    stops: true,
   },
-  { action: "firstButton", keys: ["Home"], stops: false },
-  { action: "lastButton", keys: ["End"], stops: false },
+  { action: "firstButton", keys: ["Home"], stops: true },
+  { action: "lastButton", keys: ["End"], stops: true },
   {
     action: "leaveToolbar",
     anyModifiers: true,
@@ -318,7 +318,7 @@ const escape = <Of extends string>(
  */
 const MOVE_BLOCK = arrows("Alt-", {
   action: "moveBlock",
-  stops: false,
+  stops: true,
   waitsForDrag: true,
 });
 
@@ -328,7 +328,7 @@ const MOVE_BLOCK = arrows("Alt-", {
  */
 const MOVE_ROW = arrows("Alt-", {
   action: "moveRow",
-  stops: false,
+  stops: true,
   waitsForDrag: true,
 }).filter(({ direction }) => direction === "up" || direction === "down");
 
@@ -457,7 +457,7 @@ const KEY_SCOPES = {
     keys: [
       ...arrows("", {
         action: "selectBlock",
-        stops: false,
+        stops: true,
         waitsForDrag: true,
       }),
       ...MOVE_BLOCK,
@@ -466,7 +466,7 @@ const KEY_SCOPES = {
         action: "editText",
         anyModifiers: true,
         keys: ["Enter"],
-        stops: false,
+        stops: true,
         waitsForDrag: true,
       },
       duplicate("duplicateBlock"),
@@ -497,7 +497,7 @@ const KEY_SCOPES = {
   text: {
     keys: [
       escape("backToBlock"),
-      { action: "focusFormatBar", keys: ["Alt-F10"], stops: false },
+      { action: "focusFormatBar", keys: ["Alt-F10"], stops: true },
     ],
     within: "email",
   },
@@ -654,8 +654,8 @@ const KEY_SCOPES = {
   /** An enabled Shell menu button while its menu is closed. */
   shellMenuButton: {
     keys: [
-      { action: "firstButton", keys: ["ArrowDown"], stops: false },
-      { action: "lastButton", keys: ["ArrowUp"], stops: false },
+      { action: "firstButton", keys: ["ArrowDown"], stops: true },
+      { action: "lastButton", keys: ["ArrowUp"], stops: true },
     ],
     within: "outside",
   },
@@ -663,8 +663,8 @@ const KEY_SCOPES = {
   shellMenuButtonOpen: {
     keys: [
       escape("closeMenu"),
-      { action: "firstButton", keys: ["ArrowDown"], stops: false },
-      { action: "lastButton", keys: ["ArrowUp"], stops: false },
+      { action: "firstButton", keys: ["ArrowDown"], stops: true },
+      { action: "lastButton", keys: ["ArrowUp"], stops: true },
     ],
     within: "outside",
   },
@@ -672,10 +672,10 @@ const KEY_SCOPES = {
   shellMenu: {
     keys: [
       escape("closeMenu"),
-      { action: "previousButton", keys: ["ArrowUp"], stops: false },
-      { action: "nextButton", keys: ["ArrowDown"], stops: false },
-      { action: "firstButton", keys: ["Home"], stops: false },
-      { action: "lastButton", keys: ["End"], stops: false },
+      { action: "previousButton", keys: ["ArrowUp"], stops: true },
+      { action: "nextButton", keys: ["ArrowDown"], stops: true },
+      { action: "firstButton", keys: ["Home"], stops: true },
+      { action: "lastButton", keys: ["End"], stops: true },
     ],
     within: "outside",
   },

@@ -73,7 +73,7 @@ const isMarkActive = (state: EditorState, type: MarkType) => {
   let selected = 0;
   let marked = 0;
   state.doc.nodesBetween(from, to, (node, pos) => {
-    if (node.isText || node.type.name === "mergeTag" || node.marks.length > 0) {
+    if (node.isText || node.type.name === "mergeTag") {
       const length = Math.min(to, pos + node.nodeSize) - Math.max(from, pos);
       selected += length;
       if (type.isInSet(node.marks)) {
@@ -110,7 +110,7 @@ const findLink = (marks: readonly Mark[], link: MarkType, href?: string) =>
 const linkRangeAt = ($pos: ResolvedPos, link: MarkType, href?: string) => {
   const { parent } = $pos;
   let start = parent.childAfter($pos.parentOffset);
-  if (!(start.node && findLink(start.node.marks, link))) {
+  if (!(start.node && findLink(start.node.marks, link, href))) {
     start = parent.childBefore($pos.parentOffset);
   }
   const mark = start.node && findLink(start.node.marks, link, href);
@@ -647,11 +647,7 @@ export const createTextCommands = (
       const { tr } = state;
       // At a cursor, the whole link around it.
       const range = empty
-        ? linkRangeAt(
-            $from,
-            link,
-            findLink($from.marks(), link)?.attrs.href as string | undefined
-          )
+        ? linkRangeAt($from, link, linkHrefAt(state, link))
         : undefined;
       if (range) {
         tr.removeMark(range.from, range.to, link);
@@ -666,7 +662,7 @@ export const createTextCommands = (
       if (holdsText(state)) {
         markSelection(tr, mark);
       } else if (empty && isMarkActive(state, link)) {
-        const range = linkRangeAt($from, link);
+        const range = linkRangeAt($from, link, linkHrefAt(state, link));
         if (range && range.from <= from && range.to >= to) {
           tr.addMark(range.from, range.to, mark);
         }
