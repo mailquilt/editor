@@ -552,6 +552,44 @@ test.describe("typing inside a Block", () => {
     await expect(escapes()).resolves.toBe(1);
   });
 
+  test("keys the editor acts on stop before host document listeners, while unclaimed keys reach them", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A", "B"]]]);
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      (window as unknown as { __hostKeys?: string[] }).__hostKeys = seen;
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Alt" || event.key === "Shift") {
+          return;
+        }
+        seen.push(`${event.altKey ? "Alt+" : ""}${event.key}`);
+      });
+    });
+
+    await blockWith(page, "A").focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(blockWith(page, "B")).toBeFocused();
+
+    await page.keyboard.press("Alt+ArrowUp");
+    await expect(structure(page)).resolves.toEqual([[["B", "A"]]]);
+
+    await page.keyboard.press("Enter");
+    await expect(textOf(page, "B")).toBeFocused();
+
+    await page.keyboard.press("Escape");
+    await expect(blockWith(page, "B")).toBeFocused();
+
+    // Unclaimed key on a Block reaches the host page as a positive control.
+    await page.keyboard.press("Escape");
+    await settle(page);
+
+    const seen = await page.evaluate(
+      () => (window as unknown as { __hostKeys?: string[] }).__hostKeys ?? []
+    );
+    expect(seen).toEqual(["Escape"]);
+  });
+
   test("Ctrl/⌘+Z that an input method handled doesn't undo", async ({
     page,
   }) => {

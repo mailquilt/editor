@@ -582,7 +582,11 @@ export const createFocus = ({
           );
     return (
       row ??
-      list?.querySelector<HTMLElement>(`[data-action="${action ?? ""}"]`) ??
+      (action === undefined
+        ? undefined
+        : list?.querySelector<HTMLElement>(
+            `[data-action="${CSS.escape(action)}"]`
+          )) ??
       list?.querySelector<HTMLElement>('[data-action="toggle-rows"]')
     );
   };
@@ -837,6 +841,45 @@ export const createFocus = ({
     blockElement(target.blockId)?.scrollIntoView({ block: "nearest" });
   };
 
+  const restoreFocus = (
+    target: FocusTarget,
+    savedPickerSelection: typeof pickerSelection
+  ) => {
+    restoring = true;
+    const sheet = topmostSheet();
+    find(target)?.focus();
+    const landed = focused();
+    const usable = landed && !landed.matches(":disabled");
+    if (sheet) {
+      if (!(usable && sheet.contains(landed))) {
+        (
+          sheet.querySelector<HTMLElement>(
+            'input:not(:disabled), select:not(:disabled), button:not(:disabled):not([data-action^="sheet-"], [data-action="close-refusal"])'
+          ) ??
+          sheet.querySelector<HTMLElement>("button:not(:disabled)") ??
+          sheet
+        ).focus();
+      }
+    } else if (!usable) {
+      focusableFor({ on: "emailTools" })?.focus();
+    }
+    const restored = focused();
+    if (
+      target.on === "adding" &&
+      target.in === "addPicker" &&
+      savedPickerSelection &&
+      restored instanceof HTMLInputElement &&
+      restored.selectionStart !== null
+    ) {
+      restored.setSelectionRange(
+        savedPickerSelection.start,
+        savedPickerSelection.end,
+        savedPickerSelection.direction
+      );
+    }
+    restoring = false;
+  };
+
   return {
     /**
      * After an update: focus goes where a change named, if it's there. Otherwise a
@@ -861,38 +904,7 @@ export const createFocus = ({
       if (found) {
         found.focus(named.options);
       } else if (target && (!element || element.matches(":disabled"))) {
-        restoring = true;
-        const sheet = topmostSheet();
-        if (sheet) {
-          find(target)?.focus();
-          const landed = focused();
-          if (!(landed && sheet.contains(landed))) {
-            (
-              sheet.querySelector<HTMLElement>(
-                'input:not(:disabled), select:not(:disabled), button:not(:disabled):not([data-action^="sheet-"], [data-action="close-refusal"])'
-              ) ??
-              sheet.querySelector<HTMLElement>("button:not(:disabled)") ??
-              sheet
-            ).focus();
-          }
-        } else {
-          (find(target) ?? focusableFor({ on: "emailTools" }))?.focus();
-        }
-        const restored = focused();
-        if (
-          target.on === "adding" &&
-          target.in === "addPicker" &&
-          savedPickerSelection &&
-          restored instanceof HTMLInputElement &&
-          restored.selectionStart !== null
-        ) {
-          restored.setSelectionRange(
-            savedPickerSelection.start,
-            savedPickerSelection.end,
-            savedPickerSelection.direction
-          );
-        }
-        restoring = false;
+        restoreFocus(target, savedPickerSelection);
       }
       if (shown) {
         reveal(shown);
@@ -923,7 +935,12 @@ export const createFocus = ({
 
     /** Moves focus to a target, or the nearest one that's there. */
     focus(target: FocusTarget, options?: FocusOptions) {
-      find(target)?.focus(options);
+      const element = find(target);
+      if (!element) {
+        return false;
+      }
+      element.focus(options);
+      return true;
     },
 
     /**

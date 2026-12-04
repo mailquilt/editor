@@ -20,6 +20,8 @@ interface SelectionHost {
     EditorFocus,
     "focused" | "focusWhenRendered" | "restoring" | "revealBlock"
   >;
+  /** Whether the editor's ownerDocument currently has focus. */
+  hasDocumentFocus?: () => boolean;
   requestUpdate: () => void;
   /** A Block's text, once its editor has been made. */
   textOf: (blockId: string) => TextBlockView | undefined;
@@ -31,6 +33,7 @@ export type EditorSelection = ReturnType<typeof createSelection>;
 
 export const createSelection = ({
   focus,
+  hasDocumentFocus = () => document.hasFocus(),
   onSelect,
   requestUpdate,
   textOf,
@@ -104,7 +107,7 @@ export const createSelection = ({
    * Block's text or a place that belongs to it.
    */
   const syncEditingText = () => {
-    if (!(editingText && document.hasFocus())) {
+    if (!(editingText && hasDocumentFocus())) {
       return;
     }
     const element = focus.focused();

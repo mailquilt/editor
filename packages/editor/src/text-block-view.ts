@@ -232,6 +232,23 @@ const paragraphStarts = (doc: ProseMirrorNode) => {
   return starts.join(",");
 };
 
+/**
+ * Each paragraph's ProseMirror content size. A Merge Tag (size 1) and its
+ * plain-text `{{name}}` (size > 1) read the same via `leafText` in
+ * `paragraphsOf`, so matching sizes keeps bookmark reuse from misplacing the
+ * selection across that replacement.
+ */
+const paragraphSizes = (doc: ProseMirrorNode) => {
+  const sizes: number[] = [];
+  doc.descendants((node) => {
+    if (node.isTextblock) {
+      sizes.push(node.content.size);
+    }
+    return !node.isTextblock;
+  });
+  return sizes.join(",");
+};
+
 /** Marks a focus change: true when the text gains focus, false when it loses it. */
 const FOCUSED = "mailquilt:focused";
 
@@ -372,7 +389,7 @@ export const createTextBlockView = ({
       // A page's router, such as Astro's or Turbo's, follows a click on any
       // link to its own site, even inside the editor, unless it's handled.
       click: (_view, event) => {
-        if ((event.target as Element).closest("a")) {
+        if (event.target instanceof Element && event.target.closest("a")) {
           event.preventDefault();
         }
         return false;
@@ -460,14 +477,17 @@ export const createTextBlockView = ({
       if (cursor === undefined) {
         return;
       }
-      // Undoing a List keeps the selection on the same text, which the List's
-      // structure has moved.
+      // Undoing a List or a Merge Tag <-> literal text change keeps the
+      // selection on the same text, whose positions have moved, so it maps by
+      // paragraph offset.
       const keepsText = paragraphsOf(doc) === paragraphsOf(nextDoc);
       // Undoing a format change leaves every position where it was. A Merge
-      // Tag and its name typed as text read the same, but differ in size.
+      // Tag and its plain-text `{{name}}` read the same, but differ in
+      // paragraph content size, so bookmark reuse requires matching sizes too.
       const keepsSelection =
         keepsText &&
         doc.content.size === nextDoc.content.size &&
+        paragraphSizes(doc) === paragraphSizes(nextDoc) &&
         paragraphStarts(doc) === paragraphStarts(nextDoc);
       const tr = view.state.tr.replaceWith(
         0,

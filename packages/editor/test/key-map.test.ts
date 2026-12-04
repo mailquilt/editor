@@ -80,7 +80,7 @@ const scopesWithin = (...within: string[]) =>
 const acts = (action: string, extra: object = {}) => ({
   action,
   keepsDefault: false,
-  stops: false,
+  stops: true,
   ...extra,
 });
 
@@ -360,7 +360,7 @@ describe("in the Selection bar, with a Block selected", () => {
 
   it("Shift+Tab leaves it, from its one stop", () => {
     expect(keyIn("blockBar", press("Shift-Tab"))).toStrictEqual(
-      acts("leaveToolbar", { keepsDefault: true })
+      acts("leaveToolbar", { keepsDefault: true, stops: false })
     );
   });
 
@@ -383,7 +383,7 @@ describe("in the Selection bar, with a Row selected", () => {
 
   it("Alt+← and Alt+→ don't move it, as a Row moves only up and down", () => {
     expect(keyIn("rowBar", press("Alt-ArrowLeft"))).toStrictEqual(
-      acts("keepPage")
+      acts("keepPage", { stops: false })
     );
   });
 
@@ -450,8 +450,8 @@ describe("in a field in the Selection bar", () => {
         keyIn("barField", each)
       )
     ).toStrictEqual([
-      acts("previousControl", { keepsDefault: true }),
-      acts("nextControl", { keepsDefault: true }),
+      acts("previousControl", { keepsDefault: true, stops: false }),
+      acts("nextControl", { keepsDefault: true, stops: false }),
     ]);
   });
 
@@ -624,7 +624,7 @@ describe("in the other toolbars and lists", () => {
       acts("moveRow", { direction: "down" })
     );
     expect(keyIn("rowsItems", press("Alt-ArrowLeft"))).toStrictEqual(
-      acts("keepPage")
+      acts("keepPage", { stops: false })
     );
   });
 });
@@ -787,7 +787,7 @@ describe("while a tooltip shows", () => {
 
   it("Escape closes a hovered control's, and goes on", () => {
     expect(keyHeardFirst("hoveredTooltip", press("Escape"))).toStrictEqual(
-      acts("closeTooltip", { keepsDefault: true })
+      acts("closeTooltip", { keepsDefault: true, stops: false })
     );
   });
 });
@@ -1010,10 +1010,10 @@ describe("in the Shell's menus and controls", () => {
 
   it("in other Shell controls, Alt+← and Alt+→ keep the page without inheriting editor shortcuts", () => {
     expect(keyIn("shellControls", press("Alt-ArrowLeft"))).toStrictEqual(
-      acts("keepPage")
+      acts("keepPage", { stops: false })
     );
     expect(keyIn("shellControls", press("Alt-ArrowRight"))).toStrictEqual(
-      acts("keepPage")
+      acts("keepPage", { stops: false })
     );
     expect(keyIn("shellControls", press("Escape"))).toBeUndefined();
     expect(keyIn("shellControls", press("Mod-z"))).toBeUndefined();
@@ -1084,7 +1084,7 @@ describe("on a visible refusal notice", () => {
       ).toStrictEqual([
         undefined,
         acts("undo", { stops: true }),
-        acts("keepPage"),
+        acts("keepPage", { stops: false }),
       ]);
     }
   });
@@ -1124,5 +1124,41 @@ describe("undo and redo from the browser's own menu, in a Block's text", () => {
     ["insertText", undefined],
   ])("%s is %s", (inputType, step) => {
     expect(historyInput({ inputType } as InputEvent)).toBe(step);
+  });
+});
+
+describe("keyboard documentation contracts", () => {
+  it("stops propagation on every acted-on binding, apart from keepsDefault pass-throughs and keepPage", () => {
+    const leaking: string[] = [];
+    for (const [scope, entries] of Object.entries(KEY_MAP)) {
+      for (const entry of entries) {
+        if (
+          !entry.keepsDefault &&
+          entry.action !== "keepPage" &&
+          !entry.stops
+        ) {
+          leaking.push(`${scope}:${entry.action}`);
+        }
+      }
+    }
+    expect(leaking).toStrictEqual([]);
+  });
+
+  it("routes settings-field Ctrl/⌘+Z to the field only for unapplied Edit typing or the link field, and to email undo elsewhere including Style popovers", () => {
+    expect(keyIn("settingsDraft", press("Mod-z"))).toBeUndefined();
+    expect(keyIn("linkField", press("Mod-z"))).toStrictEqual(
+      acts("typeInField", { keepsDefault: true, stops: true })
+    );
+    for (const scope of [
+      "barField",
+      "barPopover",
+      "morePanel",
+      "stylePopover",
+      "fontSearch",
+    ] as const) {
+      expect(keyIn(scope, press("Mod-z"))).toStrictEqual(
+        acts("undo", { stops: true })
+      );
+    }
   });
 });

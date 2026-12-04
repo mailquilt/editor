@@ -2493,6 +2493,7 @@ export const createStylePanel = ({
         return;
       }
       event.preventDefault();
+      event.stopPropagation();
       if (from instanceof HTMLInputElement) {
         from.blur();
       }
