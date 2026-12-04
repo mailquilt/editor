@@ -235,7 +235,7 @@ const paragraphStarts = (doc: ProseMirrorNode) => {
 /**
  * Each paragraph's ProseMirror content size. A Merge Tag (size 1) and its
  * plain-text `{{name}}` (size > 1) read the same via `leafText` in
- * `paragraphsOf`, so matching sizes keeps list-restoration from misplacing the
+ * `paragraphsOf`, so matching sizes keeps bookmark reuse from misplacing the
  * selection across that replacement.
  */
 const paragraphSizes = (doc: ProseMirrorNode) => {
@@ -477,17 +477,17 @@ export const createTextBlockView = ({
       if (cursor === undefined) {
         return;
       }
-      // Undoing a List keeps the selection on the same text, which the List's
-      // structure has moved. A Merge Tag and its plain-text `{{name}}` read the
-      // same, so each paragraph's content size must match too.
-      const keepsText =
-        paragraphsOf(doc) === paragraphsOf(nextDoc) &&
-        paragraphSizes(doc) === paragraphSizes(nextDoc);
+      // Undoing a List or a Merge Tag <-> literal text change keeps the
+      // selection on the same text, whose positions have moved, so it maps by
+      // paragraph offset.
+      const keepsText = paragraphsOf(doc) === paragraphsOf(nextDoc);
       // Undoing a format change leaves every position where it was. A Merge
-      // Tag and its name typed as text read the same, but differ in size.
+      // Tag and its plain-text `{{name}}` read the same, but differ in
+      // paragraph content size, so bookmark reuse requires matching sizes too.
       const keepsSelection =
         keepsText &&
         doc.content.size === nextDoc.content.size &&
+        paragraphSizes(doc) === paragraphSizes(nextDoc) &&
         paragraphStarts(doc) === paragraphStarts(nextDoc);
       const tr = view.state.tr.replaceWith(
         0,

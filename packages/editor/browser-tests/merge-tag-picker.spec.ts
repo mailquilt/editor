@@ -589,6 +589,27 @@ test("malformed host mergeTags leaves out invalid items and non-lists without cr
   ).toBe(true);
 });
 
+const describedHint = (control: Locator) =>
+  control.evaluate((input) => {
+    const ids = (input.getAttribute("aria-describedby") ?? "")
+      .split(/\s+/u)
+      .filter(Boolean);
+    const root = input.getRootNode() as ShadowRoot;
+    const hint = ids
+      .map((id) => root.querySelector(`#${CSS.escape(id)}`))
+      .find((el) => el?.textContent?.includes("{{"));
+    if (!hint) {
+      return null;
+    }
+    const rect = hint.getBoundingClientRect();
+    return {
+      clipPath: getComputedStyle(hint).clipPath,
+      height: rect.height,
+      text: hint.textContent?.trim(),
+      width: rect.width,
+    };
+  });
+
 test("Selection bar fields expose the Merge Tag hint to screen readers while More and the link field show it visibly", async ({
   page,
 }) => {
@@ -598,34 +619,23 @@ test("Selection bar fields expose the Merge Tag hint to screen readers while Mor
   // Selection bar: Button's Link field exposes the hint via aria-describedby on a visually-hidden span.
   await blockGroup(page, "Button").focus();
   const barLink = canvas(page).getByLabel("Link", { exact: true });
-  const barHintInfo = await barLink.evaluate((input) => {
-    const ids = (input.getAttribute("aria-describedby") ?? "")
-      .split(/\s+/u)
-      .filter(Boolean);
-    const root = input.getRootNode() as ShadowRoot;
-    const hint = ids
-      .map((id) => root.querySelector(`#${CSS.escape(id)}`))
-      .find((el) => el?.textContent?.includes("{{"));
-    return hint
-      ? {
-          className: hint.className,
-          text: hint.textContent?.trim(),
-        }
-      : null;
-  });
-  expect(barHintInfo?.text).toContain("{{");
-  expect(barHintInfo?.className).toContain("visually-hidden");
+  const barHint = await describedHint(barLink);
+  expect(barHint?.text).toContain("{{");
+  expect(barHint?.width).toBeLessThanOrEqual(1);
+  expect(barHint?.height).toBeLessThanOrEqual(1);
+  expect(barHint?.clipPath).toBe("inset(50%)");
 
   // More panel: Button's Label field shows the hint visibly under the field.
   await setting(page, "Label");
-  const moreHint = canvas(page)
-    .locator('[data-place="morePanel"] .description')
-    .filter({ hasText: "{{" })
-    .first();
-  await expect(moreHint).toBeVisible();
-  const moreBox = await moreHint.boundingBox();
-  expect(moreBox).not.toBeNull();
-  expect((moreBox as { height: number }).height).toBeGreaterThan(8);
+  const moreLabel = canvas(page).getByRole("textbox", {
+    exact: true,
+    name: "Label",
+  });
+  await expect(moreLabel).toBeVisible();
+  const moreHint = await describedHint(moreLabel);
+  expect(moreHint?.text).toContain("{{");
+  expect(moreHint?.height).toBeGreaterThan(8);
+  expect(moreHint?.clipPath).toBe("none");
 
   // Link field in text: shows the hint visibly under the field.
   await textBlock(page).click();
