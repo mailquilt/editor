@@ -203,8 +203,12 @@ export const createRunner = ({
       exitCode = code;
       return "exited" as const;
     });
-    // Avoid an unhandled rejection if the child errors after shutdown began.
-    exitPromise.catch(() => false);
+    // Avoid an unhandled rejection if the child errors after shutdown began,
+    // and mark it exited so waitForGroupExit does not poll until timeout.
+    exitPromise.catch(() => {
+      exited = true;
+      return false;
+    });
 
     try {
       const outcome = await Promise.race([exitPromise, interruptPromise]);
@@ -251,16 +255,9 @@ const main = async () => {
   }
 
   try {
-    process.exitCode = await run(
-      process.execPath,
-      ["--test", path.join(import.meta.dirname, "runner.test.ts")],
-      { MAILQUILT_INSTALL_CHECKS_IN_RUN: "1" }
-    );
-    if (process.exitCode === 0) {
-      process.exitCode = await run(process.execPath, [
-        path.join(import.meta.dirname, "prepare.ts"),
-      ]);
-    }
+    process.exitCode = await run(process.execPath, [
+      path.join(import.meta.dirname, "prepare.ts"),
+    ]);
     if (process.exitCode === 0) {
       // Picked once the projects are built, just before the servers start, so
       // another run can't be given the same ports in between.

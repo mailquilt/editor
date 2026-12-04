@@ -146,6 +146,36 @@ describe("verifyInstalledPackages", () => {
       verifyInstalledPackages(listed, dir, "vue", packed)
     );
   });
+
+  it("rejects empty dependency lists and lists without @mailquilt/* packages for all projects", () => {
+    const dir = "/tmp/cdn-check";
+    const packed = {
+      "@mailquilt/editor": "/tmp/tarballs/editor.tgz",
+    };
+
+    assert.throws(
+      () => verifyInstalledPackages([], dir, "cdn", packed),
+      /empty pnpm dependency list/u
+    );
+    assert.throws(
+      () =>
+        verifyInstalledPackages(
+          [
+            {
+              dependencies: {
+                lit: {
+                  resolved: "https://registry.npmjs.org/lit/-/lit-3.0.0.tgz",
+                },
+              },
+            },
+          ],
+          dir,
+          "cdn",
+          packed
+        ),
+      /installed no @mailquilt\/\* packages/u
+    );
+  });
 });
 
 describe("createRunner signal shutdown", () => {
@@ -200,6 +230,22 @@ describe("createRunner signal shutdown", () => {
     await assert.rejects(
       () => runner.run("mailquilt-nonexistent-binary-for-test", []),
       (error: NodeJS.ErrnoException) => error.code === "ENOENT"
+    );
+  });
+
+  it("exits promptly without timeout when stop() fires before a spawn error", async () => {
+    const runner = createRunner({
+      sigintTimeoutMs: 2000,
+      sigkillTimeoutMs: 1000,
+    });
+    const started = Date.now();
+    const pending = runner.run("mailquilt-nonexistent-binary-for-test", []);
+    runner.stop();
+    const code = await pending;
+    assert.equal(code, 1);
+    assert.ok(
+      Date.now() - started < 500,
+      `Expected prompt exit on spawn error after stop(), took ${Date.now() - started}ms`
     );
   });
 
@@ -309,38 +355,34 @@ describe("createRunner signal shutdown", () => {
     }
   });
 
-  it(
-    "cleans up the fresh-projects folder when run.ts receives SIGTERM",
-    { skip: process.env.MAILQUILT_INSTALL_CHECKS_IN_RUN === "1" },
-    async () => {
-      const dir = mkdtempSync(path.join(tmpdir(), "mq-run-cli-"));
-      writeFileSync(path.join(dir, "keep"), "");
-      const child = spawn(
-        process.execPath,
-        [path.join(import.meta.dirname, "run.ts")],
-        {
-          cwd: import.meta.dirname,
-          env: {
-            ...process.env,
-            TMPDIR: dir,
-          },
-          stdio: "ignore",
-        }
-      );
-      try {
-        const freshDir = await waitUntilFreshDir(dir);
-        writeFileSync(path.join(freshDir, "sentinel"), "created");
-        child.kill("SIGTERM");
-        const [code] = await once(child, "exit");
-        assert.equal(code, 1);
-        assert.deepEqual(readdirSync(dir), ["keep"]);
-      } finally {
-        if (child.exitCode === null && child.signalCode === null) {
-          child.kill("SIGKILL");
-          await once(child, "exit").catch(() => false);
-        }
-        rmSync(dir, { force: true, recursive: true });
+  it("cleans up the fresh-projects folder when run.ts receives SIGTERM", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "mq-run-cli-"));
+    writeFileSync(path.join(dir, "keep"), "");
+    const child = spawn(
+      process.execPath,
+      [path.join(import.meta.dirname, "run.ts")],
+      {
+        cwd: import.meta.dirname,
+        env: {
+          ...process.env,
+          TMPDIR: dir,
+        },
+        stdio: "ignore",
       }
+    );
+    try {
+      const freshDir = await waitUntilFreshDir(dir);
+      writeFileSync(path.join(freshDir, "sentinel"), "created");
+      child.kill("SIGTERM");
+      const [code] = await once(child, "exit");
+      assert.equal(code, 1);
+      assert.deepEqual(readdirSync(dir), ["keep"]);
+    } finally {
+      if (child.exitCode === null && child.signalCode === null) {
+        child.kill("SIGKILL");
+        await once(child, "exit").catch(() => false);
+      }
+      rmSync(dir, { force: true, recursive: true });
     }
-  );
+  });
 });
