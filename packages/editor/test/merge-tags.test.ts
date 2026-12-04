@@ -176,6 +176,78 @@ describe(mergeTagsFromText, () => {
       vi.useRealTimers();
     }
   });
+
+  it("converts a Merge Tag from the first composition when another composition starts before its deferred check runs", () => {
+    vi.useFakeTimers();
+    try {
+      const plugin = mergeTagsFromText(
+        schema,
+        (tr) => tr.getMeta(SHOWN) === true
+      );
+      const doc = schema.nodes.doc.create(null, [
+        schema.nodes.paragraph.create(null, [text("{{old}} ")]),
+      ]);
+      let state = EditorState.create({
+        doc,
+        plugins: [plugin],
+        selection: TextSelection.atEnd(doc),
+      });
+      const fakeView = {
+        composing: false,
+        dispatch: (tr: Transaction) => {
+          state = state.apply(tr);
+        },
+        isDestroyed: false,
+        get state() {
+          return state;
+        },
+      };
+      const viewHandle = plugin.spec.view?.(fakeView as never);
+      const domEvents = plugin.spec.props?.handleDOMEvents;
+
+      // First composition commits a tag, then a second composition starts
+      // before the first composition's deferred timer runs.
+      domEvents?.compositionstart?.call(
+        plugin,
+        fakeView as never,
+        {} as CompositionEvent
+      );
+      fakeView.composing = true;
+      state = state.apply(state.tr.insertText("{{first}} "));
+      fakeView.composing = false;
+      domEvents?.compositionend?.call(
+        plugin,
+        fakeView as never,
+        {} as CompositionEvent
+      );
+
+      domEvents?.compositionstart?.call(
+        plugin,
+        fakeView as never,
+        {} as CompositionEvent
+      );
+      fakeView.composing = true;
+      state = state.apply(state.tr.insertText("{{second}}"));
+      fakeView.composing = false;
+      domEvents?.compositionend?.call(
+        plugin,
+        fakeView as never,
+        {} as CompositionEvent
+      );
+
+      vi.runAllTimers();
+
+      expect(inlineOf(state)).toStrictEqual([
+        text("{{old}} "),
+        tag("first"),
+        text(" "),
+        tag("second"),
+      ]);
+      viewHandle?.destroy?.();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 const TAGS: MergeTag[] = [

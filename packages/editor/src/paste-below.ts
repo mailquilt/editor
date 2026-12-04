@@ -39,22 +39,19 @@ export const createPasteBelow = ({
   target: targetOf,
   text,
 }: PasteBelowHost) => {
-  let pending = false;
+  let pendingEditor: Editor | undefined;
 
   return async (fromKeyboard = true) => {
-    if (pending) {
-      return;
-    }
     // The email and place the paste is for, as either can change while the
     // browser asks the person for clipboard access.
     const editor = current();
     const target = targetOf();
-    if (!editor || !target) {
+    if (!editor || !target || pendingEditor === editor) {
       return;
     }
-    pending = true;
-    const data = new DataTransfer();
+    pendingEditor = editor;
     try {
+      const data = new DataTransfer();
       try {
         const items = await navigator.clipboard.read();
         // What a paste event's data has: HTML and text, and image files.
@@ -93,7 +90,9 @@ export const createPasteBelow = ({
       }
       paste(readPasted(data), target, fromKeyboard);
     } finally {
-      pending = false;
+      if (pendingEditor === editor) {
+        pendingEditor = undefined;
+      }
     }
   };
 };

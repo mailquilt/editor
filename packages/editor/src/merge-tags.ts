@@ -204,8 +204,11 @@ export const mergeTagsFromText = (
           return false;
         },
         compositionstart: (view) => {
-          clearPending();
-          beforeComposition = view.state.doc;
+          if (pendingTimer !== undefined) {
+            clearTimeout(pendingTimer);
+            pendingTimer = undefined;
+          }
+          beforeComposition ??= view.state.doc;
           return false;
         },
       },
