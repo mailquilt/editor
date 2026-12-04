@@ -497,7 +497,7 @@ describe("the Commands that add a Row for a Block", () => {
     });
     expect(editor.getDocument()).toStrictEqual(before);
     expect(operations).toStrictEqual([]);
-    expect(editor.undo()).toBeFalsy();
+    expect(editor.undo()).toBe(false);
   });
 });
 

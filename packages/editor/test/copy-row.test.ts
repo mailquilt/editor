@@ -30,7 +30,7 @@ const copiedTwice = () => {
     document: { ...createEmail(), rows: [ROW] },
   });
   for (const index of [1, 2]) {
-    expect(editor.apply(copyRowCommand(ROW, index)).ok).toBeTruthy();
+    expect(editor.apply(copyRowCommand(ROW, index)).ok).toBe(true);
   }
   return editor.getDocument().rows;
 };
@@ -93,7 +93,7 @@ describe(copyRowCommand, () => {
         document: { ...createEmail(), rows: [ROW] },
       });
       const result = editor.apply(copyRowCommand(custom, 1));
-      expect(result.ok).toBeTruthy();
+      expect(result.ok).toBe(true);
       expect(
         editor.getDocument().rows[1]?.columns.map(({ width }) => width)
       ).toStrictEqual([...expectedWidths]);
@@ -115,6 +115,6 @@ describe(copyRowCommand, () => {
     });
     const command = copyRowCommand(wide, 0);
     expect(command.type).toBe("insertRow");
-    expect(editor.apply(command).ok).toBeFalsy();
+    expect(editor.apply(command).ok).toBe(false);
   });
 });

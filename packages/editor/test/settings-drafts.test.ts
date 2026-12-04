@@ -75,9 +75,7 @@ describe("what's typed in a settings field means", () => {
       type: "toggle",
     };
 
-    // oxlint-disable-next-line vitest/prefer-to-be-truthy -- fieldValue returns boolean | number | string | null.
     expect(fieldValue(toggle, typed("true"))).toBe(true);
-    // oxlint-disable-next-line vitest/prefer-to-be-falsy -- fieldValue returns boolean | number | string | null.
     expect(fieldValue(toggle, typed("false"))).toBe(false);
   });
 });

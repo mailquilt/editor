@@ -144,7 +144,7 @@ describe(startFrom, () => {
         type: "updateEmailSettings",
       })
     ).toStrictEqual({ ok: true });
-    expect(editor.undo()).toBeTruthy();
+    expect(editor.undo()).toBe(true);
 
     const [first, second] = LETTER.rows;
     const refused = {
@@ -163,7 +163,7 @@ describe(startFrom, () => {
       ],
     } as BlocksDocument;
 
-    expect(startFrom(editor, refused).ok).toBeFalsy();
+    expect(startFrom(editor, refused).ok).toBe(false);
     expect([editor.canRedo(), editor.redo()]).toStrictEqual([true, true]);
     expect(editor.getDocument().settings.preheader).toBe("Prior change");
   });

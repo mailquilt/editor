@@ -4,8 +4,15 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { licenseOf, verifyBundledLicenses } from "../licenses.ts";
-import { importsOf } from "../scripts/mjml-browser-licenses.ts";
+import {
+  collectThirdPartyLicenses,
+  licenseOf,
+  verifyBundledLicenses,
+} from "../licenses.ts";
+import {
+  declaredDependenciesOf,
+  importsOf,
+} from "../scripts/mjml-browser-licenses.ts";
 
 const tempRoots: string[] = [];
 
@@ -130,6 +137,39 @@ describe(licenseOf, () => {
     expect(licenseOf(root)).toContain("legacy-pkg@0.1.0 (ISC)");
   });
 
+  it("preserves all legacy licenses array entries and refuses multi-license packages without a license file", () => {
+    const withFile = makePackageDir(
+      {
+        licenses: [{ type: "MIT" }, { type: "BSD-3-Clause" }],
+        name: "legacy-dual",
+        version: "1.0.0",
+      },
+      { LICENSE: "Dual license text" }
+    );
+    expect(licenseOf(withFile)).toBe(
+      "legacy-dual@1.0.0 (MIT OR BSD-3-Clause)\n\nDual license text"
+    );
+
+    const withoutFile = makePackageDir({
+      author: "Legacy Author",
+      licenses: [{ type: "MIT" }, { type: "BSD-3-Clause" }],
+      name: "legacy-dual-no-file",
+      version: "1.0.0",
+    });
+    expect(() => licenseOf(withoutFile)).toThrow(
+      "legacy-dual-no-file has no license file."
+    );
+  });
+
+  it("normalizes CRLF line endings in license files to LF", () => {
+    const root = makePackageDir(
+      { license: "0BSD", name: "crlf-pkg", version: "1.0.0" },
+      { LICENSE: "Line one\r\nLine two\r\n" }
+    );
+
+    expect(licenseOf(root)).toBe("crlf-pkg@1.0.0 (0BSD)\n\nLine one\nLine two");
+  });
+
   it("uses a real license file even when author is an object without a name", () => {
     const root = makePackageDir(
       {
@@ -200,6 +240,16 @@ describe(verifyBundledLicenses, () => {
       )
     ).toThrow("clean-css");
   });
+
+  it("does not mistake an email address at the start of a license line for a package heading", () => {
+    expect(() =>
+      verifyBundledLicenses(
+        "var y='EventEmitter';",
+        "other-pkg@1.0.0 (MIT)\n\nContact:\nevents@example.com\n",
+        [["events", "EventEmitter"]]
+      )
+    ).toThrow("events");
+  });
 });
 
 describe(importsOf, () => {
@@ -249,5 +299,69 @@ describe(importsOf, () => {
       "dep-g",
       "dep-h",
     ]);
+  });
+});
+
+describe(collectThirdPartyLicenses, () => {
+  afterEach(cleanupTempRoots);
+
+  it("skips virtual module IDs, deduplicates identical notices across paths, and sorts deterministically", () => {
+    const base = mkdtempSync(path.join(tmpdir(), "mailquilt-bundle-test-"));
+    tempRoots.push(base);
+    const writePkg = (
+      relDir: string,
+      manifest: Record<string, unknown>,
+      licenseText: string
+    ) => {
+      const dir = path.join(base, relDir);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(path.join(dir, "package.json"), JSON.stringify(manifest));
+      writeFileSync(path.join(dir, "LICENSE"), licenseText);
+      return dir;
+    };
+
+    const pkgZ = writePkg(
+      "a/node_modules/zeta-pkg",
+      { license: "MIT", name: "zeta-pkg", version: "1.0.0" },
+      "Zeta MIT"
+    );
+    const pkgA1 = writePkg(
+      "a/node_modules/alpha-pkg",
+      { license: "ISC", name: "alpha-pkg", version: "2.0.0" },
+      "Alpha ISC"
+    );
+    const pkgA2 = writePkg(
+      "b/node_modules/alpha-pkg",
+      { license: "ISC", name: "alpha-pkg", version: "2.0.0" },
+      "Alpha ISC"
+    );
+
+    const notices = collectThirdPartyLicenses(
+      [
+        `\0${path.join(base, "virtual/node_modules/ghost-pkg/index.js")}`,
+        path.join(pkgZ, "index.js"),
+        path.join(pkgA2, "dist/index.js"),
+        path.join(pkgA1, "index.js"),
+      ],
+      () => "Bundled"
+    );
+
+    expect(notices).toStrictEqual([
+      "alpha-pkg@2.0.0 (ISC)\n\nAlpha ISC",
+      "zeta-pkg@1.0.0 (MIT)\n\nZeta MIT",
+    ]);
+  });
+});
+
+describe(declaredDependenciesOf, () => {
+  it("includes optionalDependencies and peerDependencies alongside required dependencies", () => {
+    const { all, required } = declaredDependenciesOf({
+      dependencies: { "dep-a": "^1.0.0" },
+      optionalDependencies: { "opt-b": "^2.0.0" },
+      peerDependencies: { "dep-a": "^1.0.0", "peer-c": "^3.0.0" },
+    });
+
+    expect(all.toSorted()).toStrictEqual(["dep-a", "opt-b", "peer-c"]);
+    expect([...required]).toStrictEqual(["dep-a"]);
   });
 });

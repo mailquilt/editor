@@ -225,7 +225,7 @@ describe(isAllowedLinkHref, () => {
     "{{base_url}}#a:b",
     "{{scheme_and_host}}{{path}}",
   ])("accepts %s", (href) => {
-    expect(isAllowedLinkHref(href)).toBeTruthy();
+    expect(isAllowedLinkHref(href)).toBe(true);
   });
 
   it.each([
@@ -253,19 +253,19 @@ describe(isAllowedLinkHref, () => {
     "/relative",
     "",
   ])("refuses %j", (href) => {
-    expect(isAllowedLinkHref(href)).toBeFalsy();
+    expect(isAllowedLinkHref(href)).toBe(false);
   });
 });
 
 describe(isMergeTagName, () => {
   it("accepts non-empty text without braces", () => {
-    expect(isMergeTagName("first_name")).toBeTruthy();
+    expect(isMergeTagName("first_name")).toBe(true);
   });
 
   it.each([undefined, null, 42, "", "{{first_name}}"])(
     "rejects non-strings and braced or empty names (%j)",
     (name) => {
-      expect(isMergeTagName(name)).toBeFalsy();
+      expect(isMergeTagName(name)).toBe(false);
     }
   );
 });

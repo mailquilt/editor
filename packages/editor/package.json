@@ -28,9 +28,15 @@
   "files": [
     "dist",
     "internal",
-    "src"
+    "src",
+    "strings",
+    "svelte",
+    "vue"
   ],
   "type": "module",
+  "sideEffects": [
+    "./dist/index.js"
+  ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -69,7 +75,7 @@
     "@mailquilt/core": "workspace:*",
     "@mailquilt/renderer": "workspace:*",
     "lit": "^3.3.3",
-    "postcss-selector-parser": "6.1.6",
+    "postcss-selector-parser": "^6.1.6",
     "prosemirror-commands": "^1.7.2",
     "prosemirror-keymap": "^1.2.3",
     "prosemirror-model": "^1.25.13",

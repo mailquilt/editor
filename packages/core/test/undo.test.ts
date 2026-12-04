@@ -29,7 +29,7 @@ describe("undo", () => {
     const { document, editor, setText } = setup();
     setText("Changed");
 
-    expect(editor.undo()).toBeTruthy();
+    expect(editor.undo()).toBe(true);
 
     expect(editor.getDocument()).toStrictEqual(document);
   });
@@ -42,7 +42,7 @@ describe("redo", () => {
     const changed = editor.getDocument();
     editor.undo();
 
-    expect(editor.redo()).toBeTruthy();
+    expect(editor.redo()).toBe(true);
 
     expect(editor.getDocument()).toStrictEqual(changed);
   });
@@ -63,8 +63,8 @@ describe("the undo history", () => {
   it("has nothing to undo or redo in a new editor", () => {
     const { document, editor } = setup();
 
-    expect(editor.undo()).toBeFalsy();
-    expect(editor.redo()).toBeFalsy();
+    expect(editor.undo()).toBe(false);
+    expect(editor.redo()).toBe(false);
     expect(editor.getDocument()).toStrictEqual(document);
   });
 
@@ -91,7 +91,7 @@ describe("the undo history", () => {
       type: "updateBlockProps",
     });
 
-    expect(result.ok).toBeFalsy();
+    expect(result.ok).toBe(false);
     expect(editor.getDocument()).toStrictEqual(before);
     editor.undo();
     expect(editor.getDocument()).not.toStrictEqual(before);
@@ -104,7 +104,7 @@ describe("the undo history", () => {
     setText("New");
     const afterNew = editor.getDocument();
 
-    expect(editor.redo()).toBeFalsy();
+    expect(editor.redo()).toBe(false);
     expect(editor.getDocument()).toStrictEqual(afterNew);
   });
 });
@@ -273,7 +273,7 @@ describe("merging Commands into one undo step", () => {
       { mergeKey: "typing" }
     );
 
-    expect(editor.undo()).toBeFalsy();
+    expect(editor.undo()).toBe(false);
   });
 
   it.each([
@@ -313,7 +313,7 @@ describe("merging Commands into one undo step", () => {
       });
       editor.apply(command(rowId, columnId, null), { mergeKey: "settings" });
 
-      expect(editor.undo()).toBeFalsy();
+      expect(editor.undo()).toBe(false);
     }
   );
 
@@ -336,13 +336,13 @@ describe("merging Commands into one undo step", () => {
     const undone: Operation[][] = [];
     editor.subscribe((operations) => undone.push(operations));
 
-    expect(editor.undo()).toBeTruthy();
+    expect(editor.undo()).toBe(true);
     expect(editor.getDocument()).toStrictEqual(document);
     // The Block's change is gone from the step, so only the Row's is undone.
     expect(undone).toStrictEqual([
       [expect.objectContaining({ rowId: document.rows[0]?.id })],
     ]);
-    expect(editor.undo()).toBeFalsy();
+    expect(editor.undo()).toBe(false);
   });
 
   it("leaves no step when changes to a Block and a Row take turns and end where they started", () => {
@@ -369,7 +369,7 @@ describe("merging Commands into one undo step", () => {
     );
     rowColor(null);
 
-    expect(editor.canUndo()).toBeFalsy();
+    expect(editor.canUndo()).toBe(false);
     expect(editor.getDocument()).toStrictEqual(document);
   });
 

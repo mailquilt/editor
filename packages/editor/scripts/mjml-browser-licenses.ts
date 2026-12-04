@@ -23,15 +23,6 @@ import path from "node:path";
 
 import { licenseOf } from "../licenses.ts";
 
-// The renderer is what depends on it.
-const fromRenderer = createRequire(
-  createRequire(import.meta.url).resolve("@mailquilt/renderer/package.json")
-);
-const mjmlBrowser = JSON.parse(
-  readFileSync(fromRenderer.resolve("mjml-browser/package.json"), "utf-8")
-) as { dependencies?: Record<string, string>; version: string };
-const { version } = mjmlBrowser;
-
 // Webpack 4 Node polyfills bundled into mjml-browser alongside its own
 // manifest dependencies (html-minifier-terser, buffer, path-browserify, process).
 // Pin major/minor ranges matching webpack 4's node-libs-browser (specifically
@@ -42,6 +33,7 @@ const WEBPACK_POLYFILLS: Record<string, string> = {
   events: "^3.0.0",
   inherits: "^2.0.3",
   isarray: "~1.0.0",
+  "os-browserify": "^0.3.0",
   "process-nextick-args": "^2.0.0",
   "readable-stream": "^2.3.8",
   "safe-buffer": "^5.1.2",
@@ -52,18 +44,6 @@ const WEBPACK_POLYFILLS: Record<string, string> = {
   "util-deprecate": "^1.0.1",
 };
 
-// From its webpack.config.js: what it starts from, the polyfills it adds, and
-// what it leaves out or replaces with an empty stand-in.
-const STARTS = [
-  ...new Set([
-    "mjml-core",
-    "mjml-preset-core",
-    "mjml-validator",
-    "os-browserify",
-    ...Object.keys(mjmlBrowser.dependencies ?? {}),
-    ...Object.keys(WEBPACK_POLYFILLS),
-  ]),
-];
 const LEFT_OUT = new Set([
   "cheerio",
   "cosmiconfig",
@@ -72,6 +52,28 @@ const LEFT_OUT = new Set([
   "terser",
   "undici",
 ]);
+
+interface DependencyManifest {
+  dependencies?: Record<string, string>;
+  optionalDependencies?: Record<string, string>;
+  peerDependencies?: Record<string, string>;
+}
+
+/**
+ * Dependency names a package may import, distinguishing required `dependencies`
+ * from optional and peer dependencies.
+ */
+export const declaredDependenciesOf = (manifest: DependencyManifest) => {
+  const required = new Set(Object.keys(manifest.dependencies ?? {}));
+  const all = [
+    ...new Set([
+      ...required,
+      ...Object.keys(manifest.optionalDependencies ?? {}),
+      ...Object.keys(manifest.peerDependencies ?? {}),
+    ]),
+  ];
+  return { all, required };
+};
 
 const packageName = (specifier: string) =>
   specifier
@@ -110,6 +112,27 @@ export const importsOf = (root: string, dependencies: string[]) => {
 };
 
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
+  // The renderer is what depends on it.
+  const fromRenderer = createRequire(
+    createRequire(import.meta.url).resolve("@mailquilt/renderer/package.json")
+  );
+  const mjmlBrowser = JSON.parse(
+    readFileSync(fromRenderer.resolve("mjml-browser/package.json"), "utf-8")
+  ) as { dependencies?: Record<string, string>; version: string };
+  const { version } = mjmlBrowser;
+
+  // From its webpack.config.js: what it starts from, the polyfills it adds, and
+  // what it leaves out or replaces with an empty stand-in.
+  const STARTS = [
+    ...new Set([
+      "mjml-core",
+      "mjml-preset-core",
+      "mjml-validator",
+      ...Object.keys(mjmlBrowser.dependencies ?? {}),
+      ...Object.keys(WEBPACK_POLYFILLS),
+    ]),
+  ];
+
   const workspace = mkdtempSync(path.join(tmpdir(), "mjml-browser-"));
   try {
     writeFileSync(
@@ -117,7 +140,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
       JSON.stringify({
         dependencies: {
           ...WEBPACK_POLYFILLS,
-          "os-browserify": "*",
           mjml: version,
           ...mjmlBrowser.dependencies,
         },
@@ -146,18 +168,21 @@ if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
       }
     };
 
-    const startSet = new Set(STARTS);
     const reached = new Set<string>();
-    const queue = STARTS.map((name) => ({ from: workspace, name }));
+    const queue = STARTS.map((name) => ({
+      from: workspace,
+      name,
+      required: true,
+    }));
     for (let next = queue.shift(); next; next = queue.shift()) {
       if (LEFT_OUT.has(next.name)) {
         continue;
       }
       const root = locate(next.name, next.from);
       if (!root) {
-        if (next.from === workspace && startSet.has(next.name)) {
+        if (next.required) {
           throw new Error(
-            `Missing required mjml-browser dependency: ${next.name}`
+            `Missing required mjml-browser dependency: ${next.name} (from ${next.from})`
           );
         }
         continue;
@@ -166,12 +191,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
         reached.add(root);
         const manifest = JSON.parse(
           readFileSync(path.join(root, "package.json"), "utf-8")
-        ) as { dependencies?: Record<string, string> };
-        for (const name of importsOf(
-          root,
-          Object.keys(manifest.dependencies ?? {})
-        )) {
-          queue.push({ from: root, name });
+        ) as DependencyManifest;
+        const { all, required } = declaredDependenciesOf(manifest);
+        for (const name of importsOf(root, all)) {
+          queue.push({ from: root, name, required: required.has(name) });
         }
       }
     }

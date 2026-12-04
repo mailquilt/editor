@@ -156,7 +156,7 @@ describe("Style panel sync", () => {
           getRootNode: () => ({ activeElement: null }),
         },
       });
-      expect(panel.popoverOpen).toBeTruthy();
+      expect(panel.popoverOpen).toBe(true);
       requestUpdate.mockClear();
 
       const emptyBody = { querySelector: () => null };
@@ -170,7 +170,7 @@ describe("Style panel sync", () => {
       expect(requestUpdate).toHaveBeenCalledTimes(0);
 
       await Promise.resolve();
-      expect(panel.popoverOpen).toBeFalsy();
+      expect(panel.popoverOpen).toBe(false);
       expect(requestUpdate).toHaveBeenCalledOnce();
     } finally {
       vi.unstubAllGlobals();
