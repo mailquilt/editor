@@ -18,7 +18,7 @@ const makeActions = (
     say: vi.fn<() => void>(),
   };
   const focus = {
-    focus: vi.fn<() => void>(),
+    focus: vi.fn<() => boolean>(() => true),
     focusWhenRendered: vi.fn<() => void>(),
     revealBlock: vi.fn<() => void>(),
     revealRow: vi.fn<() => void>(),
