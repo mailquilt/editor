@@ -15,9 +15,11 @@ import { isAllowedLinkHref } from "@mailquilt/core/internal";
 import type {
   MailQuilt,
   MailQuiltChangeEvent,
+  MailQuiltChrome,
   MailQuiltErrorEvent,
   MailQuiltShell,
   MailQuiltTheme,
+  Mode,
 } from "@mailquilt/editor";
 import { STRINGS } from "@mailquilt/editor/strings";
 import type { MailQuiltProps, MailQuiltShellProps } from "@mailquilt/react";
@@ -76,8 +78,20 @@ export const elementProps: MailQuiltProps = {
 
 export const themes: [MailQuiltTheme, MailQuiltProps, MailQuiltShellProps] = [
   "auto",
-  { theme: "dark" },
-  { theme: "light" },
+  { chrome: "docked", theme: "dark" },
+  { chrome: "floating", theme: "light" },
+];
+
+export const chromeAndModes: [
+  MailQuiltChrome,
+  readonly Mode[],
+  MailQuiltProps,
+  MailQuiltShellProps,
+] = [
+  "floating",
+  ["edit", "check"],
+  { blocks: ["heading", "text", "button"], modes: ["edit"] },
+  { blocks: ["text", "image"], modes: ["edit", "style", "check"] },
 ];
 
 // @ts-expect-error The theme is light, dark or auto.

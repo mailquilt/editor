@@ -36,7 +36,10 @@ export interface SettingsSection {
    * wrong with it that isn't a refusal of what was typed, such as an upload.
    */
   extras?: Readonly<
-    Record<string, { control?: unknown; error?: string | undefined }>
+    Record<
+      string,
+      { control?: unknown; error?: string | undefined; placeholder?: string }
+    >
   >;
 }
 

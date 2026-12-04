@@ -86,6 +86,29 @@ test("boolean aria-* props render as strings on the server", () => {
   );
 });
 
+test("chrome attribute and Shell slot children render cleanly on the server", () => {
+  expect(
+    renderToString(
+      createElement(MailQuilt, {
+        blocks: ["heading", "text"],
+        chrome: "docked",
+        modes: ["edit"],
+      })
+    )
+  ).toBe('<mail-quilt chrome="docked"></mail-quilt>');
+  expect(
+    renderToString(
+      createElement(
+        MailQuiltShell,
+        { chrome: "docked" },
+        createElement("button", { slot: "header-end", type: "button" }, "Save")
+      )
+    )
+  ).toBe(
+    '<mail-quilt-shell chrome="docked"><button slot="header-end" type="button">Save</button></mail-quilt-shell>'
+  );
+});
+
 test("other props reach the element, and a key pressed inside it reaches onKeyDown", async ({
   page,
 }) => {

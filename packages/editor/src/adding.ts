@@ -207,40 +207,58 @@ export const createAdding = ({
 
 export const addingStyles = css`
   /*
-   * The Add panel, at the Canvas's start. It docks beside the email where
-   * both fit, and otherwise floats over the Canvas's edge.
+   * Studio v2 Floating Add / Layouts Drawer beside the left icon rail.
    */
   .add-dock {
-    background: var(--mq-color-surface);
-    border-inline-end: 1px solid var(--mq-color-border);
     flex: 0 0 var(--_mq-add-width);
     min-width: 0;
+    padding: var(--_mq-float-gap) 0 var(--_mq-float-gap) 4px;
+    position: relative;
   }
 
   .add-dock.floating {
-    box-shadow: var(--mq-shadow);
-    inset-block: 0;
-    inset-inline-start: 0;
+    flex: 0 0 0;
+    inset-block-start: var(--_mq-float-gap);
+    inset-inline-start: 70px;
+    padding: 0;
     position: absolute;
     width: var(--_mq-add-width);
-    z-index: var(--_mq-layer-selection-bar);
+    z-index: var(--_mq-layer-top-bar);
   }
 
   .add-panel {
-    background: var(--mq-color-surface);
+    background: var(--_mq-surface-card);
+    border-radius: var(--mq-radius-large);
+    box-shadow: var(--_mq-float-shadow);
     display: flex;
     flex-direction: column;
-    max-height: var(--_mq-panel-height);
+    max-height: calc(var(--_mq-panel-height) - 2 * var(--_mq-float-gap));
+    overflow: hidden;
     position: sticky;
+    top: calc(var(--_mq-top-bar-height) + var(--_mq-float-gap));
+  }
+
+  :host([chrome="docked"]) .add-dock {
+    background: var(--_mq-surface-card);
+    border-inline-end: 1px solid var(--mq-color-border);
+    padding: 0;
+  }
+
+  :host([chrome="docked"]) .add-panel {
+    border-radius: 0;
+    box-shadow: none;
+    max-height: var(--_mq-panel-height);
     top: var(--_mq-top-bar-height);
   }
 
   .add-head {
     align-items: center;
+    background: var(--_mq-surface-card-head);
+    border-block-end: 1px solid var(--_mq-hairline);
     display: flex;
     justify-content: space-between;
-    padding: var(--mq-space-3) var(--mq-space-2) var(--mq-space-2)
-      var(--mq-space-4);
+    min-height: 44px;
+    padding: 8px 10px 8px 14px;
   }
 
   .add-title {
@@ -253,19 +271,20 @@ export const addingStyles = css`
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 0 var(--mq-space-4) var(--mq-space-4);
+    padding: var(--mq-space-3) var(--mq-space-4) var(--mq-space-4);
   }
 
-  /* A field with its icon inside, and in the panel, the key that opens it. */
+  /* Soft recessed search field */
   .add-search {
     align-items: center;
-    background: var(--mq-color-surface);
-    border: 1px solid var(--mq-color-border-strong);
+    background: var(--_mq-surface-well);
+    border: 1px solid var(--_mq-ctrl-border);
     border-radius: var(--mq-radius-small);
+    box-shadow: var(--_mq-ctrl-shadow);
     color: var(--mq-color-text-muted);
     display: flex;
     gap: var(--mq-space-2);
-    height: 36px;
+    height: 32px;
     padding: 0 var(--mq-space-2) 0 var(--mq-space-3);
   }
 
@@ -628,8 +647,16 @@ export const addingStyles = css`
 const isMatch = (name: string, query: string) =>
   name.toLowerCase().includes(query.trim().toLowerCase());
 
-const blocksMatching = (query: string, text: Text) =>
-  BLOCK_TYPES.filter(({ type }) => isMatch(blockTypeName(type, text), query));
+const blocksMatching = (
+  query: string,
+  text: Text,
+  allowed?: readonly BlockType[]
+) =>
+  BLOCK_TYPES.filter(
+    ({ type }) =>
+      (!allowed || allowed.includes(type)) &&
+      isMatch(blockTypeName(type, text), query)
+  );
 
 /** Every Saved Row for "Saved Rows" or a word of it, or one's own name. */
 const savedRowsMatching = (
@@ -798,7 +825,7 @@ const renderNoMatch = (
 export const renderAddPanel = (api: PanelApi, docked: boolean) => {
   const { text } = api;
   const query = api.adding.panel?.query ?? "";
-  const blocks = blocksMatching(query, text);
+  const blocks = blocksMatching(query, text, api.allowedBlocks);
   const layouts = layoutsMatching(query, text);
   const saved = savedRowsMatching(api.savedRows, query, text);
   const nothingMatches =
@@ -914,7 +941,7 @@ export const renderAddPicker = (api: PanelApi, inColumn: boolean) => {
     return nothing;
   }
   const { at, query } = picker;
-  const blocks = blocksMatching(query, text);
+  const blocks = blocksMatching(query, text, api.allowedBlocks);
   const above = locate(api.email, findBlockBefore(api, at) ?? "");
   return html`
     <div

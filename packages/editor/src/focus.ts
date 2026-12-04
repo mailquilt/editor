@@ -530,12 +530,13 @@ export const createFocus = ({
   };
 
   /**
-   * The floating toolbar, or in Style or Check, or on a phone, where it isn't
-   * shown, the Mode's tab.
+   * The floating toolbar or Edit workspace, or in Style or Check, or on a phone,
+   * where it isn't shown, the Mode's tab.
    */
   const emailTools = (): Focusable | null | undefined => {
-    const toolbar = findPlace(root(), "emailTools");
-    if (!toolbar || toolbar.closest("[hidden]")) {
+    const toolbar =
+      findPlace(root(), "emailTools") ?? findPlace(root(), "workspace");
+    if (!toolbar || toolbar.closest("[hidden], .styling")) {
       return findPlace(root(), "modes")?.querySelector<HTMLElement>(
         '[aria-selected="true"]'
       );
@@ -830,7 +831,9 @@ export const createFocus = ({
     // bar keeps to the Shell's top and the page can take it out of sight. It
     // comes first, so the Block or Row wins where both don't fit, and at once,
     // as a page that scrolls smoothly would otherwise go only to the second.
-    findPlace(root(), "barDock")?.scrollIntoView({
+    (
+      findPlace(root(), "barDock") ?? findPlace(root(), "morePanel")
+    )?.scrollIntoView({
       behavior: "instant",
       block: "nearest",
     });

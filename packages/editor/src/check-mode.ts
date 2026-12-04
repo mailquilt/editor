@@ -109,10 +109,19 @@ export const checkStyles = css`
     /* How tall the inbox is drawn: as the window shows, under the top bar,
      * the switch and the captions, with a gap below. */
     --_mq-inbox-height: max(480px, var(--_mq-panel-height) - 140px);
-    background: var(--mq-color-workspace);
+    background-color: var(--mq-color-workspace);
+    background-image: radial-gradient(
+      var(--_mq-desk-grid) 1px,
+      transparent 1px
+    );
+    background-size: 20px 20px;
     display: flex;
     flex: 1 0 auto;
     min-height: 0;
+  }
+
+  :host([chrome="docked"]) .check {
+    background-image: none;
   }
 
   .check-stage {
@@ -145,6 +154,11 @@ export const checkStyles = css`
     flex-wrap: wrap;
     gap: var(--mq-space-2);
     justify-content: center;
+  }
+
+  .check-views {
+    background: var(--_mq-surface-card-head);
+    box-shadow: var(--_mq-float-shadow);
   }
 
   .check-views > .segment {
@@ -235,6 +249,7 @@ export const checkStyles = css`
   /* HTML doesn't, so each tag keeps its line, and it scrolls sideways. */
   .code-lines {
     flex: 1;
+    padding-inline-end: var(--mq-space-5);
     white-space: pre;
   }
 
@@ -244,6 +259,7 @@ export const checkStyles = css`
     border-inline-end: 1px solid var(--mq-color-border);
     color: var(--mq-color-text-muted);
     flex: none;
+    font-variant-numeric: tabular-nums;
     inset-inline-start: 0;
     min-height: 100%;
     position: sticky;
@@ -377,6 +393,7 @@ export const checkStyles = css`
   .inbox-time {
     color: var(--_mq-inbox-muted);
     font-size: var(--mq-font-size-small);
+    font-variant-numeric: tabular-nums;
   }
 
   .phone-frame {
@@ -455,22 +472,40 @@ export const checkStyles = css`
   }
 
   .check-dock {
-    background: var(--mq-color-surface);
-    border-inline-start: 1px solid var(--mq-color-border);
-    flex: 0 0 ${unsafeCSS(CHECK_PANEL_WIDTH_PX)}px;
+    flex: 0 0 calc(${unsafeCSS(CHECK_PANEL_WIDTH_PX)}px + var(--_mq-float-gap));
     min-width: 0;
+    padding: var(--_mq-float-gap) var(--_mq-float-gap) var(--_mq-float-gap) 0;
   }
 
   .check-panel {
-    max-height: var(--_mq-panel-height);
+    background: var(--_mq-surface-card);
+    border-radius: var(--mq-radius-large);
+    box-shadow: var(--_mq-float-shadow);
+    font-variant-numeric: tabular-nums;
+    max-height: calc(var(--_mq-panel-height) - 2 * var(--_mq-float-gap));
     overflow-y: auto;
     position: sticky;
+    top: calc(var(--_mq-top-bar-height) + var(--_mq-float-gap));
+  }
+
+  :host([chrome="docked"]) .check-dock {
+    background: var(--_mq-surface-card);
+    border-inline-start: 1px solid var(--mq-color-border);
+    flex: 0 0 ${unsafeCSS(CHECK_PANEL_WIDTH_PX)}px;
+    padding: 0;
+  }
+
+  :host([chrome="docked"]) .check-panel {
+    border-radius: 0;
+    box-shadow: none;
+    max-height: var(--_mq-panel-height);
     top: var(--_mq-top-bar-height);
   }
 
   .check-head {
-    border-bottom: 1px solid var(--mq-color-border);
-    padding: var(--mq-space-4) var(--mq-space-4) var(--mq-space-3);
+    background: var(--_mq-surface-card-head);
+    border-bottom: 1px solid var(--_mq-hairline);
+    padding: 12px 14px;
   }
 
   .check-head h2 {
@@ -969,8 +1004,68 @@ export const withSamples = (text: string, tags: MergeTags, inHtml = false) => {
 /** A style that hides an element, as the export writes it. */
 const DISPLAY_NONE = /(?:^|;)\s*display\s*:\s*none\s*(?:;|$)/iu;
 
+/** Elements that separate words visually in rendered email HTML. */
+const BLOCK_ELEMENTS = new Set([
+  "ADDRESS",
+  "ARTICLE",
+  "ASIDE",
+  "BLOCKQUOTE",
+  "BR",
+  "DD",
+  "DIV",
+  "DL",
+  "DT",
+  "FIELDSET",
+  "FIGCAPTION",
+  "FIGURE",
+  "FOOTER",
+  "FORM",
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "HEADER",
+  "HR",
+  "LI",
+  "MAIN",
+  "NAV",
+  "OL",
+  "P",
+  "PRE",
+  "SECTION",
+  "TABLE",
+  "TBODY",
+  "TD",
+  "TFOOT",
+  "TH",
+  "THEAD",
+  "TR",
+  "UL",
+]);
+
+/** Extracts visible text while inserting spaces across block boundaries and `<br>`. */
+const collectText = (node: Node): string => {
+  if (node.nodeType === 3) {
+    return node.nodeValue ?? "";
+  }
+  if (node.nodeType !== 1) {
+    return "";
+  }
+  const tag = (node as Element).tagName.toUpperCase();
+  if (tag === "BR") {
+    return " ";
+  }
+  let text = "";
+  for (const child of node.childNodes) {
+    text += collectText(child);
+  }
+  return BLOCK_ELEMENTS.has(tag) ? ` ${text} ` : text;
+};
+
 /** The first words a reader sees in the email, as an inbox shows them with no preheader. */
-const firstWords = (emailHtml: string, count: number) => {
+export const firstWords = (emailHtml: string, count: number) => {
   // Move `style` attributes and `<style>` elements out of CSP's reach before
   // parsing so strict `style-src` policies (notably WebKit) do not report
   // violations for exported HTML's inline styles.
@@ -985,7 +1080,10 @@ const firstWords = (emailHtml: string, count: number) => {
       element.remove();
     }
   }
-  const words = (body.textContent ?? "")
+  const raw = body.childNodes?.length
+    ? collectText(body)
+    : (body.textContent ?? "");
+  const words = raw
     .replaceAll(/[\u034F\u200B-\u200D\u2060\uFEFF]/gu, "")
     .split(/\s+/u)
     .filter(Boolean);

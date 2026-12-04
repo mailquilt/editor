@@ -2,7 +2,6 @@ import type { Block, BlocksDocument } from "@mailquilt/core";
 import { isHiddenOn, MERGE_TAG } from "@mailquilt/core/internal";
 import type { Problem } from "@mailquilt/renderer";
 
-import { fieldShownIn } from "./bar-controls.js";
 import type { BarPanels } from "./bar-panels.js";
 import { blockDraftKey, emailDraftKey } from "./bar-sections.js";
 import type { NotOnDevice } from "./canvas.js";
@@ -106,7 +105,7 @@ const contentFixTarget = (
       target: { blockId: position.block.id, on: "block" },
     };
   }
-  return { showNote: false, target: { action: "chip", on: "bar" } };
+  return { showNote: false, target: { on: "more" } };
 };
 
 export const createCheckFix = ({
@@ -122,26 +121,14 @@ export const createCheckFix = ({
   text,
   toEdit,
 }: CheckFixHost) => {
-  /** Opens the popover or More a field is shown in, if it's in one. */
-  const openFieldIn = (shownIn: ReturnType<typeof fieldShownIn>) => {
-    const { state } = barPanels;
-    if (shownIn.in === "popover") {
-      if (phone()) {
-        barPanels.closeMore(false);
-      }
-      if (state.popover !== shownIn.id) {
-        barPanels.togglePopover(shownIn.id);
-      }
-    } else if (shownIn.in === "more") {
-      barPanels.closePopover(false);
-      if (!state.moreOpen) {
-        barPanels.toggleMore(true);
-      }
-    } else {
-      barPanels.closePopover(false);
-      if (phone()) {
-        barPanels.closeMore(false);
-      }
+  /**
+   * Opens the Unified Right Inspector (or Phone Inspector sheet) where every
+   * non-content settings field lives in Studio v2.
+   */
+  const openFieldIn = () => {
+    barPanels.closePopover(false);
+    if (!barPanels.state.moreOpen) {
+      barPanels.toggleMore(true);
     }
   };
 
@@ -176,7 +163,7 @@ export const createCheckFix = ({
       handled = true;
     } else if (position && field) {
       selection.select({ blockId: position.block.id });
-      openFieldIn(fieldShownIn(position.block, field, phone()));
+      openFieldIn();
       const { block } = position;
       target = {
         draftKey: blockDraftKey(
@@ -190,7 +177,7 @@ export const createCheckFix = ({
       handled = true;
     } else if (field && blockId === undefined) {
       selection.select(undefined);
-      openFieldIn(fieldShownIn("email", field, phone()));
+      openFieldIn();
       target = {
         draftKey: emailDraftKey(field),
         on: "field",

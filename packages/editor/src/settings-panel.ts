@@ -296,22 +296,22 @@ export const settingsPanelStyles = css`
   }
 
   /*
-   * White fields with an edge at 3:1 or more, so an empty one still reads as a
-   * field.
+   * Soft Studio v2 input wells on recessed floating cards, with crisp focus rings.
    */
   .settings input:not([role="switch"]),
   .settings select {
-    background-color: var(--mq-color-surface);
-    border: 1px solid var(--mq-color-border-strong);
+    background-color: var(--_mq-surface-well);
+    border: 1px solid var(--_mq-ctrl-border);
     border-radius: var(--mq-radius-small);
-    box-shadow: var(--mq-shadow-small);
+    box-shadow: var(--_mq-ctrl-shadow);
     color: var(--mq-color-text);
-    height: 32px;
+    font-variant-numeric: tabular-nums;
+    height: 30px;
     min-width: 0;
-    padding: 0 10px;
+    padding: 0 9px;
     transition:
-      border-color 120ms,
-      box-shadow 120ms;
+      border-color 120ms ease,
+      box-shadow 120ms ease;
     width: 100%;
   }
 
@@ -392,8 +392,8 @@ export const settingsPanelStyles = css`
     color: var(--mq-color-text-muted);
     font-size: var(--mq-font-size-small);
     inset-block: 0;
-    inset-inline-end: 10px;
-    line-height: 32px;
+    inset-inline-end: 9px;
+    line-height: 30px;
     pointer-events: none;
     position: absolute;
   }
@@ -403,22 +403,54 @@ export const settingsPanelStyles = css`
     position: relative;
   }
 
+  /* Unset color ("None"): show a crossed transparent swatch instead of solid white. */
+  .settings .color[data-empty]::before {
+    background:
+      linear-gradient(
+        135deg,
+        transparent calc(50% - 0.75px),
+        var(--mq-color-danger) calc(50% - 0.75px),
+        var(--mq-color-danger) calc(50% + 0.75px),
+        transparent calc(50% + 0.75px)
+      ),
+      var(--mq-color-surface-muted);
+    border-radius: 4px;
+    box-shadow: var(--_mq-swatch-edge);
+    content: "";
+    height: 24px;
+    inset-block-start: 3px;
+    inset-inline-start: 3px;
+    pointer-events: none;
+    position: absolute;
+    width: 24px;
+    z-index: 1;
+  }
+
+  .settings .color[data-empty] input[type="color"] {
+    opacity: 0;
+  }
+
+  .settings .color[data-empty]:has(input[type="color"]:focus-visible)::before {
+    outline: 2px solid var(--mq-color-accent);
+    outline-offset: 1px;
+  }
+
   .settings .color input[type="text"] {
-    padding-inline-start: 38px;
+    padding-inline-start: 34px;
   }
 
   .settings input[type="color"] {
     background: none;
     border: 0;
-    border-radius: var(--mq-radius-small);
+    border-radius: 4px;
     box-shadow: none;
     cursor: pointer;
     height: 24px;
-    inset-block-start: 4px;
-    inset-inline-start: 5px;
+    inset-block-start: 3px;
+    inset-inline-start: 3px;
     padding: 0;
     position: absolute;
-    width: 26px;
+    width: 24px;
     z-index: 1;
   }
 
@@ -432,7 +464,7 @@ export const settingsPanelStyles = css`
    */
   .settings input[type="color"]::-webkit-color-swatch {
     border: 0;
-    border-radius: var(--mq-radius-small);
+    border-radius: 4px;
     box-shadow: var(--_mq-swatch-edge);
   }
 
@@ -741,11 +773,13 @@ export const renderField = (
     id,
   });
 
+  const placeholder = state.extra?.placeholder;
   const control = () => {
     switch (field.type) {
       case "color": {
+        const empty = state.text.trim() === "";
         return html`
-          <div class="color">
+          <div class="color" ?data-empty=${empty}>
             <input
               aria-describedby=${state.describedBy || nothing}
               aria-label=${textOf("settings.picker", { label })}
@@ -847,7 +881,13 @@ export const renderField = (
         });
       }
       default: {
-        return renderTextInput({ field, id, state, type: "text" });
+        return renderTextInput({
+          field,
+          id,
+          placeholder,
+          state,
+          type: "text",
+        });
       }
     }
   };
@@ -894,7 +934,11 @@ export const renderField = (
       )}
       ${
         state.extra?.error
-          ? html`<p class="error" id=${state.extraErrorId}>
+          ? html`<p
+              class="error"
+              data-testid="upload-error"
+              id=${state.extraErrorId}
+            >
               ${state.extra.error}
             </p>`
           : nothing

@@ -3,6 +3,7 @@
 import type {
   BlocksDocument,
   HostAppProperties,
+  MailQuiltChrome,
   MailQuiltTheme,
   MailQuilt as MailQuiltElement,
   MailQuiltShell as MailQuiltShellElement,
@@ -31,9 +32,11 @@ export type {
   HostAppProperties,
   HostFont,
   MailQuilt as MailQuiltElement,
+  MailQuiltChrome,
   MailQuiltShell as MailQuiltShellElement,
   MailQuiltStrings,
   MailQuiltTheme,
+  Mode,
   PluralOverrideId,
   PluralStringId,
   SavedRow,
@@ -59,6 +62,8 @@ const splitHostApp = <Props extends HostAppProperties>(props: Props) => ({
 
 /** What both components take, the Host app's properties among them. */
 interface EditorProps<Host> extends HostAppProperties {
+  /** Floating Studio cards (`"floating"`, default) or flush docked rails (`"docked"`). */
+  chrome?: MailQuiltChrome | undefined;
   onChange?: ((document: BlocksDocument) => void) | undefined;
   /**
    * Why the editor refused a document, as `mq-error` says it, or why the
@@ -107,6 +112,8 @@ export interface MailQuiltShellProps
   extends EditorProps<MailQuiltShellElement>, ElementAttributes {
   /** The Shell's buttons to show. All of them when left out, none when empty. */
   actions?: readonly ShellAction[] | undefined;
+  /** Optional slotted content for `slot="header-start"` and `slot="header-end"`. */
+  children?: import("react").ReactNode;
   /** The text in the Shell's header. "Email" when left out. */
   heading?: string | undefined;
   /** Where the Shell keeps the email in the browser. Without it, nothing is stored. */
@@ -281,6 +288,7 @@ const Editor = (
 const Shell = (
   {
     actions,
+    children,
     heading,
     onChange,
     onError,
@@ -298,10 +306,14 @@ const Shell = (
     heading,
     "save-key": saveKey,
   };
-  return createElement("mail-quilt-shell", {
-    ...attributes,
-    ref: useEditorElement({ hostApp, onChange, onError, ref, value }),
-  });
+  return createElement(
+    "mail-quilt-shell",
+    {
+      ...attributes,
+      ref: useEditorElement({ hostApp, onChange, onError, ref, value }),
+    },
+    children
+  );
 };
 
 export const MailQuilt = forwardRef(Editor);

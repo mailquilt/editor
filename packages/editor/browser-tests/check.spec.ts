@@ -4,11 +4,9 @@ import type { Page } from "@playwright/test";
 import type { MailQuilt } from "../src/index.js";
 import {
   announcement,
-  barButton,
   blockGroup,
   boxOf,
   canvas,
-  checkButton,
   checkPanel,
   checkTab,
   contrast,
@@ -450,11 +448,14 @@ test("a content fix on an undrawn text Block falls back to its strip or bar chip
     "“click here” doesn't say where it goes."
   );
 
-  // Second Problem is in a folded Row: keeps the Block selected and focuses the bar chip.
+  // Second Problem is in a folded Row: keeps the Block selected and focuses the Inspector.
   await openCheck(page);
   await fixButtons.nth(1).click();
   await expect(editTab(page)).toHaveAttribute("aria-selected", "true");
-  await expect(barButton(page, "Row 2 / Text")).toBeFocused();
+  await expect(selectionBar(page)).toHaveAccessibleName("Text settings");
+  await expect(
+    canvas(page).locator('[data-testid="more-panel"] :focus')
+  ).toBeVisible();
   await expect(
     canvas(page).getByText("“click here” doesn't say where it goes", {
       exact: true,
@@ -484,13 +485,12 @@ test("a content fix on an undrawn text Block falls back to its strip or bar chip
   ).toBeVisible();
 });
 
-test("the button below the email opens Check from the keyboard, with focus on Check's tab", async ({
+test("the Mode tabs open Check from the keyboard, with focus on Check's tab", async ({
   page,
 }) => {
-  const button = checkButton(page);
-  await button.focus();
-
-  await page.keyboard.press("Enter");
+  await editTab(page).focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
 
   await expect(checkPanel(page)).toBeVisible();
   await expect(checkTab(page)).toBeFocused();

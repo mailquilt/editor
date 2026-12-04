@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   checkZoom,
   createCheck,
+  firstWords,
   kilobytes,
   withSamples,
 } from "../src/check-mode.js";
@@ -37,13 +38,18 @@ describe(kilobytes, () => {
 
 class MockDOMParser {
   readonly #gap: string;
+  readonly #body: unknown;
   readonly #tag = /<[^>]+>/gu;
 
-  constructor(gap = " ") {
+  constructor(gap = " ", body?: unknown) {
     this.#gap = gap;
+    this.#body = body;
   }
 
   parseFromString(html: string) {
+    if (this.#body) {
+      return { body: this.#body };
+    }
     return {
       body: {
         querySelectorAll: () => [],
@@ -54,6 +60,47 @@ class MockDOMParser {
     };
   }
 }
+
+const textNode = (nodeValue: string) => ({ nodeType: 3, nodeValue });
+const elementNode = (tagName: string, childNodes: unknown[]) => ({
+  childNodes,
+  nodeType: 1,
+  tagName,
+});
+
+describe(firstWords, () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("separates adjacent block elements with a space while keeping inline elements joined", () => {
+    const body = elementNode("BODY", [
+      elementNode("H1", [textNode("Welcome")]),
+      elementNode("P", [
+        textNode("Hi "),
+        elementNode("STRONG", [textNode("Ana")]),
+        textNode("!"),
+      ]),
+      elementNode("DIV", [
+        textNode("Line one"),
+        elementNode("BR", []),
+        textNode("Line two"),
+      ]),
+    ]);
+    vi.stubGlobal(
+      "DOMParser",
+      MockDOMParser.bind(null, " ", {
+        ...body,
+        querySelectorAll: () => [],
+        textContent: "WelcomeHi Ana!Line oneLine two",
+      })
+    );
+
+    expect(firstWords("<ignored/>", 10)).toBe(
+      "Welcome Hi Ana! Line one Line two"
+    );
+  });
+});
 
 describe(withSamples, () => {
   const tags = [

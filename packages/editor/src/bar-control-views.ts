@@ -136,6 +136,7 @@ export const controlViewStyles = css`
   .bar-field.number input {
     -moz-appearance: textfield;
     flex: none;
+    font-variant-numeric: tabular-nums;
     text-align: end;
     width: 4ch;
   }

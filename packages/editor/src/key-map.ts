@@ -160,6 +160,7 @@ interface EntryOptions {
   needs?:
     | "canRedo"
     | "canUndo"
+    | "hasClosableMore"
     | "hasMoreRefusal"
     | "hasRefusal"
     | "selectedText";
@@ -562,7 +563,10 @@ const KEY_SCOPES = {
   barPopover: { keys: [escape("closePopover")], within: "editor" },
   barMenu: { keys: [escape("closeMenu"), ...TOOLBAR], within: "editor" },
   morePanel: {
-    keys: [CLOSE_MORE_REFUSAL, escape("closeMore")],
+    keys: [
+      CLOSE_MORE_REFUSAL,
+      escape("closeMore", { needs: "hasClosableMore" }),
+    ],
     within: "editor",
   },
   refusalNotice: { keys: [escape("closeRefusal")], within: "editor" },
@@ -607,6 +611,7 @@ const KEY_SCOPES = {
   // Where focus goes with nothing selected, such as after the last Block is
   // deleted, so a paste goes at the end.
   emailTools: { keys: [PASTE, OPEN_ADD], within: "editor" },
+  workspace: { keys: [PASTE, OPEN_ADD], within: "editor" },
   // Elsewhere in the email.
   email: { keys: [], within: "email" },
   modes: { keys: TOOLBAR, within: "editor" },
@@ -899,6 +904,8 @@ interface Context {
   canUndo: boolean;
   /** A Block or Row is being dragged. */
   dragging: boolean;
+  /** More is floating or a phone sheet, so Escape can close it. */
+  hasClosableMore: boolean;
   /** A visible refusal notice applies to an open More panel or docked More view. */
   hasMoreRefusal: boolean;
   /** A visible refusal notice is currently shown in Edit or Check. */
@@ -968,6 +975,7 @@ const bindingIn = <Of extends string>(
     canRedo = false,
     canUndo = false,
     dragging = false,
+    hasClosableMore = true,
     hasMoreRefusal = false,
     hasRefusal = false,
     selectedText = false,
@@ -979,6 +987,7 @@ const bindingIn = <Of extends string>(
       canRedo,
       canUndo,
       dragging,
+      hasClosableMore,
       hasMoreRefusal,
       hasRefusal,
       selectedText,

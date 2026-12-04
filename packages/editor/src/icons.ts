@@ -139,6 +139,23 @@ export const ICONS = {
   underline: icon(svg`<path d="M7 4v7a5 5 0 0 0 10 0V4M5 20h14" />`),
   undo: icon(svg`<path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />`),
   up: icon(svg`<path d="M12 19V5M6 11l6-6 6 6" />`),
+  /** Border line styles for the inline Border control. */
+  borderDashed: icon(
+    svg`<path d="M4 12h4M10 12h4M16 12h4" stroke-width="2" />`
+  ),
+  borderDotted: icon(
+    svg`<g fill="currentColor" stroke="none"><circle cx="5.5" cy="12" r="1.25" /><circle cx="9.8" cy="12" r="1.25" /><circle cx="14.2" cy="12" r="1.25" /><circle cx="18.5" cy="12" r="1.25" /></g>`
+  ),
+  borderSolid: icon(svg`<path d="M4 12h16" stroke-width="2" />`),
+  /** Corner-radius vector arcs for Button/Box corners and Style mode. */
+  cornerLarge: icon(svg`<path d="M6 18v-4a8 8 0 0 1 8-8h4" />`),
+  cornerPill: icon(svg`<rect height="8" rx="4" width="16" x="4" y="8" />`),
+  cornerRounded: icon(svg`<path d="M6 18V10a4 4 0 0 1 4-4h8" />`),
+  cornerSharp: icon(svg`<path d="M6 18V6h12" />`),
+  /** A minus line, to remove an active border. */
+  minus: icon(svg`<path d="M5 12h14" />`),
+  /** A circular arrow, to reset a block override back to email style. */
+  reset: icon(svg`<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" />`),
   /** Arrows out to either side, for a width. */
   width: icon(svg`<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4" />`),
 };

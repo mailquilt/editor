@@ -3,6 +3,9 @@ import { css } from "lit";
 /** What `theme` takes. Without it, or with any other value, the theme is light. */
 export type MailQuiltTheme = "light" | "dark" | "auto";
 
+/** What `chrome` takes: floating Studio cards (default) or flush docked rails. */
+export type MailQuiltChrome = "docked" | "floating";
+
 /**
  * The built-in dark theme: the color tokens, and the shadows, which a light
  * theme's would lose on a dark workspace. From the picked 0.4.0 frames
@@ -22,13 +25,25 @@ const darkTheme = css`
   --mq-color-surface-hover: #2a2b30;
   --mq-color-text: #ededef;
   --mq-color-text-muted: #a8a8b1;
-  --mq-color-border: #26272b;
+  --mq-color-border: rgb(255 255 255 / 8%);
   --mq-color-border-strong: #6f7179;
-  --mq-color-accent: #6f86ff;
-  --mq-color-accent-strong: #b0bdff;
-  --mq-color-accent-soft: rgb(125 148 255 / 15%);
-  --mq-color-outline-hover: rgb(125 148 255 / 45%);
-  --mq-color-on-accent: #0d0e10;
+  --mq-color-accent: var(--mq-accent, #4f68f5);
+  --mq-color-accent-strong: color-mix(
+    in srgb,
+    var(--mq-color-accent) 68%,
+    white
+  );
+  --mq-color-accent-soft: color-mix(
+    in srgb,
+    var(--mq-color-accent) 16%,
+    transparent
+  );
+  --mq-color-outline-hover: color-mix(
+    in srgb,
+    var(--mq-color-accent) 45%,
+    transparent
+  );
+  --mq-color-on-accent: #ffffff;
   --mq-color-danger: #ff7a6e;
   --mq-color-tooltip: #ededef;
   --mq-color-on-tooltip: #0d0e10;
@@ -42,11 +57,23 @@ const darkTheme = css`
   --mq-color-scrim: rgb(0 0 0 / 60%);
   --mq-shadow-small: 0 1px 2px rgb(0 0 0 / 40%);
   --mq-shadow:
-    0 0 0 1px rgb(255 255 255 / 9%), 0 16px 40px -8px rgb(0 0 0 / 70%);
+    0 0 0 1px rgb(255 255 255 / 9%), 0 14px 36px -8px rgb(0 0 0 / 72%);
+  --_mq-desk-grid: rgb(255 255 255 / 4.5%);
+  --_mq-surface-card: var(--mq-color-surface);
+  --_mq-surface-card-head: var(--mq-color-surface);
+  --_mq-surface-well: #1e212a;
+  --_mq-hairline: rgb(255 255 255 / 8%);
+  --_mq-ctrl-border: rgb(255 255 255 / 13%);
+  --_mq-ctrl-shadow:
+    0 1px 2px rgb(0 0 0 / 35%), inset 0 1px 0 rgb(255 255 255 / 4%);
+  --_mq-float-shadow:
+    0 0 0 1px rgb(255 255 255 / 9%), 0 14px 36px -8px rgb(0 0 0 / 72%);
+  --_mq-paper-shadow:
+    0 0 0 1px rgb(255 255 255 / 11%), 0 24px 56px -12px rgb(0 0 0 / 82%);
   --_mq-swatch-edge: inset 0 0 0 1px rgb(255 255 255 / 22%);
   --_mq-block-focus: var(--mq-color-accent);
-  --_mq-segments-track: var(--mq-color-surface-muted);
-  --_mq-segment-chosen: var(--mq-color-surface-hover);
+  --_mq-segments-track: #101218;
+  --_mq-segment-chosen: #222530;
 `;
 
 /**
@@ -65,19 +92,31 @@ export const themeTokens = css`
 
     --mq-color-workspace: #eeeff1;
     --mq-color-surface: #ffffff;
-    --mq-color-surface-muted: #f5f6f7;
-    --mq-color-surface-hover: #eceef0;
-    --mq-color-text: #16181d;
-    --mq-color-text-muted: #5f6570;
-    --mq-color-border: #e4e6ea;
+    --mq-color-surface-muted: #f5f6f8;
+    --mq-color-surface-hover: #ebedf2;
+    --mq-color-text: #14161a;
+    --mq-color-text-muted: #5b6270;
+    --mq-color-border: rgb(15 23 42 / 8%);
     --mq-color-border-strong: #8b919b;
-    --mq-color-accent: #3355ff;
-    --mq-color-accent-strong: #2340d6;
-    --mq-color-accent-soft: rgb(51 85 255 / 10%);
-    --mq-color-outline-hover: rgb(51 85 255 / 45%);
+    --mq-color-accent: var(--mq-accent, #2f54eb);
+    --mq-color-accent-strong: color-mix(
+      in srgb,
+      var(--mq-color-accent) 82%,
+      black
+    );
+    --mq-color-accent-soft: color-mix(
+      in srgb,
+      var(--mq-color-accent) 10%,
+      transparent
+    );
+    --mq-color-outline-hover: color-mix(
+      in srgb,
+      var(--mq-color-accent) 45%,
+      transparent
+    );
     --mq-color-on-accent: #ffffff;
     --mq-color-danger: #c42b1c;
-    --mq-color-tooltip: #16181d;
+    --mq-color-tooltip: #14161a;
     --mq-color-on-tooltip: #f7f7f8;
     --mq-color-warning: #c2410c;
     --mq-color-on-warning: #ffffff;
@@ -85,7 +124,7 @@ export const themeTokens = css`
     --mq-color-stand-in: #e8eaee;
     --mq-color-on-stand-in: #52525b;
     /* Over the email behind a sheet on a phone. */
-    --mq-color-scrim: rgb(0 0 0 / 45%);
+    --mq-color-scrim: rgb(15 23 42 / 32%);
     /* For what the browser draws itself, such as a dropdown's open list. */
     --mq-color-scheme: light;
 
@@ -95,14 +134,28 @@ export const themeTokens = css`
     --mq-space-4: 16px;
     --mq-space-5: 24px;
 
-    --mq-radius-small: 6px;
+    --mq-radius-small: 7px;
     --mq-radius: 10px;
     --mq-radius-large: 14px;
-    --mq-shadow-small: 0 1px 2px rgb(22 24 29 / 8%);
+    --mq-shadow-small: 0 1px 2px rgb(15 23 42 / 7%);
     --mq-shadow:
-      0 0 0 1px rgb(22 24 29 / 4%), 0 2px 4px rgb(22 24 29 / 4%),
-      0 12px 32px -8px rgb(22 24 29 / 14%);
-    --_mq-swatch-edge: inset 0 0 0 1px rgb(0 0 0 / 12%);
+      0 0 0 1px rgb(15 23 42 / 7%), 0 2px 6px -1px rgb(15 23 42 / 5%),
+      0 14px 32px -12px rgb(15 23 42 / 10%);
+    --_mq-desk-grid: rgb(15 23 42 / 5.5%);
+    --_mq-surface-card: var(--mq-color-surface);
+    --_mq-surface-card-head: var(--mq-color-surface);
+    --_mq-surface-well: var(--mq-color-surface);
+    --_mq-hairline: rgb(15 23 42 / 8%);
+    --_mq-ctrl-border: rgb(15 23 42 / 13%);
+    --_mq-ctrl-shadow:
+      0 1px 1.5px rgb(15 23 42 / 4%), inset 0 1px 0 rgb(255 255 255 / 92%);
+    --_mq-float-shadow:
+      0 0 0 1px rgb(15 23 42 / 7%), 0 2px 6px -1px rgb(15 23 42 / 5%),
+      0 14px 32px -12px rgb(15 23 42 / 10%);
+    --_mq-paper-shadow:
+      0 0 0 1px rgb(15 23 42 / 6%), 0 3px 10px -2px rgb(15 23 42 / 5%),
+      0 22px 48px -18px rgb(15 23 42 / 14%);
+    --_mq-swatch-edge: inset 0 0 0 1px rgb(0 0 0 / 14%);
     --_mq-block-focus: var(--mq-color-accent-strong);
     --_mq-segments-track: var(--mq-color-surface-hover);
     --_mq-segment-chosen: var(--mq-color-surface);
@@ -145,6 +198,14 @@ export const uiStyles = css`
     --_mq-selection-bar-height: 48px;
     /* On a phone, the Selection bar's, docked at the bottom. */
     --_mq-phone-bar-height: 60px;
+
+    /* Shared interaction curve and recessed rail tint derived from theme tokens. */
+    --_mq-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --_mq-surface-rail: var(--_mq-surface-card);
+    --_mq-cta-bg: var(--mq-color-text);
+    --_mq-cta-fg: var(--mq-color-surface);
+    --_mq-rail-width: 44px;
+    --_mq-float-gap: 12px;
 
     /* What's in front of what on the canvas, from the back. */
     --_mq-layer-handle: 1;
@@ -233,14 +294,21 @@ export const uiStyles = css`
     justify-content: center;
     padding: 0;
     transition:
-      background-color 120ms,
-      color 120ms;
+      background-color 140ms ease,
+      color 140ms ease,
+      transform 140ms var(--_mq-ease-out);
     width: 28px;
   }
 
-  .icon-button:hover:not(:disabled, [aria-disabled="true"]) {
-    background: var(--mq-color-surface-hover);
-    color: var(--mq-color-text);
+  .icon-button:active:not(:disabled, [aria-disabled="true"]) {
+    transform: scale(0.97);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .icon-button:hover:not(:disabled, [aria-disabled="true"]) {
+      background: var(--mq-color-surface-hover);
+      color: var(--mq-color-text);
+    }
   }
 
   /* An edge too, so "on" doesn't rest on color alone. */
@@ -288,19 +356,28 @@ export const uiStyles = css`
 
   /* A button with words on it, which need no tooltip. */
   .text-button {
-    background: var(--mq-color-surface);
-    border: 1px solid var(--mq-color-border);
+    background: var(--_mq-surface-well);
+    border: 1px solid var(--_mq-ctrl-border);
     border-radius: var(--mq-radius-small);
-    box-shadow: var(--mq-shadow-small);
+    box-shadow: var(--_mq-ctrl-shadow);
     cursor: pointer;
     font-weight: 500;
-    height: 28px;
+    height: 30px;
     padding: 0 var(--mq-space-3);
-    transition: background-color 120ms;
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      transform 140ms var(--_mq-ease-out);
   }
 
-  .text-button:hover {
-    background: var(--mq-color-surface-hover);
+  .text-button:active:not(:disabled, [aria-disabled="true"]) {
+    transform: scale(0.97);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .text-button:hover {
+      background: var(--mq-color-surface-hover);
+    }
   }
 
   .text-button.primary {
@@ -309,8 +386,10 @@ export const uiStyles = css`
     color: var(--mq-color-on-accent);
   }
 
-  .text-button.primary:hover {
-    background: var(--mq-color-accent-strong);
+  @media (hover: hover) and (pointer: fine) {
+    .text-button.primary:hover {
+      background: var(--mq-color-accent-strong);
+    }
   }
 
   .ui button:focus-visible,
@@ -432,8 +511,7 @@ export const uiStyles = css`
    */
   .segments {
     background: var(--_mq-segments-track);
-    border-radius: var(--mq-radius);
-    box-shadow: inset 0 0 0 1px var(--mq-color-border);
+    border-radius: 9px;
     display: flex;
     gap: 2px;
     padding: 3px;
@@ -443,33 +521,42 @@ export const uiStyles = css`
     align-items: center;
     background: transparent;
     border: 0;
-    /* Inside the track's padding, so the corners stay even. */
-    border-radius: calc(var(--mq-radius) - 2px);
+    /* Concentric inside the track's 3px padding (R_inner = R_outer - pad). */
+    border-radius: 6px;
     color: var(--mq-color-text-muted);
     cursor: pointer;
     display: flex;
     flex: 1;
     font-weight: 500;
     gap: 6px;
-    height: 32px;
+    height: 30px;
     justify-content: center;
     padding: 0 var(--mq-space-2);
     transition:
-      background-color 120ms,
-      color 120ms;
+      background-color 140ms ease,
+      color 140ms ease,
+      box-shadow 140ms ease,
+      transform 140ms var(--_mq-ease-out);
   }
 
-  .segment:hover {
-    color: var(--mq-color-text);
+  .segment:active:not(:disabled, [aria-disabled="true"]) {
+    transform: scale(0.97);
   }
 
-  /* An edge at 3:1, as a field's, so the chosen one doesn't rest on a shadow. */
+  @media (hover: hover) and (pointer: fine) {
+    .segment:hover {
+      color: var(--mq-color-text);
+    }
+  }
+
+  /* Soft architectural elevation on the active chip without harsh dark borders. */
   .segment:is([aria-selected="true"], [aria-pressed="true"]) {
     background: var(--_mq-segment-chosen);
     box-shadow:
-      0 0 0 1px var(--mq-color-border-strong),
-      var(--mq-shadow-small);
+      0 0 0 1px var(--_mq-hairline),
+      0 1px 2.5px rgb(0 0 0 / 8%);
     color: var(--mq-color-text);
+    font-weight: 600;
   }
 
   .segment:is([aria-selected="true"], [aria-pressed="true"]) .icon {
@@ -524,8 +611,10 @@ export const uiStyles = css`
     width: calc(100% + 2 * var(--mq-space-2));
   }
 
-  .sheet-item:hover:not(:disabled, [aria-disabled="true"]) {
-    background: var(--mq-color-surface-hover);
+  @media (hover: hover) and (pointer: fine) {
+    .sheet-item:hover:not(:disabled, [aria-disabled="true"]) {
+      background: var(--mq-color-surface-hover);
+    }
   }
 
   .sheet-item:is(:disabled, [aria-disabled="true"]) {

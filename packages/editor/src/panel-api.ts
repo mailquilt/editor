@@ -150,6 +150,8 @@ interface EmailPanelApi {
  * changes it. A host's own panel would keep its own.
  */
 export interface OwnPanelsApi {
+  /** Allowed Block types in the left rail, Add panel and picker (default: all). */
+  allowedBlocks?: readonly BlockType[] | undefined;
   /** The Add panel and the picker, while they're open. */
   adding: AddingState;
   /**

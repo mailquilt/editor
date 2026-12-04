@@ -18,11 +18,16 @@ type TemplateProps<Element, Props extends keyof Element> = {
 /** Public properties of `<mail-quilt>` for framework template types. */
 export type MailQuiltTemplateProps = TemplateProps<
   MailQuilt,
-  "theme" | keyof HostAppProperties
+  "chrome" | "theme" | keyof HostAppProperties
 >;
 
 /** Public properties of `<mail-quilt-shell>` for framework template types. */
 export type MailQuiltShellTemplateProps = TemplateProps<
   MailQuiltShell,
-  "actions" | "heading" | "saveKey" | "theme" | keyof HostAppProperties
+  | "actions"
+  | "chrome"
+  | "heading"
+  | "saveKey"
+  | "theme"
+  | keyof HostAppProperties
 >;

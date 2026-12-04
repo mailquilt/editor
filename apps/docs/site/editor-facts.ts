@@ -15,7 +15,10 @@ export const EDITOR_PHONE_WIDTH = 640;
 export const EDITOR_MIN_HEIGHT = 600;
 
 /** What the editor's accent tokens are when the host sets none. */
-export const DEFAULT_ACCENT = { accent: "#3355ff", strong: "#2340d6" };
+export const DEFAULT_ACCENT = {
+  accent: "#2f54eb",
+  strong: "color-mix(in srgb, #2f54eb 82%, black)",
+};
 
 /**
  * The four accent tokens for an accent and its pressed shade, as the site's

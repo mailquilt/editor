@@ -524,31 +524,29 @@ test.describe("validation", () => {
   test("refuses an invalid select choice, keeps it selected with aria-invalid, and discards on Escape", async ({
     page,
   }) => {
-    await textBlock(page).click();
-    const more = await openMore(page);
-    await more.getByRole("button", { name: /^Border/u }).click();
-    const borderStyle = field(page, "Border style");
-    await expect(borderStyle).toBeVisible();
+    await addBlock(page, "Social");
+    const iconStyle = field(page, "Icon style");
+    await expect(iconStyle).toBeVisible();
 
-    await borderStyle.evaluate((element) => {
+    await iconStyle.evaluate((element) => {
       const select = element as HTMLSelectElement;
       const option = document.createElement("option");
-      option.value = "double";
-      option.textContent = "Double";
+      option.value = "neon";
+      option.textContent = "Neon";
       select.append(option);
-      select.value = "double";
+      select.value = "neon";
       select.dispatchEvent(new Event("change", { bubbles: true }));
     });
 
-    await expect(borderStyle).toHaveValue("double");
-    await expect(borderStyle).toHaveAttribute("aria-invalid", "true");
+    await expect(iconStyle).toHaveValue("neon");
+    await expect(iconStyle).toHaveAttribute("aria-invalid", "true");
     await expect(alerts(page)).toHaveCount(1);
 
-    await borderStyle.focus();
+    await iconStyle.focus();
     await page.keyboard.press("Escape");
 
-    await expect(borderStyle).toHaveValue("solid");
-    await expect(borderStyle).toHaveAttribute("aria-invalid", "false");
+    await expect(iconStyle).toHaveValue("color");
+    await expect(iconStyle).toHaveAttribute("aria-invalid", "false");
     await expect(alerts(page)).toHaveCount(0);
   });
 });

@@ -154,6 +154,7 @@ export const topBarStyles = css`
     color: var(--mq-color-on-warning);
     display: inline-grid;
     font-size: var(--_mq-font-size-tag);
+    font-variant-numeric: tabular-nums;
     font-weight: 600;
     height: 16px;
     margin-inline: 6px -4px;
@@ -189,9 +190,9 @@ export const topBarStyles = css`
 
   .top-bar button {
     transition:
-      background-color 120ms,
-      color 120ms,
-      transform 100ms;
+      background-color 140ms ease,
+      color 140ms ease,
+      transform 140ms var(--_mq-ease-out);
   }
 `;
 
@@ -207,6 +208,8 @@ export interface TopBarState {
   /** With nothing in the email, there's nothing to style or check. */
   isEmpty: boolean;
   mode: Mode;
+  /** Modes enabled by the host app (defaults to all three). */
+  modes?: readonly Mode[] | undefined;
   /**
    * On a phone, only Undo, the Modes and ⋯ show, and while typing, Undo and
    * Done. The Shell's own are in the menu.
@@ -233,61 +236,70 @@ const EMPTY_EMAIL_WHY_ID = "modes-empty-off";
  * focus, so its tooltip can say why.
  */
 const renderModes = (
-  { checkCount, isEmpty, mode: current, text }: TopBarState,
+  { checkCount, isEmpty, mode: current, modes: allowed, text }: TopBarState,
   { selectMode }: TopBarEvents
-) => html`
-  <div
-    aria-label=${text("topBar.modes")}
-    class="segments modes"
-    data-place=${place("modes")}
-    role="tablist"
-  >
-    ${MODES.map(({ label, mode }) => {
-      const off = isEmpty && mode !== "edit";
-      const select = () => {
-        if (!off) {
-          selectMode(mode);
-        }
-      };
-      return html`
-        <button
-          aria-controls=${modePanelId(mode)}
-          aria-describedby=${off ? EMPTY_EMAIL_WHY_ID : nothing}
-          aria-disabled=${off ? "true" : nothing}
-          aria-selected=${mode === current ? "true" : "false"}
-          class="segment"
-          data-tooltip=${
-            off
-              ? text("topBar.emptyEmail")
-              : text("topBar.modeKeys", { mode: text(label) })
-          }
-          id=${modeTabId(mode)}
-          role="tab"
-          tabindex=${mode === current ? "0" : "-1"}
-          type="button"
-          @click=${select}
-          @focus=${select}
-        >
-          <span>${text(label)}</span>${
-            mode === "check" && checkCount
-              ? html`<span aria-hidden="true" class="count">${checkCount}</span
-                  ><span class="visually-hidden">
-                    ${text("check.tabCount", { count: checkCount })}</span
-                  >`
-              : nothing
-          }
-        </button>
-      `;
-    })}
-  </div>
-  ${
-    isEmpty
-      ? html`<span class="visually-hidden" id=${EMPTY_EMAIL_WHY_ID}
-          >${text("topBar.emptyEmail")}</span
-        >`
-      : nothing
+) => {
+  const visible = allowed
+    ? MODES.filter(({ mode }) => allowed.includes(mode))
+    : MODES;
+  if (visible.length <= 1) {
+    return nothing;
   }
-`;
+  return html`
+    <div
+      aria-label=${text("topBar.modes")}
+      class="segments modes"
+      data-place=${place("modes")}
+      role="tablist"
+    >
+      ${visible.map(({ label, mode }) => {
+        const off = isEmpty && mode !== "edit";
+        const select = () => {
+          if (!off) {
+            selectMode(mode);
+          }
+        };
+        return html`
+          <button
+            aria-controls=${modePanelId(mode)}
+            aria-describedby=${off ? EMPTY_EMAIL_WHY_ID : nothing}
+            aria-disabled=${off ? "true" : nothing}
+            aria-selected=${mode === current ? "true" : "false"}
+            class="segment"
+            data-tooltip=${
+              off
+                ? text("topBar.emptyEmail")
+                : text("topBar.modeKeys", { mode: text(label) })
+            }
+            id=${modeTabId(mode)}
+            role="tab"
+            tabindex=${mode === current ? "0" : "-1"}
+            type="button"
+            @click=${select}
+            @focus=${select}
+          >
+            <span>${text(label)}</span>${
+              mode === "check" && checkCount
+                ? html`<span aria-hidden="true" class="count"
+                      >${checkCount}</span
+                    ><span class="visually-hidden">
+                      ${text("check.tabCount", { count: checkCount })}</span
+                    >`
+                : nothing
+            }
+          </button>
+        `;
+      })}
+    </div>
+    ${
+      isEmpty
+        ? html`<span class="visually-hidden" id=${EMPTY_EMAIL_WHY_ID}
+            >${text("topBar.emptyEmail")}</span
+          >`
+        : nothing
+    }
+  `;
+};
 
 const renderDevices = (
   { device: current, text }: TopBarState,

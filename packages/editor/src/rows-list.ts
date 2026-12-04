@@ -269,59 +269,68 @@ export const createRowPictures = (root: ShadowRoot) => {
 };
 
 export const rowsListStyles = css`
-  /* Beside the Canvas, its start. It stays in view as the page scrolls. */
+  /* Studio v2 Floating Rows Drawer beside the left icon rail. */
   .rows-dock {
-    background: var(--mq-color-surface);
-    border-inline-end: 1px solid var(--mq-color-border);
-    flex: 0 0 var(--_mq-rows-width);
+    flex: 0 0 ${ROWS_LIST_WIDTH_PX}px;
     min-width: 0;
+    padding: var(--_mq-float-gap) 0 var(--_mq-float-gap) 4px;
     position: relative;
   }
 
   .rows-list {
-    background: var(--mq-color-surface);
+    background: var(--_mq-surface-card);
+    border-radius: var(--mq-radius-large);
+    box-shadow: var(--_mq-float-shadow);
     display: flex;
     flex-direction: column;
-    max-height: var(--_mq-panel-height);
+    font-variant-numeric: tabular-nums;
+    max-height: calc(var(--_mq-panel-height) - 2 * var(--_mq-float-gap));
+    overflow: hidden;
     position: sticky;
+    top: calc(var(--_mq-top-bar-height) + var(--_mq-float-gap));
+  }
+
+  /* Floating over the canvas's left edge when viewport is narrower. */
+  .rows-dock.floating {
+    flex: 0 0 0;
+    padding: 0;
+  }
+
+  .rows-dock.floating .rows-list {
+    inset-block-start: var(--_mq-float-gap);
+    inset-inline-start: 4px;
+    max-height: calc(var(--_mq-panel-height) - 2 * var(--_mq-float-gap));
+    position: absolute;
+    width: ${ROWS_LIST_WIDTH_PX}px;
+    z-index: var(--_mq-layer-top-bar);
+  }
+
+  /* Docked chrome: flush vertical panel beside the left rail. */
+  :host([chrome="docked"]) .rows-dock {
+    background: var(--_mq-surface-card);
+    border-inline-end: 1px solid var(--mq-color-border);
+    padding: 0;
+  }
+
+  :host([chrome="docked"]) .rows-list {
+    border-radius: 0;
+    box-shadow: none;
+    max-height: var(--_mq-panel-height);
     top: var(--_mq-top-bar-height);
   }
 
-  /* Expanded where it doesn't fit beside the email, over the Canvas's start. */
-  .rows-dock.floating .rows-list {
-    border-inline-end: 1px solid var(--mq-color-border);
-    box-shadow: var(--mq-shadow);
-    inset-inline-start: 0;
-    position: absolute;
-    top: 0;
-    width: ${ROWS_LIST_WIDTH_PX}px;
-  }
-
-  /*
-   * Over the Selection bar, which it reaches past: expanded over the Canvas,
-   * and while the +'s layouts are open beside it. A sticky list holds its
-   * layouts, so it's the list that goes over.
-   */
-  .rows-dock.floating .rows-list,
   .rows-list[data-adding] {
     z-index: var(--_mq-layer-top-bar);
   }
 
-  .rows-dock.floating {
-    flex-basis: ${ROWS_LIST_COLLAPSED_WIDTH_PX}px;
-  }
-
-  .rows-dock.floating .rows-list {
-    max-height: none;
-    min-height: 100%;
-  }
-
   .rows-head {
     align-items: center;
+    background: var(--_mq-surface-card-head);
+    border-block-end: 1px solid var(--_mq-hairline);
     display: flex;
     gap: var(--mq-space-1);
-    padding: var(--mq-space-3) var(--mq-space-2) var(--mq-space-2)
-      var(--mq-space-2);
+    min-height: 44px;
+    padding: 8px 10px 8px 12px;
   }
 
   /* Open or not, it's a plain button, as the accent marks the current Row. */

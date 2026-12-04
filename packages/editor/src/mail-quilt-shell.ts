@@ -23,7 +23,7 @@ import type { MailQuiltStrings, StringId } from "./strings.js";
 import { createText } from "./text.js";
 import type { Text } from "./text.js";
 import { themeTokens, uiStyles } from "./theme.js";
-import type { MailQuiltTheme } from "./theme.js";
+import type { MailQuiltChrome, MailQuiltTheme } from "./theme.js";
 import { takeValueSetEarly } from "./value-set-early.js";
 
 /** The Shell's own buttons. */
@@ -58,7 +58,7 @@ const TOKEN_NAMES = new Set(themeTokens.cssText.match(/--mq-[\w-]+(?=\s*:)/gu));
  * a token set on the Shell restyles both.
  */
 const inheritTokens = unsafeCSS(
-  `mail-quilt { ${[...TOKEN_NAMES].map((name) => `${name}: inherit;`).join(" ")} }`
+  `mail-quilt { --mq-accent: inherit; ${[...TOKEN_NAMES].map((name) => `${name}: inherit;`).join(" ")} }`
 );
 
 /**
@@ -211,6 +211,7 @@ const downloadFile = (name: string, type: string, text: string) => {
 export class MailQuiltShell extends LitElement implements HostAppProperties {
   static override properties = {
     actions: {},
+    chrome: { reflect: true },
     heading: {},
     saveKey: { attribute: "save-key" },
     // Reflected, as the theme is drawn from the attribute.
@@ -219,8 +220,10 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     ...Object.fromEntries(
       HOST_APP_PROPERTIES.map((name) => [name, { attribute: false }])
     ),
+    blocks: { attribute: false, hasChanged: hasHostListChanged },
     fonts: { attribute: false, hasChanged: hasHostListChanged },
     mergeTags: { attribute: false, hasChanged: hasHostListChanged },
+    modes: { attribute: false, hasChanged: hasHostListChanged },
     savedRows: { attribute: false, hasChanged: hasHostListChanged },
     sendTest: { attribute: false, noAccessor: true },
     starterEmails: { attribute: false, hasChanged: hasHostListChanged },
@@ -337,6 +340,14 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
         gap: 5px;
       }
 
+      .status:not([data-failed]):not(:empty)::before {
+        background: var(--mq-color-success);
+        border-radius: 50%;
+        content: "";
+        height: 6px;
+        width: 6px;
+      }
+
       .status[data-failed] {
         color: var(--mq-color-danger);
       }
@@ -373,8 +384,33 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
       .export {
         align-items: center;
         display: inline-flex;
+        font-weight: 600;
         gap: 6px;
-        padding-inline: 10px 8px;
+        height: 30px;
+        padding-inline: 11px 9px;
+      }
+
+      /* Studio v2: ONE calm primary CTA in neutral architectural ink. */
+      .export.primary {
+        background: var(--_mq-cta-bg);
+        border-color: var(--_mq-cta-bg);
+        box-shadow: 0 1px 2px rgb(0 0 0 / 16%);
+        color: var(--_mq-cta-fg);
+      }
+
+      @media (hover: hover) and (pointer: fine) {
+        .export.primary:hover:not([aria-disabled="true"]) {
+          background: color-mix(
+            in srgb,
+            var(--_mq-cta-bg) 88%,
+            var(--_mq-cta-fg)
+          );
+          border-color: color-mix(
+            in srgb,
+            var(--_mq-cta-bg) 88%,
+            var(--_mq-cta-fg)
+          );
+        }
       }
 
       /* Off, it's a quiet button, not a faded call to action. */
@@ -540,6 +576,8 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
    * them show. Names the Shell doesn't know are ignored.
    */
   declare actions: string | null | undefined;
+  /** As on `<mail-quilt>`: `"floating"` (default) or `"docked"`. */
+  declare chrome: MailQuiltChrome | undefined;
   /** The Shell's own heading, `shell.email` in `strings`, when unset or empty. */
   declare heading: string | null | undefined;
   /** Where the email is kept in the browser. Without it, nothing is stored. */
@@ -547,9 +585,13 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   /** As on `<mail-quilt>`, for the Shell's own parts too. */
   declare theme: MailQuiltTheme | undefined;
   /** As on `<mail-quilt>`. */
+  declare blocks: HostAppProperties["blocks"];
+  /** As on `<mail-quilt>`. */
   declare fonts: HostAppProperties["fonts"];
   /** As on `<mail-quilt>`. */
   declare mergeTags: HostAppProperties["mergeTags"];
+  /** As on `<mail-quilt>`. */
+  declare modes: HostAppProperties["modes"];
   /** As on `<mail-quilt>`. */
   declare sender: HostAppProperties["sender"];
   /** As on `<mail-quilt>`. */
@@ -741,6 +783,9 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     if (changed.has("theme")) {
       this.#editor.theme = this.theme;
     }
+    if (changed.has("chrome")) {
+      this.#editor.chrome = this.chrome;
+    }
     this.#openSaved();
   }
 
@@ -856,6 +901,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     const heading = this.#heading();
     return html`
       <div class="ui bar-start" slot="top-bar-start">
+        <slot name="header-start"></slot>
         <!--
           A heading the host sets is in the host page's language, and takes
           its direction from its own text, as the Shell is left to right.
@@ -877,6 +923,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
         part="actions"
         slot="top-bar-end"
       >
+        <slot name="header-end"></slot>
         ${this.#renderMenu(
           "more",
           {

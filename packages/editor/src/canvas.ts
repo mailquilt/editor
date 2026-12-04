@@ -21,6 +21,7 @@ import { css, html, nothing, unsafeCSS } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 
 import { renderAddPicker, renderInsertPoint } from "./adding.js";
+import { actionsOf } from "./bar-controls.js";
 import {
   hasRichText,
   renderBlockContent,
@@ -55,14 +56,15 @@ export const canvasStyles = css`
   /* In Style, the email is only looked at, so Edit's tools aren't on it. */
   .styling .drag-handle,
   .styling .insert-point,
+  .styling .margin-actions,
   .styling .row-tag {
     display: none;
   }
 
   /* In Style: what the setting being looked at changes, and what keeps its own. */
   [data-style-mark="changes"] {
-    outline: 1px dashed var(--mq-color-accent);
-    outline-offset: -1px;
+    outline: 2px solid var(--mq-color-accent);
+    outline-offset: 2px;
   }
 
   /* A selected Block that's marked says what the setting does, in its place. */
@@ -76,46 +78,53 @@ export const canvasStyles = css`
   }
 
   .style-tag {
-    border-radius: var(--mq-radius-small);
-    bottom: calc(100% + 2px);
+    border-radius: 5px;
     font:
-      500 var(--_mq-font-size-tag) / 20px var(--mq-font-family),
+      600 var(--_mq-font-size-tag) / 20px var(--mq-font-family),
       sans-serif;
-    inset-inline-start: 0;
-    padding: 0 6px;
+    inset-block-start: 50%;
+    inset-inline-end: calc(100% + 10px);
+    padding: 0 7px;
     pointer-events: none;
     position: absolute;
+    transform: translateY(-50%);
     white-space: nowrap;
     z-index: var(--_mq-layer-tags);
   }
 
+  .app[data-phone] .style-tag {
+    bottom: calc(100% + 2px);
+    inset-block-start: auto;
+    inset-inline: 0 auto;
+    transform: none;
+  }
+
   .style-tag.changes {
-    background: var(--mq-color-text);
-    color: var(--mq-color-surface);
+    background: var(--mq-color-accent);
+    color: var(--mq-color-on-accent);
   }
 
   .style-tag.keeps {
     background: var(--mq-color-surface);
-    box-shadow: 0 0 0 1px var(--mq-color-border-strong);
+    box-shadow: var(--_mq-float-shadow);
     color: var(--mq-color-text-muted);
   }
 
-  .row-frame:hover > .row {
+  .app:not([data-phone]) .row-frame:hover > .row {
     outline: 1px dashed var(--mq-color-outline-hover);
     outline-offset: -1px;
   }
 
   /*
-   * A Row's tag, and a Block's, above its top corner, which say what it is,
-   * and in the text's color while it's selected.
+   * A Row's tag, and a Block's: Studio v2 crisp accent badge.
    */
   .row-tag,
   .block:hover::after,
   .block[aria-current="true"]::after,
   .column[data-column-selected] > .column-box::after {
     background: var(--mq-color-accent);
-    border-radius: var(--mq-radius-small) var(--mq-radius-small) 0 0;
-    bottom: 100%;
+    border-radius: 5px;
+    bottom: calc(100% + 3px);
     color: var(--mq-color-on-accent);
     font:
       600 var(--_mq-font-size-tag) / 20px var(--mq-font-family),
@@ -127,14 +136,21 @@ export const canvasStyles = css`
   .row-frame[data-row-selected] > .row-tag,
   .block[aria-current="true"]::after,
   .column[data-column-selected] > .column-box::after {
-    background: var(--mq-color-text);
-    color: var(--mq-color-surface);
+    background: var(--mq-color-accent);
+    color: var(--mq-color-on-accent);
   }
 
   .email[data-dragging] .row-tag,
   .email[data-dragging] .block::after,
   .email[data-dragging] .column[data-column-selected] > .column-box::after {
     display: none;
+  }
+
+  /* While typing in a text Block, keep neighboring Block hover tags out of the way. */
+  .email:has(.ProseMirror:focus)
+    .block:hover:not([aria-current="true"])::after {
+    opacity: 0;
+    pointer-events: none;
   }
 
   /*
@@ -170,6 +186,7 @@ export const canvasStyles = css`
    * 8-phone and p15 draw it, and the email keeps the whole width.
    */
   .app[data-phone] .drag-handle,
+  .app[data-phone] .margin-actions,
   .app[data-phone] .row-frame:not([data-row-selected]) > .row-tag {
     display: none;
   }
@@ -298,28 +315,65 @@ export const canvasStyles = css`
       72px;
   }
 
-  .block:hover {
+  .app:not([data-phone]) .block:hover {
     outline: 1px solid var(--mq-color-outline-hover);
     outline-offset: -1px;
   }
 
   /*
-   * What's selected. A white inner ring keeps it visible on a dark email
-   * background.
+   * Studio v2 selection outline: crisp 1.5px accent frame with soft inner halo.
    */
   .row-frame[data-row-selected] > .row,
   .block[aria-current="true"],
   .column[data-column-selected] > .column-box {
-    box-shadow: inset 0 0 0 3px rgb(255 255 255 / 55%);
-    outline: 2px solid var(--mq-color-accent);
-    outline-offset: -2px;
+    box-shadow: inset 0 0 0 2px rgb(255 255 255 / 55%);
+    outline: 1.5px solid var(--mq-color-accent);
+    outline-offset: -1.5px;
   }
 
   /* Stands out from a Block that's only selected, or whose text has focus. */
   .block:focus-visible {
     background-color: var(--mq-color-accent-soft);
-    outline: 3px solid var(--_mq-block-focus);
-    outline-offset: -3px;
+    outline: 2.5px solid var(--_mq-block-focus);
+    outline-offset: -2.5px;
+  }
+
+  /*
+   * Selected Block/Row quick actions floating outside the right edge of the
+   * email paper (never overlapping email content).
+   */
+  .margin-actions {
+    background: var(--_mq-surface-card-head);
+    border-radius: 8px;
+    box-shadow: var(--_mq-float-shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    inset-block-start: 50%;
+    inset-inline-start: calc(100% + 8px);
+    padding: 3px;
+    position: absolute;
+    transform: translateY(-50%);
+    z-index: var(--_mq-layer-tags);
+  }
+
+  .block:has(.link-field, .merge-tag-picker) > .margin-actions {
+    display: none;
+  }
+
+  .margin-actions .icon-button {
+    border-radius: 5px;
+    height: 24px;
+    width: 24px;
+  }
+
+  .margin-actions .icon-button .icon {
+    height: 13px;
+    width: 13px;
+  }
+
+  .email[data-dragging] .margin-actions {
+    display: none;
   }
 
   /*
@@ -372,24 +426,65 @@ export const canvasStyles = css`
    */
   .drag-handle {
     align-items: center;
-    background: var(--mq-color-surface);
-    border: 1px solid var(--mq-color-border);
-    border-radius: 0 0 var(--mq-radius-small) 0;
-    box-shadow: var(--mq-shadow-small);
+    background: var(--_mq-surface-card-head);
+    border: 0;
+    border-radius: 5px;
+    box-shadow: var(--_mq-float-shadow);
     color: var(--mq-color-text-muted);
     cursor: grab;
     display: flex;
-    height: 24px;
-    inset-block-start: 0;
-    inset-inline-start: 0;
+    height: 26px;
+    inset-block-start: 50%;
+    inset-inline-end: calc(100% + 8px);
+    inset-inline-start: auto;
     justify-content: center;
     opacity: 0;
     position: absolute;
     touch-action: none;
+    transform: translateY(-50%);
     -webkit-user-select: none;
     user-select: none;
-    width: 16px;
+    width: 20px;
     z-index: var(--_mq-layer-handle);
+  }
+
+  /*
+   * On desktop, float the selected Block's tag cleanly in the left outer margin
+   * beside its drag grip so it NEVER covers text in the Block above.
+   */
+  .column:first-child .block[aria-current="true"]::after {
+    bottom: auto;
+    inset-block-start: 50%;
+    inset-inline-end: calc(100% + 34px);
+    inset-inline-start: auto;
+    transform: translateY(-50%);
+  }
+
+  .app[data-phone] .block:not([aria-current="true"])::after {
+    display: none;
+  }
+
+  .app[data-phone] .column:first-child .block[aria-current="true"]::after,
+  .app[data-phone] .block[aria-current="true"]::after {
+    border-radius: 0 0 5px 0;
+    bottom: auto;
+    font-size: 10px;
+    inset-block-start: 0;
+    inset-inline-end: auto;
+    inset-inline-start: 0;
+    line-height: 16px;
+    padding: 0 5px;
+    transform: none;
+  }
+
+  /* Inner columns keep a compact corner grip so it never covers column text. */
+  .column:not(:first-child) .drag-handle {
+    height: 18px;
+    inset-block-start: 2px;
+    inset-inline-end: auto;
+    inset-inline-start: 2px;
+    transform: none;
+    width: 14px;
   }
 
   .drag-handle .icon {
@@ -925,8 +1020,79 @@ const renderBlock = (
         uploading: state.isUploading(block.id),
         addingPlay: state.isAddingPlay(block.id),
       })}
-      ${selected && rich && api.editingText ? renderFormatBar(api) : nothing}
-      ${selected && rich ? renderMergeTagPicker(api) : nothing}
+      ${renderBlockOverlays(selected, rich, api)}
+    </div>
+  `;
+};
+
+const renderBlockOverlays = (
+  selected: boolean,
+  rich: boolean,
+  api: PanelApi
+) => {
+  if (!selected) {
+    return nothing;
+  }
+  return html`
+    ${rich && api.editingText ? renderFormatBar(api) : nothing}
+    ${rich ? renderMergeTagPicker(api) : nothing}
+    ${
+      !api.phone && api.selectedBlock
+        ? renderMarginActions(
+            { kind: "block", position: api.selectedBlock },
+            api
+          )
+        : nothing
+    }
+  `;
+};
+
+/** Vertical outer-margin quick-action capsule (↑ ↓ ⧉ 🗑) beside a selected Block or Row. */
+const renderMarginActions = (
+  target:
+    | { kind: "block"; position: NonNullable<PanelApi["selectedBlock"]> }
+    | { kind: "row"; position: NonNullable<PanelApi["selectedRow"]> },
+  api: PanelApi
+) => {
+  const { text } = api;
+  const label =
+    target.kind === "block"
+      ? text("bar.of", {
+          name: blockTypeName(target.position.block.type, text),
+        })
+      : text("bar.of", {
+          name: text("canvas.row", { row: target.position.rowIndex + 1 }),
+        });
+  return html`
+    <div
+      aria-label=${label}
+      class="ui margin-actions"
+      data-place=${place(target.kind === "block" ? "blockBar" : "rowBar")}
+      data-testid="margin-actions"
+      role="toolbar"
+      @click=${(event: MouseEvent) => event.stopPropagation()}
+    >
+      ${actionsOf(target, api).map((button) => {
+        const off = button.disabledWhy !== undefined;
+        return html`
+          <button
+            aria-disabled=${off ? "true" : nothing}
+            aria-label=${button.label}
+            class=${button.danger ? "icon-button danger" : "icon-button"}
+            data-action=${button.action}
+            data-tooltip=${button.disabledWhy ?? button.label}
+            type="button"
+            @click=${(event: MouseEvent) => {
+              event.stopPropagation();
+              if (!off) {
+                button.onClick(event);
+              }
+            }}
+          >
+            ${button.icon}
+          </button>
+        `;
+      })}
     </div>
   `;
 };
@@ -1227,6 +1393,11 @@ const renderRow = (
             )
         )}
       </div>
+      ${
+        selected && !api.phone && api.selectedRow
+          ? renderMarginActions({ kind: "row", position: api.selectedRow }, api)
+          : nothing
+      }
     </div>
   `;
 };

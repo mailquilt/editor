@@ -82,9 +82,10 @@ export const textBlockStyles = css`
    */
   .ProseMirror [data-merge-tag] {
     background: var(--mq-color-accent-soft);
-    border-radius: var(--mq-radius-small);
-    box-shadow: inset 0 0 0 1px currentColor;
-    padding: 0 var(--mq-space-1);
+    border-radius: 5px;
+    box-shadow: inset 0 0 0 1px
+      color-mix(in srgb, currentColor 54%, transparent);
+    padding: 1px 5px;
   }
 
   /*

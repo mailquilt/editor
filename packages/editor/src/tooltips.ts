@@ -140,7 +140,12 @@ export const createTooltips = ({ root, tooltip }: TooltipsHost): Tooltips => {
 
   /** Heard on the root, which types each event as only an `Event`. */
   const onPointerOver = (event: Event) => {
-    if (!(event instanceof PointerEvent)) {
+    if (
+      !(event instanceof PointerEvent) ||
+      event.pointerType === "touch" ||
+      (typeof window.matchMedia === "function" &&
+        window.matchMedia("(hover: none)").matches)
+    ) {
       return;
     }
     const trigger = triggerOf(event.target);
