@@ -1,21 +1,14 @@
 import type { MailQuiltShell } from "@mailquilt/editor";
 import { expect, test } from "@playwright/test";
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { PAGE_SCRIPT_ONLY, SAME_IN_EVERY_BROWSER } from "./chromium-only";
+import { boxOf } from "./helpers";
 
 const PLAYGROUND = "/playground";
 
 const textBlock = (page: Page) =>
   page.getByRole("textbox", { name: "Text Block" });
-
-const boxOf = async (locator: Locator) => {
-  const box = await locator.boundingBox();
-  if (!box) {
-    throw new Error("The element has no box");
-  }
-  return box;
-};
 
 test("starts with several Rows, so moving one can be tried straight away", async ({
   browserName,
@@ -84,6 +77,28 @@ test("runs on the Shell, below the page's title", async ({ page }) => {
   expect(box.y).toBeGreaterThan(title.y + title.height);
   // So the whole editor fits the window once scrolled to.
   expect(box.height).toBeLessThanOrEqual(viewport.height);
+});
+
+test("follows the site's light and dark theme", async ({
+  browserName,
+  page,
+}) => {
+  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto(PLAYGROUND);
+  const shell = page.locator("mail-quilt-shell");
+  await expect(textBlock(page)).toBeVisible();
+  await expect(shell).toHaveAttribute("theme", "light");
+
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = "dark";
+  });
+  await expect(shell).toHaveAttribute("theme", "dark");
+
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = "light";
+  });
+  await expect(shell).toHaveAttribute("theme", "light");
 });
 
 test("the starter email fits without scrolling, even in a short window", async ({

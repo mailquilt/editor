@@ -7,6 +7,7 @@ import { accentTokens, EDITOR_PHONE_WIDTH } from "./editor-facts";
 import { homeEmail } from "./home-email";
 import { emailShape, htmlSize } from "./measure";
 import { paintHtml, paintJson } from "./paint";
+import { syncSiteTheme } from "./site-theme";
 
 const find = <Element extends HTMLElement>(selector: string) =>
   document.querySelector<Element>(selector);
@@ -171,8 +172,13 @@ const wireThemes = (editor: MailQuilt) => {
   }
 };
 
+let activeStage: HTMLElement | undefined;
+
 const startEditor = async (stage: HTMLElement) => {
   await import("@mailquilt/editor");
+  if (!stage.isConnected || stage !== activeStage) {
+    return;
+  }
   const editor = document.createElement("mail-quilt") as MailQuilt;
   const json = find("[data-home-json]");
   const jsonMeta = find("[data-home-json-meta]");
@@ -228,17 +234,28 @@ const startEditor = async (stage: HTMLElement) => {
     }
   });
   editor.value = homeEmail;
+  const stopThemeSync = syncSiteTheme(editor);
+  document.addEventListener("astro:before-swap", stopThemeSync, { once: true });
   stage.replaceChildren(editor);
   wireThemes(editor);
   // From here the page can say the editor is real, and offer to recolor it.
   stage.dataset.live = "true";
 };
 
+const isWideEnough = (stage: HTMLElement) =>
+  getComputedStyle(stage).getPropertyValue("--home-wide").trim() === "1" &&
+  stage.clientWidth >= EDITOR_PHONE_WIDTH;
+
 const start = () => {
   const stage = find("[data-home-editor]");
-  if (!stage || stage.dataset.started) {
+  if (!stage) {
+    activeStage = undefined;
     return;
   }
+  if (stage.dataset.started) {
+    return;
+  }
+  activeStage = stage;
   stage.dataset.started = "true";
   wireCopy();
   wirePackages();
@@ -247,17 +264,44 @@ const start = () => {
   if (html) {
     showFirstMergeTag(html);
   }
-  // The home page's editor is the desktop one, beside its code. A scrollbar
-  // can take the stage under that width at the breakpoint.
-  const wideEnough =
-    getComputedStyle(stage).getPropertyValue("--home-wide").trim() === "1";
-  if (wideEnough && stage.clientWidth >= EDITOR_PHONE_WIDTH) {
+
+  let starting = false;
+  let cleanupWatch: (() => void) | undefined;
+
+  const tryStartEditor = () => {
+    if (starting || !stage.isConnected || !isWideEnough(stage)) {
+      return;
+    }
+    starting = true;
+    cleanupWatch?.();
+    cleanupWatch = undefined;
     // oxlint-disable-next-line promise/prefer-await-to-then -- Nothing here waits on the editor.
     startEditor(stage).catch(() => {
       // The picture of the editor stays where it is.
+    });
+  };
+
+  // The home page's editor is the desktop one, beside its code. A scrollbar
+  // can take the stage under that width at the breakpoint, and a visitor may
+  // load the page narrow and later widen or rotate it.
+  tryStartEditor();
+  if (!starting) {
+    const media = window.matchMedia("(min-width: 44rem)");
+    const observer = new ResizeObserver(tryStartEditor);
+    observer.observe(stage);
+    media.addEventListener("change", tryStartEditor);
+    cleanupWatch = () => {
+      observer.disconnect();
+      media.removeEventListener("change", tryStartEditor);
+    };
+    document.addEventListener("astro:before-swap", cleanupWatch, {
+      once: true,
     });
   }
 };
 
 // Blume moves between pages without reloading, so this runs on each arrival.
+document.addEventListener("astro:before-swap", () => {
+  activeStage = undefined;
+});
 document.addEventListener("astro:page-load", start);

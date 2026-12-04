@@ -474,12 +474,15 @@ body:has(.site-page > .site-frame) .site-footer {
   *,
   *::before,
   *::after {
+    animation-delay: 0ms !important;
     animation-duration: 1ms !important;
+    transition-delay: 0ms !important;
     transition-duration: 1ms !important;
   }
 
   /* A rule of its own, as a browser that doesn't know it drops the whole rule. */
   details::details-content {
+    transition-delay: 0ms !important;
     transition-duration: 1ms !important;
   }
 }

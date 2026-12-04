@@ -181,6 +181,16 @@ export const settle = (page: Page) =>
       })
   );
 
+/**
+ * Force-clicks an `aria-disabled` control and settles so any regressed async
+ * render or event runs before the test asserts nothing changed.
+ */
+export const clickDisabledAndSettle = async (page: Page, locator: Locator) => {
+  await expect(locator).toHaveAttribute("aria-disabled", "true");
+  await locator.click({ force: true });
+  await settle(page);
+};
+
 /** Types at the start of the Text Block, so a lost cursor scrambles the text. */
 export const focusStartOfTextBlock = async (page: Page) => {
   await textBlock(page).click();
@@ -322,13 +332,13 @@ export const latestDocument = async (page: Page) =>
     (await page.getByTestId("latest-document").textContent()) ?? ""
   ) as Document;
 
-export interface SavedParagraph {
+interface SavedParagraph {
   content?: { marks?: { type: string }[]; text?: string; type: string }[];
   type: string;
 }
 
 /** The paragraphs of the Block at `index` inside a Document. */
-export const paragraphsIn = (doc: Document, index = 0) => {
+const paragraphsIn = (doc: Document, index = 0) => {
   // A Block added by setting `value` is missing until the next mq-change.
   const props = doc.rows[0]?.columns[0]?.blocks[index]?.props as
     | { content: { content: SavedParagraph[] } }
@@ -524,7 +534,7 @@ export const formatBar = (page: Page) =>
 export const formatButton = (page: Page, name: string) =>
   formatBar(page).getByRole("button", { exact: true, name });
 
-export const CLIPBOARD_DISPATCHER = "__mqDispatchClipboard";
+const CLIPBOARD_DISPATCHER = "__mqDispatchClipboard";
 
 interface ClipboardOptions {
   files?: readonly DroppedFile[];
@@ -536,7 +546,7 @@ interface ClipboardOptions {
  * Tests copy and paste through events, as tests running at the same time
  * could share the system's clipboard.
  */
-export const ensureClipboardDispatcher = async (page: Page) => {
+const ensureClipboardDispatcher = async (page: Page) => {
   await page.evaluate((key) => {
     if (Reflect.has(window, key)) {
       return;
@@ -568,9 +578,8 @@ export const ensureClipboardDispatcher = async (page: Page) => {
           composed: true,
         });
         Object.defineProperty(event, "clipboardData", { value: clipboardData });
-        const dispatched = target.dispatchEvent(event);
+        target.dispatchEvent(event);
         return {
-          dispatched,
           "text/html": clipboardData.getData("text/html"),
           "text/plain": clipboardData.getData("text/plain"),
         };
@@ -592,7 +601,6 @@ export const fireClipboard = async (
         node: EventTarget,
         options: ClipboardOptions & { type: "copy" | "cut" | "paste" }
       ) => {
-        dispatched: boolean;
         "text/html": string;
         "text/plain": string;
       };

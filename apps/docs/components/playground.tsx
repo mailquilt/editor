@@ -1,10 +1,12 @@
 import { createEditor, createEmail } from "@mailquilt/core";
 import { MailQuiltShell } from "@mailquilt/react";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
 
 import { accentTokens } from "../site/editor-facts";
 import { paragraph } from "../site/rich-text";
+import { readSiteTheme, watchSiteTheme } from "../site/site-theme";
+import type { SiteTheme } from "../site/site-theme";
 
 // Prefixed, because other apps on the same origin, such as other projects on
 // localhost, share its localStorage.
@@ -81,8 +83,15 @@ const SITE_ACCENT = accentTokens(
  * The Shell where the editor always was, below the page's title, or why it
  * isn't there.
  */
+const getServerTheme = (): SiteTheme => "light";
+
 const Playground = () => {
   const [failed, setFailed] = useState<string>();
+  const theme = useSyncExternalStore(
+    watchSiteTheme,
+    readSiteTheme,
+    getServerTheme
+  );
   // The Shell shows an email it refused itself. Only the editor's code failing
   // to load leaves it undefined, and an empty box with nothing to say.
   const reportFailedLoad = (reason: string) => {
@@ -100,6 +109,7 @@ const Playground = () => {
           onError={reportFailedLoad}
           saveKey={SAVED_EMAIL_KEY}
           style={SITE_ACCENT}
+          theme={theme}
           value={STARTER_EMAIL}
         />
       </div>

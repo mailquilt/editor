@@ -570,8 +570,10 @@ test.describe("the selected Block's tools", () => {
   test("the floating toolbar doesn't cover the link field", async ({
     page,
   }) => {
-    await page.setViewportSize({ height: 400, width: 1280 });
+    await page.setViewportSize({ height: 400, width: 720 });
     await openEmail(page, [FOUR_COLUMNS]);
+    await editorOf(page, 680);
+    await settle(page);
     await textOf(page, "W").click();
     await page.keyboard.press("ControlOrMeta+k");
     await expect(linkUrlField(page)).toBeFocused();
@@ -579,6 +581,16 @@ test.describe("the selected Block's tools", () => {
     await formatBar(page).evaluate((bar) => {
       bar.scrollIntoView({ block: "end" });
     });
+    const toolbarBox = await boxOf(
+      canvas(page).getByRole("group", { name: "Email tools" })
+    );
+    const linkBox = await boxOf(linkUrlField(page));
+    expect(
+      Math.min(toolbarBox.x + toolbarBox.width, linkBox.x + linkBox.width)
+    ).toBeGreaterThan(Math.max(toolbarBox.x, linkBox.x));
+    expect(
+      Math.min(toolbarBox.y + toolbarBox.height, linkBox.y + linkBox.height)
+    ).toBeGreaterThan(Math.max(toolbarBox.y, linkBox.y));
 
     expect(await unpressable(page)).toEqual([]);
   });

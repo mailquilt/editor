@@ -57,7 +57,7 @@ NVDA, real browser zoom and Windows High Contrast haven't been checked by hand y
 | 2.1.2 No keyboard trap | A | Meets | Keyboard tests: text, toolbars, the Selection bar, its fields, popovers, menu and More, Style's popovers, the link field, the Merge Tag list, a Social Block's and a Menu's links, and a Video's play button choices. On a phone, a sheet keeps focus in it until Escape or Done closes it |
 | 2.1.4 Character key shortcuts | A | Meets | Code: every letter key needs Ctrl or ⌘, and `/` opens the Add panel (or moves to its search) only while a Block, the Selection bar outside its fields, a Row in the Rows list, "Start with a Row", an empty Column's button, the Add panel's tiles or the toolbar below the email has focus |
 | 2.2.1 Timing adjustable | A | Doesn't apply | No time limits |
-| 2.2.2 Pause, stop, hide | A | Meets | Code: the opening animations run for 140ms (Selection bar popovers, menu, More, and Style popovers) or 220ms (phone sheets), and loading spinners rotate while a Video's play button is added, a web font loads, or a test email sends; all of them stop for reduced motion |
+| 2.2.2 Pause, stop, hide | A | Meets | Code: the opening animations run for 140ms (Selection bar popovers, menu, More, and Style popovers), 160ms (the `refusal-in` animation on `.refusal-notice.card` for refused pastes and file drops), or 220ms (phone sheets), and loading spinners rotate while a Video's play button is added, a web font loads, or a test email sends; all of them stop for reduced motion |
 | 2.3.1 Three flashes or below | A | Meets | Code: nothing flashes |
 | 2.4.1 Bypass blocks | A | Doesn't apply | The host page's |
 | 2.4.2 Page titled | A | Doesn't apply | The host page's |
@@ -73,7 +73,7 @@ NVDA, real browser zoom and Windows High Contrast haven't been checked by hand y
 | 2.5.4 Motion actuation | A | Doesn't apply | Nothing responds to motion |
 | 2.5.7 Dragging movements | AA | Meets | Code, tests: Move buttons do what a drag does |
 | 2.5.8 Target size (minimum) | AA | Meets | Measured: every control is at least 24 by 24 pixels, or has 24 pixels of room around it, as the switches do |
-| 3.1.1 Language of page | A | Meets | Code: the editor's controls are marked as English |
+| 3.1.1 Language of page | A | Meets | Code: the editor's controls are marked with `strings.language` (defaulting to English, `en`) |
 | 3.1.2 Language of parts | AA | Meets | Code: the email's text has the email's language |
 | 3.2.1 On focus | A | Meets | Code: focus selects a Block but changes nothing else |
 | 3.2.2 On input | A | Meets | Code: a typed setting applies on Enter or when the field is left, a switch or a list at once, and focus stays |

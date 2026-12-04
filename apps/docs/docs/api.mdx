@@ -30,7 +30,7 @@ The editor is the `<mail-quilt>` element, and the [Shell](./shell) is `<mail-qui
 | `exportHtml()` | Returns a promise of the email's HTML, ready to send. It rejects if the editor has no email. |
 | `exportText()` | Returns the email as plain text, to send beside its HTML for email apps that show only text, as `renderText()` writes it on a [server](./render-on-a-server#plain-text). It throws if the editor has no email. |
 
-Some of the [document format](./document-format#colors) checks behind `mq-error` are stricter than CSS. A color is checked as MJML checks it, so every email the editor opens can also be exported: at most one space after each comma, an alpha written as `0.5` and not `.5`, and no named colors such as `red`. A font list goes into the email's CSS, so it holds only font names: letters A to Z, digits, spaces, hyphens, underscores, commas and quotes that close. The [document format](./document-format#colors) page has every rule.
+Some of the [document format](./document-format#colors) checks behind `mq-error` are stricter than CSS. A color is checked as MJML checks it, so every email the editor opens can also be exported: at most one space after each comma, an alpha written as `0.5` and not `.5`, and no named colors such as `red`. A font list goes into the email's CSS, so it holds only nonempty comma-separated font names—letters A to Z, digits, spaces, hyphens, underscores, and matching quotes—with no empty entries, blank quoted names, unquoted names starting with a digit, `-` and a digit, or a bare `-`, or CSS keywords such as `inherit`, `initial`, `unset`, `revert`, `revert-layer` or `default`. The [document format](./document-format#email-settings) page has every rule.
 
 Opening a different email clears undo history. Setting `value` to the email the editor last sent you changes nothing, even if you copied it or its keys come back in another order. That's why you can save each change and pass it straight back.
 
@@ -114,7 +114,7 @@ editor.value = { ...createEmail(), rows: [] };
 - The start screen shows only while the email has no Rows and the person hasn't started it. `createEmail()` from `@mailquilt/core` gives an email with one Row, so pass it with `rows: []`, as above. Once the email has had a Row, or the person picks Blank, it doesn't show again until you set a new `value`, even if they delete every Row or undo the pick.
 - Each card shows the email's top, drawn as the Canvas draws it, then `name`, and `description` under it if you give one. Blank comes first, for an empty email.
 - `email` is an email as `value` takes one, such as the JSON a Shell's Export JSON button gives you. It's checked as `value` is, and an email from an older version is brought up to date. One whose `language` isn't a language code, such as `en_US`, isn't offered, though `value` accepts it, as picking it would set a new language, and a new language has to be a code. Give it a code such as `en-US`.
-- Picking one makes the email a copy of it, settings and Rows, with new IDs, in one undo step, so Undo takes the email back to empty. The editor fires one `mq-change`, and a screen reader hears "Started from Product launch." A Row whose Column widths aren't one of the [layouts](./document-format)' gets even Columns, as a pasted Row does, which only an email written outside the editor has.
+- Picking one makes the email a copy of it, settings and Rows, with new IDs, in one undo step, so Undo takes the email back to empty. The editor fires one `mq-change`, and a screen reader hears "Started from Product launch." A Row whose Column widths aren't one of the [layouts](./document-format) gets even Columns, as a pasted Row does, which only an email written outside the editor has.
 - A Starter email the editor can't open, with no `name`, or with a `description` that isn't text, isn't offered, and the editor says why on the console.
 - A new array at each render, as React gives, redraws nothing unless something in it changed.
 
@@ -140,7 +140,7 @@ editor.savedRows = [
 - Each is checked as a paste is, as any email from outside is. One the editor can't take, with no `version`, or with no `name`, isn't offered, and the editor says why on the console.
 - Each shows as a card with a picture of its top, drawn in the email being edited, and its `name`, which is also what a screen reader calls it. The Add panel's search finds one by its name, or all of them by "Saved Rows".
 - Picking one adds a copy, with new IDs, after the selected Row, or the Row of what's selected, or at the end with nothing selected, as an empty Row is added. It's one undo step, with one `mq-change`, and it's selected and a screen reader hears "Footer added, position 4 of 5." In the Add panel, a Saved Row can also be dragged onto the email, between two Rows.
-- A Row whose Column widths aren't one of the [layouts](./document-format)' gets even Columns, as a pasted Row does, which only an email written outside the editor has.
+- A Row whose Column widths aren't one of the [layouts](./document-format) gets even Columns, as a pasted Row does, which only an email written outside the editor has.
 - A new array at each render, as React gives, redraws nothing unless something in it changed.
 
 ### Text in your words

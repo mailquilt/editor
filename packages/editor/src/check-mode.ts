@@ -2,7 +2,7 @@ import type { BlocksDocument } from "@mailquilt/core";
 import { MERGE_TAG } from "@mailquilt/core/internal";
 import { checkEmail } from "@mailquilt/renderer";
 import type { Problem, ProblemCode } from "@mailquilt/renderer";
-import { GMAIL_CLIP_BYTES } from "@mailquilt/renderer/internal";
+import { gmailKilobytes } from "@mailquilt/renderer/internal";
 import { css, html, nothing, unsafeCSS } from "lit";
 import { guard } from "lit/directives/guard.js";
 import { live } from "lit/directives/live.js";
@@ -921,12 +921,7 @@ interface Run {
  * Bytes in KB, as Gmail counts them, to one decimal that never crosses its
  * cut-off: an email over it shows more than 102, and one under it, less.
  */
-export const kilobytes = (bytes: number) => {
-  const tenths = (bytes * 10) / 1024;
-  return (
-    (bytes > GMAIL_CLIP_BYTES ? Math.ceil(tenths) : Math.floor(tenths)) / 10
-  );
-};
+export const kilobytes = gmailKilobytes;
 
 const SEND_TEST_WHY_ID = "send-test-why";
 

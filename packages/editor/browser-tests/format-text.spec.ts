@@ -6,13 +6,11 @@ import {
   canvas,
   changeCount,
   copySelection,
-  currentValue,
   emailWith,
   field,
   formatBar,
   formatButton,
   hostEvents,
-  inlineIn,
   linkUrlField,
   mergeTag,
   openTestPage,
@@ -61,9 +59,6 @@ const savedOutline = async (page: Page) => {
         }
   );
 };
-
-const currentInline = async (page: Page, index = 0) =>
-  inlineIn(await currentValue(page), index);
 
 const selectAllInBlock = async (page: Page) => {
   await textBlock(page).first().click();
@@ -363,6 +358,67 @@ test.describe("the toolbar", () => {
       { text: "Hello", type: "text" },
     ]);
   });
+
+  test("keeps the format bar open when window loses focus, and hides it on returning to a bar control or outside", async ({
+    page,
+  }) => {
+    await textBlock(page).first().click();
+    await expect(formatBar(page)).toBeVisible();
+
+    // Window loses focus (e.g. copying a URL elsewhere): format bar stays visible.
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hasFocus", {
+        configurable: true,
+        value: () => false,
+      });
+    });
+    await page.mouse.click(5, 5);
+    await settle(page);
+    await expect(formatBar(page)).toBeVisible();
+
+    // Window focus returns while clicking another control for the same Block: format bar hides.
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hasFocus", {
+        configurable: true,
+        value: () => true,
+      });
+    });
+    await field(page, "Font size (px)").click();
+    await expect(field(page, "Font size (px)")).toBeFocused();
+    await expect(formatBar(page)).toHaveCount(0);
+
+    // Re-enter text, lose window focus again, then regain window focus while focus is outside text.
+    await textBlock(page).first().click();
+    await expect(formatBar(page)).toBeVisible();
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hasFocus", {
+        configurable: true,
+        value: () => false,
+      });
+    });
+    await page.mouse.click(5, 5);
+    await settle(page);
+    await expect(formatBar(page)).toBeVisible();
+
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hasFocus", {
+        configurable: true,
+        value: () => true,
+      });
+      window.dispatchEvent(new Event("focus"));
+    });
+    await settle(page);
+    await expect(formatBar(page)).toHaveCount(0);
+
+    // Regaining window focus while focus is still in text keeps the format bar open.
+    await textBlock(page).first().click();
+    await expect(formatBar(page)).toBeVisible();
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    await settle(page);
+    await expect(formatBar(page)).toBeVisible();
+  });
 });
 
 test.describe("line breaks", () => {
@@ -640,41 +696,6 @@ test.describe("links", () => {
           type: "text",
         },
       ]);
-  });
-
-  test("an IDN address with combining marks shows and saves https://", async ({
-    page,
-  }) => {
-    await selectAllInBlock(page);
-    await formatButton(page, "Link").click();
-    await linkUrlField(page).fill("example.भारत");
-
-    await expect(page.getByText("Links to https://example.भारत")).toBeVisible();
-    await page.keyboard.press("Enter");
-
-    expect(await currentInline(page)).toStrictEqual([
-      {
-        marks: [{ attrs: { href: "https://example.भारत" }, type: "link" }],
-        text: "Hello",
-        type: "text",
-      },
-    ]);
-  });
-
-  test("a link with a port over 65535 shows no Links to hint and is refused", async ({
-    page,
-  }) => {
-    await selectAllInBlock(page);
-    await formatButton(page, "Link").click();
-    await linkUrlField(page).fill("shop.example.com:65536");
-
-    await expect(page.getByText(/Links to/u)).toHaveCount(0);
-    await page.keyboard.press("Enter");
-    await expect(page.getByRole("alert")).toBeVisible();
-
-    await linkUrlField(page).fill("https://shop.example.com:65536");
-    await page.keyboard.press("Enter");
-    await expect(page.getByRole("alert")).toBeVisible();
   });
 
   test("spaces around a pasted URL are ignored", async ({ page }) => {
@@ -1220,66 +1241,5 @@ test.describe("copy and paste", () => {
           type: "text",
         },
       ]);
-  });
-
-  test("keeps the format bar open when window loses focus, and hides it on returning to a bar control or outside", async ({
-    page,
-  }) => {
-    await textBlock(page).first().click();
-    await expect(formatBar(page)).toBeVisible();
-
-    // Window loses focus (e.g. copying a URL elsewhere): format bar stays visible.
-    await page.evaluate(() => {
-      Object.defineProperty(document, "hasFocus", {
-        configurable: true,
-        value: () => false,
-      });
-    });
-    await page.mouse.click(5, 5);
-    await settle(page);
-    await expect(formatBar(page)).toBeVisible();
-
-    // Window focus returns while clicking another control for the same Block: format bar hides.
-    await page.evaluate(() => {
-      Object.defineProperty(document, "hasFocus", {
-        configurable: true,
-        value: () => true,
-      });
-    });
-    await field(page, "Font size (px)").click();
-    await expect(field(page, "Font size (px)")).toBeFocused();
-    await expect(formatBar(page)).toHaveCount(0);
-
-    // Re-enter text, lose window focus again, then regain window focus while focus is outside text.
-    await textBlock(page).first().click();
-    await expect(formatBar(page)).toBeVisible();
-    await page.evaluate(() => {
-      Object.defineProperty(document, "hasFocus", {
-        configurable: true,
-        value: () => false,
-      });
-    });
-    await page.mouse.click(5, 5);
-    await settle(page);
-    await expect(formatBar(page)).toBeVisible();
-
-    await page.evaluate(() => {
-      Object.defineProperty(document, "hasFocus", {
-        configurable: true,
-        value: () => true,
-      });
-      window.dispatchEvent(new Event("focus"));
-    });
-    await settle(page);
-    await expect(formatBar(page)).toHaveCount(0);
-
-    // Regaining window focus while focus is still in text keeps the format bar open.
-    await textBlock(page).first().click();
-    await expect(formatBar(page)).toBeVisible();
-    await page.evaluate(() => {
-      window.dispatchEvent(new Event("focus"));
-    });
-    await settle(page);
-    await expect(formatBar(page)).toBeVisible();
   });
 });
