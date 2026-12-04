@@ -49,7 +49,7 @@ Give the editor your app's tags with [`mergeTags`](./api#merge-tags), and custom
 - **Give the editor your tags so Check can catch typos.** While the editor lets customers type any tag name, when you pass `mergeTags` (including an empty array), Check and [`checkEmail()`](./render-on-a-server#check-an-email-before-you-send) warn about any tag in the email that isn't in your list (`unknown-merge-tag`). Mail Quilt never calls your sending service itself, and an unknown tag never stops an export.
 - **Keep tags to names.** An `&`, `<` or `>` inside a tag is escaped, and a `"` too in a link or image URL or alt text, as [Merge Tags](./document-format#merge-tags) explains, so your sending service would see the escaped text.
 
-[Send with your email service](./send-email) shows how to fill tags on your server instead, and which services escape the values they fill.
+[Send an email](./send-email) shows how to fill tags on your server instead, and which services escape the values they fill.
 
 ## Images
 
