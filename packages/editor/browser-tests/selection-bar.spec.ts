@@ -409,7 +409,7 @@ test.describe("the Inspector breadcrumbs", () => {
       .getByRole("button", { exact: true, name: "Email" })
       .press("Enter");
     await expect(selectionBar(page)).toHaveAccessibleName("Email settings");
-    await expect(field(page, "Width (px)")).toBeFocused();
+    await expect(field(page, "Preheader")).toBeFocused();
   });
 });
 
