@@ -6,6 +6,7 @@ import {
   blockSettingsFields,
   playMarkColor,
   videoAlt,
+  videoLook,
   videoShown,
 } from "../src/internal.js";
 
@@ -221,6 +222,18 @@ describe("Video Block", () => {
   });
 });
 
+describe(videoLook, () => {
+  it("does not draw playThumbnail when thumbnail is missing", () => {
+    expect(
+      videoLook({
+        play: "on",
+        playThumbnail: "https://a.co/p.jpg",
+        url: "https://a.co/v",
+      })
+    ).toStrictEqual({ line: true, picture: undefined });
+  });
+});
+
 describe(videoShown, () => {
   const shown = {
     thumbnail: "https://a.co/t.jpg",
@@ -263,6 +276,8 @@ describe(playMarkColor, () => {
     ["a dark line", "#9a4a1c", "#ffffff"],
     ["a light line", "#fde68a", "#000000"],
     ["a light line written as rgb()", "rgb(255, 255, 255)", "#000000"],
+    ["a translucent dark line over white", "rgba(0, 0, 0, 0.2)", "#000000"],
+    ["a mostly opaque dark line over white", "rgba(0, 0, 0, 0.8)", "#ffffff"],
   ])("draws the ▶ in the color that reads best on %s", (_name, line, mark) => {
     expect(playMarkColor(line)).toBe(mark);
   });

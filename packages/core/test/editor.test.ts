@@ -168,7 +168,7 @@ describe("applying a batch of Commands atomically", () => {
     expect("applyAll" in editor).toBeFalsy();
   });
 
-  it("applies multiple Commands in one undo step, notifies once, and keeps IDs on redo", () => {
+  it("applies multiple Commands atomically and notifies subscribers once", () => {
     const document = createEmail();
     const editor = internalEditorFor(document);
     const columnId = document.rows[0]?.columns[0]?.id as string;

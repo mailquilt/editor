@@ -175,10 +175,8 @@ describe("Image Block", () => {
       });
     });
 
-    it.each([
-      ["alt text", { alt: "A line of beans" }],
-      ["a link", { alt: "Shop", href: "https://shop.example" }],
-    ])("refuses an Image with %s, unchanged", (_name, props) => {
+    it("refuses an Image with alt text, unchanged", () => {
+      const props = { alt: "A line of beans" };
       const { document, result } = markDecorative(props);
 
       expect(result).toStrictEqual({

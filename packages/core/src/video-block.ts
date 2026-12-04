@@ -8,13 +8,13 @@ import {
 } from "./block-look.js";
 import type { BlockDefinition } from "./block-look.js";
 import { blockBoxEntries } from "./box-settings.js";
-import { contrastRatio, hexLuminance } from "./color.js";
+import { contrastRatio, parseColor, relativeLuminance } from "./color.js";
 import { deviceEntries } from "./device-settings.js";
 import type { EmailStyle } from "./document.js";
 import { imageSrcSchema, linkHrefSchema } from "./rich-text.js";
 import { colorField } from "./settings-fields.js";
 import type { SettingsField } from "./settings-fields.js";
-import { colorSchema, hexColor } from "./value-schemas.js";
+import { colorSchema } from "./value-schemas.js";
 
 /** What a Video's line under its picture looks like until a person changes it. */
 const VIDEO_LOOK = { color: "#000000", label: "Watch the video" } as const;
@@ -112,7 +112,8 @@ export const videoLook = ({
   playThumbnail,
   thumbnail,
 }: VideoBlockProps) => {
-  const drawn = play === "on" && playThumbnail !== undefined;
+  const drawn =
+    play === "on" && thumbnail !== undefined && playThumbnail !== undefined;
   return {
     line: play !== "none" && !drawn,
     picture: drawn ? playThumbnail : thumbnail,
@@ -178,7 +179,11 @@ export const videoShown = (props: VideoBlockProps) => {
  * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const playMarkColor = (lineColor: string) => {
-  const light = hexLuminance(hexColor(lineColor) ?? VIDEO_LOOK.color);
+  const [red, green, blue, alpha] = parseColor(lineColor) ?? [0, 0, 0, 1];
+  // Composite translucent line colors over white so the ▶ mark stays readable.
+  const mix = (channel: number) =>
+    Math.round((channel * alpha + (1 - alpha)) * 255) / 255;
+  const light = relativeLuminance(mix(red), mix(green), mix(blue));
   return contrastRatio(1, light) >= contrastRatio(light, 0)
     ? "#ffffff"
     : "#000000";

@@ -94,6 +94,12 @@ describe("updateEmailStyle", () => {
       { buttonBorderRadius: 101 },
       /style\.buttonBorderRadius/u,
     ],
+    ["an unknown field set to null", { typoKey: null }, /style/u],
+    [
+      "an unknown field set to null alongside a valid field",
+      { textColor: "#111111", typoKey: null },
+      /style/u,
+    ],
   ])("refuses %s", (_name, style, reason) => {
     const { editor } = setup();
 
@@ -238,7 +244,7 @@ describe("field defaults with an Email style", () => {
     ).toMatchObject({ color: "#2b1d14", fontSize: 15 });
   });
 
-  it("use the Email style for Video lines and Button/Text corners", () => {
+  it("use the Email style for Video lines and Button corners, while Text corners stay 0", () => {
     expect(
       defaultsByKey(
         blockSettingsFields(
@@ -264,7 +270,11 @@ describe("field defaults with an Email style", () => {
     expect(defaultsByKey(blockBoxFields("button", EVERY_FIELD))).toMatchObject({
       borderRadius: 0,
     });
-    expect(defaultsByKey(blockBoxFields("text", EVERY_FIELD))).toMatchObject({
+    expect(
+      defaultsByKey(
+        blockBoxFields("text", { ...EVERY_FIELD, buttonBorderRadius: 12 })
+      )
+    ).toMatchObject({
       borderRadius: 0,
     });
   });
