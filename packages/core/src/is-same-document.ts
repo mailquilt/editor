@@ -1,3 +1,5 @@
+import { isPlainObject } from "./value-schemas.js";
+
 /**
  * Compares content, not identity or key order, because a host may clone a
  * document or get it back from a store that reorders keys. A field set to
@@ -18,6 +20,9 @@ export const isSameDocument = (a: unknown, b: unknown): boolean => {
     return false;
   }
   if (Array.isArray(a) && a.length !== (b as unknown[]).length) {
+    return false;
+  }
+  if (!Array.isArray(a) && (!isPlainObject(a) || !isPlainObject(b))) {
     return false;
   }
   const first = a as Record<string, unknown>;

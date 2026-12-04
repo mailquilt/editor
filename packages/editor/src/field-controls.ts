@@ -180,7 +180,15 @@ export const textFieldState = (
   drafts: SettingsDrafts,
   tagsOf: (fieldId: string) => FieldTags,
   textOf: Text,
-  { describedByMore, id }: { describedByMore?: string | undefined; id: string }
+  {
+    describedByMore,
+    id,
+    includeExtraError = true,
+  }: {
+    describedByMore?: string | undefined;
+    id: string;
+    includeExtraError?: boolean;
+  }
 ) => {
   // Every enabled field that holds text or a URL takes Merge Tags.
   const tags =
@@ -200,7 +208,7 @@ export const textFieldState = (
     saves.describedBy,
     description ? descriptionId : "",
     refused ? errorId : "",
-    extra?.error ? extraErrorId : "",
+    includeExtraError && extra?.error ? extraErrorId : "",
     describedByMore,
   ]
     .filter(Boolean)

@@ -305,8 +305,8 @@ jobs:
       - if: ${{ steps.commit.outputs.release == 'true' }}
         run: pnpm turbo run build --force --filter=@mailquilt/*
       # A tarball of each package whose version npm lacks, and a publish plan
-      # recording each tarball's integrity hash; `changeset publish --from-pack-dir`
-      # publishes the tarballs listed in the plan without verifying those hashes.
+      # recording each tarball's integrity hash; the release job verifies every
+      # tarball's SHA-256 hash against the plan before publishing.
       - if: ${{ steps.commit.outputs.release == 'true' }}
         run: pnpm changeset pack --out-dir release-pack
       - if: ${{ steps.commit.outputs.release == 'true' }}
@@ -354,6 +354,9 @@ jobs:
       # without running any install script. None of the packages' own
       # dependencies are installed, and nothing is resolved afresh.
       - run: pnpm install --frozen-lockfile --filter . --ignore-scripts
+      # Verify each downloaded tarball's SHA-256 hash against publish-plan.json
+      # before publishing, as `changeset publish --from-pack-dir` does not.
+      - run: node .github/scripts/release-checks.mjs verify-pack-integrity release-pack
       # Provenance is required, so a publish without it fails rather than going
       # ahead unsigned.
       - run: pnpm changeset publish --from-pack-dir release-pack

@@ -127,8 +127,8 @@ const pickInterFrom = (url: string) =>
     type: "updateEmailSettings",
   });
 
-// The URL goes into the export as a stylesheet's link and an @import's url(),
-// which the renderer writes without escaping it.
+// The URL goes into the export as a stylesheet's <link href> (attribute-escaped)
+// and an @import url() (written unescaped).
 describe("a web font's URL", () => {
   it.each([
     [

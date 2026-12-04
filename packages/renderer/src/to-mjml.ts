@@ -348,7 +348,7 @@ const videoLine = (
   }: Record<string, string>,
   fontFamily: string
 ) =>
-  `<tr><td align="center" style="padding:12px 0px 0px 0px;"><a href="${escapeAttribute(url)}" style="${escapeAttribute(`color:${color};font-family:${fontFamily};font-size:${fontSize};line-height:${lineHeight};text-decoration:none;`)}" target="_blank"><span aria-hidden="true" style="${escapeAttribute(`display:inline-block;width:24px;height:24px;border-radius:12px;background-color:${color};color:${playMarkColor(color as string)};font-size:10px;line-height:24px;text-align:center;vertical-align:middle;`)}">&#9654;&#65038;</span>&nbsp;&nbsp;<span style="text-decoration:underline;vertical-align:middle;word-break:break-word;overflow-wrap:anywhere;">${plainTextToHtml(videoLabel(props))}</span></a></td></tr>`;
+  `<tr><td align="center" style="padding:12px 0px 0px 0px;"><a href="${escapeAttribute(url)}" style="${escapeAttribute(`color:${color};font-family:${fontFamily};font-size:${fontSize};line-height:${lineHeight};text-decoration:none;`)}" target="_blank"><span aria-hidden="true" style="${escapeAttribute(`display:inline-block;width:24px;height:24px;border-radius:12px;background-color:${color};color:${playMarkColor(color as string, props.boxBackgroundColor)};font-size:10px;line-height:24px;text-align:center;vertical-align:middle;`)}">&#9654;&#65038;</span>&nbsp;&nbsp;<span style="text-decoration:underline;vertical-align:middle;word-break:break-word;overflow-wrap:anywhere;">${plainTextToHtml(videoLabel(props))}</span></a></td></tr>`;
 
 /**
  * A Video as an image linked to it, the drawn copy while the play button is on

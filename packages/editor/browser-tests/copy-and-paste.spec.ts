@@ -512,6 +512,35 @@ test.describe("pasting from outside", () => {
     );
   });
 
+  test("pasting a valid image alongside a refused file keeps the refusal in the live region", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A"]]]);
+    await canvas(page).evaluate((element) => {
+      // Keep the upload pending so completion does not overwrite the refusal announcement.
+      (element as MailQuilt).uploadImage = () =>
+        // oxlint-disable-next-line promise/avoid-new -- Intentionally pending upload.
+        new Promise(() => {});
+    });
+
+    await blockWith(page, "A").focus();
+    await fireClipboard(blockWith(page, "A"), "paste", {
+      files: [
+        { name: "photo.png", type: "image/png" },
+        { name: "notes.pdf", type: "application/pdf" },
+      ],
+    });
+    await settle(page);
+
+    await expect(announcement(page)).toContainText(
+      "notes.pdf: Use a PNG, JPEG or GIF image."
+    );
+    await expect(announcement(page)).not.toContainText("Block pasted");
+    await expect(canvas(page).getByTestId("refusal-notice")).toContainText(
+      "notes.pdf: Use a PNG, JPEG or GIF image."
+    );
+  });
+
   test("a clipboard with nothing to paste is refused, and says so", async ({
     page,
   }) => {

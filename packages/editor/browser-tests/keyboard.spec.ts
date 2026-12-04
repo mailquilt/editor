@@ -74,12 +74,14 @@ const controlsWithoutRing = (page: Page) =>
         if (root.activeElement === control) {
           examined += 1;
         }
-        // A field in the Selection bar draws its ring around its icon and its
-        // name too, on the label it's in.
-        const label = control.closest("label");
+        // A field in the Selection bar draws its ring around its icon, unit and
+        // name too, on the wrapper it's in.
+        const wrapper =
+          control.closest("label") ??
+          (control.tagName === "INPUT" ? control.parentElement : null);
         const ringed =
-          label && getComputedStyle(label).outlineStyle === "solid"
-            ? label
+          wrapper && getComputedStyle(wrapper).outlineStyle === "solid"
+            ? wrapper
             : control;
         const { outlineStyle, outlineWidth } = getComputedStyle(ringed);
         return (

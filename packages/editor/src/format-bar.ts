@@ -419,6 +419,7 @@ export const renderFormatBar = (api: PanelApi) => {
       <span class="separator"></span>
       <button
         aria-expanded=${linkField ? "true" : "false"}
+        aria-haspopup=${api.phone ? "dialog" : nothing}
         aria-keyshortcuts=${LINK_KEYS.shortcuts}
         aria-label=${linkLabel}
         class="icon-button"

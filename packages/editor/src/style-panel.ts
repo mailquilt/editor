@@ -2384,6 +2384,11 @@ export const createStylePanel = ({
 
     closePopover: (returnFocus: boolean) => close(returnFocus, true),
 
+    /** Whether a Style setting popover (or phone sheet) is currently open. */
+    get popoverOpen() {
+      return open !== undefined;
+    },
+
     /** Forgets what's open, as when the email is replaced or Style is left. */
     forget() {
       open = undefined;
@@ -2577,6 +2582,7 @@ export const createStylePanel = ({
           }
           <div
             class="style-body thin-scrollbar"
+            data-place=${place("styleBody")}
             @scroll=${({ currentTarget }: Event) => {
               reposition(currentTarget as Element);
             }}
@@ -2615,9 +2621,7 @@ export const createStylePanel = ({
     /** After an update: the font the arrow keys are on and the desktop popover stay aligned. */
     sync(root: ParentNode) {
       if (open && !phone) {
-        const body = findPlace(root, "stylePanel")?.querySelector(
-          ".style-body"
-        );
+        const body = findPlace(root, "styleBody");
         if (body) {
           reposition(body, true);
         }

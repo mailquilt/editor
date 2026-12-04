@@ -60,11 +60,3 @@ export const relativeLuminance = (red: number, green: number, blue: number) =>
  */
 export const contrastRatio = (first: number, second: number) =>
   (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
-
-/** WCAG 2.2's relative luminance of a `#rrggbb` color. */
-export const hexLuminance = (hex: string) => {
-  const [red = 0, green = 0, blue = 0] = [1, 3, 5].map(
-    (start) => Number.parseInt(hex.slice(start, start + 2), 16) / 255
-  );
-  return relativeLuminance(red, green, blue);
-};

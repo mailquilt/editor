@@ -8,6 +8,7 @@ import { createId } from "./document.js";
 import type { Block, BlocksDocument, Column, Row } from "./document.js";
 import {
   emailSettingsSchema,
+  emailStyleSchema,
   newLanguageSettingsSchema,
   withUsedFonts,
 } from "./email-settings.js";
@@ -55,16 +56,27 @@ const refused = (code: RefusalCode, reason: string) => ({
 const noSuch = (kind: "Block" | "Column" | "Row", id: string) =>
   refused(`noSuch${kind}`, noSuchItem(kind, id));
 
-/** Merges top-level `changes` onto `current`, dropping keys set to `null`. */
+/**
+ * Merges top-level `changes` onto `current`, mapping `null` to `undefined` so
+ * strict schemas still refuse unknown keys set to `null` while optional keys
+ * clear to `undefined`.
+ */
 const mergeChanges = (
   current: object | undefined,
   changes: Record<string, unknown>
 ): Record<string, unknown> =>
   Object.fromEntries(
-    Object.entries({ ...current, ...changes }).filter(
-      ([, value]) => value !== null
-    )
+    Object.entries({ ...current, ...changes }).map(([key, value]) => [
+      key,
+      value === null ? undefined : value,
+    ])
   );
+
+/** Drops keys set to `undefined` after validation, so cleared fields aren't stored. */
+const stripUndefined = <Props extends object>(props: Props): Props =>
+  Object.fromEntries(
+    Object.entries(props).filter(([, value]) => value !== undefined)
+  ) as Props;
 
 /**
  * Plans what `changes` makes of `current`. Only the top-level keys merge, so a
@@ -83,12 +95,13 @@ const planProps = <Props extends object>(
   if (!validated.ok) {
     return refused("invalidProps", validated.reason);
   }
-  if (isSameDocument(validated.props, current)) {
+  const next = stripUndefined(validated.props);
+  if (isSameDocument(next, current)) {
     return refused("unchanged", "Nothing would change");
   }
   return {
     ok: true,
-    operations: [toOperation(validated.props, { ...current })],
+    operations: [toOperation(next, { ...current })],
   };
 };
 
@@ -197,8 +210,17 @@ const planUpdateEmailStyle = (
   style: Record<string, unknown>
 ): CommandPlan => {
   const merged = mergeChanges(document.settings.style, style);
+  const cleaned = stripUndefined(merged);
+  if (
+    Object.entries(merged).some(
+      ([key, value]) =>
+        value === undefined && !Object.hasOwn(emailStyleSchema.entries, key)
+    )
+  ) {
+    return planUpdateEmailSettings(document, { style: merged });
+  }
   return planUpdateEmailSettings(document, {
-    style: Object.keys(merged).length > 0 ? merged : null,
+    style: Object.keys(cleaned).length > 0 ? cleaned : null,
   });
 };
 

@@ -526,7 +526,8 @@ const drawVideo = (
                 data-testid="video-play"
                 style=${styleProperties({
                   "background-color": color,
-                  color: color && playMarkColor(color),
+                  color:
+                    color && playMarkColor(color, props.boxBackgroundColor),
                 })}
                 >${PLAY_MARK}</span
               >${"\u00A0\u00A0"}<span
@@ -579,7 +580,9 @@ const drawSocial = (
     ...link,
     src: socialIconUrl(link.network, style, socialIconsUrl),
   }));
-  const failed = icons.find(({ src }) => failedImages.has(src))?.src;
+  const failed = icons.find(
+    ({ src, url }) => url !== undefined && failedImages.has(src)
+  )?.src;
   if (failed !== undefined) {
     return html`
       <div class="padded-block">

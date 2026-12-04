@@ -316,7 +316,7 @@ export const settingsPanelStyles = css`
   }
 
   .settings input:not([role="switch"]):hover:not(:disabled, :focus),
-  .settings select:hover:not(:focus) {
+  .settings select:hover:not(:disabled, :focus) {
     border-color: var(--mq-color-text-muted);
   }
 
@@ -325,7 +325,8 @@ export const settingsPanelStyles = css`
     opacity: 1;
   }
 
-  .settings input:not([role="switch"]):disabled {
+  .settings input:not([role="switch"]):disabled,
+  .settings select:disabled {
     background-color: var(--mq-color-surface-muted);
     border-color: var(--mq-color-border);
     box-shadow: none;
@@ -792,21 +793,14 @@ export const renderField = (
       }
       case "select": {
         const shown = state.draft?.text ?? state.text;
+        const base = field.options.map(({ labelId, value }) => ({
+          label: fieldWords(labelId, textOf),
+          value,
+        }));
         // A saved email can have what the list doesn't.
-        const options = field.options.some(
-          ({ value }) => String(value) === shown
-        )
-          ? field.options.map(({ labelId, value }) => ({
-              label: fieldWords(labelId, textOf),
-              value,
-            }))
-          : [
-              ...field.options.map(({ labelId, value }) => ({
-                label: fieldWords(labelId, textOf),
-                value,
-              })),
-              { label: shown, value: shown },
-            ];
+        const options = base.some(({ value }) => String(value) === shown)
+          ? base
+          : [...base, { label: shown, value: shown }];
         return html`
           <div class="select-field">
             <select
@@ -814,6 +808,7 @@ export const renderField = (
               aria-invalid=${state.refused ? "true" : "false"}
               data-draft-key=${state.key}
               data-place=${state.draft ? place("settingsDraft") : nothing}
+              ?disabled=${Boolean(field.disabled)}
               id=${id}
               @change=${state.onCommit}
             >

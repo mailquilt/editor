@@ -1,3 +1,4 @@
+import { closestPlace } from "./editor-places.js";
 import type { Place } from "./editor-places.js";
 import type { EditorFocus } from "./focus.js";
 
@@ -28,7 +29,7 @@ export type BarPanels = ReturnType<typeof createBarPanels>;
 
 /** Whether `element` is in what's open from the bar, or its button. */
 const isInOpen = (element: Element, opened: Place, button: string) =>
-  element.closest(`[data-place="${opened}"]`) !== null ||
+  closestPlace(element, opened) !== null ||
   element.closest(`[data-action="${CSS.escape(button)}"]`) !== null;
 
 /**
@@ -102,7 +103,11 @@ export const createBarPanels = ({ focus, requestUpdate }: BarPanelsHost) => {
       ) {
         closePopover(false);
       }
-      if (state.menuOpen && !isInOpen(relatedTarget, "barMenu", "chip")) {
+      if (
+        state.menuOpen &&
+        !isInOpen(relatedTarget, "barMenu", "chip") &&
+        relatedTarget.closest("dialog.bar-menu-sheet") === null
+      ) {
         closeMenu(false);
       }
     },
@@ -116,7 +121,11 @@ export const createBarPanels = ({ focus, requestUpdate }: BarPanelsHost) => {
       if (popover !== undefined && !isInOpen(target, "barPopover", popover)) {
         closePopover(false);
       }
-      if (state.menuOpen && !isInOpen(target, "barMenu", "chip")) {
+      if (
+        state.menuOpen &&
+        !isInOpen(target, "barMenu", "chip") &&
+        target.closest("dialog.bar-menu-sheet") === null
+      ) {
         closeMenu(false);
       }
     },

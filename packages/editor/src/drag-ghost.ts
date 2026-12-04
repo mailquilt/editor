@@ -27,14 +27,15 @@ export const createDragGhost = (element: HTMLElement) => {
     pointerEvents: "none",
     position: "fixed",
     right: "auto",
-    scale: `${scaleX} ${scaleY}`,
     top: `${top}px`,
     transformOrigin: "0 0",
     width: `${width / scaleX}px`,
     zIndex: FRONT_Z_INDEX,
   });
   element.after(ghost);
-  if (typeof ghost.showPopover === "function") {
+  if (typeof ghost.showPopover === "function" && ghost.isConnected) {
+    // Top-layer popovers leave transformed ancestors, so apply their scale here.
+    ghost.style.scale = `${scaleX} ${scaleY}`;
     ghost.popover = "manual";
     ghost.showPopover();
   }
