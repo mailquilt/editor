@@ -882,7 +882,7 @@ test.describe("labels and focus states", () => {
 
     for (const expected of [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]) {
       await page.keyboard.press("Alt+ArrowUp");
-      await expect.poll(() => positionOfL(page)).toBe(expected);
+      expect(await positionOfL(page)).toBe(expected);
       await expect.poll(() => gapBelowTop(page, "L")).toBeGreaterThanOrEqual(0);
     }
     await expect(blockWith(page, "L")).toBeFocused();

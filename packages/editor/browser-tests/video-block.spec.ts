@@ -51,7 +51,14 @@ const trackReadableFetches = (page: Page) =>
     Object.assign(window, { videoFetches: fetches });
     const original = window.fetch.bind(window);
     window.fetch = (input, init) => {
-      const url = typeof input === "string" ? input : input.toString();
+      let url: string;
+      if (typeof input === "string") {
+        url = input;
+      } else if (input instanceof Request) {
+        ({ url } = input);
+      } else {
+        url = input.toString();
+      }
       if (url === readable) {
         fetches.push(url);
       }

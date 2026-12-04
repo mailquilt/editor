@@ -1,4 +1,3 @@
-import type { Row } from "@mailquilt/core";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -9,19 +8,23 @@ import {
   barButton,
   boxOf,
   canvas,
+  changesSince,
   consoleErrors,
   dropIndicator,
   emailWith,
-  hostEvents,
+  expectPictureMatchesCanvas,
   letGo,
   moveTo,
   openAddPanel,
   openEmail,
   pickUp,
+  readCanvasRowStyles,
+  readPictureRowStyles,
   rowTools,
   selectRow,
   settle,
   structure,
+  styledParityRow,
   test,
   undoByKey,
   violations,
@@ -64,7 +67,7 @@ test("a Saved Row from the Rows list's + is added below the current Row in one u
     rowsAdd(page).getByRole("heading", { name: "Saved Rows" })
   ).toBeVisible();
   expect(await violations(page)).toStrictEqual([]);
-  const changes = await hostEvents(page, "mq-change", ["type"]);
+  const expectChanges = await changesSince(page);
 
   // Tab from the layouts reaches the Saved Rows.
   await page.keyboard.press("Tab");
@@ -78,7 +81,7 @@ test("a Saved Row from the Rows list's + is added below the current Row in one u
     [["Thanks"], ["Unsubscribe"]],
     [["B"]],
   ]);
-  expect(await changes()).toHaveLength(1);
+  await expectChanges(1);
   await expect(rowsAdd(page)).toBeHidden();
   await expect(rowTools(page, 2)).toBeVisible();
   await expect(announcement(page)).toHaveText("Footer added, position 2 of 3.");
@@ -132,6 +135,7 @@ test("the Add panel's search finds a Saved Row by its name, and a drag adds it b
 test("changing savedRows mid-drag still drops the Saved Row that was picked up", async ({
   page,
 }) => {
+  const errors = consoleErrors(page);
   await openEmail(page, [[["A"]], [["B"]]]);
   await giveSavedRows(page, [FOOTER, { ...FOOTER, name: "Second" }]);
   await openAddPanel(page);
@@ -144,40 +148,18 @@ test("changing savedRows mid-drag still drops the Saved Row that was picked up",
   await page.mouse.move(from.x + 20, from.y + 20, { steps: 3 });
 
   // Host changes savedRows while Footer is already being dragged.
+  const otherEmail = emailWith([[["Other"]]]);
   await giveSavedRows(page, [
     {
       name: "Other",
-      row: {
-        columns: [
-          {
-            blocks: [
-              {
-                id: "other-b",
-                props: {
-                  content: {
-                    content: [
-                      {
-                        content: [{ text: "Other", type: "text" }],
-                        type: "paragraph",
-                      },
-                    ],
-                    type: "doc",
-                  },
-                },
-                type: "text",
-              },
-            ],
-            id: "other-c",
-            props: {},
-            width: 100,
-          },
-        ],
-        id: "other-r",
-        props: {},
-      },
-      version: 4,
+      row: otherEmail.rows[0],
+      version: FOOTER.version,
     },
   ]);
+  expect(errors).toStrictEqual([]);
+  await expect(
+    addPanel(page).getByRole("button", { name: "Other" })
+  ).toBeVisible();
 
   await page.mouse.move(second.x + 100, second.y + 4, { steps: 8 });
   await settle(page);
@@ -193,137 +175,16 @@ test("changing savedRows mid-drag still drops the Saved Row that was picked up",
 test("a Saved Row card renders Column, Box, alignment, and 0px Spacer styles in + and the Add panel", async ({
   page,
 }) => {
-  const styledRow: Row = {
-    columns: [
-      {
-        blocks: [
-          {
-            id: "sr-text",
-            props: {
-              borderColor: "#1d4ed8",
-              borderRadius: 10,
-              borderStyle: "solid",
-              borderWidth: 2,
-              boxBackgroundColor: "#dbeafe",
-              content: {
-                content: [
-                  {
-                    content: [{ text: "Tall", type: "text" }],
-                    type: "paragraph",
-                  },
-                ],
-                type: "doc",
-              },
-              paddingBottom: 12,
-              paddingLeft: 20,
-              paddingRight: 8,
-              paddingTop: 4,
-            },
-            type: "text",
-          },
-          { id: "sr-spacer", props: { height: 24 }, type: "spacer" },
-        ],
-        id: "sr-c1",
-        props: {
-          backgroundColor: "#fde68a",
-          borderColor: "#b45309",
-          borderStyle: "dashed",
-          borderWidth: 3,
-          paddingBottom: 14,
-          paddingLeft: 18,
-          paddingRight: 10,
-          paddingTop: 6,
-        },
-        width: 50,
-      },
-      {
-        blocks: [
-          {
-            id: "sr-short",
-            props: {
-              content: {
-                content: [
-                  {
-                    content: [{ text: "Short", type: "text" }],
-                    type: "paragraph",
-                  },
-                ],
-                type: "doc",
-              },
-            },
-            type: "text",
-          },
-        ],
-        id: "sr-c2",
-        props: {
-          backgroundColor: "#dcfce7",
-          borderColor: "#15803d",
-          borderStyle: "dotted",
-          borderWidth: 2,
-          paddingBottom: 12,
-          paddingLeft: 16,
-          paddingRight: 16,
-          paddingTop: 12,
-          verticalAlign: "bottom",
-        },
-        width: 50,
-      },
-    ],
-    id: "sr-r1",
-    props: {},
-  };
   await openEmail(page, [[["Base"]]]);
   await giveSavedRows(page, [
-    { name: "Styled", row: styledRow, version: FOOTER.version },
+    { name: "Styled", row: styledParityRow("sr"), version: FOOTER.version },
   ]);
 
   const readCard = async (container: ReturnType<typeof rowsAdd>) => {
     const card = container.getByRole("button", { name: "Styled" });
     await expect(card).toBeVisible();
     await settle(page);
-    return card.evaluate((button) => {
-      const readStyles = (el: Element | null | undefined) => {
-        if (!(button && el)) {
-          return null;
-        }
-        const s = getComputedStyle(el);
-        return {
-          backgroundColor: s.backgroundColor,
-          borderTopColor: s.borderTopColor,
-          borderTopLeftRadius: s.borderTopLeftRadius,
-          borderTopStyle: s.borderTopStyle,
-          borderTopWidth: s.borderTopWidth,
-          justifyContent: s.justifyContent,
-          paddingBottom: s.paddingBottom,
-          paddingLeft: s.paddingLeft,
-          paddingRight: s.paddingRight,
-          paddingTop: s.paddingTop,
-        };
-      };
-      const cols = button.querySelectorAll('[data-testid="picture-column"]');
-      const boxes = button.querySelectorAll(
-        '[data-testid="picture-column-box"]'
-      );
-      const blocks = button.querySelectorAll('[data-testid="picture-block"]');
-      const col2Rect = cols[1]?.getBoundingClientRect();
-      const box2Rect = boxes[1]?.getBoundingClientRect();
-      if (!(col2Rect && box2Rect)) {
-        return null;
-      }
-      return {
-        col1Box: readStyles(boxes[0]),
-        col2: readStyles(cols[1]),
-        col2BottomGap: Math.abs(col2Rect.bottom - box2Rect.bottom),
-        col2ShiftedDown: box2Rect.top > col2Rect.top,
-        spacerPad: readStyles(
-          blocks[1]?.querySelector('[data-testid="spacer-pad"]')
-        ),
-        textBlock: readStyles(blocks[0]),
-        textProse: readStyles(
-          blocks[0]?.querySelector('[data-testid="picture-text"]')
-        ),
-      };
-    });
+    return readPictureRowStyles(card);
   };
 
   await openRowsAdd(page);
@@ -334,51 +195,10 @@ test("a Saved Row card renders Column, Box, alignment, and 0px Spacer styles in 
   await addPanel(page).getByRole("button", { name: "Styled" }).click();
   await settle(page);
 
-  const onCanvas = await canvas(page).evaluate((element) => {
-    const root = element.shadowRoot;
-    const readStyles = (el: Element | null | undefined) => {
-      if (!(root && el)) {
-        return null;
-      }
-      const s = getComputedStyle(el);
-      return {
-        backgroundColor: s.backgroundColor,
-        borderTopColor: s.borderTopColor,
-        borderTopLeftRadius: s.borderTopLeftRadius,
-        borderTopStyle: s.borderTopStyle,
-        borderTopWidth: s.borderTopWidth,
-        justifyContent: s.justifyContent,
-        paddingBottom: s.paddingBottom,
-        paddingLeft: s.paddingLeft,
-        paddingRight: s.paddingRight,
-        paddingTop: s.paddingTop,
-      };
-    };
-    const row = root?.querySelectorAll('[data-testid="row"]')[1];
-    const cols = row?.querySelectorAll('[data-testid="column"]');
-    const boxes = row?.querySelectorAll('[data-testid="column-box"]');
-    const blocks = row?.querySelectorAll('[data-place="block"]');
-    return {
-      col1Box: readStyles(boxes?.[0]),
-      col2: readStyles(cols?.[1]),
-      spacerPad: readStyles(
-        blocks?.[1]?.querySelector('[data-testid="spacer-pad"]')
-      ),
-      textBlock: readStyles(blocks?.[0]),
-      textProse: readStyles(blocks?.[0]?.querySelector('[role="textbox"]')),
-    };
-  });
+  const onCanvas = await readCanvasRowStyles(page, 1);
 
   for (const card of [inRowsAdd, inAddPanel]) {
-    expect(card).not.toBeNull();
-    expect(card?.col1Box).toStrictEqual(onCanvas.col1Box);
-    expect(card?.col2?.justifyContent).toBe(onCanvas.col2?.justifyContent);
-    expect(card?.col2ShiftedDown).toBeTruthy();
-    expect(card?.col2BottomGap).toBeLessThan(1);
-    expect(card?.textBlock).toStrictEqual(onCanvas.textBlock);
-    expect(card?.textProse).toStrictEqual(onCanvas.textProse);
-    expect(card?.spacerPad?.paddingTop).toBe("0px");
-    expect(card?.spacerPad).toStrictEqual(onCanvas.spacerPad);
+    expectPictureMatchesCanvas(card, onCanvas);
   }
 });
 

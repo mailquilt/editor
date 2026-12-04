@@ -512,19 +512,11 @@ test.describe("on a phone", () => {
     await openFullWidth(page);
     await page.locator("mail-quilt-shell").evaluate((element) => {
       const shell = element as MailQuiltShell;
-      const ed = shell.shadowRoot?.querySelector("mail-quilt") as
-        | MailQuilt
-        | null
-        | undefined;
-      if (!ed) {
-        throw new Error("No editor");
-      }
       shell.strings = {
         "canvas.tapBlock": "Tap a Block in the email to change what it holds",
       };
       shell.uploadImage = (file: File) =>
         Promise.resolve({ url: `https://example.com/${file.name}` });
-      ed.uploadImage = shell.uploadImage;
     });
     await dropFilesAt(page, await centerOf(blockWith(page, "Hello")), [
       { name: "notes.pdf", type: "application/pdf" },
@@ -742,12 +734,24 @@ test.describe("on a phone", () => {
     ).toBeFocused();
 
     for (const key of ["Tab", "Shift+Tab"]) {
+      let atPage = false;
       for (let step = 0; step < 30; step += 1) {
         await page.keyboard.press(key);
-        expect(await heldOrAtPage(page, more)).toBe(true);
+        await expect(more).toBeVisible();
+        const inSheet = await holdsFocus(more);
+        if (inSheet) {
+          atPage = false;
+        } else {
+          expect(atPage).toBe(false);
+          expect(await heldOrAtPage(page, more)).toBe(true);
+          atPage = true;
+        }
       }
+      if (atPage) {
+        await page.keyboard.press(key);
+      }
+      await expect.poll(() => holdsFocus(more)).toBe(true);
     }
-    await expect.poll(() => holdsFocus(more)).toBe(true);
 
     // Escape from Done closes the sheet, and focus goes back to More.
     await more.getByRole("button", { exact: true, name: "Done" }).focus();

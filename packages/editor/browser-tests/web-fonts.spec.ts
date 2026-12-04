@@ -196,9 +196,6 @@ test.describe("web fonts", () => {
     await openWithFonts(page, [], savedWithBrand());
 
     await expect(canvas(page)).toBeVisible();
-    expect(await page.locator(`head link[href="${BRAND.url}"]`).count()).toBe(
-      0
-    );
     await styleSetting(page, "Body").click();
     await expect(stylePanel(page).getByRole("listbox")).toContainText(
       /^\s*Your fonts\s*Brand Serif\s*Falls back to Georgia/u
@@ -206,6 +203,10 @@ test.describe("web fonts", () => {
     await expect(
       stylePanel(page).getByRole("option", { selected: true })
     ).toContainText("Brand Serif");
+    await settle(page);
+    expect(await page.locator(`head link[href="${BRAND.url}"]`).count()).toBe(
+      0
+    );
   });
 
   test("says a web font is loading, and once it's failed, what readers may see", async ({

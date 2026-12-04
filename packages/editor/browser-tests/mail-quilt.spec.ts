@@ -11,6 +11,7 @@ import {
   boxOf,
   canvas,
   changeCount,
+  changesSince,
   chooseLayout,
   copySelection,
   currentValue,
@@ -83,12 +84,12 @@ test("a value set before the element is defined still opens", async ({
 });
 
 test("mq-change reaches listeners outside the element", async ({ page }) => {
-  const changes = await hostEvents(page, "mq-change", []);
+  const expectChanges = await changesSince(page);
   await focusStartOfTextBlock(page);
 
   await page.keyboard.type("A");
 
-  expect(await changes()).toHaveLength(1);
+  await expectChanges(1);
 });
 
 test("exportHtml returns the final HTML, loading MJML only when called", async ({
@@ -733,11 +734,14 @@ test.describe("refusing a document", () => {
     const changes = await hostEvents(page, "mq-change", ["detail"]);
 
     await page.keyboard.type("c");
-    expect(await changes()).toStrictEqual([]);
     await expect(textBlock(page)).toHaveText("abcHello");
+    await page.clock.runFor(50);
+    expect(await changes()).toStrictEqual([]);
 
     await setValue(page, await currentValue(page));
     await page.keyboard.type("d");
+    await expect(textBlock(page)).toHaveText("abcdHello");
+    await page.clock.runFor(50);
     expect(await changes()).toStrictEqual([
       { detail: { document: await currentValue(page) } },
     ]);

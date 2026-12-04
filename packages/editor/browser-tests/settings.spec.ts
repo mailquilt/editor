@@ -153,8 +153,7 @@ test.describe("the Selection bar's settings", () => {
   test("shows a saved email's settings", async ({ page }) => {
     const value = emailWith([[["Hi"]]]);
     value.settings = {
-      backgroundColor: "rgb(1, 2, 3)",
-      fontFamily: "Georgia, 'Times New Roman', serif",
+      ...value.settings,
       language: "fr",
       preheader: "Salut",
       width: 500,
@@ -396,15 +395,6 @@ test.describe("undo", () => {
     await expect(language).not.toHaveValue("en");
   });
 
-  test("reports each change once", async ({ page }) => {
-    const expectChanges = await changesSince(page);
-
-    await change(await emailField(page, "Width (px)"), "500");
-    await page.keyboard.press("Tab");
-
-    await expectChanges(1);
-  });
-
   test("makes no step for the value it already has", async ({ page }) => {
     await change(await emailField(page, "Width (px)"), "500");
     const before = await currentValue(page);
@@ -418,6 +408,15 @@ test.describe("undo", () => {
     await undoByKey(page);
     await expect(await emailField(page, "Width (px)")).toHaveValue("600");
   });
+});
+
+test("reports each change once", async ({ page }) => {
+  const expectChanges = await changesSince(page);
+
+  await change(await emailField(page, "Width (px)"), "500");
+  await page.keyboard.press("Tab");
+
+  await expectChanges(1);
 });
 
 test.describe("validation", () => {
