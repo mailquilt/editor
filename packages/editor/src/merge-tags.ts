@@ -27,9 +27,10 @@ interface Range {
  */
 const changedRanges = (
   transactions: readonly Transaction[],
-  skips: (tr: Transaction) => boolean
+  skips: (tr: Transaction) => boolean,
+  initial: readonly Range[] = []
 ) => {
-  let ranges: Range[] = [];
+  let ranges: Range[] = [...initial];
   for (const tr of transactions) {
     for (const [index, map] of tr.mapping.maps.entries()) {
       const changed: Range[] = [];
@@ -73,6 +74,9 @@ export const tagsToNodes = (
   { nodes: { mergeTag } }: TextSchema,
   ranges: readonly Range[]
 ) => {
+  if (ranges.length === 0) {
+    return null;
+  }
   const found: { from: number; to: number; marks: readonly Mark[] }[] = [];
   state.doc.descendants((block, blockPos) => {
     if (!block.isTextblock) {
@@ -136,33 +140,86 @@ export const mergeTagsFromText = (
   isShown: (tr: Transaction) => boolean
 ) => {
   let textView: EditorView | undefined;
+  let pendingRanges: Range[] = [];
+  let beforeComposition: ProseMirrorNode | undefined;
+  let pendingTimer: ReturnType<typeof setTimeout> | undefined;
+  const clearPending = () => {
+    if (pendingTimer !== undefined) {
+      clearTimeout(pendingTimer);
+      pendingTimer = undefined;
+    }
+    pendingRanges = [];
+    beforeComposition = undefined;
+  };
   return new Plugin({
-    appendTransaction: (transactions, _before, state) =>
-      textView?.composing
-        ? null
-        : tagsToNodes(state, schema, changedRanges(transactions, isShown)),
+    appendTransaction: (transactions, _before, state) => {
+      if (transactions.some(isShown)) {
+        clearPending();
+      }
+      if (textView?.composing) {
+        pendingRanges = changedRanges(transactions, isShown, pendingRanges);
+        return null;
+      }
+      if (
+        pendingRanges.length > 0 &&
+        beforeComposition &&
+        state.doc.eq(beforeComposition)
+      ) {
+        clearPending();
+        return null;
+      }
+      const ranges = changedRanges(transactions, isShown, pendingRanges);
+      if (pendingRanges.length > 0) {
+        clearPending();
+      }
+      return tagsToNodes(state, schema, ranges);
+    },
     props: {
       handleDOMEvents: {
         compositionend: (view) => {
-          setTimeout(() => {
-            if (view.isDestroyed) {
+          if (pendingTimer !== undefined) {
+            clearTimeout(pendingTimer);
+          }
+          pendingTimer = setTimeout(() => {
+            pendingTimer = undefined;
+            if (view.isDestroyed || view.composing) {
+              return;
+            }
+            const before = beforeComposition;
+            const ranges = pendingRanges;
+            clearPending();
+            if (before && view.state.doc.eq(before)) {
               return;
             }
             const { head } = view.state.selection;
-            const tr = tagsToNodes(view.state, schema, [
-              { from: head, to: head },
-            ]);
+            const tr = tagsToNodes(
+              view.state,
+              schema,
+              ranges.length > 0 ? ranges : [{ from: head, to: head }]
+            );
             if (tr) {
               view.dispatch(tr);
             }
           }, 0);
           return false;
         },
+        compositionstart: (view) => {
+          if (pendingTimer !== undefined) {
+            clearTimeout(pendingTimer);
+            pendingTimer = undefined;
+          }
+          beforeComposition ??= view.state.doc;
+          return false;
+        },
       },
     },
     view: (view) => {
       textView = view;
-      return {};
+      return {
+        destroy: () => {
+          clearPending();
+        },
+      };
     },
   });
 };

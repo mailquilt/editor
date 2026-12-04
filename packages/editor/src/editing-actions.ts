@@ -64,16 +64,19 @@ interface EditingHost {
    */
   drawnEmail: () => BlocksDocument | undefined;
   announcements: Pick<Announcements, "blockMoved" | "rowMoved" | "say">;
-  /**
-   * Adds an Image Block for each pasted image where a paste lands, and uploads
-   * it, as a drop does, and returns the one selected. Refused without
-   * `uploadImage`.
-   */
   /** Called when a paste was refused, with the reason's string ID. */
   onPasteRefused?: (reason: PasteRefusal) => void;
   /** Called right before applying a paste that could alter the email or upload files. */
   onPasteStart?: () => void;
-  pasteFiles: (files: File[], position: DropPosition) => string | undefined;
+  /**
+   * Adds an Image Block for each pasted image where a paste lands, and uploads
+   * it, as a drop does, and returns the one selected and whether any file was
+   * refused. Refused without `uploadImage`.
+   */
+  pasteFiles: (
+    files: File[],
+    position: DropPosition
+  ) => { blockId: string; refusedFiles: boolean } | undefined;
   focus: Pick<
     EditorFocus,
     "focus" | "focusWhenRendered" | "revealBlock" | "revealRow"
@@ -329,11 +332,13 @@ export const createEditingActions = ({
   ) => {
     const { nextRowIndex, position } = landing;
     if ("files" in pasted) {
-      const blockId = pasteFiles(pasted.files, position);
-      if (blockId === undefined) {
+      const result = pasteFiles(pasted.files, position);
+      if (result === undefined) {
         return false;
       }
-      announcements.blockMoved(blockId, "said.blockPasted");
+      if (!result.refusedFiles) {
+        announcements.blockMoved(result.blockId, "said.blockPasted");
+      }
       return true;
     }
     if ("row" in pasted) {
@@ -591,7 +596,7 @@ export const createEditingActions = ({
 
     /**
      * After an undo or redo, says what it moved: one Block or Row, or nothing,
-     * as a layout can move many at once. A Block that moved stays in view.
+     * as a layout can move many at once. A Block or Row that moved stays in view.
      */
     historyStepped: (step: "redo" | "undo") => {
       const [operation] = lastMoves;
@@ -604,6 +609,9 @@ export const createEditingActions = ({
           operation.rowId,
           step === "undo" ? "said.undoMovedRow" : "said.redoMovedRow"
         );
+        if (operation.rowId === selection.rowId) {
+          focus.revealRow(operation.rowId);
+        }
         return;
       }
       const { blockId } = operation;
@@ -643,7 +651,10 @@ export const createEditingActions = ({
      */
     moveRow: (rowId: string, direction: "down" | "up") => {
       const email = current();
-      const command = email && moveRowCommand(email, rowId, direction);
+      if (!email) {
+        return;
+      }
+      const command = moveRowCommand(email, rowId, direction);
       if (!command) {
         announcements.say(
           text(

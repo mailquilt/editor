@@ -122,6 +122,50 @@ test("Enter puts in the highlighted tag in place of what's typed, and typing goe
   await expect(textBlock(page)).not.toHaveAttribute("aria-activedescendant");
 });
 
+test("an IME composition committing a tag with trailing text or multiple tags converts them into Merge Tag nodes", async ({
+  browserName,
+  page,
+}) => {
+  test.skip(browserName !== "chromium", "Only Chromium composes from a test");
+  await textBlock(page).click();
+  await expect(textBlock(page)).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Backspace");
+
+  const devTools = await page.context().newCDPSession(page);
+  await devTools.send("Input.imeSetComposition", {
+    selectionEnd: 10,
+    selectionStart: 10,
+    text: "{{name}}さん",
+  });
+  await settle(page);
+  // Provisional text is not converted while composing.
+  await expect(textBlock(page).locator("[data-merge-tag]")).toHaveCount(0);
+
+  await devTools.send("Input.insertText", { text: "{{name}}さん" });
+  await expect
+    .poll(() => savedInline(page))
+    .toStrictEqual([mergeTag("name"), { text: "さん", type: "text" }]);
+
+  // Multiple tags committed in one composition.
+  await devTools.send("Input.imeSetComposition", {
+    selectionEnd: 18,
+    selectionStart: 18,
+    text: "{{first}}と{{last}}",
+  });
+  await settle(page);
+  await devTools.send("Input.insertText", { text: "{{first}}と{{last}}" });
+  await expect
+    .poll(() => savedInline(page))
+    .toStrictEqual([
+      mergeTag("name"),
+      { text: "さん", type: "text" },
+      mergeTag("first"),
+      { text: "と", type: "text" },
+      mergeTag("last"),
+    ]);
+});
+
 test("a click on a tag puts it in, and leaves focus in the text", async ({
   page,
 }) => {

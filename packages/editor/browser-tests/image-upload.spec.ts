@@ -802,4 +802,59 @@ test.describe("dropping image files", () => {
     expect(aborted).toBe(true);
     expect(changes).toBe(0);
   });
+
+  test("dropping an image file over a Text Block's Text node lands and uploads", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["One", "Two"]]]);
+    await giveUploadImage(page);
+    const point = await centerOf(textOf(page, "Two"));
+
+    const dropEffect = await canvas(page).evaluate((host, pt) => {
+      const textBoxes = host.shadowRoot?.querySelectorAll(
+        '[data-place="text"] p'
+      );
+      const paragraph = textBoxes?.[1];
+      const textNode = paragraph?.firstChild;
+      if (!(textNode && textNode.nodeType === Node.TEXT_NODE)) {
+        throw new Error("Expected a Text node inside the Text Block");
+      }
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(
+        new File(["x"], "from-text-node.png", { type: "image/png" })
+      );
+      let effect = "none";
+      Object.defineProperty(dataTransfer, "dropEffect", {
+        get: () => effect,
+        set: (value: string) => {
+          effect = value;
+        },
+      });
+      const dragover = new DragEvent("dragover", {
+        bubbles: true,
+        cancelable: true,
+        clientX: pt.x,
+        clientY: pt.y,
+        composed: true,
+        dataTransfer,
+      });
+      textNode.dispatchEvent(dragover);
+      textNode.dispatchEvent(
+        new DragEvent("drop", {
+          bubbles: true,
+          cancelable: true,
+          clientX: pt.x,
+          clientY: pt.y,
+          composed: true,
+          dataTransfer,
+        })
+      );
+      return effect;
+    }, point);
+
+    expect(dropEffect).toBe("copy");
+    await expect
+      .poll(() => uploadCalls(page))
+      .toStrictEqual([{ name: "from-text-node.png", type: "image/png" }]);
+  });
 });

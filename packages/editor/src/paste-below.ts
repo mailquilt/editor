@@ -27,57 +27,72 @@ interface PasteBelowHost {
   text: Text;
 }
 
-export const createPasteBelow =
-  ({
-    active = () => true,
-    editor: current,
-    onNotAllowed,
-    paste,
-    say,
-    target: targetOf,
-    text,
-  }: PasteBelowHost) =>
-  async (fromKeyboard = true) => {
+const isSupportedType = (type: string) =>
+  type.startsWith("image/") || type === "text/html" || type === "text/plain";
+
+export const createPasteBelow = ({
+  active = () => true,
+  editor: current,
+  onNotAllowed,
+  paste,
+  say,
+  target: targetOf,
+  text,
+}: PasteBelowHost) => {
+  let pendingEditor: Editor | undefined;
+
+  return async (fromKeyboard = true) => {
     // The email and place the paste is for, as either can change while the
     // browser asks the person for clipboard access.
     const editor = current();
     const target = targetOf();
-    if (!editor || !target) {
+    if (!editor || !target || pendingEditor === editor) {
       return;
     }
-    const data = new DataTransfer();
+    pendingEditor = editor;
     try {
-      const items = await navigator.clipboard.read();
-      // What a paste event's data has: HTML and text, and image files.
-      const formats = await Promise.all(
-        items.flatMap((item) =>
-          item.types.map(async (type) => {
-            const blob = await item.getType(type);
-            return {
-              blob,
-              text: type.startsWith("text/") ? await blob.text() : "",
-              type,
-            };
-          })
-        )
-      );
-      for (const { blob, text: typed, type } of formats) {
-        if (type.startsWith("image/")) {
-          data.items.add(new File([blob], "pasted", { type }));
-        } else if (type === "text/html" || type === "text/plain") {
-          data.setData(type, typed);
+      const data = new DataTransfer();
+      try {
+        const items = await navigator.clipboard.read();
+        // What a paste event's data has: HTML and text, and image files.
+        const formats = await Promise.all(
+          items.flatMap((item) =>
+            item.types.filter(isSupportedType).map(async (type) => {
+              const blob = await item.getType(type);
+              return {
+                blob,
+                text:
+                  type === "text/html" || type === "text/plain"
+                    ? await blob.text()
+                    : "",
+                type,
+              };
+            })
+          )
+        );
+        for (const { blob, text: typed, type } of formats) {
+          if (type.startsWith("image/")) {
+            data.items.add(new File([blob], "pasted", { type }));
+          } else if (type === "text/html" || type === "text/plain") {
+            data.setData(type, typed);
+          }
         }
+      } catch {
+        if (current() !== editor || !active()) {
+          return;
+        }
+        say(text("paste.notAllowed"));
+        onNotAllowed?.();
+        return;
       }
-    } catch {
       if (current() !== editor || !active()) {
         return;
       }
-      say(text("paste.notAllowed"));
-      onNotAllowed?.();
-      return;
+      paste(readPasted(data), target, fromKeyboard);
+    } finally {
+      if (pendingEditor === editor) {
+        pendingEditor = undefined;
+      }
     }
-    if (current() !== editor || !active()) {
-      return;
-    }
-    paste(readPasted(data), target, fromKeyboard);
   };
+};
