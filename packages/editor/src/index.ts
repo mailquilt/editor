@@ -6,7 +6,12 @@ export type {
 export { MailQuiltShell } from "./mail-quilt-shell.js";
 export type { HostAppProperties } from "./host-app.js";
 export { STRINGS } from "./strings.js";
-export type { MailQuiltStrings, StringId } from "./strings.js";
+export type {
+  MailQuiltStrings,
+  PluralOverrideId,
+  PluralStringId,
+  StringId,
+} from "./strings.js";
 export type { ShellAction } from "./mail-quilt-shell.js";
 export type { MailQuiltTheme } from "./theme.js";
 export type { HostFont } from "./web-fonts.js";

@@ -57,19 +57,10 @@ const fromText = (schema: TextSchema, text: string) =>
       )
   );
 
-/**
- * The text of a new Text Block, from text or HTML pasted outside any text,
- * read as a paste into a Block's text is: the HTML, if there is any, through
- * the text's schema, with each tab a space and each Merge Tag a node. Nothing
- * for text with nothing to show.
- */
-export const pastedContent = (
+const toRichText = (
   schema: TextSchema,
-  { html, text }: { html: string; text: string }
+  read: ProseMirrorNode
 ): RichTextDocument | undefined => {
-  const read: ProseMirrorNode = html
-    ? fromHtml(schema, html)
-    : fromText(schema, text);
   const state = EditorState.create({
     doc: read.copy(asPasted(read.content)),
   });
@@ -80,3 +71,17 @@ export const pastedContent = (
     ? undefined
     : (doc.toJSON() as RichTextDocument);
 };
+
+/**
+ * The text of a new Text Block, from text or HTML pasted outside any text,
+ * read as a paste into a Block's text is: the HTML, if there is any, through
+ * the text's schema, with each tab a space and each Merge Tag a node, falling
+ * back to plain text when the HTML holds nothing the schema keeps. Nothing for
+ * text with nothing to show.
+ */
+export const pastedContent = (
+  schema: TextSchema,
+  { html, text }: { html: string; text: string }
+): RichTextDocument | undefined =>
+  (html ? toRichText(schema, fromHtml(schema, html)) : undefined) ??
+  (text ? toRichText(schema, fromText(schema, text)) : undefined);

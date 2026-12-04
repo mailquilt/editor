@@ -232,6 +232,23 @@ const paragraphStarts = (doc: ProseMirrorNode) => {
   return starts.join(",");
 };
 
+/**
+ * Each paragraph's ProseMirror content size. A Merge Tag (size 1) and its
+ * plain-text `{{name}}` (size > 1) read the same via `leafText` in
+ * `paragraphsOf`, so matching sizes keeps list-restoration from misplacing the
+ * selection across that replacement.
+ */
+const paragraphSizes = (doc: ProseMirrorNode) => {
+  const sizes: number[] = [];
+  doc.descendants((node) => {
+    if (node.isTextblock) {
+      sizes.push(node.content.size);
+    }
+    return !node.isTextblock;
+  });
+  return sizes.join(",");
+};
+
 /** Marks a focus change: true when the text gains focus, false when it loses it. */
 const FOCUSED = "mailquilt:focused";
 
@@ -372,7 +389,7 @@ export const createTextBlockView = ({
       // A page's router, such as Astro's or Turbo's, follows a click on any
       // link to its own site, even inside the editor, unless it's handled.
       click: (_view, event) => {
-        if ((event.target as Element).closest("a")) {
+        if (event.target instanceof Element && event.target.closest("a")) {
           event.preventDefault();
         }
         return false;
@@ -461,8 +478,11 @@ export const createTextBlockView = ({
         return;
       }
       // Undoing a List keeps the selection on the same text, which the List's
-      // structure has moved.
-      const keepsText = paragraphsOf(doc) === paragraphsOf(nextDoc);
+      // structure has moved. A Merge Tag and its plain-text `{{name}}` read the
+      // same, so each paragraph's content size must match too.
+      const keepsText =
+        paragraphsOf(doc) === paragraphsOf(nextDoc) &&
+        paragraphSizes(doc) === paragraphSizes(nextDoc);
       // Undoing a format change leaves every position where it was. A Merge
       // Tag and its name typed as text read the same, but differ in size.
       const keepsSelection =

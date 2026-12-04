@@ -1,8 +1,7 @@
 import { css, html, nothing } from "lit";
-import { keyed } from "lit/directives/keyed.js";
 
 import { place } from "./editor-places.js";
-import { renderLinkSaves } from "./field-controls.js";
+import { renderLinkSaves, renderRefusalAlert } from "./field-controls.js";
 import { ICONS } from "./icons.js";
 import { keyLabel, withKeys } from "./key-map.js";
 import { isAllowedLinkEntry, linkToSave } from "./links.js";
@@ -301,7 +300,7 @@ const renderLinkForm = (
           name="href"
           spellcheck="false"
           type="text"
-          value=${href ?? ""}
+          value=${typed ?? href ?? ""}
           @input=${({ currentTarget }: Event) =>
             api.typeLink((currentTarget as HTMLInputElement).value)}
         />
@@ -336,16 +335,7 @@ const renderLinkForm = (
       >
         ${api.text("format.cancelLink")}
       </button>
-      ${
-        refusals
-          ? keyed(
-              refusals,
-              html`<p id="link-error" role="alert">
-                ${api.text("invalid.link")}
-              </p>`
-            )
-          : nothing
-      }
+      ${renderRefusalAlert("link-error", refusals, api.text("invalid.link"))}
     </form>
   `;
   if (!api.phone) {

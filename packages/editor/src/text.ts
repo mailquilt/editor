@@ -62,6 +62,8 @@ const PLURAL_BASE: Partial<Record<StringId, PluralStringId>> = {
   "more.columns": "more.columns",
   "more.oneColumn": "more.columns",
   "said.itemAdded": "said.itemAdded",
+  "said.itemMoved": "said.itemMoved",
+  "said.savedRowAdded": "said.savedRowAdded",
 };
 
 const pluralRules = new Map<string, Intl.PluralRules>();

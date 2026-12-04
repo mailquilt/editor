@@ -34,6 +34,8 @@ export type {
   MailQuiltShell as MailQuiltShellElement,
   MailQuiltStrings,
   MailQuiltTheme,
+  PluralOverrideId,
+  PluralStringId,
   SavedRow,
   ShellAction,
   StarterEmail,

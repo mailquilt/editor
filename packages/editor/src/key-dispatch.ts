@@ -81,6 +81,8 @@ interface KeyDispatchHost {
   linkForm: { cancel: () => void; open: () => void };
   /** Whether Check is shown, with the Canvas hidden behind it. */
   checking: () => boolean;
+  /** The document the editor lives in, for button-triggered clipboard events. */
+  ownerDocument?: () => Document;
   /** The Rows list's layouts, which Escape closes. */
   rowsList: { closeAdd: (returnFocus: boolean) => void };
   selection: Pick<
@@ -119,8 +121,15 @@ const fieldStep = (step: ToolbarStep) => (event: KeyboardEvent) => {
   focusToolbarButton(from, step);
   if (!from.matches(":focus")) {
     event.preventDefault();
+    event.stopPropagation();
   }
 };
+
+/**
+ * The editor instance currently running a synchronous button-triggered copy,
+ * so another `<mail-quilt>` on the same page doesn't intercept its event.
+ */
+let pendingClipboardOwner: symbol | undefined;
 
 /** For a key whose action is done on the clipboard event it fires. */
 const onClipboardEvent = doNothing;
@@ -141,11 +150,13 @@ export const createKeyDispatch = ({
   isDragging,
   linkForm,
   checking,
+  ownerDocument = () => document,
   rowsList,
   selection,
   stepHistory,
   style,
 }: KeyDispatchHost) => {
+  const clipboardOwner = Symbol("mail-quilt-clipboard");
   /** The last key pressed, and where, before it was held down. */
   let lastPress: { key: string; target: EventTarget | undefined } | undefined;
   /** The keys a Block's text answered. */
@@ -173,7 +184,11 @@ export const createKeyDispatch = ({
     (event: KeyboardEvent) => void
   > = {
     addFirstMatch: ({ target }) => pickFirstTile(target as Element),
-    backToBlock: () => focus.focus({ on: "block" }),
+    backToBlock: () => {
+      if (!focus.focus({ on: "block" })) {
+        selection.select(undefined);
+      }
+    },
     backToText: () => focus.focus({ on: "text" }),
     cancelLink: () => linkForm.cancel(),
     closeAdd: ({ target }) => {
@@ -188,7 +203,6 @@ export const createKeyDispatch = ({
     closeMore: () => bar.closeMore(true),
     closePopover: () => bar.closePopover(true),
     closeRefusal,
-    // The browser closes the dialog.
     closeRowsAdd: () => rowsList.closeAdd(true),
     closeStylePopover: () => style.closePopover(true),
     copyBlock: onClipboardEvent,
@@ -246,6 +260,8 @@ export const createKeyDispatch = ({
         focus.focus({ blockId: found.blockId, on: "block" });
       } else if (found) {
         selection.selectRow(found.rowId, true);
+      } else {
+        selection.select(undefined);
       }
     },
     // To the selected Row's first Block, which focus selects, or with none,
@@ -368,6 +384,12 @@ export const createKeyDispatch = ({
      * leaves them to the browser in text and fields.
      */
     onClipboard: (event: Event) => {
+      if (
+        pendingClipboardOwner !== undefined &&
+        pendingClipboardOwner !== clipboardOwner
+      ) {
+        return;
+      }
       const focused = focus.focused();
       // A ClipboardEvent, or in a test an Event with the same data.
       const data = (event as ClipboardEvent).clipboardData;
@@ -398,12 +420,14 @@ export const createKeyDispatch = ({
       fromKeyboard = true
     ) => {
       pendingClipboard = { action, fromKeyboard };
+      pendingClipboardOwner = clipboardOwner;
       try {
         // Deprecated, but the one way a page fires a copy event with its own
         // data, in every browser, without asking for a permission.
-        document.execCommand("copy");
+        ownerDocument().execCommand("copy");
       } finally {
         pendingClipboard = undefined;
+        pendingClipboardOwner = undefined;
       }
     },
 
@@ -420,7 +444,7 @@ export const createKeyDispatch = ({
       const picking =
         fieldMergeTags.isOpenIn(keydown.target) &&
         keyFor("pickerOpen", keydown, context());
-      if (picking) {
+      if (picking && picking.action !== "keepPage") {
         act(keydown, picking);
         return;
       }

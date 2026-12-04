@@ -55,12 +55,14 @@ export const renderRefusalAlert = (
   errorId: string,
   refusals: number,
   message: string,
-  className: string
+  className?: string
 ) =>
   refusals > 0
     ? keyed(
         refusals,
-        html`<p class=${className} id=${errorId} role="alert">${message}</p>`
+        html`<p class=${className || nothing} id=${errorId} role="alert">
+          ${message}
+        </p>`
       )
     : nothing;
 

@@ -32,7 +32,9 @@ declare module "svelte/elements" {
     "mail-quilt": SvelteElement<MailQuilt, MailQuiltTemplateProps>;
     "mail-quilt-shell": SvelteElement<
       MailQuiltShell,
-      MailQuiltShellTemplateProps
+      MailQuiltShellTemplateProps & {
+        "save-key"?: MailQuiltShell["saveKey"] | undefined;
+      }
     >;
   }
 }

@@ -582,7 +582,11 @@ export const createFocus = ({
           );
     return (
       row ??
-      list?.querySelector<HTMLElement>(`[data-action="${action ?? ""}"]`) ??
+      (action === undefined
+        ? undefined
+        : list?.querySelector<HTMLElement>(
+            `[data-action="${CSS.escape(action)}"]`
+          )) ??
       list?.querySelector<HTMLElement>('[data-action="toggle-rows"]')
     );
   };
@@ -862,9 +866,9 @@ export const createFocus = ({
       } else if (target && (!element || element.matches(":disabled"))) {
         restoring = true;
         const sheet = topmostSheet();
+        find(target)?.focus();
+        const landed = focused();
         if (sheet) {
-          find(target)?.focus();
-          const landed = focused();
           if (!(landed && sheet.contains(landed))) {
             (
               sheet.querySelector<HTMLElement>(
@@ -874,8 +878,8 @@ export const createFocus = ({
               sheet
             ).focus();
           }
-        } else {
-          (find(target) ?? focusableFor({ on: "emailTools" }))?.focus();
+        } else if (!landed) {
+          focusableFor({ on: "emailTools" })?.focus();
         }
         const restored = focused();
         if (
@@ -922,7 +926,12 @@ export const createFocus = ({
 
     /** Moves focus to a target, or the nearest one that's there. */
     focus(target: FocusTarget, options?: FocusOptions) {
-      find(target)?.focus(options);
+      const element = find(target);
+      if (!element) {
+        return false;
+      }
+      element.focus(options);
+      return true;
     },
 
     /**

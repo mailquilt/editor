@@ -495,6 +495,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   });
   readonly #selection = createSelection({
     focus: this.#focus,
+    hasDocumentFocus: () => this.ownerDocument.hasFocus(),
     onSelect: () => {
       this.#linkForm.close();
       this.#barPanels.onSelect();
@@ -884,11 +885,14 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       return position?.row.columns.flatMap(({ blocks }) => blocks)[0]?.id;
     },
     firstBlockInColumn: (columnId) => {
-      const email = this.#drawnEmail();
-      const position = email && locateColumn(email, columnId);
+      const drawn = this.#drawnEmail();
+      const drawnColumn = drawn && locateColumn(drawn, columnId);
+      const position =
+        drawnColumn ??
+        (this.#rendered && locateColumn(this.#rendered, columnId));
       return (
         position && {
-          blockId: position.column.blocks[0]?.id,
+          blockId: drawnColumn?.column.blocks[0]?.id,
           rowId: position.row.id,
         }
       );
@@ -909,6 +913,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     isDragging: () => this.#dragging?.isDragging() ?? false,
     linkForm: this.#linkForm,
     checking: () => this.#mode === "check",
+    ownerDocument: () => this.ownerDocument,
     rowsList: this.#rowsList,
     selection: this.#selection,
     stepHistory: (step) => this.#stepHistory(step),

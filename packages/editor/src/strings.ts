@@ -764,7 +764,9 @@ export type PluralStringId =
   | "check.tabCount"
   | "check.toFixMany"
   | "more.columns"
-  | "said.itemAdded";
+  | "said.itemAdded"
+  | "said.itemMoved"
+  | "said.savedRowAdded";
 
 export type PluralOverrideId = `${PluralStringId}.${Intl.LDMLPluralRule}`;
 

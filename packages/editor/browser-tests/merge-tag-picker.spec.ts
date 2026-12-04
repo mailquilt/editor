@@ -588,3 +588,53 @@ test("malformed host mergeTags leaves out invalid items and non-lists without cr
     errors.some((e) => e.includes("left out a Merge Tag in mergeTags"))
   ).toBe(true);
 });
+
+test("Selection bar fields expose the Merge Tag hint to screen readers while More and the link field show it visibly", async ({
+  page,
+}) => {
+  await setBlocks(page, ["button", "text"]);
+  await giveMergeTags(page, TAGS);
+
+  // Selection bar: Button's Link field exposes the hint via aria-describedby on a visually-hidden span.
+  await blockGroup(page, "Button").focus();
+  const barLink = canvas(page).getByLabel("Link", { exact: true });
+  const barHintInfo = await barLink.evaluate((input) => {
+    const ids = (input.getAttribute("aria-describedby") ?? "")
+      .split(/\s+/u)
+      .filter(Boolean);
+    const root = input.getRootNode() as ShadowRoot;
+    const hint = ids
+      .map((id) => root.querySelector(`#${CSS.escape(id)}`))
+      .find((el) => el?.textContent?.includes("{{"));
+    return hint
+      ? {
+          className: hint.className,
+          text: hint.textContent?.trim(),
+        }
+      : null;
+  });
+  expect(barHintInfo?.text).toContain("{{");
+  expect(barHintInfo?.className).toContain("visually-hidden");
+
+  // More panel: Button's Label field shows the hint visibly under the field.
+  await setting(page, "Label");
+  const moreHint = canvas(page)
+    .locator('[data-place="morePanel"] .description')
+    .filter({ hasText: "{{" })
+    .first();
+  await expect(moreHint).toBeVisible();
+  const moreBox = await moreHint.boundingBox();
+  expect(moreBox).not.toBeNull();
+  expect((moreBox as { height: number }).height).toBeGreaterThan(8);
+
+  // Link field in text: shows the hint visibly under the field.
+  await textBlock(page).click();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ControlOrMeta+k");
+  const linkHint = canvas(page).locator("#link-description");
+  await expect(linkHint).toBeVisible();
+  await expect(linkHint).toContainText("{{");
+  const linkBox = await linkHint.boundingBox();
+  expect(linkBox).not.toBeNull();
+  expect((linkBox as { height: number }).height).toBeGreaterThan(8);
+});

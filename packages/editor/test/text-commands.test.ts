@@ -13,7 +13,7 @@ import { createTextSchema } from "../src/text-schema.js";
 
 const schema = createTextSchema({ lists: true });
 const commands = createTextCommands(schema, { canBold: true });
-const { bold, link } = schema.marks;
+const { bold, italic, link } = schema.marks;
 
 const linkTo = (href: string) => link.create({ href });
 const text = (words: string, ...marks: Mark[]) => schema.text(words, marks);
@@ -174,6 +174,24 @@ describe("bold, italic and underline", () => {
     ).toBeTruthy();
   });
 
+  it("ignores a marked line break when deciding whether all selected text has a mark", () => {
+    const state = textWith(
+      [
+        paragraph(
+          text("ab", bold.create(), italic.create()),
+          schema.nodes.hardBreak.create(null, null, [bold.create()]),
+          text("cd", bold.create(), italic.create())
+        ),
+      ],
+      1,
+      6
+    );
+    expect(commands.formats(state).italic).toBeTruthy();
+    expect(shown(after(commands.toggleMark("italic"), state))).toStrictEqual([
+      ["ab[bold]", "<br>", "cd[bold]"],
+    ]);
+  });
+
   it("the formatting at the cursor is what the toolbar shows", () => {
     const state = textWith(
       [paragraph(text("abc", linkTo("https://a.example"), bold.create()))],
@@ -296,6 +314,17 @@ describe("adding a link", () => {
     );
     expect(shown(after(commands.setLink(href), state))).toStrictEqual([
       [`exa[link:${href}]`, `mple[link:${href} bold]`],
+    ]);
+  });
+
+  it("at the boundary between two adjacent links with different URLs, updates the link at the cursor", () => {
+    const first = linkTo("https://first.example");
+    const second = linkTo("https://second.example");
+    const base = textWith([paragraph(text("a", first), text("b", second))], 2);
+    const state = base.apply(base.tr.setStoredMarks([first]));
+    expect(commands.formats(state).linkHref).toBe("https://first.example");
+    expect(shown(after(commands.setLink(href), state))).toStrictEqual([
+      [`a[link:${href}]`, "b[link:https://second.example]"],
     ]);
   });
 });
