@@ -264,7 +264,7 @@ test("in a narrow window, the landing page shows a picture of the editor", async
   await expect(
     page.getByText(/^This is the editor, one of the \w+ packages/u)
   ).toBeHidden();
-  const phoneNote = page.locator(".home-phone-note");
+  const phoneNote = page.getByTestId("home-phone-note");
   await expect(phoneNote).toBeVisible();
   await expect(phoneNote).not.toContainText("needs more room");
   await expect(
@@ -333,7 +333,7 @@ test("narrowing a live landing editor keeps its edits and hides the picture note
 
   await page.setViewportSize({ height: 800, width: 390 });
   await expect(page.locator("mail-quilt")).toBeVisible();
-  await expect(page.locator(".home-phone-note")).toBeHidden();
+  await expect(page.getByTestId("home-phone-note")).toBeHidden();
   await expect(
     page.getByText("which starts here once the page has loaded", {
       exact: false,
@@ -604,7 +604,10 @@ test("every page's links and assets resolve", async ({
         const anchor = element as HTMLAnchorElement;
         return {
           href: anchor.href,
-          inSiteChrome: anchor.closest(".site-page, .site-footer") !== null,
+          inSiteChrome:
+            anchor.closest(
+              '[data-testid="site-page"], [data-testid="site-footer"]'
+            ) !== null,
           rel: anchor.rel,
         };
       })

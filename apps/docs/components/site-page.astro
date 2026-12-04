@@ -52,7 +52,7 @@ const { config, navigation } = data;
   structuredDataEnabled={config.structuredData}
   themeMode={config.theme.mode}
 >
-  <div class="site-page">
+  <div class="site-page" data-testid="site-page">
     <div class={frame ? "site-frame" : undefined}><slot /></div>
   </div>
   <Footer slot="footer" />

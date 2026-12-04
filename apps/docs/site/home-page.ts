@@ -172,8 +172,13 @@ const wireThemes = (editor: MailQuilt) => {
   }
 };
 
+let activeStage: HTMLElement | undefined;
+
 const startEditor = async (stage: HTMLElement) => {
   await import("@mailquilt/editor");
+  if (!stage.isConnected || stage !== activeStage) {
+    return;
+  }
   const editor = document.createElement("mail-quilt") as MailQuilt;
   const json = find("[data-home-json]");
   const jsonMeta = find("[data-home-json-meta]");
@@ -243,9 +248,14 @@ const isWideEnough = (stage: HTMLElement) =>
 
 const start = () => {
   const stage = find("[data-home-editor]");
-  if (!stage || stage.dataset.started) {
+  if (!stage) {
+    activeStage = undefined;
     return;
   }
+  if (stage.dataset.started) {
+    return;
+  }
+  activeStage = stage;
   stage.dataset.started = "true";
   wireCopy();
   wirePackages();
@@ -291,4 +301,7 @@ const start = () => {
 };
 
 // Blume moves between pages without reloading, so this runs on each arrival.
+document.addEventListener("astro:before-swap", () => {
+  activeStage = undefined;
+});
 document.addEventListener("astro:page-load", start);
