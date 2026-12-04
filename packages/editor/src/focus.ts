@@ -826,9 +826,10 @@ export const createFocus = ({
     // bar keeps to the Shell's top and the page can take it out of sight. It
     // comes first, so the Block or Row wins where both don't fit, and at once,
     // as a page that scrolls smoothly would otherwise go only to the second.
-    root()
-      .querySelector(".bar-dock")
-      ?.scrollIntoView({ behavior: "instant", block: "nearest" });
+    findPlace(root(), "barDock")?.scrollIntoView({
+      behavior: "instant",
+      block: "nearest",
+    });
     if ("rowId" in target) {
       rowFrame(target.rowId)?.scrollIntoView({ block: "nearest" });
       return;

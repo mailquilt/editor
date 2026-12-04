@@ -2576,6 +2576,7 @@ export const createStylePanel = ({
           }
           <div
             class="style-body thin-scrollbar"
+            data-place=${place("styleBody")}
             @scroll=${({ currentTarget }: Event) => {
               reposition(currentTarget as Element);
             }}
@@ -2614,9 +2615,7 @@ export const createStylePanel = ({
     /** After an update: the font the arrow keys are on and the desktop popover stay aligned. */
     sync(root: ParentNode) {
       if (open && !phone) {
-        const body = findPlace(root, "stylePanel")?.querySelector(
-          ".style-body"
-        );
+        const body = findPlace(root, "styleBody");
         if (body) {
           reposition(body, true);
         }

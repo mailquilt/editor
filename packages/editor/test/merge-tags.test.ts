@@ -12,6 +12,7 @@ import {
   pickMergeTag,
   pickerOf,
   startMergeTag,
+  tagsToNodes,
   usableMergeTags,
 } from "../src/merge-tags.js";
 import type { MergeTag } from "../src/merge-tags.js";
@@ -104,6 +105,76 @@ describe(mergeTagsFromText, () => {
       tag("c"),
       text("}"),
     ]);
+  });
+
+  it("skips walking the document when tagsToNodes receives no changed ranges", () => {
+    const state = textOf(text("Hi {{name}}"));
+    const descendants = vi.spyOn(state.doc, "descendants");
+
+    expect(tagsToNodes(state, schema, [])).toBeNull();
+    expect(descendants).not.toHaveBeenCalled();
+  });
+
+  it("converts tags with trailing text or multiple tags committed in one IME composition without touching earlier literal tags", () => {
+    vi.useFakeTimers();
+    try {
+      const plugin = mergeTagsFromText(
+        schema,
+        (tr) => tr.getMeta(SHOWN) === true
+      );
+      const doc = schema.nodes.doc.create(null, [
+        schema.nodes.paragraph.create(null, [text("{{old}} ")]),
+      ]);
+      let state = EditorState.create({
+        doc,
+        plugins: [plugin],
+        selection: TextSelection.atEnd(doc),
+      });
+      const fakeView = {
+        composing: false,
+        dispatch: (tr: Transaction) => {
+          state = state.apply(tr);
+        },
+        isDestroyed: false,
+        get state() {
+          return state;
+        },
+      };
+      const viewHandle = plugin.spec.view?.(fakeView as never);
+      const domEvents = plugin.spec.props?.handleDOMEvents;
+
+      // Start composition: provisional text must not be converted while composing.
+      domEvents?.compositionstart?.call(
+        plugin,
+        fakeView as never,
+        {} as CompositionEvent
+      );
+      fakeView.composing = true;
+      state = state.apply(state.tr.insertText("{{first}}と{{last}}さん"));
+      expect(inlineOf(state)).toStrictEqual([
+        text("{{old}} {{first}}と{{last}}さん"),
+      ]);
+
+      // End composition: deferred callback converts only the composed ranges.
+      fakeView.composing = false;
+      domEvents?.compositionend?.call(
+        plugin,
+        fakeView as never,
+        {} as CompositionEvent
+      );
+      vi.runAllTimers();
+
+      expect(inlineOf(state)).toStrictEqual([
+        text("{{old}} "),
+        tag("first"),
+        text("と"),
+        tag("last"),
+        text("さん"),
+      ]);
+      viewHandle?.destroy?.();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

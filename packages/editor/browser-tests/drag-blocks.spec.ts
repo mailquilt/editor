@@ -585,6 +585,205 @@ test.describe("while dragging", () => {
     await page.keyboard.press("Escape");
   });
 
+  test("the Block keeps its size on a scaled page without the Popover API", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["One", "Two"]]]);
+    await scaleCanvas(page);
+    const before = await boxOf(blockWith(page, "One"));
+    await page.evaluate(() => {
+      const proto = HTMLElement.prototype as {
+        showPopover?: (() => void) | undefined;
+      };
+      (
+        window as { __origShowPopover?: (() => void) | undefined }
+      ).__origShowPopover = proto.showPopover;
+      Object.defineProperty(proto, "showPopover", {
+        configurable: true,
+        value: undefined,
+        writable: true,
+      });
+    });
+    try {
+      await pickUp(page, handleOf(page, "One"));
+
+      const after = await boxOf(liftedBlock(page));
+      expect(after.width).toBeCloseTo(before.width, 0);
+      expect(after.height).toBeCloseTo(before.height, 0);
+      await page.keyboard.press("Escape");
+    } finally {
+      await page.evaluate(() => {
+        const win = window as {
+          __origShowPopover?: (() => void) | undefined;
+        };
+        if (win.__origShowPopover) {
+          Object.defineProperty(HTMLElement.prototype, "showPopover", {
+            configurable: true,
+            value: win.__origShowPopover,
+            writable: true,
+          });
+        }
+      });
+    }
+  });
+
+  test("disconnecting the grabbed Block before crossing drag threshold aborts cleanly", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["One", "Two"]]]);
+    const pageErrors: string[] = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+
+    const start = await centerOf(handleOf(page, "One"));
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+
+    // Replace the email with an empty one so the grabbed Block disconnects before drag starts.
+    await setValue(page, emailWith([]));
+    await settle(page);
+
+    await page.mouse.move(start.x + 24, start.y + 24, { steps: 3 });
+    await settle(page);
+    await page.mouse.up();
+    await settle(page);
+
+    expect(pageErrors).toStrictEqual([]);
+    await expect(dragMarks(page)).toHaveCount(0);
+    await expect(canvas(page).getByTestId("email")).not.toHaveAttribute(
+      "data-dragging"
+    );
+
+    // A later drag on a fresh email still works normally.
+    await setValue(page, emailWith([[["Alpha", "Beta"]]]));
+    await settle(page);
+    await drag(
+      page,
+      handleOf(page, "Beta"),
+      await topOf(blockWith(page, "Alpha"))
+    );
+    expect(await structure(page)).toStrictEqual([[["Beta", "Alpha"]]]);
+  });
+
+  test("file dragover during an active pointer drag keeps the pointer drag indicator", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["One", "Two"]]]);
+    await pickUp(page, handleOf(page, "One"));
+    await moveTo(page, await topOf(blockWith(page, "Two")));
+    await expect(dropIndicator(page)).toBeVisible();
+
+    const point = await centerOf(blockWith(page, "Two"));
+    await canvas(page).evaluate((host, pt) => {
+      const target = host.shadowRoot?.querySelector('[data-place="block"]');
+      if (!target) {
+        throw new Error("Expected block");
+      }
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File(["x"], "pic.png", { type: "image/png" }));
+      target.dispatchEvent(
+        new DragEvent("dragover", {
+          bubbles: true,
+          cancelable: true,
+          clientX: pt.x,
+          clientY: pt.y,
+          composed: true,
+          dataTransfer,
+        })
+      );
+    }, point);
+
+    await expect(dropIndicator(page)).toBeVisible();
+    await expect(canvas(page).getByTestId("email")).toHaveAttribute(
+      "data-dragging",
+      "block"
+    );
+    await page.keyboard.press("Escape");
+  });
+
+  test("cancelling a drag with Escape ignores an unrelated pointer and cleans up on teardown", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["One", "Two"]]]);
+    const lastPointer = await watchPointer(page);
+    await pickUp(page, handleOf(page, "One"));
+    const pointerId = await lastPointer();
+    await page.keyboard.press("Escape");
+
+    // An unrelated pointerup must not consume the Escape release guard.
+    await page.evaluate(
+      ({ otherId }) => {
+        window.dispatchEvent(
+          new PointerEvent("pointerup", {
+            bubbles: true,
+            pointerId: otherId,
+          })
+        );
+      },
+      { otherId: pointerId + 99 }
+    );
+
+    // The real pointerup still guards the trailing click.
+    const suppressed = await page.evaluate(
+      ({ activeId }) => {
+        let reached = false;
+        const onClick = () => {
+          reached = true;
+        };
+        document.body.addEventListener("click", onClick);
+        window.dispatchEvent(
+          new PointerEvent("pointerup", {
+            bubbles: true,
+            pointerId: activeId,
+          })
+        );
+        document.body.dispatchEvent(
+          new MouseEvent("click", {
+            bubbles: true,
+            cancelable: true,
+            detail: 1,
+          })
+        );
+        document.body.removeEventListener("click", onClick);
+        return !reached;
+      },
+      { activeId: pointerId }
+    );
+    expect(suppressed).toBeTruthy();
+
+    // Now start another drag, cancel with Escape, remove the editor, and verify
+    // no leaked pointerup guard suppresses clicks after teardown.
+    await pickUp(page, handleOf(page, "One"));
+    const secondPointerId = await lastPointer();
+    await page.keyboard.press("Escape");
+    const reachedAfterTeardown = await canvas(page).evaluate(
+      (host, activeId) => {
+        host.remove();
+        let reached = false;
+        const onClick = () => {
+          reached = true;
+        };
+        document.body.addEventListener("click", onClick);
+        window.dispatchEvent(
+          new PointerEvent("pointerup", {
+            bubbles: true,
+            pointerId: activeId,
+          })
+        );
+        document.body.dispatchEvent(
+          new MouseEvent("click", {
+            bubbles: true,
+            cancelable: true,
+            detail: 1,
+          })
+        );
+        document.body.removeEventListener("click", onClick);
+        return reached;
+      },
+      secondPointerId
+    );
+    expect(reachedAfterTeardown).toBeTruthy();
+  });
+
   test("picking up a tall Block keeps the page where it is, scrolled to its end", async ({
     context,
     page,

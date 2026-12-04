@@ -233,7 +233,9 @@ export const createImageUploads = ({
         announcements.say(refusalMessage({ files: names }, text));
         onRefusedFiles?.(names);
       }
-      return selected;
+      return selected === undefined
+        ? undefined
+        : { blockId: selected, refusedFiles: refused.length > 0 };
     },
 
     /** Why the Block's last upload failed, until its next one or a new URL. */

@@ -996,6 +996,120 @@ test.describe("More", () => {
     expect(await structure(page)).toEqual([[["A"]]]);
   });
 
+  test("Paste below ignores a second click while a clipboard read is pending and allows a later paste after settling", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A"]]]);
+    await blockWith(page, "A").focus();
+
+    await page.evaluate(() => {
+      let readCount = 0;
+      const resolvers: (() => void)[] = [];
+      Object.assign(window, {
+        getReadCount: () => readCount,
+        resolveNextRead: () => resolvers.shift()?.(),
+      });
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          read: () => {
+            readCount += 1;
+            const n = readCount;
+            // oxlint-disable-next-line promise/avoid-new -- Deferred clipboard read controlled by the test.
+            return new Promise((resolve) => {
+              resolvers.push(() =>
+                resolve([
+                  {
+                    getType: () =>
+                      Promise.resolve(
+                        new Blob([`Pasted ${n}`], { type: "text/plain" })
+                      ),
+                    types: ["text/plain"],
+                  },
+                ])
+              );
+            });
+          },
+        },
+      });
+    });
+
+    const paste = await moreAction(page, "Paste below");
+    await paste.click();
+    await paste.click();
+
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          (window as unknown as { getReadCount: () => number }).getReadCount()
+        )
+      )
+      .toBe(1);
+
+    await page.evaluate(() =>
+      (window as unknown as { resolveNextRead: () => void }).resolveNextRead()
+    );
+    await expect.poll(() => structure(page)).toEqual([[["A", "Pasted 1"]]]);
+    expect(
+      await page.evaluate(() =>
+        (window as unknown as { getReadCount: () => number }).getReadCount()
+      )
+    ).toBe(1);
+
+    // Once settled, a later Paste below can start again.
+    await paste.click();
+    await page.evaluate(() =>
+      (window as unknown as { resolveNextRead: () => void }).resolveNextRead()
+    );
+    await expect
+      .poll(() => structure(page))
+      .toEqual([[["A", "Pasted 1", "Pasted 2"]]]);
+  });
+
+  test("Paste below reads only supported MIME types and ignores unrelated clipboard formats", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A"]]]);
+    await blockWith(page, "A").focus();
+
+    await page.evaluate(() => {
+      const requested: string[] = [];
+      Object.assign(window, { requestedTypes: () => requested });
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          read: () =>
+            Promise.resolve([
+              {
+                getType: (type: string) => {
+                  requested.push(type);
+                  if (type === "text/plain") {
+                    return Promise.resolve(
+                      new Blob(["Clean text"], { type: "text/plain" })
+                    );
+                  }
+                  return Promise.reject(new DOMException("Unsupported type"));
+                },
+                types: ["text/plain", "text/rtf", "web application/custom"],
+              },
+            ]),
+        },
+      });
+    });
+
+    const paste = await moreAction(page, "Paste below");
+    await paste.click();
+
+    await expect.poll(() => structure(page)).toEqual([[["A", "Clean text"]]]);
+    expect(
+      await page.evaluate(() =>
+        (
+          window as unknown as { requestedTypes: () => string[] }
+        ).requestedTypes()
+      )
+    ).toStrictEqual(["text/plain"]);
+  });
+
   test("clears an occluded Canvas refusal card when floating Add or More opens or a docked panel narrows", async ({
     page,
   }) => {
