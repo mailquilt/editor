@@ -763,9 +763,10 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     const focus = this.#menuFocus;
     this.#menuFocus = undefined;
     if (focus) {
-      const button = this.renderRoot.querySelector<HTMLElement>(
-        `#${focus.menu}-button`
-      );
+      const button =
+        this.renderRoot.querySelector<HTMLElement>(`#${focus.menu}-button`) ??
+        this.renderRoot.querySelector<HTMLElement>("#more-button") ??
+        this.#editor;
       const items = [
         ...this.renderRoot.querySelectorAll<HTMLElement>(
           `#${focus.menu}-menu [role^="menuitem"]`
@@ -841,7 +842,15 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
       },
     ].filter(({ action }) => shows(action));
     if (this.#openMenu === "export" && (isEmpty || exports.length === 0)) {
+      const hadFocus = this.#anchorHasFocus("export");
       this.#clearOpenMenu();
+      if (hadFocus) {
+        this.#menuFocus = {
+          fromKeyboard: false,
+          menu: exports.length > 0 ? "export" : "more",
+          to: "button",
+        };
+      }
     }
 
     const heading = this.#heading();
@@ -1282,10 +1291,21 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     );
   }
 
+  /** Whether focus is currently inside the given menu's button or items. */
+  #anchorHasFocus(menu: Menu) {
+    const active = this.shadowRoot?.activeElement;
+    return Boolean(
+      active &&
+      this.renderRoot.querySelector(`#${menu}-anchor`)?.contains(active)
+    );
+  }
+
   /**
    * A press outside the open menu's anchor closes it, including presses on
    * controls that keep focus where it is (such as Selection bar space or a
-   * disabled Export button).
+   * disabled Export button). Moving focus to the trigger before the menu hides
+   * avoids dropping focus to document.body when the press prevents default,
+   * while letting normal focusable targets still take focus on mousedown.
    */
   readonly #onDocumentPointerdown = (event: PointerEvent) => {
     const menu = this.#openMenu;
@@ -1294,6 +1314,11 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     }
     const anchor = this.renderRoot.querySelector(`#${menu}-anchor`);
     if (!(anchor && event.composedPath().includes(anchor))) {
+      if (this.#anchorHasFocus(menu)) {
+        this.renderRoot
+          .querySelector<HTMLElement>(`#${menu}-button`)
+          ?.focus({ focusVisible: false, preventScroll: true });
+      }
       this.#closeMenu();
     }
   };

@@ -24,8 +24,10 @@ import {
   selectRow,
   setting,
   settle,
+  sheet,
   test,
   textBlock,
+  topMenuButton,
   violations,
   watchPrevented,
 } from "./helpers.js";
@@ -52,6 +54,32 @@ const exportFile = async (page: Page, item: "HTML file" | "JSON file") => {
     name: download.suggestedFilename(),
     text: await readFile(await download.path(), "utf-8"),
   };
+};
+
+/** Stubs Blob.prototype.text so a test can resolve JSON imports in any order. */
+const stubImportReads = async (page: Page) => {
+  await page.evaluate(() => {
+    const pending: { resolve: (text: string) => void }[] = [];
+    (
+      window as unknown as { __pendingImports: typeof pending }
+    ).__pendingImports = pending;
+    Blob.prototype.text = () =>
+      // oxlint-disable-next-line promise/avoid-new -- The test settles each import.
+      new Promise<string>((resolve) => {
+        pending.push({ resolve });
+      });
+  });
+  return (index: number, text: string) =>
+    page.evaluate(
+      ({ at, value }) => {
+        (
+          window as unknown as {
+            __pendingImports: { resolve: (text: string) => void }[];
+          }
+        ).__pendingImports[at]?.resolve(value);
+      },
+      { at: index, value: text }
+    );
 };
 
 const importFile = async (page: Page, text: string) => {
@@ -244,77 +272,84 @@ test.describe("moving an email with JSON", () => {
     await expect(changeCount(page)).toHaveText("1");
   });
 
-  test("a slow JSON import finishing after a newer import, edit, value change, save-key switch, or disconnect is ignored", async ({
+  test("a slow JSON import finishing after a newer import is ignored", async ({
     page,
   }) => {
-    const key = "test:import-race";
+    const key = "test:import-race-newer";
     await openShell(page, `?save-key=${key}`);
-    await page.evaluate(() => {
-      const pending: { resolve: (text: string) => void }[] = [];
-      (
-        window as unknown as { __pendingImports: typeof pending }
-      ).__pendingImports = pending;
-      Blob.prototype.text = () =>
-        // oxlint-disable-next-line promise/avoid-new -- The test settles each import.
-        new Promise<string>((resolve) => {
-          pending.push({ resolve });
-        });
-    });
-    const resolveImport = (index: number, text: string) =>
-      page.evaluate(
-        ({ at, value }) => {
-          (
-            window as unknown as {
-              __pendingImports: { resolve: (text: string) => void }[];
-            }
-          ).__pendingImports[at]?.resolve(value);
-        },
-        { at: index, value: text }
-      );
+    const resolveImport = await stubImportReads(page);
 
-    // 1. Newer import finishes before older import.
     await importFile(page, "ignored-by-stub-1");
     await importFile(page, "ignored-by-stub-2");
     await resolveImport(1, JSON.stringify(emailWith([[["Fresh 2"]]])));
     await expect(textBlock(page)).toHaveText("Fresh 2");
     await resolveImport(0, JSON.stringify(emailWith([[["Stale 1"]]])));
     await settle(page);
+
     await expect(textBlock(page)).toHaveText("Fresh 2");
     expect(
       await page.evaluate((each) => localStorage.getItem(each), key)
     ).toContain("Fresh 2");
+  });
 
-    // 2. User edit happens while import is in flight.
-    await importFile(page, "ignored-by-stub-3");
+  test("a slow JSON import finishing after a user edit is ignored", async ({
+    page,
+  }) => {
+    await openShell(page, "?save-key=test:import-race-edit");
+    const resolveImport = await stubImportReads(page);
+
+    await importFile(page, "ignored-by-stub");
     await focusStartOfTextBlock(page);
     await page.keyboard.type("Edited ");
-    await expect(textBlock(page)).toHaveText("Edited Fresh 2");
-    await resolveImport(2, JSON.stringify(emailWith([[["Stale edit"]]])));
+    await expect(textBlock(page)).toHaveText("Edited Hello");
+    await resolveImport(0, JSON.stringify(emailWith([[["Stale edit"]]])));
     await settle(page);
-    await expect(textBlock(page)).toHaveText("Edited Fresh 2");
 
-    // 3. save-key changes while import is in flight.
-    await importFile(page, "ignored-by-stub-4");
+    await expect(textBlock(page)).toHaveText("Edited Hello");
+  });
+
+  test("a slow JSON import finishing after save-key changes is ignored", async ({
+    page,
+  }) => {
+    await openShell(page, "?save-key=test:import-race-key");
+    const resolveImport = await stubImportReads(page);
+
+    await importFile(page, "ignored-by-stub");
     await shell(page).evaluate((element) => {
       element.setAttribute("save-key", "test:import-other");
     });
-    await resolveImport(3, JSON.stringify(emailWith([[["Stale key"]]])));
+    await resolveImport(0, JSON.stringify(emailWith([[["Stale key"]]])));
     await settle(page);
-    await expect(textBlock(page)).toHaveText("Edited Fresh 2");
+
+    await expect(textBlock(page)).toHaveText("Hello");
     expect(
       await page.evaluate(() => localStorage.getItem("test:import-other"))
     ).toBeNull();
+  });
 
-    // 4. Host value changes while import is in flight.
-    await importFile(page, "ignored-by-stub-5");
+  test("a slow JSON import finishing after the host sets a new value is ignored", async ({
+    page,
+  }) => {
+    await openShell(page, "?save-key=test:import-race-host");
+    const resolveImport = await stubImportReads(page);
+
+    await importFile(page, "ignored-by-stub");
     await setShellValue(page, emailWith([[["Host"]]]));
     await expect(textBlock(page)).toHaveText("Host");
-    await resolveImport(4, JSON.stringify(emailWith([[["Stale host"]]])));
+    await resolveImport(0, JSON.stringify(emailWith([[["Stale host"]]])));
     await settle(page);
-    await expect(textBlock(page)).toHaveText("Host");
 
-    // 5. Element disconnects while import is in flight.
-    await importFile(page, "ignored-by-stub-6");
+    await expect(textBlock(page)).toHaveText("Host");
+  });
+
+  test("a slow JSON import finishing after the Shell disconnects is ignored", async ({
+    page,
+  }) => {
+    const key = "test:import-race-disconnect";
+    await openShell(page, `?save-key=${key}`);
+    await stubImportReads(page);
+
+    await importFile(page, "ignored-by-stub");
     const detachedValue = await shell(page).evaluate(
       async (element, staleJson) => {
         element.remove();
@@ -322,16 +357,17 @@ test.describe("moving an email with JSON", () => {
           window as unknown as {
             __pendingImports: { resolve: (text: string) => void }[];
           }
-        ).__pendingImports[5]?.resolve(staleJson);
+        ).__pendingImports[0]?.resolve(staleJson);
         await Promise.resolve();
         await Promise.resolve();
         return JSON.stringify((element as MailQuiltShell).value);
       },
       JSON.stringify(emailWith([[["Stale detached"]]]))
     );
-    expect(detachedValue).toContain("Host");
+
+    expect(detachedValue).toContain("Hello");
     expect(
-      await page.evaluate(() => localStorage.getItem("test:import-other"))
+      await page.evaluate((each) => localStorage.getItem(each), key)
     ).toBeNull();
   });
 
@@ -559,11 +595,19 @@ test.describe("the menus", () => {
     await expect(menu).toHaveCount(0);
   });
 
-  test("close on a press on disabled Export or non-button space inside keepsFocus controls", async ({
+  test("close on a press on disabled Export or non-button space inside keepsFocus controls without dropping focus", async ({
     page,
   }) => {
     await openShell(page);
     const menu = shell(page).getByRole("menu");
+    const more = shell(page).getByRole("button", { exact: true, name: "More" });
+
+    // Clicking editable text closes the menu and focuses the text, not More.
+    await openMenu(page, "More");
+    await expect(menu).toBeVisible();
+    await textBlock(page).click();
+    await expect(menu).toHaveCount(0);
+    await expect(textBlock(page)).toBeFocused();
 
     // Non-button space inside the Selection bar keeps focus where it is.
     await selectRow(page, 1);
@@ -572,6 +616,7 @@ test.describe("the menus", () => {
     const bar = await boxOf(canvas(page).getByTestId("selection-bar"));
     await page.mouse.click(bar.x + bar.width - 8, bar.y + bar.height / 2);
     await expect(menu).toHaveCount(0);
+    await expect(more).toBeFocused();
 
     // Disabled Export button while More is open on an empty email.
     await page.goto("/shell.html?refused-first");
@@ -580,13 +625,15 @@ test.describe("the menus", () => {
     await expect(menu).toBeVisible();
     await exportButton(page).click({ force: true });
     await expect(menu).toHaveCount(0);
+    await expect(more).toBeFocused();
   });
 
-  test("Export menu closes when the email becomes empty or export actions are removed", async ({
+  test("Export menu closes and keeps focus in the top bar when the email becomes empty or export actions are removed", async ({
     page,
   }) => {
     await openShell(page);
     const menu = shell(page).getByRole("menu");
+    const more = shell(page).getByRole("button", { exact: true, name: "More" });
 
     await openMenu(page, "Export");
     await expect(menu).toBeVisible();
@@ -595,6 +642,7 @@ test.describe("the menus", () => {
     await expect(menu).toHaveCount(0);
     await expect(exportButton(page)).toHaveAttribute("aria-disabled", "true");
     await expect(exportButton(page)).toHaveAttribute("aria-expanded", "false");
+    await expect(exportButton(page)).toBeFocused();
 
     await setShellValue(page, emailWith([[["Back"]]]));
     await openMenu(page, "Export");
@@ -605,6 +653,7 @@ test.describe("the menus", () => {
 
     await expect(exportButton(page)).toHaveCount(0);
     await expect(menu).toHaveCount(0);
+    await expect(more).toBeFocused();
 
     // Bringing export actions back leaves the menu closed.
     await shell(page).evaluate((element) => {
@@ -2118,13 +2167,28 @@ test.describe("laid out for a phone", () => {
     await page.goto("/shell.html?narrow&actions=import-json&refused-first");
     await expect(shell(page).getByRole("alert")).toContainText("newer");
 
-    await expect(shell(page).locator("#phone-export-off")).toHaveCount(0);
+    await topMenuButton(page).click();
+    await expect(sheet(page, /^Email/u)).toBeVisible();
+    const phoneActions = canvas(page).locator('[slot="phone-menu-actions"]');
+    await expect(
+      phoneActions.getByRole("button", {
+        exact: true,
+        name: "Export HTML file",
+      })
+    ).toHaveCount(0);
+    await expect(
+      phoneActions.getByText("Add something to the email first")
+    ).toHaveCount(0);
 
     await shell(page).evaluate((element) => {
       element.setAttribute("actions", "export-html import-json");
     });
-    await expect(shell(page).locator("#phone-export-off")).toHaveCount(1);
-    await expect(shell(page).locator("#phone-export-off")).toHaveText(
+    const exportHtml = phoneActions.getByRole("button", {
+      exact: true,
+      name: "Export HTML file",
+    });
+    await expect(exportHtml).toHaveAttribute("aria-disabled", "true");
+    await expect(exportHtml).toHaveAccessibleDescription(
       "Add something to the email first"
     );
   });
