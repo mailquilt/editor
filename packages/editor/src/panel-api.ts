@@ -1,5 +1,5 @@
 import type { BlocksDocument, BlockType, RowLayout } from "@mailquilt/core";
-import type { TemplateResult } from "lit";
+import type { nothing, TemplateResult } from "lit";
 
 import type { AddingState, AddPlace } from "./adding.js";
 import type { BarPanelsState } from "./bar-panels.js";
@@ -37,7 +37,7 @@ export type PanelApi = EmailPanelApi & OwnPanelsApi;
  * change to them. It's private, so that offering the editor in parts
  * later means documenting it (ADR 0004).
  */
-export interface EmailPanelApi {
+interface EmailPanelApi {
   /** The email as the editor shows it. */
   email: BlocksDocument;
   /** The selected Block, and where it is. Unset while a Row is selected. */
@@ -168,15 +168,15 @@ export interface OwnPanelsApi {
    * Check's Problem fix note, mounted inside an open phone sheet so the
    * top-layer `<dialog>` doesn't cover it.
    */
-  fixNote?: unknown;
+  fixNote?: TemplateResult | typeof nothing;
   /** Visible refusal notice for a phone More sheet or floating More panel action such as Paste below. */
-  refusalNotice?: unknown;
+  refusalNotice?: TemplateResult | typeof nothing;
   /**
    * Live status region pre-mounted inside a phone More sheet from its first
    * render, so screen readers hear refusal announcements while the modal
    * `<dialog>` makes the editor's outer status region inert.
    */
-  refusalStatus?: unknown;
+  refusalStatus?: TemplateResult | typeof nothing;
   /**
    * What the Selection bar has open, and whether More is docked beside the
    * email, where it fits, rather than floating over it.

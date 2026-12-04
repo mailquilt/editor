@@ -772,4 +772,34 @@ test.describe("dropping image files", () => {
       .poll(() => uploadCalls(page))
       .toStrictEqual([{ name: "photo.png", type: "image/png" }]);
   });
+
+  test("disconnecting the editor aborts an in-flight image upload and fires no mq-change", async ({
+    page,
+  }) => {
+    await openBlocks(page, ["image"]);
+    await giveUploadImage(page);
+    await blockGroup(page, "Image").focus();
+    await pickFile(page);
+    await expect
+      .poll(() => uploadCalls(page))
+      .toStrictEqual([{ name: "photo.png", type: "image/png" }]);
+
+    const result = await canvas(page).evaluate(async (element) => {
+      let changes = 0;
+      element.addEventListener("mq-change", () => {
+        changes += 1;
+      });
+      element.remove();
+      const upload = window.uploads?.[0];
+      const aborted = upload?.signal.aborted ?? false;
+      upload?.resolve({ url: "https://cdn.example/uploaded.png" });
+      await Promise.resolve();
+      await Promise.resolve();
+      return { aborted, changes };
+    });
+    await settle(page);
+
+    expect(result.aborted).toBe(true);
+    expect(result.changes).toBe(0);
+  });
 });

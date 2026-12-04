@@ -1294,6 +1294,7 @@ export const createStylePanel = ({
   webFonts,
 }: StylePanelHost) => {
   let open: Open | undefined;
+  let focusoutTimer: ReturnType<typeof setTimeout> | undefined;
   /** The setting the pointer or focus is on, which the Canvas marks. */
   let hovered: StyleKey | undefined;
   let focused: StyleKey | undefined;
@@ -2326,7 +2327,9 @@ export const createStylePanel = ({
           // away, such as when another setting's popover takes its place.
           const wasOpen = open;
           const popover = currentTarget as Element;
-          setTimeout(() => {
+          clearTimeout(focusoutTimer);
+          focusoutTimer = setTimeout(() => {
+            focusoutTimer = undefined;
             const landed = (popover.getRootNode() as ShadowRoot).activeElement;
             if (open === wasOpen && !(landed && popover.contains(landed))) {
               close(false);
@@ -2386,6 +2389,8 @@ export const createStylePanel = ({
 
     /** Forgets what's open, as when the email is replaced or Style is left. */
     forget() {
+      clearTimeout(focusoutTimer);
+      focusoutTimer = undefined;
       open = undefined;
       hovered = undefined;
       focused = undefined;

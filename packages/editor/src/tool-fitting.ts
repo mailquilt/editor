@@ -91,14 +91,17 @@ const applyAddPickerFit = (
     addPicker.style.setProperty("--_mq-picker-shift", `${shift / scaleX}px`);
   }
   const room = verticalRoom(canvas, selectionBar, gap, barAtBottom);
-  if (box.bottom <= room.bottom) {
+  if (box.top >= room.top && box.bottom <= room.bottom) {
     return;
   }
-  // As far above the line as it was below it, or else as far in as it goes.
+  // As far above the line as it was below it when overflowing the bottom,
+  // or else as far in as it goes.
   const gapToLine = box.top - lineTop;
   const above = gapToLine + box.height + gapToLine;
   const lift =
-    box.top - above >= room.top && box.bottom - above <= room.bottom
+    box.bottom > room.bottom &&
+    box.top - above >= room.top &&
+    box.bottom - above <= room.bottom
       ? above
       : -shiftInto(box.top, box.bottom, room.top, room.bottom);
   addPicker.style.setProperty("--_mq-picker-lift", `${-lift / scaleY}px`);
@@ -111,7 +114,7 @@ const applyBarPopoverFit = (
   { canvas, scaleX, workspaceWidth }: FitContext
 ) => {
   // No wider than the Canvas, which a docked panel beside it can narrow.
-  const maxPx = workspaceWidth - 2 * GAP_PX;
+  const maxPx = Math.max(0, workspaceWidth - 2 * GAP_PX);
   popover.style.maxWidth = `${maxPx}px`;
   const effectiveWidth = Math.min(width, maxPx);
   // Its own width, as it may still be growing in from its start.
@@ -166,6 +169,8 @@ const applyBlockToolsFit = (
         above >= area.top
           ? above - listed.top
           : shiftInto(listed.top, listed.bottom, area.top, area.bottom);
+    } else if (listed.top < area.top) {
+      pickerY = shiftInto(listed.top, listed.bottom, area.top, area.bottom);
     }
     const pickerX = shiftInto(listed.left, listed.right, area.left, area.right);
     picker.style.translate = `${pickerX / scaleX}px ${pickerY / scaleY}px`;
@@ -276,7 +281,7 @@ export const createToolFitting = ({
       workspace.style.removeProperty("--_mq-phone-bar-shown");
     }
     const found = findFitElements(root);
-    if (!(found && (found.addPicker || found.barPopover || found.block))) {
+    if (!(found.addPicker || found.barPopover || found.block)) {
       return;
     }
 

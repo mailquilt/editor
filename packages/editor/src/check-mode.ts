@@ -1055,6 +1055,7 @@ export const createCheck = ({
   /** The view whose copy button says it copied, for a moment. */
   let copied: CheckViewName | undefined;
   let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+  let loadingTimer: ReturnType<typeof setTimeout> | undefined;
   /** The code view whose last Copy attempt was refused by the browser. */
   let copyFailed: CheckViewName | undefined;
   /** Whether a test is sending, of this email or one before a change. */
@@ -1063,7 +1064,9 @@ export const createCheck = ({
   const start = async (document: BlocksDocument) => {
     const run: Run = { text: exportText() };
     current = run;
-    setTimeout(() => {
+    clearTimeout(loadingTimer);
+    loadingTimer = setTimeout(() => {
+      loadingTimer = undefined;
       if (current === run && !run.result) {
         run.saysLoading = true;
         requestUpdate();
@@ -1148,6 +1151,8 @@ export const createCheck = ({
 
     /** The email, or what it's checked with, changed. */
     forget: () => {
+      clearTimeout(loadingTimer);
+      loadingTimer = undefined;
       if (current === undefined && copyFailed === undefined) {
         return;
       }
@@ -1159,6 +1164,11 @@ export const createCheck = ({
 
     /** Leaving Check: a heard failure is tried again on the next visit. */
     leave: () => {
+      clearTimeout(loadingTimer);
+      loadingTimer = undefined;
+      clearTimeout(copiedTimer);
+      copiedTimer = undefined;
+      copied = undefined;
       copyFailed = undefined;
       announcedThisVisit = false;
       if (

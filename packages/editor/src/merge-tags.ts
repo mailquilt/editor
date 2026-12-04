@@ -352,7 +352,7 @@ export const mergeTagPicker = (tags: () => readonly MergeTag[]) =>
         // Not when the window loses focus, as the person may only be
         // looking something up, and focus comes back to the text.
         blur: (view) => {
-          if (document.hasFocus()) {
+          if (view.dom.ownerDocument.hasFocus()) {
             closeMergeTagPicker(view.state, view.dispatch);
           }
           return false;

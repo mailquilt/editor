@@ -750,3 +750,38 @@ test.describe("in forced colors, the current Row stays visible", () => {
     expect(styles.outlineWidth).toBeGreaterThanOrEqual(2);
   });
 });
+
+test("clicking or focusing into the host page outside the editor closes the Rows + layouts popover", async ({
+  page,
+}) => {
+  await openEmail(page, [[["One"]]]);
+  await editorOf(page, WIDE);
+  const addRowButton = rowsList(page).getByRole("button", {
+    name: "Add a Row",
+  });
+  await addRowButton.click();
+  const popover = canvas(page).locator('[data-place="rowsAdd"]');
+  await expect(popover).toBeVisible();
+
+  await page.evaluate(() => {
+    const hostButton = document.createElement("button");
+    hostButton.id = "host-outside-rows";
+    hostButton.type = "button";
+    hostButton.textContent = "Outside";
+    document.body.prepend(hostButton);
+  });
+
+  await page.locator("#host-outside-rows").focus();
+  await expect(popover).toHaveCount(0);
+
+  await addRowButton.click();
+  await expect(popover).toBeVisible();
+  await page.evaluate(() => {
+    const area = document.createElement("div");
+    area.id = "host-nonfocusable-rows";
+    area.textContent = "Non-focusable host area";
+    document.body.prepend(area);
+  });
+  await page.locator("#host-nonfocusable-rows").click();
+  await expect(popover).toHaveCount(0);
+});

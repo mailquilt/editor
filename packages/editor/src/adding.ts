@@ -686,7 +686,7 @@ const renderSearch = (
 const renderBlockTiles = (
   types: readonly { type: BlockType }[],
   draggable: boolean,
-  onPick: (type: BlockType, fromKeyboard: boolean) => void,
+  onPick: (type: BlockType) => void,
   text: Text
 ) => html`
   <div
@@ -706,7 +706,7 @@ const renderBlockTiles = (
           data-place=${draggable ? place("paletteItem") : nothing}
           tabindex=${index === 0 ? "0" : "-1"}
           type="button"
-          @click=${({ detail }: MouseEvent) => onPick(type, detail === 0)}
+          @click=${() => onPick(type)}
         >
           ${BLOCK_VIEWS[type].icon}<span>${blockTypeName(type, text)}</span>
         </button>

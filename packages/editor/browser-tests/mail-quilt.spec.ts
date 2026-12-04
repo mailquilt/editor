@@ -851,3 +851,101 @@ test("a host's fixed height never cuts the email short", async ({ page }) => {
     editor.y + editor.height
   );
 });
+
+test("hiding the editor with an open desktop panel never opens a modal sheet or makes the host inert", async ({
+  page,
+}) => {
+  await openAddPanel(page);
+  await expect(addPanel(page)).toBeVisible();
+
+  await page.evaluate(() => {
+    const button = document.createElement("button");
+    button.id = "host-after-hide";
+    button.type = "button";
+    button.textContent = "Host button";
+    button.addEventListener("click", () => {
+      button.dataset.clicked = "yes";
+    });
+    document.body.prepend(button);
+    const el = document.querySelector("mail-quilt") as HTMLElement;
+    el.hidden = true;
+  });
+  await settle(page);
+
+  const openDialogs = await canvas(page).evaluate(
+    (el) => el.shadowRoot?.querySelectorAll("dialog[open]").length ?? 0
+  );
+  expect(openDialogs).toBe(0);
+
+  await page.locator("#host-after-hide").click();
+  await expect(page.locator("#host-after-hide")).toHaveAttribute(
+    "data-clicked",
+    "yes"
+  );
+});
+
+test("replacing value closes open overlays and field Merge Tag pickers", async ({
+  page,
+}) => {
+  await canvas(page).evaluate((el) => {
+    (el as MailQuilt).mergeTags = [{ label: "First name", name: "first_name" }];
+  });
+  await openAddPanel(page);
+  await expect(addPanel(page)).toBeVisible();
+
+  const preheader = canvas(page).getByRole("textbox", { name: "Preheader" });
+  await preheader.fill("{{");
+  await expect(
+    canvas(page).locator('[data-place="fieldMergeTagPicker"]')
+  ).toBeVisible();
+
+  await setValue(page, emailWith([[["Replaced"]]]));
+  await settle(page);
+
+  await expect(addPanel(page)).toHaveCount(0);
+  await expect(
+    canvas(page).locator('[data-place="fieldMergeTagPicker"]')
+  ).toHaveCount(0);
+});
+
+test("a translucent page background composites over white on the Canvas", async ({
+  page,
+}) => {
+  const email = emailWith([[["Tint"]]]);
+  email.settings = {
+    ...email.settings,
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+  };
+  await setValue(page, email);
+  await canvas(page).evaluate((el) => {
+    el.setAttribute("theme", "dark");
+  });
+
+  const bg = await canvas(page)
+    .getByTestId("email")
+    .evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(bg).toBe("rgb(128, 128, 128)");
+});
+
+test("a Starter email with a Merge Tag language omits the invalid lang attribute on its preview", async ({
+  page,
+}) => {
+  const starter = emailWith([[["Bonjour"]]]);
+  starter.settings = { ...starter.settings, language: "{{locale}}" };
+  await canvas(page).evaluate((el, email) => {
+    (el as MailQuilt).starterEmails = [
+      { description: "Localized", email, name: "Localized" },
+    ];
+  }, starter);
+  await setValue(page, emailWith([]));
+  await expect(canvas(page).locator(".starter-picture")).toHaveCount(2);
+
+  const texts = canvas(page).locator(
+    '.starter-picture [data-testid="picture-text"]'
+  );
+  await expect(texts).toHaveCount(1);
+  const langs = await texts.evaluateAll((nodes) =>
+    nodes.map((node) => node.getAttribute("lang") ?? "")
+  );
+  expect(langs).toStrictEqual([""]);
+});
