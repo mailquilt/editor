@@ -2,10 +2,13 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
-    // Tests import the docs' starter emails.
+    // Tests import the docs' starter emails, and tsconfig type-checks
+    // oxlint.config.ts and playwright.config.ts.
     "check-types": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/oxlint.config.mts",
+        "$TURBO_ROOT$/playwright-policy.ts",
         "$TURBO_ROOT$/apps/docs/docs/_quick-start/starter-email.*",
         "$TURBO_ROOT$/apps/docs/docs/_quick-start/other-frameworks/starter-email.ts",
         "$TURBO_ROOT$/apps/docs/site/starter-emails.ts"

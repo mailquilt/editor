@@ -62,7 +62,7 @@ const after = (command: TextCommand, state: EditorState) => {
     command(state, (tr) => {
       next = state.apply(tr);
     })
-  ).toBeTruthy();
+  ).toBe(true);
   if (!next) {
     throw new Error("The command changed nothing");
   }
@@ -100,7 +100,7 @@ const outline = ({ doc }: EditorState) =>
 
 /** The text of the paragraph the cursor is in, and how far into it it is. */
 const cursorIn = ({ selection }: EditorState) => {
-  expect(selection.empty).toBeTruthy();
+  expect(selection.empty).toBe(true);
   return [selection.$from.parent.textContent, selection.$from.parentOffset];
 };
 
@@ -148,8 +148,8 @@ describe("bold, italic and underline", () => {
 
   it("with all of an empty text selected, go on what's typed next, at a cursor", () => {
     const next = after(commands.toggleMark("bold"), allOf(paragraph()));
-    expect(next.selection.empty).toBeTruthy();
-    expect(isMarkedNext(next)).toBeTruthy();
+    expect(next.selection.empty).toBe(true);
+    expect(isMarkedNext(next)).toBe(true);
   });
 
   it("off, with only a line break after bold text selected, come off what's typed next", () => {
@@ -159,8 +159,8 @@ describe("bold, italic and underline", () => {
       3
     );
     const next = after(commands.toggleMark("bold"), state);
-    expect(next.selection.empty).toBeTruthy();
-    expect(isMarkedNext(next)).toBeFalsy();
+    expect(next.selection.empty).toBe(true);
+    expect(isMarkedNext(next)).toBe(false);
     expect(shown(next)).toStrictEqual([["a[bold]", "<br>"]]);
   });
 
@@ -171,7 +171,7 @@ describe("bold, italic and underline", () => {
       forKey.bold(state, () => {
         throw new Error("Bold changed the text");
       })
-    ).toBeTruthy();
+    ).toBe(true);
   });
 
   it("ignores a marked line break when deciding whether all selected text has a mark", () => {
@@ -186,7 +186,7 @@ describe("bold, italic and underline", () => {
       1,
       6
     );
-    expect(commands.formats(state).italic).toBeTruthy();
+    expect(commands.formats(state).italic).toBe(true);
     expect(shown(after(commands.toggleMark("italic"), state))).toStrictEqual([
       ["ab[bold]", "<br>", "cd[bold]"],
     ]);
@@ -215,7 +215,7 @@ describe("line breaks", () => {
     const next = after(commands.forKey.lineBreak, state);
     expect(shown(next)).toStrictEqual([["a[bold]", "<br>", "c[bold]"]]);
     expect(next.selection.from).toBe(3);
-    expect(isMarkedNext(next)).toBeTruthy();
+    expect(isMarkedNext(next)).toBe(true);
   });
 
   it("over all the text, keep the break", () => {
@@ -232,7 +232,7 @@ describe("Enter", () => {
     const state = textWith([paragraph(text("ab", bold.create()))], 3);
     const next = after(commands.forKey.newParagraph, state);
     expect(shown(next)).toStrictEqual([["ab[bold]"], []]);
-    expect(isMarkedNext(next)).toBeTruthy();
+    expect(isMarkedNext(next)).toBe(true);
   });
 });
 
@@ -258,7 +258,7 @@ describe("← and →", () => {
 
   it("from any other selection, are left to the browser", () => {
     const state = textWith([paragraph(text("ab"))], 1, 3);
-    expect(commands.forKey.toEnd(state)).toBeFalsy();
+    expect(commands.forKey.toEnd(state)).toBe(false);
   });
 });
 
@@ -381,7 +381,7 @@ describe("Enter in a List", () => {
     const next = after(commands.forKey.newParagraph, state);
     expect(outline(next)).toStrictEqual([{ bulletList: ["ab", ""] }]);
     expect(cursorIn(next)).toStrictEqual(["", 0]);
-    expect(isMarkedNext(next)).toBeTruthy();
+    expect(isMarkedNext(next)).toBe(true);
   });
 
   it("on an empty item in the middle, leaves the List, splitting it", () => {
@@ -452,7 +452,7 @@ describe("Backspace in a List", () => {
 
   it("anywhere else, is left to the browser", () => {
     const state = textWith([bullets(item(text("ab")))], 4);
-    expect(commands.forKey.deleteBackward(state)).toBeFalsy();
+    expect(commands.forKey.deleteBackward(state)).toBe(false);
   });
 });
 
@@ -563,7 +563,7 @@ describe("turning a List on and off", () => {
     const bolded = after(commands.toggleMark("bold"), state);
     const next = after(commands.toggleList("bulletList"), bolded);
     expect(outline(next)).toStrictEqual([{ bulletList: [""] }]);
-    expect(isMarkedNext(next)).toBeTruthy();
+    expect(isMarkedNext(next)).toBe(true);
   });
 
   it("of the other type, switches the whole List's type", () => {
@@ -595,7 +595,7 @@ describe("turning a List on and off", () => {
       headingSchema.nodes.paragraph.create(null, headingSchema.text("a"))
     );
     const state = EditorState.create({ doc });
-    expect(heading.formats(state).canList).toBeFalsy();
-    expect(heading.toggleList("bulletList")(state)).toBeFalsy();
+    expect(heading.formats(state).canList).toBe(false);
+    expect(heading.toggleList("bulletList")(state)).toBe(false);
   });
 });

@@ -86,6 +86,17 @@ const standardText = (name: string, license: string, author?: string) => {
   return `${id} License\n\nCopyright (c) ${author}\n\n${STANDARD_TEXTS[id]}`;
 };
 
+const legacyLicenses = (value: unknown): string | undefined => {
+  if (!Array.isArray(value)) {
+    return;
+  }
+  const types = value.flatMap((entry) => {
+    const type = isRecord(entry) ? nonEmptyString(entry.type) : undefined;
+    return type ? [type] : [];
+  });
+  return types.length > 0 ? types.join(" OR ") : undefined;
+};
+
 /** A package's name, version and license, from its folder. */
 export const licenseOf = (root: string) => {
   const manifest: unknown = JSON.parse(
@@ -107,9 +118,7 @@ export const licenseOf = (root: string) => {
     (isRecord(manifest.license)
       ? nonEmptyString(manifest.license.type)
       : undefined) ??
-    (Array.isArray(manifest.licenses) && isRecord(manifest.licenses[0])
-      ? nonEmptyString(manifest.licenses[0].type)
-      : undefined);
+    legacyLicenses(manifest.licenses);
   if (!license) {
     throw new Error(`${name} has no license in its package.json.`);
   }
@@ -124,9 +133,32 @@ export const licenseOf = (root: string) => {
     .toSorted();
   return `${name}@${version} (${license})\n\n${
     file
-      ? readFileSync(path.join(root, file), "utf-8").trim()
+      ? readFileSync(path.join(root, file), "utf-8")
+          .replaceAll(/\r\n?/gu, "\n")
+          .trim()
       : standardText(name, license, author)
   }`;
+};
+
+const PACKAGE_ROOT = /^.*[/\\]node_modules[/\\](?:@[^/\\]+[/\\])?[^/\\]+/u;
+
+/**
+ * Collects deduplicated, deterministically sorted license notices from bundle
+ * module IDs, skipping virtual module IDs prefixed with `\0`.
+ */
+export const collectThirdPartyLicenses = (
+  moduleIds: readonly string[],
+  bundledInMjml: (root: string) => string
+) => {
+  const roots = moduleIds.flatMap((id) =>
+    id.startsWith("\0") ? [] : (PACKAGE_ROOT.exec(id)?.[0] ?? [])
+  );
+  const notices = [...new Set(roots)].flatMap((root) =>
+    /[/\\]mjml-browser$/u.test(root)
+      ? [licenseOf(root), bundledInMjml(root)]
+      : [licenseOf(root)]
+  );
+  return [...new Set(notices)].toSorted();
 };
 
 /**
@@ -142,7 +174,7 @@ export const verifyBundledLicenses = (
   ])[] = BUNDLED_MJML_MARKERS
 ) => {
   const listed = new Set(
-    [...licensesText.matchAll(/^(?<pkg>(?:@[^/\s@]+\/)?[^@\s]+)@/gmu)]
+    [...licensesText.matchAll(/^(?<pkg>(?:@[^/\s@]+\/)?[^@\s]+)@\S+\s+\(/gmu)]
       .map((match) => match.groups?.pkg)
       .filter((pkg): pkg is string => pkg !== undefined)
   );

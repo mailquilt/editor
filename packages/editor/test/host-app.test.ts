@@ -4,13 +4,13 @@ import { hasHostListChanged } from "../src/host-app.js";
 
 describe(hasHostListChanged, () => {
   it("treats equal-content arrays as unchanged", () => {
-    expect(hasHostListChanged([{ name: "a" }], [{ name: "a" }])).toBeFalsy();
+    expect(hasHostListChanged([{ name: "a" }], [{ name: "a" }])).toBe(false);
   });
 
   it("treats distinct Set instances as changed", () => {
-    expect(hasHostListChanged(new Set(["b"]), new Set(["a"]))).toBeTruthy();
+    expect(hasHostListChanged(new Set(["b"]), new Set(["a"]))).toBe(true);
     const same = new Set(["a"]);
-    expect(hasHostListChanged(same, same)).toBeFalsy();
+    expect(hasHostListChanged(same, same)).toBe(false);
   });
 
   it("treats distinct custom Iterable instances as changed without consuming them", () => {
@@ -23,7 +23,7 @@ describe(hasHostListChanged, () => {
     });
     expect(
       hasHostListChanged(makeIterable("second"), makeIterable("first"))
-    ).toBeTruthy();
+    ).toBe(true);
     expect(reads).toBe(0);
   });
 });

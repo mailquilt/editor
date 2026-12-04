@@ -640,7 +640,7 @@ describe("a Row hidden on phones in version 3", () => {
     "does not mutate caller-owned non-plain objects during %s migration",
     (_name, make) => {
       const { check, email } = make();
-      expect(loadDocument(email).ok).toBeFalsy();
+      expect(loadDocument(email).ok).toBe(false);
       check();
     }
   );
@@ -940,7 +940,7 @@ describe(isSameDocument, () => {
   it("matches a document whose stored keys came back in another order", () => {
     const email = readFixture("version-4");
 
-    expect(isSameDocument(email, reorderKeys(email))).toBeTruthy();
+    expect(isSameDocument(email, reorderKeys(email))).toBe(true);
   });
 
   it("matches a field set to undefined, which JSON drops", () => {
@@ -949,7 +949,7 @@ describe(isSameDocument, () => {
     const clone = structuredClone(email);
     clone.settings.preheader = undefined;
 
-    expect(isSameDocument(email, clone)).toBeTruthy();
+    expect(isSameDocument(email, clone)).toBe(true);
   });
 
   const different: [string, (email: any) => void][] = [
@@ -995,15 +995,15 @@ describe(isSameDocument, () => {
     const changed = structuredClone(email);
     change(changed);
 
-    expect(isSameDocument(email, changed)).toBeFalsy();
-    expect(isSameDocument(changed, email)).toBeFalsy();
+    expect(isSameDocument(email, changed)).toBe(false);
+    expect(isSameDocument(changed, email)).toBe(false);
   });
 
   it("tells a document apart from something that isn't one", () => {
     const email = readFixture("version-4");
 
-    expect(isSameDocument(email, null)).toBeFalsy();
-    expect(isSameDocument(undefined, email)).toBeFalsy();
+    expect(isSameDocument(email, null)).toBe(false);
+    expect(isSameDocument(undefined, email)).toBe(false);
   });
 
   it.each([
@@ -1013,7 +1013,7 @@ describe(isSameDocument, () => {
     ["Set and Map", new Set(), new Map()],
     ["RegExp and {}", /a/u, {}],
   ])("tells non-plain objects apart (%s)", (_name, first, second) => {
-    expect(isSameDocument(first, second)).toBeFalsy();
-    expect(isSameDocument(second, first)).toBeFalsy();
+    expect(isSameDocument(first, second)).toBe(false);
+    expect(isSameDocument(second, first)).toBe(false);
   });
 });

@@ -128,9 +128,9 @@ describe("Text Block settings", () => {
 
     expect(result).toMatchObject({ code: "unchanged", ok: false });
     expect(operations).toHaveLength(1);
-    expect(editor.undo()).toBeTruthy();
+    expect(editor.undo()).toBe(true);
     expect(editor.getDocument()).toStrictEqual(before);
-    expect(editor.canUndo()).toBeFalsy();
+    expect(editor.canUndo()).toBe(false);
   });
 
   it("refuses unknown properties set to null across prop and settings Commands", () => {
@@ -828,19 +828,16 @@ describe("RGBA colors and solid colors", () => {
   });
 
   it("compares RGBA channels without dropping alpha", () => {
-    // oxlint-disable-next-line vitest/prefer-to-be-falsy -- sameColor returns boolean | undefined.
     expect(sameColor("rgba(0, 0, 0, 0.5)", "#000000")).toBe(false);
-    // oxlint-disable-next-line vitest/prefer-to-be-truthy -- sameColor returns boolean | undefined.
     expect(sameColor("rgba(37, 99, 235, 1)", "#2563eb")).toBe(true);
-    // oxlint-disable-next-line vitest/prefer-to-be-truthy -- sameColor returns boolean | undefined.
     expect(sameColor("rgba(0,0,0,0.5)", "rgba(0, 0, 0, 0.5)")).toBe(true);
     expect(sameColor("red", "#ff0000")).toBeUndefined();
   });
 
   it("checks whether a color is solid", () => {
-    expect(isSolidColor("#fff")).toBeTruthy();
-    expect(isSolidColor("rgb(0, 0, 0)")).toBeTruthy();
-    expect(isSolidColor("rgba(0, 0, 0, 0.5)")).toBeFalsy();
+    expect(isSolidColor("#fff")).toBe(true);
+    expect(isSolidColor("rgb(0, 0, 0)")).toBe(true);
+    expect(isSolidColor("rgba(0, 0, 0, 0.5)")).toBe(false);
   });
 });
 

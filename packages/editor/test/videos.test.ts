@@ -224,7 +224,7 @@ describe(createVideos, () => {
     // 1. Thumbnail changes while drawnCopy fetch is in flight -> uploadImage must NOT be called.
     videos.choosePlay("v1", "on");
     await vi.advanceTimersByTimeAsync(600);
-    expect(videos.isAdding("v1")).toBeTruthy();
+    expect(videos.isAdding("v1")).toBe(true);
     doc = docWithVideo({
       play: "below",
       thumbnail: "https://thumbs.example/2.png",
@@ -235,7 +235,7 @@ describe(createVideos, () => {
       ok: true,
     } as Response);
     await vi.waitFor(() => {
-      expect(videos.isAdding("v1")).toBeFalsy();
+      expect(videos.isAdding("v1")).toBe(false);
     });
     expect(uploadSpy).not.toHaveBeenCalled();
 
@@ -284,7 +284,7 @@ describe(createVideos, () => {
     });
 
     videos.choosePlay("v1", "on");
-    expect(videos.isAdding("v1")).toBeFalsy();
+    expect(videos.isAdding("v1")).toBe(false);
     expect(requestUpdate).toHaveBeenCalledOnce();
 
     await vi.advanceTimersByTimeAsync(600);
@@ -360,7 +360,6 @@ describe(createVideos, () => {
       url: "https://video.example/1",
     });
     videos.onChange();
-    // oxlint-disable-next-line vitest/prefer-to-be-truthy -- capturedSignal?.aborted is boolean | undefined.
     expect(capturedSignal?.aborted).toBe(true);
 
     // Late upload resolution must not record a failure or announce play.failedSaid.
@@ -421,7 +420,7 @@ describe(createVideos, () => {
     resolveUpload({ url: "https://cdn.example/play-1.png" });
     await Promise.resolve();
     await Promise.resolve();
-    expect(videos.isAdding("v1")).toBeFalsy();
+    expect(videos.isAdding("v1")).toBe(false);
     expect(videos.failureOf("v1")).toBeUndefined();
     expect(announcements).not.toContain("play.failedSaid");
   });

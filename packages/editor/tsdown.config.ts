@@ -3,9 +3,10 @@ import { readFileSync } from "node:fs";
 import { defineConfig } from "tsdown";
 import type { Rolldown } from "tsdown";
 
-import { licenseOf, verifyBundledLicenses } from "./licenses.ts";
-
-const packageRoot = /^.*[/\\]node_modules[/\\](?:@[^/\\]+[/\\])?[^/\\]+/u;
+import {
+  collectThirdPartyLicenses,
+  verifyBundledLicenses,
+} from "./licenses.ts";
 
 /**
  * mjml-browser has packages bundled into its own file, whose licenses
@@ -28,14 +29,10 @@ const bundledInMjml = (root: string) => {
 /** Minifying drops most license notices, which the bundled packages require. */
 const thirdPartyLicenses: Rolldown.Plugin = {
   generateBundle(_options, bundle) {
-    const roots = Object.values(bundle)
-      .flatMap((file) => (file.type === "chunk" ? file.moduleIds : []))
-      .flatMap((id) => packageRoot.exec(id)?.[0] ?? []);
-    const licenses = [...new Set(roots)].flatMap((root) =>
-      /[/\\]mjml-browser$/u.test(root)
-        ? [licenseOf(root), bundledInMjml(root)]
-        : [licenseOf(root)]
+    const moduleIds = Object.values(bundle).flatMap((file) =>
+      file.type === "chunk" ? file.moduleIds : []
     );
+    const licenses = collectThirdPartyLicenses(moduleIds, bundledInMjml);
     const source = `${licenses.join(`\n\n${"-".repeat(72)}\n\n`)}\n`;
     const chunksCode = Object.values(bundle)
       .flatMap((file) => (file.type === "chunk" ? [file.code] : []))

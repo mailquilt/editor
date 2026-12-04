@@ -1278,7 +1278,7 @@ describe(renderEmail, () => {
       /Expected "rows"/u
     );
 
-    expect(loadedMjml).toBeFalsy();
+    expect(loadedMjml).toBe(false);
   });
 
   // A type this package doesn't handle fails to compile, but its defaults still
@@ -1363,9 +1363,9 @@ export async function resolve(specifier, context, nextResolve) {
         .split("\n")
         .filter(Boolean);
 
-      expect(hasDom).toBeFalsy();
+      expect(hasDom).toBe(false);
       expect(html).toContain("Hi {{first_name}}");
-      expect(loaded.some((url) => url.includes("/mjml-browser/"))).toBeTruthy();
+      expect(loaded.some((url) => url.includes("/mjml-browser/"))).toBe(true);
       expect(
         loaded.filter((url) =>
           /prosemirror|\/node_modules\/lit|\/packages\/editor\//u.test(url)

@@ -229,7 +229,7 @@ describe("@mailquilt/renderer/internal", () => {
       });
       expect(packageJson.files).toContain("internal");
 
-      expect(packedFiles().has("internal/package.json")).toBeTruthy();
+      expect(packedFiles().has("internal/package.json")).toBe(true);
 
       const tempPkg = mkdtempSync(
         nodePath.join(tmpdir(), "mq-renderer-internal-")
@@ -253,7 +253,7 @@ describe("@mailquilt/renderer/internal", () => {
 
       const resolvedMain = nodePath.resolve(internalDir, manifest.main);
       const resolvedTypes = nodePath.resolve(internalDir, manifest.types);
-      expect(existsSync(resolvedTypes)).toBeTruthy();
+      expect(existsSync(resolvedTypes)).toBe(true);
 
       const imported = (await import(pathToFileURL(resolvedMain).href)) as {
         socialIconUrl?: typeof socialIconUrl;

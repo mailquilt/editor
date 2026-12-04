@@ -165,7 +165,7 @@ const internalEditorFor = (document: ReturnType<typeof createEmail>) => {
 describe("applying a batch of Commands atomically", () => {
   it("does not expose applyAll on createEditor", () => {
     const editor = createEditor({ document: createEmail() });
-    expect("applyAll" in editor).toBeFalsy();
+    expect("applyAll" in editor).toBe(false);
   });
 
   it("applies multiple Commands atomically and notifies subscribers once", () => {
@@ -199,10 +199,10 @@ describe("applying a batch of Commands atomically", () => {
     ]);
     const after = editor.getDocument();
 
-    expect(editor.undo()).toBeTruthy();
+    expect(editor.undo()).toBe(true);
     expect(editor.getDocument()).toStrictEqual(document);
-    expect(editor.canUndo()).toBeFalsy();
-    expect(editor.redo()).toBeTruthy();
+    expect(editor.canUndo()).toBe(false);
+    expect(editor.redo()).toBe(true);
     expect(editor.getDocument()).toStrictEqual(after);
   });
 
@@ -220,7 +220,7 @@ describe("applying a batch of Commands atomically", () => {
 
     expect(result).toStrictEqual({ ok: true });
     expect(editor.getDocument().rows).toHaveLength(2);
-    expect(editor.canUndo()).toBeTruthy();
+    expect(editor.canUndo()).toBe(true);
   });
 
   it("succeeds with no history or notification when every Command is unchanged", () => {
@@ -237,7 +237,7 @@ describe("applying a batch of Commands atomically", () => {
     ]);
 
     expect(result).toStrictEqual({ ok: true });
-    expect(editor.canUndo()).toBeFalsy();
+    expect(editor.canUndo()).toBe(false);
     expect(listener).not.toHaveBeenCalled();
   });
 

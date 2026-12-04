@@ -29,7 +29,7 @@ describe(createBarPanels, () => {
     expect(panels.state.popover).toBe(`${IN_MORE}popover-padding`);
 
     panels.closeMore(false);
-    expect(panels.state.moreOpen).toBeFalsy();
+    expect(panels.state.moreOpen).toBe(false);
     expect(panels.state.popover).toBeUndefined();
   });
 
@@ -67,11 +67,11 @@ describe(createBarPanels, () => {
       },
     };
     const desktop = openablePopovers(target, false, false);
-    expect(desktop.has("popover-thumbnail")).toBeFalsy();
-    expect(desktop.has("popover-play")).toBeTruthy();
+    expect(desktop.has("popover-thumbnail")).toBe(false);
+    expect(desktop.has("popover-play")).toBe(true);
 
     const phone = openablePopovers(target, true, true);
-    expect(phone.has("popover-play")).toBeFalsy();
-    expect(phone.has(`${IN_MORE}popover-play`)).toBeTruthy();
+    expect(phone.has("popover-play")).toBe(false);
+    expect(phone.has(`${IN_MORE}popover-play`)).toBe(true);
   });
 });

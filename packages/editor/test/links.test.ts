@@ -99,7 +99,7 @@ describe("whether a typed link entry can be saved", () => {
     "mailto:ana@example.com",
     "{{cta_url}}",
   ])("accepts %s", (href) => {
-    expect(isAllowedLinkEntry(href)).toBeTruthy();
+    expect(isAllowedLinkEntry(href)).toBe(true);
   });
 
   it.each([
@@ -112,6 +112,6 @@ describe("whether a typed link entry can be saved", () => {
     "shop.example.com:65536",
     "example.भारत",
   ])("refuses %s", (href) => {
-    expect(isAllowedLinkEntry(href)).toBeFalsy();
+    expect(isAllowedLinkEntry(href)).toBe(false);
   });
 });

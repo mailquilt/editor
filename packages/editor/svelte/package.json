@@ -1,0 +1,4 @@
+{
+  "main": "../dist/svelte.js",
+  "types": "../dist/svelte.d.ts"
+}

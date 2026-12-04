@@ -52,7 +52,7 @@ describe(createImageUploads, () => {
       "img1",
       new File(["png"], "pic.png", { type: "image/png" })
     );
-    expect(uploads.isUploading("img1")).toBeTruthy();
+    expect(uploads.isUploading("img1")).toBe(true);
 
     // Dropping/picking an unsupported file during the active upload announces
     // the refusal, without sticking an error on the running upload.
@@ -66,7 +66,7 @@ describe(createImageUploads, () => {
     resolveUpload({ url: "https://cdn.example/pic.png" });
     await pending;
 
-    expect(uploads.isUploading("img1")).toBeFalsy();
+    expect(uploads.isUploading("img1")).toBe(false);
     expect(doc.rows[0]?.columns[0]?.blocks[0]?.props).toStrictEqual({
       src: "https://cdn.example/pic.png",
     });

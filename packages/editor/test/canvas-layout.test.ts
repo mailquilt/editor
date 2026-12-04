@@ -50,7 +50,7 @@ describe("canvas layout docking and thresholds", () => {
       false,
       true,
     ]);
-    expect(closed.docksAdd(1400)).toBeFalsy();
+    expect(closed.docksAdd(1400)).toBe(false);
   });
 
   it("docks the Style panel at 1000px (email + gutters + Style width)", () => {

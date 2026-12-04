@@ -2,9 +2,21 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
+    // build, check-types, and test all read/write .blume/, public/schema/v4.json,
+    // and dist/ (test's Playwright webServer runs `blume build`), so run them in
+    // separate Turbo invocations or with --concurrency=1 rather than concurrently.
     "build": {
       // The site publishes the agent skill from the repo root's skills folder.
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/skills/**"]
+    },
+    "check-types": {
+      // tsconfig.json type-checks oxlint.config.ts and playwright.config.ts,
+      // which import these root files.
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/oxlint.config.mts",
+        "$TURBO_ROOT$/playwright-policy.ts"
+      ]
     },
     "test": {
       // Only the packages. Playwright builds the site itself before it serves

@@ -2,6 +2,15 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
+    "check-types": {
+      // browser-tests/ type-checks ../oxlint.config.ts and
+      // ../playwright.config.ts, which import these root files.
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/oxlint.config.mts",
+        "$TURBO_ROOT$/playwright-policy.ts"
+      ]
+    },
     "test": {
       // Consumes the shared Playwright retry, flake, screenshot and trace policy.
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/playwright-policy.ts"]

@@ -917,8 +917,8 @@ describe("the places with keys of their own", () => {
   it("are the key map's place scopes, excluding non-place states", () => {
     expect(
       SCOPES.filter((scope) => scope !== "pickerOpen").every(hasKeys)
-    ).toBeTruthy();
-    expect(hasKeys("pickerOpen")).toBeFalsy();
+    ).toBe(true);
+    expect(hasKeys("pickerOpen")).toBe(false);
   });
 
   it("separate the editor's scopes from the Shell's", () => {
@@ -928,16 +928,16 @@ describe("the places with keys of their own", () => {
       "shellMenuButtonOpen",
       "shellMenu",
     ] as const;
-    expect(shellScopes.every(hasShellKeys)).toBeTruthy();
-    expect(shellScopes.some(hasEditorKeys)).toBeFalsy();
-    expect(hasShellKeys("editor")).toBeFalsy();
-    expect(hasShellKeys("barMenu")).toBeFalsy();
-    expect(hasEditorKeys("editor")).toBeTruthy();
+    expect(shellScopes.every(hasShellKeys)).toBe(true);
+    expect(shellScopes.some(hasEditorKeys)).toBe(false);
+    expect(hasShellKeys("editor")).toBe(false);
+    expect(hasShellKeys("barMenu")).toBe(false);
+    expect(hasEditorKeys("editor")).toBe(true);
   });
 
   it("aren't a place with none, or a name every object has", () => {
-    expect(hasKeys("dragHandle")).toBeFalsy();
-    expect(hasKeys("constructor")).toBeFalsy();
+    expect(hasKeys("dragHandle")).toBe(false);
+    expect(hasKeys("constructor")).toBe(false);
   });
 });
 

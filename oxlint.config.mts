@@ -17,6 +17,19 @@ const root = defineConfig({
     "test-results",
     "playwright-report",
   ],
+  overrides: [
+    {
+      // Avoid .toBeTruthy()/.toBeFalsy() on union-typed helpers; require strict
+      // .toBe(true)/.toBe(false).
+      files: ["**/*.test.ts", "**/*.test.tsx"],
+      plugins: ["vitest"],
+      rules: {
+        "vitest/prefer-strict-boolean-matchers": "error",
+        "vitest/prefer-to-be-falsy": "off",
+        "vitest/prefer-to-be-truthy": "off",
+      },
+    },
+  ],
 });
 
 export default root;

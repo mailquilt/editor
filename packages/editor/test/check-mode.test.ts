@@ -193,7 +193,7 @@ describe(createCheck, () => {
       expect(attempt).toBe(2);
       expect(
         check.run?.result !== undefined && "html" in check.run.result
-      ).toBeTruthy();
+      ).toBe(true);
     });
     expect(said).toStrictEqual(["check.toFixMany"]);
   });
@@ -325,7 +325,6 @@ describe(createCheck, () => {
 
       check.ensure();
       await vi.advanceTimersByTimeAsync(150);
-      // oxlint-disable-next-line vitest/prefer-to-be-truthy -- saysLoading is boolean | undefined.
       expect(check.run?.saysLoading).toBe(true);
       expect(requestUpdate).toHaveBeenCalledOnce();
     } finally {

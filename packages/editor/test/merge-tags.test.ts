@@ -280,7 +280,7 @@ const ran = (
   command: (state: EditorState, dispatch?: (tr: Transaction) => void) => boolean
 ) => {
   let next = state;
-  expect(command(state, (tr) => (next = state.apply(tr)))).toBeTruthy();
+  expect(command(state, (tr) => (next = state.apply(tr)))).toBe(true);
   return next;
 };
 
@@ -390,9 +390,9 @@ describe(mergeTagPicker, () => {
   it("acts only while open", () => {
     const state = withPicker(TAGS, text("Hi"));
 
-    expect(pickMergeTag()(state)).toBeFalsy();
-    expect(moveInMergeTagPicker(1)(state)).toBeFalsy();
-    expect(closeMergeTagPicker(state)).toBeFalsy();
+    expect(pickMergeTag()(state)).toBe(false);
+    expect(moveInMergeTagPicker(1)(state)).toBe(false);
+    expect(closeMergeTagPicker(state)).toBe(false);
   });
 });
 
