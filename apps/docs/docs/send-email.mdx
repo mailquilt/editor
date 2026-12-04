@@ -26,7 +26,10 @@ const values = {
   unsubscribe_url: "https://example.com/unsubscribe?id=4012",
 };
 
-const subject = fillTextMergeTags("Your order has shipped, {{first_name}}", values);
+const subject = fillTextMergeTags(
+  "Your order has shipped, {{first_name}}",
+  values
+);
 const html = fillMergeTags(await htmlFor(email), values);
 const text = fillTextMergeTags(renderText(email), values);
 ```
