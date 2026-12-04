@@ -1348,7 +1348,12 @@ export async function resolve(specifier, context, nextResolve) {
       const output = execFileSync(
         process.execPath,
         ["--input-type=module", "--no-warnings", "-e", script],
-        { encoding: "utf-8", maxBuffer: 10 * 1024 * 1024 }
+        {
+          encoding: "utf-8",
+          killSignal: "SIGKILL",
+          maxBuffer: 10 * 1024 * 1024,
+          timeout: 15_000,
+        }
       );
       const { hasDom, html } = JSON.parse(output) as {
         hasDom: boolean;
