@@ -1063,8 +1063,19 @@ export const createCheck = ({
   /** Whether a test is sending, of this email or one before a change. */
   let sending = false;
 
-  const scheduleLoading = (run: Run) => {
+  const clearCopied = () => {
+    clearTimeout(copiedTimer);
+    copiedTimer = undefined;
+    copied = undefined;
+  };
+
+  const clearLoadingTimer = () => {
     clearTimeout(loadingTimer);
+    loadingTimer = undefined;
+  };
+
+  const scheduleLoading = (run: Run) => {
+    clearLoadingTimer();
     loadingTimer = setTimeout(() => {
       loadingTimer = undefined;
       if (current === run && !run.result) {
@@ -1075,16 +1086,23 @@ export const createCheck = ({
   };
 
   const start = async (document: BlocksDocument) => {
-    const run: Run = { text: exportText() };
+    const run: Run = { text: "" };
     current = run;
     scheduleLoading(run);
     const tags = mergeTags();
     try {
+      run.text = exportText();
       const exported = await exportHtml();
+      if (current !== run) {
+        return;
+      }
       const problems = await checkEmail(document, {
         html: exported,
         mergeTags: tags,
       });
+      if (current !== run) {
+        return;
+      }
       run.result = {
         html: exported,
         problems,
@@ -1100,13 +1118,15 @@ export const createCheck = ({
       run.result = {
         failure: error instanceof Error ? error.message : String(error),
       };
+    } finally {
+      if (current === run) {
+        clearLoadingTimer();
+      }
     }
     // The email changed while it rendered, so this run is for an older one.
     if (current !== run) {
       return;
     }
-    clearTimeout(loadingTimer);
-    loadingTimer = undefined;
     if (isShown()) {
       announcedThisVisit = true;
       if ("html" in run.result) {
@@ -1160,13 +1180,26 @@ export const createCheck = ({
       }
     },
 
+    /** Clears pending timers and drops any in-flight check on disconnect. */
+    destroy: () => {
+      clearLoadingTimer();
+      clearCopied();
+      current = undefined;
+      copyFailed = undefined;
+      announcedThisVisit = false;
+    },
+
     /** The email, or what it's checked with, changed. */
     forget: () => {
-      clearTimeout(loadingTimer);
-      loadingTimer = undefined;
-      if (current === undefined && copyFailed === undefined) {
+      clearLoadingTimer();
+      if (
+        current === undefined &&
+        copyFailed === undefined &&
+        copied === undefined
+      ) {
         return;
       }
+      clearCopied();
       current = undefined;
       copyFailed = undefined;
       announcedThisVisit = false;
@@ -1175,11 +1208,8 @@ export const createCheck = ({
 
     /** Leaving Check: a heard failure is tried again on the next visit. */
     leave: () => {
-      clearTimeout(loadingTimer);
-      loadingTimer = undefined;
-      clearTimeout(copiedTimer);
-      copiedTimer = undefined;
-      copied = undefined;
+      clearLoadingTimer();
+      clearCopied();
       copyFailed = undefined;
       announcedThisVisit = false;
       if (
@@ -1236,7 +1266,7 @@ export const createCheck = ({
       if (next !== view) {
         view = next;
         problemsShown = next === "inbox";
-        copied = undefined;
+        clearCopied();
         copyFailed = undefined;
         requestUpdate();
       }
@@ -1439,17 +1469,21 @@ const renderInboxHeader = (
     timeStyle: "short",
   }).format(new Date());
   const from = sender?.trim();
+  const shownFrom = from ? sample(from) : undefined;
+  const avatar = shownFrom
+    ? [...shownFrom.trim()][0]?.toUpperCase()
+    : undefined;
   return html`
     <div class=${from ? "inbox-header" : "inbox-header plain"}>
       ${
         from
           ? html`<span aria-hidden="true" class="inbox-avatar">
-              ${[...sample(from)][0]?.toUpperCase()}
+              ${avatar}
             </span>`
           : nothing
       }
       <div class="inbox-lines">
-        ${from ? html`<p class="inbox-sender">${sample(from)}</p>` : nothing}
+        ${from ? html`<p class="inbox-sender">${shownFrom}</p>` : nothing}
         <p class="inbox-snippet">
           ${
             subject?.trim()
@@ -2026,7 +2060,7 @@ export const createFixNote = ({
     requestUpdate();
   };
 
-  /** Under `anchor`, where it is now, or in flow when inside a phone sheet. */
+  /** Under `anchor`, clamped to the viewport or flipped above, or in flow inside a phone sheet. */
   const moveUnder = (anchor: Element) => {
     const shown = shownNote();
     if (!shown) {
@@ -2037,8 +2071,26 @@ export const createFixNote = ({
       shown.style.removeProperty("translate");
       return;
     }
+    const edgeGap = 8;
+    const noteGap = 6;
     const box = anchor.getBoundingClientRect();
-    shown.style.translate = `${Math.round(box.left)}px ${Math.round(box.bottom + 6)}px`;
+    const view = anchor.ownerDocument.defaultView ?? window;
+    const width = shown.offsetWidth;
+    const height = shown.offsetHeight;
+    const maxLeft = Math.max(edgeGap, view.innerWidth - width - edgeGap);
+    const left = Math.min(Math.max(edgeGap, box.left), maxLeft);
+    const below = box.bottom + noteGap;
+    const above = box.top - noteGap - height;
+    const maxTop = Math.max(edgeGap, view.innerHeight - height - edgeGap);
+    let top: number;
+    if (below + height + edgeGap <= view.innerHeight) {
+      top = Math.max(edgeGap, below);
+    } else if (above >= edgeGap) {
+      top = Math.min(Math.max(edgeGap, above), maxTop);
+    } else {
+      top = Math.min(Math.max(edgeGap, below), maxTop);
+    }
+    shown.style.translate = `${Math.round(left)}px ${Math.round(top)}px`;
   };
 
   return {
@@ -2076,6 +2128,7 @@ export const createFixNote = ({
       }
       const element = root()?.activeElement;
       if (!(element instanceof HTMLElement)) {
+        close();
         return;
       }
       focusedField = element;

@@ -17,13 +17,7 @@ import {
 } from "./bar-controls.js";
 import type { NamedControl } from "./bar-controls.js";
 import { IN_MORE } from "./bar-panels.js";
-import {
-  blockSection,
-  boxSection,
-  rowSection,
-  sectionOf,
-  targetOf,
-} from "./bar-sections.js";
+import { boxSection, sectionOf, targetOf } from "./bar-sections.js";
 import type { Target } from "./bar-sections.js";
 import { place } from "./editor-places.js";
 import { ICONS } from "./icons.js";
@@ -179,11 +173,15 @@ export const morePanelStyles = css`
     font-weight: 600;
     margin: 0 var(--mq-space-2) var(--mq-space-2);
   }
-  .more-action.narrow-only {
+  .more-action.narrow-only,
+  .more-action.narrow-only + .visually-hidden {
     display: none;
   }
   .more-panel[data-compact] .more-action.narrow-only {
     display: grid;
+  }
+  .more-panel[data-compact] .more-action.narrow-only + .visually-hidden {
+    display: inline;
   }
   /* More and the bar's popovers, as sheets. */
   dialog.sheet.more-panel .more-body {
@@ -618,15 +616,8 @@ const SHOW_ON_FIELD = {
  * Where a Block or Row shows, in More: a choice of all devices, desktop only
  * or phones only, each a button that's pressed while it's the choice.
  */
-const renderShowOn = (
-  target: Extract<Target, { kind: "block" | "row" }>,
-  api: PanelApi
-) => {
+const renderShowOn = (section: SettingsSection, api: PanelApi) => {
   const { drafts, text } = api;
-  const section =
-    target.kind === "block"
-      ? blockSection(target.position, api)
-      : rowSection(target.position, api);
   const current = fieldText(SHOW_ON_FIELD, section.values);
   const legend = text("more.showOn");
   return html`
@@ -634,7 +625,7 @@ const renderShowOn = (
       <div class="section">
         <fieldset>
           <legend>${legend}</legend>
-          <span aria-label=${legend} class="segments" role="group">
+          <span class="segments">
             ${SHOW_ON_FIELD.options.map(
               ({ labelId, value }) => html`
                 <button
@@ -703,7 +694,7 @@ const renderMoreBody = (
     ${target.kind === "block" ? renderBox(target.position, api) : nothing}
     ${
       target.kind === "block" || target.kind === "row"
-        ? renderShowOn(target, api)
+        ? renderShowOn(section, api)
         : nothing
     }
     ${target.kind === "email" ? nothing : renderMoreActions(target, api)}

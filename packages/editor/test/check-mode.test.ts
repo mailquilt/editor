@@ -63,6 +63,7 @@ describe(withSamples, () => {
   ];
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -98,6 +99,7 @@ describe(createCheck, () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -320,5 +322,132 @@ describe(createCheck, () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("records a failure instead of rejecting when exportText throws", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const check = createCheck({
+      email: () => createEmail(),
+      exportHtml: () =>
+        Promise.resolve("<html><body><p>Hello</p></body></html>"),
+      exportText: () => {
+        throw new Error("text failed");
+      },
+      isShown: () => true,
+      mergeTags: () => {},
+      requestUpdate: () => {},
+      say: () => {},
+      sendTest: () => {},
+      subject: () => {},
+      text: (id) => id,
+    });
+
+    check.ensure();
+    await vi.waitFor(() => {
+      expect(check.run?.result).toStrictEqual({ failure: "text failed" });
+    });
+    errorSpy.mockRestore();
+  });
+
+  it("clears copied state and timers on forget(), selectView(), and destroy()", async () => {
+    vi.useFakeTimers();
+    let resolveExport!: (value: string) => void;
+    // oxlint-disable-next-line promise/avoid-new -- Deferred export resolved by the test.
+    const exportPromise = new Promise<string>((resolve) => {
+      resolveExport = resolve;
+    });
+    const requestUpdate = vi.fn<() => void>();
+    const say = vi.fn<(words: string) => void>();
+    const check = createCheck({
+      email: () => createEmail(),
+      exportHtml: () => exportPromise,
+      exportText: () => "Hi",
+      isShown: () => true,
+      mergeTags: () => {},
+      requestUpdate,
+      say,
+      sendTest: () => {},
+      subject: () => {},
+      text: (id) => id,
+    });
+
+    // Stub window/document copy path for copy().
+    let copyHandler:
+      | ((e: {
+          clipboardData: { setData: () => void };
+          preventDefault: () => void;
+        }) => void)
+      | undefined;
+    vi.stubGlobal("window", {
+      addEventListener: (_event: string, handler: typeof copyHandler) => {
+        copyHandler = handler;
+      },
+      removeEventListener: () => {
+        copyHandler = undefined;
+      },
+    });
+    vi.stubGlobal("document", {
+      execCommand: () => {
+        copyHandler?.({
+          clipboardData: { setData: () => {} },
+          preventDefault: () => {},
+        });
+        return true;
+      },
+    });
+
+    check.copy("text", "Hi");
+    expect(check.copied).toBe("text");
+    check.forget();
+    expect(check.copied).toBeUndefined();
+
+    check.copy("text", "Hi");
+    check.selectView("html");
+    expect(check.copied).toBeUndefined();
+    requestUpdate.mockClear();
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(requestUpdate).not.toHaveBeenCalled();
+
+    check.ensure();
+    requestUpdate.mockClear();
+    say.mockClear();
+    check.destroy();
+    await vi.advanceTimersByTimeAsync(2500);
+    resolveExport("<html><body><p>Late</p></body></html>");
+    await Promise.resolve();
+    await Promise.resolve();
+    expect([
+      requestUpdate.mock.calls.length,
+      say.mock.calls.length,
+    ]).toStrictEqual([0, 0]);
+    vi.useRealTimers();
+  });
+
+  it("skips parsing stale HTML when forget() runs while exportHtml is pending", async () => {
+    const parseSpy = vi.spyOn(MockDOMParser.prototype, "parseFromString");
+    let resolveExport!: (value: string) => void;
+    // oxlint-disable-next-line promise/avoid-new -- Deferred export resolved by the test.
+    const exportPromise = new Promise<string>((resolve) => {
+      resolveExport = resolve;
+    });
+    const check = createCheck({
+      email: () => createEmail(),
+      exportHtml: () => exportPromise,
+      exportText: () => "Hi",
+      isShown: () => true,
+      mergeTags: () => {},
+      requestUpdate: () => {},
+      say: () => {},
+      sendTest: () => {},
+      subject: () => {},
+      text: (id) => id,
+    });
+
+    check.ensure();
+    check.forget();
+    resolveExport("<html><body><p>Stale</p></body></html>");
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(parseSpy).not.toHaveBeenCalled();
   });
 });

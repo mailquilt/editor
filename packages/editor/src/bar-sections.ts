@@ -1,4 +1,4 @@
-import type { Block, Command, Row } from "@mailquilt/core";
+import type { Block, Row } from "@mailquilt/core";
 import {
   blockBoxFields,
   blockSettingsFields,
@@ -97,6 +97,7 @@ const onDevice = (
   }
   const keys = new Set(phoneValueKeys(target));
   const set = (props.phone ?? {}) as Record<string, unknown>;
+  let latestPhone = set;
   return {
     ...section,
     command: (changes) => {
@@ -107,13 +108,26 @@ const onDevice = (
       }
       // A null takes the Phone value away, as it does a setting.
       const phone = Object.entries({
-        ...set,
+        ...latestPhone,
         ...Object.fromEntries(entries.filter(([key]) => keys.has(key))),
       }).filter(([, value]) => value !== null);
       return section.command({
         ...Object.fromEntries(own),
         phone: phone.length > 0 ? Object.fromEntries(phone) : null,
       });
+    },
+    onApplied: (changes) => {
+      const phoneEntries = Object.entries(changes).filter(([key]) =>
+        keys.has(key)
+      );
+      if (phoneEntries.length > 0) {
+        const next = Object.entries({
+          ...latestPhone,
+          ...Object.fromEntries(phoneEntries),
+        }).filter(([, value]) => value !== null);
+        latestPhone = Object.fromEntries(next);
+      }
+      section.onApplied?.(changes);
     },
     phone: { desktop: section.values, keys, set },
     values: { ...section.values, ...set },
@@ -142,20 +156,25 @@ const blockExtras = (
 };
 
 /**
- * A Video's Command from the bar: a YouTube link fills in a thumbnail it
- * doesn't have, and a new thumbnail is drawn on again where the play button
- * was on the picture.
+ * After a Video's props change from the bar: a YouTube link fills in a
+ * thumbnail it doesn't have, and a new thumbnail is drawn on again where the
+ * play button was on the picture.
  */
-const videoCommand = (
-  blockId: string,
+const onVideoApplied = (
+  block: Extract<Block, { type: "video" }>,
   props: Record<string, unknown>,
   api: PanelApi
-): Command => {
+) => {
   if (typeof props.url === "string") {
-    api.videos.fillThumbnail(blockId, props.url);
+    void api.videos.fillThumbnail(block.id, props.url);
   }
-  api.videos.willChange(blockId, props);
-  return { blockId, props, type: "updateBlockProps" };
+  if (
+    block.props.play === "on" &&
+    typeof props.thumbnail === "string" &&
+    props.thumbnail !== block.props.thumbnail
+  ) {
+    api.videos.wantPlay(block.id);
+  }
 };
 
 export const blockSection = (position: BlockPosition, api: PanelApi) =>
@@ -170,10 +189,7 @@ const desktopBlockSection = (
   { block }: BlockPosition,
   api: PanelApi
 ): SettingsSection => ({
-  command: (props) =>
-    block.type === "video"
-      ? videoCommand(block.id, props, api)
-      : { blockId: block.id, props, type: "updateBlockProps" },
+  command: (props) => ({ blockId: block.id, props, type: "updateBlockProps" }),
   extras: blockExtras(block, api),
   fields: [
     ...blockSettingsFields(block, api.email.settings.style ?? {}),
@@ -187,6 +203,10 @@ const desktopBlockSection = (
   ],
   id: BLOCK_SECTION_ID,
   legend: blockTypeName(block.type, api.text),
+  onApplied:
+    block.type === "video"
+      ? (props) => onVideoApplied(block, props, api)
+      : undefined,
   targetId: block.id,
   values: block.props,
 });

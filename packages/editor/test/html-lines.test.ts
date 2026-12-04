@@ -120,4 +120,14 @@ describe(htmlLines, () => {
       "</[name:style]>",
     ]);
   });
+
+  it("clamps CSS indent depth at 0 for unmatched closing braces", () => {
+    expect(read("<style>} } .a { color: red; }</style>")).toStrictEqual([
+      "<[name:style]>",
+      "}",
+      "}",
+      ".a { color: red; }",
+      "</[name:style]>",
+    ]);
+  });
 });
