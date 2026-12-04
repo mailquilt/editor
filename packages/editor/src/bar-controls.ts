@@ -1,6 +1,7 @@
 import type { BlockType } from "@mailquilt/core";
 import type { TemplateResult } from "lit";
 
+import { IN_MORE } from "./bar-panels.js";
 import type { Target } from "./bar-sections.js";
 import { BLOCK_VIEWS } from "./block-types.js";
 import { ICONS } from "./icons.js";
@@ -437,6 +438,42 @@ export const controlsOf = (target: Target, phone: boolean) => {
       return CONTROLS.email;
     }
   }
+};
+
+/** Every popover ID currently openable for `target` in the current layout. */
+export const openablePopovers = (
+  target: Target,
+  phone: boolean,
+  moreOpen: boolean
+): ReadonlySet<string> => {
+  const ids = new Set<string>();
+  if (!(target.kind === "email" && phone)) {
+    for (const control of controlsOf(target, phone)) {
+      if (control.kind === "popover" && !control.offWhy) {
+        ids.add(control.id);
+      } else if (control.kind === "color") {
+        ids.add(`popover-${control.key}`);
+      } else if (control.kind === "layout" && phone) {
+        ids.add("popover-layout");
+      } else if (control.kind === "play") {
+        ids.add("popover-play");
+      }
+    }
+  }
+  if (moreOpen) {
+    if (target.kind === "block" || (phone && target.kind === "column")) {
+      ids.add(`${IN_MORE}popover-padding`);
+      ids.add(`${IN_MORE}popover-border`);
+    }
+    if (
+      phone &&
+      target.kind === "block" &&
+      target.position.block.type === "video"
+    ) {
+      ids.add(`${IN_MORE}popover-play`);
+    }
+  }
+  return ids;
 };
 
 /**

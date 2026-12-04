@@ -73,6 +73,13 @@ export const createBarPanels = ({ focus, requestUpdate }: BarPanelsHost) => {
   };
 
   return {
+    /** Clears an open popover if its button is no longer openable. */
+    beforeUpdate(openable: ReadonlySet<string>) {
+      if (state.popover !== undefined && !openable.has(state.popover)) {
+        state.popover = undefined;
+      }
+    },
+
     closeMenu,
 
     closeMore: (returnFocus: boolean) => {

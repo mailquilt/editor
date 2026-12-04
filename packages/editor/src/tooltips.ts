@@ -197,6 +197,10 @@ export const createTooltips = ({ root, tooltip }: TooltipsHost): Tooltips => {
       return;
     }
     const shown = activeTrigger();
+    if (!shown) {
+      show(false);
+      return;
+    }
     const binding = keyHeardFirst(
       shown === focused() ? "focusedTooltip" : "hoveredTooltip",
       event

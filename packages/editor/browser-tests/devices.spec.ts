@@ -739,4 +739,21 @@ test.describe("showing on a device", () => {
       await expect(announcement(page)).toHaveText("The Block can't move down.");
     }
   });
+
+  test("switching between Desktop and Phone clears refused settings drafts", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["Hello"]]]);
+    await blockGroup(page, "Text").focus();
+    await viewButton(page, "Phone").click();
+
+    const size = field(page, "Font size (px)");
+    await size.fill("999");
+    await size.press("Enter");
+    await expect(size).toHaveAttribute("aria-invalid", "true");
+
+    await viewButton(page, "Desktop").click();
+    await expect(size).not.toHaveAttribute("aria-invalid", "true");
+    await expect(size).toHaveValue("16");
+  });
 });

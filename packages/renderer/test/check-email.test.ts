@@ -350,6 +350,60 @@ describe(checkEmail, () => {
       ]);
     });
 
+    it("reads multiline Merge Tags in non-rich-text string fields for unknown tags and unsubscribe links", async () => {
+      const email = ready(
+        {
+          props: {
+            href: "https://example.com/{{\nunsubscribe_url\n}}",
+            label: "Manage {{\nbad_label\n}}",
+          },
+          type: "button",
+        },
+        {
+          props: {
+            alt: "Photo {{\nbad_alt\n}}",
+            src: "https://example.com/{{\nbad_src\n}}.png",
+          },
+          type: "image",
+        }
+      );
+      email.settings.preheader = "For {{\nbad_preheader\n}}";
+      email.settings.language = "{{\nbad_lang\n}}";
+
+      await expect(
+        checkEmail(email, { mergeTags: MERGE_TAGS })
+      ).resolves.toStrictEqual([
+        expect.objectContaining({
+          code: "unknown-merge-tag",
+          field: "language",
+          mergeTag: "bad_lang",
+        }),
+        expect.objectContaining({
+          code: "unknown-merge-tag",
+          field: "preheader",
+          mergeTag: "bad_preheader",
+        }),
+        expect.objectContaining({
+          blockId: "block-0",
+          code: "unknown-merge-tag",
+          field: "label",
+          mergeTag: "bad_label",
+        }),
+        expect.objectContaining({
+          blockId: "block-1",
+          code: "unknown-merge-tag",
+          field: "alt",
+          mergeTag: "bad_alt",
+        }),
+        expect.objectContaining({
+          blockId: "block-1",
+          code: "unknown-merge-tag",
+          field: "src",
+          mergeTag: "bad_src",
+        }),
+      ]);
+    });
+
     // As a sending service's tags can have spaces, as in {{ first_name }}.
     it("reads a tag's name without the spaces around it", async () => {
       const email = ready({
@@ -465,28 +519,40 @@ describe(checkEmail, () => {
       ).resolves.toStrictEqual([]);
     });
 
-    it("checks the fallback label in a Video's alt when the line is hidden and alt is empty", async () => {
-      const problems = await checkEmail(
-        ready({
-          props: {
-            label: "Watch {{promo}}",
-            play: "none",
-            thumbnail: "https://example.com/a.png",
-            url: "https://youtu.be/a",
-          },
-          type: "video",
-        }),
-        { mergeTags: [{ name: "first_name" }] }
-      );
+    it.each([
+      [
+        'play: "none"',
+        {
+          label: "Watch {{promo}}",
+          play: "none" as const,
+          thumbnail: "https://example.com/a.png",
+          url: "https://youtu.be/a",
+        },
+      ],
+      [
+        'play: "on" with a drawn play thumbnail',
+        {
+          label: "Watch {{promo}}",
+          play: "on" as const,
+          playThumbnail: "https://example.com/a-play.png",
+          thumbnail: "https://example.com/a.png",
+          url: "https://youtu.be/a",
+        },
+      ],
+    ])(
+      "checks the fallback label in a Video's alt when the line is hidden (%s) and alt is empty",
+      async (_, props) => {
+        const problems = await checkEmail(ready({ props, type: "video" }), {
+          mergeTags: [{ name: "first_name" }],
+        });
 
-      expect(problems).toContainEqual(
-        expect.objectContaining({
-          code: "unknown-merge-tag",
-          field: "alt",
-          mergeTag: "promo",
-        })
-      );
-    });
+        expect(
+          problems
+            .filter(({ code }) => code === "unknown-merge-tag")
+            .map(({ field, mergeTag }) => ({ field, mergeTag }))
+        ).toStrictEqual([{ field: "alt", mergeTag: "promo" }]);
+      }
+    );
 
     it("checks a Video's label once when the line shows and alt is empty", async () => {
       const problems = await checkEmail(
@@ -646,6 +712,7 @@ describe(checkEmail, () => {
         }[]
       ) => {
         const email = ready();
+        email.version = 4;
         email.rows = entries.map(({ blockProps, rowProps }, index) => {
           const [base] = ready({
             props: { ...linkProps, ...blockProps },
@@ -692,6 +759,7 @@ describe(checkEmail, () => {
         props: { ...linkProps, showOn: "desktop" },
         type: "text",
       });
+      desktopOnlyBlock.version = 4;
       await expect(
         checkEmail(desktopOnlyBlock, { mergeTags: MERGE_TAGS })
       ).resolves.toStrictEqual([
@@ -769,7 +837,9 @@ describe(checkEmail, () => {
         fontSize: 24,
         phone: { fontSize: 12 },
       });
-      await expect(codes(ready(block))).resolves.toStrictEqual([
+      const phoneEmail = ready(block);
+      phoneEmail.version = 4;
+      await expect(codes(phoneEmail)).resolves.toStrictEqual([
         "low-text-contrast",
       ]);
     });
@@ -778,6 +848,7 @@ describe(checkEmail, () => {
       const email = ready(
         text({ color: "#888888", fontSize: 24, phone: { fontSize: 12 } })
       );
+      email.version = 4;
       (email.rows[0] as { props: object }).props = { showOn: "desktop" };
       await expect(codes(email)).resolves.toStrictEqual([]);
     });
@@ -789,7 +860,9 @@ describe(checkEmail, () => {
         phone: { fontSize: 12 },
         showOn: "desktop",
       });
-      await expect(codes(ready(block))).resolves.toStrictEqual([]);
+      const email = ready(block);
+      email.version = 4;
+      await expect(codes(email)).resolves.toStrictEqual([]);
     });
 
     it("doesn't read desktop size inside a phone-only Row, phone-only Block, or contradictory visibility", async () => {

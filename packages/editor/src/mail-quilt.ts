@@ -10,6 +10,7 @@ import {
   EMAIL_LOOK,
   editorOfLoaded,
   isHiddenOn,
+  parseColor,
 } from "@mailquilt/core/internal";
 import type { InternalEditor } from "@mailquilt/core/internal";
 import { renderEmail, renderText } from "@mailquilt/renderer";
@@ -24,8 +25,9 @@ import {
   renderAddPanel,
 } from "./adding.js";
 import { createAnnouncements } from "./announcements.js";
+import { openablePopovers } from "./bar-controls.js";
 import { createBarPanels } from "./bar-panels.js";
-import { blockDraftKey } from "./bar-sections.js";
+import { blockDraftKey, targetOf } from "./bar-sections.js";
 import { BLOCK_VIEWS, blockTypeStyles, hasRichText } from "./block-types.js";
 import {
   ADD_WIDTH_PX,
@@ -168,6 +170,32 @@ const blockKeys = (text: Text) => ({
   moveBlock: keysFor("block", "moveBlock", text),
   selectBlock: keysFor("block", "selectBlock", text),
 });
+
+const LANGUAGE_CODE = /^[A-Za-z]{2,3}(?:-[A-Za-z\d]{1,8})*$/u;
+
+/** A language tag a screen reader can use; Merge Tags and invalid tags stay empty. */
+const safeLang = (language: string | undefined) =>
+  language && LANGUAGE_CODE.test(language) ? language : "";
+
+/**
+ * Composites a translucent `rgba(...)` page background over `#ffffff`, matching
+ * `renderEmail` and `checkEmail` so the Canvas matches the exported email.
+ */
+const pageBackground = (color: string) => {
+  if (!/^rgba/iu.test(color)) {
+    return color;
+  }
+  const parsed = parseColor(color);
+  if (!parsed) {
+    return color;
+  }
+  const [red, green, blue, alpha] = parsed;
+  const hex = (channel: number) =>
+    Math.round((channel * alpha + (1 - alpha)) * 255)
+      .toString(16)
+      .padStart(2, "0");
+  return `#${hex(red)}${hex(green)}${hex(blue)}`;
+};
 
 /** The element's own frame, the workspace, the email card and the drop line. */
 const elementStyles = css`
@@ -652,6 +680,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   readonly #topBarEvents: TopBarEvents = {
     doneTyping: () => this.#focus.focus({ on: "block" }),
     selectDevice: (device) => {
+      if (device !== this.#device) {
+        this.#drafts.clear();
+      }
       this.#chosenDevice = device;
       this.requestUpdate();
     },
@@ -672,6 +703,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
 
   /** Made on the page, as a server rendering the editor has no ResizeObserver. */
   #resizeObserver: ResizeObserver | undefined;
+  #resizeFrame = 0;
+  #wasHidden = false;
 
   /**
    * How much of the window's bottom the on-screen keyboard covers, which what
@@ -697,14 +730,26 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   #windowFocusTimer: ReturnType<typeof setTimeout> | undefined;
   #pickingPicker = false;
 
+  #closeOverlays(scope: "outside" | "reset") {
+    this.#barPanels.closePopover(false);
+    this.#barPanels.closeMenu(false);
+    this.#adding.closePicker(false);
+    this.#rowsList.closeAdd(false);
+    if (scope === "reset") {
+      this.#barPanels.closeMore(false);
+      this.#barPanels.prunePaddingBySide(new Set());
+      this.#adding.closePanel(false);
+      if (this.#phoneSheet.open === "rows") {
+        this.#phoneSheet.forget();
+      }
+      this.#fieldMergeTags.clear();
+    }
+  }
+
   #closeTextPickersExcept(keep?: (view: TextBlockView) => boolean) {
     let closed = false;
     for (const view of this.#views.values()) {
-      if (
-        view.mergeTagPicker() &&
-        !keep?.(view) &&
-        view.closeMergeTagPicker()
-      ) {
+      if (!keep?.(view) && view.closeMergeTagPicker()) {
         closed = true;
       }
     }
@@ -714,9 +759,6 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   }
 
   readonly #onDocumentPointerdown = (event: PointerEvent) => {
-    if (!this.ownerDocument.hasFocus()) {
-      return;
-    }
     const path = event.composedPath();
     const inPicker = path.some(
       (node) =>
@@ -733,8 +775,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.#fieldMergeTags.dismissIfOutside(path);
     }
     if (!this.#phone && !path.includes(this)) {
-      this.#barPanels.closePopover(false);
-      this.#barPanels.closeMenu(false);
+      this.#closeOverlays("outside");
     }
   };
 
@@ -750,8 +791,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#closeTextPickersExcept((view) => path.includes(view.element));
     this.#fieldMergeTags.dismissIfOutside(path);
     if (!this.#phone && !path.includes(this)) {
-      this.#barPanels.closePopover(false);
-      this.#barPanels.closeMenu(false);
+      this.#closeOverlays("outside");
     }
   };
 
@@ -1163,8 +1203,17 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#resizeObserver ??= new ResizeObserver(([entry]) => {
       const width = entry?.contentRect.width ?? 0;
       const height = entry?.contentRect.height ?? 0;
+      // Hiding the editor (via `hidden` or a `display: none` ancestor) reports
+      // 0×0; keep the last layout so desktop panels never promote to modal sheets.
+      if (width === 0 && height === 0) {
+        this.#wasHidden = true;
+        return;
+      }
+      const revealed = this.#wasHidden;
+      this.#wasHidden = false;
       const phone = width < PHONE_LAYOUT_WIDTH;
       const changed =
+        revealed ||
         phone !== this.#phone ||
         height !== this.#height ||
         this.#layout.fitChanged(this.#width, width) ||
@@ -1173,6 +1222,13 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       // What's only on a phone closes with the phone layout.
       if (!phone) {
         this.#phoneSheet.forget();
+        if (
+          this.#selection.blockId === undefined &&
+          this.#selection.rowId === undefined &&
+          this.#selection.columnId === undefined
+        ) {
+          this.#barPanels.closeMore(false);
+        }
       }
       this.#phone = phone;
       // As the keyboard may be open already, with no viewport event to come.
@@ -1182,7 +1238,11 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       if (changed) {
         // A frame later, as changing size inside this callback is reported as a
         // ResizeObserver loop error.
-        requestAnimationFrame(() => this.requestUpdate());
+        cancelAnimationFrame(this.#resizeFrame);
+        this.#resizeFrame = requestAnimationFrame(() => {
+          this.#resizeFrame = 0;
+          this.requestUpdate();
+        });
       }
     });
     this.#resizeObserver.observe(this);
@@ -1256,10 +1316,13 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   override disconnectedCallback() {
     super.disconnectedCallback();
     this.#resizeObserver?.disconnect();
+    cancelAnimationFrame(this.#resizeFrame);
+    this.#resizeFrame = 0;
     const view = this.ownerDocument.defaultView;
     const viewport = view?.visualViewport;
     view?.removeEventListener("focus", this.#onWindowFocus);
     clearTimeout(this.#windowFocusTimer);
+    this.#pickingPicker = false;
     this.ownerDocument.removeEventListener(
       "pointerdown",
       this.#onDocumentPointerdown,
@@ -1292,8 +1355,11 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#toolFitting = undefined;
     this.#tooltips?.tooltips.destroy();
     this.#tooltips = undefined;
+    this.#uploads.clear();
     // A play button still waiting to be drawn isn't, for an email no one sees.
     this.#videos.clear();
+    this.#stylePanel.forget();
+    this.#selection.clear();
     this.#check.destroy();
     this.#reset();
   }
@@ -1411,6 +1477,16 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         columnIds,
         rowIds,
       });
+      if (this.#barPanels.state.popover !== undefined) {
+        const target = targetOf({
+          selectedBlock: this.#editing.selectedBlock(email),
+          selectedColumn: this.#editing.selectedColumn(email),
+          selectedRow: this.#editing.selectedRow(email),
+        });
+        this.#barPanels.beforeUpdate(
+          openablePopovers(target, this.#phone, this.#barPanels.state.moreOpen)
+        );
+      }
     }
     // Lit still updates detached elements, and nothing would destroy these
     // views. connectedCallback requests an update that creates them instead.
@@ -1460,7 +1536,11 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     // First, so focus that moves scrolls to where the tools end up.
     this.#toolFitting?.sync();
     // Before focus moves, as it goes into them.
-    if (this.isConnected && this.shadowRoot) {
+    if (
+      this.isConnected &&
+      this.shadowRoot &&
+      this.getClientRects().length > 0
+    ) {
       openSheets(this.shadowRoot);
       syncSheetStatus(
         this.shadowRoot,
@@ -1712,8 +1792,10 @@ export class MailQuilt extends LitElement implements HostAppProperties {
             @beforeinput=${this.#keys.onBeforeInput}
             style=${styleProperties({
               // Also for what's dragged, which has nothing behind it.
-              "--_mq-email-background": settings.backgroundColor,
-              "background-color": settings.backgroundColor,
+              "--_mq-email-background": pageBackground(
+                settings.backgroundColor
+              ),
+              "background-color": pageBackground(settings.backgroundColor),
               "font-family": settings.fontFamily,
               width: `${width}px`,
             })}
@@ -2028,7 +2110,10 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   #emailPicture(email: BlocksDocument) {
     return renderEmailPicture({
       api: this.#panelApi(email),
-      emailLang: email.settings.language ?? this.#emailLang,
+      emailLang:
+        email.settings.language === undefined
+          ? this.#emailLang
+          : safeLang(email.settings.language),
       failedImages: this.#failedImages,
       socialIconsUrl: this.socialIconsUrl,
       textPicture: (block) => {
@@ -2112,8 +2197,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
    * reader could read the Canvas in.
    */
   get #emailLang() {
-    const language = this.#rendered?.settings.language ?? "";
-    return language.startsWith("{{") ? "" : language;
+    return safeLang(this.#rendered?.settings.language);
   }
 
   /** What a screen reader calls a Block's text. */
@@ -2269,6 +2353,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#videos.clear();
     this.#rowsList.forget();
     this.#stylePanel.forget();
+    this.#closeOverlays("reset");
     this.#started = false;
     this.#reset();
     // Checked once, by the value's setter.

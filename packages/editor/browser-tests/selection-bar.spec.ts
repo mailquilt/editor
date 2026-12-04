@@ -1286,3 +1286,48 @@ test.describe("automated accessibility checks of the Selection bar", () => {
     await expect(showOn.getByRole("group")).toHaveCount(0);
   });
 });
+
+test("resizing from phone to desktop closes the phone Email settings sheet instead of leaving an empty desktop More panel", async ({
+  page,
+}) => {
+  await openBlocks(page, ["text"]);
+  await editorOf(page, 400);
+  await selectionBar(page)
+    .getByRole("button", { exact: true, name: "Email" })
+    .click();
+  await expect(canvas(page).locator("dialog.sheet[open]")).toHaveCount(1);
+
+  await editorOf(page, WIDE);
+  await settle(page);
+
+  await expect(morePanel(page)).toHaveCount(0);
+});
+
+test("undoing the condition that enables an open popover closes it so re-enabling does not unexpectedly reopen it", async ({
+  context,
+  page,
+}) => {
+  await serveImages(context);
+  await openBlocks(page, ["video"]);
+  await editorOf(page, WIDE);
+  await blockGroup(page, "Video").focus();
+
+  const url = field(page, "Video link");
+  await url.fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  await url.press("Enter");
+
+  await selectionBar(page)
+    .getByRole("button", { name: /^Thumbnail/u })
+    .click();
+  const popover = canvas(page).locator('[data-place="barPopover"]');
+  await expect(popover).toBeVisible();
+
+  await undo(page);
+  await expect(popover).toHaveCount(0);
+
+  // Re-enabling Thumbnail by setting a URL again must not reopen the stale popover.
+  await url.fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  await url.press("Enter");
+  await settle(page);
+  await expect(popover).toHaveCount(0);
+});

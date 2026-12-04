@@ -40,7 +40,10 @@ export const targetOf = ({
   selectedBlock,
   selectedColumn,
   selectedRow,
-}: PanelApi): Target => {
+}: Pick<
+  PanelApi,
+  "selectedBlock" | "selectedColumn" | "selectedRow"
+>): Target => {
   if (selectedBlock) {
     return { kind: "block", position: selectedBlock };
   }

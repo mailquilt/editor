@@ -3,12 +3,14 @@
 // regex literal.
 
 /**
- * A Merge Tag on one line. A line break never sits inside a tag, so `{{`
- * before a hard break and `}}` after it stay separate.
+ * A Merge Tag on one line, used by the rich-text escaping, word-breaking, and
+ * auto-linking patterns below. A line break never sits inside an inline tag
+ * here, so `{{` before a hard break and `}}` after it stay separate. Validation
+ * and checks use `@mailquilt/core/internal`'s `MERGE_TAG` directly.
  */
-export const MERGE_TAG = /\{\{[^{}\r\n]+\}\}/u;
+const INLINE_MERGE_TAG = /\{\{[^{}\r\n]+\}\}/u;
 
-const TAG = MERGE_TAG.source;
+const TAG = INLINE_MERGE_TAG.source;
 
 /** A space HTML doesn't collapse, or a Merge Tag, which may have one. */
 export const KEPT_SPACE_OR_MERGE_TAG = new RegExp(

@@ -1074,16 +1074,21 @@ export const createCheck = ({
     loadingTimer = undefined;
   };
 
-  const start = async (document: BlocksDocument) => {
-    const run: Run = { text: "" };
-    current = run;
+  const scheduleLoading = (run: Run) => {
     clearLoadingTimer();
     loadingTimer = setTimeout(() => {
+      loadingTimer = undefined;
       if (current === run && !run.result) {
         run.saysLoading = true;
         requestUpdate();
       }
     }, LOADING_SAID_AFTER_MS);
+  };
+
+  const start = async (document: BlocksDocument) => {
+    const run: Run = { text: "" };
+    current = run;
+    scheduleLoading(run);
     const tags = mergeTags();
     try {
       run.text = exportText();
@@ -1156,6 +1161,9 @@ export const createCheck = ({
       }
       const { result } = current;
       if (!result) {
+        if (!current.saysLoading && loadingTimer === undefined) {
+          scheduleLoading(current);
+        }
         return;
       }
       if ("html" in result) {
@@ -1183,6 +1191,7 @@ export const createCheck = ({
 
     /** The email, or what it's checked with, changed. */
     forget: () => {
+      clearLoadingTimer();
       if (
         current === undefined &&
         copyFailed === undefined &&
@@ -1190,7 +1199,6 @@ export const createCheck = ({
       ) {
         return;
       }
-      clearLoadingTimer();
       clearCopied();
       current = undefined;
       copyFailed = undefined;
@@ -1200,6 +1208,8 @@ export const createCheck = ({
 
     /** Leaving Check: a heard failure is tried again on the next visit. */
     leave: () => {
+      clearLoadingTimer();
+      clearCopied();
       copyFailed = undefined;
       announcedThisVisit = false;
       if (

@@ -44,6 +44,15 @@ export const createSelection = ({
    * it.
    */
   let editingText = false;
+  let syncTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const scheduleSync = () => {
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => {
+      syncTimer = undefined;
+      syncEditingText();
+    }, 0);
+  };
 
   const selectedBlockId = () =>
     selected && "blockId" in selected ? selected.blockId : undefined;
@@ -131,6 +140,12 @@ export const createSelection = ({
       return selectedBlockId();
     },
 
+    /** Cancels any pending focus-sync timer, as on disconnect. */
+    clear() {
+      clearTimeout(syncTimer);
+      syncTimer = undefined;
+    },
+
     get columnId() {
       return selectedColumnId();
     },
@@ -155,7 +170,7 @@ export const createSelection = ({
       if (!editingText) {
         return;
       }
-      setTimeout(syncEditingText, 0);
+      scheduleSync();
     },
 
     onFocusin() {
@@ -166,7 +181,7 @@ export const createSelection = ({
       if (!editingText) {
         return;
       }
-      setTimeout(syncEditingText, 0);
+      scheduleSync();
     },
 
     onTextFocus(blockId: string) {

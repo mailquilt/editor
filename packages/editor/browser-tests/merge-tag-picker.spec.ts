@@ -692,3 +692,28 @@ test("Selection bar fields expose the Merge Tag hint to screen readers while Mor
   expect(linkBox).not.toBeNull();
   expect((linkBox as { height: number }).height).toBeGreaterThan(8);
 });
+
+test("clearing value while a field Merge Tag picker is open does not leave a stale picker for the next email", async ({
+  page,
+}) => {
+  await setBlocks(page, ["text"]);
+  await giveMergeTags(page, TAGS);
+
+  const preheader = canvas(page).getByRole("textbox", { name: "Preheader" });
+  await preheader.fill("{{");
+  await expect(
+    canvas(page).locator('[data-place="fieldMergeTagPicker"]')
+  ).toBeVisible();
+
+  await canvas(page).evaluate((el) => {
+    (el as MailQuilt).value = undefined;
+  });
+  await settle(page);
+
+  await setBlocks(page, ["text"]);
+  await settle(page);
+
+  await expect(
+    canvas(page).locator('[data-place="fieldMergeTagPicker"]')
+  ).toHaveCount(0);
+});
