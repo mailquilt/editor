@@ -65,19 +65,28 @@ describe(copyRowCommand, () => {
   });
 
   it("picks the matching even-width layout for any 1 to 4 Column Row whose widths aren't a layout's", () => {
-    for (const [count, widths] of [
-      [1, [100]],
-      [2, [50, 50]],
-      [3, [33.33, 33.33, 33.34]],
-      [4, [25, 25, 25, 25]],
+    for (const [customWidths, expectedWidths] of [
+      [[90], [100]],
+      [
+        [40, 60],
+        [50, 50],
+      ],
+      [
+        [20, 30, 50],
+        [33.33, 33.33, 33.34],
+      ],
+      [
+        [10, 20, 30, 40],
+        [25, 25, 25, 25],
+      ],
     ] as const) {
       const custom: Row = {
         ...ROW,
-        columns: Array.from({ length: count }, (_, index) => ({
+        columns: customWidths.map((width, index) => ({
           blocks: [],
           id: `custom-${index}`,
           props: {},
-          width: 100 / count,
+          width,
         })),
       };
       const editor = createEditor({
@@ -87,7 +96,7 @@ describe(copyRowCommand, () => {
       expect(result.ok).toBeTruthy();
       expect(
         editor.getDocument().rows[1]?.columns.map(({ width }) => width)
-      ).toStrictEqual([...widths]);
+      ).toStrictEqual([...expectedWidths]);
     }
   });
 

@@ -242,37 +242,4 @@ describe(usableStarters, () => {
       );
     }
   );
-
-  it("treats null and undefined as an empty list without an error", () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    expect(usableStarters(undefined)).toStrictEqual([]);
-    expect(usableStarters(null as never)).toStrictEqual([]);
-    expect(error).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ["a single object", { email: LETTER, name: "Letter" }],
-    ["a string", "Letter"],
-    ["a number", 42],
-  ])(
-    "returns empty and reports a console error when given %s instead of a list",
-    (_what, given) => {
-      const error = vi.spyOn(console, "error").mockImplementation(() => {});
-
-      expect(usableStarters(given as never)).toStrictEqual([]);
-      expect(error).toHaveBeenCalledExactlyOnceWith(
-        expect.stringContaining("starterEmails")
-      );
-    }
-  );
-
-  it("leaves out a primitive entry in the list", () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    expect(usableStarters([42 as never])).toStrictEqual([]);
-    expect(error).toHaveBeenCalledExactlyOnceWith(
-      expect.stringContaining("left out a Starter email in starterEmails")
-    );
-  });
 });

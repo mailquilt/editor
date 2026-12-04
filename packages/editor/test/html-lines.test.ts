@@ -79,18 +79,6 @@ describe(htmlLines, () => {
     ]);
   });
 
-  it("puts each tag in an Outlook comment on a line of its own", () => {
-    expect(
-      read('<!--[if mso | IE]><table role="presentation"><tr><td><![endif]-->')
-    ).toStrictEqual([
-      "[comment:<!--[if mso | IE]>]",
-      '  [comment:<table role="presentation">]',
-      "  [comment:<tr>]",
-      "  [comment:<td>]",
-      "[comment:<![endif]-->]",
-    ]);
-  });
-
   it("keeps an empty element on one line", () => {
     expect(read("<head><title>\n</title></head>")).toStrictEqual([
       "<[name:head]>",

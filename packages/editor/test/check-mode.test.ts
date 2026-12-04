@@ -191,7 +191,9 @@ describe(createCheck, () => {
     check.ensure();
     await vi.waitFor(() => {
       expect(attempt).toBe(2);
-      expect(check.run?.result && "html" in check.run.result).toBeTruthy();
+      expect(
+        check.run?.result !== undefined && "html" in check.run.result
+      ).toBeTruthy();
     });
     expect(said).toStrictEqual(["check.toFixMany"]);
   });
@@ -232,6 +234,12 @@ describe(createCheck, () => {
       expect(attempt).toBe(2);
       expect(check.run?.result).toStrictEqual({ failure: "boom-2" });
     });
+    expect(said).toStrictEqual(["check.cantCheck"]);
+
+    // Subsequent re-renders while Check stays open must not retry or repeat the announcement.
+    check.ensure();
+    await Promise.resolve();
+    expect(attempt).toBe(2);
     expect(said).toStrictEqual(["check.cantCheck"]);
   });
 
@@ -313,11 +321,12 @@ describe(createCheck, () => {
       check.leave();
       await vi.advanceTimersByTimeAsync(200);
       expect(requestUpdate).not.toHaveBeenCalled();
-      expect(check.run?.saysLoading).toBeFalsy();
+      expect(check.run?.saysLoading).toBeUndefined();
 
       check.ensure();
       await vi.advanceTimersByTimeAsync(150);
-      expect(check.run?.saysLoading).toBeTruthy();
+      // oxlint-disable-next-line vitest/prefer-to-be-truthy -- saysLoading is boolean | undefined.
+      expect(check.run?.saysLoading).toBe(true);
       expect(requestUpdate).toHaveBeenCalledOnce();
     } finally {
       vi.useRealTimers();

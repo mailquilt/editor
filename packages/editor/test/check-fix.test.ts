@@ -14,14 +14,9 @@ const documentWith = (rows: BlocksDocument["rows"]): BlocksDocument => ({
 const makeHost = (email: BlocksDocument) => {
   const select = vi.fn<(value: unknown) => void>();
   const selectRow = vi.fn<(rowId: string, fromKeyboard: boolean) => void>();
-  const revealBlock = vi.fn<(blockId: string) => void>();
   const revealRow = vi.fn<(rowId: string) => void>();
   const focusWhenRendered =
     vi.fn<(target: unknown, options: unknown) => void>();
-  const togglePopover = vi.fn<(id: string) => void>();
-  const closePopover = vi.fn<(returnFocus: boolean) => void>();
-  const toggleMore = vi.fn<(fromKeyboard: boolean) => void>();
-  const closeMore = vi.fn<(returnFocus: boolean) => void>();
   const open = vi.fn<(note: unknown) => void>();
   const close = vi.fn<() => void>();
   const say = vi.fn<(words: string) => void>();
@@ -33,30 +28,26 @@ const makeHost = (email: BlocksDocument) => {
 
   const host = createCheckFix({
     barPanels: {
-      closeMore: (returnFocus: boolean) => {
+      closeMore: () => {
         state = { ...state, moreOpen: false };
-        closeMore(returnFocus);
       },
-      closePopover: (returnFocus: boolean) => {
+      closePopover: () => {
         state = { ...state, popover: undefined };
-        closePopover(returnFocus);
       },
       get state() {
         return state as never;
       },
-      toggleMore: (fromKeyboard: boolean) => {
+      toggleMore: () => {
         state = { ...state, moreOpen: !state.moreOpen };
-        toggleMore(fromKeyboard);
       },
       togglePopover: (id: string) => {
         state = { ...state, popover: state.popover === id ? undefined : id };
-        togglePopover(id);
       },
     },
     device: () => "desktop",
     email: () => email,
     fixNote: { close, open },
-    focus: { focusWhenRendered, revealBlock, revealRow },
+    focus: { focusWhenRendered, revealBlock: () => {}, revealRow },
     notOnDevice: () => "hide",
     phone: () => false,
     say,
@@ -70,14 +61,11 @@ const makeHost = (email: BlocksDocument) => {
     focusWhenRendered,
     host,
     open,
-    revealBlock,
     revealRow,
     say,
     select,
     selectRow,
     toEdit,
-    toggleMore,
-    togglePopover,
   };
 };
 

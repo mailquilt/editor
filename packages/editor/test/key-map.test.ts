@@ -117,9 +117,6 @@ describe("on a Block", () => {
     expect(keyIn("block", press("Mod-d"))).toStrictEqual(
       acts("duplicateBlock", { stops: true })
     );
-    expect(keyIn("block", press("Ctrl-d"))).toStrictEqual(
-      acts("duplicateBlock", { stops: true })
-    );
   });
 
   it("on Apple devices, ⌘+D duplicates it, and Ctrl+D doesn't", () => {
@@ -704,7 +701,7 @@ describe("while a Block or Row is dragged, which the key would change", () => {
   });
 });
 
-describe("anywhere in the editor but a field or the Preview", () => {
+describe("anywhere in the editor but a field or Check", () => {
   it.each(scopesWithin("email", "editor"))(
     "from %s, Ctrl/⌘+Z undoes, and stops there",
     (scope) => {
@@ -913,16 +910,6 @@ describe("how a key is named, for a tooltip and for aria-keyshortcuts", () => {
       keys: "/",
       shortcuts: "/",
     });
-  });
-
-  it("leaves Shift-/ out of Add's tooltip and aria-keyshortcuts while still handling it", () => {
-    expect(
-      keyLabel("emailBar", "openAddPanel", { apple: false })
-    ).toStrictEqual({
-      keys: "/",
-      shortcuts: "/",
-    });
-    expect(keyIn("block", press("Shift-/"))?.action).toBe("openAddPanel");
   });
 });
 

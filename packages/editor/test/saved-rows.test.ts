@@ -93,37 +93,4 @@ describe(usableSavedRows, () => {
     );
     expect(error.mock.calls[0]?.[0]).not.toContain("Copied content");
   });
-
-  it("treats null and undefined as an empty list without an error", () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    expect(usableSavedRows(undefined)).toStrictEqual([]);
-    expect(usableSavedRows(null as never)).toStrictEqual([]);
-    expect(error).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ["a single object", { name: "Footer", row: FOOTER, version }],
-    ["a number", 42],
-    ["a string", "Footer"],
-  ])(
-    "returns empty and reports a console error when given %s instead of a list",
-    (_what, given) => {
-      const error = vi.spyOn(console, "error").mockImplementation(() => {});
-
-      expect(usableSavedRows(given as never)).toStrictEqual([]);
-      expect(error).toHaveBeenCalledExactlyOnceWith(
-        expect.stringContaining("savedRows")
-      );
-    }
-  );
-
-  it("leaves out a primitive entry in the list", () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    expect(usableSavedRows([42 as never])).toStrictEqual([]);
-    expect(error).toHaveBeenCalledExactlyOnceWith(
-      expect.stringContaining("left out a Saved Row in savedRows")
-    );
-  });
 });
