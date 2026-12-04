@@ -281,6 +281,10 @@ describe(playMarkColor, () => {
   ])("draws the ▶ in the color that reads best on %s", (_name, line, mark) => {
     expect(playMarkColor(line)).toBe(mark);
   });
+
+  it("composites a translucent line over a dark backdrop", () => {
+    expect(playMarkColor("rgba(0, 0, 0, 0.2)", "#000000")).toBe("#ffffff");
+  });
 });
 
 describe(videoAlt, () => {

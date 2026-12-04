@@ -100,6 +100,11 @@ describe("updateEmailStyle", () => {
       { textColor: "#111111", typoKey: null },
       /style/u,
     ],
+    [
+      "an inherited key set to null alongside a valid field",
+      { constructor: null, textColor: "#111111" },
+      /style/u,
+    ],
   ])("refuses %s", (_name, style, reason) => {
     const { editor } = setup();
 

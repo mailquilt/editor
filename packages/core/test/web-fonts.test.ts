@@ -140,6 +140,10 @@ describe("a web font's URL", () => {
     ["port 65535", "https://fonts.example.com:65535/a.css"],
     ["an ASCII punycode host", "https://xn--bcher-kva.example/a.css"],
     ["the scheme in capitals", "HTTPS://cdn.example.com/brand.css"],
+    [
+      "uppercase HTTPS with query ampersands",
+      "HTTPS://cdn.example.com/brand.css?a=1&b=2",
+    ],
     ["an escaped character", "https://cdn.example.com/Brand%20Sans.css"],
     ["a host alone", "https://fonts.example.com"],
   ])("is accepted as %s", (_name, url) => {

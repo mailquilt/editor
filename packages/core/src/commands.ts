@@ -214,7 +214,7 @@ const planUpdateEmailStyle = (
   if (
     Object.entries(merged).some(
       ([key, value]) =>
-        value === undefined && !(key in emailStyleSchema.entries)
+        value === undefined && !Object.hasOwn(emailStyleSchema.entries, key)
     )
   ) {
     return planUpdateEmailSettings(document, { style: merged });
