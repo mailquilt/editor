@@ -224,6 +224,7 @@ describe(createVideos, () => {
     // 1. Thumbnail changes while drawnCopy fetch is in flight -> uploadImage must NOT be called.
     videos.choosePlay("v1", "on");
     await vi.advanceTimersByTimeAsync(600);
+    expect(videos.isAdding("v1")).toBeTruthy();
     doc = docWithVideo({
       play: "below",
       thumbnail: "https://thumbs.example/2.png",
@@ -233,8 +234,9 @@ describe(createVideos, () => {
       blob: () => Promise.resolve(new Blob(["png"], { type: "image/png" })),
       ok: true,
     } as Response);
-    await Promise.resolve();
-    await Promise.resolve();
+    await vi.waitFor(() => {
+      expect(videos.isAdding("v1")).toBeFalsy();
+    });
     expect(uploadSpy).not.toHaveBeenCalled();
 
     // 2. Host returns rejected URL -> fails with invalid.imageUrl and whole play.failedSaid template.
@@ -358,7 +360,8 @@ describe(createVideos, () => {
       url: "https://video.example/1",
     });
     videos.onChange();
-    expect(capturedSignal?.aborted).toBeTruthy();
+    // oxlint-disable-next-line vitest/prefer-to-be-truthy -- capturedSignal?.aborted is boolean | undefined.
+    expect(capturedSignal?.aborted).toBe(true);
 
     // Late upload resolution must not record a failure or announce play.failedSaid.
     resolveUpload({ url: "https://cdn.example/play-2.png" });

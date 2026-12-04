@@ -333,14 +333,27 @@ describe(selectedRowPosition, () => {
     });
     expect(
       selectedRowPosition(email, {
-        blockId: "f",
+        blockId: "a",
         columnId: "middle",
         rowId: "second",
       })
     ).toMatchObject({ row: { id: "second" }, rowIndex: 1 });
+    expect(
+      selectedRowPosition(email, {
+        blockId: "f",
+        columnId: "middle",
+      })
+    ).toMatchObject({ row: { id: "first" }, rowIndex: 0 });
   });
 
   it("falls through stale IDs and returns undefined when nothing matches", () => {
+    expect(
+      selectedRowPosition(email, {
+        blockId: "f",
+        columnId: "middle",
+        rowId: "gone",
+      })
+    ).toMatchObject({ row: { id: "first" }, rowIndex: 0 });
     expect(
       selectedRowPosition(email, { blockId: "e", rowId: "gone" })
     ).toMatchObject({ row: { id: "second" }, rowIndex: 1 });

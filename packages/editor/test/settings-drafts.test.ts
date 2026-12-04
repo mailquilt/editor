@@ -75,8 +75,10 @@ describe("what's typed in a settings field means", () => {
       type: "toggle",
     };
 
-    expect(fieldValue(toggle, typed("true"))).toBeTruthy();
-    expect(fieldValue(toggle, typed("false"))).toBeFalsy();
+    // oxlint-disable-next-line vitest/prefer-to-be-truthy -- fieldValue returns boolean | number | string | null.
+    expect(fieldValue(toggle, typed("true"))).toBe(true);
+    // oxlint-disable-next-line vitest/prefer-to-be-falsy -- fieldValue returns boolean | number | string | null.
+    expect(fieldValue(toggle, typed("false"))).toBe(false);
   });
 });
 
@@ -262,6 +264,12 @@ describe(createSettingsDrafts, () => {
   };
 
   it("drops per-item list drafts alongside whole-field drafts", () => {
+    const nameField = field("text");
+    const section = {
+      ...menuSection,
+      fields: [nameField, menuLinks],
+      values: { links: [shop], name: "Old" },
+    };
     const store = createSettingsDrafts({
       apply: () => ({ ok: true }),
       focusInList: vi.fn<() => void>(),
@@ -273,18 +281,21 @@ describe(createSettingsDrafts, () => {
     const labelPart = { item: "0", key: "label" };
     const urlPart = { item: "0", key: "url" };
 
-    store.fields.onInput(menuSection, menuLinks, typed("Draft"), labelPart);
-    store.fields.onInput(menuSection, menuLinks, typed("example"), urlPart);
+    store.fields.onInput(section, nameField, typed("Whole draft"));
+    store.fields.onInput(section, menuLinks, typed("Draft"), labelPart);
+    store.fields.onInput(section, menuLinks, typed("example"), urlPart);
+    expect(store.fields.draftOf(draftKey(section, nameField))).toBeDefined();
     expect(
-      store.fields.draftOf(draftKey(menuSection, menuLinks, labelPart))
+      store.fields.draftOf(draftKey(section, menuLinks, labelPart))
     ).toBeDefined();
 
-    store.fields.drop(menuSection, [menuLinks]);
+    store.fields.drop(section, [nameField, menuLinks]);
+    expect(store.fields.draftOf(draftKey(section, nameField))).toBeUndefined();
     expect(
-      store.fields.draftOf(draftKey(menuSection, menuLinks, labelPart))
+      store.fields.draftOf(draftKey(section, menuLinks, labelPart))
     ).toBeUndefined();
     expect(
-      store.fields.draftOf(draftKey(menuSection, menuLinks, urlPart))
+      store.fields.draftOf(draftKey(section, menuLinks, urlPart))
     ).toBeUndefined();
   });
 

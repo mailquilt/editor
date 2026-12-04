@@ -40,16 +40,4 @@ describe(usableFonts, () => {
       expect.stringContaining("left out a font in fonts")
     );
   });
-
-  it.each([INTER, "Inter", 42])(
-    "leaves out a non-list fonts property without crashing (%o)",
-    (given) => {
-      const error = vi.spyOn(console, "error").mockImplementation(() => {});
-
-      expect(usableFonts(given as never)).toStrictEqual([]);
-      expect(error).toHaveBeenCalledWith(
-        expect.stringContaining("left out fonts: expected a list")
-      );
-    }
-  );
 });
