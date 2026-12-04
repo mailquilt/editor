@@ -438,37 +438,47 @@ export const renderTopBar = (state: TopBarState, events: TopBarEvents) => {
  * Shell's Export and Import. The Shell's are in its slots, as in the top bar.
  */
 export const renderTopMenu = (
-  state: TopBarState & { rowCount: number },
+  state: TopBarState & { rowCount: number | undefined },
   events: TopBarEvents & { close: () => void; openRows: () => void }
 ) => {
-  const { canRedo, device: current, rowCount, text } = state;
+  const { canRedo, device: current, mode, rowCount, text } = state;
   const titleId = "top-menu-title";
   return renderSheet({
     body: html`
-      <p class="top-menu-heading" id="top-menu-view">${text("topBar.view")}</p>
-      <div
-        aria-labelledby="top-menu-view"
-        class="segments sheet-choices"
-        data-place=${place("controls")}
-        role="group"
-      >
-        ${DEVICES.map(
-          ({ device, label }) => html`
-            <button
-              aria-pressed=${device === current ? "true" : "false"}
-              class="segment"
-              data-action=${`view-${device}`}
-              type="button"
-              @click=${() => events.selectDevice(device)}
-            >
-              ${text(label)}
-            </button>
-          `
-        )}
-      </div>
-      <p class="top-menu-note">${ICONS.info}${text("topBar.phoneValues")}</p>
-      <slot name="phone-menu-view"></slot>
-      <hr />
+      ${
+        mode === "check"
+          ? nothing
+          : html`
+              <p class="top-menu-heading" id="top-menu-view">
+                ${text("topBar.view")}
+              </p>
+              <div
+                aria-labelledby="top-menu-view"
+                class="segments sheet-choices"
+                data-place=${place("controls")}
+                role="group"
+              >
+                ${DEVICES.map(
+                  ({ device, label }) => html`
+                    <button
+                      aria-pressed=${device === current ? "true" : "false"}
+                      class="segment"
+                      data-action=${`view-${device}`}
+                      type="button"
+                      @click=${() => events.selectDevice(device)}
+                    >
+                      ${text(label)}
+                    </button>
+                  `
+                )}
+              </div>
+              <p class="top-menu-note">
+                ${ICONS.info}${text("topBar.phoneValues")}
+              </p>
+              <slot name="phone-menu-view"></slot>
+              <hr />
+            `
+      }
       <button
         class="sheet-item"
         data-action="redo"
@@ -481,11 +491,12 @@ export const renderTopMenu = (
       <button
         class="sheet-item"
         data-action="rows"
+        ?disabled=${rowCount === undefined}
         type="button"
         @click=${events.openRows}
       >
         ${ICONS.rows}<span>${text("rows.list")}</span>
-        <span class="count">${rowCount}</span>
+        <span class="count">${rowCount ?? 0}</span>
       </button>
       <slot name="phone-menu-actions"></slot>
     `,

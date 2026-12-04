@@ -63,6 +63,9 @@ export const createCanvasLayout = ({
 
   /** Whether the Style panel docks beside the email at `width`. */
   const docksStyle = (width: number) => {
+    if (width < PHONE_LAYOUT_WIDTH) {
+      return false;
+    }
     const widths = canvasWidths();
     return widths !== undefined && width >= widths.withGutters + PANEL_WIDTH_PX;
   };
@@ -73,6 +76,9 @@ export const createCanvasLayout = ({
    * Below that, it floats over the Canvas's edge.
    */
   const docksAdd = (width: number) => {
+    if (width < PHONE_LAYOUT_WIDTH) {
+      return false;
+    }
     const widths = canvasWidths();
     return (
       addOpen() &&
@@ -113,6 +119,9 @@ export const createCanvasLayout = ({
    * Below that, it floats.
    */
   const docksMore = (width: number) => {
+    if (width < PHONE_LAYOUT_WIDTH) {
+      return false;
+    }
     const widths = canvasWidths();
     return (
       widths !== undefined &&
@@ -127,12 +136,17 @@ export const createCanvasLayout = ({
     docksStyle,
 
     /** Whether any panel docks, floats or shows differently at `to` than at `from`. */
-    fitChanged: (from: number, to: number) =>
-      docksMore(to) !== docksMore(from) ||
-      JSON.stringify(rowsListShape(to)) !==
-        JSON.stringify(rowsListShape(from)) ||
-      docksAdd(to) !== docksAdd(from) ||
-      docksStyle(to) !== docksStyle(from),
+    fitChanged: (from: number, to: number) => {
+      const fromList = rowsListShape(from);
+      const toList = rowsListShape(to);
+      return (
+        docksMore(to) !== docksMore(from) ||
+        toList.expanded !== fromList.expanded ||
+        toList.floating !== fromList.floating ||
+        docksAdd(to) !== docksAdd(from) ||
+        docksStyle(to) !== docksStyle(from)
+      );
+    },
 
     /**
      * The Rows list as it's drawn at `width`. Where it would open over the

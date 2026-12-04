@@ -331,19 +331,30 @@ const barStyles = css`
     position: static;
   }
 
+  .app[data-phone] .selection-bar .bar-anchor:has(> .bar-error) {
+    position: static;
+  }
+
   /*
-   * The bar scrolls along, which would cut off what shows under a field. So
-   * its error, the link it will save and its Merge Tags show above the bar,
-   * as wide as it.
+   * The bar scrolls along, which would cut off what shows under a field or
+   * upload button. So its error, Phone-value card, the link it will save and
+   * its Merge Tags show above the bar, as wide as it.
    */
   .app[data-phone]
     .selection-bar
-    .bar-field
-    :is(.bar-error, .link-saves, .field-merge-tag-picker) {
+    :is(
+      .bar-field
+        :is(.bar-error, .link-saves, .field-merge-tag-picker, .phone-card),
+      .bar-anchor > .bar-error
+    ) {
     inset-block-end: calc(100% + var(--mq-space-2));
     inset-block-start: auto;
     inset-inline: 0;
     width: auto;
+  }
+
+  .app[data-phone] .selection-bar .bar-field .phone-card {
+    white-space: normal;
   }
 
   /* What's selected is its icon, in the accent, and a Row or Column its name. */
@@ -475,7 +486,6 @@ export const selectionBarStyles = [
 const renderSeparator = () =>
   html`<span aria-hidden="true" class="bar-separator"></span>`;
 
-/** What's selected, and where: the chip, with its menu of what's around it. */
 /** What a screen reader calls the bar or target: Block type name, Column N, Row N, or Email. */
 const nameOf = (target: Target, text: Text) => {
   switch (target.kind) {
@@ -496,6 +506,7 @@ const nameOf = (target: Target, text: Text) => {
   }
 };
 
+/** What's selected, and where: the chip, with its menu of what's around it. */
 const renderChip = (target: Target, api: PanelApi) => {
   const { text } = api;
   if (target.kind === "email") {
@@ -610,7 +621,7 @@ const renderChip = (target: Target, api: PanelApi) => {
     <button
       aria-checked=${then ? "false" : "true"}
       role="menuitemradio"
-      tabindex="-1"
+      tabindex=${then ? "-1" : "0"}
       type="button"
       @click=${then ? select(then) : () => api.closeMenu(true)}
     >
@@ -634,6 +645,7 @@ const renderChip = (target: Target, api: PanelApi) => {
       body: html`<div
         aria-label=${text("bar.around")}
         class="bar-menu"
+        data-place=${place("barMenu")}
         role="menu"
       >
         ${radio(chipIcon(), current, undefined)}
@@ -665,7 +677,6 @@ const renderChip = (target: Target, api: PanelApi) => {
       ),
       labelledBy: "bar-menu-title",
       onClose: () => api.closeMenu(true),
-      sheetPlace: "barMenu",
     });
   };
   const renderChipMenu = () =>
@@ -753,6 +764,7 @@ const renderAddButton = (api: PanelApi) => {
   return html`
     <button
       aria-expanded=${api.adding.panel ? "true" : "false"}
+      aria-haspopup=${api.phone ? "dialog" : nothing}
       aria-keyshortcuts=${keys.shortcuts}
       class=${api.phone ? "bar-button primary" : "bar-button"}
       data-action="add"
@@ -773,6 +785,7 @@ const renderActions = (target: Target, api: PanelApi) => {
   const more = html`
     <button
       aria-expanded=${api.bar.moreOpen ? "true" : "false"}
+      aria-haspopup=${api.phone ? "dialog" : nothing}
       aria-label=${text("bar.more")}
       class="icon-button"
       data-action="more"

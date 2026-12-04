@@ -15,6 +15,7 @@ import {
   checkTab,
   currentValue,
   dropFilesAt,
+  editorOf,
   emailWith,
   fireClipboard,
   focusStartOfTextBlock,
@@ -1481,6 +1482,355 @@ test.describe("on a phone", () => {
     await settle(page);
     await expect(textBlock(page)).toHaveText("Hello");
     expect(await reported()).toStrictEqual([]);
+  });
+
+  test("lets keyboard users move between Done and every target option in the phone Select sheet", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["Text"]]]);
+    await selectBlock(page, "Text");
+
+    const chip = barButton(page, "Row 1 / Text");
+    await chip.focus();
+    await page.keyboard.press("Enter");
+
+    const selectSheet = sheet(page, "Select");
+    await expect(selectSheet).toBeVisible();
+    const checked = selectSheet.getByRole("menuitemradio", {
+      checked: true,
+      name: "Text",
+    });
+    const emailOption = selectSheet.getByRole("menuitemradio", {
+      name: "Email",
+    });
+    const done = selectSheet.getByRole("button", { exact: true, name: "Done" });
+
+    await expect(checked).toBeFocused();
+    await expect(checked).toHaveAttribute("tabindex", "0");
+
+    // Done precedes the menu in DOM order, so Shift+Tab reaches Done and Tab returns to the menu.
+    await page.keyboard.press("Shift+Tab");
+    await expect(done).toBeFocused();
+
+    await page.keyboard.press("Tab");
+    await expect(checked).toBeFocused();
+
+    await page.keyboard.press("ArrowUp");
+    await expect(emailOption).toBeFocused();
+
+    await page.keyboard.press("ArrowDown");
+    await expect(checked).toBeFocused();
+  });
+
+  test("announces row reorder, block move, and link list edits inside the active phone modal sheet", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const doc = emailWith([[["First", "Second"]], [["Third"]]]);
+    doc.rows[0]?.columns[0]?.blocks.push({
+      id: "menu-1",
+      props: {
+        links: [{ label: "Home", url: "https://example.com" }],
+      },
+      type: "menu",
+    });
+    await setValue(page, doc);
+    await expect(textBlock(page).first()).toBeVisible();
+
+    // Capture the main editor status node before opening any phone sheet so we
+    // can verify the exact same DOM node stays mounted across sheet closure.
+    const mainStatusHandle = await canvas(page).evaluateHandle((el) =>
+      el.shadowRoot?.querySelector('[role="status"]:not([data-sheet-status])')
+    );
+
+    // Rows sheet: moving Row 1 down announces inside dialog.rows-sheet.
+    await topMenuButton(page).click();
+    await canvas(page).getByRole("button", { name: /^Rows/u }).click();
+    const rowsSheet = sheet(page, /^Rows/u);
+    await expect(rowsSheet).toBeVisible();
+    await rowsSheet.locator('[data-move="down"]').first().click();
+    await expect(rowsSheet.getByRole("status")).toHaveText(
+      "Row moved to position 2 of 2."
+    );
+    expect(
+      await canvas(page)
+        .locator('[role="status"]')
+        .evaluateAll((els) => els.filter((el) => el.textContent?.trim()).length)
+    ).toBe(1);
+    await rowsSheet.getByRole("button", { exact: true, name: "Done" }).click();
+    await sheet(page, "More")
+      .getByRole("button", { exact: true, name: "Done" })
+      .click();
+
+    // More sheet: moving a Block announces inside More's dialog.
+    await selectBlock(page, "First");
+    await moreButton(page).click();
+    const more = morePanel(page);
+    await expect(more).toBeVisible();
+    await more.getByRole("button", { exact: true, name: "Move down" }).click();
+    await expect(more.getByRole("status")).toContainText("Moved to Row");
+    await more.getByRole("button", { exact: true, name: "Done" }).click();
+
+    // Links popover sheet: adding a link announces inside the popover dialog.
+    await canvas(page).locator('[data-block-id="menu-1"]').click();
+    await selectionBar(page)
+      .getByRole("button", { name: /^Links/u })
+      .click();
+    const linksSheet = sheet(page, "Links");
+    await expect(linksSheet).toBeVisible();
+    await linksSheet
+      .getByRole("button", { exact: true, name: "Add link" })
+      .click();
+    await expect(linksSheet.getByRole("status")).toHaveText(
+      "Link 2 added, position 2 of 2."
+    );
+    await linksSheet.getByRole("button", { exact: true, name: "Done" }).click();
+    await expect(linksSheet).toBeHidden();
+
+    // After closing all sheets, the main status region keeps the exact same
+    // DOM node reference and announces subsequent non-sheet edits in place.
+    await canvas(page).locator('[data-block-id="menu-1"]').click();
+    await page.keyboard.press("Delete");
+    await expect
+      .poll(() =>
+        canvas(page).evaluate((el, saved) => {
+          const current = el.shadowRoot?.querySelector(
+            '[role="status"]:not([data-sheet-status])'
+          );
+          return {
+            sameNode: current !== null && current === saved,
+            text: current?.textContent?.trim() ?? "",
+          };
+        }, mainStatusHandle)
+      )
+      .toStrictEqual({
+        sameNode: true,
+        text: "Block deleted.",
+      });
+    await mainStatusHandle.dispose();
+  });
+
+  test("opens the Add sheet immediately from Start screen via Top bar menu -> Rows -> Add a row", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const starter = emailWith([[["Starter"]]]);
+    const empty = { ...emailWith([]), rows: [] };
+    await canvas(page).evaluate(
+      (el, { emptyDoc, starterDoc }) => {
+        const editor = el as MailQuilt;
+        editor.starterEmails = [
+          {
+            description: "Simple newsletter",
+            email: starterDoc,
+            name: "Newsletter",
+          },
+        ];
+        editor.value = emptyDoc;
+      },
+      { emptyDoc: empty, starterDoc: starter }
+    );
+
+    await expect(
+      canvas(page).getByRole("button", { name: /^Blank/u })
+    ).toBeVisible();
+    await topMenuButton(page).click();
+    await canvas(page).getByRole("button", { name: /^Rows/u }).click();
+    const rowsSheet = sheet(page, /^Rows/u);
+    await rowsSheet
+      .getByRole("button", { exact: true, name: "Add a Row" })
+      .click();
+
+    await expect(sheet(page, "Add")).toBeVisible();
+    await expect(
+      canvas(page).getByRole("button", { name: /^Blank/u })
+    ).toHaveCount(0);
+  });
+
+  test("positions Phone-value cards and failed image-upload errors visibly above the bottom-docked Selection bar", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const doc = emailWith([[["Sized"]]]);
+    const text = doc.rows[0]?.columns[0]?.blocks[0];
+    if (text?.type === "text") {
+      text.props.fontSize = 16;
+      text.props.phone = { fontSize: 18 };
+    }
+    doc.rows[0]?.columns[0]?.blocks.push({
+      id: "img-1",
+      props: { alt: "Photo" },
+      type: "image",
+    });
+    await setValue(page, doc);
+    await expect(textBlock(page).first()).toBeVisible();
+
+    // S19-01: Text fontSize Phone value card opens above the bottom Selection bar.
+    await selectBlock(page, "Sized");
+    const fontSize = selectionBar(page).getByRole("spinbutton", {
+      name: /size/iu,
+    });
+    await fontSize.focus();
+    const phoneCard = selectionBar(page).getByTestId("phone-card");
+    await expect(phoneCard).toBeVisible();
+    const barBox = await boxOf(selectionBar(page));
+    const cardBox = await boxOf(phoneCard);
+    expect(cardBox.y).toBeGreaterThanOrEqual(0);
+    expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(barBox.y + 1);
+
+    // S19-02: Failed image upload error opens above the bottom Selection bar.
+    await canvas(page).evaluate((el) => {
+      (el as MailQuilt).uploadImage = () =>
+        Promise.reject(new Error("Upload failed"));
+    });
+    await canvas(page).locator('[data-block-id="img-1"]').click();
+    const fileInput = selectionBar(page).locator('input[type="file"]');
+    await fileInput.setInputFiles({
+      buffer: Buffer.from("fake"),
+      mimeType: "image/png",
+      name: "photo.png",
+    });
+    const uploadError = selectionBar(page).getByTestId("upload-error");
+    await expect(uploadError).toBeVisible();
+    const imgBarBox = await boxOf(selectionBar(page));
+    const errorBox = await boxOf(uploadError);
+    expect(errorBox.y).toBeGreaterThanOrEqual(0);
+    expect(errorBox.y + errorBox.height).toBeLessThanOrEqual(imgBarBox.y + 1);
+  });
+
+  test("keeps Check code cards within the phone viewport, avoids Done/title overlap in back-button sheets, and keeps wheel focus inside phone More", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["Hello"]]]);
+    await editorOf(page, 390);
+
+    // S21A-01: Check Plain text & HTML cards stay inside check-stage on phone.
+    await checkTab(page).click();
+    await canvas(page)
+      .getByRole("tab", { exact: true, name: "Plain text" })
+      .click();
+    const stage = canvas(page).getByTestId("check-stage");
+    const plainCard = canvas(page).getByTestId("check-code");
+    await expect(plainCard).toBeVisible();
+    const stageBox = await boxOf(stage);
+    const plainBox = await boxOf(plainCard);
+    expect(plainBox.x + plainBox.width).toBeLessThanOrEqual(
+      stageBox.x + stageBox.width
+    );
+    const stageMetrics = await stage.evaluate(
+      ({ clientWidth, scrollWidth }) => ({ clientWidth, scrollWidth })
+    );
+    expect(stageMetrics.scrollWidth).toBeLessThanOrEqual(
+      stageMetrics.clientWidth
+    );
+
+    // S28A-04: Top bar menu hides View switcher in Check mode.
+    await topMenuButton(page).click();
+    const checkMenu = sheet(page, "More");
+    await expect(checkMenu).toBeVisible();
+    await expect(checkMenu.locator('[data-action="view-desktop"]')).toHaveCount(
+      0
+    );
+    await checkMenu.getByRole("button", { exact: true, name: "Done" }).click();
+
+    // S26A-2 & S25A-4 & L-7: Back-button sheet header, wheel focus in More, and aria-haspopup="dialog".
+    await canvas(page).getByRole("tab", { exact: true, name: "Edit" }).click();
+    await expect(barButton(page, "Add")).toHaveAttribute(
+      "aria-haspopup",
+      "dialog"
+    );
+
+    await textOf(page, "Hello").click();
+    await expect(
+      canvas(page).getByRole("button", { exact: true, name: "Link" })
+    ).toHaveAttribute("aria-haspopup", "dialog");
+    await canvas(page)
+      .getByRole("button", { exact: true, name: "Done" })
+      .click();
+
+    await expect(moreButton(page)).toHaveAttribute("aria-haspopup", "dialog");
+    await moreButton(page).click();
+    const more = morePanel(page);
+    await expect(more).toBeVisible();
+
+    // S25A-4: Wheel on focused number input in More blurs into the dialog sheet without stepping.
+    const lineHeight = more.getByRole("spinbutton").first();
+    await lineHeight.focus();
+    await expect(lineHeight).toBeFocused();
+    const beforeVal = await lineHeight.inputValue();
+    await lineHeight.dispatchEvent("wheel", { deltaY: 100 });
+    await expect(lineHeight).not.toBeFocused();
+    await expect.poll(() => holdsFocus(more)).toBe(true);
+    expect(await lineHeight.inputValue()).toBe(beforeVal);
+
+    // S26A-2: Back-button sheet (Padding from More) does not overlap Done with title.
+    await more.getByRole("button", { name: /^Padding/u }).click();
+    const paddingSheet = sheet(page, "Padding");
+    await expect(paddingSheet).toBeVisible();
+    const titleBox = await boxOf(
+      paddingSheet.getByRole("heading", { name: "Padding" })
+    );
+    const doneBox = await boxOf(
+      paddingSheet.getByRole("button", { exact: true, name: "Done" })
+    );
+    expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(doneBox.x);
+    await paddingSheet
+      .getByRole("button", { exact: true, name: "Done" })
+      .click();
+
+    // S26A-3: pointercancel past CLOSE_DRAG_PX snaps back instead of closing.
+    const grab = more.getByTestId("sheet-grab");
+    const grabBox = await boxOf(grab);
+    const startX = grabBox.x + grabBox.width / 2;
+    const startY = grabBox.y + grabBox.height / 2;
+    await page.mouse.move(startX, startY);
+    await page.mouse.down();
+    await page.mouse.move(startX, startY + 120);
+    await expect
+      .poll(() => more.evaluate((el) => el.style.translate))
+      .toBe("0px 120px");
+    await grab.dispatchEvent("pointercancel");
+    await page.mouse.up();
+    await expect(more).toBeVisible();
+    expect(await more.evaluate((el) => el.style.translate)).toBe("");
+  });
+
+  test("does not dock More or keep Add open on a phone editing a narrow email, and handles missing email in Top bar menu", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 844, width: 610 });
+    await page.goto("/");
+    const narrow = emailWith([[["Narrow"]]]);
+    narrow.settings.width = 150;
+    await setValue(page, narrow);
+    await expect(textBlock(page).first()).toBeVisible();
+
+    // S24A-2: Opening More on a phone with a 150px email does not render the docked panel.
+    await selectBlock(page, "Narrow");
+    await moreButton(page).click();
+    await expect(morePanel(page)).toBeVisible();
+    await expect(morePanel(page)).toHaveRole("dialog");
+    await expect(canvas(page).getByTestId("more-dock")).toHaveCount(0);
+    await morePanel(page)
+      .getByRole("button", { exact: true, name: "Done" })
+      .click();
+
+    // P5-3: Adding a Block from the phone Add sheet closes the sheet even for a 150px email.
+    await barButton(page, "Row 1 / Text").click();
+    await canvas(page).getByRole("menuitemradio", { name: "Email" }).click();
+    await barButton(page, "Add").click();
+    const addSheet = sheet(page, "Add");
+    await expect(addSheet).toBeVisible();
+    await addSheet.getByRole("button", { name: /Divider/u }).click();
+    await expect(addSheet).toBeHidden();
+
+    // S25A-3 & S25B-03: Clearing value while Rows sheet is open normalizes to top menu with Rows disabled.
+    await topMenuButton(page).click();
+    await canvas(page).getByRole("button", { name: /^Rows/u }).click();
+    await expect(sheet(page, /^Rows/u)).toBeVisible();
+    await setValue(page, undefined);
+    await setValue(page, emailWith([[["Back"]]]));
+    await expect(sheet(page, /^Rows/u)).toHaveCount(0);
   });
 });
 

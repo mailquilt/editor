@@ -115,7 +115,7 @@ export const sheetStyles = css`
   }
 
   .sheet-head:has(> .sheet-back) {
-    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    grid-template-columns: minmax(44px, auto) minmax(0, 1fr) auto;
     padding-inline-start: var(--mq-space-2);
     text-align: center;
   }
@@ -228,18 +228,20 @@ const dragToClose = (event: PointerEvent, onClose: () => void) => {
     down = Math.max(0, clientY - from);
     sheet.style.translate = `0 ${down}px`;
   };
-  const end = () => {
+  const finish = (cancelled: boolean) => {
     grab.removeEventListener("pointermove", move);
-    grab.removeEventListener("pointerup", end);
-    grab.removeEventListener("pointercancel", end);
+    grab.removeEventListener("pointerup", onUp);
+    grab.removeEventListener("pointercancel", onCancel);
     sheet.style.removeProperty("translate");
-    if (down > CLOSE_DRAG_PX) {
+    if (!cancelled && down > CLOSE_DRAG_PX) {
       onClose();
     }
   };
+  const onUp = () => finish(false);
+  const onCancel = () => finish(true);
   grab.addEventListener("pointermove", move);
-  grab.addEventListener("pointerup", end);
-  grab.addEventListener("pointercancel", end);
+  grab.addEventListener("pointerup", onUp);
+  grab.addEventListener("pointercancel", onCancel);
 };
 
 /** Whether a press is on the dialog's backdrop, outside the sheet. */
@@ -318,6 +320,7 @@ export const renderSheet = ({
       @pointerdown=${(event: PointerEvent) => dragToClose(event, onClose)}
     ></span>
     ${head ?? nothing} ${note ?? nothing}
+    <div class="visually-hidden" data-sheet-status role="status"></div>
     <div class="sheet-body thin-scrollbar">${body}</div>
   </dialog>
 `;
@@ -337,6 +340,45 @@ export const openSheets = (root: ParentNode) => {
       sheet.showModal();
       // Rather than its first control, as the browser would.
       sheet.focus({ preventScroll: true });
+    }
+  }
+};
+
+/**
+ * Delivers a pending announcement into the topmost open phone modal sheet's
+ * pre-mounted `role="status"` region so `showModal()` never makes it inert.
+ */
+export const syncSheetStatus = (
+  root: ParentNode,
+  pending: { id: number; text: string } | undefined,
+  lang: string
+) => {
+  if (!pending) {
+    return;
+  }
+  const sheets = [
+    ...root.querySelectorAll<HTMLDialogElement>("dialog.sheet[open]"),
+  ];
+  const top = sheets.at(-1);
+  if (!top) {
+    return;
+  }
+  for (const sheet of sheets) {
+    const status = sheet.querySelector<HTMLElement>("[data-sheet-status]");
+    if (!status) {
+      continue;
+    }
+    if (sheet !== top || !pending.text) {
+      status.replaceChildren();
+      delete status.dataset.announcementId;
+      continue;
+    }
+    status.lang = lang;
+    if (status.dataset.announcementId !== String(pending.id)) {
+      status.dataset.announcementId = String(pending.id);
+      const span = document.createElement("span");
+      span.textContent = pending.text;
+      status.replaceChildren(span);
     }
   }
 };
