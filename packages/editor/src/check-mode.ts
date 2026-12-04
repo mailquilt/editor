@@ -1061,9 +1061,7 @@ export const createCheck = ({
   /** Whether a test is sending, of this email or one before a change. */
   let sending = false;
 
-  const start = async (document: BlocksDocument) => {
-    const run: Run = { text: exportText() };
-    current = run;
+  const scheduleLoading = (run: Run) => {
     clearTimeout(loadingTimer);
     loadingTimer = setTimeout(() => {
       loadingTimer = undefined;
@@ -1072,6 +1070,12 @@ export const createCheck = ({
         requestUpdate();
       }
     }, LOADING_SAID_AFTER_MS);
+  };
+
+  const start = async (document: BlocksDocument) => {
+    const run: Run = { text: exportText() };
+    current = run;
+    scheduleLoading(run);
     const tags = mergeTags();
     try {
       const exported = await exportHtml();
@@ -1099,6 +1103,8 @@ export const createCheck = ({
     if (current !== run) {
       return;
     }
+    clearTimeout(loadingTimer);
+    loadingTimer = undefined;
     if (isShown()) {
       announcedThisVisit = true;
       if ("html" in run.result) {
@@ -1133,6 +1139,9 @@ export const createCheck = ({
       }
       const { result } = current;
       if (!result) {
+        if (!current.saysLoading && loadingTimer === undefined) {
+          scheduleLoading(current);
+        }
         return;
       }
       if ("html" in result) {

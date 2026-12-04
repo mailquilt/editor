@@ -51,6 +51,7 @@ test.use({ viewport: TALL_VIEWPORT });
 
 declare global {
   interface Window {
+    disconnectChanges?: number;
     /** Each call to the test's `uploadImage`, which waits for the test. */
     uploads?: {
       name: string;
@@ -784,22 +785,21 @@ test.describe("dropping image files", () => {
       .poll(() => uploadCalls(page))
       .toStrictEqual([{ name: "photo.png", type: "image/png" }]);
 
-    const result = await canvas(page).evaluate(async (element) => {
-      let changes = 0;
+    const aborted = await canvas(page).evaluate((element) => {
+      window.disconnectChanges = 0;
       element.addEventListener("mq-change", () => {
-        changes += 1;
+        window.disconnectChanges = (window.disconnectChanges ?? 0) + 1;
       });
       element.remove();
       const upload = window.uploads?.[0];
-      const aborted = upload?.signal.aborted ?? false;
+      const wasAborted = upload?.signal.aborted ?? false;
       upload?.resolve({ url: "https://cdn.example/uploaded.png" });
-      await Promise.resolve();
-      await Promise.resolve();
-      return { aborted, changes };
+      return wasAborted;
     });
     await settle(page);
+    const changes = await page.evaluate(() => window.disconnectChanges ?? 0);
 
-    expect(result.aborted).toBe(true);
-    expect(result.changes).toBe(0);
+    expect(aborted).toBe(true);
+    expect(changes).toBe(0);
   });
 });

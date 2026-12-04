@@ -171,9 +171,11 @@ const blockKeys = (text: Text) => ({
   selectBlock: keysFor("block", "selectBlock", text),
 });
 
-/** A language tag a screen reader can use; Merge Tags stay empty until filled. */
+const LANGUAGE_CODE = /^[A-Za-z]{2,3}(?:-[A-Za-z\d]{1,8})*$/u;
+
+/** A language tag a screen reader can use; Merge Tags and invalid tags stay empty. */
 const safeLang = (language: string | undefined) =>
-  !language || language.startsWith("{{") ? "" : language;
+  language && LANGUAGE_CODE.test(language) ? language : "";
 
 /**
  * Composites a translucent `rgba(...)` page background over `#ffffff`, matching
@@ -733,7 +735,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.#barPanels.closeMore(false);
       this.#barPanels.prunePaddingBySide(new Set());
       this.#adding.closePanel(false);
-      this.#phoneSheet.forget();
+      if (this.#phoneSheet.open === "rows") {
+        this.#phoneSheet.forget();
+      }
       this.#fieldMergeTags.clear();
     }
   }

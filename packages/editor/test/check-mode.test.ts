@@ -287,4 +287,38 @@ describe(createCheck, () => {
       vi.useRealTimers();
     }
   });
+
+  it("restarts the loading timer when re-entering Check during a pending run", async () => {
+    vi.useFakeTimers();
+    try {
+      const requestUpdate = vi.fn<() => void>();
+      const check = createCheck({
+        email: () => createEmail(),
+        // oxlint-disable-next-line promise/avoid-new -- Intentionally pending render.
+        exportHtml: () => new Promise(() => {}),
+        exportText: () => "Hi",
+        isShown: () => true,
+        mergeTags: () => {},
+        requestUpdate,
+        say: () => {},
+        sendTest: () => {},
+        subject: () => {},
+        text: (id) => id,
+      });
+
+      check.ensure();
+      await vi.advanceTimersByTimeAsync(100);
+      check.leave();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(requestUpdate).not.toHaveBeenCalled();
+      expect(check.run?.saysLoading).toBeFalsy();
+
+      check.ensure();
+      await vi.advanceTimersByTimeAsync(150);
+      expect(check.run?.saysLoading).toBeTruthy();
+      expect(requestUpdate).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

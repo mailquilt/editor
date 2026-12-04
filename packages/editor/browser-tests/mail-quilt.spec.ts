@@ -594,6 +594,7 @@ test.describe("setting value", () => {
     await stopClock(page);
     await page.keyboard.type("ab");
     await expect(textBlock(page)).toHaveText("abHello");
+    await expect(changeCount(page)).toHaveText("2");
 
     const equivalentOlder = { ...(await latestDocument(page)), version: 3 };
     await setValue(page, equivalentOlder);
