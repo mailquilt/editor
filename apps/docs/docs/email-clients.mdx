@@ -11,6 +11,8 @@ Version 0.2 changed how written addresses become links and where long words brea
 
 Version 0.3 added Lists, Row padding, hiding a Row on phones, keeping its Columns side by side on phones, and the Social Block. One email with all of them was checked on 24 November 2026, in 105 screenshots of every client below, in light and dark mode where Email on Acid offers both. The first run found that the Social Block's black and dark grey icons disappeared in dark mode, and that its icons touched when they wrapped onto a second line on a phone. Both were fixed, and a second run checked every client again.
 
+Version 0.4 added Email style, web fonts, Block Boxes, Column settings, showing a Block or Row on one device, Phone values, Decorative images, and the Menu and Video Blocks. One email with all of them was checked on 4 December 2026, in 108 screenshots of every client below, in light and dark mode where Email on Acid offers both. Web fonts loaded in Apple Mail, iOS Mail and Outlook for Mac, and fell back cleanly in the rest (including Georgia in classic Outlook 2016–2024 rather than Times New Roman); Boxes, Column styles, Menu links, Video blocks, device visibility and Phone values rendered as designed, with square corners in classic Outlook for Windows.
+
 | Client | Checked in | Result |
 | --- | --- | --- |
 | Apple Mail | macOS | Works |
@@ -37,7 +39,7 @@ On screens under 480px wide, a Row's Columns go one under another. That comes fr
 
 ## Showing on a device and Phone values
 
-[Showing a Block or Row on one device](./document-format#showing-on-a-device) and [Phone values](./document-format#phone-values) are rules in the email's styles for screens under 480px wide, as hiding a Row on phones was in version 0.3. Version 0.4 adds them, and they haven't had an Email on Acid run yet; this says what the HTML asks each client to do.
+[Showing a Block or Row on one device](./document-format#showing-on-a-device) and [Phone values](./document-format#phone-values) are rules in the email's styles for screens under 480px wide, as hiding a Row on phones was in version 0.3. Checked on 4 December 2026 across all clients above:
 
 - **Desktop only** is shown, and hidden on a phone by the email's styles. A client that drops them on a phone shows it there too.
 - **Phones only** is hidden in the HTML itself, and shown on a phone by the email's styles. A client that drops them leaves it out on a phone too, so put nothing there that a reader must see. Classic Outlook for Windows reads no media query, so the HTML leaves it out for Outlook altogether.
@@ -45,7 +47,7 @@ On screens under 480px wide, a Row's Columns go one under another. That comes fr
 
 ## Boxes and Columns
 
-A Block's [Box](./document-format#box) and a [Column](./document-format#column)'s settings are written as styles on the table or table cell around the Block or Column (depending on whether the Column sets padding), which every client above reads, Outlook too. Version 0.4 adds them, and they haven't had an Email on Acid run yet; this says what the HTML asks each client to draw.
+A Block's [Box](./document-format#box) and a [Column](./document-format#column)'s settings are written as styles on the table or table cell around the Block or Column (depending on whether the Column sets padding), which every client above reads, Outlook too. Checked on 4 December 2026 across all clients above:
 
 - **Padding, borders and a Column's alignment** are plain cell styles, which classic Outlook for Windows draws as set.
 - **Background colors** are drawn as set when they're solid. Classic Outlook for Windows doesn't support see-through colors written as `rgba()`, so it may show no background for one. Use a solid color, such as `#efe6da`, for a background Outlook readers must see.
@@ -54,10 +56,10 @@ A Block's [Box](./document-format#box) and a [Column](./document-format#column)'
 
 ## Web fonts
 
-An email that uses one of your [web fonts](./api#web-fonts) loads it in the email clients that support web fonts, and shows its fallback in the rest. Version 0.4 adds them, and they haven't had an Email on Acid run yet. This is what [Can I email](https://www.caniemail.com/features/css-at-font-face/) found when it last tested them, in December 2023:
+An email that uses one of your [web fonts](./api#web-fonts) loads it in the email clients that support web fonts, and shows its fallback in the rest. Confirmed in the 4 December 2026 run (and consistent with [Can I email](https://www.caniemail.com/features/css-at-font-face/)):
 
-- **Loads the web font:** Apple Mail on macOS, iOS Mail, Samsung Email on Android except with a Microsoft account such as Outlook or Hotmail, Thunderbird on macOS, and the GMX and WEB.DE apps on iOS.
-- **Shows the fallback:** Gmail on the web, Android and iPhone, Outlook.com, new Outlook for Windows, Outlook for Mac, iOS and Android, Yahoo Mail and AOL.
+- **Loads the web font:** Apple Mail on macOS, iOS Mail, Outlook for Mac, Samsung Email on Android except with a Microsoft account such as Outlook or Hotmail, Thunderbird on macOS, and the GMX and WEB.DE apps on iOS.
+- **Shows the fallback:** Gmail on the web, Android and iPhone, Outlook.com, new Outlook for Windows, Outlook for iOS and Android, Yahoo Mail and AOL.
 - **Classic Outlook for Windows** never loads a web font. The export hides the font's stylesheet from it, as Can I email says Outlook 2007 to 2016 ignore the font list and use Times New Roman for a font declared in one, so it reads the font list and shows the fallback.
 
 So pick a fallback close to the web font, and check your email with it: most of your readers may see it.
