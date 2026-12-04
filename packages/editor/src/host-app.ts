@@ -133,12 +133,21 @@ export const HOST_APP_PROPERTIES = Object.keys({
   [Name in keyof HostAppProperties]-?: true;
 }) as readonly (keyof HostAppProperties)[];
 
+const isNonArrayIterable = (value: unknown): boolean =>
+  typeof value === "object" &&
+  value !== null &&
+  !Array.isArray(value) &&
+  Symbol.iterator in value;
+
 /**
  * Whether a value from the host, such as `starterEmails`, changed. A React host
  * gives a new one at each render. One JSON can't hold, such as with a BigInt,
  * is a change, so the check leaves it out.
  */
 export const hasHostListChanged = (next: unknown, previous: unknown) => {
+  if (isNonArrayIterable(next) || isNonArrayIterable(previous)) {
+    return next !== previous;
+  }
   try {
     return JSON.stringify(next) !== JSON.stringify(previous);
   } catch {

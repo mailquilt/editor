@@ -478,3 +478,35 @@ test("in forced colors, the Add panel search field renders a focus outline", asy
   expect(styles.outlineStyle).not.toBe("none");
   expect(styles.outlineWidth).toBeGreaterThanOrEqual(2);
 });
+
+test("clicking or focusing into the host page outside the editor closes the Add picker", async ({
+  page,
+}) => {
+  await openEmail(page, [[["First"], ["Second"]]]);
+  await pressPlusBelow(page, "Text", "First");
+  await expect(picker(page)).toBeVisible();
+
+  await page.evaluate(() => {
+    const hostButton = document.createElement("button");
+    hostButton.id = "host-outside-picker";
+    hostButton.type = "button";
+    hostButton.textContent = "Outside";
+    document.body.prepend(hostButton);
+  });
+
+  // Focus leaving the shadow root into the host page closes the picker.
+  await page.locator("#host-outside-picker").focus();
+  await expect(picker(page)).toHaveCount(0);
+
+  // Clicking a non-focusable area of the host page also closes the picker.
+  await pressPlusBelow(page, "Text", "First");
+  await expect(picker(page)).toBeVisible();
+  await page.evaluate(() => {
+    const area = document.createElement("div");
+    area.id = "host-nonfocusable";
+    area.textContent = "Non-focusable host area";
+    document.body.prepend(area);
+  });
+  await page.locator("#host-nonfocusable").click();
+  await expect(picker(page)).toHaveCount(0);
+});

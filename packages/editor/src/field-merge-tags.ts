@@ -59,6 +59,10 @@ export const createFieldMergeTags = ({
 
   /** Re-renders only on a change, as this runs on every key. */
   const show = () => {
+    if (field && !field.isConnected) {
+      field = undefined;
+      query = undefined;
+    }
     const options =
       field && query && closedAt !== query.from
         ? matching(tags(), query.text)
@@ -96,6 +100,13 @@ export const createFieldMergeTags = ({
   };
 
   return {
+    /** Clears any open picker, as when the email is replaced or disconnected. */
+    clear: () => {
+      field = undefined;
+      query = undefined;
+      closedAt = undefined;
+      show();
+    },
     /** Closes the open picker, and leaves what's typed. */
     closeMergeTagPicker: () => {
       if (shown) {
@@ -128,7 +139,7 @@ export const createFieldMergeTags = ({
      * picker after the window regains focus.
      */
     dismissIfOutside: (path: readonly EventTarget[]) => {
-      if (!(shown && field && document.hasFocus())) {
+      if (!(shown && field && field.ownerDocument.hasFocus())) {
         return;
       }
       if (
@@ -147,7 +158,7 @@ export const createFieldMergeTags = ({
     },
     /** Not when the window loses focus, as focus comes back to the field. */
     onFocusout: ({ target }: FocusEvent) => {
-      if (target === field && document.hasFocus()) {
+      if (target === field && field.ownerDocument.hasFocus()) {
         field = undefined;
         query = undefined;
         show();
@@ -155,7 +166,10 @@ export const createFieldMergeTags = ({
     },
     /** Syncs with the active element once the window regains focus. */
     syncFocus: (active: Element | null) => {
-      if (!(shown && field && document.hasFocus()) || active === field) {
+      if (
+        !(shown && field && field.ownerDocument.hasFocus()) ||
+        active === field
+      ) {
         return;
       }
       field = undefined;
@@ -183,8 +197,23 @@ export const createFieldMergeTags = ({
      * Shows the Host app's tags again, after its list changed. The field is
      * read again too, as without tags it ignored what was typed.
      */
-    showMergeTags: () => (field ? follow(field) : show()),
+    showMergeTags: () => {
+      if (field && !field.isConnected) {
+        field = undefined;
+        query = undefined;
+      }
+      if (field) {
+        follow(field);
+      } else {
+        show();
+      }
+    },
     get shown() {
+      if (field && !field.isConnected) {
+        field = undefined;
+        query = undefined;
+        shown = undefined;
+      }
       return shown;
     },
   };

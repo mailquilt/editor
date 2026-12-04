@@ -168,7 +168,7 @@ export interface TextBlockView {
   moveInMergeTagPicker: (step: -1 | 1) => void;
   /** Puts in the highlighted tag, or the one at `index`. */
   pickMergeTag: (index?: number) => void;
-  closeMergeTagPicker: () => void;
+  closeMergeTagPicker: () => boolean;
   /** Shows the tags with the Host app's labels again, after its list changed. */
   showMergeTags: () => void;
   destroy: () => void;

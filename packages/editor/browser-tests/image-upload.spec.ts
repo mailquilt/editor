@@ -51,6 +51,7 @@ test.use({ viewport: TALL_VIEWPORT });
 
 declare global {
   interface Window {
+    disconnectChanges?: number;
     /** Each call to the test's `uploadImage`, which waits for the test. */
     uploads?: {
       name: string;
@@ -771,6 +772,35 @@ test.describe("dropping image files", () => {
     await expect
       .poll(() => uploadCalls(page))
       .toStrictEqual([{ name: "photo.png", type: "image/png" }]);
+  });
+
+  test("disconnecting the editor aborts an in-flight image upload and fires no mq-change", async ({
+    page,
+  }) => {
+    await openBlocks(page, ["image"]);
+    await giveUploadImage(page);
+    await blockGroup(page, "Image").focus();
+    await pickFile(page);
+    await expect
+      .poll(() => uploadCalls(page))
+      .toStrictEqual([{ name: "photo.png", type: "image/png" }]);
+
+    const aborted = await canvas(page).evaluate((element) => {
+      window.disconnectChanges = 0;
+      element.addEventListener("mq-change", () => {
+        window.disconnectChanges = (window.disconnectChanges ?? 0) + 1;
+      });
+      element.remove();
+      const upload = window.uploads?.[0];
+      const wasAborted = upload?.signal.aborted ?? false;
+      upload?.resolve({ url: "https://cdn.example/uploaded.png" });
+      return wasAborted;
+    });
+    await settle(page);
+    const changes = await page.evaluate(() => window.disconnectChanges ?? 0);
+
+    expect(aborted).toBe(true);
+    expect(changes).toBe(0);
   });
 
   test("dropping an image file over a Text Block's Text node lands and uploads", async ({
