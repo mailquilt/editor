@@ -61,6 +61,20 @@
   margin-top: 3.5rem;
 }
 
+.home-editor {
+  display: flex;
+  flex-direction: column;
+  border-radius: 0.75rem;
+  background: var(--blume-background);
+  box-shadow:
+    0 0 0 1px var(--blume-border),
+    0 2rem 3.5rem -2rem rgb(17 17 19 / 30%);
+}
+
+.home-editor mail-quilt {
+  flex: 1;
+}
+
 .home-editor img {
   width: 100%;
   height: auto;
@@ -106,14 +120,7 @@
     top: -0.875rem;
     left: 0.875rem;
     /* At least this tall. The editor grows with its email, and this with it. */
-    display: flex;
-    flex-direction: column;
     min-height: var(--home-editor-min-height);
-    border-radius: 0.75rem;
-    background: var(--blume-background);
-    box-shadow:
-      0 0 0 1px var(--blume-border),
-      0 2rem 3.5rem -2rem rgb(17 17 19 / 30%);
     animation: settle 800ms var(--site-ease) 120ms backwards;
   }
 
@@ -123,10 +130,6 @@
     object-fit: cover;
     object-position: top left;
     box-shadow: none;
-  }
-
-  .home-editor mail-quilt {
-    flex: 1;
   }
 
   .home-phone-note {
@@ -158,18 +161,7 @@
 }
 
 .home-slot:has([data-live]) > .home-editor {
-  display: flex;
-  flex-direction: column;
   min-height: var(--home-editor-min-height);
-  border-radius: 0.75rem;
-  background: var(--blume-background);
-  box-shadow:
-    0 0 0 1px var(--blume-border),
-    0 2rem 3.5rem -2rem rgb(17 17 19 / 30%);
-}
-
-.home-slot:has([data-live]) > .home-editor mail-quilt {
-  flex: 1;
 }
 
 .home-slot:has([data-live]) ~ .home-phone-note,
@@ -219,7 +211,11 @@
   gap: 0.5rem;
 }
 
-/* Ringed, as Graphite would otherwise be lost on the dark theme. */
+/*
+ * Ringed, as Graphite would otherwise be lost on the dark theme.
+ * WCAG 2.5.8 spacing exception: 20px (1.25rem) swatches with a 0.5rem (8px)
+ * gap give 28px center-to-center spacing, clearing the 24px minimum.
+ */
 .home-swatches button {
   width: 1.25rem;
   height: 1.25rem;
@@ -607,6 +603,7 @@
   min-width: 0;
   height: 8rem;
   overflow: hidden;
+  /* Exception to transform/opacity-only: demonstrates proportional flex column reflow; zeroed under reduced motion. */
   transition: flex 520ms var(--site-ease);
 }
 
@@ -713,6 +710,7 @@
     linear-gradient(currentColor, currentColor) center / 100% 1.5px no-repeat,
     linear-gradient(currentColor, currentColor) center / 1.5px 100% no-repeat;
   color: var(--blume-muted-foreground);
+  /* Exception to transform/opacity-only: morphs the 13px plus icon into a minus; zeroed under reduced motion. */
   transition:
     rotate 260ms var(--site-ease),
     background-size 260ms var(--site-ease);
@@ -737,6 +735,7 @@
 .home-faq details::details-content {
   height: 0;
   overflow: clip;
+  /* Exception to transform/opacity-only: native <details> disclosure height transition; zeroed under reduced motion. */
   transition:
     height 320ms var(--site-ease),
     content-visibility 320ms allow-discrete;

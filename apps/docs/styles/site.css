@@ -164,6 +164,19 @@
     border-color 120ms;
 }
 
+.site-button:hover {
+  border-color: color-mix(
+    in srgb,
+    var(--blume-foreground) 85%,
+    var(--blume-background)
+  );
+  background: color-mix(
+    in srgb,
+    var(--blume-foreground) 85%,
+    var(--blume-background)
+  );
+}
+
 .site-button:active {
   scale: 0.97;
 }

@@ -40,7 +40,11 @@ const { about, checked, id, minWidth, sources = [], title } = Astro.props;
             {": "}
             {sources.map((source, index) => (
               <>
-                <a class="site-link" href={source.href}>
+                <a
+                  class="site-link"
+                  href={source.href}
+                  rel="noopener noreferrer"
+                >
                   {source.label}
                 </a>
                 {index < sources.length - 1 ? ", " : ""}
@@ -49,7 +53,10 @@ const { about, checked, id, minWidth, sources = [], title } = Astro.props;
           </>
         ) : null
       }. Prices and features change, so check theirs before you decide. If a
-      line here is wrong, <a class="site-link" href={ISSUES}>open an issue</a> and
+      line here is wrong,{" "}
+      <a class="site-link" href={ISSUES} rel="noopener noreferrer"
+        >open an issue</a
+      > and
       it will be fixed.
     </p>
     <slot name="after" />

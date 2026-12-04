@@ -12,11 +12,27 @@ const ESCAPES: Record<string, string> = {
 const escapeHtml = (text: string) =>
   text.replaceAll(/[&<>]/gu, (character) => ESCAPES[character] ?? character);
 
-/** Merge Tags stand out, because the point is that they come through untouched. */
+/**
+ * Merge Tags stand out, because the point is that they come through untouched.
+ * Only text between already-injected HTML tags is scanned so an unclosed `{{`
+ * in one token can't match a `}}` across `<span>` boundaries.
+ */
 const paintMergeTags = (html: string) =>
   html.replaceAll(
-    new RegExp(MERGE_TAG.source, "gu"),
-    (tag) => `<span class="t">${tag}</span>`
+    /(?<tag><[^>]+>)|(?<text>[^<]+)/gu,
+    (
+      part,
+      _tag: string | undefined,
+      _text: string | undefined,
+      _offset: number,
+      _input: string,
+      groups: { tag?: string; text?: string }
+    ) =>
+      groups.tag ??
+      part.replaceAll(
+        new RegExp(MERGE_TAG.source, "gu"),
+        (tag) => `<span class="t">${tag}</span>`
+      )
   );
 
 /** A document as indented JSON, in markup that `.site-code` colors. */

@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const QUICK_START_DIR = path.join(
@@ -7,16 +7,15 @@ const QUICK_START_DIR = path.join(
   "docs",
   "_quick-start"
 );
-const SOURCE_PATH = path.join(QUICK_START_DIR, "starter-email.js");
 
-const TARGETS = [
+const TARGET_SPECS = [
   {
     packageName: "@mailquilt/react",
-    path: path.join(QUICK_START_DIR, "starter-email.ts"),
+    relativePath: "starter-email.ts",
   },
   {
     packageName: "@mailquilt/editor",
-    path: path.join(QUICK_START_DIR, "other-frameworks", "starter-email.ts"),
+    relativePath: path.join("other-frameworks", "starter-email.ts"),
   },
 ] as const;
 
@@ -28,12 +27,13 @@ const TYPED_EXPORT_LINE = "export const starterEmail: BlocksDocument =";
  * all framework quick starts share one document without changing their copyable
  * imports.
  */
-export const renderTypedStarterEmail = (
+const renderTypedStarterEmail = (
   source: string,
-  packageName: "@mailquilt/editor" | "@mailquilt/react"
+  packageName: "@mailquilt/editor" | "@mailquilt/react",
+  sourcePath: string
 ) => {
   if (!source.includes(EXPORT_LINE)) {
-    throw new Error(`Expected "${EXPORT_LINE}" in ${SOURCE_PATH}`);
+    throw new Error(`Expected "${EXPORT_LINE}" in ${sourcePath}`);
   }
   return `import type { BlocksDocument } from "${packageName}";\n\n${source.replace(EXPORT_LINE, TYPED_EXPORT_LINE)}`;
 };
@@ -44,18 +44,28 @@ export const renderTypedStarterEmail = (
  */
 export const syncStarterEmails = ({
   check = false,
-}: { check?: boolean } = {}) => {
-  const source = readFileSync(SOURCE_PATH, "utf-8");
+  quickStartDir = QUICK_START_DIR,
+}: { check?: boolean; quickStartDir?: string } = {}) => {
+  const sourcePath = path.join(quickStartDir, "starter-email.js");
+  const source = readFileSync(sourcePath, "utf-8");
   const stale: string[] = [];
 
-  for (const target of TARGETS) {
-    const expected = renderTypedStarterEmail(source, target.packageName);
-    const current = readFileSync(target.path, "utf-8");
+  for (const target of TARGET_SPECS) {
+    const targetPath = path.join(quickStartDir, target.relativePath);
+    const expected = renderTypedStarterEmail(
+      source,
+      target.packageName,
+      sourcePath
+    );
+    const current = existsSync(targetPath)
+      ? readFileSync(targetPath, "utf-8")
+      : undefined;
     if (current !== expected) {
       if (check) {
-        stale.push(path.relative(QUICK_START_DIR, target.path));
+        stale.push(path.relative(quickStartDir, targetPath));
       } else {
-        writeFileSync(target.path, expected);
+        mkdirSync(path.dirname(targetPath), { recursive: true });
+        writeFileSync(targetPath, expected);
       }
     }
   }

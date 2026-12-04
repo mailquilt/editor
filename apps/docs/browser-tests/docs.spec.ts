@@ -1,9 +1,12 @@
-import { readFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import nodePath from "node:path";
 
 import { BLOCK_TYPES, loadDocument } from "@mailquilt/core";
 import schema from "@mailquilt/core/schema.json" with { type: "json" };
 import { expect, test } from "@playwright/test";
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import {
   DEFAULT_ACCENT,
@@ -11,7 +14,11 @@ import {
   EDITOR_PHONE_WIDTH,
 } from "../site/editor-facts";
 import { examples } from "../site/examples";
+import { pageLastModified } from "../site/last-modified";
+import { paintHtml, paintJson } from "../site/paint";
+import { syncStarterEmails } from "../site/starter-emails";
 import { PAGE_SCRIPT_ONLY, SAME_IN_EVERY_BROWSER } from "./chromium-only";
+import { boxOf } from "./helpers";
 
 /** The first version of the format published with a JSON Schema. */
 const FIRST_SCHEMA_VERSION = 4;
@@ -23,14 +30,6 @@ const deferred = () => {
     release = () => resolve(undefined);
   });
   return { promise, resolve: release };
-};
-
-const boxOf = async (locator: Locator) => {
-  const box = await locator.boundingBox();
-  if (!box) {
-    throw new Error("The element has no box");
-  }
-  return box;
 };
 
 test("the landing page's editor is live, and shows the email it would save", async ({
@@ -265,6 +264,55 @@ test("in a narrow window, the landing page shows a picture of the editor", async
   await expect(
     page.getByText(/^This is the editor, one of the \w+ packages/u)
   ).toBeHidden();
+  const phoneNote = page.locator(".home-phone-note");
+  await expect(phoneNote).toBeVisible();
+  await expect(phoneNote).not.toContainText("needs more room");
+  await expect(
+    phoneNote.getByRole("link", { name: "Playground" })
+  ).toHaveAttribute("href", "/playground");
+});
+
+test("widening a narrow landing page starts the live editor", async ({
+  browserName,
+  page,
+}) => {
+  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
+  await page.setViewportSize({ height: 800, width: 390 });
+  await page.goto("/");
+  await expect(page.locator("[data-home-editor]")).toHaveAttribute(
+    "data-started",
+    "true"
+  );
+  await expect(page.locator("mail-quilt")).toHaveCount(0);
+
+  await page.setViewportSize({ height: 800, width: 1280 });
+  await expect(page.locator("[data-home-editor]")).toHaveAttribute(
+    "data-live",
+    "true"
+  );
+  await expect(page.locator("mail-quilt")).toBeVisible();
+});
+
+test("the landing page's editor follows the site's light and dark theme", async ({
+  browserName,
+  page,
+}) => {
+  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/");
+  const editor = page.locator("mail-quilt");
+  await expect(editor).toBeVisible();
+  await expect(editor).toHaveAttribute("theme", "light");
+
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = "dark";
+  });
+  await expect(editor).toHaveAttribute("theme", "dark");
+
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = "light";
+  });
+  await expect(editor).toHaveAttribute("theme", "light");
 });
 
 test("narrowing a live landing editor keeps its edits and hides the picture notes", async ({
@@ -285,11 +333,7 @@ test("narrowing a live landing editor keeps its edits and hides the picture note
 
   await page.setViewportSize({ height: 800, width: 390 });
   await expect(page.locator("mail-quilt")).toBeVisible();
-  await expect(
-    page.getByText("This is a picture. The editor needs more room", {
-      exact: false,
-    })
-  ).toBeHidden();
+  await expect(page.locator(".home-phone-note")).toBeHidden();
   await expect(
     page.getByText("which starts here once the page has loaded", {
       exact: false,
@@ -549,19 +593,38 @@ test("every page's links and assets resolve", async ({
 
   /** Every link to a place in a page, which has to be there. */
   const anchors = new Set<string>();
+  const externalWithoutRel: string[] = [];
 
   /** Opens a page in a tab of its own, and returns the paths it links to on this site. */
-  const linksFrom = async (path: string) => {
+  const linksFrom = async (pageUrl: string) => {
     const tab = await context.newPage();
-    await tab.goto(path);
-    const hrefs = await tab
-      .locator("a[href]")
-      .evaluateAll((links) =>
-        links.map((link) => (link as HTMLAnchorElement).href)
-      );
+    await tab.goto(pageUrl);
+    const links = await tab.locator("a[href]").evaluateAll((elements) =>
+      elements.map((element) => {
+        const anchor = element as HTMLAnchorElement;
+        return {
+          href: anchor.href,
+          inSiteChrome: anchor.closest(".site-page, .site-footer") !== null,
+          rel: anchor.rel,
+        };
+      })
+    );
     await tab.close();
-    const here = hrefs
-      .map((href) => new URL(href))
+    for (const { href, inSiteChrome, rel } of links) {
+      const url = new URL(href);
+      if (
+        inSiteChrome &&
+        url.origin !== origin &&
+        (url.protocol === "https:" || url.protocol === "http:")
+      ) {
+        const tokens = new Set(rel.toLowerCase().split(/\s+/u));
+        if (!(tokens.has("noopener") && tokens.has("noreferrer"))) {
+          externalWithoutRel.push(`${pageUrl} -> ${href} (rel="${rel}")`);
+        }
+      }
+    }
+    const here = links
+      .map(({ href }) => new URL(href))
       .filter((url) => url.origin === origin);
     for (const url of here) {
       if (url.hash) {
@@ -598,6 +661,7 @@ test("every page's links and assets resolve", async ({
 
   expect(statuses.filter(({ status }) => status >= 400)).toStrictEqual([]);
   expect(failedAssets).toStrictEqual([]);
+  expect(externalWithoutRel).toStrictEqual([]);
   const missingAnchors = await fewAtATime([...anchors], async (anchor) => {
     const tab = await context.newPage();
     await tab.goto(anchor);
@@ -688,10 +752,14 @@ test("the theme tokens page lists every token, with its default and its dark val
       has: page.getByRole("cell", { exact: true, name }),
     });
     await expect(row).toHaveCount(1);
-    const text = collapse((await row.textContent()) ?? "");
-    expect(text).toContain(collapse(value));
+    const cells = row.getByRole("cell");
+    expect(collapse((await cells.nth(1).textContent()) ?? "")).toBe(
+      collapse(value)
+    );
     if (dark) {
-      expect(text).toContain(collapse(dark));
+      expect(collapse((await cells.nth(2).textContent()) ?? "")).toBe(
+        collapse(dark)
+      );
     }
   }
   // And each table's header row.
@@ -919,4 +987,70 @@ test("the sizes and accent the site states are the editor's own", async ({
     };
   });
   expect(accent).toStrictEqual(DEFAULT_ACCENT);
+});
+
+test("paintJson and paintHtml do not match unclosed merge tags across syntax spans", ({
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
+  const paintedJson = paintJson({
+    first: "hello {{open",
+    second: "close}} world",
+  });
+  expect(paintedJson).not.toContain('<span class="t">');
+
+  const paintedHtml = paintHtml("<p>{{open</p><p>close}}</p>");
+  expect(paintedHtml).not.toContain('<span class="t">');
+});
+
+test("pageLastModified returns undefined in a git repository with no commits", async ({
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
+  const dir = await mkdtemp(
+    nodePath.join(os.tmpdir(), "mailquilt-empty-repo-")
+  );
+  const previous = process.cwd();
+  try {
+    execFileSync("git", ["init"], { cwd: dir });
+    await mkdir(nodePath.join(dir, "apps", "docs", "pages"), {
+      recursive: true,
+    });
+    await writeFile(
+      nodePath.join(dir, "apps", "docs", "pages", "index.astro"),
+      "---\n---\n"
+    );
+    process.chdir(dir);
+    expect(pageLastModified("/")).toBeUndefined();
+  } finally {
+    process.chdir(previous);
+    await rm(dir, { force: true, recursive: true });
+  }
+});
+
+test("syncStarterEmails reports missing generated files as stale and recreates them", async ({
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
+  const dir = await mkdtemp(nodePath.join(os.tmpdir(), "mailquilt-starters-"));
+  try {
+    await writeFile(
+      nodePath.join(dir, "starter-email.js"),
+      "export const starterEmail = { version: 4 };\n"
+    );
+    expect(
+      syncStarterEmails({ check: true, quickStartDir: dir })
+    ).toStrictEqual([
+      "starter-email.ts",
+      nodePath.join("other-frameworks", "starter-email.ts"),
+    ]);
+    expect(
+      syncStarterEmails({ check: false, quickStartDir: dir })
+    ).toStrictEqual([]);
+    expect(
+      syncStarterEmails({ check: true, quickStartDir: dir })
+    ).toStrictEqual([]);
+  } finally {
+    await rm(dir, { force: true, recursive: true });
+  }
 });

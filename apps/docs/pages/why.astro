@@ -121,7 +121,9 @@ const never = [
       <div class="site-measure">
         <p>
           One person builds Mail Quilt, in the open:{" "}
-          <a class="site-link" href={AUTHOR.url}>{AUTHOR.name}</a>. That's why the{" "}
+          <a class="site-link" href={AUTHOR.url} rel="noopener noreferrer"
+            >{AUTHOR.name}</a
+          >. That's why the{" "}
           <a class="site-link" href={withBase("/roadmap")}>roadmap</a> has no
           dates on it, and why the editor is still small: {COUNTS.blocks}{" "}
           Blocks, and components for one framework, React.
@@ -133,7 +135,9 @@ const never = [
         </p>
         <p>
           Bug reports, questions and requests all go to{" "}
-          <a class="site-link" href={ISSUES}>GitHub Issues</a>, which
+          <a class="site-link" href={ISSUES} rel="noopener noreferrer"
+            >GitHub Issues</a
+          >, which
           is also where the roadmap lives.
         </p>
       </div>

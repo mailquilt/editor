@@ -31,7 +31,6 @@ const LIGHT_TOKENS = [
   "--blume-foreground",
   "--blume-muted",
   "--site-accent",
-  "--site-accent-hover",
   "--site-body",
   "--site-dash",
   "--site-surface",
