@@ -35,12 +35,21 @@ This ADR says that a type core adds and the renderer or the editor doesn't handl
 
 The 2026-11-28 amendment named `isLeftOut` (removed in `#406`, as `blockMjml`'s exhaustive `switch` now returns `""` directly for omitted Blocks) and `OWN_KEYS` (replaced in `#416` by `ownValuesOf` in `packages/editor/src/email-style.ts`). The complete set of places that branch on a Block's `type` with a default—so a new Block type compiles without error and silently takes the default—is:
 
-- `packages/core/src/block-geometry.ts`: `paddingFallback` and `blockBoxStyles` (checking `type === "button"`).
+- `packages/core/src/block-geometry.ts`: `paddingFallback`, `blockBoxFields` (checking `type === "button"`), and `blockBoxStyles` (checking `type === "button"`).
 - `packages/renderer/src/to-mjml.ts`: `ownPadding` and `blockPhoneRules` (checking `text` and `image`).
 - `packages/renderer/src/check-email.ts`: `lowContrast` (`switch` with `default: return []`), `writtenLinksIn`, `linkTextsOf` (`switch` with `default: return ["", []]`), `shownProps`, `blockProblems` (`switch` with `default`), and `blockLinksIn` (per-Block link collection for unsubscribe checks).
 - `packages/editor/src/email-style.ts`: `REACHES` (`block.type` checks per `StyleKey`) and `ownValuesOf` (`switch` with `default: return []`).
 - `packages/editor/src/style-panel.ts`: `COLOR_TITLES` (`Partial<Record<Block["type"], StringId>>`) and `calloutCopy`.
 - `packages/editor/src/clipboard.ts`: `htmlOf` (`switch` with `default: return []`), `textOf`, and `linksOf`.
 - `packages/editor/src/check-fix.ts`: `listPartForProblem`.
+- `packages/editor/src/check-mode.ts`: `valuesOf` (checking `block?.type === "button"`) and `problemWords` (checking `block?.type === "video"`).
+- `packages/editor/src/bar-sections.ts`: `blockExtras` (`image` / `video` upload extras) and `desktopBlockSection` (`button` phone font-size field and `video` `onApplied`).
+- `packages/editor/src/bar-controls.ts`: `openablePopovers` (checking `block.type === "video"` for the phone More play popover).
+- `packages/editor/src/bar-control-views.ts`: `renderUploadControl` (checking `block.type === "image"` for "Replace" vs "Upload").
+- `packages/editor/src/block-types.ts`: `textBlockLook` (checking `block.type === "heading"` for `headingFontFamily`).
+- `packages/editor/src/more-panel.ts`: `renderMoreBody` (checking `block.type === "video"` for the phone play button in More).
+- `packages/editor/src/image-uploads.ts`: `srcOf` (checking `video` vs `image`).
+- `packages/editor/src/videos.ts`: `propsOf` (checking `block?.type === "video"`).
+- `packages/editor/src/mail-quilt.ts`: `setImage` (checking `block.type === "video"` for `thumbnail` vs `src`) and `takesFiles` (checking `block.type === "image"` for file drops).
 
 Exhaustive checks (`blockDefinitions`, `blockMjml`, `blockToText`, `BLOCK_VIEWS`, `CONTROLS`, `PHONE_BAR`) still fail to compile when a type is added to `BLOCKS`; a new Block type must also be checked by hand against the non-exhaustive branches above.

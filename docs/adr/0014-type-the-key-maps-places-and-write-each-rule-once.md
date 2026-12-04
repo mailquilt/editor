@@ -24,3 +24,7 @@ Before, the key map and the DOM agreed only through strings. A key scope renamed
 - A new place with keys is one name in `editor-places.ts`, `place()` on its element, and an entry in the key map that says what it's within.
 - A key in both lists would be the text's, and the key map's rule for it would never act, so a unit test fails on any key the text or ProseMirror's base keys answer.
 - What every key does doesn't change.
+
+## Amendment, 2026-12-04
+
+`KEY_SCOPES` in `packages/editor/src/key-map.ts` is now declared `satisfies Partial<Record<Place | "pickerOpen", ScopeKeys>>`. `"pickerOpen"` is a state inside a Block's text or a text/URL field while the Merge Tag picker is open: focus stays in the text or field rather than moving to a separate `Place`, and `key-dispatch.ts` asks `"pickerOpen"` before the focused element's own place. All other key scopes remain `Place` names.
