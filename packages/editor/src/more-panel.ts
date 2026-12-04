@@ -661,7 +661,7 @@ const renderShowOn = (
 
 /** More where it docks beside the email: a column as tall as the editor. */
 export const renderMoreDock = (api: PanelApi) =>
-  html`<div class="more-dock">${renderMore(api)}</div>`;
+  html`<div class="more-dock" data-testid="more-dock">${renderMore(api)}</div>`;
 
 const renderMoreBody = (
   target: Target,

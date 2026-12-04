@@ -1,3 +1,4 @@
+import { nothing } from "lit";
 import { describe, expect, it } from "vitest";
 
 import { createAnnouncements } from "../src/announcements.js";
@@ -32,7 +33,7 @@ describe(createAnnouncements, () => {
     expect(updates).toBe(2);
   });
 
-  it("defers pending announcements when render(false) is called so takePending delivers them to an open sheet", () => {
+  it("defers pending announcements when render(false) is called and keeps one Lit template across active toggles", () => {
     const region = createAnnouncements({
       email: () => {},
       requestUpdate: () => {},
@@ -41,12 +42,20 @@ describe(createAnnouncements, () => {
 
     region.say("Row moved to position 2 of 2.");
     // Rendered suppressed while a phone modal sheet is open: does not mark shown.
-    region.render(false);
+    const suppressed = region.render(false);
+    expect(suppressed.values[1]).toBe(nothing);
     expect(region.takePending()).toStrictEqual({
       id: 1,
       text: "Row moved to position 2 of 2.",
     });
     // Consumed once.
     expect(region.takePending()).toBeUndefined();
+
+    // Closing the sheet reuses the exact same Lit template strings so the
+    // <div role="status"> DOM node is preserved rather than torn down.
+    region.say("After sheet closed.");
+    const active = region.render(true);
+    expect(active.strings).toBe(suppressed.strings);
+    expect(renderedWords(region)).toBe("After sheet closed.");
   });
 });

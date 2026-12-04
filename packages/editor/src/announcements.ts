@@ -1,5 +1,5 @@
 import type { BlocksDocument } from "@mailquilt/core";
-import { html } from "lit";
+import { html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 
 import { blockPlace, locateRow, placeIn } from "./positions.js";
@@ -81,19 +81,12 @@ export const createAnnouncements = ({
     },
 
     render: (active = true) => {
-      if (!active) {
-        return html`
-          <div
-            class="visually-hidden"
-            lang=${textOf("language")}
-            role="status"
-          ></div>
-        `;
+      if (active) {
+        shown = true;
       }
-      shown = true;
       return html`
         <div class="visually-hidden" lang=${textOf("language")} role="status">
-          ${keyed(id, html`<span>${text}</span>`)}
+          ${active ? keyed(id, html`<span>${text}</span>`) : nothing}
         </div>
       `;
     },

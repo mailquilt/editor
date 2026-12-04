@@ -1957,7 +1957,7 @@ export const renderCheck = (view: CheckView) => {
         "--_mq-inbox-zoom": String(zoom),
       })}
     >
-      <div class="check-stage">
+      <div class="check-stage" data-testid="check-stage">
         <div class="check-bar">
           ${renderViews(view)}
           ${hasSamples(mergeTags) && check.view !== "html" ? renderSamples(view) : nothing}

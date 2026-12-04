@@ -1537,6 +1537,12 @@ test.describe("on a phone", () => {
     await setValue(page, doc);
     await expect(textBlock(page).first()).toBeVisible();
 
+    // Capture the main editor status node before opening any phone sheet so we
+    // can verify the exact same DOM node stays mounted across sheet closure.
+    const mainStatusHandle = await canvas(page).evaluateHandle((el) =>
+      el.shadowRoot?.querySelector('[role="status"]:not([data-sheet-status])')
+    );
+
     // Rows sheet: moving Row 1 down announces inside dialog.rows-sheet.
     await topMenuButton(page).click();
     await canvas(page).getByRole("button", { name: /^Rows/u }).click();
@@ -1578,6 +1584,30 @@ test.describe("on a phone", () => {
     await expect(linksSheet.getByRole("status")).toHaveText(
       "Link 2 added, position 2 of 2."
     );
+    await linksSheet.getByRole("button", { exact: true, name: "Done" }).click();
+    await expect(linksSheet).toBeHidden();
+
+    // After closing all sheets, the main status region keeps the exact same
+    // DOM node reference and announces subsequent non-sheet edits in place.
+    await canvas(page).locator('[data-block-id="menu-1"]').click();
+    await page.keyboard.press("Delete");
+    await expect
+      .poll(() =>
+        canvas(page).evaluate((el, saved) => {
+          const current = el.shadowRoot?.querySelector(
+            '[role="status"]:not([data-sheet-status])'
+          );
+          return {
+            sameNode: current !== null && current === saved,
+            text: current?.textContent?.trim() ?? "",
+          };
+        }, mainStatusHandle)
+      )
+      .toStrictEqual({
+        sameNode: true,
+        text: "Block deleted.",
+      });
+    await mainStatusHandle.dispose();
   });
 
   test("opens the Add sheet immediately from Start screen via Top bar menu -> Rows -> Add a row", async ({
@@ -1641,7 +1671,7 @@ test.describe("on a phone", () => {
       name: /size/iu,
     });
     await fontSize.focus();
-    const phoneCard = selectionBar(page).locator(".phone-card");
+    const phoneCard = selectionBar(page).getByTestId("phone-card");
     await expect(phoneCard).toBeVisible();
     const barBox = await boxOf(selectionBar(page));
     const cardBox = await boxOf(phoneCard);
@@ -1674,13 +1704,13 @@ test.describe("on a phone", () => {
     await openEmail(page, [[["Hello"]]]);
     await editorOf(page, 390);
 
-    // S21A-01: Check Plain text & HTML cards stay inside .check-stage on phone.
+    // S21A-01: Check Plain text & HTML cards stay inside check-stage on phone.
     await checkTab(page).click();
     await canvas(page)
       .getByRole("tab", { exact: true, name: "Plain text" })
       .click();
-    const stage = canvas(page).locator(".check-stage");
-    const plainCard = canvas(page).locator(".check-code");
+    const stage = canvas(page).getByTestId("check-stage");
+    const plainCard = canvas(page).getByTestId("check-code");
     await expect(plainCard).toBeVisible();
     const stageBox = await boxOf(stage);
     const plainBox = await boxOf(plainCard);
@@ -1737,7 +1767,9 @@ test.describe("on a phone", () => {
     await more.getByRole("button", { name: /^Padding/u }).click();
     const paddingSheet = sheet(page, "Padding");
     await expect(paddingSheet).toBeVisible();
-    const titleBox = await boxOf(paddingSheet.locator(".sheet-title"));
+    const titleBox = await boxOf(
+      paddingSheet.getByRole("heading", { name: "Padding" })
+    );
     const doneBox = await boxOf(
       paddingSheet.getByRole("button", { exact: true, name: "Done" })
     );
@@ -1747,34 +1779,20 @@ test.describe("on a phone", () => {
       .click();
 
     // S26A-3: pointercancel past CLOSE_DRAG_PX snaps back instead of closing.
-    await more.getByTestId("sheet-grab").evaluate((grab) => {
-      grab.dispatchEvent(
-        new PointerEvent("pointerdown", {
-          bubbles: true,
-          button: 0,
-          clientY: 100,
-          isPrimary: true,
-          pointerId: 1,
-        })
-      );
-      grab.dispatchEvent(
-        new PointerEvent("pointermove", {
-          bubbles: true,
-          clientY: 250,
-          isPrimary: true,
-          pointerId: 1,
-        })
-      );
-      grab.dispatchEvent(
-        new PointerEvent("pointercancel", {
-          bubbles: true,
-          clientY: 250,
-          isPrimary: true,
-          pointerId: 1,
-        })
-      );
-    });
+    const grab = more.getByTestId("sheet-grab");
+    const grabBox = await boxOf(grab);
+    const startX = grabBox.x + grabBox.width / 2;
+    const startY = grabBox.y + grabBox.height / 2;
+    await page.mouse.move(startX, startY);
+    await page.mouse.down();
+    await page.mouse.move(startX, startY + 120);
+    await expect
+      .poll(() => more.evaluate((el) => el.style.translate))
+      .toBe("0px 120px");
+    await grab.dispatchEvent("pointercancel");
+    await page.mouse.up();
     await expect(more).toBeVisible();
+    expect(await more.evaluate((el) => el.style.translate)).toBe("");
   });
 
   test("does not dock More or keep Add open on a phone editing a narrow email, and handles missing email in Top bar menu", async ({
@@ -1787,11 +1805,12 @@ test.describe("on a phone", () => {
     await setValue(page, narrow);
     await expect(textBlock(page).first()).toBeVisible();
 
-    // S24A-2: Opening More on a phone with a 150px email does not render .more-dock.
+    // S24A-2: Opening More on a phone with a 150px email does not render the docked panel.
     await selectBlock(page, "Narrow");
     await moreButton(page).click();
     await expect(morePanel(page)).toBeVisible();
-    await expect(canvas(page).locator(".more-dock")).toHaveCount(0);
+    await expect(morePanel(page)).toHaveRole("dialog");
+    await expect(canvas(page).getByTestId("more-dock")).toHaveCount(0);
     await morePanel(page)
       .getByRole("button", { exact: true, name: "Done" })
       .click();
