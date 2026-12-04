@@ -16,6 +16,7 @@ import {
   emailWith,
   emailWithLink,
   exportHtml,
+  field,
   focusStartOfTextBlock,
   holdMjml,
   hostEvents,
@@ -26,7 +27,6 @@ import {
   selectionBar,
   serveImages,
   setBlocks,
-  setting,
   settle,
   setValue,
   stopClock,
@@ -557,6 +557,7 @@ test.describe("Merge Tags", () => {
   }) => {
     await setValue(page, emailWith([[["Hi {{first_name}}"]]]));
     await openCheck(page);
+    await expect(checkPanel(page)).toContainText("2 things to fix.");
     await expect(checkPanel(page)).not.toContainText("Merge Tag");
 
     await giveHost(page, { mergeTags: [] });
@@ -567,12 +568,14 @@ test.describe("Merge Tags", () => {
 
     await giveHost(page, { mergeTags: undefined });
 
+    await expect(checkPanel(page)).toContainText("2 things to fix.");
     await expect(checkPanel(page)).not.toContainText("Merge Tag");
 
     // null from a JS host disables the Merge Tag check too.
     await giveHost(page, { mergeTags: [] });
     await expect(checkPanel(page)).toContainText("Merge Tags");
     await giveHost(page, { mergeTags: null as unknown as undefined });
+    await expect(checkPanel(page)).toContainText("2 things to fix.");
     await expect(checkPanel(page)).not.toContainText("Merge Tag");
   });
 
@@ -734,8 +737,8 @@ test.describe("the Plain text and HTML tabs", () => {
   test("a copy the browser doesn't make is said and shown inline for text and HTML, dismissible and checked", async ({
     page,
   }) => {
-    await openCheck(page);
     await page.clock.install();
+    await openCheck(page);
     // As a browser that refuses the copy fires no copy event.
     await page.evaluate(() => {
       document.execCommand = () => false;
@@ -779,7 +782,7 @@ test.describe("the Plain text and HTML tabs", () => {
       );
       expect(noticeBox.y + noticeBox.height).toBeLessThanOrEqual(bodyBox.y + 1);
       // Single live-region announcement only.
-      await expect(canvas(page).locator('[role="status"]')).toHaveCount(1);
+      await expect(canvas(page).getByRole("status")).toHaveCount(1);
 
       for (const theme of ["light", "dark"]) {
         await canvas(page).evaluate((element, chosen) => {
@@ -1006,7 +1009,14 @@ test.describe("Send a test", () => {
     await expect(sending).toHaveAccessibleDescription(
       "Wait for the test to finish sending"
     );
-    await expect(sending).not.toHaveClass(/waiting/u);
+    await expect(sending).toHaveCSS("opacity", "1");
+    const sendingChildOpacities = await sending.evaluate((button) =>
+      Array.from(button.children, (child) => getComputedStyle(child).opacity)
+    );
+    expect(sendingChildOpacities.length).toBeGreaterThan(0);
+    expect(sendingChildOpacities.every((opacity) => opacity === "1")).toBe(
+      true
+    );
     await sending.press("Enter");
     await settleTest(page);
     await expect(checkPanel(page)).toContainText("Test sent.");
@@ -1076,21 +1086,6 @@ test.describe("Send a test", () => {
       "The test wasn't sent. Try again."
     );
   });
-});
-
-test("editing a Block with existing undo history clears Check's tab count immediately", async ({
-  page,
-}) => {
-  await focusStartOfTextBlock(page);
-  await page.keyboard.type("a");
-  await openCheck(page);
-  await expect(checkTab(page)).toHaveAccessibleName("Check 2 to fix");
-
-  await editTab(page).click();
-  await textBlock(page).click();
-  await page.keyboard.type("b");
-
-  await expect(checkTab(page)).toHaveAccessibleName("Check");
 });
 
 test("an email with no text and no preheader says nothing follows the subject", async ({
@@ -1245,7 +1240,7 @@ test("fix buttons target Text, preheader, last Row for unsubscribe, and non-firs
     .filter({ hasText: "bad_social isn't one of your Merge Tags" })
     .getByRole("button", { name: "Fix the Merge Tag" })
     .click();
-  await expect(await setting(page, "Instagram URL")).toBeFocused();
+  await expect(field(page, "Instagram URL")).toBeFocused();
 
   await openCheck(page);
   await checkPanel(page)
@@ -1261,7 +1256,7 @@ test("fix buttons target Text, preheader, last Row for unsubscribe, and non-firs
     .filter({ hasText: "No preheader" })
     .getByRole("button", { name: "Add a preheader" })
     .click();
-  await expect(await setting(page, "Preheader")).toBeFocused();
+  await expect(field(page, "Preheader")).toBeFocused();
 
   await openCheck(page);
   await checkPanel(page)

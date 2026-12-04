@@ -23,6 +23,8 @@ import {
   dropIndicator,
   editorOf,
   emailWith,
+  formatBar,
+  formatButton,
   handleOf,
   hostEvents,
   layoutTile,
@@ -145,7 +147,7 @@ test.describe("moving a Block by its handle", () => {
 
     await drag(page, handleOf(page, "A"), await bottomOf(blockWith(page, "B")));
 
-    await expect(structure(page)).resolves.toEqual([[[], ["B", "A"]]]);
+    expect(await structure(page)).toStrictEqual([[[], ["B", "A"]]]);
     await expect(announcement(page)).toHaveText(
       "Moved to Row 1, Column 2, position 2 of 2."
     );
@@ -267,9 +269,7 @@ test.describe("moving a Block by its handle", () => {
     await openEmail(page, [[["One", "Two"], ["Three"]]]);
     await textOf(page, "One").click();
     await page.keyboard.press("Alt+F10");
-    const bold = canvas(page)
-      .getByRole("toolbar", { name: "Text formatting" })
-      .getByRole("button", { name: "Bold" });
+    const bold = formatButton(page, "Bold");
     await expect(bold).toBeFocused();
     const expectChanges = await changesSince(page);
 
@@ -384,18 +384,16 @@ test.describe("moving a Block by its handle", () => {
 
     // Over the format bar.
     await textOf(page, "One").click();
-    const formatBar = canvas(page).getByRole("toolbar", {
-      name: "Text formatting",
-    });
-    await expect(formatBar).toBeVisible();
+    const toolbar = formatBar(page);
+    await expect(toolbar).toBeVisible();
     await pickUp(page, handleOf(page, "Two"));
-    await moveTo(page, await centerOf(formatBar));
+    await moveTo(page, await centerOf(toolbar));
     await expect(dropIndicator(page)).toBeHidden();
     await letGo(page);
     expect(await structure(page)).toStrictEqual([[["One"], ["Two"]]]);
 
     // Over the link field.
-    await formatBar.getByRole("button", { name: "Link" }).click();
+    await formatButton(page, "Link").click();
     const linkField = linkUrlField(page);
     await expect(linkField).toBeVisible();
     await pickUp(page, handleOf(page, "Two"));
@@ -406,7 +404,7 @@ test.describe("moving a Block by its handle", () => {
 
     // Over the Merge Tag picker.
     await textOf(page, "One").click();
-    await formatBar.getByRole("button", { name: "Merge Tag" }).click();
+    await formatButton(page, "Merge Tag").click();
     const tagPicker = canvas(page).getByRole("listbox", {
       name: "Merge Tags",
     });
@@ -1040,7 +1038,7 @@ test.describe("dragging from the Add panel", () => {
     expect(await structure(page)).toStrictEqual([[["One", "Typed"]]]);
 
     await addBlock(page, "Text");
-    await expect(structure(page)).resolves.toEqual([[["One", "Typed", ""]]]);
+    expect(await structure(page)).toStrictEqual([[["One", "Typed", ""]]]);
   });
 
   test("into an email with no Rows", async ({ page }) => {

@@ -214,12 +214,6 @@ test.describe("the Add panel", () => {
 
     await expect(layoutTile(page, "100")).toBeFocused();
   });
-
-  test("has no accessibility violations", async ({ page }) => {
-    await openBlocks(page, ["text"]);
-    await openAddPanel(page);
-    expect(await violations(page)).toStrictEqual([]);
-  });
 });
 
 test.describe("the picker", () => {

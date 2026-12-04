@@ -15,6 +15,7 @@ import {
   boxOf,
   canvas,
   change,
+  clickDisabledAndSettle,
   currentValue,
   drag,
   dragMarks,
@@ -253,12 +254,10 @@ test.describe("an Image", () => {
     await expect(field(page, "Alt text")).toHaveCount(0);
     await expect(imageOf(page)).toHaveAttribute("alt", "");
     const link = barButton(page, "Link");
-    await expect(link).toHaveAttribute("aria-disabled", "true");
     await expect(link).toHaveAccessibleDescription(
       "A decorative image can't have a link"
     );
-    // Playwright waits for a button off with aria-disabled to be on.
-    await link.click({ force: true });
+    await clickDisabledAndSettle(page, link);
     await expect(selectionBar(page).getByRole("dialog")).toHaveCount(0);
     expect(await violations(page)).toEqual([]);
 

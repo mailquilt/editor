@@ -317,8 +317,6 @@ test.describe("choosing a layout", () => {
       "true"
     );
     expect(await structure(page)).toStrictEqual([[["Hello"], ["Right"]]]);
-    // A press elsewhere closes the picker, which covers the text.
-    await page.mouse.click(5, 5);
     await textBlock(page).last().click();
     await page.keyboard.type("!");
     await expect(textBlock(page).last()).toHaveText("Right!");
