@@ -3,13 +3,12 @@ import {
   blockStyles,
   BUTTON_CORNERS,
   hexColor,
+  isHiddenOn,
   onPhone,
   sameColor,
   videoLook,
 } from "@mailquilt/core/internal";
 import type { ShowOn } from "@mailquilt/core/internal";
-
-import { blocksIn } from "./positions.js";
 
 // What the Style Mode needs that has no page: the colors its picker shows, and
 // what each Email style setting reaches in an email.
@@ -175,6 +174,9 @@ export const reachOf = (
   }
   if (key === "emailBackgroundColor") {
     for (const row of email.rows) {
+      if (isHiddenOn(row, device)) {
+        continue;
+      }
       const effective = device === "phone" ? onPhone(row) : row;
       add(
         row.id,
@@ -184,16 +186,26 @@ export const reachOf = (
     return reach;
   }
   const style = email.settings.style ?? {};
-  for (const block of blocksIn(email)) {
-    const effective = device === "phone" ? onPhone(block) : block;
-    const found = REACHES[key](effective, style);
-    if (found) {
-      add(
-        block.id,
-        found.own === undefined
-          ? undefined
-          : (effective.props as Record<string, unknown>)[found.own]
-      );
+  for (const row of email.rows) {
+    if (isHiddenOn(row, device)) {
+      continue;
+    }
+    for (const column of row.columns) {
+      for (const block of column.blocks) {
+        if (isHiddenOn(block, device)) {
+          continue;
+        }
+        const effective = device === "phone" ? onPhone(block) : block;
+        const found = REACHES[key](effective, style);
+        if (found) {
+          add(
+            block.id,
+            found.own === undefined
+              ? undefined
+              : (effective.props as Record<string, unknown>)[found.own]
+          );
+        }
+      }
     }
   }
   return reach;

@@ -1075,6 +1075,12 @@ test.describe("on a phone", () => {
       panel.getByRole("button", { exact: true, name: "Text" })
     ).toHaveAttribute("aria-pressed", "true");
     await expect(styleSetting(page, "Body text")).toBeFocused();
+
+    // Opening a Size sheet on phone shows the title once (in the sheet head, not duplicated).
+    await styleSetting(page, "Body text").click();
+    const sizeSheet = canvas(page).locator('dialog[data-place="stylePopover"]');
+    await expect(sizeSheet).toBeVisible();
+    await expect(sizeSheet.getByText("Body text size")).toHaveCount(1);
   });
 
   for (const width of [390, 320]) {

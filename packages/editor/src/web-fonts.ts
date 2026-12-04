@@ -140,7 +140,7 @@ const loadStylesheet = (url: string, again = false) => {
 
 /** How each font has loaded, by its URL and name, for every editor on the page. */
 const loads = new Map<string, { done: Promise<void>; state: FontLoad }>();
-const keyOf = ({ name, url }: WebFont) => `${url} ${name}`;
+const keyOf = ({ name, url }: WebFont) => `${url} ${name.toLowerCase()}`;
 
 /**
  * Whether the font loaded: its stylesheet did, and its regular face, which

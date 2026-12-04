@@ -476,7 +476,7 @@ const calloutCopy = (
   if (block.type === "video") {
     return key === "linkColor"
       ? {
-          match: text("style.own.linkColorMatch", values),
+          match,
           share: text("style.own.linkColorShare", values),
           title: text("style.own.videoColor", values),
           why: text("style.own.linkColorWhy", values),
@@ -1320,6 +1320,8 @@ export const createStylePanel = ({
     if (!open) {
       return;
     }
+    clearTimeout(focusoutTimer);
+    focusoutTimer = undefined;
     const { key } = open;
     if (discard) {
       refused.delete(key);
@@ -1392,6 +1394,7 @@ export const createStylePanel = ({
     open.refusals = 0;
     refused.delete(open.key);
     set(open.key, hexOfHsv(hsv), true);
+    requestUpdate();
   };
 
   const renderColor = (
@@ -1406,6 +1409,9 @@ export const createStylePanel = ({
     const errorId = "style-hex-error";
     const solid = key === "buttonBackgroundColor";
     const rawValue = valueOf(key, settings);
+    const swatches = colorsIn(shownEmail).filter(
+      (color) => !solid || isSolidColor(color)
+    );
     const hexShown =
       current.typed ??
       (typeof rawValue === "string" && !current.hsv && !isSolidColor(rawValue)
@@ -1438,7 +1444,7 @@ export const createStylePanel = ({
           const element = event.currentTarget as HTMLElement;
           element.setPointerCapture(event.pointerId);
           element.focus({ focusVisible: false });
-          pickColor({ ...hsv, ...shadeAt(element, event) });
+          pickColor({ ...(open?.hsv ?? hsv), ...shadeAt(element, event) });
         }}
         @pointermove=${(event: PointerEvent) => {
           const element = event.currentTarget as HTMLElement;
@@ -1475,7 +1481,7 @@ export const createStylePanel = ({
         }}
         @input=${({ currentTarget }: Event) =>
           pickColor({
-            ...hsv,
+            ...(open?.hsv ?? hsv),
             h: Number((currentTarget as HTMLInputElement).value),
           })}
         @pointerdown=${() => {
@@ -1534,34 +1540,42 @@ export const createStylePanel = ({
         text(solid ? "invalid.solidColor" : "invalid.color"),
         "error"
       )}
-      <p class="swatch-label" id="style-swatches">
-        ${text("style.inThisEmail")}
-      </p>
-      <div aria-labelledby="style-swatches" class="swatches" role="group">
-        ${colorsIn(shownEmail)
-          .filter((color) => !solid || isSolidColor(color))
-          .map(
-            (color) => html`
-              <button
-                aria-label=${formatColor(color)}
-                style=${styleProperties({ "background-color": color })}
-                type="button"
-                @click=${() => {
-                  session += 1;
-                  const result = set(key, color);
-                  // What was typed in Hex, and refused, gives way to the swatch.
-                  if (result?.ok || result?.code === "unchanged") {
-                    current.hsv = undefined;
-                    current.typed = undefined;
-                    current.refusals = 0;
-                    refused.delete(key);
-                    requestUpdate();
-                  }
-                }}
-              ></button>
+      ${
+        swatches.length > 0
+          ? html`
+              <p class="swatch-label" id="style-swatches">
+                ${text("style.inThisEmail")}
+              </p>
+              <div
+                aria-labelledby="style-swatches"
+                class="swatches"
+                role="group"
+              >
+                ${swatches.map(
+                  (color) => html`
+                    <button
+                      aria-label=${formatColor(color)}
+                      style=${styleProperties({ "background-color": color })}
+                      type="button"
+                      @click=${() => {
+                        session += 1;
+                        const result = set(key, color);
+                        // What was typed in Hex, and refused, gives way to the swatch.
+                        if (result?.ok || result?.code === "unchanged") {
+                          current.hsv = undefined;
+                          current.typed = undefined;
+                          current.refusals = 0;
+                          refused.delete(key);
+                          requestUpdate();
+                        }
+                      }}
+                    ></button>
+                  `
+                )}
+              </div>
             `
-          )}
-      </div>
+          : nothing
+      }
       ${
         isEmailSetting(key) || valueOf(key, settings) === undefined
           ? nothing
@@ -1597,10 +1611,9 @@ export const createStylePanel = ({
     const { key } = current;
     const builtIn = shown("size", builtInOf(key) ?? "", text);
     const value = valueOf(key, settings);
-    const titleId = "style-size-title";
     const errorId = "style-size-error";
     return html`
-      <p class="popover-title" id=${titleId}>${label}</p>
+      ${phone ? nothing : html`<p class="popover-title">${label}</p>`}
       <div class="size-row">
         <div class="unit-field">
           <input
@@ -1623,6 +1636,11 @@ export const createStylePanel = ({
                 current.typed = undefined;
                 current.refusals = 0;
                 refused.delete(key);
+              } else if (input.validity.badInput) {
+                // Malformed text in <input type="number"> reads as "" and cannot be restored on reopen.
+                current.typed = undefined;
+                current.refusals += 1;
+                refused.delete(key);
               } else {
                 current.typed = typed;
                 current.refusals += 1;
@@ -1638,7 +1656,8 @@ export const createStylePanel = ({
               requestUpdate();
             }}
             @input=${({ currentTarget }: Event) => {
-              current.typed = (currentTarget as HTMLInputElement).value;
+              const input = currentTarget as HTMLInputElement;
+              current.typed = input.validity.badInput ? undefined : input.value;
             }}
           />
           <span aria-hidden="true" class="unit">${text("unit.px")}</span>
@@ -1858,13 +1877,16 @@ export const createStylePanel = ({
         ${group(true, text("style.yourFonts"))}
         ${group(false, text("style.systemFonts"))}
       </div>
-      ${
-        fonts.length === 0
-          ? html`<p class="font-none" role="status">
-              ${text("style.noFont", { query: current.query.trim() })}
-            </p>`
-          : nothing
-      }
+      <p
+        class=${fonts.length === 0 ? "font-none" : "visually-hidden"}
+        role="status"
+      >
+        ${
+          fonts.length === 0
+            ? text("style.noFont", { query: current.query.trim() })
+            : ""
+        }
+      </p>
     `;
   };
 
@@ -2009,6 +2031,10 @@ export const createStylePanel = ({
     // A font that failed shows so only with the sentence that says why.
     const note =
       web && load && loadNote(load, web.name, fallbackOf(String(value)));
+    let noteClass = "visually-hidden";
+    if (note) {
+      noteClass = load === "failed" ? "style-note failed" : "style-note";
+    }
     return html`
       ${renderSetting(
         setting as Setting & { kind: PopoverKind },
@@ -2025,17 +2051,7 @@ export const createStylePanel = ({
         `,
         note ? noteId : undefined
       )}
-      ${
-        note
-          ? html`<p
-              class=${load === "failed" ? "style-note failed" : "style-note"}
-              id=${noteId}
-              role="status"
-            >
-              ${note}
-            </p>`
-          : nothing
-      }
+      <p class=${noteClass} id=${noteId} role="status">${note ?? ""}</p>
     `;
   };
 
@@ -2258,6 +2274,7 @@ export const createStylePanel = ({
                       apply(setCommand(value.key, value.own), mergeKey)?.ok
                     );
                     if (applied) {
+                      refused.delete(value.key);
                       apply(clearOwn(value.own), mergeKey);
                     }
                     session += 1;
@@ -2350,14 +2367,26 @@ export const createStylePanel = ({
     const anchor = body.querySelector<HTMLElement>(
       `[data-action="style-${open.key}"]`
     );
+    const dismiss = () => {
+      if (defer) {
+        const closing = open;
+        queueMicrotask(() => {
+          if (open === closing) {
+            close(false);
+          }
+        });
+      } else {
+        close(false);
+      }
+    };
     if (!anchor) {
-      close(false);
+      dismiss();
       return;
     }
     const bodyBox = body.getBoundingClientRect();
     const box = anchor.getBoundingClientRect();
     if (box.bottom <= bodyBox.top || box.top >= bodyBox.bottom) {
-      close(false);
+      dismiss();
       return;
     }
     const next = placeBy(open.kind, anchor);
@@ -2377,15 +2406,50 @@ export const createStylePanel = ({
   };
 
   return {
-    /** Clears stored refusal notices (for example after undo or redo). */
+    /** Clears stored refusal notices and open popover drafts (for example after undo or redo). */
     clearRefused() {
-      if (refused.size > 0) {
-        refused.clear();
+      let changed = refused.size > 0;
+      refused.clear();
+      if (
+        open &&
+        (open.typed !== undefined ||
+          open.refusals > 0 ||
+          open.hsv !== undefined)
+      ) {
+        open.typed = undefined;
+        open.refusals = 0;
+        open.hsv = undefined;
+        changed = true;
+      }
+      if (changed) {
         requestUpdate();
       }
     },
 
-    closePopover: (returnFocus: boolean) => close(returnFocus, true),
+    closePopover: (returnFocus: boolean, discard = true) =>
+      close(returnFocus, discard),
+
+    /** Closes an open desktop Style popover when a pointer press lands outside it and its anchor. */
+    onPointerdown({ target }: PointerEvent) {
+      if (!open || phone || !(target instanceof Element)) {
+        return;
+      }
+      if (
+        closestPlace(target, "stylePopover") !== null ||
+        target.closest<HTMLElement>("[data-action]")?.dataset.action ===
+          `style-${open.key}`
+      ) {
+        return;
+      }
+      const typing = (target.getRootNode() as ShadowRoot).activeElement;
+      if (
+        typing instanceof HTMLInputElement &&
+        closestPlace(typing, "stylePopover")
+      ) {
+        typing.blur();
+      }
+      close(false);
+    },
 
     /** Whether a Style setting popover (or phone sheet) is currently open. */
     get popoverOpen() {
@@ -2456,7 +2520,7 @@ export const createStylePanel = ({
       if (!(open?.kind === "color" && email)) {
         return;
       }
-      const hsv = hsvNow(open.key, email.settings);
+      const hsv = open.hsv ?? hsvNow(open.key, email.settings);
       const step = far ? 0.1 : 0.01;
       const change = {
         down: { v: clamp(hsv.v - step) },

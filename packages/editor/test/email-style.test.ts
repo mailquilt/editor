@@ -479,4 +479,87 @@ describe("a Block's own values", () => {
       },
     ]);
   });
+
+  it("excludes Rows and Blocks hidden on the active device from reachOf", () => {
+    const doc: BlocksDocument = {
+      kind: "blocks",
+      rows: [
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "inDesktopRow",
+                  props: { content: paragraph("Desktop row") },
+                  type: "text",
+                },
+              ],
+              id: "c-desktop",
+              props: {},
+              width: 100,
+            },
+          ],
+          id: "rowDesktopOnly",
+          props: { showOn: "desktop" },
+        },
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "blockDesktopOnly",
+                  props: {
+                    content: paragraph("Desktop block"),
+                    showOn: "desktop",
+                  },
+                  type: "text",
+                },
+                {
+                  id: "blockPhoneOnly",
+                  props: {
+                    content: paragraph("Phone block"),
+                    showOn: "phone",
+                  },
+                  type: "text",
+                },
+                {
+                  id: "blockBoth",
+                  props: { content: paragraph("Both") },
+                  type: "text",
+                },
+              ],
+              id: "c-both",
+              props: {},
+              width: 100,
+            },
+          ],
+          id: "rowBoth",
+          props: {},
+        },
+      ],
+      settings: {
+        backgroundColor: "#ffffff",
+        fontFamily: "Arial, sans-serif",
+        language: "en",
+        width: 600,
+      },
+      version: 4,
+    };
+
+    expect(
+      reachOf("emailBackgroundColor", doc, "desktop").changes
+    ).toStrictEqual(["rowDesktopOnly", "rowBoth"]);
+    expect(reachOf("emailBackgroundColor", doc, "phone").changes).toStrictEqual(
+      ["rowBoth"]
+    );
+    expect(reachOf("textColor", doc, "desktop").changes).toStrictEqual([
+      "inDesktopRow",
+      "blockDesktopOnly",
+      "blockBoth",
+    ]);
+    expect(reachOf("textColor", doc, "phone").changes).toStrictEqual([
+      "blockPhoneOnly",
+      "blockBoth",
+    ]);
+  });
 });
