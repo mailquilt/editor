@@ -120,7 +120,7 @@ test.describe("a tooltip", () => {
     await page.evaluate(() => {
       const dialog = document.createElement("dialog");
       dialog.ariaLabel = "Host dialog";
-      // Wide enough to edit in, rather than show the notice.
+      // Wide enough for the desktop layout rather than the phone layout.
       dialog.style.width = "90vw";
       document.body.append(dialog);
       dialog.append(document.querySelector("mail-quilt") as HTMLElement);

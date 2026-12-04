@@ -65,8 +65,12 @@ const openSocial = async (page: Page, links: BlockProps["social"]["links"]) => {
     (element as MailQuilt).socialIconsUrl = url;
   }, ICONS);
   await setValue(page, email);
-  for (const icon of await icons(page).all()) {
-    await expect(icon).toHaveJSProperty("complete", true);
+  await expect(blockGroup(page, "Social")).toBeVisible();
+  if (links.some((link) => link.url)) {
+    await expect(icons(page)).toHaveCount(links.length);
+    for (const icon of await icons(page).all()) {
+      await expect(icon).toHaveJSProperty("complete", true);
+    }
   }
 };
 

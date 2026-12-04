@@ -5,6 +5,7 @@ import {
   boxOf,
   canvas,
   checkTab,
+  clickDisabledAndSettle,
   contrast,
   emailWith,
   openBlocks,
@@ -70,9 +71,7 @@ test.describe("the Modes", () => {
     await expect(mode(page, "Edit")).toHaveAttribute("aria-selected", "true");
     for (const target of ["Style", "Check"] as const) {
       const tab = mode(page, target);
-      await expect(tab).toHaveAttribute("aria-disabled", "true");
-      // Playwright waits for a control that's off, so the click is sent as is.
-      await tab.click({ force: true });
+      await clickDisabledAndSettle(page, tab);
       await expect(mode(page, "Edit")).toHaveAttribute("aria-selected", "true");
       await expect(tab).toHaveAccessibleDescription(
         "Add something to the email first"
@@ -203,6 +202,7 @@ test("stays in sight above the email as the page scrolls", async ({ page }) => {
   await page.setViewportSize({ height: 500, width: 1280 });
   await openEmail(page, [[["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"]]]);
   await textOf(page, "J").scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 
   const bar = await boxOf(canvas(page).locator('[part="top-bar"]'));
 

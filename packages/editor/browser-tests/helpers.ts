@@ -1,5 +1,5 @@
 import { AxeBuilder } from "@axe-core/playwright";
-import type { Block, BlockType } from "@mailquilt/core";
+import type { Block, BlocksDocument, BlockType, Row } from "@mailquilt/core";
 import { contrastRatio, relativeLuminance } from "@mailquilt/core/internal";
 import type { BlockProps } from "@mailquilt/core/internal";
 import { expect, test as base } from "@playwright/test";
@@ -1293,4 +1293,245 @@ export const pickStyleFont = async (
       typeof font === "string" ? { exact: true, name: font } : { name: font }
     )
     .click();
+};
+
+/**
+ * Two-column Row exercising Column, Box, alignment, and Spacer styles so
+ * Rows list, Saved Rows, and Starter email pictures can be checked against
+ * the Canvas.
+ */
+export const styledParityRow = (prefix = "parity"): Row => ({
+  columns: [
+    {
+      blocks: [
+        {
+          id: `${prefix}-text`,
+          props: {
+            borderColor: "#1d4ed8",
+            borderRadius: 10,
+            borderStyle: "solid",
+            borderWidth: 2,
+            boxBackgroundColor: "#dbeafe",
+            content: {
+              content: [
+                {
+                  content: [{ text: "Tall", type: "text" }],
+                  type: "paragraph",
+                },
+              ],
+              type: "doc",
+            },
+            paddingBottom: 12,
+            paddingLeft: 20,
+            paddingRight: 8,
+            paddingTop: 4,
+          },
+          type: "text",
+        },
+        { id: `${prefix}-spacer`, props: { height: 24 }, type: "spacer" },
+      ],
+      id: `${prefix}-c1`,
+      props: {
+        backgroundColor: "#fde68a",
+        borderColor: "#b45309",
+        borderStyle: "dashed",
+        borderWidth: 3,
+        paddingBottom: 14,
+        paddingLeft: 18,
+        paddingRight: 10,
+        paddingTop: 6,
+      },
+      width: 50,
+    },
+    {
+      blocks: [
+        {
+          id: `${prefix}-short`,
+          props: {
+            content: {
+              content: [
+                {
+                  content: [{ text: "Short", type: "text" }],
+                  type: "paragraph",
+                },
+              ],
+              type: "doc",
+            },
+          },
+          type: "text",
+        },
+      ],
+      id: `${prefix}-c2`,
+      props: {
+        backgroundColor: "#dcfce7",
+        borderColor: "#15803d",
+        borderStyle: "dotted",
+        borderWidth: 2,
+        paddingBottom: 12,
+        paddingLeft: 16,
+        paddingRight: 16,
+        paddingTop: 12,
+        verticalAlign: "bottom",
+      },
+      width: 50,
+    },
+  ],
+  id: `${prefix}-r1`,
+  props: {},
+});
+
+/** Single-row email containing `styledParityRow`. */
+export const styledParityEmail = (prefix = "parity"): BlocksDocument => ({
+  ...emailWith([[["Tall"], ["Short"]]]),
+  rows: [styledParityRow(prefix)],
+});
+
+interface ParityBoxStyles {
+  backgroundColor: string;
+  borderTopColor: string;
+  borderTopLeftRadius: string;
+  borderTopStyle: string;
+  borderTopWidth: string;
+  justifyContent: string;
+  paddingBottom: string;
+  paddingLeft: string;
+  paddingRight: string;
+  paddingTop: string;
+}
+
+interface CanvasRowParityStyles {
+  col1Box: ParityBoxStyles;
+  col2: ParityBoxStyles;
+  spacerPad: ParityBoxStyles;
+  textBlock: ParityBoxStyles;
+  textProse: ParityBoxStyles;
+}
+
+interface PictureRowParityStyles extends CanvasRowParityStyles {
+  col2BottomGap: number;
+  col2ShiftedDown: boolean;
+}
+
+/**
+ * Reads computed styles for the styled parity Row rendered on the Canvas.
+ * Throws if any required element is missing so parity checks cannot compare
+ * `null` to `null`.
+ */
+export const readCanvasRowStyles = (
+  page: Page,
+  rowIndex = 0
+): Promise<CanvasRowParityStyles> =>
+  canvas(page).evaluate((element, index) => {
+    const root = element.shadowRoot;
+    if (!root) {
+      throw new Error("Missing mail-quilt shadowRoot");
+    }
+    const row = root.querySelectorAll('[data-testid="row"]')[index];
+    if (!row) {
+      throw new Error(`Missing canvas row at index ${index}`);
+    }
+    const cols = row.querySelectorAll('[data-testid="column"]');
+    const boxes = row.querySelectorAll('[data-testid="column-box"]');
+    const rowBlocks = row.querySelectorAll('[data-place="block"]');
+    const targets = {
+      col1Box: boxes[0],
+      col2: cols[1],
+      spacerPad: rowBlocks[1]?.querySelector('[data-testid="spacer-pad"]'),
+      textBlock: rowBlocks[0],
+      textProse: rowBlocks[0]?.querySelector('[role="textbox"]'),
+    };
+    const out = {} as CanvasRowParityStyles;
+    for (const [label, el] of Object.entries(targets) as [
+      keyof CanvasRowParityStyles,
+      Element | null | undefined,
+    ][]) {
+      if (!el) {
+        throw new Error(`Missing canvas element: ${label}`);
+      }
+      const s = getComputedStyle(el);
+      out[label] = {
+        backgroundColor: s.backgroundColor,
+        borderTopColor: s.borderTopColor,
+        borderTopLeftRadius: s.borderTopLeftRadius,
+        borderTopStyle: s.borderTopStyle,
+        borderTopWidth: s.borderTopWidth,
+        justifyContent: s.justifyContent,
+        paddingBottom: s.paddingBottom,
+        paddingLeft: s.paddingLeft,
+        paddingRight: s.paddingRight,
+        paddingTop: s.paddingTop,
+      };
+    }
+    return out;
+  }, rowIndex);
+
+/**
+ * Reads computed styles for a styled parity Row picture (Rows list, Saved Row
+ * card, or Starter email card). Throws if any required element is missing.
+ */
+export const readPictureRowStyles = (
+  container: Locator
+): Promise<PictureRowParityStyles> =>
+  container.evaluate((root) => {
+    const cols = root.querySelectorAll('[data-testid="picture-column"]');
+    const boxes = root.querySelectorAll('[data-testid="picture-column-box"]');
+    const picBlocks = root.querySelectorAll('[data-testid="picture-block"]');
+    const col2Rect = cols[1]?.getBoundingClientRect();
+    const box2Rect = boxes[1]?.getBoundingClientRect();
+    if (!(col2Rect && box2Rect)) {
+      throw new Error("Missing picture column 2 bounding boxes");
+    }
+    const targets = {
+      col1Box: boxes[0],
+      col2: cols[1],
+      spacerPad: picBlocks[1]?.querySelector('[data-testid="spacer-pad"]'),
+      textBlock: picBlocks[0],
+      textProse: picBlocks[0]?.querySelector('[data-testid="picture-text"]'),
+    };
+    const styles = {} as CanvasRowParityStyles;
+    for (const [label, el] of Object.entries(targets) as [
+      keyof CanvasRowParityStyles,
+      Element | null | undefined,
+    ][]) {
+      if (!el) {
+        throw new Error(`Missing picture element: ${label}`);
+      }
+      const s = getComputedStyle(el);
+      styles[label] = {
+        backgroundColor: s.backgroundColor,
+        borderTopColor: s.borderTopColor,
+        borderTopLeftRadius: s.borderTopLeftRadius,
+        borderTopStyle: s.borderTopStyle,
+        borderTopWidth: s.borderTopWidth,
+        justifyContent: s.justifyContent,
+        paddingBottom: s.paddingBottom,
+        paddingLeft: s.paddingLeft,
+        paddingRight: s.paddingRight,
+        paddingTop: s.paddingTop,
+      };
+    }
+    return {
+      ...styles,
+      col2BottomGap: Math.abs(col2Rect.bottom - box2Rect.bottom),
+      col2ShiftedDown: box2Rect.top > col2Rect.top,
+    };
+  });
+
+/** Asserts that a rendered Row picture matches the Canvas's computed styles. */
+export const expectPictureMatchesCanvas = (
+  picture: PictureRowParityStyles,
+  onCanvas: CanvasRowParityStyles
+) => {
+  expect(picture.col1Box.backgroundColor).toBe("rgb(253, 230, 138)");
+  expect(picture.col1Box).toStrictEqual(onCanvas.col1Box);
+  expect(picture.col2.justifyContent).not.toBe("normal");
+  expect(picture.col2.justifyContent).toBe(onCanvas.col2.justifyContent);
+  expect(picture.col2ShiftedDown).toBe(true);
+  expect(picture.col2BottomGap).toBeLessThan(1);
+  expect(picture.textBlock.borderTopLeftRadius).toBe("10px");
+  expect(picture.textBlock).toStrictEqual(onCanvas.textBlock);
+  expect(picture.textProse.paddingTop).toBe("4px");
+  expect(picture.textProse).toStrictEqual(onCanvas.textProse);
+  expect(picture.spacerPad.paddingTop).toBe("0px");
+  expect(picture.spacerPad).toStrictEqual(onCanvas.spacerPad);
 };

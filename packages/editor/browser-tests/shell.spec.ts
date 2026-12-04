@@ -13,6 +13,7 @@ import {
   canvas,
   changeCount,
   changesSince,
+  clickDisabledAndSettle,
   countHostEscapes,
   dropFileOn,
   emailWith,
@@ -473,8 +474,7 @@ test.describe("moving an email with JSON", () => {
     await expect(canvas(page).getByRole("tooltip")).toHaveText(
       "Add something to the email first"
     );
-    // Playwright waits for a control that's off, so the click is sent as is.
-    await exportButton(page).click({ force: true });
+    await clickDisabledAndSettle(page, exportButton(page));
     await expect(shell(page).getByRole("menu")).toHaveCount(0);
     await expect(
       shell(page).evaluate((element) =>
@@ -2132,6 +2132,11 @@ for (const theme of ["light", "dark"] as const) {
     }) => {
       await openShell(page, "?save-key=test:email");
       await setTheme(page, theme);
+      await focusStartOfTextBlock(page);
+      await page.keyboard.type("Oh ");
+      const status = shell(page).locator('[part="status"]');
+      await expect(status).toBeVisible();
+      await expect(status).toHaveText("Saved");
       const menu = await openMenu(page, "Export");
       // Once it has grown in, as text that's fading in has less contrast.
       await expect(menu).toHaveCSS("opacity", "1");

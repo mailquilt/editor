@@ -1,4 +1,3 @@
-import type { BlocksDocument } from "@mailquilt/core";
 import { DOCUMENT_VERSION } from "@mailquilt/core/internal";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
@@ -14,6 +13,7 @@ import {
   deleteRow,
   editorOf,
   emailWith,
+  expectPictureMatchesCanvas,
   hoverRow,
   letGo,
   moveCursorToLineEnd,
@@ -21,6 +21,8 @@ import {
   openEmail,
   PHONE_VIEWPORT,
   pickUp,
+  readCanvasRowStyles,
+  readPictureRowStyles,
   rowFrame,
   rowTag,
   rowTools,
@@ -29,6 +31,7 @@ import {
   settle,
   sheet,
   structure,
+  styledParityEmail,
   test,
   textOf,
   tooltip,
@@ -311,196 +314,18 @@ test.describe("the Rows list", () => {
   test("a Row's picture matches Canvas Column, Box, alignment, and 0px Spacer styles", async ({
     page,
   }) => {
-    const base = emailWith([[["Tall"], ["Short"]]]);
-    const styled: BlocksDocument = {
-      ...base,
-      rows: [
-        {
-          columns: [
-            {
-              blocks: [
-                {
-                  id: "b-text",
-                  props: {
-                    borderColor: "#1d4ed8",
-                    borderRadius: 10,
-                    borderStyle: "solid",
-                    borderWidth: 2,
-                    boxBackgroundColor: "#dbeafe",
-                    content: {
-                      content: [
-                        {
-                          content: [{ text: "Tall", type: "text" }],
-                          type: "paragraph",
-                        },
-                      ],
-                      type: "doc",
-                    },
-                    paddingBottom: 12,
-                    paddingLeft: 20,
-                    paddingRight: 8,
-                    paddingTop: 4,
-                  },
-                  type: "text",
-                },
-                {
-                  id: "b-spacer",
-                  props: { height: 24 },
-                  type: "spacer",
-                },
-              ],
-              id: "c-left",
-              props: {
-                backgroundColor: "#fde68a",
-                borderColor: "#b45309",
-                borderStyle: "dashed",
-                borderWidth: 3,
-                paddingBottom: 14,
-                paddingLeft: 18,
-                paddingRight: 10,
-                paddingTop: 6,
-              },
-              width: 50,
-            },
-            {
-              blocks: [
-                {
-                  id: "b-short",
-                  props: {
-                    content: {
-                      content: [
-                        {
-                          content: [{ text: "Short", type: "text" }],
-                          type: "paragraph",
-                        },
-                      ],
-                      type: "doc",
-                    },
-                  },
-                  type: "text",
-                },
-              ],
-              id: "c-right",
-              props: {
-                backgroundColor: "#dcfce7",
-                borderColor: "#15803d",
-                borderStyle: "dotted",
-                borderWidth: 2,
-                paddingBottom: 12,
-                paddingLeft: 16,
-                paddingRight: 16,
-                paddingTop: 12,
-                verticalAlign: "bottom",
-              },
-              width: 50,
-            },
-          ],
-          id: "r-styled",
-          props: {},
-        },
-      ],
-    };
     await page.goto("/");
     await editorOf(page, WIDE);
-    await setValue(page, styled);
+    await setValue(page, styledParityEmail("rows-list"));
     await expect(listRows(page).first()).toBeVisible();
     await settle(page);
 
-    const onCanvas = await canvas(page).evaluate((element) => {
-      const root = element.shadowRoot;
-      if (!root) {
-        return null;
-      }
-      const readStyles = (el: Element | null | undefined) => {
-        if (!(root && el)) {
-          return null;
-        }
-        const s = getComputedStyle(el);
-        return {
-          backgroundColor: s.backgroundColor,
-          borderTopColor: s.borderTopColor,
-          borderTopLeftRadius: s.borderTopLeftRadius,
-          borderTopStyle: s.borderTopStyle,
-          borderTopWidth: s.borderTopWidth,
-          justifyContent: s.justifyContent,
-          paddingBottom: s.paddingBottom,
-          paddingLeft: s.paddingLeft,
-          paddingRight: s.paddingRight,
-          paddingTop: s.paddingTop,
-        };
-      };
-      const cols = root.querySelectorAll('[data-testid="column"]');
-      const boxes = root.querySelectorAll('[data-testid="column-box"]');
-      const blocks = root.querySelectorAll('[data-place="block"]');
-      return {
-        col1Box: readStyles(boxes[0]),
-        col2: readStyles(cols[1]),
-        spacerPad: readStyles(
-          blocks[1]?.querySelector('[data-testid="spacer-pad"]')
-        ),
-        textBlock: readStyles(blocks[0]),
-        textProse: readStyles(blocks[0]?.querySelector('[role="textbox"]')),
-      };
-    });
+    const onCanvas = await readCanvasRowStyles(page);
+    const picture = await readPictureRowStyles(
+      canvas(page).getByTestId("rows-picture").first()
+    );
 
-    const picture = await canvas(page).evaluate((element) => {
-      const pic = element.shadowRoot?.querySelector(
-        '[data-testid="rows-picture"]'
-      );
-      if (!pic) {
-        return null;
-      }
-      const readStyles = (el: Element | null | undefined) => {
-        if (!(pic && el)) {
-          return null;
-        }
-        const s = getComputedStyle(el);
-        return {
-          backgroundColor: s.backgroundColor,
-          borderTopColor: s.borderTopColor,
-          borderTopLeftRadius: s.borderTopLeftRadius,
-          borderTopStyle: s.borderTopStyle,
-          borderTopWidth: s.borderTopWidth,
-          justifyContent: s.justifyContent,
-          paddingBottom: s.paddingBottom,
-          paddingLeft: s.paddingLeft,
-          paddingRight: s.paddingRight,
-          paddingTop: s.paddingTop,
-        };
-      };
-      const cols = pic.querySelectorAll('[data-testid="picture-column"]');
-      const boxes = pic.querySelectorAll('[data-testid="picture-column-box"]');
-      const blocks = pic.querySelectorAll('[data-testid="picture-block"]');
-      const col2Rect = cols[1]?.getBoundingClientRect();
-      const box2Rect = boxes[1]?.getBoundingClientRect();
-      if (!(col2Rect && box2Rect)) {
-        return null;
-      }
-      return {
-        col1Box: readStyles(boxes[0]),
-        col2: readStyles(cols[1]),
-        col2BottomGap: Math.abs(col2Rect.bottom - box2Rect.bottom),
-        col2ShiftedDown: box2Rect.top > col2Rect.top,
-        spacerPad: readStyles(
-          blocks[1]?.querySelector('[data-testid="spacer-pad"]')
-        ),
-        textBlock: readStyles(blocks[0]),
-        textProse: readStyles(
-          blocks[0]?.querySelector('[data-testid="picture-text"]')
-        ),
-      };
-    });
-
-    expect(onCanvas).not.toBeNull();
-    expect(picture).not.toBeNull();
-    expect(picture?.col1Box).toStrictEqual(onCanvas?.col1Box);
-    expect(picture?.col2?.justifyContent).toBe(onCanvas?.col2?.justifyContent);
-    expect(picture?.col2ShiftedDown).toBeTruthy();
-    expect(picture?.col2BottomGap).toBeLessThan(1);
-    expect(picture?.textBlock).toStrictEqual(onCanvas?.textBlock);
-    expect(picture?.textProse).toStrictEqual(onCanvas?.textProse);
-    expect(picture?.spacerPad?.paddingTop).toBe("0px");
-    expect(picture?.spacerPad).toStrictEqual(onCanvas?.spacerPad);
+    expectPictureMatchesCanvas(picture, onCanvas);
   });
 
   test("prunes deleted text Block pictures even while collapsed, and retains live ones", async ({

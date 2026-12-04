@@ -23,25 +23,8 @@ if (params.has("narrow")) {
 frame?.append(shell);
 
 /** Many Rows, so the email is taller than the Shell and scrolls inside it. */
-const longEmail = () => {
-  const email = emailWith([[["Hello"]]]);
-  const [row] = email.rows;
-  if (row) {
-    email.rows = Array.from({ length: 30 }, (_, index) => ({
-      ...structuredClone(row),
-      columns: row.columns.map((column) => ({
-        ...structuredClone(column),
-        blocks: column.blocks.map((block) => ({
-          ...structuredClone(block),
-          id: `block-${index}`,
-        })),
-        id: `column-${index}`,
-      })),
-      id: `row-${index}`,
-    }));
-  }
-  return email;
-};
+const longEmail = () =>
+  emailWith(Array.from({ length: 30 }, () => [["Hello"]]));
 
 const firstEmail = () => {
   if (params.has("refused-first")) {

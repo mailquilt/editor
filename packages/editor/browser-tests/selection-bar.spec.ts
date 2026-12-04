@@ -196,7 +196,7 @@ test.describe("the Selection bar", () => {
     await page.keyboard.press("Delete");
     await expect(padding).toHaveValue("");
 
-    await expect(structure(page)).resolves.toEqual([[["A"]], [["B"]]]);
+    expect(await structure(page)).toEqual([[["A"]], [["B"]]]);
     await expect(padding).toBeFocused();
   });
 });
@@ -607,7 +607,7 @@ test.describe("More", () => {
     expect(await copyEventCount(page)).toBe(2);
     const copiedSecond = await copied(page);
     expect(copiedSecond["text/plain"]).toBe("B");
-    await expect(structure(page)).resolves.toEqual([[["A"]]]);
+    expect(await structure(page)).toEqual([[["A"]]]);
     await expect(announcement(page)).toHaveText(
       "Block cut, Row 1, Column 1, position 2 of 2."
     );
@@ -666,12 +666,11 @@ test.describe("More", () => {
     page,
   }) => {
     await openEmail(page, [[["A", "B"]]]);
-    await keepCopies(page);
     await blockWith(page, "A").focus();
 
     const cutBlockMouse = await moreAction(page, "Cut");
     await cutBlockMouse.click();
-    await expect(structure(page)).resolves.toEqual([[["B"]]]);
+    expect(await structure(page)).toEqual([[["B"]]]);
     await expect(blockWith(page, "B")).not.toBeFocused();
     await expect(selectionBar(page)).toHaveAccessibleName("Email settings");
 
@@ -680,14 +679,14 @@ test.describe("More", () => {
     const cutBlockKey = await moreAction(page, "Cut");
     await cutBlockKey.focus();
     await page.keyboard.press("Enter");
-    await expect(structure(page)).resolves.toEqual([[["B"]]]);
+    expect(await structure(page)).toEqual([[["B"]]]);
     await expect(blockWith(page, "B")).toBeFocused();
 
     await openEmail(page, [[["A"]], [["B"]]]);
     await selectRow(page, 1);
     const cutRowMouse = await moreAction(page, "Cut");
     await cutRowMouse.click();
-    await expect(structure(page)).resolves.toEqual([[["B"]]]);
+    expect(await structure(page)).toEqual([[["B"]]]);
     await expect(selectionBar(page)).toHaveAccessibleName("Email settings");
 
     await openEmail(page, [[["A"]], [["B"]]]);
@@ -695,7 +694,7 @@ test.describe("More", () => {
     const cutRowKey = await moreAction(page, "Cut");
     await cutRowKey.focus();
     await page.keyboard.press("Enter");
-    await expect(structure(page)).resolves.toEqual([[["B"]]]);
+    expect(await structure(page)).toEqual([[["B"]]]);
     await expect(selectionBar(page)).toHaveAccessibleName("Row 1 settings");
     await expect(cutRowKey).toBeFocused();
   });
@@ -949,9 +948,12 @@ test.describe("More", () => {
                 resolve([
                   {
                     getType: () =>
-                      Promise.resolve(
-                        new Blob(["<p>Pasted</p>"], { type: "text/html" })
-                      ),
+                      Promise.resolve({
+                        text: () => {
+                          Object.assign(window, { readDone: true });
+                          return Promise.resolve("<p>Pasted</p>");
+                        },
+                      }),
                     types: ["text/html"],
                   },
                 ]),
@@ -985,13 +987,10 @@ test.describe("More", () => {
     await page.evaluate(() =>
       (window as unknown as { allowRead: () => void }).allowRead()
     );
-    await page.evaluate(
-      () =>
-        // oxlint-disable-next-line promise/avoid-new -- Let the resolved promise settle.
-        new Promise((resolve) => {
-          setTimeout(resolve, 0);
-        })
+    await page.waitForFunction(
+      () => (window as unknown as { readDone?: boolean }).readDone === true
     );
+    await settle(page);
     await canvas(page).getByRole("tab", { exact: true, name: "Edit" }).click();
     expect(await structure(page)).toEqual([[["A"]]]);
   });
@@ -1184,11 +1183,12 @@ test.describe("More", () => {
     }
     // Off, though still reachable, so a press does nothing.
     await right.click({ force: true });
-    await expect(structure(page)).resolves.toEqual([[["A"]], [["B"], []]]);
+    await settle(page);
+    expect(await structure(page)).toEqual([[["A"]], [["B"], []]]);
 
     await blockWith(page, "B").focus();
     await right.click();
-    await expect(structure(page)).resolves.toEqual([[["A"]], [[], ["B"]]]);
+    expect(await structure(page)).toEqual([[["A"]], [[], ["B"]]]);
   });
 
   test("has the bar's own actions where the bar is short of room, and only there", async ({
@@ -1215,12 +1215,12 @@ test.describe("More", () => {
     await expect(moreButton(page)).toBeFocused();
     const down = await moreAction(page, "Move Row down");
     await down.click();
-    await expect(structure(page)).resolves.toEqual([[["C"]], [["A"], ["B"]]]);
+    expect(await structure(page)).toEqual([[["C"]], [["A"], ["B"]]]);
 
     // At the end, it stays where focus is, off, and says why.
     await down.focus();
     await page.keyboard.press("Enter");
-    await expect(structure(page)).resolves.toEqual([[["C"]], [["A"], ["B"]]]);
+    expect(await structure(page)).toEqual([[["C"]], [["A"], ["B"]]]);
     await expect(down).toBeFocused();
     await expect(down).toHaveAttribute("aria-disabled", "true");
     // From elsewhere, as the pointer is still where the click left it.
@@ -1256,7 +1256,24 @@ test.describe("automated accessibility checks of the Selection bar", () => {
 
     // Floating, over the Canvas.
     await editorOf(page, 900);
-    await expect(morePanel(page)).toHaveClass(/floating/u);
+    await expect
+      .poll(async () => {
+        const email = await canvas(page).getByTestId("email").boundingBox();
+        const floating = await morePanel(page).boundingBox();
+        const workspace = await canvas(page)
+          .getByTestId("workspace")
+          .boundingBox();
+        return Boolean(
+          email &&
+          floating &&
+          workspace &&
+          floating.x >= workspace.x &&
+          floating.x + floating.width <= workspace.x + workspace.width &&
+          floating.x < email.x + email.width &&
+          floating.x + floating.width > email.x
+        );
+      })
+      .toBe(true);
     await settle(page);
     expect(await violations(page)).toEqual([]);
   });

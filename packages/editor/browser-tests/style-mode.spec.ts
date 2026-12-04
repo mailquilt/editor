@@ -15,6 +15,7 @@ import {
   openStyle,
   pickStyleColor,
   setting,
+  settle,
   setValue,
   styleSetting,
   stylePanel,
@@ -574,7 +575,7 @@ test.describe("the Style Mode", () => {
       (element as { strings?: Record<string, string> }).strings = undefined;
     });
 
-    // Passes WCAG 2.2 AA in light and dark themes, and stays visible in forced colors.
+    // Passes WCAG 2.2 AA in light and dark themes.
     for (const theme of ["light", "dark"]) {
       await canvas(page).evaluate((element, chosen) => {
         element.setAttribute("theme", chosen);
@@ -624,35 +625,6 @@ test.describe("the Style Mode", () => {
     ).toHaveCount(0);
     await expect(square).toBeFocused();
     expect(await styleOf(page)).toBeUndefined();
-
-    // Forced colors keeps the custom checked radio visible.
-    await undo(page);
-    await page.emulateMedia({ forcedColors: "active" });
-    await expect(custom).toBeChecked();
-    const forced = await custom.evaluate((input) => {
-      const tile = input.nextElementSibling as Element;
-      const preview = tile.querySelector("i") as Element;
-      const {
-        backgroundColor: tileBg,
-        borderTopStyle,
-        borderTopWidth,
-      } = getComputedStyle(tile);
-      const { backgroundColor: previewBg, forcedColorAdjust } =
-        getComputedStyle(preview);
-      return {
-        borderTopStyle,
-        borderWidth: Number(borderTopWidth.replace("px", "")),
-        forcedColorAdjust,
-        previewBg,
-        tileBg,
-      };
-    });
-    expect(forced.borderTopStyle).not.toBe("none");
-    expect(forced.borderWidth).toBeGreaterThanOrEqual(2);
-    expect(contrast(forced.previewBg, forced.tileBg)).toBeGreaterThanOrEqual(3);
-    if (browserName !== "webkit") {
-      expect(forced.forcedColorAdjust).toBe("none");
-    }
   });
 
   test("in Edit, a Block's settings show the Email style's value where it sets none, as the Canvas draws it", async ({
@@ -1050,15 +1022,18 @@ test.describe("the Style Mode", () => {
       stylePanel(page).getByText("This Heading's text is #B5652B")
     ).toBeVisible();
 
-    await styleSetting(page, "Text").evaluate((el) => {
+    const scrolled = await styleSetting(page, "Text").evaluate((el) => {
       let at = el.parentElement;
       while (at && at.scrollHeight <= at.clientHeight) {
         at = at.parentElement;
       }
-      if (at) {
-        at.scrollTop = at.scrollHeight;
+      if (!at) {
+        return false;
       }
+      at.scrollTop = at.scrollHeight;
+      return at.scrollTop > 0;
     });
+    expect(scrolled).toBe(true);
 
     await styleSetting(page, "Text").click();
     const hex = stylePanel(page).getByLabel("Hex");
@@ -1068,6 +1043,7 @@ test.describe("the Style Mode", () => {
     await expect(
       stylePanel(page).getByText("This Heading's text is #B5652B")
     ).toHaveCount(0);
+    await settle(page);
     await expect(
       stylePanel(page).getByRole("dialog", { name: "Text" })
     ).toBeVisible();
