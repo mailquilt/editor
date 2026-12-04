@@ -356,4 +356,46 @@ describe(createSettingsDrafts, () => {
     store.fields.onCommit(section, nameField, typed("good"));
     expect(onApplied).toHaveBeenCalledWith({ name: "good" });
   });
+
+  it("skips section.onApplied when apply() replaces the open editor", () => {
+    const onApplied = vi.fn<(changes: Record<string, unknown>) => void>();
+    const nameField = field("text");
+    const section = {
+      command: (props: Record<string, unknown>) => ({
+        blockId: "v1",
+        props,
+        type: "updateBlockProps" as const,
+      }),
+      fields: [nameField],
+      id: "block",
+      legend: "Video",
+      onApplied,
+      targetId: "v1",
+      values: { name: "old" },
+    };
+    let editor = {};
+    const store = createSettingsDrafts({
+      apply: () => {
+        editor = {};
+        return { ok: true };
+      },
+      currentEditor: () => editor,
+      focusInList: vi.fn<() => void>(),
+      onEnter: vi.fn<() => void>(),
+      requestUpdate: vi.fn<() => void>(),
+      say: vi.fn<() => void>(),
+      text,
+    });
+
+    store.fields.onCommit(section, nameField, typed("replaced"));
+    expect(onApplied).not.toHaveBeenCalled();
+
+    store.fields.changeList(
+      { ...menuSection, onApplied },
+      menuLinks,
+      { type: "add" },
+      false
+    );
+    expect(onApplied).not.toHaveBeenCalled();
+  });
 });

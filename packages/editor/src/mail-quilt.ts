@@ -558,6 +558,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   });
   readonly #drafts = createSettingsDrafts({
     apply: (command) => this.#apply(command, { refusable: true }),
+    currentEditor: () => this.#editor,
     focusInList: (listId, at) =>
       this.#focus.focusWhenRendered({ at, listId, on: "list" }),
     onEnter: (value) => {

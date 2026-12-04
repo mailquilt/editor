@@ -520,3 +520,46 @@ test("Play button drops aria-describedby while its popover is open after a failu
   await playButton(page).click();
   await expect(playButton(page)).not.toHaveAttribute("aria-describedby");
 });
+
+test("synchronous mq-change value replacement skips post-apply play-button baking", async ({
+  page,
+}) => {
+  await openVideo(page, {
+    play: "on",
+    playThumbnail: "https://cdn.example/play.png",
+    thumbnail: "https://thumbs.example/old.png",
+    url: LINK,
+  });
+
+  // Replace the email synchronously inside mq-change with another email
+  // holding a Video with the same block ID.
+  const replacement = emailWith([[[]]]);
+  replacement.rows[0]?.columns[0]?.blocks.push({
+    id: "video-1",
+    props: {
+      play: "on",
+      thumbnail: READABLE,
+      url: LINK,
+    },
+    type: "video",
+  });
+  await canvas(page).evaluate((host, nextEmail) => {
+    host.addEventListener(
+      "mq-change",
+      () => {
+        (host as MailQuilt).value = nextEmail;
+      },
+      { once: true }
+    );
+  }, replacement);
+
+  await openPopover(page, /^Thumbnail/u);
+  await change(
+    canvas(page).getByRole("textbox", { name: "Thumbnail URL" }),
+    READABLE
+  );
+
+  await settle(page);
+  await expect(video(page).getByTestId("adding-play")).toHaveCount(0);
+  expect(await page.evaluate(() => window.videoUploads.length)).toBe(0);
+});

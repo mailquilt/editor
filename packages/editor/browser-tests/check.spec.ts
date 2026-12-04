@@ -27,6 +27,7 @@ import {
   serveImages,
   setBlocks,
   setting,
+  settle,
   setValue,
   stopClock,
   test,
@@ -1318,5 +1319,24 @@ test("fix note stays inside the viewport when fixing a field in docked More near
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
     expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+  }
+
+  // Scrolling the anchor below the viewport keeps the fix note clamped inside it.
+  await page.evaluate(() => {
+    const spacer = document.createElement("div");
+    spacer.style.height = "1500px";
+    document.body.prepend(spacer);
+    window.scrollTo(0, 1500);
+  });
+  await settle(page);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await settle(page);
+  const afterScroll = await note.boundingBox();
+  expect(afterScroll).not.toBeNull();
+  if (afterScroll && viewport) {
+    expect(afterScroll.y).toBeGreaterThanOrEqual(0);
+    expect(afterScroll.y + afterScroll.height).toBeLessThanOrEqual(
+      viewport.height
+    );
   }
 });

@@ -394,6 +394,11 @@ const changeOf = (
 interface DraftsHost {
   /** Applies what a person typed, which can be refused. */
   apply: (command: Command) => ApplyResult | undefined;
+  /**
+   * Identifies the open email. When it changes during `apply()`, a synchronous
+   * `mq-change` listener replaced the email, so post-apply hooks must not run.
+   */
+  currentEditor?: () => unknown;
   /** Each value a person enters, before it's applied, or types in again. */
   onEnter: (value: unknown) => void;
   requestUpdate: () => void;
@@ -407,6 +412,7 @@ interface DraftsHost {
 /** Text in the settings panel that isn't the document's value. */
 export const createSettingsDrafts = ({
   apply,
+  currentEditor,
   focusInList,
   onEnter,
   requestUpdate,
@@ -437,12 +443,16 @@ export const createSettingsDrafts = ({
     const entered = fieldValue(target, typed);
     onEnter(entered);
     const changes = changeOf(field, section.values, typed, part);
+    const before = currentEditor?.();
     const result =
       LINK_KEYS.has(target.key) &&
       typeof entered === "string" &&
       !isAllowedLinkEntry(entered)
         ? undefined
         : apply(section.command(changes));
+    if (currentEditor !== undefined && currentEditor() !== before) {
+      return;
+    }
     if (result?.ok || result?.code === "unchanged") {
       drafts.delete(key);
     } else {
@@ -481,7 +491,11 @@ export const createSettingsDrafts = ({
       }
       const { focus, items, renamed, said } = changed;
       const changes = { [field.key]: items };
+      const before = currentEditor?.();
       if (!apply(section.command(changes))?.ok) {
+        return;
+      }
+      if (currentEditor !== undefined && currentEditor() !== before) {
         return;
       }
       section.onApplied?.(changes);

@@ -1159,15 +1159,16 @@ test.describe("automated accessibility checks of the Selection bar", () => {
     await expect(morePanel(page)).toBeVisible();
 
     // Narrow-only disabled reason for Move Row up is hidden on wide screens.
-    const hiddenWhy = morePanel(page).locator(
-      ".more-action.narrow-only + .visually-hidden"
-    );
+    const hiddenWhy = morePanel(page).getByText("It's the first Row");
     await expect(hiddenWhy).toHaveCount(1);
     await expect(hiddenWhy).toBeHidden();
 
     // Show on fieldset does not wrap its buttons in a duplicate role="group".
-    await expect(
-      morePanel(page).locator(".show-on fieldset [role='group']")
-    ).toHaveCount(0);
+    const showOn = morePanel(page).getByRole("group", {
+      exact: true,
+      name: "Show on",
+    });
+    await expect(showOn).toBeVisible();
+    await expect(showOn.getByRole("group")).toHaveCount(0);
   });
 });

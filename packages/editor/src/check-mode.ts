@@ -2074,7 +2074,7 @@ export const createFixNote = ({
     if (below + height + edgeGap <= view.innerHeight) {
       top = Math.max(edgeGap, below);
     } else if (above >= edgeGap) {
-      top = above;
+      top = Math.min(Math.max(edgeGap, above), maxTop);
     } else {
       top = Math.min(Math.max(edgeGap, below), maxTop);
     }
