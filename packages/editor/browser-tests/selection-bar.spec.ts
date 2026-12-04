@@ -361,10 +361,11 @@ test.describe("inline Inspector controls", () => {
     });
     await removeBorder.focus();
     await page.keyboard.press("Enter");
+    const afterRemove = await blockProps(page);
+    expect(afterRemove).not.toHaveProperty("borderWidth");
+    expect(afterRemove).not.toHaveProperty("borderStyle");
+    expect(afterRemove).not.toHaveProperty("borderColor");
     await expect(addBorder).toBeFocused();
-    expect(await blockProps(page)).not.toHaveProperty("borderWidth");
-    expect(await blockProps(page)).not.toHaveProperty("borderStyle");
-    expect(await blockProps(page)).not.toHaveProperty("borderColor");
   });
 
   test("an Image without alt text disables its inline Link field and explains why until alt text is added", async ({

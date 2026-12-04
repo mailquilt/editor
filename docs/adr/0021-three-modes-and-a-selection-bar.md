@@ -20,3 +20,7 @@ Until now one side panel did three jobs: it listed Blocks and Rows to add, showe
 ## Amendment, 2026-12-04
 
 The Consequences above reflect the initial design before Box settings (`#323`), Show on (`#324`), and the Menu (`#326`) and Video (`#327`) Blocks shipped in `0.4.0`. Every Block now has more than five settings (including Box padding, background, border, and corners, and Show on). The Selection bar (`packages/editor/src/bar-controls.ts`) shows each Block's two to four most-used controls (and fewer on phones), while `More` (`more-panel.ts`) shows the remaining settings, Box controls, Show on, and less common actions.
+
+## Amendment, 2026-12-04 (Studio v2)
+
+Superseded for desktop layouts by Studio v2 (#492): keeping settings split across a top horizontal Selection bar, popovers, and a separate More drawer left users hunting for controls. On desktop (`>= 640px`), the horizontal Selection bar is replaced by a unified docked Right Inspector (`more-panel.ts` + `inspector-controls.ts`, with inline Padding, Border, Corners, and Video Play controls, breadcrumbs, and live Email settings when nothing is selected; floating behind a sticky toggle pill on narrow desktop), paired with a 44px left icon rail (`left-rail.ts`) and outer-margin Block/Row quick actions (`canvas.ts`). On phones (`< 640px`), the compact bottom dock (`selection-bar.ts`) and modal Inspector sheet remain. The three Modes (`Edit`, `Style`, `Check`) from this ADR stay unchanged.

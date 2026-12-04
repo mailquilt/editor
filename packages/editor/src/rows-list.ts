@@ -209,22 +209,49 @@ export const placeRowsAdd = (root: ShadowRoot) => {
  * page is painted, so a card is never drawn at a guessed height, and again as
  * the Row's images load.
  */
+/** From the picture's own height and scale, as its box on screen also has the host's scale. */
+const sizeRowCard = (target: Element) => {
+  const card = target.parentElement;
+  if (!(card && target instanceof HTMLElement && target.isConnected)) {
+    return;
+  }
+  const scale = Number(getComputedStyle(target).scale);
+  const next = `${target.offsetHeight * (Number.isFinite(scale) ? scale : 1)}px`;
+  if (card.style.height !== next) {
+    card.style.height = next;
+  }
+};
+
 export const createRowPictures = (root: ShadowRoot) => {
   const observed = new Set<Element>();
+  const pending = new Set<HTMLElement>();
+  let frame = 0;
   let shownRowId: string | undefined;
-  // From the picture's own height and scale, as its box on screen also has
-  // the scale of a Host app page that scales the editor.
   const sizes = new ResizeObserver((entries) => {
     for (const { target } of entries) {
-      const card = target.parentElement;
-      const scale = Number(getComputedStyle(target).scale);
-      if (card && target instanceof HTMLElement) {
-        card.style.height = `${target.offsetHeight * (Number.isFinite(scale) ? scale : 1)}px`;
+      if (target instanceof HTMLElement) {
+        pending.add(target);
       }
+    }
+    if (frame === 0 && pending.size > 0) {
+      // Deferred a frame so growing a card never triggers a ResizeObserver loop
+      // error on the shallower `<mail-quilt>` host observer (notably in WebKit).
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        for (const target of pending) {
+          sizeRowCard(target);
+        }
+        pending.clear();
+      });
     }
   });
   return {
-    destroy: () => sizes.disconnect(),
+    destroy: () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      pending.clear();
+      sizes.disconnect();
+    },
 
     /** After an update: new pictures, and the current Row if it changed. */
     sync() {
@@ -238,6 +265,7 @@ export const createRowPictures = (root: ShadowRoot) => {
       for (const picture of findPlaces(root, "rowPicture")) {
         if (!observed.has(picture)) {
           observed.add(picture);
+          sizeRowCard(picture);
           sizes.observe(picture);
         }
       }
@@ -1232,6 +1260,8 @@ export const renderRowsList = (
   return html`
     <div
       class=${floating ? "rows-dock floating" : "rows-dock"}
+      ?data-floating=${floating}
+      data-testid="rows-dock"
       style=${styleProperties({
         "--_mq-email-background": email.background,
         "--_mq-email-font": email.font,

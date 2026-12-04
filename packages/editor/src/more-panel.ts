@@ -822,20 +822,18 @@ export const renderMore = (api: PanelApi) => {
   const body = renderMoreBody(target, section, api);
   if (api.phone) {
     return renderSheet({
-      body: html`<div class="more-body">
-        <div class="phone-crumbs">${renderBreadcrumbs(target, api)}</div>
-        ${body}
-      </div>`,
+      body: html`<div class="more-body">${body}</div>`,
       className: "more-panel",
-      head: renderSheetHead(
-        {
-          done: () => api.closeMore(true),
-          subtitle,
-          title,
-          titleId: "more-title",
-        },
-        text
-      ),
+      head: html`${renderSheetHead(
+          {
+            done: () => api.closeMore(true),
+            subtitle,
+            title,
+            titleId: "more-title",
+          },
+          text
+        )}
+        <div class="phone-crumbs">${renderBreadcrumbs(target, api)}</div>`,
       labelledBy: "more-title",
       note:
         api.bar.popover === undefined

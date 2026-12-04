@@ -312,7 +312,8 @@ export const canvasStyles = css`
     scroll-margin-block: calc(var(--_mq-top-bar-height) + 28px) 72px;
   }
 
-  .app:not([data-phone]) .block:hover:not([aria-current="true"]) {
+  .app:not([data-phone])
+    .block:hover:not([aria-current="true"], :focus-visible) {
     outline: 1px solid var(--mq-color-outline-hover);
     outline-offset: -1px;
   }

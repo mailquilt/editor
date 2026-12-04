@@ -467,7 +467,9 @@ test.describe("the selected Block's tools", () => {
     await page.setViewportSize({ height: 720, width: 1600 });
     await openEmail(page, [FOUR_COLUMNS]);
     await openRowsDrawer(page);
-    await expect(canvas(page).locator(".rows-dock.floating")).toHaveCount(0);
+    await expect(canvas(page).getByTestId("rows-dock")).not.toHaveAttribute(
+      "data-floating"
+    );
     await textOf(page, "Z").click();
     await page.keyboard.press("ControlOrMeta+k");
     await expect(linkUrlField(page)).toBeFocused();
@@ -475,7 +477,9 @@ test.describe("the selected Block's tools", () => {
 
     // The Rows drawer switches from docked to floating, and the email and its tools move.
     await page.setViewportSize({ height: 720, width: 1200 });
-    await expect(canvas(page).locator(".rows-dock.floating")).toHaveCount(1);
+    await expect(canvas(page).getByTestId("rows-dock")).toHaveAttribute(
+      "data-floating"
+    );
     await expect
       .poll(async () => {
         const box = await boxOf(linkUrlField(page));
@@ -490,7 +494,9 @@ test.describe("the selected Block's tools", () => {
     await page.setViewportSize({ height: 720, width: 1600 });
     await openEmail(page, [FOUR_COLUMNS]);
     await openRowsDrawer(page);
-    await expect(canvas(page).locator(".rows-dock.floating")).toHaveCount(0);
+    await expect(canvas(page).getByTestId("rows-dock")).not.toHaveAttribute(
+      "data-floating"
+    );
     await textOf(page, "Z").click();
     // From focus, as content moving under the pointer can hover another control.
     await page.mouse.move(0, 0);
@@ -505,7 +511,9 @@ test.describe("the selected Block's tools", () => {
 
     // The Rows drawer switches from docked to floating, and the email and its tools move.
     await page.setViewportSize({ height: 720, width: 1200 });
-    await expect(canvas(page).locator(".rows-dock.floating")).toHaveCount(1);
+    await expect(canvas(page).getByTestId("rows-dock")).toHaveAttribute(
+      "data-floating"
+    );
     await expect
       .poll(async () => {
         const box = await boxOf(bold);

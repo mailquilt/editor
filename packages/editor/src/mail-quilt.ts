@@ -1898,11 +1898,12 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       floatGap -
       2 * CHECK_STAGE_PADDING_PX;
     return renderCheck({
-      phone: this.#phone,
+      canEdit: this.#allowedModes.includes("edit"),
       check: this.#check,
       email,
       events: this.#checkEvents,
       mergeTags: this.#mergeTags,
+      phone: this.#phone,
       sender: this.sender,
       sendsTests: Boolean(this.sendTest),
       subject: this.subject,
@@ -2205,7 +2206,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         filtered.push(type);
       }
     }
-    return filtered.length > 0 ? filtered : all;
+    return filtered;
   }
 
   get #allowedModes(): readonly Mode[] {

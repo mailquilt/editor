@@ -130,10 +130,12 @@ export const inspectorControlStyles = css`
     opacity: 0.55;
   }
 
-  .ins-play-choice input {
+  .ins-play-choice input[type="radio"] {
     accent-color: var(--mq-color-accent);
     flex: none;
+    height: 15px;
     margin: 2px 0 0;
+    width: 15px;
   }
 
   .ins-play-words {

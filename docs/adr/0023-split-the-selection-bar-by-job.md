@@ -28,3 +28,7 @@ Once, by hand, for this split, the computed style of every element in the bar, M
 - A new setting of a Block shows in More until `bar-controls.ts` gives it a control.
 - A CSS rule that has to win over another part's at the same weight goes in the part that comes later in `selectionBarStyles`, or is given more weight.
 - The modules import each other's types in both directions, but code in one direction only: the bar uses More, and both use the sections, controls and control views, none of which uses the bar or More.
+
+## Amendment, 2026-12-04 (Studio v2)
+
+In Studio v2 (#492), `selection-bar.ts` now renders only the compact phone bottom dock and the narrow-desktop Inspector toggle pill, while `more-panel.ts` + `inspector-controls.ts` render the unified Right Inspector (desktop) and Inspector bottom sheet (phone). `bar-sections.ts`, `bar-controls.ts`, `bar-panels.ts`, and `bar-control-views.ts` retain their single-responsibility split underneath both surfaces.

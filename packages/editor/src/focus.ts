@@ -520,14 +520,14 @@ export const createFocus = ({
         return fab;
       }
     }
+    if (action === "field-preheader") {
+      return moreControl("field-preheader");
+    }
     if (controls.length > 0) {
       return controls[Math.min(index, controls.length - 1)] ?? controls[0];
     }
     if (action === "chip") {
       return moreControl(undefined);
-    }
-    if (action === "field-preheader") {
-      return moreControl("field-preheader");
     }
   };
 
@@ -537,14 +537,17 @@ export const createFocus = ({
     const controls = visibleMoreControls(panel);
     if (action !== undefined) {
       const exact = controls.find(
-        (control) => control.dataset.action === action
+        (control) =>
+          control.dataset.action === action ||
+          (action === "field-preheader" &&
+            control.dataset.draftKey === "email::preheader")
       );
       if (exact) {
         return exact;
       }
     }
     const bodyControls = visibleMoreControls(
-      panel?.querySelector(".more-body")
+      panel?.querySelector(".phone-crumbs, .more-body")
     );
     const firstBody = bodyControls.find(
       ({ dataset }) =>

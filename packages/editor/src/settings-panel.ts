@@ -298,7 +298,7 @@ export const settingsPanelStyles = css`
   /*
    * Soft Studio v2 input wells on recessed floating cards, with crisp focus rings.
    */
-  .settings input:not([role="switch"]),
+  .settings input:not([role="switch"], [type="radio"]),
   .settings select {
     background-color: var(--_mq-surface-well);
     border: 1px solid var(--_mq-ctrl-border);
@@ -315,17 +315,18 @@ export const settingsPanelStyles = css`
     width: 100%;
   }
 
-  .settings input:not([role="switch"]):hover:not(:disabled, :focus),
+  .settings
+    input:not([role="switch"], [type="radio"]):hover:not(:disabled, :focus),
   .settings select:hover:not(:disabled, :focus) {
     border-color: var(--mq-color-text-muted);
   }
 
-  .settings input:not([role="switch"])::placeholder {
+  .settings input:not([role="switch"], [type="radio"])::placeholder {
     color: var(--mq-color-text-muted);
     opacity: 1;
   }
 
-  .settings input:not([role="switch"]):disabled,
+  .settings input:not([role="switch"], [type="radio"]):disabled,
   .settings select:disabled {
     background-color: var(--mq-color-surface-muted);
     border-color: var(--mq-color-border);
@@ -365,7 +366,7 @@ export const settingsPanelStyles = css`
   }
 
   /* Not :focus-visible, which Firefox leaves off a select pressed with a mouse. */
-  .settings input:not([role="switch"]):focus,
+  .settings input:not([role="switch"], [type="radio"]):focus,
   .settings select:focus {
     border-color: transparent;
     box-shadow: 0 0 0 4px var(--mq-color-accent-soft);

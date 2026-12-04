@@ -3,6 +3,7 @@ import { expect } from "@playwright/test";
 import {
   blockGroup,
   canvas,
+  checkPanel,
   currentValue,
   morePanel,
   openEmail,
@@ -52,7 +53,6 @@ test.describe("Studio v2 workspace, inline controls, and Host-App DX", () => {
     // Quick tick 16 applies 16px to all 4 sides when linked.
     const tick16 = padding.getByRole("button", { exact: true, name: "16" });
     await tick16.click();
-    await expect(tick16).toHaveAttribute("aria-pressed", "true");
     const docAfterTick = await currentValue(page);
     const blockProps = docAfterTick.rows[0]?.columns[0]?.blocks[0]?.props as
       | Record<string, unknown>
@@ -61,6 +61,7 @@ test.describe("Studio v2 workspace, inline controls, and Host-App DX", () => {
     expect(blockProps?.paddingRight).toBe(16);
     expect(blockProps?.paddingBottom).toBe(16);
     expect(blockProps?.paddingLeft).toBe(16);
+    await expect(tick16).toHaveAttribute("aria-pressed", "true");
 
     // Unlink sides and edit Top independently.
     const linkToggle = padding.getByRole("switch", {
@@ -102,14 +103,13 @@ test.describe("Studio v2 workspace, inline controls, and Host-App DX", () => {
     const dashed = border.getByRole("button", { name: "Dashed" });
     await expect(dashed).toBeVisible();
     await dashed.click();
-    await expect(dashed).toHaveAttribute("aria-pressed", "true");
-
     const withBorder = await currentValue(page);
     const propsWithBorder = withBorder.rows[0]?.columns[0]?.blocks[0]?.props as
       | Record<string, unknown>
       | undefined;
     expect(propsWithBorder?.borderWidth).toBe(1);
     expect(propsWithBorder?.borderStyle).toBe("dashed");
+    await expect(dashed).toHaveAttribute("aria-pressed", "true");
     await expect(canvas(page).locator('[data-place="barPopover"]')).toHaveCount(
       0
     );
@@ -292,11 +292,135 @@ test.describe("Studio v2 workspace, inline controls, and Host-App DX", () => {
     const playGroup = morePanel(page).getByTestId("inline-play");
     await expect(playGroup).toBeVisible();
     const noneRadio = playGroup.getByRole("radio", { name: /^None/u });
+    const radioBox = await noneRadio.boundingBox();
+    expect(radioBox?.width ?? 0).toBeLessThanOrEqual(20);
     await noneRadio.check();
+    const docAfterPlay = await currentValue(page);
+    expect(
+      (
+        docAfterPlay.rows[0]?.columns[0]?.blocks[1]?.props as
+          | { play?: string }
+          | undefined
+      )?.play
+    ).toBe("none");
     await expect(noneRadio).toBeChecked();
     await expect(canvas(page).locator('[data-place="barPopover"]')).toHaveCount(
       0
     );
+  });
+
+  test("empty blocks allowlist offers no Block types in left rail or Add panel", async ({
+    page,
+  }) => {
+    await openTestPage(page);
+    await canvas(page).evaluate((el) => {
+      Object.assign(el, { blocks: [] });
+    });
+    const rail = canvas(page).getByTestId("left-rail");
+    await expect(
+      rail.getByRole("button", { name: /^Add .+ Block$/u })
+    ).toHaveCount(0);
+    await rail.getByRole("button", { exact: true, name: "Add" }).click();
+    await expect(
+      canvas(page).getByTestId("add-panel").locator("[data-block-type]")
+    ).toHaveCount(0);
+  });
+
+  test("Check-only modes hides Fix controls that would jump to Edit", async ({
+    page,
+  }) => {
+    await openTestPage(page);
+    await canvas(page).evaluate((el) => {
+      Object.assign(el, {
+        mergeTags: [{ name: "unsubscribe_url", unsubscribe: true }],
+        modes: ["check"],
+      });
+    });
+    const panel = checkPanel(page);
+    await expect(panel).toBeVisible();
+    await expect(panel).toContainText("No preheader");
+    await expect(
+      panel.getByRole("button", { name: "Add a preheader" })
+    ).toHaveCount(0);
+  });
+
+  test("phone Email breadcrumb moves focus to Preheader inside the modal sheet", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 800, width: 390 });
+    await openTestPage(page);
+    await textBlock(page).click();
+    await canvas(page).locator('[data-action="more"]').click();
+    const sheet = morePanel(page);
+    await expect(sheet).toBeVisible();
+    await sheet
+      .getByRole("navigation", { name: "Select" })
+      .getByRole("button", { exact: true, name: "Email" })
+      .click();
+    await expect(
+      sheet.getByRole("textbox", { name: "Preheader" })
+    ).toBeFocused();
+  });
+
+  test("Merge Tag edge stays opaque currentColor against email background", async ({
+    page,
+  }) => {
+    await openTestPage(page);
+    await canvas(page).evaluate((el) => {
+      Object.assign(el, {
+        mergeTags: [{ label: "First name", name: "first_name" }],
+        value: {
+          kind: "blocks",
+          rows: [
+            {
+              columns: [
+                {
+                  blocks: [
+                    {
+                      id: "text-tag",
+                      props: {
+                        color: "#666666",
+                        content: {
+                          content: [
+                            {
+                              content: [
+                                {
+                                  attrs: { name: "first_name" },
+                                  type: "mergeTag",
+                                },
+                              ],
+                              type: "paragraph",
+                            },
+                          ],
+                          type: "doc",
+                        },
+                      },
+                      type: "text",
+                    },
+                  ],
+                  id: "col-tag",
+                  props: {},
+                  width: 100,
+                },
+              ],
+              id: "row-tag",
+              props: {},
+            },
+          ],
+          settings: {
+            backgroundColor: "#ffffff",
+            fontFamily: "Arial, Helvetica, sans-serif",
+            width: 600,
+          },
+          version: 4,
+        },
+      });
+    });
+    const shadow = await canvas(page)
+      .locator("[data-merge-tag]")
+      .evaluate((el) => getComputedStyle(el).boxShadow);
+    // Opaque currentColor (#666666 = rgb(102, 102, 102)) keeps 5.74:1 contrast on white.
+    expect(shadow).toContain("rgb(102, 102, 102)");
   });
 
   test("meets WCAG 2.2 AA in Studio v2 light and dark themes with inline Padding and expanded Border", async ({

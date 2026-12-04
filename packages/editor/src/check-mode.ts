@@ -1528,6 +1528,8 @@ interface CheckEvents {
 }
 
 interface CheckView {
+  /** Whether Edit mode is enabled, so Fix buttons can jump to a field there. */
+  canEdit?: boolean;
   check: Check;
   email: BlocksDocument;
   events: CheckEvents;
@@ -1691,7 +1693,7 @@ const renderProblem = (
         <p class="problem-why">${why}</p>
         <div class="problem-fix">
           ${
-            fix
+            fix && view.canEdit !== false
               ? html`<button
                   aria-describedby=${`${id} ${id}-where`}
                   class="text-button"

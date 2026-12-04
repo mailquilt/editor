@@ -377,8 +377,8 @@ test("without uploadImage, a Video set on the picture with no copy drawn keeps t
   await expect(choice(page, "On the picture")).toBeDisabled();
   await expect(choice(page, "Below the picture")).toBeEnabled();
   await choice(page, "Below the picture").check();
-  await expect(choice(page, "Below the picture")).toBeChecked();
   expect(await blockProps(page)).toMatchObject({ play: "below" });
+  await expect(choice(page, "Below the picture")).toBeChecked();
 });
 
 test("the play button's choices reflect the chosen value and can be switched with the arrow keys", async ({
@@ -490,8 +490,8 @@ test("Play button clears its failure alert when another choice is picked", async
   await expect(selectionBar(page).getByTestId("play-failed")).toBeVisible();
 
   await choice(page, "None").click();
-  await expect(selectionBar(page).getByTestId("play-failed")).toHaveCount(0);
   expect(await blockProps(page)).toMatchObject({ play: "none" });
+  await expect(selectionBar(page).getByTestId("play-failed")).toHaveCount(0);
 });
 
 test("synchronous mq-change value replacement skips post-apply play-button baking", async ({

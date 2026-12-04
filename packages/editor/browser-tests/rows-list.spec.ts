@@ -131,6 +131,9 @@ test.describe("the Rows list", () => {
     await open(page, [[["A"]], [["B"]], [["C"]]]);
     const expectChanges = await changesSince(page);
     await listRow(page, "Row 1 of 3: Text").focus();
+    // Move with the keyboard first so Firefox leaves pointer modality after open().
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowUp");
 
     await page.keyboard.press("Alt+ArrowDown");
 
