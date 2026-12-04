@@ -134,13 +134,27 @@ const onDevice = (
   };
 };
 
-const uploadExtra = (blockId: string, api: PanelApi) => ({
+const uploadExtra = (
+  blockId: string,
+  api: PanelApi,
+  hasImage: boolean,
+  imagePlaceholder = false
+) => ({
   control: api.uploadImage
-    ? renderUpload(blockId, api.uploadImage, api.text("bar.uploadImage"), {
-        className: "text-button",
-      })
+    ? renderUpload(
+        blockId,
+        api.uploadImage,
+        api.text(hasImage ? "bar.replace" : "bar.upload"),
+        {
+          className: "text-button",
+        }
+      )
     : undefined,
   error: api.uploadErrorOf(blockId),
+  placeholder:
+    imagePlaceholder && !hasImage
+      ? api.text(api.uploadImage ? "bar.pasteImageUrl" : "bar.imageUrl")
+      : undefined,
 });
 
 const blockExtras = (
@@ -148,10 +162,12 @@ const blockExtras = (
   api: PanelApi
 ): SettingsSection["extras"] => {
   if (block.type === "image") {
-    return { src: uploadExtra(block.id, api) };
+    return {
+      src: uploadExtra(block.id, api, Boolean(block.props.src), true),
+    };
   }
   return block.type === "video"
-    ? { thumbnail: uploadExtra(block.id, api) }
+    ? { thumbnail: uploadExtra(block.id, api, Boolean(block.props.thumbnail)) }
     : undefined;
 };
 

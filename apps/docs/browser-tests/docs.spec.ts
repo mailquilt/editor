@@ -702,7 +702,12 @@ test("every page's links and assets resolve", async ({
   );
 });
 
-const collapse = (text: string) => text.replaceAll(/\s+/gu, " ").trim();
+const collapse = (text: string) =>
+  text
+    .replaceAll(/\s+/gu, " ")
+    .replaceAll("( ", "(")
+    .replaceAll(" )", ")")
+    .trim();
 
 test("the theme tokens page lists every token, with its default and its dark value", async ({
   browserName,
@@ -710,7 +715,9 @@ test("the theme tokens page lists every token, with its default and its dark val
 }) => {
   test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
   await page.goto("/playground");
-  await expect(page.getByRole("textbox", { name: "Text Block" })).toBeVisible();
+  await expect(
+    page.getByRole("textbox", { name: "Text Block" }).first()
+  ).toBeVisible();
   /**
    * The editor's own tokens, from its stylesheet: name, then default, then the
    * dark theme's value if it has one.
@@ -954,14 +961,16 @@ test("the sizes and accent the site states are the editor's own", async ({
   await page.goto("/playground");
   const shell = page.locator("mail-quilt-shell");
   await expect(
-    shell.getByRole("textbox", { name: "Text Block" })
+    shell.getByRole("textbox", { name: "Text Block" }).first()
   ).toBeVisible();
   // An editor of its own, without the Playground's theme, given its email.
   await page.evaluate(() => {
-    type Editor = HTMLElement & { value: unknown };
-    const bare = document.createElement("mail-quilt") as Editor;
+    const bare = document.createElement("mail-quilt");
     bare.dataset.testid = "bare-editor";
-    bare.value = document.querySelector<Editor>("mail-quilt-shell")?.value;
+    const full = document.querySelector("mail-quilt-shell")?.value;
+    if (full) {
+      bare.value = { ...full, rows: full.rows.slice(1, 2) };
+    }
     document.body.append(bare);
   });
   const bare = page.getByTestId("bare-editor");
@@ -989,7 +998,10 @@ test("the sizes and accent the site states are the editor's own", async ({
       strong: style.getPropertyValue("--mq-color-accent-strong").trim(),
     };
   });
-  expect(accent).toStrictEqual(DEFAULT_ACCENT);
+  expect({
+    accent: collapse(accent.accent),
+    strong: collapse(accent.strong),
+  }).toStrictEqual(DEFAULT_ACCENT);
 });
 
 test("paintJson and paintHtml do not match unclosed merge tags across syntax spans", ({

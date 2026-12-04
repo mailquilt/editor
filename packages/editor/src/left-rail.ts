@@ -1,0 +1,217 @@
+import type { BlockType } from "@mailquilt/core";
+import { css, html, nothing } from "lit";
+
+import { BLOCK_VIEWS } from "./block-types.js";
+import { place } from "./editor-places.js";
+import { ICONS } from "./icons.js";
+import { keyLabel, withKeys } from "./key-map.js";
+import type { PanelApi } from "./panel-api.js";
+import { blockTypeName } from "./text.js";
+
+/** Width of the floating icon-only left rail + its left margin. */
+export const LEFT_RAIL_WIDTH_PX = 44;
+
+export const leftRailStyles = css`
+  /* Studio v2 Floating Icon-Only Left Capsules (44px) */
+  .left-rail-dock {
+    align-items: flex-start;
+    display: flex;
+    flex: 0 0 56px;
+    justify-content: center;
+    padding-block-start: var(--_mq-float-gap);
+    pointer-events: none;
+    position: relative;
+    z-index: var(--_mq-layer-selection-bar);
+  }
+
+  .left-rails {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: auto;
+    position: sticky;
+    top: calc(var(--_mq-top-bar-height) + var(--_mq-float-gap));
+  }
+
+  .rail-capsule {
+    align-items: center;
+    background: var(--_mq-surface-card-head);
+    border-radius: 12px;
+    box-shadow: var(--_mq-float-shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px;
+    width: var(--_mq-rail-width);
+  }
+
+  .rail-btn {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    color: var(--mq-color-text-muted);
+    cursor: pointer;
+    display: flex;
+    height: 36px;
+    justify-content: center;
+    padding: 0;
+    position: relative;
+    touch-action: none;
+    transition:
+      background-color 140ms ease,
+      color 140ms ease,
+      transform 140ms var(--_mq-ease-out);
+    width: 36px;
+  }
+
+  .rail-btn .icon {
+    height: 17px;
+    width: 17px;
+  }
+
+  .rail-btn:active {
+    transform: scale(0.95);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .rail-btn:hover {
+      background: var(--mq-color-surface-hover);
+      color: var(--mq-color-text);
+    }
+  }
+
+  .rail-btn[aria-expanded="true"] {
+    background: var(--mq-color-accent-soft);
+    color: var(--mq-color-accent-strong);
+  }
+
+  .rail-btn[data-block-type] {
+    cursor: grab;
+  }
+
+  /* Docked chrome: flush vertical strip along the editor's left edge. */
+  :host([chrome="docked"]) .left-rail-dock {
+    background: var(--_mq-surface-card-head);
+    border-inline-end: 1px solid var(--mq-color-border);
+    flex: 0 0 56px;
+    padding-block-start: 8px;
+    pointer-events: auto;
+  }
+
+  :host([chrome="docked"]) .left-rails {
+    gap: 6px;
+    top: calc(var(--_mq-top-bar-height) + 8px);
+  }
+
+  :host([chrome="docked"]) .rail-capsule {
+    background: transparent;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 2px 4px;
+  }
+
+  :host([chrome="docked"]) .rail-capsule + .rail-capsule {
+    border-block-start: 1px solid var(--mq-color-border);
+    padding-block-start: 8px;
+  }
+`;
+
+export const renderLeftRail = (
+  api: PanelApi,
+  {
+    addOpen,
+    blocks,
+    rowsExpanded,
+  }: {
+    addOpen: boolean;
+    blocks: readonly BlockType[];
+    rowsExpanded: boolean;
+  }
+) => {
+  const { text } = api;
+  const openAddKey = keyLabel("workspace", "openAddPanel");
+  return html`
+    <aside
+      aria-label=${text("add.panel")}
+      class="ui left-rail-dock"
+      data-place=${place("leftRail")}
+      data-testid="left-rail"
+    >
+      <div class="left-rails">
+        <div class="rail-capsule" role="group" aria-label=${text("rows.list")}>
+          <button
+            aria-expanded=${rowsExpanded ? "true" : "false"}
+            aria-label=${text("rows.list")}
+            class="rail-btn"
+            data-action="rail-rows"
+            data-tooltip=${rowsExpanded ? nothing : text("rows.list")}
+            data-tooltip-side="end"
+            type="button"
+            @click=${({ detail }: MouseEvent) => {
+              if (!rowsExpanded && addOpen) {
+                api.closeAddPanel(false);
+              }
+              api.toggleRowsList(rowsExpanded, detail === 0);
+            }}
+          >
+            ${ICONS.rows}
+          </button>
+          <button
+            aria-expanded=${addOpen ? "true" : "false"}
+            aria-keyshortcuts=${openAddKey.shortcuts}
+            aria-label=${text("add.panel")}
+            class="rail-btn"
+            data-action="rail-add"
+            data-tooltip=${
+              addOpen
+                ? nothing
+                : withKeys(text("add.panel"), openAddKey.keys, text)
+            }
+            data-tooltip-side="end"
+            type="button"
+            @click=${({ detail }: MouseEvent) => {
+              if (addOpen) {
+                api.closeAddPanel(detail === 0);
+              } else {
+                if (rowsExpanded) {
+                  api.toggleRowsList(true, false);
+                }
+                api.openAddPanel(detail === 0);
+              }
+            }}
+          >
+            ${ICONS.column}
+          </button>
+        </div>
+
+        <div
+          class="rail-capsule"
+          data-place=${place("leftRailBlocks")}
+          role="toolbar"
+          aria-label=${text("add.blocks")}
+        >
+          ${blocks.map((type, index) => {
+            const name = blockTypeName(type, text);
+            const label = text("add.addBlock", { type: name });
+            return html`
+              <button
+                aria-label=${label}
+                class="rail-btn"
+                data-block-type=${type}
+                data-place=${place("paletteItem")}
+                data-tooltip=${label}
+                data-tooltip-side="end"
+                tabindex=${index === 0 ? "0" : "-1"}
+                type="button"
+                @click=${() => api.addBlock(type)}
+              >
+                ${BLOCK_VIEWS[type].icon}
+              </button>
+            `;
+          })}
+        </div>
+      </div>
+    </aside>
+  `;
+};

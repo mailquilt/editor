@@ -77,10 +77,26 @@ const expectBarFits = async (page: Page) => {
   ).toBe(true);
 };
 
-const pickFromChip = async (page: Page, text: string, target: string) => {
+const pickFromCrumbs = async (
+  page: Page,
+  text: string,
+  target: "Column 1" | "Email" | "Row 1"
+) => {
   await selectBlock(page, text);
-  await barButton(page, "Row 1 / Text").click();
-  await canvas(page).getByRole("menuitemradio", { name: target }).click();
+  await moreButton(page).click();
+  const more = morePanel(page);
+  await expect(more).toBeVisible();
+  await more
+    .getByRole("navigation", { name: "Select" })
+    .getByRole("button", { exact: true, name: target })
+    .click();
+  if (target !== "Row 1") {
+    await expect(sheet(page, target)).toBeVisible();
+    await sheet(page, target)
+      .getByRole("button", { exact: true, name: "Done" })
+      .click();
+  }
+  await expect(more).toBeHidden();
 };
 
 /**
@@ -121,42 +137,53 @@ test.describe("on a phone", () => {
     expect(bar.y).toBeGreaterThanOrEqual(email.y + email.height);
   });
 
-  test("opens the chip's menu as a sheet: what's selected, then what it's in", async ({
+  test("opens the Inspector sheet from the dock pill, with breadcrumbs to what it's in", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
     await selectBlock(page, "A");
 
-    const chip = barButton(page, "Row 1 / Text");
-    await chip.click();
-    const select = sheet(page, "Select");
-    await expect(select).toBeVisible();
-    await expect(select).toContainText("The Text Block, or what it's in");
-    const items = canvas(page).getByRole("menuitemradio");
-    await expect(items).toHaveText(["Text", "Column 1", "Row 1", "Email"]);
-    await expect(items.first()).toHaveAttribute("aria-checked", "true");
-    await expect(items.first()).toBeFocused();
-    // Not clipped by the bar.
-    await expect(items.last()).toBeInViewport({ ratio: 1 });
+    const pill = moreButton(page);
+    await expect(pill).toContainText("Row 1 / Text");
+    await expect(pill).toHaveAttribute("aria-haspopup", "dialog");
+    await pill.click();
 
-    await items.nth(2).click();
-    await expect(select).toBeHidden();
-    const rowChip = barButton(page, "Row 1");
-    await expect(rowChip).toBeVisible();
+    const more = sheet(page, "Text");
+    await expect(more).toBeVisible();
+    const crumbs = more.getByRole("navigation", { name: "Select" });
+    await expect(crumbs.getByRole("button")).toHaveText([
+      "Email",
+      "Row 1",
+      "Column 1",
+    ]);
 
-    // Done and Escape close it back to the chip.
-    await rowChip.click();
-    await select.getByRole("button", { exact: true, name: "Done" }).click();
-    await expect(select).toBeHidden();
-    await expect(rowChip).toBeFocused();
-    await rowChip.click();
-    await expect(items.first()).toBeFocused();
+    // Switching to Column keeps the Inspector sheet open on Column 1.
+    await crumbs.getByRole("button", { exact: true, name: "Column 1" }).click();
+    await expect(sheet(page, "Column 1")).toBeVisible();
+
+    // Selecting Row 1 closes the sheet and updates the bottom dock pill.
+    await sheet(page, "Column 1")
+      .getByRole("navigation", { name: "Select" })
+      .getByRole("button", { exact: true, name: "Row 1" })
+      .click();
+    await expect(morePanel(page)).toBeHidden();
+    await expect(pill).toContainText("Row 1");
+
+    // Done and Escape close the Inspector sheet back to the dock pill.
+    await pill.click();
+    const rowSheet = sheet(page, "Row 1");
+    await expect(rowSheet).toBeVisible();
+    await rowSheet.getByRole("button", { exact: true, name: "Done" }).click();
+    await expect(rowSheet).toBeHidden();
+    await expect(pill).toBeFocused();
+    await pill.click();
+    await expect(rowSheet).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(select).toBeHidden();
-    await expect(rowChip).toBeFocused();
+    await expect(rowSheet).toBeHidden();
+    await expect(pill).toBeFocused();
   });
 
-  test("keeps a Block's bar to its main field, a color and More, with its actions in More", async ({
+  test("keeps a Block's bottom dock to Add and the Edit pill, with its settings and actions in More", async ({
     page,
   }) => {
     await openFullWidth(page);
@@ -174,16 +201,18 @@ test.describe("on a phone", () => {
     const count = await blockCount();
 
     const bar = selectionBar(page);
-    // Not drawn there at all, rather than hidden while the bar is short.
+    // Only Add (+) and the target pill sit in the unified phone dock.
+    await expect(bar.getByRole("button")).toHaveCount(2);
     await expect(barButton(page, "Move Block up")).toHaveCount(0);
     await expect(bar.getByRole("group", { name: "Alignment" })).toHaveCount(0);
-    await expect(bar.getByRole("button", { name: /^Color/u })).toBeVisible();
+    await expect(moreButton(page)).toContainText("Text");
     // It all fits, so nothing scrolls out of sight.
     await expectBarFits(page);
 
     await moreButton(page).click();
     const more = sheet(page, "Text");
     await expect(more.getByText("Alignment", { exact: true })).toBeVisible();
+    await expect(more.getByLabel("Color", { exact: true })).toBeVisible();
     for (const name of ["Move up", "Move down", "Duplicate", "Delete"]) {
       const tile = more.getByRole("button", { exact: true, name });
       await expect(tile).toBeVisible();
@@ -194,30 +223,28 @@ test.describe("on a phone", () => {
     expect(await blockCount()).toBe(count + 1);
   });
 
-  test("opening a phone popover whose input is disabled moves focus to Done", async ({
+  test("shows an Image's disabled Link field with its reason inside the phone Inspector sheet", async ({
     context,
     page,
   }) => {
     await serveImages(context);
     await openBlocks(page, ["image"]);
     await blockGroup(page, "Image").focus();
-    const link = selectionBar(page).getByRole("button", {
-      exact: true,
-      name: "Link",
-    });
 
-    await link.focus();
+    await moreButton(page).focus();
     await page.keyboard.press("Enter");
 
-    const dialog = sheet(page, "Link");
+    const dialog = sheet(page, "Image");
     await expect(dialog).toBeVisible();
-    await expect(
-      dialog.getByRole("button", { exact: true, name: "Done" })
-    ).toBeFocused();
+    const link = dialog.getByRole("textbox", { exact: true, name: "Link" });
+    await expect(link).toBeDisabled();
+    await expect(link).toHaveAccessibleDescription(
+      "Add alt text first, as a screen reader says it for the link."
+    );
 
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
-    await expect(link).toBeFocused();
+    await expect(moreButton(page)).toBeFocused();
   });
 
   test("exposes disabled reasons on phone More tiles and places Merge Tag picker above the bottom bar", async ({
@@ -237,7 +264,7 @@ test.describe("on a phone", () => {
         { name: "company" },
       ];
     });
-    await pickFromChip(page, "Row 1", "Row 1");
+    await pickFromCrumbs(page, "Row 1", "Row 1");
     await moreButton(page).click();
     const rowMore = sheet(page, "Row 1");
     await expect(
@@ -280,16 +307,16 @@ test.describe("on a phone", () => {
       })
     ).toBeFocused();
 
-    // Select Row from a Block's More closes More and focuses the Row chip.
+    // Select Row from a Block's More closes More and focuses the Row pill.
     await moreButton(page).click();
     await more
       .getByRole("button", { exact: true, name: "Select Row 1" })
       .focus();
     await page.keyboard.press("Enter");
     await expect(more).toBeHidden();
-    const chip = barButton(page, "Row 1");
-    await expect(chip).toBeVisible();
-    await expect(chip).toBeFocused();
+    const pill = moreButton(page);
+    await expect(pill).toContainText("Row 1");
+    await expect(pill).toBeFocused();
 
     // Denied Paste below keeps More open with focus inside it.
     await blockWith(page, "A").first().focus();
@@ -540,7 +567,7 @@ test.describe("on a phone", () => {
   });
 
   for (const width of [390, 320]) {
-    test(`fits a Button's bar at ${width}px, with its link, its fill and More at the end`, async ({
+    test(`fits a Button's bottom dock at ${width}px, with its link and fill in the Inspector sheet`, async ({
       page,
     }) => {
       await page.setViewportSize({ height: 800, width });
@@ -553,20 +580,24 @@ test.describe("on a phone", () => {
         .click();
 
       const bar = selectionBar(page);
-      await expect(bar.getByRole("textbox")).toBeVisible();
-      const fill = bar.getByRole("button", { name: /^Fill/u });
-      await expect(fill).toBeInViewport({ ratio: 1 });
       await expectBarFits(page);
-      // More is at the bar's end.
+      // The target pill spans to the dock's end.
       const more = await boxOf(moreButton(page));
       const box = await boxOf(bar);
       expect(box.x + box.width - (more.x + more.width)).toBeLessThan(16);
+
+      await moreButton(page).click();
+      const sheetDialog = sheet(page, "Button");
+      await expect(
+        sheetDialog.getByRole("textbox", { exact: true, name: "Link" })
+      ).toBeVisible();
+      await expect(
+        sheetDialog.getByLabel("Background color", { exact: true })
+      ).toBeVisible();
     });
   }
 
-  test("chooses a Video's play button from More, as the bar does", async ({
-    page,
-  }) => {
+  test("chooses a Video's play button inline in More", async ({ page }) => {
     await openFullWidth(page);
     await selectionBar(page)
       .getByRole("button", { exact: true, name: "Add" })
@@ -575,18 +606,13 @@ test.describe("on a phone", () => {
     await moreButton(page).click();
 
     const more = sheet(page, "Video");
-    // Its own control, which draws the play button on the picture, rather
+    // Its own radio control, which draws the play button on the picture, rather
     // than a plain list that would only save the choice.
     await expect(
       more.getByRole("combobox", { name: "Play button" })
     ).toHaveCount(0);
-    await more.getByRole("button", { name: /^Play button/u }).click();
-    const choices = sheet(page, "Play button");
-    await expect(choices).toBeVisible();
-    await choices.getByRole("radio", { name: /None/u }).check();
-    await expect(
-      more.getByRole("button", { name: "Play button: None" })
-    ).toBeVisible();
+    await more.getByRole("radio", { name: /None/u }).check();
+    await expect(more.getByRole("radio", { name: /None/u })).toBeChecked();
   });
 
   test("marks a refused switch in More invalid, as its field would be", async ({
@@ -619,7 +645,7 @@ test.describe("on a phone", () => {
     await expect(page.getByRole("alert")).toHaveCount(0);
   });
 
-  test("fits a Row's bar, its layouts in a sheet from Columns", async ({
+  test("fits a Row's dock, with its layouts inline in the Inspector sheet", async ({
     page,
   }) => {
     await page.setViewportSize({ height: 800, width: 320 });
@@ -628,82 +654,77 @@ test.describe("on a phone", () => {
     await canvas(page)
       .getByRole("button", { exact: true, name: "Done" })
       .click();
-    await barButton(page, "Row 1 / Text").click();
-    await canvas(page).getByRole("menuitemradio", { name: "Row 1" }).click();
-
-    const bar = selectionBar(page);
-    await expectBarFits(page);
-    const columns = bar.getByRole("button", { name: /^Columns/u });
-    await columns.focus();
-    await page.keyboard.press("Enter");
-    const layouts = sheet(page, "Columns");
-    // At the layout the Row has, and Tab goes along the rest.
-    await expect(
-      layouts.getByRole("button", { name: "100 layout" })
-    ).toBeFocused();
-    await page.keyboard.press("Tab");
-    await expect(
-      layouts.getByRole("button", { name: "50/50 layout" })
-    ).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(textBlock(page).first()).toBeVisible();
-    await expect(layouts).toBeHidden();
-    await expect(columns).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(
-      layouts.getByRole("button", { name: "50/50 layout" })
-    ).toBeFocused();
-  });
-
-  test("fits a Column's bar, with its padding, alignment and border in More", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ height: 800, width: 320 });
-    await openFullWidth(page);
-    await textBlock(page).first().click();
-    await canvas(page)
-      .getByRole("button", { exact: true, name: "Done" })
+    await moreButton(page).click();
+    await sheet(page, "Text")
+      .getByRole("navigation", { name: "Select" })
+      .getByRole("button", { exact: true, name: "Row 1" })
       .click();
-    const chip = barButton(page, "Row 1 / Text");
-    await expect(chip).toHaveAttribute("aria-haspopup", "dialog");
-    await chip.click();
-    await canvas(page).getByRole("menuitemradio", { name: "Column 1" }).click();
+    await expect(morePanel(page)).toBeHidden();
 
     await expectBarFits(page);
     await moreButton(page).click();
-    const more = sheet(page, "Column 1");
-    await expect(more).toBeVisible();
-    // As a Block's More has them: each opens its own sheet.
-    await expect(more.getByRole("button", { name: /^Border/u })).toBeVisible();
-    await more.getByRole("button", { name: /^Padding/u }).click();
-    await expect(sheet(page, "Padding")).toBeVisible();
+    const rowSheet = sheet(page, "Row 1");
+    await expect(rowSheet).toBeVisible();
+    const oneCol = rowSheet.getByRole("button", { name: "100 layout" });
+    await expect(oneCol).toHaveAttribute("aria-pressed", "true");
+    await oneCol.focus();
+    await page.keyboard.press("Tab");
+    const twoCols = rowSheet.getByRole("button", { name: "50/50 layout" });
+    await expect(twoCols).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(twoCols).toHaveAttribute("aria-pressed", "true");
+    await expect(textBlock(page).first()).toBeVisible();
   });
 
-  test("with nothing selected, opens the email's settings from its Email chip", async ({
+  test("fits a Column's dock, with its padding, alignment and border inline in More", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 800, width: 320 });
+    await openFullWidth(page);
+    await textBlock(page).first().click();
+    await canvas(page)
+      .getByRole("button", { exact: true, name: "Done" })
+      .click();
+    const pill = moreButton(page);
+    await expect(pill).toHaveAttribute("aria-haspopup", "dialog");
+    await pill.click();
+    await sheet(page, "Text")
+      .getByRole("navigation", { name: "Select" })
+      .getByRole("button", { exact: true, name: "Column 1" })
+      .click();
+
+    const more = sheet(page, "Column 1");
+    await expect(more).toBeVisible();
+    await expect(more.getByTestId("inline-padding")).toBeVisible();
+    await expect(more.getByRole("group", { name: "Align" })).toBeVisible();
+    await expect(more.getByTestId("inline-border")).toBeVisible();
+    await more.getByRole("button", { exact: true, name: "Done" }).click();
+    await expectBarFits(page);
+  });
+
+  test("with nothing selected, opens the email's settings from its Email pill", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
-    const bar = selectionBar(page);
-    await expect(
-      bar.getByRole("button", { name: "More settings and actions" })
-    ).toHaveCount(0);
+    const pill = moreButton(page);
+    await expect(pill).toContainText("Email");
 
-    const chip = bar.getByRole("button", { exact: true, name: "Email" });
-    await chip.click();
+    await pill.click();
     const settings = sheet(page, "Email");
     await expect(
       canvas(page).getByRole("textbox", { exact: true, name: "Preheader" })
     ).toBeVisible();
     await settings.getByRole("button", { exact: true, name: "Done" }).click();
     await expect(settings).toBeHidden();
-    await expect(chip).toBeFocused();
+    await expect(pill).toBeFocused();
   });
 
-  test("with nothing selected, says to tap a Block, and adds from a sheet", async ({
+  test("with nothing selected, shows Email in the dock and adds from a sheet", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
-    await expect(selectionBar(page)).toContainText("Tap a Block to change it");
+    await expect(selectionBar(page)).toHaveAccessibleName("Email settings");
+    await expect(moreButton(page)).toContainText("Email");
 
     await selectionBar(page)
       .getByRole("button", { exact: true, name: "Add" })
@@ -728,10 +749,8 @@ test.describe("on a phone", () => {
     const more = sheet(page, "Text");
     await expect(more).toBeVisible();
     await expect.poll(() => holdsFocus(more)).toBe(true);
-    // At its first setting, not the Move up button above it.
-    await expect(
-      more.getByRole("combobox", { name: "Alignment" })
-    ).toBeFocused();
+    // Focus lands inside the sheet body, not on Done in the header.
+    await expect(more.locator('[data-action="crumb-email"]')).toBeFocused();
 
     for (const key of ["Tab", "Shift+Tab"]) {
       let atPage = false;
@@ -778,24 +797,19 @@ test.describe("on a phone", () => {
     await expect(more).toBeHidden();
   });
 
-  test("opens a popover from More as a sheet over it, with a back arrow", async ({
+  test("edits padding and border inline inside More without nested popovers", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
     await selectBlock(page, "A");
     await moreButton(page).click();
-    await sheet(page, "Text")
-      .getByRole("button", { name: /^Padding/u })
-      .click();
-    const padding = sheet(page, "Padding");
-    await expect(padding).toBeVisible();
-
-    await padding.getByRole("button", { exact: true, name: "Back" }).click();
-
-    await expect(padding).toBeHidden();
+    const more = sheet(page, "Text");
+    await expect(more.getByTestId("inline-padding")).toBeVisible();
+    await more.locator('[data-action="add-border"]').click();
     await expect(
-      sheet(page, "Text").getByRole("button", { name: /^Padding/u })
+      more.getByRole("spinbutton", { name: "Border width (px)" })
     ).toBeFocused();
+    await expect(canvas(page).getByRole("dialog")).toHaveCount(1);
   });
 
   test("moves a Row in the Rows sheet from the top bar's menu", async ({
@@ -847,7 +861,7 @@ test.describe("on a phone", () => {
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
-    await pickFromChip(page, "A", "Row 1");
+    await pickFromCrumbs(page, "A", "Row 1");
     await expect(selectionBar(page)).toHaveAccessibleName("Row 1 settings");
     await moreButton(page).focus();
 
@@ -1220,7 +1234,7 @@ test.describe("on a phone", () => {
     );
   });
 
-  test("shows the link a bar field will save above the bar, clear of its scrolling", async ({
+  test("shows the link a Button field will save inside the phone Inspector sheet", async ({
     page,
   }) => {
     const email = emailWith([[[]]]);
@@ -1232,14 +1246,16 @@ test.describe("on a phone", () => {
     await openFullWidth(page);
     await setValue(page, email);
     await canvas(page).getByRole("group", { name: "Button Block" }).click();
+    await moreButton(page).click();
 
-    await selectionBar(page)
+    const more = sheet(page, "Button");
+    await more
       .getByRole("textbox", { exact: true, name: "Link" })
       .fill("example.com");
 
-    await expect(
-      canvas(page).getByText("Links to https://example.com")
-    ).toBeInViewport({ ratio: 1 });
+    await expect(more.getByText("Links to https://example.com")).toBeInViewport(
+      { ratio: 1 }
+    );
   });
 
   test("fixes a Problem with the email's own field in More", async ({
@@ -1268,7 +1284,7 @@ test.describe("on a phone", () => {
     await expect(canvas(page).locator('[data-place="fixNote"]')).toHaveCount(0);
   });
 
-  test("shows Check's fix note inside a bar popover sheet", async ({
+  test("shows Check's fix note inside the phone Inspector sheet for a Menu link", async ({
     page,
   }) => {
     const email = emailWith([[[]]]);
@@ -1287,12 +1303,12 @@ test.describe("on a phone", () => {
       .getByRole("button", { exact: true, name: "Change the text" })
       .click();
 
-    const links = sheet(page, "Links");
-    await expect(links).toBeVisible();
+    const menuSheet = sheet(page, "Menu");
+    await expect(menuSheet).toBeVisible();
     await expect(
-      links.getByRole("textbox", { exact: true, name: "Click here Label" })
+      menuSheet.getByRole("textbox", { exact: true, name: "Click here Label" })
     ).toBeFocused();
-    const note = links.locator('[data-place="fixNote"]');
+    const note = menuSheet.locator('[data-place="fixNote"]');
     await expect(note).toBeVisible();
     await expect(note).toBeInViewport();
     await expect(note).toContainText("Click here");
@@ -1416,7 +1432,8 @@ test.describe("on a phone", () => {
   test("leaves the page usable when More, left open in Edit, is behind Check", async ({
     page,
   }) => {
-    await page.setViewportSize({ height: 800, width: 1280 });
+    // Narrow desktop where Inspector floats behind the top-right toggle pill.
+    await page.setViewportSize({ height: 800, width: 900 });
     await openEmail(page, [[["A"]]]);
     await blockWith(page, "A").focus();
     await moreButton(page).click();
@@ -1494,42 +1511,43 @@ test.describe("on a phone", () => {
     expect(await reported()).toStrictEqual([]);
   });
 
-  test("lets keyboard users move between Done and every target option in the phone Select sheet", async ({
+  test("lets keyboard users navigate the phone dock and move between Done and target breadcrumbs in More", async ({
     page,
   }) => {
     await openEmail(page, [[["Text"]]]);
     await selectBlock(page, "Text");
 
-    const chip = barButton(page, "Row 1 / Text");
-    await chip.focus();
+    const add = selectionBar(page).getByRole("button", {
+      exact: true,
+      name: "Add",
+    });
+    const pill = moreButton(page);
+    await add.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(pill).toBeFocused();
     await page.keyboard.press("Enter");
 
-    const selectSheet = sheet(page, "Select");
-    await expect(selectSheet).toBeVisible();
-    const checked = selectSheet.getByRole("menuitemradio", {
-      checked: true,
-      name: "Text",
-    });
-    const emailOption = selectSheet.getByRole("menuitemradio", {
-      name: "Email",
-    });
-    const done = selectSheet.getByRole("button", { exact: true, name: "Done" });
+    const more = sheet(page, "Text");
+    await expect(more).toBeVisible();
+    const emailCrumb = more.locator('[data-action="crumb-email"]');
+    const rowCrumb = more.locator('[data-action="crumb-row"]');
+    const colCrumb = more.locator('[data-action="crumb-column"]');
+    const done = more.getByRole("button", { exact: true, name: "Done" });
 
-    await expect(checked).toBeFocused();
-    await expect(checked).toHaveAttribute("tabindex", "0");
+    await expect(emailCrumb).toBeFocused();
 
-    // Done precedes the menu in DOM order, so Shift+Tab reaches Done and Tab returns to the menu.
+    // Done precedes the breadcrumbs in DOM order, so Shift+Tab reaches Done and Tab walks the breadcrumbs.
     await page.keyboard.press("Shift+Tab");
     await expect(done).toBeFocused();
 
     await page.keyboard.press("Tab");
-    await expect(checked).toBeFocused();
+    await expect(emailCrumb).toBeFocused();
 
-    await page.keyboard.press("ArrowUp");
-    await expect(emailOption).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(rowCrumb).toBeFocused();
 
-    await page.keyboard.press("ArrowDown");
-    await expect(checked).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(colCrumb).toBeFocused();
   });
 
   test("announces row reorder, block move, and link list edits inside the active phone modal sheet", async ({
@@ -1581,21 +1599,19 @@ test.describe("on a phone", () => {
     await expect(more.getByRole("status")).toContainText("Moved to Row");
     await more.getByRole("button", { exact: true, name: "Done" }).click();
 
-    // Links popover sheet: adding a link announces inside the popover dialog.
+    // Menu Inspector sheet: adding a link announces inside the modal dialog.
     await canvas(page).locator('[data-block-id="menu-1"]').click();
-    await selectionBar(page)
-      .getByRole("button", { name: /^Links/u })
-      .click();
-    const linksSheet = sheet(page, "Links");
-    await expect(linksSheet).toBeVisible();
-    await linksSheet
+    await moreButton(page).click();
+    const menuSheet = sheet(page, "Menu");
+    await expect(menuSheet).toBeVisible();
+    await menuSheet
       .getByRole("button", { exact: true, name: "Add link" })
       .click();
-    await expect(linksSheet.getByRole("status")).toHaveText(
+    await expect(menuSheet.getByRole("status")).toHaveText(
       "Link 2 added, position 2 of 2."
     );
-    await linksSheet.getByRole("button", { exact: true, name: "Done" }).click();
-    await expect(linksSheet).toBeHidden();
+    await menuSheet.getByRole("button", { exact: true, name: "Done" }).click();
+    await expect(menuSheet).toBeHidden();
 
     // After closing all sheets, the main status region keeps the exact same
     // DOM node reference and announces subsequent non-sheet edits in place.
@@ -1657,7 +1673,7 @@ test.describe("on a phone", () => {
     ).toHaveCount(0);
   });
 
-  test("positions Phone-value cards and failed image-upload errors visibly above the bottom-docked Selection bar", async ({
+  test("shows Phone-value clear controls and failed image-upload errors visibly inside the phone Inspector sheet", async ({
     page,
   }) => {
     await page.goto("/");
@@ -1675,37 +1691,36 @@ test.describe("on a phone", () => {
     await setValue(page, doc);
     await expect(textBlock(page).first()).toBeVisible();
 
-    // S19-01: Text fontSize Phone value card opens above the bottom Selection bar.
+    // Text fontSize Phone value clear button is visible inside the Inspector sheet.
     await selectBlock(page, "Sized");
-    const fontSize = selectionBar(page).getByRole("spinbutton", {
-      name: /size/iu,
+    await moreButton(page).click();
+    const textSheet = sheet(page, "Text");
+    await expect(textSheet).toBeVisible();
+    const clearPhone = textSheet.getByRole("button", {
+      name: "Use the desktop value (16px)",
     });
-    await fontSize.focus();
-    const phoneCard = selectionBar(page).getByTestId("phone-card");
-    await expect(phoneCard).toBeVisible();
-    const barBox = await boxOf(selectionBar(page));
-    const cardBox = await boxOf(phoneCard);
-    expect(cardBox.y).toBeGreaterThanOrEqual(0);
-    expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(barBox.y + 1);
+    await expect(clearPhone).toBeVisible();
+    await expect(clearPhone).toBeInViewport({ ratio: 1 });
+    await textSheet.getByRole("button", { exact: true, name: "Done" }).click();
 
-    // S19-02: Failed image upload error opens above the bottom Selection bar.
+    // Failed image upload error is visible inside the Image Inspector sheet.
     await canvas(page).evaluate((el) => {
       (el as MailQuilt).uploadImage = () =>
         Promise.reject(new Error("Upload failed"));
     });
     await canvas(page).locator('[data-block-id="img-1"]').click();
-    const fileInput = selectionBar(page).locator('input[type="file"]');
+    await moreButton(page).click();
+    const imageSheet = sheet(page, "Image");
+    await expect(imageSheet).toBeVisible();
+    const fileInput = imageSheet.locator('input[type="file"]');
     await fileInput.setInputFiles({
       buffer: Buffer.from("fake"),
       mimeType: "image/png",
       name: "photo.png",
     });
-    const uploadError = selectionBar(page).getByTestId("upload-error");
+    const uploadError = imageSheet.getByTestId("upload-error");
     await expect(uploadError).toBeVisible();
-    const imgBarBox = await boxOf(selectionBar(page));
-    const errorBox = await boxOf(uploadError);
-    expect(errorBox.y).toBeGreaterThanOrEqual(0);
-    expect(errorBox.y + errorBox.height).toBeLessThanOrEqual(imgBarBox.y + 1);
+    await expect(uploadError).toBeInViewport({ ratio: 1 });
   });
 
   test("keeps Check code cards within the phone viewport, avoids Done/title overlap in back-button sheets, and keeps wheel focus inside phone More", async ({
@@ -1773,21 +1788,6 @@ test.describe("on a phone", () => {
     await expect.poll(() => holdsFocus(more)).toBe(true);
     expect(await lineHeight.inputValue()).toBe(beforeVal);
 
-    // S26A-2: Back-button sheet (Padding from More) does not overlap Done with title.
-    await more.getByRole("button", { name: /^Padding/u }).click();
-    const paddingSheet = sheet(page, "Padding");
-    await expect(paddingSheet).toBeVisible();
-    const titleBox = await boxOf(
-      paddingSheet.getByRole("heading", { name: "Padding" })
-    );
-    const doneBox = await boxOf(
-      paddingSheet.getByRole("button", { exact: true, name: "Done" })
-    );
-    expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(doneBox.x);
-    await paddingSheet
-      .getByRole("button", { exact: true, name: "Done" })
-      .click();
-
     // S26A-3: pointercancel past CLOSE_DRAG_PX snaps back instead of closing.
     const grab = more.getByTestId("sheet-grab");
     const grabBox = await boxOf(grab);
@@ -1803,6 +1803,21 @@ test.describe("on a phone", () => {
     await page.mouse.up();
     await expect(more).toBeVisible();
     expect(await more.evaluate((el) => el.style.translate)).toBe("");
+    await more.getByRole("button", { exact: true, name: "Done" }).click();
+
+    // S26A-2: Back-button sheet (Rows from Top bar menu) does not overlap Done with title.
+    await topMenuButton(page).click();
+    await sheet(page, "More").getByRole("button", { name: /^Rows/u }).click();
+    const rowsSheet = sheet(page, "Rows");
+    await expect(rowsSheet).toBeVisible();
+    const titleBox = await boxOf(
+      rowsSheet.getByRole("heading", { name: "Rows" })
+    );
+    const doneBox = await boxOf(
+      rowsSheet.getByRole("button", { exact: true, name: "Done" })
+    );
+    expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(doneBox.x);
+    await rowsSheet.getByRole("button", { exact: true, name: "Done" }).click();
   });
 
   test("does not dock More or keep Add open on a phone editing a narrow email, and handles missing email in Top bar menu", async ({
@@ -1826,8 +1841,14 @@ test.describe("on a phone", () => {
       .click();
 
     // P5-3: Adding a Block from the phone Add sheet closes the sheet even for a 150px email.
-    await barButton(page, "Row 1 / Text").click();
-    await canvas(page).getByRole("menuitemradio", { name: "Email" }).click();
+    await moreButton(page).click();
+    await sheet(page, "Text")
+      .getByRole("navigation", { name: "Select" })
+      .getByRole("button", { exact: true, name: "Email" })
+      .click();
+    await sheet(page, "Email")
+      .getByRole("button", { exact: true, name: "Done" })
+      .click();
     await barButton(page, "Add").click();
     const addSheet = sheet(page, "Add");
     await expect(addSheet).toBeVisible();

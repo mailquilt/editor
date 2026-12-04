@@ -75,6 +75,7 @@ interface KeyDispatchHost {
   firstBlockInColumn: (
     columnId: string
   ) => { blockId: string | undefined; rowId: string } | undefined;
+  hasClosableMore?: () => boolean;
   hasMoreRefusal: () => boolean;
   hasRefusal: () => boolean;
   isDragging: () => boolean;
@@ -145,6 +146,7 @@ export const createKeyDispatch = ({
   firstBlockIn,
   firstBlockInColumn,
   focus,
+  hasClosableMore = () => true,
   hasMoreRefusal,
   hasRefusal,
   isDragging,
@@ -339,6 +341,7 @@ export const createKeyDispatch = ({
     canRedo: canStep("redo"),
     canUndo: canStep("undo"),
     dragging: isDragging(),
+    hasClosableMore: hasClosableMore(),
     hasMoreRefusal: hasMoreRefusal(),
     hasRefusal: hasRefusal(),
     selectedText: selection.selectedText !== undefined,

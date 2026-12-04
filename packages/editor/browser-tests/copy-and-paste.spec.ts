@@ -17,6 +17,7 @@ import {
   currentValue,
   fireClipboard,
   hostEvents,
+  morePanel,
   moveCursorToLineEnd,
   openBlocks,
   openEmail,
@@ -47,13 +48,18 @@ const BUTTON = {
   label: "Buy",
 };
 
-const emailTools = (page: Page) =>
-  canvas(page).getByRole("group", { name: "Email tools" });
+const workspace = (page: Page) => canvas(page).getByTestId("workspace");
 
-/** Selects a Row, and gives the Selection bar's chip, where focus is then. */
-const rowChip = async (page: Page, position: number) => {
+/** The first button of a selected Row's margin actions, where focus lands on Row selection. */
+const rowAction = (page: Page, position: number) =>
+  canvas(page)
+    .getByRole("toolbar", { exact: true, name: `Row ${position} settings` })
+    .getByRole("button", { exact: true, name: "Move Row up" });
+
+/** Selects a Row, and returns its margin-actions button, where focus is then. */
+const selectRowFocus = async (page: Page, position: number) => {
   await selectRow(page, position);
-  return barButton(page, `Row ${position}`);
+  return rowAction(page, position);
 };
 
 /** Focuses `source` and dispatches a synthetic `copy` event, returning the copied formats. */
@@ -108,11 +114,11 @@ test.describe("through the system's clipboard", () => {
     const [, pastedBlock] = await blocks(other);
     expect(pastedBlock).toMatchObject({ props: BUTTON, type: "button" });
 
-    const chip = await rowChip(page, 1);
-    await chip.focus();
+    const row1 = await selectRowFocus(page, 1);
+    await row1.focus();
     await page.keyboard.press("ControlOrMeta+c");
-    const otherChip = await rowChip(other, 1);
-    await otherChip.focus();
+    const otherRow1 = await selectRowFocus(other, 1);
+    await otherRow1.focus();
     await other.keyboard.press("ControlOrMeta+v");
 
     const { rows } = await currentValue(other);
@@ -223,7 +229,7 @@ test.describe("copying", () => {
       version: DOCUMENT_VERSION,
     });
 
-    const copied = await copyFrom(await rowChip(page, 1));
+    const copied = await copyFrom(await selectRowFocus(page, 1));
 
     expect(copied["text/plain"]).toBe(
       "Hi {{first_name}}\n\nOne\n\nLogo\n\nBuy\n\nFacebook: https://facebook.com/shop\n\nShop: https://example.com/shop"
@@ -321,14 +327,14 @@ test.describe("pasting a copied Block", () => {
     expect(await structure(page)).toStrictEqual([[["A", "B"]]]);
   });
 
-  test("in the Selection bar with a Block selected, puts it after the Block too", async ({
+  test("in the margin actions with a Block selected, puts it after the Block too", async ({
     page,
   }) => {
     await openEmail(page, [[["A", "B"]]]);
     const copied = await copyFrom(blockWith(page, "A"));
     await blockWith(page, "B").focus();
 
-    await pasteAt(barButton(page, "Row 1 / Text"), copied);
+    await pasteAt(barButton(page, "Move Block up"), copied);
 
     expect(await structure(page)).toStrictEqual([[["A", "B", "A"]]]);
   });
@@ -339,11 +345,11 @@ test.describe("pasting a copied Block", () => {
     await openEmail(page, [[["A"]], [["B"]]]);
     const copied = await copyFrom(blockWith(page, "A"));
 
-    await pasteAt(await rowChip(page, 1), copied);
+    await pasteAt(await selectRowFocus(page, 1), copied);
     expect(await structure(page)).toStrictEqual([[["A"]], [["A"]], [["B"]]]);
 
     await openEmail(page, [[["B"]], [["C"]]]);
-    await pasteAt(emailTools(page), copied);
+    await pasteAt(workspace(page), copied);
     expect(await structure(page)).toStrictEqual([[["B"]], [["C"]], [["A"]]]);
   });
 
@@ -352,18 +358,19 @@ test.describe("pasting a copied Block", () => {
   }) => {
     await openEmail(page, [[["A"], ["B"]], [["C"]]]);
     const copiedBlock = await copyFrom(blockWith(page, "C"));
-    const copiedRow = await copyFrom(await rowChip(page, 2));
+    const copiedRow = await copyFrom(await selectRowFocus(page, 2));
 
     await blockWith(page, "A").focus();
-    await barButton(page, "Row 1 / Text").click();
-    await canvas(page).getByRole("menuitem", { name: "Column 1" }).click();
+    await morePanel(page)
+      .getByRole("button", { exact: true, name: "Column 1" })
+      .click();
 
     const checkChanges = await changesSince(page);
     const errors = await hostEvents(page, "mq-error", ["detail"]);
 
-    await pasteAt(emailTools(page), copiedBlock);
-    await pasteAt(emailTools(page), copiedRow);
-    await pasteAt(emailTools(page), { "text/plain": "  " });
+    await pasteAt(workspace(page), copiedBlock);
+    await pasteAt(workspace(page), copiedRow);
+    await pasteAt(workspace(page), { "text/plain": "  " });
 
     expect(await structure(page)).toStrictEqual([[["A"], ["B"]], [["C"]]]);
     await expect(canvas(page).getByTestId("refusal-notice")).toHaveCount(0);
@@ -377,7 +384,7 @@ test.describe("pasting a copied Row", () => {
     page,
   }) => {
     await openEmail(page, [[["A"], ["B"]], [["C"]], [["D"]]]);
-    const copied = await copyFrom(await rowChip(page, 1));
+    const copied = await copyFrom(await selectRowFocus(page, 1));
 
     await pasteAt(blockWith(page, "C"), copied);
     expect(await structure(page)).toStrictEqual([
@@ -387,7 +394,7 @@ test.describe("pasting a copied Row", () => {
       [["D"]],
     ]);
 
-    await pasteAt(await rowChip(page, 1), copied);
+    await pasteAt(await selectRowFocus(page, 1), copied);
     expect(await structure(page)).toStrictEqual([
       [["A"], ["B"]],
       [["A"], ["B"]],
@@ -396,13 +403,13 @@ test.describe("pasting a copied Row", () => {
       [["D"]],
     ]);
     await expect(rowTools(page, 2)).toBeVisible();
-    await expect(barButton(page, "Row 2")).toBeFocused();
+    await expect(rowAction(page, 2)).toBeFocused();
     await expect(announcement(page)).toHaveText("Row pasted, position 2 of 5.");
     const { rows } = await currentValue(page);
     expect(rows[1]?.columns.map(({ width }) => width)).toStrictEqual([50, 50]);
 
     await openEmail(page, [[["D"]]]);
-    await pasteAt(emailTools(page), copied);
+    await pasteAt(workspace(page), copied);
     expect(await structure(page)).toStrictEqual([[["D"]], [["A"], ["B"]]]);
   });
 });
@@ -719,18 +726,18 @@ test.describe("cutting", () => {
     );
   });
 
-  test("in the Selection bar with a Row selected copies the Row, then deletes it, selecting the next Row", async ({
+  test("with a Row selected copies the Row, then deletes it, selecting the next Row", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]], [["B"]]]);
-    const chip = await rowChip(page, 1);
+    const row1 = await selectRowFocus(page, 1);
 
-    const cut = await fireClipboard(chip, "cut");
+    const cut = await fireClipboard(row1, "cut");
 
     expect(cut["text/plain"]).toBe("A");
     expect(await structure(page)).toStrictEqual([[["B"]]]);
     await expect(rowTools(page, 1)).toBeVisible();
-    await expect(barButton(page, "Row 1")).toBeFocused();
+    await expect(rowAction(page, 1)).toBeFocused();
     await expect(announcement(page)).toHaveText("Row cut, position 1 of 2.");
   });
 });

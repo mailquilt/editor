@@ -609,12 +609,12 @@ test.describe("the menus", () => {
     await expect(menu).toHaveCount(0);
     await expect(textBlock(page)).toBeFocused();
 
-    // Non-button space inside the Selection bar keeps focus where it is.
+    // Non-button space inside the Inspector keeps focus where it is.
     await selectRow(page, 1);
     await openMenu(page, "More");
     await expect(menu).toBeVisible();
-    const bar = await boxOf(canvas(page).getByTestId("selection-bar"));
-    await page.mouse.click(bar.x + bar.width - 8, bar.y + bar.height / 2);
+    const panel = await boxOf(canvas(page).getByTestId("more-panel"));
+    await page.mouse.click(panel.x + 6, panel.y + panel.height - 6);
     await expect(menu).toHaveCount(0);
     await expect(more).toBeFocused();
 
@@ -1922,7 +1922,10 @@ test.describe("look", () => {
 
     // A Block added from the Add panel, which focus goes into.
     await editor.getByRole("button", { exact: true, name: "Add" }).click();
-    await editor.getByRole("button", { name: "Add Text Block" }).click();
+    await editor
+      .getByTestId("add-panel")
+      .getByRole("button", { name: "Add Text Block" })
+      .click();
     await expect(textBlock(page)).toHaveCount(2);
     expect(await pageScroll()).toBe(0);
 
@@ -1947,11 +1950,11 @@ test.describe("look", () => {
       window.scrollTo({ behavior: "instant", top: document.body.scrollHeight })
     );
     const editor = shell(page).locator("mail-quilt");
-    const barTop = async () => {
-      const { y } = await boxOf(editor.getByTestId("selection-bar"));
+    const panelTop = async () => {
+      const { y } = await boxOf(editor.getByTestId("more-panel"));
       return y;
     };
-    expect(await barTop()).toBeLessThan(0);
+    expect(await panelTop()).toBeLessThan(0);
 
     // Moved, so it's scrolled into view.
     await page.keyboard.press("Alt+ArrowDown");
@@ -1959,7 +1962,7 @@ test.describe("look", () => {
     await expect(
       editor.getByTestId("email").locator('[aria-current="true"]')
     ).toBeInViewport();
-    await expect.poll(barTop).toBeGreaterThanOrEqual(0);
+    await expect.poll(panelTop).toBeGreaterThanOrEqual(0);
   });
 
   test("a long email keeps the whole Add panel in view", async ({ page }) => {
@@ -2157,7 +2160,8 @@ test.describe("laid out for a phone", () => {
       emailWith(Array.from({ length: 12 }, (_, index) => [[`Block ${index}`]]))
     );
     const bar = shell(page).getByTestId("selection-bar");
-    await expect(bar).toContainText("Tap a Block to change it");
+    await expect(bar).toContainText("Email");
+    await expect(bar).toContainText("Edit");
 
     const barBox = await boxWithEdges(bar);
     const frameBox = await boxWithEdges(page.getByTestId("frame"));

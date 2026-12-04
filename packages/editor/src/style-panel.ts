@@ -549,36 +549,50 @@ const calloutCopy = (
 };
 
 export const stylePanelStyles = css`
-  /* Docked, a column as tall as the editor, as More's is. */
+  /* Studio v2 Floating Style Inspector card (or flush rail in chrome="docked"). */
   .style-dock {
-    background: var(--mq-color-surface);
-    border-inline-start: 1px solid var(--mq-color-border);
     flex: 0 0 var(--_mq-panel-width);
     min-width: 0;
+    padding: var(--_mq-float-gap) var(--_mq-float-gap) var(--_mq-float-gap) 0;
   }
 
-  /*
-   * Where the email and the panel don't fit side by side, the panel floats
-   * over the Canvas's edge, as More does, and stays in sight as the page
-   * scrolls.
-   */
   .style-float {
     inset-block: 0;
     inset-inline-end: 0;
     pointer-events: none;
     position: absolute;
-    width: calc(var(--_mq-panel-width) + var(--mq-space-3));
+    width: calc(var(--_mq-panel-width) + var(--_mq-float-gap));
     z-index: var(--_mq-layer-selection-bar);
   }
 
   .style-panel {
-    background: var(--mq-color-surface);
+    background: var(--_mq-surface-card);
+    border-radius: var(--mq-radius-large);
+    box-shadow: var(--_mq-float-shadow);
     display: flex;
     flex-direction: column;
-    max-height: var(--_mq-panel-height);
+    max-height: calc(var(--_mq-panel-height) - 2 * var(--_mq-float-gap));
     pointer-events: auto;
     position: sticky;
+    top: calc(var(--_mq-top-bar-height) + var(--_mq-float-gap));
+  }
+
+  :host([chrome="docked"]) .style-dock {
+    background: var(--_mq-surface-card);
+    border-inline-start: 1px solid var(--mq-color-border);
+    flex: 0 0 var(--_mq-panel-width);
+    padding: 0;
+  }
+
+  :host([chrome="docked"]) .style-panel:not(.floating, .phone) {
+    border-radius: 0;
+    box-shadow: none;
+    max-height: var(--_mq-panel-height);
     top: var(--_mq-top-bar-height);
+  }
+
+  :host([chrome="docked"]) .style-panel:not(.floating, .phone) .style-head {
+    border-radius: 0;
   }
 
   /*
@@ -643,6 +657,13 @@ export const stylePanelStyles = css`
     margin: 0 var(--mq-space-4) var(--mq-space-2);
   }
 
+  /* Keep "Button corners" on one line beside Colors and Text on phones. */
+  .style-panel.phone .style-sections > .segment {
+    flex: auto;
+    padding-inline: var(--mq-space-2);
+    white-space: nowrap;
+  }
+
   .style-panel.phone .style-body {
     padding-block-end: env(safe-area-inset-bottom);
   }
@@ -657,8 +678,10 @@ export const stylePanelStyles = css`
   }
 
   .style-head {
-    border-block-end: 1px solid var(--mq-color-border);
-    padding: var(--mq-space-4) var(--mq-space-4) var(--mq-space-3);
+    background: var(--_mq-surface-card-head);
+    border-block-end: 1px solid var(--_mq-hairline);
+    border-radius: var(--mq-radius-large) var(--mq-radius-large) 0 0;
+    padding: 11px 14px;
   }
 
   .style-head h2 {
@@ -703,13 +726,14 @@ export const stylePanelStyles = css`
     border-radius: var(--mq-radius-small);
     cursor: pointer;
     display: grid;
+    font-variant-numeric: tabular-nums;
     gap: var(--mq-space-3);
     grid-template-columns: minmax(0, 1fr) auto;
     margin-inline: calc(-1 * var(--mq-space-2));
     min-height: 32px;
     padding: 2px var(--mq-space-2);
     text-align: start;
-    transition: background-color 120ms;
+    transition: background-color 140ms ease;
     width: calc(100% + 2 * var(--mq-space-2));
   }
 
@@ -750,11 +774,12 @@ export const stylePanelStyles = css`
     width: 18px;
   }
 
-  /* A font's value is a field that opens its list. */
+  /* A font's value is a recessed well that opens its list. */
   .style-font {
-    background: var(--mq-color-surface);
-    border: 1px solid var(--mq-color-border-strong);
+    background: var(--_mq-surface-well);
+    border: 1px solid var(--_mq-ctrl-border);
     border-radius: var(--mq-radius-small);
+    box-shadow: var(--_mq-ctrl-shadow);
     color: var(--mq-color-text);
     height: 30px;
     max-width: 170px;
@@ -824,15 +849,17 @@ export const stylePanelStyles = css`
 
   .style-corner .tile {
     align-items: center;
-    background: var(--mq-color-surface-muted);
+    background: var(--_mq-surface-well);
     border-radius: var(--mq-radius);
-    box-shadow: inset 0 0 0 1px var(--mq-color-border-strong);
+    box-shadow:
+      inset 0 0 0 1px var(--_mq-ctrl-border),
+      var(--_mq-ctrl-shadow);
     display: flex;
-    height: 48px;
+    height: 44px;
     justify-content: center;
     min-width: 0;
     overflow: hidden;
-    transition: box-shadow 120ms;
+    transition: box-shadow 120ms ease;
     width: 100%;
   }
 
@@ -1141,9 +1168,11 @@ export const stylePanelStyles = css`
   .style-popover > .font-list,
   dialog.sheet.style-popover.font > .sheet-body > .font-list {
     flex-shrink: 1;
-    position: relative;
     margin-block-start: var(--mq-space-1);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent);
     overflow-y: auto;
+    padding-block-end: 14px;
+    position: relative;
   }
 
   .font-group {
@@ -1197,7 +1226,7 @@ export const stylePanelStyles = css`
 
   @media (prefers-reduced-motion: no-preference) {
     .style-popover {
-      animation: style-pop-in 140ms cubic-bezier(0.2, 0, 0, 1);
+      animation: style-pop-in 150ms var(--_mq-ease-out);
     }
   }
 

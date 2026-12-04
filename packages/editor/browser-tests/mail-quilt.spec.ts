@@ -165,9 +165,13 @@ test("on a right-to-left host page, the editor and the email stay left to right,
   const second = await boxOf(columns.nth(1));
   expect(first.x).toBeLessThan(second.x);
   await openAddPanel(page);
+  const rail = await boxOf(canvas(page).getByTestId("left-rail"));
   const workspace = await boxOf(canvas(page).getByTestId("workspace"));
+  const inspector = await boxOf(canvas(page).getByTestId("more-panel"));
   const panel = await boxOf(addPanel(page));
-  expect(panel.x).toBeLessThan(workspace.x);
+  expect(rail.x).toBeLessThan(workspace.x);
+  expect(workspace.x).toBeLessThan(inspector.x);
+  expect(panel.x).toBeLessThan(workspace.x + workspace.width / 2);
 });
 
 test("moving the element keeps the email editable", async ({ page }) => {
@@ -627,10 +631,8 @@ test.describe("setting value", () => {
 
     await setValue(page, withText(await currentValue(page), "Another email"));
     await expect(textBlock(page)).toHaveText("Another email");
-    // The text it was in is gone, so the floating toolbar takes it.
-    await expect(
-      canvas(page).getByRole("group", { name: "Email tools" })
-    ).toBeFocused();
+    // The text it was in is gone, so the workspace takes focus.
+    await expect(canvas(page).getByTestId("workspace")).toBeFocused();
 
     await focusStartOfTextBlock(page);
     await undoByKey(page);
@@ -834,7 +836,9 @@ test("a Host app's strings replace the editor's English, on screen and when anno
   await expect(announcement(page)).toHaveAttribute("lang", "fr");
   // A text it doesn't name keeps its English.
   await expect(
-    canvas(page).getByRole("button", { exact: true, name: "Delete Block" })
+    canvas(page)
+      .getByTestId("margin-actions")
+      .getByRole("button", { exact: true, name: "Delete Block" })
   ).toBeVisible();
 });
 

@@ -58,6 +58,9 @@ export const createTooltips = ({ root, tooltip }: TooltipsHost): Tooltips => {
   let hovered: HTMLElement | undefined;
   /** Escape or a press closed it, until hover or focus moves to another control. */
   let dismissed: HTMLElement | undefined;
+  /** Pointer coordinates where Escape dismissed a hover tooltip, so a focus scroll under a stationary pointer doesn't pop up a new one. */
+  let dismissedAt: { x: number; y: number } | undefined;
+  let lastPointer: { x: number; y: number } | undefined;
   const isPopover = typeof tooltip.showPopover === "function";
   if (isPopover) {
     tooltip.popover = "manual";
@@ -140,9 +143,19 @@ export const createTooltips = ({ root, tooltip }: TooltipsHost): Tooltips => {
 
   /** Heard on the root, which types each event as only an `Event`. */
   const onPointerOver = (event: Event) => {
-    if (!(event instanceof PointerEvent)) {
+    if (!(event instanceof PointerEvent) || event.pointerType === "touch") {
       return;
     }
+    const pointer = { x: event.clientX, y: event.clientY };
+    lastPointer = pointer;
+    if (
+      dismissedAt &&
+      dismissedAt.x === pointer.x &&
+      dismissedAt.y === pointer.y
+    ) {
+      return;
+    }
+    dismissedAt = undefined;
     const trigger = triggerOf(event.target);
     // Pressed, as in a drag, nothing opens, and one that's only for keyboard
     // focus doesn't open on hover.
@@ -160,10 +173,17 @@ export const createTooltips = ({ root, tooltip }: TooltipsHost): Tooltips => {
 
   /** Over the control, or over the tooltip and the gap that leads to it. */
   const onPointerMove = ({ clientX, clientY }: PointerEvent) => {
+    const pointer = { x: clientX, y: clientY };
+    lastPointer = pointer;
+    if (
+      dismissedAt &&
+      (dismissedAt.x !== pointer.x || dismissedAt.y !== pointer.y)
+    ) {
+      dismissedAt = undefined;
+    }
     if (!hovered) {
       return;
     }
-    const pointer = { x: clientX, y: clientY };
     const overTooltip =
       !tooltip.hidden && contains(tooltip, pointer, OFFSET_PX);
     if (!(contains(hovered, pointer) || overTooltip)) {
@@ -207,6 +227,9 @@ export const createTooltips = ({ root, tooltip }: TooltipsHost): Tooltips => {
     );
     if (binding) {
       dismissed = shown;
+      if (shown === hovered && lastPointer) {
+        dismissedAt = { ...lastPointer };
+      }
       claim(event, binding);
       update();
     }

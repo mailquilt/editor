@@ -1,6 +1,9 @@
+import type { BlockType } from "@mailquilt/core";
+
 import type { SavedRow } from "./saved-rows.js";
 import type { StarterEmail } from "./starter-emails.js";
 import type { MailQuiltStrings } from "./strings.js";
+import type { Mode } from "./top-bar.js";
 import type { HostFont } from "./web-fonts.js";
 
 /**
@@ -9,6 +12,11 @@ import type { HostFont } from "./web-fonts.js";
  * the React components pass on.
  */
 export interface HostAppProperties {
+  /**
+   * Block types offered in the left rail, Add panel and insert picker. Without
+   * it, all built-in Block types are offered.
+   */
+  blocks?: readonly BlockType[] | undefined;
   /**
    * The Host app's web fonts, which Style's font lists offer as "Your fonts",
    * above the system fonts. `name` is the font's family name, as its
@@ -40,6 +48,11 @@ export interface HostAppProperties {
         unsubscribe?: boolean | undefined;
       }[]
     | undefined;
+  /**
+   * Modes offered in the top bar (`"edit"`, `"style"`, `"check"`). Without it,
+   * all three Modes are shown. With a single Mode, the switcher hides.
+   */
+  modes?: readonly Mode[] | undefined;
   /**
    * Who the email is from, as Check's inbox shows it, such as the Host app's
    * name for the sender. Without it, the inbox shows no sender.
@@ -119,8 +132,10 @@ export interface HostAppProperties {
  * and this leaves out is a type error.
  */
 export const HOST_APP_PROPERTIES = Object.keys({
+  blocks: true,
   fonts: true,
   mergeTags: true,
+  modes: true,
   savedRows: true,
   sender: true,
   sendTest: true,

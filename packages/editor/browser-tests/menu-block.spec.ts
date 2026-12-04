@@ -16,7 +16,7 @@ import {
   exportHtml,
   inboxEmail,
   openCheck,
-  openPopover,
+  openMore,
   selectionBar,
   setValue,
   test,
@@ -51,10 +51,10 @@ const linkField = (page: Page, name: string) =>
 const button = (page: Page, name: string) =>
   canvas(page).getByRole("button", { exact: true, name });
 
-/** Selects the Menu, and opens its Links from the Selection bar. */
+/** Selects the Menu, showing its inline Links in the Inspector. */
 const openLinks = async (page: Page) => {
   await menu(page).click();
-  await openPopover(page, /^Links/u);
+  await openMore(page);
 };
 
 test("a new Menu says what goes in it, and the bar's Add link adds a link whose label takes focus", async ({
@@ -107,6 +107,7 @@ const edges = async (links: Locator, holder: Locator) => {
 test("the links and the gap between them sit where the export puts them", async ({
   page,
 }) => {
+  await page.setViewportSize({ height: 800, width: 1340 });
   await openMenu(page, { align: "right", gap: 40, links: [SHOP, JOURNAL] });
   const drawn = await edges(menu(page).getByTestId("menu-link"), menu(page));
 
@@ -172,7 +173,7 @@ test("Check's fix for the links' color goes to the color, not a link without a l
     .getByRole("button", { name: "Change the color" })
     .click();
 
-  await expect(linkField(page, "Link 1 Label")).toHaveCount(0);
+  await expect(linkField(page, "Link 1 Label")).not.toBeFocused();
   await expect(
     canvas(page).getByRole("textbox", { exact: true, name: "Text color" })
   ).toBeFocused();

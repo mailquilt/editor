@@ -12,7 +12,6 @@ import {
   checkPanel,
   emailWith,
   openCheck,
-  openPopover,
   selectionBar,
   serveImages,
   setValue,
@@ -115,26 +114,22 @@ const openVideo = async (
 
 const video = (page: Page) => blockGroup(page, "Video");
 
-const playButton = (page: Page) =>
-  selectionBar(page).getByRole("button", { name: /^Play button: /u });
-
 const choice = (page: Page, name: string) =>
   canvas(page).getByRole("radio", { name });
 
-test("a new Video says what goes in it, and its thumbnail waits for the link", async ({
+test("a new Video says what goes in it, with its link and thumbnail fields in the Inspector", async ({
   page,
 }) => {
   await page.goto("/");
   await addBlock(page, "Video");
 
   await expect(video(page)).toContainText("Add a video");
-  const thumbnail = selectionBar(page).getByRole("button", {
-    name: "Add a thumbnail",
-  });
-  await expect(thumbnail).toHaveAttribute("aria-disabled", "true");
-  await expect(thumbnail).toHaveAccessibleDescription(
-    "Paste the video's link first"
-  );
+  await expect(
+    selectionBar(page).getByRole("textbox", { name: "Video link" })
+  ).toBeVisible();
+  await expect(
+    selectionBar(page).getByRole("textbox", { name: "Thumbnail URL" })
+  ).toBeVisible();
   expect(await violations(page)).toStrictEqual([]);
 });
 
@@ -226,8 +221,7 @@ test("On the picture draws the play button on a copy, uploads it and shows it, a
 }) => {
   await openVideo(page, { thumbnail: READABLE, url: LINK });
 
-  await openPopover(page, /^Play button: /u);
-  await expect(choice(page, "Below the picture")).toBeFocused();
+  await expect(choice(page, "Below the picture")).toBeChecked();
   // Click (not check) so the command's immediate selection isn't required before asserting.
   await choice(page, "On the picture").click();
 
@@ -266,10 +260,8 @@ test("a thumbnail whose site doesn't let the editor draw on it says so, with a w
 }) => {
   await openVideo(page, { thumbnail: UNREADABLE, url: LINK });
 
-  await openPopover(page, /^Play button: /u);
   // Clicked, as it's chosen only once the copy is uploaded, which this fails.
   await choice(page, "On the picture").click();
-  await page.keyboard.press("Escape");
 
   const failed = selectionBar(page).getByTestId("play-failed");
   await expect(failed).toContainText("The play button couldn't be added");
@@ -279,16 +271,13 @@ test("a thumbnail whose site doesn't let the editor draw on it says so, with a w
   await expect(
     failed.getByRole("button", { name: "Upload a thumbnail" })
   ).toBeVisible();
-  await expect(playButton(page)).toHaveAccessibleName(
-    "Play button: Below the picture"
-  );
+  await expect(choice(page, "Below the picture")).toBeChecked();
   expect(await blockProps(page)).toStrictEqual({
     thumbnail: UNREADABLE,
     url: LINK,
   });
 
   // The person kept the line, so a new thumbnail isn't drawn on.
-  await openPopover(page, /^Thumbnail/u);
   await change(
     canvas(page).getByRole("textbox", { name: "Thumbnail URL" }),
     READABLE
@@ -303,12 +292,11 @@ test("going past On the picture with the arrow keys draws nothing", async ({
 }) => {
   await openVideo(page, { thumbnail: READABLE, url: LINK });
   await trackReadableFetches(page);
-  await playButton(page).focus();
+  await choice(page, "Below the picture").focus();
   // The clock is the test's, so the wait before a draw needs no guess at how
   // long it is.
   await page.clock.install();
 
-  await page.keyboard.press("Enter");
   await page.keyboard.press("ArrowDown");
   // As a person reads the choice before going on.
   await page.clock.fastForward(250);
@@ -330,10 +318,9 @@ test("removing the editor stops a play button that was about to be drawn", async
 }) => {
   await openVideo(page, { thumbnail: READABLE, url: LINK });
   await trackReadableFetches(page);
-  await playButton(page).focus();
+  await choice(page, "Below the picture").focus();
   await page.clock.install();
 
-  await page.keyboard.press("Enter");
   await page.keyboard.press("ArrowDown");
   await expect(choice(page, "On the picture")).toBeChecked();
   await canvas(page).evaluate((element) => element.remove());
@@ -351,8 +338,6 @@ test("without the Host app's uploadImage, On the picture is off and says why", a
 }) => {
   await openVideo(page, { thumbnail: READABLE, url: LINK }, { uploads: false });
 
-  await openPopover(page, /^Play button: /u);
-
   await expect(choice(page, "On the picture")).toBeDisabled();
   await expect(choice(page, "On the picture")).toHaveAccessibleDescription(
     "Needs image uploads, which this app doesn't offer."
@@ -360,7 +345,7 @@ test("without the Host app's uploadImage, On the picture is off and says why", a
   expect(await violations(page)).toStrictEqual([]);
 });
 
-test("without uploadImage, a copy already drawn can still be chosen, and its choice takes focus", async ({
+test("without uploadImage, a copy already drawn can still be chosen and focused", async ({
   page,
 }) => {
   await openVideo(
@@ -374,13 +359,13 @@ test("without uploadImage, a copy already drawn can still be chosen, and its cho
     { uploads: false }
   );
 
-  await openPopover(page, /^Play button: /u);
-
   await expect(choice(page, "On the picture")).toBeEnabled();
+  await expect(choice(page, "On the picture")).toBeChecked();
+  await choice(page, "On the picture").focus();
   await expect(choice(page, "On the picture")).toBeFocused();
 });
 
-test("without uploadImage, a Video set on the picture with no copy drawn opens its choices with focus on one that can be chosen", async ({
+test("without uploadImage, a Video set on the picture with no copy drawn keeps the disabled choice off and other choices usable", async ({
   page,
 }) => {
   await openVideo(
@@ -389,13 +374,14 @@ test("without uploadImage, a Video set on the picture with no copy drawn opens i
     { uploads: false }
   );
 
-  await openPopover(page, /^Play button: /u);
-
   await expect(choice(page, "On the picture")).toBeDisabled();
-  await expect(choice(page, "Below the picture")).toBeFocused();
+  await expect(choice(page, "Below the picture")).toBeEnabled();
+  await choice(page, "Below the picture").check();
+  expect(await blockProps(page)).toMatchObject({ play: "below" });
+  await expect(choice(page, "Below the picture")).toBeChecked();
 });
 
-test("the play button's choices open at the one chosen, are chosen with the arrow keys, and Escape goes back to the button", async ({
+test("the play button's choices reflect the chosen value and can be switched with the arrow keys", async ({
   page,
 }) => {
   await openVideo(page, {
@@ -404,17 +390,14 @@ test("the play button's choices open at the one chosen, are chosen with the arro
     thumbnail: READABLE,
     url: LINK,
   });
-  await playButton(page).focus();
 
-  await page.keyboard.press("Enter");
-  await expect(choice(page, "On the picture")).toBeFocused();
+  await expect(choice(page, "On the picture")).toBeChecked();
+  await choice(page, "On the picture").focus();
   await page.keyboard.press("ArrowDown");
 
   await expect(choice(page, "None")).toBeFocused();
+  await expect(choice(page, "None")).toBeChecked();
   expect(await blockProps(page)).toMatchObject({ play: "none" });
-  await page.keyboard.press("Escape");
-  await expect(playButton(page)).toBeFocused();
-  await expect(playButton(page)).toHaveAccessibleName("Play button: None");
 });
 
 test("Check's fix for a Video with no thumbnail opens the Thumbnail popover at its field", async ({
@@ -436,9 +419,7 @@ test("failing or unsupported Upload a thumbnail from the failure alert does not 
   page,
 }) => {
   await openVideo(page, { thumbnail: UNREADABLE, url: LINK });
-  await openPopover(page, /^Play button: /u);
   await choice(page, "On the picture").click();
-  await page.keyboard.press("Escape");
 
   const failed = selectionBar(page).getByTestId("play-failed");
   await expect(failed).toBeVisible();
@@ -460,7 +441,6 @@ test("failing or unsupported Upload a thumbnail from the failure alert does not 
 
   // Now type a readable thumbnail URL while play is still "Below the picture":
   // it must NOT auto-draw a play button from the failed recovery upload.
-  await openPopover(page, /^Thumbnail/u);
   await change(
     canvas(page).getByRole("textbox", { name: "Thumbnail URL" }),
     READABLE
@@ -478,7 +458,6 @@ test("refused thumbnail URL while play is on does not leave stale wanted state o
     thumbnail: READABLE,
     url: LINK,
   });
-  await openPopover(page, /^Play button: /u);
   await choice(page, "On the picture").click();
   await expect
     .poll(() => page.evaluate(() => window.videoUploads.length))
@@ -486,46 +465,33 @@ test("refused thumbnail URL while play is on does not leave stale wanted state o
   await page.evaluate(() =>
     window.videoUploads[0]?.resolve({ url: "https://cdn.example/play.png" })
   );
-  await expect(playButton(page)).toHaveAccessibleName(
-    "Play button: On the picture"
-  );
-  await page.keyboard.press("Escape");
+  await expect(choice(page, "On the picture")).toBeChecked();
 
   // Commit an invalid thumbnail URL -> refused by core, must NOT arm wanted.
-  await openPopover(page, /^Thumbnail/u);
   const thumbField = canvas(page).getByRole("textbox", {
     name: "Thumbnail URL",
   });
   await change(thumbField, "not a url");
   await expect(thumbField).toHaveAttribute("aria-invalid", "true");
   await page.keyboard.press("Escape");
-  await page.keyboard.press("Escape");
 
   // Undo back to play: "below" -> must NOT trigger a second upload.
   await canvas(page).getByRole("button", { name: "Undo" }).click();
-  await expect(playButton(page)).toHaveAccessibleName(
-    "Play button: Below the picture"
-  );
+  await expect(choice(page, "Below the picture")).toBeChecked();
   await settle(page);
   expect(await page.evaluate(() => window.videoUploads.length)).toBe(1);
 });
 
-test("Play button drops aria-describedby while its popover is open after a failure", async ({
+test("Play button clears its failure alert when another choice is picked", async ({
   page,
 }) => {
   await openVideo(page, { thumbnail: UNREADABLE, url: LINK });
-  await openPopover(page, /^Play button: /u);
   await choice(page, "On the picture").click();
-  await page.keyboard.press("Escape");
   await expect(selectionBar(page).getByTestId("play-failed")).toBeVisible();
-  await expect(playButton(page)).toHaveAttribute(
-    "aria-describedby",
-    "bar-block-play-failed"
-  );
 
-  // Re-opening the popover hides the failure card, so aria-describedby must not dangle.
-  await playButton(page).click();
-  await expect(playButton(page)).not.toHaveAttribute("aria-describedby");
+  await choice(page, "None").click();
+  expect(await blockProps(page)).toMatchObject({ play: "none" });
+  await expect(selectionBar(page).getByTestId("play-failed")).toHaveCount(0);
 });
 
 test("synchronous mq-change value replacement skips post-apply play-button baking", async ({
@@ -560,7 +526,6 @@ test("synchronous mq-change value replacement skips post-apply play-button bakin
     );
   }, replacement);
 
-  await openPopover(page, /^Thumbnail/u);
   await change(
     canvas(page).getByRole("textbox", { name: "Thumbnail URL" }),
     READABLE

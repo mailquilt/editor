@@ -178,6 +178,17 @@ test("under a strict policy, the canvas shows the email with its settings, and n
     "background-color",
     "rgb(15, 118, 110)"
   );
+  // Expanding inline Border in the Inspector must also stay free of inline style violations.
+  await blockWith(page, "One").click();
+  await canvas(page)
+    .getByTestId("inline-border")
+    .getByRole("button", { name: "Border: None" })
+    .click();
+  await expect(
+    canvas(page)
+      .getByTestId("inline-border")
+      .getByRole("button", { name: "Solid" })
+  ).toBeVisible();
   // Its pictures of the layouts set inline styles too, which nothing may block.
   await openAddPanel(page);
   await expect(layoutTile(page, "50/50")).toBeVisible();

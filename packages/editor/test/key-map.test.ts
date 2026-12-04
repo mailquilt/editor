@@ -1148,4 +1148,18 @@ describe("keyboard documentation contracts", () => {
       );
     }
   });
+
+  it("lets Escape reach the host page when More is docked (hasClosableMore: false) and on leftRailBlocks", () => {
+    expect(
+      keyIn("morePanel", press("Escape"), { hasClosableMore: false })
+    ).toBeUndefined();
+    expect(
+      keyIn("morePanel", press("Escape"), { hasClosableMore: true })
+    ).toStrictEqual(acts("closeMore", { stops: true }));
+    expect(keyIn("leftRailBlocks", press("Escape"))).toBeUndefined();
+    expect(keyIn("workspace", press("/"))).toStrictEqual(
+      acts("openAddPanel", { stops: true })
+    );
+    expect(keyIn("phoneDock", press("Delete"))).toBeUndefined();
+  });
 });

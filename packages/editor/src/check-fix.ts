@@ -2,7 +2,7 @@ import type { Block, BlocksDocument } from "@mailquilt/core";
 import { isHiddenOn, MERGE_TAG } from "@mailquilt/core/internal";
 import type { Problem } from "@mailquilt/renderer";
 
-import { fieldShownIn } from "./bar-controls.js";
+import { BORDER_KEYS } from "./bar-controls.js";
 import type { BarPanels } from "./bar-panels.js";
 import { blockDraftKey, emailDraftKey } from "./bar-sections.js";
 import type { NotOnDevice } from "./canvas.js";
@@ -28,6 +28,8 @@ interface CheckFixHost {
   notOnDevice: () => NotOnDevice;
   /** Laid out for a phone, where the bar shows fewer fields. */
   phone: () => boolean;
+  /** Whether More currently overlays the canvas (phone or narrow desktop). */
+  overlaysMore?: () => boolean;
   /** Opens Edit. */
   toEdit: () => void;
   selection: Pick<EditorSelection, "select" | "selectRow">;
@@ -106,7 +108,23 @@ const contentFixTarget = (
       target: { blockId: position.block.id, on: "block" },
     };
   }
-  return { showNote: false, target: { action: "chip", on: "bar" } };
+  return { showNote: false, target: { on: "more" } };
+};
+
+const isBorderCollapsed = (block: Block, field: string) => {
+  if (!(BORDER_KEYS as readonly string[]).includes(field)) {
+    return false;
+  }
+  const props = block.props as {
+    borderColor?: string;
+    borderStyle?: string;
+    borderWidth?: number;
+  };
+  return !(
+    Number(props.borderWidth ?? 0) > 0 ||
+    props.borderColor !== undefined ||
+    props.borderStyle !== undefined
+  );
 };
 
 export const createCheckFix = ({
@@ -116,32 +134,22 @@ export const createCheckFix = ({
   fixNote,
   focus,
   notOnDevice,
+  overlaysMore = () => true,
   phone,
   say,
   selection,
   text,
   toEdit,
 }: CheckFixHost) => {
-  /** Opens the popover or More a field is shown in, if it's in one. */
-  const openFieldIn = (shownIn: ReturnType<typeof fieldShownIn>) => {
-    const { state } = barPanels;
-    if (shownIn.in === "popover") {
-      if (phone()) {
-        barPanels.closeMore(false);
-      }
-      if (state.popover !== shownIn.id) {
-        barPanels.togglePopover(shownIn.id);
-      }
-    } else if (shownIn.in === "more") {
-      barPanels.closePopover(false);
-      if (!state.moreOpen) {
-        barPanels.toggleMore(true);
-      }
-    } else {
-      barPanels.closePopover(false);
-      if (phone()) {
-        barPanels.closeMore(false);
-      }
+  /**
+   * Opens the floating/phone Inspector when it overlays the canvas; on wide
+   * desktop where the Inspector is already permanently docked, leave `moreOpen`
+   * untouched so a later viewport shrink doesn't unexpectedly pop it open.
+   */
+  const openFieldIn = () => {
+    barPanels.closePopover(false);
+    if (overlaysMore() && !barPanels.state.moreOpen) {
+      barPanels.toggleMore(true);
     }
   };
 
@@ -173,24 +181,29 @@ export const createCheckFix = ({
         device(),
         notOnDevice()
       ));
+      if (target.on === "more" && !phone()) {
+        openFieldIn();
+      }
       handled = true;
     } else if (position && field) {
       selection.select({ blockId: position.block.id });
-      openFieldIn(fieldShownIn(position.block, field, phone()));
+      openFieldIn();
       const { block } = position;
-      target = {
-        draftKey: blockDraftKey(
-          block.id,
-          field,
-          listPartForProblem(block, problem)
-        ),
-        on: "field",
-      };
+      target = isBorderCollapsed(block, field)
+        ? { action: "add-border", on: "more" }
+        : {
+            draftKey: blockDraftKey(
+              block.id,
+              field,
+              listPartForProblem(block, problem)
+            ),
+            on: "field",
+          };
       showNote = true;
       handled = true;
     } else if (field && blockId === undefined) {
       selection.select(undefined);
-      openFieldIn(fieldShownIn("email", field, phone()));
+      openFieldIn();
       target = {
         draftKey: emailDraftKey(field),
         on: "field",

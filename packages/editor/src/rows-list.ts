@@ -209,22 +209,49 @@ export const placeRowsAdd = (root: ShadowRoot) => {
  * page is painted, so a card is never drawn at a guessed height, and again as
  * the Row's images load.
  */
+/** From the picture's own height and scale, as its box on screen also has the host's scale. */
+const sizeRowCard = (target: Element) => {
+  const card = target.parentElement;
+  if (!(card && target instanceof HTMLElement && target.isConnected)) {
+    return;
+  }
+  const scale = Number(getComputedStyle(target).scale);
+  const next = `${target.offsetHeight * (Number.isFinite(scale) ? scale : 1)}px`;
+  if (card.style.height !== next) {
+    card.style.height = next;
+  }
+};
+
 export const createRowPictures = (root: ShadowRoot) => {
   const observed = new Set<Element>();
+  const pending = new Set<HTMLElement>();
+  let frame = 0;
   let shownRowId: string | undefined;
-  // From the picture's own height and scale, as its box on screen also has
-  // the scale of a Host app page that scales the editor.
   const sizes = new ResizeObserver((entries) => {
     for (const { target } of entries) {
-      const card = target.parentElement;
-      const scale = Number(getComputedStyle(target).scale);
-      if (card && target instanceof HTMLElement) {
-        card.style.height = `${target.offsetHeight * (Number.isFinite(scale) ? scale : 1)}px`;
+      if (target instanceof HTMLElement) {
+        pending.add(target);
       }
+    }
+    if (frame === 0 && pending.size > 0) {
+      // Deferred a frame so growing a card never triggers a ResizeObserver loop
+      // error on the shallower `<mail-quilt>` host observer (notably in WebKit).
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        for (const target of pending) {
+          sizeRowCard(target);
+        }
+        pending.clear();
+      });
     }
   });
   return {
-    destroy: () => sizes.disconnect(),
+    destroy: () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      pending.clear();
+      sizes.disconnect();
+    },
 
     /** After an update: new pictures, and the current Row if it changed. */
     sync() {
@@ -238,6 +265,7 @@ export const createRowPictures = (root: ShadowRoot) => {
       for (const picture of findPlaces(root, "rowPicture")) {
         if (!observed.has(picture)) {
           observed.add(picture);
+          sizeRowCard(picture);
           sizes.observe(picture);
         }
       }
@@ -269,59 +297,72 @@ export const createRowPictures = (root: ShadowRoot) => {
 };
 
 export const rowsListStyles = css`
-  /* Beside the Canvas, its start. It stays in view as the page scrolls. */
+  /* Studio v2 Floating Rows Drawer beside the left icon rail. */
   .rows-dock {
-    background: var(--mq-color-surface);
-    border-inline-end: 1px solid var(--mq-color-border);
-    flex: 0 0 var(--_mq-rows-width);
+    flex: 0 0 ${ROWS_LIST_WIDTH_PX}px;
     min-width: 0;
+    padding: var(--_mq-float-gap) 0 var(--_mq-float-gap) 4px;
     position: relative;
   }
 
   .rows-list {
-    background: var(--mq-color-surface);
+    background: var(--_mq-surface-card);
+    border-radius: var(--mq-radius-large);
+    box-shadow: var(--_mq-float-shadow);
     display: flex;
     flex-direction: column;
-    max-height: var(--_mq-panel-height);
+    font-variant-numeric: tabular-nums;
+    max-height: calc(var(--_mq-panel-height) - 2 * var(--_mq-float-gap));
     position: sticky;
+    top: calc(var(--_mq-top-bar-height) + var(--_mq-float-gap));
+  }
+
+  /* Floating over the canvas's left edge when viewport is narrower. */
+  .rows-dock.floating {
+    flex: 0 0 0;
+    padding: 0;
+  }
+
+  .rows-dock.floating .rows-list {
+    inset-block-start: var(--_mq-float-gap);
+    inset-inline-start: 4px;
+    max-height: calc(var(--_mq-panel-height) - 2 * var(--_mq-float-gap));
+    position: absolute;
+    width: ${ROWS_LIST_WIDTH_PX}px;
+    z-index: var(--_mq-layer-top-bar);
+  }
+
+  /* Docked chrome: flush vertical panel beside the left rail (except when floating). */
+  :host([chrome="docked"]) .rows-dock:not(.floating) {
+    background: var(--_mq-surface-card);
+    border-inline-end: 1px solid var(--mq-color-border);
+    padding: 0;
+  }
+
+  :host([chrome="docked"]) .rows-dock:not(.floating) .rows-list {
+    border-radius: 0;
+    box-shadow: none;
+    max-height: var(--_mq-panel-height);
     top: var(--_mq-top-bar-height);
   }
 
-  /* Expanded where it doesn't fit beside the email, over the Canvas's start. */
-  .rows-dock.floating .rows-list {
-    border-inline-end: 1px solid var(--mq-color-border);
-    box-shadow: var(--mq-shadow);
-    inset-inline-start: 0;
-    position: absolute;
-    top: 0;
-    width: ${ROWS_LIST_WIDTH_PX}px;
+  :host([chrome="docked"]) .rows-dock:not(.floating) .rows-head {
+    border-radius: 0;
   }
 
-  /*
-   * Over the Selection bar, which it reaches past: expanded over the Canvas,
-   * and while the +'s layouts are open beside it. A sticky list holds its
-   * layouts, so it's the list that goes over.
-   */
-  .rows-dock.floating .rows-list,
   .rows-list[data-adding] {
     z-index: var(--_mq-layer-top-bar);
   }
 
-  .rows-dock.floating {
-    flex-basis: ${ROWS_LIST_COLLAPSED_WIDTH_PX}px;
-  }
-
-  .rows-dock.floating .rows-list {
-    max-height: none;
-    min-height: 100%;
-  }
-
   .rows-head {
     align-items: center;
+    background: var(--_mq-surface-card-head);
+    border-block-end: 1px solid var(--_mq-hairline);
+    border-radius: var(--mq-radius-large) var(--mq-radius-large) 0 0;
     display: flex;
     gap: var(--mq-space-1);
-    padding: var(--mq-space-3) var(--mq-space-2) var(--mq-space-2)
-      var(--mq-space-2);
+    min-height: 44px;
+    padding: 8px 10px 8px 12px;
   }
 
   /* Open or not, it's a plain button, as the accent marks the current Row. */
@@ -1219,6 +1260,8 @@ export const renderRowsList = (
   return html`
     <div
       class=${floating ? "rows-dock floating" : "rows-dock"}
+      ?data-floating=${floating}
+      data-testid="rows-dock"
       style=${styleProperties({
         "--_mq-email-background": email.background,
         "--_mq-email-font": email.font,

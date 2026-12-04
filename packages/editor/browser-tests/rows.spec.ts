@@ -89,7 +89,7 @@ test.describe("dragging a layout from the Add panel", () => {
     const second = await boxOf(canvas(page).getByTestId("row").nth(1));
 
     await pickUp(page, tile);
-    await moveTo(page, { x: second.x + 100, y: second.y + 4 });
+    await moveTo(page, { x: second.x + second.width / 2, y: second.y + 4 });
     await expect(dropIndicator(page)).toBeVisible();
     // A new Row lands between Rows, never in a Column.
     await expect(canvas(page).locator("[data-drop-target]")).toHaveCount(0);

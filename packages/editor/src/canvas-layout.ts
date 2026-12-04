@@ -1,9 +1,6 @@
 import type { EmailSettings } from "@mailquilt/core";
 
-import {
-  ROWS_LIST_COLLAPSED_WIDTH_PX,
-  ROWS_LIST_WIDTH_PX,
-} from "./rows-list.js";
+import { ROWS_LIST_WIDTH_PX } from "./rows-list.js";
 import { PHONE_WIDTH } from "./top-bar.js";
 import type { Device } from "./top-bar.js";
 
@@ -17,15 +14,17 @@ import type { Device } from "./top-bar.js";
 /** Narrower than this, the editor is laid out for a phone. */
 export const PHONE_LAYOUT_WIDTH = 640;
 
-/** Beside the email on the Canvas, each side. */
-export const CANVAS_GUTTER_PX = 40;
+/** Beside the email on the Canvas, each side (room for outer-margin handles). */
+export const CANVAS_GUTTER_PX = 36;
 
-/** More's width. */
-export const PANEL_WIDTH_PX = 320;
+/** Unified Right Inspector & Style panel width (including floating margin). */
+export const PANEL_WIDTH_PX = 312;
+
+/** Left icon-only floating rail width including margin. */
+export const LEFT_RAIL_DOCK_PX = 56;
 
 /**
- * The Add panel's width: four tiles across, and narrower than More, so it
- * docks beside the usual email from 968px wide, on a small laptop too.
+ * The Add panel's width: four tiles across, and narrower than the Inspector.
  */
 export const ADD_WIDTH_PX = 288;
 
@@ -72,8 +71,9 @@ export const createCanvasLayout = ({
 
   /**
    * Whether the Add panel, while it's open, docks beside the email at
-   * `width`: where the email, its gutters and the panel fit side by side.
-   * Below that, it floats over the Canvas's edge.
+   * `width`: only where the left rail, Add panel, email with gutters, and the
+   * docked Right Inspector all fit side by side without squeezing the email.
+   * Below that, Add floats cleanly over the Canvas's left edge.
    */
   const docksAdd = (width: number) => {
     if (width < PHONE_LAYOUT_WIDTH) {
@@ -83,40 +83,32 @@ export const createCanvasLayout = ({
     return (
       addOpen() &&
       widths !== undefined &&
-      width >= widths.withGutters + ADD_WIDTH_PX
+      width >=
+        widths.withGutters + LEFT_RAIL_DOCK_PX + ADD_WIDTH_PX + PANEL_WIDTH_PX
     );
   };
 
   /**
-   * Whether the Rows list is expanded at `width`, and whether, expanded, it's
-   * over the Canvas's start rather than beside the email. Until the person
-   * expands or collapses it, it's expanded where it fits beside the email
-   * with More docked too, and collapsed below that.
+   * Studio v2: the Rows drawer starts closed behind the floating left rail's
+   * Rows icon until the user opens it, and floats neatly beside the left rail
+   * when space is tight or docks beside it on wide monitors.
    */
   const rowsListShape = (width: number) => {
     const widths = canvasWidths();
     const room = (list: number) =>
-      widths !== undefined && width >= widths.withGutters + list;
-    const expanded =
-      rowsListExpanded() ?? room(ROWS_LIST_WIDTH_PX + PANEL_WIDTH_PX);
-    return { expanded, floating: expanded && !room(ROWS_LIST_WIDTH_PX) };
-  };
-
-  /** How wide the Add panel or the Rows list is beside the email at `width`. */
-  const startWidth = (width: number) => {
-    if (docksAdd(width)) {
-      return ADD_WIDTH_PX;
-    }
-    const { expanded, floating } = rowsListShape(width);
-    return expanded && !floating
-      ? ROWS_LIST_WIDTH_PX
-      : ROWS_LIST_COLLAPSED_WIDTH_PX;
+      widths !== undefined &&
+      width >= widths.withGutters + LEFT_RAIL_DOCK_PX + list;
+    const expanded = rowsListExpanded() ?? false;
+    return {
+      expanded,
+      floating: expanded && !room(ROWS_LIST_WIDTH_PX + PANEL_WIDTH_PX),
+    };
   };
 
   /**
-   * Whether More docks beside the email at `width`: where the email, its
-   * gutters, More and the Rows list or a docked Add panel fit side by side.
-   * Below that, it floats.
+   * Whether the Unified Right Inspector docks beside the email at `width`:
+   * where the email, its gutters, the left rail, and the Inspector fit side
+   * by side. Below that, it floats over the right edge.
    */
   const docksMore = (width: number) => {
     if (width < PHONE_LAYOUT_WIDTH) {
@@ -125,7 +117,7 @@ export const createCanvasLayout = ({
     const widths = canvasWidths();
     return (
       widths !== undefined &&
-      width >= widths.withGutters + PANEL_WIDTH_PX + startWidth(width)
+      width >= widths.withGutters + PANEL_WIDTH_PX + LEFT_RAIL_DOCK_PX
     );
   };
 

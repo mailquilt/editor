@@ -37,20 +37,18 @@ const columnBox = (page: Page, position: number) =>
     .getByTestId("column-box");
 
 test.describe("a Column", () => {
-  test("is chosen from the chip's menu, its settings change as one undo step, and Escape goes back to its first Block", async ({
+  test("is chosen from the Inspector breadcrumb, its settings undo cleanly, and its Row breadcrumb goes back to the Row", async ({
     page,
   }) => {
     await openEmail(page, [[["A"], ["B"]]]);
     await blockWith(page, "B").focus();
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Enter");
-    const item = canvas(page).getByRole("menuitem", { name: "Column 2" });
-    await page.keyboard.press("ArrowDown");
-    await expect(item).toBeFocused();
+    const columnCrumb = morePanel(page).getByRole("button", {
+      exact: true,
+      name: "Column 2",
+    });
+    await columnCrumb.focus();
     await page.keyboard.press("Enter");
     await expect(selectionBar(page)).toHaveAccessibleName("Column 2 settings");
-    await expect(barButton(page, "Row 1 / Column 2")).toBeFocused();
 
     await selectionBar(page)
       .getByRole("group", { exact: true, name: "Align" })
@@ -71,29 +69,41 @@ test.describe("a Column", () => {
     expect(await exportHtml(page)).toContain("border:2px solid #000000;");
 
     await undo(page);
+    expect(await columnProps(page, 1, 2)).toEqual({
+      borderWidth: 1,
+      verticalAlign: "bottom",
+    });
+    await undo(page);
     expect(await columnProps(page, 1, 2)).toEqual({ verticalAlign: "bottom" });
 
-    await barButton(page, "Row 1 / Column 2").focus();
-    await page.keyboard.press("Escape");
-    await expect(blockWith(page, "B")).toBeFocused();
-    await expect(selectionBar(page)).toHaveAccessibleName("Text settings");
+    await morePanel(page)
+      .getByRole("button", { exact: true, name: "Row 1" })
+      .press("Enter");
+    await expect(selectionBar(page)).toHaveAccessibleName("Row 1 settings");
+    await expect(
+      canvas(page)
+        .getByRole("toolbar", { exact: true, name: "Row 1 settings" })
+        .getByRole("button", { exact: true, name: "Move Row up" })
+    ).toBeFocused();
   });
 
-  test("selected, leaves the Blocks out of Tab, so Shift+Tab from the bar keeps it selected", async ({
+  test("selected, leaves the Blocks out of Tab, so Shift+Tab from the Inspector keeps it selected", async ({
     page,
   }) => {
     await openEmail(page, [[["A"], ["B"]]]);
     await blockWith(page, "B").focus();
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Enter");
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("Enter");
-    await expect(barButton(page, "Row 1 / Column 2")).toBeFocused();
+    await morePanel(page)
+      .getByRole("button", { exact: true, name: "Column 2" })
+      .click();
+    await expect(selectionBar(page)).toHaveAccessibleName("Column 2 settings");
 
+    await morePanel(page)
+      .getByRole("button", { exact: true, name: "Email" })
+      .focus();
     await page.keyboard.press("Shift+Tab");
 
     await expect(blockWith(page, "A")).not.toBeFocused();
+    await expect(blockWith(page, "B")).not.toBeFocused();
     await expect(selectionBar(page)).toHaveAccessibleName("Column 2 settings");
   });
 
@@ -110,28 +120,25 @@ test.describe("a Column", () => {
 });
 
 test.describe("an empty Column", () => {
-  test("is chosen from its Row's chip, and Escape goes out to the Row", async ({
+  test("is chosen from its Row's Column links, and its Row breadcrumb goes back to the Row", async ({
     page,
   }) => {
     await openEmail(page, [[["A"], []]]);
     await selectRow(page, 1);
-    await barButton(page, "Row 1").press("Enter");
-    await canvas(page)
-      .getByRole("menuitem", { name: "Column 2" })
+    await morePanel(page)
+      .getByRole("button", { exact: true, name: "Column 2" })
       .press("Enter");
     await expect(selectionBar(page)).toHaveAccessibleName("Column 2 settings");
-    await expect(barButton(page, "Row 1 / Column 2")).toBeFocused();
 
-    // From a control the Row's bar doesn't have, so focus can't stay put.
-    // Reached from the keyboard, its tooltip shows, which the first Escape
-    // closes.
-    await page.keyboard.press("End");
-    await page.keyboard.press("ArrowLeft");
-    await expect(barButton(page, "Border: None")).toBeFocused();
-    await page.keyboard.press("Escape");
-    await page.keyboard.press("Escape");
+    await morePanel(page)
+      .getByRole("button", { exact: true, name: "Row 1" })
+      .press("Enter");
     await expect(selectionBar(page)).toHaveAccessibleName("Row 1 settings");
-    await expect(barButton(page, "Row 1")).toBeFocused();
+    await expect(
+      canvas(page)
+        .getByRole("toolbar", { exact: true, name: "Row 1 settings" })
+        .getByRole("button", { exact: true, name: "Move Row up" })
+    ).toBeFocused();
   });
 });
 
@@ -141,8 +148,9 @@ test.describe("a Column's selection", () => {
   }) => {
     await openEmail(page, [[["A"], ["B"]]]);
     await blockWith(page, "A").focus();
-    await barButton(page, "Row 1 / Text").click();
-    await canvas(page).getByRole("menuitem", { name: "Column 1" }).click();
+    await morePanel(page)
+      .getByRole("button", { exact: true, name: "Column 1" })
+      .click();
     await expect(selectionBar(page)).toHaveAccessibleName("Column 1 settings");
 
     await selectNothing(page);
@@ -173,14 +181,13 @@ test.describe("a Block's Box", () => {
     await blockWith(page, "A").focus();
     const more = await openMore(page);
 
-    // From the keyboard, as a popover opens with focus in its first field.
+    // Border expands inline with focus in its width field; Padding is inline with Same on every side on.
     await more.getByRole("button", { name: "Border: None" }).press("Enter");
     await field(page, "Border width (px)").fill("3");
     await page.keyboard.press("Enter");
     await field(page, "Corners (px)").fill("8");
     await page.keyboard.press("Enter");
-    await more.getByRole("button", { name: "Padding: 16 px" }).press("Enter");
-    await field(page, "Every side (px)").fill("4");
+    await field(page, "Top padding (px)").fill("4");
     await page.keyboard.press("Enter");
     await field(page, "Background").fill("#fef08a");
     await page.keyboard.press("Enter");
@@ -227,8 +234,9 @@ test.describe("automated accessibility checks of Box and a Column", () => {
     await openEmail(page, [[["A"], ["B"]]]);
     await editorOf(page, 1400);
     await blockWith(page, "A").focus();
-    await barButton(page, "Row 1 / Text").click();
-    await canvas(page).getByRole("menuitem", { name: "Column 1" }).click();
+    await morePanel(page)
+      .getByRole("button", { exact: true, name: "Column 1" })
+      .click();
     await expect(selectionBar(page)).toHaveAccessibleName("Column 1 settings");
     expect(await violations(page)).toEqual([]);
 

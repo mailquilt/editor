@@ -1,4 +1,4 @@
-import { isSameDocument, loadDocument } from "@mailquilt/core";
+import { BLOCK_TYPES, isSameDocument, loadDocument } from "@mailquilt/core";
 import type {
   BlocksDocument,
   BlockType,
@@ -40,7 +40,6 @@ import {
   canvasStyles,
   drawableEmail,
   drawnEmail,
-  renderFloatingToolbar,
   renderRows,
 } from "./canvas.js";
 import type { CanvasEvents, CanvasState, NotOnDevice } from "./canvas.js";
@@ -75,6 +74,7 @@ import { createImageUploads } from "./image-uploads.js";
 import { createKeyDispatch } from "./key-dispatch.js";
 import { keyLabel, keysInWords } from "./key-map.js";
 import type { Action, KeyScope } from "./key-map.js";
+import { leftRailStyles, renderLeftRail } from "./left-rail.js";
 import {
   mergeTagPickerStyles,
   showHighlightedTag,
@@ -122,7 +122,7 @@ import type { TextFormats } from "./text-commands.js";
 import { blockTypeName, createText } from "./text.js";
 import type { Text } from "./text.js";
 import { themeTokens, uiStyles } from "./theme.js";
-import type { MailQuiltTheme } from "./theme.js";
+import type { MailQuiltChrome, MailQuiltTheme } from "./theme.js";
 import { createToolFitting } from "./tool-fitting.js";
 import type { ToolFitting } from "./tool-fitting.js";
 import { createTooltips } from "./tooltips.js";
@@ -280,6 +280,11 @@ const elementStyles = css`
 
   .canvas-area {
     background-color: var(--mq-color-workspace);
+    background-image: radial-gradient(
+      var(--_mq-desk-grid) 1px,
+      transparent 1px
+    );
+    background-size: 20px 20px;
     display: flex;
     flex: 1 1 calc(var(--_mq-email-width) + 2 * var(--_mq-gutter));
     flex-direction: column;
@@ -287,9 +292,18 @@ const elementStyles = css`
     /* Room for a selected Block's tools. */
     min-height: 480px;
     min-width: 0;
-    /* The Selection bar spans the top, so the gutters are only at the sides. */
-    padding: 0 var(--_mq-gutter) var(--mq-space-4);
+    /* Clean breathing room around the email paper in Studio v2. */
+    padding: 24px var(--_mq-gutter) var(--mq-space-5);
     position: relative;
+  }
+
+  .canvas-area:focus {
+    outline: none;
+  }
+
+  /* Docked chrome uses a flat workspace without the floating studio dot grid. */
+  :host([chrome="docked"]) .canvas-area {
+    background-image: none;
   }
 
   /* In Style, with no Selection bar above it, the email keeps a gutter there too. */
@@ -306,7 +320,8 @@ const elementStyles = css`
    */
   .email {
     all: initial;
-    box-shadow: var(--mq-shadow);
+    border-radius: 3px;
+    box-shadow: var(--_mq-paper-shadow);
     box-sizing: border-box;
     color: ${unsafeCSS(EMAIL_LOOK.color)};
     display: block;
@@ -397,12 +412,16 @@ export const onSuppressedChange = (
 
 export class MailQuilt extends LitElement implements HostAppProperties {
   static override properties = {
+    blocks: { attribute: false, hasChanged: hasHostListChanged },
+    // Reflected, so `:host([chrome="docked"])` styles apply directly.
+    chrome: { reflect: true },
     // As mergeTags.
     fonts: { attribute: false, hasChanged: hasHostListChanged },
     // A React host gives a new list at each render, which only a change to
     // one of its tags redraws. No list isn't an empty one, which Check reads
     // as a list that has none of the email's tags.
     mergeTags: { attribute: false, hasChanged: hasHostListChanged },
+    modes: { attribute: false, hasChanged: hasHostListChanged },
     savedRows: { attribute: false, hasChanged: hasHostListChanged },
     sender: { attribute: false },
     socialIconsUrl: { attribute: false },
@@ -433,6 +452,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     uiStyles,
     settingsPanelStyles,
     addingStyles,
+    leftRailStyles,
     rowsListStyles,
     startScreenStyles,
     rowThumbnailStyles,
@@ -453,8 +473,11 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   /** Lit's, which is this element's shadow root, as Lit attaches it. */
   declare readonly renderRoot: ShadowRoot;
 
+  declare blocks: HostAppProperties["blocks"];
+  declare chrome: MailQuiltChrome | undefined;
   declare fonts: HostAppProperties["fonts"];
   declare mergeTags: HostAppProperties["mergeTags"];
+  declare modes: HostAppProperties["modes"];
   declare savedRows: HostAppProperties["savedRows"];
   declare sender: HostAppProperties["sender"];
   declare sendTest: HostAppProperties["sendTest"];
@@ -527,14 +550,6 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     onSelect: () => {
       this.#linkForm.close();
       this.#barPanels.onSelect();
-      // With nothing selected, More has nothing to show.
-      if (
-        this.#selection.blockId === undefined &&
-        this.#selection.rowId === undefined &&
-        this.#selection.columnId === undefined
-      ) {
-        this.#barPanels.closeMore(false);
-      }
       this.#formats = this.#selection.selectedText?.formats();
       this.#mergeTagPicker = this.#selection.selectedText?.mergeTagPicker();
       this.requestUpdate();
@@ -949,6 +964,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       );
     },
     focus: this.#focus,
+    hasClosableMore: () => this.#moreOverlaysCanvas(),
     hasMoreRefusal: () =>
       this.#mode === "edit" &&
       this.#phoneSheet.open === undefined &&
@@ -1064,6 +1080,14 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     toggleList: (type) => this.#selection.selectedText?.toggleList(type),
     toggleMark: (mark) => this.#selection.selectedText?.toggleMark(mark),
     toggleMenu: () => this.#barPanels.toggleMenu(),
+    focusMore: (target) => {
+      this.#focus.focusWhenRendered(
+        "draftKey" in target
+          ? { draftKey: target.draftKey, on: "field" }
+          : { action: target.action, on: "more" },
+        { focusVisible: this.#lastInput === "keys" }
+      );
+    },
     toggleMore: (fromKeyboard) => this.#barPanels.toggleMore(fromKeyboard),
     togglePopover: (id) => this.#barPanels.togglePopover(id),
     toggleRowsAdd: (fromKeyboard) => this.#rowsList.toggleAdd(fromKeyboard),
@@ -1209,6 +1233,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     // and then, once the observer reports, as on a phone.
     const { clientWidth } = this;
     if (clientWidth > 0) {
+      this.#width = clientWidth;
       this.#phone = clientWidth < PHONE_LAYOUT_WIDTH;
     }
     this.#resizeObserver ??= new ResizeObserver(([entry]) => {
@@ -1233,13 +1258,6 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       // What's only on a phone closes with the phone layout.
       if (!phone) {
         this.#phoneSheet.forget();
-        if (
-          this.#selection.blockId === undefined &&
-          this.#selection.rowId === undefined &&
-          this.#selection.columnId === undefined
-        ) {
-          this.#barPanels.closeMore(false);
-        }
       }
       this.#phone = phone;
       // As the keyboard may be open already, with no viewport event to come.
@@ -1407,6 +1425,22 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     }
   }
 
+  /** Reconciles the active mode when the email is empty or `modes` changes. */
+  #reconcileMode() {
+    const allowedModes = this.#allowedModes;
+    if (!this.#rendered?.rows.length && allowedModes.includes("edit")) {
+      this.#mode = "edit";
+      this.#stylePanel.forget();
+      return;
+    }
+    if (!allowedModes.includes(this.#mode)) {
+      this.#mode = allowedModes[0] ?? "edit";
+      if (this.#mode !== "style") {
+        this.#stylePanel.forget();
+      }
+    }
+  }
+
   protected override willUpdate(changed: PropertyValues<this>) {
     if (changed.has("mergeTags")) {
       this.#mergeTags = usableMergeTags(this.mergeTags);
@@ -1425,11 +1459,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     }
     this.#rendered = this.value;
     this.#takeHostLists(changed, this.#rendered);
-    // There's nothing to style or check, and the Modes for them are off.
-    if (!this.#rendered?.rows.length) {
-      this.#mode = "edit";
-      this.#stylePanel.forget();
-    }
+    this.#reconcileMode();
     this.#phoneSheet.openFor(this.#rendered);
     this.#pruneRefusal();
     if (this.#mode === "check" && this.isConnected) {
@@ -1583,6 +1613,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     }
     const text = this.#text;
     const language = text("language");
+    const allowedModes = this.#allowedModes;
+    const hasModeTabs = allowedModes.length > 1;
     const mode = this.#mode;
     const phone = this.#phone;
     const keys = blockKeys(text);
@@ -1593,6 +1625,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       device: this.#device,
       isEmpty: !email?.rows.length,
       mode,
+      modes: allowedModes,
       phone: phone
         ? {
             menuOpen: this.#phoneSheet.open !== undefined,
@@ -1640,10 +1673,11 @@ export class MailQuilt extends LitElement implements HostAppProperties {
           .map(
             (panel) => html`
               <div
-                aria-labelledby=${modeTabId(panel)}
+                aria-label=${hasModeTabs ? nothing : text(`topBar.${panel}`)}
+                aria-labelledby=${hasModeTabs ? modeTabId(panel) : nothing}
                 class="mode-panel"
                 id=${modePanelId(panel)}
-                role="tabpanel"
+                role=${hasModeTabs ? "tabpanel" : "region"}
                 ?hidden=${mode !== panel}
               >
                 ${
@@ -1689,6 +1723,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
 
   #renderStartScreen() {
     return renderStartScreen({
+      hasModeTabs: this.#allowedModes.length > 1,
       onBlank: (fromKeyboard) => {
         this.#started = true;
         this.requestUpdate();
@@ -1737,6 +1772,48 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     return this.#mode === "style" ? "style" : "edit";
   }
 
+  #renderLeftPanels(
+    api: PanelApi,
+    settings: BlocksDocument["settings"],
+    width: number,
+    styling: boolean,
+    phone: boolean
+  ) {
+    if (styling) {
+      return nothing;
+    }
+    const rowsShape = this.#layout.shownRowsList(this.#width);
+    const docksAdd = this.#layout.docksAdd(this.#width);
+    return html`
+      ${
+        phone
+          ? nothing
+          : renderLeftRail(api, {
+              addOpen: Boolean(api.adding.panel),
+              blocks: this.#allowedBlocks,
+              rowsExpanded: rowsShape.expanded,
+            })
+      }
+      ${
+        phone || docksAdd || !rowsShape.expanded
+          ? nothing
+          : renderRowsList(
+              api,
+              {
+                ...rowsShape,
+                email: {
+                  background: settings.backgroundColor,
+                  font: settings.fontFamily,
+                  width,
+                },
+              },
+              this.#rowPictureContext()
+            )
+      }
+      ${api.adding.panel ? renderAddPanel(api, docksAdd) : nothing}
+    `;
+  }
+
   /**
    * The Canvas, in Edit with its panels, or in Style,
    * where the email is only looked at, beside the Style panel.
@@ -1746,52 +1823,31 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     const api = this.#panelApi(email);
     const phone = this.#phone;
     const canvasMode = this.#canvasMode;
+    const hasModeTabs = this.#allowedModes.length > 1;
     const styling = canvasMode === "style";
     // The Phone view's email is a phone's width. Its Rows stack and hide as on
     // a phone once the Canvas draws Phone values.
     const width = this.#layout.canvasWidths()?.email ?? settings.width;
     return html`
       <div
-        aria-labelledby=${modeTabId(canvasMode)}
+        aria-label=${hasModeTabs ? nothing : this.#text(`topBar.${canvasMode}`)}
+        aria-labelledby=${hasModeTabs ? modeTabId(canvasMode) : nothing}
         class=${styling ? "editor styling" : "editor"}
         data-testid="editor"
         id=${modePanelId(canvasMode)}
-        role="tabpanel"
+        role=${hasModeTabs ? "tabpanel" : "region"}
         ?hidden=${this.#mode === "check"}
         style=${styleProperties({
           "--_mq-editor-height": this.#height ? `${this.#height}px` : undefined,
           "--_mq-email-width": `${width}px`,
         })}
       >
-        ${
-          // First, as they're drawn first, so Tab reaches them in that order.
-          // The Add panel takes the Rows list's place where it docks, and
-          // otherwise opens over it. On a phone, it's a sheet from the top
-          // bar's menu.
-          styling || phone || this.#layout.docksAdd(this.#width)
-            ? nothing
-            : renderRowsList(
-                api,
-                {
-                  ...this.#layout.shownRowsList(this.#width),
-                  email: {
-                    background: settings.backgroundColor,
-                    font: settings.fontFamily,
-                    width,
-                  },
-                },
-                this.#rowPictureContext()
-              )
-        }
-        ${
-          api.adding.panel && !styling
-            ? renderAddPanel(api, this.#layout.docksAdd(this.#width))
-            : nothing
-        }
+        ${this.#renderLeftPanels(api, settings, width, styling, phone)}
         <div
           class="canvas-area"
           data-place=${place("workspace")}
           data-testid="workspace"
+          tabindex="-1"
           @click=${styling ? this.#selectToStyle : this.#presses.onWorkspaceClick}
           @pointerdown=${this.#presses.onWorkspacePointerdown}
         >
@@ -1819,12 +1875,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
               hidden
             ></div>
           </div>
-          ${
-            styling
-              ? nothing
-              : html`${renderSelectionBar(api)}
-                ${phone ? nothing : renderFloatingToolbar(api)}`
-          }
+          ${styling ? nothing : renderSelectionBar(api)}
           ${
             !styling && this.#refusal && !this.#refusal.inMore
               ? html`<div class="refusal-dock">
@@ -1833,25 +1884,26 @@ export class MailQuilt extends LitElement implements HostAppProperties {
               : nothing
           }
         </div>
-        ${
-          !styling && api.bar.moreOpen && api.bar.docked
-            ? renderMoreDock(api)
-            : nothing
-        }
+        ${!styling && !phone && api.bar.docked ? renderMoreDock(api) : nothing}
         ${styling ? this.#renderStylePanel(email, api) : nothing}
       </div>
     `;
   }
 
   #renderCheck(email: BlocksDocument) {
+    const floatGap = this.chrome === "docked" ? 0 : 12;
     const room =
-      this.#width - CHECK_PANEL_WIDTH_PX - 2 * CHECK_STAGE_PADDING_PX;
+      this.#width -
+      CHECK_PANEL_WIDTH_PX -
+      floatGap -
+      2 * CHECK_STAGE_PADDING_PX;
     return renderCheck({
-      phone: this.#phone,
+      canEdit: this.#allowedModes.includes("edit"),
       check: this.#check,
       email,
       events: this.#checkEvents,
       mergeTags: this.#mergeTags,
+      phone: this.#phone,
       sender: this.sender,
       sendsTests: Boolean(this.sendTest),
       subject: this.subject,
@@ -1867,6 +1919,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     fixNote: this.#fixNote,
     focus: this.#focus,
     notOnDevice: () => this.#notOnDevice,
+    overlaysMore: () => this.#phone || !this.#layout.docksMore(this.#width),
     phone: () => this.#phone,
     say: (words) => this.#announcements.say(words),
     selection: this.#selection,
@@ -2139,6 +2192,40 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     });
   }
 
+  get #allowedBlocks(): readonly BlockType[] {
+    const all = BLOCK_TYPES.map(({ type }) => type);
+    if (!Array.isArray(this.blocks)) {
+      return all;
+    }
+    const known = new Set<string>(all);
+    const seen = new Set<BlockType>();
+    const filtered: BlockType[] = [];
+    for (const type of this.blocks) {
+      if (known.has(type) && !seen.has(type)) {
+        seen.add(type);
+        filtered.push(type);
+      }
+    }
+    return filtered;
+  }
+
+  get #allowedModes(): readonly Mode[] {
+    const all: readonly Mode[] = ["edit", "style", "check"];
+    if (!Array.isArray(this.modes)) {
+      return all;
+    }
+    const known = new Set<string>(all);
+    const seen = new Set<Mode>();
+    const filtered: Mode[] = [];
+    for (const mode of this.modes) {
+      if (known.has(mode) && !seen.has(mode)) {
+        seen.add(mode);
+        filtered.push(mode);
+      }
+    }
+    return filtered.length > 0 ? filtered : ["edit"];
+  }
+
   /** What the Add panel, the Selection bar and More show, and what they do. */
   #panelApi(email: BlocksDocument): PanelApi {
     // Only with a tag the picker can offer.
@@ -2146,6 +2233,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     return {
       ...this.#panelActions,
       adding: this.#adding.state,
+      allowedBlocks: this.#allowedBlocks,
       device: this.#device,
       fixNote:
         this.#phone && this.#mode === "edit" ? this.#fixNote.render() : nothing,

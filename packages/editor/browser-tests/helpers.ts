@@ -222,15 +222,22 @@ const escapeRegExp = (text: string) =>
   text.replaceAll(/[$()*+.?[\\\]^{|}]/gu, "\\$&");
 
 /**
- * Opens the Add panel, as `/` does from the Selection bar's More button, or
- * with nothing selected, its Add button, so what's selected stays selected.
+ * Opens the Add panel via the left rail's Add/Layouts button, phone `+` dock,
+ * or `/` shortcut.
  */
 export const openAddPanel = async (page: Page) => {
   if (await addPanel(page).isVisible()) {
     return;
   }
-  await moreButton(page).or(barButton(page, "Add")).focus();
-  await page.keyboard.press("/");
+  const railAdd = canvas(page).locator('[data-action="rail-add"]');
+  const phoneAdd = canvas(page).locator('[data-action="add"]');
+  if (await railAdd.isVisible()) {
+    await railAdd.click();
+  } else if (await phoneAdd.isVisible()) {
+    await phoneAdd.click();
+  } else {
+    await page.keyboard.press("/");
+  }
   await expect(addPanel(page)).toBeVisible();
 };
 
@@ -246,44 +253,70 @@ export const addRow = async (page: Page, layout = "100") => {
   await layoutTile(page, layout).click();
 };
 
-/** The Selection bar above the Canvas, whatever it's showing. */
+/** The Unified Right Inspector (desktop) or Phone Bottom Dock (phone). */
 export const selectionBar = (page: Page) =>
-  canvas(page).getByTestId("selection-bar");
+  canvas(page)
+    .getByTestId("more-panel")
+    .or(canvas(page).getByTestId("selection-bar"));
 
-/** A button in the Selection bar, by its name. */
+/** A button in the margin actions, Unified Inspector, or phone dock. */
 export const barButton = (page: Page, name: string) =>
-  selectionBar(page).getByRole("button", { exact: true, name });
+  canvas(page)
+    .getByTestId("margin-actions")
+    .or(canvas(page).getByTestId("more-panel"))
+    .or(canvas(page).getByTestId("selection-bar"))
+    .getByRole("button", { exact: true, name })
+    .first();
 
 /**
- * Selects nothing, with a click on the workspace beside the email, away
- * from the floating toolbar, so the Selection bar shows the email's settings.
+ * Selects nothing, with a click on the workspace beside the email (right side,
+ * clear of left-edge floating drawers), so the Inspector/dock shows Email settings.
  */
 export const selectNothing = async (page: Page) => {
   const area = await boxOf(canvas(page).getByTestId("workspace"));
-  const bar = await boxOf(selectionBar(page));
-  // Just below the bar, at the workspace's end, beside the email.
-  await page.mouse.click(area.x + area.width - 10, bar.y + bar.height + 10);
-  await expect(selectionBar(page)).toHaveAccessibleName("Email settings");
+  await page.mouse.click(area.x + area.width / 2, area.y + 8);
+  await ((await morePanel(page).isVisible())
+    ? expect(morePanel(page)).toHaveAccessibleName("Email settings")
+    : expect(
+        canvas(page)
+          .getByTestId("selection-bar")
+          .or(canvas(page).getByTestId("inspector-fab"))
+      ).toContainText("Email"));
 };
 
-/** The Selection bar while a Row is selected, which has that Row's tools. */
-export const rowTools = (page: Page, position: number) =>
-  canvas(page).getByRole("toolbar", {
-    exact: true,
-    name: `Row ${position} settings`,
-  });
+/** Ensures the Rows drawer is open (closed by default in Studio v2 until opened). */
+export const openRowsDrawer = async (page: Page) => {
+  const list = canvas(page).getByTestId("rows-list");
+  if (await list.isVisible()) {
+    return list;
+  }
+  await canvas(page).locator('[data-action="rail-rows"]').click();
+  await expect(list).toBeVisible();
+  return list;
+};
 
-/** More, opened from the Selection bar. */
+/** The selected Row's margin actions toolbar or Inspector region. */
+export const rowTools = (page: Page, position: number) =>
+  canvas(page)
+    .getByRole("region", {
+      exact: true,
+      name: `Row ${position} settings`,
+    })
+    .first();
+
+/** The Unified Right Inspector (desktop) or Inspector Bottom Sheet (phone). */
 export const morePanel = (page: Page) => canvas(page).getByTestId("more-panel");
 
 export const moreButton = (page: Page) =>
-  barButton(page, "More settings and actions");
+  canvas(page).locator('[data-action="more"]').first();
 
-/** Opens More from the Selection bar, if it isn't open. */
+/** Ensures the Unified Inspector is open (already open on desktop; opens sheet/floating on phone/narrow). */
 export const openMore = async (page: Page) => {
-  if ((await moreButton(page).getAttribute("aria-expanded")) !== "true") {
-    await moreButton(page).click();
+  if (await morePanel(page).isVisible()) {
+    return morePanel(page);
   }
+  await moreButton(page).click();
+  await expect(morePanel(page)).toBeVisible();
   return morePanel(page);
 };
 
@@ -706,7 +739,25 @@ export const sameOnEverySide = (page: Page) =>
  * "Same on every side" is off.
  */
 export const setting = async (page: Page, name: string) => {
+  await openMore(page);
   const control = field(page, name);
+  if (await control.isVisible()) {
+    const linkSides = sameOnEverySide(page);
+    if (
+      name.endsWith(" padding (px)") &&
+      (await linkSides.isVisible()) &&
+      (await linkSides.getAttribute("aria-checked")) === "true"
+    ) {
+      await linkSides.click();
+    }
+    return control;
+  }
+  if (name.startsWith("Border ")) {
+    const addBorder = canvas(page).locator('[data-action="add-border"]');
+    if (await addBorder.isVisible()) {
+      await addBorder.click();
+    }
+  }
   if (await control.isVisible()) {
     return control;
   }
@@ -714,12 +765,8 @@ export const setting = async (page: Page, name: string) => {
     POPOVER_OPENERS.find(([label]) => label.test(name))?.[1] ??
     new RegExp(`^${escapeRegExp(name)}(?::|$)`, "u");
   const button = selectionBar(page).getByRole("button", { name: opener });
-  await ((await button.count()) === 1
-    ? openPopover(page, opener)
-    : openMore(page));
-  const linkSides = sameOnEverySide(page);
-  if (name.endsWith(" padding (px)") && (await linkSides.isChecked())) {
-    await linkSides.click();
+  if ((await button.count()) === 1) {
+    await openPopover(page, opener);
   }
   await expect(control).toBeVisible();
   return control;

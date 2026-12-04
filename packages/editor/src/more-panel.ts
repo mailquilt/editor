@@ -2,247 +2,350 @@ import type { SettingsField } from "@mailquilt/core/internal";
 import { css, html, nothing } from "lit";
 import type { TemplateResult } from "lit";
 
-import {
-  renderPlayControl,
-  renderPopoverControl,
-  PLAY_POPOVER,
-} from "./bar-control-views.js";
-import {
-  actionsOf,
-  BORDER_KEYS,
-  borderWords,
-  moreFieldsOf,
-  PADDING_KEYS,
-  paddingWords,
-} from "./bar-controls.js";
-import type { NamedControl } from "./bar-controls.js";
-import { IN_MORE } from "./bar-panels.js";
+import { actionsOf, BORDER_KEYS, PADDING_KEYS } from "./bar-controls.js";
 import { boxSection, sectionOf, targetOf } from "./bar-sections.js";
 import type { Target } from "./bar-sections.js";
 import { place } from "./editor-places.js";
 import { ICONS } from "./icons.js";
-import { fieldTags } from "./merge-tag-picker.js";
+import {
+  inspectorControlStyles,
+  renderCornerControl,
+  renderInlineBorder,
+  renderInlineChoiceField,
+  renderInlinePadding,
+  renderInspectorPlay,
+  renderRowLayoutControl,
+  renderSingleField,
+} from "./inspector-controls.js";
 import type { PanelApi } from "./panel-api.js";
 import { columnPlace } from "./positions.js";
 import type { BlockPosition } from "./positions.js";
 import { fieldText } from "./settings-drafts.js";
 import type { SettingsSection } from "./settings-drafts.js";
-import { renderField, renderSettingsPanel } from "./settings-panel.js";
 import { renderSheet, renderSheetHead } from "./sheet.js";
 import type { StringId } from "./strings.js";
 import { blockTypeName } from "./text.js";
 import type { Text } from "./text.js";
 
 /*
- * More: what's selected's settings that the Selection bar doesn't show, its
- * Box and where it shows, then its less common actions, under the bar's end,
- * docked beside the email, or on a phone, as a sheet.
+ * Unified Studio v2 Right Inspector (and Phone Inspector Sheet): shows every
+ * setting of the selected Block, Column, Row, or Email in one calm surface,
+ * with inline architectural Padding and progressive inline Border (zero
+ * popovers).
  */
 
-/** More, where it floats, where it's docked, and as a sheet. */
-export const morePanelStyles = css`
-  /* Show on's three choices, each on one line, sharing More's width. */
-  .show-on .segment {
-    flex: auto;
-    padding-inline: var(--mq-space-2);
-    white-space: nowrap;
-  }
-  .more-action[aria-disabled="true"] {
-    color: var(--mq-color-text-muted);
-    cursor: default;
-  }
+const ALIGN_ICONS: Readonly<Record<string, TemplateResult>> = {
+  center: ICONS.alignCenter,
+  left: ICONS.alignLeft,
+  right: ICONS.alignRight,
+};
 
-  .more-action[aria-disabled="true"] > * {
-    opacity: 0.45;
-  }
+const VERTICAL_ALIGN_ICONS: Readonly<Record<string, TemplateResult>> = {
+  bottom: ICONS.alignBottom,
+  middle: ICONS.alignMiddle,
+  top: ICONS.alignTop,
+};
 
-  .more-action.danger:hover {
-    color: var(--mq-color-danger);
-  }
+const PADDING_SET = new Set<string>(PADDING_KEYS);
+const BORDER_SET = new Set<string>(BORDER_KEYS);
 
-  /*
-   * More: under the bar's end, over the email, or docked beside it where it
-   * fits, as tall as the editor, as the Add panel is.
-   */
-  .more-panel {
-    background: var(--mq-color-surface);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    white-space: normal;
-  }
+/** Unified Inspector styles: floating studio card, docked rail, and phone sheet. */
+export const morePanelStyles = [
+  inspectorControlStyles,
+  css`
+    /* Show on's three choices, each on one line, sharing the Inspector's width. */
+    .show-on .segment {
+      flex: auto;
+      font-size: var(--mq-font-size-small);
+      gap: 4px;
+      height: 28px;
+      padding-inline: var(--mq-space-2);
+      white-space: nowrap;
+    }
 
-  /*
-   * Inside the window and the element both, as the element clips what's
-   * past its edge: a short email leaves a short element.
-   */
-  .more-panel.floating {
-    border-radius: var(--mq-radius);
-    box-shadow: var(--mq-shadow);
-    inset-block-start: calc(100% + var(--mq-space-2));
-    inset-inline-end: var(--mq-space-3);
-    max-height: calc(
-      min(
-          var(--_mq-panel-height),
-          var(--_mq-editor-height, 100dvh) - var(--_mq-top-bar-height)
-        ) -
-        var(--_mq-selection-bar-height) - var(--mq-space-5)
-    );
-    position: absolute;
-    transform-origin: top right;
-    width: var(--_mq-panel-width);
-  }
+    .show-on .segment .icon {
+      height: 13px;
+      width: 13px;
+    }
 
-  /* Docked, it's a column as tall as the editor, its panel in sight. */
-  .more-dock {
-    background: var(--mq-color-surface);
-    border-inline-start: 1px solid var(--mq-color-border);
-    flex: 0 0 var(--_mq-panel-width);
-    min-width: 0;
-  }
+    .more-action {
+      align-items: center;
+      background: transparent;
+      border: 0;
+      border-radius: var(--mq-radius-small);
+      color: var(--mq-color-text);
+      cursor: pointer;
+      display: grid;
+      gap: var(--mq-space-3);
+      grid-template-columns: 16px 1fr auto;
+      height: 32px;
+      padding: 0 var(--mq-space-2);
+      text-align: start;
+      transition:
+        background-color 140ms ease,
+        color 140ms ease,
+        transform 140ms var(--_mq-ease-out);
+    }
 
-  .more-panel.docked {
-    max-height: var(--_mq-panel-height);
-    position: sticky;
-    top: var(--_mq-top-bar-height);
-  }
+    .more-action:active:not([aria-disabled="true"]) {
+      transform: scale(0.98);
+    }
 
-  .more-head {
-    align-items: flex-start;
-    display: flex;
-    gap: var(--mq-space-2);
-    justify-content: space-between;
-    padding: var(--mq-space-3) var(--mq-space-2) var(--mq-space-2)
-      var(--mq-space-4);
-  }
+    @media (hover: hover) and (pointer: fine) {
+      .more-action:hover:not([aria-disabled="true"]) {
+        background: var(--mq-color-surface-hover);
+      }
+    }
 
-  .more-title {
-    font-size: var(--_mq-font-size-bar-title);
-    font-weight: 600;
-    margin: 0;
-  }
+    .more-action[aria-disabled="true"] {
+      color: var(--mq-color-text-muted);
+      cursor: default;
+    }
 
-  .more-subtitle {
-    color: var(--mq-color-text-muted);
-    font-size: var(--mq-font-size-small);
-    margin: 0;
-  }
+    .more-action[aria-disabled="true"] > * {
+      opacity: 0.45;
+    }
 
-  .more-body {
-    overflow-y: auto;
-  }
+    .more-action.danger:hover {
+      color: var(--mq-color-danger);
+    }
 
-  .more-body > * {
-    border-block-start: 1px solid var(--mq-color-border);
-  }
+    /*
+     * Studio v2 Right Inspector: floating 312px dock / 300px card beside the
+     * canvas in default floating chrome, or flush rail in chrome="docked".
+     */
+    .more-panel {
+      background: var(--_mq-surface-card);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      white-space: normal;
+    }
 
-  .box .box-label {
-    color: var(--mq-color-text-muted);
-  }
+    .more-panel.floating {
+      border-radius: var(--mq-radius-large);
+      box-shadow: var(--_mq-float-shadow);
+      inset-block-start: var(--_mq-float-gap);
+      inset-inline-end: var(--_mq-float-gap);
+      max-height: calc(
+        min(
+            var(--_mq-panel-height),
+            var(--_mq-editor-height, 100dvh) - var(--_mq-top-bar-height)
+          ) -
+          2 * var(--_mq-float-gap)
+      );
+      position: absolute;
+      transform-origin: top right;
+      width: var(--_mq-panel-width);
+      z-index: var(--_mq-layer-selection-bar);
+    }
 
-  /*
-   * In More, which reaches the editor's edge, a popover opens to the left,
-   * from its button at the panel's end, as wide as the panel's fields.
-   */
-  .more-panel .bar-popover {
-    inset-inline-end: 0;
-    inset-inline-start: auto;
-    transform-origin: top right;
-    width: calc(var(--_mq-panel-width) - 2 * var(--mq-space-4));
-  }
-  .box .box-note {
-    align-items: flex-start;
-    display: flex;
-    gap: var(--mq-space-2);
-  }
+    .more-dock {
+      flex: 0 0 var(--_mq-panel-width);
+      min-width: 0;
+      padding: var(--_mq-float-gap) var(--_mq-float-gap) var(--_mq-float-gap) 0;
+    }
 
-  .box .box-note .icon {
-    flex: none;
-    height: 14px;
-    margin-block-start: 1px;
-    width: 14px;
-  }
-  .more-actions {
-    display: flex;
-    flex-direction: column;
-    padding: var(--mq-space-2) var(--mq-space-2) var(--mq-space-3);
-  }
+    .more-panel.docked {
+      background: var(--_mq-surface-card);
+      border-radius: var(--mq-radius-large);
+      box-shadow: var(--_mq-float-shadow);
+      max-height: calc(var(--_mq-panel-height) - 2 * var(--_mq-float-gap));
+      position: sticky;
+      top: calc(var(--_mq-top-bar-height) + var(--_mq-float-gap));
+    }
 
-  .more-actions h3 {
-    font-size: var(--mq-font-size);
-    font-weight: 600;
-    margin: 0 var(--mq-space-2) var(--mq-space-2);
-  }
-  .more-action.narrow-only,
-  .more-action.narrow-only + .visually-hidden {
-    display: none;
-  }
-  .more-panel[data-compact] .more-action.narrow-only {
-    display: grid;
-  }
-  .more-panel[data-compact] .more-action.narrow-only + .visually-hidden {
-    display: inline;
-  }
-  /* More and the bar's popovers, as sheets. */
-  dialog.sheet.more-panel .more-body {
-    margin-inline: calc(-1 * var(--mq-space-4));
-  }
-  /* On a phone, the bar's own actions, at the top of More. Frame q05a. */
-  .more-tiles {
-    display: grid;
-    gap: var(--mq-space-2);
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    padding: var(--mq-space-3) var(--mq-space-4);
-  }
+    /* Docked chrome: flush right inspector rail. */
+    :host([chrome="docked"]) .more-dock {
+      background: var(--_mq-surface-card);
+      border-inline-start: 1px solid var(--mq-color-border);
+      flex: 0 0 var(--_mq-panel-width);
+      padding: 0;
+    }
 
-  .more-tile {
-    align-items: center;
-    background: transparent;
-    border: 1px solid var(--mq-color-border);
-    border-radius: var(--mq-radius);
-    color: var(--mq-color-text);
-    cursor: pointer;
-    display: flex;
-    flex-direction: column;
-    gap: var(--mq-space-1);
-    justify-content: center;
-    min-height: 60px;
-    padding: var(--mq-space-2) var(--mq-space-1);
-    text-align: center;
-  }
+    :host([chrome="docked"]) .more-panel.docked {
+      border-radius: 0;
+      box-shadow: none;
+      max-height: var(--_mq-panel-height);
+      top: var(--_mq-top-bar-height);
+    }
 
-  .more-tile.danger {
-    color: var(--mq-color-danger);
-  }
+    .more-head {
+      align-items: center;
+      background: var(--_mq-surface-card-head);
+      border-block-end: 1px solid var(--_mq-hairline);
+      display: flex;
+      gap: var(--mq-space-2);
+      justify-content: space-between;
+      min-height: 44px;
+      padding: 8px 10px 8px 12px;
+    }
 
-  .more-tile[aria-disabled="true"] {
-    color: var(--mq-color-text-muted);
-    cursor: default;
-  }
+    .more-head-acts {
+      align-items: center;
+      display: inline-flex;
+      flex: none;
+      gap: 2px;
+    }
 
-  .more-tile:hover:not([aria-disabled="true"]) {
-    background: var(--mq-color-surface-hover);
-  }
-`;
+    .more-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+    }
 
-/** One of More's actions: a row with its name, or a tile on a phone. */
+    .more-body > * + * {
+      border-block-start: 1px solid var(--_mq-hairline);
+    }
+
+    .more-panel .settings .section {
+      padding: 12px 14px 14px;
+    }
+
+    .more-panel .settings fieldset {
+      gap: 10px;
+    }
+
+    .more-panel .settings legend {
+      font-size: 12px;
+      letter-spacing: -0.01em;
+    }
+
+    .box .box-note {
+      align-items: flex-start;
+      display: flex;
+      gap: var(--mq-space-2);
+    }
+
+    .box .box-note .icon {
+      flex: none;
+      height: 14px;
+      margin-block-start: 1px;
+      width: 14px;
+    }
+
+    .more-actions {
+      display: flex;
+      flex-direction: column;
+      padding: 10px 10px 14px;
+    }
+
+    .more-actions h3 {
+      color: var(--mq-color-text);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      margin: 0 4px 6px;
+    }
+
+    /* On a phone, the sheet wraps the Inspector body cleanly with balanced padding. */
+    dialog.sheet.more-panel .more-body {
+      margin-inline: calc(-1 * var(--mq-space-4));
+    }
+
+    .phone-crumbs {
+      border-block-end: 1px solid var(--_mq-hairline);
+      padding: 8px var(--mq-space-4);
+    }
+
+    .ins-row-cols {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 0 14px 12px;
+    }
+
+    dialog.sheet.more-panel .ins-row-cols {
+      padding-inline: var(--mq-space-4);
+    }
+
+    .ins-col-chip {
+      background: var(--_mq-surface-well);
+      border: 1px solid var(--_mq-ctrl-border);
+      border-radius: var(--mq-radius-small);
+      color: var(--mq-color-text);
+      cursor: pointer;
+      font-size: var(--mq-font-size-small);
+      font-weight: 500;
+      height: 28px;
+      padding: 0 10px;
+      transition:
+        background-color 140ms ease,
+        border-color 140ms ease;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .ins-col-chip:hover {
+        background: var(--mq-color-surface-hover);
+      }
+    }
+
+    dialog.sheet.more-panel .settings .section,
+    dialog.sheet.more-panel .ins-section {
+      padding-inline: var(--mq-space-4);
+    }
+
+    dialog.sheet.more-panel .more-actions {
+      padding-inline: var(--mq-space-3);
+    }
+
+    .more-tiles {
+      display: grid;
+      gap: var(--mq-space-2);
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      padding: var(--mq-space-3) var(--mq-space-4);
+    }
+
+    .more-tile {
+      align-items: center;
+      background: var(--_mq-surface-well);
+      border: 1px solid var(--_mq-ctrl-border);
+      border-radius: var(--mq-radius);
+      box-shadow: var(--_mq-ctrl-shadow);
+      color: var(--mq-color-text);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      font-size: var(--mq-font-size-small);
+      gap: var(--mq-space-1);
+      justify-content: center;
+      min-height: 58px;
+      padding: var(--mq-space-2) var(--mq-space-1);
+      text-align: center;
+    }
+
+    .more-tile.danger {
+      color: var(--mq-color-danger);
+    }
+
+    .more-tile[aria-disabled="true"] {
+      color: var(--mq-color-text-muted);
+      cursor: default;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .more-tile:hover:not([aria-disabled="true"]) {
+        background: var(--mq-color-surface-hover);
+      }
+    }
+  `,
+];
+
+/** One of the Inspector's actions: a row with its name, or a tile on a phone. */
 const renderMoreAction = ({
   action,
   danger = false,
   disabledWhy,
   icon,
   label,
-  narrowOnly = false,
   onClick,
   tile = false,
 }: {
   action: string;
   danger?: boolean;
-  /** Why it can't be done, which its tooltip says, as it stays reachable. */
   disabledWhy?: string;
   icon: TemplateResult;
   label: string;
-  narrowOnly?: boolean;
   onClick: (event: MouseEvent) => void;
   tile?: boolean;
 }) => {
@@ -251,11 +354,7 @@ const renderMoreAction = ({
     <button
       aria-describedby=${disabledWhy ? whyId : nothing}
       aria-disabled=${disabledWhy ? "true" : nothing}
-      class=${[
-        tile ? "more-tile" : "more-action",
-        danger ? "danger" : "",
-        narrowOnly ? "narrow-only" : "",
-      ]
+      class=${[tile ? "more-tile" : "more-action", danger ? "danger" : ""]
         .filter(Boolean)
         .join(" ")}
       data-action=${`more-${action}`}
@@ -277,7 +376,6 @@ const renderMoreAction = ({
   `;
 };
 
-/** On a phone, a short name for each of the bar's actions, as a tile in More. */
 const TILE_LABELS: Readonly<Record<string, StringId>> = {
   delete: "more.delete",
   duplicate: "more.duplicate",
@@ -285,10 +383,6 @@ const TILE_LABELS: Readonly<Record<string, StringId>> = {
   "move-up": "more.moveUp",
 };
 
-/**
- * On a phone, the bar's own actions at the top of More, as four tiles, as
- * frame q05a-button-more draws them, as the bar keeps only what it shows.
- */
 const renderActionTiles = (
   target: Extract<Target, { kind: "block" | "row" }>,
   api: PanelApi
@@ -309,7 +403,6 @@ const renderActionTiles = (
   </div>
 `;
 
-/** Why a Block can't move into the Column that way, if it can't. */
 const cantMoveWhy = (
   { columnIndex, row }: BlockPosition,
   direction: "left" | "right",
@@ -348,21 +441,6 @@ const renderMoreActions = (
   return html`
     <div class="more-actions">
       <h3>${text("more.actions")}</h3>
-      ${
-        api.phone
-          ? nothing
-          : actionsOf(target, api).map((button) =>
-              renderMoreAction({
-                action: button.action,
-                danger: button.danger,
-                disabledWhy: button.disabledWhy,
-                icon: button.icon,
-                label: button.label,
-                narrowOnly: true,
-                onClick: button.onClick,
-              })
-            )
-      }
       ${renderMoreAction({
         action: "copy",
         icon: ICONS.duplicate,
@@ -414,7 +492,6 @@ const renderMoreActions = (
   `;
 };
 
-/** What More is titled, and what's under its title. */
 const headingOf = (target: Target, text: Text) => {
   switch (target.kind) {
     case "block": {
@@ -448,147 +525,169 @@ const headingOf = (target: Target, text: Text) => {
   }
 };
 
-/** On a phone, a Video's play button in More, as the bar has it elsewhere. */
-const renderPlayMore = (
+/** Clickable breadcrumb trail in the Inspector header: Email / Row 4 / Button. */
+const renderBreadcrumbs = (target: Target, api: PanelApi) => {
+  const { text } = api;
+  if (target.kind === "email") {
+    return html`<nav aria-label=${text("bar.around")} class="ins-crumbs">
+      <span class="ins-crumb-cur">${text("bar.email")}</span>
+    </nav>`;
+  }
+  const emailBtn = html`<button
+    class="ins-crumb-btn"
+    data-action="crumb-email"
+    type="button"
+    @click=${({ detail }: MouseEvent) => api.selectEmail(detail === 0)}
+  >
+    ${text("bar.email")}
+  </button>`;
+  if (target.kind === "row") {
+    const { rowIndex } = target.position;
+    return html`<nav aria-label=${text("bar.around")} class="ins-crumbs">
+      ${emailBtn}<span aria-hidden="true" class="ins-crumb-sep">/</span
+      ><span class="ins-crumb-cur"
+        >${text("canvas.row", { row: rowIndex + 1 })}</span
+      >
+    </nav>`;
+  }
+  if (target.kind === "column") {
+    const { columnIndex, row, rowIndex } = target.position;
+    return html`<nav aria-label=${text("bar.around")} class="ins-crumbs">
+      ${emailBtn}<span aria-hidden="true" class="ins-crumb-sep">/</span
+      ><button
+        class="ins-crumb-btn"
+        data-action="crumb-row"
+        type="button"
+        @click=${({ detail }: MouseEvent) =>
+          api.selectRow(row.id, detail === 0)}
+      >
+        ${text("canvas.row", { row: rowIndex + 1 })}</button
+      ><span aria-hidden="true" class="ins-crumb-sep">/</span
+      ><span class="ins-crumb-cur"
+        >${text("canvas.column", { column: columnIndex + 1 })}</span
+      >
+    </nav>`;
+  }
+  const { block, column, columnIndex, row, rowIndex } = target.position;
+  return html`<nav aria-label=${text("bar.around")} class="ins-crumbs">
+    ${emailBtn}<span aria-hidden="true" class="ins-crumb-sep">/</span
+    ><button
+      class="ins-crumb-btn"
+      data-action="crumb-row"
+      type="button"
+      @click=${({ detail }: MouseEvent) => api.selectRow(row.id, detail === 0)}
+    >
+      ${text("canvas.row", { row: rowIndex + 1 })}</button
+    ><span aria-hidden="true" class="ins-crumb-sep">/</span
+    ><button
+      class="ins-crumb-btn"
+      data-action="crumb-column"
+      type="button"
+      @click=${({ detail }: MouseEvent) =>
+        api.selectColumn(column.id, detail === 0)}
+    >
+      ${text("canvas.column", { column: columnIndex + 1 })}</button
+    ><span aria-hidden="true" class="ins-crumb-sep">/</span
+    ><span class="ins-crumb-cur">${blockTypeName(block.type, text)}</span>
+  </nav>`;
+};
+
+/** Renders a single field using Studio v2's specialized inline controls where suited. */
+const renderSmartField = (
+  target: Target,
+  section: SettingsSection,
+  field: SettingsField,
+  api: PanelApi
+) => {
+  if (field.key === "align" && field.type === "select") {
+    return renderInlineChoiceField(section, field, api, { icons: ALIGN_ICONS });
+  }
+  if (field.key === "verticalAlign" && field.type === "select") {
+    return renderInlineChoiceField(section, field, api, {
+      icons: VERTICAL_ALIGN_ICONS,
+    });
+  }
+  if (
+    target.kind === "block" &&
+    target.position.block.type === "heading" &&
+    field.key === "level" &&
+    field.type === "select"
+  ) {
+    return renderInlineChoiceField(section, field, api, {
+      short: (value) => `H${value}`,
+    });
+  }
+  return renderSingleField(section, field, api);
+};
+
+/** Renders the target's primary settings fields directly inside the Inspector. */
+const renderPrimaryFields = (
   target: Target,
   section: SettingsSection,
   api: PanelApi
-) => html`
-  <div class="settings box" data-place=${place("settings")}>
-    <div class="section">
-      <div class="field inline" data-place=${place("boxOpener")}>
-        ${renderPlayControl(
-          target,
-          section,
-          api,
-          api.bar.popover === `${IN_MORE}${PLAY_POPOVER}`,
-          true
-        )}
-      </div>
-    </div>
-  </div>
-`;
-
-/** A popover's button in More, with its name, as the Box and a Column's have it. */
-const renderBoxOpener = (
-  section: SettingsSection,
-  api: PanelApi,
-  control: Extract<NamedControl, { kind: "popover" }>,
-  label: string
-) => html`
-  <div class="field inline" data-place=${place("boxOpener")}>
-    <span aria-hidden="true" class="box-label">${label}</span>
-    ${renderPopoverControl(
-      section,
-      control,
-      api,
-      api.bar.popover === control.id,
-      true
-    )}
-  </div>
-`;
-
-/**
- * On a phone, a Column's padding, alignment and border in More, which its bar
- * has no room for, as a Block's Box has them there: padding and border each
- * open their own sheet.
- */
-const renderColumnMore = (
-  target: Extract<Target, { kind: "column" }>,
-  api: PanelApi
 ) => {
-  const { text } = api;
-  const section = sectionOf(target, api);
+  const isVideo =
+    target.kind === "block" && target.position.block.type === "video";
+  const skip = new Set<string>([
+    ...PADDING_SET,
+    ...BORDER_SET,
+    ...(isVideo ? ["play"] : []),
+  ]);
+  const visible = section.fields.filter(({ key }) => !skip.has(key));
+  if (visible.length === 0 && !isVideo) {
+    return nothing;
+  }
   return html`
-    <div class="settings box" data-place=${place("settings")}>
-      <div class="section">
-        <fieldset>
-          <legend>${section.legend}</legend>
-          ${renderBoxOpener(
-            section,
-            api,
-            {
-              grid: true,
-              id: `${IN_MORE}popover-padding`,
-              keys: PADDING_KEYS,
-              kind: "popover",
-              label: (values) => paddingWords(values, 0, text),
-              name: "bar.padding",
-              padding: true,
-            },
-            text("bar.padding")
-          )}
-          ${section.fields
-            .filter(({ key }) => key === "verticalAlign")
-            .map((each) =>
-              renderField(section, each, api.drafts, fieldTags(api), text)
-            )}
-          ${renderBoxOpener(
-            section,
-            api,
-            {
-              id: `${IN_MORE}popover-border`,
-              keys: BORDER_KEYS,
-              kind: "popover",
-              label: (values) => borderWords(values, text),
-              name: "bar.border",
-            },
-            text("bar.border")
-          )}
-        </fieldset>
-      </div>
+    <div class="settings" data-place=${place("settings")}>
+      ${
+        visible.length > 0
+          ? html`
+              <div class="section">
+                <fieldset>
+                  <legend>${section.legend}</legend>
+                  ${visible.map((field) =>
+                    renderSmartField(target, section, field, api)
+                  )}
+                </fieldset>
+              </div>
+            `
+          : nothing
+      }
+      ${isVideo ? renderInspectorPlay(section, target, api) : nothing}
     </div>
   `;
 };
 
 /**
- * A Block's Box, in More: padding and its border each from a button that
- * opens their fields, as the bar's settings do, and its background and
- * corners as fields.
+ * A Block's Box section, rendered 100% inline (zero popovers!):
+ * Inline Padding schematic + Surface color + Progressive Inline Border + Corners.
  */
 const renderBox = (position: BlockPosition, api: PanelApi) => {
   const { text } = api;
   const section = boxSection(position, api);
-  const field = (key: string) =>
-    section.fields.filter((each) => each.key === key);
-  const fallback = Number(field("paddingTop")[0]?.default ?? 0);
+  const bgField = section.fields.find((f) => f.key === "boxBackgroundColor");
+  const radiusField = section.fields.find(
+    (f): f is Extract<SettingsField, { type: "number" }> =>
+      f.key === "borderRadius" && f.type === "number"
+  );
   return html`
+    ${renderInlinePadding(section, api)}
     <div class="settings box" data-place=${place("settings")}>
       <div class="section">
         <fieldset>
           <legend>${section.legend}</legend>
-          ${renderBoxOpener(
-            section,
-            api,
-            {
-              grid: true,
-              id: `${IN_MORE}popover-padding`,
-              keys: PADDING_KEYS,
-              kind: "popover",
-              label: (values) => paddingWords(values, fallback, text),
-              name: "bar.padding",
-              padding: true,
-            },
-            text("bar.padding")
-          )}
-          ${field("boxBackgroundColor").map((each) =>
-            renderField(section, each, api.drafts, fieldTags(api), text)
-          )}
-          ${renderBoxOpener(
-            section,
-            api,
-            {
-              id: `${IN_MORE}popover-border`,
-              keys: BORDER_KEYS,
-              kind: "popover",
-              label: (values) => borderWords(values, text),
-              name: "bar.border",
-            },
-            text("bar.border")
-          )}
-          ${field("borderRadius").map((each) =>
-            renderField(section, each, api.drafts, fieldTags(api), text)
-          )}
+          ${bgField ? renderSingleField(section, bgField, api) : nothing}
+          ${renderInlineBorder(section, api)}
+          ${
+            radiusField
+              ? renderCornerControl(
+                  section,
+                  radiusField,
+                  api,
+                  position.block.type === "button"
+                )
+              : nothing
+          }
           <p class="description box-note">
             ${ICONS.info}${text("more.squareInOutlook")}
           </p>
@@ -598,7 +697,6 @@ const renderBox = (position: BlockPosition, api: PanelApi) => {
   `;
 };
 
-/** The devices a Block or Row can show on, as More offers them. Unset is all. */
 const SHOW_ON_FIELD = {
   default: "",
   invalidMessageId: "invalid.showOn",
@@ -612,10 +710,11 @@ const SHOW_ON_FIELD = {
   type: "select",
 } as const satisfies SettingsField;
 
-/**
- * Where a Block or Row shows, in More: a choice of all devices, desktop only
- * or phones only, each a button that's pressed while it's the choice.
- */
+const SHOW_ON_ICONS: Readonly<Record<string, TemplateResult | undefined>> = {
+  desktop: ICONS.monitor,
+  phone: ICONS.phone,
+};
+
 const renderShowOn = (section: SettingsSection, api: PanelApi) => {
   const { drafts, text } = api;
   const current = fieldText(SHOW_ON_FIELD, section.values);
@@ -639,7 +738,7 @@ const renderShowOn = (section: SettingsSection, api: PanelApi) => {
                       text: value,
                     })}
                 >
-                  ${text(labelId)}
+                  ${SHOW_ON_ICONS[value] ?? nothing}${text(labelId)}
                 </button>
               `
             )}
@@ -650,7 +749,7 @@ const renderShowOn = (section: SettingsSection, api: PanelApi) => {
   `;
 };
 
-/** More where it docks beside the email: a column as tall as the editor. */
+/** Unified Inspector docked beside the email (floating card in default chrome). */
 export const renderMoreDock = (api: PanelApi) =>
   html`<div class="more-dock" data-testid="more-dock">${renderMore(api)}</div>`;
 
@@ -658,52 +757,62 @@ const renderMoreBody = (
   target: Target,
   section: SettingsSection,
   api: PanelApi
-) => {
-  // On a phone, a Video's play button is in More, as frame p20 draws it,
-  // with the bar's own control, which draws it on the picture.
-  const playInMore =
-    api.phone &&
-    target.kind === "block" &&
-    target.position.block.type === "video";
-  const fields = moreFieldsOf(target, section, api).filter(
-    ({ key }) => !(playInMore && key === "play")
-  );
-  return html`
-    ${
-      api.phone && (target.kind === "block" || target.kind === "row")
-        ? renderActionTiles(target, api)
-        : nothing
-    }
-    ${
-      api.phone && target.kind === "column"
-        ? renderColumnMore(target, api)
-        : nothing
-    }
-    ${playInMore ? renderPlayMore(target, section, api) : nothing}
-    ${
-      fields.length > 0 && !(api.phone && target.kind === "column")
-        ? renderSettingsPanel(
-            section,
-            api.drafts,
-            fieldTags(api),
-            api.text,
-            fields
-          )
-        : nothing
-    }
-    ${target.kind === "block" ? renderBox(target.position, api) : nothing}
-    ${
-      target.kind === "block" || target.kind === "row"
-        ? renderShowOn(section, api)
-        : nothing
-    }
-    ${target.kind === "email" ? nothing : renderMoreActions(target, api)}
-  `;
-};
+) => html`
+  ${
+    api.phone && (target.kind === "block" || target.kind === "row")
+      ? renderActionTiles(target, api)
+      : nothing
+  }
+  ${
+    target.kind === "row"
+      ? html`
+          ${renderRowLayoutControl(target.position.row, api)}
+          <div
+            aria-label=${api.text("bar.around")}
+            class="ins-row-cols"
+            role="group"
+          >
+            ${target.position.row.columns.map(
+              (column, columnIndex) => html`
+                <button
+                  class="ins-col-chip"
+                  data-action=${`select-column-${columnIndex}`}
+                  type="button"
+                  @click=${({ detail }: MouseEvent) =>
+                    api.selectColumn(column.id, detail === 0)}
+                >
+                  ${api.text("canvas.column", { column: columnIndex + 1 })}
+                </button>
+              `
+            )}
+          </div>
+        `
+      : nothing
+  }
+  ${renderPrimaryFields(target, section, api)}
+  ${
+    target.kind === "row" || target.kind === "column"
+      ? renderInlinePadding(section, api)
+      : nothing
+  }
+  ${
+    target.kind === "column"
+      ? html`<div class="ins-section" data-place=${place("settings")}>
+          ${renderInlineBorder(section, api)}
+        </div>`
+      : nothing
+  }
+  ${target.kind === "block" ? renderBox(target.position, api) : nothing}
+  ${
+    target.kind === "block" || target.kind === "row"
+      ? renderShowOn(section, api)
+      : nothing
+  }
+  ${target.kind === "email" ? nothing : renderMoreActions(target, api)}
+`;
 
 /**
- * More: the settings of what's selected that the bar doesn't show, then its
- * less common actions. It shows whatever is selected while it's open.
+ * Unified Studio v2 Right Inspector (desktop) and Inspector Bottom Sheet (phone).
  */
 export const renderMore = (api: PanelApi) => {
   const { text } = api;
@@ -715,15 +824,16 @@ export const renderMore = (api: PanelApi) => {
     return renderSheet({
       body: html`<div class="more-body">${body}</div>`,
       className: "more-panel",
-      head: renderSheetHead(
-        {
-          done: () => api.closeMore(true),
-          subtitle,
-          title,
-          titleId: "more-title",
-        },
-        text
-      ),
+      head: html`${renderSheetHead(
+          {
+            done: () => api.closeMore(true),
+            subtitle,
+            title,
+            titleId: "more-title",
+          },
+          text
+        )}
+        <div class="phone-crumbs">${renderBreadcrumbs(target, api)}</div>`,
       labelledBy: "more-title",
       note:
         api.bar.popover === undefined
@@ -734,28 +844,75 @@ export const renderMore = (api: PanelApi) => {
       testId: "more-panel",
     });
   }
+  const quickActions =
+    target.kind === "block" || target.kind === "row"
+      ? actionsOf(target, api).filter(
+          ({ action }) => action === "duplicate" || action === "delete"
+        )
+      : [];
+  let showOn: "desktop" | "phone" | undefined;
+  if (target.kind === "block") {
+    ({ showOn } = target.position.block.props as {
+      showOn?: "desktop" | "phone";
+    });
+  } else if (target.kind === "row") {
+    ({ showOn } = target.position.row.props);
+  }
+  let description: string | undefined;
+  if (showOn === "desktop") {
+    description = text("device.desktopOnly");
+  } else if (showOn === "phone") {
+    description = text("device.phonesOnly");
+  }
   return html`
     <section
-      aria-label=${title}
+      aria-describedby=${description ? "more-desc" : nothing}
+      aria-label=${text("bar.of", { name: title })}
       class=${api.bar.docked ? "ui more-panel docked" : "ui more-panel floating"}
       data-place=${place("morePanel")}
       data-testid="more-panel"
     >
+      ${
+        description
+          ? html`<span class="visually-hidden" id="more-desc"
+              >${description}</span
+            >`
+          : nothing
+      }
       <div class="more-head">
-        <div>
-          <h2 class="more-title">${title}</h2>
-          ${subtitle ? html`<p class="more-subtitle">${subtitle}</p>` : nothing}
+        ${renderBreadcrumbs(target, api)}
+        <div class="more-head-acts">
+          ${quickActions.map(
+            (button) => html`
+              <button
+                aria-label=${button.label}
+                class=${button.danger ? "icon-button danger" : "icon-button"}
+                data-action=${button.action}
+                data-tooltip=${button.label}
+                type="button"
+                @click=${button.onClick}
+              >
+                ${button.icon}
+              </button>
+            `
+          )}
+          ${
+            api.bar.docked
+              ? nothing
+              : html`
+                  <button
+                    aria-label=${text("bar.close")}
+                    class="icon-button"
+                    data-action="close-more"
+                    data-tooltip=${text("bar.close")}
+                    type="button"
+                    @click=${() => api.closeMore(true)}
+                  >
+                    ${ICONS.close}
+                  </button>
+                `
+          }
         </div>
-        <button
-          aria-label=${text("bar.close")}
-          class="icon-button"
-          data-action="close-more"
-          data-tooltip=${text("bar.close")}
-          type="button"
-          @click=${() => api.closeMore(true)}
-        >
-          ${ICONS.close}
-        </button>
       </div>
       ${
         !api.bar.docked && api.bar.popover === undefined

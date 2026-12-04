@@ -27,7 +27,6 @@ import {
   setting,
   openBlocks,
   openEmail,
-  openPopover,
   checkPanel,
   openCheck,
   redo,
@@ -494,18 +493,18 @@ test.describe("dropping image files", () => {
     await expect(first).toContainText("Uploading…");
   });
 
-  test("files dropped on a popover from the Selection bar add nothing behind it", async ({
+  test("files dropped on a floating panel over the Canvas add nothing behind it", async ({
     page,
   }) => {
+    await page.setViewportSize({ height: 900, width: 920 });
     await openEmail(page, [[["One", "Two", "Three"]]]);
     await giveUploadImage(page);
     await blockWith(page, "One").focus();
-    const popover = await openPopover(page, /^Color:/u);
-    const { height, width, x, y } = await boxOf(popover);
-    // Its lower part, over the email.
-    const point = { x: x + width / 2, y: y + height - 8 };
-    const email = await boxOf(canvas(page).getByTestId("email"));
-    expect(point.y).toBeGreaterThan(email.y);
+    await canvas(page).getByTestId("inspector-fab").click();
+    const panel = canvas(page).getByTestId("more-panel");
+    await expect(panel).toBeVisible();
+    const { height, width, x, y } = await boxOf(panel);
+    const point = { x: x + width / 2, y: y + Math.min(height - 8, 120) };
 
     await expect(dropFilesAt(page, point)).resolves.toBe("refused");
     await expect(uploadCalls(page)).resolves.toStrictEqual([]);

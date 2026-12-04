@@ -35,6 +35,7 @@ import {
   openBlocks,
   openEmail,
   openAddPanel,
+  openRowsDrawer,
   palette,
   pickUp,
   inboxEmail,
@@ -336,12 +337,12 @@ test.describe("moving a Block by its handle", () => {
     await expectChanges(0);
   });
 
-  test("letting go over the Email tools moves nothing", async ({ page }) => {
+  test("letting go over the left rail moves nothing", async ({ page }) => {
     await openEmail(page, [[["One", "Two"]]]);
     const expectChanges = await changesSince(page);
-    const tools = canvas(page).getByRole("group", { name: "Email tools" });
+    const rail = canvas(page).getByTestId("left-rail");
 
-    await drag(page, handleOf(page, "One"), await centerOf(tools));
+    await drag(page, handleOf(page, "One"), await centerOf(rail));
 
     expect(await structure(page)).toStrictEqual([[["One", "Two"]]]);
     await expectChanges(0);
@@ -350,9 +351,16 @@ test.describe("moving a Block by its handle", () => {
   test("a drag inside a floating Add panel over the Rows list doesn't land in the list", async ({
     page,
   }) => {
+    // Between the Rows dock threshold (1272px) and the Add dock threshold (1328px),
+    // Rows docks beside the left rail while Add opened with / floats over it.
+    await page.setViewportSize({ height: 1600, width: 1380 });
     await openEmail(page, [[["One"]], [["Two"]]]);
-    await editorOf(page, 800);
-    await openAddPanel(page);
+    await editorOf(page, 1290);
+    await settle(page);
+    await openRowsDrawer(page);
+    await blockWith(page, "One").focus();
+    await page.keyboard.press("/");
+    await expect(canvas(page).getByTestId("add-panel")).toBeVisible();
     const expectChanges = await changesSince(page);
 
     const rowsItems = canvas(page).getByTestId("rows-items");
@@ -548,15 +556,21 @@ test.describe("while dragging", () => {
       window.scrollBy(0, 200);
     });
     expect(await scrollTop(page)).toBeGreaterThanOrEqual(100);
+    const before = await boxOf(blockWith(page, "Two"));
     const start = await centerOf(handleOf(page, "Two"));
 
     await pickUp(page, handleOf(page, "Two"));
 
-    // Where pickUp left the pointer.
+    // Where pickUp left the pointer (on the outer-margin handle).
     const pointer = { x: start.x + 8, y: start.y + 8 };
     const lifted = await boxOf(liftedBlock(page));
-    expect(pointer.x).toBeGreaterThan(lifted.x);
-    expect(pointer.x).toBeLessThan(lifted.x + lifted.width);
+    const liftedHandle = await boxOf(
+      liftedBlock(page).getByTestId("drag-handle")
+    );
+    expect(lifted.x).toBeCloseTo(before.x + 8, 0);
+    expect(lifted.y).toBeCloseTo(before.y + 8, 0);
+    expect(pointer.x).toBeGreaterThan(liftedHandle.x);
+    expect(pointer.x).toBeLessThan(liftedHandle.x + liftedHandle.width);
     expect(pointer.y).toBeGreaterThan(lifted.y);
     expect(pointer.y).toBeLessThan(lifted.y + lifted.height);
     await page.keyboard.press("Escape");
@@ -1061,14 +1075,26 @@ test.describe("dragging from the Add panel", () => {
   test("leaves the tile where it was", async ({ page }) => {
     await openEmail(page, [[["One"]]]);
     await openAddPanel(page);
-    const before = await boxOf(palette(page, "Text"));
+    const tileInPanel = async () => {
+      const [tile, panel] = await Promise.all([
+        boxOf(palette(page, "Text")),
+        boxOf(canvas(page).getByTestId("add-panel")),
+      ]);
+      return {
+        height: tile.height,
+        width: tile.width,
+        x: Math.round(tile.x - panel.x),
+        y: Math.round(tile.y - panel.y),
+      };
+    };
+    const before = await tileInPanel();
 
     await pickUp(page, palette(page, "Text"));
     await moveTo(page, await bottomOf(blockWith(page, "One")));
     await expect(palette(page, "Text")).toBeVisible();
     await letGo(page);
 
-    expect(await boxOf(palette(page, "Text"))).toStrictEqual(before);
+    expect(await tileInPanel()).toStrictEqual(before);
     await expect(dragMarks(page)).toHaveCount(0);
   });
 
@@ -1586,10 +1612,14 @@ test.describe("on a touch screen", () => {
     const before = await scrollTop(page);
 
     // Straight up and far, as that would scroll the page down. A move mostly
-    // sideways would be read as one, which the page can't scroll for.
+    // sideways would be read as one, which the page can't scroll for. Slight
+    // horizontal nudge lands inside the Column past the outer-margin handle.
     const from = await centerOf(handleOf(page, "Four"));
-    const { y } = await topOf(blockWith(page, "One"));
-    await touchDrag(page, from, { x: from.x, y });
+    const one = await boxOf(blockWith(page, "One"));
+    await touchDrag(page, from, {
+      x: one.x + one.width / 4,
+      y: one.y + one.height / 4,
+    });
 
     expect(await structure(page)).toStrictEqual([
       [["Four", "One", "Two", "Three"]],

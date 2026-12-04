@@ -1,9 +1,9 @@
 import { createEditor, createEmail } from "@mailquilt/core";
 import { MailQuiltShell } from "@mailquilt/react";
+import { withBase } from "blume/components/islands/base-path.ts";
 import { useState, useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
 
-import { accentTokens } from "../site/editor-facts";
 import { paragraph } from "../site/rich-text";
 import { readSiteTheme, watchSiteTheme } from "../site/site-theme";
 import type { SiteTheme } from "../site/site-theme";
@@ -13,33 +13,133 @@ import type { SiteTheme } from "../site/site-theme";
 const SAVED_EMAIL_KEY = "mailquilt:playground:email";
 
 /**
- * A Heading, a Text Block and a Button, each in its own Row, so that moving a
- * Row can be tried straight away. Made with Commands, as a person would.
+ * An editorial Northbound Coffee Roasters starter email: hero photography,
+ * serif heading, personalized merge tag, primary CTA button, and a two-column
+ * tasting-notes row so every Studio v2 feature can be tried immediately.
  */
+const heroImageUrl = () => {
+  const path = withBase("/img/northbound-coffee.jpg");
+  return typeof window === "undefined"
+    ? new URL(path, "https://editor.mailquilt.com").href
+    : new URL(path, window.location.origin).href;
+};
+
 const createStarterEmail = () => {
   const editor = createEditor({ document: createEmail() });
+  editor.apply({
+    settings: {
+      backgroundColor: "#f7f5f0",
+      language: "en",
+      preheader: "Washed Guji lots roasted fresh Tuesday morning.",
+    },
+    type: "updateEmailSettings",
+  });
+  editor.apply({
+    style: {
+      buttonBackgroundColor: "#1c1917",
+      buttonBorderRadius: 8,
+      emailBackgroundColor: "#ffffff",
+      heading1FontSize: 28,
+      headingFontFamily: "Georgia, 'Times New Roman', serif",
+      textColor: "#47443e",
+      textFontSize: 15,
+    },
+    type: "updateEmailStyle",
+  });
   const textId = editor.getDocument().rows[0]?.columns[0]?.blocks[0]?.id;
+  const hero = editor.apply({
+    blockType: "image",
+    rowIndex: 0,
+    type: "insertBlockInNewRow",
+  });
   const heading = editor.apply({
     blockType: "heading",
-    rowIndex: 0,
+    rowIndex: 1,
     type: "insertBlockInNewRow",
   });
   const button = editor.apply({
     blockType: "button",
-    rowIndex: 2,
+    rowIndex: 3,
     type: "insertBlockInNewRow",
+  });
+  const notesRow = editor.apply({
+    index: 4,
+    layout: "50/50",
+    type: "insertRow",
   });
   const changes: [string | undefined, Record<string, unknown>][] = [
     [
-      heading.ok ? heading.createdId : undefined,
-      { content: paragraph("Welcome") },
+      hero.ok ? hero.createdId : undefined,
+      {
+        alt: "Three pour-over coffees held together over a wooden table",
+        src: heroImageUrl(),
+      },
     ],
-    [textId, { content: paragraph("Hi {{first_name}}, type here.") }],
-    [button.ok ? button.createdId : undefined, { label: "Get started" }],
+    [
+      heading.ok ? heading.createdId : undefined,
+      {
+        content: paragraph("First washed lots from Guji have landed."),
+        level: 1,
+      },
+    ],
+    [
+      textId,
+      {
+        content: paragraph(
+          "Hi {{first_name}}, we cupped our first spring arrival at dawn — white peach, bergamot blossom, and a clean honey finish. Roasted to order every Tuesday morning."
+        ),
+      },
+    ],
+    [
+      button.ok ? button.createdId : undefined,
+      {
+        align: "left",
+        href: "https://northbound.example/guji",
+        label: "Order the spring lot",
+      },
+    ],
   ];
   for (const [blockId, props] of changes) {
     if (blockId !== undefined) {
       editor.apply({ blockId, props, type: "updateBlockProps" });
+    }
+  }
+  if (notesRow.ok) {
+    const row = editor.getDocument().rows.at(4);
+    const [firstCol, secondCol] = row?.columns ?? [];
+    const colA = firstCol?.id;
+    const colB = secondCol?.id;
+    if (colA) {
+      const origin = editor.apply({
+        blockType: "text",
+        columnId: colA,
+        index: 0,
+        type: "insertBlock",
+      });
+      if (origin.ok && origin.createdId !== undefined) {
+        editor.apply({
+          blockId: origin.createdId,
+          props: { content: paragraph("Origin — Uraga, Guji · 2,150 m") },
+          type: "updateBlockProps",
+        });
+      }
+    }
+    if (colB) {
+      const tasting = editor.apply({
+        blockType: "text",
+        columnId: colB,
+        index: 0,
+        type: "insertBlock",
+      });
+      if (tasting.ok && tasting.createdId !== undefined) {
+        editor.apply({
+          blockId: tasting.createdId,
+          props: {
+            content: paragraph("Tasting notes — White peach, jasmine, cocoa"),
+          },
+          type: "updateBlockProps",
+        });
+      }
     }
   }
   return editor.getDocument();
@@ -74,10 +174,9 @@ const PLAYGROUND_FONTS = [
  * The site's own editor wears the site's color, set with theme tokens. React's
  * types name no custom properties, which it sets as they are.
  */
-const SITE_ACCENT = accentTokens(
-  "var(--site-accent)",
-  "var(--site-accent-hover)"
-) as CSSProperties;
+const SITE_ACCENT = {
+  "--mq-accent": "var(--site-accent)",
+} as CSSProperties;
 
 /**
  * The Shell where the editor always was, below the page's title, or why it

@@ -84,3 +84,33 @@ test("heading, actions and saveKey can change after the Shell has started", asyn
     .poll(() => page.evaluate(() => localStorage.getItem("react-test:other")))
     .toContain("Saved Hello");
 });
+
+test("blocks, modes, chrome and header-end slot children reach the mounted Shell", async ({
+  page,
+}) => {
+  await page.goto("/?shell&studio-v2");
+  await expect(textBlock(page)).toHaveText("Hello");
+  await expect(shell(page)).toHaveAttribute("chrome", "docked");
+  await expect(shell(page).locator("mail-quilt")).toHaveAttribute(
+    "chrome",
+    "docked"
+  );
+  await expect(
+    shell(page).getByRole("tab", { exact: true, name: "Edit" })
+  ).toBeVisible();
+  await expect(
+    shell(page).getByRole("tab", { exact: true, name: "Check" })
+  ).toBeVisible();
+  await expect(
+    shell(page).getByRole("tab", { exact: true, name: "Style" })
+  ).toHaveCount(0);
+  await expect(
+    shell(page).getByRole("button", { exact: true, name: "Add Heading Block" })
+  ).toBeVisible();
+  await expect(
+    shell(page).getByRole("button", { exact: true, name: "Add Image Block" })
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { exact: true, name: "Publish" })
+  ).toBeVisible();
+});

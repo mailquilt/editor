@@ -20,7 +20,6 @@ import {
   linkUrlField,
   moreAction,
   morePanel,
-  moreButton,
   moveCursorToLineEnd,
   moveCursorToLineStart,
   PHONE_VIEWPORT,
@@ -32,7 +31,6 @@ import {
   palette,
   addPanel,
   pretendPlatform,
-  checkButton,
   checkPanel,
   inboxFrame,
   openCheck,
@@ -86,7 +84,8 @@ const controlsWithoutRing = (page: Page) =>
         const { outlineStyle, outlineWidth } = getComputedStyle(ringed);
         return (
           root.activeElement === control &&
-          (outlineStyle !== "solid" || !["2px", "3px"].includes(outlineWidth))
+          (outlineStyle !== "solid" ||
+            Number(outlineWidth.replace("px", "")) < 2)
         );
       })
       .map(
@@ -100,12 +99,12 @@ const controlsWithoutRing = (page: Page) =>
   });
 
 /**
- * How far below the Selection bar a Block starts, and so negative if it's cut
+ * How far below the sticky top bar a Block starts, and so negative if it's cut
  * off there, under the bar that sticks over the email.
  */
 const gapBelowTop = async (page: Page, text: string) => {
   const block = await boxOf(blockWith(page, text));
-  const bar = await boxOf(selectionBar(page));
+  const bar = await boxOf(canvas(page).locator('[part="top-bar"]'));
   return block.y - Math.max(bar.y + bar.height, 0);
 };
 
@@ -135,14 +134,16 @@ const announcementCount = (page: Page) =>
   );
 
 test.describe("selecting a Block", () => {
-  test("Tab reaches a Block and selects it, then its text, then the Selection bar, then leaves the email", async ({
+  test("Tab reaches a Block and selects it, then its text, then its actions, then leaves the email", async ({
     page,
   }) => {
     await openEmail(page, [[["First"], ["Second"]]]);
     await expect(deleteBlock(page)).toHaveCount(0);
 
-    // The Rows list's last control, before the email.
-    await canvas(page).getByRole("button", { name: "Add a Row" }).focus();
+    // The left rail's last stop, before the email.
+    await canvas(page)
+      .locator('[data-place="leftRailBlocks"] button[tabindex="0"]')
+      .focus();
     await page.keyboard.press("Tab");
 
     await expect(blockWith(page, "First")).toBeFocused();
@@ -156,14 +157,16 @@ test.describe("selecting a Block", () => {
     await page.keyboard.press("Tab");
     await expect(textOf(page, "First")).toBeFocused();
 
-    // The Selection bar is one stop, at its chip.
+    // The Block's margin actions are one stop.
     await page.keyboard.press("Tab");
-    await expect(barButton(page, "Row 1 / Text")).toBeFocused();
+    await expect(barButton(page, "Move Block up")).toBeFocused();
 
-    // The email is one stop: Tab passes the other Blocks, and the bar still
-    // shows this one.
+    // The email is one stop: Tab passes the other Blocks into the Inspector,
+    // and the Block stays selected.
     await page.keyboard.press("Tab");
-    await expect(checkButton(page)).toBeFocused();
+    await expect(
+      morePanel(page).getByRole("button", { exact: true, name: "Email" })
+    ).toBeFocused();
     await expect(blockWith(page, "First")).toHaveAttribute(
       "aria-current",
       "true"
@@ -171,7 +174,7 @@ test.describe("selecting a Block", () => {
 
     // And back, to the selected Block's text.
     await page.keyboard.press("Shift+Tab");
-    await expect(barButton(page, "Row 1 / Text")).toBeFocused();
+    await expect(barButton(page, "Move Block up")).toBeFocused();
     await page.keyboard.press("Shift+Tab");
     await expect(textOf(page, "First")).toBeFocused();
   });
@@ -750,13 +753,11 @@ test.describe("labels and focus states", () => {
   }) => {
     await openEmail(page, [[["A"]]]);
     await selectNothing(page);
+    const add = canvas(page).locator('[data-action="rail-add"]');
 
-    await expect(barButton(page, "Add")).toHaveAttribute(
-      "aria-keyshortcuts",
-      "/"
-    );
+    await expect(add).toHaveAttribute("aria-keyshortcuts", "/");
 
-    await barButton(page, "Add").focus();
+    await add.focus();
     await page.keyboard.press("Shift+/");
     await expect(addPanel(page)).toBeVisible();
   });
@@ -768,6 +769,8 @@ test.describe("labels and focus states", () => {
     await textOf(page, "B").click();
 
     await page.keyboard.press("Tab");
+    await expect(barButton(page, "Move Block up")).toBeFocused();
+    await page.keyboard.press("Tab");
     await expect(
       canvas(page).getByRole("button", {
         exact: true,
@@ -775,7 +778,9 @@ test.describe("labels and focus states", () => {
       })
     ).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(barButton(page, "Row 2 / Text")).toBeFocused();
+    await expect(
+      morePanel(page).getByRole("button", { exact: true, name: "Email" })
+    ).toBeFocused();
   });
 
   test("every control shows where focus is", async ({ page }) => {
@@ -788,37 +793,27 @@ test.describe("labels and focus states", () => {
 
     await expect(controlsWithoutRing(page)).resolves.toEqual([]);
 
-    // The Block's More, its Column's, the email's, and the Row's settings,
-    // all from the keyboard, as a press with the pointer turns the rings off.
-    await moreButton(page).focus();
+    // The Block's Column, Row, and email settings in the Inspector, all from
+    // the keyboard, as a press with the pointer turns the rings off.
+    await morePanel(page)
+      .getByRole("button", { exact: true, name: "Column 1" })
+      .focus();
     await page.keyboard.press("Enter");
-    await expect(morePanel(page)).toBeVisible();
+    await expect(morePanel(page)).toHaveAccessibleName("Column 1 settings");
     await expect(controlsWithoutRing(page)).resolves.toEqual([]);
 
-    // The Block's Column, from the chip's menu, then the email, its last.
-    await barButton(page, "Row 1 / Text").focus();
+    await morePanel(page)
+      .getByRole("button", { exact: true, name: "Row 1" })
+      .focus();
     await page.keyboard.press("Enter");
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("Enter");
-    await expect(selectionBar(page)).toHaveAccessibleName("Column 1 settings");
+    await expect(morePanel(page)).toHaveAccessibleName("Row 1 settings");
     await expect(controlsWithoutRing(page)).resolves.toEqual([]);
 
-    await barButton(page, "Row 1 / Text").focus();
+    await morePanel(page)
+      .getByRole("button", { exact: true, name: "Email" })
+      .focus();
     await page.keyboard.press("Enter");
-    await page.keyboard.press("End");
-    await page.keyboard.press("Enter");
-    await expect(selectionBar(page)).toHaveAccessibleName("Email settings");
-    await expect(controlsWithoutRing(page)).resolves.toEqual([]);
-
-    // Past its text and the empty Column's toolbar, to the bar's chip.
-    await blockWith(page, "A").focus();
-    for (const _ of [1, 2, 3]) {
-      await page.keyboard.press("Tab");
-    }
-    await expect(barButton(page, "Row 1 / Text")).toBeFocused();
-    await page.keyboard.press("Enter");
-    await page.keyboard.press("Enter");
-    await expect(selectionBar(page)).toHaveAccessibleName("Row 1 settings");
+    await expect(morePanel(page)).toHaveAccessibleName("Email settings");
     await expect(controlsWithoutRing(page)).resolves.toEqual([]);
   });
 
@@ -1034,7 +1029,10 @@ test.describe("automated accessibility checks", () => {
     await page.keyboard.press("Escape");
 
     // The email's settings, with a field showing a value it refused.
-    await selectNothing(page);
+    await morePanel(page)
+      .getByRole("button", { exact: true, name: "Email" })
+      .click();
+    await expect(morePanel(page)).toHaveAccessibleName("Email settings");
     const language = canvas(page).getByLabel("Language", { exact: true });
     await language.fill("English");
     await language.press("Enter");

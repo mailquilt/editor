@@ -7,7 +7,6 @@ import {
 } from "./editor-places.js";
 import { scaleOf } from "./geometry.js";
 import { PICKER_GAP_PX } from "./merge-tag-picker.js";
-import { fitSelectionBar } from "./selection-bar.js";
 
 /** Space kept between a tool and the canvas's edge, its Block or the other tool. */
 const GAP_PX = 6;
@@ -271,7 +270,9 @@ export const createToolFitting = ({
       return;
     }
     const barAtBottom = findPlace(root, "editor")?.dataset.phone !== undefined;
-    const phoneBar = barAtBottom ? findSelectionBar(root) : null;
+    const phoneBar = barAtBottom
+      ? (findPlace(root, "phoneDock") ?? findSelectionBar(root))
+      : null;
     if (barAtBottom && phoneBar) {
       workspace.style.setProperty(
         "--_mq-phone-bar-shown",
@@ -292,7 +293,9 @@ export const createToolFitting = ({
     const canvas = workspace.getBoundingClientRect();
     const workspaceWidth = workspace.offsetWidth;
     const workspaceHeight = workspace.offsetHeight;
-    const selectionBar = findSelectionBar(root)?.getBoundingClientRect();
+    const selectionBar = (
+      barAtBottom ? phoneBar : findSelectionBar(root)
+    )?.getBoundingClientRect();
     const add = readAddPicker(found.addPicker);
     const popover = readBarPopover(found.barPopover);
     const tools = readBlockTools(found);
@@ -323,26 +326,20 @@ export const createToolFitting = ({
     }
   };
 
-  let barFrame = 0;
   const observer = new ResizeObserver(() => {
     fit();
     onMove();
-    // A frame later, as what it changes can change the sizes observed here,
-    // which inside this callback is reported as a ResizeObserver loop.
-    cancelAnimationFrame(barFrame);
-    barFrame = requestAnimationFrame(() => fitSelectionBar(root));
   });
 
   return {
     destroy: () => {
       observer.disconnect();
-      cancelAnimationFrame(barFrame);
     },
     sync: () => {
       const targets = [
         findPlace(root, "workspace"),
         findPlace(root, "email"),
-        findSelectionBar(root),
+        findPlace(root, "phoneDock") ?? findSelectionBar(root),
         ...findPlaces(root, "block").filter(
           (block) => block.getAttribute("aria-current") === "true"
         ),
@@ -358,8 +355,6 @@ export const createToolFitting = ({
         observed = targets;
       }
       fit();
-      // After each update, before the page is drawn.
-      fitSelectionBar(root);
     },
   };
 };

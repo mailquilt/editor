@@ -75,8 +75,17 @@ export const PLACES = {
    * removes it.
    */
   listItemTools: { press: "keepsFocus" },
-  /**
-   * The Merge Tag picker, at the cursor in the text being edited. Focus stays
+  /** The floating icon-only left rail (Rows, Add, direct Blocks). */
+  leftRail: { press: "keepsFocus" },
+  /** The left rail's Block icon capsule (one Tab stop, arrow keys between them). */
+  leftRailBlocks: { press: "keepsFocus" },
+  /** Outer-margin quick-action capsule beside a selected Block. */
+  marginBlockActions: { press: "keepsFocus" },
+  /** Outer-margin quick-action capsule beside a selected Row. */
+  marginRowActions: { press: "keepsFocus" },
+  /** The unified bottom dock on phones (+ Add and target Edit pill). */
+  phoneDock: { press: "keepsFocus" },
+  /** The Merge Tag picker, at the cursor in the text being edited. Focus stays
    * in the text, so a press picks a tag without taking it.
    */
   mergeTagPicker: { ofText: true, press: "keepsFocus" },

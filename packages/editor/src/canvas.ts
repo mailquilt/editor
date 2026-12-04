@@ -21,6 +21,7 @@ import { css, html, nothing, unsafeCSS } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 
 import { renderAddPicker, renderInsertPoint } from "./adding.js";
+import { actionsOf } from "./bar-controls.js";
 import {
   hasRichText,
   renderBlockContent,
@@ -29,6 +30,7 @@ import {
 import { place } from "./editor-places.js";
 import { renderFormatBar } from "./format-bar.js";
 import { ICONS } from "./icons.js";
+import { withKeys } from "./key-map.js";
 import { renderMergeTagPicker } from "./merge-tag-picker.js";
 import type { PanelApi } from "./panel-api.js";
 import { blocksIn, columnPlace, placeIn } from "./positions.js";
@@ -55,14 +57,15 @@ export const canvasStyles = css`
   /* In Style, the email is only looked at, so Edit's tools aren't on it. */
   .styling .drag-handle,
   .styling .insert-point,
+  .styling .margin-actions,
   .styling .row-tag {
     display: none;
   }
 
   /* In Style: what the setting being looked at changes, and what keeps its own. */
   [data-style-mark="changes"] {
-    outline: 1px dashed var(--mq-color-accent);
-    outline-offset: -1px;
+    outline: 2px solid var(--mq-color-accent);
+    outline-offset: 2px;
   }
 
   /* A selected Block that's marked says what the setting does, in its place. */
@@ -76,46 +79,53 @@ export const canvasStyles = css`
   }
 
   .style-tag {
-    border-radius: var(--mq-radius-small);
-    bottom: calc(100% + 2px);
+    border-radius: 5px;
     font:
-      500 var(--_mq-font-size-tag) / 20px var(--mq-font-family),
+      600 var(--_mq-font-size-tag) / 20px var(--mq-font-family),
       sans-serif;
-    inset-inline-start: 0;
-    padding: 0 6px;
+    inset-block-start: 50%;
+    inset-inline-end: calc(100% + 10px);
+    padding: 0 7px;
     pointer-events: none;
     position: absolute;
+    transform: translateY(-50%);
     white-space: nowrap;
     z-index: var(--_mq-layer-tags);
   }
 
+  .app[data-phone] .style-tag {
+    bottom: calc(100% + 2px);
+    inset-block-start: auto;
+    inset-inline: 0 auto;
+    transform: none;
+  }
+
   .style-tag.changes {
-    background: var(--mq-color-text);
-    color: var(--mq-color-surface);
+    background: var(--mq-color-accent);
+    color: var(--mq-color-on-accent);
   }
 
   .style-tag.keeps {
     background: var(--mq-color-surface);
-    box-shadow: 0 0 0 1px var(--mq-color-border-strong);
+    box-shadow: var(--_mq-float-shadow);
     color: var(--mq-color-text-muted);
   }
 
-  .row-frame:hover > .row {
+  .app:not([data-phone]) .row-frame:hover > .row {
     outline: 1px dashed var(--mq-color-outline-hover);
     outline-offset: -1px;
   }
 
   /*
-   * A Row's tag, and a Block's, above its top corner, which say what it is,
-   * and in the text's color while it's selected.
+   * A Row's tag, and a Block's: Studio v2 crisp accent badge.
    */
   .row-tag,
   .block:hover::after,
   .block[aria-current="true"]::after,
   .column[data-column-selected] > .column-box::after {
     background: var(--mq-color-accent);
-    border-radius: var(--mq-radius-small) var(--mq-radius-small) 0 0;
-    bottom: 100%;
+    border-radius: 5px;
+    bottom: calc(100% + 3px);
     color: var(--mq-color-on-accent);
     font:
       600 var(--_mq-font-size-tag) / 20px var(--mq-font-family),
@@ -127,14 +137,21 @@ export const canvasStyles = css`
   .row-frame[data-row-selected] > .row-tag,
   .block[aria-current="true"]::after,
   .column[data-column-selected] > .column-box::after {
-    background: var(--mq-color-text);
-    color: var(--mq-color-surface);
+    background: var(--mq-color-accent);
+    color: var(--mq-color-on-accent);
   }
 
   .email[data-dragging] .row-tag,
   .email[data-dragging] .block::after,
   .email[data-dragging] .column[data-column-selected] > .column-box::after {
     display: none;
+  }
+
+  /* While typing in a text Block, keep neighboring Block hover tags out of the way. */
+  .email:has(.ProseMirror:focus)
+    .block:hover:not([aria-current="true"])::after {
+    opacity: 0;
+    pointer-events: none;
   }
 
   /*
@@ -170,6 +187,7 @@ export const canvasStyles = css`
    * 8-phone and p15 draw it, and the email keeps the whole width.
    */
   .app[data-phone] .drag-handle,
+  .app[data-phone] .margin-actions,
   .app[data-phone] .row-frame:not([data-row-selected]) > .row-tag {
     display: none;
   }
@@ -287,39 +305,86 @@ export const canvasStyles = css`
   }
 
   /*
-   * Where a focused Block is scrolled to: clear of the top bar and the
-   * Selection bar, and its tag, above, and of the floating toolbar below.
+   * Where a focused Block is scrolled to: clear of the top bar and its tag above.
    */
   .block,
   .ProseMirror {
-    scroll-margin-block: calc(
-        var(--_mq-top-bar-height) + var(--_mq-selection-bar-height) + 28px
-      )
-      72px;
+    scroll-margin-block: calc(var(--_mq-top-bar-height) + 28px) 72px;
   }
 
-  .block:hover {
+  .app:not([data-phone])
+    .block:hover:not([aria-current="true"], :focus-visible) {
     outline: 1px solid var(--mq-color-outline-hover);
     outline-offset: -1px;
   }
 
   /*
-   * What's selected. A white inner ring keeps it visible on a dark email
-   * background.
+   * Studio v2 selection outline: crisp 1.5px accent frame with soft inner halo.
    */
   .row-frame[data-row-selected] > .row,
   .block[aria-current="true"],
   .column[data-column-selected] > .column-box {
-    box-shadow: inset 0 0 0 3px rgb(255 255 255 / 55%);
-    outline: 2px solid var(--mq-color-accent);
-    outline-offset: -2px;
+    box-shadow: inset 0 0 0 2px rgb(255 255 255 / 55%);
+    outline: 1.5px solid var(--mq-color-accent);
+    outline-offset: -1.5px;
   }
 
   /* Stands out from a Block that's only selected, or whose text has focus. */
   .block:focus-visible {
     background-color: var(--mq-color-accent-soft);
-    outline: 3px solid var(--_mq-block-focus);
-    outline-offset: -3px;
+    outline: 2.5px solid var(--_mq-block-focus);
+    outline-offset: -2.5px;
+  }
+
+  /*
+   * Selected Block/Row quick actions floating outside the right edge of the
+   * email paper (never overlapping email content). On non-rightmost columns of
+   * a multi-column Row, tuck horizontally above the block's top-right corner so
+   * adjacent columns stay uncovered.
+   */
+  .margin-actions {
+    background: var(--_mq-surface-card-head);
+    border-radius: 8px;
+    box-shadow: var(--_mq-float-shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    inset-block-start: 50%;
+    inset-inline-start: calc(100% + 4px);
+    padding: 3px 2px;
+    position: absolute;
+    transform: translateY(-50%);
+    z-index: var(--_mq-layer-tags);
+  }
+
+  .column:not(:last-child) .block > .margin-actions {
+    flex-direction: row;
+    inset-block-start: -4px;
+    inset-inline-end: 0;
+    inset-inline-start: auto;
+    padding: 2px 3px;
+    transform: translateY(-100%);
+  }
+
+  .block:has([data-place="linkField"], [data-place="mergeTagPicker"])
+    > .margin-actions {
+    display: none;
+  }
+
+  .margin-actions .icon-button {
+    border-radius: 5px;
+    height: 24px;
+    width: 24px;
+  }
+
+  .margin-actions .icon-button .icon {
+    height: 13px;
+    width: 13px;
+  }
+
+  .email[data-dragging] .margin-actions {
+    opacity: 0;
+    pointer-events: none;
   }
 
   /*
@@ -372,24 +437,52 @@ export const canvasStyles = css`
    */
   .drag-handle {
     align-items: center;
-    background: var(--mq-color-surface);
-    border: 1px solid var(--mq-color-border);
-    border-radius: 0 0 var(--mq-radius-small) 0;
-    box-shadow: var(--mq-shadow-small);
+    background: var(--_mq-surface-card-head);
+    border: 0;
+    border-radius: 5px;
+    box-shadow: var(--_mq-float-shadow);
     color: var(--mq-color-text-muted);
     cursor: grab;
     display: flex;
-    height: 24px;
-    inset-block-start: 0;
-    inset-inline-start: 0;
+    height: 26px;
+    inset-block-start: 50%;
+    inset-inline-end: calc(100% + 8px);
+    inset-inline-start: auto;
     justify-content: center;
     opacity: 0;
     position: absolute;
     touch-action: none;
+    transform: translateY(-50%);
     -webkit-user-select: none;
     user-select: none;
-    width: 16px;
+    width: 20px;
     z-index: var(--_mq-layer-handle);
+  }
+
+  .app[data-phone] .block:not([aria-current="true"])::after {
+    display: none;
+  }
+
+  .app[data-phone] .block[aria-current="true"]::after {
+    border-radius: 0 0 5px 0;
+    bottom: auto;
+    font-size: 10px;
+    inset-block-start: 0;
+    inset-inline-end: auto;
+    inset-inline-start: 0;
+    line-height: 16px;
+    padding: 0 5px;
+    transform: none;
+  }
+
+  /* Inner columns keep a compact corner grip so it never covers column text. */
+  .column:not(:first-child) .drag-handle {
+    height: 18px;
+    inset-block-start: 2px;
+    inset-inline-end: auto;
+    inset-inline-start: 2px;
+    transform: none;
+    width: 14px;
   }
 
   .drag-handle .icon {
@@ -520,24 +613,6 @@ export const canvasStyles = css`
     margin-inline-start: 4px;
     vertical-align: -2px;
     width: 12px;
-  }
-
-  /*
-   * The Check button, at the bottom left of the canvas while it shows, as far
-   * from the canvas's left edge as from the window's bottom.
-   */
-  .floating-toolbar {
-    align-self: flex-start;
-    bottom: var(--mq-space-4);
-    margin-block-start: auto;
-    margin-inline-start: calc(var(--mq-space-4) - var(--_mq-gutter));
-    position: sticky;
-    z-index: var(--_mq-layer-floating-toolbar);
-  }
-
-  .floating-toolbar:focus-visible {
-    outline: 2px solid var(--mq-color-accent);
-    outline-offset: 1px;
   }
 
   /*
@@ -770,6 +845,15 @@ export interface CanvasEvents {
   onImageError: (src: string) => void;
 }
 
+/**
+ * Marks the outer-margin drag handle as an interactive pointer target so
+ * Blink's mobile touch adjustment doesn't retarget presses onto an adjacent
+ * contenteditable Text Block (`dragging.ts` handles the press at the root).
+ */
+const keepTouchTarget = () => {
+  // Intentional no-op: marks `.drag-handle` as an interactive touch target.
+};
+
 /** Only a pointer drags, so this isn't offered to assistive technology. */
 const renderDragHandle = (tooltip: string) => html`
   <div
@@ -778,6 +862,7 @@ const renderDragHandle = (tooltip: string) => html`
     data-place=${place("dragHandle")}
     data-testid="drag-handle"
     data-tooltip=${tooltip}
+    @mousedown=${keepTouchTarget}
   >
     ${ICONS.grip}
   </div>
@@ -925,8 +1010,97 @@ const renderBlock = (
         uploading: state.isUploading(block.id),
         addingPlay: state.isAddingPlay(block.id),
       })}
-      ${selected && rich && api.editingText ? renderFormatBar(api) : nothing}
-      ${selected && rich ? renderMergeTagPicker(api) : nothing}
+      ${renderBlockOverlays(selected, rich, api)}
+    </div>
+  `;
+};
+
+const renderBlockOverlays = (
+  selected: boolean,
+  rich: boolean,
+  api: PanelApi
+) => {
+  if (!selected) {
+    return nothing;
+  }
+  return html`
+    ${rich && api.editingText ? renderFormatBar(api) : nothing}
+    ${rich ? renderMergeTagPicker(api) : nothing}
+    ${
+      !api.phone && api.selectedBlock
+        ? renderMarginActions(
+            { kind: "block", position: api.selectedBlock },
+            api
+          )
+        : nothing
+    }
+  `;
+};
+
+/** Vertical outer-margin quick-action capsule (↑ ↓ ⧉ 🗑) beside a selected Block or Row. */
+const renderMarginActions = (
+  target:
+    | { kind: "block"; position: NonNullable<PanelApi["selectedBlock"]> }
+    | { kind: "row"; position: NonNullable<PanelApi["selectedRow"]> },
+  api: PanelApi
+) => {
+  const { text } = api;
+  const label =
+    target.kind === "block"
+      ? text("bar.of", {
+          name: blockTypeName(target.position.block.type, text),
+        })
+      : text("bar.of", {
+          name: text("canvas.row", { row: target.position.rowIndex + 1 }),
+        });
+  return html`
+    <div
+      aria-label=${label}
+      class="ui margin-actions"
+      data-place=${place(
+        target.kind === "block" ? "marginBlockActions" : "marginRowActions"
+      )}
+      data-testid="margin-actions"
+      role="toolbar"
+      @click=${(event: MouseEvent) => event.stopPropagation()}
+    >
+      ${actionsOf(target, api).map((button, index) => {
+        const off = button.disabledWhy !== undefined;
+        const descId = `margin-action-why-${button.action}`;
+        const tooltip =
+          button.disabledWhy ??
+          (button.keys
+            ? withKeys(button.label, button.keys.keys, text)
+            : button.label);
+        return html`
+          ${
+            off
+              ? html`<span class="sr-only" id=${descId}
+                  >${button.disabledWhy}</span
+                >`
+              : nothing
+          }
+          <button
+            aria-describedby=${off ? descId : nothing}
+            aria-disabled=${off ? "true" : nothing}
+            aria-keyshortcuts=${button.keys?.shortcuts ?? nothing}
+            aria-label=${button.label}
+            class=${button.danger ? "icon-button danger" : "icon-button"}
+            data-action=${button.action}
+            data-tooltip=${tooltip}
+            tabindex=${index === 0 ? "0" : "-1"}
+            type="button"
+            @click=${(event: MouseEvent) => {
+              event.stopPropagation();
+              if (!off) {
+                button.onClick(event);
+              }
+            }}
+          >
+            ${button.icon}
+          </button>
+        `;
+      })}
     </div>
   `;
 };
@@ -1227,31 +1401,11 @@ const renderRow = (
             )
         )}
       </div>
+      ${
+        selected && !api.phone && api.selectedRow
+          ? renderMarginActions({ kind: "row", position: api.selectedRow }, api)
+          : nothing
+      }
     </div>
   `;
 };
-
-/**
- * Away from the Selection bar and the Add panel, so it never covers them.
- * Undo and redo are in the top bar. It also holds focus after a press on the
- * Workspace, so keyboard undo and paste still work.
- */
-export const renderFloatingToolbar = ({ openCheck, text }: PanelApi) => html`
-  <div
-    aria-label=${text("canvas.emailTools")}
-    class="ui bar floating-toolbar"
-    data-place=${place("emailTools")}
-    role="group"
-    tabindex="-1"
-  >
-    <button
-      aria-label=${text("canvas.check")}
-      class="icon-button"
-      data-tooltip=${text("canvas.check")}
-      type="button"
-      @click=${openCheck}
-    >
-      ${ICONS.check}
-    </button>
-  </div>
-`;
