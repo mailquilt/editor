@@ -156,10 +156,11 @@ test("changing savedRows mid-drag still drops the Saved Row that was picked up",
       version: FOOTER.version,
     },
   ]);
-  expect(errors).toStrictEqual([]);
   await expect(
     addPanel(page).getByRole("button", { name: "Other" })
   ).toBeVisible();
+  await settle(page);
+  expect(errors).toStrictEqual([]);
 
   await page.mouse.move(second.x + 100, second.y + 4, { steps: 8 });
   await settle(page);

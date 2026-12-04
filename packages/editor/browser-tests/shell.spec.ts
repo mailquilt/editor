@@ -2134,7 +2134,9 @@ for (const theme of ["light", "dark"] as const) {
       await setTheme(page, theme);
       await focusStartOfTextBlock(page);
       await page.keyboard.type("Oh ");
-      await expect(shell(page).locator('[part="status"]')).toHaveText("Saved");
+      const status = shell(page).locator('[part="status"]');
+      await expect(status).toBeVisible();
+      await expect(status).toHaveText("Saved");
       const menu = await openMenu(page, "Export");
       // Once it has grown in, as text that's fading in has less contrast.
       await expect(menu).toHaveCSS("opacity", "1");
