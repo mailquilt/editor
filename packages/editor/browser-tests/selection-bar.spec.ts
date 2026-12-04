@@ -1146,4 +1146,28 @@ test.describe("automated accessibility checks of the Selection bar", () => {
     await settle(page);
     expect(await violations(page)).toEqual([]);
   });
+
+  test("wide More hides narrow-only disabled explanations and does not nest Show on groups", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A"]], [["B"]]]);
+    await editorOf(page, WIDE);
+    await blockWith(page, "A").focus();
+    await barButton(page, "Row 1 / Text").click();
+    await canvas(page).getByRole("menuitem", { name: "Row 1" }).click();
+    await moreButton(page).click();
+    await expect(morePanel(page)).toBeVisible();
+
+    // Narrow-only disabled reason for Move Row up is hidden on wide screens.
+    const hiddenWhy = morePanel(page).locator(
+      ".more-action.narrow-only + .visually-hidden"
+    );
+    await expect(hiddenWhy).toHaveCount(1);
+    await expect(hiddenWhy).toBeHidden();
+
+    // Show on fieldset does not wrap its buttons in a duplicate role="group".
+    await expect(
+      morePanel(page).locator(".show-on fieldset [role='group']")
+    ).toHaveCount(0);
+  });
 });

@@ -149,13 +149,13 @@ describe("a change to a list field's items", () => {
   it("removes the last item, and focus goes to the item before it", () => {
     expect(
       changeList(links, [facebook, x], { item: "x", type: "remove" }, text)
-        .focus
+        ?.focus
     ).toStrictEqual({ control: "remove", item: "facebook" });
   });
 
   it("removes the only item, and focus goes to the way to add one", () => {
     expect(
-      changeList(links, [x], { item: "x", type: "remove" }, text).focus
+      changeList(links, [x], { item: "x", type: "remove" }, text)?.focus
     ).toStrictEqual({ control: "add" });
   });
 });
@@ -222,6 +222,28 @@ describe("a change to the items of a list without options", () => {
       renamed: [["2", "1"]],
       said: "Link 2 removed.",
     });
+  });
+
+  it("returns undefined for missing or out-of-range item keys instead of mutating the end of the list", () => {
+    expect(
+      changeList(
+        links,
+        [facebook, x],
+        { item: "missing", type: "remove" },
+        text
+      )
+    ).toBeUndefined();
+    expect(
+      changeList(
+        links,
+        [facebook, x],
+        { item: "facebook", step: -1, type: "move" },
+        text
+      )
+    ).toBeUndefined();
+    expect(
+      changeList(menuLinks, [shop], { item: "5", type: "remove" }, text)
+    ).toBeUndefined();
   });
 });
 
@@ -296,5 +318,42 @@ describe(createSettingsDrafts, () => {
       target: { dataset: { draftKey: key }, validity: { badInput: false } },
     } as unknown as KeyboardEvent);
     expect(store.fields.draftOf(key)).toBeUndefined();
+  });
+
+  it("runs section.onApplied only when apply() succeeds, never on refusal", () => {
+    const onApplied = vi.fn<(changes: Record<string, unknown>) => void>();
+    const nameField = field("text");
+    const section = {
+      command: (props: Record<string, unknown>) => ({
+        blockId: "v1",
+        props,
+        type: "updateBlockProps" as const,
+      }),
+      fields: [nameField],
+      id: "block",
+      legend: "Video",
+      onApplied,
+      targetId: "v1",
+      values: { name: "old" },
+    };
+    let ok = false;
+    const store = createSettingsDrafts({
+      apply: () =>
+        ok
+          ? { ok: true }
+          : { code: "invalidProps", ok: false, reason: "Invalid" },
+      focusInList: vi.fn<() => void>(),
+      onEnter: vi.fn<() => void>(),
+      requestUpdate: vi.fn<() => void>(),
+      say: vi.fn<() => void>(),
+      text,
+    });
+
+    store.fields.onCommit(section, nameField, typed("bad"));
+    expect(onApplied).not.toHaveBeenCalled();
+
+    ok = true;
+    store.fields.onCommit(section, nameField, typed("good"));
+    expect(onApplied).toHaveBeenCalledWith({ name: "good" });
   });
 });

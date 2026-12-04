@@ -93,6 +93,7 @@ const stubCanvasApis = () => {
 describe(createVideos, () => {
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -253,5 +254,242 @@ describe(createVideos, () => {
     await vi.waitFor(() => {
       expect(uploadSpy).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it("does not arm wanted or stay adding when choosing On the picture without a thumbnail", async () => {
+    vi.useFakeTimers();
+    stubCanvasApis();
+    const fetchSpy = vi.fn<() => Promise<Response>>(() =>
+      Promise.resolve({
+        blob: () => Promise.resolve(new Blob(["png"], { type: "image/png" })),
+        ok: true,
+      } as Response)
+    );
+    vi.stubGlobal("fetch", fetchSpy);
+    const requestUpdate = vi.fn<() => void>();
+    let doc = docWithVideo({
+      play: "below",
+      url: "https://video.example/1",
+    });
+    const videos = createVideos({
+      announcements: { say: () => {} },
+      apply: () => ({ ok: true, operations: [] }) as never,
+      email: () => doc,
+      requestUpdate,
+      text: (id) => id,
+      uploadImage: () => () =>
+        Promise.resolve({ url: "https://cdn.example/p.png" }),
+    });
+
+    videos.choosePlay("v1", "on");
+    expect(videos.isAdding("v1")).toBeFalsy();
+    expect(requestUpdate).toHaveBeenCalledOnce();
+
+    await vi.advanceTimersByTimeAsync(600);
+    // Adding a thumbnail later must not unexpectedly start drawing.
+    doc = docWithVideo({
+      play: "below",
+      thumbnail: "https://thumbs.example/new.png",
+      url: "https://video.example/1",
+    });
+    videos.onChange();
+    await Promise.resolve();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("aborts an in-flight redraw when Undo restores play on with playThumbnail, without a false failure", async () => {
+    stubCanvasApis();
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve({
+        blob: () => Promise.resolve(new Blob(["png"], { type: "image/png" })),
+        ok: true,
+      } as Response)
+    );
+    let resolveUpload!: (value: { url: string }) => void;
+    let capturedSignal: AbortSignal | undefined;
+    const uploadSpy = vi.fn<
+      (file: File, options: { signal: AbortSignal }) => Promise<{ url: string }>
+    >((_file, { signal }) => {
+      capturedSignal = signal;
+      // oxlint-disable-next-line promise/avoid-new -- Deferred upload resolved by the test.
+      return new Promise((resolve) => {
+        resolveUpload = resolve;
+      });
+    });
+
+    let doc = docWithVideo({
+      play: "on",
+      playThumbnail: "https://cdn.example/play-1.png",
+      thumbnail: "https://thumbs.example/1.png",
+      url: "https://video.example/1",
+    });
+    const announcements: string[] = [];
+    const apply = vi.fn<() => { ok: true }>(() => ({ ok: true }));
+    const videos = createVideos({
+      announcements: {
+        say: (words) => {
+          announcements.push(words);
+        },
+      },
+      apply: apply as never,
+      email: () => doc,
+      requestUpdate: () => {},
+      text: (id) => id,
+      uploadImage: () => uploadSpy,
+    });
+
+    // Thumbnail changes -> triggers redraw for 2.png.
+    videos.willChange("v1", { thumbnail: "https://thumbs.example/2.png" });
+    doc = docWithVideo({
+      play: "below",
+      thumbnail: "https://thumbs.example/2.png",
+      url: "https://video.example/1",
+    });
+    videos.onChange();
+    await vi.waitFor(() => {
+      expect(uploadSpy).toHaveBeenCalledOnce();
+    });
+
+    // Undo restores the previous state that already has play "on" and playThumbnail.
+    doc = docWithVideo({
+      play: "on",
+      playThumbnail: "https://cdn.example/play-1.png",
+      thumbnail: "https://thumbs.example/1.png",
+      url: "https://video.example/1",
+    });
+    videos.onChange();
+    expect(capturedSignal?.aborted).toBeTruthy();
+
+    // Late upload resolution must not record a failure or announce play.failedSaid.
+    resolveUpload({ url: "https://cdn.example/play-2.png" });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(videos.failureOf("v1")).toBeUndefined();
+    expect(announcements).not.toContain("play.failedSaid");
+    expect(apply).not.toHaveBeenCalled();
+  });
+
+  it("cleans up quietly when thumbnail changes before uploadImage resolves", async () => {
+    stubCanvasApis();
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve({
+        blob: () => Promise.resolve(new Blob(["png"], { type: "image/png" })),
+        ok: true,
+      } as Response)
+    );
+    let resolveUpload!: (value: { url: string }) => void;
+    const uploadSpy = vi.fn<() => Promise<{ url: string }>>(
+      () =>
+        // oxlint-disable-next-line promise/avoid-new -- Deferred upload resolved by the test.
+        new Promise((resolve) => {
+          resolveUpload = resolve;
+        })
+    );
+    let doc = docWithVideo({
+      play: "below",
+      thumbnail: "https://thumbs.example/1.png",
+      url: "https://video.example/1",
+    });
+    const announcements: string[] = [];
+    const videos = createVideos({
+      announcements: {
+        say: (words) => {
+          announcements.push(words);
+        },
+      },
+      apply: () => ({ ok: true }) as never,
+      email: () => doc,
+      requestUpdate: () => {},
+      text: (id) => id,
+      uploadImage: () => uploadSpy,
+    });
+
+    videos.wantPlay("v1");
+    await vi.waitFor(() => {
+      expect(uploadSpy).toHaveBeenCalledOnce();
+    });
+
+    // Thumbnail changes before upload resolves without calling onChange().
+    doc = docWithVideo({
+      play: "below",
+      thumbnail: "https://thumbs.example/2.png",
+      url: "https://video.example/1",
+    });
+    resolveUpload({ url: "https://cdn.example/play-1.png" });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(videos.isAdding("v1")).toBeFalsy();
+    expect(videos.failureOf("v1")).toBeUndefined();
+    expect(announcements).not.toContain("play.failedSaid");
+  });
+
+  it("closes the decoded ImageBitmap even when OffscreenCanvas has no 2D context", async () => {
+    const close = vi.fn<() => void>();
+    vi.stubGlobal("createImageBitmap", () =>
+      Promise.resolve({ close, height: 2, width: 2 })
+    );
+    vi.stubGlobal("OffscreenCanvas", MockOffscreenCanvas);
+    vi.spyOn(MockOffscreenCanvas.prototype, "getContext").mockReturnValue(
+      null as never
+    );
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve({
+        blob: () => Promise.resolve(new Blob(["png"], { type: "image/png" })),
+        ok: true,
+      } as Response)
+    );
+    const doc = docWithVideo({
+      play: "below",
+      thumbnail: "https://thumbs.example/1.png",
+      url: "https://video.example/1",
+    });
+    const videos = createVideos({
+      announcements: { say: () => {} },
+      apply: () => ({ ok: true }) as never,
+      email: () => doc,
+      requestUpdate: () => {},
+      text: (id) => id,
+      uploadImage: () => () =>
+        Promise.resolve({ url: "https://cdn.example/p.png" }),
+    });
+
+    videos.wantPlay("v1");
+    await vi.waitFor(() => {
+      expect(videos.failureOf("v1")).toBe("play.cantDrawThis");
+    });
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("invalidates in-flight fillThumbnail calls when clear() runs", async () => {
+    let resolveDecode!: () => void;
+    const DeferredImage = function DeferredImage(
+      this: Record<string, unknown>
+    ) {
+      this.naturalWidth = 1280;
+      this.src = "";
+      this.decode = () =>
+        // oxlint-disable-next-line promise/avoid-new -- Deferred decode resolved by the test.
+        new Promise<void>((resolve) => {
+          resolveDecode = resolve;
+        });
+    };
+    vi.stubGlobal("Image", DeferredImage);
+    const link = "https://www.youtube.com/watch?v=q8Ln2kXa_-9";
+    const doc = docWithVideo({ play: "below", url: link });
+    const apply = vi.fn<() => { ok: true }>(() => ({ ok: true }));
+    const videos = createVideos({
+      announcements: { say: () => {} },
+      apply: apply as never,
+      email: () => doc,
+      requestUpdate: () => {},
+      text: (id) => id,
+      uploadImage: () => {},
+    });
+
+    const pending = videos.fillThumbnail("v1", link);
+    videos.clear();
+    resolveDecode();
+    await pending;
+    expect(apply).not.toHaveBeenCalled();
   });
 });

@@ -833,7 +833,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         if (!result.ok && result.code === "unchanged" && isVideo && wantPlay) {
           this.#videos.wantPlay(blockId);
         }
-      } else if (isVideo && wantPlay) {
+      } else if (isVideo) {
         this.#videos.cancelWant(blockId);
       }
       return result;
@@ -1288,6 +1288,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#tooltips = undefined;
     // A play button still waiting to be drawn isn't, for an email no one sees.
     this.#videos.clear();
+    this.#check.destroy();
     this.#reset();
   }
 

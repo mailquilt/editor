@@ -29,6 +29,8 @@ export interface SettingsSection {
     desktop: Readonly<Record<string, unknown>>;
   };
   command: (changes: Record<string, unknown>) => Command;
+  /** Runs only after `apply(command(changes))` succeeds (`result.ok`). */
+  onApplied?: (changes: Record<string, unknown>) => void;
   /**
    * More for some fields, by key: a control beside the field, and what went
    * wrong with it that isn't a refusal of what was typed, such as an upload.
@@ -189,17 +191,22 @@ export const itemLabel = (
  * In a list without options an item's key is its position, so `renamed` says
  * which keys the change gave to which, for what's typed to go with its item.
  */
+const validIndex = (index: number, length: number) =>
+  Number.isInteger(index) && index >= 0 && index < length;
+
 export const changeList = (
   field: ListField,
   items: readonly ListItem[],
   change: ListChange,
   textOf: Text
-): {
-  focus: ListFocus;
-  items: readonly ListItem[];
-  renamed: readonly (readonly [from: string, to: string])[];
-  said: string;
-} => {
+):
+  | {
+      focus: ListFocus;
+      items: readonly ListItem[];
+      renamed: readonly (readonly [from: string, to: string])[];
+      said: string;
+    }
+  | undefined => {
   const byPosition = field.itemKey === undefined;
   switch (change.type) {
     case "add": {
@@ -221,6 +228,9 @@ export const changeList = (
     case "move": {
       const index = indexOf(field, items, change.item);
       const to = index + change.step;
+      if (!validIndex(index, items.length) || !validIndex(to, items.length)) {
+        return undefined;
+      }
       const next = items
         .toSpliced(index, 1)
         .toSpliced(to, 0, items[index] ?? {});
@@ -244,6 +254,9 @@ export const changeList = (
     }
     default: {
       const index = indexOf(field, items, change.item);
+      if (!validIndex(index, items.length)) {
+        return undefined;
+      }
       const next = items.toSpliced(index, 1);
       // The item after it took its place, or else it was the last.
       const neighbour = index < next.length ? index : index - 1;
@@ -423,12 +436,13 @@ export const createSettingsDrafts = ({
     const target = typedField(field, part);
     const entered = fieldValue(target, typed);
     onEnter(entered);
+    const changes = changeOf(field, section.values, typed, part);
     const result =
       LINK_KEYS.has(target.key) &&
       typeof entered === "string" &&
       !isAllowedLinkEntry(entered)
         ? undefined
-        : apply(section.command(changeOf(field, section.values, typed, part)));
+        : apply(section.command(changes));
     if (result?.ok || result?.code === "unchanged") {
       drafts.delete(key);
     } else {
@@ -439,6 +453,7 @@ export const createSettingsDrafts = ({
       });
     }
     if (result?.ok) {
+      section.onApplied?.(changes);
       // A change to one field can make what another was refused for fine.
       // A list item's text isn't retried, as no refusal of one depends on
       // another field.
@@ -455,15 +470,21 @@ export const createSettingsDrafts = ({
 
   const fields: SettingsDrafts = {
     changeList: (section, field, change, followFocus) => {
-      const { focus, items, renamed, said } = changeList(
+      const changed = changeList(
         field,
         itemsOf(field, section.values),
         change,
         text
       );
-      if (!apply(section.command({ [field.key]: items }))?.ok) {
+      if (!changed) {
         return;
       }
+      const { focus, items, renamed, said } = changed;
+      const changes = { [field.key]: items };
+      if (!apply(section.command(changes))?.ok) {
+        return;
+      }
+      section.onApplied?.(changes);
       const keysOf = (item: string) =>
         field.itemFields.map(({ key }) =>
           draftKey(section, field, { item, key })

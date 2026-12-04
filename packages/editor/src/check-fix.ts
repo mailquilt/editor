@@ -160,7 +160,8 @@ export const createCheckFix = ({
     const { blockId, field } = problem;
     const position = blockId === undefined ? undefined : locate(email, blockId);
     let target: FocusTarget | undefined;
-    let showNote = true;
+    let showNote = false;
+    let handled = false;
     if (position && field === "content") {
       barPanels.closePopover(false);
       if (phone()) {
@@ -172,6 +173,7 @@ export const createCheckFix = ({
         device(),
         notOnDevice()
       ));
+      handled = true;
     } else if (position && field) {
       selection.select({ blockId: position.block.id });
       openFieldIn(fieldShownIn(position.block, field, phone()));
@@ -184,6 +186,8 @@ export const createCheckFix = ({
         ),
         on: "field",
       };
+      showNote = true;
+      handled = true;
     } else if (field && blockId === undefined) {
       selection.select(undefined);
       openFieldIn(fieldShownIn("email", field, phone()));
@@ -191,6 +195,8 @@ export const createCheckFix = ({
         draftKey: emailDraftKey(field),
         on: "field",
       };
+      showNote = true;
+      handled = true;
     } else if (problem.code === "no-unsubscribe-link") {
       barPanels.closePopover(false);
       if (phone()) {
@@ -200,7 +206,13 @@ export const createCheckFix = ({
       if (last) {
         selection.selectRow(last.id, true);
         focus.revealRow(last.id);
+        showNote = true;
+        handled = true;
       }
+    }
+    if (!handled) {
+      fixNote.close();
+      return;
     }
     if (position) {
       focus.revealBlock(position.block.id);

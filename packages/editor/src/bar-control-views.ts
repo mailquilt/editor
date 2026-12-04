@@ -659,6 +659,7 @@ const renderTextControl = (
   const id = `bar-${section.id}-${field.key}`;
   const state = textFieldState(section, field, drafts, fieldTags(api), text, {
     id,
+    includeExtraError: false,
   });
   return html`
     <label
@@ -784,7 +785,7 @@ const renderNumberControl = (
           </span>`
         : nothing
     }
-    <label
+    <div
       class="bar-field number"
       ?data-invalid=${state.refused}
       ?data-phone-value=${mark.marked}
@@ -823,7 +824,7 @@ const renderNumberControl = (
         }),
         "bar-error"
       )}
-    </label>
+    </div>
   `;
 };
 
@@ -844,6 +845,7 @@ const renderToggleControl = (
   const errorId = `${id}-error`;
   const state = textFieldState(section, field, drafts, fieldTags(api), text, {
     id,
+    includeExtraError: false,
   });
   const on = state.text === "true";
   const means = on && control.whenOn ? text(control.whenOn) : undefined;
@@ -1078,9 +1080,9 @@ const renderPaddingPopover = (
   // under the person once the sides happen to be the same.
   const bySideSection: SettingsSection = {
     ...section,
-    command: (changes) => {
+    onApplied: (changes) => {
+      section.onApplied?.(changes);
       api.showPaddingBySide(section.targetId, true);
-      return section.command(changes);
     },
   };
   const switchId = `bar-${section.id}-padding-same`;
@@ -1537,7 +1539,7 @@ export const renderPlayControl = (
     >
     <span class="bar-anchor play">
       <button
-        aria-describedby=${failure ? failureId : nothing}
+        aria-describedby=${failure && !open ? failureId : nothing}
         aria-expanded=${open ? "true" : "false"}
         aria-haspopup="dialog"
         aria-label=${text("bar.valueOf", { label: name, value: words })}

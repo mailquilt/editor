@@ -132,7 +132,8 @@ export const canvasStyles = css`
   }
 
   .email[data-dragging] .row-tag,
-  .email[data-dragging] .block::after {
+  .email[data-dragging] .block::after,
+  .email[data-dragging] .column[data-column-selected] > .column-box::after {
     display: none;
   }
 
@@ -632,6 +633,7 @@ export const renderAwayStrip = (
 ) => {
   const { icon, words } = awayWords(item, api);
   return html`<div
+    aria-hidden=${onClick ? nothing : "true"}
     class="ui away-strip"
     data-testid="away-strip"
     @click=${onClick}
@@ -671,59 +673,11 @@ const renderAwayTag = (item: { props: object }, api: PanelApi) => {
   >`;
 };
 
-/**
- * The email as the Canvas draws it on a device: without what's hidden there,
- * and without the Blocks of a folded Row, which only its strip stands for. A
- * folded Block is drawn as its strip, and a faded one in full. The arrow keys
- * go only to what it draws.
- */
-export const drawnEmail = (
+const filterEmailForDevice = (
   email: BlocksDocument,
   device: Device,
-  notOnDevice: NotOnDevice
-): BlocksDocument => {
-  if (notOnDevice === "fade") {
-    return email;
-  }
-  return {
-    ...email,
-    rows: email.rows.flatMap((row) => {
-      if (!isHiddenOn(row, device)) {
-        return [
-          notOnDevice === "hide"
-            ? {
-                ...row,
-                columns: row.columns.map((column) => ({
-                  ...column,
-                  blocks: column.blocks.filter(
-                    (block) => !isHiddenOn(block, device)
-                  ),
-                })),
-              }
-            : row,
-        ];
-      }
-      return notOnDevice === "hide"
-        ? []
-        : [
-            {
-              ...row,
-              columns: row.columns.map((column) => ({ ...column, blocks: [] })),
-            },
-          ];
-    }),
-  };
-};
-
-/**
- * The email whose Rows and Columns can take an added or moved Block on the
- * device being viewed. Unlike `drawnEmail`, folded Rows are left out too, since
- * their Columns aren't open on the Canvas.
- */
-export const drawableEmail = (
-  email: BlocksDocument,
-  device: Device,
-  notOnDevice: NotOnDevice
+  notOnDevice: NotOnDevice,
+  keepFoldedRows: boolean
 ): BlocksDocument => {
   if (notOnDevice === "fade") {
     return email;
@@ -732,7 +686,17 @@ export const drawableEmail = (
     ...email,
     rows: email.rows.flatMap((row) => {
       if (isHiddenOn(row, device)) {
-        return [];
+        return keepFoldedRows && notOnDevice === "fold"
+          ? [
+              {
+                ...row,
+                columns: row.columns.map((column) => ({
+                  ...column,
+                  blocks: [],
+                })),
+              },
+            ]
+          : [];
       }
       return [
         notOnDevice === "hide"
@@ -750,6 +714,29 @@ export const drawableEmail = (
     }),
   };
 };
+
+/**
+ * The email as the Canvas draws it on a device: without what's hidden there,
+ * and without the Blocks of a folded Row, which only its strip stands for. A
+ * folded Block is drawn as its strip, and a faded one in full. The arrow keys
+ * go only to what it draws.
+ */
+export const drawnEmail = (
+  email: BlocksDocument,
+  device: Device,
+  notOnDevice: NotOnDevice
+): BlocksDocument => filterEmailForDevice(email, device, notOnDevice, true);
+
+/**
+ * The email whose Rows and Columns can take an added or moved Block on the
+ * device being viewed. Unlike `drawnEmail`, folded Rows are left out too, since
+ * their Columns aren't open on the Canvas.
+ */
+export const drawableEmail = (
+  email: BlocksDocument,
+  device: Device,
+  notOnDevice: NotOnDevice
+): BlocksDocument => filterEmailForDevice(email, device, notOnDevice, false);
 
 /**
  * What the Canvas shows of its own, besides what the panel API gives it. Its
@@ -812,7 +799,7 @@ const renderStyleTag = (mark: StyleMark | undefined) =>
  * on the Block, and its padding on what's inside, which a Social Block's
  * icons take their own share of.
  */
-export const blockBoxLook = (block: Block) => {
+const blockBoxLook = (block: Block) => {
   const {
     "padding-top": _top,
     "padding-right": _right,

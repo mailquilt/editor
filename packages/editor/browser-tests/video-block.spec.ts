@@ -462,3 +462,61 @@ test("failing or unsupported Upload a thumbnail from the failure alert does not 
   await expect(video(page).getByTestId("adding-play")).toHaveCount(0);
   expect(await page.evaluate(() => window.videoUploads.length)).toBe(1);
 });
+
+test("refused thumbnail URL while play is on does not leave stale wanted state on Undo", async ({
+  page,
+}) => {
+  await openVideo(page, {
+    play: "below",
+    thumbnail: READABLE,
+    url: LINK,
+  });
+  await openPopover(page, /^Play button: /u);
+  await choice(page, "On the picture").click();
+  await expect
+    .poll(() => page.evaluate(() => window.videoUploads.length))
+    .toBe(1);
+  await page.evaluate(() =>
+    window.videoUploads[0]?.resolve({ url: "https://cdn.example/play.png" })
+  );
+  await expect(playButton(page)).toHaveAccessibleName(
+    "Play button: On the picture"
+  );
+  await page.keyboard.press("Escape");
+
+  // Commit an invalid thumbnail URL -> refused by core, must NOT arm wanted.
+  await openPopover(page, /^Thumbnail/u);
+  const thumbField = canvas(page).getByRole("textbox", {
+    name: "Thumbnail URL",
+  });
+  await change(thumbField, "not a url");
+  await expect(thumbField).toHaveAttribute("aria-invalid", "true");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+
+  // Undo back to play: "below" -> must NOT trigger a second upload.
+  await canvas(page).getByRole("button", { name: "Undo" }).click();
+  await expect(playButton(page)).toHaveAccessibleName(
+    "Play button: Below the picture"
+  );
+  await settle(page);
+  expect(await page.evaluate(() => window.videoUploads.length)).toBe(1);
+});
+
+test("Play button drops aria-describedby while its popover is open after a failure", async ({
+  page,
+}) => {
+  await openVideo(page, { thumbnail: UNREADABLE, url: LINK });
+  await openPopover(page, /^Play button: /u);
+  await choice(page, "On the picture").click();
+  await page.keyboard.press("Escape");
+  await expect(selectionBar(page).getByTestId("play-failed")).toBeVisible();
+  await expect(playButton(page)).toHaveAttribute(
+    "aria-describedby",
+    "bar-block-play-failed"
+  );
+
+  // Re-opening the popover hides the failure card, so aria-describedby must not dangle.
+  await playButton(page).click();
+  await expect(playButton(page)).not.toHaveAttribute("aria-describedby");
+});

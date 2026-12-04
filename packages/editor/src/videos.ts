@@ -91,13 +91,18 @@ const PLAY_SIZE = 0.24;
 const drawPlayButton = async (picture: Blob) => {
   const bitmap = await createImageBitmap(picture);
   const { height, width } = bitmap;
-  const canvas = new OffscreenCanvas(width, height);
-  const context = canvas.getContext("2d");
-  if (!context) {
-    throw new Error("No 2D canvas");
+  let canvas: OffscreenCanvas;
+  let context: OffscreenCanvasRenderingContext2D | null;
+  try {
+    canvas = new OffscreenCanvas(width, height);
+    context = canvas.getContext("2d");
+    if (!context) {
+      throw new Error("No 2D canvas");
+    }
+    context.drawImage(bitmap, 0, 0);
+  } finally {
+    bitmap.close();
   }
-  context.drawImage(bitmap, 0, 0);
-  bitmap.close();
   const radius = (Math.min(width, height) * PLAY_SIZE) / 2;
   const x = width / 2;
   const y = height / 2;
@@ -213,6 +218,8 @@ export const createVideos = ({
   const failures = new Map<string, { thumbnail: string; why: Why }>();
   /** Each choice of "On the picture" that's waiting to draw, by its Block. */
   const waiting = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Incremented by `clear()` to invalidate in-flight `fillThumbnail` calls. */
+  let generation = 0;
 
   const stopWaiting = (blockId: string) => {
     clearTimeout(waiting.get(blockId));
@@ -281,12 +288,12 @@ export const createVideos = ({
     requestUpdate();
     announcements.say(text("video.addingPlay"));
     const isCurrent = () => running.get(blockId)?.controller === controller;
-    const copy = await drawnCopy(thumbnail, signal);
-    const stale =
+    const isStale = () =>
       !isCurrent() ||
       signal.aborted ||
       propsOf(blockId)?.thumbnail !== thumbnail;
-    if (stale) {
+    const copy = await drawnCopy(thumbnail, signal);
+    if (isStale()) {
       if (isCurrent()) {
         running.delete(blockId);
         wanted.delete(blockId);
@@ -299,7 +306,12 @@ export const createVideos = ({
       return;
     }
     const uploaded = await uploadWithHost(uploadImage, copy, signal);
-    if (!isCurrent()) {
+    if (isStale()) {
+      if (isCurrent()) {
+        running.delete(blockId);
+        wanted.delete(blockId);
+        requestUpdate();
+      }
       return;
     }
     if (uploaded.ok) {
@@ -323,14 +335,18 @@ export const createVideos = ({
     const { play, playThumbnail, thumbnail } = props;
     if (play === "on" && playThumbnail !== undefined) {
       wanted.delete(blockId);
+      abort(blockId);
       return;
     }
     const drawing = running.get(blockId);
     if (drawing && drawing.thumbnail !== thumbnail) {
       abort(blockId);
     }
+    if (thumbnail === undefined) {
+      wanted.delete(blockId);
+      return;
+    }
     if (
-      thumbnail === undefined ||
       running.has(blockId) ||
       failures.get(blockId)?.thumbnail === thumbnail
     ) {
@@ -361,12 +377,18 @@ export const createVideos = ({
         return;
       }
       if (props.playThumbnail === undefined) {
+        if (props.thumbnail === undefined) {
+          wanted.delete(blockId);
+          requestUpdate();
+          return;
+        }
         wanted.add(blockId);
         waiting.set(
           blockId,
           setTimeout(() => {
             waiting.delete(blockId);
             drawIfWanted(blockId);
+            requestUpdate();
           }, DRAW_AFTER_MS)
         );
         requestUpdate();
@@ -403,6 +425,7 @@ export const createVideos = ({
 
     /** Aborts every drawing, and forgets every choice and failure, for a new email. */
     clear: () => {
+      generation += 1;
       for (const blockId of running.keys()) {
         abort(blockId);
       }
@@ -434,7 +457,11 @@ export const createVideos = ({
       if (!id || propsOf(blockId)?.thumbnail !== undefined) {
         return;
       }
+      const run = generation;
       const thumbnail = await youTubeThumbnail(id);
+      if (run !== generation) {
+        return;
+      }
       const props = propsOf(blockId);
       if (props?.url === link && props.thumbnail === undefined) {
         apply(blockId, { thumbnail });
