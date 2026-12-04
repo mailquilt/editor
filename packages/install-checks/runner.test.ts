@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import {
+  existsSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -358,15 +359,18 @@ describe("createRunner signal shutdown", () => {
   it("cleans up the fresh-projects folder when run.ts receives SIGTERM", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "mq-run-cli-"));
     writeFileSync(path.join(dir, "keep"), "");
+    const childEnv: NodeJS.ProcessEnv = {
+      ...process.env,
+      NODE_DISABLE_COMPILE_CACHE: "1",
+      TMPDIR: dir,
+    };
+    delete childEnv.NODE_COMPILE_CACHE;
     const child = spawn(
       process.execPath,
       [path.join(import.meta.dirname, "run.ts")],
       {
         cwd: import.meta.dirname,
-        env: {
-          ...process.env,
-          TMPDIR: dir,
-        },
+        env: childEnv,
         stdio: "ignore",
       }
     );
@@ -376,7 +380,11 @@ describe("createRunner signal shutdown", () => {
       child.kill("SIGTERM");
       const [code] = await once(child, "exit");
       assert.equal(code, 1);
-      assert.deepEqual(readdirSync(dir), ["keep"]);
+      assert.equal(existsSync(freshDir), false);
+      assert.deepEqual(
+        readdirSync(dir).filter((entry) => entry !== "node-compile-cache"),
+        ["keep"]
+      );
     } finally {
       if (child.exitCode === null && child.signalCode === null) {
         child.kill("SIGKILL");
