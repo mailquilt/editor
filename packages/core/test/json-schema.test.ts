@@ -1,7 +1,12 @@
-import * as v from "valibot";
-import { describe, expect, it } from "vitest";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 
-import { convertToJsonSchema } from "../json-schema.ts";
+import * as v from "valibot";
+import { describe, expect, it, onTestFinished } from "vitest";
+
+import { convertToJsonSchema, writeJsonSchema } from "../json-schema.ts";
 import { documentSchema, isOmittedFromJsonSchema } from "../src/internal.js";
 import { omitFromJsonSchema } from "../src/validation.js";
 
@@ -68,5 +73,37 @@ describe(convertToJsonSchema, () => {
       properties: { kind: { const: "blocks" } },
       type: "object",
     });
+  });
+});
+
+describe(writeJsonSchema, () => {
+  it("reloads internal.js instead of serving a cached schema across repeated calls", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "mailquilt-json-schema-"));
+    onTestFinished(() => {
+      rmSync(dir, { force: true, recursive: true });
+    });
+    const outDir = pathToFileURL(`${dir}/`);
+    const internalPath = path.join(dir, "internal.js");
+    const valibotUrl = import.meta.resolve("valibot");
+    const moduleFor = (version: number) =>
+      `import * as v from ${JSON.stringify(valibotUrl)};
+export const DOCUMENT_VERSION = ${version};
+export const documentSchema = v.strictObject({ version: v.number() });
+export const isOmittedFromJsonSchema = () => false;
+`;
+
+    writeFileSync(internalPath, moduleFor(4));
+    await writeJsonSchema(outDir);
+    const first = JSON.parse(
+      readFileSync(path.join(dir, "schema.json"), "utf-8")
+    ) as { properties: { version: { const: number } } };
+    expect(first.properties.version.const).toBe(4);
+
+    writeFileSync(internalPath, moduleFor(5));
+    await writeJsonSchema(outDir);
+    const second = JSON.parse(
+      readFileSync(path.join(dir, "schema.json"), "utf-8")
+    ) as { properties: { version: { const: number } } };
+    expect(second.properties.version.const).toBe(5);
   });
 });

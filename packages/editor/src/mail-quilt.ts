@@ -109,7 +109,7 @@ import { renderSelectionBar, selectionBarStyles } from "./selection-bar.js";
 import { createSelection } from "./selection.js";
 import { createSettingsDrafts } from "./settings-drafts.js";
 import { settingsPanelStyles } from "./settings-panel.js";
-import { openSheets, sheetStyles } from "./sheet.js";
+import { openSheets, sheetStyles, syncSheetStatus } from "./sheet.js";
 import { renderStartScreen, startScreenStyles } from "./start-screen.js";
 import { startFrom, usableStarters } from "./starter-emails.js";
 import type { OfferedStarter } from "./starter-emails.js";
@@ -639,8 +639,10 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     emailWidth: () => this.#layout.canvasWidths()?.email,
     focus: this.#focus,
     moveRow: (rowId, direction) => this.#editing.moveRow(rowId, direction),
-    openAddPanel: (fromKeyboard) =>
-      this.#adding.openPanel(fromKeyboard, fromKeyboard),
+    openAddPanel: (fromKeyboard) => {
+      this.#started = true;
+      this.#adding.openPanel(fromKeyboard, fromKeyboard);
+    },
     panelApi: (email) => this.#panelApi(email),
     pictures: () => this.#rowPictureContext(),
     requestUpdate: () => this.requestUpdate(),
@@ -1411,6 +1413,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.#mode = "edit";
       this.#stylePanel.forget();
     }
+    this.#phoneSheet.openFor(this.#rendered);
     this.#pruneRefusal();
     if (this.#mode === "check" && this.isConnected) {
       this.#check.ensure();
@@ -1533,6 +1536,11 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.getClientRects().length > 0
     ) {
       openSheets(this.shadowRoot);
+      syncSheetStatus(
+        this.shadowRoot,
+        this.#announcements.takePending(),
+        this.#text("language")
+      );
     }
     this.#rowPictures?.sync();
     this.#emailPictures?.sync();
@@ -1583,11 +1591,13 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       (this.#barPanels.state.popover !== undefined ||
         this.#barPanels.state.moreOpen);
 
+    const sheetOpen = this.#hasOpenPhoneSheet(email);
+
     return html`
       ${
         email
           ? html`
-              ${this.#announcements.render()}
+              ${this.#announcements.render(!sheetOpen)}
               ${fixNoteInSheet ? nothing : this.#fixNote.render()}
               <p hidden id="block-keys" lang=${language}>
                 ${text("canvas.blockKeys", keys)}
@@ -1631,7 +1641,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
           // A new dialog for each, so the one opening takes focus.
           phone
             ? keyed(
-                this.#phoneSheet.open,
+                this.#phoneSheet.openFor(email),
                 this.#phoneSheet.render(email, topBar, this.#topBarEvents)
               )
             : nothing
@@ -1928,9 +1938,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       }
     },
     say: (words) => {
-      if (!(this.#phone && this.#moreOverlaysCanvas())) {
-        this.#announcements.say(words);
-      }
+      this.#announcements.say(words);
     },
     target: () => {
       const { blockId, columnId, rowId } = this.#selection;
@@ -1957,20 +1965,27 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     });
   }
 
-  /**
-   * Always mounted inside a phone More sheet so a screen reader observes text
-   * updates to an existing live region rather than a newly inserted element.
-   */
-  #renderSheetRefusalStatus() {
-    const words =
-      this.#phone && this.#refusal?.inMore && this.#moreOverlaysCanvas()
-        ? refusalMessage(this.#refusal.reason, this.#text)
-        : "";
-    return html`
-      <div class="visually-hidden" lang=${this.#text("language")} role="status">
-        ${keyed(this.#refusalSeq, html`<span>${words}</span>`)}
-      </div>
-    `;
+  /** Whether a phone modal `<dialog class="sheet">` is open on this render. */
+  #hasOpenPhoneSheet(email: BlocksDocument | undefined) {
+    if (!this.#phone) {
+      return false;
+    }
+    if (this.#phoneSheet.openFor(email) !== undefined) {
+      return true;
+    }
+    if (!email) {
+      return false;
+    }
+    if (this.#mode === "edit") {
+      return (
+        (!this.#showsStart(email) && this.#adding.state.panel !== undefined) ||
+        this.#barPanels.state.menuOpen ||
+        this.#barPanels.state.popover !== undefined ||
+        this.#barPanels.state.moreOpen ||
+        this.#linkForm.state !== undefined
+      );
+    }
+    return this.#mode === "style" && this.#stylePanel.popoverOpen;
   }
 
   #addOverlaysCanvas() {
@@ -1999,9 +2014,6 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       inMore,
       reason,
     };
-    if (this.#phone && inMore) {
-      this.#announcements.clear();
-    }
     this.requestUpdate();
   }
 
@@ -2124,7 +2136,6 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         this.#refusal?.inMore && this.#moreOverlaysCanvas()
           ? this.#renderRefusalNotice("inline")
           : nothing,
-      refusalStatus: this.#phone ? this.#renderSheetRefusalStatus() : nothing,
       notOnDevice: this.#notOnDevice,
       phone: this.#phone,
       bar: {

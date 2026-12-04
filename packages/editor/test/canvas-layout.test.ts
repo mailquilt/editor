@@ -1,7 +1,11 @@
 import type { EmailSettings } from "@mailquilt/core";
 import { describe, expect, it } from "vitest";
 
-import { CANVAS_GUTTER_PX, createCanvasLayout } from "../src/canvas-layout.js";
+import {
+  CANVAS_GUTTER_PX,
+  createCanvasLayout,
+  PHONE_LAYOUT_WIDTH,
+} from "../src/canvas-layout.js";
 import { PHONE_WIDTH } from "../src/top-bar.js";
 import type { Device } from "../src/top-bar.js";
 
@@ -128,5 +132,29 @@ describe("canvas layout docking and thresholds", () => {
       layout.fitChanged(968, 999),
       layout.fitChanged(999, 1000),
     ]).toStrictEqual([true, false, true]);
+  });
+
+  it("never docks Add, More, or Style below PHONE_LAYOUT_WIDTH even for narrow emails", () => {
+    const narrowWithAdd = makeLayout({
+      addOpen: true,
+      rowsListExpanded: false,
+      width: 150,
+    });
+    const narrowCollapsed = makeLayout({
+      addOpen: false,
+      rowsListExpanded: false,
+      width: 150,
+    });
+
+    expect([
+      narrowWithAdd.docksAdd(PHONE_LAYOUT_WIDTH - 1),
+      narrowCollapsed.docksMore(PHONE_LAYOUT_WIDTH - 1),
+      narrowWithAdd.docksStyle(PHONE_LAYOUT_WIDTH - 1),
+    ]).toStrictEqual([false, false, false]);
+    expect([
+      narrowWithAdd.docksAdd(PHONE_LAYOUT_WIDTH),
+      narrowCollapsed.docksMore(PHONE_LAYOUT_WIDTH),
+      narrowWithAdd.docksStyle(PHONE_LAYOUT_WIDTH),
+    ]).toStrictEqual([true, true, true]);
   });
 });

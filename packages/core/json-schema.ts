@@ -50,14 +50,20 @@ export const convertToJsonSchema = (
     typeMode: "output",
   });
 
+let importCount = 0;
+
 /** Writes the schema into `outDir`, from core's build there. */
 export const writeJsonSchema = async (outDir: URL) => {
-  // The build, as Node can't follow src's imports to its .ts files.
+  // The build, as Node can't follow src's imports to its .ts files. Bust the
+  // ESM cache so repeated builds in one process read the rebuilt module.
+  importCount += 1;
+  const internalUrl = new URL("internal.js", outDir);
+  internalUrl.searchParams.set("v", `${Date.now()}-${importCount}`);
   const {
     DOCUMENT_VERSION,
     documentSchema,
     isOmittedFromJsonSchema,
-  }: typeof Core = await import(String(new URL("internal.js", outDir)));
+  }: typeof Core = await import(internalUrl.href);
 
   const { $schema, ...schema } = convertToJsonSchema(
     documentSchema,

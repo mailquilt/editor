@@ -200,7 +200,7 @@ export const createDocumentLoader =
  */
 const fromVersion1 = (document: Record<string, unknown>) => {
   const upgrade = (value: unknown) => {
-    if (typeof value !== "object" || value === null) {
+    if (!Array.isArray(value) && !isPlainObject(value)) {
       return;
     }
     const object = value as Record<string, unknown>;
@@ -263,17 +263,20 @@ const withMergeTags = (run: Record<string, unknown> & { text: string }) => {
  */
 const fromVersion2 = (document: Record<string, unknown>) => {
   const upgrade = (value: unknown) => {
-    if (typeof value !== "object" || value === null) {
+    if (!Array.isArray(value) && !isPlainObject(value)) {
       return;
     }
     const object = value as Record<string, unknown>;
     for (const [key, item] of Object.entries(object)) {
       if (key === "content" && Array.isArray(item)) {
         object[key] = item.flatMap((node: unknown) => {
-          const run = node as Record<string, unknown> | null;
-          if (run?.type === "text" && typeof run.text === "string") {
+          if (
+            isPlainObject(node) &&
+            node.type === "text" &&
+            typeof node.text === "string"
+          ) {
             return withMergeTags(
-              run as Record<string, unknown> & { text: string }
+              node as Record<string, unknown> & { text: string }
             );
           }
           upgrade(node);
@@ -307,15 +310,18 @@ const fromVersion3 = (document: Record<string, unknown>) => {
     return document;
   }
   for (const row of rows as unknown[]) {
-    const props = (row as { props?: unknown } | null)?.props;
-    if (isPlainObject(props) && "hideOnPhone" in (props as object)) {
-      const { hideOnPhone, ...rest } = props as Record<string, unknown>;
+    if (!isPlainObject(row)) {
+      continue;
+    }
+    const { props } = row;
+    if (isPlainObject(props) && "hideOnPhone" in props) {
+      const { hideOnPhone, ...rest } = props;
       if (hideOnPhone === true) {
         // A showOn of its own is the one the schema checks.
-        (row as { props: object }).props =
-          "showOn" in rest ? rest : { ...rest, showOn: "desktop" };
+        row.props =
+          rest.showOn === undefined ? { ...rest, showOn: "desktop" } : rest;
       } else if (hideOnPhone === false) {
-        (row as { props: object }).props = rest;
+        row.props = rest;
       }
     }
   }

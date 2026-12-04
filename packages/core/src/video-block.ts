@@ -8,13 +8,13 @@ import {
 } from "./block-look.js";
 import type { BlockDefinition } from "./block-look.js";
 import { blockBoxEntries } from "./box-settings.js";
-import { contrastRatio, hexLuminance } from "./color.js";
+import { contrastRatio, parseColor, relativeLuminance } from "./color.js";
 import { deviceEntries } from "./device-settings.js";
 import type { EmailStyle } from "./document.js";
 import { imageSrcSchema, linkHrefSchema } from "./rich-text.js";
 import { colorField } from "./settings-fields.js";
 import type { SettingsField } from "./settings-fields.js";
-import { colorSchema, hexColor } from "./value-schemas.js";
+import { colorSchema } from "./value-schemas.js";
 
 /** What a Video's line under its picture looks like until a person changes it. */
 const VIDEO_LOOK = { color: "#000000", label: "Watch the video" } as const;
@@ -112,7 +112,8 @@ export const videoLook = ({
   playThumbnail,
   thumbnail,
 }: VideoBlockProps) => {
-  const drawn = play === "on" && playThumbnail !== undefined;
+  const drawn =
+    play === "on" && thumbnail !== undefined && playThumbnail !== undefined;
   return {
     line: play !== "none" && !drawn,
     picture: drawn ? playThumbnail : thumbnail,
@@ -172,13 +173,28 @@ export const videoShown = (props: VideoBlockProps) => {
     : { line, picture: picture as string, url };
 };
 
+/** Composites an RGBA foreground color over an opaque RGB backdrop. */
+const composite = (
+  [red, green, blue, alpha]: readonly [number, number, number, number],
+  [bgRed, bgGreen, bgBlue]: readonly [number, number, number]
+): readonly [number, number, number] => [
+  Math.round((red * alpha + bgRed * (1 - alpha)) * 255) / 255,
+  Math.round((green * alpha + bgGreen * (1 - alpha)) * 255) / 255,
+  Math.round((blue * alpha + bgBlue * (1 - alpha)) * 255) / 255,
+];
+
 /**
  * The color of the ▶ on a Video's line, white or black, whichever has more
  * contrast with the circle it's on, which is the line's color.
  * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
  */
-export const playMarkColor = (lineColor: string) => {
-  const light = hexLuminance(hexColor(lineColor) ?? VIDEO_LOOK.color);
+export const playMarkColor = (lineColor: string, backdrop = "#ffffff") => {
+  const base = composite(parseColor(backdrop) ?? [1, 1, 1, 1], [1, 1, 1]);
+  const [red, green, blue] = composite(
+    parseColor(lineColor) ?? [0, 0, 0, 1],
+    base
+  );
+  const light = relativeLuminance(red, green, blue);
   return contrastRatio(1, light) >= contrastRatio(light, 0)
     ? "#ffffff"
     : "#000000";

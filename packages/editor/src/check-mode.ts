@@ -728,7 +728,9 @@ export const checkStyles = css`
   }
 
   .check.phone .check-code {
+    box-sizing: border-box;
     margin-inline: var(--mq-space-3);
+    max-width: calc(100% - 2 * var(--mq-space-3));
   }
 
   .check.phone .check-dock {
@@ -1974,7 +1976,7 @@ export const renderCheck = (view: CheckView) => {
         "--_mq-inbox-zoom": String(zoom),
       })}
     >
-      <div class="check-stage">
+      <div class="check-stage" data-testid="check-stage">
         <div class="check-bar">
           ${renderViews(view)}
           ${hasSamples(mergeTags) && check.view !== "html" ? renderSamples(view) : nothing}

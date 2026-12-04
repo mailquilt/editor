@@ -198,7 +198,7 @@ describe("merging Commands into one undo step", () => {
     setText("H", { mergeKey: "typing" });
     editor.apply(
       { blockId, props: { colour: "red" }, type: "updateBlockProps" },
-      { mergeKey: "typing" }
+      { mergeKey: "other" }
     );
     setText("Hi", { mergeKey: "typing" });
 
@@ -279,15 +279,23 @@ describe("merging Commands into one undo step", () => {
   it.each([
     [
       "a Row's",
-      (rowId: string, color: string | null) => ({
+      (rowId: string, _columnId: string, color: string | null) => ({
         props: { backgroundColor: color },
         rowId,
         type: "updateRowProps" as const,
       }),
     ],
     [
+      "a Column's",
+      (_rowId: string, columnId: string, color: string | null) => ({
+        columnId,
+        props: { backgroundColor: color },
+        type: "updateColumnProps" as const,
+      }),
+    ],
+    [
       "the email's",
-      (_rowId: string, color: string | null) => ({
+      (_rowId: string, _columnId: string, color: string | null) => ({
         settings: { backgroundColor: color ?? "#ffffff" },
         type: "updateEmailSettings" as const,
       }),
@@ -297,10 +305,13 @@ describe("merging Commands into one undo step", () => {
     (_name, command) => {
       const { document, editor } = setup();
       const rowId = document.rows[0]?.id ?? "";
+      const columnId = document.rows[0]?.columns[0]?.id ?? "";
       expect(document.settings.backgroundColor).toBe("#ffffff");
 
-      editor.apply(command(rowId, "#ff0000"), { mergeKey: "settings" });
-      editor.apply(command(rowId, null), { mergeKey: "settings" });
+      editor.apply(command(rowId, columnId, "#ff0000"), {
+        mergeKey: "settings",
+      });
+      editor.apply(command(rowId, columnId, null), { mergeKey: "settings" });
 
       expect(editor.undo()).toBeFalsy();
     }

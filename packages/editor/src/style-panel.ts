@@ -2387,6 +2387,11 @@ export const createStylePanel = ({
 
     closePopover: (returnFocus: boolean) => close(returnFocus, true),
 
+    /** Whether a Style setting popover (or phone sheet) is currently open. */
+    get popoverOpen() {
+      return open !== undefined;
+    },
+
     /** Forgets what's open, as when the email is replaced or Style is left. */
     forget() {
       clearTimeout(focusoutTimer);

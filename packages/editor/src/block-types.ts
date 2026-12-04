@@ -526,7 +526,8 @@ const drawVideo = (
                 data-testid="video-play"
                 style=${styleProperties({
                   "background-color": color,
-                  color: color && playMarkColor(color),
+                  color:
+                    color && playMarkColor(color, props.boxBackgroundColor),
                 })}
                 >${PLAY_MARK}</span
               >${"\u00A0\u00A0"}<span

@@ -1,5 +1,5 @@
 import type { BlocksDocument } from "@mailquilt/core";
-import { html } from "lit";
+import { html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 
 import { blockPlace, locateRow, placeIn } from "./positions.js";
@@ -80,16 +80,30 @@ export const createAnnouncements = ({
       text = "";
     },
 
-    render: () => {
-      shown = true;
+    render: (active = true) => {
+      if (active) {
+        shown = true;
+      }
       return html`
         <div class="visually-hidden" lang=${textOf("language")} role="status">
-          ${keyed(id, html`<span>${text}</span>`)}
+          ${active ? keyed(id, html`<span>${text}</span>`) : nothing}
         </div>
       `;
     },
 
     rowMoved,
     say,
+
+    /**
+     * Returns an unshown announcement for delivery into an open phone modal
+     * `<dialog class="sheet">` and marks it shown.
+     */
+    takePending: () => {
+      if (shown) {
+        return;
+      }
+      shown = true;
+      return { id, text };
+    },
   };
 };

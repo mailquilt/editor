@@ -172,12 +172,6 @@ export interface OwnPanelsApi {
   /** Visible refusal notice for a phone More sheet or floating More panel action such as Paste below. */
   refusalNotice?: TemplateResult | typeof nothing;
   /**
-   * Live status region pre-mounted inside a phone More sheet from its first
-   * render, so screen readers hear refusal announcements while the modal
-   * `<dialog>` makes the editor's outer status region inert.
-   */
-  refusalStatus?: TemplateResult | typeof nothing;
-  /**
    * What the Selection bar has open, and whether More is docked beside the
    * email, where it fits, rather than floating over it.
    */

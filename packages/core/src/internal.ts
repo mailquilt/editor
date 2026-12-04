@@ -48,9 +48,7 @@ export {
 } from "./email-settings.js";
 export { rowBackground, rowSettingsFields, rowStyles } from "./row-settings.js";
 export { COLUMN_SETTINGS_FIELDS, columnStyles } from "./column-settings.js";
-export type { ColumnProps } from "./column-settings.js";
 export { fontFamilyNames, hexColor } from "./value-schemas.js";
-export type { RowProps } from "./row-settings.js";
 export type { SettingsField } from "./settings-fields.js";
 export { editorOfLoaded } from "./editor.js";
 export type { InternalEditor } from "./editor.js";

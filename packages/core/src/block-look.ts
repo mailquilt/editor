@@ -6,7 +6,7 @@ import type { SettingsField } from "./settings-fields.js";
 import { MAX_FONT_SIZE } from "./value-schemas.js";
 
 /** The alignment dropdown, whose values are all the schema accepts. */
-export const ALIGN_OPTIONS = [
+const ALIGN_OPTIONS = [
   { labelId: "align.left", value: "left" },
   { labelId: "align.center", value: "center" },
   { labelId: "align.right", value: "right" },
@@ -73,7 +73,7 @@ export interface BlockDefinition<
 }
 
 /** Text's line height, as a multiple of its font size. */
-export const LINE_HEIGHT = 1.5;
+const LINE_HEIGHT = 1.5;
 
 /**
  * A text's line height in pixels, rounded up. Classic Outlook draws a thin line
