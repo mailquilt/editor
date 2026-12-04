@@ -735,6 +735,15 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#barPanels.closeMenu(false);
     this.#adding.closePicker(false);
     this.#rowsList.closeAdd(false);
+    if (scope === "outside") {
+      const typing = this.shadowRoot?.activeElement;
+      if (
+        typing instanceof HTMLInputElement &&
+        closestPlace(typing, "stylePopover")
+      ) {
+        typing.blur();
+      }
+    }
     this.#stylePanel.closePopover(false, scope === "reset");
     if (scope === "reset") {
       this.#barPanels.closeMore(false);

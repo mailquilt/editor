@@ -297,7 +297,8 @@ export const openPopover = async (page: Page, name: string | RegExp) => {
 };
 
 /** What the editor last said to screen readers. */
-export const announcement = (page: Page) => canvas(page).getByRole("status");
+export const announcement = (page: Page) =>
+  canvas(page).locator('[data-testid="announcements"][role="status"]');
 
 /** The test host's count of `mq-change` events. */
 export const changeCount = (page: Page) => page.getByTestId("change-count");

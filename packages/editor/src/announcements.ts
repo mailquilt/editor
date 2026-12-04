@@ -85,7 +85,12 @@ export const createAnnouncements = ({
         shown = true;
       }
       return html`
-        <div class="visually-hidden" lang=${textOf("language")} role="status">
+        <div
+          class="visually-hidden"
+          data-testid="announcements"
+          lang=${textOf("language")}
+          role="status"
+        >
           ${active ? keyed(id, html`<span>${text}</span>`) : nothing}
         </div>
       `;

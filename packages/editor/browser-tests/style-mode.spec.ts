@@ -1556,4 +1556,30 @@ test.describe("the Style Mode", () => {
     await expect(hex).toHaveValue("#112233");
     await expect(hex).toHaveAttribute("aria-invalid", "false");
   });
+
+  test("commits a typed Hex value and closes an open desktop Style popover when clicking outside the editor", async ({
+    page,
+  }) => {
+    await openStyled(page, emailWith([[["Hello"]]]));
+    await page.evaluate(() => {
+      const area = document.createElement("div");
+      area.id = "host-outside-style";
+      area.textContent = "Outside the editor";
+      area.addEventListener("mousedown", (event) => {
+        event.preventDefault();
+      });
+      document.body.prepend(area);
+    });
+
+    await styleSetting(page, "Page").click();
+    const popover = canvas(page).locator('[data-place="stylePopover"]');
+    const hex = popover.getByRole("textbox", { name: "Hex" });
+    await hex.fill("#123456");
+
+    await page.locator("#host-outside-style").click();
+    await expect(popover).toBeHidden();
+    const saved = await currentValue(page);
+    expect(saved.settings.backgroundColor).toBe("#123456");
+    await expect(styleSetting(page, "Page")).toContainText("#123456");
+  });
 });
