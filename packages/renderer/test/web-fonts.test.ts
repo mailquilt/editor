@@ -119,4 +119,23 @@ describe("an email with web fonts", () => {
       `@import url(${sharedUrl});`,
     ]);
   });
+
+  it("emits no empty MSO conditional comment or style block when settings.fonts has no drawn matches", async () => {
+    const base = emailWith({ props: text("Hello"), type: "text" });
+    base.version = 4;
+    base.settings.fontFamily = "Arial, Helvetica, sans-serif";
+
+    const withUnmatched = structuredClone(base);
+    withUnmatched.settings.fonts = [FRAUNCES, INTER];
+
+    const [htmlWithoutFonts, htmlWithUnmatched] = await Promise.all([
+      renderEmail(base),
+      renderEmail(withUnmatched),
+    ]);
+
+    expect(htmlWithUnmatched).toBe(htmlWithoutFonts);
+    expect(htmlWithUnmatched).not.toContain('rel="stylesheet"');
+    expect(htmlWithUnmatched).not.toContain("@import");
+    expect(htmlWithUnmatched.match(/<!--\[if !mso\]><!-->/gu)).toHaveLength(1);
+  });
 });

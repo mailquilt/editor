@@ -1,5 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import nodePath from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { BLOCK_TYPES, createEditor } from "@mailquilt/core";
@@ -1291,58 +1298,79 @@ describe(renderEmail, () => {
     }
   );
 
-  it("runs in plain Node with no DOM, editor or ProseMirror code loaded", async () => {
-    // Runs the package, built as it's published, in its own process, because
-    // the test runner's own modules would hide what the package actually loads.
-    // It's built here, so it's never an older build, and into a folder of its
-    // own, so it can't change one another task is reading.
-    const outDir = fileURLToPath(
-      new URL("../node_modules/.cache/plain-node", import.meta.url)
-    );
-    const { build } = await import("tsdown");
-    await build({
-      cwd: fileURLToPath(new URL("..", import.meta.url)),
-      dts: false,
-      logLevel: "silent",
-      outDir,
-    });
-    const script = `
-      import { registerHooks } from "node:module";
-      const loaded = [];
-      registerHooks({
-        resolve(specifier, context, nextResolve) {
-          const result = nextResolve(specifier, context);
-          loaded.push(result.url);
-          return result;
-        },
+  it(
+    "runs in plain Node with no DOM, editor or ProseMirror code loaded",
+    { timeout: 20_000 },
+    async () => {
+      // Runs the package, built as it's published, in its own process, because
+      // the test runner's own modules would hide what the package actually loads.
+      // It's built here into an isolated directory under node_modules/.cache so
+      // ESM resolution still finds workspace dependencies without racing with
+      // concurrent runs or touching dist/.
+      const cacheDir = fileURLToPath(
+        new URL("../node_modules/.cache", import.meta.url)
+      );
+      mkdirSync(cacheDir, { recursive: true });
+      const outDir = mkdtempSync(nodePath.join(cacheDir, "plain-node-"));
+      onTestFinished(() => {
+        rmSync(outDir, { force: true, recursive: true });
       });
-      const { renderEmail } = await import(${JSON.stringify(pathToFileURL(`${outDir}/index.js`).href)});
-      const html = await renderEmail(${JSON.stringify(emailWithText("Hi {{first_name}}"))});
-      console.log(JSON.stringify({
-        hasDom: typeof document !== "undefined" || typeof window !== "undefined",
-        html,
-        loaded,
-      }));
-    `;
+      const { build } = await import("tsdown");
+      await build({
+        cwd: fileURLToPath(new URL("..", import.meta.url)),
+        dts: false,
+        logLevel: "silent",
+        outDir,
+      });
+      const loadedLog = nodePath.join(outDir, "loaded.txt");
+      const loaderPath = nodePath.join(outDir, "loader.mjs");
+      writeFileSync(
+        loaderPath,
+        `import { appendFileSync } from "node:fs";
+export async function resolve(specifier, context, nextResolve) {
+  const result = await nextResolve(specifier, context);
+  appendFileSync(${JSON.stringify(loadedLog)}, result.url + "\\n");
+  return result;
+}
+`
+      );
+      const script = `
+        import { register } from "node:module";
+        register(${JSON.stringify(pathToFileURL(loaderPath).href)});
+        const { renderEmail } = await import(${JSON.stringify(pathToFileURL(nodePath.join(outDir, "index.js")).href)});
+        const html = await renderEmail(${JSON.stringify(emailWithText("Hi {{first_name}}"))});
+        console.log(JSON.stringify({
+          hasDom: typeof document !== "undefined" || typeof window !== "undefined",
+          html,
+        }));
+      `;
 
-    const output = execFileSync(
-      process.execPath,
-      ["--input-type=module", "--no-warnings", "-e", script],
-      { encoding: "utf-8", maxBuffer: 10 * 1024 * 1024 }
-    );
-    const { hasDom, html, loaded } = JSON.parse(output) as {
-      hasDom: boolean;
-      html: string;
-      loaded: string[];
-    };
+      const output = execFileSync(
+        process.execPath,
+        ["--input-type=module", "--no-warnings", "-e", script],
+        {
+          encoding: "utf-8",
+          killSignal: "SIGKILL",
+          maxBuffer: 10 * 1024 * 1024,
+          timeout: 15_000,
+        }
+      );
+      const { hasDom, html } = JSON.parse(output) as {
+        hasDom: boolean;
+        html: string;
+      };
+      const loaded = readFileSync(loadedLog, "utf-8")
+        .split("\n")
+        .filter(Boolean);
 
-    expect(hasDom).toBeFalsy();
-    expect(html).toContain("Hi {{first_name}}");
-    expect(loaded.some((url) => url.includes("/mjml-browser/"))).toBeTruthy();
-    expect(
-      loaded.filter((url) =>
-        /prosemirror|\/node_modules\/lit|\/packages\/editor\//u.test(url)
-      )
-    ).toStrictEqual([]);
-  });
+      expect(hasDom).toBeFalsy();
+      expect(html).toContain("Hi {{first_name}}");
+      expect(loaded.some((url) => url.includes("/mjml-browser/"))).toBeTruthy();
+      expect(
+        loaded.filter((url) =>
+          /prosemirror|\/node_modules\/lit|\/packages\/editor\//u.test(url)
+        )
+      ).toStrictEqual([]);
+    }
+  );
 });

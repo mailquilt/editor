@@ -141,22 +141,22 @@ const showsOn = (pixels: Buffer | undefined, background: number) => {
   return standingOut >= pixels.length / 4 / 20;
 };
 
-describe("the Social icons", () => {
-  const pkgRoot = fileURLToPath(new URL("..", import.meta.url));
-  let packedFilesCache: Set<string> | undefined;
-  const packedFiles = () => {
-    if (packedFilesCache === undefined) {
-      const { files } = JSON.parse(
-        execFileSync("pnpm", ["pack", "--dry-run", "--json"], {
-          cwd: pkgRoot,
-          encoding: "utf-8",
-        })
-      ) as { files: { path: string }[] };
-      packedFilesCache = new Set(files.map(({ path }) => path));
-    }
-    return packedFilesCache;
-  };
+const pkgRoot = fileURLToPath(new URL("..", import.meta.url));
+let packedFilesCache: Set<string> | undefined;
+const packedFiles = () => {
+  if (packedFilesCache === undefined) {
+    const { files } = JSON.parse(
+      execFileSync("pnpm", ["pack", "--dry-run", "--json"], {
+        cwd: pkgRoot,
+        encoding: "utf-8",
+      })
+    ) as { files: { path: string }[] };
+    packedFilesCache = new Set(files.map(({ path }) => path));
+  }
+  return packedFilesCache;
+};
 
+describe("the Social icons", () => {
   // jsDelivr serves the icons and their notice from the published package, so
   // anything left out would be a broken image or missing licence notice.
   it(
@@ -210,7 +210,9 @@ describe("the Social icons", () => {
 
     expect(hidden).toStrictEqual([]);
   });
+});
 
+describe("@mailquilt/renderer/internal", () => {
   it(
     "ships internal/package.json for legacy resolvers that ignore exports",
     { timeout: 20_000 },
