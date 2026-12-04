@@ -49,6 +49,7 @@ The 2026-11-28 amendment named `isLeftOut` (removed in `#406`, as `blockMjml`'s 
 - `packages/editor/src/block-types.ts`: `textBlockLook` (checking `block.type === "heading"` for `headingFontFamily`).
 - `packages/editor/src/more-panel.ts`: `renderMoreBody` (checking `block.type === "video"` for the phone play button in More).
 - `packages/editor/src/image-uploads.ts`: `srcOf` (checking `video` vs `image`).
+- `packages/editor/src/videos.ts`: `propsOf` (checking `block?.type === "video"`).
 - `packages/editor/src/mail-quilt.ts`: `setImage` (checking `block.type === "video"` for `thumbnail` vs `src`) and `takesFiles` (checking `block.type === "image"` for file drops).
 
 Exhaustive checks (`blockDefinitions`, `blockMjml`, `blockToText`, `BLOCK_VIEWS`, `CONTROLS`, `PHONE_BAR`) still fail to compile when a type is added to `BLOCKS`; a new Block type must also be checked by hand against the non-exhaustive branches above.
