@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { usableFonts } from "../src/web-fonts.js";
+import { createWebFonts, usableFonts } from "../src/web-fonts.js";
 
 const INTER = {
   fallback: "Arial, Helvetica, sans-serif",
@@ -52,4 +52,71 @@ describe(usableFonts, () => {
       );
     }
   );
+});
+
+describe(createWebFonts, () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("normalizes font name case in its load cache so different casings share state and retry", async () => {
+    const url = "https://fonts.example/case-test.css";
+    const hostFont = { ...INTER, name: "CaseFont", url };
+    let shouldFail = true;
+    const loadCalls: string[] = [];
+
+    const stubDocument = {
+      createElement: () => {
+        const listeners = new Map<string, () => void>();
+        return {
+          addEventListener: (event: string, fn: () => void) => {
+            listeners.set(event, fn);
+          },
+          href: "",
+          rel: "",
+          remove: () => {},
+          trigger: () => {
+            listeners.get(shouldFail ? "error" : "load")?.();
+          },
+        };
+      },
+      fonts: {
+        load: (spec: string) => {
+          loadCalls.push(spec);
+          return Promise.resolve([]);
+        },
+      },
+      head: {
+        append: (link: { trigger: () => void }) => {
+          queueMicrotask(() => link.trigger());
+        },
+      },
+    };
+    vi.stubGlobal("document", stubDocument);
+
+    const requestUpdate = vi.fn<() => void>();
+    const webFonts = createWebFonts({
+      offered: () => [hostFont],
+      requestUpdate,
+    });
+
+    // Load with lowercase name (as from a saved email) and let it fail.
+    expect(webFonts.load({ name: "casefont", url })).toBe("loading");
+    await vi.waitFor(() => {
+      expect(webFonts.load({ name: "casefont", url })).toBe("failed");
+    });
+
+    // Different casing must see the same cached "failed" state without starting a duplicate load.
+    expect(webFonts.load({ name: "CaseFont", url })).toBe("failed");
+
+    // Retrying with the host casing must update the shared cache entry for both casings.
+    shouldFail = false;
+    expect(webFonts.retry({ name: "CaseFont", url })).toBe("loading");
+    await vi.waitFor(() => {
+      expect(webFonts.load({ name: "CaseFont", url })).toBe("loaded");
+    });
+    expect(webFonts.load({ name: "casefont", url })).toBe("loaded");
+    expect(loadCalls).toHaveLength(1);
+  });
 });

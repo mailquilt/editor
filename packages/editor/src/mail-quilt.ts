@@ -734,6 +734,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#barPanels.closeMenu(false);
     this.#adding.closePicker(false);
     this.#rowsList.closeAdd(false);
+    this.#stylePanel.closePopover(false, scope === "reset");
     if (scope === "reset") {
       this.#barPanels.closeMore(false);
       this.#barPanels.prunePaddingBySide(new Set());
@@ -1105,6 +1106,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.#adding.onPointerdown(event as PointerEvent);
       this.#rowsList.onPointerdown(event as PointerEvent);
       this.#barPanels.onPointerdown(event as PointerEvent);
+      this.#stylePanel.onPointerdown(event as PointerEvent);
     });
     root.addEventListener(
       "wheel",

@@ -1170,6 +1170,9 @@ test.describe("the Style Mode", () => {
     await expect(
       stylePanel(page).getByText("This Video's link is #9A4A1C")
     ).toBeVisible();
+    await expect(
+      stylePanel(page).getByRole("button", { name: "Make it #B5652B" })
+    ).toBeVisible();
 
     const headingBox = await boxOf(
       canvas(page).getByTestId("email").getByText("Details")
@@ -1259,5 +1262,298 @@ test.describe("the Style Mode", () => {
       fontSize: 24,
       phone: { fontSize: 16 },
     });
+  });
+
+  test("dragging the Hue slider on an achromatic color updates the shade hue and preserves it when picking a shade", async ({
+    page,
+  }) => {
+    await openStyled(page, emailWith([[["Hello"]]]));
+    await styleSetting(page, "Page").click();
+
+    const popover = canvas(page).locator('[data-place="stylePopover"]');
+    const shade = popover.locator('[data-place="colorArea"]');
+    const hue = popover.getByRole("slider", { name: "Hue" });
+
+    await hue.evaluate((element) => {
+      const input = element as HTMLInputElement;
+      input.value = "200";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await expect(shade).toHaveCSS("--_mq-hue", "200");
+
+    const box = await boxOf(shade);
+    await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.2);
+
+    const saved = await currentValue(page);
+    const hex = saved.settings.backgroundColor;
+    const red = Number.parseInt(hex.slice(1, 3), 16);
+    const blue = Number.parseInt(hex.slice(5, 7), 16);
+    expect(blue).toBeGreaterThan(red + 40);
+
+    // Nudging saturation at 0 brightness (#000000) updates the shade slider immediately.
+    const hexInput = popover.getByRole("textbox", { name: "Hex" });
+    await hexInput.fill("#000000");
+    await hexInput.press("Enter");
+    await shade.focus();
+    await page.keyboard.press("Shift+ArrowRight");
+    await expect(shade).toHaveAttribute("aria-valuenow", "10");
+  });
+
+  test("pre-mounts the font search empty status region before filtering", async ({
+    page,
+  }) => {
+    await openStyled(page, emailWith([[["Hello"]]]));
+    await styleSetting(page, "Body").click();
+
+    const popover = canvas(page).locator('[data-place="stylePopover"]');
+    const status = popover.getByRole("status");
+    await expect(status).toHaveCount(1);
+    await expect(status).toHaveText("");
+
+    await popover
+      .getByRole("combobox", { name: "Search fonts" })
+      .fill("NoFontXYZ");
+    await expect(status).toHaveText("No font called “NoFontXYZ”");
+  });
+
+  test("resets open Color and Size popover drafts and refusals on Undo", async ({
+    page,
+  }) => {
+    await openStyled(page, emailWith([[["Hello"]]]));
+    await styleSetting(page, "Page").click();
+
+    const popover = canvas(page).locator('[data-place="stylePopover"]');
+    const hex = popover.getByRole("textbox", { name: "Hex" });
+    await hex.fill("#112233");
+    await hex.press("Enter");
+    const afterSet = await currentValue(page);
+    expect(afterSet.settings.backgroundColor).toBe("#112233");
+
+    await hex.fill("not-a-color");
+    await hex.press("Enter");
+    await expect(hex).toHaveAttribute("aria-invalid", "true");
+
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(hex).toHaveValue("#FFFFFF");
+    await expect(hex).toHaveAttribute("aria-invalid", "false");
+
+    await styleSetting(page, "Body text").click();
+    const size = popover.getByRole("spinbutton", { name: /Body text/u });
+    await size.fill("20");
+    await size.press("Enter");
+    await size.fill("999");
+    await size.press("Enter");
+    await expect(size).toHaveAttribute("aria-invalid", "true");
+
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(size).toHaveValue("");
+    await expect(size).toHaveAttribute("aria-invalid", "false");
+  });
+
+  test("closes an open desktop Style popover when clicking a keepsFocus top-bar control", async ({
+    page,
+  }) => {
+    await openStyled(page, emailWith([[["Hello"]]]));
+    const popover = canvas(page).locator('[data-place="stylePopover"]');
+
+    await styleSetting(page, "Page").click();
+    await expect(popover).toBeVisible();
+    await popover.locator('[data-place="colorArea"]').focus();
+
+    await viewButton(page, "Phone").click();
+    await expect(popover).toBeHidden();
+
+    // Font popover with focus in fontSearch also closes on keepsFocus top-bar click.
+    await styleSetting(page, "Body").click();
+    await expect(popover).toBeVisible();
+    await viewButton(page, "Desktop").click();
+    await expect(popover).toBeHidden();
+
+    // Clicking the anchor setting button toggles closed rather than closing and reopening.
+    await styleSetting(page, "Page").click();
+    await expect(popover).toBeVisible();
+    await styleSetting(page, "Page").click();
+    await expect(popover).toBeHidden();
+  });
+
+  test("places the reach label on the first visible affected Block when earlier items are hidden on the active device", async ({
+    page,
+  }) => {
+    const doc: BlocksDocument = {
+      ...emailWith([]),
+      rows: [
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "hiddenOnPhone",
+                  props: {
+                    content: {
+                      content: [
+                        {
+                          content: [{ text: "Desktop only", type: "text" }],
+                          type: "paragraph",
+                        },
+                      ],
+                      type: "doc",
+                    },
+                  },
+                  type: "text",
+                },
+              ],
+              id: "c1",
+              props: {},
+              width: 100,
+            },
+          ],
+          id: "r1",
+          props: { showOn: "desktop" },
+        },
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "visibleOnPhone",
+                  props: {
+                    content: {
+                      content: [
+                        {
+                          content: [{ text: "Visible on both", type: "text" }],
+                          type: "paragraph",
+                        },
+                      ],
+                      type: "doc",
+                    },
+                  },
+                  type: "text",
+                },
+              ],
+              id: "c2",
+              props: {},
+              width: 100,
+            },
+          ],
+          id: "r2",
+          props: {},
+        },
+      ],
+    } as BlocksDocument;
+
+    await openStyled(page, doc);
+    await viewButton(page, "Phone").click();
+    await styleSetting(page, "Text").hover();
+
+    const visibleBlock = canvas(page).locator(
+      '[data-block-id="visibleOnPhone"]'
+    );
+    await expect(visibleBlock).toContainText("Text · #000000");
+  });
+
+  test("preserves every step of rapid arrow keys in the shade slider before Lit re-renders", async ({
+    page,
+  }) => {
+    const doc = emailWith([[["Hello"]]]);
+    doc.settings.backgroundColor = "#804040";
+    await openStyled(page, doc);
+    await styleSetting(page, "Page").click();
+
+    const shade = canvas(page).locator('[data-place="colorArea"]');
+    await shade.focus();
+    await shade.evaluate((element) => {
+      for (let i = 0; i < 2; i += 1) {
+        element.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            key: "ArrowRight",
+            shiftKey: true,
+          })
+        );
+      }
+    });
+
+    await expect(shade).toHaveAttribute("aria-valuenow", "70");
+  });
+
+  test("hides the In this email swatch group when no solid swatches exist for Button background", async ({
+    page,
+  }) => {
+    const doc: BlocksDocument = {
+      ...emailWith([[["Hello"]]]),
+      settings: {
+        ...emailWith([]).settings,
+        backgroundColor: "rgba(255, 255, 255, 0.5)",
+      },
+    };
+    await openStyled(page, doc);
+    await styleSetting(page, "Buttons").click();
+
+    const popover = canvas(page).locator('[data-place="stylePopover"]');
+    await expect(popover.getByText("In this email")).toHaveCount(0);
+    await expect(popover.getByRole("group")).toHaveCount(0);
+  });
+
+  test("handles malformed numeric input in a Size popover without persisting a blank refusal", async ({
+    page,
+  }) => {
+    await openStyled(page, emailWith([[["Hello"]]]));
+    await styleSetting(page, "Body text").click();
+
+    const popover = canvas(page).locator('[data-place="stylePopover"]');
+    const size = popover.getByRole("spinbutton", { name: /Body text/u });
+    await size.fill("20");
+    await size.press("Enter");
+    await size.selectText();
+    await page.keyboard.type("1e");
+    await size.press("Enter");
+    await expect(size).toHaveAttribute("aria-invalid", "true");
+
+    // Close via outside click and reopen: no stuck empty aria-invalid input.
+    await viewButton(page, "Desktop").click();
+    await expect(popover).toBeHidden();
+    await styleSetting(page, "Body text").click();
+    await expect(size).toHaveAttribute("aria-invalid", "false");
+    await expect(size).toHaveValue("20");
+  });
+
+  test("clears a persisted Style refusal when a Block callout shares its value", async ({
+    page,
+  }) => {
+    const doc = emailWith([[["Hello"]]]);
+    const block = doc.rows[0]?.columns[0]?.blocks[0];
+    if (block) {
+      Object.assign(block.props, { color: "#112233" });
+    }
+    await openStyled(page, doc);
+
+    // Create a persisted refusal on Text color.
+    await styleSetting(page, "Text").click();
+    const popover = canvas(page).locator('[data-place="stylePopover"]');
+    const hex = popover.getByRole("textbox", { name: "Hex" });
+    await hex.fill("not-a-color");
+    await hex.press("Enter");
+    await viewButton(page, "Desktop").click();
+    await expect(styleSetting(page, "Text")).toHaveAccessibleDescription(
+      /hex|color/iu
+    );
+
+    // Click the Block callout's share button.
+    const box = await boxOf(
+      canvas(page).getByTestId("email").getByText("Hello")
+    );
+    await page.mouse.click(box.x + 5, box.y + 5);
+    await stylePanel(page)
+      .getByRole("button", { name: "Make all text #112233" })
+      .click();
+
+    await expect(styleSetting(page, "Text")).not.toHaveAccessibleDescription(
+      /./u
+    );
+    await styleSetting(page, "Text").click();
+    await expect(hex).toHaveValue("#112233");
+    await expect(hex).toHaveAttribute("aria-invalid", "false");
   });
 });

@@ -213,6 +213,12 @@ test.describe("web fonts", () => {
   }) => {
     const finishSlow = await openWithFonts(page, [FAILING, KANA, SLOW]);
 
+    const bodyStatus = stylePanel(page).locator(
+      '#style-note-fontFamily[role="status"]'
+    );
+    await expect(bodyStatus).toHaveCount(1);
+    await expect(bodyStatus).toHaveText("");
+
     await pick(page, "Body", SLOW.name);
     await expect(styleSetting(page, "Body")).toHaveAccessibleDescription(
       "Loading Inter…"
