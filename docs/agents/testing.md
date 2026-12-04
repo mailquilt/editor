@@ -61,7 +61,7 @@ test, search for one that already covers the same code, and extend it instead.
 
 - A test for a bug is written before the fix, and seen failing for the reason the bug gives. The pull request says so.
 - A test for new behaviour is seen failing with the behaviour taken out. Copy the file aside to try it. Don't stash.
-- A test that passes with its code removed checks nothing. Fix it or delete it.
+- A test that passes with its code removed checks nothing. Fix it or delete it. Any test whose title names undo or redo calls `undo()`, `redo()`, or `canUndo()`.
 
 ## Naming
 
@@ -94,7 +94,9 @@ A browser test must fail when the code regresses, not only when it passes.
   once so the unwanted state cannot expire before the assertion sees it.
 - **Test modal sheets through the active dialog.** Use real keyboard and pointer
   input against the named active `<dialog>` (`sheet(page, ...)`), assert focus
-  actually lands inside it, check nested dismissal returns focus to the parent
-  sheet and final dismissal to the opener, and verify inline notes and actions
-  inside the active top layer. If a browser briefly moves focus to its chrome,
-  assert focus returns to the sheet before continuing.
+  actually lands inside it, Tab and arrow-key through its interactive controls,
+  check nested dismissal returns focus to the parent sheet and final dismissal
+  to the opener, and verify inline notes, `aria-haspopup="dialog"` triggers,
+  and live-region announcements inside the active top layer. If a browser
+  briefly moves focus to its chrome, assert focus returns to the sheet before
+  continuing.

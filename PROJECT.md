@@ -123,14 +123,14 @@ type EmailSettings = {
 
 type Row = {
   id: string;
-  props: Record<string, unknown>;
+  props: RowProps;
   columns: Column[];
 };
 
 type Column = {
   id: string;
   width: number; // A percentage. A Row's Column widths add up to 100.
-  props: Record<string, unknown>;
+  props: ColumnProps;
   blocks: Block[];
 };
 
@@ -264,7 +264,7 @@ Planned packages are added when their work starts: `checker`, `ai`, `react-email
 - `renderer` depends on `core` and MJML.
 - `editor` depends on `core` and `renderer`, and loads MJML only when it's needed.
 - Framework wrappers depend only on `editor`, and take their framework as a peer dependency.
-- `packages/*` runtime code never imports from `apps/*`. Test-only exceptions (`packages/editor/test/keyboard-page.test.ts` and `packages/install-checks/tests/` specs for CDN, Next.js, plain JS, save, and starter-email) read files from `apps/docs` to verify docs and examples against the code, with matching `inputs` in `packages/editor/turbo.json` and `packages/install-checks/turbo.json`.
+- `packages/*` runtime code never imports from `apps/*`. Test-only exceptions (`packages/editor/test/keyboard-page.test.ts`, `packages/install-checks/prepare.ts`, and `packages/install-checks/tests/` specs for CDN, Next.js, plain JS, save, and starter-email) read files from `apps/docs` to copy and verify docs and examples against the code, with matching `inputs` in `packages/editor/turbo.json` and `packages/install-checks/turbo.json`.
 - Planned: `checker` and `ai` depend on `core`, and `ai` holds no API keys and requires no AI provider. `react-email` depends on `core`, so apps that don't use React never install it.
 
 ### Technology

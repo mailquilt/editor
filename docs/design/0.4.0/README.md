@@ -309,7 +309,7 @@ Send a test: button "Send a test" in the panel's head; sending "Sending…"; sen
 | The thumbnail's site doesn't allow drawing on it | `k11-video-cant-draw` |
 | A thumbnail that fails to load uses the Image Block's failed state | `e04-image-uploading-failed` |
 
-**Copy.** Bar: the video link field, "Thumbnail", "Alt". Empty: the link field focused with "Paste a link to the video", "Add a thumbnail" off until there's a link, "Describe the thumbnail"; on the Canvas "Add a video" and "Paste its link in the bar above, then add a thumbnail. Readers click the thumbnail to watch it, since email can't play video." Play bar: "Watch the video", edited in place on the Canvas as a Button's label is.
+**Copy.** Bar: the video link field, "Thumbnail", "Alt". Empty: the link field focused with "Paste a link to the video", "Add a thumbnail" off until there's a link, "Describe the thumbnail"; on the Canvas "Add a video" and "Paste its link in the bar above, then add a thumbnail. Readers click the thumbnail to watch it, since email can't play video." Play bar: "Watch the video", edited as a field in More, as a Button's label is (not in place on the Canvas).
 
 **The play button** is a setting, "Play button", with three choices:
 - "Below the picture" (the default): "A “Watch the video” line under it. Works in every email app."
