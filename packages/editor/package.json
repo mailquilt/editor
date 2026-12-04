@@ -35,7 +35,11 @@
   ],
   "type": "module",
   "sideEffects": [
-    "./dist/index.js"
+    "./dist/index.js",
+    "./dist/cdn/**",
+    "./src/index.ts",
+    "./src/mail-quilt.ts",
+    "./src/mail-quilt-shell.ts"
   ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
