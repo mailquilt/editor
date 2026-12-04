@@ -1,19 +1,19 @@
 ---
-title: Send with your email service
-description: Fill a Mail Quilt email's Merge Tags with each person's values on your server and send the HTML with any service, or let a service's templates fill them.
+title: Send an email
+description: Fill a Mail Quilt email's Merge Tags on your server and send it with Resend, Amazon SES, Postmark, SendGrid, Mailgun or Nodemailer, or let a service's templates fill them.
 seo:
-  title: "Fill merge tags in email HTML and send it with any service"
+  title: "Send an email with Resend, Amazon SES, Postmark, SendGrid, Mailgun or Nodemailer"
 ---
 
-`renderEmail()` gives you an email's HTML with its Merge Tags, such as `{{first_name}}`, still in it. Before the email goes to someone, each tag needs that person's value. Your server can fill them in and send the finished HTML with any service, or a service whose templates read `{{ }}` can fill them for you.
+`renderEmail()` gives you an email's HTML with its Merge Tags, such as `{{first_name}}`, still in it, and `renderText()` gives you its plain text the same way. Before the email goes to someone, each tag needs that person's value. Your server can fill them in and send the finished email with any sending service, or a service whose templates read `{{ }}` can fill them for you.
 
 ## Fill Merge Tags yourself
 
-These functions fill each tag in the HTML and plain text with a value. Mail Quilt's tests run them in Node on a rendered email, and check what they do.
+These functions fill each tag in the HTML, subject and plain text with a value. Mail Quilt's tests run them in Node on a rendered email, and check what they do.
 
 <include meta='title="fill-merge-tags.js"'>./_code/fill-merge-tags.js</include>
 
-Render both bodies of the email, fill them from one map of values for one person, and send both with your service's API:
+Render both bodies of the email, fill the subject, HTML and plain text from one map of values for one person, and pass them to your sending service:
 
 ```js
 import { renderText } from "@mailquilt/renderer";
@@ -26,6 +26,7 @@ const values = {
   unsubscribe_url: "https://example.com/unsubscribe?id=4012",
 };
 
+const subject = fillTextMergeTags("Your order has shipped, {{first_name}}", values);
 const html = fillMergeTags(await htmlFor(email), values);
 const text = fillTextMergeTags(renderText(email), values);
 ```
@@ -34,8 +35,8 @@ const text = fillTextMergeTags(renderText(email), values);
 
 ### What it does
 
-- **It fills tags in text, plain text and URLs.** A link or image URL can start with a tag, such as `{{unsubscribe_url}}`, so that value should be a whole URL. A tag later in a URL, as in `https://example.com/u/{{user_id}}`, fills in the part it stands for.
-- **It escapes HTML values and keeps plain text raw.** `fillMergeTags()` turns `&`, `<`, `>`, `"` or `'` into HTML entities, so a name such as `<b>Ada</b>` shows as typed rather than adding markup, and a value can't end the link it's in. An `&` in a URL becomes `&amp;`, which HTML reads as the same URL. `fillTextMergeTags()` leaves the value unescaped for `renderText()`'s plain-text body, so a reader using a text-only mail client never sees `&lt;` or `&amp;`.
+- **It fills tags in HTML, subject, plain text and URLs.** A link or image URL can start with a tag, such as `{{unsubscribe_url}}`, so that value should be a whole URL. A tag later in a URL, as in `https://example.com/u/{{user_id}}`, fills in the part it stands for.
+- **It escapes HTML values and keeps subject and plain text raw.** `fillMergeTags()` turns `&`, `<`, `>`, `"` or `'` into HTML entities, so a name such as `<b>Ada</b>` shows as typed rather than adding markup, and a value can't end the link it's in. An `&` in a URL becomes `&amp;`, which HTML reads as the same URL. `fillTextMergeTags()` leaves the value unescaped for the subject and `renderText()`'s plain-text body, so a reader never sees `&lt;` or `&amp;`.
 - **It ignores tags split by line breaks or HTML markup.** Literal `{{` before a line break or `<br />` / `</p><p>` and `}}` after it stay untouched instead of being read as a tag.
 - **It refuses an email with a tag it has no value for.** It throws, and the message names the tags, such as `No value for {{frist_name}}`. Customers type their own tags, and the editor doesn't stop one that isn't yours, so leaving the tag would send `{{frist_name}}` to the reader. [`checkEmail()`](./render-on-a-server#check-an-email-before-you-send) can find such a tag before you send. A send that stops is easier to fix than an email you can't take back. To send anyway, give the tag a value, even an empty one.
 - **Spaces inside the braces don't matter,** so `{{ first_name }}` is filled from `first_name`.
@@ -45,21 +46,86 @@ const text = fillTextMergeTags(renderText(email), values);
 - **It doesn't check a URL.** Escaping HTML attributes prevents a value from breaking out of `href="..."`, but it does not validate the URL: a value such as `javascript:alert(1)` would still become the link. Make link values on your server, rather than taking them from what someone typed.
 - **It doesn't know triple braces.** It fills the two braces inside them and leaves the outer ones, so `{{{first_name}}}` becomes `{Ada}`. Tell customers to use two braces, as a service that knows triple braces wouldn't escape the value either.
 - **It only knows names.** A tag such as `{{#if vip}}` has no value, so the function throws. For logic like that, use a service's templates.
-- **It doesn't fill the subject,** which isn't part of the HTML. A subject is plain text, so put values in it without HTML escaping.
 
-## Or let the service fill them
+## Sending services
 
-Some sending services keep a template, fill its `{{name}}` tags from data you send with each email, and send it. Use the HTML from `renderEmail()`, with its tags still in it, as the template's HTML body.
+Each section below sends one email with `from`, `to`, a filled subject, HTML and plain text through that service's official Node SDK. The table summarizes whether each service's own stored templates fill Mail Quilt's `{{name}}` tags and escape each value.
 
-| Service | Fills `{{name}}` | Escapes each value |
+| Service | Own templates fill `{{name}}` | Escapes each value |
 | --- | --- | --- |
-| [Postmark templates](https://postmarkapp.com/support/article/1077-template-syntax) | Yes | Yes. "Mustachio automatically HTML encodes the values that it interpolates." |
-| [SendGrid dynamic templates](https://www.twilio.com/docs/sendgrid/for-developers/sending-email/using-handlebars) | Yes | Yes. Its docs use triple braces, `{{{name}}}`, for a value that isn't escaped. |
-| [Amazon SES templates](https://docs.aws.amazon.com/ses/latest/dg/send-personalized-email-advanced.html) | Yes | No. "SES doesn't escape HTML content when rendering the HTML template for a message." |
+| [Resend](#resend) | No (`{{{NAME}}}` only) | — |
+| [Amazon SES](#amazon-ses) | Yes | No. Escape each value yourself. |
+| [Postmark](#postmark) | Yes | Yes. |
+| [SendGrid](#sendgrid) | Yes | Yes. Triple braces skip escaping. |
+| [Mailgun](#mailgun) | Yes | Not documented. Fill tags yourself. |
+| [Nodemailer](#nodemailer) | No templates | — |
 
-- **With SES, escape each value yourself** before you send it as template data, as `escapeHtml()` in `fill-merge-tags.js` does. Otherwise a name such as `<a href="…">` becomes a link in the email.
+If you let a service's templates fill tags instead of filling them yourself:
+
 - **Triple braces in text aren't escaped.** Mail Quilt keeps `{{{first_name}}}` in text as typed, and Postmark and SendGrid fill it without escaping. If your values come from people, such as names, tell customers to use two braces.
 - **A link's URL is always escaped** with Postmark and SendGrid, since a link or image URL can't start with three braces. An escaped URL is the same URL to HTML, but send yourself a test with an `&` in a link before you rely on it.
-- **Keep tags to names.** These services' templates can do more than fill a name, but Mail Quilt escapes any `&`, `<` or `>` inside a tag, as [Merge Tags](./document-format#merge-tags) explains, so a tag with more than a name may not reach the service as typed.
+- **Keep tags to names.** A service's templates can do more than fill a name, but Mail Quilt escapes any `&`, `<` or `>` inside a tag, as [Merge Tags](./document-format#merge-tags) explains, so a tag with more than a name may not reach the service as typed.
 
-For a service not in this table, check in its own docs whether `{{name}}` escapes the value, or fill the tags yourself.
+## Resend
+
+```package-install
+npm install resend
+```
+
+<include meta='title="send-resend.js"'>./_code/send-resend.js</include>
+
+**Resend templates:** [Resend templates](https://resend.com/docs/dashboard/templates/introduction) use triple braces, `{{{NAME}}}`, so they don't fill a Mail Quilt Merge Tag (`{{name}}`). Fill the tags yourself with `fillMergeTags()` and `fillTextMergeTags()`.
+
+## Amazon SES
+
+```package-install
+npm install @aws-sdk/client-sesv2
+```
+
+<include meta='title="send-ses.js"'>./_code/send-ses.js</include>
+
+**Amazon SES templates:** [Amazon SES templates](https://docs.aws.amazon.com/ses/latest/dg/send-personalized-email-advanced.html) fill `{{name}}` but don't escape HTML ("SES doesn't escape HTML content when rendering the HTML template for a message"). If you use SES templates, escape each value yourself before sending it as template data, as `escapeHtml()` in `fill-merge-tags.js` does; otherwise a name such as `<a href="…">` becomes a link in the email.
+
+## Postmark
+
+```package-install
+npm install postmark
+```
+
+<include meta='title="send-postmark.js"'>./_code/send-postmark.js</include>
+
+**Postmark templates:** [Postmark templates](https://postmarkapp.com/support/article/1077-template-syntax) fill `{{name}}` and escape each value ("Mustachio automatically HTML encodes the values that it interpolates").
+
+## SendGrid
+
+```package-install
+npm install @sendgrid/mail
+```
+
+<include meta='title="send-sendgrid.js"'>./_code/send-sendgrid.js</include>
+
+**SendGrid dynamic templates:** [SendGrid dynamic templates](https://www.twilio.com/docs/sendgrid/for-developers/sending-email/using-handlebars) fill `{{name}}`. Its docs use triple braces, `{{{name}}}`, for a value that isn't escaped.
+
+## Mailgun
+
+```package-install
+npm install mailgun.js form-data
+```
+
+<include meta='title="send-mailgun.js"'>./_code/send-mailgun.js</include>
+
+**Mailgun templates:** [Mailgun templates](https://documentation.mailgun.com/docs/mailgun/user-manual/templates/handlebars) use Handlebars for `{{name}}`, but its docs don't say whether values are HTML-escaped. Fill the tags yourself with `fillMergeTags()` and `fillTextMergeTags()`.
+
+## Nodemailer
+
+```package-install
+npm install nodemailer
+```
+
+<include meta='title="send-nodemailer.js"'>./_code/send-nodemailer.js</include>
+
+**Nodemailer templates:** [Nodemailer](https://nodemailer.com/) sends over SMTP and has no templates of its own. Fill the tags yourself with `fillMergeTags()` and `fillTextMergeTags()`.
+
+## Other services
+
+For any other sending service reached over SMTP, use the [Nodemailer](#nodemailer) section with your service's SMTP host, port and credentials. For a service with its own API, fill the tags yourself with `fillMergeTags()` and `fillTextMergeTags()` and pass the finished subject, HTML and plain text to that API.

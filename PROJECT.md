@@ -344,7 +344,7 @@ The redesign, and everything that fits it, in one release with one change to the
     - First: where the components rely on React 19, such as taking `ref` as a plain prop.
 11. Vue, Angular and Svelte tested in `install-checks`, with types for the element
 12. A JSON Schema for the email format, generated from core's own checks
-13. A docs page for each sending service
+13. A section for each sending service in Send an email
 
 **After `0.4.0`**
 
