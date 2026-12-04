@@ -728,7 +728,9 @@ export const checkStyles = css`
   }
 
   .check.phone .check-code {
+    box-sizing: border-box;
     margin-inline: var(--mq-space-3);
+    max-width: calc(100% - 2 * var(--mq-space-3));
   }
 
   .check.phone .check-dock {

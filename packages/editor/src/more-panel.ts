@@ -734,11 +734,10 @@ export const renderMore = (api: PanelApi) => {
         text
       ),
       labelledBy: "more-title",
-      note: html`${api.refusalStatus}${
+      note:
         api.bar.popover === undefined
           ? html`${api.fixNote}${api.refusalNotice}`
-          : nothing
-      }`,
+          : nothing,
       onClose: () => api.closeMore(true),
       sheetPlace: "morePanel",
       testId: "more-panel",

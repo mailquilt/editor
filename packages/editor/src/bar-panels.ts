@@ -102,7 +102,11 @@ export const createBarPanels = ({ focus, requestUpdate }: BarPanelsHost) => {
       ) {
         closePopover(false);
       }
-      if (state.menuOpen && !isInOpen(relatedTarget, "barMenu", "chip")) {
+      if (
+        state.menuOpen &&
+        !isInOpen(relatedTarget, "barMenu", "chip") &&
+        relatedTarget.closest("dialog.bar-menu-sheet") === null
+      ) {
         closeMenu(false);
       }
     },
@@ -116,7 +120,11 @@ export const createBarPanels = ({ focus, requestUpdate }: BarPanelsHost) => {
       if (popover !== undefined && !isInOpen(target, "barPopover", popover)) {
         closePopover(false);
       }
-      if (state.menuOpen && !isInOpen(target, "barMenu", "chip")) {
+      if (
+        state.menuOpen &&
+        !isInOpen(target, "barMenu", "chip") &&
+        target.closest("dialog.bar-menu-sheet") === null
+      ) {
         closeMenu(false);
       }
     },

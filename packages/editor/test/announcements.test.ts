@@ -31,4 +31,22 @@ describe(createAnnouncements, () => {
     expect(renderedWords(region)).toBe("");
     expect(updates).toBe(2);
   });
+
+  it("defers pending announcements when render(false) is called so takePending delivers them to an open sheet", () => {
+    const region = createAnnouncements({
+      email: () => {},
+      requestUpdate: () => {},
+      text: (id) => id,
+    });
+
+    region.say("Row moved to position 2 of 2.");
+    // Rendered suppressed while a phone modal sheet is open: does not mark shown.
+    region.render(false);
+    expect(region.takePending()).toStrictEqual({
+      id: 1,
+      text: "Row moved to position 2 of 2.",
+    });
+    // Consumed once.
+    expect(region.takePending()).toBeUndefined();
+  });
 });

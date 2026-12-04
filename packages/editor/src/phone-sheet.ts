@@ -109,18 +109,36 @@ export const createPhoneSheet = ({
       return open;
     },
 
+    /**
+     * Normalizes `open` for the current `email`: if `email` becomes undefined
+     * while the Rows sheet is open, fall back to `"menu"` so `keyed()` mounts
+     * the top menu cleanly and restoring `email` later doesn't flip back.
+     */
+    openFor: (email: BlocksDocument | undefined) => {
+      if (open === "rows" && !email) {
+        open = "menu";
+      }
+      return open;
+    },
+
     render: (
       email: BlocksDocument | undefined,
       topBar: TopBarState,
       events: TopBarEvents
     ) => {
-      if (open === "menu" || (open && !email)) {
+      if (open === "rows" && !email) {
+        open = "menu";
+      }
+      if (open === "menu") {
         return renderTopMenu(
-          { ...topBar, rowCount: email?.rows.length ?? 0 },
+          { ...topBar, rowCount: email?.rows.length },
           {
             ...events,
             close,
             openRows: () => {
+              if (!email) {
+                return;
+              }
               open = "rows";
               requestUpdate();
             },

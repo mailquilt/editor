@@ -80,7 +80,16 @@ export const createAnnouncements = ({
       text = "";
     },
 
-    render: () => {
+    render: (active = true) => {
+      if (!active) {
+        return html`
+          <div
+            class="visually-hidden"
+            lang=${textOf("language")}
+            role="status"
+          ></div>
+        `;
+      }
       shown = true;
       return html`
         <div class="visually-hidden" lang=${textOf("language")} role="status">
@@ -91,5 +100,17 @@ export const createAnnouncements = ({
 
     rowMoved,
     say,
+
+    /**
+     * Returns an unshown announcement for delivery into an open phone modal
+     * `<dialog class="sheet">` and marks it shown.
+     */
+    takePending: () => {
+      if (shown) {
+        return;
+      }
+      shown = true;
+      return { id, text };
+    },
   };
 };

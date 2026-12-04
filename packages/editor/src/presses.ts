@@ -107,9 +107,11 @@ export const createPresses = ({ focus, selection }: PressesHost) => {
       ) {
         return;
       }
-      const popover = closestPlace(element, "barPopover", "stylePopover");
-      if (popover) {
-        popover.focus({ focusVisible: false, preventScroll: true });
+      const container =
+        closestPlace(element, "barPopover", "stylePopover") ??
+        element.closest<HTMLElement>("dialog.sheet");
+      if (container) {
+        container.focus({ focusVisible: false, preventScroll: true });
       } else {
         focus.focus({ on: "emailTools" }, { focusVisible: false });
       }
