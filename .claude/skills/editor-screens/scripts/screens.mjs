@@ -9,6 +9,8 @@ import {
   navigate,
   openPage,
   parseEditorTheme,
+  parseNonNegativeNumber,
+  parsePositiveInt,
   readArgs,
   renderSheet,
   runStep,
@@ -27,9 +29,29 @@ if (!args.out) {
 }
 
 let editorThemeArg;
+let widths;
+let wait;
+let parallel;
 
 try {
   editorThemeArg = parseEditorTheme(args, ["light", "dark", "both"]);
+
+  const rawWidths = args.widths ?? "320,390,768,1024,1440,1920,2560";
+
+  if (typeof rawWidths !== "string") {
+    throw new Error(
+      `Invalid --widths value ${JSON.stringify(rawWidths)}. Expected a comma-separated list of positive integers.`
+    );
+  }
+
+  widths = rawWidths
+    .split(",")
+    .map((width) => parsePositiveInt(width.trim(), "--widths"));
+  wait =
+    args.wait === undefined
+      ? undefined
+      : parseNonNegativeNumber(args.wait, "--wait");
+  parallel = parsePositiveInt(args.parallel ?? 4, "--parallel");
 } catch (error) {
   console.error(error.message);
   process.exit(1);
@@ -37,15 +59,10 @@ try {
 
 const out = path.resolve(args.out);
 const name = args.name ?? "screen";
-const widths = (args.widths ?? "320,390,768,1024,1440,1920,2560")
-  .split(",")
-  .map(Number);
 const themes = (args.themes ?? "light,dark").split(",");
 const editorThemes = editorThemeArg === "both" ? ["light", "dark"] : [editorThemeArg];
 const steps = [args.step ?? []].flat();
 const blocked = [args.block ?? []].flat();
-const wait = args.wait === undefined ? undefined : Number(args.wait);
-const parallel = Number(args.parallel ?? 4);
 const SHEET_ROW_HEIGHT = 420;
 const shots = [];
 

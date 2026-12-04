@@ -7,6 +7,9 @@ import {
   navigate,
   openPage,
   parseEditorTheme,
+  parseNonNegativeNumber,
+  parsePositiveInt,
+  parsePositiveNumber,
   readArgs,
   renderSheet,
   runStep,
@@ -27,9 +30,15 @@ if (!args.out) {
 }
 
 let editorTheme;
+let width;
+let latency;
+let duration;
 
 try {
   editorTheme = parseEditorTheme(args, ["light", "dark"]);
+  width = parsePositiveInt(args.width ?? 1280, "--width");
+  latency = parseNonNegativeNumber(args.latency ?? 120, "--latency");
+  duration = parsePositiveNumber(args.duration ?? 3500, "--duration");
 } catch (error) {
   console.error(error.message);
   process.exit(1);
@@ -37,7 +46,6 @@ try {
 
 const out = path.resolve(args.out);
 const name = args.name ?? "load";
-const width = Number(args.width ?? 1280);
 const steps = [args.step ?? []].flat();
 const frames = [];
 let start = performance.now();
@@ -56,7 +64,7 @@ try {
   await cdp.send("Network.enable");
   await cdp.send("Network.emulateNetworkConditions", {
     downloadThroughput: -1,
-    latency: Number(args.latency ?? 120),
+    latency,
     offline: false,
     uploadThroughput: -1,
   });
@@ -94,7 +102,7 @@ try {
     await runStep(page, steps.at(-1));
   }
 
-  await page.waitForTimeout(Number(args.duration ?? 3500));
+  await page.waitForTimeout(duration);
   await cdp.send("Page.stopScreencast");
 } catch (error) {
   console.error(error.message);

@@ -16,6 +16,62 @@ export const PHONE_BELOW = 700;
 
 const VALID_EDITOR_THEMES = ["light", "dark"];
 
+const formatFlagValue = (value) =>
+  value === undefined ? "(missing)" : JSON.stringify(value);
+
+const parseNumericFlag = (value, flag) => {
+  if (typeof value === "number") {
+    return value;
+  }
+
+  if (typeof value === "string" && value.trim() !== "") {
+    return Number(value);
+  }
+
+  throw new Error(
+    `Invalid ${flag} value ${formatFlagValue(value)}. Expected a finite number.`
+  );
+};
+
+/** Validates a numeric CLI flag as a finite positive integer (>= 1). */
+export const parsePositiveInt = (value, flag) => {
+  const parsed = parseNumericFlag(value, flag);
+
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+    throw new Error(
+      `Invalid ${flag} value ${formatFlagValue(value)}. Expected a positive integer.`
+    );
+  }
+
+  return parsed;
+};
+
+/** Validates a numeric CLI flag as a finite positive number (> 0). */
+export const parsePositiveNumber = (value, flag) => {
+  const parsed = parseNumericFlag(value, flag);
+
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    throw new Error(
+      `Invalid ${flag} value ${formatFlagValue(value)}. Expected a positive number.`
+    );
+  }
+
+  return parsed;
+};
+
+/** Validates a numeric CLI flag as a finite non-negative number (>= 0). */
+export const parseNonNegativeNumber = (value, flag) => {
+  const parsed = parseNumericFlag(value, flag);
+
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    throw new Error(
+      `Invalid ${flag} value ${formatFlagValue(value)}. Expected a non-negative number.`
+    );
+  }
+
+  return parsed;
+};
+
 /** Validates `--editor` against `allowed`, defaulting to `"light"` when omitted. */
 export const parseEditorTheme = (args, allowed) => {
   if (!Object.hasOwn(args, "editor")) {
@@ -286,7 +342,7 @@ export const runStep = async (page, step) => {
   } else if (kind === "drag") {
     await dragAndHold(page, value);
   } else if (kind === "wait") {
-    await page.waitForTimeout(Number(value));
+    await page.waitForTimeout(parseNonNegativeNumber(value, "wait"));
   } else {
     throw new Error(
       `Unknown step "${kind}". Known: click, hover, type, press, drag, wait`

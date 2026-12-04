@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   mkdirSync,
   mkdtempSync,
@@ -16,6 +17,7 @@ import {
   findLeftoverChangesets,
   findMajorChangesets,
   findPublishedBumps,
+  verifyPackIntegrity,
 } from "./release-checks.mjs";
 
 const withTempDir = (run) => {
@@ -187,6 +189,45 @@ describe("findPublishedBumps", () => {
       ]);
     });
   });
+
+  it("reads target manifests from HEAD rather than uncommitted working-tree edits", () => {
+    withTempDir((dir) => {
+      initGitRepo(dir);
+      writeJson(path.join(dir, "packages/core/package.json"), {
+        name: "@mailquilt/core",
+        version: "0.3.0",
+      });
+      writeJson(path.join(dir, "packages/editor/package.json"), {
+        description: "before",
+        name: "@mailquilt/editor",
+        version: "0.3.0",
+      });
+      commitAll(dir, "initial");
+      writeJson(path.join(dir, "packages/core/package.json"), {
+        name: "@mailquilt/core",
+        version: "0.4.0",
+      });
+      writeJson(path.join(dir, "packages/editor/package.json"), {
+        description: "after",
+        name: "@mailquilt/editor",
+        version: "0.3.0",
+      });
+      commitAll(dir, "bump core only");
+
+      // Uncommitted edits revert core and bump editor in the working tree.
+      writeJson(path.join(dir, "packages/core/package.json"), {
+        name: "@mailquilt/core",
+        version: "0.3.0",
+      });
+      writeJson(path.join(dir, "packages/editor/package.json"), {
+        description: "after",
+        name: "@mailquilt/editor",
+        version: "0.4.0",
+      });
+
+      assert.deepEqual(findPublishedBumps("HEAD^", dir), ["@mailquilt/core"]);
+    });
+  });
 });
 
 describe("findMajorChangesets", () => {
@@ -273,6 +314,137 @@ describe("findLeftoverChangesets", () => {
       commitAll(dir, "consume changeset");
 
       assert.deepEqual(findLeftoverChangesets(dir), []);
+    });
+  });
+});
+
+const sha256Integrity = (content) =>
+  `sha256-${createHash("sha256").update(content).digest("base64")}`;
+
+describe("verifyPackIntegrity", () => {
+  it("accepts tarballs whose SHA-256 matches publish-plan.json", () => {
+    withTempDir((dir) => {
+      const bytes = Buffer.from("fake-tarball-content");
+      writeFileSync(path.join(dir, "core-0.4.0.tgz"), bytes);
+      writeJson(path.join(dir, "publish-plan.json"), {
+        plan: [
+          [
+            {
+              kind: "publish",
+              name: "@mailquilt/core",
+              tarball: {
+                integrity: sha256Integrity(bytes),
+                path: "core-0.4.0.tgz",
+              },
+              version: "0.4.0",
+            },
+          ],
+        ],
+        version: 1,
+      });
+
+      assert.doesNotThrow(() => verifyPackIntegrity(dir));
+    });
+  });
+
+  it("rejects a tampered tarball whose SHA-256 does not match", () => {
+    withTempDir((dir) => {
+      const original = Buffer.from("original-tarball");
+      const tampered = Buffer.from("tampered-tarball");
+      writeFileSync(path.join(dir, "core-0.4.0.tgz"), tampered);
+      writeJson(path.join(dir, "publish-plan.json"), {
+        plan: [
+          [
+            {
+              kind: "publish",
+              name: "@mailquilt/core",
+              tarball: {
+                integrity: sha256Integrity(original),
+                path: "core-0.4.0.tgz",
+              },
+              version: "0.4.0",
+            },
+          ],
+        ],
+        version: 1,
+      });
+
+      assert.throws(() => verifyPackIntegrity(dir), /integrity mismatch/iu);
+    });
+  });
+
+  it("rejects missing tarballs, invalid integrity strings, and path traversal", () => {
+    withTempDir((dir) => {
+      writeJson(path.join(dir, "publish-plan.json"), {
+        plan: [
+          [
+            {
+              kind: "publish",
+              name: "@mailquilt/core",
+              tarball: {
+                integrity: "sha256-abc",
+                path: "missing.tgz",
+              },
+              version: "0.4.0",
+            },
+          ],
+        ],
+        version: 1,
+      });
+      assert.throws(() => verifyPackIntegrity(dir), /missing|ENOENT/iu);
+    });
+
+    withTempDir((dir) => {
+      const bytes = Buffer.from("content");
+      writeFileSync(path.join(dir, "core-0.4.0.tgz"), bytes);
+      writeJson(path.join(dir, "publish-plan.json"), {
+        plan: [
+          [
+            {
+              kind: "publish",
+              name: "@mailquilt/core",
+              tarball: {
+                integrity: "md5-invalid",
+                path: "core-0.4.0.tgz",
+              },
+              version: "0.4.0",
+            },
+          ],
+        ],
+        version: 1,
+      });
+      assert.throws(
+        () => verifyPackIntegrity(dir),
+        /missing tarball metadata/iu
+      );
+    });
+
+    withTempDir((dir) => {
+      const packDir = path.join(dir, "pack");
+      const outside = path.join(dir, "outside.tgz");
+      const bytes = Buffer.from("outside-content");
+      mkdirSync(packDir, { recursive: true });
+      writeFileSync(outside, bytes);
+      writeJson(path.join(packDir, "publish-plan.json"), {
+        plan: [
+          [
+            {
+              kind: "publish",
+              name: "@mailquilt/core",
+              tarball: {
+                integrity: sha256Integrity(bytes),
+                path: "../outside.tgz",
+              },
+              version: "0.4.0",
+            },
+          ],
+        ],
+        version: 1,
+      });
+      assert.throws(
+        () => verifyPackIntegrity(packDir),
+        /escapes pack directory/iu
+      );
     });
   });
 });

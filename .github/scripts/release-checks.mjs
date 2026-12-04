@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -120,12 +121,12 @@ const readGitJson = (cwd, revSpec) => {
 };
 
 const isBumpedPublishedManifest = (baseRef, relPath, cwd) => {
-  const fullPath = path.join(cwd, relPath);
-  if (!existsSync(fullPath)) {
-    return;
-  }
-  const headPkg = readJson(fullPath);
-  if (headPkg.private === true || typeof headPkg.version !== "string") {
+  const headPkg = readGitJson(cwd, `HEAD:${relPath}`);
+  if (
+    !headPkg ||
+    headPkg.private === true ||
+    typeof headPkg.version !== "string"
+  ) {
     return;
   }
   const basePkg = readGitJson(cwd, `${baseRef}:${relPath}`);
@@ -226,6 +227,67 @@ export const findLeftoverChangesets = (cwd = process.cwd()) => {
 };
 
 /**
+ * Verifies every publish entry in `packDir/publish-plan.json` has a non-empty
+ * tarball inside `packDir` whose SHA-256 hash matches `tarball.integrity`.
+ */
+export const verifyPackIntegrity = (packDir) => {
+  const resolvedPackDir = path.resolve(packDir);
+  const packedManifest = readJson(
+    path.join(resolvedPackDir, "publish-plan.json")
+  );
+  if (packedManifest.version !== 1 || !Array.isArray(packedManifest.plan)) {
+    throw new Error("Invalid publish-plan.json produced by changeset pack.");
+  }
+  const packedReleases = packedManifest.plan
+    .flat()
+    .filter((entry) => entry.kind === "publish");
+
+  for (const entry of packedReleases) {
+    const tarballPath = entry?.tarball?.path;
+    const integrity = entry?.tarball?.integrity;
+    if (
+      typeof tarballPath !== "string" ||
+      tarballPath.length === 0 ||
+      typeof integrity !== "string" ||
+      !integrity.startsWith("sha256-")
+    ) {
+      throw new Error(
+        `Packed release missing tarball metadata for ${entry?.name ?? "unknown"}`
+      );
+    }
+    const fullTarball = path.resolve(resolvedPackDir, tarballPath);
+    const relative = path.relative(resolvedPackDir, fullTarball);
+    if (
+      relative === "" ||
+      relative.startsWith("..") ||
+      path.isAbsolute(relative)
+    ) {
+      throw new Error(
+        `Packed tarball path escapes pack directory for ${entry.name}: ${tarballPath}`
+      );
+    }
+    if (!existsSync(fullTarball)) {
+      throw new Error(
+        `Packed tarball missing for ${entry.name}: ${tarballPath}`
+      );
+    }
+    if (statSync(fullTarball).size === 0) {
+      throw new Error(`Packed tarball is empty for ${entry.name}`);
+    }
+    const actualIntegrity = `sha256-${createHash("sha256")
+      .update(readFileSync(fullTarball))
+      .digest("base64")}`;
+    if (actualIntegrity !== integrity) {
+      throw new Error(
+        `Tarball integrity mismatch for ${entry.name}: expected ${integrity}, got ${actualIntegrity}`
+      );
+    }
+  }
+
+  return packedReleases;
+};
+
+/**
  * Exercises `pnpm changeset pack --from-publish-plan` into a temporary directory
  * for every non-private workspace package and validates the generated tarballs.
  */
@@ -268,31 +330,14 @@ export const verifyPack = (cwd = process.cwd()) => {
       { cwd, stdio: "inherit" }
     );
 
-    const packedManifest = readJson(path.join(outDir, "publish-plan.json"));
-    if (packedManifest.version !== 1 || !Array.isArray(packedManifest.plan)) {
-      throw new Error("Invalid publish-plan.json produced by changeset pack.");
-    }
-    const packedReleases = packedManifest.plan
-      .flat()
-      .filter((entry) => entry.kind === "publish");
+    const packedReleases = verifyPackIntegrity(outDir);
     const byName = new Map(packedReleases.map((entry) => [entry.name, entry]));
 
     for (const expected of planEntries) {
-      const actual = byName.get(expected.name);
-      const tarballPath = actual?.tarball?.path;
-      const integrity = actual?.tarball?.integrity;
-      if (
-        !tarballPath ||
-        typeof integrity !== "string" ||
-        !integrity.startsWith("sha256-")
-      ) {
+      if (!byName.has(expected.name)) {
         throw new Error(
           `Packed release missing tarball metadata for ${expected.name}`
         );
-      }
-      const fullTarball = path.join(outDir, tarballPath);
-      if (statSync(fullTarball).size === 0) {
-        throw new Error(`Packed tarball is empty for ${expected.name}`);
       }
     }
   } finally {
@@ -335,8 +380,17 @@ const runCli = (args) => {
     verifyPack();
     return;
   }
+  if (command === "verify-pack-integrity") {
+    if (!argument) {
+      throw new Error(
+        "Usage: release-checks.mjs verify-pack-integrity <pack-dir>"
+      );
+    }
+    verifyPackIntegrity(argument);
+    return;
+  }
   console.error(
-    "Usage: release-checks.mjs <bumped <base-ref> | check-no-major | leftover | verify-pack>"
+    "Usage: release-checks.mjs <bumped <base-ref> | check-no-major | leftover | verify-pack | verify-pack-integrity <pack-dir>>"
   );
   process.exitCode = 1;
 };
