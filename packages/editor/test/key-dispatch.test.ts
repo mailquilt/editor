@@ -7,7 +7,8 @@ import { createKeyDispatch } from "../src/key-dispatch.js";
 const noop = () => {
   // Unused handler in this test.
 };
-const nothing = () => {
+const nope = () => false;
+const nothing = (): undefined => {
   // Returns undefined.
 };
 
@@ -54,11 +55,11 @@ const makeHost = (
     cutRow: noop,
     deleteBlock: noop,
     deleteRow: noop,
-    duplicateBlock: noop,
+    duplicateBlock: nope,
     duplicateRow: noop,
     moveBlock: noop,
     moveRow: noop,
-    paste: noop,
+    paste: nope,
     selectNeighbour: noop,
   },
   fieldMergeTags: {
