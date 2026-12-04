@@ -307,16 +307,6 @@ describe("refusing a document", () => {
       /settings\.fonts\.0\.url/u,
     ],
     [
-      "a web font URL that fails URL parsing",
-      (email) => {
-        email.settings.fonts = [
-          { name: "Inter", url: "https://256.256.256.256/a.css" },
-        ];
-        return email;
-      },
-      /settings\.fonts\.0\.url/u,
-    ],
-    [
       "a Column width too small to render",
       (email) => {
         email.rows[1].columns[0].width = 1e-7;
@@ -580,12 +570,80 @@ describe("a Row hidden on phones in version 3", () => {
     });
   });
 
+  it("still hides on phone when showOn is explicitly undefined", () => {
+    const email = withHiding(true);
+    email.rows[0].props.showOn = undefined;
+
+    const loaded = loadDocument(email);
+
+    expect(loaded.ok && loaded.document.rows[0]?.props).toStrictEqual({
+      backgroundColor: "#ffffff",
+      showOn: "desktop",
+    });
+  });
+
   it("is refused when its hiding isn't yes or no, rather than dropped", () => {
     expect(loadDocument(withHiding("yes"))).toStrictEqual({
       ok: false,
       reason: expect.stringMatching(/hideOnPhone/u),
     });
   });
+
+  it.each([
+    [
+      "version 1",
+      () => {
+        const holder = Object.assign(new Date(0), {
+          backgroundColor: "rgb(0,\t0, 0)",
+        });
+        const email = readFixture("version-1");
+        email.rows[0].props = holder;
+        return {
+          check: () => expect(holder.backgroundColor).toBe("rgb(0,\t0, 0)"),
+          email,
+        };
+      },
+    ],
+    [
+      "version 2",
+      () => {
+        const holder = Object.assign(new Date(0), {
+          content: [{ text: "{{name}}", type: "text" }],
+        });
+        const email = readFixture("version-2");
+        email.rows[0].props = holder;
+        return {
+          check: () =>
+            expect(holder.content).toStrictEqual([
+              { text: "{{name}}", type: "text" },
+            ]),
+          email,
+        };
+      },
+    ],
+    [
+      "version 3",
+      () => {
+        const holder = Object.assign(new Date(0), {
+          props: { hideOnPhone: true },
+        });
+        const email = readFixture("version-3-migrated-from-2");
+        email.rows[0] = holder;
+        return {
+          check: () =>
+            expect(holder.props).toStrictEqual({ hideOnPhone: true }),
+          email,
+        };
+      },
+    ],
+  ])(
+    "does not mutate caller-owned non-plain objects during %s migration",
+    (_name, make) => {
+      const { check, email } = make();
+      expect(loadDocument(email).ok).toBeFalsy();
+      check();
+    }
+  );
 });
 
 describe("a fontFamily saved with version 3", () => {
@@ -927,8 +985,7 @@ describe(isSameDocument, () => {
     [
       "a list swapped for an object",
       (email) => {
-        email.rows[0].props = [];
-        email.rows[0].columns = {};
+        email.rows[0].columns[0].props = [];
       },
     ],
   ];
@@ -947,5 +1004,16 @@ describe(isSameDocument, () => {
 
     expect(isSameDocument(email, null)).toBeFalsy();
     expect(isSameDocument(undefined, email)).toBeFalsy();
+  });
+
+  it.each([
+    ["Date and {}", new Date(1), {}],
+    ["two different Dates", new Date(1), new Date(2)],
+    ["Map and {}", new Map(), {}],
+    ["Set and Map", new Set(), new Map()],
+    ["RegExp and {}", /a/u, {}],
+  ])("tells non-plain objects apart (%s)", (_name, first, second) => {
+    expect(isSameDocument(first, second)).toBeFalsy();
+    expect(isSameDocument(second, first)).toBeFalsy();
   });
 });

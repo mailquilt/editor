@@ -31,7 +31,13 @@ const setup = () => {
   const editor = createEditor({ document });
   const operations: Operation[][] = [];
   editor.subscribe((step) => operations.push(step));
-  return { blockId, editor, operations, rowId: row?.id as string };
+  return {
+    blockId,
+    columnId: row?.columns[0]?.id as string,
+    editor,
+    operations,
+    rowId: row?.id as string,
+  };
 };
 
 const blockProps = (document: BlocksDocument) =>
@@ -107,6 +113,7 @@ describe("Text Block settings", () => {
 
   it("makes no undo step for a change to the same value", () => {
     const { blockId, editor, operations } = setup();
+    const before = editor.getDocument();
     editor.apply({
       blockId,
       props: { color: "#ff0000" },
@@ -121,6 +128,45 @@ describe("Text Block settings", () => {
 
     expect(result).toMatchObject({ code: "unchanged", ok: false });
     expect(operations).toHaveLength(1);
+    expect(editor.undo()).toBeTruthy();
+    expect(editor.getDocument()).toStrictEqual(before);
+    expect(editor.canUndo()).toBeFalsy();
+  });
+
+  it("refuses unknown properties set to null across prop and settings Commands", () => {
+    const { blockId, columnId, editor, rowId } = setup();
+
+    for (const command of [
+      {
+        blockId,
+        props: { typoKey: null },
+        type: "updateBlockProps" as const,
+      },
+      {
+        blockId,
+        props: { color: "#111111", typoKey: null },
+        type: "updateBlockProps" as const,
+      },
+      {
+        props: { typoKey: null },
+        rowId,
+        type: "updateRowProps" as const,
+      },
+      {
+        columnId,
+        props: { typoKey: null },
+        type: "updateColumnProps" as const,
+      },
+      {
+        settings: { typoKey: null },
+        type: "updateEmailSettings" as const,
+      },
+    ]) {
+      expect(editor.apply(command)).toMatchObject({
+        code: "invalidProps",
+        ok: false,
+      });
+    }
   });
 });
 
@@ -782,9 +828,12 @@ describe("RGBA colors and solid colors", () => {
   });
 
   it("compares RGBA channels without dropping alpha", () => {
-    expect(sameColor("rgba(0, 0, 0, 0.5)", "#000000")).toBeFalsy();
-    expect(sameColor("rgba(37, 99, 235, 1)", "#2563eb")).toBeTruthy();
-    expect(sameColor("rgba(0,0,0,0.5)", "rgba(0, 0, 0, 0.5)")).toBeTruthy();
+    // oxlint-disable-next-line vitest/prefer-to-be-falsy -- sameColor returns boolean | undefined.
+    expect(sameColor("rgba(0, 0, 0, 0.5)", "#000000")).toBe(false);
+    // oxlint-disable-next-line vitest/prefer-to-be-truthy -- sameColor returns boolean | undefined.
+    expect(sameColor("rgba(37, 99, 235, 1)", "#2563eb")).toBe(true);
+    // oxlint-disable-next-line vitest/prefer-to-be-truthy -- sameColor returns boolean | undefined.
+    expect(sameColor("rgba(0,0,0,0.5)", "rgba(0, 0, 0, 0.5)")).toBe(true);
     expect(sameColor("red", "#ff0000")).toBeUndefined();
   });
 
@@ -838,11 +887,47 @@ describe(columnStyles, () => {
   it("adds nothing for a Column with no settings", () => {
     expect(columnStyles({ props: {} })).toStrictEqual({});
   });
+
+  it("writes the Column's background color, padding and border", () => {
+    expect(
+      columnStyles({
+        props: {
+          backgroundColor: "#f3f4f6",
+          borderColor: "#112233",
+          borderStyle: "dashed",
+          borderWidth: 2,
+          paddingBottom: 12,
+          paddingTop: 8,
+        },
+      })
+    ).toStrictEqual({
+      "background-color": "#f3f4f6",
+      border: "2px dashed #112233",
+      "padding-bottom": "12px",
+      "padding-top": "8px",
+    });
+  });
 });
 
 describe(rowStyles, () => {
-  it("adds nothing for a Row with no background color", () => {
+  it("adds nothing for a Row with no settings", () => {
     expect(rowStyles({ props: {} })).toStrictEqual({});
+  });
+
+  it("writes the Row's background color and padding", () => {
+    expect(
+      rowStyles({
+        props: {
+          backgroundColor: "#fef3c7",
+          paddingLeft: 16,
+          paddingRight: 16,
+        },
+      })
+    ).toStrictEqual({
+      "background-color": "#fef3c7",
+      "padding-left": "16px",
+      "padding-right": "16px",
+    });
   });
 });
 

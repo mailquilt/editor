@@ -22,7 +22,7 @@ import {
 /** Wider than any inbox shows, so a mistyped width is refused. */
 const MAX_EMAIL_WIDTH = 1200;
 
-const emailStyleSchema = v.strictObject({
+export const emailStyleSchema = v.strictObject({
   buttonBackgroundColor: v.optional(solidColorSchema),
   buttonBorderRadius: v.optional(nonNegativePixelSchema(MAX_CORNERS)),
   emailBackgroundColor: v.optional(colorSchema),

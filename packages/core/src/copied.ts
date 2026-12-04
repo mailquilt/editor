@@ -18,7 +18,7 @@ type Copied = { block: Block } | { row: Row };
  */
 export type PasteRefusalCode = "notCopied" | "newerVersion" | "invalid";
 
-export type PastedResult =
+type PastedResult =
   | ({ ok: true } & Copied)
   | { ok: false; code: PasteRefusalCode; reason: string };
 
