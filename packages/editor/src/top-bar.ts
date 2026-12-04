@@ -429,12 +429,14 @@ export const renderTopBar = (state: TopBarState, events: TopBarEvents) => {
           ? renderPhoneTopBar({ ...state, phone }, events)
           : html`
               <div class="top-bar-start">
+                <slot name="header-start"></slot>
                 <slot name="top-bar-start"></slot>
                 ${renderHistory(state, events)}
               </div>
               ${renderModes(state, events)}
               <div class="top-bar-end">
                 ${mode === "check" ? nothing : renderDevices(state, events)}
+                <slot name="header-end"></slot>
                 <slot name="top-bar-end"></slot>
               </div>
             `
@@ -511,6 +513,10 @@ export const renderTopMenu = (
         <span class="count">${rowCount ?? 0}</span>
       </button>
       <slot name="phone-menu-actions"></slot>
+      <div class="phone-header-slots">
+        <slot name="header-start"></slot>
+        <slot name="header-end"></slot>
+      </div>
     `,
     className: "top-menu",
     head: renderSheetHead(

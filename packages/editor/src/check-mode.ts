@@ -769,15 +769,16 @@ export const checkStyles = css`
   }
 
   .check.phone .check-dock {
+    background: var(--mq-color-surface);
     border: 0;
-    display: flex;
-    flex-direction: column;
-    padding-block-start: var(--mq-space-2);
     border-radius: var(--mq-radius-large) var(--mq-radius-large) 0 0;
     bottom: 0;
     box-shadow: var(--mq-shadow);
+    display: flex;
     flex: none;
+    flex-direction: column;
     margin-block-start: calc(-1 * var(--mq-space-5));
+    padding: var(--mq-space-2) 0 0;
     position: sticky;
     z-index: var(--_mq-layer-selection-bar);
   }
@@ -795,6 +796,8 @@ export const checkStyles = css`
   }
 
   .check.phone .check-panel {
+    border-radius: 0;
+    box-shadow: none;
     max-height: 45dvh;
     padding-block-end: env(safe-area-inset-bottom);
     position: static;

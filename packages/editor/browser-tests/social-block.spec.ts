@@ -19,9 +19,10 @@ import {
   exportHtml,
   setting,
   holdMjml,
-  openPopover,
   inboxEmail,
   openCheck,
+  openMore,
+  selectionBar,
   setValue,
   test,
   violations,
@@ -182,15 +183,14 @@ test("sets the email's language on linked Social icons and leaves unlinked ones 
   await expect(icons(page).nth(1)).not.toHaveAttribute("lang");
 });
 
-test("the icons take the size chosen in the Selection bar", async ({
-  page,
-}) => {
+test("the icons take the size chosen in the Inspector", async ({ page }) => {
   await openSocial(page, [
     { network: "facebook", url: "https://facebook.com/shop" },
   ]);
   await blockGroup(page, "Social").click();
 
-  await choose(page, "Icon size", "48");
+  const iconSize = await setting(page, "Icon size");
+  await iconSize.selectOption("48");
 
   expect(await blockProps(page)).toMatchObject({ iconSize: 48 });
   await expect(icons(page)).toHaveJSProperty("width", 48);
@@ -229,7 +229,8 @@ test("icons that wrap have the gap between icons between their lines too, on the
 }) => {
   await openSocial(page, ALL_LINKS);
   await blockGroup(page, "Social").click();
-  await choose(page, "Icon size", "48");
+  const iconSize = await setting(page, "Icon size");
+  await iconSize.selectOption("48");
   await expect(icons(page).first()).toHaveJSProperty("width", 48);
 
   // Every network's 48px icon and the 24px gaps are wider than the email.
@@ -267,7 +268,8 @@ for (const align of ["right", "center"] as const) {
   }) => {
     await openSocial(page, ALL_LINKS);
     await blockGroup(page, "Social").click();
-    await choose(page, "Icon size", "48");
+    const iconSize = await setting(page, "Icon size");
+    await iconSize.selectOption("48");
     await choose(page, "Alignment", ALIGN_LABELS[align]);
     await expect(icons(page).first()).toHaveJSProperty("width", 48);
     /** The end of each line for right, and its middle for center. */
@@ -294,6 +296,7 @@ for (const align of ["right", "center"] as const) {
 test("one line of icons is no taller than the icons and the Block's padding, on the canvas and in the export", async ({
   page,
 }) => {
+  await page.setViewportSize({ height: 800, width: 1340 });
   await openSocial(page, [
     { network: "facebook", url: "https://facebook.com/shop" },
   ]);
@@ -357,10 +360,10 @@ const addChoice = (page: Page) => setting(page, "Choose a network");
 const tool = (page: Page, name: string) =>
   canvas(page).getByRole("button", { exact: true, name });
 
-/** Selects the Social Block, and opens its Links from the Selection bar. */
+/** Selects the Social Block, showing its inline Links in the Inspector. */
 const selectSocial = async (page: Page) => {
   await blockGroup(page, "Social").click();
-  await openPopover(page, /^Links/u);
+  await openMore(page);
 };
 
 test.describe("the links in the Links popover", () => {
@@ -379,7 +382,9 @@ test.describe("the links in the Links popover", () => {
     await expect(choice.getByRole("option")).not.toContainText(["Facebook"]);
 
     await choice.selectOption({ label: "Instagram" });
-    await page.getByRole("button", { exact: true, name: "Add" }).click();
+    await selectionBar(page)
+      .getByRole("button", { exact: true, name: "Add" })
+      .click();
 
     expect(await blockProps(page)).toMatchObject({
       links: [FACEBOOK, { network: "instagram" }],

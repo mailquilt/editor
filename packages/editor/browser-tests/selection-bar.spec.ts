@@ -9,7 +9,6 @@ import {
   blockGroup,
   blockProps,
   blockWith,
-  boxOf,
   canvas,
   contrast,
   currentValue,
@@ -94,99 +93,65 @@ const clipboardHolds = (page: Page, html: string | undefined) =>
     });
   }, html);
 
-test.describe("the Selection bar", () => {
-  test("is one Tab stop, and the arrow keys, Home and End go along its controls", async ({
+test.describe("the margin actions and Inspector fields", () => {
+  test("margin actions are one Tab stop, and the arrow keys, Home and End go along their buttons", async ({
     page,
   }) => {
     await openBlocks(page, ["button"]);
     await blockGroup(page, "Button").focus();
 
     await page.keyboard.press("Tab");
-    const chip = barButton(page, "Row 1 / Button");
-    await expect(chip).toBeFocused();
+    const up = barButton(page, "Move Block up");
+    await expect(up).toBeFocused();
     await page.keyboard.press("ArrowRight");
-    await expect(
-      canvas(page).getByLabel("Link", { exact: true })
-    ).toBeFocused();
+    await expect(barButton(page, "Move Block down")).toBeFocused();
     await page.keyboard.press("ArrowLeft");
-    await expect(chip).toBeFocused();
+    await expect(up).toBeFocused();
     await page.keyboard.press("End");
-    await expect(moreButton(page)).toBeFocused();
+    await expect(barButton(page, "Delete Block")).toBeFocused();
     await page.keyboard.press("ArrowRight");
-    await expect(chip).toBeFocused();
+    await expect(up).toBeFocused();
     await page.keyboard.press("ArrowLeft");
-    await expect(moreButton(page)).toBeFocused();
+    await expect(barButton(page, "Delete Block")).toBeFocused();
 
     // Shift+Tab leaves from its one stop, rather than going back to it.
     await page.keyboard.press("Shift+Tab");
-    await expect(chip).not.toBeFocused();
+    await expect(up).not.toBeFocused();
     await expect(blockGroup(page, "Button")).toBeFocused();
   });
 
-  test("in a field, ← and → move the cursor, and go on from either end of its text", async ({
+  test("in Inspector fields, Tab moves between fields and Escape reverts an uncommitted edit", async ({
     page,
   }) => {
-    await openBlocks(page, ["button"]);
-    await blockGroup(page, "Button").focus();
-    const link = canvas(page).getByLabel("Link", { exact: true });
-    await link.fill("{{u}}");
-    await link.press("Enter");
-
-    // From the chip, the cursor starts at the text's start, and goes along
-    // its five characters before the next press goes on.
-    await barButton(page, "Row 1 / Button").focus();
-    await page.keyboard.press("ArrowRight");
-    for (let step = 0; step < 5; step += 1) {
-      await expect(link).toBeFocused();
-      await page.keyboard.press("ArrowRight");
-    }
-    await expect(link).toBeFocused();
-    await page.keyboard.press("ArrowRight");
-    await expect(
-      selectionBar(page).getByRole("button", { name: /^Fill:/u })
-    ).toBeFocused();
-    // Back in from the other side, at its end.
-    await page.keyboard.press("ArrowLeft");
-    for (let step = 0; step < 5; step += 1) {
-      await expect(link).toBeFocused();
-      await page.keyboard.press("ArrowLeft");
-    }
-    await page.keyboard.press("ArrowLeft");
-    await expect(barButton(page, "Row 1 / Button")).toBeFocused();
-  });
-
-  test("from one field into the next, the cursor is at the start, and a number is selected to type over", async ({
-    page,
-  }) => {
-    // With nothing selected, the bar has the email's settings.
+    // With nothing selected, the Inspector has the email's settings.
     await openEmail(page, [[["A"]]]);
+    const width = field(page, "Width (px)");
     const preheader = field(page, "Preheader");
     const language = field(page, "Language");
     await language.fill("en");
     await language.press("Enter");
 
-    await preheader.focus();
-    await page.keyboard.press("ArrowRight");
+    await width.focus();
+    await page.keyboard.press("Tab");
+    await expect(preheader).toBeFocused();
+    await page.keyboard.press("Tab");
     await expect(language).toBeFocused();
+    await page.keyboard.press("ArrowRight");
     await page.keyboard.type("x");
-    await expect(language).toHaveValue("xen");
+    await expect(language).toHaveValue("enx");
 
-    // With nothing typed, as the arrow keys only move the cursor otherwise.
     await page.keyboard.press("Escape");
     await expect(language).toHaveValue("en");
-    await page.keyboard.press("End");
-    await page.keyboard.press("ArrowRight");
-    await page.keyboard.type("7");
-    await expect(field(page, "Width (px)")).toHaveValue("7");
+    await expect(language).toBeFocused();
   });
 
-  test("in a Row's popover field, Delete and Backspace edit its text, and don't delete the Row", async ({
+  test("in a Row's Inspector field, Delete and Backspace edit its text, and don't delete the Row", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]], [["B"]]]);
     await selectRow(page, 1);
-    await barButton(page, "Padding").click();
-    const padding = field(page, "Every side (px)");
+    const padding = field(page, "Top padding (px)");
+    await padding.focus();
     await expect(padding).toBeFocused();
 
     await padding.fill("12");
@@ -216,35 +181,34 @@ const rowPadding = async (page: Page) => {
 };
 
 test.describe("a Row's padding", () => {
-  test("with every side the same, is one field that sets all four, as one undo step", async ({
+  test("with Same on every side on, editing a side or picking a quick tick sets all four as one undo step", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
     await selectRow(page, 1);
 
-    await barButton(page, "Padding").click();
-    const everySide = field(page, "Every side (px)");
-    await expect(everySide).toBeFocused();
+    const inlinePadding = morePanel(page).getByTestId("inline-padding");
+    await expect(inlinePadding).toBeVisible();
     await expect(sameOnEverySide(page)).toBeChecked();
-    await expect(field(page, "Top padding (px)")).toHaveCount(0);
-    // Above the fields, so it stays put as they change, and before them for
-    // Tab, as it's drawn.
-    const switchBox = await boxOf(sameOnEverySide(page));
-    const fieldBox = await boxOf(everySide);
-    expect(switchBox.y).toBeLessThan(fieldBox.y);
-    await page.keyboard.press("Shift+Tab");
-    await expect(sameOnEverySide(page)).toBeFocused();
-    await page.keyboard.press("Tab");
 
-    await page.keyboard.type("24");
-    await page.keyboard.press("Enter");
+    const top = field(page, "Top padding (px)");
+    await top.fill("24");
+    await top.press("Enter");
     expect(await rowPadding(page)).toEqual([24, 24, 24, 24]);
+    await expect(field(page, "Left padding (px)")).toHaveValue("24");
 
+    await undo(page);
+    expect(await rowPadding(page)).toEqual([0, 0, 0, 0]);
+
+    await inlinePadding
+      .getByRole("button", { exact: true, name: "16" })
+      .click();
+    expect(await rowPadding(page)).toEqual([16, 16, 16, 16]);
     await undo(page);
     expect(await rowPadding(page)).toEqual([0, 0, 0, 0]);
   });
 
-  test("turned off shows each side and changes nothing, and turned on gives every side Top's, as one undo step", async ({
+  test("turned off keeps each side independent, and turned on gives every side Top's, as one undo step", async ({
     page,
   }) => {
     await page.goto("/");
@@ -254,7 +218,6 @@ test.describe("a Row's padding", () => {
     });
     await setValue(page, email);
     await selectRow(page, 1);
-    await barButton(page, "Padding").click();
     const same = sameOnEverySide(page);
     await expect(same).not.toBeChecked();
     await expect(field(page, "Left padding (px)")).toHaveValue("32");
@@ -264,7 +227,7 @@ test.describe("a Row's padding", () => {
     expect(await rowPadding(page)).toEqual([12, 12, 12, 12]);
     await expect(same).toBeChecked();
     await expect(same).toBeFocused();
-    await expect(field(page, "Every side (px)")).toHaveValue("12");
+    await expect(field(page, "Left padding (px)")).toHaveValue("12");
 
     await page.keyboard.press("Space");
     expect(await rowPadding(page)).toEqual([12, 12, 12, 12]);
@@ -273,16 +236,14 @@ test.describe("a Row's padding", () => {
 
     await undo(page);
     expect(await rowPadding(page)).toEqual([12, 0, 0, 32]);
-    await barButton(page, "Padding").click();
     await expect(sameOnEverySide(page)).not.toBeChecked();
   });
 
-  test("a value refused in a field it hides isn't shown again", async ({
+  test("a value refused before linking sides is cleared when Same on every side turns on", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
     await selectRow(page, 1);
-    await barButton(page, "Padding").click();
     await sameOnEverySide(page).click();
     const top = field(page, "Top padding (px)");
     await top.fill("999");
@@ -290,7 +251,8 @@ test.describe("a Row's padding", () => {
     await expect(top).toHaveAttribute("aria-invalid", "true");
 
     await sameOnEverySide(page).click();
-    await expect(field(page, "Every side (px)")).toHaveValue("0");
+    await expect(top).toHaveValue("0");
+    await expect(top).toHaveAttribute("aria-invalid", "false");
     await sameOnEverySide(page).click();
 
     await expect(top).toHaveValue("0");
@@ -305,7 +267,6 @@ test.describe("a Row's padding", () => {
     Object.assign(email.rows[0] ?? {}, { props: { paddingRight: 12 } });
     await setValue(page, email);
     await selectRow(page, 1);
-    await barButton(page, "Padding").click();
     const top = field(page, "Top padding (px)");
     await top.fill("999");
     await top.press("Enter");
@@ -329,12 +290,14 @@ test.describe("a Row's padding", () => {
 });
 
 test.describe("a Row of empty Columns", () => {
-  test("is selected by focus on one of its Columns' buttons, so Tab reaches its settings", async ({
+  test("is selected by focus on one of its Columns' buttons, so Tab reaches its margin actions and Inspector", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]], [[], []]]);
     await blockWith(page, "A").focus();
 
+    // Past Block A's text and margin actions to Row 2, Column 1's placeholder.
+    await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
     await expect(
@@ -346,122 +309,106 @@ test.describe("a Row of empty Columns", () => {
 
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
-    await expect(barButton(page, "Row 2")).toBeFocused();
+    await expect(
+      canvas(page)
+        .getByRole("toolbar", { exact: true, name: "Row 2 settings" })
+        .getByRole("button", { exact: true, name: "Move Row up" })
+    ).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(
+      morePanel(page).getByRole("button", { exact: true, name: "Email" })
+    ).toBeFocused();
   });
 });
 
-test.describe("a popover from the Selection bar", () => {
-  test("opens with focus in its field, and Escape closes it back on its button", async ({
+test.describe("inline Inspector controls", () => {
+  test("inline color and progressive Border expand with focus in width and collapse back on Remove Border", async ({
     page,
   }) => {
     await openBlocks(page, ["button"]);
     await blockGroup(page, "Button").focus();
-    const fill = selectionBar(page).getByRole("button", {
-      name: /^Fill:/u,
-    });
-    await fill.focus();
 
-    await page.keyboard.press("Enter");
-
-    const popover = canvas(page).getByRole("dialog", {
-      name: "Background color",
-    });
-    await expect(fill).toHaveAttribute("aria-expanded", "true");
-    const hex = popover.getByLabel("Background color", { exact: true });
-    await expect(hex).toBeFocused();
-    await hex.fill("#ff0000");
-    await hex.press("Enter");
+    const fill = field(page, "Background color");
+    await fill.fill("#ff0000");
+    await fill.press("Enter");
     expect(await blockProps(page)).toMatchObject({
       backgroundColor: "#ff0000",
     });
 
-    await page.keyboard.press("Escape");
-    await expect(popover).toHaveCount(0);
-    await expect(fill).toBeFocused();
+    const addBorder = morePanel(page).getByRole("button", {
+      exact: true,
+      name: "Border: None",
+    });
+    await addBorder.focus();
+    await page.keyboard.press("Enter");
+    const width = field(page, "Border width (px)");
+    await expect(width).toBeFocused();
+    await expect(width).toHaveValue("1");
+    await morePanel(page)
+      .getByRole("button", { exact: true, name: "Dashed" })
+      .click();
+    await field(page, "Border color").fill("#112233");
+    await page.keyboard.press("Enter");
+    expect(await blockProps(page)).toMatchObject({
+      borderColor: "#112233",
+      borderStyle: "dashed",
+      borderWidth: 1,
+    });
+
+    const removeBorder = morePanel(page).getByRole("button", {
+      exact: true,
+      name: "Remove Border",
+    });
+    await removeBorder.focus();
+    await page.keyboard.press("Enter");
+    await expect(addBorder).toBeFocused();
+    expect(await blockProps(page)).not.toHaveProperty("borderWidth");
+    expect(await blockProps(page)).not.toHaveProperty("borderStyle");
+    expect(await blockProps(page)).not.toHaveProperty("borderColor");
   });
 
-  test("closes with a press outside it, when focus leaves, and when the selection changes", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A", "B"]]]);
-    await blockWith(page, "A").focus();
-    const openColor = () =>
-      selectionBar(page)
-        .getByRole("button", { name: /^Color:/u })
-        .click();
-
-    // Pointerdown outside without moving focus or selection.
-    await openColor();
-    await expect(canvas(page).getByRole("dialog")).toBeVisible();
-    await canvas(page)
-      .locator('[part="top-bar"]')
-      .click({ position: { x: 4, y: 4 } });
-    await expect(canvas(page).getByRole("dialog")).toHaveCount(0);
-
-    // Focusout to another bar control without pointerdown or selection change.
-    await openColor();
-    await expect(canvas(page).getByRole("dialog")).toBeVisible();
-    await barButton(page, "Move Block up").focus();
-    await expect(canvas(page).getByRole("dialog")).toHaveCount(0);
-
-    // Selection change without pointerdown or focusout.
-    await openColor();
-    await expect(canvas(page).getByRole("dialog")).toBeVisible();
-    await setValue(page, emailWith([[["B"]]]));
-    await expect(canvas(page).getByRole("dialog")).toHaveCount(0);
-  });
-
-  test("moves focus into a Link popover whose text field is disabled rather than leaving focus on the button", async ({
+  test("an Image without alt text disables its inline Link field and explains why until alt text is added", async ({
     context,
     page,
   }) => {
     await serveImages(context);
     await openBlocks(page, ["image"]);
     await blockGroup(page, "Image").focus();
-    const link = barButton(page, "Link");
-    await link.focus();
 
-    await page.keyboard.press("Enter");
+    const link = field(page, "Link");
+    await expect(link).toBeDisabled();
+    await expect(link).toHaveAccessibleDescription(/Add alt text first/u);
 
-    const popover = canvas(page).getByRole("dialog", { name: "Link" });
-    await expect(popover).toBeVisible();
-    await expect(popover).toBeFocused();
-    await expect(popover).toHaveAccessibleDescription(/Add alt text first/u);
-
-    await page.keyboard.press("Escape");
-    await expect(popover).toHaveCount(0);
-    await expect(link).toBeFocused();
+    const alt = field(page, "Alt text");
+    await alt.fill("Product photo");
+    await alt.press("Enter");
+    await expect(link).toBeEnabled();
   });
 });
 
-test.describe("the Selection bar's chip", () => {
-  test("has a menu that selects the Block's Row, or nothing, for the email's settings", async ({
+test.describe("the Inspector breadcrumbs", () => {
+  test("select the Block's Row, or Email for the email's settings", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]], [["B"]]]);
     await blockWith(page, "B").focus();
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
-    const chip = barButton(page, "Row 2 / Text");
-    await expect(chip).toBeFocused();
+    const crumbs = morePanel(page).getByRole("navigation", { name: "Select" });
 
-    await page.keyboard.press("Enter");
-    const menu = canvas(page).getByRole("menu");
-    await expect(menu.getByRole("menuitem", { name: "Row 2" })).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(chip).toBeFocused();
-
-    await page.keyboard.press("Enter");
-    await page.keyboard.press("Enter");
+    await crumbs
+      .getByRole("button", { exact: true, name: "Row 2" })
+      .press("Enter");
     await expect(selectionBar(page)).toHaveAccessibleName("Row 2 settings");
-    await expect(barButton(page, "Row 2")).toBeFocused();
-
-    await page.keyboard.press("Enter");
-    await canvas(page).getByRole("menuitem", { name: "Email" }).press("Enter");
-    await expect(selectionBar(page)).toHaveAccessibleName("Email settings");
     await expect(
-      canvas(page).getByLabel("Preheader", { exact: true })
+      canvas(page)
+        .getByRole("toolbar", { exact: true, name: "Row 2 settings" })
+        .getByRole("button", { exact: true, name: "Move Row up" })
     ).toBeFocused();
+
+    await crumbs
+      .getByRole("button", { exact: true, name: "Email" })
+      .press("Enter");
+    await expect(selectionBar(page)).toHaveAccessibleName("Email settings");
+    await expect(field(page, "Width (px)")).toBeFocused();
   });
 });
 
@@ -473,8 +420,6 @@ test.describe("More", () => {
     await editorOf(page, WIDE);
     await openAddPanel(page);
     await blockGroup(page, "Text").focus();
-
-    await moreButton(page).click();
 
     // After the email, and the Add panel before it, once the editor has laid
     // itself out at its new width. A poll that throws stops, so a box not
@@ -495,6 +440,8 @@ test.describe("More", () => {
       .toBe(true);
 
     await editorOf(page, 900);
+    await expect(moreButton(page)).toBeVisible();
+    await moreButton(page).click();
     // Both read in the poll, as the page scrolls once the editor narrows.
     await expect
       .poll(async () => {
@@ -536,10 +483,11 @@ test.describe("More", () => {
     await expect(morePanel(page)).toHaveCount(0);
   });
 
-  test("from the keyboard takes focus to its first control, and Escape goes back to More", async ({
+  test("from the keyboard takes focus to its first control, and Escape goes back to the narrow Inspector pill", async ({
     page,
   }) => {
     await openBlocks(page, ["button"]);
+    await editorOf(page, 900);
     await blockGroup(page, "Button").focus();
     await moreButton(page).focus();
 
@@ -553,36 +501,29 @@ test.describe("More", () => {
     await expect(moreButton(page)).toBeFocused();
   });
 
-  test("shows whatever is selected while it's open, including a Column, and closes with nothing selected", async ({
+  test("shows whatever is selected while docked, including a Column, Row, and Email", async ({
     page,
   }) => {
     await openBlocks(page, ["button"]);
     await blockGroup(page, "Button").focus();
-    await moreButton(page).click();
+    await expect(morePanel(page)).toHaveAccessibleName("Button settings");
     await expect(morePanel(page).getByLabel("Label")).toBeVisible();
 
-    await barButton(page, "Row 1 / Button").click();
-    await canvas(page).getByRole("menuitem", { name: "Column 1" }).click();
+    await morePanel(page)
+      .getByRole("button", { exact: true, name: "Column 1" })
+      .click();
+    await expect(morePanel(page)).toHaveAccessibleName("Column 1 settings");
 
-    await expect(morePanel(page)).toBeVisible();
-    await expect(
-      morePanel(page).getByRole("heading", { name: "Column 1" })
-    ).toBeVisible();
+    await morePanel(page)
+      .getByRole("button", { exact: true, name: "Row 1" })
+      .click();
+    await expect(morePanel(page)).toHaveAccessibleName("Row 1 settings");
 
-    await barButton(page, "Row 1 / Column 1").click();
-    await canvas(page).getByRole("menuitem", { name: "Row 1" }).click();
-
-    await expect(morePanel(page)).toBeVisible();
-    await expect(
-      morePanel(page).getByRole("heading", { name: "Row 1" })
-    ).toBeVisible();
-
-    await barButton(page, "Row 1").click();
-    await canvas(page).getByRole("menuitem", { name: "Email" }).click();
-
-    // The email's settings all fit its bar, which has no More.
-    await expect(morePanel(page)).toBeHidden();
-    await expect(moreButton(page)).toHaveCount(0);
+    await morePanel(page)
+      .getByRole("button", { exact: true, name: "Email" })
+      .click();
+    await expect(morePanel(page)).toHaveAccessibleName("Email settings");
+    await expect(field(page, "Preheader")).toBeVisible();
   });
 
   test("Copy and Cut put the Block on the clipboard, as Ctrl/⌘+C and X do", async ({
@@ -716,7 +657,10 @@ test.describe("More", () => {
       const originalFocus = HTMLElement.prototype.focus;
       Object.assign(window, { focusCalls, originalFocus });
       HTMLElement.prototype.focus = function focus(options) {
-        if (this.dataset.action === "chip") {
+        if (
+          this.closest('[data-place="marginRowActions"]') &&
+          this.dataset.action === "move-up"
+        ) {
           focusCalls.push(options?.focusVisible);
         }
         return originalFocus.call(this, options);
@@ -725,11 +669,13 @@ test.describe("More", () => {
     const paste = await moreAction(page, "Paste below");
     await paste.click();
     await expect.poll(() => structure(page)).toEqual([[["A"]], [["A"]]]);
-    const chip2 = barButton(page, "Row 2");
-    await expect(chip2).toBeFocused();
-    expect(await chip2.evaluate((el) => el.matches(":focus-visible"))).toBe(
-      false
-    );
+    const row2Action = canvas(page)
+      .getByRole("toolbar", { exact: true, name: "Row 2 settings" })
+      .getByRole("button", { exact: true, name: "Move Row up" });
+    await expect(row2Action).toBeFocused();
+    expect(
+      await row2Action.evaluate((el) => el.matches(":focus-visible"))
+    ).toBe(false);
     expect(
       await page.evaluate(
         () =>
@@ -744,11 +690,13 @@ test.describe("More", () => {
     await expect
       .poll(() => structure(page))
       .toEqual([[["A"]], [["A"]], [["A"]]]);
-    const chip3 = barButton(page, "Row 3");
-    await expect(chip3).toBeFocused();
-    expect(await chip3.evaluate((el) => el.matches(":focus-visible"))).toBe(
-      true
-    );
+    const row3Action = canvas(page)
+      .getByRole("toolbar", { exact: true, name: "Row 3 settings" })
+      .getByRole("button", { exact: true, name: "Move Row up" });
+    await expect(row3Action).toBeFocused();
+    expect(
+      await row3Action.evaluate((el) => el.matches(":focus-visible"))
+    ).toBe(true);
     expect(
       await page.evaluate(() => {
         const win = window as unknown as {
@@ -909,10 +857,7 @@ test.describe("More", () => {
     });
     const paste2 = await moreAction(page, "Paste below");
     await paste2.click();
-    await page.keyboard.press("Escape");
-    await canvas(page)
-      .getByRole("button", { exact: true, name: "Delete Block" })
-      .click();
+    await barButton(page, "Delete Block").click();
     await page.evaluate(() =>
       (window as unknown as { allowRead: () => void }).allowRead()
     );
@@ -1140,17 +1085,19 @@ test.describe("More", () => {
     await page.keyboard.press("Enter");
     await expect(morePanel(page)).toBeVisible();
     await expect(notice).toHaveCount(0);
+    // First Escape closes the focused Left align button's tooltip; second closes floating More.
+    await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await expect(morePanel(page)).toBeHidden();
 
-    // Narrowing from wide docked More to floating More prunes the Canvas card instead of burying it.
+    // Narrowing from wide docked Add to floating Add prunes the Canvas card instead of burying it.
     await editorOf(page, WIDE);
+    await openAddPanel(page);
     await blockWith(page, "A").focus();
-    const paste = await moreAction(page, "Paste below");
-    await paste.click();
+    await refusePasteOnBlock();
     await expect(notice).toBeVisible();
     await editorOf(page, 768);
-    await expect(morePanel(page)).toBeVisible();
+    await expect(addPanel(page)).toBeVisible();
     await expect(notice).toHaveCount(0);
   });
 
@@ -1191,71 +1138,66 @@ test.describe("More", () => {
     expect(await structure(page)).toEqual([[["A"]], [[], ["B"]]]);
   });
 
-  test("has the bar's own actions where the bar is short of room, and only there", async ({
+  test("switches from docked to a floating panel on narrow desktop, while Row margin actions keep working", async ({
     page,
   }) => {
     await openEmail(page, [[["A"], ["B"]], [["C"]]]);
-    // Room for the bar beside a docked More.
-    await editorOf(page, 1800);
+    await editorOf(page, WIDE);
     await selectRow(page, 1);
-    await expect(barButton(page, "Move Row down")).toBeVisible();
-    const more = await openMore(page);
-    await expect(
-      more.getByRole("button", { name: "Move Row down" })
-    ).toBeHidden();
+    const down = barButton(page, "Move Row down");
+    await expect(down).toBeVisible();
+    await expect(morePanel(page)).toBeVisible();
+    await expect(moreButton(page)).toHaveCount(0);
 
-    // A Row of two Columns has the widest bar, too wide at the least width
-    // the editor works at. With focus on one of its actions, focus goes to
-    // More's button.
-    await barButton(page, "Duplicate Row").focus();
-    await editorOf(page, 645);
+    // Narrow desktop collapses the docked Inspector into the floating toggle pill.
+    await editorOf(page, 768);
+    await expect(morePanel(page)).toHaveCount(0);
+    await expect(moreButton(page)).toBeVisible();
+    await moreButton(page).click();
+    await expect(morePanel(page)).toBeVisible();
+    await morePanel(page)
+      .getByRole("button", { exact: true, name: "Close" })
+      .click();
+    await expect(morePanel(page)).toHaveCount(0);
 
-    await expect(barButton(page, "Move Row down")).toBeHidden();
-    await expect(barButton(page, "Duplicate Row")).toBeHidden();
-    await expect(moreButton(page)).toBeFocused();
-    const down = await moreAction(page, "Move Row down");
+    // Margin actions stay visible and disable with their reason at the end.
     await down.click();
     expect(await structure(page)).toEqual([[["C"]], [["A"], ["B"]]]);
-
-    // At the end, it stays where focus is, off, and says why.
     await down.focus();
     await page.keyboard.press("Enter");
     expect(await structure(page)).toEqual([[["C"]], [["A"], ["B"]]]);
     await expect(down).toBeFocused();
     await expect(down).toHaveAttribute("aria-disabled", "true");
-    // From elsewhere, as the pointer is still where the click left it.
     await page.mouse.move(0, 0);
     await down.hover();
     await expect(tooltip(page)).toHaveText("It's the last Row");
   });
 });
 
-test.describe("automated accessibility checks of the Selection bar", () => {
+test.describe("automated accessibility checks of the Inspector", () => {
   // So the checks read what's opened as it ends, not as it fades in.
   test.use({ reducedMotion: "reduce" });
 
-  test("pass with a popover, the chip's menu and More open", async ({
+  test("pass with docked inline controls, Row view, and floating Inspector open", async ({
     page,
   }) => {
     await openBlocks(page, ["button", "social"]);
     await editorOf(page, WIDE);
     await blockGroup(page, "Button").focus();
-    await selectionBar(page)
-      .getByRole("button", { name: /^Fill:/u })
+    await morePanel(page)
+      .getByRole("button", { exact: true, name: "Border: None" })
       .click();
     expect(await violations(page)).toEqual([]);
 
-    await barButton(page, "Row 1 / Button").click();
-    await expect(canvas(page).getByRole("menu")).toBeVisible();
-    expect(await violations(page)).toEqual([]);
-
-    await page.keyboard.press("Escape");
-    await moreButton(page).click();
-    await expect(morePanel(page)).toBeVisible();
+    await morePanel(page)
+      .getByRole("button", { exact: true, name: "Row 1" })
+      .click();
+    await expect(morePanel(page)).toHaveAccessibleName("Row 1 settings");
     expect(await violations(page)).toEqual([]);
 
     // Floating, over the Canvas.
     await editorOf(page, 900);
+    await moreButton(page).click();
     await expect
       .poll(async () => {
         const email = await canvas(page).getByTestId("email").boundingBox();
@@ -1278,21 +1220,26 @@ test.describe("automated accessibility checks of the Selection bar", () => {
     expect(await violations(page)).toEqual([]);
   });
 
-  test("wide More hides narrow-only disabled explanations and does not nest Show on groups", async ({
+  test("Row Inspector does not nest Show on groups and keeps disabled Move Row explanations on margin actions", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]], [["B"]]]);
     await editorOf(page, WIDE);
     await blockWith(page, "A").focus();
-    await barButton(page, "Row 1 / Text").click();
-    await canvas(page).getByRole("menuitem", { name: "Row 1" }).click();
-    await moreButton(page).click();
-    await expect(morePanel(page)).toBeVisible();
+    await morePanel(page)
+      .getByRole("button", { exact: true, name: "Row 1" })
+      .click();
+    await expect(morePanel(page)).toHaveAccessibleName("Row 1 settings");
 
-    // Narrow-only disabled reason for Move Row up is hidden on wide screens.
-    const hiddenWhy = morePanel(page).getByText("It's the first Row");
-    await expect(hiddenWhy).toHaveCount(1);
-    await expect(hiddenWhy).toBeHidden();
+    // Disabled reason lives on the margin-action button, not duplicated in the Inspector.
+    await expect(morePanel(page).getByText("It's the first Row")).toHaveCount(
+      0
+    );
+    await expect(
+      canvas(page)
+        .getByRole("toolbar", { exact: true, name: "Row 1 settings" })
+        .getByRole("button", { exact: true, name: "Move Row up" })
+    ).toHaveAccessibleDescription("It's the first Row");
 
     // Show on fieldset does not wrap its buttons in a duplicate role="group".
     const showOn = morePanel(page).getByRole("group", {
@@ -1304,47 +1251,39 @@ test.describe("automated accessibility checks of the Selection bar", () => {
   });
 });
 
-test("resizing from phone to desktop closes the phone Email settings sheet instead of leaving an empty desktop More panel", async ({
+test("resizing from phone to desktop closes the phone Email settings sheet and shows Email settings in the docked Inspector", async ({
   page,
 }) => {
   await openBlocks(page, ["text"]);
   await editorOf(page, 400);
-  await selectionBar(page)
-    .getByRole("button", { exact: true, name: "Email" })
-    .click();
+  await moreButton(page).click();
   await expect(canvas(page).locator("dialog.sheet[open]")).toHaveCount(1);
 
   await editorOf(page, WIDE);
   await settle(page);
 
-  await expect(morePanel(page)).toHaveCount(0);
+  await expect(canvas(page).locator("dialog.sheet[open]")).toHaveCount(0);
+  await expect(morePanel(page)).toHaveAccessibleName("Email settings");
+  await expect(field(page, "Preheader")).toBeVisible();
 });
 
-test("undoing the condition that enables an open popover closes it so re-enabling does not unexpectedly reopen it", async ({
-  context,
+test("undoing an expanded inline Border collapses it back to None without stale controls", async ({
   page,
 }) => {
-  await serveImages(context);
-  await openBlocks(page, ["video"]);
+  await openBlocks(page, ["button"]);
   await editorOf(page, WIDE);
-  await blockGroup(page, "Video").focus();
+  await blockGroup(page, "Button").focus();
 
-  const url = field(page, "Video link");
-  await url.fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
-  await url.press("Enter");
-
-  await selectionBar(page)
-    .getByRole("button", { name: /^Thumbnail/u })
-    .click();
-  const popover = canvas(page).locator('[data-place="barPopover"]');
-  await expect(popover).toBeVisible();
+  const addBorder = morePanel(page).getByRole("button", {
+    exact: true,
+    name: "Border: None",
+  });
+  await addBorder.click();
+  const width = field(page, "Border width (px)");
+  await expect(width).toBeVisible();
+  await expect(width).toHaveValue("1");
 
   await undo(page);
-  await expect(popover).toHaveCount(0);
-
-  // Re-enabling Thumbnail by setting a URL again must not reopen the stale popover.
-  await url.fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
-  await url.press("Enter");
-  await settle(page);
-  await expect(popover).toHaveCount(0);
+  await expect(width).toHaveCount(0);
+  await expect(addBorder).toBeVisible();
 });

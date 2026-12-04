@@ -5,7 +5,6 @@ import type { Page } from "@playwright/test";
 import type { MailQuilt, SavedRow } from "../src/index.js";
 import {
   announcement,
-  barButton,
   blockWith,
   boxOf,
   canvas,
@@ -16,9 +15,11 @@ import {
   expectPictureMatchesCanvas,
   hoverRow,
   letGo,
+  morePanel,
   moveCursorToLineEnd,
   moveTo,
   openEmail,
+  openRowsDrawer,
   PHONE_VIEWPORT,
   pickUp,
   readCanvasRowStyles,
@@ -53,13 +54,18 @@ const listRow = (page: Page, name: string) =>
 
 const listRows = (page: Page) => rowsList(page).getByTestId("rows-item");
 
-const toggle = (page: Page, name: "Collapse" | "Expand") =>
-  rowsList(page).getByRole("button", { name: `${name} the Rows list` });
+const railRows = (page: Page) =>
+  canvas(page).locator('[data-action="rail-rows"]');
+
+const closeDrawer = (page: Page) =>
+  rowsList(page).getByRole("button", { name: "Collapse the Rows list" });
 
 const open = async (page: Page, rows: string[][][], width = WIDE) => {
   await openEmail(page, rows);
   await editorOf(page, width);
-  // The list takes its shape a frame after the editor's width changes.
+  // The layout takes its shape a frame after the editor's width changes.
+  await settle(page);
+  await openRowsDrawer(page);
   await expect(listRows(page).first()).toBeVisible();
   await settle(page);
 };
@@ -216,41 +222,48 @@ test.describe("the Rows list", () => {
     await expect(listRows(page)).toHaveCount(3);
   });
 
-  test("collapses and expands, and keeps that as the editor's width changes", async ({
+  test("opens and closes via the left rail, and keeps that state as the editor's width changes", async ({
     page,
   }) => {
     await open(page, [[["A"]], [["B"]]]);
 
-    await toggle(page, "Collapse").click();
-    await expect(toggle(page, "Expand")).toBeFocused();
-    // Each Row is its number.
-    const collapsed = await boxOf(rowsList(page));
-    expect(collapsed.width).toBeLessThan(60);
+    await closeDrawer(page).click();
+    await expect(rowsList(page)).toHaveCount(0);
+    await expect(railRows(page)).toBeFocused();
+    await expect(railRows(page)).toHaveAttribute("aria-expanded", "false");
+
     await editorOf(page, 1500);
     await settle(page);
-    await expect(toggle(page, "Expand")).toBeVisible();
-    const widened = await boxOf(rowsList(page));
-    expect(widened.width).toBeLessThan(60);
+    await expect(rowsList(page)).toHaveCount(0);
+    await expect(railRows(page)).toHaveAttribute("aria-expanded", "false");
 
-    // Collapsed, a Row's number selects it.
-    await listRow(page, "Row 2 of 2: Text").click();
-    await expect(rowTools(page, 2)).toBeVisible();
+    await railRows(page).click();
+    await expect(rowsList(page)).toBeVisible();
+    await expect(railRows(page)).toHaveAttribute("aria-expanded", "true");
+    await expect(closeDrawer(page)).toBeFocused();
 
-    await toggle(page, "Expand").click();
     await editorOf(page, 1000);
     await settle(page);
-    await expect(toggle(page, "Collapse")).toBeVisible();
+    await expect(closeDrawer(page)).toBeVisible();
     const narrowed = await boxOf(rowsList(page));
     expect(narrowed.width).toBeGreaterThan(100);
   });
 
-  test("starts collapsed where it doesn't fit beside the email with More docked", async ({
+  test("starts closed behind the left rail, and floats when opened where it doesn't fit beside the email", async ({
     page,
   }) => {
-    await open(page, [[["A"]]], 1100);
-    await expect(toggle(page, "Expand")).toBeVisible();
-    const startBox = await boxOf(rowsList(page));
-    expect(startBox.width).toBeLessThan(60);
+    await openEmail(page, [[["A"]]]);
+    await editorOf(page, WIDE);
+    await settle(page);
+    await expect(rowsList(page)).toHaveCount(0);
+    await expect(railRows(page)).toHaveAttribute("aria-expanded", "false");
+
+    await editorOf(page, 1100);
+    await settle(page);
+    await openRowsDrawer(page);
+    await expect(canvas(page).getByTestId("email")).toHaveCSS("width", "600px");
+    const openBox = await boxOf(rowsList(page));
+    expect(openBox.width).toBeGreaterThan(100);
   });
 
   test("a Row's picture is as tall as its Row, scaled, on a page that scales the editor too", async ({
@@ -317,6 +330,8 @@ test.describe("the Rows list", () => {
     await page.goto("/");
     await editorOf(page, WIDE);
     await setValue(page, styledParityEmail("rows-list"));
+    await settle(page);
+    await openRowsDrawer(page);
     await expect(listRows(page).first()).toBeVisible();
     await settle(page);
 
@@ -340,9 +355,9 @@ test.describe("the Rows list", () => {
       Reflect.set(window, "__betaNode", texts?.[1]);
     });
 
-    await toggle(page, "Collapse").click();
+    await closeDrawer(page).click();
     await deleteRow(page, 1);
-    await toggle(page, "Expand").click();
+    await openRowsDrawer(page);
     await expect(listRows(page)).toHaveCount(1);
 
     const betaKept = await canvas(page).evaluate((element) => {
@@ -355,7 +370,7 @@ test.describe("the Rows list", () => {
 
     // Undo restores Row 1, which draws a fresh text picture node because its
     // deleted entry was pruned rather than kept detached in the cache.
-    await toggle(page, "Collapse").focus();
+    await closeDrawer(page).focus();
     await undoByKey(page);
     await expect(listRows(page)).toHaveCount(2);
     await expect(listRows(page).first()).toContainText("Alpha");
@@ -373,8 +388,9 @@ test.describe("the Rows list", () => {
   }) => {
     await open(page, [[["A"], ["B"]], [["C"]]]);
     await blockWith(page, "B").focus();
-    await barButton(page, "Row 1 / Text").click();
-    await canvas(page).getByRole("menuitem", { name: "Column 2" }).click();
+    await morePanel(page)
+      .getByRole("button", { exact: true, name: "Column 2" })
+      .click();
 
     await rowsList(page).getByRole("button", { name: "Add a Row" }).click();
     const layouts = canvas(page).getByTestId("rows-add");
@@ -446,9 +462,8 @@ test.describe("the Rows list", () => {
     });
     expect(topVisible).toBeTruthy();
 
-    // Collapsed places + at the bottom of the list, where scaling without
-    // layout conversion previously clipped it off-screen.
-    await toggle(page, "Collapse").click();
+    // Under a scaled short host, + must convert its layout coordinates so the
+    // layouts popover stays inside the visible editor bounds.
     await rowsList(page).getByRole("button", { name: "Add a Row" }).click();
     await expect(canvas(page).getByTestId("rows-add")).toBeVisible();
     await settle(page);
@@ -493,7 +508,7 @@ test.describe("automated accessibility checks of the Rows list", () => {
   test.use({ reducedMotion: "reduce" });
 
   for (const theme of ["light", "dark"] as const) {
-    test(`pass expanded, with its + open, and collapsed, in the ${theme} theme`, async ({
+    test(`pass open, with its + open, and closed, in the ${theme} theme`, async ({
       page,
     }) => {
       await open(page, [[["A"]], [["B"], ["C"]]]);
@@ -507,14 +522,14 @@ test.describe("automated accessibility checks of the Rows list", () => {
       await expect(canvas(page).getByTestId("rows-add")).toBeVisible();
       expect(await violations(page)).toEqual([]);
 
-      await toggle(page, "Collapse").click();
+      await closeDrawer(page).click();
       expect(await violations(page)).toEqual([]);
     });
   }
 });
 
 test.describe("in forced colors, the current Row stays visible", () => {
-  test("in expanded and collapsed desktop lists", async ({ page }) => {
+  test("in the desktop Rows drawer", async ({ page }) => {
     await page.emulateMedia({ forcedColors: "active" });
     await open(page, [[["A"]], [["B"]]]);
     await selectRow(page, 2);
@@ -535,18 +550,6 @@ test.describe("in forced colors, the current Row stays visible", () => {
     expect(expandedStyles.borderTopStyle).not.toBe("none");
     expect(expandedStyles.borderWidth).toBeGreaterThanOrEqual(2);
     expect(expandedStyles.outlineStyle).not.toBe("none");
-
-    await toggle(page, "Collapse").click();
-    const collapsedItem = listRow(page, "Row 2 of 2: Text");
-    const collapsedStyles = await collapsedItem.evaluate((button) => {
-      const { borderTopStyle, borderTopWidth } = getComputedStyle(button);
-      return {
-        borderTopStyle,
-        borderWidth: Number(borderTopWidth.replace("px", "")),
-      };
-    });
-    expect(collapsedStyles.borderTopStyle).not.toBe("none");
-    expect(collapsedStyles.borderWidth).toBeGreaterThanOrEqual(2);
   });
 
   test("in the phone Rows sheet", async ({ page }) => {
@@ -581,6 +584,8 @@ test("clicking or focusing into the host page outside the editor closes the Rows
 }) => {
   await openEmail(page, [[["One"]]]);
   await editorOf(page, WIDE);
+  await settle(page);
+  await openRowsDrawer(page);
   const addRowButton = rowsList(page).getByRole("button", {
     name: "Add a Row",
   });

@@ -6,8 +6,9 @@ import { css, html, nothing } from "lit";
 import type { TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 
-import { renderPlayControl } from "./bar-control-views.js";
+import { renderUpload } from "./bar-control-views.js";
 import { BORDER_KEYS, PADDING_KEYS } from "./bar-controls.js";
+import type { Target } from "./bar-sections.js";
 import {
   renderRefusalAlert,
   renderTextInput,
@@ -18,7 +19,7 @@ import { ICONS } from "./icons.js";
 import { fieldTags } from "./merge-tag-picker.js";
 import type { PanelApi } from "./panel-api.js";
 import { renderThumbnail } from "./row-thumbnail.js";
-import { fieldId, fieldText, fieldWords } from "./settings-drafts.js";
+import { draftKey, fieldId, fieldText, fieldWords } from "./settings-drafts.js";
 import type { SettingsSection } from "./settings-drafts.js";
 import { renderField } from "./settings-panel.js";
 
@@ -31,16 +32,16 @@ const BORDER_STYLE_ICONS: Readonly<Record<string, TemplateResult>> = {
 };
 
 const CORNER_PRESETS_BUTTON = [
-  { icon: ICONS.cornerSharp, label: "0px", value: 0 },
-  { icon: ICONS.cornerRounded, label: "6px", value: 6 },
-  { icon: ICONS.cornerLarge, label: "12px", value: 12 },
-  { icon: ICONS.cornerPill, label: "Pill", value: MAX_CORNERS },
+  { icon: ICONS.cornerSharp, pill: false, value: 0 },
+  { icon: ICONS.cornerRounded, pill: false, value: 6 },
+  { icon: ICONS.cornerLarge, pill: false, value: 12 },
+  { icon: ICONS.cornerPill, pill: true, value: MAX_CORNERS },
 ] as const;
 
 const CORNER_PRESETS_BOX = [
-  { icon: ICONS.cornerSharp, label: "0px", value: 0 },
-  { icon: ICONS.cornerRounded, label: "8px", value: 8 },
-  { icon: ICONS.cornerLarge, label: "16px", value: 16 },
+  { icon: ICONS.cornerSharp, pill: false, value: 0 },
+  { icon: ICONS.cornerRounded, pill: false, value: 8 },
+  { icon: ICONS.cornerLarge, pill: false, value: 16 },
 ] as const;
 
 const EVERY_SIDE = "paddingEverySide";
@@ -57,6 +58,113 @@ export const inspectorControlStyles = css`
     display: flex;
     justify-content: space-between;
     margin-block-end: 8px;
+  }
+
+  .ins-hd.compact {
+    margin-block-end: 6px;
+  }
+
+  .ins-border-remove {
+    height: 24px;
+    width: 24px;
+  }
+
+  .ins-phone-clears {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    margin-block-start: 6px;
+  }
+
+  .ins-phone-clear-item {
+    align-items: center;
+    color: var(--mq-color-accent-strong);
+    display: inline-flex;
+    font-size: var(--mq-font-size-small);
+    gap: 2px;
+  }
+
+  .ins-phone-clear-item .phone-clear {
+    height: 24px;
+    width: 24px;
+  }
+
+  .ins-play-group {
+    border: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+  }
+
+  .ins-play-group legend {
+    color: var(--mq-color-text);
+    font-size: 12px;
+    font-weight: 600;
+    margin-block-end: 6px;
+    padding: 0;
+  }
+
+  .ins-play-choice {
+    align-items: flex-start;
+    background: var(--_mq-surface-well);
+    border: 1px solid var(--_mq-hairline);
+    border-radius: var(--mq-radius-small);
+    cursor: pointer;
+    display: flex;
+    gap: 8px;
+    padding: 8px 10px;
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease;
+  }
+
+  .ins-play-choice:has(input:checked) {
+    background: var(--mq-color-accent-soft);
+    border-color: var(--mq-color-accent);
+  }
+
+  .ins-play-choice.off {
+    cursor: default;
+    opacity: 0.55;
+  }
+
+  .ins-play-choice input {
+    accent-color: var(--mq-color-accent);
+    flex: none;
+    margin: 2px 0 0;
+  }
+
+  .ins-play-words {
+    display: flex;
+    flex-direction: column;
+    font-size: var(--mq-font-size-small);
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .ins-play-words strong {
+    color: var(--mq-color-text);
+    font-weight: 600;
+  }
+
+  .ins-play-words .meaning {
+    color: var(--mq-color-text-muted);
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  .ins-play-failed {
+    background: var(--mq-color-danger-soft);
+    border-radius: var(--mq-radius-small);
+    color: var(--mq-color-danger);
+    display: flex;
+    flex-direction: column;
+    font-size: var(--mq-font-size-small);
+    gap: 4px;
+    margin-block-start: 8px;
+    padding: 8px 10px;
   }
 
   .ins-hd-title {
@@ -81,7 +189,7 @@ export const inspectorControlStyles = css`
     font-size: 11px;
     font-variant-numeric: tabular-nums;
     font-weight: 500;
-    height: 22px;
+    height: 24px;
     min-width: 24px;
     padding: 0 5px;
     transition:
@@ -103,9 +211,7 @@ export const inspectorControlStyles = css`
 
   .ins-tick[aria-pressed="true"] {
     background: var(--_mq-surface-well);
-    box-shadow:
-      0 0 0 1px var(--_mq-hairline),
-      0 1px 1.5px rgb(0 0 0 / 6%);
+    box-shadow: var(--mq-shadow-small);
     color: var(--mq-color-text);
     font-weight: 600;
   }
@@ -176,8 +282,8 @@ export const inspectorControlStyles = css`
 
   .ins-sch-slot input:focus-visible {
     border-color: var(--mq-color-accent);
-    box-shadow: 0 0 0 3px var(--mq-color-accent-soft);
-    outline: none;
+    outline: 2px solid var(--mq-color-accent);
+    outline-offset: -1px;
   }
 
   .ins-sch-slot[data-phone-value] input {
@@ -482,36 +588,48 @@ export const renderInlinePadding = (
       ));
   const same = equal && !api.bar.paddingBySide.has(section.targetId);
 
-  const commitAll = (value: string) => {
-    const everySide: SettingsField = {
-      ...top,
-      key: EVERY_SIDE,
-      labelId: "bar.everySide",
-    };
-    const everySection: SettingsSection = {
-      ...section,
-      command: (changes) =>
-        section.command(
-          Object.fromEntries(sides.map(({ key }) => [key, changes[EVERY_SIDE]]))
-        ),
-      fields: [everySide],
-      phone: section.phone && {
-        desktop: {
-          ...section.phone.desktop,
-          [EVERY_SIDE]: section.phone.desktop[top.key],
-        },
-        keys: new Set([...section.phone.keys, EVERY_SIDE]),
-        set: { ...section.phone.set, [EVERY_SIDE]: section.phone.set[top.key] },
+  const everySideField: SettingsField = {
+    ...top,
+    key: EVERY_SIDE,
+    labelId: "bar.everySide",
+  };
+  const everySection: SettingsSection = {
+    ...section,
+    command: (changes) =>
+      section.command(
+        Object.fromEntries(sides.map(({ key }) => [key, changes[EVERY_SIDE]]))
+      ),
+    fields: [everySideField],
+    phone: section.phone && {
+      desktop: {
+        ...section.phone.desktop,
+        [EVERY_SIDE]: section.phone.desktop[top.key],
       },
-      values: { ...section.values, [EVERY_SIDE]: section.values[top.key] },
-    };
-    drafts.drop(section, sides);
-    drafts.onCommit(everySection, everySide, { badInput: false, text: value });
+      keys: new Set([...section.phone.keys, EVERY_SIDE]),
+      set: { ...section.phone.set, [EVERY_SIDE]: section.phone.set[top.key] },
+    },
+    values: { ...section.values, [EVERY_SIDE]: section.values[top.key] },
+  };
+  const everyState = textFieldState(
+    everySection,
+    everySideField,
+    drafts,
+    fieldTags(api),
+    text,
+    { id: fieldId(section, everySideField) }
+  );
+
+  const commitAll = (value: string) => {
+    drafts.drop(section, [...sides, everySideField]);
+    drafts.onCommit(everySection, everySideField, {
+      badInput: false,
+      text: value,
+    });
   };
 
   const toggleSame = () => {
     const nextSame = !same;
-    drafts.drop(section, sides);
+    drafts.drop(section, [...sides, everySideField]);
     api.showPaddingBySide(section.targetId, !nextSame);
     if (nextSame && !equal) {
       commitAll(texts[0] ?? "0");
@@ -599,6 +717,7 @@ export const renderInlinePadding = (
                 state,
                 type: "number",
               })}
+              ${mark.description}
             </div>
           `;
         })}
@@ -618,8 +737,32 @@ export const renderInlinePadding = (
         </div>
       </div>
       ${
-        sideStates.some(({ state }) => state.refused)
+        sideStates.some(({ mark }) => mark.marked)
+          ? html`<div class="ins-phone-clears">
+              ${sideStates.map(({ mark, side }) =>
+                mark.marked
+                  ? html`<span class="ins-phone-clear-item">
+                      ${mark.icon}
+                      <span>${fieldWords(side.labelId, text)}</span>
+                      ${mark.clear}
+                    </span>`
+                  : nothing
+              )}
+            </div>`
+          : nothing
+      }
+      ${
+        everyState.refused || sideStates.some(({ state }) => state.refused)
           ? html`<div class="ins-sch-errors">
+              ${renderRefusalAlert(
+                everyState.errorId,
+                everyState.refusals,
+                fieldWords(top.invalidMessageId, text, {
+                  max: top.max,
+                  min: top.min,
+                }),
+                "error"
+              )}
               ${sideStates.map(({ side, state }) =>
                 renderRefusalAlert(
                   state.errorId,
@@ -662,19 +805,23 @@ export const renderInlineBorder = (section: SettingsSection, api: PanelApi) => {
   }
 
   const widthValue = section.values.borderWidth;
-  const widthDraft = drafts.draftOf(
-    `${section.id}:${section.targetId}:${widthField.key}`
-  );
+  const widthKey = draftKey(section, widthField);
+  const widthDraft = drafts.draftOf(widthKey);
   const hasBorder =
     (widthValue !== undefined && Number(widthValue) > 0) ||
-    (widthDraft !== undefined && widthDraft.text.trim() !== "");
+    (widthDraft !== undefined && widthDraft.text.trim() !== "") ||
+    section.values.borderColor !== undefined ||
+    section.values.borderStyle !== undefined;
 
   if (!hasBorder) {
     return html`
       <div class="ins-prop-row" data-testid="inline-border">
         <span class="ins-prop-lbl">${text("bar.border")}</span>
         <button
-          aria-label=${`${text("bar.border")}: ${text("settings.none")}`}
+          aria-label=${text("bar.valueOf", {
+            label: text("bar.border"),
+            value: text("settings.none"),
+          })}
           class="ins-add-ghost"
           data-action="add-border"
           type="button"
@@ -683,6 +830,7 @@ export const renderInlineBorder = (section: SettingsSection, api: PanelApi) => {
               badInput: false,
               text: "1",
             });
+            api.focusMore({ draftKey: widthKey });
           }}
         >
           <span>${text("settings.none")}</span>${ICONS.plus}
@@ -693,8 +841,22 @@ export const renderInlineBorder = (section: SettingsSection, api: PanelApi) => {
 
   const currentStyle = fieldText(styleField, section.values) || "solid";
   const widthId = fieldId(section, widthField);
+  const widthSection: SettingsSection = {
+    ...section,
+    onApplied: (changes) => {
+      section.onApplied?.(changes);
+      const nextWidth = changes.borderWidth;
+      if (
+        (nextWidth === undefined || Number(nextWidth) <= 0) &&
+        section.values.borderColor === undefined &&
+        section.values.borderStyle === undefined
+      ) {
+        api.focusMore({ action: "add-border" });
+      }
+    },
+  };
   const widthState = textFieldState(
-    section,
+    widthSection,
     widthField,
     drafts,
     fieldTags(api),
@@ -714,24 +876,33 @@ export const renderInlineBorder = (section: SettingsSection, api: PanelApi) => {
 
   return html`
     <div data-testid="inline-border">
-      <div class="ins-hd" style="margin-block-end:6px">
+      <div class="ins-hd compact">
         <span class="ins-hd-title">${text("bar.border")}</span>
         <button
-          aria-label=${`${text("bar.close")} ${text("bar.border")}`}
-          class="icon-button"
+          aria-label=${text("settings.remove", { name: text("bar.border") })}
+          class="icon-button ins-border-remove"
           data-action="remove-border"
-          data-tooltip=${text("settings.none")}
-          style="width:24px;height:24px"
+          data-tooltip=${text("settings.remove", { name: text("bar.border") })}
           type="button"
           @click=${() => {
             const borderFields = section.fields.filter((f) =>
               (BORDER_KEYS as readonly string[]).includes(f.key)
             );
             drafts.drop(section, borderFields);
-            drafts.onCommit(section, widthField, {
+            const clearSection: SettingsSection = {
+              ...section,
+              command: () =>
+                section.command({
+                  borderColor: null,
+                  borderStyle: null,
+                  borderWidth: null,
+                }),
+            };
+            drafts.onCommit(clearSection, widthField, {
               badInput: false,
               text: "",
             });
+            api.focusMore({ action: "add-border" });
           }}
         >
           ${ICONS.minus}
@@ -785,6 +956,7 @@ export const renderInlineBorder = (section: SettingsSection, api: PanelApi) => {
         </div>
         <div class="color" ?data-empty=${colorEmpty}>
           <input
+            aria-describedby=${colorState.describedBy || nothing}
             aria-label=${text("settings.picker", {
               label: fieldWords(colorField.labelId, text),
             })}
@@ -864,8 +1036,11 @@ export const renderCornerControl = (
           class="segments"
           role="group"
         >
-          ${presets.map(
-            ({ icon, label, value }) => html`
+          ${presets.map(({ icon, pill, value }) => {
+            const label = pill
+              ? text("style.pill")
+              : text("style.pixels", { value });
+            return html`
               <button
                 aria-label=${label}
                 aria-pressed=${currentNum === value ? "true" : "false"}
@@ -881,8 +1056,8 @@ export const renderCornerControl = (
               >
                 ${icon}
               </button>
-            `
-          )}
+            `;
+          })}
         </span>
       </div>
       ${renderRefusalAlert(
@@ -978,17 +1153,95 @@ export const renderInlineChoiceField = (
 };
 
 /**
- * Renders the Video block's Play button control inline in the Inspector.
+ * Renders the Video block's Play button choices inline as a radio group inside
+ * the Inspector (zero popovers, works identically on desktop and phone).
  */
 export const renderInspectorPlay = (
   section: SettingsSection,
-  target: Parameters<typeof renderPlayControl>[0],
+  target: Target,
   api: PanelApi
-) => html`
-  <div class="ins-play-inline">
-    ${renderPlayControl(target, section, api, api.bar.popover === "more-popover-play", true)}
-  </div>
-`;
+) => {
+  const field = section.fields.find(({ key }) => key === "play");
+  if (target.kind !== "block" || field?.type !== "select") {
+    return nothing;
+  }
+  const { block } = target.position;
+  const { text, uploadImage, videos } = api;
+  const name = text("bar.playButton");
+  const chosen = videos.isAdding(block.id)
+    ? "on"
+    : String(section.values.play ?? field.default);
+  const failure = videos.failureOf(block.id);
+  const failureId = `ins-${section.id}-play-failed`;
+  return html`
+    <div class="ins-play-inline" data-testid="inline-play">
+      <fieldset class="ins-play-group">
+        <legend>${name}</legend>
+        ${field.options.map(({ descriptionId, labelId, value }) => {
+          const optionId = `ins-play-${value}`;
+          const off =
+            value === "on" &&
+            !uploadImage &&
+            section.values.playThumbnail === undefined;
+          const meaning = off ? "play.on.noUploads" : descriptionId;
+          return html`
+            <label
+              class=${off ? "ins-play-choice off" : "ins-play-choice"}
+              for=${optionId}
+            >
+              <input
+                aria-describedby=${meaning ? `${optionId}-meaning` : nothing}
+                ?disabled=${off}
+                id=${optionId}
+                name="ins-play"
+                type="radio"
+                .checked=${live(value === chosen)}
+                .value=${String(value)}
+                @change=${() =>
+                  videos.choosePlay(block.id, value as "below" | "none" | "on")}
+              />
+              <span class="ins-play-words">
+                <strong>${fieldWords(labelId, text)}</strong>
+                ${
+                  meaning
+                    ? html`<span class="meaning" id=${`${optionId}-meaning`}
+                        >${fieldWords(meaning, text)}</span
+                      >`
+                    : nothing
+                }
+              </span>
+            </label>
+          `;
+        })}
+      </fieldset>
+      ${
+        failure
+          ? html`<div
+              class="ins-play-failed"
+              data-testid="play-failed"
+              id=${failureId}
+              role="alert"
+            >
+              <b>${text("play.failed")}</b>
+              <span>${failure}</span>
+              ${
+                uploadImage
+                  ? renderUpload(
+                      block.id,
+                      (blockId, file) => {
+                        uploadImage(blockId, file, true);
+                      },
+                      text("bar.uploadThumbnail"),
+                      { className: "text-button" }
+                    )
+                  : nothing
+              }
+            </div>`
+          : nothing
+      }
+    </div>
+  `;
+};
 
 export const renderSingleField = (
   section: SettingsSection,

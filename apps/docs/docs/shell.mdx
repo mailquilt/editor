@@ -69,7 +69,7 @@ Without `save-key`, the Shell stores nothing. Save the email yourself from `mq-c
 
 ## The Shell's API
 
-The Shell takes `value`, `heading`, `actions` and `save-key`, and the editor's `uploadImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `sender`, `sendTest`, `socialIconsUrl`, `strings`, `subject` and `theme` properties, which it passes on, so people can [upload images](./upload-images), pick [your web fonts](./api#web-fonts), [Merge Tags](./api#merge-tags), [Starter emails](./api#starter-emails) and [Saved Rows](./api#saved-rows), and the [Social icons](./social-icons) load from your storage. It fires `mq-change` and `mq-error`, and has `exportHtml()` and `exportText()`. In React, these are the `value`, `heading`, `actions`, `saveKey`, `uploadImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `sender`, `sendTest`, `socialIconsUrl`, `strings`, `subject`, `theme`, `onChange` and `onError` props, with `actions` as an array of names. The [editor's API](./api#the-shell) describes each one.
+The Shell takes `value`, `heading`, `actions` and `save-key`, and the editor's `uploadImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `sender`, `sendTest`, `socialIconsUrl`, `strings`, `subject`, `theme`, `chrome`, `blocks` and `modes` properties, which it passes on, so people can [upload images](./upload-images), pick [your web fonts](./api#web-fonts), [Merge Tags](./api#merge-tags), [Starter emails](./api#starter-emails) and [Saved Rows](./api#saved-rows), and the [Social icons](./social-icons) load from your storage. It fires `mq-change` and `mq-error`, and has `exportHtml()` and `exportText()`. In React, these are the `value`, `heading`, `actions`, `saveKey`, `uploadImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `sender`, `sendTest`, `socialIconsUrl`, `strings`, `subject`, `theme`, `chrome`, `blocks`, `modes`, `children`, `onChange` and `onError` props, with `actions` as an array of names. The [editor's API](./api#the-shell) describes each one.
 
 ## Customizing it
 
@@ -115,8 +115,16 @@ mail-quilt-shell::part(heading) {
 }
 ```
 
+To add your own buttons or badges to the Shell's top bar, place elements in the `header-start` or `header-end` slots (on phones below 640px, they appear inside the top bar's More menu so they stay reachable):
+
+```html
+<mail-quilt-shell heading="Welcome email">
+  <button slot="header-end" type="button">Send</button>
+</mail-quilt-shell>
+```
+
 ## Shell or `<mail-quilt>`?
 
-Use the Shell when the editor is a page of its own and its top bar can be the page's controls. It gets an editor page working with a few lines, and a refused email or a failed save always reaches the person.
+Use the Shell when the editor is a page of its own and its top bar can hold the page's controls, including custom buttons in `slot="header-start"` and `slot="header-end"`. It gets an editor page working with a few lines, and a refused email or a failed save always reaches the person.
 
-Use `<mail-quilt>` on its own when the editor sits inside a page your app already lays out, such as beside a form with the email's subject and recipients, or when you want buttons of your own. You can choose and restyle what the Shell adds to the top bar, but you can't add to it.
+Use `<mail-quilt>` on its own when the editor sits inside a page your app already lays out, such as beside a form with the email's subject and recipients, or when you want to build the entire header yourself.

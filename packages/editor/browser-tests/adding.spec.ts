@@ -5,7 +5,6 @@ import type { MailQuilt } from "../src/index.js";
 import {
   addPanel,
   announcement,
-  barButton,
   blockGroup,
   blockTypes,
   blockWith,
@@ -14,6 +13,7 @@ import {
   currentValue,
   editorOf,
   layoutTile,
+  morePanel,
   openAddPanel,
   openBlocks,
   openEmail,
@@ -21,6 +21,7 @@ import {
   selectedBlock,
   selectionBar,
   selectNothing,
+  settle,
   setValue,
   test,
   violations,
@@ -49,6 +50,8 @@ test.describe("the Add panel", () => {
   test("opens with / from a Block, adds after it, and Escape goes back to the new Block", async ({
     page,
   }) => {
+    // Wide enough for the Add panel to dock beside the left rail, email and Inspector.
+    await page.setViewportSize({ height: 900, width: 1600 });
     await openBlocks(page, ["heading", "button"]);
     await blockGroup(page, "Heading").focus();
 
@@ -91,7 +94,10 @@ test.describe("the Add panel", () => {
   }) => {
     await openBlocks(page, ["button"]);
     await selectNothing(page);
-    await barButton(page, "Add").click();
+    await canvas(page)
+      .getByTestId("left-rail")
+      .getByRole("button", { exact: true, name: "Add" })
+      .click();
     const search = addPanel(page).getByRole("textbox", {
       name: "Search Blocks and Rows",
     });
@@ -179,28 +185,35 @@ test.describe("the Add panel", () => {
     await layoutTile(page, "50/50").click();
 
     await expect(selectionBar(page)).toHaveAccessibleName("Row 2 settings");
-    await expect(barButton(page, "Row 2")).toBeFocused();
+    await expect(
+      canvas(page)
+        .getByTestId("margin-actions")
+        .getByRole("button", { exact: true, name: "Move Row up" })
+    ).toBeFocused();
 
-    // Reopen from a non-chip control in the Row bar, then close via Escape and Close.
-    const more = barButton(page, "More settings and actions");
-    await more.focus();
-    await page.keyboard.press("/");
+    // Reopen from a control in the Row Inspector, then close via Escape and Close.
+    const duplicate = morePanel(page).getByRole("button", {
+      exact: true,
+      name: "Duplicate Row",
+    });
+    await duplicate.focus();
+    await openAddPanel(page);
     await expect(
       addPanel(page).getByRole("textbox", { name: "Search Blocks and Rows" })
     ).toBeFocused();
     await page.keyboard.press("Escape");
 
     await expect(addPanel(page)).toHaveCount(0);
-    await expect(more).toBeFocused();
+    await expect(duplicate).toBeFocused();
 
-    await more.focus();
-    await page.keyboard.press("/");
+    await duplicate.focus();
+    await openAddPanel(page);
     await addPanel(page)
       .getByRole("button", { exact: true, name: "Close" })
       .click();
 
     await expect(addPanel(page)).toHaveCount(0);
-    await expect(more).toBeFocused();
+    await expect(duplicate).toBeFocused();
   });
 
   test("comes before the email for Tab, as it's drawn before it", async ({
@@ -360,11 +373,7 @@ test.describe("the picker", () => {
     await page.mouse.move(point.x, point.y);
     await page.mouse.down();
     await expect(picker(page)).toHaveCount(0);
-    expect(
-      await canvas(page).evaluate(
-        (host) => host.shadowRoot?.activeElement === null
-      )
-    ).toBe(true);
+    await expect(canvas(page).getByTestId("workspace")).toBeFocused();
     await page.mouse.up();
 
     expect(await blockTypes(page)).toStrictEqual(["heading", "button"]);
@@ -421,27 +430,32 @@ test.describe("the Add panel's layout", () => {
   }) => {
     await openBlocks(page, ["text"]);
     await editorOf(page, 900);
+    await settle(page);
     await openAddPanel(page);
     const onCanvas = canvas(page).getByTestId("email");
     await expect(onCanvas).toHaveCSS("width", "600px");
+    const emailBox = await boxOf(onCanvas);
     const panelBox = await boxOf(addPanel(page));
-    const hostBox = await boxOf(canvas(page));
-    expect(panelBox.x).toBeCloseTo(hostBox.x, 0);
+    const railBox = await boxOf(canvas(page).getByTestId("left-rail"));
+    expect(panelBox.x).toBeCloseTo(railBox.x + railBox.width + 4, 0);
+    expect(panelBox.x + panelBox.width).toBeGreaterThan(emailBox.x);
   });
 
   test("docks at the Canvas's start when the email fits beside it", async ({
     page,
   }) => {
+    await page.setViewportSize({ height: 900, width: 1500 });
     await openBlocks(page, ["text"]);
-    await editorOf(page, 1100);
+    await editorOf(page, 1400);
+    await settle(page);
     await openAddPanel(page);
 
     const emailBox = await boxOf(canvas(page).getByTestId("email"));
     const panelBox = await boxOf(addPanel(page));
-    const hostBox = await boxOf(canvas(page));
+    const railBox = await boxOf(canvas(page).getByTestId("left-rail"));
     const topBar = await boxOf(canvas(page).locator('[part="top-bar"]'));
-    expect(panelBox.y).toBeCloseTo(topBar.y + topBar.height, 0);
-    expect(panelBox.x).toBeCloseTo(hostBox.x, 0);
+    expect(panelBox.y).toBeCloseTo(topBar.y + topBar.height + 12, 0);
+    expect(panelBox.x).toBeCloseTo(railBox.x + railBox.width + 4, 0);
     expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(emailBox.x);
   });
 });

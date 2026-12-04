@@ -3,8 +3,7 @@ import { css, html, nothing } from "lit";
 import { controlViewStyles } from "./bar-control-views.js";
 import { targetOf } from "./bar-sections.js";
 import type { Target } from "./bar-sections.js";
-import { findPlace, findSelectionBar, place } from "./editor-places.js";
-import type { BarPlace } from "./editor-places.js";
+import { place } from "./editor-places.js";
 import { ICONS } from "./icons.js";
 import { morePanelStyles, renderMore } from "./more-panel.js";
 import type { PanelApi } from "./panel-api.js";
@@ -14,7 +13,7 @@ import type { Text } from "./text.js";
 /**
  * Studio v2 Selection Dock:
  * - Desktop (docked Inspector): returns nothing (all settings live in the
- *   floating 316px Right Inspector and outer-margin actions).
+ *   floating 312px dock / 300px Right Inspector and outer-margin actions).
  * - Desktop (narrow viewport where Inspector floats): renders a sleek
  *   top-right pill to toggle the floating Inspector.
  * - Phone (< 640px): renders the unified bottom dock (`+` button + selection
@@ -185,11 +184,21 @@ const rowPrefixOf = (target: Target, text: Text) => {
   return "";
 };
 
-const BAR_PLACE: Record<Target["kind"], BarPlace> = {
-  block: "blockBar",
-  column: "columnBar",
-  email: "emailBar",
-  row: "rowBar",
+const showOnLabelOf = (target: Target, text: Text) => {
+  let showOn: "desktop" | "phone" | undefined;
+  if (target.kind === "block") {
+    ({ showOn } = target.position.block.props as {
+      showOn?: "desktop" | "phone";
+    });
+  } else if (target.kind === "row") {
+    ({ showOn } = target.position.row.props);
+  }
+  if (showOn === "desktop") {
+    return text("device.desktopOnly");
+  }
+  if (showOn === "phone") {
+    return text("device.phonesOnly");
+  }
 };
 
 export const renderSelectionBar = (api: PanelApi) => {
@@ -199,21 +208,31 @@ export const renderSelectionBar = (api: PanelApi) => {
   const rowPrefix = rowPrefixOf(target, text);
 
   if (api.phone) {
+    const showOnText = showOnLabelOf(target, text);
     return html`
       <div class="bar-dock" data-place=${place("barDock")}>
         <div
+          aria-describedby=${showOnText ? "phone-dock-desc" : nothing}
           aria-label=${text("bar.of", { name })}
           class="ui phone-dock"
-          data-place=${place(BAR_PLACE[target.kind])}
+          data-place=${place("phoneDock")}
           data-testid="selection-bar"
           role="toolbar"
         >
+          ${
+            showOnText
+              ? html`<span class="sr-only" id="phone-dock-desc"
+                  >${showOnText}</span
+                >`
+              : nothing
+          }
           <button
             aria-expanded=${api.adding.panel ? "true" : "false"}
             aria-haspopup="dialog"
             aria-label=${text("add.add")}
             class="phone-dock-add"
             data-action="add"
+            tabindex="0"
             type="button"
             @click=${({ detail }: MouseEvent) => api.openAddPanel(detail === 0)}
           >
@@ -224,6 +243,7 @@ export const renderSelectionBar = (api: PanelApi) => {
             aria-haspopup="dialog"
             class="phone-dock-pill"
             data-action="more"
+            tabindex="-1"
             type="button"
             @click=${({ detail }: MouseEvent) => api.toggleMore(detail === 0)}
           >
@@ -250,7 +270,7 @@ export const renderSelectionBar = (api: PanelApi) => {
   }
 
   return html`
-    <div class="inspector-fab-anchor">
+    <div class="inspector-fab-anchor" data-place=${place("barDock")}>
       <button
         aria-expanded="false"
         class="ui inspector-fab"
@@ -264,13 +284,4 @@ export const renderSelectionBar = (api: PanelApi) => {
       </button>
     </div>
   `;
-};
-
-/** Kept as a no-op hook for resize observers when no horizontal selection bar is mounted. */
-export const fitSelectionBar = (root: ParentNode) => {
-  const bar = findSelectionBar(root);
-  if (!bar) {
-    return;
-  }
-  findPlace(root, "morePanel")?.toggleAttribute("data-compact", false);
 };

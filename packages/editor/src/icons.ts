@@ -154,8 +154,6 @@ export const ICONS = {
   cornerSharp: icon(svg`<path d="M6 18V6h12" />`),
   /** A minus line, to remove an active border. */
   minus: icon(svg`<path d="M5 12h14" />`),
-  /** A circular arrow, to reset a block override back to email style. */
-  reset: icon(svg`<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" />`),
   /** Arrows out to either side, for a width. */
   width: icon(svg`<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4" />`),
 };

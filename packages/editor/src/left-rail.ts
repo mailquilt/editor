@@ -4,6 +4,7 @@ import { css, html, nothing } from "lit";
 import { BLOCK_VIEWS } from "./block-types.js";
 import { place } from "./editor-places.js";
 import { ICONS } from "./icons.js";
+import { keyLabel, withKeys } from "./key-map.js";
 import type { PanelApi } from "./panel-api.js";
 import { blockTypeName } from "./text.js";
 
@@ -80,8 +81,7 @@ export const leftRailStyles = css`
     }
   }
 
-  .rail-btn[aria-expanded="true"],
-  .rail-btn[data-active] {
+  .rail-btn[aria-expanded="true"] {
     background: var(--mq-color-accent-soft);
     color: var(--mq-color-accent-strong);
   }
@@ -94,7 +94,7 @@ export const leftRailStyles = css`
   :host([chrome="docked"]) .left-rail-dock {
     background: var(--_mq-surface-card-head);
     border-inline-end: 1px solid var(--mq-color-border);
-    flex: 0 0 52px;
+    flex: 0 0 56px;
     padding-block-start: 8px;
     pointer-events: auto;
   }
@@ -130,10 +130,12 @@ export const renderLeftRail = (
   }
 ) => {
   const { text } = api;
+  const openAddKey = keyLabel("workspace", "openAddPanel");
   return html`
     <aside
       aria-label=${text("add.panel")}
       class="ui left-rail-dock"
+      data-place=${place("leftRail")}
       data-testid="left-rail"
     >
       <div class="left-rails">
@@ -157,10 +159,15 @@ export const renderLeftRail = (
           </button>
           <button
             aria-expanded=${addOpen ? "true" : "false"}
+            aria-keyshortcuts=${openAddKey.shortcuts}
             aria-label=${text("add.panel")}
             class="rail-btn"
             data-action="rail-add"
-            data-tooltip=${addOpen ? nothing : `${text("add.panel")} (/)`}
+            data-tooltip=${
+              addOpen
+                ? nothing
+                : withKeys(text("add.panel"), openAddKey.keys, text)
+            }
             data-tooltip-side="end"
             type="button"
             @click=${({ detail }: MouseEvent) => {
@@ -180,22 +187,22 @@ export const renderLeftRail = (
 
         <div
           class="rail-capsule"
-          data-place=${place("addTiles")}
-          role="group"
+          data-place=${place("leftRailBlocks")}
+          role="toolbar"
           aria-label=${text("add.blocks")}
         >
-          ${blocks.map((type) => {
+          ${blocks.map((type, index) => {
             const name = blockTypeName(type, text);
-            const active = api.selectedBlock?.block.type === type;
+            const label = text("add.addBlock", { type: name });
             return html`
               <button
-                aria-label=${text("add.addBlock", { type: name })}
+                aria-label=${label}
                 class="rail-btn"
-                ?data-active=${active}
                 data-block-type=${type}
                 data-place=${place("paletteItem")}
-                data-tooltip=${name}
+                data-tooltip=${label}
                 data-tooltip-side="end"
+                tabindex=${index === 0 ? "0" : "-1"}
                 type="button"
                 @click=${() => api.addBlock(type)}
               >

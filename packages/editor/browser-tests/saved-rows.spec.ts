@@ -5,7 +5,6 @@ import type { MailQuilt, SavedRow } from "../src/index.js";
 import {
   addPanel,
   announcement,
-  barButton,
   boxOf,
   canvas,
   changesSince,
@@ -17,6 +16,7 @@ import {
   moveTo,
   openAddPanel,
   openEmail,
+  openRowsDrawer,
   pickUp,
   readCanvasRowStyles,
   readPictureRowStyles,
@@ -49,6 +49,7 @@ const giveSavedRows = (page: Page, savedRows: unknown[] | undefined) =>
 const rowsAdd = (page: Page) => canvas(page).getByTestId("rows-add");
 
 const openRowsAdd = async (page: Page) => {
+  await openRowsDrawer(page);
   await canvas(page)
     .getByTestId("rows-list")
     .getByRole("button", { name: "Add a Row" })
@@ -56,7 +57,7 @@ const openRowsAdd = async (page: Page) => {
   await expect(rowsAdd(page)).toBeVisible();
 };
 
-test("a Saved Row from the Rows list's + is added below the current Row in one undo step, selected and announced, with focus on its chip", async ({
+test("a Saved Row from the Rows list's + is added below the current Row in one undo step, selected and announced, with focus on its actions", async ({
   page,
 }) => {
   await openEmail(page, [[["A"]], [["B"]]]);
@@ -85,7 +86,11 @@ test("a Saved Row from the Rows list's + is added below the current Row in one u
   await expect(rowsAdd(page)).toBeHidden();
   await expect(rowTools(page, 2)).toBeVisible();
   await expect(announcement(page)).toHaveText("Footer added, position 2 of 3.");
-  await expect(barButton(page, "Row 2")).toBeFocused();
+  await expect(
+    canvas(page)
+      .getByTestId("margin-actions")
+      .getByRole("button", { exact: true, name: "Move Row up" })
+  ).toBeFocused();
 
   await undoByKey(page);
 
@@ -119,7 +124,7 @@ test("the Add panel's search finds a Saved Row by its name, and a drag adds it b
   const second = await boxOf(canvas(page).getByTestId("row").nth(1));
 
   await pickUp(page, card);
-  await moveTo(page, { x: second.x + 100, y: second.y + 4 });
+  await moveTo(page, { x: second.x + second.width / 2, y: second.y + 4 });
   await expect(dropIndicator(page)).toBeVisible();
   await letGo(page, { settle: false });
 
@@ -140,6 +145,7 @@ test("changing savedRows mid-drag still drops the Saved Row that was picked up",
   await giveSavedRows(page, [FOOTER, { ...FOOTER, name: "Second" }]);
   await openAddPanel(page);
   const card = addPanel(page).getByRole("button", { name: "Footer" });
+  await card.scrollIntoViewIfNeeded();
   const from = await boxOf(card);
   const second = await boxOf(canvas(page).getByTestId("row").nth(1));
 
@@ -162,7 +168,9 @@ test("changing savedRows mid-drag still drops the Saved Row that was picked up",
   await settle(page);
   expect(errors).toStrictEqual([]);
 
-  await page.mouse.move(second.x + 100, second.y + 4, { steps: 8 });
+  await page.mouse.move(second.x + second.width / 2, second.y + 4, {
+    steps: 8,
+  });
   await settle(page);
   await page.mouse.up();
 

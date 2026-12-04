@@ -394,7 +394,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
       .export.primary {
         background: var(--_mq-cta-bg);
         border-color: var(--_mq-cta-bg);
-        box-shadow: 0 1px 2px rgb(0 0 0 / 16%);
+        box-shadow: var(--mq-shadow-small);
         color: var(--_mq-cta-fg);
       }
 
@@ -900,8 +900,9 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
 
     const heading = this.#heading();
     return html`
+      <slot name="header-start" slot="header-start"></slot>
+      <slot name="header-end" slot="header-end"></slot>
       <div class="ui bar-start" slot="top-bar-start">
-        <slot name="header-start"></slot>
         <!--
           A heading the host sets is in the host page's language, and takes
           its direction from its own text, as the Shell is left to right.
@@ -923,7 +924,6 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
         part="actions"
         slot="top-bar-end"
       >
-        <slot name="header-end"></slot>
         ${this.#renderMenu(
           "more",
           {

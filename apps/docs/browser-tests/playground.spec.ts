@@ -104,7 +104,7 @@ test("follows the site's light and dark theme", async ({
 test("the Shell scrolls the rich starter email inside its viewport frame", async ({
   page,
 }) => {
-  await page.setViewportSize({ height: 600, width: 1280 });
+  await page.setViewportSize({ height: 480, width: 1280 });
   await page.goto(PLAYGROUND);
   await expect(textBlock(page)).toBeVisible();
 
@@ -119,7 +119,7 @@ test("the Shell scrolls the rich starter email inside its viewport frame", async
 
   // So an editor with nothing around it can't pass.
   expect(clientHeight).toBeGreaterThan(0);
-  expect(scrollHeight).toBeGreaterThanOrEqual(clientHeight ?? 0);
+  expect(scrollHeight).toBeGreaterThan(clientHeight ?? 0);
 });
 
 test("on a phone, the Shell fits the window too, with the Selection bar at its bottom", async ({

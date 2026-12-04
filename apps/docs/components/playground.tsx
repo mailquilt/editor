@@ -1,5 +1,6 @@
 import { createEditor, createEmail } from "@mailquilt/core";
 import { MailQuiltShell } from "@mailquilt/react";
+import { withBase } from "blume/components/islands/base-path.ts";
 import { useState, useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
 
@@ -16,10 +17,12 @@ const SAVED_EMAIL_KEY = "mailquilt:playground:email";
  * serif heading, personalized merge tag, primary CTA button, and a two-column
  * tasting-notes row so every Studio v2 feature can be tried immediately.
  */
-const heroImageUrl = () =>
-  typeof window === "undefined"
-    ? "https://editor.mailquilt.com/img/northbound-coffee.jpg"
-    : new URL("/img/northbound-coffee.jpg", window.location.href).href;
+const heroImageUrl = () => {
+  const path = withBase("/img/northbound-coffee.jpg");
+  return typeof window === "undefined"
+    ? new URL(path, "https://editor.mailquilt.com").href
+    : new URL(path, window.location.origin).href;
+};
 
 const createStarterEmail = () => {
   const editor = createEditor({ document: createEmail() });

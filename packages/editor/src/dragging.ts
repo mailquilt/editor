@@ -346,6 +346,11 @@ export const createDragging = ({
         closestPlace(picker, "insertPoint")
       ),
       ...findPlaces(root, "emailTools"),
+      ...findPlaces(root, "leftRail"),
+      ...findPlaces(root, "barDock"),
+      ...findPlaces(root, "phoneDock"),
+      ...findPlaces(root, "marginBlockActions"),
+      ...findPlaces(root, "marginRowActions"),
       ...BAR_PLACES.flatMap((name) => findPlaces(root, name)),
       // Hanging from the bar over the email, outside the bar's own box.
       ...findPlaces(root, "barPopover"),

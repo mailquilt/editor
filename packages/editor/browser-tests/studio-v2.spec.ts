@@ -114,24 +114,29 @@ test.describe("Studio v2 workspace, inline controls, and Host-App DX", () => {
       0
     );
 
-    // Remove border collapses cleanly back to None +.
-    await border.getByRole("button", { name: "Close Border" }).click();
+    // Remove border collapses cleanly back to None + and restores focus.
+    await border.getByRole("button", { name: "Remove Border" }).click();
     await expect(
       border.getByRole("button", { name: "Border: None" })
     ).toBeVisible();
   });
 
-  test("floating icon-only left rail toggles Rows & Add drawers and adds blocks directly", async ({
+  test("floating icon-only left rail toggles Rows (with visible + popover) and adds blocks directly", async ({
     page,
   }) => {
     await openTestPage(page);
     const rail = canvas(page).getByTestId("left-rail");
     await expect(rail).toBeVisible();
 
-    // Open and close the Rows drawer.
+    // Open Rows drawer and verify its "+" Add a Row popover is visible (not clipped).
     const rowsBtn = rail.getByRole("button", { exact: true, name: "Rows" });
     await rowsBtn.click();
-    await expect(canvas(page).getByTestId("rows-list")).toBeVisible();
+    const rowsList = canvas(page).getByTestId("rows-list");
+    await expect(rowsList).toBeVisible();
+    await rowsList.getByRole("button", { name: "Add a Row" }).click();
+    await expect(
+      rowsList.getByRole("button", { name: "Add 100 Row" })
+    ).toBeVisible();
     await rowsBtn.click();
     await expect(canvas(page).getByTestId("rows-list")).toHaveCount(0);
 
@@ -143,28 +148,33 @@ test.describe("Studio v2 workspace, inline controls, and Host-App DX", () => {
     await expect(canvas(page).getByTestId("margin-actions")).toBeVisible();
   });
 
-  test("1-line --mq-accent derives the accent palette in light and dark themes", async ({
+  test("1-line --mq-accent derives the accent palette in both light and dark themes", async ({
     page,
   }) => {
-    await openTestPage(page);
-    await canvas(page).evaluate((el) => {
-      (el as HTMLElement).style.setProperty("--mq-accent", "#0f766e");
-    });
+    for (const theme of ["light", "dark"] as const) {
+      await openTestPage(page);
+      await canvas(page).evaluate((el, mode) => {
+        el.setAttribute("theme", mode);
+        (el as HTMLElement).style.setProperty("--mq-accent", "#0f766e");
+      }, theme);
 
-    const tokens = await canvas(page).evaluate((el) => {
-      const style = getComputedStyle(el);
-      return {
-        accent: style.getPropertyValue("--mq-color-accent").trim(),
-        soft: style.getPropertyValue("--mq-color-accent-soft").trim(),
-        strong: style.getPropertyValue("--mq-color-accent-strong").trim(),
-      };
-    });
-    expect(tokens.accent).toBe("#0f766e");
-    expect(tokens.strong).toContain("#0f766e");
-    expect(tokens.soft).toContain("#0f766e");
+      const tokens = await canvas(page).evaluate((el) => {
+        const style = getComputedStyle(el);
+        return {
+          accent: style.getPropertyValue("--mq-color-accent").trim(),
+          hover: style.getPropertyValue("--mq-color-outline-hover").trim(),
+          soft: style.getPropertyValue("--mq-color-accent-soft").trim(),
+          strong: style.getPropertyValue("--mq-color-accent-strong").trim(),
+        };
+      });
+      expect(tokens.accent).toBe("#0f766e");
+      expect(tokens.strong).toContain("#0f766e");
+      expect(tokens.soft).toContain("#0f766e");
+      expect(tokens.hover).toContain("#0f766e");
+    }
   });
 
-  test("Host-App DX props: blocks allowlist, modes allowlist, chrome='docked', and Shell header slots", async ({
+  test("Host-App DX props: blocks allowlist, modes=['style'|'check'|'edit'], chrome='docked', and Shell header slots (desktop + phone)", async ({
     page,
   }) => {
     await openTestPage(page);
@@ -175,21 +185,31 @@ test.describe("Studio v2 workspace, inline controls, and Host-App DX", () => {
         chrome?: string;
         modes?: readonly string[];
       };
-      editor.blocks = ["heading", "text", "button"];
-      editor.modes = ["edit"];
+      editor.blocks = ["heading", "text", "button", "text"];
+      editor.modes = ["style"];
       editor.chrome = "docked";
     });
 
-    // Only 3 block icons in the left rail.
+    // Deduplicated to 3 block icons in the left rail (once back in Edit).
+    await expect(canvas(page).getByTestId("style-panel")).toBeVisible();
+    await expect(
+      canvas(page).getByRole("tablist", { name: "Mode" })
+    ).toHaveCount(0);
+
+    await canvas(page).evaluate((el) => {
+      (el as HTMLElement & { modes?: readonly string[] }).modes = ["check"];
+    });
+    await expect(
+      canvas(page).getByRole("heading", { name: "Before you export" })
+    ).toBeVisible();
+
+    await canvas(page).evaluate((el) => {
+      (el as HTMLElement & { modes?: readonly string[] }).modes = ["edit"];
+    });
     const railBlocks = canvas(page)
       .getByTestId("left-rail")
       .locator("[data-block-type]");
     await expect(railBlocks).toHaveCount(3);
-
-    // Single mode hides the Mode tablist.
-    await expect(
-      canvas(page).getByRole("tablist", { name: "Mode" })
-    ).toHaveCount(0);
 
     // Docked chrome reflects attribute and removes dot-grid desk.
     await expect(canvas(page)).toHaveAttribute("chrome", "docked");
@@ -198,7 +218,7 @@ test.describe("Studio v2 workspace, inline controls, and Host-App DX", () => {
       "none"
     );
 
-    // Shell header slots render custom host controls cleanly.
+    // Shell header slots render custom host controls on desktop and inside phone menu.
     await page.goto("/shell.html");
     await page.evaluate(() => {
       const shell = document.querySelector("mail-quilt-shell");
@@ -216,6 +236,67 @@ test.describe("Studio v2 workspace, inline controls, and Host-App DX", () => {
     });
     await expect(page.getByText("Draft v2")).toBeVisible();
     await expect(page.getByRole("button", { name: "Publish" })).toBeVisible();
+
+    await page.setViewportSize({ height: 800, width: 390 });
+    await page
+      .locator("mail-quilt-shell")
+      .getByRole("button", { name: "Menu" })
+      .click();
+    await expect(page.getByRole("button", { name: "Publish" })).toBeVisible();
+  });
+
+  test("toolbar roving tabindex prevents Tab traps on left rail, margin actions, and phone dock", async ({
+    page,
+  }) => {
+    await openTestPage(page);
+    const railBlocks = canvas(page)
+      .getByTestId("left-rail")
+      .locator('[data-place="leftRailBlocks"] > button');
+    await railBlocks.nth(0).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(railBlocks.nth(1)).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(railBlocks.nth(1)).not.toBeFocused();
+
+    // Margin actions toolbar leaves cleanly on Tab from button #2.
+    await textBlock(page).click();
+    const marginBtns = canvas(page).locator(
+      '[data-testid="margin-actions"] > button'
+    );
+    await marginBtns.nth(0).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(marginBtns.nth(1)).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(marginBtns.nth(1)).not.toBeFocused();
+
+    // Phone dock leaves cleanly on Tab from button #2.
+    await page.setViewportSize({ height: 800, width: 390 });
+    const dockBtns = canvas(page).locator(
+      '[data-testid="selection-bar"] > button'
+    );
+    await dockBtns.nth(0).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(dockBtns.nth(1)).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(dockBtns.nth(1)).not.toBeFocused();
+  });
+
+  test("Video Play button options work inline on desktop with zero popovers", async ({
+    page,
+  }) => {
+    await openTestPage(page);
+    await canvas(page)
+      .getByTestId("left-rail")
+      .getByRole("button", { exact: true, name: "Add Video Block" })
+      .click();
+    const playGroup = morePanel(page).getByTestId("inline-play");
+    await expect(playGroup).toBeVisible();
+    const noneRadio = playGroup.getByRole("radio", { name: /^None/u });
+    await noneRadio.check();
+    await expect(noneRadio).toBeChecked();
+    await expect(canvas(page).locator('[data-place="barPopover"]')).toHaveCount(
+      0
+    );
   });
 
   test("meets WCAG 2.2 AA in Studio v2 light and dark themes with inline Padding and expanded Border", async ({

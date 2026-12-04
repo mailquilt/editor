@@ -48,12 +48,15 @@ const renderCard = (
  * card with a picture of it. Frames 7-start and p10-start.
  */
 export const renderStartScreen = ({
+  hasModeTabs = true,
   onBlank,
   onPick,
   picture,
   starters,
   text,
 }: {
+  /** Whether the Mode tabs are rendered (false when only one Mode is enabled). */
+  hasModeTabs?: boolean;
   /** From a button's click, which from a key has a `detail` of 0. */
   onBlank: (fromKeyboard: boolean) => void;
   onPick: (starter: OfferedStarter) => void;
@@ -63,11 +66,12 @@ export const renderStartScreen = ({
   text: Text;
 }) => html`
   <div
-    aria-labelledby=${modeTabId("edit")}
+    aria-label=${hasModeTabs ? nothing : text("topBar.edit")}
+    aria-labelledby=${hasModeTabs ? modeTabId("edit") : nothing}
     class="ui start-screen"
     data-testid="start-screen"
     id=${modePanelId("edit")}
-    role="tabpanel"
+    role=${hasModeTabs ? "tabpanel" : "region"}
   >
     <div class="start-inner">
       <h2 class="start-heading" id="start-heading">${text("start.title")}</h2>

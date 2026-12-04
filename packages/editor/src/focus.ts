@@ -128,27 +128,33 @@ interface FocusHost {
 export type ToolbarStep = "first" | "last" | "leave" | "next" | "previous";
 
 /**
- * The Selection bar that `element` is one of the controls of, if any: not in a
- * popover, the chip's menu or More, which are in the bar but have their own.
+ * The Selection bar or Studio v2 action toolbar (`phoneDock`, `marginBlockActions`,
+ * `marginRowActions`) that `element` is one of the controls of, if any.
  */
+const ACTION_BAR_PLACES = [
+  "phoneDock",
+  "marginBlockActions",
+  "marginRowActions",
+  ...BAR_PLACES,
+] as const;
+
 const barOf = (element: Element) => {
   const owner = closestPlace(
     element,
     "barPopover",
     "barMenu",
     "morePanel",
-    ...BAR_PLACES
+    ...ACTION_BAR_PLACES
   );
   return owner &&
-    (BAR_PLACES as readonly string[]).includes(owner.dataset.place ?? "")
+    (ACTION_BAR_PLACES as readonly string[]).includes(owner.dataset.place ?? "")
     ? owner
     : null;
 };
 
 /**
- * The Selection bar's controls that work, in order: each has a `data-action`.
- * Not those in a popover, its menu or a More panel inside it, nor any it hides
- * where it's narrow.
+ * The Selection bar's (or margin/phone dock's) controls that work, in order:
+ * each has a `data-action`.
  */
 const barControls = (bar: Element) =>
   [...bar.querySelectorAll<HTMLElement>("[data-action]")].filter(
@@ -158,7 +164,7 @@ const barControls = (bar: Element) =>
         "barPopover",
         "barMenu",
         "morePanel",
-        ...BAR_PLACES
+        ...ACTION_BAR_PLACES
       ) === bar &&
       !control.matches(":disabled") &&
       control.getClientRects().length > 0
@@ -446,6 +452,13 @@ const inList = (root: ShadowRoot, listId: string, at: ListFocus) => {
   return tools.find((tool) => tool.dataset.action === at.control) ?? tools[0];
 };
 
+const visibleMoreControls = (scope: Element | null | undefined) =>
+  [
+    ...(scope?.querySelectorAll<HTMLElement>(
+      'input:not([type="hidden"], :disabled), select:not(:disabled), button:not(:disabled)'
+    ) ?? []),
+  ].filter((control) => control.getClientRects().length > 0);
+
 export type EditorFocus = ReturnType<typeof createFocus>;
 
 export const createFocus = ({
@@ -487,32 +500,66 @@ export const createFocus = ({
     action?: string;
     index?: number;
   }) => {
-    const bar = findSelectionBar(root());
+    const bar =
+      findPlace(root(), "phoneDock") ??
+      findPlace(root(), "marginBlockActions") ??
+      findPlace(root(), "marginRowActions") ??
+      findSelectionBar(root());
     const controls = bar ? barControls(bar) : [];
-    return (
-      controls.find((control) => control.dataset.action === action) ??
-      controls[Math.min(index, controls.length - 1)] ??
-      controls[0]
-    );
+    const wanted =
+      bar?.dataset.place === "phoneDock" && action === "chip" ? "more" : action;
+    const exact = controls.find((control) => control.dataset.action === wanted);
+    if (exact) {
+      return exact;
+    }
+    if (action === "more") {
+      const fab = findPlace(root(), "barDock")?.querySelector<HTMLElement>(
+        '[data-action="more"]:not(:disabled)'
+      );
+      if (fab) {
+        return fab;
+      }
+    }
+    if (controls.length > 0) {
+      return controls[Math.min(index, controls.length - 1)] ?? controls[0];
+    }
+    if (action === "chip") {
+      return moreControl(undefined);
+    }
+    if (action === "field-preheader") {
+      return moreControl("field-preheader");
+    }
   };
 
   /** What takes a More panel target's focus. */
   const moreControl = (action: string | undefined) => {
     const panel = findPlace(root(), "morePanel");
-    // Not the actions it only shows where the bar is short of room.
-    const controls = [
-      ...(panel?.querySelectorAll<HTMLElement>(
-        'input:not([type="hidden"], :disabled), select:not(:disabled), button:not(:disabled)'
-      ) ?? []),
-    ].filter((control) => control.getClientRects().length > 0);
+    const controls = visibleMoreControls(panel);
+    if (action !== undefined) {
+      const exact = controls.find(
+        (control) => control.dataset.action === action
+      );
+      if (exact) {
+        return exact;
+      }
+    }
+    const bodyControls = visibleMoreControls(
+      panel?.querySelector(".more-body")
+    );
+    const firstBody = bodyControls.find(
+      ({ dataset }) =>
+        dataset.action !== "close-more" &&
+        dataset.action !== "sheet-done" &&
+        dataset.action !== "close-refusal"
+    );
     return (
-      controls.find((control) => control.dataset.action === action) ??
-      // Its first field, or its first action, past its Close button.
+      firstBody ??
       controls.find(
         ({ dataset }) =>
           dataset.action !== "close-more" &&
           dataset.action !== "sheet-done" &&
-          dataset.action !== "close-refusal"
+          dataset.action !== "close-refusal" &&
+          !dataset.action?.startsWith("crumb-")
       ) ??
       controls[0] ??
       (panel instanceof HTMLElement ? panel : undefined)
@@ -530,15 +577,24 @@ export const createFocus = ({
   };
 
   /**
-   * The floating toolbar or Edit workspace, or in Style or Check, or on a phone,
-   * where it isn't shown, the Mode's tab.
+   * The Edit workspace on desktop, or in Style or Check, or on a phone,
+   * where it isn't shown, the Mode's tab (or top menu button when Modes are hidden).
    */
   const emailTools = (): Focusable | null | undefined => {
     const toolbar =
       findPlace(root(), "emailTools") ?? findPlace(root(), "workspace");
-    if (!toolbar || toolbar.closest("[hidden], .styling")) {
-      return findPlace(root(), "modes")?.querySelector<HTMLElement>(
-        '[aria-selected="true"]'
+    if (!toolbar || toolbar.closest("[hidden], .styling, [data-phone]")) {
+      return (
+        findPlace(root(), "modes")?.querySelector<HTMLElement>(
+          '[aria-selected="true"]'
+        ) ??
+        findPlace(root(), "topMenuButton") ??
+        (toolbar && !toolbar.closest("[hidden]")
+          ? {
+              focus: (options) =>
+                toolbar.focus({ ...options, preventScroll: true }),
+            }
+          : undefined)
       );
     }
     // Without scrolling the page to it: in a Shell whose bottom is below the
@@ -568,7 +624,7 @@ export const createFocus = ({
     );
   };
 
-  /** A Row in the Rows list, or one of its buttons, or else its toggle. */
+  /** A Row in the Rows list, or one of its buttons, or else its toggle (or left rail Rows button). */
   const rowsListControl = ({
     action,
     rowId,
@@ -588,7 +644,10 @@ export const createFocus = ({
         : list?.querySelector<HTMLElement>(
             `[data-action="${CSS.escape(action)}"]`
           )) ??
-      list?.querySelector<HTMLElement>('[data-action="toggle-rows"]')
+      list?.querySelector<HTMLElement>('[data-action="toggle-rows"]') ??
+      findPlace(root(), "leftRail")?.querySelector<HTMLElement>(
+        '[data-action="rail-rows"]'
+      )
     );
   };
 

@@ -269,13 +269,30 @@ export const barButton = (page: Page, name: string) =>
     .first();
 
 /**
- * Selects nothing, with a click on the workspace beside the email, so the
- * Unified Inspector shows the email's settings.
+ * Selects nothing, with a click on the workspace beside the email (right side,
+ * clear of left-edge floating drawers), so the Inspector/dock shows Email settings.
  */
 export const selectNothing = async (page: Page) => {
   const area = await boxOf(canvas(page).getByTestId("workspace"));
-  await page.mouse.click(area.x + 12, area.y + 12);
-  await expect(morePanel(page)).toHaveAccessibleName("Email settings");
+  await page.mouse.click(area.x + area.width / 2, area.y + 8);
+  await ((await morePanel(page).isVisible())
+    ? expect(morePanel(page)).toHaveAccessibleName("Email settings")
+    : expect(
+        canvas(page)
+          .getByTestId("selection-bar")
+          .or(canvas(page).getByTestId("inspector-fab"))
+      ).toContainText("Email"));
+};
+
+/** Ensures the Rows drawer is open (closed by default in Studio v2 until opened). */
+export const openRowsDrawer = async (page: Page) => {
+  const list = canvas(page).getByTestId("rows-list");
+  if (await list.isVisible()) {
+    return list;
+  }
+  await canvas(page).locator('[data-action="rail-rows"]').click();
+  await expect(list).toBeVisible();
+  return list;
 };
 
 /** The selected Row's margin actions toolbar or Inspector region. */

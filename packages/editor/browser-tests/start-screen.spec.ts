@@ -126,15 +126,13 @@ test("a Starter email with no Rows closes the start screen too", async ({
   await expect(canvas(page).getByTestId("start-row")).toBeVisible();
 });
 
-test("picking a Starter email from the keyboard focuses the email's toolbar, or Edit on a phone", async ({
+test("picking a Starter email from the keyboard focuses the workspace, or Edit on a phone", async ({
   page,
 }) => {
   await openEmpty(page, [LETTER]);
   await card(page, "Letter").focus();
   await page.keyboard.press("Enter");
-  await expect(
-    canvas(page).getByRole("group", { name: "Email tools" })
-  ).toBeFocused();
+  await expect(canvas(page).getByTestId("workspace")).toBeFocused();
 
   await page.setViewportSize(PHONE_VIEWPORT);
   await openEmpty(page, [LETTER]);

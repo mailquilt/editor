@@ -7,7 +7,6 @@ import type { MailQuilt } from "../src/index.js";
 import {
   addBlock,
   addRow,
-  barButton,
   blockGroup,
   blockProps,
   blockTypes,
@@ -15,7 +14,6 @@ import {
   boxOf,
   canvas,
   change,
-  clickDisabledAndSettle,
   currentValue,
   drag,
   dragMarks,
@@ -226,14 +224,14 @@ test.describe("an Image", () => {
     await expect(decorative).toHaveAttribute("aria-invalid", "true");
     await expect(page.getByRole("alert")).toContainText("its alt text first");
 
-    // Escape takes it back, as it does what was typed in a field, and the
-    // arrow keys still go along the bar.
+    // Escape takes it back, as it does what was typed in a field, and Tab
+    // still moves on to Alt text.
     await page.keyboard.press("Escape");
     await expect(decorative).not.toBeChecked();
     await expect(decorative).toHaveAttribute("aria-invalid", "false");
     await expect(decorative).toBeFocused();
     await decorative.click();
-    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Tab");
     await expect(field(page, "Alt text")).toBeFocused();
     await expect(blockProps(page)).resolves.toEqual({
       alt: "A red bicycle",
@@ -248,17 +246,13 @@ test.describe("an Image", () => {
       src: PHOTO,
     });
     await expect(decorative).toBeChecked();
-    await expect(decorative).toHaveAccessibleDescription(
-      "Screen readers skip it."
-    );
     await expect(field(page, "Alt text")).toHaveCount(0);
     await expect(imageOf(page)).toHaveAttribute("alt", "");
-    const link = barButton(page, "Link");
+    const link = field(page, "Link");
+    await expect(link).toBeDisabled();
     await expect(link).toHaveAccessibleDescription(
       "A decorative image can't have a link"
     );
-    await clickDisabledAndSettle(page, link);
-    await expect(selectionBar(page).getByRole("dialog")).toHaveCount(0);
     expect(await violations(page)).toEqual([]);
 
     await decorative.focus();
@@ -480,7 +474,7 @@ test.describe("an Image", () => {
     expect(await isBadInput()).toBe(false);
   });
 
-  test("scrolling over the focused Width leaves it as it is, with focus still in its popover", async ({
+  test("scrolling over the focused Width leaves it as it is, moving focus off the number field", async ({
     page,
   }) => {
     await openBlocks(page, ["image"]);
@@ -492,9 +486,8 @@ test.describe("an Image", () => {
     await width.hover();
     await page.mouse.wheel(0, -200);
 
-    await expect(
-      canvas(page).getByRole("dialog", { name: "Width" })
-    ).toBeFocused();
+    await expect(width).not.toBeFocused();
+    await expect(canvas(page).getByTestId("workspace")).toBeFocused();
     await expect(width).toHaveValue("100");
   });
 

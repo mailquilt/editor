@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import type { MailQuilt } from "../src/index.js";
 import {
   addPanel,
+  barButton,
   openAddPanel,
   palette,
   blockGroup,
@@ -19,8 +20,6 @@ import {
   openBlocks,
   openEmail,
   pickUp,
-  checkButton,
-  selectionBar,
   settle,
   TALL_VIEWPORT,
   setting,
@@ -128,9 +127,7 @@ test.describe("a tooltip", () => {
     });
     await page.mouse.move(0, 0);
     await blockGroup(page, "Text").focus();
-    const moveUp = selectionBar(page).getByRole("button", {
-      name: "Move Block up",
-    });
+    const moveUp = barButton(page, "Move Block up");
     await moveUp.focus();
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowUp");
@@ -203,8 +200,8 @@ test.describe("a tooltip", () => {
     page,
   }) => {
     await openBlocks(page, ["text"]);
-    await checkButton(page).hover();
-    await expect(tooltip(page)).toHaveText("Check the email");
+    await canvas(page).locator('[data-action="rail-rows"]').hover();
+    await expect(tooltip(page)).toHaveText("Rows");
 
     await page.mouse.down();
     await expect(tooltip(page)).toBeHidden();
@@ -266,7 +263,10 @@ test.describe("theme tokens", () => {
       "color",
       "rgb(4, 5, 6)"
     );
-    await expect(checkButton(page)).toHaveCSS("color", "rgb(4, 5, 6)");
+    await expect(canvas(page).locator('[data-action="rail-rows"]')).toHaveCSS(
+      "color",
+      "rgb(4, 5, 6)"
+    );
   });
 
   test("theme dark is the built-in dark theme, and a host's token still wins over it", async ({
@@ -286,7 +286,7 @@ test.describe("theme tokens", () => {
 
     await expect(canvas(page)).toHaveAttribute("theme", "dark");
     await expect(workspace).toHaveCSS("background-color", "rgb(16, 17, 19)");
-    await expect(selected).toHaveCSS("outline-color", "rgb(111, 134, 255)");
+    await expect(selected).toHaveCSS("outline-color", "rgb(79, 104, 245)");
 
     await canvas(page).evaluate((element) => {
       element.style.setProperty("--mq-color-accent", "rgb(200, 0, 100)");
@@ -443,21 +443,17 @@ test("a pressed button has an edge at 3:1, so it isn't told by color alone", asy
   expect(contrast(edge, buttonBg, bar)).toBeGreaterThanOrEqual(3);
 });
 
-test("a settings field's edge is at 3:1 against what it's on, in the Selection bar and in More, so an empty one shows", async ({
+test("a settings field's edge is at 3:1 against what it's on, in the Inspector, so an empty one shows", async ({
   page,
 }) => {
   await openBlocks(page, ["button"]);
-  // In the bar, the field's edge is on the label around it, with its name.
   const preheader = canvas(page).getByLabel("Preheader", { exact: true });
   await expect(preheader).toHaveValue("");
-  const [barEdge, bar] = await preheader.evaluate((field) => {
-    const drawn = field.closest("label") as Element;
-    return [
-      getComputedStyle(drawn).borderTopColor,
-      getComputedStyle(drawn).backgroundColor,
-    ];
-  });
-  expect(contrast(barEdge, bar)).toBeGreaterThanOrEqual(3);
+  const [emailEdge, emailPanel] = await preheader.evaluate((field) => [
+    getComputedStyle(field).borderTopColor,
+    getComputedStyle(field).backgroundColor,
+  ]);
+  expect(contrast(emailEdge, emailPanel)).toBeGreaterThanOrEqual(3);
 
   await blockGroup(page, "Button").focus();
   const label = await setting(page, "Label");

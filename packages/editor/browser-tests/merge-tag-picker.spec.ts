@@ -493,7 +493,7 @@ test.describe("in a field", () => {
       });
     });
     await selectionBar(page)
-      .getByRole("button", { name: /^Fill:/u })
+      .getByRole("button", { exact: true, name: "Center" })
       .click();
 
     await expect(picker(page)).toHaveCount(0);
@@ -657,22 +657,20 @@ const describedHint = (control: Locator) =>
     };
   });
 
-test("Selection bar fields expose the Merge Tag hint to screen readers while More and the link field show it visibly", async ({
+test("Inspector fields and the link field show the Merge Tag hint visibly", async ({
   page,
 }) => {
   await setBlocks(page, ["button", "text"]);
   await giveMergeTags(page, TAGS);
 
-  // Selection bar: Button's Link field exposes the hint via aria-describedby on a visually-hidden span.
+  // Right Inspector: Button's Link and Label fields both show the hint visibly under the field.
   await blockGroup(page, "Button").focus();
-  const barLink = canvas(page).getByLabel("Link", { exact: true });
-  const barHint = await describedHint(barLink);
-  expect(barHint?.text).toContain("{{");
-  expect(barHint?.width).toBeLessThanOrEqual(1);
-  expect(barHint?.height).toBeLessThanOrEqual(1);
-  expect(barHint?.clipPath).toBe("inset(50%)");
+  const buttonLink = canvas(page).getByLabel("Link", { exact: true });
+  const buttonLinkHint = await describedHint(buttonLink);
+  expect(buttonLinkHint?.text).toContain("{{");
+  expect(buttonLinkHint?.height).toBeGreaterThan(8);
+  expect(buttonLinkHint?.clipPath).toBe("none");
 
-  // More panel: Button's Label field shows the hint visibly under the field.
   await setting(page, "Label");
   const moreLabel = canvas(page).getByRole("textbox", {
     exact: true,

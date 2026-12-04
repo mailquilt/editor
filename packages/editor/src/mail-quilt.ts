@@ -1080,6 +1080,14 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     toggleList: (type) => this.#selection.selectedText?.toggleList(type),
     toggleMark: (mark) => this.#selection.selectedText?.toggleMark(mark),
     toggleMenu: () => this.#barPanels.toggleMenu(),
+    focusMore: (target) => {
+      this.#focus.focusWhenRendered(
+        "draftKey" in target
+          ? { draftKey: target.draftKey, on: "field" }
+          : { action: target.action, on: "more" },
+        { focusVisible: this.#lastInput === "keys" }
+      );
+    },
     toggleMore: (fromKeyboard) => this.#barPanels.toggleMore(fromKeyboard),
     togglePopover: (id) => this.#barPanels.togglePopover(id),
     toggleRowsAdd: (fromKeyboard) => this.#rowsList.toggleAdd(fromKeyboard),
@@ -1250,13 +1258,6 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       // What's only on a phone closes with the phone layout.
       if (!phone) {
         this.#phoneSheet.forget();
-        if (
-          this.#selection.blockId === undefined &&
-          this.#selection.rowId === undefined &&
-          this.#selection.columnId === undefined
-        ) {
-          this.#barPanels.closeMore(false);
-        }
       }
       this.#phone = phone;
       // As the keyboard may be open already, with no viewport event to come.
@@ -1424,6 +1425,22 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     }
   }
 
+  /** Reconciles the active mode when the email is empty or `modes` changes. */
+  #reconcileMode() {
+    const allowedModes = this.#allowedModes;
+    if (!this.#rendered?.rows.length && allowedModes.includes("edit")) {
+      this.#mode = "edit";
+      this.#stylePanel.forget();
+      return;
+    }
+    if (!allowedModes.includes(this.#mode)) {
+      this.#mode = allowedModes[0] ?? "edit";
+      if (this.#mode !== "style") {
+        this.#stylePanel.forget();
+      }
+    }
+  }
+
   protected override willUpdate(changed: PropertyValues<this>) {
     if (changed.has("mergeTags")) {
       this.#mergeTags = usableMergeTags(this.mergeTags);
@@ -1442,11 +1459,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     }
     this.#rendered = this.value;
     this.#takeHostLists(changed, this.#rendered);
-    // There's nothing to style or check, and the Modes for them are off.
-    if (!this.#rendered?.rows.length) {
-      this.#mode = "edit";
-      this.#stylePanel.forget();
-    }
+    this.#reconcileMode();
     this.#phoneSheet.openFor(this.#rendered);
     this.#pruneRefusal();
     if (this.#mode === "check" && this.isConnected) {
@@ -1601,9 +1614,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     const text = this.#text;
     const language = text("language");
     const allowedModes = this.#allowedModes;
-    const mode = allowedModes.includes(this.#mode)
-      ? this.#mode
-      : (allowedModes[0] ?? "edit");
+    const hasModeTabs = allowedModes.length > 1;
+    const mode = this.#mode;
     const phone = this.#phone;
     const keys = blockKeys(text);
     const topBar = {
@@ -1661,10 +1673,11 @@ export class MailQuilt extends LitElement implements HostAppProperties {
           .map(
             (panel) => html`
               <div
-                aria-labelledby=${modeTabId(panel)}
+                aria-label=${hasModeTabs ? nothing : text(`topBar.${panel}`)}
+                aria-labelledby=${hasModeTabs ? modeTabId(panel) : nothing}
                 class="mode-panel"
                 id=${modePanelId(panel)}
-                role="tabpanel"
+                role=${hasModeTabs ? "tabpanel" : "region"}
                 ?hidden=${mode !== panel}
               >
                 ${
@@ -1710,6 +1723,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
 
   #renderStartScreen() {
     return renderStartScreen({
+      hasModeTabs: this.#allowedModes.length > 1,
       onBlank: (fromKeyboard) => {
         this.#started = true;
         this.requestUpdate();
@@ -1809,17 +1823,19 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     const api = this.#panelApi(email);
     const phone = this.#phone;
     const canvasMode = this.#canvasMode;
+    const hasModeTabs = this.#allowedModes.length > 1;
     const styling = canvasMode === "style";
     // The Phone view's email is a phone's width. Its Rows stack and hide as on
     // a phone once the Canvas draws Phone values.
     const width = this.#layout.canvasWidths()?.email ?? settings.width;
     return html`
       <div
-        aria-labelledby=${modeTabId(canvasMode)}
+        aria-label=${hasModeTabs ? nothing : this.#text(`topBar.${canvasMode}`)}
+        aria-labelledby=${hasModeTabs ? modeTabId(canvasMode) : nothing}
         class=${styling ? "editor styling" : "editor"}
         data-testid="editor"
         id=${modePanelId(canvasMode)}
-        role="tabpanel"
+        role=${hasModeTabs ? "tabpanel" : "region"}
         ?hidden=${this.#mode === "check"}
         style=${styleProperties({
           "--_mq-editor-height": this.#height ? `${this.#height}px` : undefined,
@@ -1875,8 +1891,12 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   }
 
   #renderCheck(email: BlocksDocument) {
+    const floatGap = this.chrome === "docked" ? 0 : 12;
     const room =
-      this.#width - CHECK_PANEL_WIDTH_PX - 2 * CHECK_STAGE_PADDING_PX;
+      this.#width -
+      CHECK_PANEL_WIDTH_PX -
+      floatGap -
+      2 * CHECK_STAGE_PADDING_PX;
     return renderCheck({
       phone: this.#phone,
       check: this.#check,
@@ -1898,6 +1918,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     fixNote: this.#fixNote,
     focus: this.#focus,
     notOnDevice: () => this.#notOnDevice,
+    overlaysMore: () => this.#phone || !this.#layout.docksMore(this.#width),
     phone: () => this.#phone,
     say: (words) => this.#announcements.say(words),
     selection: this.#selection,
@@ -2172,21 +2193,35 @@ export class MailQuilt extends LitElement implements HostAppProperties {
 
   get #allowedBlocks(): readonly BlockType[] {
     const all = BLOCK_TYPES.map(({ type }) => type);
-    if (!this.blocks) {
+    if (!Array.isArray(this.blocks)) {
       return all;
     }
     const known = new Set<string>(all);
-    const filtered = this.blocks.filter((type) => known.has(type));
+    const seen = new Set<BlockType>();
+    const filtered: BlockType[] = [];
+    for (const type of this.blocks) {
+      if (known.has(type) && !seen.has(type)) {
+        seen.add(type);
+        filtered.push(type);
+      }
+    }
     return filtered.length > 0 ? filtered : all;
   }
 
   get #allowedModes(): readonly Mode[] {
     const all: readonly Mode[] = ["edit", "style", "check"];
-    if (!this.modes) {
+    if (!Array.isArray(this.modes)) {
       return all;
     }
     const known = new Set<string>(all);
-    const filtered = this.modes.filter((m) => known.has(m));
+    const seen = new Set<Mode>();
+    const filtered: Mode[] = [];
+    for (const mode of this.modes) {
+      if (known.has(mode) && !seen.has(mode)) {
+        seen.add(mode);
+        filtered.push(mode);
+      }
+    }
     return filtered.length > 0 ? filtered : ["edit"];
   }
 

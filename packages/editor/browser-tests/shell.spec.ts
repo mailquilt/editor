@@ -614,7 +614,7 @@ test.describe("the menus", () => {
     await openMenu(page, "More");
     await expect(menu).toBeVisible();
     const panel = await boxOf(canvas(page).getByTestId("more-panel"));
-    await page.mouse.click(panel.x + panel.width - 8, panel.y + 8);
+    await page.mouse.click(panel.x + 6, panel.y + panel.height - 6);
     await expect(menu).toHaveCount(0);
     await expect(more).toBeFocused();
 

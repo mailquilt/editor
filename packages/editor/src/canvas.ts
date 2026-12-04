@@ -30,6 +30,7 @@ import {
 import { place } from "./editor-places.js";
 import { renderFormatBar } from "./format-bar.js";
 import { ICONS } from "./icons.js";
+import { withKeys } from "./key-map.js";
 import { renderMergeTagPicker } from "./merge-tag-picker.js";
 import type { PanelApi } from "./panel-api.js";
 import { blocksIn, columnPlace, placeIn } from "./positions.js";
@@ -304,18 +305,14 @@ export const canvasStyles = css`
   }
 
   /*
-   * Where a focused Block is scrolled to: clear of the top bar and the
-   * Selection bar, and its tag, above, and of the floating toolbar below.
+   * Where a focused Block is scrolled to: clear of the top bar and its tag above.
    */
   .block,
   .ProseMirror {
-    scroll-margin-block: calc(
-        var(--_mq-top-bar-height) + var(--_mq-selection-bar-height) + 28px
-      )
-      72px;
+    scroll-margin-block: calc(var(--_mq-top-bar-height) + 28px) 72px;
   }
 
-  .app:not([data-phone]) .block:hover {
+  .app:not([data-phone]) .block:hover:not([aria-current="true"]) {
     outline: 1px solid var(--mq-color-outline-hover);
     outline-offset: -1px;
   }
@@ -340,7 +337,9 @@ export const canvasStyles = css`
 
   /*
    * Selected Block/Row quick actions floating outside the right edge of the
-   * email paper (never overlapping email content).
+   * email paper (never overlapping email content). On non-rightmost columns of
+   * a multi-column Row, tuck horizontally above the block's top-right corner so
+   * adjacent columns stay uncovered.
    */
   .margin-actions {
     background: var(--_mq-surface-card-head);
@@ -350,14 +349,24 @@ export const canvasStyles = css`
     flex-direction: column;
     gap: 1px;
     inset-block-start: 50%;
-    inset-inline-start: calc(100% + 8px);
-    padding: 3px;
+    inset-inline-start: calc(100% + 4px);
+    padding: 3px 2px;
     position: absolute;
     transform: translateY(-50%);
     z-index: var(--_mq-layer-tags);
   }
 
-  .block:has(.link-field, .merge-tag-picker) > .margin-actions {
+  .column:not(:last-child) .block > .margin-actions {
+    flex-direction: row;
+    inset-block-start: -4px;
+    inset-inline-end: 0;
+    inset-inline-start: auto;
+    padding: 2px 3px;
+    transform: translateY(-100%);
+  }
+
+  .block:has([data-place="linkField"], [data-place="mergeTagPicker"])
+    > .margin-actions {
     display: none;
   }
 
@@ -373,7 +382,8 @@ export const canvasStyles = css`
   }
 
   .email[data-dragging] .margin-actions {
-    display: none;
+    opacity: 0;
+    pointer-events: none;
   }
 
   /*
@@ -448,23 +458,10 @@ export const canvasStyles = css`
     z-index: var(--_mq-layer-handle);
   }
 
-  /*
-   * On desktop, float the selected Block's tag cleanly in the left outer margin
-   * beside its drag grip so it NEVER covers text in the Block above.
-   */
-  .column:first-child .block[aria-current="true"]::after {
-    bottom: auto;
-    inset-block-start: 50%;
-    inset-inline-end: calc(100% + 34px);
-    inset-inline-start: auto;
-    transform: translateY(-50%);
-  }
-
   .app[data-phone] .block:not([aria-current="true"])::after {
     display: none;
   }
 
-  .app[data-phone] .column:first-child .block[aria-current="true"]::after,
   .app[data-phone] .block[aria-current="true"]::after {
     border-radius: 0 0 5px 0;
     bottom: auto;
@@ -615,24 +612,6 @@ export const canvasStyles = css`
     margin-inline-start: 4px;
     vertical-align: -2px;
     width: 12px;
-  }
-
-  /*
-   * The Check button, at the bottom left of the canvas while it shows, as far
-   * from the canvas's left edge as from the window's bottom.
-   */
-  .floating-toolbar {
-    align-self: flex-start;
-    bottom: var(--mq-space-4);
-    margin-block-start: auto;
-    margin-inline-start: calc(var(--mq-space-4) - var(--_mq-gutter));
-    position: sticky;
-    z-index: var(--_mq-layer-floating-toolbar);
-  }
-
-  .floating-toolbar:focus-visible {
-    outline: 2px solid var(--mq-color-accent);
-    outline-offset: 1px;
   }
 
   /*
@@ -865,6 +844,15 @@ export interface CanvasEvents {
   onImageError: (src: string) => void;
 }
 
+/**
+ * Marks the outer-margin drag handle as an interactive pointer target so
+ * Blink's mobile touch adjustment doesn't retarget presses onto an adjacent
+ * contenteditable Text Block (`dragging.ts` handles the press at the root).
+ */
+const keepTouchTarget = () => {
+  // Intentional no-op: marks `.drag-handle` as an interactive touch target.
+};
+
 /** Only a pointer drags, so this isn't offered to assistive technology. */
 const renderDragHandle = (tooltip: string) => html`
   <div
@@ -873,6 +861,7 @@ const renderDragHandle = (tooltip: string) => html`
     data-place=${place("dragHandle")}
     data-testid="drag-handle"
     data-tooltip=${tooltip}
+    @mousedown=${keepTouchTarget}
   >
     ${ICONS.grip}
   </div>
@@ -1067,20 +1056,38 @@ const renderMarginActions = (
     <div
       aria-label=${label}
       class="ui margin-actions"
-      data-place=${place(target.kind === "block" ? "blockBar" : "rowBar")}
+      data-place=${place(
+        target.kind === "block" ? "marginBlockActions" : "marginRowActions"
+      )}
       data-testid="margin-actions"
       role="toolbar"
       @click=${(event: MouseEvent) => event.stopPropagation()}
     >
-      ${actionsOf(target, api).map((button) => {
+      ${actionsOf(target, api).map((button, index) => {
         const off = button.disabledWhy !== undefined;
+        const descId = `margin-action-why-${button.action}`;
+        const tooltip =
+          button.disabledWhy ??
+          (button.keys
+            ? withKeys(button.label, button.keys.keys, text)
+            : button.label);
         return html`
+          ${
+            off
+              ? html`<span class="sr-only" id=${descId}
+                  >${button.disabledWhy}</span
+                >`
+              : nothing
+          }
           <button
+            aria-describedby=${off ? descId : nothing}
             aria-disabled=${off ? "true" : nothing}
+            aria-keyshortcuts=${button.keys?.shortcuts ?? nothing}
             aria-label=${button.label}
             class=${button.danger ? "icon-button danger" : "icon-button"}
             data-action=${button.action}
-            data-tooltip=${button.disabledWhy ?? button.label}
+            data-tooltip=${tooltip}
+            tabindex=${index === 0 ? "0" : "-1"}
             type="button"
             @click=${(event: MouseEvent) => {
               event.stopPropagation();
@@ -1401,28 +1408,3 @@ const renderRow = (
     </div>
   `;
 };
-
-/**
- * Away from the Selection bar and the Add panel, so it never covers them.
- * Undo and redo are in the top bar. It also holds focus after a press on the
- * Workspace, so keyboard undo and paste still work.
- */
-export const renderFloatingToolbar = ({ openCheck, text }: PanelApi) => html`
-  <div
-    aria-label=${text("canvas.emailTools")}
-    class="ui bar floating-toolbar"
-    data-place=${place("emailTools")}
-    role="group"
-    tabindex="-1"
-  >
-    <button
-      aria-label=${text("canvas.check")}
-      class="icon-button"
-      data-tooltip=${text("canvas.check")}
-      type="button"
-      @click=${openCheck}
-    >
-      ${ICONS.check}
-    </button>
-  </div>
-`;

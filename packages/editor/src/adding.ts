@@ -219,7 +219,7 @@ export const addingStyles = css`
   .add-dock.floating {
     flex: 0 0 0;
     inset-block-start: var(--_mq-float-gap);
-    inset-inline-start: 70px;
+    inset-inline-start: 60px;
     padding: 0;
     position: absolute;
     width: var(--_mq-add-width);
@@ -238,13 +238,23 @@ export const addingStyles = css`
     top: calc(var(--_mq-top-bar-height) + var(--_mq-float-gap));
   }
 
-  :host([chrome="docked"]) .add-dock {
+  .add-dock.floating .add-panel {
+    max-height: calc(
+      min(
+          var(--_mq-panel-height),
+          var(--_mq-editor-height, 100dvh) - var(--_mq-top-bar-height)
+        ) -
+        2 * var(--_mq-float-gap)
+    );
+  }
+
+  :host([chrome="docked"]) .add-dock:not(.floating) {
     background: var(--_mq-surface-card);
     border-inline-end: 1px solid var(--mq-color-border);
     padding: 0;
   }
 
-  :host([chrome="docked"]) .add-panel {
+  :host([chrome="docked"]) .add-dock:not(.floating) .add-panel {
     border-radius: 0;
     box-shadow: none;
     max-height: var(--_mq-panel-height);
@@ -651,12 +661,18 @@ const blocksMatching = (
   query: string,
   text: Text,
   allowed?: readonly BlockType[]
-) =>
-  BLOCK_TYPES.filter(
-    ({ type }) =>
-      (!allowed || allowed.includes(type)) &&
-      isMatch(blockTypeName(type, text), query)
+) => {
+  const ordered = allowed
+    ? allowed
+        .map((type) => BLOCK_TYPES.find((entry) => entry.type === type))
+        .filter((entry): entry is (typeof BLOCK_TYPES)[number] =>
+          Boolean(entry)
+        )
+    : BLOCK_TYPES;
+  return ordered.filter(({ type }) =>
+    isMatch(blockTypeName(type, text), query)
   );
+};
 
 /** Every Saved Row for "Saved Rows" or a word of it, or one's own name. */
 const savedRowsMatching = (

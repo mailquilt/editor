@@ -285,7 +285,6 @@ export const rowsListStyles = css`
     flex-direction: column;
     font-variant-numeric: tabular-nums;
     max-height: calc(var(--_mq-panel-height) - 2 * var(--_mq-float-gap));
-    overflow: hidden;
     position: sticky;
     top: calc(var(--_mq-top-bar-height) + var(--_mq-float-gap));
   }
@@ -305,18 +304,22 @@ export const rowsListStyles = css`
     z-index: var(--_mq-layer-top-bar);
   }
 
-  /* Docked chrome: flush vertical panel beside the left rail. */
-  :host([chrome="docked"]) .rows-dock {
+  /* Docked chrome: flush vertical panel beside the left rail (except when floating). */
+  :host([chrome="docked"]) .rows-dock:not(.floating) {
     background: var(--_mq-surface-card);
     border-inline-end: 1px solid var(--mq-color-border);
     padding: 0;
   }
 
-  :host([chrome="docked"]) .rows-list {
+  :host([chrome="docked"]) .rows-dock:not(.floating) .rows-list {
     border-radius: 0;
     box-shadow: none;
     max-height: var(--_mq-panel-height);
     top: var(--_mq-top-bar-height);
+  }
+
+  :host([chrome="docked"]) .rows-dock:not(.floating) .rows-head {
+    border-radius: 0;
   }
 
   .rows-list[data-adding] {
@@ -327,6 +330,7 @@ export const rowsListStyles = css`
     align-items: center;
     background: var(--_mq-surface-card-head);
     border-block-end: 1px solid var(--_mq-hairline);
+    border-radius: var(--mq-radius-large) var(--mq-radius-large) 0 0;
     display: flex;
     gap: var(--mq-space-1);
     min-height: 44px;

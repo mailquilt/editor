@@ -71,8 +71,9 @@ export const createCanvasLayout = ({
 
   /**
    * Whether the Add panel, while it's open, docks beside the email at
-   * `width`: where the email, its gutters and the panel fit side by side.
-   * Below that, it floats over the Canvas's edge.
+   * `width`: only where the left rail, Add panel, email with gutters, and the
+   * docked Right Inspector all fit side by side without squeezing the email.
+   * Below that, Add floats cleanly over the Canvas's left edge.
    */
   const docksAdd = (width: number) => {
     if (width < PHONE_LAYOUT_WIDTH) {
@@ -82,7 +83,8 @@ export const createCanvasLayout = ({
     return (
       addOpen() &&
       widths !== undefined &&
-      width >= widths.withGutters + ADD_WIDTH_PX
+      width >=
+        widths.withGutters + LEFT_RAIL_DOCK_PX + ADD_WIDTH_PX + PANEL_WIDTH_PX
     );
   };
 

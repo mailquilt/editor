@@ -606,6 +606,40 @@ const KEY_SCOPES = {
   rowsSheet: { keys: [...HISTORY], within: "outside" },
   // One stop for Tab, with arrow keys between them, as a toolbar's.
   addTiles: { keys: [CLOSE_ADD, OPEN_ADD, ...TOOLBAR], within: "editor" },
+  // Left rail top capsule: `/` opens Add panel.
+  leftRail: { keys: [OPEN_ADD], within: "editor" },
+  // Left rail block icons: one stop for Tab, arrow keys between them, Escape reaches host page.
+  leftRailBlocks: { keys: [OPEN_ADD, ...TOOLBAR], within: "editor" },
+  // Outer-margin Block/Row quick-action capsules on desktop (not BAR_PLACES so tool-fitting ignores them).
+  marginBlockActions: {
+    keys: [
+      CLOSE_REFUSAL,
+      escape("backToBlock"),
+      ...MOVE_BLOCK,
+      duplicate("duplicateBlock"),
+      PASTE,
+      OPEN_ADD,
+      ...TOOLBAR,
+    ],
+    within: "email",
+  },
+  marginRowActions: {
+    keys: [
+      CLOSE_REFUSAL,
+      escape("unselectRow"),
+      ...MOVE_ROW,
+      duplicate("duplicateRow"),
+      ...remove("deleteRow"),
+      clipboard("copy", "copyRow"),
+      clipboard("cut", "cutRow"),
+      clipboard("paste", "pasteAfterRow"),
+      OPEN_ADD,
+      ...TOOLBAR,
+    ],
+    within: "email",
+  },
+  // Phone bottom dock: non-destructive toolbar (+ Add and Edit pill).
+  phoneDock: { keys: [CLOSE_REFUSAL, OPEN_ADD, ...TOOLBAR], within: "editor" },
   addPicker: { keys: [CLOSE_ADD], within: "editor" },
   addPanel: { keys: [CLOSE_ADD], within: "editor" },
   // Where focus goes with nothing selected, such as after the last Block is

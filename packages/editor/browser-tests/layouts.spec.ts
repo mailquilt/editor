@@ -3,7 +3,6 @@ import type { Page } from "@playwright/test";
 
 import {
   addBlock,
-  addPanel,
   addRow,
   announcement,
   blockWith,
@@ -17,13 +16,13 @@ import {
   emailWith,
   EXPORT_VIEWPORT,
   layoutOption,
+  morePanel,
   openMore,
   openExport,
   openTestPage,
   rowTools,
   selectedBlock,
   selectedText,
-  selectionBar,
   selectRow,
   setBlocks,
   setValue,
@@ -134,17 +133,12 @@ test.describe("deleting a Block", () => {
     await page.keyboard.press("Enter");
 
     await expect(textBlock(page)).toHaveCount(0);
-    // The Selection bar now has the email's settings, and focus is on its
-    // last button, Add, where keyboard undo works. A second Enter opens the
-    // Add panel, where it still does.
-    await expect(
-      canvas(page).getByRole("button", { exact: true, name: "Add" })
-    ).toBeFocused();
+    // Nothing is selected, and focus goes to the workspace, where keyboard undo
+    // works and a second Enter adds nothing.
+    await expect(canvas(page).getByTestId("workspace")).toBeFocused();
     await page.keyboard.press("Enter");
     expect(await structure(page)).toStrictEqual([[[]]]);
-    await expect(
-      addPanel(page).getByRole("textbox", { name: "Search Blocks and Rows" })
-    ).toBeFocused();
+    await expect(canvas(page).getByTestId("workspace")).toBeFocused();
     await undoByKey(page);
     await expect(textBlock(page)).toHaveText("Hello");
   });
@@ -289,11 +283,16 @@ test.describe("choosing a layout", () => {
     await expect(addToColumn(page)).toHaveCount(1);
 
     await selectRow(page, 1);
-    const layouts = selectionBar(page).getByRole("group", { name: "Columns" });
+    const layouts = morePanel(page).getByRole("group", { name: "Columns" });
     await expect(layouts).toBeVisible();
     await expect(layouts.locator('[aria-pressed="true"]')).toHaveCount(0);
     const more = await openMore(page);
-    await expect(more.getByText("2 Columns")).toBeVisible();
+    await expect(
+      more.getByRole("button", { exact: true, name: "Column 1" })
+    ).toBeVisible();
+    await expect(
+      more.getByRole("button", { exact: true, name: "Column 2" })
+    ).toBeVisible();
   });
 
   test("keeps the moved Block's editor, and undo puts Blocks back in their Columns, still editable", async ({

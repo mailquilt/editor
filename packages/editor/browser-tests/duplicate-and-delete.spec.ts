@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import type { MailQuilt } from "../src/index.js";
 import {
@@ -24,6 +25,12 @@ import {
 } from "./helpers.js";
 
 test.use({ viewport: TALL_VIEWPORT });
+
+/** The first button of a selected Row's margin actions, where focus lands on Row selection. */
+const rowFocus = (page: Page, position: number) =>
+  canvas(page)
+    .getByRole("toolbar", { exact: true, name: `Row ${position} settings` })
+    .getByRole("button", { exact: true, name: "Move Row up" });
 
 test.describe("duplicating a Block", () => {
   test("Ctrl/⌘+D puts a copy right after it, with focus, as one undo step, and says where", async ({
@@ -85,12 +92,12 @@ test.describe("duplicating a Block", () => {
 });
 
 test.describe("duplicating a Row", () => {
-  test("Ctrl/⌘+D in the Selection bar puts a copy with its Blocks right after it, which the bar then shows", async ({
+  test("Ctrl/⌘+D on a selected Row puts a copy with its Blocks right after it, which the Inspector then shows", async ({
     page,
   }) => {
     await openEmail(page, [[["A"], ["B"]], [["C"]]]);
     await selectRow(page, 1);
-    await expect(barButton(page, "Row 1")).toBeFocused();
+    await expect(rowFocus(page, 1)).toBeFocused();
 
     await page.keyboard.press("ControlOrMeta+d");
 
@@ -99,7 +106,7 @@ test.describe("duplicating a Row", () => {
       [["A"], ["B"]],
       [["C"]],
     ]);
-    await expect(barButton(page, "Row 2")).toBeFocused();
+    await expect(rowFocus(page, 2)).toBeFocused();
     await expect(rowTools(page, 2)).toBeVisible();
     await expect(announcement(page)).toHaveText(
       "Row duplicated, position 2 of 3."
@@ -108,7 +115,7 @@ test.describe("duplicating a Row", () => {
 });
 
 test.describe("Delete and Backspace", () => {
-  test("on a Block delete it, leaving Email tools focused when none are left", async ({
+  test("on a Block delete it, leaving the workspace focused when none are left", async ({
     page,
   }) => {
     await openEmail(page, [[["A", "B", "C"]]]);
@@ -124,14 +131,12 @@ test.describe("Delete and Backspace", () => {
     // With no Block left, focus stays in the editor, where the key does nothing more.
     await page.keyboard.press("Delete");
     expect(await structure(page)).toStrictEqual([[[]]]);
-    await expect(
-      canvas(page).getByRole("group", { name: "Email tools" })
-    ).toBeFocused();
+    await expect(canvas(page).getByTestId("workspace")).toBeFocused();
     await page.keyboard.press("Delete");
     expect(await structure(page)).toStrictEqual([[[]]]);
   });
 
-  test("in the Selection bar with a Row selected delete the Row, keeping focus in the bar", async ({
+  test("with a Row selected delete the Row, keeping focus in the next Row's margin actions", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]], [["B"]], [["C"]]]);
@@ -140,11 +145,11 @@ test.describe("Delete and Backspace", () => {
     await page.keyboard.press("Backspace");
 
     expect(await structure(page)).toStrictEqual([[["A"]], [["C"]]]);
-    await expect(barButton(page, "Row 2")).toBeFocused();
+    await expect(rowFocus(page, 2)).toBeFocused();
 
     await page.keyboard.press("Delete");
     expect(await structure(page)).toStrictEqual([[["A"]]]);
-    await expect(barButton(page, "Row 1")).toBeFocused();
+    await expect(rowFocus(page, 1)).toBeFocused();
   });
 
   test("held down, delete one Block, not the Blocks focus moves on to", async ({
@@ -182,6 +187,6 @@ test.describe("Delete and Backspace", () => {
 
     expect(await structure(page)).toStrictEqual([[["Hidden"]], [["B"]]]);
     await expect(selectionBar(page)).toHaveAccessibleName("Row 2 settings");
-    await expect(barButton(page, "Row 2")).toBeFocused();
+    await expect(rowFocus(page, 2)).toBeFocused();
   });
 });

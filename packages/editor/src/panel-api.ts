@@ -224,6 +224,8 @@ export interface OwnPanelsApi {
   toggleMenu: () => void;
   /** Closes the chip's menu, with focus back on the chip if `returnFocus`. */
   closeMenu: (returnFocus: boolean) => void;
+  /** Moves focus to an action button or field inside the Right Inspector after render. */
+  focusMore: (target: { action: string } | { draftKey: string }) => void;
   /** Opens More, with focus in it from the keyboard, or closes it. */
   toggleMore: (fromKeyboard: boolean) => void;
   /** Closes More, with focus back on its button if `returnFocus`. */

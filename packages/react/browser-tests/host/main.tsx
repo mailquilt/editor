@@ -225,6 +225,7 @@ const ShellHost = () => {
     setReady(element !== null);
   }, []);
   const params = new URLSearchParams(window.location.search);
+  const studio = params.has("studio-v2");
   let actions: ShellAction[] | undefined;
   let saveKey: string | undefined;
   if (changed) {
@@ -250,8 +251,11 @@ const ShellHost = () => {
         {...elementProps}
         actions={actions}
         aria-label="Newsletter"
+        blocks={studio ? ["heading", "text"] : undefined}
+        chrome={studio ? "docked" : undefined}
         className="host-editor"
         heading={changed ? "Renamed" : "Campaign"}
+        modes={studio ? ["edit", "check"] : undefined}
         onChange={(next) => setDocument(next)}
         onKeyDown={() => setKeys((count) => count + 1)}
         ref={attach}
@@ -272,7 +276,13 @@ const ShellHost = () => {
               uploadImage: (file: File) => uploadImage(file),
             }
           : {})}
-      />
+      >
+        {studio ? (
+          <button slot="header-end" type="button">
+            Publish
+          </button>
+        ) : undefined}
+      </MailQuiltShell>
     </main>
   );
 };

@@ -2,6 +2,7 @@ import type { Block, BlocksDocument } from "@mailquilt/core";
 import { isHiddenOn, MERGE_TAG } from "@mailquilt/core/internal";
 import type { Problem } from "@mailquilt/renderer";
 
+import { BORDER_KEYS } from "./bar-controls.js";
 import type { BarPanels } from "./bar-panels.js";
 import { blockDraftKey, emailDraftKey } from "./bar-sections.js";
 import type { NotOnDevice } from "./canvas.js";
@@ -27,6 +28,8 @@ interface CheckFixHost {
   notOnDevice: () => NotOnDevice;
   /** Laid out for a phone, where the bar shows fewer fields. */
   phone: () => boolean;
+  /** Whether More currently overlays the canvas (phone or narrow desktop). */
+  overlaysMore?: () => boolean;
   /** Opens Edit. */
   toEdit: () => void;
   selection: Pick<EditorSelection, "select" | "selectRow">;
@@ -108,6 +111,22 @@ const contentFixTarget = (
   return { showNote: false, target: { on: "more" } };
 };
 
+const isBorderCollapsed = (block: Block, field: string) => {
+  if (!(BORDER_KEYS as readonly string[]).includes(field)) {
+    return false;
+  }
+  const props = block.props as {
+    borderColor?: string;
+    borderStyle?: string;
+    borderWidth?: number;
+  };
+  return !(
+    Number(props.borderWidth ?? 0) > 0 ||
+    props.borderColor !== undefined ||
+    props.borderStyle !== undefined
+  );
+};
+
 export const createCheckFix = ({
   barPanels,
   device,
@@ -115,6 +134,7 @@ export const createCheckFix = ({
   fixNote,
   focus,
   notOnDevice,
+  overlaysMore = () => true,
   phone,
   say,
   selection,
@@ -122,12 +142,13 @@ export const createCheckFix = ({
   toEdit,
 }: CheckFixHost) => {
   /**
-   * Opens the Unified Right Inspector (or Phone Inspector sheet) where every
-   * non-content settings field lives in Studio v2.
+   * Opens the floating/phone Inspector when it overlays the canvas; on wide
+   * desktop where the Inspector is already permanently docked, leave `moreOpen`
+   * untouched so a later viewport shrink doesn't unexpectedly pop it open.
    */
   const openFieldIn = () => {
     barPanels.closePopover(false);
-    if (!barPanels.state.moreOpen) {
+    if (overlaysMore() && !barPanels.state.moreOpen) {
       barPanels.toggleMore(true);
     }
   };
@@ -160,19 +181,24 @@ export const createCheckFix = ({
         device(),
         notOnDevice()
       ));
+      if (target.on === "more" && !phone()) {
+        openFieldIn();
+      }
       handled = true;
     } else if (position && field) {
       selection.select({ blockId: position.block.id });
       openFieldIn();
       const { block } = position;
-      target = {
-        draftKey: blockDraftKey(
-          block.id,
-          field,
-          listPartForProblem(block, problem)
-        ),
-        on: "field",
-      };
+      target = isBorderCollapsed(block, field)
+        ? { action: "add-border", on: "more" }
+        : {
+            draftKey: blockDraftKey(
+              block.id,
+              field,
+              listPartForProblem(block, problem)
+            ),
+            on: "field",
+          };
       showNote = true;
       handled = true;
     } else if (field && blockId === undefined) {

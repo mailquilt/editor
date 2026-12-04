@@ -6,7 +6,6 @@ import { PHONE_WIDTH } from "../src/top-bar.js";
 import {
   addBlock,
   announcement,
-  barButton,
   blockGroup,
   blockProps,
   blockTypes,
@@ -25,11 +24,12 @@ import {
   hoverRow,
   letGo,
   linkUrlField,
+  morePanel,
   moveCursorToLineEnd,
   moveTo,
   openEmail,
   openMore,
-  openPopover,
+  openRowsDrawer,
   pickUp,
   rowFrame,
   rowTag,
@@ -132,11 +132,8 @@ test.describe("Phone values", () => {
     expect(props).toMatchObject({ phone: { fontSize: 28 } });
     expect(props).not.toHaveProperty("fontSize");
     await expect(size).toHaveAccessibleDescription(
-      "28px on phones, 16px on desktop."
+      "Font size on phones. 28px on phones, 16px on desktop."
     );
-    await expect(
-      selectionBar(page).getByText("Font size on phones")
-    ).toBeVisible();
     await expect(
       selectionBar(page).getByRole("button", {
         name: "Use the desktop value (16px)",
@@ -154,7 +151,7 @@ test.describe("Phone values", () => {
     expect(await exportedFontSize(browser, html, 600, "Hello")).toBe("16px");
   });
 
-  test("the card under a marked field goes back to the desktop value, from the keyboard", async ({
+  test("the clear button inside a marked field goes back to the desktop value, from the keyboard", async ({
     page,
   }) => {
     await openEmail(page, [[["Hello"]]]);
@@ -169,7 +166,7 @@ test.describe("Phone values", () => {
     await expect(back).toBeVisible();
     expect(await violations(page)).toStrictEqual([]);
 
-    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Tab");
     await expect(back).toBeFocused();
     await page.keyboard.press("Enter");
 
@@ -183,9 +180,9 @@ test.describe("Phone values", () => {
     await openEmail(page, [[["Hello"]]]);
     await selectRow(page, 1);
     await viewButton(page, "Phone").click();
-    const dialog = await openPopover(page, /^Padding/u);
+    const padding = canvas(page).getByTestId("inline-padding");
 
-    await change(dialog.getByLabel("Every side (px)", { exact: true }), "8");
+    await change(field(page, "Top padding (px)"), "8");
 
     expect(await firstRowProps(page)).toStrictEqual({
       phone: {
@@ -199,14 +196,18 @@ test.describe("Phone values", () => {
       "padding-left",
       "8px"
     );
-    await dialog
-      .getByRole("button", { name: "Use the desktop value (0px)" })
-      .click();
+    const clears = padding.getByRole("button", {
+      name: "Use the desktop value (0px)",
+    });
+    await expect(clears).toHaveCount(4);
+    for (let step = 0; step < 4; step += 1) {
+      await clears.first().click();
+    }
     expect(await firstRowProps(page)).toStrictEqual({});
   });
 });
 
-test.describe("Phone values in a popover", () => {
+test.describe("Phone values in inline controls", () => {
   test("a Row's padding stays a field for each side while only some sides have a Phone value", async ({
     page,
   }) => {
@@ -228,13 +229,13 @@ test.describe("Phone values in a popover", () => {
     await selectRow(page, 1);
     await viewButton(page, "Phone").click();
 
-    const dialog = await openPopover(page, /^Padding/u);
+    const padding = canvas(page).getByTestId("inline-padding");
 
     await expect(
-      dialog.getByRole("switch", { name: "Same on every side" })
+      padding.getByRole("switch", { name: "Same on every side" })
     ).not.toBeChecked();
     await expect(
-      dialog.getByRole("button", { name: "Use the desktop value (16px)" })
+      padding.getByRole("button", { name: "Use the desktop value (16px)" })
     ).toHaveCount(3);
   });
 
@@ -270,10 +271,8 @@ test.describe("Phone values in a popover", () => {
       .click();
     await viewButton(page, "Phone").click();
 
-    const dialog = await openPopover(page, /^Width/u);
-
     await expect(
-      dialog.getByRole("button", {
+      selectionBar(page).getByRole("button", {
         name: "Use the desktop value (filling the Column)",
       })
     ).toBeVisible();
@@ -317,6 +316,7 @@ test.describe("showing on a device", () => {
         index === 1 ? { ...row, props: { showOn: "desktop" } } : row
       ),
     });
+    await openRowsDrawer(page);
     await expect(
       canvas(page).getByRole("button", {
         name: "Row 2 of 2: Text. Desktop only",
@@ -367,9 +367,7 @@ test.describe("showing on a device", () => {
       canvas(page).getByTestId("email").locator('[tabindex="0"]')
     ).toHaveCount(1);
     await canvas(page)
-      .getByTestId("rows-list")
-      .locator('button:not([tabindex="-1"])')
-      .last()
+      .locator('[data-place="leftRailBlocks"] button[tabindex="0"]')
       .focus();
     await page.keyboard.press("Tab");
     await expect(blockWith(page, "Shown")).toBeFocused();
@@ -386,8 +384,10 @@ test.describe("showing on a device", () => {
       (element as MailQuilt).notOnDevice = "hide";
     });
     await selectRow(page, 1);
-    await selectionBar(page)
-      .getByRole("button", { name: /^Row 1/u })
+    await canvas(page)
+      .getByTestId("margin-actions")
+      .locator("button")
+      .first()
       .focus();
 
     await page.keyboard.press("Escape");
@@ -602,7 +602,9 @@ test.describe("showing on a device", () => {
 
     await expect(selectionBar(page)).toHaveAccessibleName("Text settings");
     await expect(textOf(page, "RowDesk")).toHaveCount(0);
-    await barButton(page, "More settings and actions").focus();
+    await morePanel(page)
+      .getByRole("button", { exact: true, name: "Duplicate Block" })
+      .focus();
     const kFromFoldedRow = await watchPrevented(page, "k");
     await page.keyboard.press("ControlOrMeta+k");
     await expect.poll(kFromFoldedRow).toBe(false);

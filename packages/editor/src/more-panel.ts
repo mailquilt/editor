@@ -111,7 +111,7 @@ export const morePanelStyles = [
     }
 
     /*
-     * Studio v2 Right Inspector: floating 316px architectural card beside the
+     * Studio v2 Right Inspector: floating 312px dock / 300px card beside the
      * canvas in default floating chrome, or flush rail in chrome="docked".
      */
     .more-panel {
@@ -241,6 +241,43 @@ export const morePanelStyles = [
     /* On a phone, the sheet wraps the Inspector body cleanly with balanced padding. */
     dialog.sheet.more-panel .more-body {
       margin-inline: calc(-1 * var(--mq-space-4));
+    }
+
+    .phone-crumbs {
+      border-block-end: 1px solid var(--_mq-hairline);
+      padding: 8px var(--mq-space-4);
+    }
+
+    .ins-row-cols {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 0 14px 12px;
+    }
+
+    dialog.sheet.more-panel .ins-row-cols {
+      padding-inline: var(--mq-space-4);
+    }
+
+    .ins-col-chip {
+      background: var(--_mq-surface-well);
+      border: 1px solid var(--_mq-ctrl-border);
+      border-radius: var(--mq-radius-small);
+      color: var(--mq-color-text);
+      cursor: pointer;
+      font-size: var(--mq-font-size-small);
+      font-weight: 500;
+      height: 28px;
+      padding: 0 10px;
+      transition:
+        background-color 140ms ease,
+        border-color 140ms ease;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .ins-col-chip:hover {
+        background: var(--mq-color-surface-hover);
+      }
     }
 
     dialog.sheet.more-panel .settings .section,
@@ -541,20 +578,16 @@ const renderBreadcrumbs = (target: Target, api: PanelApi) => {
       @click=${({ detail }: MouseEvent) => api.selectRow(row.id, detail === 0)}
     >
       ${text("canvas.row", { row: rowIndex + 1 })}</button
-    >${
-      row.columns.length > 1
-        ? html`<span aria-hidden="true" class="ins-crumb-sep">/</span
-            ><button
-              class="ins-crumb-btn"
-              data-action="crumb-column"
-              type="button"
-              @click=${({ detail }: MouseEvent) =>
-                api.selectColumn(column.id, detail === 0)}
-            >
-              ${text("canvas.column", { column: columnIndex + 1 })}
-            </button>`
-        : nothing
-    }<span aria-hidden="true" class="ins-crumb-sep">/</span
+    ><span aria-hidden="true" class="ins-crumb-sep">/</span
+    ><button
+      class="ins-crumb-btn"
+      data-action="crumb-column"
+      type="button"
+      @click=${({ detail }: MouseEvent) =>
+        api.selectColumn(column.id, detail === 0)}
+    >
+      ${text("canvas.column", { column: columnIndex + 1 })}</button
+    ><span aria-hidden="true" class="ins-crumb-sep">/</span
     ><span class="ins-crumb-cur">${blockTypeName(block.type, text)}</span>
   </nav>`;
 };
@@ -583,14 +616,6 @@ const renderSmartField = (
     return renderInlineChoiceField(section, field, api, {
       short: (value) => `H${value}`,
     });
-  }
-  if (
-    target.kind === "block" &&
-    target.position.block.type === "button" &&
-    field.key === "borderRadius" &&
-    field.type === "number"
-  ) {
-    return renderCornerControl(section, field, api, true);
   }
   return renderSingleField(section, field, api);
 };
@@ -653,7 +678,16 @@ const renderBox = (position: BlockPosition, api: PanelApi) => {
           <legend>${section.legend}</legend>
           ${bgField ? renderSingleField(section, bgField, api) : nothing}
           ${renderInlineBorder(section, api)}
-          ${radiusField ? renderCornerControl(section, radiusField, api, false) : nothing}
+          ${
+            radiusField
+              ? renderCornerControl(
+                  section,
+                  radiusField,
+                  api,
+                  position.block.type === "button"
+                )
+              : nothing
+          }
           <p class="description box-note">
             ${ICONS.info}${text("more.squareInOutlook")}
           </p>
@@ -729,7 +763,32 @@ const renderMoreBody = (
       ? renderActionTiles(target, api)
       : nothing
   }
-  ${target.kind === "row" ? renderRowLayoutControl(target.position.row, api) : nothing}
+  ${
+    target.kind === "row"
+      ? html`
+          ${renderRowLayoutControl(target.position.row, api)}
+          <div
+            aria-label=${api.text("bar.around")}
+            class="ins-row-cols"
+            role="group"
+          >
+            ${target.position.row.columns.map(
+              (column, columnIndex) => html`
+                <button
+                  class="ins-col-chip"
+                  data-action=${`select-column-${columnIndex}`}
+                  type="button"
+                  @click=${({ detail }: MouseEvent) =>
+                    api.selectColumn(column.id, detail === 0)}
+                >
+                  ${api.text("canvas.column", { column: columnIndex + 1 })}
+                </button>
+              `
+            )}
+          </div>
+        `
+      : nothing
+  }
   ${renderPrimaryFields(target, section, api)}
   ${
     target.kind === "row" || target.kind === "column"
@@ -738,10 +797,8 @@ const renderMoreBody = (
   }
   ${
     target.kind === "column"
-      ? html`<div class="settings box" data-place=${place("settings")}>
-          <div class="section">
-            <fieldset>${renderInlineBorder(section, api)}</fieldset>
-          </div>
+      ? html`<div class="ins-section" data-place=${place("settings")}>
+          ${renderInlineBorder(section, api)}
         </div>`
       : nothing
   }
@@ -765,7 +822,10 @@ export const renderMore = (api: PanelApi) => {
   const body = renderMoreBody(target, section, api);
   if (api.phone) {
     return renderSheet({
-      body: html`<div class="more-body">${body}</div>`,
+      body: html`<div class="more-body">
+        <div class="phone-crumbs">${renderBreadcrumbs(target, api)}</div>
+        ${body}
+      </div>`,
       className: "more-panel",
       head: renderSheetHead(
         {

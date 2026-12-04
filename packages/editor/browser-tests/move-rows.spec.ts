@@ -3,7 +3,6 @@ import type { Page } from "@playwright/test";
 
 import {
   announcement,
-  barButton,
   bottomOf,
   boxOf,
   canvas,
@@ -33,9 +32,11 @@ import {
 
 test.use({ viewport: TALL_VIEWPORT });
 
-/** A tool in the Selection bar while the Row at `position` is selected. */
+/** A tool in the selected Row's margin actions while the Row at `position` is selected. */
 const rowTool = (page: Page, position: number, name: string) =>
-  rowTools(page, position).getByRole("button", { exact: true, name });
+  canvas(page)
+    .getByRole("toolbar", { exact: true, name: `Row ${position} settings` })
+    .getByRole("button", { exact: true, name });
 
 test.describe("the Move Row buttons", () => {
   test("are off on the first and last Row, still reached by the arrow keys, and say why", async ({
@@ -51,10 +52,8 @@ test.describe("the Move Row buttons", () => {
       "aria-disabled"
     );
     // The arrow keys reach it, and its tooltip says why.
-    await page.keyboard.press("End");
-    await page.keyboard.press("ArrowLeft");
-    await page.keyboard.press("ArrowLeft");
-    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowRight");
+    await expect(rowTool(page, 1, "Move Row down")).toBeFocused();
     await page.keyboard.press("ArrowLeft");
     await expect(up).toBeFocused();
     await expect(tooltip(page)).toHaveText("It's the first Row");
@@ -108,15 +107,12 @@ test.describe("the Move Row buttons", () => {
 });
 
 test.describe("moving a selected Row from the keyboard", () => {
-  test("works from its Move buttons, whose focus stays in the Selection bar", async ({
+  test("works from its Move buttons, whose focus stays in the Row's margin actions", async ({
     page,
   }) => {
     await openEmail(page, [[["One"]], [["Two"]], [["Three"]]]);
     await selectRow(page, 2);
-    await page.keyboard.press("End");
-    await page.keyboard.press("ArrowLeft");
-    await page.keyboard.press("ArrowLeft");
-    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowRight");
     await expect(rowTool(page, 2, "Move Row down")).toBeFocused();
 
     await page.keyboard.press("Enter");
@@ -145,7 +141,7 @@ test.describe("moving a selected Row from the keyboard", () => {
 
   test("keeps it in view", async ({ page }) => {
     const letters = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"];
-    await page.setViewportSize({ height: 500, width: 1000 });
+    await page.setViewportSize({ height: 500, width: 1280 });
     await openEmail(
       page,
       letters.map((letter) => [[letter]])
@@ -157,7 +153,7 @@ test.describe("moving a selected Row from the keyboard", () => {
 
     for (let position = letters.length - 1; position > 0; position -= 1) {
       await page.keyboard.press("Alt+ArrowUp");
-      await expect(barButton(page, `Row ${position}`)).toBeFocused();
+      await expect(rowTool(page, position, "Move Row up")).toBeFocused();
       await expect(moved).toBeInViewport();
     }
   });
@@ -176,7 +172,7 @@ test.describe("moving a selected Row from the keyboard", () => {
     await page.keyboard.press("Alt+ArrowUp");
     await expect(announcement(page)).toHaveText("The Row can't move up.");
     await expect(structure(page)).resolves.toEqual([[["One"]], [["Two"]]]);
-    await expect(barButton(page, "Row 1")).toBeFocused();
+    await expect(rowTool(page, 1, "Move Row up")).toBeFocused();
 
     // A Row moves only up and down, so these say nothing.
     await page.keyboard.press("Alt+ArrowLeft");
@@ -294,13 +290,14 @@ test.describe("dragging a Row", () => {
   test("leaves focus on a selected Row's tools", async ({ page }) => {
     await openEmail(page, [[["One"]], [["Two"]], [["Three"]]]);
     await selectRow(page, 1);
+    await rowTool(page, 1, "Move Row up").focus();
     const to = await belowMiddleOf(page, 2);
 
     await pickUp(page, await grip(page, 1));
     await moveTo(page, to);
     await letGo(page);
 
-    await expect(barButton(page, "Row 2")).toBeFocused();
+    await expect(rowTool(page, 2, "Move Row up")).toBeFocused();
     await page.keyboard.press("Alt+ArrowDown");
     await expect(structure(page)).resolves.toEqual([
       [["Two"]],

@@ -61,19 +61,16 @@ const darkTheme = css`
   --_mq-desk-grid: rgb(255 255 255 / 4.5%);
   --_mq-surface-card: var(--mq-color-surface);
   --_mq-surface-card-head: var(--mq-color-surface);
-  --_mq-surface-well: #1e212a;
-  --_mq-hairline: rgb(255 255 255 / 8%);
-  --_mq-ctrl-border: rgb(255 255 255 / 13%);
-  --_mq-ctrl-shadow:
-    0 1px 2px rgb(0 0 0 / 35%), inset 0 1px 0 rgb(255 255 255 / 4%);
-  --_mq-float-shadow:
-    0 0 0 1px rgb(255 255 255 / 9%), 0 14px 36px -8px rgb(0 0 0 / 72%);
-  --_mq-paper-shadow:
-    0 0 0 1px rgb(255 255 255 / 11%), 0 24px 56px -12px rgb(0 0 0 / 82%);
+  --_mq-surface-well: var(--mq-color-surface-muted);
+  --_mq-hairline: var(--mq-color-border);
+  --_mq-ctrl-border: var(--mq-color-border-strong);
+  --_mq-ctrl-shadow: var(--mq-shadow-small);
+  --_mq-float-shadow: var(--mq-shadow);
+  --_mq-paper-shadow: var(--mq-shadow);
   --_mq-swatch-edge: inset 0 0 0 1px rgb(255 255 255 / 22%);
   --_mq-block-focus: var(--mq-color-accent);
-  --_mq-segments-track: #101218;
-  --_mq-segment-chosen: #222530;
+  --_mq-segments-track: var(--mq-color-surface-muted);
+  --_mq-segment-chosen: var(--mq-color-surface-hover);
 `;
 
 /**
@@ -145,16 +142,11 @@ export const themeTokens = css`
     --_mq-surface-card: var(--mq-color-surface);
     --_mq-surface-card-head: var(--mq-color-surface);
     --_mq-surface-well: var(--mq-color-surface);
-    --_mq-hairline: rgb(15 23 42 / 8%);
-    --_mq-ctrl-border: rgb(15 23 42 / 13%);
-    --_mq-ctrl-shadow:
-      0 1px 1.5px rgb(15 23 42 / 4%), inset 0 1px 0 rgb(255 255 255 / 92%);
-    --_mq-float-shadow:
-      0 0 0 1px rgb(15 23 42 / 7%), 0 2px 6px -1px rgb(15 23 42 / 5%),
-      0 14px 32px -12px rgb(15 23 42 / 10%);
-    --_mq-paper-shadow:
-      0 0 0 1px rgb(15 23 42 / 6%), 0 3px 10px -2px rgb(15 23 42 / 5%),
-      0 22px 48px -18px rgb(15 23 42 / 14%);
+    --_mq-hairline: var(--mq-color-border);
+    --_mq-ctrl-border: var(--mq-color-border-strong);
+    --_mq-ctrl-shadow: var(--mq-shadow-small);
+    --_mq-float-shadow: var(--mq-shadow);
+    --_mq-paper-shadow: var(--mq-shadow);
     --_mq-swatch-edge: inset 0 0 0 1px rgb(0 0 0 / 14%);
     --_mq-block-focus: var(--mq-color-accent-strong);
     --_mq-segments-track: var(--mq-color-surface-hover);
@@ -199,9 +191,8 @@ export const uiStyles = css`
     /* On a phone, the Selection bar's, docked at the bottom. */
     --_mq-phone-bar-height: 60px;
 
-    /* Shared interaction curve and recessed rail tint derived from theme tokens. */
+    /* Shared interaction curve and accent CTA derived from theme tokens. */
     --_mq-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-    --_mq-surface-rail: var(--_mq-surface-card);
     --_mq-cta-bg: var(--mq-color-text);
     --_mq-cta-fg: var(--mq-color-surface);
     --_mq-rail-width: 44px;
@@ -293,10 +284,7 @@ export const uiStyles = css`
     height: 28px;
     justify-content: center;
     padding: 0;
-    transition:
-      background-color 140ms ease,
-      color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+    transition: transform 140ms var(--_mq-ease-out);
     width: 28px;
   }
 
@@ -552,9 +540,7 @@ export const uiStyles = css`
   /* Soft architectural elevation on the active chip without harsh dark borders. */
   .segment:is([aria-selected="true"], [aria-pressed="true"]) {
     background: var(--_mq-segment-chosen);
-    box-shadow:
-      0 0 0 1px var(--_mq-hairline),
-      0 1px 2.5px rgb(0 0 0 / 8%);
+    box-shadow: var(--mq-shadow-small);
     color: var(--mq-color-text);
     font-weight: 600;
   }

@@ -48,8 +48,9 @@ const makeLayout = (
 describe("canvas layout docking and thresholds", () => {
   const WITH_GUTTERS = 600 + 2 * CANVAS_GUTTER_PX;
 
-  it("docks the Add panel at email + gutters + Add width only while open", () => {
-    const threshold = WITH_GUTTERS + ADD_WIDTH_PX;
+  it("docks the Add panel only when left rail, Add, email with gutters, and Inspector all fit", () => {
+    const threshold =
+      WITH_GUTTERS + LEFT_RAIL_DOCK_PX + ADD_WIDTH_PX + PANEL_WIDTH_PX;
     const open = makeLayout({ addOpen: true });
     const closed = makeLayout({ addOpen: false });
 
@@ -57,7 +58,33 @@ describe("canvas layout docking and thresholds", () => {
       open.docksAdd(threshold - 1),
       open.docksAdd(threshold),
     ]).toStrictEqual([false, true]);
+    expect(open.docksAdd(1280)).toBe(false);
     expect(closed.docksAdd(1400)).toBe(false);
+  });
+
+  it("never overflows the viewport width when combining docked Edit panels", () => {
+    const open = makeLayout({ addOpen: true, rowsListExpanded: true });
+    const overflows: { total: number; width: number }[] = [];
+    for (let width = PHONE_LAYOUT_WIDTH; width <= 1600; width += 8) {
+      const rows = open.shownRowsList(width);
+      const dockedAdd = open.docksAdd(width);
+      const dockedMore = open.docksMore(width);
+      let dockedStart = 0;
+      if (dockedAdd) {
+        dockedStart = ADD_WIDTH_PX;
+      } else if (rows.expanded && !rows.floating) {
+        dockedStart = ROWS_LIST_WIDTH_PX;
+      }
+      const total =
+        WITH_GUTTERS +
+        LEFT_RAIL_DOCK_PX +
+        dockedStart +
+        (dockedMore ? PANEL_WIDTH_PX : 0);
+      if ((dockedAdd || dockedMore || dockedStart > 0) && total > width) {
+        overflows.push({ total, width });
+      }
+    }
+    expect(overflows).toStrictEqual([]);
   });
 
   it("docks the Style panel at email + gutters + Style width", () => {
@@ -129,15 +156,18 @@ describe("canvas layout docking and thresholds", () => {
   });
 
   it("reports fitChanged across a docking threshold and false inside the same band", () => {
-    const addThreshold = WITH_GUTTERS + ADD_WIDTH_PX;
     const styleThreshold = WITH_GUTTERS + PANEL_WIDTH_PX;
+    const moreThreshold = WITH_GUTTERS + PANEL_WIDTH_PX + LEFT_RAIL_DOCK_PX;
+    const addThreshold =
+      WITH_GUTTERS + LEFT_RAIL_DOCK_PX + ADD_WIDTH_PX + PANEL_WIDTH_PX;
     const layout = makeLayout({ addOpen: true });
 
     expect([
-      layout.fitChanged(addThreshold - 1, addThreshold),
-      layout.fitChanged(addThreshold, styleThreshold - 1),
       layout.fitChanged(styleThreshold - 1, styleThreshold),
-    ]).toStrictEqual([true, false, true]);
+      layout.fitChanged(styleThreshold, moreThreshold - 1),
+      layout.fitChanged(moreThreshold - 1, moreThreshold),
+      layout.fitChanged(addThreshold - 1, addThreshold),
+    ]).toStrictEqual([true, false, true, true]);
   });
 
   it("never docks Add, More, or Style below PHONE_LAYOUT_WIDTH even for narrow emails", () => {
@@ -158,7 +188,7 @@ describe("canvas layout docking and thresholds", () => {
       narrowWithAdd.docksStyle(PHONE_LAYOUT_WIDTH - 1),
     ]).toStrictEqual([false, false, false]);
     expect([
-      narrowWithAdd.docksAdd(PHONE_LAYOUT_WIDTH),
+      narrowWithAdd.docksAdd(868),
       narrowCollapsed.docksMore(PHONE_LAYOUT_WIDTH),
       narrowWithAdd.docksStyle(PHONE_LAYOUT_WIDTH),
     ]).toStrictEqual([true, true, true]);
