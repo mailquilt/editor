@@ -121,11 +121,12 @@ export const verifyInstalledPackages = (
   project: ProjectName,
   packedTarballs: Record<string, string>
 ) => {
+  const [root] = listed;
+  if (!root) {
+    throw new Error(`${dir} produced an empty pnpm dependency list`);
+  }
+
   if (editorOnlyProjects.has(project)) {
-    const [root] = listed;
-    if (!root) {
-      throw new Error(`${dir} produced an empty pnpm dependency list`);
-    }
     const rootDeps = { ...root.dependencies, ...root.devDependencies };
     const editorDeps = root.dependencies?.["@mailquilt/editor"]?.dependencies;
     for (const dep of transitiveEditorDeps) {
@@ -140,6 +141,7 @@ export const verifyInstalledPackages = (
     }
   }
 
+  let verifiedCount = 0;
   const pending = [...listed];
   for (const each of pending) {
     for (const [name, dependency] of Object.entries({
@@ -148,13 +150,20 @@ export const verifyInstalledPackages = (
     })) {
       const tarball = packedTarballs[name];
       const from = dependency.resolved?.replace(/^file:/u, "");
-      if (tarball && (!from || path.resolve(dir, from) !== tarball)) {
-        throw new Error(
-          `${dir} installed ${name} from ${dependency.resolved}, not ${tarball}`
-        );
+      if (tarball) {
+        if (!from || path.resolve(dir, from) !== tarball) {
+          throw new Error(
+            `${dir} installed ${name} from ${dependency.resolved}, not ${tarball}`
+          );
+        }
+        verifiedCount += 1;
       }
       pending.push(dependency);
     }
+  }
+
+  if (verifiedCount === 0) {
+    throw new Error(`${dir} installed no @mailquilt/* packages`);
   }
 };
 
