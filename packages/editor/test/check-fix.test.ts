@@ -292,4 +292,25 @@ describe(createCheckFix, () => {
     expect(harness.selectRow).toHaveBeenCalledWith("r2", true);
     expect(harness.revealRow).toHaveBeenCalledWith("r2");
   });
+
+  it("does not open a fix note or announce when the target block or row is missing", () => {
+    const harness = makeHost(documentWith([]));
+
+    harness.host.fix(
+      {
+        blockId: "missing",
+        code: "low-text-contrast",
+        field: "content",
+        message: "contrast",
+      },
+      { title: "Text", why: "Contrast" }
+    );
+    harness.host.fix(
+      { code: "no-unsubscribe-link", message: "unsubscribe" },
+      { title: "Unsubscribe", why: "Need one" }
+    );
+    expect(harness.open).not.toHaveBeenCalled();
+    expect(harness.close).toHaveBeenCalledTimes(2);
+    expect(harness.say).not.toHaveBeenCalled();
+  });
 });

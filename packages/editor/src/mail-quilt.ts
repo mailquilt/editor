@@ -558,6 +558,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   });
   readonly #drafts = createSettingsDrafts({
     apply: (command) => this.#apply(command, { refusable: true }),
+    currentEditor: () => this.#editor,
     focusInList: (listId, at) =>
       this.#focus.focusWhenRendered({ at, listId, on: "list" }),
     onEnter: (value) => {
@@ -833,7 +834,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         if (!result.ok && result.code === "unchanged" && isVideo && wantPlay) {
           this.#videos.wantPlay(blockId);
         }
-      } else if (isVideo && wantPlay) {
+      } else if (isVideo) {
         this.#videos.cancelWant(blockId);
       }
       return result;
@@ -1288,6 +1289,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#tooltips = undefined;
     // A play button still waiting to be drawn isn't, for an email no one sees.
     this.#videos.clear();
+    this.#check.destroy();
     this.#reset();
   }
 

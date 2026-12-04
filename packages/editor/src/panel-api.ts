@@ -118,7 +118,7 @@ export interface EmailPanelApi {
    */
   videos: Pick<
     Videos,
-    "choosePlay" | "failureOf" | "fillThumbnail" | "isAdding" | "willChange"
+    "choosePlay" | "failureOf" | "fillThumbnail" | "isAdding" | "wantPlay"
   >;
   /** Selects a Row instead of any Block, which the Selection bar then shows. */
   selectRow: (rowId: string, fromKeyboard: boolean) => void;

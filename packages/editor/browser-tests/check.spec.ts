@@ -27,6 +27,7 @@ import {
   serveImages,
   setBlocks,
   setting,
+  settle,
   setValue,
   stopClock,
   test,
@@ -1269,4 +1270,73 @@ test("fix buttons target Text, preheader, last Row for unsubscribe, and non-firs
     .getByRole("button", { name: "Add the link" })
     .click();
   await expect(selectionBar(page)).toHaveAccessibleName("Row 2 settings");
+});
+
+test("fix note stays inside the viewport when fixing a field in docked More near the right edge", async ({
+  page,
+}) => {
+  await setValue(page, {
+    ...emailWith([]),
+    rows: [
+      {
+        columns: [
+          {
+            blocks: [
+              {
+                id: "img1",
+                props: {
+                  alt: "",
+                  src: "https://example.com/photo.png",
+                },
+                type: "image",
+              },
+            ],
+            id: "c1",
+            props: {},
+            width: 100,
+          },
+        ],
+        id: "r1",
+        props: {},
+      },
+    ],
+  });
+  await openCheck(page);
+  await checkPanel(page)
+    .getByRole("listitem")
+    .filter({ hasText: "Image has no alt text" })
+    .getByRole("button", { name: "Add alt text" })
+    .click();
+
+  const note = canvas(page).locator('[data-place="fixNote"]');
+  await expect(note).toBeVisible();
+  const viewport = page.viewportSize();
+  expect(viewport).not.toBeNull();
+  const box = await note.boundingBox();
+  expect(box).not.toBeNull();
+  if (box && viewport) {
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+  }
+
+  // Scrolling the anchor below the viewport keeps the fix note clamped inside it.
+  await page.evaluate(() => {
+    const spacer = document.createElement("div");
+    spacer.style.height = "1500px";
+    document.body.prepend(spacer);
+    window.scrollTo(0, 1500);
+  });
+  await settle(page);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await settle(page);
+  const afterScroll = await note.boundingBox();
+  expect(afterScroll).not.toBeNull();
+  if (afterScroll && viewport) {
+    expect(afterScroll.y).toBeGreaterThanOrEqual(0);
+    expect(afterScroll.y + afterScroll.height).toBeLessThanOrEqual(
+      viewport.height
+    );
+  }
 });

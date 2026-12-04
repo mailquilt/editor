@@ -29,7 +29,10 @@ export const createEmailPictures = (root: ShadowRoot) => {
     }
   });
   return {
-    destroy: () => sizes.disconnect(),
+    destroy: () => {
+      sizes.disconnect();
+      observed.clear();
+    },
 
     /** After an update: the pictures it drew, and none it took away. */
     sync() {

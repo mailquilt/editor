@@ -146,7 +146,7 @@ const cssLines = (indent: string, css: string): Line[] => {
   return (css.match(CSS_PIECE) ?? []).map((piece) => {
     const rule = piece.replaceAll(/\s+/gu, " ").trim();
     if (rule === "}") {
-      depth -= 1;
+      depth = Math.max(0, depth - 1);
     }
     const line = [textPart(indent + "  ".repeat(depth) + rule)];
     if (rule.startsWith("@") && rule.endsWith("{")) {
