@@ -2012,7 +2012,7 @@ export const createFixNote = ({
       return;
     }
     shown.hidden = false;
-    if (shown.closest("dialog.sheet")) {
+    if (shown.closest("dialog")) {
       shown.style.removeProperty("translate");
       return;
     }
@@ -2061,7 +2061,7 @@ export const createFixNote = ({
       const anchor = element.closest("label") ?? element;
       moveUnder(anchor);
       const view = element.ownerDocument.defaultView ?? window;
-      const inSheet = Boolean(shownNote()?.closest("dialog.sheet"));
+      const inSheet = Boolean(shownNote()?.closest("dialog"));
       // A scroll isn't composed, so one in a Shell's shadow root never
       // reaches the window. Inside a phone sheet the note is in flow.
       const shadow = element.getRootNode();

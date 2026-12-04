@@ -717,9 +717,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     const inPicker = path.some(
       (node) =>
         node instanceof Element &&
-        node.closest(
-          '[data-place="mergeTagPicker"], [data-place="fieldMergeTagPicker"]'
-        ) !== null
+        closestPlace(node, "mergeTagPicker", "fieldMergeTagPicker") !== null
     );
     if (inPicker) {
       this.#pickingPicker = true;

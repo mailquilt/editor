@@ -512,7 +512,22 @@ export const createDragging = ({
     frame = requestAnimationFrame(onFrame);
   };
 
+  /** Guards the trailing click after an Escape-cancelled drag until that pointer ends. */
+  let cancelGuard: AbortController | undefined;
+  const clearCancelGuard = () => {
+    cancelGuard?.abort();
+    cancelGuard = undefined;
+  };
+
   const start = ({ grab, listeners }: Press, event: PointerEvent) => {
+    // An undo or a new host value can disconnect the element before threshold.
+    if (
+      !grab.element.isConnected ||
+      (grab.ghostOf && !grab.ghostOf.isConnected)
+    ) {
+      release(false);
+      return;
+    }
     try {
       // So that the drag goes on outside the editor, and even the window.
       document.body.setPointerCapture(event.pointerId);
@@ -553,19 +568,30 @@ export const createDragging = ({
           release(false);
           // The button is still down, and the body still has the pointer. A
           // cancelled pointer has no release to guard.
+          clearCancelGuard();
           const guard = new AbortController();
+          cancelGuard = guard;
+          const { pointerId } = event;
           const options = { capture: true, signal: guard.signal };
           window.addEventListener(
             "pointerup",
-            () => {
-              guard.abort();
+            (up) => {
+              if (up.pointerId !== pointerId) {
+                return;
+              }
+              clearCancelGuard();
               guardReleaseClick();
             },
             options
           );
           window.addEventListener(
             "pointercancel",
-            () => guard.abort(),
+            (cancel) => {
+              if (cancel.pointerId !== pointerId) {
+                return;
+              }
+              clearCancelGuard();
+            },
             options
           );
         }
@@ -590,6 +616,7 @@ export const createDragging = ({
     if (!grab) {
       return;
     }
+    clearCancelGuard();
     const { pointerId } = event;
     const listeners = new AbortController();
     const { signal } = listeners;
@@ -670,13 +697,19 @@ export const createDragging = ({
   const fileLanding = (
     event: DragEvent
   ): (Shown & { position: FileDropTarget }) | undefined => {
-    const [under] = event.composedPath();
+    const [target] = event.composedPath();
+    let under: Element | null = null;
+    if (target instanceof Element) {
+      under = target;
+    } else if (target instanceof Node) {
+      under = target.parentElement;
+    }
     const email = findPlace(root, "email");
     if (
       drag ||
       !acceptsFiles() ||
       !email ||
-      !(under instanceof Element) ||
+      !under ||
       !closestPlace(under, "workspace")
     ) {
       return undefined;
@@ -736,11 +769,15 @@ export const createDragging = ({
     event.preventDefault();
     dataTransfer.dropEffect = target ? "copy" : "none";
     if (event.type !== "drop") {
-      showFileDrag(target);
+      if (!drag) {
+        showFileDrag(target);
+      }
       return;
     }
     fileScroll = undefined;
-    showFileDrag();
+    if (!drag) {
+      showFileDrag();
+    }
     if (target) {
       onDropFiles([...dataTransfer.files], target.position);
     }
@@ -760,6 +797,7 @@ export const createDragging = ({
   return {
     destroy: () => {
       presses.abort();
+      clearCancelGuard();
       fileScroll = undefined;
       release(false);
     },

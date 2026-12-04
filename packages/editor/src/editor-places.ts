@@ -23,6 +23,8 @@ export const PLACES = {
   addTiles: { press: "keepsFocus" },
   /** A Block on the canvas. Its `data-block-id` names it. */
   block: {},
+  /** The Selection bar's dock, which scrolls into view before a Block or Row. */
+  barDock: {},
   /** A popover from a button in the Selection bar, with settings in it. */
   barPopover: {},
   /** The menu from the Selection bar's chip, of what's around the selection. */
@@ -148,6 +150,8 @@ export const PLACES = {
   text: {},
   /** The Style Mode's panel, of the email's Email style. */
   stylePanel: {},
+  /** The scrollable body of the Style panel. */
+  styleBody: {},
   /** Inputs in Style popovers, which commit on change. */
   styleField: {},
   /** A popover from the Style panel, with a color, size or font to pick. */

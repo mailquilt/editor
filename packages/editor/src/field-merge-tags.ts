@@ -1,3 +1,4 @@
+import { closestPlace } from "./editor-places.js";
 import { matching } from "./merge-tags.js";
 import type { MergeTag } from "./merge-tags.js";
 
@@ -135,7 +136,7 @@ export const createFieldMergeTags = ({
           (node) =>
             node === field ||
             (node instanceof Element &&
-              node.closest('[data-place="fieldMergeTagPicker"]') !== null)
+              closestPlace(node, "fieldMergeTagPicker") !== null)
         )
       ) {
         return;

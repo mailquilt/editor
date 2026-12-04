@@ -830,7 +830,7 @@ export const renderSelectionBar = (api: PanelApi) => {
         ).showOn
       : undefined;
   return html`
-    <div class="bar-dock">
+    <div class="bar-dock" data-place=${place("barDock")}>
       <div
         aria-describedby=${showOn ? "bar-shown-on" : nothing}
         aria-label=${text("bar.of", { name: nameOf(target, text) })}
