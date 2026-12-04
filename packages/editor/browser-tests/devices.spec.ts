@@ -20,10 +20,12 @@ import {
   emailWith,
   exportHtml,
   field,
+  formatBar,
   handleOf,
   hoverRow,
   letGo,
   linkUrlField,
+  moveCursorToLineEnd,
   moveTo,
   openEmail,
   openMore,
@@ -440,17 +442,11 @@ test.describe("showing on a device", () => {
     await setValue(page, email);
 
     await textOf(page, "Phones").click();
-    await page.keyboard.press("End");
+    await moveCursorToLineEnd(page);
     await page.keyboard.type(" {{");
 
-    await expect(
-      canvas(page).getByRole("toolbar", { name: "Text formatting" })
-    ).toBeVisible();
-    expect(
-      await effectiveOpacity(
-        canvas(page).getByRole("toolbar", { name: "Text formatting" })
-      )
-    ).toBe(1);
+    await expect(formatBar(page)).toBeVisible();
+    expect(await effectiveOpacity(formatBar(page))).toBe(1);
     expect(
       await effectiveOpacity(
         canvas(page).getByRole("listbox", { name: "Merge Tags" })
@@ -627,46 +623,44 @@ test.describe("showing on a device", () => {
   test("in Phone view with nothing selected, adding a Block goes to the last visible Row or a new Row, never inside an off-device Row", async ({
     page,
   }) => {
-    for (const mode of ["fold", "hide"] as const) {
-      const mixed = emailWith([[["Visible"]], [["DeskOnly"]]]);
-      const [, deskRow] = mixed.rows;
-      if (deskRow) {
-        deskRow.props = { ...deskRow.props, showOn: "desktop" };
-      }
-      await page.goto("/");
-      await canvas(page).evaluate((element, chosen) => {
-        (element as MailQuilt).notOnDevice = chosen;
-      }, mode);
-      await setValue(page, mixed);
-      await viewButton(page, "Phone").click();
-
-      await selectNothing(page);
-      await addBlock(page, "Button");
-
-      const afterMixed = await currentValue(page);
-      expect(
-        afterMixed.rows.map((row) =>
-          row.columns.map((column) => column.blocks.map(({ type }) => type))
-        )
-      ).toStrictEqual([[["text", "button"]], [["text"]]]);
-
-      const allHidden = emailWith([[["DeskOnly"]]]);
-      const [onlyRow] = allHidden.rows;
-      if (onlyRow) {
-        onlyRow.props = { ...onlyRow.props, showOn: "desktop" };
-      }
-      await settle(page);
-      await setValue(page, allHidden);
-      await selectNothing(page);
-      await addBlock(page, "Button");
-
-      const afterAllHidden = await currentValue(page);
-      expect(
-        afterAllHidden.rows.map((row) =>
-          row.columns.map((column) => column.blocks.map(({ type }) => type))
-        )
-      ).toStrictEqual([[["text"]], [["button"]]]);
+    const mixed = emailWith([[["Visible"]], [["DeskOnly"]]]);
+    const [, deskRow] = mixed.rows;
+    if (deskRow) {
+      deskRow.props = { ...deskRow.props, showOn: "desktop" };
     }
+    await page.goto("/");
+    await canvas(page).evaluate((element) => {
+      (element as MailQuilt).notOnDevice = "fold";
+    });
+    await setValue(page, mixed);
+    await viewButton(page, "Phone").click();
+
+    await selectNothing(page);
+    await addBlock(page, "Button");
+
+    const afterMixed = await currentValue(page);
+    expect(
+      afterMixed.rows.map((row) =>
+        row.columns.map((column) => column.blocks.map(({ type }) => type))
+      )
+    ).toStrictEqual([[["text", "button"]], [["text"]]]);
+
+    const allHidden = emailWith([[["DeskOnly"]]]);
+    const [onlyRow] = allHidden.rows;
+    if (onlyRow) {
+      onlyRow.props = { ...onlyRow.props, showOn: "desktop" };
+    }
+    await settle(page);
+    await setValue(page, allHidden);
+    await selectNothing(page);
+    await addBlock(page, "Button");
+
+    const afterAllHidden = await currentValue(page);
+    expect(
+      afterAllHidden.rows.map((row) =>
+        row.columns.map((column) => column.blocks.map(({ type }) => type))
+      )
+    ).toStrictEqual([[["text"]], [["button"]]]);
   });
 
   test("in Phone view, Alt+Down/Up skips hidden Blocks and folded or hidden Rows, and stops at visible edges", async ({

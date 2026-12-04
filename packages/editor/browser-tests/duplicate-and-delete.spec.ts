@@ -20,6 +20,7 @@ import {
   textBlockAt,
   textOf,
   undoByKey,
+  viewButton,
 } from "./helpers.js";
 
 test.use({ viewport: TALL_VIEWPORT });
@@ -169,15 +170,12 @@ test.describe("Delete and Backspace", () => {
     if (hiddenRow) {
       hiddenRow.props = { ...hiddenRow.props, showOn: "desktop" };
     }
-    await openEmail(page, [[["A"]]]);
+    await page.goto("/");
     await canvas(page).evaluate((element) => {
       (element as MailQuilt).notOnDevice = "hide";
     });
     await setValue(page, email);
-    await canvas(page)
-      .getByRole("group", { name: "View" })
-      .getByRole("button", { name: "Phone" })
-      .click();
+    await viewButton(page, "Phone").click();
 
     await selectRow(page, 1);
     await page.keyboard.press("Delete");

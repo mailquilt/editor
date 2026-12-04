@@ -19,7 +19,10 @@ import {
   dropFilesAt,
   dropIndicator,
   field,
+  formatBar,
+  formatButton,
   imageOf,
+  linkUrlField,
   selectionBar,
   setting,
   openBlocks,
@@ -211,6 +214,8 @@ test.describe("uploading an image from the Image settings", () => {
     await pickFile(page);
 
     await pickFile(page, "logo.svg", "image/svg+xml");
+    await settle(page);
+    expect(await uploadError(page)).toBe("");
     await page.evaluate(
       (url) => window.uploads?.[0]?.resolve({ url }),
       UPLOADED
@@ -593,6 +598,10 @@ test.describe("dropping image files", () => {
         each.resolve({ url });
       }
     }, UPLOADED);
+    await expect(imageOf(page)).toHaveCount(2);
+    for (const img of await imageOf(page).all()) {
+      await expect(img).toHaveAttribute("src", UPLOADED);
+    }
     await expect(notice).toContainText(
       "logo.svg: Use a PNG, JPEG or GIF image."
     );
@@ -661,17 +670,15 @@ test.describe("dropping image files", () => {
     await openEmail(page, [[["One"], ["Two"]]]);
     await giveUploadImage(page);
     await textOf(page, "One").click();
-    const formatBar = canvas(page).getByRole("toolbar", {
-      name: "Text formatting",
-    });
-    await expect(formatBar).toBeVisible();
+    const toolbar = formatBar(page);
+    await expect(toolbar).toBeVisible();
 
-    await expect(dropFilesAt(page, await centerOf(formatBar))).resolves.toBe(
+    await expect(dropFilesAt(page, await centerOf(toolbar))).resolves.toBe(
       "refused"
     );
 
-    await formatBar.getByRole("button", { name: "Link" }).click();
-    const linkField = canvas(page).getByLabel("Link URL", { exact: true });
+    await formatButton(page, "Link").click();
+    const linkField = linkUrlField(page);
     await expect(linkField).toBeVisible();
     await expect(dropFilesAt(page, await centerOf(linkField))).resolves.toBe(
       "refused"
@@ -694,8 +701,10 @@ test.describe("dropping image files", () => {
       if (!host?.shadowRoot) {
         throw new Error("No host");
       }
-      const rootBlock = host.shadowRoot.querySelector('[data-place="block"]');
-      const childText = rootBlock?.querySelector('[data-place="text"]');
+      const rootBlock = host.shadowRoot.querySelector(
+        '[role="group"][aria-label^="Text Block"]'
+      );
+      const childText = rootBlock?.querySelector('[role="textbox"]');
       if (!(rootBlock && childText)) {
         throw new Error("No block/text");
       }

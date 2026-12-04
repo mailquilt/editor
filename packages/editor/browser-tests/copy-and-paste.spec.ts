@@ -588,8 +588,8 @@ test.describe("pasting from outside", () => {
     await expect(notice).toContainText(
       "Can't paste. It was copied from a newer version of the editor."
     );
-    // Single live-region guarantee: announcements.ts owns the only [role="status"].
-    await expect(canvas(page).locator('[role="status"]')).toHaveCount(1);
+    // Single live-region guarantee: announcements.ts owns the only status live region.
+    await expect(canvas(page).getByRole("status")).toHaveCount(1);
 
     // Clicking Close dismisses the notice without taking focus from the selected Block.
     await notice.getByRole("button", { exact: true, name: "Close" }).click();

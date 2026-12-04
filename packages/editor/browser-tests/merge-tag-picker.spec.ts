@@ -9,6 +9,7 @@ import {
   boxOf,
   canvas,
   changesSince,
+  consoleErrors,
   contrast,
   exportHtml,
   field,
@@ -86,7 +87,10 @@ test("the text names the list, and the tag the arrow keys highlight", async ({
 }) => {
   await typeInText(page, "{{");
   const listId = await picker(page).getAttribute("id");
-  await expect(textBlock(page)).toHaveAttribute("aria-controls", listId ?? "");
+  if (!listId) {
+    throw new Error("Expected Merge Tag picker to have an id");
+  }
+  await expect(textBlock(page)).toHaveAttribute("aria-controls", listId);
   await expect(tagOption(page, "First name")).toHaveAttribute(
     "aria-selected",
     "true"
@@ -96,9 +100,13 @@ test("the text names the list, and the tag the arrow keys highlight", async ({
 
   const company = tagOption(page, "company");
   await expect(company).toHaveAttribute("aria-selected", "true");
+  const companyId = await company.getAttribute("id");
+  if (!companyId) {
+    throw new Error("Expected highlighted Merge Tag option to have an id");
+  }
   await expect(textBlock(page)).toHaveAttribute(
     "aria-activedescendant",
-    (await company.getAttribute("id")) ?? ""
+    companyId
   );
   expect(await violations(page)).toEqual([]);
 });
@@ -605,17 +613,12 @@ for (const theme of ["default", "dark"] as const) {
 test("malformed host mergeTags leaves out invalid items and non-lists without crashing", async ({
   page,
 }) => {
-  const errors: string[] = [];
-  page.on("console", (message) => {
-    if (message.type() === "error") {
-      errors.push(message.text());
-    }
-  });
+  const errors = consoleErrors(page);
 
   await giveMergeTags(page, { name: "first_name" } as never);
-  await expect(
-    canvas(page).getByRole("button", { name: "Merge Tag" })
-  ).toHaveCount(0);
+  await textBlock(page).click();
+  await expect(formatButton(page, "Bold")).toBeVisible();
+  await expect(formatButton(page, "Merge Tag")).toHaveCount(0);
 
   await giveMergeTags(page, [
     { label: "Missing name" },
