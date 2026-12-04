@@ -13,6 +13,7 @@ import {
   isHiddenOn,
   linkColor,
   menuLinks,
+  MERGE_TAG,
   onPhone,
   relativeLuminance,
   rowBackground,
@@ -24,7 +25,6 @@ import {
 import { hexOf, over, parseColor, sameColor, WHITE } from "./color.js";
 import type { Rgba } from "./color.js";
 import { renderLoadedDocument } from "./render-email.js";
-import { MERGE_TAG } from "./text-patterns.js";
 import { drawnPieces } from "./text-to-html.js";
 import type { RenderEmailOptions } from "./to-mjml.js";
 
@@ -118,14 +118,28 @@ const inlineText = (inline: Inline) => {
   }
 };
 
-const paragraphText = ({ content = [] }: RichTextParagraph) =>
-  content.map(inlineText).join("");
+/**
+ * Each line of a paragraph between hard breaks, so a Merge Tag split across
+ * runs of text on one line is read as one, while `{{` before a hard break and
+ * `}}` after it stay separate.
+ */
+const paragraphLines = ({ content = [] }: RichTextParagraph) => {
+  const lines = [""];
+  for (const inline of content) {
+    if (inline.type === "hardBreak") {
+      lines.push("");
+    } else {
+      lines[lines.length - 1] += inlineText(inline);
+    }
+  }
+  return lines;
+};
 
 const isParagraph = (value: object): value is RichTextParagraph =>
   "type" in value && value.type === "paragraph";
 
 /**
- * Every text in a value, such as a Block's prop, and each paragraph's whole, so
+ * Every text in a value, such as a Block's prop, and each paragraph's lines, so
  * a Merge Tag split across runs of text is read as one, as it's exported.
  */
 const textsIn = (value: unknown): string[] => {
@@ -137,7 +151,7 @@ const textsIn = (value: unknown): string[] => {
   }
   const texts = Array.isArray(value) ? value : Object.values(value);
   return [
-    ...(isParagraph(value) ? [paragraphText(value)] : []),
+    ...(isParagraph(value) ? paragraphLines(value) : []),
     ...texts.flatMap(textsIn),
   ];
 };
@@ -159,26 +173,6 @@ const linksIn = (value: unknown): string[] => {
   );
 };
 
-const isMergeTag = (
-  value: object
-): value is Extract<Inline, { type: "mergeTag" }> =>
-  "type" in value && value.type === "mergeTag";
-
-/**
- * Every explicit `mergeTag` node's trimmed name in `value`, including any with
- * line breaks that Core's schema accepts (`MERGE_TAG` excludes them for text).
- */
-const explicitMergeTagsIn = (value: unknown): string[] => {
-  if (typeof value !== "object" || value === null) {
-    return [];
-  }
-  const children = Array.isArray(value) ? value : Object.values(value);
-  return [
-    ...(isMergeTag(value) ? [value.attrs.name.trim()] : []),
-    ...children.flatMap(explicitMergeTagsIn),
-  ];
-};
-
 /**
  * The names of the Merge Tags in each text, once each, without the spaces
  * around them, as a sending service reads `{{ first_name }}` as `first_name`.
@@ -198,12 +192,7 @@ const unknownMergeTags = (
   known === undefined
     ? []
     : Object.entries(fields).flatMap(([field, value]) =>
-        [
-          ...new Set([
-            ...mergeTagsIn(textsIn(value)),
-            ...explicitMergeTagsIn(value),
-          ]),
-        ]
+        [...mergeTagsIn(textsIn(value))]
           .filter((name) => !known.has(name))
           .map((name) => ({
             code: "unknown-merge-tag" as const,
