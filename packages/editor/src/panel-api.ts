@@ -5,6 +5,7 @@ import type { AddingState, AddPlace } from "./adding.js";
 import type { BarPanelsState } from "./bar-panels.js";
 import type { NotOnDevice } from "./canvas.js";
 import type { ShownFieldPicker } from "./field-merge-tags.js";
+import type { MediaPickKind } from "./media-library.js";
 import type {
   BlockPosition,
   ColumnPosition,
@@ -114,6 +115,30 @@ interface EmailPanelApi {
    * a new URL.
    */
   uploadErrorOf: (blockId: string) => string | undefined;
+  /**
+   * Opens the Host app's `pickImage` override or the built-in Media Library
+   * modal for `blockId`. Unset when neither `media` nor `pickImage` is set.
+   */
+  openMedia:
+    | ((
+        blockId: string,
+        kind: MediaPickKind,
+        opener?: HTMLElement,
+        fromKeyboard?: boolean
+      ) => void)
+    | undefined;
+  /**
+   * Which media picker mode is active: `"pick"` when `pickImage` is set,
+   * `"library"` when `media` is set, or `undefined` when neither is set.
+   */
+  mediaPickerMode: "library" | "pick" | undefined;
+  /**
+   * Last refusal or error from the Host app's `pickImage` for `blockId`, until
+   * its URL changes or another pick runs.
+   */
+  mediaErrorOf: (
+    blockId: string
+  ) => { count: number; message: string } | undefined;
   /**
    * A Video's play button, a thumbnail a YouTube link fills in, and what a
    * new thumbnail changes.

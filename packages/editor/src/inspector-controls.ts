@@ -16,6 +16,7 @@ import {
   textFieldState,
 } from "./field-controls.js";
 import { ICONS } from "./icons.js";
+import type { MediaPickKind } from "./media-library.js";
 import { fieldTags } from "./merge-tag-picker.js";
 import type { PanelApi } from "./panel-api.js";
 import { renderThumbnail } from "./row-thumbnail.js";
@@ -647,6 +648,33 @@ export const inspectorControlStyles = css`
   /* Play button section inline in Inspector */
   .ins-play-inline {
     padding: 0 14px 12px;
+  }
+
+  /* Media Library & Upload action buttons below Image/Thumbnail URL field */
+  .ins-media-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .ins-media-btn {
+    align-items: center;
+    display: inline-flex;
+    flex: 1 1 auto;
+    font-size: var(--mq-font-size-small);
+    gap: 6px;
+    justify-content: center;
+    padding: 0 10px;
+    white-space: nowrap;
+  }
+
+  .ins-media-btn .icon {
+    height: 14px;
+    width: 14px;
+  }
+
+  .app[data-phone] .ins-media-btn {
+    min-height: 40px;
   }
 `;
 
@@ -1330,6 +1358,52 @@ export const renderInspectorPlay = (
                   : nothing
               }
             </div>`
+          : nothing
+      }
+    </div>
+  `;
+};
+
+/**
+ * Action row below Image URL / Thumbnail URL when `media` or `pickImage` is
+ * provided: "Choose from library" (or "Choose image") right beside "Upload image"
+ * when `uploadImage` is also supplied.
+ */
+export const renderMediaInspectorActions = (
+  blockId: string,
+  kind: MediaPickKind,
+  api: PanelApi
+) => {
+  if (!(api.openMedia && api.mediaPickerMode)) {
+    return nothing;
+  }
+  const { mediaPickerMode, openMedia, text, uploadImage } = api;
+  const label = text(
+    mediaPickerMode === "pick" ? "media.chooseImage" : "media.chooseFromLibrary"
+  );
+  return html`
+    <div class="ins-media-actions" data-testid="inspector-media-actions">
+      <button
+        aria-haspopup=${mediaPickerMode === "library" ? "dialog" : nothing}
+        class="text-button ins-media-btn"
+        data-action="choose-image"
+        type="button"
+        @click=${(event: MouseEvent) =>
+          openMedia(
+            blockId,
+            kind,
+            event.currentTarget as HTMLElement,
+            event.detail === 0
+          )}
+      >
+        ${ICONS.image}<span>${label}</span>
+      </button>
+      ${
+        uploadImage
+          ? renderUpload(blockId, uploadImage, text("bar.uploadImage"), {
+              className: "text-button ins-media-btn",
+              icon: ICONS.export,
+            })
           : nothing
       }
     </div>

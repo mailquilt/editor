@@ -97,6 +97,16 @@ export type FocusTarget =
   | { on: "field"; draftKey: string }
   /** Check's Copy button, to return focus to when its failure notice closes. */
   | { on: "checkCopy" }
+  /** The Media Library modal's search input. */
+  | { on: "mediaSearch" }
+  /** A specific image tile inside the Media Library modal grid. */
+  | { itemId: string; on: "mediaTile" }
+  /** The button that opened the Media Library or host image picker, or a fallback. */
+  | {
+      on: "mediaOpener";
+      element?: HTMLElement | undefined;
+      fallback: FocusTarget;
+    }
   /**
    * The floating toolbar, which keeps keyboard undo working, or in Style and
    * Check, where it isn't shown, the Mode's tab.
@@ -482,6 +492,13 @@ const visibleMoreControls = (scope: Element | null | undefined) =>
     ) ?? []),
   ].filter((control) => control.getClientRects().length > 0);
 
+const liveOpener = (element: HTMLElement | undefined) =>
+  element?.isConnected &&
+  element.getClientRects().length > 0 &&
+  !element.matches(":disabled")
+    ? element
+    : undefined;
+
 export type EditorFocus = ReturnType<typeof createFocus>;
 
 export const createFocus = ({
@@ -804,16 +821,35 @@ export const createFocus = ({
     };
   };
 
+  const blockOrTextControl = (
+    target: Extract<FocusTarget, { on: "block" | "text" }>
+  ) => {
+    const blockId = target.blockId ?? selectedBlockId();
+    if (blockId === undefined) {
+      return;
+    }
+    return target.on === "text" ? textOf(blockId) : blockElement(blockId);
+  };
+
+  const mediaSearchControl = () =>
+    findPlace(root(), "mediaLibrary")?.querySelector<HTMLElement>(
+      '[data-action="media-search"]'
+    ) ?? findPlace(root(), "mediaLibrary");
+
+  const mediaControl = (
+    target: Extract<FocusTarget, { on: "mediaSearch" | "mediaTile" }>
+  ) =>
+    target.on === "mediaTile"
+      ? (findPlace(root(), "mediaLibrary")?.querySelector<HTMLElement>(
+          `[data-media-id="${CSS.escape(target.itemId)}"]`
+        ) ?? mediaSearchControl())
+      : mediaSearchControl();
   /** What takes focus for a target, if it's there. */
   const focusableFor = (target: FocusTarget): Focusable | null | undefined => {
     switch (target.on) {
       case "block":
       case "text": {
-        const blockId = target.blockId ?? selectedBlockId();
-        if (blockId === undefined) {
-          return;
-        }
-        return target.on === "text" ? textOf(blockId) : blockElement(blockId);
+        return blockOrTextControl(target);
       }
       case "bar": {
         return barControl(target);
@@ -853,8 +889,15 @@ export const createFocus = ({
       case "checkCopy": {
         return findPlace(root(), "checkCopy");
       }
+      case "mediaSearch":
+      case "mediaTile": {
+        return mediaControl(target);
+      }
       case "emailTools": {
         return emailTools();
+      }
+      case "saveRowInput": {
+        return saveRowControl(target.select);
       }
 
       default: {
@@ -905,6 +948,9 @@ export const createFocus = ({
    */
   const find = (target: FocusTarget): Focusable | undefined => {
     let found: Focusable | null | undefined;
+    if (target.on === "mediaOpener") {
+      return liveOpener(target.element) ?? find(target.fallback);
+    }
     if (target.on === "list") {
       found = inList(root(), target.listId, target.at);
     } else if (target.on === "rowsList") {
@@ -917,8 +963,6 @@ export const createFocus = ({
       found = styleControl(target.action);
     } else if (target.on === "startLayouts") {
       found = findPlace(root(), "startLayouts")?.querySelector("button");
-    } else if (target.on === "saveRowInput") {
-      found = saveRowControl(target.select);
     } else if (target.on === "field") {
       // A list field's items are keyed after it, so its first item.
       const key = CSS.escape(target.draftKey);

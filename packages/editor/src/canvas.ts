@@ -1064,14 +1064,28 @@ const renderBlock = (
       ${away === "fade" ? renderAwayTag(block, api) : nothing}
       ${rich ? state.textOf(block.id) : nothing}
       ${renderBlockContent(drawn, {
+        addingPlay: state.isAddingPlay(block.id),
         failedImages: state.failedImages,
         lang: state.emailLang,
         onImageError: events.onImageError,
+        openMedia:
+          block.type === "image" && api.openMedia && api.mediaPickerMode
+            ? {
+                hasDialog: api.mediaPickerMode === "library",
+                label: text(
+                  api.mediaPickerMode === "pick"
+                    ? "media.chooseImage"
+                    : "media.chooseFromLibrary"
+                ),
+                onOpen: (opener, fromKeyboard) =>
+                  api.openMedia?.(block.id, "image", opener, fromKeyboard),
+                tabbable: selected && away === undefined,
+              }
+            : undefined,
         socialIconsUrl: state.socialIconsUrl,
         style,
         text,
         uploading: state.isUploading(block.id),
-        addingPlay: state.isAddingPlay(block.id),
       })}
       ${renderBlockOverlays(selected, rich, api)}
     </div>

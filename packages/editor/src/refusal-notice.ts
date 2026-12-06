@@ -13,15 +13,19 @@ export type PasteRefusal =
   | "paste.notCopied"
   | "paste.nothing";
 
-/** Why an Edit action (clipboard paste or non-image file drop) was refused. */
+/** Why an Edit action (clipboard paste, non-image file drop, or image pick) was refused. */
 export type RefusalReason =
   | PasteRefusal
-  | { readonly files: readonly string[] };
+  | { readonly files: readonly string[] }
+  | { readonly message: string };
 
 /** The plain sentence shown for `reason`, in the Host app's current strings. */
 export const refusalMessage = (reason: RefusalReason, text: Text) => {
   if (typeof reason === "string") {
     return text(reason);
+  }
+  if ("message" in reason) {
+    return reason.message;
   }
   const files = new Intl.ListFormat(text("language")).format(reason.files);
   return text("upload.ofFiles", {
