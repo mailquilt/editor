@@ -21,6 +21,13 @@ import { css, html, nothing, unsafeCSS } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 
 import { renderAddPicker, renderInsertPoint } from "./adding.js";
+import {
+  renderAddedBlockDiff,
+  renderAddedRowDiff,
+  renderBlockDiffHeader,
+  renderRowDiffHeader,
+} from "./ai-diff-canvas.js";
+import type { IndexedAiDiff } from "./ai-diff-plan.js";
 import { actionsOf } from "./bar-controls.js";
 import {
   hasRichText,
@@ -880,6 +887,8 @@ export const drawableEmail = (
  * format bar uses only the panel API.
  */
 export interface CanvasState {
+  /** Indexed Visual Canvas Diffs when an AI diff plan is awaiting review. */
+  aiDiff?: IndexedAiDiff | undefined;
   /** On each Block's content. With none set, it's unknown, as in the export. */
   emailLang: string;
   /** Image URLs that didn't load, which the canvas stops trying to show. */
@@ -1019,6 +1028,40 @@ const renderFoldedBlock = (
   `;
 };
 
+const openMediaFor = (
+  block: Block,
+  selected: boolean,
+  away: "fade" | "hide" | undefined,
+  api: PanelApi
+) => {
+  if (!(block.type === "image" && api.openMedia && api.mediaPickerMode)) {
+    return;
+  }
+  return {
+    hasDialog: api.mediaPickerMode === "library",
+    label: api.text(
+      api.mediaPickerMode === "pick"
+        ? "media.chooseImage"
+        : "media.chooseFromLibrary"
+    ),
+    onOpen: (opener: HTMLElement | undefined, fromKeyboard: boolean) =>
+      api.openMedia?.(block.id, "image", opener, fromKeyboard),
+    tabbable: selected && away === undefined,
+  };
+};
+
+const blockDiffMeta = (blockId: string, state: CanvasState, api: PanelApi) => {
+  const entry = state.aiDiff?.blockEntries.get(blockId);
+  return {
+    hasWordDiff: entry?.kind === "modified" && Boolean(entry.textDiff?.length),
+    header:
+      entry && api.ai
+        ? renderBlockDiffHeader(entry, api.ai, api.text)
+        : nothing,
+    kind: entry?.kind ?? nothing,
+  };
+};
+
 const renderBlock = (
   block: Block,
   /** Where the Block is, as `blockPlace` gives it. */
@@ -1041,12 +1084,15 @@ const renderBlock = (
   if (away === "fold") {
     return renderFoldedBlock(block, where, isTabStop, api, events);
   }
+  const diff = blockDiffMeta(block.id, state, api);
   return html`
     <div
       aria-current=${selected ? "true" : nothing}
       aria-describedby=${rich ? "block-keys" : "block-keys-no-text"}
       aria-label=${blockName(block, where, type, api)}
       class="block"
+      data-ai-diff=${diff.kind}
+      ?data-ai-has-text-diff=${diff.hasWordDiff}
       data-away=${away ?? nothing}
       data-block-id=${block.id}
       data-label=${type}
@@ -1060,7 +1106,8 @@ const renderBlock = (
       @focus=${() => events.onBlockFocus(block.id)}
       @focusout=${events.onBlockFocusout}
     >
-      ${renderDragHandle(text("canvas.dragBlock"))} ${renderStyleTag(mark)}
+      ${diff.header} ${renderDragHandle(text("canvas.dragBlock"))}
+      ${renderStyleTag(mark)}
       ${away === "fade" ? renderAwayTag(block, api) : nothing}
       ${rich ? state.textOf(block.id) : nothing}
       ${renderBlockContent(drawn, {
@@ -1068,20 +1115,7 @@ const renderBlock = (
         failedImages: state.failedImages,
         lang: state.emailLang,
         onImageError: events.onImageError,
-        openMedia:
-          block.type === "image" && api.openMedia && api.mediaPickerMode
-            ? {
-                hasDialog: api.mediaPickerMode === "library",
-                label: text(
-                  api.mediaPickerMode === "pick"
-                    ? "media.chooseImage"
-                    : "media.chooseFromLibrary"
-                ),
-                onOpen: (opener, fromKeyboard) =>
-                  api.openMedia?.(block.id, "image", opener, fromKeyboard),
-                tabbable: selected && away === undefined,
-              }
-            : undefined,
+        openMedia: openMediaFor(block, selected, away, api),
         socialIconsUrl: state.socialIconsUrl,
         style,
         text,
@@ -1217,7 +1251,43 @@ const renderColumn = (
   events: CanvasEvents
 ) => {
   const { blocks, id } = column;
-  const empty = isColumnEmpty(column, api);
+  const addedInColumn = state.aiDiff?.addedBlocksByColumn.get(id) ?? [];
+  const empty = isColumnEmpty(column, api) && addedInColumn.length === 0;
+  const previewCtx = {
+    emailLang: state.emailLang,
+    failedImages: state.failedImages,
+    socialIconsUrl: state.socialIconsUrl,
+    style: api.email.settings.style ?? {},
+    text: api.text,
+  };
+  const { ai } = api;
+  const addedAt = (index: number) =>
+    ai
+      ? addedInColumn
+          .filter((item) => item.index === index)
+          .map((item) =>
+            renderAddedBlockDiff(
+              item.entry,
+              item.previewBlock,
+              ai,
+              previewCtx,
+              blockLook
+            )
+          )
+      : nothing;
+  const trailingAdded = ai
+    ? addedInColumn
+        .filter((item) => item.index >= blocks.length)
+        .map((item) =>
+          renderAddedBlockDiff(
+            item.entry,
+            item.previewBlock,
+            ai,
+            previewCtx,
+            blockLook
+          )
+        )
+    : nothing;
   /** A press on the Column itself, not on what's in it, selects it. */
   const onClick = (event: MouseEvent) => {
     if (event.target === event.currentTarget) {
@@ -1248,8 +1318,9 @@ const renderColumn = (
           (block) => block.id,
           (block, blockIndex) =>
             awayOf(block, api) === "hide"
-              ? nothing
+              ? addedAt(blockIndex)
               : html`
+                  ${addedAt(blockIndex)}
                   ${renderBlock(
                     block,
                     { ...where, ...placeIn(blockIndex, blocks.length) },
@@ -1268,6 +1339,7 @@ const renderColumn = (
                   )}
                 `
         )}
+        ${trailingAdded}
         ${
           empty
             ? (() => {
@@ -1386,7 +1458,22 @@ export const renderRows = (
   events: CanvasEvents
 ) => {
   const { rows } = api.email;
+  const addedRows = state.aiDiff?.addedRows ?? [];
+  const previewCtx = {
+    emailLang: state.emailLang,
+    failedImages: state.failedImages,
+    socialIconsUrl: state.socialIconsUrl,
+    style: api.email.settings.style ?? {},
+    text: api.text,
+  };
+  const { ai } = api;
+  const looks = { blockLook, columnBoxLook, columnFrameLook, rowLook };
   if (rows.length === 0) {
+    if (addedRows.length > 0 && ai) {
+      return html`${addedRows.map((item) =>
+        renderAddedRowDiff(item.entry, item.previewRow, ai, previewCtx, looks)
+      )}`;
+    }
     return renderStartRow(api);
   }
   const drawn = blocksIn(drawnEmail(api.email, api.device, api.notOnDevice));
@@ -1399,17 +1486,99 @@ export const renderRows = (
   if (selected !== undefined && drawn.some(({ id }) => id === selected)) {
     tabStop = selected;
   }
-  return repeat(
-    rows,
-    (row) => row.id,
-    (row, rowIndex) => renderRow(row, rowIndex, tabStop, api, state, events)
-  );
+  const addedRowsAt = (index: number) =>
+    ai
+      ? addedRows
+          .filter((item) => item.index === index)
+          .map((item) =>
+            renderAddedRowDiff(
+              item.entry,
+              item.previewRow,
+              ai,
+              previewCtx,
+              looks
+            )
+          )
+      : nothing;
+  const trailingRows = ai
+    ? addedRows
+        .filter((item) => item.index >= rows.length)
+        .map((item) =>
+          renderAddedRowDiff(item.entry, item.previewRow, ai, previewCtx, looks)
+        )
+    : nothing;
+  return html`
+    ${repeat(
+      rows,
+      (row) => row.id,
+      (row, rowIndex) => html`
+        ${addedRowsAt(rowIndex)}
+        ${renderRow(row, rowIndex, tabStop, api, state, events)}
+      `
+    )}
+    ${trailingRows}
+  `;
 };
 
 /**
  * A Row, with its tag, its Columns and their Blocks, as the device being
  * viewed shows it, or its strip or nothing where it isn't on that device.
  */
+const renderRowTag = (row: Row, api: PanelApi) => {
+  const { showOn } = row.props;
+  return html`
+    <div
+      aria-hidden="true"
+      class="ui row-tag"
+      data-place=${place("rowTag")}
+      data-testid="row-tag"
+      @click=${() => api.selectRow(row.id, false)}
+    >
+      ${api.text("canvas.rowTag")}${
+        showOn === undefined
+          ? nothing
+          : html`<span
+              data-testid="row-badge"
+              data-tooltip=${api.text(SHOWN_ONLY_ON[showOn].words)}
+              >${SHOWN_ONLY_ON[showOn].icon}</span
+            >`
+      }
+    </div>
+  `;
+};
+
+const renderFoldedRow = (
+  row: Row,
+  rowIndex: number,
+  selected: boolean,
+  api: PanelApi
+) => html`
+  <div
+    class="row-frame"
+    data-away="fold"
+    data-place=${place("row")}
+    data-row-id=${row.id}
+    data-testid="row-frame"
+    ?data-row-selected=${selected}
+  >
+    ${renderAwayStrip(
+      row,
+      api.text("canvas.row", { row: rowIndex + 1 }),
+      api,
+      () => api.selectRow(row.id, false)
+    )}
+  </div>
+`;
+
+const rowDiffMeta = (rowId: string, state: CanvasState, api: PanelApi) => {
+  const entry = state.aiDiff?.rowEntries.get(rowId);
+  return {
+    header:
+      entry && api.ai ? renderRowDiffHeader(entry, api.ai, api.text) : nothing,
+    kind: entry?.kind ?? nothing,
+  };
+};
+
 const renderRow = (
   row: Row,
   rowIndex: number,
@@ -1424,55 +1593,25 @@ const renderRow = (
   }
   const selected = row.id === api.selectedRow?.row.id;
   if (away === "fold") {
-    return html`
-      <div
-        class="row-frame"
-        data-away="fold"
-        data-place=${place("row")}
-        data-row-id=${row.id}
-        data-testid="row-frame"
-        ?data-row-selected=${selected}
-      >
-        ${renderAwayStrip(
-          row,
-          api.text("canvas.row", { row: rowIndex + 1 }),
-          api,
-          () => api.selectRow(row.id, false)
-        )}
-      </div>
-    `;
+    return renderFoldedRow(row, rowIndex, selected, api);
   }
   const drawn = api.device === "phone" ? onPhone(row) : row;
-  const { showOn, stackOnPhone } = row.props;
+  const { stackOnPhone } = row.props;
   const emptyRowId = row.columns.every((col) => isColumnEmpty(col, api))
     ? row.id
     : undefined;
+  const diff = rowDiffMeta(row.id, state, api);
   return html`
     <div
       class="row-frame"
+      data-ai-diff=${diff.kind}
       data-away=${away ?? nothing}
       data-place=${place("row")}
       data-row-id=${row.id}
       data-testid="row-frame"
       ?data-row-selected=${selected}
     >
-      <div
-        aria-hidden="true"
-        class="ui row-tag"
-        data-place=${place("rowTag")}
-        data-testid="row-tag"
-        @click=${() => api.selectRow(row.id, false)}
-      >
-        ${api.text("canvas.rowTag")}${
-          showOn === undefined
-            ? nothing
-            : html`<span
-                data-testid="row-badge"
-                data-tooltip=${api.text(SHOWN_ONLY_ON[showOn].words)}
-                >${SHOWN_ONLY_ON[showOn].icon}</span
-              >`
-        }
-      </div>
+      ${diff.header} ${renderRowTag(row, api)}
       ${renderStyleTag(state.styleMarks.get(row.id))}
       ${away === "fade" ? renderAwayTag(row, api) : nothing}
       <div

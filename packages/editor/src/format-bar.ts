@@ -1,5 +1,6 @@
 import { css, html, nothing } from "lit";
 
+import { renderAiRewrite } from "./ai-rewrite.js";
 import { place } from "./editor-places.js";
 import { renderLinkSaves, renderRefusalAlert } from "./field-controls.js";
 import { ICONS } from "./icons.js";
@@ -147,6 +148,55 @@ export const formatBarStyles = css`
 
   .link-form .field-merge-tag-picker {
     flex-basis: 100%;
+  }
+
+  .format-bar .ai-rewrite-btn {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: var(--mq-radius-small);
+    color: var(--mq-color-accent-strong);
+    cursor: pointer;
+    display: inline-flex;
+    flex: none;
+    font: 500 var(--mq-font-size-small) / 1 var(--mq-font-family);
+    gap: 4px;
+    height: 28px;
+    padding: 0 8px;
+    transition:
+      background-color 140ms ease,
+      transform 140ms var(--_mq-ease-out);
+  }
+
+  .format-bar .ai-rewrite-btn .icon {
+    height: 14px;
+    width: 14px;
+  }
+
+  .format-bar .ai-rewrite-btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .format-bar .ai-rewrite-btn[aria-expanded="true"] {
+    background: var(--mq-color-accent-soft);
+    box-shadow: inset 0 0 0 1px var(--mq-color-accent-strong);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .format-bar .ai-rewrite-btn:hover:not(:disabled) {
+      background: var(--mq-color-accent-soft);
+    }
+  }
+
+  .app[data-phone] .format-bar .ai-rewrite-btn {
+    height: 44px;
+    justify-content: center;
+    min-width: 44px;
+    padding: 0 8px;
+  }
+
+  .app[data-phone] .format-bar .ai-rewrite-btn > .ai-rewrite-label {
+    display: none;
   }
 `;
 
@@ -461,7 +511,34 @@ export const renderFormatBar = (api: PanelApi) => {
             `
           : nothing
       }
+      ${
+        api.ai
+          ? html`
+              <span class="separator"></span>
+              <button
+                aria-expanded=${api.ai.rewrite ? "true" : "false"}
+                aria-haspopup=${api.phone ? "dialog" : "true"}
+                aria-label=${text("ai.rewrite")}
+                class="ai-rewrite-btn"
+                data-action="ai-rewrite"
+                data-testid="format-ai-rewrite"
+                data-tooltip=${text("ai.rewrite")}
+                ?disabled=${!formats}
+                tabindex="-1"
+                type="button"
+                @click=${() => api.ai?.openRewrite()}
+              >
+                ${ICONS.sparkles}<span
+                  aria-hidden="true"
+                  class="ai-rewrite-label"
+                  >${text("ai.rewrite")}</span
+                >
+              </button>
+            `
+          : nothing
+      }
       ${linkField ? renderLinkForm(linkField, formats?.linkHref, api) : nothing}
+      ${api.ai ? renderAiRewrite(api.ai, text, api.phone) : nothing}
     </div>
   `;
 };

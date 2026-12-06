@@ -7,6 +7,14 @@
  * under its name, which has to be one of these too.
  */
 export const PLACES = {
+  /** Top bar Ask AI button opening the AI Composer drawer or phone sheet. */
+  aiToggle: {},
+  /** The AI Composer drawer on desktop or bottom sheet on phones. */
+  aiDrawer: {},
+  /** The sticky Visual Canvas Diff review ribbon above the email paper. */
+  aiDiffBar: {},
+  /** The inline Text Rewrite popover or phone sheet belonging to edited text. */
+  aiRewrite: { ofText: true },
   /** The button in an empty Column that opens the picker there. */
   addBlocks: {},
   /** The Add panel, of Block types and empty Rows. */
@@ -112,6 +120,8 @@ export const PLACES = {
   morePanel: { press: "keepsFocus" },
   /** Check's Copy text / Copy HTML button. */
   checkCopy: {},
+  /** Check's Problems panel region. */
+  checkPanel: {},
   /** Check's tabs, Inbox, Plain text and HTML, one Tab stop. */
   checkViews: {},
   /** Visible refusal notice for paste, non-image drops, or Check copy. */

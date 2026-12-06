@@ -234,6 +234,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     ...Object.fromEntries(
       HOST_APP_PROPERTIES.map((name) => [name, { attribute: false }])
     ),
+    ai: { attribute: false, noAccessor: true },
     blocks: { attribute: false, hasChanged: hasHostListChanged },
     fonts: { attribute: false, hasChanged: hasHostListChanged },
     media: { attribute: false, noAccessor: true },
@@ -613,6 +614,14 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   declare saveKey: string | null | undefined;
   /** As on `<mail-quilt>`, for the Shell's own parts too. */
   declare theme: MailQuiltTheme | undefined;
+  /** As on `<mail-quilt>`. */
+  get ai(): HostAppProperties["ai"] {
+    return this.#editor.ai;
+  }
+
+  set ai(value: HostAppProperties["ai"]) {
+    this.#editor.ai = value;
+  }
   /** As on `<mail-quilt>`. */
   declare blocks: HostAppProperties["blocks"];
   /** As on `<mail-quilt>`. */

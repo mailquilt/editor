@@ -28,6 +28,13 @@ import {
   createInsertHover,
   renderAddPanel,
 } from "./adding.js";
+import { aiCheckFixStyles } from "./ai-check-fix.js";
+import { createAiController } from "./ai-controller.js";
+import { aiDiffStyles, renderAiReviewRibbon } from "./ai-diff-canvas.js";
+import { indexAiDiffPlan } from "./ai-diff-plan.js";
+import type { IndexedAiDiff } from "./ai-diff-plan.js";
+import { aiDrawerStyles, renderAiDrawer } from "./ai-drawer.js";
+import { aiRewriteStyles } from "./ai-rewrite.js";
 import { createAnnouncements } from "./announcements.js";
 import { openablePopovers } from "./bar-controls.js";
 import { createBarPanels } from "./bar-panels.js";
@@ -447,6 +454,13 @@ export const onSuppressedChange = (
 
 export class MailQuilt extends LitElement implements HostAppProperties {
   static override properties = {
+    // As uploadImage: only presence toggles AI UI, and a React host may pass a
+    // new client wrapper on every render.
+    ai: {
+      attribute: false,
+      hasChanged: (next: unknown, previous: unknown) =>
+        Boolean(next) !== Boolean(previous),
+    },
     blocks: { attribute: false, hasChanged: hasHostListChanged },
     // Reflected, so `:host([chrome="docked"])` styles apply directly.
     chrome: { reflect: true },
@@ -525,6 +539,10 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     topBarStyles,
     sheetStyles,
     mediaLibraryStyles,
+    aiDrawerStyles,
+    aiDiffStyles,
+    aiRewriteStyles,
+    aiCheckFixStyles,
     elementStyles,
     canvasStyles,
     textBlockStyles,
@@ -533,6 +551,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   /** Lit's, which is this element's shadow root, as Lit attaches it. */
   declare readonly renderRoot: ShadowRoot;
 
+  declare ai: HostAppProperties["ai"];
   declare blocks: HostAppProperties["blocks"];
   declare chrome: MailQuiltChrome | undefined;
   declare fonts: HostAppProperties["fonts"];
@@ -622,6 +641,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     hasDocumentFocus: () => this.ownerDocument.hasFocus(),
     onSelect: () => {
       this.#linkForm.close();
+      this.#ai.closeRewrite(false);
       if (this.#saveRow.state?.source === "inspector") {
         this.#saveRow.close(false);
       }
@@ -814,6 +834,10 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         }
         this.#clearRefusal();
         this.#saveRow.close(false);
+        if (mode === "check") {
+          this.#ai.closeDrawer(false);
+          this.#ai.closeRewrite(false);
+        }
         this.#mode = mode;
         this.#styleOpen = true;
         this.#stylePanel.forget();
@@ -837,7 +861,15 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.requestUpdate();
     },
     stepHistory: (step) => this.#stepHistory(step),
-    toggleInspector: () => this.#barPanels.toggleMore(true),
+    toggleAi: (fromKeyboard) => {
+      if (this.ai && this.#mode !== "check") {
+        this.#ai.toggleDrawer(fromKeyboard);
+      }
+    },
+    toggleInspector: () => {
+      this.#ai.closeDrawer(false);
+      this.#barPanels.toggleMore(true);
+    },
     toggleMenu: (fromKeyboard) => this.#phoneSheet.toggle(fromKeyboard),
   };
 
@@ -877,6 +909,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#rowsList.closeAdd(false);
     if (scope === "outside") {
       this.#saveRow.close(false);
+      this.#ai.closeRewrite(false);
       const typing = this.shadowRoot?.activeElement;
       if (
         typing instanceof HTMLInputElement &&
@@ -896,6 +929,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         this.#phoneSheet.forget();
       }
       this.#fieldMergeTags.clear();
+      this.#ai.reset();
     }
   }
 
@@ -1068,8 +1102,65 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     requestUpdate: () => this.requestUpdate(),
     tags: this.#mergeTagsGiven,
   });
+  readonly #ai = createAiController({
+    ai: () => this.ai,
+    announcements: this.#announcements,
+    applyBatch: (commands) => this.#applyBatch(commands),
+    email: () => this.#editor?.getDocument(),
+    focus: this.#focus,
+    mergeTags: () =>
+      this.#mergeTags?.map(({ label, name, sample, unsubscribe }) => ({
+        ...(label === undefined ? {} : { label }),
+        name,
+        ...(sample === undefined ? {} : { sample }),
+        ...(unsubscribe === undefined ? {} : { unsubscribe }),
+      })),
+    onBeforeOpenDrawer: () => {
+      if (!this.#started && this.#rendered?.rows.length === 0) {
+        this.#started = true;
+      }
+      this.#saveRow.close(false);
+      this.#adding.closePicker(false);
+      this.#rowsList.closeAdd(false);
+      if (this.#moreOverlaysCanvas()) {
+        this.#barPanels.closeMore(false);
+      }
+    },
+    onMarkStarted: () => {
+      this.#started = true;
+    },
+    replaceRewriteRange: (blockId, from, to, suggested, isWholeBlock) =>
+      this.#views
+        .get(blockId)
+        ?.replaceRange(from, to, suggested, isWholeBlock) ?? false,
+    requestUpdate: () => this.requestUpdate(),
+    rewriteTarget: () => {
+      const { blockId } = this.#selection;
+      const range = blockId
+        ? this.#views.get(blockId)?.rewriteRange()
+        : undefined;
+      return blockId && range ? { blockId, ...range } : undefined;
+    },
+    selection: () => this.getSelection() ?? undefined,
+    text: this.#text,
+  });
   readonly #keys = createKeyDispatch({
     adding: this.#adding,
+    ai: {
+      closeDrawer: (returnFocus, fromKeyboard) =>
+        this.#ai.closeDrawer(returnFocus, fromKeyboard),
+      closeRewrite: (returnFocus) => this.#ai.closeRewrite(returnFocus),
+      dismissDiff: (returnFocus, fromKeyboard) =>
+        this.#ai.rejectAllDiffs(returnFocus, fromKeyboard),
+      hasAi: () => Boolean(this.ai),
+      hasDiff: () => Boolean(this.ai && this.#ai.diff),
+      hasOpenDrawer: () => Boolean(this.ai && this.#ai.drawer.open),
+      toggleDrawer: (fromKeyboard) => {
+        if (this.ai && this.#mode !== "check") {
+          this.#ai.toggleDrawer(fromKeyboard);
+        }
+      },
+    },
     bar: this.#barPanels,
     canStep: (step) =>
       step === "undo"
@@ -1184,6 +1275,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     openAddPanel: (fromKeyboard) =>
       this.#adding.openPanel(fromKeyboard, fromKeyboard || !this.#phone),
     openInspectorField: (draftKey, fromKeyboard) => {
+      this.#ai.closeDrawer(false);
       if (!this.#barPanels.state.moreOpen) {
         this.#barPanels.toggleMore(false);
       }
@@ -1249,6 +1341,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       );
     },
     toggleMore: (fromKeyboard) => {
+      this.#ai.closeDrawer(false);
       if (
         this.#barPanels.state.moreOpen &&
         this.#saveRow.state?.source === "inspector"
@@ -1651,6 +1744,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#videos.clear();
     this.#stylePanel.forget();
     this.#saveRow.destroy();
+    this.#ai.destroy();
     this.#selection.clear();
     this.#check.destroy();
     this.#reset();
@@ -1847,6 +1941,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
             onFocus: () => {
               // As on the Block: focus back in the text closes the link field.
               this.#linkForm.close();
+              this.#ai.closeRewrite(false);
               this.#selection.onTextFocus(block.id);
             },
             onKeyAnswered: (event) => this.#keys.onTextKeyAnswered(event),
@@ -1927,6 +2022,60 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     }
   }
 
+  #topBarState(
+    email: BlocksDocument | undefined,
+    allowedModes: readonly Mode[]
+  ) {
+    const mode = this.#mode;
+    const phone = this.#phone;
+    return {
+      ai: this.ai
+        ? {
+            open: this.#ai.drawer.open,
+            pendingCount: this.#ai.diff?.entries.length ?? 0,
+          }
+        : undefined,
+      canRedo: this.#editor?.canRedo() ?? false,
+      canUndo: this.#editor?.canUndo() ?? false,
+      checkCount: this.#check.count,
+      compact: !phone && this.#width > 0 && this.#width < 920,
+      device: this.#device,
+      inspectorOpen: this.#barPanels.state.moreOpen,
+      isEmpty: !email?.rows.length,
+      mode,
+      modes: allowedModes,
+      phone: phone
+        ? {
+            menuOpen: this.#phoneSheet.open !== undefined,
+            typing: mode === "edit" && this.#selection.editingText,
+          }
+        : undefined,
+      preset: this.#preset,
+      text: this.#text,
+    };
+  }
+
+  #renderPhoneAiDrawer(
+    email: BlocksDocument | undefined,
+    phone: boolean,
+    mode: Mode,
+    text: Text
+  ) {
+    if (
+      !(phone && email && this.ai && this.#ai.drawer.open && mode !== "check")
+    ) {
+      return nothing;
+    }
+    return renderAiDrawer({
+      controller: this.#ai,
+      docked: false,
+      isEmpty: !email.rows.length,
+      phone: true,
+      scopeLabel: this.#aiScopeLabel(email),
+      text,
+    });
+  }
+
   /**
    * With no email, nothing, unless something is in the top bar's slots, such
    * as the Shell's name, Export and messages, which then show with the top
@@ -1944,25 +2093,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     const mode = this.#mode;
     const phone = this.#phone;
     const keys = blockKeys(text);
-    const topBar = {
-      canRedo: this.#editor?.canRedo() ?? false,
-      canUndo: this.#editor?.canUndo() ?? false,
-      checkCount: this.#check.count,
-      compact: !phone && this.#width > 0 && this.#width < 920,
-      device: this.#device,
-      inspectorOpen: this.#barPanels.state.moreOpen,
-      isEmpty: !email?.rows.length,
-      mode,
-      modes: allowedModes,
-      phone: phone
-        ? {
-            menuOpen: this.#phoneSheet.open !== undefined,
-            typing: mode === "edit" && this.#selection.editingText,
-          }
-        : undefined,
-      preset: this.#preset,
-      text,
-    };
+    const topBar = this.#topBarState(email, allowedModes);
 
     const fixNoteInSheet =
       phone &&
@@ -2028,6 +2159,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
             : nothing
         }
         ${this.#renderSaveRow(email, phone, text)}
+        ${this.#renderPhoneAiDrawer(email, phone, mode, text)}
         ${email ? this.#mediaLibrary.render() : nothing}
         <div
           class="ui tooltip"
@@ -2194,6 +2326,10 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     // The Phone view's email is a phone's width. Its Rows stack and hide as on
     // a phone once the Canvas draws Phone values.
     const width = this.#layout.canvasWidths()?.email ?? settings.width;
+    const indexedDiff =
+      !styling && this.ai && this.#ai.diff
+        ? indexAiDiffPlan(email, this.#ai.diff)
+        : undefined;
     return html`
       <div
         aria-label=${hasModeTabs ? nothing : this.#text(`topBar.${canvasMode}`)}
@@ -2219,6 +2355,17 @@ export class MailQuilt extends LitElement implements HostAppProperties {
           @click=${styling ? this.#selectToStyle : this.#presses.onWorkspaceClick}
           @pointerdown=${this.#presses.onWorkspacePointerdown}
         >
+          ${
+            indexedDiff && this.#ai.diff
+              ? renderAiReviewRibbon({
+                  controller: this.#ai,
+                  diff: this.#ai.diff,
+                  emailEntries: indexedDiff.emailEntries,
+                  text: this.#text,
+                  unplacedEntries: indexedDiff.unplacedEntries,
+                })
+              : nothing
+          }
           <div
             class="email"
             data-place=${place("email")}
@@ -2235,7 +2382,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
               width: `${width}px`,
             })}
           >
-            ${renderRows(api, this.#canvasState, this.#canvasEvents)}
+            ${renderRows(api, this.#canvasStateWith(indexedDiff), this.#canvasEvents)}
             <div
               class="drop-indicator"
               data-place=${place("dropIndicator")}
@@ -2256,10 +2403,49 @@ export class MailQuilt extends LitElement implements HostAppProperties {
               : nothing
           }
         </div>
-        ${!styling && !phone && api.bar.docked ? renderMoreDock(api) : nothing}
-        ${styling ? this.#renderStylePanel(email, api) : nothing}
+        ${this.#renderRightPanel(email, api, styling, styleDocked, phone)}
       </div>
     `;
+  }
+
+  #aiScopeLabel(email: BlocksDocument): string {
+    const selectedBlock = this.#editing.selectedBlock(email);
+    if (selectedBlock) {
+      return blockTypeName(selectedBlock.block.type, this.#text);
+    }
+    if (this.#selection.columnId !== undefined) {
+      return this.#text("ai.scopeColumn");
+    }
+    if (this.#selection.rowId !== undefined) {
+      return this.#text("ai.scopeRow");
+    }
+    return this.#text("ai.scopeWholeEmail");
+  }
+
+  #renderRightPanel(
+    email: BlocksDocument,
+    api: PanelApi,
+    styling: boolean,
+    styleDocked: boolean,
+    phone: boolean
+  ) {
+    if (!phone && this.ai && this.#ai.drawer.open) {
+      return renderAiDrawer({
+        controller: this.#ai,
+        docked: styling ? styleDocked : api.bar.docked,
+        isEmpty: !email.rows.length,
+        phone: false,
+        scopeLabel: this.#aiScopeLabel(email),
+        text: this.#text,
+      });
+    }
+    if (!styling && !phone && api.bar.docked) {
+      return renderMoreDock(api);
+    }
+    if (styling) {
+      return this.#renderStylePanel(email, api);
+    }
+    return nothing;
   }
 
   #renderStyleFab(phone: boolean, styleDocked: boolean) {
@@ -2294,6 +2480,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       floatGap -
       2 * CHECK_STAGE_PADDING_PX;
     return renderCheck({
+      ai: this.ai ? this.#ai : undefined,
       canEdit: this.#allowedModes.includes("edit"),
       check: this.#check,
       email,
@@ -2460,6 +2647,13 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     }
     if (!email) {
       return false;
+    }
+    if (
+      this.ai &&
+      this.#mode !== "check" &&
+      (this.#ai.drawer.open || this.#ai.rewrite !== undefined)
+    ) {
+      return true;
     }
     if (this.#mode === "edit") {
       return (
@@ -2648,6 +2842,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     return {
       ...this.#panelActions,
       adding: this.#adding.state,
+      ai: this.ai ? this.#ai : undefined,
       allowedBlocks: this.#allowedBlocks,
       device: this.#device,
       fixNote:
@@ -2701,9 +2896,10 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     };
   }
 
-  get #canvasState(): CanvasState {
+  #canvasStateWith(aiDiff: IndexedAiDiff | undefined): CanvasState {
     const email = this.#rendered;
     return {
+      aiDiff,
       emailLang: this.#emailLang,
       styleMarks:
         this.#mode === "style" && email
@@ -2843,6 +3039,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     if (changed.has("media") || changed.has("pickImage")) {
       this.#mediaLibrary.onProvidersChanged();
     }
+    if (changed.has("ai") && !this.ai) {
+      this.#ai.reset();
+    }
   }
 
   #hasOpenDialog(email: BlocksDocument | undefined) {
@@ -2912,6 +3111,35 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   #onImageError(src: string) {
     this.#failedImages.add(src);
     this.requestUpdate();
+  }
+
+  /** Applies a batch of AI Commands atomically in ONE undo step. */
+  #applyBatch(commands: readonly Command[]): ApplyResult {
+    const editor = this.#editor;
+    if (!editor) {
+      return {
+        code: "invalidCommand",
+        ok: false,
+        reason: "No email is open.",
+      };
+    }
+    let result: ApplyResult | undefined;
+    let listenerError: { error: unknown } | undefined;
+    try {
+      result = editor.applyAll(commands);
+    } catch (error) {
+      listenerError = { error };
+    }
+    if (!listenerError && result && !result.ok) {
+      return result;
+    }
+    this.#refusal = undefined;
+    this.requestUpdate();
+    this.#emitChange(editor.getDocument());
+    if (listenerError) {
+      throw listenerError.error;
+    }
+    return result ?? { ok: true };
   }
 
   /**
@@ -3047,6 +3275,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#uploads.onChange();
     this.#mediaLibrary.onChange();
     this.#videos.onChange();
+    this.#ai.onDocumentMutated();
 
     if (this.#operationListeners.size === 0) {
       return;
@@ -3101,6 +3330,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#drafts.clear();
     this.#stylePanel.clearRefused();
     this.#editing.historyStepped(step);
+    this.#ai.onDocumentMutated();
     // Undo and redo can add, remove or move Blocks, Columns and Rows.
     this.requestUpdate();
     this.#emitChange(editor.getDocument());
@@ -3124,6 +3354,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#videos.clear();
     this.#rowsList.forget();
     this.#stylePanel.forget();
+    this.#ai.reset();
     this.#closeOverlays("reset");
     this.#started = false;
     this.#reset();

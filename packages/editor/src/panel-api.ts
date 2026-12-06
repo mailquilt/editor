@@ -2,6 +2,7 @@ import type { BlocksDocument, BlockType, RowLayout } from "@mailquilt/core";
 import type { nothing, TemplateResult } from "lit";
 
 import type { AddingState, AddPlace } from "./adding.js";
+import type { AiController } from "./ai-controller.js";
 import type { BarPanelsState } from "./bar-panels.js";
 import type { NotOnDevice } from "./canvas.js";
 import type { ShownFieldPicker } from "./field-merge-tags.js";
@@ -179,6 +180,8 @@ interface EmailPanelApi {
 export interface OwnPanelsApi {
   /** Allowed Block types in the left rail, Add panel and picker (default: all). */
   allowedBlocks?: readonly BlockType[] | undefined;
+  /** Optional AI controller when the Host app provides `ai`. Unset renders zero AI UI. */
+  ai?: AiController | undefined;
   /** The Add panel and the picker, while they're open. */
   adding: AddingState;
   /**

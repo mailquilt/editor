@@ -255,6 +255,15 @@ When the editor is in the Simple preset (`preset="simple"`, or after switching t
 
 Selecting a non-text Block on desktop in Simple mode opens a contextual quick bar above the Block while the full Inspector is closed, supporting <kbd>Escape</kbd> to return to the Block, <kbd>Alt</kbd> + <kbd>Up</kbd> <kbd>Down</kbd> to move it, and <kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>D</kbd> to duplicate it. Clicking the top bar's Inspector button (or Inspector inside a quick bar) opens the Right Inspector drawer on demand; press <kbd>Escape</kbd> to close it and return focus to the Inspector button.
 
+## AI assistant
+
+When your app passes an [`ai`](./api#ai-assistant) client, the AI Composer Drawer, Visual Canvas Diffs, Inline Text Rewrite, and Check Auto-Fix all work from the keyboard. Without `ai`, <kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>J</kbd> is left to the browser.
+
+| Key | What it does |
+| --- | --- |
+| <kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>J</kbd> | Opens or closes the AI Composer Drawer in Edit and Style Modes. Opening moves focus into the prompt field; closing returns focus to the Ask AI button. |
+| <kbd>Escape</kbd> | Inside the Rewrite popover, closes it and returns focus to the text. Inside the AI Composer Drawer, closes the drawer and returns focus to Ask AI. Inside the canvas diff review ribbon, dismisses the pending diff without changing the email. |
+
 ## Undo and redo
 
 | Key | What it does |

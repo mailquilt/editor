@@ -7,6 +7,8 @@ import { css, html, nothing, unsafeCSS } from "lit";
 import { guard } from "lit/directives/guard.js";
 import { live } from "lit/directives/live.js";
 
+import { renderCheckAiFixBox, renderCheckAiFixButton } from "./ai-check-fix.js";
+import type { AiController } from "./ai-controller.js";
 import { findPlace, place } from "./editor-places.js";
 import { shadowRootsUpFrom } from "./geometry.js";
 import type { HostAppProperties } from "./host-app.js";
@@ -1621,6 +1623,8 @@ interface CheckEvents {
 }
 
 interface CheckView {
+  /** Optional AI controller for 1-click Check Auto-Fix. Unset renders zero AI UI. */
+  ai?: AiController | undefined;
   /** Whether Edit mode is enabled, so Fix buttons can jump to a field there. */
   canEdit?: boolean;
   check: Check;
@@ -1801,8 +1805,10 @@ const renderProblem = (
                 </button>`
               : nothing
           }
+          ${renderCheckAiFixButton(problem, id, view.ai, view.text)}
           <span class="problem-where" id=${`${id}-where`}>${where}</span>
         </div>
+        ${renderCheckAiFixBox(problem, view.ai, view.text)}
       </div>
     </li>
   `;
@@ -1935,7 +1941,9 @@ const renderPanel = (view: CheckView) => {
       <div
         aria-labelledby="check-title"
         class="check-panel thin-scrollbar"
+        data-place=${place("checkPanel")}
         role="region"
+        tabindex="-1"
       >
         <div class="check-head">
           <div class="check-title">

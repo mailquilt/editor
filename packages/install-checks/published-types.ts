@@ -15,6 +15,11 @@ import type {
 } from "@mailquilt/core";
 import { isAllowedLinkHref } from "@mailquilt/core/internal";
 import type {
+  EditorAiClient,
+  EditorAiDiffEntry,
+  EditorAiDiffPlan,
+  EditorAiRewriteAction,
+  EditorAiTextDiffSegment,
   ImagePickerContext,
   ImagePickerResult,
   MailQuilt,
@@ -34,6 +39,9 @@ import type {
 } from "@mailquilt/editor";
 import { STRINGS } from "@mailquilt/editor/strings";
 import type {
+  EditorAiClient as ReactEditorAiClient,
+  EditorAiDiffEntry as ReactEditorAiDiffEntry,
+  EditorAiDiffPlan as ReactEditorAiDiffPlan,
   ImagePickerContext as ReactImagePickerContext,
   ImagePickerResult as ReactImagePickerResult,
   MailQuiltElement,
@@ -215,6 +223,67 @@ export const badMediaProps: MailQuiltProps[] = [
   // @ts-expect-error pickImage resolves to { url, alt? } | null | undefined, not a bare URL.
   { pickImage: () => Promise.resolve("https://cdn.example/photo.png") },
 ];
+
+/** Structural AI client accepted by both elements and both React components. */
+const aiClient: EditorAiClient & ReactEditorAiClient = {
+  extractEmailStyle: async () =>
+    await Promise.resolve({
+      code: "adapter-error" as const,
+      message: "offline",
+      ok: false as const,
+      retryable: true,
+    }),
+  fixProblem: async () =>
+    await Promise.resolve({
+      code: "adapter-error" as const,
+      message: "offline",
+      ok: false as const,
+      retryable: true,
+    }),
+  generateEmail: async () =>
+    await Promise.resolve({
+      code: "adapter-error" as const,
+      message: "offline",
+      ok: false as const,
+      retryable: true,
+    }),
+  proposeEdits: async () =>
+    await Promise.resolve({
+      code: "adapter-error" as const,
+      message: "offline",
+      ok: false as const,
+      retryable: true,
+    }),
+  rewriteText: async () =>
+    await Promise.resolve({
+      code: "adapter-error" as const,
+      message: "offline",
+      ok: false as const,
+      retryable: true,
+    }),
+};
+
+export const aiTypesCheck = (
+  entry: EditorAiDiffEntry & ReactEditorAiDiffEntry,
+  plan: EditorAiDiffPlan & ReactEditorAiDiffPlan,
+  action: EditorAiRewriteAction,
+  segment: EditorAiTextDiffSegment
+) => ({ action, entry, plan, segment });
+
+export const giveAi = (editor: MailQuilt, shell: MailQuiltShell) => {
+  editor.ai = aiClient;
+  shell.ai = aiClient;
+};
+
+export const aiProps: [MailQuiltProps, MailQuiltShellProps] = [
+  { ai: aiClient },
+  { ai: aiClient },
+];
+
+export const badAiProp: MailQuiltProps = {
+  // @ts-expect-error EditorAiClient requires generateEmail, proposeEdits, rewriteText, extractEmailStyle, and fixProblem.
+  ai: {},
+};
 
 /** A Host app's test send, through its own sending service, to whoever it chooses. */
 const sendTest = async (email: {

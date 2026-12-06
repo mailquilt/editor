@@ -194,6 +194,20 @@ export interface TextBlockView {
   doc: () => ProseMirrorNode;
   /** Removes `/query` and turns the paragraph into a List in one undo step. */
   applySlashList: (type: ListType, from: number, to: number) => void;
+  /** Returns the active text selection (or whole Block text when collapsed) for AI rewrite. */
+  rewriteRange: () => {
+    from: number;
+    isWholeBlock: boolean;
+    text: string;
+    to: number;
+  };
+  /** Replaces `[from, to]` with `suggested` in one undo step, converting `{{tag}}` tokens to Merge Tag nodes. */
+  replaceRange: (
+    from: number,
+    to: number,
+    suggested: string,
+    isWholeBlock: boolean
+  ) => boolean;
   destroy: () => void;
 }
 
@@ -685,6 +699,67 @@ export const createTextBlockView = ({
       }
     },
     removeLink: () => run(commands.removeLink),
+    replaceRange: (from, to, suggested, isWholeBlock) => {
+      if (view.isDestroyed) {
+        return false;
+      }
+      const { doc } = view.state;
+      const safeFrom = Math.max(0, Math.min(from, doc.content.size));
+      const safeTo = Math.max(safeFrom, Math.min(to, doc.content.size));
+      let preservedMarks = view.state.doc.resolve(safeFrom).marks();
+      doc.nodesBetween(safeFrom, safeTo, (node) => {
+        if (
+          (node.isText || node.type.name === "mergeTag") &&
+          node.marks.length > 0
+        ) {
+          preservedMarks = node.marks;
+          return false;
+        }
+        return true;
+      });
+      const { tr } = view.state;
+      const lines = suggested.split(/\r?\n/u);
+      if (isWholeBlock && lines.length > 1) {
+        const paragraphs = lines.map((line) =>
+          schema.nodes.paragraph.create(
+            null,
+            line.length > 0 ? [schema.text(line, preservedMarks)] : undefined
+          )
+        );
+        tr.replaceWith(0, doc.content.size, paragraphs);
+        tr.setSelection(Selection.atEnd(tr.doc));
+      } else {
+        const nodes: ProseMirrorNode[] = [];
+        for (const [index, line] of lines.entries()) {
+          if (index > 0) {
+            nodes.push(schema.nodes.hardBreak.create());
+          }
+          if (line.length > 0) {
+            nodes.push(schema.text(line, preservedMarks));
+          }
+        }
+        tr.replaceWith(safeFrom, safeTo, nodes);
+        const endPos = Math.min(tr.mapping.map(safeTo), tr.doc.content.size);
+        tr.setSelection(Selection.near(tr.doc.resolve(endPos), -1));
+      }
+      tr.setMeta(LIST_FORMATTING, true).scrollIntoView();
+      view.dispatch(tr);
+      view.focus();
+      return true;
+    },
+    rewriteRange: () => {
+      const { doc, selection } = view.state;
+      const isWholeBlock = selection.empty;
+      const from = isWholeBlock ? Selection.atStart(doc).from : selection.from;
+      const to = isWholeBlock ? Selection.atEnd(doc).to : selection.to;
+      const text = doc.textBetween(from, to, "\n", (leaf) => {
+        if (leaf.type.name === "mergeTag") {
+          return `{{${String(leaf.attrs.name ?? "")}}}`;
+        }
+        return leaf.type.name === "hardBreak" ? "\n" : "";
+      });
+      return { from, isWholeBlock, text, to };
+    },
     setContent: (next) => {
       if (view.isDestroyed) {
         return;

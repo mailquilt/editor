@@ -9,11 +9,12 @@ The editor is the `<mail-quilt>` element, and the [Shell](./shell) is `<mail-qui
 
 ## The editor
 
-`<mail-quilt>` has nineteen properties, two events and six methods:
+`<mail-quilt>` has twenty properties, two events and six methods:
 
 | Name | What it does |
 | --- | --- |
 | `value` | The email the editor shows. Set it to open an email, or to `undefined` or `null` to empty the editor. |
+| `ai` | Optional `EditorAiClient` powering opt-in AI features: the AI Composer Drawer (drafting empty emails, iterative edits with visual per-Block/Row canvas diffs, and extracting Email style), inline text Rewrite in the format bar, and 1-click Fix with AI on fixable Check Problems. Structurally compatible with `createAiClient` from `@mailquilt/ai` with zero runtime dependency when unset. When omitted, no AI controls render anywhere in the editor. [AI assistant](#ai-assistant) says more. |
 | `uploadImage` | A function that uploads an image to your storage and returns a promise of `{ url }`. With it, the Image settings have an Upload / Replace button, and image files can be dropped or pasted on the email. [Upload images](./upload-images) shows one, and what the editor does with it. |
 | `media` | A `MediaLibraryProvider` (`{ list(query) }`) powering Mail Quilt's built-in Media Library picker modal (and bottom sheet on phones) for Image Blocks, Video thumbnails, empty Image placeholders, and Simple mode's quick bar. Supports debounced search, folder pills, pagination (`nextCursor`), upload from the modal when `uploadImage` is also set, and empty `alt` text carry-over. Ignored when `pickImage` is set. [Upload images](./upload-images#media-library) shows how to connect one. |
 | `pickImage` | A function `(context: ImagePickerContext) => Promise<ImagePickerResult \| null \| undefined>` that replaces Mail Quilt's built-in Media Library modal with your app's own image picker. Takes precedence over `media`. Receives `{ blockId, currentSrc, kind, signal }` (`kind` is `"image"` or `"video-thumbnail"`), validates the returned URL through the same allowlist, and carries over `alt` when the Block's alt text is empty and not decorative. [Upload images](./upload-images#bring-your-own-picker) shows how to use it. |
@@ -170,6 +171,21 @@ editor.onSaveRow = async (savedRow) => {
 
 If `onSaveRow` rejects (or throws), the Save Row popover stays open with the error message and the name the person typed so they can retry without retyping. When `onSaveRow` is omitted, no Save Row controls appear.
 
+### AI assistant
+
+Pass an `EditorAiClient` (such as `createAiClient({ adapter })` from `@mailquilt/ai`, or your own backend proxy implementing `generateEmail`, `proposeEdits`, `rewriteText`, `extractEmailStyle`, and `fixProblem`) to enable AI assistance inside `<mail-quilt>` and `<mail-quilt-shell>`:
+
+```js
+editor.ai = aiClient;
+```
+
+- **AI Composer Drawer:** Clicking **Ask AI** in the top bar (or pressing <kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>J</kbd>) opens a 300px right drawer that swaps cleanly with the Inspector (or opens as a bottom sheet on phones) without shifting the email canvas. On an empty email, it drafts via `generateEmail`; on an existing email, it proposes validated edits via `proposeEdits`.
+- **Visual Canvas Diffs:** Proposed changes highlight Added, Modified (with inline word-level diffs and preserved Merge Tag pills), and Removed Blocks and Rows directly on the canvas, with a sticky review ribbon (**Accept all** / **Reject all**) and per-Block/Row **Accept** / **Reject** controls. Accepting commits atomically in a single undo step.
+- **Extract Email style:** Switch to the drawer's **Email style** tab to paste brand CSS, HTML, or notes, preview extracted color swatches, fonts, and button corners, and apply in one undo step.
+- **Inline Text Rewrite:** Selecting text inside a Text or Heading Block reveals a **Rewrite** button in the format bar with presets (**Shorten**, **Clearer**, **Friendly**, **Formal**, **Translate**) and custom instructions, showing a word diff preview before replacing in one undo step.
+- **1-Click Check Auto-Fix:** In Check mode, fixable Problems (`image-without-alt`, `empty-preheader`, `low-text-contrast`, `low-button-contrast`, `low-link-contrast`, `vague-link-text`, `no-language`) offer a **Fix with AI** button with an inline preview and one-click **Apply**.
+- **Zero UI when unset:** Leave `ai` undefined and the editor renders no AI controls, drawers, diff overlays, rewrite buttons, or Check auto-fix actions.
+
 ### Text in your words
 
 Every word the editor shows, or reads out to a screen reader, has an ID, and `strings` replaces any of them, such as to translate the editor. `STRINGS` lists every ID with its English, which is what shows for any you leave out:
@@ -201,6 +217,7 @@ editor.strings = {
 | Name | What it does |
 | --- | --- |
 | `value` | The email the Shell shows, as on `<mail-quilt>`. With `save-key`, a saved email opens instead of the first one you set. With no `value` and nothing saved, the editor is empty and Export is off. |
+| `ai` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `uploadImage` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `media` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `pickImage` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
@@ -237,11 +254,11 @@ editor.strings = {
 
 | Component | Props |
 | --- | --- |
-| `MailQuilt` | `value`, `onChange`, `onError`, `uploadImage`, `media`, `pickImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `onSaveRow`, `sender`, `sendTest`, `socialIconsUrl`, `strings`, `subject`, `theme`, `chrome`, `preset`, `blocks`, `modes`, `children` (for `slot="header-start"` and `slot="header-end"` controls) and `ref`. |
+| `MailQuilt` | `value`, `onChange`, `onError`, `ai`, `uploadImage`, `media`, `pickImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `onSaveRow`, `sender`, `sendTest`, `socialIconsUrl`, `strings`, `subject`, `theme`, `chrome`, `preset`, `blocks`, `modes`, `children` (for `slot="header-start"` and `slot="header-end"` controls) and `ref`. |
 | `MailQuiltShell` | The same, plus `heading`, `actions` and `saveKey`. `actions` is an array of names, such as `["export-html"]`. |
 
 - `value` is the email to open. `onChange` gets the new email after every change, and `onError` gets the reason when the editor refuses one, or when the editor's code can't load. `onError` is always listening in time.
-- `uploadImage`, `media`, `pickImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `onSaveRow`, `sender`, `sendTest`, `socialIconsUrl`, `strings` and `subject` are the editor's properties, which the component sets on the element once the editor has loaded. A new `fonts`, `mergeTags`, `starterEmails` or `savedRows` array or `strings` object at each render redraws nothing unless something in it changed.
+- `ai`, `uploadImage`, `media`, `pickImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `onSaveRow`, `sender`, `sendTest`, `socialIconsUrl`, `strings` and `subject` are the editor's properties, which the component sets on the element once the editor has loaded. A new `fonts`, `mergeTags`, `starterEmails` or `savedRows` array or `strings` object at each render redraws nothing unless something in it changed.
 - `theme` is the element's attribute, so it's in the server's HTML too.
 - `ref` gives you the element once the editor has loaded, so you can call `exportHtml()`, `exportText()`, `apply()`, `select()`, `getSelection()` and `subscribeOperations()`.
 - Other props go to the element: `aria-*` attributes, React's events such as `onKeyDown`, and `className`, `hidden`, `id`, `inert`, `lang`, `role`, `slot`, `style`, `suppressHydrationWarning` and `title`.
