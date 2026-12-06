@@ -1,0 +1,1453 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mail Quilt 0.5.0 — Simple Writing Mode Mockups</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        font-family: var(
+          --font-sans,
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif
+        );
+        color: var(--foreground, #14161a);
+        font-size: 13px;
+        line-height: 1.45;
+      }
+
+      .deck {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .controls-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .controls-right {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .tab-group {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 2px;
+        padding: 3px;
+        border-radius: 9px;
+        background: var(--secondary, rgb(127 127 127 / 12%));
+        border: 1px solid var(--border, rgb(127 127 127 / 18%));
+      }
+
+      .tab-btn {
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: var(--muted-foreground, #5b6270);
+        font: inherit;
+        font-size: 12px;
+        font-weight: 500;
+        padding: 5px 9px;
+        border-radius: 6px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        white-space: nowrap;
+        transition:
+          background 140ms cubic-bezier(0.23, 1, 0.32, 1),
+          color 140ms cubic-bezier(0.23, 1, 0.32, 1),
+          transform 100ms cubic-bezier(0.23, 1, 0.32, 1);
+      }
+
+      .tab-btn:active {
+        transform: scale(0.97);
+      }
+
+      .tab-btn[aria-pressed="true"] {
+        background: var(--card, #ffffff);
+        color: var(--foreground, #14161a);
+        box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
+      }
+
+      .rec-badge {
+        font-size: 10px;
+        font-weight: 600;
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: color-mix(in srgb, #2f54eb 14%, transparent);
+        color: #2f54eb;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        .rec-badge {
+          background: color-mix(in srgb, #4f68f5 24%, transparent);
+          color: #a9b8ff;
+        }
+      }
+
+      .direction-summary {
+        margin: 0;
+        font-size: 12.5px;
+        color: var(--foreground, #14161a);
+      }
+
+      .direction-summary strong {
+        font-weight: 600;
+      }
+
+      /* Mail Quilt Editor Mockup Surface (exact Studio v2 --mq-* tokens) */
+      .mq-stage {
+        --mq-font-family:
+          system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+          sans-serif;
+        --mq-color-workspace: #eeeff1;
+        --mq-color-surface: #ffffff;
+        --mq-color-surface-muted: #f5f6f8;
+        --mq-color-surface-hover: #ebedf2;
+        --mq-color-text: #14161a;
+        --mq-color-text-muted: #5b6270;
+        --mq-color-border: rgb(15 23 42 / 8%);
+        --mq-color-border-strong: #8b919b;
+        --mq-color-accent: #2f54eb;
+        --mq-color-accent-strong: #2645c1;
+        --mq-color-accent-soft: rgb(47 84 235 / 10%);
+        --mq-shadow-small: 0 1px 2px rgb(15 23 42 / 7%);
+        --mq-shadow:
+          0 0 0 1px rgb(15 23 42 / 7%), 0 2px 6px -1px rgb(15 23 42 / 5%),
+          0 14px 32px -12px rgb(15 23 42 / 10%);
+        --mq-desk-grid: rgb(15 23 42 / 5.5%);
+        --mq-segments-track: #ebedf2;
+        --mq-segment-chosen: #ffffff;
+
+        font-family: var(--mq-font-family);
+        color: var(--mq-color-text);
+        border-radius: 12px;
+        overflow: hidden;
+        border: 1px solid var(--border, rgb(15 23 42 / 14%));
+        background: var(--mq-color-workspace);
+        display: flex;
+        justify-content: center;
+      }
+
+      .mq-stage[data-theme="dark"] {
+        --mq-color-workspace: #101113;
+        --mq-color-surface: #161719;
+        --mq-color-surface-muted: #212226;
+        --mq-color-surface-hover: #2a2b30;
+        --mq-color-text: #ededef;
+        --mq-color-text-muted: #a8a8b1;
+        --mq-color-border: rgb(255 255 255 / 8%);
+        --mq-color-border-strong: #6f7179;
+        --mq-color-accent: #4f68f5;
+        --mq-color-accent-strong: #8ba0ff;
+        --mq-color-accent-soft: rgb(79 104 245 / 18%);
+        --mq-shadow-small: 0 1px 2px rgb(0 0 0 / 40%);
+        --mq-shadow:
+          0 0 0 1px rgb(255 255 255 / 9%), 0 14px 36px -8px rgb(0 0 0 / 72%);
+        --mq-desk-grid: rgb(255 255 255 / 4.5%);
+        --mq-segments-track: #212226;
+        --mq-segment-chosen: #2a2b30;
+      }
+
+      .viewport-frame {
+        width: 100%;
+        min-height: 585px;
+        display: flex;
+        flex-direction: column;
+        position: relative;
+        background: var(--mq-color-workspace);
+      }
+
+      .viewport-frame[data-viewport="phone"] {
+        width: 340px;
+        max-width: calc(100% - 16px);
+        min-height: 540px;
+        margin: 14px auto;
+        border-radius: 26px;
+        border: 6px solid #1e2026;
+        box-shadow: 0 16px 40px rgb(0 0 0 / 28%);
+        overflow: hidden;
+      }
+
+      .mq-stage[data-theme="dark"] .viewport-frame[data-viewport="phone"] {
+        border-color: #363943;
+      }
+
+      .viewport-frame[data-dir="B"] {
+        background: #ffffff;
+      }
+
+      .mq-stage[data-theme="dark"] .viewport-frame[data-dir="B"] {
+        background: #161719;
+      }
+
+      /* Top Bar */
+      .mq-topbar {
+        height: 46px;
+        padding: 0 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        background: var(--mq-color-surface);
+        border-bottom: 1px solid var(--mq-color-border);
+        flex: none;
+        z-index: 4;
+      }
+
+      .viewport-frame[data-dir="B"] .mq-topbar {
+        height: 42px;
+        background: transparent;
+        border-bottom-color: transparent;
+      }
+
+      .tb-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        min-width: 0;
+      }
+
+      .icon-btn {
+        width: 28px;
+        height: 28px;
+        border-radius: 7px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--mq-color-text-muted);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 13px;
+        flex: none;
+      }
+
+      .icon-btn.subtle-border {
+        border-color: var(--mq-color-border);
+        background: var(--mq-color-surface-muted);
+        color: var(--mq-color-text);
+      }
+
+      .segments {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px;
+        border-radius: 8px;
+        background: var(--mq-segments-track);
+        gap: 1px;
+        flex: none;
+      }
+
+      .seg {
+        padding: 4px 9px;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--mq-color-text-muted);
+        white-space: nowrap;
+      }
+
+      .seg.active {
+        background: var(--mq-segment-chosen);
+        color: var(--mq-color-text);
+        box-shadow: var(--mq-shadow-small);
+      }
+
+      .ghost-link {
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--mq-color-text-muted);
+        padding: 4px 8px;
+        border-radius: 6px;
+        white-space: nowrap;
+      }
+
+      .ghost-link.active {
+        color: var(--mq-color-text);
+        background: var(--mq-color-surface-hover);
+      }
+
+      .doc-title {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--mq-color-text);
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        white-space: nowrap;
+      }
+
+      .saved-dot {
+        font-size: 11px;
+        font-weight: 400;
+        color: var(--mq-color-text-muted);
+      }
+
+      .export-pill {
+        height: 28px;
+        padding: 0 10px;
+        border-radius: 7px;
+        background: var(--mq-color-text);
+        color: var(--mq-color-surface);
+        font-size: 12px;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        white-space: nowrap;
+      }
+
+      /* Workspace Canvas */
+      .mq-workspace {
+        flex: 1;
+        position: relative;
+        padding: 22px 20px 84px;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        background-image: radial-gradient(
+          var(--mq-desk-grid) 1px,
+          transparent 1px
+        );
+        background-size: 16px 16px;
+      }
+
+      .viewport-frame[data-dir="B"] .mq-workspace {
+        background-image: none;
+        padding: 14px 20px 72px;
+      }
+
+      .viewport-frame[data-viewport="phone"] .mq-workspace {
+        padding: 0 0 64px;
+        background-image: none;
+        background: #ffffff;
+      }
+
+      /* Email Paper */
+      .email-paper {
+        width: 100%;
+        max-width: 540px;
+        background: #ffffff;
+        color: #14161a;
+        border-radius: 10px;
+        box-shadow: var(--mq-shadow);
+        padding: 28px 34px 32px;
+        position: relative;
+      }
+
+      .viewport-frame[data-dir="B"] .email-paper {
+        box-shadow: none;
+        border-radius: 0;
+        padding: 14px 26px 26px;
+      }
+
+      .viewport-frame[data-viewport="phone"] .email-paper {
+        box-shadow: none;
+        border-radius: 0;
+        padding: 18px 18px 24px;
+      }
+
+      .em-kicker {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+
+      .em-mark {
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        background: #14161a;
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .em-brand {
+        font-size: 13px;
+        font-weight: 600;
+        color: #14161a;
+      }
+
+      .em-h1 {
+        margin: 0 0 11px;
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: 1.25;
+        color: #111318;
+      }
+
+      .em-p {
+        margin: 0 0 11px;
+        font-size: 13.5px;
+        line-height: 1.58;
+        color: #2c313a;
+        position: relative;
+      }
+
+      .merge-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 0 5px;
+        border-radius: 4px;
+        background: #eef2ff;
+        color: #2f54eb;
+        font-size: 12px;
+        font-weight: 500;
+        border: 1px solid rgb(47 84 235 / 18%);
+      }
+
+      .text-selected {
+        background: rgb(47 84 235 / 18%);
+        border-radius: 2px;
+        padding: 1px 0;
+      }
+
+      .caret {
+        display: inline-block;
+        width: 1.5px;
+        height: 14px;
+        background: #2f54eb;
+        vertical-align: -2px;
+        margin-left: 1px;
+      }
+
+      .slash-hint {
+        color: #8b919b;
+        font-size: 13.5px;
+        margin: 0 0 14px;
+        position: relative;
+        min-height: 22px;
+      }
+
+      .gutter-plus {
+        position: absolute;
+        left: -26px;
+        top: 1px;
+        width: 20px;
+        height: 20px;
+        border-radius: 5px;
+        border: 1px solid #d7dbe2;
+        background: #ffffff;
+        color: #5b6270;
+        font-size: 13px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .em-btn-wrap {
+        position: relative;
+        margin: 14px 0;
+        padding: 4px 0;
+        border-radius: 8px;
+      }
+
+      .em-btn-wrap.selected {
+        outline: 2px solid var(--mq-color-accent);
+        outline-offset: 4px;
+      }
+
+      .em-cta {
+        display: inline-block;
+        background: #14161a;
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 600;
+        padding: 9px 17px;
+        border-radius: 7px;
+      }
+
+      .em-signoff {
+        margin: 14px 0 0;
+        font-size: 13px;
+        color: #5b6270;
+        line-height: 1.55;
+      }
+
+      /* Floating Slash Command Menu */
+      .slash-menu {
+        position: absolute;
+        top: 24px;
+        left: 0;
+        width: 254px;
+        background: var(--mq-color-surface);
+        color: var(--mq-color-text);
+        border-radius: 10px;
+        box-shadow: var(--mq-shadow);
+        border: 1px solid var(--mq-color-border);
+        padding: 5px;
+        z-index: 20;
+      }
+
+      .slash-menu.grid-menu {
+        width: 274px;
+      }
+
+      .slash-head {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--mq-color-text-muted);
+        padding: 3px 7px 5px;
+        display: flex;
+        justify-content: space-between;
+      }
+
+      .slash-item {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 5px 7px;
+        border-radius: 7px;
+        font-size: 12px;
+      }
+
+      .slash-item.active {
+        background: var(--mq-color-accent-soft);
+        color: var(--mq-color-accent-strong);
+      }
+
+      .slash-ico {
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+        background: var(--mq-color-surface-muted);
+        border: 1px solid var(--mq-color-border);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--mq-color-text);
+        flex: none;
+      }
+
+      .slash-ico svg {
+        width: 13px;
+        height: 13px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .slash-item.active .slash-ico {
+        background: var(--mq-color-accent);
+        color: #ffffff;
+        border-color: transparent;
+      }
+
+      .slash-desc {
+        font-size: 11px;
+        color: var(--mq-color-text-muted);
+      }
+
+      .slash-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 4px;
+      }
+
+      .slash-tile {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 6px 7px;
+        border-radius: 7px;
+        font-size: 12px;
+        font-weight: 500;
+        background: var(--mq-color-surface-muted);
+        color: var(--mq-color-text);
+      }
+
+      .slash-tile.active {
+        background: var(--mq-color-accent-soft);
+        color: var(--mq-color-accent-strong);
+        box-shadow: inset 0 0 0 1px var(--mq-color-accent);
+      }
+
+      /* Floating Contextual Quick Bar (Direction A Button selected) */
+      .context-bar {
+        position: absolute;
+        bottom: calc(100% + 12px);
+        left: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 6px;
+        border-radius: 9px;
+        background: var(--mq-color-surface);
+        color: var(--mq-color-text);
+        box-shadow: var(--mq-shadow);
+        border: 1px solid var(--mq-color-border);
+        z-index: 15;
+        white-space: nowrap;
+      }
+
+      .ctx-chip {
+        height: 26px;
+        padding: 0 8px;
+        border-radius: 6px;
+        font-size: 11.5px;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        background: var(--mq-color-surface-muted);
+        color: var(--mq-color-text);
+      }
+
+      .ctx-sep {
+        width: 1px;
+        height: 16px;
+        background: var(--mq-color-border);
+        margin: 0 2px;
+      }
+
+      .swatch-dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 4px;
+        background: #14161a;
+        border: 1px solid rgb(127 127 127 / 35%);
+      }
+
+      /* Direction B Inline Expanding Strip */
+      .inline-strip {
+        margin-top: 10px;
+        padding: 8px 10px;
+        border-radius: 8px;
+        background: var(--mq-color-surface-muted);
+        border: 1px solid var(--mq-color-border);
+        color: var(--mq-color-text);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        font-size: 11.5px;
+      }
+
+      .inline-input {
+        height: 26px;
+        padding: 0 8px;
+        border-radius: 6px;
+        background: var(--mq-color-surface);
+        border: 1px solid var(--mq-color-border-strong);
+        color: var(--mq-color-text);
+        font-size: 11.5px;
+        display: inline-flex;
+        align-items: center;
+        min-width: 150px;
+      }
+
+      /* Floating Format Bar (Text selected) */
+      .format-bar {
+        position: absolute;
+        bottom: calc(100% + 6px);
+        left: 64px;
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        padding: 3px 4px;
+        border-radius: 8px;
+        background: var(--mq-color-surface);
+        color: var(--mq-color-text);
+        box-shadow: var(--mq-shadow);
+        border: 1px solid var(--mq-color-border);
+        z-index: 15;
+      }
+
+      .fmt-btn {
+        min-width: 26px;
+        height: 26px;
+        padding: 0 6px;
+        border-radius: 5px;
+        font-size: 12px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--mq-color-text);
+      }
+
+      .fmt-btn.active {
+        background: var(--mq-color-accent-soft);
+        color: var(--mq-color-accent-strong);
+      }
+
+      /* Direction C Floating Bottom Command Dock */
+      .bottom-dock-c {
+        position: absolute;
+        bottom: 14px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 5px 7px;
+        border-radius: 13px;
+        background: var(--mq-color-surface);
+        color: var(--mq-color-text);
+        box-shadow: var(--mq-shadow);
+        border: 1px solid var(--mq-color-border);
+        z-index: 16;
+        white-space: nowrap;
+      }
+
+      .dock-add {
+        height: 28px;
+        padding: 0 10px;
+        border-radius: 8px;
+        background: var(--mq-color-accent);
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      /* Phone Bottom Bar & Sheet */
+      .phone-bar {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        padding: 8px 12px 12px;
+        background: var(--mq-color-surface);
+        border-top: 1px solid var(--mq-color-border);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        z-index: 12;
+      }
+
+      .phone-add-btn {
+        width: 36px;
+        height: 36px;
+        border-radius: 9px;
+        background: var(--mq-color-text);
+        color: var(--mq-color-surface);
+        font-size: 18px;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+      }
+
+      .phone-pill {
+        flex: 1;
+        height: 36px;
+        padding: 0 12px;
+        border-radius: 9px;
+        background: var(--mq-color-surface-muted);
+        border: 1px solid var(--mq-color-border);
+        color: var(--mq-color-text);
+        font-size: 12.5px;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .phone-sheet-backdrop {
+        position: absolute;
+        inset: 0;
+        background: rgb(15 23 42 / 36%);
+        display: flex;
+        align-items: flex-end;
+        z-index: 25;
+      }
+
+      .phone-sheet {
+        width: 100%;
+        background: var(--mq-color-surface);
+        color: var(--mq-color-text);
+        border-radius: 16px 16px 0 0;
+        padding: 12px 14px 16px;
+        box-shadow: 0 -8px 28px rgb(0 0 0 / 22%);
+      }
+
+      .sheet-handle {
+        width: 34px;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--mq-color-border-strong);
+        opacity: 0.45;
+        margin: 0 auto 10px;
+      }
+
+      .sheet-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 10px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      .sheet-done {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--mq-color-accent-strong);
+      }
+
+      .empty-hint-box {
+        min-height: 240px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .empty-title {
+        font-size: 20px;
+        font-weight: 700;
+        color: #9ba1ae;
+        margin: 0;
+      }
+
+      .empty-body {
+        font-size: 13.5px;
+        color: #8b919b;
+        margin: 0;
+      }
+
+      .tradeoff-row {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+
+      @media (max-width: 560px) {
+        .tradeoff-row {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .dir-card {
+        padding: 10px 12px;
+        border-radius: var(--radius, 10px);
+        border: 1px solid var(--border, rgb(127 127 127 / 20%));
+        background: var(--card, transparent);
+        cursor: pointer;
+        text-align: left;
+        transition:
+          border-color 140ms cubic-bezier(0.23, 1, 0.32, 1),
+          transform 100ms cubic-bezier(0.23, 1, 0.32, 1);
+      }
+
+      .dir-card:active {
+        transform: scale(0.99);
+      }
+
+      .dir-card[data-active="true"] {
+        border-color: #2f54eb;
+        box-shadow: 0 0 0 1px #2f54eb;
+      }
+
+      .dir-card-title {
+        font-size: 12.5px;
+        font-weight: 600;
+        margin: 0 0 4px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--foreground, #14161a);
+      }
+
+      .dir-card-body {
+        margin: 0;
+        font-size: 11.5px;
+        color: var(--muted-foreground, #5b6270);
+        line-height: 1.4;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="deck">
+      <div class="controls-bar">
+        <div class="tab-group" role="group" aria-label="Direction">
+          <button
+            class="tab-btn"
+            data-dir-btn="A"
+            aria-pressed="true"
+            type="button"
+          >
+            A: Quiet Sheet <span class="rec-badge">Recommended</span>
+          </button>
+          <button
+            class="tab-btn"
+            data-dir-btn="B"
+            aria-pressed="false"
+            type="button"
+          >
+            B: Seamless Canvas
+          </button>
+          <button
+            class="tab-btn"
+            data-dir-btn="C"
+            aria-pressed="false"
+            type="button"
+          >
+            C: Floating Dock
+          </button>
+        </div>
+
+        <div class="controls-right">
+          <div class="tab-group" role="group" aria-label="Viewport">
+            <button
+              class="tab-btn"
+              data-vp-btn="desktop"
+              aria-pressed="true"
+              type="button"
+            >
+              Desktop
+            </button>
+            <button
+              class="tab-btn"
+              data-vp-btn="phone"
+              aria-pressed="false"
+              type="button"
+            >
+              Phone 390
+            </button>
+          </div>
+          <div class="tab-group" role="group" aria-label="Theme">
+            <button
+              class="tab-btn"
+              data-theme-btn="light"
+              aria-pressed="true"
+              type="button"
+            >
+              Light
+            </button>
+            <button
+              class="tab-btn"
+              data-theme-btn="dark"
+              aria-pressed="false"
+              type="button"
+            >
+              Dark
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-group" role="group" aria-label="Editor state" style="align-self:flex-start">
+        <button
+          class="tab-btn"
+          data-state-btn="slash"
+          aria-pressed="true"
+          type="button"
+        >
+          Slash menu (/)
+        </button>
+        <button
+          class="tab-btn"
+          data-state-btn="writing"
+          aria-pressed="false"
+          type="button"
+        >
+          Writing
+        </button>
+        <button
+          class="tab-btn"
+          data-state-btn="button"
+          aria-pressed="false"
+          type="button"
+        >
+          Button selected
+        </button>
+        <button
+          class="tab-btn"
+          data-state-btn="format"
+          aria-pressed="false"
+          type="button"
+        >
+          Text selected
+        </button>
+        <button
+          class="tab-btn"
+          data-state-btn="empty"
+          aria-pressed="false"
+          type="button"
+        >
+          Empty
+        </button>
+      </div>
+
+      <p class="direction-summary" id="summary"></p>
+
+      <div class="mq-stage" id="stage" data-theme="light">
+        <div
+          class="viewport-frame"
+          id="viewport"
+          data-dir="A"
+          data-viewport="desktop"
+        ></div>
+      </div>
+
+      <div class="tradeoff-row">
+        <button
+          class="dir-card"
+          data-card-dir="A"
+          data-active="true"
+          type="button"
+        >
+          <p class="dir-card-title">
+            A: Quiet Sheet <span class="rec-badge">Pick</span>
+          </p>
+          <p class="dir-card-body">
+            Same Studio v2 desk &amp; top bar, zero left rail or permanent
+            Inspector. Floating contextual quick bar over non-text Blocks +
+            on-demand Inspector drawer. Smooth Simple ↔ Studio switch.
+          </p>
+        </button>
+        <button
+          class="dir-card"
+          data-card-dir="B"
+          data-active="false"
+          type="button"
+        >
+          <p class="dir-card-title">B: Seamless Canvas</p>
+          <p class="dir-card-body">
+            Borderless Loops/Notion feel with ghost header, gutter + button, and
+            in-flow expanding block controls. Ultra-clean for plain letters,
+            weaker card-width &amp; background cues.
+          </p>
+        </button>
+        <button
+          class="dir-card"
+          data-card-dir="C"
+          data-active="false"
+          type="button"
+        >
+          <p class="dir-card-title">C: Floating Dock</p>
+          <p class="dir-card-body">
+            Moves Modes &amp; + Insert to a Figma-style bottom capsule that
+            morphs into Block quick controls. Keeps paper 100% clear, but shifts
+            Mode chrome away from Studio v2.
+          </p>
+        </button>
+      </div>
+    </div>
+
+    <script>
+      const prefersDark =
+        window.matchMedia &&
+        window.matchMedia("(prefers-color-scheme: dark)").matches;
+
+      const state = {
+        dir: "A",
+        viewport: window.innerWidth < 520 ? "phone" : "desktop",
+        theme: prefersDark ? "dark" : "light",
+        mode: "slash",
+      };
+
+      const SUMMARIES = {
+        A: "<strong>Direction A — Quiet Sheet (Recommended):</strong> Keeps the Studio v2 top bar and subtle workspace desk so switching Simple ↔ Studio feels seamless, while hiding the left rail and permanent Inspector until needed.",
+        B: "<strong>Direction B — Seamless Canvas:</strong> Dissolves the workspace desk into a borderless writing surface with a ghost top bar, a paragraph gutter + handle, and in-flow controls beneath non-text Blocks.",
+        C: "<strong>Direction C — Floating Command Dock:</strong> Moves Edit / Style / Check and + Insert into a centered bottom capsule that morphs into quick controls when a Button or Image is selected.",
+      };
+
+      const ICONS = {
+        heading:
+          '<svg viewBox="0 0 16 16"><path d="M3.5 3v10M12.5 3v10M3.5 8h9"/></svg>',
+        button:
+          '<svg viewBox="0 0 16 16"><rect x="2" y="4.5" width="12" height="7" rx="2"/><path d="M5.5 8h5"/></svg>',
+        image:
+          '<svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="2"/><circle cx="6" cy="6.5" r="1"/><path d="M3.5 11.5l3-3 2 2 2-2.5 2 3.5"/></svg>',
+        divider:
+          '<svg viewBox="0 0 16 16"><path d="M2.5 8h11"/></svg>',
+        list:
+          '<svg viewBox="0 0 16 16"><path d="M6 4.5h7M6 8h7M6 11.5h7"/><circle cx="3.2" cy="4.5" r="0.8" fill="currentColor"/><circle cx="3.2" cy="8" r="0.8" fill="currentColor"/><circle cx="3.2" cy="11.5" r="0.8" fill="currentColor"/></svg>',
+        video:
+          '<svg viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="2"/><path d="M6.8 6l3.4 2-3.4 2z" fill="currentColor" stroke="none"/></svg>',
+      };
+
+      const SLASH_ITEMS = [
+        { ico: ICONS.heading, name: "Heading", desc: "Section title (H1–H3)", active: true },
+        { ico: ICONS.button, name: "Button", desc: "Primary call to action" },
+        { ico: ICONS.image, name: "Image", desc: "Upload or paste URL" },
+        { ico: ICONS.divider, name: "Divider", desc: "Subtle horizontal rule" },
+        { ico: ICONS.list, name: "Bulleted list", desc: "Short scannable items" },
+        { ico: ICONS.video, name: "Video", desc: "Linked video thumbnail" },
+      ];
+
+      function renderTopBar() {
+        const phone = state.viewport === "phone";
+        if (phone) {
+          return `
+            <header class="mq-topbar">
+              <div class="tb-group">
+                <span class="icon-btn" aria-label="Undo">↶</span>
+              </div>
+              <div class="segments">
+                <span class="seg active">Edit</span>
+                <span class="seg">Style</span>
+                <span class="seg">Check</span>
+              </div>
+              <div class="tb-group">
+                <span class="icon-btn" aria-label="More">⋯</span>
+              </div>
+            </header>
+          `;
+        }
+
+        if (state.dir === "A") {
+          return `
+            <header class="mq-topbar">
+              <div class="tb-group">
+                <span class="doc-title">Q4 Update <span class="saved-dot">Saved</span></span>
+                <span class="icon-btn" title="Undo">↶</span>
+                <span class="icon-btn" title="Redo">↷</span>
+              </div>
+              <div class="segments">
+                <span class="seg active">Edit</span>
+                <span class="seg">Style</span>
+                <span class="seg">Check</span>
+              </div>
+              <div class="tb-group">
+                <div class="segments" title="Editor preset">
+                  <span class="seg active">Simple</span>
+                  <span class="seg">Studio</span>
+                </div>
+                <span class="icon-btn subtle-border" title="Inspector">▤</span>
+                <span class="export-pill">Export ▾</span>
+              </div>
+            </header>
+          `;
+        }
+
+        if (state.dir === "B") {
+          return `
+            <header class="mq-topbar">
+              <div class="tb-group">
+                <span class="ghost-link">↶</span>
+                <span class="ghost-link">↷</span>
+                <span class="saved-dot">Saved</span>
+              </div>
+              <div class="tb-group">
+                <span class="ghost-link active">Write</span>
+                <span class="ghost-link">Style</span>
+                <span class="ghost-link">Check</span>
+              </div>
+              <div class="tb-group">
+                <span class="ghost-link">Open Studio</span>
+                <span class="export-pill">Export ▾</span>
+              </div>
+            </header>
+          `;
+        }
+
+        return `
+          <header class="mq-topbar">
+            <div class="tb-group">
+              <span class="doc-title">Q4 Update <span class="saved-dot">Saved</span></span>
+            </div>
+            <div class="tb-group">
+              <span class="icon-btn">↶</span>
+              <span class="icon-btn">↷</span>
+              <span class="export-pill">Export ▾</span>
+            </div>
+          </header>
+        `;
+      }
+
+      function renderSlashMenu() {
+        if (state.viewport === "phone") {
+          return `
+            <div class="phone-sheet-backdrop">
+              <div class="phone-sheet">
+                <div class="sheet-handle"></div>
+                <div class="sheet-head">
+                  <span>Insert block</span>
+                  <span class="sheet-done">Done</span>
+                </div>
+                <div class="slash-grid">
+                  ${SLASH_ITEMS.map(
+                    (it) => `
+                    <div class="slash-tile ${it.active ? "active" : ""}">
+                      <span class="slash-ico">${it.ico}</span>
+                      <span>${it.name}</span>
+                    </div>
+                  `
+                  ).join("")}
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        if (state.dir === "C") {
+          return `
+            <div class="slash-menu grid-menu">
+              <div class="slash-head"><span>Insert block</span><span>Esc</span></div>
+              <div class="slash-grid">
+                ${SLASH_ITEMS.map(
+                  (it) => `
+                  <div class="slash-tile ${it.active ? "active" : ""}">
+                    <span class="slash-ico">${it.ico}</span>
+                    <span>${it.name}</span>
+                  </div>
+                `
+                ).join("")}
+              </div>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="slash-menu">
+            <div class="slash-head"><span>Insert block</span><span>↑↓ Enter</span></div>
+            ${SLASH_ITEMS.map(
+              (it) => `
+              <div class="slash-item ${it.active ? "active" : ""}">
+                <span class="slash-ico">${it.ico}</span>
+                <div>
+                  <div style="font-weight:600;line-height:1.2">${it.name}</div>
+                  <div class="slash-desc">${it.desc}</div>
+                </div>
+              </div>
+            `
+            ).join("")}
+          </div>
+        `;
+      }
+
+      function renderButtonControls() {
+        if (state.viewport === "phone") return "";
+        if (state.dir === "A") {
+          return `
+            <div class="context-bar">
+              <span class="ctx-chip">🔗 kestrel.app/changelog</span>
+              <span class="ctx-sep"></span>
+              <span class="ctx-chip"><span class="swatch-dot"></span> #14161a</span>
+              <span class="ctx-chip">Left ▾</span>
+              <span class="ctx-sep"></span>
+              <span class="ctx-chip">Inspector ▤</span>
+            </div>
+          `;
+        }
+        if (state.dir === "B") {
+          return `
+            <div class="inline-strip">
+              <span style="font-weight:600">Link</span>
+              <span class="inline-input">https://kestrel.app/changelog</span>
+              <span class="ctx-chip"><span class="swatch-dot"></span> Fill</span>
+              <span class="ctx-chip">Left</span>
+              <span class="ctx-chip">More…</span>
+            </div>
+          `;
+        }
+        return "";
+      }
+
+      function renderBottomChrome() {
+        const phone = state.viewport === "phone";
+        if (phone) {
+          if (state.mode === "button") {
+            return `
+              <div class="phone-bar">
+                <span class="phone-add-btn">+</span>
+                <span class="phone-pill"><span>Button — Link &amp; style</span><span>Edit ›</span></span>
+              </div>
+            `;
+          }
+          if (state.mode === "format") {
+            return `
+              <div class="phone-bar" style="justify-content:space-between">
+                <span class="fmt-btn active">B</span>
+                <span class="fmt-btn">I</span>
+                <span class="fmt-btn">U</span>
+                <span class="fmt-btn">🔗</span>
+                <span class="fmt-btn">•</span>
+                <span class="fmt-btn">{{}}</span>
+                <span class="sheet-done">Done</span>
+              </div>
+            `;
+          }
+          return `
+            <div class="phone-bar">
+              <span class="phone-add-btn">+</span>
+              <span class="phone-pill"><span>Type / or tap + to insert</span><span>Simple</span></span>
+            </div>
+          `;
+        }
+
+        if (state.dir === "C") {
+          if (state.mode === "button") {
+            return `
+              <div class="bottom-dock-c">
+                <span style="font-size:11.5px;font-weight:600;padding:0 6px">Button</span>
+                <span class="ctx-sep"></span>
+                <span class="ctx-chip">🔗 kestrel.app/changelog</span>
+                <span class="ctx-chip"><span class="swatch-dot"></span> #14161a</span>
+                <span class="ctx-chip">Left ▾</span>
+                <span class="ctx-sep"></span>
+                <span class="ctx-chip">Inspector ▤</span>
+              </div>
+            `;
+          }
+          return `
+            <div class="bottom-dock-c">
+              <span class="dock-add">+ Insert</span>
+              <span class="ctx-sep"></span>
+              <div class="segments">
+                <span class="seg active">Edit</span>
+                <span class="seg">Style</span>
+                <span class="seg">Check</span>
+              </div>
+              <span class="ctx-sep"></span>
+              <span class="ghost-link">Studio</span>
+            </div>
+          `;
+        }
+
+        return "";
+      }
+
+      function renderEmailBody() {
+        if (state.mode === "empty") {
+          return `
+            <div class="empty-hint-box">
+              <p class="empty-title">Untitled email</p>
+              <p class="empty-body">
+                ${state.dir === "B" && state.viewport === "desktop" ? '<span class="gutter-plus">+</span>' : ""}
+                <span class="caret"></span> Write your email, or type <strong>/</strong> to insert a block…
+              </p>
+            </div>
+          `;
+        }
+
+        const isSlash = state.mode === "slash";
+        const isFormat = state.mode === "format";
+        const isButton = state.mode === "button";
+        const showGutter = state.dir === "B" && state.viewport === "desktop";
+
+        return `
+          <div class="em-kicker">
+            <span class="em-mark">K</span>
+            <span class="em-brand">Kestrel</span>
+          </div>
+          <h1 class="em-h1">A quieter way to review releases</h1>
+          <p class="em-p">
+            Hi <span class="merge-pill">First name</span>,
+          </p>
+          <p class="em-p">
+            ${
+              isFormat && state.viewport === "desktop"
+                ? `<div class="format-bar">
+                    <span class="fmt-btn active">B</span>
+                    <span class="fmt-btn">I</span>
+                    <span class="fmt-btn">U</span>
+                    <span class="ctx-sep"></span>
+                    <span class="fmt-btn">🔗</span>
+                    <span class="fmt-btn">•</span>
+                    <span class="fmt-btn">{{}}</span>
+                  </div>`
+                : ""
+            }
+            We just shipped live release checks and faster diffs across every
+            workspace. Most teams tell us <span class="${isFormat ? "text-selected" : ""}">cutting review time in half</span>
+            is the first thing they notice.
+          </p>
+          <div class="slash-hint">
+            ${showGutter ? '<span class="gutter-plus">+</span>' : ""}
+            ${
+              isSlash
+                ? `<span style="color:#14161a;font-weight:500">/</span><span class="caret"></span>${state.viewport === "desktop" ? renderSlashMenu() : ""}`
+                : state.mode === "writing"
+                  ? `<span class="caret"></span> Type / to insert a block`
+                  : ""
+            }
+          </div>
+          <div class="em-btn-wrap ${isButton ? "selected" : ""}">
+            ${isButton && state.dir === "A" ? renderButtonControls() : ""}
+            <span class="em-cta">Read the December notes</span>
+            ${isButton && state.dir === "B" ? renderButtonControls() : ""}
+          </div>
+          <p class="em-signoff">
+            Hit reply if you run into anything rough.<br />
+            — Maya, Kestrel
+          </p>
+        `;
+      }
+
+      function render() {
+        document.getElementById("summary").innerHTML = SUMMARIES[state.dir];
+        const stage = document.getElementById("stage");
+        stage.dataset.theme = state.theme;
+
+        const vp = document.getElementById("viewport");
+        vp.dataset.dir = state.dir;
+        vp.dataset.viewport = state.viewport;
+
+        vp.innerHTML = `
+          ${renderTopBar()}
+          <main class="mq-workspace">
+            <article class="email-paper">
+              ${renderEmailBody()}
+            </article>
+            ${state.viewport === "phone" && state.mode === "slash" ? renderSlashMenu() : ""}
+          </main>
+          ${renderBottomChrome()}
+        `;
+
+        document.querySelectorAll("[data-dir-btn]").forEach((el) => {
+          el.setAttribute("aria-pressed", String(el.dataset.dirBtn === state.dir));
+        });
+        document.querySelectorAll("[data-card-dir]").forEach((el) => {
+          el.dataset.active = String(el.dataset.cardDir === state.dir);
+        });
+        document.querySelectorAll("[data-vp-btn]").forEach((el) => {
+          el.setAttribute("aria-pressed", String(el.dataset.vpBtn === state.viewport));
+        });
+        document.querySelectorAll("[data-theme-btn]").forEach((el) => {
+          el.setAttribute("aria-pressed", String(el.dataset.themeBtn === state.theme));
+        });
+        document.querySelectorAll("[data-state-btn]").forEach((el) => {
+          el.setAttribute("aria-pressed", String(el.dataset.stateBtn === state.mode));
+        });
+      }
+
+      document.addEventListener("click", (e) => {
+        const btn = e.target.closest("button");
+        if (!btn) return;
+        if (btn.dataset.dirBtn) state.dir = btn.dataset.dirBtn;
+        if (btn.dataset.cardDir) state.dir = btn.dataset.cardDir;
+        if (btn.dataset.vpBtn) state.viewport = btn.dataset.vpBtn;
+        if (btn.dataset.themeBtn) state.theme = btn.dataset.themeBtn;
+        if (btn.dataset.stateBtn) state.mode = btn.dataset.stateBtn;
+        render();
+      });
+
+      render();
+    </script>
+  </body>
+</html>

@@ -68,9 +68,13 @@ The part of the editor that shows the email as a card at its own width, on a wor
 One of the editor's three views of an email: Edit, Style and Check. Each has one job.
 _Avoid_: Tab, view, step
 
-**Selection bar**:
-The bar above the Canvas that holds the settings and actions of the selected Block, Row or Column, or of the email when nothing is selected.
-_Avoid_: Toolbar, side panel, inspector
+**Inspector**:
+The docked right panel (or bottom sheet on phones) that holds the settings, breadcrumb path and actions of the selected Block, Column, Row or email.
+_Avoid_: Selection bar, toolbar, side panel
+
+**Preset**:
+The editor's interface layout: **Studio** (the full floating left rail, Rows list and docked Inspector) or **Simple** (a distraction-free writing canvas with inline `/` block insertion and contextual controls on demand).
+_Avoid_: Editor mode, layout mode
 
 **Rows list**:
 The list of an email's Rows, each shown as a small picture, beside the Canvas in Edit.

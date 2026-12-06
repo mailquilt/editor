@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mail Quilt 0.5.0 — Simple Writing Mode Archival Frames</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 40px;
+        background: #0b0c0e;
+        color: #ededef;
+        font-family:
+          system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+          sans-serif;
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: 22px;
+      }
+
+      p.intro {
+        margin: 0 0 32px;
+        color: #a8a8b1;
+        font-size: 14px;
+      }
+
+      .group {
+        margin-bottom: 56px;
+      }
+
+      .group h2 {
+        margin: 0 0 18px;
+        font-size: 16px;
+        color: #d4d6dc;
+      }
+
+      .frames {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 32px;
+        align-items: flex-start;
+      }
+
+      .frame-wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .frame-label {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        color: #a8a8b1;
+      }
+
+      section.frame {
+        --mq-color-workspace: #eeeff1;
+        --mq-color-surface: #ffffff;
+        --mq-color-surface-muted: #f5f6f8;
+        --mq-color-surface-hover: #ebedf2;
+        --mq-color-text: #14161a;
+        --mq-color-text-muted: #5b6270;
+        --mq-color-border: rgb(15 23 42 / 8%);
+        --mq-color-border-strong: #8b919b;
+        --mq-color-accent: #2f54eb;
+        --mq-color-accent-strong: #2645c1;
+        --mq-color-accent-soft: rgb(47 84 235 / 10%);
+        --mq-shadow-small: 0 1px 2px rgb(15 23 42 / 7%);
+        --mq-shadow:
+          0 0 0 1px rgb(15 23 42 / 7%), 0 2px 6px -1px rgb(15 23 42 / 5%),
+          0 14px 32px -12px rgb(15 23 42 / 10%);
+        --mq-desk-grid: rgb(15 23 42 / 5.5%);
+        --mq-segments-track: #ebedf2;
+        --mq-segment-chosen: #ffffff;
+
+        width: 1440px;
+        height: 820px;
+        background: var(--mq-color-workspace);
+        color: var(--mq-color-text);
+        display: flex;
+        flex-direction: column;
+        position: relative;
+        overflow: hidden;
+        border-radius: 12px;
+      }
+
+      section.frame.phone {
+        width: 390px;
+        height: 844px;
+      }
+
+      section.frame.dark {
+        --mq-color-workspace: #101113;
+        --mq-color-surface: #161719;
+        --mq-color-surface-muted: #212226;
+        --mq-color-surface-hover: #2a2b30;
+        --mq-color-text: #ededef;
+        --mq-color-text-muted: #a8a8b1;
+        --mq-color-border: rgb(255 255 255 / 8%);
+        --mq-color-border-strong: #6f7179;
+        --mq-color-accent: #4f68f5;
+        --mq-color-accent-strong: #8ba0ff;
+        --mq-color-accent-soft: rgb(79 104 245 / 18%);
+        --mq-shadow-small: 0 1px 2px rgb(0 0 0 / 40%);
+        --mq-shadow:
+          0 0 0 1px rgb(255 255 255 / 9%), 0 14px 36px -8px rgb(0 0 0 / 72%);
+        --mq-desk-grid: rgb(255 255 255 / 4.5%);
+        --mq-segments-track: #212226;
+        --mq-segment-chosen: #2a2b30;
+      }
+
+      section.frame.dir-b {
+        background: #ffffff;
+      }
+
+      section.frame.dir-b.dark {
+        background: #161719;
+      }
+
+      .topbar {
+        height: 52px;
+        padding: 0 16px;
+        background: var(--mq-color-surface);
+        border-bottom: 1px solid var(--mq-color-border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex: none;
+      }
+
+      section.frame.dir-b .topbar {
+        background: transparent;
+        border-bottom-color: transparent;
+      }
+
+      .grp {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .seg-track {
+        display: inline-flex;
+        padding: 3px;
+        border-radius: 9px;
+        background: var(--mq-segments-track);
+        gap: 2px;
+      }
+
+      .seg {
+        padding: 5px 12px;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--mq-color-text-muted);
+      }
+
+      .seg.on {
+        background: var(--mq-segment-chosen);
+        color: var(--mq-color-text);
+        box-shadow: var(--mq-shadow-small);
+      }
+
+      .btn {
+        height: 30px;
+        padding: 0 10px;
+        border-radius: 7px;
+        border: 1px solid var(--mq-color-border);
+        background: var(--mq-color-surface-muted);
+        color: var(--mq-color-text);
+        font-size: 12.5px;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+
+      .btn-cta {
+        background: var(--mq-color-text);
+        color: var(--mq-color-surface);
+        border-color: transparent;
+      }
+
+      .ws {
+        flex: 1;
+        padding: 32px 24px 80px;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        position: relative;
+        background-image: radial-gradient(
+          var(--mq-desk-grid) 1px,
+          transparent 1px
+        );
+        background-size: 16px 16px;
+      }
+
+      section.frame.dir-b .ws,
+      section.frame.phone .ws {
+        background-image: none;
+      }
+
+      section.frame.phone .ws {
+        padding: 0 0 72px;
+        background: #ffffff;
+      }
+
+      .paper {
+        width: 600px;
+        max-width: 100%;
+        background: #ffffff;
+        color: #14161a;
+        border-radius: 10px;
+        box-shadow: var(--mq-shadow);
+        padding: 40px 44px;
+        position: relative;
+      }
+
+      section.frame.dir-b .paper,
+      section.frame.phone .paper {
+        box-shadow: none;
+        border-radius: 0;
+      }
+
+      section.frame.phone .paper {
+        padding: 24px 20px;
+      }
+
+      .h1 {
+        margin: 0 0 14px;
+        font-size: 24px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+
+      .p {
+        margin: 0 0 14px;
+        font-size: 15px;
+        line-height: 1.6;
+        color: #2c313a;
+      }
+
+      .pill {
+        display: inline-block;
+        padding: 0 6px;
+        border-radius: 4px;
+        background: #eef2ff;
+        color: #2f54eb;
+        font-size: 13px;
+        font-weight: 500;
+      }
+
+      .cta {
+        display: inline-block;
+        background: #14161a;
+        color: #ffffff;
+        padding: 11px 20px;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      .slash-pop {
+        position: absolute;
+        top: 28px;
+        left: 0;
+        width: 280px;
+        padding: 8px;
+        border-radius: 10px;
+        background: var(--mq-color-surface);
+        color: var(--mq-color-text);
+        box-shadow: var(--mq-shadow);
+        border: 1px solid var(--mq-color-border);
+        z-index: 10;
+      }
+
+      .slash-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 7px 8px;
+        border-radius: 7px;
+        font-size: 13px;
+      }
+
+      .slash-row.on {
+        background: var(--mq-color-accent-soft);
+        color: var(--mq-color-accent-strong);
+      }
+
+      .ctx-bar {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 8px;
+        border-radius: 9px;
+        background: var(--mq-color-surface);
+        color: var(--mq-color-text);
+        box-shadow: var(--mq-shadow);
+        border: 1px solid var(--mq-color-border);
+        margin-bottom: 10px;
+        font-size: 12px;
+      }
+
+      .dock-c {
+        position: absolute;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 8px;
+        border-radius: 14px;
+        background: var(--mq-color-surface);
+        color: var(--mq-color-text);
+        box-shadow: var(--mq-shadow);
+        border: 1px solid var(--mq-color-border);
+      }
+
+      .phone-dock {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        padding: 10px 14px 16px;
+        background: var(--mq-color-surface);
+        border-top: 1px solid var(--mq-color-border);
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Mail Quilt 0.5.0 — Simple Writing Mode Frames (#500)</h1>
+    <p class="intro">
+      1440×820 desktop and 390×844 phone frames across Directions A (Recommended),
+      B, and C in light and dark themes.
+    </p>
+    <div id="root"></div>
+
+    <script>
+      const frames = [
+        { id: "a01-quiet-sheet-slash", dir: "a", theme: "light", phone: false, state: "slash", title: "Direction A — Quiet Sheet · Slash menu (1440 Light)" },
+        { id: "a01-quiet-sheet-slash-dark", dir: "a", theme: "dark", phone: false, state: "slash", title: "Direction A — Quiet Sheet · Slash menu (1440 Dark)" },
+        { id: "a02-quiet-sheet-button", dir: "a", theme: "light", phone: false, state: "button", title: "Direction A — Quiet Sheet · Button quick bar (1440 Light)" },
+        { id: "a03-quiet-sheet-phone", dir: "a", theme: "light", phone: true, state: "writing", title: "Direction A — Quiet Sheet · Phone (390 Light)" },
+        { id: "a03-quiet-sheet-phone-dark", dir: "a", theme: "dark", phone: true, state: "writing", title: "Direction A — Quiet Sheet · Phone (390 Dark)" },
+        { id: "b01-seamless-canvas", dir: "b", theme: "light", phone: false, state: "slash", title: "Direction B — Seamless Canvas (1440 Light)" },
+        { id: "b01-seamless-canvas-dark", dir: "b", theme: "dark", phone: false, state: "slash", title: "Direction B — Seamless Canvas (1440 Dark)" },
+        { id: "c01-floating-dock", dir: "c", theme: "light", phone: false, state: "button", title: "Direction C — Floating Command Dock (1440 Light)" },
+        { id: "c01-floating-dock-dark", dir: "c", theme: "dark", phone: false, state: "button", title: "Direction C — Floating Command Dock (1440 Dark)" },
+      ];
+
+      function renderFrame(f) {
+        const cls = ["frame", `dir-${f.dir}`, f.theme === "dark" ? "dark" : "", f.phone ? "phone" : ""].filter(Boolean).join(" ");
+        const topbar = f.phone
+          ? `<header class="topbar"><span class="btn">↶</span><div class="seg-track"><span class="seg on">Edit</span><span class="seg">Style</span><span class="seg">Check</span></div><span class="btn">⋯</span></header>`
+          : f.dir === "c"
+            ? `<header class="topbar"><strong>Q4 Update</strong><div class="grp"><span class="btn">↶</span><span class="btn">↷</span><span class="btn btn-cta">Export ▾</span></div></header>`
+            : `<header class="topbar"><div class="grp"><strong>Q4 Update</strong><span class="btn">↶</span><span class="btn">↷</span></div><div class="seg-track"><span class="seg on">Edit</span><span class="seg">Style</span><span class="seg">Check</span></div><div class="grp"><div class="seg-track"><span class="seg on">Simple</span><span class="seg">Studio</span></div><span class="btn">Inspector</span><span class="btn btn-cta">Export ▾</span></div></header>`;
+
+        const slashHtml = f.state === "slash"
+          ? `<div style="position:relative;margin:0 0 18px;font-size:15px;font-weight:500">/|<div class="slash-pop">
+              <div class="slash-row on"><strong>Heading</strong></div>
+              <div class="slash-row">Button</div>
+              <div class="slash-row">Image</div>
+              <div class="slash-row">Divider</div>
+              <div class="slash-row">Video</div>
+            </div></div>`
+          : `<p class="p" style="color:#8b919b">Type / to insert a block</p>`;
+
+        const buttonHtml = f.state === "button"
+          ? `<div style="margin:20px 0">
+              ${f.dir === "a" ? `<div class="ctx-bar"><span>🔗 kestrel.app/changelog</span><span>#14161a</span><span>Left ▾</span><span>Inspector</span></div>` : ""}
+              <div><span class="cta" style="outline:2px solid var(--mq-color-accent);outline-offset:4px">Read the December notes</span></div>
+            </div>`
+          : `<div style="margin:20px 0"><span class="cta">Read the December notes</span></div>`;
+
+        const bottomHtml = f.phone
+          ? `<div class="phone-dock"><span class="btn btn-cta">+</span><span class="btn" style="flex:1">Type / or tap + to insert</span></div>`
+          : f.dir === "c"
+            ? `<div class="dock-c"><span class="btn btn-cta">+ Insert</span><div class="seg-track"><span class="seg on">Edit</span><span class="seg">Style</span><span class="seg">Check</span></div><span class="btn">Studio</span></div>`
+            : "";
+
+        return `
+          <div class="frame-wrap">
+            <div class="frame-label">${f.id} — ${f.title}</div>
+            <section class="${cls}" id="${f.id}">
+              ${topbar}
+              <main class="ws">
+                <article class="paper">
+                  <h1 class="h1">A quieter way to review releases</h1>
+                  <p class="p">Hi <span class="pill">First name</span>,</p>
+                  <p class="p">We just shipped live release checks and faster diffs across every workspace. Most teams tell us cutting review time in half is the first thing they notice.</p>
+                  ${slashHtml}
+                  ${buttonHtml}
+                  <p class="p" style="color:#5b6270">Hit reply if you run into anything rough.<br/>— Maya, Kestrel</p>
+                </article>
+              </main>
+              ${bottomHtml}
+            </section>
+          </div>
+        `;
+      }
+
+      document.getElementById("root").innerHTML = `<div class="frames">${frames.map(renderFrame).join("")}</div>`;
+      document.body.dataset.ready = "true";
+    </script>
+  </body>
+</html>
