@@ -297,6 +297,7 @@ export const renderSheet = ({
   labelledBy,
   note,
   onClose,
+  onKeydown,
   sheetPlace,
   style,
   testId,
@@ -313,6 +314,7 @@ export const renderSheet = ({
   /** Check's Problem fix note, mounted in flow above the scrolling body. */
   note?: unknown;
   onClose: () => void;
+  onKeydown?: (event: KeyboardEvent) => void;
   sheetPlace?: Place;
   /** Custom properties for what's in it. */
   style?: Record<string, string | undefined>;
@@ -333,6 +335,7 @@ export const renderSheet = ({
       event.preventDefault();
       onClose();
     }}
+    @keydown=${onKeydown ?? nothing}
     @pointerdown=${(event: PointerEvent) => {
       const sheet = event.currentTarget as HTMLDialogElement;
       sheet.toggleAttribute("data-pressed-outside", isOutside(sheet, event));

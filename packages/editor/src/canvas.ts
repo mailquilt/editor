@@ -1079,6 +1079,7 @@ const renderBlock = (
                 ),
                 onOpen: (opener, fromKeyboard) =>
                   api.openMedia?.(block.id, "image", opener, fromKeyboard),
+                tabbable: selected && away === undefined,
               }
             : undefined,
         socialIconsUrl: state.socialIconsUrl,

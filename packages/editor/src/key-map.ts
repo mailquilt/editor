@@ -729,6 +729,8 @@ const KEY_SCOPES = {
   },
   /** Built-in Media Library modal or phone sheet: handles its own grid/search keys and Escape cancel. */
   mediaLibrary: { keys: [], within: "outside" },
+  /** Empty Image Block placeholder button: native Enter/Space activates; Escape returns to Block. */
+  mediaCta: { keys: [escape("backToBlock")], within: "email" },
   // Anywhere else in the editor, such as the top bar.
   editor: { keys: [], within: "editor" },
   // The email in Check, whose own keys the editor never hears.

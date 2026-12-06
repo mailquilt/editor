@@ -87,6 +87,8 @@ export const PLACES = {
   phoneDock: { press: "keepsFocus" },
   /** The built-in Media Library modal dialog or phone sheet. */
   mediaLibrary: {},
+  /** Empty Image Block placeholder button that opens Media Library / pickImage. */
+  mediaCta: {},
   /** The Merge Tag picker, at the cursor in the text being edited. Focus stays
    * in the text, so a press picks a tag without taking it.
    */

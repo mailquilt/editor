@@ -189,10 +189,9 @@ export const mediaLibraryStyles = css`
     color: var(--mq-color-text);
     display: flex;
     flex-direction: column;
-    height: min(620px, calc(100vh - 48px));
+    height: min(620px, calc(100dvh - 48px));
     inset: 0;
     margin: auto;
-    max-height: min(680px, calc(100vh - 48px));
     max-width: none;
     overflow: hidden;
     padding: 0;
@@ -310,12 +309,20 @@ export const mediaLibraryStyles = css`
     gap: 8px;
   }
 
+  .media-sheet .media-search-row {
+    flex-wrap: wrap;
+  }
+
   .media-search {
     align-items: center;
     display: flex;
     flex: 1 1 auto;
     min-width: 0;
     position: relative;
+  }
+
+  .media-sheet .media-search {
+    flex: 1 1 180px;
   }
 
   .media-search-icon {
@@ -351,8 +358,8 @@ export const mediaLibraryStyles = css`
 
   .media-sheet .media-search input {
     font-size: max(16px, 1em);
-    height: 40px;
-    padding-inline-end: 40px;
+    min-height: 44px;
+    padding-inline-end: 46px;
   }
 
   .media-search input::placeholder {
@@ -383,9 +390,9 @@ export const mediaLibraryStyles = css`
   }
 
   .media-sheet .media-search-clear {
-    height: 36px;
-    inset-inline-end: 2px;
-    width: 36px;
+    height: 44px;
+    inset-inline-end: 0;
+    width: 44px;
   }
 
   .media-search-clear .icon {
@@ -403,7 +410,7 @@ export const mediaLibraryStyles = css`
   }
 
   .media-sheet .media-upload-btn {
-    height: 40px;
+    min-height: 44px;
   }
 
   .media-upload-btn .icon {
@@ -421,8 +428,9 @@ export const mediaLibraryStyles = css`
     display: flex;
     flex-wrap: nowrap;
     gap: 6px;
+    margin: -3px;
     overflow-x: auto;
-    padding-block: 1px;
+    padding: 3px;
   }
 
   .media-folder-pill {
@@ -447,12 +455,14 @@ export const mediaLibraryStyles = css`
   }
 
   .media-sheet .media-folder-pill {
-    height: 34px;
+    min-height: 44px;
     padding: 0 14px;
   }
 
-  .media-folder-pill:active {
-    transform: scale(0.97);
+  @media (prefers-reduced-motion: no-preference) {
+    .media-folder-pill:active {
+      transform: scale(0.97);
+    }
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -533,8 +543,10 @@ export const mediaLibraryStyles = css`
       transform 140ms var(--_mq-ease-out);
   }
 
-  .media-tile:active {
-    transform: scale(0.97);
+  @media (prefers-reduced-motion: no-preference) {
+    .media-tile:active {
+      transform: scale(0.97);
+    }
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -563,10 +575,14 @@ export const mediaLibraryStyles = css`
 
   /* Neutral checkerboard well keeps white/transparent PNG logos legible in both themes. */
   .media-thumb {
-    --_mq-checker: color-mix(in srgb, var(--mq-color-text) 9%, transparent);
+    --_mq-checker: color-mix(in srgb, var(--mq-color-text) 16%, transparent);
     align-items: center;
     aspect-ratio: 16 / 10;
-    background-color: var(--mq-color-surface-muted);
+    background-color: color-mix(
+      in srgb,
+      var(--mq-color-text) 7%,
+      var(--mq-color-surface-muted)
+    );
     background-image:
       linear-gradient(45deg, var(--_mq-checker) 25%, transparent 25%),
       linear-gradient(-45deg, var(--_mq-checker) 25%, transparent 25%),
@@ -588,7 +604,7 @@ export const mediaLibraryStyles = css`
   }
 
   .media-thumb img {
-    border-radius: calc(var(--mq-radius-small) - 3px);
+    border-radius: max(0px, calc(var(--mq-radius) - 6px));
     display: block;
     height: 100%;
     max-height: 100%;
@@ -620,7 +636,9 @@ export const mediaLibraryStyles = css`
     align-items: center;
     background: var(--mq-color-accent);
     border-radius: 50%;
-    box-shadow: var(--mq-shadow-small);
+    box-shadow:
+      0 0 0 1.5px var(--mq-color-surface),
+      var(--mq-shadow-small);
     color: var(--mq-color-on-accent);
     display: inline-flex;
     height: 20px;
@@ -678,7 +696,7 @@ export const mediaLibraryStyles = css`
 
   .media-skeleton-thumb {
     aspect-ratio: 16 / 10;
-    background: var(--mq-color-surface-muted);
+    background: var(--mq-color-surface-hover);
     border-block-end: 1px solid var(--mq-color-border);
   }
 
@@ -690,7 +708,7 @@ export const mediaLibraryStyles = css`
   }
 
   .media-skeleton-line {
-    background: var(--mq-color-surface-muted);
+    background: var(--mq-color-surface-hover);
     border-radius: 4px;
     height: 11px;
     width: 78%;
@@ -773,6 +791,11 @@ export const mediaLibraryStyles = css`
     gap: 8px;
     justify-content: center;
     margin-block-start: 6px;
+  }
+
+  .media-sheet .media-empty-actions .text-button,
+  .media-sheet .media-alert-actions .text-button {
+    min-height: 44px;
   }
 
   .media-alert {
@@ -958,6 +981,8 @@ interface ModalSession {
   blockId: string;
   error: string | undefined;
   failedThumbs: Set<string>;
+  fetchedFolder: string | undefined;
+  fetchedQuery: string;
   focusedId: string | undefined;
   folder: string | undefined;
   folders: readonly string[];
@@ -985,6 +1010,41 @@ interface BlockPickError {
 }
 
 export type MediaLibraryController = ReturnType<typeof createMediaLibrary>;
+
+const hasKeyModifier = (event: KeyboardEvent) =>
+  event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
+
+const nextGridIndex = (
+  key: string,
+  index: number,
+  count: number,
+  grid: HTMLElement
+): number | undefined => {
+  switch (key) {
+    case "ArrowRight": {
+      return Math.min(count - 1, index + 1);
+    }
+    case "ArrowLeft": {
+      return Math.max(0, index - 1);
+    }
+    case "ArrowDown": {
+      return Math.min(count - 1, index + gridColumnsOf(grid));
+    }
+    case "ArrowUp": {
+      const up = index - gridColumnsOf(grid);
+      return up >= 0 ? up : undefined;
+    }
+    case "Home": {
+      return 0;
+    }
+    case "End": {
+      return count - 1;
+    }
+    default: {
+      return undefined;
+    }
+  }
+};
 
 export const createMediaLibrary = ({
   announcements,
@@ -1113,8 +1173,12 @@ export const createMediaLibrary = ({
   const applyListResult = (
     active: ModalSession,
     result: MediaListResult,
-    append: boolean
+    append: boolean,
+    requestedQuery: string,
+    requestedFolder: string | undefined,
+    announce: boolean
   ) => {
+    const previousCount = active.items.length;
     const nextFolders = normalizeFolders(result.folders);
     if (nextFolders !== undefined) {
       active.folders = nextFolders;
@@ -1122,6 +1186,8 @@ export const createMediaLibrary = ({
     active.items = append
       ? mergeMediaItems(active.items, result.items)
       : [...result.items];
+    active.fetchedQuery = requestedQuery;
+    active.fetchedFolder = requestedFolder;
     active.nextCursor = normalizeCursor(result.nextCursor);
     active.loadingMore = false;
     active.status = "ready";
@@ -1131,11 +1197,46 @@ export const createMediaLibrary = ({
     ) {
       active.focusedId = undefined;
     }
+    if (append) {
+      const addedCount = active.items.length - previousCount;
+      if (addedCount > 0) {
+        announcements.say(text("media.moreLoaded", { count: addedCount }));
+        const firstNew = active.items[previousCount];
+        if (!active.nextCursor && firstNew) {
+          active.focusedId = firstNew.id;
+          focus.focusWhenRendered({ itemId: firstNew.id, on: "mediaTile" });
+        }
+      }
+      return;
+    }
+    if (announce) {
+      if (active.items.length === 0) {
+        if (requestedQuery) {
+          announcements.say(
+            text("media.noSearchMatch", { query: requestedQuery })
+          );
+        } else if (requestedFolder) {
+          announcements.say(
+            text("media.emptyFolder", { folder: requestedFolder })
+          );
+        } else {
+          announcements.say(text("media.emptyTitle"));
+        }
+      } else {
+        announcements.say(
+          active.items.length === 1
+            ? text("media.resultsOne")
+            : text("media.resultsCount", { count: active.items.length })
+        );
+      }
+    }
   };
 
   const fetchList = async ({
+    announce = false,
     append = false,
   }: {
+    announce?: boolean;
     append?: boolean;
   } = {}) => {
     const active = session;
@@ -1148,6 +1249,8 @@ export const createMediaLibrary = ({
     active.listController?.abort();
     const controller = new AbortController();
     active.listController = controller;
+    const requestedQuery = active.query.trim();
+    const requestedFolder = active.folder;
 
     prepareFetch(active, append);
     requestUpdate();
@@ -1156,14 +1259,25 @@ export const createMediaLibrary = ({
       const result = await provider.list(
         buildListQuery(active, append, controller.signal)
       );
-      if (session !== active || active.listController !== controller) {
+      if (
+        session !== active ||
+        active.listController !== controller ||
+        controller.signal.aborted
+      ) {
         return;
       }
       active.listController = undefined;
       if (!(result && Array.isArray(result.items))) {
         throw new Error(text("media.loadFailed"));
       }
-      applyListResult(active, result, append);
+      applyListResult(
+        active,
+        result,
+        append,
+        requestedQuery,
+        requestedFolder,
+        announce
+      );
       requestUpdate();
     } catch (error) {
       if (
@@ -1278,6 +1392,8 @@ export const createMediaLibrary = ({
       blockId,
       error: undefined,
       failedThumbs: new Set(),
+      fetchedFolder: undefined,
+      fetchedQuery: "",
       focusedId: undefined,
       folder: undefined,
       folders: [],
@@ -1316,9 +1432,10 @@ export const createMediaLibrary = ({
     clearTimeout(active.searchTimer);
     active.listController?.abort();
     active.listController = undefined;
+    active.loadingMore = false;
     active.searchTimer = setTimeout(() => {
       if (session === active) {
-        void fetchList({ append: false });
+        void fetchList({ announce: true, append: false });
       }
     }, SEARCH_DEBOUNCE_MS);
     requestUpdate();
@@ -1331,7 +1448,7 @@ export const createMediaLibrary = ({
     }
     active.query = "";
     active.refusal = undefined;
-    void fetchList({ append: false });
+    void fetchList({ announce: true, append: false });
     if (focusInput) {
       focus.focusWhenRendered({ on: "mediaSearch" });
     }
@@ -1344,7 +1461,7 @@ export const createMediaLibrary = ({
     }
     active.folder = folder;
     active.refusal = undefined;
-    void fetchList({ append: false });
+    void fetchList({ announce: true, append: false });
   };
 
   const selectItem = (itemId: string) => {
@@ -1432,7 +1549,12 @@ export const createMediaLibrary = ({
 
   const loadMore = () => {
     const active = session;
-    if (!active || active.loadingMore || !active.nextCursor) {
+    if (
+      !active ||
+      active.loadingMore ||
+      active.searchTimer !== undefined ||
+      !active.nextCursor
+    ) {
       return;
     }
     void fetchList({ append: true });
@@ -1450,7 +1572,7 @@ export const createMediaLibrary = ({
 
   const onGridKeydown = (event: KeyboardEvent, index: number) => {
     const active = session;
-    if (!active || active.items.length === 0) {
+    if (hasKeyModifier(event) || !active || active.items.length === 0) {
       return;
     }
     const grid = (event.currentTarget as HTMLElement).closest<HTMLElement>(
@@ -1459,57 +1581,25 @@ export const createMediaLibrary = ({
     if (!grid) {
       return;
     }
-    const count = active.items.length;
-    let nextIndex: number | undefined;
-    switch (event.key) {
-      case "ArrowRight": {
-        nextIndex = Math.min(count - 1, index + 1);
-        break;
-      }
-      case "ArrowLeft": {
-        nextIndex = Math.max(0, index - 1);
-        break;
-      }
-      case "ArrowDown": {
-        const cols = gridColumnsOf(grid);
-        nextIndex = Math.min(count - 1, index + cols);
-        break;
-      }
-      case "ArrowUp": {
-        const cols = gridColumnsOf(grid);
-        if (index - cols >= 0) {
-          nextIndex = index - cols;
-        }
-        break;
-      }
-      case "Home": {
-        nextIndex = 0;
-        break;
-      }
-      case "End": {
-        nextIndex = count - 1;
-        break;
-      }
-      case "Enter": {
-        event.preventDefault();
-        const item = active.items[index];
-        if (item) {
-          confirm(item.id);
-        }
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      const item = active.items[index];
+      if (!item) {
         return;
       }
-      case " ": {
-        event.preventDefault();
-        const item = active.items[index];
-        if (item) {
-          selectItem(item.id);
-        }
-        return;
+      if (event.key === "Enter") {
+        confirm(item.id);
+      } else {
+        selectItem(item.id);
       }
-      default: {
-        return;
-      }
+      return;
     }
+    const nextIndex = nextGridIndex(
+      event.key,
+      index,
+      active.items.length,
+      grid
+    );
     if (nextIndex === undefined) {
       return;
     }
@@ -1526,8 +1616,16 @@ export const createMediaLibrary = ({
   };
 
   const onSearchKeydown = (event: KeyboardEvent) => {
+    if (hasKeyModifier(event)) {
+      return;
+    }
     const active = session;
     if (!active) {
+      return;
+    }
+    if (event.key === "Enter" && active.searchTimer !== undefined) {
+      event.preventDefault();
+      void fetchList({ announce: true, append: false });
       return;
     }
     if (
@@ -1638,8 +1736,8 @@ export const createMediaLibrary = ({
       `;
     }
     if (active.items.length === 0) {
-      const hasQuery = active.query.trim().length > 0;
-      const hasFolder = active.folder !== undefined;
+      const hasQuery = active.fetchedQuery.length > 0;
+      const hasFolder = active.fetchedFolder !== undefined;
       if (hasQuery) {
         return html`
           <div class="media-empty" data-testid="media-empty-search">
@@ -1647,7 +1745,7 @@ export const createMediaLibrary = ({
               ${ICONS.search}
             </span>
             <p class="media-empty-title">
-              ${text("media.noSearchMatch", { query: active.query.trim() })}
+              ${text("media.noSearchMatch", { query: active.fetchedQuery })}
             </p>
             <p class="media-empty-hint">${text("media.noSearchHint")}</p>
             <div class="media-empty-actions">
@@ -1671,7 +1769,7 @@ export const createMediaLibrary = ({
               ${ICONS.image}
             </span>
             <p class="media-empty-title">
-              ${text("media.emptyFolder", { folder: active.folder ?? "" })}
+              ${text("media.emptyFolder", { folder: active.fetchedFolder ?? "" })}
             </p>
             <div class="media-empty-actions">
               <button
@@ -1981,7 +2079,8 @@ export const createMediaLibrary = ({
         footer: renderFooter(active),
         head: html`${renderHeader()}${renderToolbar(active)}`,
         labelledBy: "media-library-title",
-        onClose: () => close(true),
+        onClose: () => close(true, true),
+        onKeydown: onDialogKeydown,
         sheetPlace: "mediaLibrary",
         testId: "media-library",
       });

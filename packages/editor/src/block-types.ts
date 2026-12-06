@@ -17,6 +17,7 @@ import { socialIconUrl } from "@mailquilt/renderer/internal";
 import { css, html, nothing, svg, unsafeCSS } from "lit";
 import type { TemplateResult } from "lit";
 
+import { place } from "./editor-places.js";
 import { icon, ICONS } from "./icons.js";
 import { styleProperties } from "./style-properties.js";
 import { createTextSchema } from "./text-schema.js";
@@ -336,6 +337,7 @@ interface DrawContext {
         hasDialog: boolean;
         label: string;
         onOpen: (opener: HTMLElement, fromKeyboard: boolean) => void;
+        tabbable: boolean;
       }
     | undefined;
 }
@@ -431,7 +433,9 @@ const drawImage = (
                         aria-haspopup=${context.openMedia.hasDialog ? "dialog" : nothing}
                         class="ui text-button image-placeholder-cta"
                         data-action="canvas-choose-image"
+                        data-place=${place("mediaCta")}
                         data-testid="canvas-choose-image"
+                        tabindex=${context.openMedia.tabbable ? "0" : "-1"}
                         type="button"
                         @click=${(event: MouseEvent) => {
                           event.stopPropagation();

@@ -787,19 +787,37 @@ test.describe("Media Library picker modal", () => {
     expect(Math.abs(t0.y - t1.y)).toBeLessThan(2);
     expect(t2.y).toBeGreaterThan(t0.y + 20);
 
-    // Sticky bottom action bar touch targets >= 44px.
+    // Sticky bottom action bar and toolbar touch targets >= 44px.
+    const searchBox = await boxOf(
+      librarySheet.getByRole("searchbox", { name: "Search images" })
+    );
+    const folderBox = await boxOf(
+      librarySheet.getByRole("button", { exact: true, name: "All images" })
+    );
     const cancelBox = await boxOf(
       librarySheet.getByRole("button", { exact: true, name: "Cancel" })
     );
     const useBox = await boxOf(
       librarySheet.getByRole("button", { exact: true, name: "Use image" })
     );
+    expect(searchBox.height).toBeGreaterThanOrEqual(44);
+    expect(folderBox.height).toBeGreaterThanOrEqual(44);
     expect(cancelBox.height).toBeGreaterThanOrEqual(44);
     expect(useBox.height).toBeGreaterThanOrEqual(44);
 
     expect(await violations(page)).toStrictEqual([]);
 
-    // Pick item and verify announcement + update.
+    // Pressing Escape on phone sheet closes it without leaking Escape to host window.
+    const hostEscapes = await countHostEscapes(page);
+    await page.keyboard.press("Escape");
+    await expect(librarySheet).toHaveCount(0);
+    expect(await hostEscapes()).toBe(0);
+
+    // Reopen, pick item, and verify announcement + update.
+    await inspectorSheet
+      .getByRole("button", { exact: true, name: "Choose from library" })
+      .click();
+    await expect(librarySheet).toBeVisible();
     await librarySheet.getByTestId("media-tile").first().click();
     await librarySheet
       .getByRole("button", { exact: true, name: "Use image" })
@@ -812,6 +830,35 @@ test.describe("Media Library picker modal", () => {
     await expect(
       inspectorSheet.locator('[data-sheet-status][role="status"]')
     ).toContainText("Image selected.");
+  });
+
+  test("activates empty Image placeholder CTA with Enter, skips unselected CTAs in Tab order, and ignores modified grid arrows", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["Hello"]]]);
+    await addBlock(page, "Image");
+    await giveMediaProvider(page, { items: SAMPLE_ITEMS });
+
+    // When Text Block is selected, the unselected empty Image placeholder CTA has tabindex="-1".
+    await blockGroup(page, "Text").click();
+    const cta = canvas(page).getByTestId("canvas-choose-image");
+    await expect(cta).toHaveAttribute("tabindex", "-1");
+
+    // Selecting the Image Block makes its CTA tabbable and Enter activates it cleanly.
+    await blockGroup(page, "Image").focus();
+    await expect(cta).toHaveAttribute("tabindex", "0");
+    await cta.focus();
+    await page.keyboard.press("Delete");
+    await expect(blockGroup(page, "Image")).toHaveCount(1);
+
+    await page.keyboard.press("Enter");
+    const dialog = mediaDialog(page);
+    await expect(dialog).toBeVisible();
+
+    // Modified arrow keys (Alt+ArrowRight) must not move tile selection.
+    await dialog.getByTestId("media-tile").nth(0).focus();
+    await page.keyboard.press("Alt+ArrowRight");
+    await expect(dialog.getByTestId("media-tile").nth(0)).toBeFocused();
   });
 
   test("forwards media and pickImage through <mail-quilt-shell>", async ({

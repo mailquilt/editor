@@ -1031,13 +1031,13 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     email: () => this.#editor?.getDocument(),
     focus: this.#focus,
     media: () => this.media,
-    onRefusal: (_blockId, message) => {
+    onRefusal: (blockId, message) => {
       const inspectorVisible =
         !this.#phone && !this.#simple
           ? this.#layout.docksMore(this.#width) ||
             this.#barPanels.state.moreOpen
           : this.#barPanels.state.moreOpen;
-      if (!inspectorVisible) {
+      if (!(inspectorVisible && this.#selection.blockId === blockId)) {
         this.#showRefusal({ message });
       }
     },

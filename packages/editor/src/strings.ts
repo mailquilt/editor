@@ -666,6 +666,9 @@ export const STRINGS = {
   "media.cancel": "Cancel",
   "media.useImage": "Use image",
   "media.selected": "Image selected.",
+  "media.resultsOne": "1 image found.",
+  "media.resultsCount": "{count} images found.",
+  "media.moreLoaded": "{count} more images loaded.",
   "media.dimensions": "{width}×{height}",
   "media.imagePreviewFailed": "Preview unavailable",
 
