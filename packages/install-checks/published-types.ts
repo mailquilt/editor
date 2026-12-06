@@ -23,6 +23,7 @@ import type {
   MailQuiltShell,
   MailQuiltTheme,
   Mode,
+  SavedRow,
   SelectionTarget,
 } from "@mailquilt/editor";
 import { STRINGS } from "@mailquilt/editor/strings";
@@ -163,6 +164,33 @@ export const sendTestProps: [MailQuiltProps, MailQuiltShellProps] = [
   { sendTest },
   { sendTest },
 ];
+
+/** A Host app's Save Row handler, sync or async, on both elements and React components. */
+const onSaveRow = async (savedRow: SavedRow) => {
+  await fetch("/saved-rows", {
+    body: JSON.stringify(savedRow),
+    method: "POST",
+  });
+};
+
+export const giveSaveRow = (editor: MailQuilt, shell: MailQuiltShell) => {
+  editor.onSaveRow = onSaveRow;
+  shell.onSaveRow = onSaveRow;
+};
+
+export const saveRowProps: [MailQuiltProps, MailQuiltShellProps] = [
+  { onSaveRow },
+  {
+    onSaveRow: (savedRow) => {
+      savedRow.name.trim();
+    },
+  },
+];
+
+export const badSaveRowProp: MailQuiltProps = {
+  // @ts-expect-error onSaveRow receives a SavedRow, not a string.
+  onSaveRow: (name: string) => name,
+};
 
 /** A Host app's Merge Tags, with and without a label. */
 const mergeTags = [

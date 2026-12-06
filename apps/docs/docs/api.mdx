@@ -9,7 +9,7 @@ The editor is the `<mail-quilt>` element, and the [Shell](./shell) is `<mail-qui
 
 ## The editor
 
-`<mail-quilt>` has sixteen properties, two events and six methods:
+`<mail-quilt>` has seventeen properties, two events and six methods:
 
 | Name | What it does |
 | --- | --- |
@@ -19,6 +19,7 @@ The editor is the `<mail-quilt>` element, and the [Shell](./shell) is `<mail-qui
 | `fonts` | Your app's web fonts, as an array of `{ name, url, fallback }`, such as `[{ name: "Inter", url: "https://fonts.googleapis.com/css2?family=Inter&display=swap", fallback: "Arial, Helvetica, sans-serif" }]`. Style's font lists offer them as Your fonts, above the system fonts. Without it, the lists hold only system fonts. [Web fonts](#web-fonts) says more. |
 | `starterEmails` | Your app's Starter emails, as an array of `{ name, description, email }`, such as `[{ name: "Product launch", description: "Hero, two products, quote", email: launchEmail }]`. While the email has no Rows, a start screen offers them as cards, after Blank, and picking one makes the email a copy of it. Without it, there's no start screen. [Starter emails](#starter-emails) says more. |
 | `savedRows` | Your app's Saved Rows, such as your footer, as an array of `{ name, row, version }`, such as `[{ name: "Footer", row: email.rows[3], version: email.version }]`. Adding a Row offers them after the empty layouts, and picking one adds a copy of it. Without it, adding a Row offers only the layouts. [Saved Rows](#saved-rows) says more. |
+| `onSaveRow` | An optional callback `(savedRow: SavedRow) => Promise<void> \| void` that lets people save any Row from the Row Inspector or the Rows list back to your Saved Rows library. It receives `{ name, row, version }`, ready to persist and append to `savedRows`. Rejecting or throwing an `Error` shows its message in the Save Row form while keeping the entered name for retry. Without it, no Save Row controls are shown. [Saved Rows](#saved-rows) shows an example. |
 | `sender` | Who the email is from, such as your customer's business name, which Check's inbox shows above the subject. Without it, the inbox shows no sender. |
 | `sendTest` | A function that sends a test of the email through your own sending service, to whoever you choose, such as the person signed in, and returns a promise. It gets `{ html, text, subject }`: the email as `exportHtml()` and `exportText()` give it, with its Merge Tags as written for your service to fill, and your `subject`. With it, Check has a Send a test button, which is off until the email is checked and while a test sends. When the promise resolves, Check says "Test sent." When it rejects with an `Error`, Check shows its message, so write it for the person, such as how many tests their plan has left, or "The test wasn't sent. Try again." when it has none. |
 | `socialIconsUrl` | The URL of a folder in your storage holding the Social Block's icons, copied from `@mailquilt/renderer`'s `icons`. The canvas, Check and `exportHtml()` load the icons from there. Without it, they load from jsDelivr, at the renderer's exact version. [Social icons](./social-icons) says why you might set it. |
@@ -126,6 +127,22 @@ editor.value = { ...createEmail(), rows: [] };
 - A Starter email the editor can't open, with no `name`, or with a `description` that isn't text, isn't offered, and the editor says why on the console.
 - A new array at each render, as React gives, redraws nothing unless something in it changed.
 
+To let people save a Row from the editor itself, pass `onSaveRow`. When `onSaveRow` is set, a **Save Row** action appears in the Row Inspector and beside each Row in the Rows list. Submitting the Save Row form calls your handler with a `SavedRow` (`{ name, row, version }`), which you can persist and append to `savedRows`:
+
+```js
+editor.savedRows = initialSavedRows;
+editor.onSaveRow = async (savedRow) => {
+  await fetch("/api/saved-rows", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(savedRow),
+  });
+  editor.savedRows = [...(editor.savedRows ?? []), savedRow];
+};
+```
+
+If `onSaveRow` rejects (or throws), the Save Row popover stays open with the error message and the name the person typed so they can retry without retyping. When `onSaveRow` is omitted, no Save Row controls appear.
+
 [Give customers somewhere to start](./let-customers-design-emails#give-customers-somewhere-to-start) says how to make them.
 
 ### Saved Rows
@@ -150,6 +167,22 @@ editor.savedRows = [
 - Picking one adds a copy, with new IDs, after the selected Row, or the Row of what's selected, or at the end with nothing selected, as an empty Row is added. It's one undo step, with one `mq-change`, and it's selected and a screen reader hears "Footer added, position 4 of 5." In the Add panel, a Saved Row can also be dragged onto the email, between two Rows.
 - A Row whose Column widths aren't one of the [layouts](./document-format) gets even Columns, as a pasted Row does, which only an email written outside the editor has.
 - A new array at each render, as React gives, redraws nothing unless something in it changed.
+
+To let people save a Row from the editor itself, pass `onSaveRow`. When `onSaveRow` is set, a **Save Row** action appears in the Row Inspector and beside each Row in the Rows list. Submitting the Save Row form calls your handler with a `SavedRow` (`{ name, row, version }`), which you can persist and append to `savedRows`:
+
+```js
+editor.savedRows = initialSavedRows;
+editor.onSaveRow = async (savedRow) => {
+  await fetch("/api/saved-rows", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(savedRow),
+  });
+  editor.savedRows = [...(editor.savedRows ?? []), savedRow];
+};
+```
+
+If `onSaveRow` rejects (or throws), the Save Row popover stays open with the error message and the name the person typed so they can retry without retyping. When `onSaveRow` is omitted, no Save Row controls appear.
 
 ### Text in your words
 
@@ -187,6 +220,7 @@ editor.strings = {
 | `mergeTags` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `starterEmails` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `savedRows` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
+| `onSaveRow` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `sender` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `sendTest` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `socialIconsUrl` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
@@ -215,11 +249,11 @@ editor.strings = {
 
 | Component | Props |
 | --- | --- |
-| `MailQuilt` | `value`, `onChange`, `onError`, `uploadImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `sender`, `sendTest`, `socialIconsUrl`, `strings`, `subject`, `theme`, `chrome`, `preset`, `blocks`, `modes`, `children` (for `slot="header-start"` and `slot="header-end"` controls) and `ref`. |
+| `MailQuilt` | `value`, `onChange`, `onError`, `uploadImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `onSaveRow`, `sender`, `sendTest`, `socialIconsUrl`, `strings`, `subject`, `theme`, `chrome`, `preset`, `blocks`, `modes`, `children` (for `slot="header-start"` and `slot="header-end"` controls) and `ref`. |
 | `MailQuiltShell` | The same, plus `heading`, `actions` and `saveKey`. `actions` is an array of names, such as `["export-html"]`. |
 
 - `value` is the email to open. `onChange` gets the new email after every change, and `onError` gets the reason when the editor refuses one, or when the editor's code can't load. `onError` is always listening in time.
-- `uploadImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `sender`, `sendTest`, `socialIconsUrl`, `strings` and `subject` are the editor's properties, which the component sets on the element once the editor has loaded. A new `fonts`, `mergeTags`, `starterEmails` or `savedRows` array or `strings` object at each render redraws nothing unless something in it changed.
+- `uploadImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `onSaveRow`, `sender`, `sendTest`, `socialIconsUrl`, `strings` and `subject` are the editor's properties, which the component sets on the element once the editor has loaded. A new `fonts`, `mergeTags`, `starterEmails` or `savedRows` array or `strings` object at each render redraws nothing unless something in it changed.
 - `theme` is the element's attribute, so it's in the server's HTML too.
 - `ref` gives you the element once the editor has loaded, so you can call `exportHtml()`, `exportText()`, `apply()`, `select()`, `getSelection()` and `subscribeOperations()`.
 - Other props go to the element: `aria-*` attributes, React's events such as `onKeyDown`, and `className`, `hidden`, `id`, `inert`, `lang`, `role`, `slot`, `style`, `suppressHydrationWarning` and `title`.

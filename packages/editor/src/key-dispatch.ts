@@ -86,6 +86,8 @@ interface KeyDispatchHost {
   ownerDocument?: () => Document;
   /** The Rows list's layouts, which Escape closes. */
   rowsList: { closeAdd: (returnFocus: boolean) => void };
+  /** The Save Row popover or phone sheet, which Escape closes. */
+  saveRow?: { close: (returnFocus: boolean, fromKeyboard?: boolean) => void };
   selection: Pick<
     EditorSelection,
     "columnId" | "rowId" | "select" | "selectedText" | "selectRow"
@@ -160,6 +162,7 @@ export const createKeyDispatch = ({
   checking,
   ownerDocument = () => document,
   rowsList,
+  saveRow,
   selection,
   slashMenu,
   stepHistory,
@@ -213,6 +216,7 @@ export const createKeyDispatch = ({
     closePopover: () => bar.closePopover(true),
     closeRefusal,
     closeRowsAdd: () => rowsList.closeAdd(true),
+    closeSaveRow: () => saveRow?.close(true, true),
     closeSlashMenu: () => slashMenu?.close(),
     closeStylePopover: () => style.closePopover(true),
     copyBlock: onClipboardEvent,

@@ -114,6 +114,7 @@ import {
   rowsListStyles,
 } from "./rows-list.js";
 import type { PictureContext } from "./rows-list.js";
+import { createSaveRow, renderSaveRow, saveRowStyles } from "./save-row.js";
 import { usableSavedRows } from "./saved-rows.js";
 import type { OfferedSavedRow } from "./saved-rows.js";
 import { renderSelectionBar, selectionBarStyles } from "./selection-bar.js";
@@ -454,6 +455,12 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     // as a list that has none of the email's tags.
     mergeTags: { attribute: false, hasChanged: hasHostListChanged },
     modes: { attribute: false, hasChanged: hasHostListChanged },
+    // As uploadImage: only presence toggles the Save Row UI.
+    onSaveRow: {
+      attribute: false,
+      hasChanged: (next: unknown, previous: unknown) =>
+        Boolean(next) !== Boolean(previous),
+    },
     // Reflected, so hosts can read or style against the configured preset.
     preset: { reflect: true },
     savedRows: { attribute: false, hasChanged: hasHostListChanged },
@@ -488,6 +495,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     addingStyles,
     leftRailStyles,
     rowsListStyles,
+    saveRowStyles,
     startScreenStyles,
     rowThumbnailStyles,
     ...selectionBarStyles,
@@ -514,6 +522,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   declare fonts: HostAppProperties["fonts"];
   declare mergeTags: HostAppProperties["mergeTags"];
   declare modes: HostAppProperties["modes"];
+  declare onSaveRow: HostAppProperties["onSaveRow"];
   /** Layout preset: full Studio (default) or distraction-free Simple writing mode. */
   declare preset: MailQuiltPreset | undefined;
   declare savedRows: HostAppProperties["savedRows"];
@@ -783,6 +792,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
           this.#check.leave();
         }
         this.#clearRefusal();
+        this.#saveRow.close(false);
         this.#mode = mode;
         this.#styleOpen = true;
         this.#stylePanel.forget();
@@ -844,6 +854,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#adding.closePicker(false);
     this.#rowsList.closeAdd(false);
     if (scope === "outside") {
+      this.#saveRow.close(false);
       const typing = this.shadowRoot?.activeElement;
       if (
         typing instanceof HTMLInputElement &&
@@ -854,6 +865,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     }
     this.#stylePanel.closePopover(false, scope === "reset");
     if (scope === "reset") {
+      this.#saveRow.reset();
       this.#barPanels.closeMore(false);
       this.#barPanels.prunePaddingBySide(new Set());
       this.#adding.closePanel(false);
@@ -945,6 +957,16 @@ export class MailQuilt extends LitElement implements HostAppProperties {
 
   readonly #announcements = createAnnouncements({
     email: () => this.#editor?.getDocument(),
+    requestUpdate: () => this.requestUpdate(),
+    text: this.#text,
+  });
+  readonly #saveRow = createSaveRow({
+    announcements: this.#announcements,
+    email: () => this.#editor?.getDocument(),
+    focus: this.#focus,
+    isPhone: () => this.#phone,
+    onBeforeOpen: () => this.#rowsList.closeAdd(false),
+    onSaveRow: () => this.onSaveRow,
     requestUpdate: () => this.requestUpdate(),
     text: this.#text,
   });
@@ -1085,6 +1107,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     checking: () => this.#mode === "check",
     ownerDocument: () => this.ownerDocument,
     rowsList: this.#rowsList,
+    saveRow: this.#saveRow,
     selection: this.#selection,
     slashMenu: {
       close: () => this.#selection.selectedText?.closeSlashMenu(),
@@ -1264,6 +1287,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.#lastInput = "pointer";
       this.#adding.onPointerdown(event as PointerEvent);
       this.#rowsList.onPointerdown(event as PointerEvent);
+      this.#saveRow.onPointerdown(event as PointerEvent);
       this.#barPanels.onPointerdown(event as PointerEvent);
       this.#stylePanel.onPointerdown(event as PointerEvent);
     });
@@ -1593,6 +1617,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     // A play button still waiting to be drawn isn't, for an email no one sees.
     this.#videos.clear();
     this.#stylePanel.forget();
+    this.#saveRow.destroy();
     this.#selection.clear();
     this.#check.destroy();
     this.#reset();
@@ -1624,6 +1649,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     }
     if (changed.has("savedRows")) {
       this.#savedRows = usableSavedRows(this.savedRows);
+    }
+    if (changed.has("onSaveRow") && !this.onSaveRow) {
+      this.#saveRow.reset();
     }
     if (email?.rows.length) {
       this.#started = true;
@@ -1745,6 +1773,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         email.rows.flatMap(({ columns }) => columns.map(({ id }) => id))
       );
       const rowIds = new Set(email.rows.map(({ id }) => id));
+      this.#saveRow.prune(rowIds);
       this.#barPanels.prunePaddingBySide(
         new Set([...blockIds, ...columnIds, ...rowIds])
       );
@@ -1840,6 +1869,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#rowPictures?.sync();
     this.#emailPictures?.sync();
     placeRowsAdd(this.renderRoot);
+    this.#saveRow.place(this.renderRoot);
     const inspectorKey =
       this.#selection.blockId ??
       this.#selection.columnId ??
@@ -1962,6 +1992,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
               )
             : nothing
         }
+        ${this.#renderSaveRow(email, phone, text)}
         <div
           class="ui tooltip"
           data-place=${place("tooltip")}
@@ -1970,6 +2001,26 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         ></div>
       </div>
     `;
+  }
+
+  /** Save Row popover on desktop or bottom sheet on phones, while open. */
+  #renderSaveRow(
+    email: BlocksDocument | undefined,
+    phone: boolean,
+    text: Text
+  ) {
+    if (!(email && this.#saveRow.state)) {
+      return nothing;
+    }
+    return renderSaveRow(this.#saveRow.state, {
+      onCancel: (fromKeyboard) => this.#saveRow.close(true, fromKeyboard),
+      onInput: (value) => this.#saveRow.setName(value),
+      onSubmit: () => {
+        void this.#saveRow.submit();
+      },
+      phone,
+      text,
+    });
   }
 
   /** Whether the start screen shows in Edit's place, as an email starts. */
@@ -2368,6 +2419,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     if (this.#phoneSheet.openFor(email) !== undefined) {
       return true;
     }
+    if (email && this.#saveRow.state !== undefined) {
+      return true;
+    }
     if (!email) {
       return false;
     }
@@ -2584,6 +2638,12 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       insertMergeTag: offersTags ? this.#insertMergeTag : undefined,
       linkField: this.#linkForm.state,
       rowsList: this.#rowsList.state,
+      saveRow: this.onSaveRow
+        ? {
+            open: this.#saveRow.open,
+            state: this.#saveRow.state,
+          }
+        : undefined,
       savedRows: this.#savedRows,
       // In the email it's added to, so its look is the email's.
       savedRowPicture: (saved) =>

@@ -73,13 +73,16 @@ export type FocusTarget =
     }
   /**
    * In the Rows list: a Row, by its ID, or its toggle, its +, or the first of
-   * the +'s layouts, by their `data-action`, or else the toggle.
+   * the +'s layouts, or a Row's Save Row button, by their `data-action`, or
+   * else the toggle.
    */
   | {
       on: "rowsList";
       rowId?: string;
-      action?: "add-row" | "layout" | "toggle-rows";
+      action?: "add-row" | "layout" | "rows-save-row" | "toggle-rows";
     }
+  /** The Save Row popover or phone sheet name input. */
+  | { on: "saveRowInput"; select?: boolean }
   /**
    * In the Style panel: a control by its `data-action`, or else the first
    * control of its open popover.
@@ -260,11 +263,19 @@ export const focusToolbarButton = (from: Element, step: ToolbarStep) => {
     return;
   }
   const button = from as HTMLButtonElement;
-  const buttons = [
-    ...(button.parentElement?.querySelectorAll<HTMLButtonElement>(
-      ":scope > button:not(:disabled)"
-    ) ?? []),
-  ];
+  const rowsItems = closestPlace(from, "rowsItems");
+  const buttons =
+    rowsItems && button.matches('[data-testid="rows-item"]')
+      ? [
+          ...rowsItems.querySelectorAll<HTMLButtonElement>(
+            '[data-testid="rows-item"]:not(:disabled)'
+          ),
+        ]
+      : [
+          ...(button.parentElement?.querySelectorAll<HTMLButtonElement>(
+            ":scope > button:not(:disabled)"
+          ) ?? []),
+        ];
   const index = buttons.indexOf(button);
   if (index === -1) {
     return;
@@ -309,7 +320,10 @@ const rowsListTargetOf = (element: Element): FocusTarget | undefined => {
   if (!closestPlace(element, "rowsList")) {
     return undefined;
   }
-  const { action, rowId } = (element as HTMLElement).dataset;
+  const { action, rowId, saveRowId } = (element as HTMLElement).dataset;
+  if (action === "rows-save-row" && saveRowId !== undefined) {
+    return { action, on: "rowsList", rowId: saveRowId };
+  }
   if (rowId !== undefined) {
     return { on: "rowsList", rowId };
   }
@@ -350,6 +364,7 @@ const phoneSheetTargetOf = (element: Element): FocusTarget | undefined => {
   if (row?.dataset.rowId !== undefined) {
     const rows = [...rowsSheet.querySelectorAll<HTMLElement>("[data-row-id]")];
     return {
+      action: action === "rows-save-row" ? action : undefined,
       index: rows.indexOf(row),
       move: move === "up" || move === "down" ? move : undefined,
       on: "rowsSheet",
@@ -359,12 +374,14 @@ const phoneSheetTargetOf = (element: Element): FocusTarget | undefined => {
   return { action, on: "rowsSheet" };
 };
 
-/** In a list field's item toolbar, the Rows list, the Style panel or a phone sheet. */
-const listTargetOf = (element: Element) =>
-  listToolOf(element) ??
-  rowsListTargetOf(element) ??
-  styleTargetOf(element) ??
-  phoneSheetTargetOf(element);
+/** In a list field's item toolbar, the Rows list, the Style panel, Save Row or a phone sheet. */
+const listTargetOf = (element: Element): FocusTarget | undefined =>
+  closestPlace(element, "saveRowPopover")
+    ? { on: "saveRowInput", select: false }
+    : (listToolOf(element) ??
+      rowsListTargetOf(element) ??
+      styleTargetOf(element) ??
+      phoneSheetTargetOf(element));
 
 /**
  * What focus on an element in the editor is on, or else the floating toolbar.
@@ -639,6 +656,14 @@ export const createFocus = ({
   }: Extract<FocusTarget, { on: "rowsList" }>) => {
     const list = findPlace(root(), "rowsList");
     const items = list && findPlace(list, "rowsItems");
+    if (action === "rows-save-row" && rowId !== undefined) {
+      const saveButton = items?.querySelector<HTMLElement>(
+        `[data-action="rows-save-row"][data-save-row-id="${CSS.escape(rowId)}"]`
+      );
+      if (saveButton) {
+        return saveButton;
+      }
+    }
     const row =
       rowId === undefined
         ? undefined
@@ -700,6 +725,14 @@ export const createFocus = ({
         `[data-row-id="${CSS.escape(rowId)}"]`
       );
       if (row) {
+        if (action === "rows-save-row") {
+          const saveButton = row.querySelector<HTMLElement>(
+            '[data-action="rows-save-row"]:not(:disabled)'
+          );
+          if (saveButton) {
+            return saveButton;
+          }
+        }
         const ways =
           move === undefined ? [] : [move, move === "up" ? "down" : "up"];
         return (
@@ -748,6 +781,25 @@ export const createFocus = ({
       menu?.querySelector<HTMLElement>("[role^='menuitem']:not(:disabled)") ??
       menu?.querySelector<HTMLElement>("button:not(:disabled)")
     );
+  };
+
+  /** The Save Row input (or popover container while saving disables the input). */
+  const saveRowControl = (select?: boolean): Focusable | null | undefined => {
+    const container = findPlace(root(), "saveRowPopover");
+    const field = container?.querySelector<HTMLInputElement>(
+      'input[data-action="save-row-name"]:not(:disabled)'
+    );
+    if (!field) {
+      return container;
+    }
+    return {
+      focus: (options) => {
+        field.focus(options);
+        if (select !== false) {
+          field.select();
+        }
+      },
+    };
   };
 
   /** What takes focus for a target, if it's there. */
@@ -863,6 +915,8 @@ export const createFocus = ({
       found = styleControl(target.action);
     } else if (target.on === "startLayouts") {
       found = findPlace(root(), "startLayouts")?.querySelector("button");
+    } else if (target.on === "saveRowInput") {
+      found = saveRowControl(target.select);
     } else if (target.on === "field") {
       // A list field's items are keyed after it, so its first item.
       const key = CSS.escape(target.draftKey);

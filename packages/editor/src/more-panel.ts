@@ -107,6 +107,12 @@ export const morePanelStyles = [
       opacity: 0.5;
     }
 
+    .more-action[aria-expanded="true"] {
+      background: var(--mq-color-accent-soft);
+      color: var(--mq-color-accent-strong);
+      font-weight: 500;
+    }
+
     @media (hover: hover) and (pointer: fine) {
       .more-action.danger:hover:not([aria-disabled="true"]) {
         color: var(--mq-color-danger);
@@ -392,6 +398,8 @@ const renderMoreAction = ({
   action,
   danger = false,
   disabledWhy,
+  expanded,
+  hasPopup,
   icon,
   label,
   onClick,
@@ -400,6 +408,8 @@ const renderMoreAction = ({
   action: string;
   danger?: boolean;
   disabledWhy?: string;
+  expanded?: boolean;
+  hasPopup?: "dialog";
   icon: TemplateResult;
   label: string;
   onClick: (event: MouseEvent) => void;
@@ -410,6 +420,8 @@ const renderMoreAction = ({
     <button
       aria-describedby=${disabledWhy ? whyId : nothing}
       aria-disabled=${disabledWhy ? "true" : nothing}
+      aria-expanded=${expanded === undefined ? nothing : String(expanded)}
+      aria-haspopup=${hasPopup ?? nothing}
       class=${[tile ? "more-tile" : "more-action", danger ? "danger" : ""]
         .filter(Boolean)
         .join(" ")}
@@ -497,6 +509,25 @@ const renderMoreActions = (
   return html`
     <div class="more-actions">
       <h3>${text("more.actions")}</h3>
+      ${
+        target.kind === "row" && api.saveRow
+          ? renderMoreAction({
+              action: "save-row",
+              expanded:
+                api.saveRow.state?.source === "inspector" &&
+                api.saveRow.state.rowId === target.position.row.id,
+              hasPopup: "dialog",
+              icon: ICONS.bookmark,
+              label: text("saveRow.action"),
+              onClick: ({ detail }) =>
+                api.saveRow?.open(
+                  target.position.row.id,
+                  "inspector",
+                  detail === 0
+                ),
+            })
+          : nothing
+      }
       ${renderMoreAction({
         action: "copy",
         icon: ICONS.duplicate,

@@ -215,9 +215,9 @@ const downloadFile = (name: string, type: string, text: string) => {
  * A ready-made editor page: `<mail-quilt>` with a header, Import and Export,
  * and messages. It takes `heading`, `actions`, `save-key` (`saveKey`) and
  * `theme` (`"light"`, `"dark"`, or `"auto"`), passes on every host property of
- * `<mail-quilt>` (`value`, `fonts`, `mergeTags`, `savedRows`, `sender`,
- * `sendTest`, `socialIconsUrl`, `starterEmails`, `strings`, `subject`,
- * `uploadImage`), and offers `mq-change`, `mq-error`, `exportHtml()`,
+ * `<mail-quilt>` (`value`, `fonts`, `mergeTags`, `onSaveRow`, `savedRows`,
+ * `sender`, `sendTest`, `socialIconsUrl`, `starterEmails`, `strings`,
+ * `subject`, `uploadImage`), and offers `mq-change`, `mq-error`, `exportHtml()`,
  * `exportText()`, `apply()`, `select()`, `getSelection()` and
  * `subscribeOperations()`.
  */
@@ -238,6 +238,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     fonts: { attribute: false, hasChanged: hasHostListChanged },
     mergeTags: { attribute: false, hasChanged: hasHostListChanged },
     modes: { attribute: false, hasChanged: hasHostListChanged },
+    onSaveRow: { attribute: false, noAccessor: true },
     savedRows: { attribute: false, hasChanged: hasHostListChanged },
     sendTest: { attribute: false, noAccessor: true },
     starterEmails: { attribute: false, hasChanged: hasHostListChanged },
@@ -618,6 +619,14 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   declare mergeTags: HostAppProperties["mergeTags"];
   /** As on `<mail-quilt>`. */
   declare modes: HostAppProperties["modes"];
+  /** As on `<mail-quilt>`. */
+  get onSaveRow(): HostAppProperties["onSaveRow"] {
+    return this.#editor.onSaveRow;
+  }
+
+  set onSaveRow(value: HostAppProperties["onSaveRow"]) {
+    this.#editor.onSaveRow = value;
+  }
   /** As on `<mail-quilt>`. */
   declare sender: HostAppProperties["sender"];
   /** As on `<mail-quilt>`. */

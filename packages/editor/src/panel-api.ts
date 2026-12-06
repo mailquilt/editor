@@ -12,6 +12,7 @@ import type {
   RowPosition,
 } from "./positions.js";
 import type { RowsListState } from "./rows-list.js";
+import type { SaveRowPanelApi } from "./save-row.js";
 import type { OfferedSavedRow } from "./saved-rows.js";
 import type { SettingsDrafts } from "./settings-drafts.js";
 import type { ShownSlashMenu } from "./slash-menu.js";
@@ -207,6 +208,11 @@ export interface OwnPanelsApi {
   savedRowPicture: (saved: OfferedSavedRow) => TemplateResult;
   /** Whether the person expanded or collapsed the Rows list, and its + is open. */
   rowsList: RowsListState;
+  /**
+   * Saving a Row back to the Host app's Saved Rows library. Unset when the
+   * Host app doesn't provide `onSaveRow`, so zero Save Row UI is rendered.
+   */
+  saveRow?: SaveRowPanelApi | undefined;
 
   /** Expands the Rows list, or collapses it, by whether it's `expanded` now. */
   toggleRowsList: (expanded: boolean, fromKeyboard: boolean) => void;

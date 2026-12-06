@@ -264,6 +264,18 @@ export const STRINGS = {
   "more.lastRow": "It's the last Row",
   "more.selectRow": "Select Row {row}",
 
+  // Saving a Row to the Host app's Saved Rows library (`onSaveRow`).
+  "saveRow.action": "Save Row",
+  "saveRow.rowButton": "Save Row {position}",
+  "saveRow.title": "Save to Saved Rows",
+  "saveRow.nameLabel": "Row name",
+  "saveRow.placeholder": "e.g. Company footer",
+  "saveRow.cancel": "Cancel",
+  "saveRow.saving": "Saving…",
+  "saveRow.emptyName": "Enter a name for this Row.",
+  "saveRow.failed": "Couldn't save this Row. Try again.",
+  "saveRow.saved": 'Saved "{name}" to Saved Rows.',
+
   // Adding Blocks and Rows: the Add panel, and the picker on the Canvas.
   "add.add": "Add",
   "add.panel": "Add",

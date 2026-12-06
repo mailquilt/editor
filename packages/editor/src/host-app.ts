@@ -54,6 +54,14 @@ export interface HostAppProperties {
    */
   modes?: readonly Mode[] | undefined;
   /**
+   * Saves a Row to the Host app's Saved Rows library, offered from the Row
+   * Inspector and the Rows list. Given `{ name, row, version }`, ready to pass
+   * back in `savedRows`. Rejecting or throwing an `Error` shows its message in
+   * the Save Row form while keeping the entered name for retry. Without it, no
+   * Save Row controls are shown.
+   */
+  onSaveRow?: ((savedRow: SavedRow) => Promise<void> | void) | undefined;
+  /**
    * Who the email is from, as Check's inbox shows it, such as the Host app's
    * name for the sender. Without it, the inbox shows no sender.
    */
@@ -136,6 +144,7 @@ export const HOST_APP_PROPERTIES = Object.keys({
   fonts: true,
   mergeTags: true,
   modes: true,
+  onSaveRow: true,
   savedRows: true,
   sender: true,
   sendTest: true,

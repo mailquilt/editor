@@ -47,6 +47,7 @@ export type Action =
   | "closePopover"
   | "closeRefusal"
   | "closeRowsAdd"
+  | "closeSaveRow"
   | "closeSlashMenu"
   | "closeStylePopover"
   | "copyBlock"
@@ -617,6 +618,13 @@ const KEY_SCOPES = {
   rowsAdd: {
     keys: [escape("closeRowsAdd"), ...TOOLBAR],
     within: "editor",
+  },
+  /** A Row's Save Row trigger button inside the Rows list. */
+  rowsSaveButton: { keys: [], within: "editor" },
+  /** The Save Row popover or phone sheet: Escape closes, input keeps typing keys. */
+  saveRowPopover: {
+    keys: [escape("closeSaveRow")],
+    within: "field",
   },
   /** Phone top-bar menu sheet: keeps undo/redo while Escape cancels the dialog. */
   topMenu: { keys: [...HISTORY], within: "outside" },
