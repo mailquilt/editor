@@ -466,6 +466,73 @@ const linksCountLabel = (count: number, text: Text, emptyLabel: string) => {
     : text("simple.linksCount", { count });
 };
 
+const renderImageQuickControls = (
+  block: Extract<BlockPosition["block"], { type: "image" }>,
+  api: PanelApi
+) => {
+  const { text } = api;
+  const { alt, decorative, src } = block.props;
+  const altLabel = decorative
+    ? text("field.decorative")
+    : alt || text("simple.addAlt");
+  return html`
+    ${
+      api.openMedia && api.mediaPickerMode
+        ? html`<button
+            aria-haspopup=${api.mediaPickerMode === "library" ? "dialog" : nothing}
+            class="sqb-pill"
+            data-action="quick-library"
+            type="button"
+            @click=${(event: MouseEvent) =>
+              api.openMedia?.(
+                block.id,
+                "image",
+                event.currentTarget as HTMLElement,
+                event.detail === 0
+              )}
+          >
+            ${ICONS.image}<span
+              >${text(
+                api.mediaPickerMode === "pick"
+                  ? "media.chooseImage"
+                  : "media.quickBar"
+              )}</span
+            >
+          </button>`
+        : nothing
+    }
+    ${
+      api.uploadImage
+        ? renderUpload(
+            block.id,
+            api.uploadImage,
+            text(src ? "bar.replace" : "bar.upload"),
+            { className: "sqb-pill" }
+          )
+        : nothing
+    }
+    ${renderFieldTrigger(
+      {
+        action: "quick-src",
+        draftKey: blockDraftKey(block.id, "src"),
+        icon: ICONS.link,
+        label: src ? shortUrl(src) : text("field.imageUrl"),
+        unset: !src,
+      },
+      api
+    )}
+    ${renderFieldTrigger(
+      {
+        action: "quick-alt",
+        draftKey: blockDraftKey(block.id, decorative ? "decorative" : "alt"),
+        label: altLabel,
+        unset: !(alt || decorative),
+      },
+      api
+    )}
+  `;
+};
+
 const renderControlsFor = (
   position: BlockPosition,
   section: SettingsSection,
@@ -492,44 +559,7 @@ const renderControlsFor = (
       `;
     }
     case "image": {
-      const { alt, decorative, src } = block.props;
-      const altLabel = decorative
-        ? text("field.decorative")
-        : alt || text("simple.addAlt");
-      return html`
-        ${
-          api.uploadImage
-            ? renderUpload(
-                block.id,
-                api.uploadImage,
-                text(src ? "bar.replace" : "bar.upload"),
-                { className: "sqb-pill" }
-              )
-            : nothing
-        }
-        ${renderFieldTrigger(
-          {
-            action: "quick-src",
-            draftKey: blockDraftKey(block.id, "src"),
-            icon: ICONS.link,
-            label: src ? shortUrl(src) : text("field.imageUrl"),
-            unset: !src,
-          },
-          api
-        )}
-        ${renderFieldTrigger(
-          {
-            action: "quick-alt",
-            draftKey: blockDraftKey(
-              block.id,
-              decorative ? "decorative" : "alt"
-            ),
-            label: altLabel,
-            unset: !(alt || decorative),
-          },
-          api
-        )}
-      `;
+      return renderImageQuickControls(block, api);
     }
     case "divider": {
       return html`

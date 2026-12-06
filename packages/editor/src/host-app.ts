@@ -1,5 +1,10 @@
 import type { BlockType } from "@mailquilt/core";
 
+import type {
+  ImagePickerContext,
+  ImagePickerResult,
+  MediaLibraryProvider,
+} from "./media-library.js";
 import type { SavedRow } from "./saved-rows.js";
 import type { StarterEmail } from "./starter-emails.js";
 import type { MailQuiltStrings } from "./strings.js";
@@ -31,6 +36,11 @@ export interface HostAppProperties {
    */
   fonts?: readonly HostFont[] | undefined;
   /**
+   * Host-supplied Media Library provider powering Mail Quilt's built-in Media
+   * Library modal (or bottom sheet on phones). Ignored when `pickImage` is set.
+   */
+  media?: MediaLibraryProvider | undefined;
+  /**
    * The Host app's Merge Tags, which typing `{{` in text, or the format bar's
    * Merge Tag button, offers to pick from. `name` is what goes between the
    * braces, and `label`, if given, is what the picker and the Canvas show.
@@ -61,6 +71,16 @@ export interface HostAppProperties {
    * Save Row controls are shown.
    */
   onSaveRow?: ((savedRow: SavedRow) => Promise<void> | void) | undefined;
+  /**
+   * Host override that replaces Mail Quilt's built-in Media Library modal with
+   * the Host app's own asset picker. Takes precedence over `media`. Resolves to
+   * `{ url, alt? }`, or `null` / `undefined` when cancelled.
+   */
+  pickImage?:
+    | ((
+        context: ImagePickerContext
+      ) => Promise<ImagePickerResult | null | undefined>)
+    | undefined;
   /**
    * Who the email is from, as Check's inbox shows it, such as the Host app's
    * name for the sender. Without it, the inbox shows no sender.
@@ -142,9 +162,11 @@ export interface HostAppProperties {
 export const HOST_APP_PROPERTIES = Object.keys({
   blocks: true,
   fonts: true,
+  media: true,
   mergeTags: true,
   modes: true,
   onSaveRow: true,
+  pickImage: true,
   savedRows: true,
   sender: true,
   sendTest: true,

@@ -2,6 +2,7 @@ import { BLOCK_TYPES, isSameDocument, loadDocument } from "@mailquilt/core";
 import type {
   ApplyOptions,
   ApplyResult,
+  Block,
   BlocksDocument,
   BlockType,
   Command,
@@ -80,6 +81,7 @@ import { createKeyDispatch } from "./key-dispatch.js";
 import { keyLabel, keysInWords } from "./key-map.js";
 import type { Action, KeyScope } from "./key-map.js";
 import { leftRailStyles, renderLeftRail } from "./left-rail.js";
+import { createMediaLibrary, mediaLibraryStyles } from "./media-library.js";
 import {
   mergeTagPickerStyles,
   showHighlightedTag,
@@ -450,6 +452,13 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     chrome: { reflect: true },
     // As mergeTags.
     fonts: { attribute: false, hasChanged: hasHostListChanged },
+    // As uploadImage: only presence toggles Media Library UI, and a React host
+    // may pass a new object on every render.
+    media: {
+      attribute: false,
+      hasChanged: (next: unknown, previous: unknown) =>
+        Boolean(next) !== Boolean(previous),
+    },
     // A React host gives a new list at each render, which only a change to
     // one of its tags redraws. No list isn't an empty one, which Check reads
     // as a list that has none of the email's tags.
@@ -457,6 +466,12 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     modes: { attribute: false, hasChanged: hasHostListChanged },
     // As uploadImage: only presence toggles the Save Row UI.
     onSaveRow: {
+      attribute: false,
+      hasChanged: (next: unknown, previous: unknown) =>
+        Boolean(next) !== Boolean(previous),
+    },
+    // As uploadImage: overrides Media Library when present.
+    pickImage: {
       attribute: false,
       hasChanged: (next: unknown, previous: unknown) =>
         Boolean(next) !== Boolean(previous),
@@ -509,6 +524,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     checkStyles,
     topBarStyles,
     sheetStyles,
+    mediaLibraryStyles,
     elementStyles,
     canvasStyles,
     textBlockStyles,
@@ -520,9 +536,11 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   declare blocks: HostAppProperties["blocks"];
   declare chrome: MailQuiltChrome | undefined;
   declare fonts: HostAppProperties["fonts"];
+  declare media: HostAppProperties["media"];
   declare mergeTags: HostAppProperties["mergeTags"];
   declare modes: HostAppProperties["modes"];
   declare onSaveRow: HostAppProperties["onSaveRow"];
+  declare pickImage: HostAppProperties["pickImage"];
   /** Layout preset: full Studio (default) or distraction-free Simple writing mode. */
   declare preset: MailQuiltPreset | undefined;
   declare savedRows: HostAppProperties["savedRows"];
@@ -870,6 +888,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#stylePanel.closePopover(false, scope === "reset");
     if (scope === "reset") {
       this.#saveRow.reset();
+      this.#mediaLibrary.close(false);
       this.#barPanels.closeMore(false);
       this.#barPanels.prunePaddingBySide(new Set());
       this.#adding.closePanel(false);
@@ -1002,38 +1021,31 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     onDropStart: () => this.#clearRefusal(),
     onRefusedFiles: (files) => this.#showRefusal({ files }),
     select: (blockId) => this.#selection.selectLanded(blockId),
-    setImage: (blockId, src, wantPlay = false) => {
-      // A Video's image is its thumbnail.
-      const email = this.#editor?.getDocument();
-      const isVideo =
-        email !== undefined && locate(email, blockId)?.block.type === "video";
-      const key = isVideo ? "thumbnail" : "src";
-      if (isVideo) {
-        this.#videos.willChange(blockId, { thumbnail: src }, wantPlay);
+    setImage: (blockId, src, wantPlay = false) =>
+      this.#setImage(blockId, src, { wantPlay }),
+    text: this.#text,
+    uploadImage: () => this.uploadImage,
+  });
+  readonly #mediaLibrary = createMediaLibrary({
+    announcements: this.#announcements,
+    email: () => this.#editor?.getDocument(),
+    focus: this.#focus,
+    media: () => this.media,
+    onRefusal: (_blockId, message) => {
+      const inspectorVisible =
+        !this.#phone && !this.#simple
+          ? this.#layout.docksMore(this.#width) ||
+            this.#barPanels.state.moreOpen
+          : this.#barPanels.state.moreOpen;
+      if (!inspectorVisible) {
+        this.#showRefusal({ message });
       }
-      const result = this.#apply(
-        {
-          blockId,
-          props: { [key]: src },
-          type: "updateBlockProps",
-        },
-        { keepRefusal: true, refusable: true }
-      );
-      // The field shows the new URL, rather than what was typed and refused,
-      // and the canvas tries it again, as it may not have been there before.
-      if (result?.ok || result?.code === "unchanged") {
-        this.#drafts.forget(blockDraftKey(blockId, key));
-        if (this.#failedImages.delete(src)) {
-          this.requestUpdate();
-        }
-        if (!result.ok && result.code === "unchanged" && isVideo && wantPlay) {
-          this.#videos.wantPlay(blockId);
-        }
-      } else if (isVideo) {
-        this.#videos.cancelWant(blockId);
-      }
-      return result;
     },
+    phone: () => this.#phone,
+    pickImage: () => this.pickImage,
+    requestUpdate: () => this.requestUpdate(),
+    selectBlock: (blockId) => this.#selection.select({ blockId }),
+    setImage: (blockId, url, options) => this.#setImage(blockId, url, options),
     text: this.#text,
     uploadImage: () => this.uploadImage,
   });
@@ -1634,6 +1646,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#tooltips?.tooltips.destroy();
     this.#tooltips = undefined;
     this.#uploads.clear();
+    this.#mediaLibrary.clear();
     // A play button still waiting to be drawn isn't, for an email no one sees.
     this.#videos.clear();
     this.#stylePanel.forget();
@@ -1726,6 +1739,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
 
   protected override willUpdate(changed: PropertyValues<this>) {
     this.#takePreset(changed);
+    this.#syncMediaProviders(changed);
     if (changed.has("mergeTags")) {
       this.#mergeTags = usableMergeTags(this.mergeTags);
       for (const view of this.#views.values()) {
@@ -1956,7 +1970,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       (this.#barPanels.state.popover !== undefined ||
         this.#barPanels.state.moreOpen);
 
-    const sheetOpen = this.#hasOpenPhoneSheet(email);
+    const sheetOpen = this.#hasOpenDialog(email);
 
     return html`
       ${
@@ -2014,6 +2028,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
             : nothing
         }
         ${this.#renderSaveRow(email, phone, text)}
+        ${email ? this.#mediaLibrary.render() : nothing}
         <div
           class="ui tooltip"
           data-place=${place("tooltip")}
@@ -2676,6 +2691,10 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       simple: this.#simple,
       slashMenu: this.#slashMenu,
       text: this.#text,
+      mediaErrorOf: this.#mediaLibrary.errorOf,
+      mediaPickerMode: this.#mediaPickerMode,
+      openMedia:
+        this.pickImage || this.media ? this.#mediaLibrary.open : undefined,
       uploadErrorOf: this.#uploads.errorOf,
       uploadImage: this.uploadImage ? this.#uploadImage : undefined,
       videos: this.#videos,
@@ -2809,6 +2828,85 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.#slashMenu = slash;
       this.requestUpdate();
     }
+  }
+
+  get #mediaPickerMode(): "library" | "pick" | undefined {
+    if (this.pickImage) {
+      return "pick";
+    }
+    if (this.media) {
+      return "library";
+    }
+  }
+
+  #syncMediaProviders(changed: PropertyValues<this>) {
+    if (changed.has("media") || changed.has("pickImage")) {
+      this.#mediaLibrary.onProvidersChanged();
+    }
+  }
+
+  #hasOpenDialog(email: BlocksDocument | undefined) {
+    return this.#hasOpenPhoneSheet(email) || this.#mediaLibrary.isOpen;
+  }
+
+  static #carriedAltFor(block: Block | undefined, alt: string | undefined) {
+    const trimmed = typeof alt === "string" ? alt.trim() : "";
+    if (!trimmed || !block) {
+      return;
+    }
+    if (block.type === "image" && !block.props.alt && !block.props.decorative) {
+      return trimmed;
+    }
+    if (block.type === "video" && !block.props.alt) {
+      return trimmed;
+    }
+  }
+
+  #setImage(
+    blockId: string,
+    src: string,
+    {
+      alt,
+      wantPlay = false,
+    }: { alt?: string | undefined; wantPlay?: boolean } = {}
+  ) {
+    // A Video's image is its thumbnail.
+    const email = this.#editor?.getDocument();
+    const block = email && locate(email, blockId)?.block;
+    const isVideo = block?.type === "video";
+    const key = isVideo ? "thumbnail" : "src";
+    const carriedAlt = MailQuilt.#carriedAltFor(block, alt);
+    const nextProps: Record<string, unknown> = carriedAlt
+      ? { alt: carriedAlt, [key]: src }
+      : { [key]: src };
+    if (isVideo) {
+      this.#videos.willChange(blockId, { thumbnail: src }, wantPlay);
+    }
+    const result = this.#apply(
+      {
+        blockId,
+        props: nextProps,
+        type: "updateBlockProps",
+      },
+      { keepRefusal: true, refusable: true }
+    );
+    // The field shows the new URL, rather than what was typed and refused,
+    // and the canvas tries it again, as it may not have been there before.
+    if (result?.ok || result?.code === "unchanged") {
+      this.#drafts.forget(blockDraftKey(blockId, key));
+      if (carriedAlt) {
+        this.#drafts.forget(blockDraftKey(blockId, "alt"));
+      }
+      if (this.#failedImages.delete(src)) {
+        this.requestUpdate();
+      }
+      if (!result.ok && isVideo && wantPlay) {
+        this.#videos.wantPlay(blockId);
+      }
+    } else if (isVideo) {
+      this.#videos.cancelWant(blockId);
+    }
+    return result;
   }
 
   #onImageError(src: string) {
@@ -2947,6 +3045,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
 
     this.#editing.onOperations(operations);
     this.#uploads.onChange();
+    this.#mediaLibrary.onChange();
     this.#videos.onChange();
 
     if (this.#operationListeners.size === 0) {
@@ -3021,6 +3120,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#failedImages.clear();
     // Their Blocks are gone with the email they were in.
     this.#uploads.clear();
+    this.#mediaLibrary.clear();
     this.#videos.clear();
     this.#rowsList.forget();
     this.#stylePanel.forget();

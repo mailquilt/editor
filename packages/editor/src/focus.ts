@@ -97,6 +97,14 @@ export type FocusTarget =
   | { on: "field"; draftKey: string }
   /** Check's Copy button, to return focus to when its failure notice closes. */
   | { on: "checkCopy" }
+  /** The Media Library modal's search input. */
+  | { on: "mediaSearch" }
+  /** The button that opened the Media Library or host image picker, or a fallback. */
+  | {
+      on: "mediaOpener";
+      element?: HTMLElement | undefined;
+      fallback: FocusTarget;
+    }
   /**
    * The floating toolbar, which keeps keyboard undo working, or in Style and
    * Check, where it isn't shown, the Mode's tab.
@@ -804,16 +812,26 @@ export const createFocus = ({
     };
   };
 
+  const blockOrTextControl = (
+    target: Extract<FocusTarget, { on: "block" | "text" }>
+  ) => {
+    const blockId = target.blockId ?? selectedBlockId();
+    if (blockId === undefined) {
+      return;
+    }
+    return target.on === "text" ? textOf(blockId) : blockElement(blockId);
+  };
+
+  const mediaSearchControl = () =>
+    findPlace(root(), "mediaLibrary")?.querySelector<HTMLElement>(
+      '[data-action="media-search"]'
+    ) ?? findPlace(root(), "mediaLibrary");
   /** What takes focus for a target, if it's there. */
   const focusableFor = (target: FocusTarget): Focusable | null | undefined => {
     switch (target.on) {
       case "block":
       case "text": {
-        const blockId = target.blockId ?? selectedBlockId();
-        if (blockId === undefined) {
-          return;
-        }
-        return target.on === "text" ? textOf(blockId) : blockElement(blockId);
+        return blockOrTextControl(target);
       }
       case "bar": {
         return barControl(target);
@@ -852,6 +870,9 @@ export const createFocus = ({
       }
       case "checkCopy": {
         return findPlace(root(), "checkCopy");
+      }
+      case "mediaSearch": {
+        return mediaSearchControl();
       }
       case "emailTools": {
         return emailTools();
@@ -905,6 +926,16 @@ export const createFocus = ({
    */
   const find = (target: FocusTarget): Focusable | undefined => {
     let found: Focusable | null | undefined;
+    if (target.on === "mediaOpener") {
+      if (
+        target.element?.isConnected &&
+        target.element.getClientRects().length > 0 &&
+        !target.element.matches(":disabled")
+      ) {
+        return target.element;
+      }
+      return find(target.fallback);
+    }
     if (target.on === "list") {
       found = inList(root(), target.listId, target.at);
     } else if (target.on === "rowsList") {

@@ -89,6 +89,19 @@ export const blockTypeStyles = css`
     width: 28px;
   }
 
+  .image-placeholder-cta {
+    align-items: center;
+    display: inline-flex;
+    gap: 6px;
+    margin-block-start: 4px;
+  }
+
+  .image-placeholder .image-placeholder-cta .icon {
+    color: currentColor;
+    height: 14px;
+    width: 14px;
+  }
+
   /* As MJML lines them up: in a row that wraps, with the gap between icons and between lines. */
   .social-icons {
     font-size: 0;
@@ -317,6 +330,14 @@ interface DrawContext {
   uploading: boolean;
   /** Whether a play button is being drawn on a Video's thumbnail and uploaded. */
   addingPlay: boolean;
+  /** Optional clickable CTA for an empty Image placeholder when `media` or `pickImage` is set. */
+  openMedia?:
+    | {
+        hasDialog: boolean;
+        label: string;
+        onOpen: (opener: HTMLElement, fromKeyboard: boolean) => void;
+      }
+    | undefined;
 }
 
 /** The editor's part of one type of Block. */
@@ -404,6 +425,26 @@ const drawImage = (
               <div class="image-placeholder" style=${size}>
                 ${IMAGE_ICON}
                 <span>${standIn}</span>
+                ${
+                  src === undefined && !context.uploading && context.openMedia
+                    ? html`<button
+                        aria-haspopup=${context.openMedia.hasDialog ? "dialog" : nothing}
+                        class="ui text-button image-placeholder-cta"
+                        data-action="canvas-choose-image"
+                        data-testid="canvas-choose-image"
+                        type="button"
+                        @click=${(event: MouseEvent) => {
+                          event.stopPropagation();
+                          context.openMedia?.onOpen(
+                            event.currentTarget as HTMLElement,
+                            event.detail === 0
+                          );
+                        }}
+                      >
+                        ${ICONS.image}<span>${context.openMedia.label}</span>
+                      </button>`
+                    : nothing
+                }
               </div>
             `
           : html`

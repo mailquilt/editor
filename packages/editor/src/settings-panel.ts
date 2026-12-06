@@ -912,7 +912,7 @@ export const renderField = (
             </div>`
           : control()
       }
-      ${state.tags.list} ${state.saves.hint}
+      ${state.extra?.after ?? nothing} ${state.tags.list} ${state.saves.hint}
       ${
         state.description
           ? html`<p class="description" id=${state.descriptionId}>
@@ -941,6 +941,16 @@ export const renderField = (
             >
               ${state.extra.error}
             </p>`
+          : nothing
+      }
+      ${
+        state.extra?.refusal
+          ? renderRefusalAlert(
+              state.extraRefusalId,
+              state.extra.refusal.count,
+              state.extra.refusal.message,
+              "error"
+            )
           : nothing
       }
     </div>

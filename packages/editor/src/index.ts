@@ -5,6 +5,14 @@ export type {
 } from "./mail-quilt.js";
 export { MailQuiltShell } from "./mail-quilt-shell.js";
 export type { HostAppProperties } from "./host-app.js";
+export type {
+  ImagePickerContext,
+  ImagePickerResult,
+  MediaItem,
+  MediaLibraryProvider,
+  MediaListQuery,
+  MediaListResult,
+} from "./media-library.js";
 export { STRINGS } from "./strings.js";
 export type {
   MailQuiltStrings,

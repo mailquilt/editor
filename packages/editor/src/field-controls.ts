@@ -198,6 +198,7 @@ export const textFieldState = (
   const errorId = `${id}-error`;
   const extra = section.extras?.[field.key];
   const extraErrorId = `${id}-extra-error`;
+  const extraRefusalId = `${id}-media-error`;
   const key = draftKey(section, field);
   const draft = drafts.draftOf(key);
   const refusals = draft?.refusals ?? 0;
@@ -209,6 +210,7 @@ export const textFieldState = (
     description ? descriptionId : "",
     refused ? errorId : "",
     includeExtraError && extra?.error ? extraErrorId : "",
+    includeExtraError && extra?.refusal ? extraRefusalId : "",
     describedByMore,
   ]
     .filter(Boolean)
@@ -229,6 +231,7 @@ export const textFieldState = (
     errorId,
     extra,
     extraErrorId,
+    extraRefusalId,
     key,
     onCommit,
     onInput,

@@ -727,6 +727,8 @@ const KEY_SCOPES = {
     ],
     within: "editor",
   },
+  /** Built-in Media Library modal or phone sheet: handles its own grid/search keys and Escape cancel. */
+  mediaLibrary: { keys: [], within: "outside" },
   // Anywhere else in the editor, such as the top bar.
   editor: { keys: [], within: "editor" },
   // The email in Check, whose own keys the editor never hears.

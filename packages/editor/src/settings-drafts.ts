@@ -38,7 +38,13 @@ export interface SettingsSection {
   extras?: Readonly<
     Record<
       string,
-      { control?: unknown; error?: string | undefined; placeholder?: string }
+      {
+        after?: unknown;
+        control?: unknown;
+        error?: string | undefined;
+        placeholder?: string;
+        refusal?: { count: number; message: string } | undefined;
+      }
     >
   >;
 }

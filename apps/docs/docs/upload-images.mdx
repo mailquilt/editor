@@ -153,3 +153,67 @@ If your page has a Content Security Policy, its `connect-src` has to allow the u
 ## Pasting an image
 
 An image file pasted on a Block or in the Right Inspector outside its fields, such as a screenshot, adds an Image Block where [the keyboard page](./keyboard#copying-cutting-and-pasting) says a paste goes, and uploads as a dropped file does: the same three types, the same "Uploading…", and the same empty Block if the upload fails. When the clipboard also holds text, as an app such as Word puts a picture of the text beside it, the text is pasted instead.
+
+## Media Library
+
+If your app stores a library of brand assets, logos, or previously uploaded images, pass a `media` provider to open Mail Quilt's built-in Media Library picker modal (a bottom sheet on phones under 640px):
+
+```ts
+import type { MediaLibraryProvider } from "@mailquilt/editor";
+
+const media: MediaLibraryProvider = {
+  async list({ query, folder, cursor, signal }) {
+    const params = new URLSearchParams();
+    if (query) params.set("q", query);
+    if (folder) params.set("folder", folder);
+    if (cursor) params.set("cursor", cursor);
+
+    const response = await fetch(`/api/media?${params}`, { signal });
+    if (!response.ok) {
+      throw new Error("Could not load images from your library.");
+    }
+    return response.json();
+  },
+};
+```
+
+Each `MediaItem` holds `{ id, url, name }` and optional `alt`, `width`, `height`, `folder`, `thumbnailUrl`, `mimeType`, and `sizeBytes`. Returning `folders?: readonly string[]` displays a horizontal folder pill filter strip (`All images` plus each folder), and returning a `nextCursor` string enables pagination via `Load more`.
+
+Set `media` on `<mail-quilt>`, `<mail-quilt-shell>`, or as a prop on `MailQuilt` / `MailQuiltShell` in React:
+
+```tsx
+<MailQuilt
+  media={media}
+  onChange={setEmail}
+  uploadImage={uploadImage}
+  value={email}
+/>
+```
+
+- **Entry points:** Image Block settings (`Choose from library` beside `Upload image`), Video Block thumbnail settings, empty Image placeholders on the Canvas, and Simple writing mode's floating quick bar (`Library`).
+- **Search and cancellation:** Typing in the search field is debounced by 200ms and aborts any in-flight `list()` request through `signal`.
+- **Upload from the modal:** When `uploadImage` is also supplied, the Media Library shows an `Upload image` button that uploads directly via `uploadImage` and inserts the new image.
+- **Alt text carry-over:** When a chosen `MediaItem` includes `alt` and the target Block currently has empty alt text (and is not marked decorative), the editor fills `alt` in the same undo step.
+- **URL validation:** Every selected URL is checked by the same allowlist (`https:`, `http:`, or a Merge Tag). Refused URLs show an inline alert without mutating the Block.
+
+## Bring your own picker
+
+If your product already has a custom asset picker dialog, pass `pickImage` instead (or alongside `media` — `pickImage` always takes precedence):
+
+```ts
+import type { ImagePickerContext, ImagePickerResult } from "@mailquilt/editor";
+
+const pickImage = (
+  context: ImagePickerContext
+): Promise<ImagePickerResult | null> =>
+  openMyAssetDialog({
+    currentUrl: context.currentSrc,
+    kind: context.kind, // "image" | "video-thumbnail"
+    signal: context.signal,
+  });
+```
+
+- Clicking `Choose image` (in the Image or Video Inspector, empty Canvas placeholder, or Simple quick bar) calls `pickImage(context)` directly instead of opening Mail Quilt's modal.
+- Resolving to `null` or `undefined` cancels with no change. Resolving to `{ url, alt? }` validates `url` through the same allowlist and carries over `alt` when the target Block's alt text is empty and not decorative.
+- Any in-flight `pickImage` call is aborted via `context.signal` if replaced by another pick for that Block, if the Block is deleted, or if a new email `value` loads.
+- When neither `media` nor `pickImage` is provided, no Media Library UI is rendered and existing URL + `uploadImage` behavior is unchanged.

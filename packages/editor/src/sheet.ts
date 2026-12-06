@@ -292,6 +292,7 @@ export const renderSheet = ({
   body,
   canClose = true,
   className = "",
+  footer,
   head,
   labelledBy,
   note,
@@ -304,6 +305,8 @@ export const renderSheet = ({
   /** When false (e.g. during an in-flight save), drag-to-close is suppressed. */
   canClose?: boolean;
   className?: string;
+  /** Optional sticky bottom action bar below the scrolling body. */
+  footer?: unknown;
   head?: TemplateResult;
   /** The ID of what names it, which is its title. */
   labelledBy: string;
@@ -323,6 +326,9 @@ export const renderSheet = ({
     style=${styleProperties(style ?? {})}
     tabindex="-1"
     @cancel=${(event: Event) => {
+      if (event.target !== event.currentTarget) {
+        return;
+      }
       // The editor's state takes it away, rather than the browser.
       event.preventDefault();
       onClose();
@@ -357,6 +363,7 @@ export const renderSheet = ({
     ${head ?? nothing} ${note ?? nothing}
     <div class="visually-hidden" data-sheet-status role="status"></div>
     <div class="sheet-body thin-scrollbar">${body}</div>
+    ${footer ?? nothing}
   </dialog>
 `;
 
@@ -367,7 +374,7 @@ export const renderSheet = ({
  */
 export const openSheets = (root: ParentNode) => {
   for (const sheet of root.querySelectorAll<HTMLDialogElement>(
-    "dialog.sheet:not([open])"
+    "dialog:is(.sheet, .media-dialog):not([open])"
   )) {
     // Not one in a Mode that's hidden, such as More left open in Edit while
     // Check shows, which would make the page inert with nothing to see.
@@ -380,7 +387,7 @@ export const openSheets = (root: ParentNode) => {
 };
 
 /**
- * Delivers a pending announcement into the topmost open phone modal sheet's
+ * Delivers a pending announcement into the topmost open modal dialog's
  * pre-mounted `role="status"` region so `showModal()` never makes it inert.
  */
 export const syncSheetStatus = (
@@ -392,7 +399,9 @@ export const syncSheetStatus = (
     return;
   }
   const sheets = [
-    ...root.querySelectorAll<HTMLDialogElement>("dialog.sheet[open]"),
+    ...root.querySelectorAll<HTMLDialogElement>(
+      "dialog:is(.sheet, .media-dialog)[open]"
+    ),
   ];
   const top = sheets.at(-1);
   if (!top) {

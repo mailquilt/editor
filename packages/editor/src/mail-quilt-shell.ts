@@ -236,9 +236,11 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     ),
     blocks: { attribute: false, hasChanged: hasHostListChanged },
     fonts: { attribute: false, hasChanged: hasHostListChanged },
+    media: { attribute: false, noAccessor: true },
     mergeTags: { attribute: false, hasChanged: hasHostListChanged },
     modes: { attribute: false, hasChanged: hasHostListChanged },
     onSaveRow: { attribute: false, noAccessor: true },
+    pickImage: { attribute: false, noAccessor: true },
     savedRows: { attribute: false, hasChanged: hasHostListChanged },
     sendTest: { attribute: false, noAccessor: true },
     starterEmails: { attribute: false, hasChanged: hasHostListChanged },
@@ -616,6 +618,14 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   /** As on `<mail-quilt>`. */
   declare fonts: HostAppProperties["fonts"];
   /** As on `<mail-quilt>`. */
+  get media(): HostAppProperties["media"] {
+    return this.#editor.media;
+  }
+
+  set media(value: HostAppProperties["media"]) {
+    this.#editor.media = value;
+  }
+  /** As on `<mail-quilt>`. */
   declare mergeTags: HostAppProperties["mergeTags"];
   /** As on `<mail-quilt>`. */
   declare modes: HostAppProperties["modes"];
@@ -626,6 +636,14 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
 
   set onSaveRow(value: HostAppProperties["onSaveRow"]) {
     this.#editor.onSaveRow = value;
+  }
+  /** As on `<mail-quilt>`. */
+  get pickImage(): HostAppProperties["pickImage"] {
+    return this.#editor.pickImage;
+  }
+
+  set pickImage(value: HostAppProperties["pickImage"]) {
+    this.#editor.pickImage = value;
   }
   /** As on `<mail-quilt>`. */
   declare sender: HostAppProperties["sender"];

@@ -15,6 +15,8 @@ import type {
 } from "@mailquilt/core";
 import { isAllowedLinkHref } from "@mailquilt/core/internal";
 import type {
+  ImagePickerContext,
+  ImagePickerResult,
   MailQuilt,
   MailQuiltChangeEvent,
   MailQuiltChrome,
@@ -22,16 +24,26 @@ import type {
   MailQuiltPreset,
   MailQuiltShell,
   MailQuiltTheme,
+  MediaItem,
+  MediaLibraryProvider,
+  MediaListQuery,
+  MediaListResult,
   Mode,
   SavedRow,
   SelectionTarget,
 } from "@mailquilt/editor";
 import { STRINGS } from "@mailquilt/editor/strings";
 import type {
+  ImagePickerContext as ReactImagePickerContext,
+  ImagePickerResult as ReactImagePickerResult,
   MailQuiltElement,
   MailQuiltProps,
   MailQuiltShellElement,
   MailQuiltShellProps,
+  MediaItem as ReactMediaItem,
+  MediaLibraryProvider as ReactMediaLibraryProvider,
+  MediaListQuery as ReactMediaListQuery,
+  MediaListResult as ReactMediaListResult,
   SelectionTarget as ReactSelectionTarget,
 } from "@mailquilt/react";
 import { checkEmail, renderEmail } from "@mailquilt/renderer";
@@ -144,6 +156,65 @@ export const bareUrl: MailQuiltProps = {
   // @ts-expect-error The URL comes in an object, so fields can be added later.
   uploadImage: () => Promise.resolve("https://cdn.example/photo.png"),
 };
+
+/** Host-supplied Media Library provider and pickImage override. */
+const mediaItem: MediaItem & ReactMediaItem = {
+  alt: "Launch hero",
+  folder: "Campaigns",
+  height: 640,
+  id: "img-1",
+  mimeType: "image/png",
+  name: "hero-launch.png",
+  sizeBytes: 42_000,
+  thumbnailUrl: "https://cdn.example/hero-thumb.png",
+  url: "https://cdn.example/hero-launch.png",
+  width: 1200,
+};
+
+const media: MediaLibraryProvider & ReactMediaLibraryProvider = {
+  list: async (query: MediaListQuery & ReactMediaListQuery) => {
+    const result: MediaListResult & ReactMediaListResult = {
+      folders: ["Campaigns", "Logos"],
+      items: query.signal.aborted ? [] : [mediaItem],
+      nextCursor: null,
+    };
+    return await Promise.resolve(result);
+  },
+};
+
+const pickImage = async (
+  context: ImagePickerContext & ReactImagePickerContext
+): Promise<(ImagePickerResult & ReactImagePickerResult) | null> => {
+  if (context.signal.aborted) {
+    return null;
+  }
+  return await Promise.resolve({
+    alt: context.kind === "video-thumbnail" ? "Video cover" : "Hero",
+    url: context.currentSrc ?? "https://cdn.example/picked.png",
+  });
+};
+
+export const giveMediaAndPickImage = (
+  editor: MailQuilt,
+  shell: MailQuiltShell
+) => {
+  editor.media = media;
+  shell.media = media;
+  editor.pickImage = pickImage;
+  shell.pickImage = pickImage;
+};
+
+export const mediaProps: [MailQuiltProps, MailQuiltShellProps] = [
+  { media, pickImage },
+  { media, pickImage },
+];
+
+export const badMediaProps: MailQuiltProps[] = [
+  // @ts-expect-error MediaLibraryProvider requires a list() method.
+  { media: {} },
+  // @ts-expect-error pickImage resolves to { url, alt? } | null | undefined, not a bare URL.
+  { pickImage: () => Promise.resolve("https://cdn.example/photo.png") },
+];
 
 /** A Host app's test send, through its own sending service, to whoever it chooses. */
 const sendTest = async (email: {

@@ -13,6 +13,8 @@ import {
 import type { PhoneValueTarget } from "@mailquilt/core/internal";
 
 import { renderUpload } from "./bar-control-views.js";
+import { renderMediaInspectorActions } from "./inspector-controls.js";
+import type { MediaPickKind } from "./media-library.js";
 import type { PanelApi } from "./panel-api.js";
 import type {
   BlockPosition,
@@ -136,26 +138,37 @@ const onDevice = (
 
 const uploadExtra = (
   blockId: string,
+  kind: MediaPickKind,
   api: PanelApi,
   hasImage: boolean,
   imagePlaceholder = false
-) => ({
-  control: api.uploadImage
-    ? renderUpload(
-        blockId,
-        api.uploadImage,
-        api.text(hasImage ? "bar.replace" : "bar.upload"),
-        {
-          className: "text-button",
-        }
-      )
-    : undefined,
-  error: api.uploadErrorOf(blockId),
-  placeholder:
-    imagePlaceholder && !hasImage
-      ? api.text(api.uploadImage ? "bar.pasteImageUrl" : "bar.imageUrl")
+) => {
+  const hasMedia = Boolean(api.openMedia && api.mediaPickerMode);
+  return {
+    after: hasMedia
+      ? renderMediaInspectorActions(blockId, kind, api)
       : undefined,
-});
+    control:
+      !hasMedia && api.uploadImage
+        ? renderUpload(
+            blockId,
+            api.uploadImage,
+            api.text(hasImage ? "bar.replace" : "bar.upload"),
+            {
+              className: "text-button",
+            }
+          )
+        : undefined,
+    error: api.uploadErrorOf(blockId),
+    placeholder:
+      imagePlaceholder && !hasImage
+        ? api.text(
+            api.uploadImage || hasMedia ? "bar.pasteImageUrl" : "bar.imageUrl"
+          )
+        : undefined,
+    refusal: api.mediaErrorOf(blockId),
+  };
+};
 
 const blockExtras = (
   block: Block,
@@ -163,11 +176,18 @@ const blockExtras = (
 ): SettingsSection["extras"] => {
   if (block.type === "image") {
     return {
-      src: uploadExtra(block.id, api, Boolean(block.props.src), true),
+      src: uploadExtra(block.id, "image", api, Boolean(block.props.src), true),
     };
   }
   return block.type === "video"
-    ? { thumbnail: uploadExtra(block.id, api, Boolean(block.props.thumbnail)) }
+    ? {
+        thumbnail: uploadExtra(
+          block.id,
+          "video-thumbnail",
+          api,
+          Boolean(block.props.thumbnail)
+        ),
+      }
     : undefined;
 };
 
