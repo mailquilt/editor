@@ -517,10 +517,11 @@ export const createFocus = ({
       return exact;
     }
     if (action === "more") {
-      const fab = findPlace(root(), "barDock")?.querySelector<HTMLElement>(
-        '[data-action="more"]:not(:disabled)'
-      );
-      if (fab) {
+      const fab =
+        findPlace(root(), "barDock")?.querySelector<HTMLElement>(
+          '[data-action="more"]:not(:disabled)'
+        ) ?? findPlace(root(), "inspectorToggle");
+      if (fab && !fab.matches(":disabled")) {
         return fab;
       }
     }
@@ -877,8 +878,10 @@ export const createFocus = ({
     if (target.on === "barMenu") {
       return find({ action: "chip", on: "bar" });
     }
-    if (target.on === "more") {
-      return find({ action: "more", on: "bar" });
+    if (target.on === "more" || target.on === "field") {
+      return target.on === "field"
+        ? find({ on: "more" })
+        : find({ action: "more", on: "bar" });
     }
     if (target.on === "text") {
       return find({ blockId: target.blockId, on: "block" });

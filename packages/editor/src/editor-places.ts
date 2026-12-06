@@ -89,6 +89,14 @@ export const PLACES = {
    * in the text, so a press picks a tag without taking it.
    */
   mergeTagPicker: { ofText: true, press: "keepsFocus" },
+  /** The inline `/` slash command menu in Simple mode, at the cursor in text. */
+  slashMenu: { ofText: true, press: "keepsFocus" },
+  /** Compact floating quick bar above a selected non-text Block in Simple mode. */
+  simpleQuickBar: { press: "keepsFocus" },
+  /** An undrafted number/text input inside the Simple mode quick bar. */
+  quickBarField: {},
+  /** Top bar Inspector drawer toggle in Simple mode. */
+  inspectorToggle: {},
   /** Undo and Redo, in the top bar. Each has its `data-action`. */
   history: { press: "keepsFocus" },
   /** The Modes, Edit, Style and Check, in the top bar. */

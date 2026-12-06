@@ -6,6 +6,7 @@ import { keyLabel, withKeys } from "./key-map.js";
 import { renderSheet, renderSheetHead } from "./sheet.js";
 import type { StringId } from "./strings.js";
 import type { Text } from "./text.js";
+import type { MailQuiltPreset } from "./theme.js";
 
 /** What the editor is for at the moment: changing the email, its look, or checking it. */
 export type Mode = "check" | "edit" | "style";
@@ -25,6 +26,11 @@ const MODES: readonly { label: StringId; mode: Mode }[] = [
 const DEVICES = [
   { device: "desktop", icon: ICONS.monitor, label: "topBar.desktop" },
   { device: "phone", icon: ICONS.phone, label: "topBar.phone" },
+] as const;
+
+const PRESETS = [
+  { label: "topBar.simple", preset: "simple" },
+  { label: "topBar.studio", preset: "studio" },
 ] as const;
 
 const UNDO = keyLabel("editor", "undo");
@@ -174,6 +180,82 @@ export const topBarStyles = css`
     place-items: center;
   }
 
+  .top-bar[data-compact] {
+    grid-template-columns: minmax(0, auto) auto minmax(0, 1fr);
+    padding: 0 var(--mq-space-2) 0 var(--mq-space-3);
+  }
+
+  .top-bar[data-compact] .top-bar-end {
+    gap: 4px;
+  }
+
+  .top-bar .preset-switch > .segment {
+    flex: none;
+    height: 26px;
+    padding: 0 10px;
+  }
+
+  .top-bar[data-compact] .preset-switch > .segment {
+    font-size: var(--mq-font-size-small);
+    padding: 0 7px;
+  }
+
+  .top-bar .inspector-toggle {
+    align-items: center;
+    background: var(--mq-color-surface);
+    border: 1px solid var(--_mq-ctrl-border);
+    border-radius: var(--mq-radius-small);
+    color: var(--mq-color-text);
+    cursor: pointer;
+    display: inline-flex;
+    flex: none;
+    font: 500 var(--mq-font-size-small) / 1 var(--mq-font-family);
+    gap: 6px;
+    height: 30px;
+    padding: 0 10px;
+    white-space: nowrap;
+  }
+
+  .top-bar .inspector-toggle .icon {
+    color: var(--mq-color-text-muted);
+    height: 15px;
+    width: 15px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .top-bar .inspector-toggle:hover {
+      background: var(--mq-color-surface-hover);
+      border-color: var(--mq-color-border-strong);
+    }
+  }
+
+  .top-bar .inspector-toggle[aria-expanded="true"] {
+    background: var(--mq-color-accent-soft);
+    border-color: var(--mq-color-accent-strong);
+    color: var(--mq-color-accent-strong);
+  }
+
+  .top-bar .inspector-toggle[aria-expanded="true"] .icon {
+    color: currentColor;
+  }
+
+  .top-bar[data-compact] .inspector-toggle {
+    justify-content: center;
+    padding: 0;
+    width: 30px;
+  }
+
+  .top-bar[data-compact] .inspector-toggle > .inspector-label {
+    display: none;
+  }
+
+  @media (forced-colors: active) {
+    .top-bar .inspector-toggle[aria-expanded="true"] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+
   .top-bar .device > .segment {
     flex: none;
     height: 26px;
@@ -202,6 +284,7 @@ export const topBarStyles = css`
   .top-bar button {
     transition:
       background-color 140ms ease,
+      border-color 140ms ease,
       color 140ms ease,
       transform 140ms var(--_mq-ease-out);
   }
@@ -215,7 +298,11 @@ export interface TopBarState {
    * it, as the check renders the email, which only Check and export load.
    */
   checkCount: number | undefined;
+  /** Narrow desktop width where the top bar tightens spacing and icon-only toggles. */
+  compact?: boolean;
   device: Device;
+  /** Whether the on-demand Right Inspector drawer is open in Simple mode. */
+  inspectorOpen?: boolean;
   /** With nothing in the email, there's nothing to style or check. */
   isEmpty: boolean;
   mode: Mode;
@@ -226,13 +313,18 @@ export interface TopBarState {
    * Done. The Shell's own are in the menu.
    */
   phone: { menuOpen: boolean; typing: boolean } | undefined;
+  /** Active editor layout preset ("simple" or "studio"). */
+  preset: MailQuiltPreset;
   text: Text;
 }
 
 export interface TopBarEvents {
   selectDevice: (device: Device) => void;
   selectMode: (mode: Mode) => void;
+  selectPreset: (preset: MailQuiltPreset) => void;
   stepHistory: (step: "redo" | "undo") => void;
+  /** In Simple Edit mode: opens or closes the on-demand Right Inspector drawer. */
+  toggleInspector: (fromKeyboard: boolean) => void;
   /** On a phone: opens the menu, or closes it. */
   toggleMenu: (fromKeyboard: boolean) => void;
   /** On a phone: leaves the text being typed in, for its Block. */
@@ -311,6 +403,57 @@ const renderModes = (
     }
   `;
 };
+
+const canEdit = (modes: readonly Mode[] | undefined) =>
+  modes === undefined || modes.includes("edit");
+
+const renderPresetSwitch = (
+  { preset: current, text }: TopBarState,
+  { selectPreset }: TopBarEvents
+) => html`
+  <div
+    aria-label=${text("topBar.preset")}
+    class="segments preset-switch"
+    data-place=${place("controls")}
+    data-testid="preset-switch"
+    role="group"
+  >
+    ${PRESETS.map(
+      ({ label, preset }) => html`
+        <button
+          aria-pressed=${preset === current ? "true" : "false"}
+          class="segment"
+          data-preset=${preset}
+          type="button"
+          @click=${() => selectPreset(preset)}
+        >
+          ${text(label)}
+        </button>
+      `
+    )}
+  </div>
+`;
+
+const renderInspectorToggle = (
+  { inspectorOpen, text }: TopBarState,
+  { toggleInspector }: TopBarEvents
+) => html`
+  <button
+    aria-expanded=${inspectorOpen ? "true" : "false"}
+    aria-label=${text("topBar.inspector")}
+    class="inspector-toggle"
+    data-action="more"
+    data-place=${place("inspectorToggle")}
+    data-testid="inspector-toggle"
+    data-tooltip=${text("topBar.inspector")}
+    type="button"
+    @click=${({ detail }: MouseEvent) => toggleInspector(detail === 0)}
+  >
+    ${ICONS.panelRight}<span aria-hidden="true" class="inspector-label"
+      >${text("topBar.inspector")}</span
+    >
+  </button>
+`;
 
 const renderDevices = (
   { device: current, text }: TopBarState,
@@ -426,13 +569,24 @@ const renderPhoneTopBar = (
  * Shell's own, and not yet a promise to hosts. On a phone, the Shell's go in
  * the menu instead.
  */
+const renderEndTools = (state: TopBarState, events: TopBarEvents) => {
+  if (state.mode === "check") {
+    return nothing;
+  }
+  if (state.mode === "edit" && state.preset === "simple") {
+    return renderInspectorToggle(state, events);
+  }
+  return renderDevices(state, events);
+};
+
 export const renderTopBar = (state: TopBarState, events: TopBarEvents) => {
-  const { mode, phone, text } = state;
+  const { compact, mode, modes, phone, text } = state;
   return html`
     <div
       class="ui top-bar"
       lang=${text("language")}
       part="top-bar"
+      ?data-compact=${!phone && Boolean(compact)}
       ?data-phone=${phone !== undefined}
     >
       ${
@@ -446,7 +600,12 @@ export const renderTopBar = (state: TopBarState, events: TopBarEvents) => {
               </div>
               ${renderModes(state, events)}
               <div class="top-bar-end">
-                ${mode === "check" ? nothing : renderDevices(state, events)}
+                ${
+                  mode === "edit" && canEdit(modes)
+                    ? renderPresetSwitch(state, events)
+                    : nothing
+                }
+                ${renderEndTools(state, events)}
                 <slot name="header-end"></slot>
                 <slot name="top-bar-end"></slot>
               </div>
@@ -466,7 +625,15 @@ export const renderTopMenu = (
   state: TopBarState & { rowCount: number | undefined },
   events: TopBarEvents & { close: () => void; openRows: () => void }
 ) => {
-  const { canRedo, device: current, mode, rowCount, text } = state;
+  const {
+    canRedo,
+    device: current,
+    mode,
+    modes,
+    preset: activePreset,
+    rowCount,
+    text,
+  } = state;
   const titleId = "top-menu-title";
   return renderSheet({
     body: html`
@@ -503,6 +670,38 @@ export const renderTopMenu = (
               <slot name="phone-menu-view"></slot>
               <hr />
             `
+      }
+      ${
+        canEdit(modes)
+          ? html`
+              <p class="top-menu-heading" id="top-menu-preset">
+                ${text("topBar.preset")}
+              </p>
+              <div
+                aria-labelledby="top-menu-preset"
+                class="segments sheet-choices"
+                data-place=${place("controls")}
+                data-testid="phone-preset-switch"
+                role="group"
+              >
+                ${PRESETS.map(
+                  ({ label, preset }) => html`
+                    <button
+                      aria-pressed=${preset === activePreset ? "true" : "false"}
+                      class="segment"
+                      data-action=${`preset-${preset}`}
+                      data-preset=${preset}
+                      type="button"
+                      @click=${() => events.selectPreset(preset)}
+                    >
+                      ${text(label)}
+                    </button>
+                  `
+                )}
+              </div>
+              <hr />
+            `
+          : nothing
       }
       <button
         class="sheet-item"

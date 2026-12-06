@@ -242,6 +242,19 @@ When your app gives the editor its [Merge Tags](./api#merge-tags), typing `{{` i
 
 In a field, <kbd>Enter</kbd> puts in the tag as the text `{{name}}` without applying the field, and the next <kbd>Enter</kbd> applies it. Every other key does what it does in text, or in the field, so typing goes on. In text, typing `}}` makes a tag of what was typed, listed or not. Leaving the text or the field closes the list too.
 
+## Simple writing mode and slash commands
+
+When the editor is in the Simple preset (`preset="simple"`, or after switching to Simple in the top bar or phone menu), typing <kbd>/</kbd> at the start of a paragraph or after whitespace inside a Text Block opens an inline slash command menu below the caret. Continue typing to filter allowed Blocks and Lists (such as `/but` for Button or `/head` for Heading). Focus stays in the text throughout, and screen readers hear the highlighted option via `aria-activedescendant`. The menu never triggers during IME composition.
+
+| Key | What it does |
+| --- | --- |
+| <kbd>Up</kbd> <kbd>Down</kbd> | Highlights the previous or next item in the slash menu, wrapping around. |
+| <kbd>Enter</kbd> | Removes the `/query` text and inserts the chosen Block or List as a single undo step (turning an empty Text Block into the chosen Block, or splitting and inserting after the current paragraph), moving focus to the new Block or its text. |
+| <kbd>Escape</kbd> | Closes the slash menu and leaves the typed `/` text intact. |
+| <kbd>Backspace</kbd> | Backspacing past the `/` closes the menu and resumes typing. |
+
+Selecting a non-text Block on desktop in Simple mode opens a contextual quick bar above the Block while the full Inspector is closed, supporting <kbd>Escape</kbd> to return to the Block, <kbd>Alt</kbd> + <kbd>Up</kbd> <kbd>Down</kbd> to move it, and <kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>D</kbd> to duplicate it. Clicking the top bar's Inspector button (or Inspector inside a quick bar) opens the Right Inspector drawer on demand; press <kbd>Escape</kbd> to close it and return focus to the Inspector button.
+
 ## Undo and redo
 
 | Key | What it does |

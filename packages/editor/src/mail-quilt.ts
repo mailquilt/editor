@@ -89,7 +89,13 @@ import { renderMoreDock } from "./more-panel.js";
 import type { PanelApi } from "./panel-api.js";
 import { createPasteBelow } from "./paste-below.js";
 import { createPhoneSheet } from "./phone-sheet.js";
-import { blocksIn, locate, locateColumn, locateRow } from "./positions.js";
+import {
+  blockPlace,
+  blocksIn,
+  locate,
+  locateColumn,
+  locateRow,
+} from "./positions.js";
 import { createPresses } from "./presses.js";
 import {
   refusalMessage,
@@ -116,6 +122,13 @@ import type { SelectionTarget } from "./selection.js";
 import { createSettingsDrafts } from "./settings-drafts.js";
 import { settingsPanelStyles } from "./settings-panel.js";
 import { openSheets, sheetStyles, syncSheetStatus } from "./sheet.js";
+import { simpleQuickBarStyles } from "./simple-quick-bar.js";
+import {
+  planSlashBlockInsert,
+  showHighlightedSlashItem,
+  slashMenuStyles,
+} from "./slash-menu.js";
+import type { ShownSlashMenu, SlashPlaceholder } from "./slash-menu.js";
 import { renderStartScreen, startScreenStyles } from "./start-screen.js";
 import { startFrom, usableStarters } from "./starter-emails.js";
 import type { OfferedStarter } from "./starter-emails.js";
@@ -132,7 +145,11 @@ import type { TextFormats } from "./text-commands.js";
 import { blockTypeName, createText } from "./text.js";
 import type { Text } from "./text.js";
 import { themeTokens, uiStyles } from "./theme.js";
-import type { MailQuiltChrome, MailQuiltTheme } from "./theme.js";
+import type {
+  MailQuiltChrome,
+  MailQuiltPreset,
+  MailQuiltTheme,
+} from "./theme.js";
 import { createToolFitting } from "./tool-fitting.js";
 import type { ToolFitting } from "./tool-fitting.js";
 import { createTooltips } from "./tooltips.js";
@@ -322,7 +339,7 @@ const elementStyles = css`
    * In docked Style mode on desktop, balance the left rail's slot width so
    * switching Edit ↔ Style keeps the email at the exact same X and Y position.
    */
-  .editor.styling[data-style-docked] > .canvas-area {
+  .editor.styling[data-style-docked]:not([data-simple]) > .canvas-area {
     padding-inline-start: calc(var(--_mq-gutter) + var(--_mq-left-rail-dock));
   }
 
@@ -437,6 +454,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     // as a list that has none of the email's tags.
     mergeTags: { attribute: false, hasChanged: hasHostListChanged },
     modes: { attribute: false, hasChanged: hasHostListChanged },
+    // Reflected, so hosts can read or style against the configured preset.
+    preset: { reflect: true },
     savedRows: { attribute: false, hasChanged: hasHostListChanged },
     sender: { attribute: false },
     socialIconsUrl: { attribute: false },
@@ -477,6 +496,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     blockTypeStyles,
     formatBarStyles,
     mergeTagPickerStyles,
+    slashMenuStyles,
+    simpleQuickBarStyles,
     checkStyles,
     topBarStyles,
     sheetStyles,
@@ -493,6 +514,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   declare fonts: HostAppProperties["fonts"];
   declare mergeTags: HostAppProperties["mergeTags"];
   declare modes: HostAppProperties["modes"];
+  /** Layout preset: full Studio (default) or distraction-free Simple writing mode. */
+  declare preset: MailQuiltPreset | undefined;
   declare savedRows: HostAppProperties["savedRows"];
   declare sender: HostAppProperties["sender"];
   declare sendTest: HostAppProperties["sendTest"];
@@ -550,8 +573,10 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   #lastTypedAt = 0;
   #formats: TextFormats | undefined;
   #mergeTagPicker: ShownMergeTagPicker | undefined;
+  #slashMenu: ShownSlashMenu | undefined;
   #mergeTags: ReturnType<typeof usableMergeTags>;
   #lastInspectorKey = "";
+  #lastPlaceholderKey = "";
   readonly #mergeTagsGiven = () => this.#mergeTags ?? [];
   /** The Host app's fonts the editor can use, checked once for each list. */
   #fonts: HostFont[] = [];
@@ -573,6 +598,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.#barPanels.onSelect();
       this.#formats = this.#selection.selectedText?.formats();
       this.#mergeTagPicker = this.#selection.selectedText?.mergeTagPicker();
+      this.#slashMenu = this.#selection.selectedText?.slashMenu();
       this.requestUpdate();
     },
     requestUpdate: () => this.requestUpdate(),
@@ -710,11 +736,38 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   #styleOpen = true;
   /** The view the person picked, if they have. */
   #chosenDevice: Device | undefined;
+  /** The preset the person picked from the top bar or phone menu, until the host changes `preset`. */
+  #chosenPreset: MailQuiltPreset | undefined;
 
   /** What the Canvas shows, which on a phone is the Phone view until another is picked. */
   get #device(): Device {
     return this.#chosenDevice ?? (this.#phone ? "phone" : "desktop");
   }
+
+  /** Active layout preset: user toggle wins until the host changes `preset`. */
+  get #preset(): MailQuiltPreset {
+    return (
+      this.#chosenPreset ?? (this.preset === "simple" ? "simple" : "studio")
+    );
+  }
+
+  get #simple(): boolean {
+    return this.#preset === "simple";
+  }
+
+  #slashPlaceholder(): SlashPlaceholder | undefined {
+    if (!this.#simple || this.#mode !== "edit") {
+      return undefined;
+    }
+    const email = this.#rendered;
+    const blocks = email ? blocksIn(email) : [];
+    return {
+      emptyEmail: this.#text("simple.emptyEmailHint"),
+      emptyParagraph: this.#text("simple.emptyParagraphHint"),
+      isOnlyEmptyBlock: blocks.length === 1 && blocks[0]?.type === "text",
+    };
+  }
+
   readonly #topBarEvents: TopBarEvents = {
     doneTyping: () => this.#focus.focus({ on: "block" }),
     selectDevice: (device) => {
@@ -736,7 +789,23 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         this.requestUpdate();
       }
     },
+    selectPreset: (preset) => {
+      if (preset === this.#preset) {
+        return;
+      }
+      this.#chosenPreset = preset;
+      if (preset === "simple") {
+        this.#adding.closePanel(false);
+        this.#adding.closePicker(false);
+        this.#rowsList.closeAdd(false);
+        this.#barPanels.closeMore(false);
+      } else {
+        this.#closeTextPickersExcept();
+      }
+      this.requestUpdate();
+    },
     stepHistory: (step) => this.#stepHistory(step),
+    toggleInspector: () => this.#barPanels.toggleMore(true),
     toggleMenu: (fromKeyboard) => this.#phoneSheet.toggle(fromKeyboard),
   };
 
@@ -798,8 +867,13 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   #closeTextPickersExcept(keep?: (view: TextBlockView) => boolean) {
     let closed = false;
     for (const view of this.#views.values()) {
-      if (!keep?.(view) && view.closeMergeTagPicker()) {
-        closed = true;
+      if (!keep?.(view)) {
+        if (view.closeMergeTagPicker()) {
+          closed = true;
+        }
+        if (view.closeSlashMenu()) {
+          closed = true;
+        }
       }
     }
     if (closed) {
@@ -812,7 +886,12 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     const inPicker = path.some(
       (node) =>
         node instanceof Element &&
-        closestPlace(node, "mergeTagPicker", "fieldMergeTagPicker") !== null
+        closestPlace(
+          node,
+          "mergeTagPicker",
+          "fieldMergeTagPicker",
+          "slashMenu"
+        ) !== null
     );
     if (inPicker) {
       this.#pickingPicker = true;
@@ -1007,6 +1086,11 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     ownerDocument: () => this.ownerDocument,
     rowsList: this.#rowsList,
     selection: this.#selection,
+    slashMenu: {
+      close: () => this.#selection.selectedText?.closeSlashMenu(),
+      move: (step) => this.#selection.selectedText?.moveInSlashMenu(step),
+      pick: () => this.#executeSlashItem(),
+    },
     stepHistory: (step) => this.#stepHistory(step),
     style: this.#stylePanel,
   });
@@ -1060,6 +1144,15 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     moveRow: (rowId, direction) => this.#editing.moveRow(rowId, direction),
     openAddPanel: (fromKeyboard) =>
       this.#adding.openPanel(fromKeyboard, fromKeyboard || !this.#phone),
+    openInspectorField: (draftKey, fromKeyboard) => {
+      if (!this.#barPanels.state.moreOpen) {
+        this.#barPanels.toggleMore(false);
+      }
+      this.#focus.focusWhenRendered(
+        { draftKey, on: "field" },
+        { focusVisible: fromKeyboard || this.#lastInput === "keys" }
+      );
+    },
     openLinkField: () => this.#linkForm.open(),
     closeAddPicker: (returnFocus) => this.#adding.closePicker(returnFocus),
     openPicker: (at, fromKeyboard) => this.#adding.openPicker(at, fromKeyboard),
@@ -1072,6 +1165,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       void this.#pasteBelow(fromKeyboard);
     },
     pickMergeTag: (index) => this.#selection.selectedText?.pickMergeTag(index),
+    pickSlashItem: (index) => {
+      this.#executeSlashItem(index);
+    },
     removeLink: () => this.#linkForm.remove(),
     searchAdd: (where, query) => this.#adding.search(where, query),
     selectEmail: (fromKeyboard) => {
@@ -1131,7 +1227,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       if (
         this.#lastInput === "keys" &&
         this.#barPanels.state.moreOpen &&
-        !this.#layout.docksMore(this.#width)
+        (this.#simple || !this.#layout.docksMore(this.#width))
       ) {
         this.#barPanels.closeMore(false);
       }
@@ -1360,6 +1456,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         revealed ||
         phone !== this.#phone ||
         height !== this.#height ||
+        this.#width < 920 !== width < 920 ||
         this.#layout.fitChanged(this.#width, width) ||
         // Check draws its inbox smaller to fit, but on a phone.
         (this.#mode === "check" && !phone && width !== this.#width);
@@ -1533,6 +1630,35 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     }
   }
 
+  /** Reconciles local preset override when the host changes `preset`. */
+  #takePreset(changed: PropertyValues<this>) {
+    if (!changed.has("preset")) {
+      return;
+    }
+    this.#chosenPreset = undefined;
+    if (this.#simple) {
+      this.#adding.closePanel(false);
+      this.#adding.closePicker(false);
+      this.#rowsList.closeAdd(false);
+      this.#barPanels.closeMore(false);
+    } else {
+      this.#closeTextPickersExcept();
+    }
+  }
+
+  /** Refreshes ProseMirror slash placeholder decorations when simple-mode state changes. */
+  #syncSlashPlaceholders(blocks: readonly { type: BlockType }[]) {
+    const isOnlyText = blocks.length === 1 && blocks[0]?.type === "text";
+    const key = `${this.#simple}:${isOnlyText}:${this.#text("simple.emptyEmailHint")}:${this.#text("simple.emptyParagraphHint")}`;
+    if (key === this.#lastPlaceholderKey) {
+      return;
+    }
+    this.#lastPlaceholderKey = key;
+    for (const view of this.#views.values()) {
+      view.refreshSlash();
+    }
+  }
+
   /** Reconciles the active mode when the email is empty or `modes` changes. */
   #reconcileMode() {
     const allowedModes = this.#allowedModes;
@@ -1550,6 +1676,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   }
 
   protected override willUpdate(changed: PropertyValues<this>) {
+    this.#takePreset(changed);
     if (changed.has("mergeTags")) {
       this.#mergeTags = usableMergeTags(this.mergeTags);
       for (const view of this.#views.values()) {
@@ -1660,6 +1787,18 @@ export class MailQuilt extends LitElement implements HostAppProperties {
             },
             onKeyAnswered: (event) => this.#keys.onTextKeyAnswered(event),
             onPickerKey: (event) => this.#keys.onPickerKey(event),
+            ...(block.type === "text"
+              ? {
+                  onSlashKey: (event: KeyboardEvent) =>
+                    this.#keys.onSlashKey(event),
+                  slashMenu: {
+                    allowedBlocks: () => this.#allowedBlocks,
+                    enabled: () => this.#simple,
+                    placeholder: () => this.#slashPlaceholder(),
+                    text: this.#text,
+                  },
+                }
+              : {}),
             onStateChange: () => this.#syncFormats(),
             onTypingBreak: () => {
               this.#typingSession += 1;
@@ -1679,6 +1818,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       view.setLang(this.#emailLang);
       view.setTabStop(blockId === this.#selection.blockId);
     }
+    this.#syncSlashPlaceholders(blocks);
   }
 
   protected override updated() {
@@ -1718,6 +1858,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.#stylePanel.sync(this.shadowRoot);
       this.#syncTooltips(this.shadowRoot);
       showHighlightedTag(this.shadowRoot);
+      showHighlightedSlashItem(this.shadowRoot);
     }
   }
 
@@ -1742,7 +1883,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       canRedo: this.#editor?.canRedo() ?? false,
       canUndo: this.#editor?.canUndo() ?? false,
       checkCount: this.#check.count,
+      compact: !phone && this.#width > 0 && this.#width < 920,
       device: this.#device,
+      inspectorOpen: this.#barPanels.state.moreOpen,
       isEmpty: !email?.rows.length,
       mode,
       modes: allowedModes,
@@ -1752,6 +1895,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
             typing: mode === "edit" && this.#selection.editingText,
           }
         : undefined,
+      preset: this.#preset,
       text,
     };
 
@@ -1784,6 +1928,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         lang=${language}
         part="frame"
         ?data-phone=${phone}
+        ?data-simple=${this.#simple}
       >
         ${renderTopBar(topBar, this.#topBarEvents)}
         <slot name="messages"></slot>
@@ -1911,6 +2056,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     if (styling) {
       return nothing;
     }
+    if (this.#simple) {
+      return api.adding.panel ? renderAddPanel(api, false) : nothing;
+    }
     const rowsShape = this.#layout.shownRowsList(this.#width);
     const docksAdd = this.#layout.docksAdd(this.#width);
     return html`
@@ -1964,6 +2112,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         aria-label=${hasModeTabs ? nothing : this.#text(`topBar.${canvasMode}`)}
         aria-labelledby=${hasModeTabs ? modeTabId(canvasMode) : nothing}
         class=${styling ? "editor styling" : "editor"}
+        ?data-simple=${this.#simple}
         ?data-style-docked=${styleDocked}
         data-testid="editor"
         id=${modePanelId(canvasMode)}
@@ -2083,7 +2232,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     fixNote: this.#fixNote,
     focus: this.#focus,
     notOnDevice: () => this.#notOnDevice,
-    overlaysMore: () => this.#phone || !this.#layout.docksMore(this.#width),
+    overlaysMore: () =>
+      this.#phone || this.#simple || !this.#layout.docksMore(this.#width),
     phone: () => this.#phone,
     say: (words) => this.#announcements.say(words),
     selection: this.#selection,
@@ -2158,7 +2308,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
    * added could be under it. Docked, it stays open to add another.
    */
   #closeFloatingAdd() {
-    if (!this.#layout.docksAdd(this.#width)) {
+    if (this.#simple || !this.#layout.docksAdd(this.#width)) {
       this.#adding.closePanel(false);
     }
   }
@@ -2237,7 +2387,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     return (
       this.#mode === "edit" &&
       this.#adding.state.panel !== undefined &&
-      (this.#phone || !this.#layout.docksAdd(this.#width))
+      (this.#phone || this.#simple || !this.#layout.docksAdd(this.#width))
     );
   }
 
@@ -2246,7 +2396,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.#mode === "edit" &&
       this.#barPanels.state.moreOpen &&
       this.#barPanels.state.popover === undefined &&
-      (this.#phone || !this.#layout.docksMore(this.#width))
+      (this.#phone || this.#simple || !this.#layout.docksMore(this.#width))
     );
   }
 
@@ -2420,7 +2570,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       phone: this.#phone,
       bar: {
         ...this.#barPanels.state,
-        docked: this.#layout.docksMore(this.#width),
+        docked: !this.#simple && this.#layout.docksMore(this.#width),
       },
       editingText: this.#selection.editingText,
       email,
@@ -2442,6 +2592,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       selectedBlock: this.#editing.selectedBlock(email),
       selectedColumn: this.#editing.selectedColumn(email),
       selectedRow: this.#editing.selectedRow(email),
+      simple: this.#simple,
+      slashMenu: this.#slashMenu,
       text: this.#text,
       uploadErrorOf: this.#uploads.errorOf,
       uploadImage: this.uploadImage ? this.#uploadImage : undefined,
@@ -2484,20 +2636,96 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   readonly #pickFieldMergeTag = (index: number) =>
     this.#fieldMergeTags.pickMergeTag(index);
 
+  /** Executes a slash command item from Simple mode's inline `/` menu. */
+  #executeSlashItem(index?: number): boolean {
+    const editor = this.#editor;
+    const email = editor?.getDocument();
+    const view = this.#selection.selectedText;
+    const menu = view?.slashMenu();
+    const position = email && this.#editing.selectedBlock(email);
+    if (
+      !(editor && view && menu && position && position.block.type === "text")
+    ) {
+      return false;
+    }
+    const item = menu.options[index ?? menu.highlighted];
+    if (!item) {
+      return false;
+    }
+    if (item.kind === "list") {
+      this.#typingSession += 1;
+      view.applySlashList(item.id, menu.from, menu.to);
+      this.#typingSession += 1;
+      this.#announcements.say(
+        this.#text("said.slashListAdded", {
+          list: this.#text(item.labelId),
+        })
+      );
+      return true;
+    }
+    const plan = planSlashBlockInsert({
+      block: position.block,
+      blockType: item.id,
+      columnId: position.column.id,
+      doc: view.doc(),
+      from: menu.from,
+      index: position.index,
+      to: menu.to,
+    });
+    const result = editor.applyAll(plan.commands);
+    if (!result.ok) {
+      console.error(`<mail-quilt> rejected slash insert: ${result.reason}`);
+      return false;
+    }
+    this.#typingSession += 1;
+    this.#refusal = undefined;
+    if (plan.updatedExistingContent) {
+      view.setContent(plan.updatedExistingContent);
+    }
+    const nextEmail = editor.getDocument();
+    this.#slashMenu = undefined;
+    this.#emitChange(nextEmail);
+    if (plan.insertedIndex === undefined) {
+      this.#focus.focusWhenRendered({
+        blockId: position.block.id,
+        on: "text",
+      });
+    } else {
+      const created = locateColumn(nextEmail, position.column.id)?.column
+        .blocks[plan.insertedIndex];
+      if (created) {
+        const placed = blockPlace(nextEmail, created.id);
+        if (placed) {
+          this.#announcements.say(
+            this.#text("said.blockAdded", {
+              ...placed,
+              type: blockTypeName(item.id, this.#text),
+            })
+          );
+        }
+        this.#selection.selectLanded(created.id);
+      }
+    }
+    this.requestUpdate();
+    return true;
+  }
+
   /**
-   * The formats and the Merge Tag picker the text shows. Re-renders only on a
-   * change, because this runs on every transaction.
+   * The formats, Merge Tag picker, and slash menu the text shows. Re-renders
+   * only on a change, because this runs on every transaction.
    */
   #syncFormats() {
     const text = this.#selection.selectedText;
     const formats = text?.formats();
     const picker = text?.mergeTagPicker();
+    const slash = text?.slashMenu();
     if (
-      JSON.stringify([formats, picker]) !==
-      JSON.stringify([this.#formats, this.#mergeTagPicker])
+      JSON.stringify([formats, picker, slash]) !==
+      JSON.stringify([this.#formats, this.#mergeTagPicker, this.#slashMenu])
     ) {
       this.#formats = formats;
       this.#mergeTagPicker = picker;
+      this.#slashMenu = slash;
       this.requestUpdate();
     }
   }

@@ -56,6 +56,12 @@ export const STRINGS = {
   "topBar.view": "View",
   "topBar.desktop": "Desktop",
   "topBar.phone": "Phone",
+  /** Editor layout preset switch in the top bar and phone menu. */
+  "topBar.preset": "Editor preset",
+  "topBar.simple": "Simple",
+  "topBar.studio": "Studio",
+  /** On-demand Right Inspector drawer toggle in Simple mode. */
+  "topBar.inspector": "Inspector",
   /** On a phone, the menu of what the top bar has no room for. */
   "topBar.menu": "More",
   /** On a phone, leaves the text being typed in. */
@@ -139,6 +145,30 @@ export const STRINGS = {
   "mergeTags.picker": "Merge Tags",
   /** With no-break spaces, so the braces never end or start a line. */
   "mergeTags.hint": "Type\u00A0{{\u00A0to add a Merge Tag.",
+
+  // Simple writing mode and inline / slash command menu.
+  "simple.emptyEmailHint": "Write your email, or type / to insert a block…",
+  "simple.emptyParagraphHint": "Type / to insert a block",
+  "simple.phoneHint": "Type / or tap + to insert",
+  /** Accessible name for a non-text Block's floating quick bar in Simple mode. */
+  "simple.quickBar": "{name} quick settings",
+  "simple.inspector": "Inspector",
+  "simple.addAlt": "Add alt text",
+  "simple.addLinks": "Add links",
+  "simple.oneLink": "1 link",
+  "simple.linksCount": "{count} links",
+  "slash.picker": "Insert block",
+  "slash.desc.heading": "Section title",
+  "slash.desc.text": "Paragraph of text",
+  "slash.desc.bulletList": "Bulleted list items",
+  "slash.desc.orderedList": "Numbered list items",
+  "slash.desc.image": "Picture or logo",
+  "slash.desc.button": "Call-to-action button",
+  "slash.desc.divider": "Horizontal line",
+  "slash.desc.spacer": "Vertical space",
+  "slash.desc.social": "Social network icons",
+  "slash.desc.menu": "Navigation links",
+  "slash.desc.video": "Video thumbnail with link",
 
   // The Selection bar.
   /** The Selection bar, named for what it's the settings of. */
@@ -543,6 +573,7 @@ export const STRINGS = {
   "said.rowMoved": "Row moved to position {position} of {count}.",
   "said.blockAdded":
     "{type} Block added, Row {row}, Column {column}, position {position} of {count}.",
+  "said.slashListAdded": "{list} added.",
   "said.blockDeleted": "Block deleted.",
   "said.rowDeleted": "Row deleted.",
   "said.blockCopied":

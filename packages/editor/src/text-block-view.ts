@@ -39,6 +39,14 @@ import type { MergeTag, MergeTagPickerState } from "./merge-tags.js";
 import { pastedHtmlParser, withoutStyles } from "./pasted-html.js";
 import { asPasted } from "./pasted-text.js";
 import {
+  closeSlashMenu,
+  deleteSlashQueryRange,
+  moveInSlashMenu,
+  slashMenuOf,
+  slashMenuPlugin,
+} from "./slash-menu.js";
+import type { ShownSlashMenu, SlashMenuPluginConfig } from "./slash-menu.js";
+import {
   atParagraphOffset,
   createTextCommands,
   LIST_FORMATTING,
@@ -174,6 +182,18 @@ export interface TextBlockView {
   closeMergeTagPicker: () => boolean;
   /** Shows the tags with the Host app's labels again, after its list changed. */
   showMergeTags: () => void;
+  /** The open inline `/` slash menu in Simple mode, or undefined while closed. */
+  slashMenu: () => ShownSlashMenu | undefined;
+  /** Highlights the next or previous item in the open slash menu. */
+  moveInSlashMenu: (step: -1 | 1) => void;
+  /** Closes the open slash menu, leaving typed `/` text intact. */
+  closeSlashMenu: () => boolean;
+  /** Refreshes decorations and slash state when Simple mode or email state changes. */
+  refreshSlash: () => void;
+  /** Current ProseMirror document for atomic slash-command block splitting. */
+  doc: () => ProseMirrorNode;
+  /** Removes `/query` and turns the paragraph into a List in one undo step. */
+  applySlashList: (type: ListType, from: number, to: number) => void;
   destroy: () => void;
 }
 
@@ -417,12 +437,19 @@ interface TextBlockViewHost {
    * answered the key.
    */
   onPickerKey: (event: KeyboardEvent) => boolean;
+  /**
+   * Asked first of each key while the inline `/` slash menu is open in Simple
+   * mode, and whether it answered the key.
+   */
+  onSlashKey?: (event: KeyboardEvent) => boolean;
   /** Called after anything that may change what `formats` returns. */
   onStateChange: () => void;
   /** Called when the next change shouldn't merge with the last as typing. */
   onTypingBreak: () => void;
   /** What the Block's type of text can hold. */
   schema: TextSchema;
+  /** Inline `/` slash menu and empty-paragraph placeholder configuration (Text Blocks only). */
+  slashMenu?: SlashMenuPluginConfig;
 }
 
 /** The text box's attributes, named `label` for a screen reader. */
@@ -447,9 +474,11 @@ export const createTextBlockView = ({
   onFocus,
   onKeyAnswered,
   onPickerKey,
+  onSlashKey,
   onStateChange,
   onTypingBreak,
   schema,
+  slashMenu: slashConfig,
 }: TextBlockViewHost): TextBlockView => {
   const element = document.createElement("div");
   element.className = "text-block";
@@ -553,6 +582,10 @@ export const createTextBlockView = ({
             handleKeyDown: (target, event) => {
               const answered =
                 (pickerOf(target.state) !== undefined && onPickerKey(event)) ||
+                (slashConfig !== undefined &&
+                  !event.isComposing &&
+                  slashMenuOf(target.state) !== undefined &&
+                  Boolean(onSlashKey?.(event))) ||
                 answerTextKey(target, event) ||
                 answerBaseKey(target, event);
               if (answered) {
@@ -567,6 +600,7 @@ export const createTextBlockView = ({
           (transaction) => transaction.getMeta(FROM_SET_CONTENT) === true
         ),
         mergeTagPicker(mergeTags),
+        ...(slashConfig ? [slashMenuPlugin(slashConfig)] : []),
       ],
     }),
     transformPasted: (slice) =>
@@ -584,9 +618,49 @@ export const createTextBlockView = ({
     view.focus();
   };
 
+  /** Converts a ProseMirror document position to a Block-relative CSS pixel anchor. */
+  const anchorAt = (pos: number) => {
+    const at = view.coordsAtPos(pos);
+    const box = element.getBoundingClientRect();
+    const scaleX = scaleOf(box.width, element.offsetWidth);
+    const scaleY = scaleOf(box.height, element.offsetHeight);
+    return {
+      bottom: (at.bottom - box.top) / scaleY + element.offsetTop,
+      left: (at.left - box.left) / scaleX + element.offsetLeft,
+      top: (at.top - box.top) / scaleY + element.offsetTop,
+    };
+  };
+
   return {
+    applySlashList: (type, from, to) => {
+      const { state } = view;
+      const { deleteFrom, deleteTo } = deleteSlashQueryRange(
+        state.doc,
+        from,
+        to
+      );
+      const tr = state.tr.delete(deleteFrom, deleteTo);
+      const afterDelete = state.apply(tr);
+      if (commands.formats(afterDelete).list !== type) {
+        let listTr: Transaction | undefined;
+        commands.toggleList(type)(afterDelete, (next) => {
+          listTr = next;
+        });
+        if (listTr) {
+          for (const step of listTr.steps) {
+            tr.step(step);
+          }
+          tr.setSelection(listTr.selection.getBookmark().resolve(tr.doc));
+        }
+      }
+      tr.setMeta(LIST_FORMATTING, true).scrollIntoView();
+      view.dispatch(tr);
+      view.focus();
+    },
     closeMergeTagPicker: () => closeMergeTagPicker(view.state, view.dispatch),
+    closeSlashMenu: () => closeSlashMenu(view.state, view.dispatch),
     destroy: () => view.destroy(),
+    doc: () => view.state.doc,
     element,
     focus: () => view.focus(),
     formats: () => commands.formats(view.state),
@@ -596,24 +670,20 @@ export const createTextBlockView = ({
       if (!picker) {
         return;
       }
-      // From the Block, which the element sits in, as a host page may scale
-      // what's on screen.
-      const at = view.coordsAtPos(picker.from);
-      const box = element.getBoundingClientRect();
-      const scaleX = scaleOf(box.width, element.offsetWidth);
-      const scaleY = scaleOf(box.height, element.offsetHeight);
       return {
         ...picker,
-        anchor: {
-          bottom: (at.bottom - box.top) / scaleY + element.offsetTop,
-          left: (at.left - box.left) / scaleX + element.offsetLeft,
-          top: (at.top - box.top) / scaleY + element.offsetTop,
-        },
+        anchor: anchorAt(picker.from),
       };
     },
     moveInMergeTagPicker: (step) =>
       moveInMergeTagPicker(step)(view.state, view.dispatch),
+    moveInSlashMenu: (step) => moveInSlashMenu(step)(view.state, view.dispatch),
     pickMergeTag: (index) => run(pickMergeTag(index)),
+    refreshSlash: () => {
+      if (!view.isDestroyed) {
+        view.updateState(view.state);
+      }
+    },
     removeLink: () => run(commands.removeLink),
     setContent: (next) => {
       if (view.isDestroyed) {
@@ -626,6 +696,9 @@ export const createTextBlockView = ({
       view.dispatch(tr);
       if (!isViewFocused(view)) {
         closeMergeTagPicker(view.state, view.dispatch);
+      }
+      if (slashConfig) {
+        closeSlashMenu(view.state, view.dispatch);
       }
     },
     setLabel: (next) => {
@@ -650,6 +723,16 @@ export const createTextBlockView = ({
     // A new view for each tag redraws them all, and changes nothing else.
     showMergeTags: () =>
       view.setProps({ nodeViews: { mergeTag: mergeTagView(mergeTags) } }),
+    slashMenu: () => {
+      const menu = slashMenuOf(view.state);
+      if (!menu) {
+        return;
+      }
+      return {
+        ...menu,
+        anchor: anchorAt(menu.from),
+      };
+    },
     startMergeTag: () => run(startMergeTag),
     toggleList: (type) => run(commands.toggleList(type)),
     toggleMark: (mark) => run(commands.toggleMark(mark)),

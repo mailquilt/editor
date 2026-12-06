@@ -19,6 +19,7 @@ import type {
   MailQuiltChangeEvent,
   MailQuiltChrome,
   MailQuiltErrorEvent,
+  MailQuiltPreset,
   MailQuiltShell,
   MailQuiltTheme,
   Mode,
@@ -93,15 +94,24 @@ export const themes: [MailQuiltTheme, MailQuiltProps, MailQuiltShellProps] = [
 
 export const chromeAndModes: [
   MailQuiltChrome,
+  MailQuiltPreset,
   readonly Mode[],
   MailQuiltProps,
   MailQuiltShellProps,
 ] = [
   "floating",
+  "simple",
   ["edit", "check"],
-  { blocks: ["heading", "text", "button"], modes: ["edit"] },
-  { blocks: ["text", "image"], modes: ["edit", "style", "check"] },
+  { blocks: ["heading", "text", "button"], modes: ["edit"], preset: "simple" },
+  {
+    blocks: ["text", "image"],
+    modes: ["edit", "style", "check"],
+    preset: "studio",
+  },
 ];
+
+// @ts-expect-error The preset is simple or studio.
+export const unknownPreset: MailQuiltPreset = "minimal";
 
 // @ts-expect-error The theme is light, dark or auto.
 export const unknownTheme: MailQuiltTheme = "blue";

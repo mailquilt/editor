@@ -121,6 +121,11 @@ const Host = () => {
   const [inert, setInert] = useState(false);
   const [withOptionalHostProps, setWithOptionalHostProps] = useState(true);
   const [keys, setKeys] = useState(0);
+  const params = new URLSearchParams(window.location.search);
+  const simple = params.has("simple");
+  const [preset, setPreset] = useState<"simple" | "studio" | undefined>(
+    simple ? "simple" : undefined
+  );
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const attachEditor = useCallback((element: MailQuiltElement | null) => {
     (
@@ -148,6 +153,14 @@ const Host = () => {
       <button onClick={() => setTheme("light")} type="button">
         Change theme
       </button>
+      <button
+        onClick={() =>
+          setPreset((now) => (now === "simple" ? "studio" : "simple"))
+        }
+        type="button"
+      >
+        Toggle preset
+      </button>
       <output data-testid="key-count">{keys}</output>
       <output data-testid="change-count">{changes}</output>
       <output data-testid="errors">{errors.join("\n")}</output>
@@ -171,6 +184,7 @@ const Host = () => {
               : (reason) => setErrors((all) => [...all, reason])
           }
           fonts={fonts()}
+          preset={preset}
           savedRows={savedRows()}
           starterEmails={starterEmails()}
           mergeTags={mergeTags()}
@@ -235,6 +249,7 @@ const ShellHost = () => {
   }, []);
   const params = new URLSearchParams(window.location.search);
   const studio = params.has("studio-v2");
+  const simple = params.has("simple");
   let actions: ShellAction[] | undefined;
   let saveKey: string | undefined;
   if (changed) {
@@ -265,6 +280,7 @@ const ShellHost = () => {
         className="host-editor"
         heading={changed ? "Renamed" : "Campaign"}
         modes={studio ? ["edit", "check"] : undefined}
+        preset={simple ? "simple" : undefined}
         onChange={(next) => setDocument(next)}
         onKeyDown={() => setKeys((count) => count + 1)}
         ref={attach}

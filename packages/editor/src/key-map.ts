@@ -47,6 +47,7 @@ export type Action =
   | "closePopover"
   | "closeRefusal"
   | "closeRowsAdd"
+  | "closeSlashMenu"
   | "closeStylePopover"
   | "copyBlock"
   | "copyRow"
@@ -73,16 +74,19 @@ export type Action =
   | "nudgeColor"
   | "nextControl"
   | "nextMergeTag"
+  | "nextSlashItem"
   | "openAddPanel"
   | "openLinkField"
   | "paste"
   | "pasteAfterRow"
   | "pickFont"
   | "pickMergeTag"
+  | "pickSlashItem"
   | "previousButton"
   | "previousControl"
   | "previousFont"
   | "previousMergeTag"
+  | "previousSlashItem"
   | "redo"
   | "selectBlock"
   | "tabOutOfStylePopover"
@@ -493,6 +497,20 @@ const KEY_SCOPES = {
     ],
     within: "text",
   },
+  /**
+   * A Text Block in Simple mode while the inline `/` slash command menu is
+   * open. Focus stays in the text; ArrowUp/ArrowDown move highlight, Enter
+   * inserts the chosen Block or list, and Escape closes leaving the typed text.
+   */
+  slashMenuOpen: {
+    keys: [
+      { action: "previousSlashItem", keys: ["ArrowUp"], stops: true },
+      { action: "nextSlashItem", keys: ["ArrowDown"], stops: true },
+      { action: "pickSlashItem", keys: ["Enter"], stops: true },
+      escape("closeSlashMenu"),
+    ],
+    within: "text",
+  },
   // ProseMirror answers TEXT_KEYS and its base keys first, and these never
   // act on a key it answered.
   text: {
@@ -640,6 +658,26 @@ const KEY_SCOPES = {
   },
   // Phone bottom dock: non-destructive toolbar (+ Add and Edit pill).
   phoneDock: { keys: [CLOSE_REFUSAL, OPEN_ADD, ...TOOLBAR], within: "editor" },
+  // Simple mode floating contextual quick bar above a selected non-text Block.
+  simpleQuickBar: {
+    keys: [
+      CLOSE_REFUSAL,
+      escape("backToBlock"),
+      ...MOVE_BLOCK,
+      duplicate("duplicateBlock"),
+      PASTE,
+      OPEN_ADD,
+    ],
+    within: "email",
+  },
+  // Undrafted number input inside the Simple mode quick bar: leaves typing,
+  // paste, slash, and Ctrl/⌘+D to the input while keeping editor undo/redo.
+  quickBarField: { keys: [...HISTORY], within: "outside" },
+  // Simple mode top bar Inspector drawer toggle: Escape closes the open drawer.
+  inspectorToggle: {
+    keys: [CLOSE_REFUSAL, escape("closeMore", { needs: "hasClosableMore" })],
+    within: "editor",
+  },
   addPicker: { keys: [CLOSE_ADD], within: "editor" },
   addPanel: { keys: [CLOSE_ADD], within: "editor" },
   // Where focus goes with nothing selected, such as after the last Block is
@@ -718,7 +756,7 @@ const KEY_SCOPES = {
     ],
     within: "outside",
   },
-} satisfies Partial<Record<Place | "pickerOpen", ScopeKeys>>;
+} satisfies Partial<Record<Place | "pickerOpen" | "slashMenuOpen", ScopeKeys>>;
 
 /** In a field that keeps every key, a key with no rule there. */
 const TYPE_IN_FIELD: Entry = {
