@@ -1,0 +1,578 @@
+import { createEditor, createEmail } from "@mailquilt/core";
+import type { BlocksDocument } from "@mailquilt/core";
+import { describe, expect, it, vi } from "vitest";
+
+import type { AiAdapter, AiCompletionResponse } from "../src/adapter.js";
+import { createAiClient, extractJsonFromText } from "../src/client.js";
+import type { AiCheckProblem } from "../src/prompts.js";
+
+const UNSAFE_SCRIPT_URL = ["javascript", "alert(1)"].join(":");
+
+const richDoc = (...parts: (string | { readonly mergeTag: string })[]) => ({
+  content: [
+    {
+      content: parts.map((part) =>
+        typeof part === "string"
+          ? { text: part, type: "text" as const }
+          : { attrs: { name: part.mergeTag }, type: "mergeTag" as const }
+      ),
+      type: "paragraph" as const,
+    },
+  ],
+  type: "doc" as const,
+});
+
+const stubAdapter = (
+  responses: readonly (AiCompletionResponse | Error)[]
+): {
+  adapter: AiAdapter;
+  complete: ReturnType<typeof vi.fn<AiAdapter["complete"]>>;
+} => {
+  let index = 0;
+  const complete = vi.fn<AiAdapter["complete"]>(() => {
+    const next = responses[index] ?? responses.at(-1);
+    index += 1;
+    if (next instanceof Error) {
+      return Promise.reject(next);
+    }
+    return Promise.resolve(next ?? { text: "" });
+  });
+  return { adapter: { complete }, complete };
+};
+
+const validGeneratedEmail = (
+  imageSrc?: string,
+  buttonHref = "https://acme.example/start"
+): BlocksDocument => ({
+  kind: "blocks",
+  rows: [
+    {
+      columns: [
+        {
+          blocks: [
+            {
+              id: "b-head",
+              props: {
+                content: richDoc("Welcome ", { mergeTag: "first_name" }),
+                level: 1,
+              },
+              type: "heading",
+            },
+            {
+              id: "b-img",
+              props:
+                imageSrc === undefined
+                  ? { alt: "Product preview" }
+                  : ({ alt: "Product preview", src: imageSrc } as never),
+              type: "image",
+            },
+            {
+              id: "b-btn",
+              props: {
+                href: buttonHref,
+                label: "Open workspace",
+              },
+              type: "button",
+            },
+          ],
+          id: "c-1",
+          props: {},
+          width: 100,
+        },
+      ],
+      id: "r-1",
+      props: {},
+    },
+  ],
+  settings: {
+    backgroundColor: "#f4f4f5",
+    fontFamily: "Arial, Helvetica, sans-serif",
+    language: "en",
+    preheader: "Get started with Acme Studio",
+    width: 600,
+  },
+  version: 4,
+});
+
+describe(extractJsonFromText, () => {
+  it("parses raw JSON, fenced ```json blocks, and JSON embedded in prose", () => {
+    expect(extractJsonFromText('{"a":1}')).toStrictEqual({
+      ok: true,
+      value: { a: 1 },
+    });
+    expect(
+      extractJsonFromText('Here you go:\n```json\n{"a":2}\n```\nDone!')
+    ).toStrictEqual({
+      ok: true,
+      value: { a: 2 },
+    });
+    expect(
+      extractJsonFromText('Sure, use {"a":3,"msg":"brace } inside"} please.')
+    ).toStrictEqual({
+      ok: true,
+      value: { a: 3, msg: "brace } inside" },
+    });
+    expect(extractJsonFromText("not json at all").ok).toBe(false);
+  });
+});
+
+describe("createAiClient.generateEmail", () => {
+  it("validates generated email, normalizes empty image src to placeholder, and parses fenced JSON", async () => {
+    const doc = validGeneratedEmail("");
+    const { adapter } = stubAdapter([
+      { text: `\`\`\`json\n${JSON.stringify(doc)}\n\`\`\`` },
+    ]);
+    const client = createAiClient(adapter);
+
+    const result = await client.generateEmail({
+      prompt: "Write a welcome email.",
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    const imageBlock = result.document.rows[0]?.columns[0]?.blocks[1];
+    expect(result.attempts).toBe(1);
+    expect(imageBlock?.type).toBe("image");
+    expect(imageBlock?.props).not.toHaveProperty("src");
+  });
+
+  it("rejects fabricated image URLs and retries once with validation feedback", async () => {
+    const fabricated = validGeneratedEmail("https://cdn.fake.invalid/hero.png");
+    const fixed = validGeneratedEmail("");
+    const { adapter, complete } = stubAdapter([
+      { text: JSON.stringify(fabricated) },
+      { text: JSON.stringify(fixed) },
+    ]);
+    const client = createAiClient(adapter, { maxRetries: 1 });
+
+    const result = await client.generateEmail({
+      prompt: "Write a welcome email.",
+    });
+
+    expect(result.ok).toBe(true);
+    expect(complete).toHaveBeenCalledTimes(2);
+    expect(complete.mock.calls[1]?.[0].userPrompt).toContain("unsafe-url");
+  });
+
+  it("allows an image URL explicitly supplied in the user prompt and rejects unsafe link schemes", async () => {
+    const allowedDoc = validGeneratedEmail("https://cdn.acme.com/logo.png");
+    const { adapter: okAdapter } = stubAdapter([
+      { text: JSON.stringify(allowedDoc) },
+    ]);
+    const okResult = await createAiClient(okAdapter, {
+      maxRetries: 0,
+    }).generateEmail({
+      prompt: "Create a welcome email using https://cdn.acme.com/logo.png.",
+    });
+    expect(okResult.ok).toBe(true);
+
+    const unsafeLinkDoc = validGeneratedEmail(undefined, UNSAFE_SCRIPT_URL);
+    const { adapter: badAdapter } = stubAdapter([
+      { text: JSON.stringify(unsafeLinkDoc) },
+    ]);
+    const badResult = await createAiClient(badAdapter, {
+      maxRetries: 0,
+    }).generateEmail({
+      prompt: "Create a welcome email.",
+    });
+    expect(badResult).toMatchObject({ code: "unsafe-url", ok: false });
+  });
+
+  it("returns invalid-json when malformed JSON exhausts retries and respects AbortSignal", async () => {
+    const { adapter, complete } = stubAdapter([
+      { text: "{broken" },
+      { text: "{still broken" },
+    ]);
+    const result = await createAiClient(adapter, {
+      maxRetries: 1,
+    }).generateEmail({ prompt: "Write an email." });
+
+    expect(result).toMatchObject({ code: "invalid-json", ok: false });
+    expect(complete).toHaveBeenCalledTimes(2);
+
+    const controller = new AbortController();
+    controller.abort();
+    const aborted = await createAiClient(adapter).generateEmail({
+      prompt: "Write an email.",
+      signal: controller.signal,
+    });
+    expect(aborted).toMatchObject({ code: "aborted", ok: false });
+  });
+
+  it("returns adapter-error when the adapter rejects", async () => {
+    const { adapter } = stubAdapter([new Error("Upstream timeout")]);
+    const result = await createAiClient(adapter).generateEmail({
+      prompt: "Write an email.",
+    });
+    expect(result).toMatchObject({
+      code: "adapter-error",
+      message: expect.stringContaining("Upstream timeout"),
+      ok: false,
+    });
+  });
+});
+
+describe("createAiClient.proposeEdits", () => {
+  it("validates Commands, protects existing Merge Tags, and retries when tags are lost", async () => {
+    const base = validGeneratedEmail(undefined);
+    const { adapter, complete } = stubAdapter([
+      {
+        text: JSON.stringify({
+          commands: [
+            {
+              blockId: "b-head",
+              props: { content: richDoc("Welcome aboard!") },
+              type: "updateBlockProps",
+            },
+          ],
+          summary: "Rewrite heading",
+        }),
+      },
+      {
+        text: JSON.stringify({
+          commands: [
+            {
+              blockId: "b-head",
+              props: {
+                content: richDoc("Welcome aboard, ", {
+                  mergeTag: "first_name",
+                }),
+              },
+              type: "updateBlockProps",
+            },
+          ],
+          summary: "Rewrite heading while keeping Merge Tag",
+        }),
+      },
+    ]);
+
+    const result = await createAiClient(adapter, {
+      maxRetries: 1,
+    }).proposeEdits({
+      document: base,
+      prompt: "Make the heading friendlier.",
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(complete.mock.calls[1]?.[0].userPrompt).toContain("merge-tags-lost");
+    expect({
+      attempts: result.attempts,
+      droppedMergeTags: result.diffPlan.droppedMergeTags,
+      preservedMergeTags: result.diffPlan.preservedMergeTags,
+    }).toStrictEqual({
+      attempts: 2,
+      droppedMergeTags: [],
+      preservedMergeTags: ["first_name"],
+    });
+  });
+
+  it("allows dropping a Merge Tag when the user explicitly asks to remove it", async () => {
+    const base = validGeneratedEmail(undefined);
+    const { adapter } = stubAdapter([
+      {
+        text: JSON.stringify({
+          commands: [
+            {
+              blockId: "b-head",
+              props: { content: richDoc("Welcome everyone!") },
+              type: "updateBlockProps",
+            },
+          ],
+        }),
+      },
+    ]);
+
+    const result = await createAiClient(adapter, {
+      maxRetries: 0,
+    }).proposeEdits({
+      document: base,
+      prompt: "Remove the {{first_name}} merge tag from the heading.",
+    });
+
+    expect(result.ok).toBe(true);
+  });
+});
+
+describe("createAiClient.rewriteText", () => {
+  it("returns original, suggested, and wordDiff while verifying Merge Tag preservation", async () => {
+    const { adapter } = stubAdapter([
+      {
+        text: JSON.stringify({
+          suggested: "Hi {{first_name}}, your order ships today!",
+        }),
+      },
+    ]);
+
+    const result = await createAiClient(adapter).rewriteText({
+      action: "shorten",
+      text: "Hello {{first_name}}, we are pleased to let you know your order will ship today!",
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.suggested).toBe("Hi {{first_name}}, your order ships today!");
+    expect(result.wordDiff.some((segment) => segment.kind === "removed")).toBe(
+      true
+    );
+    expect(result.wordDiff.some((segment) => segment.kind === "added")).toBe(
+      true
+    );
+  });
+
+  it("rejects rewrites that drop Merge Tags or inject unsafe URLs", async () => {
+    const { adapter: droppedTagAdapter } = stubAdapter([
+      { text: JSON.stringify({ suggested: "Hi there, welcome!" }) },
+    ]);
+    const lost = await createAiClient(droppedTagAdapter, {
+      maxRetries: 0,
+    }).rewriteText({
+      action: "friendly",
+      text: "Hello {{first_name}}, welcome!",
+    });
+    expect(lost).toMatchObject({ code: "merge-tags-lost", ok: false });
+
+    const { adapter: unsafeAdapter } = stubAdapter([
+      {
+        text: JSON.stringify({
+          suggested: `Click ${UNSAFE_SCRIPT_URL} now`,
+        }),
+      },
+    ]);
+    const unsafe = await createAiClient(unsafeAdapter, {
+      maxRetries: 0,
+    }).rewriteText({
+      action: "custom",
+      instruction: "Make it punchy",
+      text: "Click now",
+    });
+    expect(unsafe).toMatchObject({ code: "unsafe-url", ok: false });
+  });
+});
+
+describe("createAiClient.extractEmailStyle", () => {
+  it("validates extracted style via updateEmailStyle and retries invalid solid colors", async () => {
+    const { adapter, complete } = stubAdapter([
+      {
+        text: JSON.stringify({
+          style: { buttonBackgroundColor: "rgba(37, 99, 235, 0.5)" },
+          summary: "Translucent blue button",
+        }),
+      },
+      {
+        text: JSON.stringify({
+          settings: {
+            backgroundColor: "#f8fafc",
+            fontFamily: "Arial, Helvetica, sans-serif",
+          },
+          style: {
+            buttonBackgroundColor: "#2563eb",
+            buttonBorderRadius: 8,
+            emailBackgroundColor: "#ffffff",
+            headingFontFamily: "Georgia, 'Times New Roman', serif",
+            textColor: "#0f172a",
+          },
+          summary:
+            "Slate text on crisp white email surface, 8px rounded blue buttons, Georgia headings.",
+        }),
+      },
+    ]);
+
+    const result = await createAiClient(adapter, {
+      maxRetries: 1,
+    }).extractEmailStyle({
+      source: ":root { --brand: #2563eb; --ink: #0f172a; --radius: 8px; }",
+      url: "https://acme.example",
+    });
+
+    expect(complete).toHaveBeenCalledTimes(2);
+    expect(result).toMatchObject({
+      command: { type: "updateEmailStyle" },
+      ok: true,
+      settingsCommand: {
+        settings: {
+          backgroundColor: "#f8fafc",
+          fontFamily: "Arial, Helvetica, sans-serif",
+        },
+        type: "updateEmailSettings",
+      },
+      style: {
+        buttonBackgroundColor: "#2563eb",
+        buttonBorderRadius: 8,
+        headingFontFamily: "Georgia, 'Times New Roman', serif",
+        textColor: "#0f172a",
+      },
+      summary: expect.stringContaining("Georgia"),
+    });
+
+    if (!result.ok) {
+      return;
+    }
+    const editor = createEditor({ document: createEmail() });
+    expect(editor.apply(result.command)).toStrictEqual({ ok: true });
+  });
+});
+
+describe("createAiClient.fixProblem", () => {
+  const cases: {
+    name: string;
+    problem: AiCheckProblem;
+    response: {
+      summary: string;
+      proposedValue: string;
+      commands: unknown[];
+    };
+  }[] = [
+    {
+      name: "missing-alt-text",
+      problem: {
+        blockId: "b-img",
+        code: "missing-alt-text",
+        field: "alt",
+        message: "Image has no alt text",
+      },
+      response: {
+        commands: [
+          {
+            blockId: "b-img",
+            props: { alt: "Acme Studio dashboard screenshot" },
+            type: "updateBlockProps",
+          },
+        ],
+        proposedValue: "Acme Studio dashboard screenshot",
+        summary: "Add descriptive alt text to the hero Image Block",
+      },
+    },
+    {
+      name: "vague-link-text",
+      problem: {
+        blockId: "b-btn",
+        code: "vague-link-text",
+        linkText: "Click here",
+        message: 'Link text "Click here" is vague',
+      },
+      response: {
+        commands: [
+          {
+            blockId: "b-btn",
+            props: { label: "Explore your Acme workspace" },
+            type: "updateBlockProps",
+          },
+        ],
+        proposedValue: "Explore your Acme workspace",
+        summary: "Replace vague link label with specific destination",
+      },
+    },
+    {
+      name: "missing-preheader",
+      problem: {
+        code: "missing-preheader",
+        field: "preheader",
+        message: "Email has no preheader",
+      },
+      response: {
+        commands: [
+          {
+            settings: { preheader: "Welcome to Acme Studio — open your space" },
+            type: "updateEmailSettings",
+          },
+        ],
+        proposedValue: "Welcome to Acme Studio — open your space",
+        summary: "Set inbox preheader text",
+      },
+    },
+    {
+      name: "missing-language",
+      problem: {
+        code: "no-language",
+        field: "language",
+        message: "Email has no language code",
+      },
+      response: {
+        commands: [
+          {
+            settings: { language: "en-US" },
+            type: "updateEmailSettings",
+          },
+        ],
+        proposedValue: "en-US",
+        summary: "Set email language to en-US",
+      },
+    },
+    {
+      name: "low-contrast",
+      problem: {
+        blockId: "b-btn",
+        code: "low-contrast",
+        contrast: {
+          background: "#e5e7eb",
+          color: "#ffffff",
+          ratio: 1.2,
+          required: 4.5,
+        },
+        message: "Button contrast is too low",
+      },
+      response: {
+        commands: [
+          {
+            blockId: "b-btn",
+            props: { backgroundColor: "#1d4ed8", color: "#ffffff" },
+            type: "updateBlockProps",
+          },
+        ],
+        proposedValue: "#1d4ed8",
+        summary: "Darken button background to meet WCAG AA contrast",
+      },
+    },
+  ];
+
+  it.each(cases)(
+    "validates targeted Commands and returns a diffPlan for $name",
+    async ({ problem, response }) => {
+      const doc = validGeneratedEmail(undefined);
+      const { adapter } = stubAdapter([{ text: JSON.stringify(response) }]);
+
+      const result = await createAiClient(adapter).fixProblem({
+        document: doc,
+        problem,
+      });
+
+      expect(result).toMatchObject({
+        ok: true,
+        proposedValue: response.proposedValue,
+        summary: response.summary,
+      });
+      if (!result.ok) {
+        return;
+      }
+      expect(result.commands).toHaveLength(1);
+      expect(result.diffPlan.entries.length).toBeGreaterThan(0);
+    }
+  );
+
+  it("refuses unsupported Check Problem codes without calling the adapter", async () => {
+    const doc = validGeneratedEmail(undefined);
+    const { adapter, complete } = stubAdapter([{ text: "{}" }]);
+
+    const result = await createAiClient(adapter).fixProblem({
+      document: doc,
+      problem: {
+        code: "html-too-large",
+        message: "HTML exceeds 102 KB",
+      },
+    });
+
+    expect(result).toMatchObject({
+      code: "validation-failed",
+      ok: false,
+      retryable: false,
+    });
+    expect(complete).not.toHaveBeenCalled();
+  });
+});

@@ -1,0 +1,603 @@
+import { BLOCK_TYPES, ROW_LAYOUTS } from "@mailquilt/core";
+import type {
+  BlocksDocument,
+  BlockType,
+  EmailStyle,
+  RowLayout,
+} from "@mailquilt/core";
+import coreDocumentSchema from "@mailquilt/core/schema.json" with { type: "json" };
+
+import { extractRichTextPlain, isRecord } from "./inspect.js";
+
+/** Merge Tag metadata passed to AI prompts (compatible with `<mail-quilt>`'s `mergeTags`). */
+export interface AiMergeTagInput {
+  readonly name: string;
+  readonly label?: string;
+  readonly sample?: string;
+  readonly unsubscribe?: boolean;
+}
+
+/** Selected canvas target passed to `proposeEdits` (compatible with `<mail-quilt>`'s `SelectionTarget`). */
+export type AiSelectionTarget =
+  | { readonly blockId: string }
+  | { readonly columnId: string }
+  | { readonly rowId: string };
+
+/** Contrast data attached to a Check Problem (compatible with `@mailquilt/renderer`'s `Contrast`). */
+export interface AiCheckContrast {
+  readonly color: string;
+  readonly background: string;
+  readonly ratio: number;
+  readonly required: number;
+}
+
+/**
+ * Structural input type for Check Problems, compatible with `@mailquilt/renderer`'s
+ * `Problem` without importing `@mailquilt/renderer` or MJML at runtime.
+ */
+export interface AiCheckProblem {
+  readonly code: string;
+  readonly message: string;
+  readonly rowId?: string;
+  readonly columnId?: string;
+  readonly blockId?: string;
+  readonly field?: string;
+  readonly mergeTag?: string;
+  readonly contrast?: AiCheckContrast;
+  readonly linkText?: string;
+}
+
+/** Rewrite modes supported by `rewriteText`. */
+export type RewriteAction =
+  | "shorten"
+  | "expand"
+  | "clearer"
+  | "friendly"
+  | "formal"
+  | "fix-grammar"
+  | "translate"
+  | "custom";
+
+/** Per-Block schema metadata derived dynamically from `@mailquilt/core`. */
+export interface BlockSchemaSummary {
+  readonly type: BlockType | string;
+  readonly label: string;
+  readonly requiredProps: readonly string[];
+  readonly propNames: readonly string[];
+}
+
+/** Live summary of Mail Quilt's document format derived dynamically at runtime. */
+export interface CoreSchemaSummary {
+  readonly documentVersion: number;
+  readonly schemaId: string | null;
+  readonly rowLayouts: readonly RowLayout[];
+  readonly blockTypes: readonly BlockSchemaSummary[];
+  readonly emailStyleProps: readonly string[];
+  readonly emailSettingsProps: readonly string[];
+  readonly rowProps: readonly string[];
+  readonly columnProps: readonly string[];
+  readonly documentSchema: Record<string, unknown>;
+}
+
+/** Prompt bundle built for an `AiCompletionRequest`. */
+export interface BuiltAiPrompt {
+  readonly systemPrompt: string;
+  readonly userPrompt: string;
+  readonly schemaName: string;
+  readonly jsonSchema: Record<string, unknown>;
+}
+
+const getNestedRecord = (
+  root: Record<string, unknown> | undefined,
+  keys: readonly string[]
+): Record<string, unknown> | undefined => {
+  let cursor: unknown = root;
+  for (const key of keys) {
+    if (!isRecord(cursor)) {
+      return undefined;
+    }
+    cursor = cursor[key];
+  }
+  return isRecord(cursor) ? cursor : undefined;
+};
+
+const stringArray = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : [];
+
+const objectPropertyNames = (record: Record<string, unknown> | undefined) =>
+  record && isRecord(record.properties) ? Object.keys(record.properties) : [];
+
+const extractBlockPropSchemas = (
+  schema: Record<string, unknown>
+): Map<string, Record<string, unknown>> => {
+  const result = new Map<string, Record<string, unknown>>();
+  const blockItems = getNestedRecord(schema, [
+    "properties",
+    "rows",
+    "items",
+    "properties",
+    "columns",
+    "items",
+    "properties",
+    "blocks",
+    "items",
+  ]);
+  const variants = blockItems?.oneOf;
+  if (!Array.isArray(variants)) {
+    return result;
+  }
+  for (const variant of variants) {
+    if (!isRecord(variant) || !isRecord(variant.properties)) {
+      continue;
+    }
+    const typeSchema = variant.properties.type;
+    const propsSchema = variant.properties.props;
+    if (
+      isRecord(typeSchema) &&
+      typeof typeSchema.const === "string" &&
+      isRecord(propsSchema)
+    ) {
+      result.set(typeSchema.const, propsSchema);
+    }
+  }
+  return result;
+};
+
+/**
+ * Inspects `BLOCK_TYPES`, `ROW_LAYOUTS`, and `@mailquilt/core/schema.json` at
+ * runtime so prompts and schemas automatically include any registered Block types.
+ */
+export const getCoreSchemaSummary = (): CoreSchemaSummary => {
+  const schema = coreDocumentSchema as unknown as Record<string, unknown>;
+  const blockSchemas = extractBlockPropSchemas(schema);
+  const versionSchema = getNestedRecord(schema, ["properties", "version"]);
+  const documentVersion =
+    typeof versionSchema?.const === "number" ? versionSchema.const : 4;
+  const schemaId = typeof schema.$id === "string" ? schema.$id : null;
+
+  const blockTypes: BlockSchemaSummary[] = BLOCK_TYPES.map(
+    ({ label, type }) => {
+      const propsSchema = blockSchemas.get(type);
+      return {
+        label,
+        propNames: objectPropertyNames(propsSchema),
+        requiredProps: propsSchema ? stringArray(propsSchema.required) : [],
+        type,
+      };
+    }
+  );
+
+  // Surface any future/custom Block types present in schema.json beyond BLOCK_TYPES.
+  const known = new Set<string>(blockTypes.map(({ type }) => type));
+  for (const [type, propsSchema] of blockSchemas.entries()) {
+    if (known.has(type)) {
+      continue;
+    }
+    blockTypes.push({
+      label: type,
+      propNames: objectPropertyNames(propsSchema),
+      requiredProps: stringArray(propsSchema.required),
+      type,
+    });
+  }
+
+  const settingsSchema = getNestedRecord(schema, ["properties", "settings"]);
+  const styleSchema = getNestedRecord(settingsSchema, ["properties", "style"]);
+  const rowPropsSchema = getNestedRecord(schema, [
+    "properties",
+    "rows",
+    "items",
+    "properties",
+    "props",
+  ]);
+  const columnPropsSchema = getNestedRecord(schema, [
+    "properties",
+    "rows",
+    "items",
+    "properties",
+    "columns",
+    "items",
+    "properties",
+    "props",
+  ]);
+
+  return {
+    blockTypes,
+    columnProps: objectPropertyNames(columnPropsSchema),
+    documentSchema: schema,
+    documentVersion,
+    emailSettingsProps: objectPropertyNames(settingsSchema),
+    emailStyleProps: objectPropertyNames(styleSchema),
+    rowLayouts: [...ROW_LAYOUTS],
+    rowProps: objectPropertyNames(rowPropsSchema),
+    schemaId,
+  };
+};
+
+const formatBlockCatalog = (summary: CoreSchemaSummary): string =>
+  summary.blockTypes
+    .map((block) => {
+      const required =
+        block.requiredProps.length > 0
+          ? `required: [${block.requiredProps.join(", ")}]`
+          : "required: []";
+      return `- "${block.type}" (${block.label}): ${required}; props: [${block.propNames.join(", ")}]`;
+    })
+    .join("\n");
+
+const formatMergeTagsSection = (
+  mergeTags: readonly AiMergeTagInput[] | undefined
+): string => {
+  if (!mergeTags || mergeTags.length === 0) {
+    return "No Host app Merge Tag list was supplied. Preserve any existing `{{tag}}` Merge Tags in the email untouched.";
+  }
+  const lines = mergeTags.map((tag) => {
+    const extras: string[] = [];
+    if (tag.label) {
+      extras.push(tag.label);
+    }
+    if (tag.sample) {
+      extras.push(`sample: "${tag.sample}"`);
+    }
+    if (tag.unsubscribe) {
+      extras.push("unsubscribe link");
+    }
+    const suffix = extras.length > 0 ? ` (${extras.join(", ")})` : "";
+    return `- {{${tag.name}}}${suffix}`;
+  });
+  return `Available Merge Tags:\n${lines.join("\n")}`;
+};
+
+const sharedFormatRules = (summary: CoreSchemaSummary): string =>
+  [
+    `Mail Quilt document format version ${summary.documentVersion} (kind: "blocks", version: ${summary.documentVersion}).`,
+    `Available Row layouts: ${summary.rowLayouts.join(", ")}. Every Row's Column widths must sum to 100.`,
+    `Available Block types (live from @mailquilt/core):\n${formatBlockCatalog(summary)}`,
+    `Email settings fields: ${summary.emailSettingsProps.join(", ")}.`,
+    `Email style fields: ${summary.emailStyleProps.join(", ")}.`,
+    'Rich text (`content` on Text and Heading Blocks) uses limited ProseMirror JSON: `{ type: "doc", content: [{ type: "paragraph", content: [...] }] }`. Inline nodes are `{ type: "text", text: "...", marks?: [...] }`, `{ type: "mergeTag", attrs: { name: "first_name" } }`, and `{ type: "hardBreak" }`. Allowed marks: `bold`, `italic`, `underline`, `{ type: "link", attrs: { href: "..." } }`. Text Blocks also allow one-level `bulletList` and `orderedList` containing `listItem` nodes with one `paragraph`. Heading Blocks allow `paragraph` nodes only, with `level` 1, 2, or 3.',
+    "Safety rules (strictly enforced):",
+    "1. Preserve every existing Merge Tag (`{{tag}}` or `mergeTag` node) unless the user explicitly asks to remove it.",
+    "2. Link URLs (`href`, `url`) must start with `http:`, `https:`, `mailto:`, `tel:`, or a Merge Tag (`{{tag}}`). Never emit `javascript:`, `data:`, `vbscript:`, or relative URLs.",
+    '3. Never invent or fabricate image URLs. For any new Image Block without a user-supplied URL or Merge Tag, use `src: ""` (or omit `src`) so the canvas renders an upload placeholder.',
+    "4. Colors must be `#rgb`, `#rrggbb`, `rgb(r, g, b)` or `rgba(r, g, b, a)` — and Button `backgroundColor` / Email style `buttonBackgroundColor` must be solid colors (no `rgba()`).",
+    "5. Return valid JSON only (no prose outside JSON).",
+  ].join("\n\n");
+
+const COMMANDS_SPEC = [
+  "Valid Mail Quilt Commands:",
+  '- `{ "type": "updateBlockProps", "blockId": string, "props": object }`',
+  '- `{ "type": "updateRowProps", "rowId": string, "props": object }`',
+  '- `{ "type": "updateColumnProps", "columnId": string, "props": object }`',
+  '- `{ "type": "updateEmailSettings", "settings": object }`',
+  '- `{ "type": "updateEmailStyle", "style": object }`',
+  '- `{ "type": "insertBlock", "blockType": string, "columnId": string, "index": number, "props"?: object }`',
+  '- `{ "type": "removeBlock", "blockId": string }`',
+  '- `{ "type": "moveBlock", "blockId": string, "columnId": string, "index": number }`',
+  '- `{ "type": "moveBlockToNewRow", "blockId": string, "rowIndex": number }`',
+  '- `{ "type": "insertBlockInNewRow", "blockType": string, "rowIndex": number, "props"?: object }`',
+  '- `{ "type": "insertRow", "index": number, "layout": RowLayout, "props"?: object, "columns"?: [{ "blocks": [{ "type": string, "props"?: object }], "props"?: object }] }`',
+  '- `{ "type": "removeRow", "rowId": string }`',
+  '- `{ "type": "moveRow", "rowId": string, "index": number }`',
+  '- `{ "type": "setRowLayout", "rowId": string, "layout": RowLayout }`',
+  "Setting a property to `null` clears an optional property.",
+].join("\n");
+
+const COMMAND_JSON_SCHEMA: Record<string, unknown> = {
+  additionalProperties: false,
+  properties: {
+    commands: {
+      items: {
+        properties: {
+          type: {
+            enum: [
+              "updateBlockProps",
+              "updateRowProps",
+              "updateColumnProps",
+              "updateEmailSettings",
+              "updateEmailStyle",
+              "insertBlock",
+              "removeBlock",
+              "moveBlock",
+              "moveBlockToNewRow",
+              "insertBlockInNewRow",
+              "insertRow",
+              "removeRow",
+              "moveRow",
+              "setRowLayout",
+            ],
+            type: "string",
+          },
+        },
+        required: ["type"],
+        type: "object",
+      },
+      type: "array",
+    },
+    summary: { type: "string" },
+  },
+  required: ["commands"],
+  type: "object",
+};
+
+const summarizeEmailForContext = (document: BlocksDocument): string => {
+  const lines: string[] = [];
+  if (document.settings.preheader) {
+    lines.push(`Preheader: ${document.settings.preheader}`);
+  }
+  for (const row of document.rows) {
+    for (const column of row.columns) {
+      for (const block of column.blocks) {
+        const props = block.props as Record<string, unknown>;
+        if (block.type === "text" || block.type === "heading") {
+          const text = extractRichTextPlain(props.content).trim();
+          if (text) {
+            lines.push(`[${block.type} ${block.id}] ${text}`);
+          }
+        } else if (block.type === "button" && typeof props.label === "string") {
+          lines.push(`[button ${block.id}] ${props.label}`);
+        } else if (block.type === "image") {
+          const alt = typeof props.alt === "string" ? props.alt : "(no alt)";
+          lines.push(`[image ${block.id}] alt="${alt}"`);
+        }
+      }
+    }
+  }
+  return lines.join("\n");
+};
+
+/** Builds the prompt bundle for `generateEmail`. */
+export const buildGenerateEmailPrompt = (options: {
+  readonly prompt: string;
+  readonly emailStyle?: EmailStyle;
+  readonly mergeTags?: readonly AiMergeTagInput[];
+}): BuiltAiPrompt => {
+  const summary = getCoreSchemaSummary();
+  const systemPrompt = [
+    "You are Mail Quilt's email generation engine. Generate a complete, valid Mail Quilt BlocksDocument JSON matching the schema below.",
+    sharedFormatRules(summary),
+    "Every Row, Column, and Block must have a unique non-empty string `id`. Include sensible `settings` (width: 600, backgroundColor, fontFamily, preheader, language).",
+    "Return the BlocksDocument JSON object directly.",
+  ].join("\n\n");
+
+  const parts = [`User request:\n${options.prompt}`];
+  if (options.emailStyle && Object.keys(options.emailStyle).length > 0) {
+    parts.push(
+      `Apply this EmailStyle in settings.style:\n${JSON.stringify(options.emailStyle, null, 2)}`
+    );
+  }
+  parts.push(formatMergeTagsSection(options.mergeTags));
+
+  return {
+    jsonSchema: summary.documentSchema,
+    schemaName: "MailQuiltBlocksDocument",
+    systemPrompt,
+    userPrompt: parts.join("\n\n"),
+  };
+};
+
+/** Builds the prompt bundle for `proposeEdits`. */
+export const buildProposeEditsPrompt = (options: {
+  readonly document: BlocksDocument;
+  readonly prompt: string;
+  readonly selection?: AiSelectionTarget;
+  readonly mergeTags?: readonly AiMergeTagInput[];
+  readonly preserveMergeTags?: boolean;
+}): BuiltAiPrompt => {
+  const summary = getCoreSchemaSummary();
+  const systemPrompt = [
+    "You are Mail Quilt's email editing engine. Return minimal, targeted Mail Quilt Commands that fulfill the user's edit request against the current email document.",
+    sharedFormatRules(summary),
+    COMMANDS_SPEC,
+    'Return JSON with shape: `{ "commands": Command[], "summary": "Short description of the proposed edits" }`. Only target IDs that exist in the provided document.',
+  ].join("\n\n");
+
+  const parts = [
+    `Edit request:\n${options.prompt}`,
+    options.selection
+      ? `Current selection:\n${JSON.stringify(options.selection)}`
+      : "Current selection: none (whole email).",
+    options.preserveMergeTags === false
+      ? "Merge Tag preservation: relaxed (the user may drop tags if needed)."
+      : "Merge Tag preservation: STRICT — keep every existing Merge Tag in the document unless the user explicitly asks to remove it.",
+    formatMergeTagsSection(options.mergeTags),
+    `Current document JSON:\n${JSON.stringify(options.document)}`,
+  ];
+
+  return {
+    jsonSchema: COMMAND_JSON_SCHEMA,
+    schemaName: "MailQuiltProposedCommands",
+    systemPrompt,
+    userPrompt: parts.join("\n\n"),
+  };
+};
+
+const REWRITE_ACTION_GUIDANCE: Record<RewriteAction, string> = {
+  clearer: "Rewrite the text so it is clearer, direct, and easy to scan.",
+  custom: "Follow the user's custom rewrite instruction carefully.",
+  expand:
+    "Expand the text with helpful supporting detail while staying natural for email.",
+  "fix-grammar":
+    "Fix grammar, spelling, and punctuation without changing the meaning or tone.",
+  formal: "Rewrite the text in a polished, professional, formal tone.",
+  friendly: "Rewrite the text in a warm, approachable, friendly tone.",
+  shorten: "Make the text more concise while preserving the core message.",
+  translate:
+    "Translate the text faithfully into the requested target language.",
+};
+
+const REWRITE_JSON_SCHEMA: Record<string, unknown> = {
+  additionalProperties: false,
+  properties: {
+    suggested: { type: "string" },
+  },
+  required: ["suggested"],
+  type: "object",
+};
+
+/** Builds the prompt bundle for `rewriteText`. */
+export const buildRewriteTextPrompt = (options: {
+  readonly text: string;
+  readonly action: RewriteAction;
+  readonly instruction?: string;
+  readonly targetLanguage?: string;
+  readonly mergeTags?: readonly AiMergeTagInput[];
+}): BuiltAiPrompt => {
+  const systemPrompt = [
+    "You are Mail Quilt's inline copy editor.",
+    "Rules:",
+    "1. Preserve every `{{merge_tag}}` token verbatim — do not rename, translate, split, or drop any Merge Tag.",
+    "2. Never emit `javascript:`, `vbscript:`, or `data:text/html` URLs.",
+    '3. Return JSON only with shape: `{ "suggested": "..." }`.',
+  ].join("\n");
+
+  const parts = [
+    `Action: ${options.action} — ${REWRITE_ACTION_GUIDANCE[options.action]}`,
+  ];
+  if (options.targetLanguage) {
+    parts.push(`Target language: ${options.targetLanguage}`);
+  }
+  if (options.instruction) {
+    parts.push(`Additional instruction: ${options.instruction}`);
+  }
+  parts.push(
+    formatMergeTagsSection(options.mergeTags),
+    `Original text:\n${options.text}`
+  );
+
+  return {
+    jsonSchema: REWRITE_JSON_SCHEMA,
+    schemaName: "MailQuiltRewriteText",
+    systemPrompt,
+    userPrompt: parts.join("\n\n"),
+  };
+};
+
+const EXTRACT_STYLE_JSON_SCHEMA: Record<string, unknown> = {
+  additionalProperties: false,
+  properties: {
+    settings: {
+      additionalProperties: false,
+      properties: {
+        backgroundColor: { type: "string" },
+        fontFamily: { type: "string" },
+      },
+      type: "object",
+    },
+    style: {
+      additionalProperties: false,
+      properties: {
+        buttonBackgroundColor: { type: "string" },
+        buttonBorderRadius: { type: "integer" },
+        emailBackgroundColor: { type: "string" },
+        heading1FontSize: { type: "integer" },
+        heading2FontSize: { type: "integer" },
+        heading3FontSize: { type: "integer" },
+        headingFontFamily: { type: "string" },
+        linkColor: { type: "string" },
+        textColor: { type: "string" },
+        textFontSize: { type: "integer" },
+      },
+      type: "object",
+    },
+    summary: { type: "string" },
+  },
+  required: ["style", "summary"],
+  type: "object",
+};
+
+/** Builds the prompt bundle for `extractEmailStyle`. */
+export const buildExtractEmailStylePrompt = (options: {
+  readonly source: string;
+  readonly url?: string;
+}): BuiltAiPrompt => {
+  const summary = getCoreSchemaSummary();
+  const systemPrompt = [
+    "You are Mail Quilt's brand style extractor. Extract an EmailStyle from the provided CSS, HTML, or brand description.",
+    `Allowed EmailStyle fields: ${summary.emailStyleProps.join(", ")}.`,
+    "Rules:",
+    "1. Use `#rrggbb` hex colors (solid colors only for `buttonBackgroundColor`; no `rgba()`).",
+    "2. `buttonBorderRadius` is a non-negative whole integer in pixels (0-999).",
+    "3. Font sizes (`textFontSize`, `heading1FontSize`, `heading2FontSize`, `heading3FontSize`) are whole integers in pixels (1-200).",
+    "4. Font families (`headingFontFamily`, optional `settings.fontFamily`) must be valid CSS font lists such as `Georgia, 'Times New Roman', serif` or `Arial, Helvetica, sans-serif`.",
+    '5. Return JSON only with shape: `{ "style": { ... }, "settings"?: { "backgroundColor"?: "#...", "fontFamily"?: "..." }, "summary": "Human-readable summary of extracted colors, button radius, and fonts" }`.',
+  ].join("\n\n");
+
+  const parts: string[] = [];
+  if (options.url) {
+    parts.push(`Source URL: ${options.url}`);
+  }
+  parts.push(`Brand source material:\n${options.source}`);
+
+  return {
+    jsonSchema: EXTRACT_STYLE_JSON_SCHEMA,
+    schemaName: "MailQuiltExtractedEmailStyle",
+    systemPrompt,
+    userPrompt: parts.join("\n\n"),
+  };
+};
+
+const FIX_PROBLEM_JSON_SCHEMA: Record<string, unknown> = {
+  additionalProperties: false,
+  properties: {
+    commands: COMMAND_JSON_SCHEMA.properties
+      ? (COMMAND_JSON_SCHEMA.properties as Record<string, unknown>).commands
+      : { type: "array" },
+    proposedValue: { type: "string" },
+    summary: { type: "string" },
+  },
+  required: ["summary", "proposedValue", "commands"],
+  type: "object",
+};
+
+/** Builds the prompt bundle for `fixProblem`. */
+export const buildFixProblemPrompt = (options: {
+  readonly document: BlocksDocument;
+  readonly problem: AiCheckProblem;
+  readonly normalizedProblemKind:
+    | "missing-alt-text"
+    | "vague-link-text"
+    | "missing-preheader"
+    | "missing-language"
+    | "low-contrast";
+  readonly mergeTags?: readonly AiMergeTagInput[];
+}): BuiltAiPrompt => {
+  const summary = getCoreSchemaSummary();
+  const guidanceByKind: Record<typeof options.normalizedProblemKind, string> = {
+    "low-contrast":
+      "Adjust the color or backgroundColor on the target Block/Row/Email style so the text meets WCAG AA contrast (at least 4.5:1 for normal text, 3:1 for large text) while preserving the email's palette.",
+    "missing-alt-text":
+      'Write concise, descriptive alt text for the target Image Block via `updateBlockProps` (`{ alt: "..." }`), using the surrounding email context.',
+    "missing-language":
+      'Infer the email\'s primary BCP-47 language code (e.g. `en`, `es`, `fr`, `pt-BR`) and set it via `updateEmailSettings` (`{ language: "..." }`).',
+    "missing-preheader":
+      'Write a concise, engaging inbox preheader (40–90 characters) summarizing the email and set it via `updateEmailSettings` (`{ preheader: "..." }`).',
+    "vague-link-text":
+      'Replace the vague link label (such as "click here" or "read more") with clear, descriptive link text via `updateBlockProps`, keeping the link `href` and any Merge Tags intact.',
+  };
+
+  const systemPrompt = [
+    "You are Mail Quilt's Check auto-fix engine. Produce the smallest valid Command(s) to resolve the reported Check Problem.",
+    sharedFormatRules(summary),
+    COMMANDS_SPEC,
+    `Fix instructions: ${guidanceByKind[options.normalizedProblemKind]}`,
+    'Return JSON only with shape: `{ "summary": "Short human-readable explanation", "proposedValue": "The key value being set (alt text, preheader, language code, link label, or color)", "commands": Command[] }`.',
+  ].join("\n\n");
+
+  const emailOutline = summarizeEmailForContext(options.document);
+  const parts = [
+    `Problem to fix:\n${JSON.stringify(options.problem, null, 2)}`,
+    formatMergeTagsSection(options.mergeTags),
+    emailOutline ? `Email content outline:\n${emailOutline}` : "",
+    `Current document JSON:\n${JSON.stringify(options.document)}`,
+  ].filter(Boolean);
+
+  return {
+    jsonSchema: FIX_PROBLEM_JSON_SCHEMA,
+    schemaName: "MailQuiltCheckProblemFix",
+    systemPrompt,
+    userPrompt: parts.join("\n\n"),
+  };
+};
