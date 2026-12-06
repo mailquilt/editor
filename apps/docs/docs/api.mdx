@@ -9,7 +9,7 @@ The editor is the `<mail-quilt>` element, and the [Shell](./shell) is `<mail-qui
 
 ## The editor
 
-`<mail-quilt>` has fifteen properties, two events and six methods:
+`<mail-quilt>` has sixteen properties, two events and six methods:
 
 | Name | What it does |
 | --- | --- |
@@ -26,7 +26,8 @@ The editor is the `<mail-quilt>` element, and the [Shell](./shell) is `<mail-qui
 | `subject` | The email's subject, which Check's inbox shows before the preheader. Without it, the inbox shows the preheader alone, or the email's first words when it has no preheader. |
 | `theme` | The editor's built-in theme: `light`, the default, `dark`, or `auto`, which follows the person's system. An attribute too, such as `theme="dark"`. A [theme token](./theme-tokens) you set wins over either theme, and the email keeps its own colors. [A dark theme](./theme-the-editor#a-dark-theme) says more. |
 | `chrome` | Surface chrome style: `floating` (the default floating studio cards over a dot-grid desk) or `docked` (flush vertical rails with a flat workspace). An attribute too, such as `chrome="docked"`. |
-| `blocks` | Optional allowlist of Block types (`readonly BlockType[]`) shown in the left rail, Add panel, and insert picker, in the order given. Leave unset to offer every Block type. |
+| `preset` | Layout preset: `studio` (the default full Studio layout) or `simple` (a distraction-free writing sheet with an inline `/` slash command menu, contextual quick bar for non-text Blocks, and an on-demand Inspector drawer). An attribute too, such as `preset="simple"`. People can also switch between Simple and Studio from the top bar (or the phone `⋯` menu) without losing the document, selection or undo history. |
+| `blocks` | Optional allowlist of Block types (`readonly BlockType[]`) shown in the left rail, Add panel, insert picker, and Simple mode's inline `/` menu, in the order given. Leave unset to offer every Block type. |
 | `modes` | Optional allowlist of Modes (`readonly Mode[]`, from `"edit"`, `"style"`, `"check"`). When only one Mode is enabled, the top-bar Mode switcher hides automatically. |
 | `mq-change` | An event fired after every change. The new email is in `event.detail.document`. |
 | `mq-error` | An event fired when the editor refuses an email, which then keeps the email it had. Until you set a `value` it takes, it sends no `mq-change`, even as the person edits, so your app can't save the email still open over the one you set. The reason is in `event.detail.reason`. The [document format](./document-format) page lists what the editor accepts. |
@@ -193,6 +194,7 @@ editor.strings = {
 | `subject` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `theme` | As on `<mail-quilt>`, for the Shell's own header and messages too. The Shell passes it to the editor inside. |
 | `chrome` | As on `<mail-quilt>` (`"floating"` or `"docked"`). The Shell passes it to the editor inside. |
+| `preset` | As on `<mail-quilt>` (`"studio"` or `"simple"`). The Shell passes it to the editor inside. |
 | `blocks` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `modes` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `heading` | The email's name, at the left of the top bar. It's "Email" when unset, or your `shell.email`. |
@@ -213,7 +215,7 @@ editor.strings = {
 
 | Component | Props |
 | --- | --- |
-| `MailQuilt` | `value`, `onChange`, `onError`, `uploadImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `sender`, `sendTest`, `socialIconsUrl`, `strings`, `subject`, `theme`, `chrome`, `blocks`, `modes`, `children` (for `slot="header-start"` and `slot="header-end"` controls) and `ref`. |
+| `MailQuilt` | `value`, `onChange`, `onError`, `uploadImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `sender`, `sendTest`, `socialIconsUrl`, `strings`, `subject`, `theme`, `chrome`, `preset`, `blocks`, `modes`, `children` (for `slot="header-start"` and `slot="header-end"` controls) and `ref`. |
 | `MailQuiltShell` | The same, plus `heading`, `actions` and `saveKey`. `actions` is an array of names, such as `["export-html"]`. |
 
 - `value` is the email to open. `onChange` gets the new email after every change, and `onError` gets the reason when the editor refuses one, or when the editor's code can't load. `onError` is always listening in time.
@@ -242,7 +244,7 @@ editor.strings = {
 | `LoadResult` | `@mailquilt/core` | What `loadDocument()` returns: the email, or the reason it was refused. |
 | `MailQuilt`, `MailQuiltShell` | `@mailquilt/editor` | The classes of `<mail-quilt>` and `<mail-quilt-shell>`, for a type or `instanceof`. Importing the package registers them, and `querySelector("mail-quilt")` already returns a `MailQuilt`. |
 | `SelectionTarget` | `@mailquilt/editor` and `@mailquilt/react` | What `select()` takes and `getSelection()` returns: `{ blockId }`, `{ columnId }`, or `{ rowId }`. |
-| `MailQuiltChrome`, `Mode` | `@mailquilt/editor` and `@mailquilt/react` | The `chrome` (`"floating" \| "docked"`) and `modes` (`"edit" \| "style" \| "check"`) option types. |
+| `MailQuiltChrome`, `MailQuiltPreset`, `Mode` | `@mailquilt/editor` and `@mailquilt/react` | The `chrome` (`"floating" \| "docked"`), `preset` (`"studio" \| "simple"`) and `modes` (`"edit" \| "style" \| "check"`) option types. |
 | `MailQuiltChangeEvent` | `@mailquilt/editor` | The `mq-change` event. |
 | `MailQuiltErrorEvent` | `@mailquilt/editor` | The `mq-error` event. |
 | `MailQuiltElement`, `MailQuiltShellElement` | `@mailquilt/react` | The elements a `ref` gives you: `MailQuilt` and `MailQuiltShell` under the names React uses. |

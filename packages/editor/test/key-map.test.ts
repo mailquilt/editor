@@ -916,9 +916,12 @@ describe("how a key is named, for a tooltip and for aria-keyshortcuts", () => {
 describe("the places with keys of their own", () => {
   it("are the key map's place scopes, excluding non-place states", () => {
     expect(
-      SCOPES.filter((scope) => scope !== "pickerOpen").every(hasKeys)
+      SCOPES.filter(
+        (scope) => scope !== "pickerOpen" && scope !== "slashMenuOpen"
+      ).every(hasKeys)
     ).toBe(true);
     expect(hasKeys("pickerOpen")).toBe(false);
+    expect(hasKeys("slashMenuOpen")).toBe(false);
   });
 
   it("separate the editor's scopes from the Shell's", () => {
@@ -938,6 +941,52 @@ describe("the places with keys of their own", () => {
   it("aren't a place with none, or a name every object has", () => {
     expect(hasKeys("dragHandle")).toBe(false);
     expect(hasKeys("constructor")).toBe(false);
+  });
+});
+
+describe("Simple writing mode scopes", () => {
+  it("in slashMenuOpen, arrows move highlight, Enter picks, and Escape closes", () => {
+    expect(keyIn("slashMenuOpen", press("ArrowDown"))).toStrictEqual(
+      acts("nextSlashItem")
+    );
+    expect(keyIn("slashMenuOpen", press("ArrowUp"))).toStrictEqual(
+      acts("previousSlashItem")
+    );
+    expect(keyIn("slashMenuOpen", press("Enter"))).toStrictEqual(
+      acts("pickSlashItem")
+    );
+    expect(keyIn("slashMenuOpen", press("Escape"))).toStrictEqual(
+      acts("closeSlashMenu")
+    );
+  });
+
+  it("in slashMenuOpen, typing and Tab stay in text", () => {
+    expect(keyIn("slashMenuOpen", press("Tab"))).toBeUndefined();
+    expect(keyIn("slashMenuOpen", press("a"))).toBeUndefined();
+  });
+
+  it("in simpleQuickBar, Escape returns to the Block, Alt+arrows move, Mod+D duplicates, and / opens Add", () => {
+    expect(keyIn("simpleQuickBar", press("Escape"))).toStrictEqual(
+      acts("backToBlock")
+    );
+    expect(keyIn("simpleQuickBar", press("Alt-ArrowDown"))).toStrictEqual(
+      acts("moveBlock", { direction: "down" })
+    );
+    expect(keyIn("simpleQuickBar", press("Mod-d"))).toStrictEqual(
+      acts("duplicateBlock")
+    );
+    expect(keyIn("simpleQuickBar", press("/"))).toStrictEqual(
+      acts("openAddPanel")
+    );
+  });
+
+  it("on inspectorToggle, Escape closes an open overlay Inspector and otherwise reaches the host", () => {
+    expect(
+      keyIn("inspectorToggle", press("Escape"), { hasClosableMore: true })
+    ).toStrictEqual(acts("closeMore"));
+    expect(
+      keyIn("inspectorToggle", press("Escape"), { hasClosableMore: false })
+    ).toBeUndefined();
   });
 });
 

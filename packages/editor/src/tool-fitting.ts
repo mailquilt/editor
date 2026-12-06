@@ -136,12 +136,16 @@ const applyBlockToolsFit = (
     from,
     listed,
     picker,
+    quickBar,
+    quickBox,
   }: {
     bar: HTMLElement | null;
     blockBox: DOMRect;
     from: DOMRect | undefined;
     listed: DOMRect | undefined;
     picker: HTMLElement | null;
+    quickBar: HTMLElement | null;
+    quickBox: DOMRect | undefined;
   },
   { barAtBottom, canvas, gap, scaleX, scaleY, selectionBar }: FitContext
 ) => {
@@ -175,6 +179,24 @@ const applyBlockToolsFit = (
     const pickerX = shiftInto(listed.left, listed.right, area.left, area.right);
     picker.style.translate = `${pickerX / scaleX}px ${pickerY / scaleY}px`;
   }
+  if (quickBar && quickBox && !barAtBottom) {
+    const qx = shiftInto(quickBox.left, quickBox.right, area.left, area.right);
+    let qy = 0;
+    let flipped = false;
+    if (quickBox.top < area.top) {
+      const belowTop = blockBox.bottom + gap;
+      if (belowTop + quickBox.height <= area.bottom) {
+        qy = belowTop - quickBox.top;
+        flipped = true;
+      } else {
+        qy = shiftInto(quickBox.top, quickBox.bottom, area.top, area.bottom);
+      }
+    } else if (quickBox.bottom > area.bottom) {
+      qy = shiftInto(quickBox.top, quickBox.bottom, area.top, area.bottom);
+    }
+    quickBar.dataset.flipped = flipped ? "true" : "false";
+    quickBar.style.translate = `${qx / scaleX}px ${qy / scaleY}px`;
+  }
   if (!(bar && from) || barAtBottom) {
     return;
   }
@@ -202,10 +224,13 @@ const findFitElements = (root: ShadowRoot) => {
       ? foundPopover
       : null;
   const bar = findPlace(root, "formatBar");
-  const picker = findPlace(root, "mergeTagPicker");
+  const picker =
+    findPlace(root, "mergeTagPicker") ?? findPlace(root, "slashMenu");
+  const quickBar = findPlace(root, "simpleQuickBar");
   const block =
-    (bar ?? picker)?.closest<HTMLElement>("[data-block-id]") ?? null;
-  return { addPicker, bar, barPopover, block, picker };
+    (bar ?? picker ?? quickBar)?.closest<HTMLElement>("[data-block-id]") ??
+    null;
+  return { addPicker, bar, barPopover, block, picker, quickBar };
 };
 
 const resetFitElements = ({
@@ -213,6 +238,7 @@ const resetFitElements = ({
   bar,
   barPopover,
   picker,
+  quickBar,
 }: ReturnType<typeof findFitElements>) => {
   addPicker?.style.removeProperty("--_mq-picker-shift");
   addPicker?.style.removeProperty("--_mq-picker-lift");
@@ -220,6 +246,7 @@ const resetFitElements = ({
   barPopover?.style.removeProperty("max-width");
   bar?.style.removeProperty("translate");
   picker?.style.removeProperty("translate");
+  quickBar?.style.removeProperty("translate");
 };
 
 const readAddPicker = (addPicker: HTMLElement | null) => {
@@ -249,7 +276,11 @@ const readBlockTools = ({
   bar,
   block,
   picker,
-}: Pick<ReturnType<typeof findFitElements>, "bar" | "block" | "picker">) =>
+  quickBar,
+}: Pick<
+  ReturnType<typeof findFitElements>,
+  "bar" | "block" | "picker" | "quickBar"
+>) =>
   block
     ? {
         bar,
@@ -257,6 +288,8 @@ const readBlockTools = ({
         from: bar?.getBoundingClientRect(),
         listed: picker?.getBoundingClientRect(),
         picker,
+        quickBar,
+        quickBox: quickBar?.getBoundingClientRect(),
       }
     : undefined;
 

@@ -13,7 +13,11 @@ export type {
   StringId,
 } from "./strings.js";
 export type { ShellAction } from "./mail-quilt-shell.js";
-export type { MailQuiltChrome, MailQuiltTheme } from "./theme.js";
+export type {
+  MailQuiltChrome,
+  MailQuiltPreset,
+  MailQuiltTheme,
+} from "./theme.js";
 export type { Mode } from "./top-bar.js";
 export type { HostFont } from "./web-fonts.js";
 export type { SavedRow } from "./saved-rows.js";

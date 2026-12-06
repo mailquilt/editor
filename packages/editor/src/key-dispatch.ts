@@ -90,6 +90,12 @@ interface KeyDispatchHost {
     EditorSelection,
     "columnId" | "rowId" | "select" | "selectedText" | "selectRow"
   >;
+  /** The inline `/` slash command menu in Simple mode. */
+  slashMenu?: {
+    close: () => void;
+    move: (step: -1 | 1) => void;
+    pick: () => void;
+  };
   stepHistory: (step: "redo" | "undo") => void;
   /** The Style panel's popovers. */
   style: {
@@ -155,6 +161,7 @@ export const createKeyDispatch = ({
   ownerDocument = () => document,
   rowsList,
   selection,
+  slashMenu,
   stepHistory,
   style,
 }: KeyDispatchHost) => {
@@ -206,6 +213,7 @@ export const createKeyDispatch = ({
     closePopover: () => bar.closePopover(true),
     closeRefusal,
     closeRowsAdd: () => rowsList.closeAdd(true),
+    closeSlashMenu: () => slashMenu?.close(),
     closeStylePopover: () => style.closePopover(true),
     copyBlock: onClipboardEvent,
     copyRow: onClipboardEvent,
@@ -237,16 +245,19 @@ export const createKeyDispatch = ({
     nextControl: fieldStep("next"),
     nextFont: () => style.moveFont(1),
     nextMergeTag: (event) => pickerOf(event)?.moveInMergeTagPicker(1),
+    nextSlashItem: () => slashMenu?.move(1),
     openAddPanel: () => adding.openPanel(true),
     openLinkField: () => linkForm.open(),
     paste: onClipboardEvent,
     pasteAfterRow: onClipboardEvent,
     pickFont: () => style.pickFont(),
     pickMergeTag: (event) => pickerOf(event)?.pickMergeTag(),
+    pickSlashItem: () => slashMenu?.pick(),
     previousButton: toolbarStep("previous"),
     previousControl: fieldStep("previous"),
     previousFont: () => style.moveFont(-1),
     previousMergeTag: (event) => pickerOf(event)?.moveInMergeTagPicker(-1),
+    previousSlashItem: () => slashMenu?.move(-1),
     redo: () => stepHistory("redo"),
     tabOutOfStylePopover: (event) => style.tabOut(event),
     toAddResults: ({ target }) => focusFirstTile(target as Element),
@@ -483,6 +494,18 @@ export const createKeyDispatch = ({
      */
     onPickerKey: (event: KeyboardEvent) => {
       const binding = keyFor("pickerOpen", event, context());
+      if (binding) {
+        act(event, binding);
+      }
+      return binding !== undefined;
+    },
+
+    /**
+     * A key in a Text Block with the Simple-mode `/` slash menu open, asked
+     * before text keys. Returns whether the key map answered it.
+     */
+    onSlashKey: (event: KeyboardEvent) => {
+      const binding = keyFor("slashMenuOpen", event, context());
       if (binding) {
         act(event, binding);
       }

@@ -232,6 +232,10 @@ export const addingStyles = css`
     z-index: var(--_mq-layer-top-bar);
   }
 
+  .app[data-simple] .add-dock.floating {
+    inset-inline-start: var(--_mq-float-gap);
+  }
+
   .add-panel {
     background: var(--_mq-surface-card);
     border-radius: var(--mq-radius-large);

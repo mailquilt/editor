@@ -35,6 +35,8 @@ import { renderMergeTagPicker } from "./merge-tag-picker.js";
 import type { PanelApi } from "./panel-api.js";
 import { blocksIn, columnPlace, placeIn } from "./positions.js";
 import { renderThumbnail } from "./row-thumbnail.js";
+import { renderSimpleQuickBar } from "./simple-quick-bar.js";
+import { renderSlashMenu } from "./slash-menu.js";
 import type { StyleMark } from "./style-panel.js";
 import { styleProperties } from "./style-properties.js";
 import { blockTypeName } from "./text.js";
@@ -68,6 +70,39 @@ export const canvasStyles = css`
   .styling .block[aria-current="true"]:not([data-style-mark]),
   .styling .column[data-column-selected] > .column-box:not([data-style-mark]) {
     box-shadow: none;
+    outline: none;
+  }
+
+  /*
+   * Simple writing mode (Quiet Sheet): hide outer-margin chrome, tags, handles,
+   * and hover + lines while writing so the email reads as a calm paper sheet.
+   * Keep keyboard focus rings and non-text Block outlines clear.
+   */
+  .app[data-simple] .drag-handle,
+  .app[data-simple] .insert-point,
+  .app[data-simple] .margin-actions,
+  .app[data-simple] .row-tag,
+  .app[data-simple] .block::after,
+  .app[data-simple] .column[data-column-selected] > .column-box::after {
+    display: none;
+  }
+
+  .app[data-simple]:not([data-phone]) .row-frame:hover > .row,
+  .app[data-simple]:not([data-phone])
+    .block[data-rich]:hover:not([aria-current="true"], :focus-visible) {
+    outline: none;
+  }
+
+  .app[data-simple]
+    .block[data-rich][aria-current="true"]:not(
+      :focus-visible,
+      [data-style-mark]
+    ) {
+    box-shadow: none;
+    outline: none;
+  }
+
+  .app[data-simple] .ProseMirror:focus {
     outline: none;
   }
 
@@ -1016,6 +1051,7 @@ const renderBlock = (
       data-block-id=${block.id}
       data-label=${type}
       data-place=${place("block")}
+      ?data-rich=${rich}
       data-style-mark=${mark?.kind ?? nothing}
       ?data-style-tagged=${mark?.tag !== undefined}
       role="group"
@@ -1051,10 +1087,22 @@ const renderBlockOverlays = (
     return nothing;
   }
   return html`
-    ${rich && api.editingText ? renderFormatBar(api) : nothing}
-    ${rich ? renderMergeTagPicker(api) : nothing}
     ${
-      !api.phone && api.selectedBlock
+      rich && api.editingText && !api.slashMenu ? renderFormatBar(api) : nothing
+    }
+    ${rich ? renderMergeTagPicker(api) : nothing}
+    ${rich && api.simple ? renderSlashMenu(api) : nothing}
+    ${
+      !api.phone &&
+      api.simple &&
+      !rich &&
+      !api.bar.moreOpen &&
+      api.selectedBlock
+        ? renderSimpleQuickBar(api.selectedBlock, api)
+        : nothing
+    }
+    ${
+      !api.phone && !api.simple && api.selectedBlock
         ? renderMarginActions(
             { kind: "block", position: api.selectedBlock },
             api
@@ -1440,7 +1488,7 @@ const renderRow = (
         )}
       </div>
       ${
-        selected && !api.phone && api.selectedRow
+        selected && !api.phone && !api.simple && api.selectedRow
           ? renderMarginActions({ kind: "row", position: api.selectedRow }, api)
           : nothing
       }

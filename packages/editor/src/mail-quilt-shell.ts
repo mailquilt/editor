@@ -31,7 +31,11 @@ import type { MailQuiltStrings, StringId } from "./strings.js";
 import { createText } from "./text.js";
 import type { Text } from "./text.js";
 import { themeTokens, uiStyles } from "./theme.js";
-import type { MailQuiltChrome, MailQuiltTheme } from "./theme.js";
+import type {
+  MailQuiltChrome,
+  MailQuiltPreset,
+  MailQuiltTheme,
+} from "./theme.js";
 import { takeValueSetEarly } from "./value-set-early.js";
 
 /** The Shell's own buttons. */
@@ -222,6 +226,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     actions: {},
     chrome: { reflect: true },
     heading: {},
+    preset: { reflect: true },
     saveKey: { attribute: "save-key" },
     // Reflected, as the theme is drawn from the attribute.
     theme: { reflect: true },
@@ -599,6 +604,8 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   declare chrome: MailQuiltChrome | undefined;
   /** The Shell's own heading, `shell.email` in `strings`, when unset or empty. */
   declare heading: string | null | undefined;
+  /** As on `<mail-quilt>`: `"studio"` (default) or `"simple"`. */
+  declare preset: MailQuiltPreset | undefined;
   /** Where the email is kept in the browser. Without it, nothing is stored. */
   declare saveKey: string | null | undefined;
   /** As on `<mail-quilt>`, for the Shell's own parts too. */
@@ -832,6 +839,9 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     }
     if (changed.has("chrome")) {
       this.#editor.chrome = this.chrome;
+    }
+    if (changed.has("preset")) {
+      this.#editor.preset = this.preset;
     }
     this.#openSaved();
   }

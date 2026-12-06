@@ -93,20 +93,41 @@ test("chrome attribute and Shell slot children render cleanly on the server", ()
         blocks: ["heading", "text"],
         chrome: "docked",
         modes: ["edit"],
+        preset: "simple",
       })
     )
-  ).toBe('<mail-quilt chrome="docked"></mail-quilt>');
+  ).toBe('<mail-quilt chrome="docked" preset="simple"></mail-quilt>');
   expect(
     renderToString(
       createElement(
         MailQuiltShell,
-        { chrome: "docked" },
+        { chrome: "docked", preset: "simple" },
         createElement("button", { slot: "header-end", type: "button" }, "Save")
       )
     )
   ).toBe(
-    '<mail-quilt-shell chrome="docked"><button slot="header-end" type="button">Save</button></mail-quilt-shell>'
+    '<mail-quilt-shell chrome="docked" preset="simple"><button slot="header-end" type="button">Save</button></mail-quilt-shell>'
   );
+});
+
+test("preset='simple' renders Quiet Sheet on MailQuilt and MailQuiltShell and updates on prop change", async ({
+  page,
+}) => {
+  await page.goto("/?simple");
+  const editor = page.locator("mail-quilt");
+  await expect(editor).toHaveAttribute("preset", "simple");
+  await expect(editor.getByTestId("inspector-toggle")).toBeVisible();
+  await expect(editor.getByTestId("left-rail")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Toggle preset" }).click();
+  await expect(editor).toHaveAttribute("preset", "studio");
+  await expect(editor.getByTestId("left-rail")).toBeVisible();
+
+  await page.goto("/?shell&simple");
+  const shell = page.locator("mail-quilt-shell");
+  await expect(shell).toHaveAttribute("preset", "simple");
+  await expect(shell.getByTestId("inspector-toggle")).toBeVisible();
+  await expect(shell.getByTestId("left-rail")).toHaveCount(0);
 });
 
 test("other props reach the element, and a key pressed inside it reaches onKeyDown", async ({

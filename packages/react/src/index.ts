@@ -4,6 +4,7 @@ import type {
   BlocksDocument,
   HostAppProperties,
   MailQuiltChrome,
+  MailQuiltPreset,
   MailQuiltTheme,
   MailQuilt as MailQuiltElement,
   MailQuiltShell as MailQuiltShellElement,
@@ -33,6 +34,7 @@ export type {
   HostFont,
   MailQuilt as MailQuiltElement,
   MailQuiltChrome,
+  MailQuiltPreset,
   MailQuiltShell as MailQuiltShellElement,
   MailQuiltStrings,
   MailQuiltTheme,
@@ -67,6 +69,8 @@ interface EditorProps<Host> extends HostAppProperties {
   children?: import("react").ReactNode;
   /** Floating Studio cards (`"floating"`, default) or flush docked rails (`"docked"`). */
   chrome?: MailQuiltChrome | undefined;
+  /** Full Studio layout (`"studio"`, default) or distraction-free Simple writing sheet (`"simple"`). */
+  preset?: MailQuiltPreset | undefined;
   onChange?: ((document: BlocksDocument) => void) | undefined;
   /**
    * Why the editor refused a document, as `mq-error` says it, or why the

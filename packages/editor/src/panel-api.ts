@@ -14,6 +14,7 @@ import type {
 import type { RowsListState } from "./rows-list.js";
 import type { OfferedSavedRow } from "./saved-rows.js";
 import type { SettingsDrafts } from "./settings-drafts.js";
+import type { ShownSlashMenu } from "./slash-menu.js";
 import type { ShownMergeTagPicker } from "./text-block-view.js";
 import type { ListType, TextFormats, ToggleableMark } from "./text-commands.js";
 import type { Text } from "./text.js";
@@ -184,6 +185,10 @@ export interface OwnPanelsApi {
    * read out.
    */
   linkField: { refusals: number; typed?: string } | undefined;
+  /** Whether Simple writing mode preset is currently active. */
+  simple?: boolean;
+  /** Set while the inline `/` slash menu is open in the selected Text Block. */
+  slashMenu?: ShownSlashMenu | undefined;
   /** Set while the Merge Tag picker is open in the selected Block's text. */
   mergeTagPicker: ShownMergeTagPicker | undefined;
   /**
@@ -247,4 +252,8 @@ export interface OwnPanelsApi {
   cancelLink: () => void;
   /** Puts in the open picker's tag at `index`, as a click on it does. */
   pickMergeTag: (index: number) => void;
+  /** Executes the open slash menu's item at `index`, or the highlighted item. */
+  pickSlashItem: (index?: number) => void;
+  /** Opens the Right Inspector drawer and focuses a field by `draftKey`. */
+  openInspectorField: (draftKey: string, fromKeyboard: boolean) => void;
 }

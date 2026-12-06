@@ -98,6 +98,10 @@ export const ICONS = {
   padding: icon(
     svg`<rect height="18" rx="2.5" stroke-dasharray="2.5 2.5" width="18" x="3" y="3" /><rect height="8" rx="1" width="8" x="8" y="8" />`
   ),
+  /** A panel docked on the right, for toggling the Inspector drawer. */
+  panelRight: icon(
+    svg`<rect height="18" rx="2.5" width="18" x="3" y="3" /><path d="M15 3v18" />`
+  ),
   phone: icon(
     svg`<rect height="18" rx="2.5" width="12" x="6" y="3" /><path d="M11 17.5h2" />`
   ),

@@ -150,12 +150,23 @@ const barStyles = css`
     .more-panel.floating {
       animation: bar-pop-in 150ms var(--_mq-ease-out);
     }
+
+    .app[data-simple] .more-panel.floating {
+      animation: simple-drawer-in 200ms var(--_mq-ease-drawer);
+    }
   }
 
   @keyframes bar-pop-in {
     from {
       opacity: 0;
       transform: scale(0.97);
+    }
+  }
+
+  @keyframes simple-drawer-in {
+    from {
+      opacity: 0;
+      transform: translateX(12px);
     }
   }
 `;
@@ -205,6 +216,38 @@ const showOnLabelOf = (target: Target, text: Text) => {
   }
 };
 
+const renderPhonePillBody = (
+  api: PanelApi,
+  target: Target,
+  name: string,
+  rowPrefix: string
+) => {
+  const { text } = api;
+  if (api.simple) {
+    if (target.kind === "block") {
+      return html`
+        <span class="phone-dock-path">
+          <strong>${name}</strong>
+          <span aria-hidden="true" class="muted">·</span>
+          <span class="phone-dock-edit">${text("topBar.edit")}</span>
+        </span>
+      `;
+    }
+    return html`
+      <span class="phone-dock-path">
+        <span class="muted">${text("simple.phoneHint")}</span>
+      </span>
+    `;
+  }
+  return html`
+    <span class="phone-dock-path">
+      ${rowPrefix ? html`<span class="muted">${rowPrefix}</span>` : nothing}
+      <strong>${name}</strong>
+    </span>
+    <span class="phone-dock-edit">${text("topBar.edit")}</span>
+  `;
+};
+
 export const renderSelectionBar = (api: PanelApi) => {
   const { text } = api;
   const target = targetOf(api);
@@ -251,11 +294,7 @@ export const renderSelectionBar = (api: PanelApi) => {
             type="button"
             @click=${({ detail }: MouseEvent) => api.toggleMore(detail === 0)}
           >
-            <span class="phone-dock-path">
-              ${rowPrefix ? html`<span class="muted">${rowPrefix}</span>` : nothing}
-              <strong>${name}</strong>
-            </span>
-            <span class="phone-dock-edit">${text("topBar.edit")}</span>
+            ${renderPhonePillBody(api, target, name, rowPrefix)}
           </button>
         </div>
         ${api.bar.moreOpen ? renderMore(api) : nothing}
@@ -271,6 +310,11 @@ export const renderSelectionBar = (api: PanelApi) => {
   // On narrow desktop/tablet widths where the Inspector floats over the canvas.
   if (api.bar.moreOpen) {
     return renderMore(api);
+  }
+
+  // In Simple writing mode, the top bar has the on-demand Inspector toggle.
+  if (api.simple) {
+    return nothing;
   }
 
   return html`
