@@ -138,9 +138,9 @@ export const refusalNoticeStyles = css`
   .refusal-close {
     margin: -3px -2px -3px 0;
     transition:
-      background-color 120ms,
-      color 120ms,
-      transform 100ms;
+      background-color 140ms ease,
+      color 140ms ease,
+      transform 140ms var(--_mq-ease-out);
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -149,7 +149,7 @@ export const refusalNoticeStyles = css`
     }
 
     .refusal-notice.card {
-      animation: refusal-in 160ms cubic-bezier(0.2, 0, 0, 1);
+      animation: refusal-in 160ms var(--_mq-ease-out);
     }
   }
 

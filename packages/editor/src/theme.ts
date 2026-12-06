@@ -67,7 +67,7 @@ const darkTheme = css`
   --_mq-ctrl-shadow: var(--mq-shadow-small);
   --_mq-float-shadow: var(--mq-shadow);
   --_mq-paper-shadow: var(--mq-shadow);
-  --_mq-swatch-edge: inset 0 0 0 1px rgb(255 255 255 / 22%);
+  --_mq-swatch-edge: inset 0 0 0 1px var(--mq-color-border-strong);
   --_mq-block-focus: var(--mq-color-accent);
   --_mq-segments-track: var(--mq-color-surface-muted);
   --_mq-segment-chosen: var(--mq-color-surface-hover);
@@ -130,6 +130,8 @@ export const themeTokens = css`
     --mq-space-3: 12px;
     --mq-space-4: 16px;
     --mq-space-5: 24px;
+    /* Offset for sticky chrome when embedded on a page with a sticky header. */
+    --mq-sticky-top: 0px;
 
     --mq-radius-small: 7px;
     --mq-radius: 10px;
@@ -182,21 +184,23 @@ export const uiStyles = css`
 
     /* The top bar's height, which what sticks below it stays clear of. */
     --_mq-top-bar-height: 52px;
+    --_mq-sticky-top: var(--mq-sticky-top, 0px);
     /* The room below the top bar, capped by the Shell's visible height. */
     --_mq-panel-height: calc(
-      min(100dvh, var(--_mq-visible-height, 100dvh)) - var(--_mq-top-bar-height)
+      min(100dvh - var(--_mq-sticky-top), var(--_mq-visible-height, 100dvh)) -
+        var(--_mq-top-bar-height)
     );
-    /* The Selection bar's, which sticks below the top bar. */
-    --_mq-selection-bar-height: 48px;
     /* On a phone, the Selection bar's, docked at the bottom. */
     --_mq-phone-bar-height: 60px;
 
     /* Shared interaction curve and accent CTA derived from theme tokens. */
     --_mq-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --_mq-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
     --_mq-cta-bg: var(--mq-color-text);
     --_mq-cta-fg: var(--mq-color-surface);
     --_mq-rail-width: 44px;
     --_mq-float-gap: 12px;
+    --_mq-left-rail-dock: calc(var(--_mq-rail-width) + var(--_mq-float-gap));
 
     /* What's in front of what on the canvas, from the back. */
     --_mq-layer-handle: 1;
@@ -338,8 +342,10 @@ export const uiStyles = css`
     }
   }
 
-  .icon-button.danger:hover:not(:disabled, [aria-disabled="true"]) {
-    color: var(--mq-color-danger);
+  @media (hover: hover) and (pointer: fine) {
+    .icon-button.danger:hover:not(:disabled, [aria-disabled="true"]) {
+      color: var(--mq-color-danger);
+    }
   }
 
   /* A button with words on it, which need no tooltip. */
@@ -363,7 +369,7 @@ export const uiStyles = css`
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .text-button:hover {
+    .text-button:hover:not(:disabled, [aria-disabled="true"]) {
       background: var(--mq-color-surface-hover);
     }
   }
@@ -375,7 +381,7 @@ export const uiStyles = css`
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .text-button.primary:hover {
+    .text-button.primary:hover:not(:disabled, [aria-disabled="true"]) {
       background: var(--mq-color-accent-strong);
     }
   }
@@ -403,7 +409,7 @@ export const uiStyles = css`
     margin: 0;
     padding: 0;
     position: relative;
-    transition: background-color 120ms;
+    transition: background-color 140ms ease;
     width: 36px;
   }
 
@@ -416,7 +422,7 @@ export const uiStyles = css`
     inset-block-start: 2px;
     inset-inline-start: 2px;
     position: absolute;
-    transition: transform 120ms;
+    transition: transform 160ms var(--_mq-ease-out);
     width: 16px;
   }
 
@@ -477,7 +483,7 @@ export const uiStyles = css`
 
   @media (prefers-reduced-motion: no-preference) {
     .spinner {
-      animation: spin 800ms linear infinite;
+      animation: spin 650ms linear infinite;
     }
   }
 
@@ -487,9 +493,14 @@ export const uiStyles = css`
     }
   }
 
-  /* An area that scrolls, with a scrollbar as quiet as its borders. */
+  /* An area that scrolls, with a quiet yet legible scrollbar. */
   .thin-scrollbar {
-    scrollbar-color: var(--mq-color-border) transparent;
+    scrollbar-color: color-mix(
+        in srgb,
+        var(--mq-color-border-strong) 55%,
+        transparent
+      )
+      transparent;
     scrollbar-width: thin;
   }
 
@@ -532,7 +543,7 @@ export const uiStyles = css`
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .segment:hover {
+    .segment:hover:not(:disabled, [aria-disabled="true"]) {
       color: var(--mq-color-text);
     }
   }
@@ -546,7 +557,7 @@ export const uiStyles = css`
   }
 
   .segment:is([aria-selected="true"], [aria-pressed="true"]) .icon {
-    color: var(--mq-color-accent);
+    color: var(--mq-color-accent-strong);
   }
 
   /* Forced colors drop the background and shadow that show which is chosen. */
@@ -606,6 +617,10 @@ export const uiStyles = css`
   .sheet-item:is(:disabled, [aria-disabled="true"]) {
     color: var(--mq-color-text-muted);
     cursor: default;
+  }
+
+  .sheet-item:is(:disabled, [aria-disabled="true"]) > * {
+    opacity: 0.45;
   }
 
   .sheet-item > span {

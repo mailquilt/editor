@@ -37,6 +37,7 @@ export const ICONS = {
   /** A dropdown's arrow. */
   chevronDown: icon(svg`<path d="m7 10 5 5 5-5" />`),
   chevronLeft: icon(svg`<path d="m15 18-6-6 6-6" />`),
+  chevronRight: icon(svg`<path d="m9 18 6-6-6-6" />`),
   delete: icon(
     svg`<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />`
   ),

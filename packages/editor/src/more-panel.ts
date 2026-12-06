@@ -53,19 +53,21 @@ const BORDER_SET = new Set<string>(BORDER_KEYS);
 export const morePanelStyles = [
   inspectorControlStyles,
   css`
-    /* Show on's three choices, each on one line, sharing the Inspector's width. */
-    .show-on .segment {
-      flex: auto;
-      font-size: var(--mq-font-size-small);
-      gap: 4px;
-      height: 28px;
-      padding-inline: var(--mq-space-2);
-      white-space: nowrap;
+    /* Show on's three choices, sharing the Inspector's width without overflowing. */
+    .show-on .segments {
+      max-width: 100%;
+      min-width: 0;
     }
 
-    .show-on .segment .icon {
-      height: 13px;
-      width: 13px;
+    .show-on .segment {
+      flex: 1 1 auto;
+      font-size: var(--mq-font-size-small);
+      height: auto;
+      line-height: 1.25;
+      min-height: 28px;
+      min-width: 0;
+      padding: 4px 6px;
+      text-align: center;
     }
 
     .more-action {
@@ -98,16 +100,17 @@ export const morePanelStyles = [
     }
 
     .more-action[aria-disabled="true"] {
-      color: var(--mq-color-text-muted);
       cursor: default;
     }
 
     .more-action[aria-disabled="true"] > * {
-      opacity: 0.45;
+      opacity: 0.5;
     }
 
-    .more-action.danger:hover {
-      color: var(--mq-color-danger);
+    @media (hover: hover) and (pointer: fine) {
+      .more-action.danger:hover:not([aria-disabled="true"]) {
+        color: var(--mq-color-danger);
+      }
     }
 
     /*
@@ -122,11 +125,18 @@ export const morePanelStyles = [
       white-space: normal;
     }
 
+    .more-float {
+      inset-block: 0;
+      inset-inline-end: 0;
+      padding: var(--_mq-float-gap) var(--_mq-float-gap) var(--_mq-float-gap) 0;
+      pointer-events: none;
+      position: absolute;
+      z-index: var(--_mq-layer-selection-bar);
+    }
+
     .more-panel.floating {
       border-radius: var(--mq-radius-large);
       box-shadow: var(--_mq-float-shadow);
-      inset-block-start: var(--_mq-float-gap);
-      inset-inline-end: var(--_mq-float-gap);
       max-height: calc(
         min(
             var(--_mq-panel-height),
@@ -134,10 +144,13 @@ export const morePanelStyles = [
           ) -
           2 * var(--_mq-float-gap)
       );
-      position: absolute;
+      pointer-events: auto;
+      position: sticky;
+      top: calc(
+        var(--_mq-sticky-top) + var(--_mq-top-bar-height) + var(--_mq-float-gap)
+      );
       transform-origin: top right;
-      width: var(--_mq-panel-width);
-      z-index: var(--_mq-layer-selection-bar);
+      width: calc(var(--_mq-panel-width) - var(--_mq-float-gap));
     }
 
     .more-dock {
@@ -152,14 +165,16 @@ export const morePanelStyles = [
       box-shadow: var(--_mq-float-shadow);
       max-height: calc(var(--_mq-panel-height) - 2 * var(--_mq-float-gap));
       position: sticky;
-      top: calc(var(--_mq-top-bar-height) + var(--_mq-float-gap));
+      top: calc(
+        var(--_mq-sticky-top) + var(--_mq-top-bar-height) + var(--_mq-float-gap)
+      );
     }
 
     /* Docked chrome: flush right inspector rail. */
     :host([chrome="docked"]) .more-dock {
       background: var(--_mq-surface-card);
       border-inline-start: 1px solid var(--mq-color-border);
-      flex: 0 0 var(--_mq-panel-width);
+      flex: 0 0 calc(var(--_mq-panel-width) - var(--_mq-float-gap));
       padding: 0;
     }
 
@@ -167,18 +182,19 @@ export const morePanelStyles = [
       border-radius: 0;
       box-shadow: none;
       max-height: var(--_mq-panel-height);
-      top: var(--_mq-top-bar-height);
+      top: calc(var(--_mq-sticky-top) + var(--_mq-top-bar-height));
     }
 
     .more-head {
-      align-items: center;
       background: var(--_mq-surface-card-head);
       border-block-end: 1px solid var(--_mq-hairline);
       display: flex;
-      gap: var(--mq-space-2);
-      justify-content: space-between;
+      flex: none;
+      flex-direction: column;
+      gap: 2px;
+      justify-content: center;
       min-height: 44px;
-      padding: 8px 10px 8px 12px;
+      padding: 6px 10px 8px 14px;
     }
 
     .more-head-acts {
@@ -191,6 +207,7 @@ export const morePanelStyles = [
     .more-body {
       flex: 1;
       min-height: 0;
+      overflow-x: hidden;
       overflow-y: auto;
     }
 
@@ -207,8 +224,41 @@ export const morePanelStyles = [
     }
 
     .more-panel .settings legend {
-      font-size: 12px;
+      font-size: var(--mq-font-size-small);
       letter-spacing: -0.01em;
+      padding: 0;
+    }
+
+    .more-panel .settings label,
+    .more-panel .settings .list-label {
+      font-size: var(--mq-font-size-small);
+    }
+
+    .more-panel .settings .field.inline {
+      grid-template-columns: minmax(0, 1fr) 152px;
+    }
+
+    /* Stack inline multi-field list items (e.g. Menu links) inside the 300px Inspector. */
+    .more-panel .settings .list-item.in-line {
+      border: 1px solid var(--mq-color-border);
+      border-radius: var(--mq-radius-small);
+      gap: 6px;
+      padding: 8px 10px 10px;
+    }
+
+    .more-panel .settings .list-item-line {
+      gap: 6px;
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .more-panel .settings .list-item-line > .list-part:nth-child(2) {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+
+    .more-panel .settings .list-item-line > .list-item-tools {
+      grid-column: 2;
+      grid-row: 1;
     }
 
     .box .box-note {
@@ -232,10 +282,10 @@ export const morePanelStyles = [
 
     .more-actions h3 {
       color: var(--mq-color-text);
-      font-size: 12px;
+      font-size: var(--mq-font-size-small);
       font-weight: 600;
       letter-spacing: -0.01em;
-      margin: 0 4px 6px;
+      margin: 0 4px var(--mq-space-2);
     }
 
     /* On a phone, the sheet wraps the Inspector body cleanly with balanced padding. */
@@ -252,26 +302,32 @@ export const morePanelStyles = [
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
-      padding: 0 14px 12px;
-    }
-
-    dialog.sheet.more-panel .ins-row-cols {
-      padding-inline: var(--mq-space-4);
+      margin-block-start: 10px;
+      padding: 0;
     }
 
     .ins-col-chip {
+      align-items: center;
       background: var(--_mq-surface-well);
       border: 1px solid var(--_mq-ctrl-border);
       border-radius: var(--mq-radius-small);
       color: var(--mq-color-text);
       cursor: pointer;
+      display: inline-flex;
       font-size: var(--mq-font-size-small);
       font-weight: 500;
+      gap: 4px;
       height: 28px;
-      padding: 0 10px;
+      padding: 0 8px 0 10px;
       transition:
         background-color 140ms ease,
         border-color 140ms ease;
+    }
+
+    .ins-col-chip .icon {
+      color: var(--mq-color-text-muted);
+      height: 12px;
+      width: 12px;
     }
 
     @media (hover: hover) and (pointer: fine) {
@@ -525,14 +581,15 @@ const headingOf = (target: Target, text: Text) => {
   }
 };
 
-/** Clickable breadcrumb trail in the Inspector header: Email / Row 4 / Button. */
+/**
+ * Clickable ancestor trail above the bold target title: Email / Row 1 / Column 1.
+ * No trailing slash and never wraps onto a second line.
+ */
 const renderBreadcrumbs = (target: Target, api: PanelApi) => {
-  const { text } = api;
   if (target.kind === "email") {
-    return html`<nav aria-label=${text("bar.around")} class="ins-crumbs">
-      <span class="ins-crumb-cur">${text("bar.email")}</span>
-    </nav>`;
+    return nothing;
   }
+  const { text } = api;
   const emailBtn = html`<button
     class="ins-crumb-btn"
     data-action="crumb-email"
@@ -542,16 +599,12 @@ const renderBreadcrumbs = (target: Target, api: PanelApi) => {
     ${text("bar.email")}
   </button>`;
   if (target.kind === "row") {
-    const { rowIndex } = target.position;
     return html`<nav aria-label=${text("bar.around")} class="ins-crumbs">
-      ${emailBtn}<span aria-hidden="true" class="ins-crumb-sep">/</span
-      ><span class="ins-crumb-cur"
-        >${text("canvas.row", { row: rowIndex + 1 })}</span
-      >
+      ${emailBtn}
     </nav>`;
   }
   if (target.kind === "column") {
-    const { columnIndex, row, rowIndex } = target.position;
+    const { row, rowIndex } = target.position;
     return html`<nav aria-label=${text("bar.around")} class="ins-crumbs">
       ${emailBtn}<span aria-hidden="true" class="ins-crumb-sep">/</span
       ><button
@@ -561,14 +614,11 @@ const renderBreadcrumbs = (target: Target, api: PanelApi) => {
         @click=${({ detail }: MouseEvent) =>
           api.selectRow(row.id, detail === 0)}
       >
-        ${text("canvas.row", { row: rowIndex + 1 })}</button
-      ><span aria-hidden="true" class="ins-crumb-sep">/</span
-      ><span class="ins-crumb-cur"
-        >${text("canvas.column", { column: columnIndex + 1 })}</span
-      >
+        ${text("canvas.row", { row: rowIndex + 1 })}
+      </button>
     </nav>`;
   }
-  const { block, column, columnIndex, row, rowIndex } = target.position;
+  const { column, columnIndex, row, rowIndex } = target.position;
   return html`<nav aria-label=${text("bar.around")} class="ins-crumbs">
     ${emailBtn}<span aria-hidden="true" class="ins-crumb-sep">/</span
     ><button
@@ -586,9 +636,8 @@ const renderBreadcrumbs = (target: Target, api: PanelApi) => {
       @click=${({ detail }: MouseEvent) =>
         api.selectColumn(column.id, detail === 0)}
     >
-      ${text("canvas.column", { column: columnIndex + 1 })}</button
-    ><span aria-hidden="true" class="ins-crumb-sep">/</span
-    ><span class="ins-crumb-cur">${blockTypeName(block.type, text)}</span>
+      ${text("canvas.column", { column: columnIndex + 1 })}
+    </button>
   </nav>`;
 };
 
@@ -644,7 +693,7 @@ const renderPrimaryFields = (
           ? html`
               <div class="section">
                 <fieldset>
-                  <legend>${section.legend}</legend>
+                  <legend class="visually-hidden">${section.legend}</legend>
                   ${visible.map((field) =>
                     renderSmartField(target, section, field, api)
                   )}
@@ -710,11 +759,6 @@ const SHOW_ON_FIELD = {
   type: "select",
 } as const satisfies SettingsField;
 
-const SHOW_ON_ICONS: Readonly<Record<string, TemplateResult | undefined>> = {
-  desktop: ICONS.monitor,
-  phone: ICONS.phone,
-};
-
 const renderShowOn = (section: SettingsSection, api: PanelApi) => {
   const { drafts, text } = api;
   const current = fieldText(SHOW_ON_FIELD, section.values);
@@ -738,7 +782,7 @@ const renderShowOn = (section: SettingsSection, api: PanelApi) => {
                       text: value,
                     })}
                 >
-                  ${SHOW_ON_ICONS[value] ?? nothing}${text(labelId)}
+                  ${text(labelId)}
                 </button>
               `
             )}
@@ -766,25 +810,30 @@ const renderMoreBody = (
   ${
     target.kind === "row"
       ? html`
-          ${renderRowLayoutControl(target.position.row, api)}
-          <div
-            aria-label=${api.text("bar.around")}
-            class="ins-row-cols"
-            role="group"
-          >
-            ${target.position.row.columns.map(
-              (column, columnIndex) => html`
-                <button
-                  class="ins-col-chip"
-                  data-action=${`select-column-${columnIndex}`}
-                  type="button"
-                  @click=${({ detail }: MouseEvent) =>
-                    api.selectColumn(column.id, detail === 0)}
-                >
-                  ${api.text("canvas.column", { column: columnIndex + 1 })}
-                </button>
-              `
-            )}
+          <div class="ins-section">
+            ${renderRowLayoutControl(target.position.row, api)}
+            <div
+              aria-label=${api.text("bar.around")}
+              class="ins-row-cols"
+              role="group"
+            >
+              ${target.position.row.columns.map(
+                (column, columnIndex) => html`
+                  <button
+                    class="ins-col-chip"
+                    data-action=${`select-column-${columnIndex}`}
+                    type="button"
+                    @click=${({ detail }: MouseEvent) =>
+                      api.selectColumn(column.id, detail === 0)}
+                  >
+                    <span>
+                      ${api.text("canvas.column", { column: columnIndex + 1 })}
+                    </span>
+                    ${ICONS.chevronRight}
+                  </button>
+                `
+              )}
+            </div>
           </div>
         `
       : nothing
@@ -818,22 +867,27 @@ export const renderMore = (api: PanelApi) => {
   const { text } = api;
   const target = targetOf(api);
   const section = sectionOf(target, api);
-  const { subtitle, title } = headingOf(target, text);
+  const { title } = headingOf(target, text);
   const body = renderMoreBody(target, section, api);
   if (api.phone) {
     return renderSheet({
       body: html`<div class="more-body">${body}</div>`,
       className: "more-panel",
       head: html`${renderSheetHead(
-          {
-            done: () => api.closeMore(true),
-            subtitle,
-            title,
-            titleId: "more-title",
-          },
-          text
-        )}
-        <div class="phone-crumbs">${renderBreadcrumbs(target, api)}</div>`,
+        {
+          done: () => api.closeMore(true),
+          title,
+          titleId: "more-title",
+        },
+        text
+      )}
+      ${
+        target.kind === "email"
+          ? nothing
+          : html`<div class="phone-crumbs">
+              ${renderBreadcrumbs(target, api)}
+            </div>`
+      }`,
       labelledBy: "more-title",
       note:
         api.bar.popover === undefined
@@ -864,7 +918,7 @@ export const renderMore = (api: PanelApi) => {
   } else if (showOn === "phone") {
     description = text("device.phonesOnly");
   }
-  return html`
+  const panel = html`
     <section
       aria-describedby=${description ? "more-desc" : nothing}
       aria-label=${text("bar.of", { name: title })}
@@ -881,37 +935,40 @@ export const renderMore = (api: PanelApi) => {
       }
       <div class="more-head">
         ${renderBreadcrumbs(target, api)}
-        <div class="more-head-acts">
-          ${quickActions.map(
-            (button) => html`
-              <button
-                aria-label=${button.label}
-                class=${button.danger ? "icon-button danger" : "icon-button"}
-                data-action=${button.action}
-                data-tooltip=${button.label}
-                type="button"
-                @click=${button.onClick}
-              >
-                ${button.icon}
-              </button>
-            `
-          )}
-          ${
-            api.bar.docked
-              ? nothing
-              : html`
-                  <button
-                    aria-label=${text("bar.close")}
-                    class="icon-button"
-                    data-action="close-more"
-                    data-tooltip=${text("bar.close")}
-                    type="button"
-                    @click=${() => api.closeMore(true)}
-                  >
-                    ${ICONS.close}
-                  </button>
-                `
-          }
+        <div class="ins-title-row">
+          <h2 class="ins-head-title">${title}</h2>
+          <div class="more-head-acts">
+            ${quickActions.map(
+              (button) => html`
+                <button
+                  aria-label=${button.label}
+                  class=${button.danger ? "icon-button danger" : "icon-button"}
+                  data-action=${button.action}
+                  data-tooltip=${button.label}
+                  type="button"
+                  @click=${button.onClick}
+                >
+                  ${button.icon}
+                </button>
+              `
+            )}
+            ${
+              api.bar.docked
+                ? nothing
+                : html`
+                    <button
+                      aria-label=${text("bar.close")}
+                      class="icon-button"
+                      data-action="close-more"
+                      data-tooltip=${text("bar.close")}
+                      type="button"
+                      @click=${() => api.closeMore(true)}
+                    >
+                      ${ICONS.close}
+                    </button>
+                  `
+            }
+          </div>
         </div>
       </div>
       ${
@@ -922,4 +979,5 @@ export const renderMore = (api: PanelApi) => {
       <div class="more-body thin-scrollbar">${body}</div>
     </section>
   `;
+  return api.bar.docked ? panel : html`<div class="more-float">${panel}</div>`;
 };

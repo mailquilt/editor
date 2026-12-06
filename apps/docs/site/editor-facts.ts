@@ -19,18 +19,3 @@ export const DEFAULT_ACCENT = {
   accent: "#2f54eb",
   strong: "color-mix(in srgb, #2f54eb 82%, black)",
 };
-
-/**
- * The four accent tokens for an accent and its pressed shade, as the site's
- * own editors set them. The two tints are mixed from the accent.
- */
-export const accentTokens = (accent: string, strong: string) => {
-  const tint = (percent: number) =>
-    `color-mix(in srgb, ${accent} ${percent}%, transparent)`;
-  return {
-    "--mq-color-accent": accent,
-    "--mq-color-accent-soft": tint(10),
-    "--mq-color-accent-strong": strong,
-    "--mq-color-outline-hover": tint(45),
-  };
-};

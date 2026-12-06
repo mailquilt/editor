@@ -186,7 +186,7 @@ export const blockTypeStyles = css`
 
   @media (prefers-reduced-motion: no-preference) {
     .video-adding .spinner {
-      animation: video-spin 800ms linear infinite;
+      animation: video-spin 650ms linear infinite;
     }
   }
 
@@ -628,7 +628,7 @@ const drawSocial = (
 };
 
 const MENU_ICON = icon(
-  svg`<rect height="9" rx="2" width="19" x="2.5" y="7.5" /><path d="M6.5 12h2.5M10.8 12h2.5M15 12h2.5" />`
+  svg`<path d="M3 7h18M3 17h18" stroke-opacity="0.35" /><path d="M4 12h3.5M10.25 12h3.5M16.5 12h3.5" />`
 );
 
 /**

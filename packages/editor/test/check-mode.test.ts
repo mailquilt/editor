@@ -3,6 +3,8 @@ import { GMAIL_CLIP_BYTES } from "@mailquilt/renderer/internal";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  checkFitsSideBySide,
+  checkPhoneZoom,
   checkZoom,
   createCheck,
   firstWords,
@@ -22,9 +24,16 @@ describe(checkZoom, () => {
     expect(checkZoom(788, WIDTH)).toBeCloseTo(0.8, 5);
   });
 
-  it("puts the phone below under 80%, and scales the inbox to the room", () => {
+  it("switches to single preview under 80%, and scales the inbox to the room", () => {
+    expect(checkFitsSideBySide(788, WIDTH)).toBe(true);
+    expect(checkFitsSideBySide(787, WIDTH)).toBe(false);
     expect(checkZoom(787, WIDTH)).toBe(1);
     expect(checkZoom(500, WIDTH)).toBeCloseTo(500 / 640, 5);
+  });
+
+  it("scales single-Phone mode down when room is narrower than the phone frame", () => {
+    expect(checkPhoneZoom(300)).toBe(1);
+    expect(checkPhoneZoom(280)).toBeCloseTo(280 / 300, 5);
   });
 });
 

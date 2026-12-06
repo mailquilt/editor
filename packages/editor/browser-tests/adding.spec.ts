@@ -437,7 +437,7 @@ test.describe("the Add panel's layout", () => {
     const emailBox = await boxOf(onCanvas);
     const panelBox = await boxOf(addPanel(page));
     const railBox = await boxOf(canvas(page).getByTestId("left-rail"));
-    expect(panelBox.x).toBeCloseTo(railBox.x + railBox.width + 4, 0);
+    expect(panelBox.x).toBeCloseTo(railBox.x + railBox.width + 8, 0);
     expect(panelBox.x + panelBox.width).toBeGreaterThan(emailBox.x);
   });
 
@@ -455,7 +455,7 @@ test.describe("the Add panel's layout", () => {
     const railBox = await boxOf(canvas(page).getByTestId("left-rail"));
     const topBar = await boxOf(canvas(page).locator('[part="top-bar"]'));
     expect(panelBox.y).toBeCloseTo(topBar.y + topBar.height + 12, 0);
-    expect(panelBox.x).toBeCloseTo(railBox.x + railBox.width + 4, 0);
+    expect(panelBox.x).toBeCloseTo(railBox.x + railBox.width + 8, 0);
     expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(emailBox.x);
   });
 });

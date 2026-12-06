@@ -214,6 +214,8 @@ export interface OwnPanelsApi {
   closeAddPanel: (returnFocus: boolean) => void;
   /** Opens the picker at a place on the Canvas, with focus in it. */
   openPicker: (at: AddPlace, fromKeyboard: boolean) => void;
+  /** Closes the open Canvas picker, returning focus if `returnFocus`. */
+  closeAddPicker: (returnFocus: boolean) => void;
   /** What's typed in the Add panel's or the picker's search. */
   searchAdd: (where: "panel" | "picker", query: string) => void;
   /** Opens a popover from the Selection bar, by its button's `data-action`. */

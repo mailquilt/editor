@@ -44,7 +44,8 @@ export const formatBarStyles = css`
     justify-content: space-between;
     max-width: none;
     overflow-x: auto;
-    padding: var(--mq-space-1) var(--mq-space-2);
+    padding: var(--mq-space-1) var(--mq-space-2)
+      calc(var(--mq-space-1) + env(safe-area-inset-bottom));
     position: fixed;
     /* Over where tool-fitting.ts would move it beside the text. */
     translate: none !important;

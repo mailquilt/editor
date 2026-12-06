@@ -12,13 +12,13 @@ import { blockTypeName } from "./text.js";
 export const LEFT_RAIL_WIDTH_PX = 44;
 
 export const leftRailStyles = css`
-  /* Studio v2 Floating Icon-Only Left Capsules (44px) */
+  /* Studio v2 Floating Icon-Only Left Capsules (44px + 12px outer gap) */
   .left-rail-dock {
     align-items: flex-start;
     display: flex;
-    flex: 0 0 56px;
-    justify-content: center;
-    padding-block-start: var(--_mq-float-gap);
+    flex: 0 0 var(--_mq-left-rail-dock);
+    justify-content: flex-end;
+    padding: var(--_mq-float-gap) 0 var(--_mq-float-gap) var(--_mq-float-gap);
     pointer-events: none;
     position: relative;
     z-index: var(--_mq-layer-selection-bar);
@@ -30,7 +30,9 @@ export const leftRailStyles = css`
     gap: 8px;
     pointer-events: auto;
     position: sticky;
-    top: calc(var(--_mq-top-bar-height) + var(--_mq-float-gap));
+    top: calc(
+      var(--_mq-sticky-top) + var(--_mq-top-bar-height) + var(--_mq-float-gap)
+    );
   }
 
   .rail-capsule {
@@ -83,7 +85,16 @@ export const leftRailStyles = css`
 
   .rail-btn[aria-expanded="true"] {
     background: var(--mq-color-accent-soft);
+    box-shadow: inset 0 0 0 1px
+      color-mix(in srgb, var(--mq-color-accent) 45%, transparent);
     color: var(--mq-color-accent-strong);
+  }
+
+  @media (forced-colors: active) {
+    .rail-btn[aria-expanded="true"] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
   }
 
   .rail-btn[data-block-type] {
@@ -94,14 +105,15 @@ export const leftRailStyles = css`
   :host([chrome="docked"]) .left-rail-dock {
     background: var(--_mq-surface-card-head);
     border-inline-end: 1px solid var(--mq-color-border);
-    flex: 0 0 56px;
-    padding-block-start: 8px;
+    flex: 0 0 var(--_mq-left-rail-dock);
+    justify-content: center;
+    padding: 8px 0;
     pointer-events: auto;
   }
 
   :host([chrome="docked"]) .left-rails {
     gap: 6px;
-    top: calc(var(--_mq-top-bar-height) + 8px);
+    top: calc(var(--_mq-sticky-top) + var(--_mq-top-bar-height) + 8px);
   }
 
   :host([chrome="docked"]) .rail-capsule {
@@ -181,36 +193,40 @@ export const renderLeftRail = (
               }
             }}
           >
-            ${ICONS.column}
+            ${ICONS.plus}
           </button>
         </div>
 
-        <div
-          class="rail-capsule"
-          data-place=${place("leftRailBlocks")}
-          role="toolbar"
-          aria-label=${text("add.blocks")}
-        >
-          ${blocks.map((type, index) => {
-            const name = blockTypeName(type, text);
-            const label = text("add.addBlock", { type: name });
-            return html`
-              <button
-                aria-label=${label}
-                class="rail-btn"
-                data-block-type=${type}
-                data-place=${place("paletteItem")}
-                data-tooltip=${label}
-                data-tooltip-side="end"
-                tabindex=${index === 0 ? "0" : "-1"}
-                type="button"
-                @click=${() => api.addBlock(type)}
+        ${
+          blocks.length > 0
+            ? html`<div
+                class="rail-capsule"
+                data-place=${place("leftRailBlocks")}
+                role="toolbar"
+                aria-label=${text("add.blocks")}
               >
-                ${BLOCK_VIEWS[type].icon}
-              </button>
-            `;
-          })}
-        </div>
+                ${blocks.map((type, index) => {
+                  const name = blockTypeName(type, text);
+                  const label = text("add.addBlock", { type: name });
+                  return html`
+                    <button
+                      aria-label=${label}
+                      class="rail-btn"
+                      data-block-type=${type}
+                      data-place=${place("paletteItem")}
+                      data-tooltip=${label}
+                      data-tooltip-side="end"
+                      tabindex=${index === 0 ? "0" : "-1"}
+                      type="button"
+                      @click=${() => api.addBlock(type)}
+                    >
+                      ${BLOCK_VIEWS[type].icon}
+                    </button>
+                  `;
+                })}
+              </div>`
+            : nothing
+        }
       </div>
     </aside>
   `;

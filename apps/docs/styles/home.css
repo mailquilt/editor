@@ -64,6 +64,9 @@
 .home-editor {
   display: flex;
   flex-direction: column;
+  /* Contain the showcase card so scrolling past it on the marketing page never
+     detaches the editor's sticky rails or slices them beneath the top bar. */
+  overflow: hidden;
   border-radius: 0.75rem;
   background: var(--blume-background);
   box-shadow:
@@ -227,8 +230,10 @@
   transition: scale 120ms var(--site-ease);
 }
 
-.home-swatches button:hover {
-  scale: 1.12;
+@media (hover: hover) and (pointer: fine) {
+  .home-swatches button:hover {
+    scale: 1.12;
+  }
 }
 
 .home-swatches button[aria-pressed="true"] {

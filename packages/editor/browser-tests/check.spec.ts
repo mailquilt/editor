@@ -79,6 +79,7 @@ test.beforeEach(async ({ page }) => {
 test("a slow MJML says it's checking, then shows the email at both widths and announces the count", async ({
   page,
 }) => {
+  await page.setViewportSize({ height: 900, width: 1440 });
   const release = await holdMjml(page);
   await stopClock(page);
 
@@ -119,6 +120,7 @@ test("an email with no Problems says so, and that it's ready", async ({
 test("MJML failing to load shows the reason, Edit keeps working, and coming back to Check retries", async ({
   page,
 }) => {
+  await page.setViewportSize({ height: 900, width: 1440 });
   await page.route("**/*mjml-browser*", (route) => route.abort());
 
   await openCheck(page);
@@ -633,6 +635,7 @@ test("a Problem's words are the host's, through strings", async ({ page }) => {
 test("Check's email is the email at both widths: Columns side by side, and stacked on a phone", async ({
   page,
 }) => {
+  await page.setViewportSize({ height: 900, width: 1440 });
   await setValue(page, emailWith([[["Left"], ["Right"]]]));
   await openCheck(page);
   const phone = canvas(page)

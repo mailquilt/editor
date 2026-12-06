@@ -56,7 +56,12 @@ export const shadowRootsUpFrom = (root: ShadowRoot) => {
  * stays in sight as the page scrolls, and in the window.
  */
 export const roomFor = (anchor: Element, scale = 1) => {
-  const editor = closestPlace(anchor, "editor")?.getBoundingClientRect();
+  const editorEl = closestPlace(anchor, "editor");
+  const editor = editorEl?.getBoundingClientRect();
+  const topBarBottom =
+    typeof editorEl?.querySelector === "function"
+      ? editorEl.querySelector(".top-bar")?.getBoundingClientRect().bottom
+      : undefined;
   // Such as "52px".
   const topBar = Number(
     getComputedStyle(anchor)
@@ -64,8 +69,12 @@ export const roomFor = (anchor: Element, scale = 1) => {
       .trim()
       .slice(0, -2)
   );
+  const top =
+    topBarBottom !== undefined && topBarBottom > 0
+      ? Math.max(topBarBottom, 0)
+      : Math.max(editor?.top ?? 0, 0) + (topBar || 0) * scale;
   return {
     bottom: Math.min(editor?.bottom ?? innerHeight, innerHeight),
-    top: Math.max(editor?.top ?? 0, 0) + (topBar || 0) * scale,
+    top,
   };
 };

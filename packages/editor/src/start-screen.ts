@@ -176,17 +176,21 @@ export const startScreenStyles = css`
     height: 100%;
     padding: var(--mq-space-2);
     text-align: start;
-    transition: box-shadow 120ms;
+    transition:
+      box-shadow 140ms ease,
+      transform 140ms var(--_mq-ease-out);
     width: 100%;
   }
 
-  .starter:hover {
-    box-shadow: inset 0 0 0 1px var(--mq-color-border-strong);
+  @media (hover: hover) and (pointer: fine) {
+    .starter:hover {
+      box-shadow: inset 0 0 0 1px var(--mq-color-border-strong);
+    }
   }
 
   /* Pressed, as the picker's tiles are. */
   .starter:active {
-    scale: 0.98;
+    transform: scale(0.98);
   }
 
   .starter:focus-visible {

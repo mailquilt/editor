@@ -56,11 +56,11 @@ export const sheetStyles = css`
 
   @media (prefers-reduced-motion: no-preference) {
     dialog.sheet[open] {
-      animation: sheet-in 220ms cubic-bezier(0.2, 0, 0, 1);
+      animation: sheet-in 220ms var(--_mq-ease-drawer);
     }
 
     dialog.sheet[open]::backdrop {
-      animation: scrim-in 220ms ease-out;
+      animation: scrim-in 220ms var(--_mq-ease-out);
     }
   }
 
@@ -207,10 +207,15 @@ export const renderSheetHead = (
 
 /** How far a sheet is dragged down by its grab before it closes. */
 const CLOSE_DRAG_PX = 80;
+/** Minimum downward drag distance (px) before velocity flick dismissal applies. */
+const MIN_FLICK_PX = 20;
+/** Downward velocity (px/ms) that dismisses a sheet even before CLOSE_DRAG_PX. */
+const FLICK_VELOCITY_PX_PER_MS = 0.11;
 
 /**
  * Moves the sheet with a drag down from its grab, and closes it past
- * `CLOSE_DRAG_PX`, or else puts it back. Done and Escape close it too.
+ * `CLOSE_DRAG_PX` or on a fast downward flick, or eases it smoothly back.
+ * Done and Escape close it too.
  */
 const dragToClose = (event: PointerEvent, onClose: () => void) => {
   if (!event.isPrimary || event.button !== 0) {
@@ -221,24 +226,47 @@ const dragToClose = (event: PointerEvent, onClose: () => void) => {
   if (!sheet) {
     return;
   }
+  const activePointerId = event.pointerId;
   const from = event.clientY;
+  const startedAt = performance.now();
   let down = 0;
-  grab.setPointerCapture(event.pointerId);
-  const move = ({ clientY }: PointerEvent) => {
-    down = Math.max(0, clientY - from);
+  grab.setPointerCapture(activePointerId);
+  const move = (moveEvent: PointerEvent) => {
+    if (moveEvent.pointerId !== activePointerId) {
+      return;
+    }
+    down = Math.max(0, moveEvent.clientY - from);
     sheet.style.translate = `0 ${down}px`;
   };
-  const finish = (cancelled: boolean) => {
+  const finish = (cancelled: boolean, endEvent: PointerEvent) => {
+    if (!cancelled && endEvent.pointerId !== activePointerId) {
+      return;
+    }
     grab.removeEventListener("pointermove", move);
     grab.removeEventListener("pointerup", onUp);
     grab.removeEventListener("pointercancel", onCancel);
-    sheet.style.removeProperty("translate");
-    if (!cancelled && down > CLOSE_DRAG_PX) {
+    const elapsed = Math.max(1, performance.now() - startedAt);
+    const flicked =
+      down >= MIN_FLICK_PX && down / elapsed > FLICK_VELOCITY_PX_PER_MS;
+    if (!cancelled && (down > CLOSE_DRAG_PX || flicked)) {
+      sheet.style.removeProperty("translate");
       onClose();
+      return;
+    }
+    sheet.style.removeProperty("translate");
+    if (
+      down > 0 &&
+      typeof sheet.animate === "function" &&
+      !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      sheet.animate([{ translate: `0 ${down}px` }, { translate: "0 0px" }], {
+        duration: 220,
+        easing: "cubic-bezier(0.32, 0.72, 0, 1)",
+      });
     }
   };
-  const onUp = () => finish(false);
-  const onCancel = () => finish(true);
+  const onUp = (endEvent: PointerEvent) => finish(false, endEvent);
+  const onCancel = (endEvent: PointerEvent) => finish(true, endEvent);
   grab.addEventListener("pointermove", move);
   grab.addEventListener("pointerup", onUp);
   grab.addEventListener("pointercancel", onCancel);

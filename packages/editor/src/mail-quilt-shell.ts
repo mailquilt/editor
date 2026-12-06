@@ -58,7 +58,7 @@ const TOKEN_NAMES = new Set(themeTokens.cssText.match(/--mq-[\w-]+(?=\s*:)/gu));
  * a token set on the Shell restyles both.
  */
 const inheritTokens = unsafeCSS(
-  `mail-quilt { --mq-accent: inherit; ${[...TOKEN_NAMES].map((name) => `${name}: inherit;`).join(" ")} }`
+  `mail-quilt { --mq-accent: inherit; ${[...TOKEN_NAMES].map((name) => `${name}: inherit;`).join(" ")} --mq-sticky-top: 0px; }`
 );
 
 /**
@@ -429,9 +429,9 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
 
       .bar-end button {
         transition:
-          background-color 120ms,
-          color 120ms,
-          transform 100ms;
+          background-color 140ms ease,
+          color 140ms ease,
+          transform 140ms var(--_mq-ease-out);
       }
 
       /* It grows from its button, at the top bar's right edge. */
@@ -450,8 +450,8 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
         position: absolute;
         transform-origin: top right;
         transition:
-          opacity 150ms ease-out,
-          transform 150ms ease-out;
+          opacity 150ms var(--_mq-ease-out),
+          transform 150ms var(--_mq-ease-out);
       }
 
       @starting-style {
@@ -553,6 +553,16 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
         gap: 10px;
         min-height: 40px;
         padding: var(--mq-space-1) var(--mq-space-4);
+        transition:
+          opacity 160ms var(--_mq-ease-out),
+          transform 160ms var(--_mq-ease-out);
+      }
+
+      @starting-style {
+        .message {
+          opacity: 0;
+          transform: translateY(-6px);
+        }
       }
 
       .message > .icon {

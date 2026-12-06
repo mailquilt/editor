@@ -715,6 +715,7 @@ test.describe("More", () => {
   }) => {
     await openEmail(page, [[["A", "B"]]]);
     await editorOf(page, 768);
+    await expect(moreButton(page)).toBeVisible();
     await blockWith(page, "A").focus();
 
     await clipboardHolds(page, undefined);

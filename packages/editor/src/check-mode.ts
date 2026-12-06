@@ -31,8 +31,8 @@ import { PHONE_WIDTH } from "./top-bar.js";
 /** How long Check waits to say the email is loading, so a quick render says nothing. */
 const LOADING_SAID_AFTER_MS = 150;
 
-/** The Problems panel's width, as the picked frames draw it. */
-export const CHECK_PANEL_WIDTH_PX = 352;
+/** The Problems panel's card width, matching Edit & Style's 300px right panel. */
+export const CHECK_PANEL_WIDTH_PX = 300;
 
 /** Space around the inbox, between the Workspace's edge and the panel. */
 export const CHECK_STAGE_PADDING_PX = 24;
@@ -75,10 +75,30 @@ const viewTabId = (view: CheckViewName) => `check-view-${view}`;
 const VIEW_PANEL_ID = "check-view-panel";
 
 /**
+ * Whether both the desktop inbox and the phone frame fit side by side in
+ * `room` px at >= 80% scale. Below this, Check shows a Desktop/Phone switcher
+ * instead of stacking two tall previews vertically.
+ */
+export const checkFitsSideBySide = (room: number, width: number) => {
+  if (room <= 0) {
+    return true;
+  }
+  const inbox = width + 2 * INBOX_MARGIN_PX;
+  const both = inbox + PHONE_FRAME_PX;
+  return (room - PREVIEWS_GAP_PX) / both >= LEAST_SIDE_BY_SIDE;
+};
+
+export const checkPhoneZoom = (room: number) => {
+  if (room <= 0) {
+    return 1;
+  }
+  return Math.min(1, room / PHONE_FRAME_PX);
+};
+
+/**
  * How much smaller the inbox and phone are drawn in `room` px, for an email
  * `width` wide: side by side while they're at least 80% of their size, as on
- * a laptop, and otherwise the phone below, with the inbox as wide as there's
- * room for. Never larger.
+ * a laptop, and otherwise the inbox alone as wide as there's room for. Never larger.
  */
 export const checkZoom = (room: number, width: number) => {
   const inbox = width + 2 * INBOX_MARGIN_PX;
@@ -129,10 +149,19 @@ export const checkStyles = css`
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
-    gap: var(--mq-space-5);
+    gap: var(--mq-space-4);
     min-width: 0;
-    padding: var(--mq-space-3) ${unsafeCSS(CHECK_STAGE_PADDING_PX)}px
+    padding: var(--mq-space-4) ${unsafeCSS(CHECK_STAGE_PADDING_PX)}px
       ${unsafeCSS(CHECK_STAGE_PADDING_PX)}px;
+  }
+
+  .check-stage-inner {
+    align-items: stretch;
+    display: flex;
+    flex-direction: column;
+    gap: var(--mq-space-4);
+    max-width: calc(var(--_mq-inbox-width) + 300px + 36px);
+    width: 100%;
   }
 
   .check-samples {
@@ -147,18 +176,26 @@ export const checkStyles = css`
     padding: 0 var(--mq-space-3);
   }
 
-  /* The tabs, and the sample values switch beside them. */
+  /* Aligned with the preview below instead of floating awkwardly under Mode tabs. */
   .check-bar {
     align-items: center;
     display: flex;
     flex-wrap: wrap;
     gap: var(--mq-space-2);
-    justify-content: center;
+    justify-content: space-between;
   }
 
+  .check-bar-start {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--mq-space-2);
+  }
+
+  /* Recessed track so the raised active tab reads clearly in both light and dark. */
   .check-views {
-    background: var(--_mq-surface-card-head);
-    box-shadow: var(--_mq-float-shadow);
+    background: var(--_mq-segments-track);
+    box-shadow: inset 0 0 0 1px var(--mq-color-border);
   }
 
   .check-views > .segment {
@@ -167,8 +204,25 @@ export const checkStyles = css`
     padding: 0 14px;
   }
 
+  .check-device {
+    background: var(--_mq-segments-track);
+    box-shadow: inset 0 0 0 1px var(--mq-color-border);
+  }
+
+  .check-device > .segment {
+    flex: none;
+    height: 28px;
+    padding: 0 10px;
+  }
+
+  .check-device > .segment .icon {
+    height: 14px;
+    width: 14px;
+  }
+
   /* The plain text or the HTML, as tall as the inbox. */
   .check-code {
+    align-self: center;
     background: var(--mq-color-surface);
     border: 1px solid var(--mq-color-border);
     border-radius: var(--mq-radius);
@@ -400,8 +454,8 @@ export const checkStyles = css`
     background: var(--mq-color-surface);
     border-radius: 40px;
     box-shadow:
-      inset 0 0 0 1.5px var(--mq-color-border),
-      var(--mq-shadow-small);
+      inset 0 0 0 1.5px var(--mq-color-border-strong),
+      var(--_mq-float-shadow);
     padding: 7px;
     /* Its own size, which the slot it's scaled in is not. */
     width: max-content;
@@ -485,7 +539,9 @@ export const checkStyles = css`
     max-height: calc(var(--_mq-panel-height) - 2 * var(--_mq-float-gap));
     overflow-y: auto;
     position: sticky;
-    top: calc(var(--_mq-top-bar-height) + var(--_mq-float-gap));
+    top: calc(
+      var(--_mq-sticky-top) + var(--_mq-top-bar-height) + var(--_mq-float-gap)
+    );
   }
 
   :host([chrome="docked"]) .check-dock {
@@ -499,7 +555,7 @@ export const checkStyles = css`
     border-radius: 0;
     box-shadow: none;
     max-height: var(--_mq-panel-height);
-    top: var(--_mq-top-bar-height);
+    top: calc(var(--_mq-sticky-top) + var(--_mq-top-bar-height));
   }
 
   .check-head {
@@ -690,6 +746,19 @@ export const checkStyles = css`
     width: 40px;
   }
 
+  @media (prefers-reduced-motion: no-preference) {
+    .check-ready-mark {
+      animation: check-ready-in 240ms var(--_mq-ease-out);
+    }
+  }
+
+  @keyframes check-ready-in {
+    from {
+      opacity: 0;
+      transform: scale(0.9);
+    }
+  }
+
   .check-ready h3 {
     font: inherit;
     font-size: var(--_mq-font-size-panel-title);
@@ -749,6 +818,17 @@ export const checkStyles = css`
   .check.phone .check-stage {
     gap: var(--mq-space-3);
     padding: var(--mq-space-3) 0 0;
+  }
+
+  .check.phone .check-stage-inner {
+    align-items: center;
+    gap: var(--mq-space-3);
+    width: 100%;
+  }
+
+  .check.phone .check-bar {
+    justify-content: center;
+    padding-inline: var(--mq-space-3);
   }
 
   .check.phone .check-previews,
@@ -1145,6 +1225,8 @@ export const createCheck = ({
   let announcedThisVisit = false;
   let showSamples = true;
   let view: CheckViewName = "inbox";
+  /** Which preview shows when desktop and phone don't fit side by side. */
+  let previewDevice: "desktop" | "phone" = "desktop";
   /**
    * On a phone, whether the Problems are shown under their head, as over
    * the inbox, or only the head, as over the text and HTML. Frames p04, p11.
@@ -1327,6 +1409,17 @@ export const createCheck = ({
 
     get view() {
       return view;
+    },
+
+    get previewDevice() {
+      return previewDevice;
+    },
+
+    selectPreviewDevice: (next: "desktop" | "phone") => {
+      if (next !== previewDevice) {
+        previewDevice = next;
+        requestUpdate();
+      }
     },
 
     get problemsShown() {
@@ -1541,6 +1634,10 @@ interface CheckView {
   text: Text;
   /** How much smaller the inbox is drawn, where the Workspace is too narrow. */
   zoom: number;
+  /** How much smaller the single-Phone preview is drawn when narrower than PHONE_FRAME_PX. */
+  phoneZoom: number;
+  /** Whether both Desktop and Phone previews fit side by side without vertical stacking. */
+  sideBySide: boolean;
   /**
    * On a phone, the inbox alone, at the phone's width, with the Problems in
    * a panel at the bottom, as frame p04 draws it.
@@ -1900,13 +1997,43 @@ const renderSamples = ({ check, events, text }: CheckView) => html`
   </label>
 `;
 
+const renderPreviewDevice = ({ check, text }: CheckView) => html`
+  <div
+    aria-label=${text("topBar.view")}
+    class="segments check-device"
+    data-testid="check-device"
+    role="group"
+  >
+    <button
+      aria-pressed=${check.previewDevice === "desktop" ? "true" : "false"}
+      class="segment"
+      type="button"
+      @click=${() => check.selectPreviewDevice("desktop")}
+    >
+      ${ICONS.monitor}<span>${text("topBar.desktop")}</span>
+    </button>
+    <button
+      aria-pressed=${check.previewDevice === "phone" ? "true" : "false"}
+      class="segment"
+      type="button"
+      @click=${() => check.selectPreviewDevice("phone")}
+    >
+      ${ICONS.phone}<span>${text("topBar.phone")}</span>
+    </button>
+  </div>
+`;
+
 const renderInbox = (
   view: CheckView,
   shown: Checked["sampled"],
   samples: boolean
 ) => {
-  const { check, email, text } = view;
+  const { check, email, sideBySide, text } = view;
   const { width } = email.settings;
+  const showDesktop =
+    view.phone || sideBySide || check.previewDevice === "desktop";
+  const showPhone =
+    !view.phone && (sideBySide || check.previewDevice === "phone");
   return html`
     <div
       aria-labelledby=${viewTabId("inbox")}
@@ -1914,30 +2041,33 @@ const renderInbox = (
       id=${VIEW_PANEL_ID}
       role="tabpanel"
     >
-      <figure class="check-preview">
-        ${
-          view.phone
-            ? nothing
-            : html`<figcaption>
-                ${ICONS.monitor}${text("check.desktop", { width })}
-              </figcaption>`
-        }
-        <div class="inbox-slot">
-          <div class="inbox">
-            ${renderInboxHeader(view, shown?.words, samples)}
-            ${renderInboxEmail(
-              check.run,
-              shown?.html,
-              { title: text("check.desktopFrame") },
-              text
-            )}
-          </div>
-        </div>
-      </figure>
       ${
-        view.phone
-          ? nothing
-          : html`<figure class="check-preview">
+        showDesktop
+          ? html`<figure class="check-preview">
+              ${
+                view.phone
+                  ? nothing
+                  : html`<figcaption>
+                      ${ICONS.monitor}${text("check.desktop", { width })}
+                    </figcaption>`
+              }
+              <div class="inbox-slot">
+                <div class="inbox">
+                  ${renderInboxHeader(view, shown?.words, samples)}
+                  ${renderInboxEmail(
+                    check.run,
+                    shown?.html,
+                    { title: text("check.desktopFrame") },
+                    text
+                  )}
+                </div>
+              </div>
+            </figure>`
+          : nothing
+      }
+      ${
+        showPhone
+          ? html`<figure class="check-preview">
               <figcaption>
                 ${ICONS.phone}${text("check.phone", { width: PHONE_WIDTH })}
               </figcaption>
@@ -1959,6 +2089,7 @@ const renderInbox = (
                 </div>
               </div>
             </figure>`
+          : nothing
       }
     </div>
   `;
@@ -2077,6 +2208,20 @@ ${samples ? run?.sampledText : run?.text}</pre>`,
   </div>`;
 };
 
+const renderCheckBar = (view: CheckView) => {
+  const { check, mergeTags } = view;
+  const showDevice = !view.phone && !view.sideBySide && check.view === "inbox";
+  const showSamples = hasSamples(mergeTags) && check.view !== "html";
+  return html`
+    <div class="check-bar">
+      <div class="check-bar-start">
+        ${renderViews(view)} ${showDevice ? renderPreviewDevice(view) : nothing}
+      </div>
+      ${showSamples ? renderSamples(view) : nothing}
+    </div>
+  `;
+};
+
 /** Check: the email in its tabs, the sample values switch, and the Problems. */
 export const renderCheck = (view: CheckView) => {
   const { check, email, mergeTags, zoom } = view;
@@ -2100,20 +2245,18 @@ export const renderCheck = (view: CheckView) => {
     check.view === "inbox"
       ? renderInbox(view, shown, samples)
       : renderShownCode(view, checked, samples);
+  const singlePhone =
+    !view.phone && !view.sideBySide && check.previewDevice === "phone";
   return html`
     <div
       class=${view.phone ? "check phone" : "check"}
       style=${styleProperties({
         "--_mq-inbox-width": `${width + 2 * INBOX_MARGIN_PX}px`,
-        "--_mq-inbox-zoom": String(zoom),
+        "--_mq-inbox-zoom": String(singlePhone ? view.phoneZoom : zoom),
       })}
     >
       <div class="check-stage" data-testid="check-stage">
-        <div class="check-bar">
-          ${renderViews(view)}
-          ${hasSamples(mergeTags) && check.view !== "html" ? renderSamples(view) : nothing}
-        </div>
-        ${body}
+        <div class="check-stage-inner">${renderCheckBar(view)} ${body}</div>
       </div>
       ${renderPanel(view)}
     </div>

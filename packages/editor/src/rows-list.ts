@@ -301,7 +301,7 @@ export const rowsListStyles = css`
   .rows-dock {
     flex: 0 0 ${ROWS_LIST_WIDTH_PX}px;
     min-width: 0;
-    padding: var(--_mq-float-gap) 0 var(--_mq-float-gap) 4px;
+    padding: var(--_mq-float-gap) 0 var(--_mq-float-gap) var(--mq-space-2);
     position: relative;
   }
 
@@ -313,23 +313,48 @@ export const rowsListStyles = css`
     flex-direction: column;
     font-variant-numeric: tabular-nums;
     max-height: calc(var(--_mq-panel-height) - 2 * var(--_mq-float-gap));
+    pointer-events: auto;
     position: sticky;
-    top: calc(var(--_mq-top-bar-height) + var(--_mq-float-gap));
+    top: calc(
+      var(--_mq-sticky-top) + var(--_mq-top-bar-height) + var(--_mq-float-gap)
+    );
   }
 
   /* Floating over the canvas's left edge when viewport is narrower. */
   .rows-dock.floating {
     flex: 0 0 0;
-    padding: 0;
-  }
-
-  .rows-dock.floating .rows-list {
-    inset-block-start: var(--_mq-float-gap);
-    inset-inline-start: 4px;
-    max-height: calc(var(--_mq-panel-height) - 2 * var(--_mq-float-gap));
+    inset-block: 0;
+    inset-inline-start: calc(var(--_mq-left-rail-dock) + var(--mq-space-2));
+    padding: var(--_mq-float-gap) 0;
+    pointer-events: none;
     position: absolute;
     width: ${ROWS_LIST_WIDTH_PX}px;
     z-index: var(--_mq-layer-top-bar);
+  }
+
+  .rows-dock.floating .rows-list {
+    max-height: calc(
+      min(
+          var(--_mq-panel-height),
+          var(--_mq-editor-height, 100dvh) - var(--_mq-top-bar-height)
+        ) -
+        2 * var(--_mq-float-gap)
+    );
+    transform-origin: top left;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .rows-dock.floating .rows-list,
+    .rows-add {
+      animation: rows-pop-in 150ms var(--_mq-ease-out);
+    }
+  }
+
+  @keyframes rows-pop-in {
+    from {
+      opacity: 0;
+      transform: scale(0.97);
+    }
   }
 
   /* Docked chrome: flush vertical panel beside the left rail (except when floating). */
@@ -343,7 +368,7 @@ export const rowsListStyles = css`
     border-radius: 0;
     box-shadow: none;
     max-height: var(--_mq-panel-height);
-    top: var(--_mq-top-bar-height);
+    top: calc(var(--_mq-sticky-top) + var(--_mq-top-bar-height));
   }
 
   :host([chrome="docked"]) .rows-dock:not(.floating) .rows-head {
@@ -362,7 +387,8 @@ export const rowsListStyles = css`
     display: flex;
     gap: var(--mq-space-1);
     min-height: 44px;
-    padding: 8px 10px 8px 12px;
+    padding: 8px 10px 8px 14px;
+    position: relative;
   }
 
   /* Open or not, it's a plain button, as the accent marks the current Row. */
@@ -393,8 +419,8 @@ export const rowsListStyles = css`
 
   .rows-items {
     display: grid;
-    gap: var(--mq-space-2);
-    padding: var(--mq-space-1) var(--mq-space-3) var(--mq-space-4);
+    gap: var(--mq-space-3);
+    padding: var(--mq-space-3) var(--mq-space-3) var(--mq-space-4);
     position: relative;
   }
 
@@ -479,8 +505,10 @@ export const rowsListStyles = css`
     transition: box-shadow 120ms;
   }
 
-  .rows-item:hover .rows-card {
-    box-shadow: 0 0 0 1px var(--mq-color-border-strong);
+  @media (hover: hover) and (pointer: fine) {
+    .rows-item:hover .rows-card {
+      box-shadow: 0 0 0 1px var(--mq-color-border-strong);
+    }
   }
 
   .rows-item[aria-current="true"] .rows-card {
@@ -686,9 +714,11 @@ export const rowsListStyles = css`
     width: 30px;
   }
 
-  .rows-number-button:hover {
-    background: var(--mq-color-surface-hover);
-    color: var(--mq-color-text);
+  @media (hover: hover) and (pointer: fine) {
+    .rows-number-button:hover {
+      background: var(--mq-color-surface-hover);
+      color: var(--mq-color-text);
+    }
   }
 
   .rows-number-button[aria-current="true"] {
@@ -721,11 +751,12 @@ export const rowsListStyles = css`
     box-shadow: var(--mq-shadow);
     color: var(--mq-color-text);
     inset-block-start: 0;
-    inset-inline-start: calc(100% + var(--mq-space-1));
+    inset-inline-start: calc(100% + var(--mq-space-2));
     /* Placed by placeRowsAdd, which also sets its height where it must scroll. */
     overflow-y: auto;
     padding: var(--mq-space-3);
     position: absolute;
+    transform-origin: top left;
     width: 300px;
     z-index: var(--_mq-layer-selection-bar);
   }
@@ -1063,75 +1094,80 @@ const currentRow = (api: PanelApi) =>
     rowId: api.selectedRow?.row.id,
   });
 
-/** The + and its layouts, which add an empty Row after the current one. */
-const renderAdd = (api: PanelApi, open: boolean) => {
+/** The + button that opens the Row layouts popover. */
+const renderAddButton = (api: PanelApi, open: boolean) => {
+  const { text } = api;
+  return html`
+    <button
+      aria-expanded=${open ? "true" : "false"}
+      aria-haspopup="dialog"
+      aria-label=${text("rows.add")}
+      class="icon-button rows-add-button"
+      data-action="add-row"
+      data-tooltip=${text("rows.add")}
+      type="button"
+      @click=${({ detail }: MouseEvent) => api.toggleRowsAdd(detail === 0)}
+    >
+      ${ICONS.plus}
+    </button>
+  `;
+};
+
+const renderAddPopover = (api: PanelApi) => {
   const { text } = api;
   const current = currentRow(api);
   return html`
-    <span class="rows-add-anchor">
-      <button
-        aria-expanded=${open ? "true" : "false"}
-        aria-haspopup="dialog"
-        aria-label=${text("rows.add")}
-        class="icon-button rows-add-button"
-        data-action="add-row"
-        data-tooltip=${text("rows.add")}
-        type="button"
-        @click=${({ detail }: MouseEvent) => api.toggleRowsAdd(detail === 0)}
+    <div
+      aria-label=${text("rows.add")}
+      class=${api.savedRows.length > 0 ? "ui rows-add saved" : "ui rows-add"}
+      data-place=${place("rowsAdd")}
+      data-testid="rows-add"
+      role="dialog"
+    >
+      <h3>${text("rows.emptyRow")}</h3>
+      <div
+        aria-label=${text("rows.emptyRow")}
+        class="add-tiles layouts"
+        role="group"
       >
-        ${ICONS.plus}
-      </button>
+        ${ROW_LAYOUTS.map(
+          (layout, index) => html`
+            <button
+              aria-label=${text("add.addLayout", { layout })}
+              class="add-tile"
+              data-action=${index === 0 ? "layout" : nothing}
+              tabindex=${index === 0 ? "0" : "-1"}
+              type="button"
+              @click=${({ detail }: MouseEvent) =>
+                api.addRow(layout, detail === 0)}
+            >
+              ${renderThumbnail(layout)}
+            </button>
+          `
+        )}
+      </div>
       ${
-        open
-          ? html`
-              <div
-                aria-label=${text("rows.add")}
-                class=${api.savedRows.length > 0 ? "ui rows-add saved" : "ui rows-add"}
-                data-place=${place("rowsAdd")}
-                data-testid="rows-add"
-                role="dialog"
-              >
-                <h3>${text("rows.emptyRow")}</h3>
-                <div
-                  aria-label=${text("rows.emptyRow")}
-                  class="add-tiles layouts"
-                  role="group"
-                >
-                  ${ROW_LAYOUTS.map(
-                    (layout, index) => html`
-                      <button
-                        aria-label=${text("add.addLayout", { layout })}
-                        class="add-tile"
-                        data-action=${index === 0 ? "layout" : nothing}
-                        tabindex=${index === 0 ? "0" : "-1"}
-                        type="button"
-                        @click=${({ detail }: MouseEvent) =>
-                          api.addRow(layout, detail === 0)}
-                      >
-                        ${renderThumbnail(layout)}
-                      </button>
-                    `
-                  )}
-                </div>
-                ${
-                  api.savedRows.length > 0
-                    ? renderSavedRows(api, api.savedRows, false)
-                    : nothing
-                }
-                <p class="rows-add-foot">
-                  ${
-                    current
-                      ? text("rows.addsBelow", { row: current.rowIndex + 1 })
-                      : text("rows.addsAtEnd")
-                  }
-                </p>
-              </div>
-            `
+        api.savedRows.length > 0
+          ? renderSavedRows(api, api.savedRows, false)
           : nothing
       }
-    </span>
+      <p class="rows-add-foot">
+        ${
+          current
+            ? text("rows.addsBelow", { row: current.rowIndex + 1 })
+            : text("rows.addsAtEnd")
+        }
+      </p>
+    </div>
   `;
 };
+
+/** The + and its layouts, anchored to itself when collapsed. */
+const renderAdd = (api: PanelApi, open: boolean) => html`
+  <span class="rows-add-anchor">
+    ${renderAddButton(api, open)} ${open ? renderAddPopover(api) : nothing}
+  </span>
+`;
 
 const renderToggle = (api: PanelApi, expanded: boolean) => {
   const label = api.text(expanded ? "rows.collapse" : "rows.expand");
@@ -1146,7 +1182,7 @@ const renderToggle = (api: PanelApi, expanded: boolean) => {
       @click=${({ detail }: MouseEvent) =>
         api.toggleRowsList(expanded, detail === 0)}
     >
-      ${ICONS.rows}
+      ${expanded ? ICONS.close : ICONS.rows}
     </button>
   `;
 };
@@ -1282,7 +1318,6 @@ export const renderRowsList = (
           expanded
             ? html`
                 <div class="rows-head">
-                  ${renderToggle(api, true)}
                   <h2 class="rows-title">
                     ${text("rows.list")}<span
                       aria-hidden="true"
@@ -1290,7 +1325,8 @@ export const renderRowsList = (
                       >${rows.length}</span
                     >
                   </h2>
-                  ${renderAdd(api, open)}
+                  ${renderAddButton(api, open)} ${renderToggle(api, true)}
+                  ${open ? renderAddPopover(api) : nothing}
                 </div>
                 <div class="rows-scroll thin-scrollbar">
                   ${

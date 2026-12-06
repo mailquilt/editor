@@ -100,16 +100,17 @@ export const inspectorControlStyles = css`
 
   .ins-play-group legend {
     color: var(--mq-color-text);
-    font-size: 12px;
+    font-size: var(--mq-font-size-small);
     font-weight: 600;
-    margin-block-end: 6px;
+    margin-block-end: var(--mq-space-2);
     padding: 0;
   }
 
+  .settings label.ins-play-choice,
   .ins-play-choice {
     align-items: flex-start;
     background: var(--_mq-surface-well);
-    border: 1px solid var(--_mq-hairline);
+    border: 1px solid var(--_mq-ctrl-border);
     border-radius: var(--mq-radius-small);
     cursor: pointer;
     display: flex;
@@ -120,14 +121,23 @@ export const inspectorControlStyles = css`
       border-color 140ms ease;
   }
 
+  @media (hover: hover) and (pointer: fine) {
+    .settings label.ins-play-choice:hover:not(.off),
+    .ins-play-choice:hover:not(.off) {
+      background: var(--mq-color-surface-hover);
+    }
+  }
+
+  .settings label.ins-play-choice:has(input:checked),
   .ins-play-choice:has(input:checked) {
     background: var(--mq-color-accent-soft);
     border-color: var(--mq-color-accent);
   }
 
+  .settings label.ins-play-choice.off,
   .ins-play-choice.off {
     cursor: default;
-    opacity: 0.55;
+    opacity: 0.68;
   }
 
   .ins-play-choice input[type="radio"] {
@@ -153,12 +163,12 @@ export const inspectorControlStyles = css`
 
   .ins-play-words .meaning {
     color: var(--mq-color-text-muted);
-    font-size: 11px;
+    font-size: var(--_mq-font-size-tag);
     line-height: 1.35;
   }
 
   .ins-play-failed {
-    background: var(--mq-color-danger-soft);
+    background: color-mix(in srgb, var(--mq-color-danger) 10%, transparent);
     border-radius: var(--mq-radius-small);
     color: var(--mq-color-danger);
     display: flex;
@@ -171,15 +181,19 @@ export const inspectorControlStyles = css`
 
   .ins-hd-title {
     color: var(--mq-color-text);
-    font-size: 12px;
+    font-size: var(--mq-font-size-small);
     font-weight: 600;
     letter-spacing: -0.01em;
     margin: 0;
   }
 
+  /* Recessed pill track matching segmented controls so active tick reads clearly. */
   .ins-ticks {
+    background: var(--_mq-segments-track);
+    border-radius: var(--mq-radius-small);
     display: inline-flex;
     gap: 2px;
+    padding: 2px;
   }
 
   .ins-tick {
@@ -188,15 +202,16 @@ export const inspectorControlStyles = css`
     border-radius: 5px;
     color: var(--mq-color-text-muted);
     cursor: pointer;
-    font-size: 11px;
+    font-size: var(--_mq-font-size-tag);
     font-variant-numeric: tabular-nums;
     font-weight: 500;
     height: 24px;
-    min-width: 24px;
+    min-width: 26px;
     padding: 0 5px;
     transition:
       background-color 140ms ease,
       color 140ms ease,
+      box-shadow 140ms ease,
       transform 140ms var(--_mq-ease-out);
   }
 
@@ -205,14 +220,13 @@ export const inspectorControlStyles = css`
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .ins-tick:hover {
-      background: var(--mq-color-surface-hover);
+    .ins-tick:hover:not([aria-pressed="true"]) {
       color: var(--mq-color-text);
     }
   }
 
   .ins-tick[aria-pressed="true"] {
-    background: var(--_mq-surface-well);
+    background: var(--_mq-segment-chosen);
     box-shadow: var(--mq-shadow-small);
     color: var(--mq-color-text);
     font-weight: 600;
@@ -222,7 +236,7 @@ export const inspectorControlStyles = css`
   .ins-schematic {
     align-items: center;
     background: var(--_mq-segments-track);
-    border-radius: 10px;
+    border-radius: var(--mq-radius);
     display: grid;
     gap: 4px;
     grid-template-columns: 58px 1fr 58px;
@@ -259,12 +273,12 @@ export const inspectorControlStyles = css`
 
   .ins-sch-slot input {
     -moz-appearance: textfield;
-    background: var(--_mq-surface-well);
+    background: var(--_mq-segment-chosen);
     border: 1px solid var(--_mq-ctrl-border);
-    border-radius: 6px;
+    border-radius: var(--mq-radius-small);
     box-shadow: var(--_mq-ctrl-shadow);
     color: var(--mq-color-text);
-    font-size: 11.5px;
+    font-size: var(--mq-font-size-small);
     font-variant-numeric: tabular-nums;
     font-weight: 500;
     height: 26px;
@@ -274,6 +288,11 @@ export const inspectorControlStyles = css`
       border-color 120ms ease,
       box-shadow 120ms ease;
     width: 50px;
+  }
+
+  .app[data-phone] .ins-sch-slot input {
+    height: 34px;
+    width: 58px;
   }
 
   .ins-sch-slot input::-webkit-inner-spin-button,
@@ -372,8 +391,13 @@ export const inspectorControlStyles = css`
     transition:
       background-color 140ms ease,
       border-color 140ms ease,
-      color 140ms ease;
+      color 140ms ease,
+      transform 140ms var(--_mq-ease-out);
     width: 100%;
+  }
+
+  .ins-add-ghost:active {
+    transform: scale(0.98);
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -391,27 +415,52 @@ export const inspectorControlStyles = css`
 
   .ins-border-card {
     background: var(--_mq-segments-track);
-    border-radius: 10px;
+    border-radius: var(--mq-radius);
     display: flex;
     flex-direction: column;
     gap: 6px;
     padding: 8px;
   }
 
+  .ins-border-card input:not([type="color"]) {
+    background-color: var(--_mq-segment-chosen);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .ins-border-card {
+      animation: ins-unfold 150ms var(--_mq-ease-out);
+    }
+  }
+
+  @keyframes ins-unfold {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+
   .ins-border-row {
     display: grid;
     gap: 6px;
-    grid-template-columns: 76px minmax(0, 1fr);
+    grid-template-columns: 74px minmax(0, 1fr);
   }
 
   .ins-border-card .segments {
     background: var(--_mq-surface-card);
+    border: 1px solid var(--_mq-hairline);
     padding: 2px;
   }
 
   .ins-border-card .segment {
     height: 26px;
     padding: 0;
+  }
+
+  .ins-border-card .segment[aria-pressed="true"] {
+    background: var(--mq-color-accent-soft);
+    box-shadow: inset 0 0 0 1px
+      color-mix(in srgb, var(--mq-color-accent) 45%, transparent);
+    color: var(--mq-color-accent-strong);
   }
 
   .ins-border-card .segment .icon {
@@ -441,11 +490,11 @@ export const inspectorControlStyles = css`
     width: 14px;
   }
 
-  /* Inline Row Layout Thumbnails inside Inspector */
+  /* Inline Row Layout Thumbnails inside Inspector (balanced 2x3 grid) */
   .ins-layouts {
     display: grid;
     gap: 6px;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .ins-layout-btn {
@@ -457,14 +506,19 @@ export const inspectorControlStyles = css`
     color: var(--mq-color-text-muted);
     cursor: pointer;
     display: flex;
-    height: 32px;
+    height: 34px;
     justify-content: center;
-    padding: 5px;
+    padding: 5px 7px;
     transition:
       background-color 140ms ease,
       border-color 140ms ease,
       color 140ms ease,
       transform 140ms var(--_mq-ease-out);
+  }
+
+  .ins-layout-btn .thumbnail > span {
+    background: color-mix(in srgb, currentColor 14%, transparent);
+    border-color: color-mix(in srgb, currentColor 55%, transparent);
   }
 
   .ins-layout-btn:active {
@@ -484,12 +538,21 @@ export const inspectorControlStyles = css`
     color: var(--mq-color-accent-strong);
   }
 
-  /* Compact Segmented Choice Row inside Inspector */
+  @media (forced-colors: active) {
+    .ins-tick[aria-pressed="true"],
+    .ins-link-toggle[aria-checked="true"],
+    .ins-layout-btn[aria-pressed="true"] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+
+  /* Compact Segmented Choice Row inside Inspector (aligned with .field.inline) */
   .ins-prop-row {
     align-items: center;
     display: grid;
-    gap: 8px;
-    grid-template-columns: 68px minmax(0, 1fr);
+    gap: 6px var(--mq-space-3);
+    grid-template-columns: minmax(0, 1fr) 152px;
   }
 
   .ins-prop-lbl {
@@ -510,28 +573,42 @@ export const inspectorControlStyles = css`
     width: 14px;
   }
 
-  /* Breadcrumb navigation in the Inspector header */
+  /* Two-tier Inspector header: quiet ancestor breadcrumb above bold target title */
+  .ins-head-stack {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
   .ins-crumbs {
     align-items: center;
     color: var(--mq-color-text-muted);
     display: inline-flex;
-    flex-wrap: wrap;
-    font-size: var(--mq-font-size-small);
-    gap: 3px;
+    flex-wrap: nowrap;
+    font-size: var(--_mq-font-size-tag);
+    gap: 1px;
+    margin-inline-start: -5px;
     min-width: 0;
+    overflow: hidden;
   }
 
   .ins-crumb-btn {
+    align-items: center;
     background: transparent;
     border: 0;
     border-radius: 5px;
     color: var(--mq-color-text-muted);
     cursor: pointer;
+    display: inline-flex;
     font-size: inherit;
-    padding: 2px 5px;
+    min-height: 24px;
+    padding: 0 5px;
     transition:
       background-color 120ms ease,
       color 120ms ease;
+    white-space: nowrap;
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -541,14 +618,30 @@ export const inspectorControlStyles = css`
     }
   }
 
-  .ins-crumb-cur {
-    color: var(--mq-color-text);
-    font-weight: 600;
-    padding: 2px 4px;
-  }
-
   .ins-crumb-sep {
     opacity: 0.45;
+    padding: 0 1px;
+    user-select: none;
+  }
+
+  .ins-title-row {
+    align-items: center;
+    display: flex;
+    gap: var(--mq-space-2);
+    justify-content: space-between;
+    min-height: 28px;
+  }
+
+  .ins-head-title {
+    color: var(--mq-color-text);
+    font-size: var(--_mq-font-size-bar-title);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin: 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   /* Play button section inline in Inspector */
@@ -879,7 +972,7 @@ export const renderInlineBorder = (section: SettingsSection, api: PanelApi) => {
   return html`
     <div data-testid="inline-border">
       <div class="ins-hd compact">
-        <span class="ins-hd-title">${text("bar.border")}</span>
+        <span class="ins-prop-lbl">${text("bar.border")}</span>
         <button
           aria-label=${text("settings.remove", { name: text("bar.border") })}
           class="icon-button ins-border-remove"
@@ -1082,27 +1175,25 @@ export const renderRowLayoutControl = (row: Row, api: PanelApi) => {
   const { text } = api;
   const current = rowLayoutOf(row);
   return html`
-    <div class="ins-section">
-      <div class="ins-hd">
-        <span class="ins-hd-title">${text("bar.columns")}</span>
-      </div>
-      <div aria-label=${text("bar.columns")} class="ins-layouts" role="group">
-        ${ROW_LAYOUTS.map(
-          (layout) => html`
-            <button
-              aria-label=${text("bar.layout", { layout })}
-              aria-pressed=${layout === current ? "true" : "false"}
-              class="ins-layout-btn"
-              data-action=${`layout-${layout}`}
-              data-tooltip=${text("bar.layout", { layout })}
-              type="button"
-              @click=${() => api.setRowLayout(row.id, layout)}
-            >
-              ${renderThumbnail(layout)}
-            </button>
-          `
-        )}
-      </div>
+    <div class="ins-hd">
+      <span class="ins-hd-title">${text("bar.columns")}</span>
+    </div>
+    <div aria-label=${text("bar.columns")} class="ins-layouts" role="group">
+      ${ROW_LAYOUTS.map(
+        (layout) => html`
+          <button
+            aria-label=${text("bar.layout", { layout })}
+            aria-pressed=${layout === current ? "true" : "false"}
+            class="ins-layout-btn"
+            data-action=${`layout-${layout}`}
+            data-tooltip=${text("bar.layout", { layout })}
+            type="button"
+            @click=${() => api.setRowLayout(row.id, layout)}
+          >
+            ${renderThumbnail(layout)}
+          </button>
+        `
+      )}
     </div>
   `;
 };

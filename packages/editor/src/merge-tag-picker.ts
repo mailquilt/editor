@@ -53,8 +53,10 @@ export const mergeTagPickerStyles = css`
     padding: 6px var(--mq-space-2);
   }
 
-  .merge-tag-options li:hover {
-    background: var(--mq-color-surface-hover);
+  @media (hover: hover) and (pointer: fine) {
+    .merge-tag-options li:hover {
+      background: var(--mq-color-surface-hover);
+    }
   }
 
   /* Its edge is at 3:1, as a pressed button's is, so it isn't told by color alone. */

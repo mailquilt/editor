@@ -322,13 +322,17 @@ const rowsListTargetOf = (element: Element): FocusTarget | undefined => {
   };
 };
 
-/** In the Style panel: one of its popovers, or a control by its `data-action`. */
+/** In the Style panel: one of its popovers, the floating reopen pill, or a control by its `data-action`. */
 const styleTargetOf = (element: Element): FocusTarget | undefined => {
   if (closestPlace(element, "stylePopover")) {
     return { on: "style" };
   }
+  const { action } = (element as HTMLElement).dataset;
+  if (action === "open-style") {
+    return { action, on: "style" };
+  }
   return closestPlace(element, "stylePanel")
-    ? { action: (element as HTMLElement).dataset.action, on: "style" }
+    ? { action, on: "style" }
     : undefined;
 };
 
@@ -812,6 +816,14 @@ export const createFocus = ({
   const styleControl = (
     action: string | undefined
   ): Focusable | null | undefined => {
+    if (action === "open-style") {
+      return root().querySelector<HTMLElement>('[data-action="open-style"]');
+    }
+    if (action === "first") {
+      return findPlace(root(), "stylePanel")?.querySelector<HTMLElement>(
+        '[data-action]:not([data-action="close-style"])'
+      );
+    }
     if (action !== undefined) {
       return findPlace(root(), "stylePanel")?.querySelector<HTMLElement>(
         `[data-action="${CSS.escape(action)}"]`
@@ -894,7 +906,8 @@ export const createFocus = ({
     // comes first, so the Block or Row wins where both don't fit, and at once,
     // as a page that scrolls smoothly would otherwise go only to the second.
     (
-      findPlace(root(), "barDock") ?? findPlace(root(), "morePanel")
+      findPlace(root(), "barDock") ??
+      findPlace(root(), "morePanel")?.firstElementChild
     )?.scrollIntoView({
       behavior: "instant",
       block: "nearest",
