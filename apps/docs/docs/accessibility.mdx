@@ -1,13 +1,13 @@
 ---
 title: Accessibility statement
-description: How the Mail Quilt editor measures up to WCAG 2.2 at level AA in 0.4, including Reflow on a phone and at 400% zoom, and how each criterion was checked.
+description: How the Mail Quilt editor measures up to WCAG 2.2 at level AA in 0.5, including Reflow on a phone and at 400% zoom, and how each criterion was checked.
 seo:
   title: "Accessibility statement: WCAG 2.2 AA for the email editor"
 ---
 
-**Mail Quilt 0.4 meets WCAG 2.2 at level AA.** Every criterion that applies is met, including Reflow below {{editor-phone-width}} pixels wide (such as at 400% zoom), where the editor uses its phone layout.
+**Mail Quilt 0.5 meets WCAG 2.2 at level AA.** Every criterion that applies is met, including Reflow below {{editor-phone-width}} pixels wide (such as at 400% zoom), where the editor uses its phone layout.
 
-This page covers `<mail-quilt>` and `<mail-quilt-shell>`, version 0.4. It makes no claim about the emails people design with them. Those are their authors' content. To make an email accessible, give every Image alt text that says what it shows, and give each Button words that make sense on their own.
+This page covers `<mail-quilt>` and `<mail-quilt-shell>`, version 0.5. It makes no claim about the emails people design with them. Those are their authors' content. To make an email accessible, give every Image alt text that says what it shows, and give each Button words that make sense on their own.
 
 ## Reflow at 320 pixels
 
@@ -17,9 +17,9 @@ At 200% zoom on a 1280-pixel screen, an editor that has the page's full width ha
 
 ## How it was checked
 
-The original audit ran on 19 November 2026 for version 0.2, and version 0.3 was checked on 24 November 2026, with checks extended as 0.4 was built:
+The original audit ran on 19 November 2026 for version 0.2, and version 0.3 was checked on 24 November 2026, with checks extended as 0.4 and 0.5 were built:
 
-- **Automated checks.** [axe-core](https://github.com/dequelabs/axe-core) 4.14, with its WCAG 2.2 AA rules, ran against the Shell and the editor in Chromium 158, Firefox 159 and WebKit 27.2. The earlier runs checked nothing selected, a Block selected, each tab of the 0.3 side panel, the link field showing an error, the Merge Tag list in text and under a settings field, a Row's phone visibility switch, a Social Block's links with a refused URL, and Preview at each width. For 0.4, the editor's browser tests run the same rules in the same three browsers with the Selection bar's popover, its chip's menu and More (docked and floating) open, with the Add panel and the picker open, with the Rows list expanded, with its + open, and collapsed, and in Style with a color's, a size's and a font's popover open, in the default and the dark theme, and in Check, with Problems to fix and with none, and in its Plain text and HTML tabs, leaving out the email's own frames, and laid out for a phone, with More, the Add panel and the top bar's menu open as sheets. They find no violations.
+- **Automated checks.** [axe-core](https://github.com/dequelabs/axe-core) 4.14, with its WCAG 2.2 AA rules, ran against the Shell and the editor in Chromium 158, Firefox 159 and WebKit 27.2. The earlier runs checked nothing selected, a Block selected, each tab of the 0.3 side panel, the link field showing an error, the Merge Tag list in text and under a settings field, a Row's phone visibility switch, a Social Block's links with a refused URL, and Preview at each width. For 0.4, the editor's browser tests run the same rules in the same three browsers with the Selection bar's popover, its chip's menu and More (docked and floating) open, with the Add panel and the picker open, with the Rows list expanded, with its + open, and collapsed, and in Style with a color's, a size's and a font's popover open, in the default and the dark theme, and in Check, with Problems to fix and with none, and in its Plain text and HTML tabs, leaving out the email's own frames, and laid out for a phone, with More, the Add panel and the top bar's menu open as sheets. For 0.5, the same rules also run in Simple writing mode (`preset="simple"`) with the `/` slash menu, the contextual quick bar, the on-demand Right Inspector, and the phone layout in light and dark themes. They find no violations.
 - **The keyboard.** The editor's browser tests press every key on the [Keyboard and screen readers](./keyboard) page in the same three browsers.
 - **Measurements in the browser.** These covered the size of every control, the contrast of control edges and states, extra text spacing, widths from 320 to 1280 pixels, and forced colors as the browser emulates them. For 0.3 they were repeated on 24 November 2026 for every control it added, in Chromium, in the default theme, the dark theme from [Theme the editor](./theme-the-editor) and forced colors. That found the highlighted tag in the Merge Tag list, and a Merge Tag in text, with an edge at about 2:1, which is now at 3:1 or more. The dark theme is now built in, as `theme="dark"`. The automated checks run in it, and on 26 November 2026 its text, field edges and focus rings were checked at the contrast this page gives, including a Block's keyboard focus on a white email.
 - **Reading the code.** Every criterion below was checked against the source, including what each control is named and what a screen reader is told, updated for 0.4.
@@ -55,7 +55,7 @@ NVDA, real browser zoom and Windows High Contrast haven't been checked by hand y
 | 1.4.13 Content on hover or focus | AA | Meets | Code, tests: tooltips and the Merge Tag list stay while hovered and close with Escape, and the Selection bar's and Style's popovers and menu, which open only when pressed, close with Escape too |
 | 2.1.1 Keyboard | A | Meets | Keyboard tests: every drag has keys and buttons too |
 | 2.1.2 No keyboard trap | A | Meets | Keyboard tests: text, toolbars, the Selection bar, its fields, popovers, menu and More, Style's popovers, the link field, the Merge Tag list, a Social Block's and a Menu's links, and a Video's play button choices. On a phone, a sheet keeps focus in it until Escape or Done closes it |
-| 2.1.4 Character key shortcuts | A | Meets | Code: every letter key needs Ctrl or ⌘, and `/` opens the Add panel (or moves to its search) only while a Block, the Selection bar outside its fields, a Row in the Rows list, "Start with a Row", an empty Column's button, the Add panel's tiles or the toolbar below the email has focus |
+| 2.1.4 Character key shortcuts | A | Meets | Code: every letter key needs Ctrl or ⌘, and `/` opens the Add panel (or moves to its search) only while a Block, the Selection bar outside its fields, a Row in the Rows list, "Start with a Row", an empty Column's button, the Add panel's tiles or the toolbar below the email has focus (or opens the inline slash menu inside a Text Block in Simple writing mode) |
 | 2.2.1 Timing adjustable | A | Doesn't apply | No time limits |
 | 2.2.2 Pause, stop, hide | A | Meets | Code: the opening animations run for 140ms (Selection bar popovers, menu, More, and Style popovers), 160ms (the `refusal-in` animation on `.refusal-notice.card` for refused pastes and file drops), or 220ms (phone sheets), and loading spinners rotate while a Video's play button is added, a web font loads, or a test email sends; all of them stop for reduced motion |
 | 2.3.1 Three flashes or below | A | Meets | Code: nothing flashes |

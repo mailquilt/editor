@@ -1,5 +1,18 @@
 # @mailquilt/react
 
+## 0.5.0
+
+### Minor Changes
+
+- 20db0f7: Add programmatic editor methods (`apply()`, `select()`, `getSelection()`, `subscribeOperations()`) and `SelectionTarget` on `<mail-quilt>`, `<mail-quilt-shell>`, React refs, and Vue/Svelte types, and upgrade `TextBlockView` to synchronize mounted ProseMirror views with external rich-text Operations without dropping focus or breaking undo history.
+- 61395bd: Add Simple writing mode (`preset="simple" | "studio"`, `MailQuiltPreset`) across `<mail-quilt>`, `<mail-quilt-shell>`, `@mailquilt/react`, and Vue/Svelte types, featuring a distraction-free Quiet Sheet canvas, inline `/` slash command block insertion inside ProseMirror Text Blocks, a floating contextual quick bar for non-text Blocks, an on-demand Right Inspector toggle, and a `Simple | Studio` switcher.
+
+### Patch Changes
+
+- Updated dependencies [20db0f7]
+- Updated dependencies [61395bd]
+  - @mailquilt/editor@0.5.0
+
 ## 0.4.1
 
 ### Patch Changes

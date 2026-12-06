@@ -200,7 +200,7 @@ With a bundler, import `@mailquilt/editor`. Without one, such as in Rails, Larav
 ```html
 <mail-quilt id="builder"></mail-quilt>
 <script type="module">
-  import "https://cdn.jsdelivr.net/npm/@mailquilt/editor@0.4.1/dist/cdn/index.js";
+  import "https://cdn.jsdelivr.net/npm/@mailquilt/editor@0.5.0/dist/cdn/index.js";
 
   const builder = document.querySelector("#builder");
   builder.addEventListener("mq-change", (event) => save(event.detail.document));
@@ -252,11 +252,14 @@ mailquilt/
     ├── renderer/            # Document → MJML → HTML
     ├── editor/              # <mail-quilt> and <mail-quilt-shell>, plus a CDN build
     ├── react/               # React components
+    ├── templates/           # Optional MIT starter emails and Saved Rows (zero runtime deps)
+    ├── mcp/                 # Standalone stdio MCP server backed by core and renderer
+    ├── cli/                 # CLI: render, check, mcp, and localhost mailquilt dev
     ├── install-checks/      # Installs the packed packages in fresh projects and tests them
     └── typescript-config/   # Shared tsconfig files
 ```
 
-Planned packages are added when their work starts: `mcp`, `cli`, `templates`, `ai`, and `react-email`, and `vue` and `svelte` only if the typed element isn't enough.
+Planned packages are added when their work starts: `ai` and `react-email`, and `vue` and `svelte` only if the typed element isn't enough.
 
 ### Dependency rules
 
@@ -288,7 +291,9 @@ Effect isn't used in the published packages, and may be reconsidered for the CLI
 
 ## 8. What's released
 
-- The packages `core`, `renderer`, `editor` (with a CDN build) and `react` (supporting React 18 and 19), plus Vue, Angular and Svelte tested in `install-checks` with types for the element
+- The packages `core`, `renderer`, `editor` (with a CDN build), `react` (supporting React 18 and 19), `templates` (16 Starter emails and 16 Saved Rows), `mcp` (standalone stdio MCP server) and `cli` (`render`, `check`, `mcp`, and localhost `mailquilt dev`), plus Vue, Angular and Svelte tested in `install-checks` with types for the element
+- Simple writing mode (`preset="simple"`) with a distraction-free canvas, inline `/` slash command block insertion in text, floating contextual quick bar, on-demand Right Inspector toggle, and `Simple | Studio` switcher
+- Programmatic `<mail-quilt>` and `<mail-quilt-shell>` API (`apply()`, `select()`, `getSelection()`, `subscribeOperations()`, `SelectionTarget`) with live `TextBlockView` Operation reconciliation
 - Text (with one-level bulleted and numbered Lists), Heading, Image (with Decorative image), Button, Divider, Spacer, Social, Menu and Video Blocks
 - Rows of 1 to 4 Columns, from preset layouts, with padding, background, and settings to show on all devices, desktop only or phones only, or keep Columns side by side on phones
 - Three Modes: Edit, Style and Check, with a floating left rail, a docked Right Inspector, and full editing on phones (meeting WCAG 2.2 AA including 1.4.10 Reflow)
@@ -323,15 +328,10 @@ There are no dates, and items can move. Each item is tracked in GitHub Issues. R
 
 **Next (in delivery order)**
 
-1. **Simple mode, MCP, CLI & Templates** _(format v4, zero migration)_
-   - Simple / writing mode (`preset="simple"`) with distraction-free canvas, inline `/` slash block insertion in text, and on-demand contextual controls
-   - Programmatic `<mail-quilt>` API (`apply`, `select`, `getSelection`, `subscribeOperations`) and `TextBlockView` syncing with all external Operations
-   - `@mailquilt/mcp` server and `@mailquilt/cli` (`render`, `check`, `mcp`, and `mailquilt dev` local live mode)
-   - `@mailquilt/templates`: optional MIT starter library of 15+ Starter emails and 15+ Saved Rows, verified with zero Check Problems
-2. **Visual AI Command Diffs & Media Library** _(format v4, zero migration)_
+1. **Visual AI Command Diffs & Media Library** _(format v4, zero migration)_
    - `@mailquilt/ai` (BYO model, tree-shaken when unused): prompt-to-email, chat edits with **visual canvas diffs** (accept/reject whole or per Block as one undo step), inline text rewrite, URL-to-Brand-Kit extraction, and 1-click Check auto-fix
    - Media library (`media` provider with built-in searchable picker modal + `pickImage` override) and saving a Row from the editor (`onSaveRow`)
-3. **Authoring Core & Custom Blocks** _(format v5, Email on Acid pass)_
+2. **Authoring Core & Custom Blocks** _(format v5, Email on Acid pass)_
    - 1-file declarative Custom Blocks API (public `SettingsField`, renderer, canvas preview, and dynamic data-backed preview support)
    - Background images for Rows and Columns (with Outlook VML)
    - HTML Block (establishing the shared HTML sanitizer + host opt-in toggle), Table Block (inline grid editor), and Countdown Block (built on Custom Blocks)
@@ -339,17 +339,17 @@ There are no dates, and items can move. Each item is tracked in GitHub Issues. R
 
 **Later (in delivery order)**
 
-4. **Pre-Flight Check Studio & Translations** _(format v5, zero migration)_
+3. **Pre-Flight Check Studio & Translations** _(format v5, zero migration)_
    - Dark-mode inbox simulator in Check (light, darken, and full-invert side-by-side)
    - Brand Check guardrails (host-defined approved colors, fonts and rules with 1-click fixes)
    - Expanded email checker: Can I email HTML rules, broken-link callback, and custom host rules
    - Shipped UI translations (`@mailquilt/editor/locales`) built on `STRINGS`
-5. **Dynamic Emails, Governance & Global** _(format v6, Email on Acid pass)_
+4. **Dynamic Emails, Governance & Global** _(format v6, Email on Acid pass)_
    - Multi-ESP Merge Tags (configurable syntaxes such as Liquid, Handlebars, Mailchimp and Jinja; groups; fallbacks and checker rule)
    - Structured display conditions and repeating loops, paired with an interactive Test Persona switcher in Check
    - Design and content locks (with host role/unlock hooks) and Synced Rows
    - Right-to-left (RTL) emails and Translated emails (multi-language variants sharing one layout)
-6. **HTML Mode, Universal Importers & Multiplayer** _(format v7 `kind: "html"`, Email on Acid pass)_
+5. **HTML Mode, Universal Importers & Multiplayer** _(format v7 `kind: "html"`, Email on Acid pass)_
    - Full HTML mode (CodeMirror + split live preview + Blocks ↔ HTML switching)
    - Importers for HTML, MJML, Unlayer JSON and Beefree JSON
    - `@mailquilt/react-email` (`.tsx` export) and sending-service adapters (Resend, SES, Postmark, Mailgun, Mailchimp)
