@@ -185,11 +185,13 @@ test.describe("the Desktop and Phone views", () => {
       "aria-pressed",
       "true"
     );
-    // Check shows both widths, so it has no switch.
+    // Check manages its own previews, so the top bar has no View switch.
     await checkTab(page).click();
-    await expect(canvas(page).getByRole("group", { name: "View" })).toHaveCount(
-      0
-    );
+    await expect(
+      canvas(page).locator('[part="top-bar"]').getByRole("group", {
+        name: "View",
+      })
+    ).toHaveCount(0);
     await mode(page, "Edit").click();
     await expect(email).toHaveCSS("width", "375px");
 
