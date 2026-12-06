@@ -47,10 +47,12 @@ import { createCheckFix } from "./check-fix.js";
 import {
   CHECK_PANEL_WIDTH_PX,
   CHECK_STAGE_PADDING_PX,
+  checkFitsSideBySide,
+  checkPhoneZoom,
   checkStyles,
+  checkZoom,
   createCheck,
   createFixNote,
-  checkZoom,
   renderCheck,
 } from "./check-mode.js";
 import { createDragging } from "./dragging.js";
@@ -263,18 +265,20 @@ const elementStyles = css`
 
   .editor * {
     scroll-margin-block-start: calc(
-      var(--_mq-top-bar-height) + var(--_mq-selection-bar-height)
+      var(--_mq-sticky-top) + var(--_mq-top-bar-height) + var(--_mq-float-gap)
     );
   }
 
   /* The Selection bar itself is shown under the top bar alone. */
   .editor .bar-dock {
-    scroll-margin-block-start: var(--_mq-top-bar-height);
+    scroll-margin-block-start: calc(
+      var(--_mq-sticky-top) + var(--_mq-top-bar-height)
+    );
   }
 
   /* On a phone, the Selection bar is at the bottom, so it's kept clear of. */
   .app[data-phone] .editor * {
-    scroll-margin-block: var(--_mq-top-bar-height)
+    scroll-margin-block: calc(var(--_mq-sticky-top) + var(--_mq-top-bar-height))
       calc(var(--_mq-phone-bar-height) + 2 * var(--mq-space-2));
   }
 
@@ -306,9 +310,12 @@ const elementStyles = css`
     background-image: none;
   }
 
-  /* In Style, with no Selection bar above it, the email keeps a gutter there too. */
-  .styling .canvas-area {
-    padding-block-start: var(--_mq-gutter);
+  /*
+   * In docked Style mode on desktop, balance the left rail's slot width so
+   * switching Edit ↔ Style keeps the email at the exact same X and Y position.
+   */
+  .editor.styling[data-style-docked] > .canvas-area {
+    padding-inline-start: calc(var(--_mq-gutter) + var(--_mq-left-rail-dock));
   }
 
   /*
@@ -685,6 +692,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   #lastInput: "keys" | "pointer" = "pointer";
   /** Edit until the person picks another, and with nothing in the email. */
   #mode: Mode = "edit";
+  /** On narrow desktop where Style floats, whether the Style card is currently open. */
+  #styleOpen = true;
   /** The view the person picked, if they have. */
   #chosenDevice: Device | undefined;
 
@@ -708,6 +717,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         }
         this.#clearRefusal();
         this.#mode = mode;
+        this.#styleOpen = true;
         this.#stylePanel.forget();
         this.requestUpdate();
       }
@@ -1037,6 +1047,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     openAddPanel: (fromKeyboard) =>
       this.#adding.openPanel(fromKeyboard, fromKeyboard || !this.#phone),
     openLinkField: () => this.#linkForm.open(),
+    closeAddPicker: (returnFocus) => this.#adding.closePicker(returnFocus),
     openPicker: (at, fromKeyboard) => this.#adding.openPicker(at, fromKeyboard),
     openCheck: () => {
       this.#topBarEvents.selectMode("check");
@@ -1825,6 +1836,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     const canvasMode = this.#canvasMode;
     const hasModeTabs = this.#allowedModes.length > 1;
     const styling = canvasMode === "style";
+    const styleDocked =
+      styling && !phone && this.#layout.docksStyle(this.#width);
     // The Phone view's email is a phone's width. Its Rows stack and hide as on
     // a phone once the Canvas draws Phone values.
     const width = this.#layout.canvasWidths()?.email ?? settings.width;
@@ -1833,6 +1846,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         aria-label=${hasModeTabs ? nothing : this.#text(`topBar.${canvasMode}`)}
         aria-labelledby=${hasModeTabs ? modeTabId(canvasMode) : nothing}
         class=${styling ? "editor styling" : "editor"}
+        ?data-style-docked=${styleDocked}
         data-testid="editor"
         id=${modePanelId(canvasMode)}
         role=${hasModeTabs ? "tabpanel" : "region"}
@@ -1875,7 +1889,11 @@ export class MailQuilt extends LitElement implements HostAppProperties {
               hidden
             ></div>
           </div>
-          ${styling ? nothing : renderSelectionBar(api)}
+          ${
+            styling
+              ? this.#renderStyleFab(phone, styleDocked)
+              : renderSelectionBar(api)
+          }
           ${
             !styling && this.#refusal && !this.#refusal.inMore
               ? html`<div class="refusal-dock">
@@ -1888,6 +1906,30 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         ${styling ? this.#renderStylePanel(email, api) : nothing}
       </div>
     `;
+  }
+
+  #renderStyleFab(phone: boolean, styleDocked: boolean) {
+    if (phone || styleDocked || this.#styleOpen) {
+      return nothing;
+    }
+    return html`<div class="inspector-fab-anchor">
+      <button
+        aria-expanded="false"
+        class="ui inspector-fab"
+        data-action="open-style"
+        data-testid="style-fab"
+        type="button"
+        @click=${({ detail }: MouseEvent) => {
+          this.#styleOpen = true;
+          if (detail === 0) {
+            this.#focus.focusWhenRendered({ action: "first", on: "style" });
+          }
+          this.requestUpdate();
+        }}
+      >
+        <span>${this.#text("style.title")}</span>
+      </button>
+    </div>`;
   }
 
   #renderCheck(email: BlocksDocument) {
@@ -1904,8 +1946,12 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       events: this.#checkEvents,
       mergeTags: this.#mergeTags,
       phone: this.#phone,
+      phoneZoom: this.#phone ? 1 : checkPhoneZoom(room),
       sender: this.sender,
       sendsTests: Boolean(this.sendTest),
+      sideBySide: this.#phone
+        ? false
+        : checkFitsSideBySide(room, email.settings.width),
       subject: this.subject,
       text: this.#text,
       zoom: this.#phone ? 1 : checkZoom(room, email.settings.width),
@@ -1937,10 +1983,21 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   /** Docked beside the email where both fit, and otherwise over the Canvas's edge. */
   #renderStylePanel(email: BlocksDocument, api: PanelApi) {
     const docked = this.#layout.docksStyle(this.#width);
+    if (!this.#phone && !docked && !this.#styleOpen) {
+      return nothing;
+    }
     const panel = this.#stylePanel.render({
       device: this.#device,
       email,
       floating: !docked,
+      onClose: (fromKeyboard) => {
+        this.#styleOpen = false;
+        this.#stylePanel.closePopover(false);
+        if (fromKeyboard) {
+          this.#focus.focusWhenRendered({ action: "open-style", on: "style" });
+        }
+        this.requestUpdate();
+      },
       phone: this.#phone
         ? {
             done: () => {

@@ -314,7 +314,9 @@ export const rowsListStyles = css`
     font-variant-numeric: tabular-nums;
     max-height: calc(var(--_mq-panel-height) - 2 * var(--_mq-float-gap));
     position: sticky;
-    top: calc(var(--_mq-top-bar-height) + var(--_mq-float-gap));
+    top: calc(
+      var(--_mq-sticky-top) + var(--_mq-top-bar-height) + var(--_mq-float-gap)
+    );
   }
 
   /* Floating over the canvas's left edge when viewport is narrower. */
@@ -328,8 +330,23 @@ export const rowsListStyles = css`
     inset-inline-start: 4px;
     max-height: calc(var(--_mq-panel-height) - 2 * var(--_mq-float-gap));
     position: absolute;
+    transform-origin: top left;
     width: ${ROWS_LIST_WIDTH_PX}px;
     z-index: var(--_mq-layer-top-bar);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .rows-dock.floating .rows-list,
+    .rows-add {
+      animation: rows-pop-in 150ms var(--_mq-ease-out);
+    }
+  }
+
+  @keyframes rows-pop-in {
+    from {
+      opacity: 0;
+      transform: scale(0.97);
+    }
   }
 
   /* Docked chrome: flush vertical panel beside the left rail (except when floating). */
@@ -343,7 +360,7 @@ export const rowsListStyles = css`
     border-radius: 0;
     box-shadow: none;
     max-height: var(--_mq-panel-height);
-    top: var(--_mq-top-bar-height);
+    top: calc(var(--_mq-sticky-top) + var(--_mq-top-bar-height));
   }
 
   :host([chrome="docked"]) .rows-dock:not(.floating) .rows-head {
@@ -479,8 +496,10 @@ export const rowsListStyles = css`
     transition: box-shadow 120ms;
   }
 
-  .rows-item:hover .rows-card {
-    box-shadow: 0 0 0 1px var(--mq-color-border-strong);
+  @media (hover: hover) and (pointer: fine) {
+    .rows-item:hover .rows-card {
+      box-shadow: 0 0 0 1px var(--mq-color-border-strong);
+    }
   }
 
   .rows-item[aria-current="true"] .rows-card {
@@ -686,9 +705,11 @@ export const rowsListStyles = css`
     width: 30px;
   }
 
-  .rows-number-button:hover {
-    background: var(--mq-color-surface-hover);
-    color: var(--mq-color-text);
+  @media (hover: hover) and (pointer: fine) {
+    .rows-number-button:hover {
+      background: var(--mq-color-surface-hover);
+      color: var(--mq-color-text);
+    }
   }
 
   .rows-number-button[aria-current="true"] {
@@ -726,6 +747,7 @@ export const rowsListStyles = css`
     overflow-y: auto;
     padding: var(--mq-space-3);
     position: absolute;
+    transform-origin: top left;
     width: 300px;
     z-index: var(--_mq-layer-selection-bar);
   }

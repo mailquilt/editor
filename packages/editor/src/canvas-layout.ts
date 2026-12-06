@@ -17,10 +17,10 @@ export const PHONE_LAYOUT_WIDTH = 640;
 /** Beside the email on the Canvas, each side (room for outer-margin handles). */
 export const CANVAS_GUTTER_PX = 36;
 
-/** Unified Right Inspector & Style panel width (including floating margin). */
+/** Unified Right Inspector, Style & Check panel dock width (300px card + 12px gap). */
 export const PANEL_WIDTH_PX = 312;
 
-/** Left icon-only floating rail width including margin. */
+/** Left icon-only floating rail width including its 12px outer margin. */
 export const LEFT_RAIL_DOCK_PX = 56;
 
 /**
@@ -60,13 +60,20 @@ export const createCanvasLayout = ({
     return { email, withGutters: email + 2 * CANVAS_GUTTER_PX };
   };
 
-  /** Whether the Style panel docks beside the email at `width`. */
+  /**
+   * Whether the Style panel docks beside the email at `width`: uses the same
+   * threshold as the Right Inspector so switching Edit ↔ Style never shifts
+   * the email or toggles between floating and docked at the same width.
+   */
   const docksStyle = (width: number) => {
     if (width < PHONE_LAYOUT_WIDTH) {
       return false;
     }
     const widths = canvasWidths();
-    return widths !== undefined && width >= widths.withGutters + PANEL_WIDTH_PX;
+    return (
+      widths !== undefined &&
+      width >= widths.withGutters + PANEL_WIDTH_PX + LEFT_RAIL_DOCK_PX
+    );
   };
 
   /**

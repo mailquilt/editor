@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 import { playwrightPolicy } from "../../playwright-policy.ts";
 
-const port = 4173;
+const port = Number(process.env.PLAYWRIGHT_PORT) || 4173;
 
 export default defineConfig({
   ...playwrightPolicy,

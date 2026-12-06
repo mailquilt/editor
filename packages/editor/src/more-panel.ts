@@ -53,19 +53,21 @@ const BORDER_SET = new Set<string>(BORDER_KEYS);
 export const morePanelStyles = [
   inspectorControlStyles,
   css`
-    /* Show on's three choices, each on one line, sharing the Inspector's width. */
-    .show-on .segment {
-      flex: auto;
-      font-size: var(--mq-font-size-small);
-      gap: 4px;
-      height: 28px;
-      padding-inline: var(--mq-space-2);
-      white-space: nowrap;
+    /* Show on's three choices, sharing the Inspector's width without overflowing. */
+    .show-on .segments {
+      max-width: 100%;
+      min-width: 0;
     }
 
-    .show-on .segment .icon {
-      height: 13px;
-      width: 13px;
+    .show-on .segment {
+      flex: 1 1 auto;
+      font-size: var(--mq-font-size-small);
+      height: auto;
+      line-height: 1.25;
+      min-height: 28px;
+      min-width: 0;
+      padding: 4px 6px;
+      text-align: center;
     }
 
     .more-action {
@@ -106,8 +108,10 @@ export const morePanelStyles = [
       opacity: 0.45;
     }
 
-    .more-action.danger:hover {
-      color: var(--mq-color-danger);
+    @media (hover: hover) and (pointer: fine) {
+      .more-action.danger:hover:not([aria-disabled="true"]) {
+        color: var(--mq-color-danger);
+      }
     }
 
     /*
@@ -136,7 +140,7 @@ export const morePanelStyles = [
       );
       position: absolute;
       transform-origin: top right;
-      width: var(--_mq-panel-width);
+      width: calc(var(--_mq-panel-width) - var(--_mq-float-gap));
       z-index: var(--_mq-layer-selection-bar);
     }
 
@@ -152,14 +156,16 @@ export const morePanelStyles = [
       box-shadow: var(--_mq-float-shadow);
       max-height: calc(var(--_mq-panel-height) - 2 * var(--_mq-float-gap));
       position: sticky;
-      top: calc(var(--_mq-top-bar-height) + var(--_mq-float-gap));
+      top: calc(
+        var(--_mq-sticky-top) + var(--_mq-top-bar-height) + var(--_mq-float-gap)
+      );
     }
 
     /* Docked chrome: flush right inspector rail. */
     :host([chrome="docked"]) .more-dock {
       background: var(--_mq-surface-card);
       border-inline-start: 1px solid var(--mq-color-border);
-      flex: 0 0 var(--_mq-panel-width);
+      flex: 0 0 calc(var(--_mq-panel-width) - var(--_mq-float-gap));
       padding: 0;
     }
 
@@ -167,7 +173,7 @@ export const morePanelStyles = [
       border-radius: 0;
       box-shadow: none;
       max-height: var(--_mq-panel-height);
-      top: var(--_mq-top-bar-height);
+      top: calc(var(--_mq-sticky-top) + var(--_mq-top-bar-height));
     }
 
     .more-head {
@@ -191,6 +197,7 @@ export const morePanelStyles = [
     .more-body {
       flex: 1;
       min-height: 0;
+      overflow-x: hidden;
       overflow-y: auto;
     }
 
@@ -252,11 +259,8 @@ export const morePanelStyles = [
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
-      padding: 0 14px 12px;
-    }
-
-    dialog.sheet.more-panel .ins-row-cols {
-      padding-inline: var(--mq-space-4);
+      margin-block-start: 10px;
+      padding: 0;
     }
 
     .ins-col-chip {
@@ -637,6 +641,7 @@ const renderPrimaryFields = (
   if (visible.length === 0 && !isVideo) {
     return nothing;
   }
+  const hideLegend = target.kind !== "row";
   return html`
     <div class="settings" data-place=${place("settings")}>
       ${
@@ -644,7 +649,9 @@ const renderPrimaryFields = (
           ? html`
               <div class="section">
                 <fieldset>
-                  <legend>${section.legend}</legend>
+                  <legend class=${hideLegend ? "visually-hidden" : ""}>
+                    ${section.legend}
+                  </legend>
                   ${visible.map((field) =>
                     renderSmartField(target, section, field, api)
                   )}
@@ -710,11 +717,6 @@ const SHOW_ON_FIELD = {
   type: "select",
 } as const satisfies SettingsField;
 
-const SHOW_ON_ICONS: Readonly<Record<string, TemplateResult | undefined>> = {
-  desktop: ICONS.monitor,
-  phone: ICONS.phone,
-};
-
 const renderShowOn = (section: SettingsSection, api: PanelApi) => {
   const { drafts, text } = api;
   const current = fieldText(SHOW_ON_FIELD, section.values);
@@ -738,7 +740,7 @@ const renderShowOn = (section: SettingsSection, api: PanelApi) => {
                       text: value,
                     })}
                 >
-                  ${SHOW_ON_ICONS[value] ?? nothing}${text(labelId)}
+                  ${text(labelId)}
                 </button>
               `
             )}
@@ -766,25 +768,27 @@ const renderMoreBody = (
   ${
     target.kind === "row"
       ? html`
-          ${renderRowLayoutControl(target.position.row, api)}
-          <div
-            aria-label=${api.text("bar.around")}
-            class="ins-row-cols"
-            role="group"
-          >
-            ${target.position.row.columns.map(
-              (column, columnIndex) => html`
-                <button
-                  class="ins-col-chip"
-                  data-action=${`select-column-${columnIndex}`}
-                  type="button"
-                  @click=${({ detail }: MouseEvent) =>
-                    api.selectColumn(column.id, detail === 0)}
-                >
-                  ${api.text("canvas.column", { column: columnIndex + 1 })}
-                </button>
-              `
-            )}
+          <div class="ins-section">
+            ${renderRowLayoutControl(target.position.row, api)}
+            <div
+              aria-label=${api.text("bar.around")}
+              class="ins-row-cols"
+              role="group"
+            >
+              ${target.position.row.columns.map(
+                (column, columnIndex) => html`
+                  <button
+                    class="ins-col-chip"
+                    data-action=${`select-column-${columnIndex}`}
+                    type="button"
+                    @click=${({ detail }: MouseEvent) =>
+                      api.selectColumn(column.id, detail === 0)}
+                  >
+                    ${api.text("canvas.column", { column: columnIndex + 1 })}
+                  </button>
+                `
+              )}
+            </div>
           </div>
         `
       : nothing

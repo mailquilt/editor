@@ -3,7 +3,7 @@
 
 import type { MailQuilt } from "@mailquilt/editor";
 
-import { accentTokens, EDITOR_PHONE_WIDTH } from "./editor-facts";
+import { EDITOR_PHONE_WIDTH } from "./editor-facts";
 import { homeEmail } from "./home-email";
 import { emailShape, htmlSize } from "./measure";
 import { paintHtml, paintJson } from "./paint";
@@ -149,10 +149,8 @@ const wireThemes = (editor: MailQuilt) => {
   const token = find("[data-home-token]");
   const buttons = findAll<HTMLButtonElement>("[data-home-themes] button");
   const apply = (button: HTMLButtonElement) => {
-    const { accent = "", strong = "" } = button.dataset;
-    for (const [name, value] of Object.entries(accentTokens(accent, strong))) {
-      editor.style.setProperty(name, value);
-    }
+    const { accent = "" } = button.dataset;
+    editor.style.setProperty("--mq-accent", accent);
     for (const other of buttons) {
       other.setAttribute("aria-pressed", String(other === button));
     }
@@ -160,7 +158,7 @@ const wireThemes = (editor: MailQuilt) => {
       const resolved =
         getComputedStyle(editor).getPropertyValue("--mq-color-accent").trim() ||
         accent;
-      token.textContent = `--mq-color-accent: ${resolved}`;
+      token.textContent = `--mq-accent: ${resolved}`;
     }
   };
   for (const button of buttons) {

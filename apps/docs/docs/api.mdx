@@ -58,7 +58,7 @@ editor.mergeTags = [
   it in too. Focus stays in the text throughout, which tells a screen reader the
   highlighted tag.
 - The format bar's Merge Tag button types `{{` at the cursor, which opens the same list.
-- Every setting that holds text or a URL opens the same list on `{{`: a Button's label and link, an Image's URL, alt text and link, the email's preheader and language, and the link field in text. There a tag goes in as the text `{{name}}`, which edits like any other text. <kbd>Enter</kbd> puts in the tag without applying the field, and the first <kbd>Escape</kbd> closes the list. The next one takes back what was typed, or closes the link field. With `mergeTags`, fields in More, popovers, and the link field show under them that `{{` adds a Merge Tag, while fields in the Selection bar expose that hint to screen readers.
+- Every setting that holds text or a URL opens the same list on `{{`: a Button's label and link, an Image's URL, alt text and link, the email's preheader and language, and the link field in text. There a tag goes in as the text `{{name}}`, which edits like any other text. <kbd>Enter</kbd> puts in the tag without applying the field, and the first <kbd>Escape</kbd> closes the list. The next one takes back what was typed, or closes the link field. With `mergeTags`, fields in the Right Inspector and the link field show under them that `{{` adds a Merge Tag.
 - A URL can start with a Merge Tag, but no scheme can follow it, so a tag can't wrap a whole URL, as in `{{#if vip}}https://example.com{{/if}}`. [Merge Tags](./document-format#merge-tags) has the rule.
 - A tag typed by hand still becomes one unit when its `}}` is typed, whether it's in your list or not.
 - A tag whose name is empty or has a brace in it isn't offered, and the editor says so on the console, as text can't hold it. Give the name without its braces.
@@ -205,8 +205,8 @@ editor.strings = {
 
 | Component | Props |
 | --- | --- |
-| `MailQuilt` | `value`, `onChange`, `onError`, `uploadImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `sender`, `sendTest`, `socialIconsUrl`, `strings`, `subject`, `theme`, `chrome`, `blocks`, `modes` and `ref`. |
-| `MailQuiltShell` | The same, plus `heading`, `actions`, `saveKey` and `children` (for `slot="header-start"` and `slot="header-end"` controls). `actions` is an array of names, such as `["export-html"]`. |
+| `MailQuilt` | `value`, `onChange`, `onError`, `uploadImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `sender`, `sendTest`, `socialIconsUrl`, `strings`, `subject`, `theme`, `chrome`, `blocks`, `modes`, `children` (for `slot="header-start"` and `slot="header-end"` controls) and `ref`. |
+| `MailQuiltShell` | The same, plus `heading`, `actions` and `saveKey`. `actions` is an array of names, such as `["export-html"]`. |
 
 - `value` is the email to open. `onChange` gets the new email after every change, and `onError` gets the reason when the editor refuses one, or when the editor's code can't load. `onError` is always listening in time.
 - `uploadImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `sender`, `sendTest`, `socialIconsUrl`, `strings` and `subject` are the editor's properties, which the component sets on the element once the editor has loaded. A new `fonts`, `mergeTags`, `starterEmails` or `savedRows` array or `strings` object at each render redraws nothing unless something in it changed.

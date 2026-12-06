@@ -158,7 +158,7 @@ export const inspectorControlStyles = css`
   }
 
   .ins-play-failed {
-    background: var(--mq-color-danger-soft);
+    background: color-mix(in srgb, var(--mq-color-danger) 10%, transparent);
     border-radius: var(--mq-radius-small);
     color: var(--mq-color-danger);
     display: flex;
@@ -372,8 +372,13 @@ export const inspectorControlStyles = css`
     transition:
       background-color 140ms ease,
       border-color 140ms ease,
-      color 140ms ease;
+      color 140ms ease,
+      transform 140ms var(--_mq-ease-out);
     width: 100%;
+  }
+
+  .ins-add-ghost:active {
+    transform: scale(0.98);
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -396,6 +401,19 @@ export const inspectorControlStyles = css`
     flex-direction: column;
     gap: 6px;
     padding: 8px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .ins-border-card {
+      animation: ins-unfold 150ms var(--_mq-ease-out);
+    }
+  }
+
+  @keyframes ins-unfold {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
   }
 
   .ins-border-row {
@@ -1082,27 +1100,25 @@ export const renderRowLayoutControl = (row: Row, api: PanelApi) => {
   const { text } = api;
   const current = rowLayoutOf(row);
   return html`
-    <div class="ins-section">
-      <div class="ins-hd">
-        <span class="ins-hd-title">${text("bar.columns")}</span>
-      </div>
-      <div aria-label=${text("bar.columns")} class="ins-layouts" role="group">
-        ${ROW_LAYOUTS.map(
-          (layout) => html`
-            <button
-              aria-label=${text("bar.layout", { layout })}
-              aria-pressed=${layout === current ? "true" : "false"}
-              class="ins-layout-btn"
-              data-action=${`layout-${layout}`}
-              data-tooltip=${text("bar.layout", { layout })}
-              type="button"
-              @click=${() => api.setRowLayout(row.id, layout)}
-            >
-              ${renderThumbnail(layout)}
-            </button>
-          `
-        )}
-      </div>
+    <div class="ins-hd">
+      <span class="ins-hd-title">${text("bar.columns")}</span>
+    </div>
+    <div aria-label=${text("bar.columns")} class="ins-layouts" role="group">
+      ${ROW_LAYOUTS.map(
+        (layout) => html`
+          <button
+            aria-label=${text("bar.layout", { layout })}
+            aria-pressed=${layout === current ? "true" : "false"}
+            class="ins-layout-btn"
+            data-action=${`layout-${layout}`}
+            data-tooltip=${text("bar.layout", { layout })}
+            type="button"
+            @click=${() => api.setRowLayout(row.id, layout)}
+          >
+            ${renderThumbnail(layout)}
+          </button>
+        `
+      )}
     </div>
   `;
 };

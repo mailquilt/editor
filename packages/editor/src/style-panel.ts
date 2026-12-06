@@ -558,10 +558,10 @@ export const stylePanelStyles = css`
 
   .style-float {
     inset-block: 0;
-    inset-inline-end: 0;
+    inset-inline-end: var(--_mq-float-gap);
     pointer-events: none;
     position: absolute;
-    width: calc(var(--_mq-panel-width) + var(--_mq-float-gap));
+    width: calc(var(--_mq-panel-width) - var(--_mq-float-gap));
     z-index: var(--_mq-layer-selection-bar);
   }
 
@@ -574,13 +574,15 @@ export const stylePanelStyles = css`
     max-height: calc(var(--_mq-panel-height) - 2 * var(--_mq-float-gap));
     pointer-events: auto;
     position: sticky;
-    top: calc(var(--_mq-top-bar-height) + var(--_mq-float-gap));
+    top: calc(
+      var(--_mq-sticky-top) + var(--_mq-top-bar-height) + var(--_mq-float-gap)
+    );
   }
 
   :host([chrome="docked"]) .style-dock {
     background: var(--_mq-surface-card);
     border-inline-start: 1px solid var(--mq-color-border);
-    flex: 0 0 var(--_mq-panel-width);
+    flex: 0 0 calc(var(--_mq-panel-width) - var(--_mq-float-gap));
     padding: 0;
   }
 
@@ -588,7 +590,7 @@ export const stylePanelStyles = css`
     border-radius: 0;
     box-shadow: none;
     max-height: var(--_mq-panel-height);
-    top: var(--_mq-top-bar-height);
+    top: calc(var(--_mq-sticky-top) + var(--_mq-top-bar-height));
   }
 
   :host([chrome="docked"]) .style-panel:not(.floating, .phone) .style-head {
@@ -669,12 +671,15 @@ export const stylePanelStyles = css`
   }
 
   .style-panel.floating {
-    border-radius: var(--mq-radius);
-    box-shadow: var(--mq-shadow);
-    margin-block-start: var(--mq-space-3);
-    max-height: calc(var(--_mq-panel-height) - var(--mq-space-5));
-    top: calc(var(--_mq-top-bar-height) + var(--mq-space-3));
-    width: var(--_mq-panel-width);
+    border-radius: var(--mq-radius-large);
+    box-shadow: var(--_mq-float-shadow);
+    margin-block-start: var(--_mq-float-gap);
+    max-height: calc(var(--_mq-panel-height) - 2 * var(--_mq-float-gap));
+    top: calc(
+      var(--_mq-sticky-top) + var(--_mq-top-bar-height) + var(--_mq-float-gap)
+    );
+    transform-origin: top right;
+    width: 100%;
   }
 
   .style-head {
@@ -682,6 +687,13 @@ export const stylePanelStyles = css`
     border-block-end: 1px solid var(--_mq-hairline);
     border-radius: var(--mq-radius-large) var(--mq-radius-large) 0 0;
     padding: 11px 14px;
+  }
+
+  .style-head-row {
+    align-items: center;
+    display: flex;
+    gap: var(--mq-space-2);
+    justify-content: space-between;
   }
 
   .style-head h2 {
@@ -737,10 +749,15 @@ export const stylePanelStyles = css`
     width: calc(100% + 2 * var(--mq-space-2));
   }
 
-  .style-setting:hover,
   .style-setting[aria-expanded="true"],
   .style-setting[data-marked] {
     background: var(--mq-color-accent-soft);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .style-setting:hover {
+      background: var(--mq-color-accent-soft);
+    }
   }
 
   .style-value {
@@ -907,8 +924,10 @@ export const stylePanelStyles = css`
     padding: 2px 4px;
   }
 
-  .style-link:hover {
-    text-decoration: underline;
+  @media (hover: hover) and (pointer: fine) {
+    .style-link:hover {
+      text-decoration: underline;
+    }
   }
 
   .style-muted {
@@ -960,8 +979,13 @@ export const stylePanelStyles = css`
     inset-inline-end: var(--mq-space-3);
     padding: var(--mq-space-3);
     position: absolute;
+    transform-origin: top right;
     width: 264px;
     z-index: 1;
+  }
+
+  .style-popover[data-above] {
+    transform-origin: bottom right;
   }
 
   /* Short of room, it scrolls, rather than squeeze what's in it. */
@@ -971,6 +995,7 @@ export const stylePanelStyles = css`
 
   .style-popover.color {
     inset-inline-end: calc(100% + var(--mq-space-2));
+    transform-origin: right center;
   }
 
   .style-popover.font {
@@ -1008,8 +1033,10 @@ export const stylePanelStyles = css`
     width: 100%;
   }
 
-  .style-popover .use-default:hover {
-    color: var(--mq-color-accent-strong);
+  @media (hover: hover) and (pointer: fine) {
+    .style-popover .use-default:hover {
+      color: var(--mq-color-accent-strong);
+    }
   }
 
   .style-popover .error {
@@ -1193,8 +1220,10 @@ export const stylePanelStyles = css`
     padding: var(--mq-space-1) 10px;
   }
 
-  .font-option:hover {
-    background: var(--mq-color-surface-hover);
+  @media (hover: hover) and (pointer: fine) {
+    .font-option:hover {
+      background: var(--mq-color-surface-hover);
+    }
   }
 
   .font-option[aria-selected="true"] {
@@ -1225,7 +1254,8 @@ export const stylePanelStyles = css`
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .style-popover {
+    .style-popover,
+    .style-panel.floating {
       animation: style-pop-in 150ms var(--_mq-ease-out);
     }
   }
@@ -1307,6 +1337,8 @@ interface StylePanelView {
   /** The Block selected on the Canvas, whose own values the panel says. */
   selected: Block | undefined;
   floating: boolean;
+  /** Closes the floating panel on narrow desktop so the full email can be viewed. */
+  onClose?: (fromKeyboard: boolean) => void;
   /**
    * On a phone, the panel is at the bottom, as frame p03 draws it, with
    * Done, which goes back to Edit, and its popovers are sheets.
@@ -2356,6 +2388,7 @@ export const createStylePanel = ({
       <div
         aria-label=${label}
         class=${`ui settings style-popover ${open.kind}`}
+        ?data-above=${open.placed.bottom !== undefined}
         data-place=${place("stylePopover")}
         role="dialog"
         style=${styleProperties({
@@ -2635,6 +2668,7 @@ export const createStylePanel = ({
       device,
       email: shownEmail,
       floating,
+      onClose,
       phone: onPhone,
       selected,
     }: StylePanelView) {
@@ -2660,6 +2694,20 @@ export const createStylePanel = ({
             .join(" ")}
           data-place=${place("stylePanel")}
           data-testid="style-panel"
+          @keydown=${(event: KeyboardEvent) => {
+            if (
+              !event.defaultPrevented &&
+              floating &&
+              !onPhone &&
+              onClose &&
+              !open &&
+              event.key === "Escape"
+            ) {
+              event.preventDefault();
+              event.stopPropagation();
+              onClose(true);
+            }
+          }}
         >
           ${
             onPhone
@@ -2674,7 +2722,24 @@ export const createStylePanel = ({
                   )}
                   ${renderPhoneSections()}`
               : html`<div class="style-head">
-                  <h2 id="style-title">${text("style.title")}</h2>
+                  <div class="style-head-row">
+                    <h2 id="style-title">${text("style.title")}</h2>
+                    ${
+                      floating && onClose
+                        ? html`<button
+                            aria-label=${text("bar.close")}
+                            class="icon-button"
+                            data-action="close-style"
+                            data-tooltip=${text("bar.close")}
+                            type="button"
+                            @click=${({ detail }: MouseEvent) =>
+                              onClose(detail === 0)}
+                          >
+                            ${ICONS.close}
+                          </button>`
+                        : nothing
+                    }
+                  </div>
                   <p>${text("style.lead")}</p>
                 </div>`
           }

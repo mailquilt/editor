@@ -77,7 +77,8 @@ interface FitContext {
 const applyAddPickerFit = (
   addPicker: HTMLElement,
   box: DOMRect,
-  lineTop: number,
+  anchorTop: number,
+  anchorBottom: number,
   { barAtBottom, canvas, gap, scaleX, scaleY, selectionBar }: FitContext
 ) => {
   const shift = shiftInto(
@@ -93,10 +94,10 @@ const applyAddPickerFit = (
   if (box.top >= room.top && box.bottom <= room.bottom) {
     return;
   }
-  // As far above the line as it was below it when overflowing the bottom,
-  // or else as far in as it goes.
-  const gapToLine = box.top - lineTop;
-  const above = gapToLine + box.height + gapToLine;
+  // Flip cleanly above its anchor (insert line or empty-column placeholder)
+  // when overflowing the bottom, or clamp inside the canvas otherwise.
+  const gapToAnchor = Math.max(0, box.top - anchorBottom);
+  const above = box.top - (anchorTop - gapToAnchor - box.height);
   const lift =
     box.bottom > room.bottom &&
     box.top - above >= room.top &&
@@ -193,10 +194,8 @@ const applyBlockToolsFit = (
 };
 
 const findFitElements = (root: ShadowRoot) => {
-  const foundAdd = findPlace(root, "addPicker");
-  // In an empty Column, it's as wide as the Column.
-  const addPicker =
-    foundAdd && closestPlace(foundAdd, "insertPoint") ? foundAdd : null;
+  // Fit both insert-point pickers and floating empty-column pickers inside the canvas.
+  const addPicker = findPlace(root, "addPicker");
   const foundPopover = findPlace(root, "barPopover");
   const barPopover =
     foundPopover && BAR_PLACES.some((name) => closestPlace(foundPopover, name))
@@ -223,16 +222,19 @@ const resetFitElements = ({
   picker?.style.removeProperty("translate");
 };
 
-const readAddPicker = (addPicker: HTMLElement | null) =>
-  addPicker
-    ? {
-        box: addPicker.getBoundingClientRect(),
-        element: addPicker,
-        lineTop:
-          addPicker.parentElement?.getBoundingClientRect().top ??
-          addPicker.getBoundingClientRect().top,
-      }
-    : undefined;
+const readAddPicker = (addPicker: HTMLElement | null) => {
+  if (!addPicker) {
+    return;
+  }
+  const box = addPicker.getBoundingClientRect();
+  const anchor = addPicker.parentElement?.getBoundingClientRect() ?? box;
+  return {
+    anchorBottom: anchor.bottom,
+    anchorTop: anchor.top,
+    box,
+    element: addPicker,
+  };
+};
 
 const readBarPopover = (barPopover: HTMLElement | null) =>
   barPopover
@@ -316,7 +318,13 @@ export const createToolFitting = ({
     };
 
     if (add) {
-      applyAddPickerFit(add.element, add.box, add.lineTop, context);
+      applyAddPickerFit(
+        add.element,
+        add.box,
+        add.anchorTop,
+        add.anchorBottom,
+        context
+      );
     }
     if (popover) {
       applyBarPopoverFit(popover.element, popover.box, popover.width, context);

@@ -52,7 +52,7 @@ export const topBarStyles = css`
     min-height: var(--_mq-top-bar-height);
     padding: 0 var(--mq-space-3) 0 var(--mq-space-4);
     position: sticky;
-    top: 0;
+    top: var(--_mq-sticky-top);
     z-index: var(--_mq-layer-top-bar);
   }
 
@@ -125,6 +125,13 @@ export const topBarStyles = css`
     color: var(--mq-color-text-muted);
     flex: none;
     font-size: var(--mq-font-size);
+  }
+
+  .phone-header-slots {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mq-space-2);
+    margin-block-start: var(--mq-space-2);
   }
 
   .top-bar-start,

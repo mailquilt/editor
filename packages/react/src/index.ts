@@ -62,6 +62,8 @@ const splitHostApp = <Props extends HostAppProperties>(props: Props) => ({
 
 /** What both components take, the Host app's properties among them. */
 interface EditorProps<Host> extends HostAppProperties {
+  /** Optional slotted content for `slot="header-start"` and `slot="header-end"`. */
+  children?: import("react").ReactNode;
   /** Floating Studio cards (`"floating"`, default) or flush docked rails (`"docked"`). */
   chrome?: MailQuiltChrome | undefined;
   onChange?: ((document: BlocksDocument) => void) | undefined;
@@ -112,8 +114,6 @@ export interface MailQuiltShellProps
   extends EditorProps<MailQuiltShellElement>, ElementAttributes {
   /** The Shell's buttons to show. All of them when left out, none when empty. */
   actions?: readonly ShellAction[] | undefined;
-  /** Optional slotted content for `slot="header-start"` and `slot="header-end"`. */
-  children?: import("react").ReactNode;
   /** The text in the Shell's header. "Email" when left out. */
   heading?: string | undefined;
   /** Where the Shell keeps the email in the browser. Without it, nothing is stored. */
@@ -274,14 +274,18 @@ const elementAttributes = ({
 
 /** The editor. Its `ref` comes as an argument, as React 18 has no `ref` prop. */
 const Editor = (
-  { onChange, onError, value, ...props }: MailQuiltProps,
+  { children, onChange, onError, value, ...props }: MailQuiltProps,
   ref: ForwardedRef<MailQuiltElement>
 ) => {
   const { hostApp, rest } = splitHostApp(props);
-  return createElement("mail-quilt", {
-    ...elementAttributes(rest),
-    ref: useEditorElement({ hostApp, onChange, onError, ref, value }),
-  });
+  return createElement(
+    "mail-quilt",
+    {
+      ...elementAttributes(rest),
+      ref: useEditorElement({ hostApp, onChange, onError, ref, value }),
+    },
+    children
+  );
 };
 
 /** The Shell. Its `ref` comes as an argument, as React 18 has no `ref` prop. */

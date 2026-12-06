@@ -254,6 +254,7 @@ export const canvasStyles = css`
     display: flex;
     flex: 1;
     min-width: 0;
+    position: relative;
   }
 
   .placeholder-button {
@@ -278,10 +279,17 @@ export const canvasStyles = css`
       color 120ms;
   }
 
-  .placeholder-button:hover,
+  .placeholder-button[aria-expanded="true"],
   .email[data-dragging] .column[data-drop-target] .placeholder-button {
     border-color: var(--mq-color-accent);
     color: var(--mq-color-accent-strong);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .placeholder-button:hover {
+      border-color: var(--mq-color-accent);
+      color: var(--mq-color-accent-strong);
+    }
   }
 
   .placeholder-icon {
@@ -292,12 +300,12 @@ export const canvasStyles = css`
     display: flex;
     height: 28px;
     justify-content: center;
-    transition: scale 100ms;
+    transition: transform 140ms var(--_mq-ease-out);
     width: 28px;
   }
 
   .placeholder-button:active .placeholder-icon {
-    scale: 0.97;
+    transform: scale(0.95);
   }
 
   .block {
@@ -309,7 +317,10 @@ export const canvasStyles = css`
    */
   .block,
   .ProseMirror {
-    scroll-margin-block: calc(var(--_mq-top-bar-height) + 28px) 72px;
+    scroll-margin-block: calc(
+        var(--_mq-sticky-top) + var(--_mq-top-bar-height) + 28px
+      )
+      72px;
   }
 
   .app:not([data-phone])
@@ -1075,7 +1086,7 @@ const renderMarginActions = (
         return html`
           ${
             off
-              ? html`<span class="sr-only" id=${descId}
+              ? html`<span class="visually-hidden" id=${descId}
                   >${button.disabledWhy}</span
                 >`
               : nothing
@@ -1181,37 +1192,48 @@ const renderColumn = (
         )}
         ${
           empty
-            ? html`
-                <div class="ui placeholder" data-testid="placeholder">
-                  ${
-                    api.adding.picker?.at.columnId === id
-                      ? renderAddPicker(api, true)
-                      : html`<button
-                          aria-haspopup="dialog"
-                          aria-label=${api.text("canvas.addToColumn", where)}
-                          class="placeholder-button"
-                          data-place=${place("addBlocks")}
-                          data-testid="add-blocks"
-                          type="button"
-                          @click=${({ detail }: MouseEvent) =>
-                            api.openPicker(
-                              { columnId: id, index: 0 },
-                              detail === 0
-                            )}
-                          @focusin=${() => {
-                            if (emptyRowId !== undefined) {
-                              events.onEmptyRowFocus(emptyRowId);
-                            }
-                          }}
-                        >
-                          <span class="placeholder-icon">${ICONS.plus}</span>
-                          <span data-testid="placeholder-label"
-                            >${api.text("canvas.dropHere")}</span
-                          >
-                        </button>`
-                  }
-                </div>
-              `
+            ? (() => {
+                const pickerOpen = api.adding.picker?.at.columnId === id;
+                return html`
+                  <div class="ui placeholder" data-testid="placeholder">
+                    <button
+                      aria-expanded=${pickerOpen ? "true" : "false"}
+                      aria-haspopup="dialog"
+                      aria-label=${api.text("canvas.addToColumn", where)}
+                      class="placeholder-button"
+                      data-place=${place("addBlocks")}
+                      data-testid="add-blocks"
+                      type="button"
+                      @mousedown=${(event: MouseEvent) => {
+                        if (pickerOpen) {
+                          event.preventDefault();
+                        }
+                      }}
+                      @click=${({ detail }: MouseEvent) => {
+                        if (pickerOpen) {
+                          api.closeAddPicker(detail === 0);
+                        } else {
+                          api.openPicker(
+                            { columnId: id, index: 0 },
+                            detail === 0
+                          );
+                        }
+                      }}
+                      @focusin=${() => {
+                        if (emptyRowId !== undefined) {
+                          events.onEmptyRowFocus(emptyRowId);
+                        }
+                      }}
+                    >
+                      <span class="placeholder-icon">${ICONS.plus}</span>
+                      <span data-testid="placeholder-label"
+                        >${api.text("canvas.dropHere")}</span
+                      >
+                    </button>
+                    ${pickerOpen ? renderAddPicker(api, true) : nothing}
+                  </div>
+                `;
+              })()
             : nothing
         }
       </div>

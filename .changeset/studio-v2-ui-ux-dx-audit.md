@@ -1,0 +1,12 @@
+---
+"@mailquilt/editor": patch
+"@mailquilt/react": patch
+---
+
+Fix Studio v2 layout, Check mode, and host-app DX issues from the full UI/UX/DX audit:
+
+- **Symmetric gaps and locked canvas across Modes:** Matched the left rail's outer `12px` margin to the right sidebar, unified Edit, Style, and Check right panel widths to `300px` (`312px` dock), and kept the email's X/Y position locked when switching Edit ↔ Style.
+- **Check mode tabs and narrow-width preview switcher:** Restored distinct active-tab contrast on `Inbox / Plain text / HTML`, aligned the bar with the preview edge, and added a compact `Desktop / Phone` toggle below side-by-side width (with automatic phone scaling at `640–659px`) instead of stacking Desktop and Phone previews vertically.
+- **Right Inspector and empty-column picker polish:** Fixed `Show on` horizontal overflow with single-line labels, grouped Row `Column 1..4` chips cleanly inside the Columns section with top spacing, hid redundant primary section legends, converted the empty-column `+` block picker into a floating `288px` popover (with click-to-toggle) so multi-column Rows never stretch, and added close/reopen + Escape keyboard focus handling for the floating Style panel on narrow desktop.
+- **Sticky scroll safety & Host-App DX:** Added `--mq-sticky-top` CSS custom property (overridden to `0px` inside `<mail-quilt-shell>` and applied across sticky chrome and scroll margins), fixed undefined `.sr-only` classes and `--mq-color-danger-soft`, refined left-rail Add (`+`) and Menu icons, omitted the empty bottom rail capsule when `blocks=[]`, removed ~47 KB of dead legacy Selection bar code, and added `children` forwarding on React's `MailQuilt` wrapper for `header-start`/`header-end` slots.
+- **Motion & interaction polish:** Unified transitions onto `--_mq-ease-out` and `--_mq-ease-drawer` (`cubic-bezier(0.32, 0.72, 0, 1)`), added velocity-based flick dismissal (`> 0.11 px/ms`), multi-touch safety, and smooth WAAPI snap-back on phone sheets, anchored Style popover `transform-origin` to each trigger (including flipped-above placement), added cohesive entrances for floating Style and Rows drawers, added tactile press feedback on the phone Inspector pill and starter cards, removed paint-heavy `box-shadow` transitions on `.add-tile`, snappier `650ms` loading spinners, and gated remaining `:hover` rules behind `@media (hover: hover) and (pointer: fine)`.

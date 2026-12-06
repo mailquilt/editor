@@ -102,11 +102,16 @@ export const createAdding = ({
       }
     },
 
-    /** A press anywhere but the picker closes it. */
+    /** A press anywhere but the picker (or its open empty-column trigger) closes it. */
     onPointerdown({ target }: PointerEvent) {
       if (
         picker &&
-        !(target instanceof Element && closestPlace(target, "addPicker"))
+        !(
+          target instanceof Element &&
+          (closestPlace(target, "addPicker") ||
+            closestPlace(target, "addBlocks")?.getAttribute("aria-expanded") ===
+              "true")
+        )
       ) {
         closePicker(false);
       }
@@ -235,7 +240,9 @@ export const addingStyles = css`
     max-height: calc(var(--_mq-panel-height) - 2 * var(--_mq-float-gap));
     overflow: hidden;
     position: sticky;
-    top: calc(var(--_mq-top-bar-height) + var(--_mq-float-gap));
+    top: calc(
+      var(--_mq-sticky-top) + var(--_mq-top-bar-height) + var(--_mq-float-gap)
+    );
   }
 
   .add-dock.floating .add-panel {
@@ -258,7 +265,7 @@ export const addingStyles = css`
     border-radius: 0;
     box-shadow: none;
     max-height: var(--_mq-panel-height);
-    top: var(--_mq-top-bar-height);
+    top: calc(var(--_mq-sticky-top) + var(--_mq-top-bar-height));
   }
 
   .add-head {
@@ -351,16 +358,15 @@ export const addingStyles = css`
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  /* In a Column, as many as fit, each its icon and name alone. */
+  /* In an empty Column, float as a clean 3-column popover so the Row never jumps. */
   .add-picker.in-column .add-tiles {
-    gap: 2px;
-    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+    gap: 4px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .add-picker.in-column .add-tile {
-    box-shadow: none;
     gap: var(--mq-space-1);
-    min-height: 48px;
+    min-height: 52px;
   }
 
   .add-tile {
@@ -382,9 +388,9 @@ export const addingStyles = css`
     outline-offset: -1px;
     padding: var(--mq-space-2) var(--mq-space-1);
     transition:
-      background-color 120ms,
-      box-shadow 120ms,
-      scale 100ms;
+      background-color 140ms ease,
+      color 140ms ease,
+      transform 140ms var(--_mq-ease-out);
     -webkit-user-select: none;
     user-select: none;
   }
@@ -395,15 +401,17 @@ export const addingStyles = css`
     width: 18px;
   }
 
-  .add-tile:hover {
-    background: var(--mq-color-surface-hover);
-    box-shadow: inset 0 0 0 1px var(--mq-color-border-strong);
-    color: var(--mq-color-text);
+  @media (hover: hover) and (pointer: fine) {
+    .add-tile:hover {
+      background: var(--mq-color-surface-hover);
+      box-shadow: inset 0 0 0 1px var(--mq-color-border-strong);
+      color: var(--mq-color-text);
+    }
   }
 
   /* In the panel, a press may be a drag, which keeps the tile still. */
   .add-picker .add-tile:active {
-    scale: 0.97;
+    transform: scale(0.97);
   }
 
   /* What a drag picks up, in the panel. */
@@ -435,9 +443,11 @@ export const addingStyles = css`
     border-color: var(--mq-color-border-strong);
   }
 
-  .add-tile:hover .thumbnail > span {
-    background: var(--mq-color-accent-soft);
-    border-color: var(--mq-color-accent);
+  @media (hover: hover) and (pointer: fine) {
+    .add-tile:hover .thumbnail > span {
+      background: var(--mq-color-accent-soft);
+      border-color: var(--mq-color-accent);
+    }
   }
 
   /* "Saved Rows" and how many, at the end. */
@@ -525,14 +535,26 @@ export const addingStyles = css`
   }
 
   /*
-   * In an empty Column, in place of its button, so the Column grows to hold
-   * it, as frame e05 draws it. The button comes back as it closes.
+   * In an empty Column, float cleanly below the placeholder button instead of
+   * expanding inline and stretching sibling columns in multi-column Rows.
+   * Fitted inside the canvas by tool-fitting.ts.
    */
   .add-picker.in-column {
-    flex: 1;
-    position: static;
-    translate: none;
-    width: auto;
+    top: calc(100% + 6px);
+    transform-origin: top center;
+    width: 288px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .add-picker {
+      animation: add-picker-in 150ms var(--_mq-ease-out);
+    }
+  }
+
+  @keyframes add-picker-in {
+    from {
+      opacity: 0;
+    }
   }
 
   .add-picker-foot {
@@ -611,13 +633,13 @@ export const addingStyles = css`
     justify-content: center;
     position: relative;
     transition:
-      opacity 120ms,
-      scale 100ms;
+      opacity 120ms ease,
+      transform 140ms var(--_mq-ease-out);
     width: 24px;
   }
 
   .insert-button:active {
-    scale: 0.97;
+    transform: scale(0.95);
   }
 
   .insert-button .icon {

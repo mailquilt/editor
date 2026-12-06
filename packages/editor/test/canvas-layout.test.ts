@@ -87,8 +87,8 @@ describe("canvas layout docking and thresholds", () => {
     expect(overflows).toStrictEqual([]);
   });
 
-  it("docks the Style panel at email + gutters + Style width", () => {
-    const threshold = WITH_GUTTERS + PANEL_WIDTH_PX;
+  it("docks the Style panel at the same width as the Right Inspector", () => {
+    const threshold = WITH_GUTTERS + PANEL_WIDTH_PX + LEFT_RAIL_DOCK_PX;
     const layout = makeLayout();
 
     expect([
@@ -156,18 +156,16 @@ describe("canvas layout docking and thresholds", () => {
   });
 
   it("reports fitChanged across a docking threshold and false inside the same band", () => {
-    const styleThreshold = WITH_GUTTERS + PANEL_WIDTH_PX;
     const moreThreshold = WITH_GUTTERS + PANEL_WIDTH_PX + LEFT_RAIL_DOCK_PX;
     const addThreshold =
       WITH_GUTTERS + LEFT_RAIL_DOCK_PX + ADD_WIDTH_PX + PANEL_WIDTH_PX;
     const layout = makeLayout({ addOpen: true });
 
     expect([
-      layout.fitChanged(styleThreshold - 1, styleThreshold),
-      layout.fitChanged(styleThreshold, moreThreshold - 1),
       layout.fitChanged(moreThreshold - 1, moreThreshold),
+      layout.fitChanged(moreThreshold, addThreshold - 1),
       layout.fitChanged(addThreshold - 1, addThreshold),
-    ]).toStrictEqual([true, false, true, true]);
+    ]).toStrictEqual([true, false, true]);
   });
 
   it("never docks Add, More, or Style below PHONE_LAYOUT_WIDTH even for narrow emails", () => {

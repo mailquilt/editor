@@ -1,6 +1,5 @@
 import { css, html, nothing } from "lit";
 
-import { controlViewStyles } from "./bar-control-views.js";
 import { targetOf } from "./bar-sections.js";
 import type { Target } from "./bar-sections.js";
 import { place } from "./editor-places.js";
@@ -78,6 +77,13 @@ const barStyles = css`
     min-width: 0;
     padding: 0 12px;
     text-align: start;
+    transition:
+      background-color 140ms ease,
+      transform 140ms var(--_mq-ease-out);
+  }
+
+  .phone-dock-pill:active {
+    transform: scale(0.98);
   }
 
   .phone-dock-path {
@@ -100,13 +106,16 @@ const barStyles = css`
   /* Narrow desktop/tablet: sticky floating pill below top bar to toggle Inspector. */
   .inspector-fab-anchor {
     align-self: flex-end;
-    height: 0;
+    display: flex;
+    justify-content: flex-end;
+    margin-block: -12px -8px;
     margin-inline-end: calc(var(--_mq-float-gap) - var(--_mq-gutter));
     order: -1;
-    overflow: visible;
     pointer-events: none;
     position: sticky;
-    top: calc(var(--_mq-top-bar-height) + var(--_mq-float-gap));
+    top: calc(
+      var(--_mq-sticky-top) + var(--_mq-top-bar-height) + var(--_mq-float-gap)
+    );
     z-index: var(--_mq-layer-selection-bar);
   }
 
@@ -138,7 +147,6 @@ const barStyles = css`
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .bar-popover,
     .more-panel.floating {
       animation: bar-pop-in 150ms var(--_mq-ease-out);
     }
@@ -152,11 +160,7 @@ const barStyles = css`
   }
 `;
 
-export const selectionBarStyles = [
-  controlViewStyles,
-  barStyles,
-  ...morePanelStyles,
-];
+export const selectionBarStyles = [barStyles, ...morePanelStyles];
 
 const nameOf = (target: Target, text: Text) => {
   switch (target.kind) {
@@ -221,7 +225,7 @@ export const renderSelectionBar = (api: PanelApi) => {
         >
           ${
             showOnText
-              ? html`<span class="sr-only" id="phone-dock-desc"
+              ? html`<span class="visually-hidden" id="phone-dock-desc"
                   >${showOnText}</span
                 >`
               : nothing
