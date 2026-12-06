@@ -1,0 +1,469 @@
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+import { BLOCK_TYPES, createEmail, ROW_LAYOUTS } from "@mailquilt/core";
+import { GMAIL_CLIP_BYTES } from "@mailquilt/renderer/internal";
+import { describe, expect, it, onTestFinished } from "vitest";
+
+import { createMcpServer } from "../src/index.js";
+import type { McpToolResult } from "../src/index.js";
+
+const createTempDir = () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "mailquilt-mcp-tools-"));
+  onTestFinished(() => {
+    rmSync(dir, { force: true, recursive: true });
+  });
+  return dir;
+};
+
+const parseToolJson = <T = Record<string, unknown>>(result: McpToolResult): T =>
+  JSON.parse(result.content[0].text) as T;
+
+describe("@mailquilt/mcp tools", () => {
+  it("list_block_types derives Block types, Row layouts, and JSON Schemas dynamically from core", async () => {
+    const server = createMcpServer({ root: createTempDir() });
+
+    const all = await server.callTool("list_block_types");
+    const payload = parseToolJson<{
+      blockTypes: {
+        propsSchema: Record<string, unknown> | null;
+        type: string;
+      }[];
+      columnPropsSchema: Record<string, unknown> | null;
+      documentVersion: number | null;
+      rowLayouts: string[];
+      rowPropsSchema: Record<string, unknown> | null;
+      settingsSchema: Record<string, unknown> | null;
+    }>(all);
+
+    expect(all.isError).toBeUndefined();
+    expect({
+      allHaveSchemas: payload.blockTypes.every(
+        (entry) => entry.propsSchema !== null
+      ),
+      blockTypes: payload.blockTypes.map(({ type }) => type),
+      documentVersion: payload.documentVersion,
+      hasSharedSchemas:
+        payload.rowPropsSchema !== null &&
+        payload.columnPropsSchema !== null &&
+        payload.settingsSchema !== null,
+      rowLayouts: payload.rowLayouts,
+    }).toStrictEqual({
+      allHaveSchemas: true,
+      blockTypes: BLOCK_TYPES.map(({ type }) => type),
+      documentVersion: 4,
+      hasSharedSchemas: true,
+      rowLayouts: [...ROW_LAYOUTS],
+    });
+  });
+
+  it("list_block_types filters by blockType and refuses unknown types", async () => {
+    const server = createMcpServer({ root: createTempDir() });
+
+    const filtered = await server.callTool("list_block_types", {
+      blockType: "button",
+    });
+    const buttonCatalog = parseToolJson<{
+      blockTypes: { requiredProps: string[]; type: string }[];
+    }>(filtered);
+    const unknown = await server.callTool("list_block_types", {
+      blockType: "nonexistent",
+    });
+
+    expect(filtered.isError).toBeUndefined();
+    expect(buttonCatalog.blockTypes).toMatchObject([
+      { requiredProps: ["label"], type: "button" },
+    ]);
+    expect(unknown.isError).toBe(true);
+  });
+
+  it("create_email and read_email create, validate, summarize, and guard overwrites", async () => {
+    const root = createTempDir();
+    const server = createMcpServer({ root });
+
+    const created = await server.callTool("create_email", {
+      path: "emails/welcome.json",
+      rows: [
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  props: {
+                    content: {
+                      content: [
+                        {
+                          content: [{ text: "Welcome aboard", type: "text" }],
+                          type: "paragraph",
+                        },
+                      ],
+                      type: "doc",
+                    },
+                    level: 1,
+                  },
+                  type: "heading",
+                },
+                {
+                  props: {
+                    href: "https://example.com/start",
+                    label: "Get started",
+                  },
+                  type: "button",
+                },
+              ],
+            },
+          ],
+          layout: "100",
+        },
+      ],
+      settings: { language: "en", preheader: "Your workspace is ready." },
+    });
+
+    expect(created.isError).toBeUndefined();
+    expect(parseToolJson(created)).toMatchObject({
+      ok: true,
+      path: "emails/welcome.json",
+      summary: {
+        blockCount: 2,
+        rowCount: 1,
+        rows: [
+          {
+            columns: [
+              {
+                blocks: [
+                  { preview: "Welcome aboard", type: "heading" },
+                  { preview: "Get started", type: "button" },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    });
+
+    const duplicate = await server.callTool("create_email", {
+      path: "emails/welcome.json",
+    });
+    expect(duplicate.isError).toBe(true);
+
+    const read = await server.callTool("read_email", {
+      path: "emails/welcome.json",
+    });
+    expect(parseToolJson(read)).toMatchObject({
+      document: { version: 4 },
+      path: "emails/welcome.json",
+      summary: { blockCount: 2 },
+    });
+  });
+
+  it("read_email refuses malformed JSON and invalid documents without repairing them", async () => {
+    const root = createTempDir();
+    const server = createMcpServer({ root });
+
+    writeFileSync(path.join(root, "broken.json"), "{not-json");
+    writeFileSync(
+      path.join(root, "invalid.json"),
+      JSON.stringify({ kind: "blocks", rows: [], settings: {}, version: 4 })
+    );
+
+    const broken = await server.callTool("read_email", { path: "broken.json" });
+    const invalid = await server.callTool("read_email", {
+      path: "invalid.json",
+    });
+
+    expect({
+      brokenCode: parseToolJson<{ code: string }>(broken).code,
+      brokenError: broken.isError,
+      invalidCode: parseToolJson<{ code: string }>(invalid).code,
+      invalidError: invalid.isError,
+    }).toStrictEqual({
+      brokenCode: "invalid_json",
+      brokenError: true,
+      invalidCode: "invalid_document",
+      invalidError: true,
+    });
+  });
+
+  it("apply_commands writes updated JSON and returns createdIds and summary", async () => {
+    const root = createTempDir();
+    const server = createMcpServer({ root });
+    const emailPath = path.join(root, "newsletter.json");
+    writeFileSync(emailPath, `${JSON.stringify(createEmail(), null, 2)}\n`);
+
+    const applied = await server.callTool("apply_commands", {
+      commands: [
+        {
+          settings: { language: "en", preheader: "April update" },
+          type: "updateEmailSettings",
+        },
+        {
+          blockType: "button",
+          props: { href: "https://example.com/news", label: "View archive" },
+          rowIndex: 1,
+          type: "insertBlockInNewRow",
+        },
+      ],
+      path: "newsletter.json",
+    });
+    const data = parseToolJson<{
+      appliedCount: number;
+      createdIds: string[];
+      ok: boolean;
+      summary: { blockCount: number; rowCount: number };
+    }>(applied);
+
+    expect(applied.isError).toBeUndefined();
+    expect(data).toMatchObject({
+      appliedCount: 2,
+      ok: true,
+      summary: { blockCount: 2, rowCount: 2 },
+    });
+    expect(data.createdIds).toHaveLength(1);
+    expect(readFileSync(emailPath, "utf-8")).toContain("April update");
+  });
+
+  it("apply_commands rolls back atomically when a later Command is refused", async () => {
+    const root = createTempDir();
+    const server = createMcpServer({ root });
+    const emailPath = path.join(root, "atomic.json");
+    const original = `${JSON.stringify(createEmail(), null, 2)}\n`;
+    writeFileSync(emailPath, original);
+
+    const refused = await server.callTool("apply_commands", {
+      commands: [
+        {
+          settings: { preheader: "Should never be persisted" },
+          type: "updateEmailSettings",
+        },
+        {
+          blockId: "missing-block-id",
+          props: { label: "Nope" },
+          type: "updateBlockProps",
+        },
+      ],
+      path: "atomic.json",
+    });
+
+    expect(refused.isError).toBe(true);
+    expect(parseToolJson(refused)).toMatchObject({
+      code: "noSuchBlock",
+      index: 1,
+      ok: false,
+      rolledBack: true,
+    });
+    expect(parseToolJson<{ reason: string }>(refused).reason).toContain(
+      "missing-block-id"
+    );
+    expect(readFileSync(emailPath, "utf-8")).toBe(original);
+  });
+
+  it("render_html and render_text render files with UTF-8 size and Gmail 102 KB status", async () => {
+    const root = createTempDir();
+    const server = createMcpServer({ root });
+
+    await server.callTool("create_email", {
+      path: "promo.json",
+      rows: [
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  props: {
+                    content: {
+                      content: [
+                        {
+                          content: [{ text: "Spring Release", type: "text" }],
+                          type: "paragraph",
+                        },
+                      ],
+                      type: "doc",
+                    },
+                    level: 1,
+                  },
+                  type: "heading",
+                },
+                {
+                  props: {
+                    href: "{{unsubscribe_url}}",
+                    label: "Unsubscribe",
+                  },
+                  type: "button",
+                },
+              ],
+            },
+          ],
+          layout: "100",
+        },
+      ],
+      settings: { language: "en", preheader: "New features inside" },
+    });
+
+    const renderedHtml = await server.callTool("render_html", {
+      path: "promo.json",
+    });
+    const htmlData = parseToolJson<{
+      bytes: number;
+      gmailClipped: boolean;
+      gmailLimitBytes: number;
+      gmailStatus: string;
+      html: string;
+    }>(renderedHtml);
+    const renderedText = await server.callTool("render_text", {
+      path: "promo.json",
+    });
+    const textData = parseToolJson<{ text: string }>(renderedText);
+
+    expect(htmlData.html).toContain("Spring Release");
+    expect({
+      bytesMatch: htmlData.bytes === Buffer.byteLength(htmlData.html, "utf-8"),
+      gmailClipped: htmlData.gmailClipped,
+      gmailLimitBytes: htmlData.gmailLimitBytes,
+      gmailStatus: htmlData.gmailStatus,
+    }).toStrictEqual({
+      bytesMatch: true,
+      gmailClipped: false,
+      gmailLimitBytes: GMAIL_CLIP_BYTES,
+      gmailStatus: "ok",
+    });
+    expect(textData.text).toContain("SPRING RELEASE");
+    expect(textData.text).toContain("Unsubscribe: {{unsubscribe_url}}");
+  });
+
+  it("check_email returns pass/fail status and Problems for files and inline documents", async () => {
+    const root = createTempDir();
+    const server = createMcpServer({ root });
+
+    await server.callTool("create_email", {
+      path: "valid.json",
+      rows: [
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  props: {
+                    href: "{{unsubscribe_url}}",
+                    label: "Unsubscribe",
+                  },
+                  type: "button",
+                },
+              ],
+            },
+          ],
+          layout: "100",
+        },
+      ],
+      settings: { language: "en", preheader: "Ready to send" },
+    });
+
+    const clean = await server.callTool("check_email", {
+      mergeTags: [{ name: "unsubscribe_url", unsubscribe: true }],
+      path: "valid.json",
+    });
+    const inline = await server.callTool("check_email", {
+      document: createEmail(),
+    });
+    const inlineData = parseToolJson<{
+      passed: boolean;
+      problems: { code: string }[];
+    }>(inline);
+
+    expect(parseToolJson(clean)).toMatchObject({
+      passed: true,
+      problemCount: 0,
+    });
+    expect(inlineData.passed).toBe(false);
+    expect(inlineData.problems.map(({ code }) => code)).toContain(
+      "empty-preheader"
+    );
+  });
+
+  it("get_preview_url returns dev URL when configured, instructions when absent, and rejects traversal", async () => {
+    const root = createTempDir();
+    const previous = process.env.MAILQUILT_DEV_URL;
+    delete process.env.MAILQUILT_DEV_URL;
+    onTestFinished(() => {
+      if (previous === undefined) {
+        delete process.env.MAILQUILT_DEV_URL;
+      } else {
+        process.env.MAILQUILT_DEV_URL = previous;
+      }
+    });
+
+    const inactive = await createMcpServer({ root }).callTool(
+      "get_preview_url"
+    );
+    const activeServer = createMcpServer({
+      devUrl: "http://127.0.0.1:4173",
+      root,
+    });
+    const active = await activeServer.callTool("get_preview_url", {
+      path: "emails/welcome.json",
+    });
+    const traversal = await activeServer.callTool("get_preview_url", {
+      path: "../secret.json",
+    });
+
+    expect(parseToolJson(inactive)).toMatchObject({ active: false, url: null });
+    expect(parseToolJson<{ message: string }>(inactive).message).toContain(
+      "mailquilt dev"
+    );
+    expect(parseToolJson(active)).toMatchObject({
+      active: true,
+      url: "http://127.0.0.1:4173/?file=emails%2Fwelcome.json",
+    });
+    expect(traversal.isError).toBe(true);
+  });
+
+  it("refuses path traversal across read_email, create_email, and apply_commands", async () => {
+    const base = createTempDir();
+    const root = path.join(base, "root");
+    const outside = path.join(base, "outside");
+    mkdirSync(root);
+    mkdirSync(outside);
+    writeFileSync(
+      path.join(outside, "escape.json"),
+      JSON.stringify(createEmail())
+    );
+
+    const server = createMcpServer({ root });
+
+    const [readAttempt, createAttempt, applyAttempt] = await Promise.all([
+      server.callTool("read_email", { path: "../outside/escape.json" }),
+      server.callTool("create_email", { path: "../outside/new.json" }),
+      server.callTool("apply_commands", {
+        commands: [
+          { settings: { language: "en" }, type: "updateEmailSettings" },
+        ],
+        path: "../outside/escape.json",
+      }),
+    ]);
+
+    expect([
+      {
+        code: parseToolJson<{ code: string }>(readAttempt).code,
+        isError: readAttempt.isError,
+      },
+      {
+        code: parseToolJson<{ code: string }>(createAttempt).code,
+        isError: createAttempt.isError,
+      },
+      {
+        code: parseToolJson<{ code: string }>(applyAttempt).code,
+        isError: applyAttempt.isError,
+      },
+    ]).toStrictEqual([
+      { code: "outside_root", isError: true },
+      { code: "outside_root", isError: true },
+      { code: "outside_root", isError: true },
+    ]);
+  });
+});

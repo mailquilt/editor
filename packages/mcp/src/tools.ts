@@ -1,0 +1,882 @@
+import {
+  BLOCK_TYPES,
+  createEditor,
+  createEmail,
+  loadDocument,
+  ROW_LAYOUTS,
+} from "@mailquilt/core";
+import type { BlocksDocument, Command } from "@mailquilt/core";
+import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
+import type { CheckEmailOptions } from "@mailquilt/renderer";
+import { GMAIL_CLIP_BYTES, gmailKilobytes } from "@mailquilt/renderer/internal";
+
+import { buildBlockCatalog } from "./catalog.js";
+import { summarizeDocument } from "./summary.js";
+import {
+  readWorkspaceFile,
+  resolveWorkspaceWritePath,
+  WorkspacePathError,
+  writeWorkspaceFileAtomic,
+} from "./workspace.js";
+
+export interface McpToolDefinition {
+  readonly name: string;
+  readonly description: string;
+  readonly inputSchema: Record<string, unknown>;
+}
+
+export interface McpToolResult {
+  readonly content: readonly [{ readonly type: "text"; readonly text: string }];
+  readonly isError?: boolean;
+}
+
+export interface ToolContext {
+  readonly root: string;
+  readonly devUrl?: string | undefined;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const jsonResult = (payload: unknown, isError = false): McpToolResult => ({
+  content: [{ text: JSON.stringify(payload, null, 2), type: "text" }],
+  ...(isError ? { isError: true } : {}),
+});
+
+const errorResult = (message: string, extra: Record<string, unknown> = {}) =>
+  jsonResult({ error: message, ok: false, ...extra }, true);
+
+const errorMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+const parseOptionalString = (
+  args: Record<string, unknown>,
+  key: string
+): { ok: true; value: string | undefined } | { ok: false; error: string } => {
+  const value = args[key];
+  if (value === undefined) {
+    return { ok: true, value: undefined };
+  }
+  if (typeof value !== "string" || value.trim() === "") {
+    return { ok: false, error: `"${key}" must be a non-empty string.` };
+  }
+  return { ok: true, value };
+};
+
+const loadTargetDocument = async (
+  context: ToolContext,
+  args: Record<string, unknown>
+): Promise<
+  | { ok: true; document: BlocksDocument; relativePath?: string }
+  | { ok: false; result: McpToolResult }
+> => {
+  const hasPath = args.path !== undefined;
+  const hasDocument = args.document !== undefined;
+
+  if (hasPath === hasDocument) {
+    return {
+      ok: false,
+      result: errorResult(
+        'Provide either "path" (inside the workspace root) or inline "document", not both.'
+      ),
+    };
+  }
+
+  if (hasPath) {
+    if (typeof args.path !== "string") {
+      return { ok: false, result: errorResult('"path" must be a string.') };
+    }
+    let content: string;
+    let relativePath: string;
+    try {
+      const read = await readWorkspaceFile(context.root, args.path);
+      ({ content, relativePath } = read);
+    } catch (error) {
+      return {
+        ok: false,
+        result: errorResult(
+          errorMessage(error),
+          error instanceof WorkspacePathError ? { code: error.code } : {}
+        ),
+      };
+    }
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(content);
+    } catch (error) {
+      return {
+        ok: false,
+        result: errorResult(
+          `Invalid JSON in "${relativePath}": ${errorMessage(error)}`,
+          { code: "invalid_json", path: relativePath }
+        ),
+      };
+    }
+
+    const loaded = loadDocument(parsed);
+    if (!loaded.ok) {
+      return {
+        ok: false,
+        result: errorResult(
+          `Document "${relativePath}" was refused: ${loaded.reason}`,
+          {
+            code: "invalid_document",
+            path: relativePath,
+            reason: loaded.reason,
+          }
+        ),
+      };
+    }
+    return { document: loaded.document, ok: true, relativePath };
+  }
+
+  const loaded = loadDocument(args.document);
+  if (!loaded.ok) {
+    return {
+      ok: false,
+      result: errorResult(`Document was refused: ${loaded.reason}`, {
+        code: "invalid_document",
+        reason: loaded.reason,
+      }),
+    };
+  }
+  return { document: loaded.document, ok: true };
+};
+
+const parseMergeTags = (
+  value: unknown
+):
+  | { ok: true; value: CheckEmailOptions["mergeTags"] }
+  | { ok: false; error: string } => {
+  if (value === undefined) {
+    return { ok: true, value: undefined };
+  }
+  if (!Array.isArray(value)) {
+    return { ok: false, error: '"mergeTags" must be an array.' };
+  }
+  const tags: { name: string; unsubscribe?: boolean }[] = [];
+  for (const [index, entry] of value.entries()) {
+    if (
+      !isRecord(entry) ||
+      typeof entry.name !== "string" ||
+      entry.name.trim() === ""
+    ) {
+      return {
+        error: `"mergeTags[${index}]" must be an object with a non-empty string "name".`,
+        ok: false,
+      };
+    }
+    if (
+      entry.unsubscribe !== undefined &&
+      typeof entry.unsubscribe !== "boolean"
+    ) {
+      return {
+        error: `"mergeTags[${index}].unsubscribe" must be a boolean.`,
+        ok: false,
+      };
+    }
+    tags.push(
+      entry.unsubscribe === undefined
+        ? { name: entry.name }
+        : { name: entry.name, unsubscribe: entry.unsubscribe }
+    );
+  }
+  return { ok: true, value: tags };
+};
+
+const handleListBlockTypes = (args: Record<string, unknown>): McpToolResult => {
+  const blockTypeArg = parseOptionalString(args, "blockType");
+  if (!blockTypeArg.ok) {
+    return errorResult(blockTypeArg.error);
+  }
+
+  const catalog = buildBlockCatalog(blockTypeArg.value);
+  if (blockTypeArg.value !== undefined && catalog.blockTypes.length === 0) {
+    const valid = BLOCK_TYPES.map(({ type }) => type).join(", ");
+    return errorResult(
+      `Unknown Block type "${blockTypeArg.value}". Available Block types: ${valid}.`
+    );
+  }
+  return jsonResult(catalog);
+};
+
+const validateCreateArgs = (
+  args: Record<string, unknown>
+): McpToolResult | null => {
+  if (args.overwrite !== undefined && typeof args.overwrite !== "boolean") {
+    return errorResult('"overwrite" must be a boolean.');
+  }
+  if (args.blank !== undefined && typeof args.blank !== "boolean") {
+    return errorResult('"blank" must be a boolean.');
+  }
+  if (args.settings !== undefined && !isRecord(args.settings)) {
+    return errorResult('"settings" must be an object.');
+  }
+  if (args.style !== undefined && !isRecord(args.style)) {
+    return errorResult('"style" must be an object.');
+  }
+  if (args.rows !== undefined && !Array.isArray(args.rows)) {
+    return errorResult('"rows" must be an array.');
+  }
+  return null;
+};
+
+const applyCreateRows = (
+  initialEditor: ReturnType<typeof createEditor>,
+  rows: readonly unknown[]
+):
+  | { ok: true; editor: ReturnType<typeof createEditor> }
+  | { ok: false; result: McpToolResult } => {
+  let editor = initialEditor;
+  for (let rowIndex = 0; rowIndex < rows.length; rowIndex += 1) {
+    const rowSpec: unknown = rows[rowIndex];
+    if (!isRecord(rowSpec)) {
+      return {
+        ok: false,
+        result: errorResult(`"rows[${rowIndex}]" must be an object.`),
+      };
+    }
+    if ("layout" in rowSpec) {
+      const applied = editor.apply({
+        ...rowSpec,
+        index: rowIndex,
+        type: "insertRow",
+      } as Command);
+      if (!applied.ok) {
+        return {
+          ok: false,
+          result: errorResult(applied.reason, {
+            code: applied.code,
+            index: rowIndex,
+          }),
+        };
+      }
+    } else {
+      const candidate = editor.getDocument();
+      const loaded = loadDocument({
+        ...candidate,
+        rows: [...candidate.rows, rowSpec],
+      });
+      if (!loaded.ok) {
+        return {
+          ok: false,
+          result: errorResult(loaded.reason, {
+            code: "invalid_document",
+            index: rowIndex,
+          }),
+        };
+      }
+      editor = createEditor({ document: loaded.document });
+    }
+  }
+  return { editor, ok: true };
+};
+
+const handleCreateEmail = async (
+  context: ToolContext,
+  args: Record<string, unknown>
+): Promise<McpToolResult> => {
+  const pathArg = parseOptionalString(args, "path");
+  if (!pathArg.ok) {
+    return errorResult(pathArg.error);
+  }
+  const argError = validateCreateArgs(args);
+  if (argError !== null) {
+    return argError;
+  }
+
+  const base = createEmail();
+  if (args.blank === true || args.rows !== undefined) {
+    base.rows = [];
+  }
+
+  let editor = createEditor({ document: base });
+
+  if (isRecord(args.settings)) {
+    const applied = editor.apply({
+      settings: args.settings,
+      type: "updateEmailSettings",
+    });
+    if (!applied.ok && applied.code !== "unchanged") {
+      return errorResult(applied.reason, { code: applied.code });
+    }
+  }
+
+  if (isRecord(args.style)) {
+    const applied = editor.apply({
+      style: args.style,
+      type: "updateEmailStyle",
+    });
+    if (!applied.ok && applied.code !== "unchanged") {
+      return errorResult(applied.reason, { code: applied.code });
+    }
+  }
+
+  if (Array.isArray(args.rows)) {
+    const builtRows = applyCreateRows(editor, args.rows);
+    if (!builtRows.ok) {
+      return builtRows.result;
+    }
+    ({ editor } = builtRows);
+  }
+
+  const finalLoaded = loadDocument(editor.getDocument());
+  if (!finalLoaded.ok) {
+    return errorResult(finalLoaded.reason, { code: "invalid_document" });
+  }
+
+  const { document } = finalLoaded;
+  const summary = summarizeDocument(document);
+
+  if (pathArg.value !== undefined) {
+    try {
+      const written = await writeWorkspaceFileAtomic(
+        context.root,
+        pathArg.value,
+        `${JSON.stringify(document, null, 2)}\n`,
+        { overwrite: args.overwrite === true }
+      );
+      return jsonResult({
+        document,
+        ok: true,
+        path: written.relativePath,
+        summary,
+      });
+    } catch (error) {
+      return errorResult(
+        errorMessage(error),
+        error instanceof WorkspacePathError ? { code: error.code } : {}
+      );
+    }
+  }
+
+  return jsonResult({ document, ok: true, summary });
+};
+
+const handleReadEmail = async (
+  context: ToolContext,
+  args: Record<string, unknown>
+): Promise<McpToolResult> => {
+  if (typeof args.path !== "string") {
+    return errorResult('"path" is required and must be a string.');
+  }
+  const target = await loadTargetDocument(context, { path: args.path });
+  if (!target.ok) {
+    return target.result;
+  }
+  return jsonResult({
+    document: target.document,
+    path: target.relativePath,
+    summary: summarizeDocument(target.document),
+  });
+};
+
+const handleApplyCommands = async (
+  context: ToolContext,
+  args: Record<string, unknown>
+): Promise<McpToolResult> => {
+  if (!Array.isArray(args.commands)) {
+    return errorResult('"commands" must be an array of Mail Quilt Commands.');
+  }
+
+  const target = await loadTargetDocument(context, args);
+  if (!target.ok) {
+    return target.result;
+  }
+
+  if (typeof args.path === "string") {
+    try {
+      await resolveWorkspaceWritePath(context.root, args.path);
+    } catch (error) {
+      return errorResult(
+        errorMessage(error),
+        error instanceof WorkspacePathError ? { code: error.code } : {}
+      );
+    }
+  }
+
+  const editor = createEditor({ document: target.document });
+  const createdIds: string[] = [];
+
+  for (let index = 0; index < args.commands.length; index += 1) {
+    const command: unknown = args.commands[index];
+    const applied = editor.apply(command as Command);
+    if (!applied.ok) {
+      // Roll back completely: discard in-memory mutations and leave any file
+      // on disk untouched.
+      while (editor.undo()) {
+        // Rewind applied steps before discarding.
+      }
+      return jsonResult(
+        {
+          code: applied.code,
+          index,
+          ok: false,
+          reason: applied.reason,
+          rolledBack: true,
+        },
+        true
+      );
+    }
+    if (applied.createdId !== undefined) {
+      createdIds.push(applied.createdId);
+    }
+  }
+
+  const updated = editor.getDocument();
+  const verified = loadDocument(updated);
+  if (!verified.ok) {
+    return errorResult(
+      `Updated document failed validation: ${verified.reason}`,
+      { code: "invalid_document", rolledBack: true }
+    );
+  }
+
+  const summary = summarizeDocument(verified.document);
+
+  if (typeof args.path === "string") {
+    try {
+      const written = await writeWorkspaceFileAtomic(
+        context.root,
+        args.path,
+        `${JSON.stringify(verified.document, null, 2)}\n`,
+        { overwrite: true }
+      );
+      return jsonResult({
+        appliedCount: args.commands.length,
+        createdIds,
+        ok: true,
+        path: written.relativePath,
+        summary,
+      });
+    } catch (error) {
+      return errorResult(
+        errorMessage(error),
+        error instanceof WorkspacePathError ? { code: error.code } : {}
+      );
+    }
+  }
+
+  return jsonResult({
+    appliedCount: args.commands.length,
+    createdIds,
+    document: verified.document,
+    ok: true,
+    summary,
+  });
+};
+
+const handleRenderHtml = async (
+  context: ToolContext,
+  args: Record<string, unknown>
+): Promise<McpToolResult> => {
+  const socialIconsUrl = parseOptionalString(args, "socialIconsUrl");
+  if (!socialIconsUrl.ok) {
+    return errorResult(socialIconsUrl.error);
+  }
+
+  const target = await loadTargetDocument(context, args);
+  if (!target.ok) {
+    return target.result;
+  }
+
+  try {
+    const html = await renderEmail(
+      target.document,
+      socialIconsUrl.value === undefined
+        ? {}
+        : { socialIconsUrl: socialIconsUrl.value }
+    );
+    const bytes = Buffer.byteLength(html, "utf-8");
+    const gmailClipped = bytes > GMAIL_CLIP_BYTES;
+    return jsonResult({
+      bytes,
+      gmailClipped,
+      gmailLimitBytes: GMAIL_CLIP_BYTES,
+      gmailStatus: gmailClipped ? "clipped" : "ok",
+      html,
+      kilobytes: gmailKilobytes(bytes),
+      ...(target.relativePath === undefined
+        ? {}
+        : { path: target.relativePath }),
+    });
+  } catch (error) {
+    return errorResult(`Failed to render HTML: ${errorMessage(error)}`);
+  }
+};
+
+const handleRenderText = async (
+  context: ToolContext,
+  args: Record<string, unknown>
+): Promise<McpToolResult> => {
+  const target = await loadTargetDocument(context, args);
+  if (!target.ok) {
+    return target.result;
+  }
+
+  try {
+    const text = renderText(target.document);
+    return jsonResult({
+      bytes: Buffer.byteLength(text, "utf-8"),
+      ...(target.relativePath === undefined
+        ? {}
+        : { path: target.relativePath }),
+      text,
+    });
+  } catch (error) {
+    return errorResult(`Failed to render plain text: ${errorMessage(error)}`);
+  }
+};
+
+const handleCheckEmail = async (
+  context: ToolContext,
+  args: Record<string, unknown>
+): Promise<McpToolResult> => {
+  const socialIconsUrl = parseOptionalString(args, "socialIconsUrl");
+  if (!socialIconsUrl.ok) {
+    return errorResult(socialIconsUrl.error);
+  }
+  const mergeTags = parseMergeTags(args.mergeTags);
+  if (!mergeTags.ok) {
+    return errorResult(mergeTags.error);
+  }
+
+  const target = await loadTargetDocument(context, args);
+  if (!target.ok) {
+    return target.result;
+  }
+
+  try {
+    const problems = await checkEmail(target.document, {
+      ...(mergeTags.value === undefined ? {} : { mergeTags: mergeTags.value }),
+      ...(socialIconsUrl.value === undefined
+        ? {}
+        : { socialIconsUrl: socialIconsUrl.value }),
+    });
+    return jsonResult({
+      passed: problems.length === 0,
+      ...(target.relativePath === undefined
+        ? {}
+        : { path: target.relativePath }),
+      problemCount: problems.length,
+      problems,
+    });
+  } catch (error) {
+    return errorResult(`Failed to check email: ${errorMessage(error)}`);
+  }
+};
+
+const handleGetPreviewUrl = async (
+  context: ToolContext,
+  args: Record<string, unknown>
+): Promise<McpToolResult> => {
+  const pathArg = parseOptionalString(args, "path");
+  if (!pathArg.ok) {
+    return errorResult(pathArg.error);
+  }
+
+  let relativePath: string | undefined;
+  if (pathArg.value !== undefined) {
+    try {
+      const resolved = await resolveWorkspaceWritePath(
+        context.root,
+        pathArg.value
+      );
+      ({ relativePath } = resolved);
+    } catch (error) {
+      return errorResult(
+        errorMessage(error),
+        error instanceof WorkspacePathError ? { code: error.code } : {}
+      );
+    }
+  }
+
+  const configured = (
+    context.devUrl ??
+    process.env.MAILQUILT_DEV_URL ??
+    ""
+  ).trim();
+  if (configured === "") {
+    return jsonResult({
+      active: false,
+      message:
+        "No local mailquilt dev server URL is active. Start one with `mailquilt dev [dir]` (or `npx @mailquilt/cli dev [dir]`) and set MAILQUILT_DEV_URL (for example, http://127.0.0.1:4173).",
+      ...(relativePath === undefined ? {} : { path: relativePath }),
+      url: null,
+    });
+  }
+
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(configured);
+  } catch {
+    return errorResult(
+      `Configured dev URL "${configured}" is not a valid URL.`
+    );
+  }
+  if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+    return errorResult(
+      `Configured dev URL "${configured}" must use http: or https:.`
+    );
+  }
+
+  if (relativePath !== undefined) {
+    parsedUrl.searchParams.set("file", relativePath);
+  }
+
+  return jsonResult({
+    active: true,
+    ...(relativePath === undefined ? {} : { path: relativePath }),
+    url: parsedUrl.toString(),
+  });
+};
+
+/** Returns the live tool definitions dynamically reflecting `@mailquilt/core`. */
+export const getToolDefinitions = (): readonly McpToolDefinition[] => [
+  {
+    description:
+      "Return the live catalog of Mail Quilt Block types, Row layouts, and JSON Schemas derived directly from @mailquilt/core.",
+    inputSchema: {
+      additionalProperties: false,
+      properties: {
+        blockType: {
+          description:
+            "Optional Block type to filter the returned catalog to a single Block type.",
+          enum: BLOCK_TYPES.map(({ type }) => type),
+          type: "string",
+        },
+      },
+      type: "object",
+    },
+    name: "list_block_types",
+  },
+  {
+    description:
+      "Create a new validated Mail Quilt email (BlocksDocument), optionally applying initial settings, Email style, and Rows, and either write it inside the workspace root or return the JSON.",
+    inputSchema: {
+      additionalProperties: false,
+      properties: {
+        blank: {
+          description:
+            "When true and rows is omitted, create an email with zero Rows instead of the default single-Text Row.",
+          type: "boolean",
+        },
+        overwrite: {
+          description:
+            "Allow overwriting an existing file at path (default false).",
+          type: "boolean",
+        },
+        path: {
+          description:
+            "Optional path inside the workspace root where the JSON email will be written.",
+          type: "string",
+        },
+        rows: {
+          description:
+            "Optional initial Rows, either as insertRow specs ({ layout, props?, columns? }) or full validated Row objects.",
+          items: { type: "object" },
+          type: "array",
+        },
+        settings: {
+          description:
+            "Optional EmailSettings overrides (width, backgroundColor, fontFamily, preheader, language, style, fonts).",
+          type: "object",
+        },
+        style: {
+          description: "Optional EmailStyle overrides.",
+          type: "object",
+        },
+      },
+      type: "object",
+    },
+    name: "create_email",
+  },
+  {
+    description:
+      "Read and validate an email JSON file inside the workspace root via loadDocument(), returning both the document and a concise structural summary of Row, Column, and Block IDs.",
+    inputSchema: {
+      additionalProperties: false,
+      properties: {
+        path: {
+          description: "Path to the email JSON file inside the workspace root.",
+          type: "string",
+        },
+      },
+      required: ["path"],
+      type: "object",
+    },
+    name: "read_email",
+  },
+  {
+    description:
+      "Atomically apply an array of Mail Quilt Commands (insertRow, removeRow, moveRow, setRowLayout, updateRowProps, updateColumnProps, insertBlock, insertBlockInNewRow, removeBlock, moveBlock, moveBlockToNewRow, updateBlockProps, updateEmailSettings, updateEmailStyle) to an email file or inline document via createEditor(). Rolls back completely if any Command is refused.",
+    inputSchema: {
+      additionalProperties: false,
+      properties: {
+        commands: {
+          description: `Ordered list of Mail Quilt Commands to apply atomically. Supported Row layouts: ${ROW_LAYOUTS.join(", ")}. Call list_block_types for live Block types and prop schemas.`,
+          items: { type: "object" },
+          type: "array",
+        },
+        document: {
+          description:
+            "Inline BlocksDocument to update in memory (mutually exclusive with path).",
+          type: "object",
+        },
+        path: {
+          description:
+            "Path to the email JSON file inside the workspace root to update (mutually exclusive with document).",
+          type: "string",
+        },
+      },
+      required: ["commands"],
+      type: "object",
+    },
+    name: "apply_commands",
+  },
+  {
+    description:
+      "Render a Mail Quilt email file or inline document to email-client HTML via renderEmail(), returning HTML, UTF-8 byte size, and Gmail 102 KB clipping status.",
+    inputSchema: {
+      additionalProperties: false,
+      properties: {
+        document: {
+          description:
+            "Inline BlocksDocument to render (mutually exclusive with path).",
+          type: "object",
+        },
+        path: {
+          description:
+            "Path to the email JSON file inside the workspace root (mutually exclusive with document).",
+          type: "string",
+        },
+        socialIconsUrl: {
+          description:
+            "Optional base URL of a folder hosting Social Block icons instead of jsDelivr.",
+          type: "string",
+        },
+      },
+      type: "object",
+    },
+    name: "render_html",
+  },
+  {
+    description:
+      "Render a Mail Quilt email file or inline document to plain text via renderText().",
+    inputSchema: {
+      additionalProperties: false,
+      properties: {
+        document: {
+          description:
+            "Inline BlocksDocument to render (mutually exclusive with path).",
+          type: "object",
+        },
+        path: {
+          description:
+            "Path to the email JSON file inside the workspace root (mutually exclusive with document).",
+          type: "string",
+        },
+      },
+      type: "object",
+    },
+    name: "render_text",
+  },
+  {
+    description:
+      "Run Mail Quilt's checkEmail() on a file or inline document, returning structured Problems and pass/fail status.",
+    inputSchema: {
+      additionalProperties: false,
+      properties: {
+        document: {
+          description:
+            "Inline BlocksDocument to check (mutually exclusive with path).",
+          type: "object",
+        },
+        mergeTags: {
+          description:
+            "Optional list of Host app Merge Tags ({ name, unsubscribe? }) to check unknown tags and unsubscribe link presence.",
+          items: {
+            additionalProperties: false,
+            properties: {
+              name: { type: "string" },
+              unsubscribe: { type: "boolean" },
+            },
+            required: ["name"],
+            type: "object",
+          },
+          type: "array",
+        },
+        path: {
+          description:
+            "Path to the email JSON file inside the workspace root (mutually exclusive with document).",
+          type: "string",
+        },
+        socialIconsUrl: {
+          description:
+            "Optional base URL of a folder hosting Social Block icons when measuring rendered HTML.",
+          type: "string",
+        },
+      },
+      type: "object",
+    },
+    name: "check_email",
+  },
+  {
+    description:
+      "Return the active local mailquilt dev preview URL when MAILQUILT_DEV_URL (or a configured dev server URL) is set, or instructions for starting mailquilt dev.",
+    inputSchema: {
+      additionalProperties: false,
+      properties: {
+        path: {
+          description:
+            "Optional email file path inside the workspace root to link directly in the dev editor.",
+          type: "string",
+        },
+      },
+      type: "object",
+    },
+    name: "get_preview_url",
+  },
+];
+
+export const TOOL_NAMES: ReadonlySet<string> = new Set(
+  getToolDefinitions().map(({ name }) => name)
+);
+
+/** Executes a named MCP tool with raw arguments. Returns `null` if unknown. */
+export const dispatchTool = async (
+  context: ToolContext,
+  name: string,
+  rawArgs: Record<string, unknown>
+): Promise<McpToolResult | null> => {
+  switch (name) {
+    case "list_block_types": {
+      return handleListBlockTypes(rawArgs);
+    }
+    case "create_email": {
+      return await handleCreateEmail(context, rawArgs);
+    }
+    case "read_email": {
+      return await handleReadEmail(context, rawArgs);
+    }
+    case "apply_commands": {
+      return await handleApplyCommands(context, rawArgs);
+    }
+    case "render_html": {
+      return await handleRenderHtml(context, rawArgs);
+    }
+    case "render_text": {
+      return await handleRenderText(context, rawArgs);
+    }
+    case "check_email": {
+      return await handleCheckEmail(context, rawArgs);
+    }
+    case "get_preview_url": {
+      return await handleGetPreviewUrl(context, rawArgs);
+    }
+    default: {
+      return null;
+    }
+  }
+};

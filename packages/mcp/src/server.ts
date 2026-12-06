@@ -1,0 +1,299 @@
+import { createInterface } from "node:readline";
+import type { Readable, Writable } from "node:stream";
+
+import packageJson from "../package.json" with { type: "json" };
+import { dispatchTool, getToolDefinitions } from "./tools.js";
+import type { McpToolDefinition, McpToolResult } from "./tools.js";
+import { canonicalizeRoot } from "./workspace.js";
+
+const SUPPORTED_PROTOCOL_VERSIONS = [
+  "2025-11-25",
+  "2025-06-18",
+  "2025-03-26",
+  "2024-11-05",
+] as const;
+
+const DEFAULT_PROTOCOL_VERSION = "2025-03-26";
+
+const JSON_RPC_PARSE_ERROR = -32_700;
+const JSON_RPC_INVALID_REQUEST = -32_600;
+const JSON_RPC_METHOD_NOT_FOUND = -32_601;
+const JSON_RPC_INVALID_PARAMS = -32_602;
+const JSON_RPC_INTERNAL_ERROR = -32_603;
+
+type JsonRpcId = string | number | null;
+
+export interface JsonRpcSuccess {
+  readonly jsonrpc: "2.0";
+  readonly id: JsonRpcId;
+  readonly result: unknown;
+}
+
+export interface JsonRpcFailure {
+  readonly jsonrpc: "2.0";
+  readonly id: JsonRpcId;
+  readonly error: {
+    readonly code: number;
+    readonly message: string;
+  };
+}
+
+export type JsonRpcResponse = JsonRpcSuccess | JsonRpcFailure;
+
+export interface McpServerOptions {
+  /** Workspace root directory; all file reads/writes are restricted inside it. */
+  readonly root?: string | undefined;
+  /** Optional active `mailquilt dev` preview URL (overrides MAILQUILT_DEV_URL). */
+  readonly devUrl?: string | undefined;
+}
+
+export interface McpServer {
+  readonly root: string;
+  readonly listTools: () => readonly McpToolDefinition[];
+  readonly callTool: (
+    name: string,
+    args?: Record<string, unknown>
+  ) => Promise<McpToolResult>;
+  readonly handleJsonRpcMessage: (
+    message: unknown
+  ) => Promise<JsonRpcResponse | readonly JsonRpcResponse[] | null>;
+  readonly handleLine: (line: string) => Promise<string | null>;
+  readonly startStdio: (input?: Readable, output?: Writable) => Promise<void>;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isValidId = (value: unknown): value is JsonRpcId =>
+  value === null ||
+  typeof value === "string" ||
+  (typeof value === "number" && Number.isFinite(value));
+
+const success = (id: JsonRpcId, result: unknown): JsonRpcSuccess => ({
+  id,
+  jsonrpc: "2.0",
+  result,
+});
+
+const failure = (
+  id: JsonRpcId,
+  code: number,
+  message: string
+): JsonRpcFailure => ({
+  error: { code, message },
+  id,
+  jsonrpc: "2.0",
+});
+
+const negotiateProtocolVersion = (requested: unknown): string => {
+  if (
+    typeof requested === "string" &&
+    (SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(requested)
+  ) {
+    return requested;
+  }
+  return DEFAULT_PROTOCOL_VERSION;
+};
+
+const handleMethod = async (
+  context: { readonly devUrl?: string | undefined; readonly root: string },
+  id: JsonRpcId,
+  method: string,
+  params: unknown
+): Promise<JsonRpcResponse> => {
+  switch (method) {
+    case "initialize": {
+      const requestedVersion = isRecord(params)
+        ? params.protocolVersion
+        : undefined;
+      return success(id, {
+        capabilities: {
+          tools: { listChanged: false },
+        },
+        instructions:
+          "Use list_block_types to inspect live Mail Quilt Block types, Row layouts, and JSON Schemas. All file operations are restricted to the configured workspace root and validated through loadDocument().",
+        protocolVersion: negotiateProtocolVersion(requestedVersion),
+        serverInfo: {
+          name: packageJson.name,
+          version: packageJson.version,
+        },
+      });
+    }
+    case "ping": {
+      return success(id, {});
+    }
+    case "tools/list": {
+      return success(id, { tools: getToolDefinitions() });
+    }
+    case "tools/call": {
+      if (!isRecord(params) || typeof params.name !== "string") {
+        return failure(
+          id,
+          JSON_RPC_INVALID_PARAMS,
+          "tools/call requires params.name as a string."
+        );
+      }
+      const rawArgs = params.arguments ?? {};
+      if (!isRecord(rawArgs)) {
+        return failure(
+          id,
+          JSON_RPC_INVALID_PARAMS,
+          "tools/call params.arguments must be an object."
+        );
+      }
+      const result = await dispatchTool(context, params.name, rawArgs);
+      if (result === null) {
+        return failure(
+          id,
+          JSON_RPC_INVALID_PARAMS,
+          `Unknown tool: ${params.name}`
+        );
+      }
+      return success(id, result);
+    }
+    default: {
+      return failure(
+        id,
+        JSON_RPC_METHOD_NOT_FOUND,
+        `Method not found: ${method}`
+      );
+    }
+  }
+};
+
+const runSequentialBatch = async (
+  items: readonly unknown[],
+  index: number,
+  handleOne: (item: unknown) => Promise<JsonRpcResponse | null>,
+  collected: JsonRpcResponse[]
+): Promise<JsonRpcResponse[]> => {
+  if (index >= items.length) {
+    return collected;
+  }
+  const response = await handleOne(items[index]);
+  if (response !== null) {
+    collected.push(response);
+  }
+  return await runSequentialBatch(items, index + 1, handleOne, collected);
+};
+
+/**
+ * Creates a Mail Quilt MCP server scoped to `options.root` (default `process.cwd()`).
+ */
+export const createMcpServer = (options: McpServerOptions = {}): McpServer => {
+  const root = canonicalizeRoot(options.root ?? process.cwd());
+  const context = { devUrl: options.devUrl, root };
+
+  const callTool = async (
+    name: string,
+    args: Record<string, unknown> = {}
+  ): Promise<McpToolResult> => {
+    const result = await dispatchTool(context, name, args);
+    if (result === null) {
+      throw new Error(`Unknown tool "${name}".`);
+    }
+    return result;
+  };
+
+  const handleSingleMessage = async (
+    message: unknown
+  ): Promise<JsonRpcResponse | null> => {
+    if (!isRecord(message)) {
+      return failure(null, JSON_RPC_INVALID_REQUEST, "Invalid Request");
+    }
+
+    const hasId = Object.hasOwn(message, "id") && message.id !== undefined;
+    const id: JsonRpcId = hasId && isValidId(message.id) ? message.id : null;
+
+    if (message.jsonrpc !== "2.0" || typeof message.method !== "string") {
+      return hasId
+        ? failure(id, JSON_RPC_INVALID_REQUEST, "Invalid Request")
+        : null;
+    }
+
+    // Notifications carry no `id` and MUST NOT receive a response.
+    if (!hasId) {
+      return null;
+    }
+
+    if (!isValidId(message.id)) {
+      return failure(null, JSON_RPC_INVALID_REQUEST, "Invalid Request id");
+    }
+
+    try {
+      return await handleMethod(context, id, message.method, message.params);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      return failure(id, JSON_RPC_INTERNAL_ERROR, detail);
+    }
+  };
+
+  const handleJsonRpcMessage = async (
+    message: unknown
+  ): Promise<JsonRpcResponse | readonly JsonRpcResponse[] | null> => {
+    if (Array.isArray(message)) {
+      if (message.length === 0) {
+        return failure(null, JSON_RPC_INVALID_REQUEST, "Invalid Request");
+      }
+      const responses = await runSequentialBatch(
+        message,
+        0,
+        handleSingleMessage,
+        []
+      );
+      return responses.length > 0 ? responses : null;
+    }
+    return await handleSingleMessage(message);
+  };
+
+  const handleLine = async (line: string): Promise<string | null> => {
+    const trimmed = line.trim();
+    if (trimmed === "") {
+      return null;
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      return JSON.stringify(failure(null, JSON_RPC_PARSE_ERROR, "Parse error"));
+    }
+    const response = await handleJsonRpcMessage(parsed);
+    return response === null ? null : JSON.stringify(response);
+  };
+
+  const startStdio = async (
+    input: Readable = process.stdin,
+    output: Writable = process.stdout
+  ): Promise<void> => {
+    const lines = createInterface({
+      crlfDelay: Number.POSITIVE_INFINITY,
+      input,
+    });
+    for await (const line of lines) {
+      const response = await handleLine(line);
+      if (response !== null) {
+        output.write(`${response}\n`);
+      }
+    }
+  };
+
+  return {
+    callTool,
+    handleJsonRpcMessage,
+    handleLine,
+    listTools: getToolDefinitions,
+    root,
+    startStdio,
+  };
+};
+
+/** Starts the Mail Quilt MCP stdio server and resolves once stdin closes. */
+export const startMcpStdioServer = async (
+  options: McpServerOptions & {
+    readonly input?: Readable | undefined;
+    readonly output?: Writable | undefined;
+  } = {}
+): Promise<void> => {
+  const server = createMcpServer(options);
+  await server.startStdio(options.input, options.output);
+};

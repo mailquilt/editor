@@ -1,0 +1,161 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+import { createEditor, createEmail } from "@mailquilt/core";
+import { describe, expect, it, onTestFinished } from "vitest";
+
+import { runCheck } from "../src/index.js";
+
+const createTempDir = () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "mailquilt-cli-check-"));
+  onTestFinished(() => {
+    rmSync(dir, { force: true, recursive: true });
+  });
+  return dir;
+};
+
+const createBufferIo = (cwd: string) => {
+  let stdout = "";
+  let stderr = "";
+  return {
+    getStderr: () => stderr,
+    getStdout: () => stdout,
+    io: {
+      cwd,
+      stderr: {
+        write: (chunk: string) => {
+          stderr += chunk;
+        },
+      },
+      stdout: {
+        write: (chunk: string) => {
+          stdout += chunk;
+        },
+      },
+    },
+  };
+};
+
+const buildCleanEmail = () => {
+  const editor = createEditor({ document: createEmail() });
+  editor.apply({
+    settings: { language: "en", preheader: "Everything passes." },
+    type: "updateEmailSettings",
+  });
+  editor.apply({
+    blockType: "button",
+    props: {
+      href: "{{unsubscribe_url}}",
+      label: "Unsubscribe",
+    },
+    rowIndex: 1,
+    type: "insertBlockInNewRow",
+  });
+  return editor.getDocument();
+};
+
+describe("mailquilt check", () => {
+  it("exits 0 for a clean email in both human-readable and --json modes", async () => {
+    const dir = createTempDir();
+    writeFileSync(
+      path.join(dir, "clean.json"),
+      JSON.stringify(buildCleanEmail())
+    );
+
+    const textRun = createBufferIo(dir);
+    await expect(runCheck(["clean.json"], textRun.io)).resolves.toBe(0);
+    expect(textRun.getStdout()).toContain("no Problems found");
+
+    const jsonRun = createBufferIo(dir);
+    await expect(
+      runCheck(
+        [
+          "clean.json",
+          "--json",
+          "--merge-tags",
+          '[{"name":"unsubscribe_url","unsubscribe":true}]',
+        ],
+        jsonRun.io
+      )
+    ).resolves.toBe(0);
+    expect(JSON.parse(jsonRun.getStdout())).toStrictEqual({
+      file: "clean.json",
+      passed: true,
+      problemCount: 0,
+      problems: [],
+    });
+  });
+
+  it("exits non-zero when Problems exist and supports --merge-tags from a file", async () => {
+    const dir = createTempDir();
+    writeFileSync(
+      path.join(dir, "missing.json"),
+      JSON.stringify(createEmail())
+    );
+    writeFileSync(
+      path.join(dir, "tags.json"),
+      JSON.stringify([{ name: "unsubscribe_url", unsubscribe: true }])
+    );
+
+    const run = createBufferIo(dir);
+    await expect(
+      runCheck(["missing.json", "--json", "--merge-tags", "tags.json"], run.io)
+    ).resolves.toBe(1);
+    const report = JSON.parse(run.getStdout()) as {
+      passed: boolean;
+      problemCount: number;
+      problems: { code: string }[];
+    };
+    expect(report.passed).toBe(false);
+    expect(report.problemCount).toBeGreaterThan(0);
+    expect(report.problems.map(({ code }) => code)).toContain(
+      "no-unsubscribe-link"
+    );
+  });
+
+  it("fails on a refused document in both modes", async () => {
+    const dir = createTempDir();
+    writeFileSync(
+      path.join(dir, "invalid.json"),
+      JSON.stringify({ kind: "blocks", rows: [], settings: {}, version: 4 })
+    );
+
+    const textRun = createBufferIo(dir);
+    await expect(runCheck(["invalid.json"], textRun.io)).resolves.toBe(1);
+    expect(textRun.getStderr()).toContain("document refused");
+
+    const jsonRun = createBufferIo(dir);
+    await expect(
+      runCheck(["invalid.json", "--json"], jsonRun.io)
+    ).resolves.toBe(1);
+    const parsed = JSON.parse(jsonRun.getStdout()) as {
+      error: string;
+      passed: boolean;
+    };
+    expect(parsed.passed).toBe(false);
+    expect(parsed.error).toContain("document refused");
+  });
+
+  it("fails under --strict when a document requires version migration", async () => {
+    const dir = createTempDir();
+    const v3Doc = { ...buildCleanEmail(), version: 3 };
+    writeFileSync(path.join(dir, "v3.json"), JSON.stringify(v3Doc));
+
+    const normalRun = createBufferIo(dir);
+    await expect(runCheck(["v3.json"], normalRun.io)).resolves.toBe(0);
+
+    const strictRun = createBufferIo(dir);
+    await expect(
+      runCheck(["v3.json", "--strict", "--json"], strictRun.io)
+    ).resolves.toBe(1);
+    const report = JSON.parse(strictRun.getStdout()) as {
+      migratedFrom: number;
+      passed: boolean;
+      strictFailure: string;
+    };
+    expect(report.passed).toBe(false);
+    expect(report.migratedFrom).toBe(3);
+    expect(report.strictFailure).toContain("version 3");
+  });
+});

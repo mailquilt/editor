@@ -80,6 +80,37 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
 
+  packages/cli:
+    dependencies:
+      '@mailquilt/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mailquilt/editor':
+        specifier: workspace:*
+        version: link:../editor
+      '@mailquilt/mcp':
+        specifier: workspace:*
+        version: link:../mcp
+      '@mailquilt/renderer':
+        specifier: workspace:*
+        version: link:../renderer
+    devDependencies:
+      '@repo/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      '@types/node':
+        specifier: ^24.19.2
+        version: 24.19.4
+      tsdown:
+        specifier: ^0.23.5
+        version: 0.23.7(@volar/typescript@2.4.30(typescript@7.0.2))(typescript@7.0.2)
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.1.0
+        version: 5.1.2(@types/node@24.19.4)(vite@8.3.8(@types/node@24.19.4)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+
   packages/core:
     dependencies:
       valibot:
@@ -216,6 +247,31 @@ importers:
       typescript:
         specifier: 7.0.2
         version: 7.0.2
+
+  packages/mcp:
+    dependencies:
+      '@mailquilt/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mailquilt/renderer':
+        specifier: workspace:*
+        version: link:../renderer
+    devDependencies:
+      '@repo/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      '@types/node':
+        specifier: ^24.19.2
+        version: 24.19.4
+      tsdown:
+        specifier: ^0.23.5
+        version: 0.23.7(@volar/typescript@2.4.30(typescript@7.0.2))(typescript@7.0.2)
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.1.0
+        version: 5.1.2(@types/node@24.19.4)(vite@8.3.8(@types/node@24.19.4)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
   packages/react:
     dependencies:
@@ -5811,7 +5867,7 @@ snapshots:
       common-ancestor-path: 2.0.0
       devalue: 6.0.3
       magic-string: 1.4.5
-      rolldown: 1.2.16
+      rolldown: 1.2.19
       smol-toml: 1.9.1
       vite: 8.3.8(@types/node@24.19.4)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)
       zod: 4.6.7
