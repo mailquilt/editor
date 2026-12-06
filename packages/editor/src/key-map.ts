@@ -670,9 +670,12 @@ const KEY_SCOPES = {
     ],
     within: "email",
   },
+  // Undrafted number input inside the Simple mode quick bar: leaves typing,
+  // paste, slash, and Ctrl/⌘+D to the input while keeping editor undo/redo.
+  quickBarField: { keys: [...HISTORY], within: "outside" },
   // Simple mode top bar Inspector drawer toggle: Escape closes the open drawer.
   inspectorToggle: {
-    keys: [escape("closeMore", { needs: "hasClosableMore" })],
+    keys: [CLOSE_REFUSAL, escape("closeMore", { needs: "hasClosableMore" })],
     within: "editor",
   },
   addPicker: { keys: [CLOSE_ADD], within: "editor" },

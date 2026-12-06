@@ -756,7 +756,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   }
 
   #slashPlaceholder(): SlashPlaceholder | undefined {
-    if (!this.#simple) {
+    if (!this.#simple || this.#mode !== "edit") {
       return undefined;
     }
     const email = this.#rendered;
@@ -805,7 +805,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.requestUpdate();
     },
     stepHistory: (step) => this.#stepHistory(step),
-    toggleInspector: (fromKeyboard) => this.#barPanels.toggleMore(fromKeyboard),
+    toggleInspector: () => this.#barPanels.toggleMore(true),
     toggleMenu: (fromKeyboard) => this.#phoneSheet.toggle(fromKeyboard),
   };
 
@@ -2658,7 +2658,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.#typingSession += 1;
       this.#announcements.say(
         this.#text("said.slashListAdded", {
-          name: this.#text(item.labelId),
+          list: this.#text(item.labelId),
         })
       );
       return true;

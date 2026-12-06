@@ -93,6 +93,8 @@ export const PLACES = {
   slashMenu: { ofText: true, press: "keepsFocus" },
   /** Compact floating quick bar above a selected non-text Block in Simple mode. */
   simpleQuickBar: { press: "keepsFocus" },
+  /** An undrafted number/text input inside the Simple mode quick bar. */
+  quickBarField: {},
   /** Top bar Inspector drawer toggle in Simple mode. */
   inspectorToggle: {},
   /** Undo and Redo, in the top bar. Each has its `data-action`. */

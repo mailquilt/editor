@@ -284,6 +284,7 @@ export const topBarStyles = css`
   .top-bar button {
     transition:
       background-color 140ms ease,
+      border-color 140ms ease,
       color 140ms ease,
       transform 140ms var(--_mq-ease-out);
   }

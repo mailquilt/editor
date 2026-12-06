@@ -357,6 +357,7 @@ test.describe("Inline `/` slash command menu", () => {
     await expect(slashOption(page, /^Bulleted list/u)).toBeVisible();
     await page.keyboard.press("Enter");
     await expect(slashMenu(page)).toHaveCount(0);
+    await expect(announcement(page)).toHaveText("Bulleted list added.");
     await expect(textBlock(page).locator("ul li")).toHaveCount(1);
     await page.keyboard.type("First point");
     await expect(textBlock(page).locator("ul li")).toHaveText("First point");
@@ -452,6 +453,28 @@ test.describe("Contextual Quick Bar for non-text Blocks", () => {
     await expect(
       morePanel(page).getByRole("textbox", { exact: true, name: "Link" })
     ).toBeFocused();
+
+    // Closing Inspector via Escape works even after mouse-clicking Inspector inside the quick bar.
+    await page.keyboard.press("Escape");
+    await expect(morePanel(page)).toHaveCount(0);
+    await blockGroup(page, "Button").click();
+    await quickBar(page).locator('[data-action="open-inspector"]').click();
+    await expect(morePanel(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(morePanel(page)).toHaveCount(0);
+
+    // Quick bar number input (Spacer height) renders a role="alert" refusal on invalid input.
+    await blockGroup(page, "Spacer").click();
+    await expect(quickBar(page)).toBeVisible();
+    const heightInput = quickBar(page).getByRole("spinbutton", {
+      name: /Height/u,
+    });
+    await heightInput.fill("0");
+    await heightInput.press("Enter");
+    await expect(quickBar(page).getByRole("alert")).toBeVisible();
+    await expect(heightInput).toHaveAttribute("aria-invalid", "true");
+    await heightInput.press("Escape");
+    await expect(quickBar(page).getByRole("alert")).toHaveCount(0);
   });
 
   test("flips below a top-most non-text Block so it never clips under the top bar", async ({

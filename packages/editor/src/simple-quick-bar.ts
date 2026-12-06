@@ -6,7 +6,11 @@ import { live } from "lit/directives/live.js";
 import { renderUpload } from "./bar-control-views.js";
 import { blockDraftKey, blockSection } from "./bar-sections.js";
 import { place } from "./editor-places.js";
-import { renderTextInput, textFieldState } from "./field-controls.js";
+import {
+  renderRefusalAlert,
+  renderTextInput,
+  textFieldState,
+} from "./field-controls.js";
 import { ICONS } from "./icons.js";
 import { keyLabel, withKeys } from "./key-map.js";
 import { fieldTags } from "./merge-tag-picker.js";
@@ -129,7 +133,14 @@ export const simpleQuickBarStyles = css`
     height: 28px;
     justify-content: center;
     position: relative;
+    transition:
+      background-color 140ms ease,
+      transform 140ms var(--_mq-ease-out);
     width: 28px;
+  }
+
+  .sqb-swatch:active {
+    transform: scale(0.97);
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -213,7 +224,35 @@ export const simpleQuickBarStyles = css`
     font-variant-numeric: tabular-nums;
     height: 28px;
     padding: 0 24px 0 8px;
+    transition:
+      border-color 120ms ease,
+      box-shadow 120ms ease;
     width: 64px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .sqb-number input:hover:not([aria-invalid="true"]) {
+      border-color: var(--mq-color-border-strong);
+    }
+  }
+
+  .sqb-error {
+    background: var(--mq-color-surface);
+    border: 1px solid var(--mq-color-danger);
+    border-radius: var(--mq-radius-small);
+    box-shadow: var(--_mq-float-shadow);
+    color: var(--mq-color-danger);
+    font-size: var(--mq-font-size-small);
+    inset-block-start: calc(100% + 8px);
+    inset-inline-start: 0;
+    line-height: 1.35;
+    margin: 0;
+    max-width: min(280px, calc(100vw - 32px));
+    padding: 6px 10px;
+    position: absolute;
+    white-space: normal;
+    width: max-content;
+    z-index: calc(var(--_mq-layer-block-tools) + 2);
   }
 
   .sqb-number input::-webkit-inner-spin-button,
@@ -317,10 +356,11 @@ const renderColorSwatch = (
   const current = fieldText(field, section.values);
   const picked = hexColor(current) ?? "#000000";
   return html`
-    <label class="sqb-swatch" data-tooltip=${label}>
+    <label class="sqb-swatch">
       <input
         aria-label=${label}
         data-action=${`quick-${key}`}
+        data-tooltip=${label}
         type="color"
         .value=${live(picked)}
         @change=${({ currentTarget }: Event) =>
@@ -389,6 +429,10 @@ const renderCompactNumber = (
     api.text,
     { id }
   );
+  const refusalMessage = fieldWords(field.invalidMessageId, api.text, {
+    max: field.max,
+    min: field.min,
+  });
   return html`
     <div class="sqb-number">
       <label class="sqb-number-label" for=${id}>${label}</label>
@@ -397,11 +441,18 @@ const renderCompactNumber = (
         ariaLabel: api.text("settings.numberLabel", { label, unit }),
         field,
         id,
+        idlePlace: "quickBarField",
         limits: { max: field.max, min: field.min },
         state,
         type: "number",
       })}
       <span aria-hidden="true" class="sqb-number-unit">${unit}</span>
+      ${renderRefusalAlert(
+        state.errorId,
+        state.refusals,
+        refusalMessage,
+        "sqb-error"
+      )}
     </div>
   `;
 };
@@ -578,7 +629,7 @@ export const renderSimpleQuickBar = (
         class="sqb-inspector"
         data-action="open-inspector"
         type="button"
-        @click=${({ detail }: MouseEvent) => api.toggleMore(detail === 0)}
+        @click=${() => api.toggleMore(true)}
       >
         ${ICONS.panelRight}<span>${text("simple.inspector")}</span>
       </button>

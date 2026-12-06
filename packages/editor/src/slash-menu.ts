@@ -701,7 +701,7 @@ export const slashMenuStyles = css`
     inset-block-start: 0;
     inset-inline: 0;
     max-width: 100%;
-    opacity: 0.58;
+    opacity: 0.66;
     overflow: hidden;
     pointer-events: none;
     position: absolute;
@@ -730,7 +730,7 @@ export const slashMenuStyles = css`
     gap: 1px;
     list-style: none;
     margin: 0;
-    max-height: 286px;
+    max-height: 440px;
     overflow-y: auto;
     padding: 0;
   }
@@ -741,8 +741,15 @@ export const slashMenuStyles = css`
     cursor: pointer;
     display: flex;
     gap: 10px;
-    min-height: 40px;
-    padding: 5px 8px;
+    min-height: 36px;
+    padding: 4px 8px;
+    transition:
+      background-color 120ms ease,
+      transform 120ms var(--_mq-ease-out);
+  }
+
+  .slash-menu-options li:active {
+    transform: scale(0.99);
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -761,7 +768,7 @@ export const slashMenuStyles = css`
     align-items: center;
     background: var(--mq-color-surface-muted);
     border: 1px solid var(--mq-color-border);
-    border-radius: 6px;
+    border-radius: max(0px, calc(var(--mq-radius-small) - 1px));
     color: var(--mq-color-text);
     display: flex;
     flex: none;
@@ -847,7 +854,6 @@ export const renderSlashMenu = ({
         class="slash-menu-options thin-scrollbar"
         id=${SLASH_MENU_ID}
         role="listbox"
-        tabindex="0"
       >
         ${options.map(
           (item, index) => html`
