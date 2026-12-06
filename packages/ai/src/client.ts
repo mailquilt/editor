@@ -1,0 +1,1231 @@
+import { createEditor, createEmail, loadDocument } from "@mailquilt/core";
+import type { BlocksDocument, Command, EmailStyle } from "@mailquilt/core";
+
+import type { AiAdapter, AiCompletionResponse, AiTaskKind } from "./adapter.js";
+import { computeDiffPlan, computeWordDiff } from "./diff.js";
+import type { AiDiffPlan, TextDiffSegment } from "./diff.js";
+import {
+  containsUnsafeScheme,
+  extractDocumentImageUrls,
+  extractHttpUrlsFromText,
+  extractTextMergeTags,
+  isAllowedImageUrl,
+  isAllowedLinkUrl,
+  isMergeTagUrl,
+  isRecord,
+} from "./inspect.js";
+import {
+  buildExtractEmailStylePrompt,
+  buildFixProblemPrompt,
+  buildGenerateEmailPrompt,
+  buildProposeEditsPrompt,
+  buildRewriteTextPrompt,
+} from "./prompts.js";
+import type {
+  AiCheckProblem,
+  AiMergeTagInput,
+  AiSelectionTarget,
+  BuiltAiPrompt,
+  RewriteAction,
+} from "./prompts.js";
+
+/** Structured error codes returned by `MailQuiltAiClient`. */
+export type AiErrorCode =
+  | "aborted"
+  | "adapter-error"
+  | "invalid-json"
+  | "validation-failed"
+  | "merge-tags-lost"
+  | "unsafe-url";
+
+/** Structured failure result returned by every `MailQuiltAiClient` method. */
+export interface AiFailure {
+  readonly ok: false;
+  readonly code: AiErrorCode;
+  readonly message: string;
+  readonly retryable: boolean;
+  readonly details?: Record<string, unknown>;
+}
+
+/** Options for `createAiClient`. */
+export interface AiClientOptions {
+  /** Number of validation retries after the initial attempt (defaults to `1`). */
+  readonly maxRetries?: number;
+}
+
+export interface GenerateEmailInput {
+  readonly prompt: string;
+  readonly emailStyle?: EmailStyle;
+  readonly mergeTags?: readonly AiMergeTagInput[];
+  readonly allowedImageUrls?: readonly string[];
+  readonly signal?: AbortSignal;
+}
+
+export type GenerateEmailResult =
+  | {
+      readonly ok: true;
+      readonly document: BlocksDocument;
+      readonly attempts: number;
+    }
+  | AiFailure;
+
+export interface ProposeEditsInput {
+  readonly document: BlocksDocument;
+  readonly prompt: string;
+  readonly selection?: AiSelectionTarget;
+  readonly mergeTags?: readonly AiMergeTagInput[];
+  readonly preserveMergeTags?: boolean;
+  readonly allowedImageUrls?: readonly string[];
+  readonly signal?: AbortSignal;
+}
+
+export type ProposeEditsResult =
+  | {
+      readonly ok: true;
+      readonly commands: readonly Command[];
+      readonly diffPlan: AiDiffPlan;
+      readonly summary?: string;
+      readonly attempts: number;
+    }
+  | AiFailure;
+
+export interface RewriteTextInput {
+  readonly text: string;
+  readonly action: RewriteAction;
+  readonly instruction?: string;
+  readonly targetLanguage?: string;
+  readonly mergeTags?: readonly AiMergeTagInput[];
+  readonly signal?: AbortSignal;
+}
+
+export type RewriteTextResult =
+  | {
+      readonly ok: true;
+      readonly original: string;
+      readonly suggested: string;
+      readonly wordDiff: readonly TextDiffSegment[];
+      readonly attempts: number;
+    }
+  | AiFailure;
+
+export interface ExtractEmailStyleInput {
+  readonly source: string;
+  readonly url?: string;
+  readonly signal?: AbortSignal;
+}
+
+export type ExtractEmailStyleResult =
+  | {
+      readonly ok: true;
+      readonly style: EmailStyle;
+      readonly command: Extract<Command, { type: "updateEmailStyle" }>;
+      readonly settingsCommand?: Extract<
+        Command,
+        { type: "updateEmailSettings" }
+      >;
+      readonly summary: string;
+      readonly attempts: number;
+    }
+  | AiFailure;
+
+export interface FixProblemInput {
+  readonly document: BlocksDocument;
+  readonly problem: AiCheckProblem;
+  readonly mergeTags?: readonly AiMergeTagInput[];
+  readonly signal?: AbortSignal;
+}
+
+export type FixProblemResult =
+  | {
+      readonly ok: true;
+      readonly summary: string;
+      readonly proposedValue: string;
+      readonly commands: readonly Command[];
+      readonly diffPlan: AiDiffPlan;
+      readonly attempts: number;
+    }
+  | AiFailure;
+
+/** Validated Mail Quilt AI client built over a Host app's `AiAdapter`. */
+export interface MailQuiltAiClient {
+  readonly generateEmail: (
+    input: GenerateEmailInput
+  ) => Promise<GenerateEmailResult>;
+  readonly proposeEdits: (
+    input: ProposeEditsInput
+  ) => Promise<ProposeEditsResult>;
+  readonly rewriteText: (input: RewriteTextInput) => Promise<RewriteTextResult>;
+  readonly extractEmailStyle: (
+    input: ExtractEmailStyleInput
+  ) => Promise<ExtractEmailStyleResult>;
+  readonly fixProblem: (input: FixProblemInput) => Promise<FixProblemResult>;
+}
+
+const FENCED_JSON_BLOCK = /```(?:json)?\s*(?<json>[\s\S]*?)```/giu;
+const REMOVAL_INTENT = /\b(?:remove|delete|drop|strip|clear|omit|replace)\b/iu;
+const MERGE_TAG_MENTION = /merge\s*tags?|\{\{/iu;
+const MAX_FEEDBACK_PREVIEW = 600;
+
+type NormalizedProblemKind =
+  | "missing-alt-text"
+  | "vague-link-text"
+  | "missing-preheader"
+  | "missing-language"
+  | "low-contrast";
+
+const PROBLEM_CODE_MAP: Record<string, NormalizedProblemKind> = {
+  "empty-preheader": "missing-preheader",
+  "image-without-alt": "missing-alt-text",
+  "low-button-contrast": "low-contrast",
+  "low-contrast": "low-contrast",
+  "low-link-contrast": "low-contrast",
+  "low-text-contrast": "low-contrast",
+  "missing-alt-text": "missing-alt-text",
+  "missing-language": "missing-language",
+  "missing-preheader": "missing-preheader",
+  "no-language": "missing-language",
+  "vague-link-text": "vague-link-text",
+};
+
+const fail = (
+  code: AiErrorCode,
+  message: string,
+  retryable: boolean,
+  details?: Record<string, unknown>
+): AiFailure => ({
+  code,
+  ...(details === undefined ? {} : { details }),
+  message,
+  ok: false,
+  retryable,
+});
+
+const isAbortError = (error: unknown, signal?: AbortSignal): boolean => {
+  if (signal?.aborted) {
+    return true;
+  }
+  if (error instanceof Error && error.name === "AbortError") {
+    return true;
+  }
+  return (
+    isRecord(error) &&
+    typeof error.name === "string" &&
+    error.name === "AbortError"
+  );
+};
+
+const findBalancedJsonSlice = (text: string): string | undefined => {
+  for (let start = 0; start < text.length; start += 1) {
+    const open = text[start];
+    if (open !== "{" && open !== "[") {
+      continue;
+    }
+    const stack: string[] = [open === "{" ? "}" : "]"];
+    let inString = false;
+    let escaped = false;
+
+    for (let cursor = start + 1; cursor < text.length; cursor += 1) {
+      const char = text[cursor];
+      if (inString) {
+        if (escaped) {
+          escaped = false;
+        } else if (char === "\\") {
+          escaped = true;
+        } else if (char === '"') {
+          inString = false;
+        }
+        continue;
+      }
+      if (char === '"') {
+        inString = true;
+      } else if (char === "{") {
+        stack.push("}");
+      } else if (char === "[") {
+        stack.push("]");
+      } else if (char === "}" || char === "]") {
+        if (stack.at(-1) !== char) {
+          break;
+        }
+        stack.pop();
+        if (stack.length === 0) {
+          return text.slice(start, cursor + 1);
+        }
+      }
+    }
+  }
+  return undefined;
+};
+
+/**
+ * Extracts and parses JSON from raw model output, supporting plain JSON,
+ * fenced ```json code blocks, or JSON embedded inside surrounding prose.
+ */
+export const extractJsonFromText = (
+  rawText: string
+):
+  | { readonly ok: true; readonly value: unknown }
+  | { readonly ok: false; readonly message: string } => {
+  const trimmed = rawText.trim();
+  if (trimmed.length === 0) {
+    return { message: "Model returned an empty response.", ok: false };
+  }
+
+  try {
+    return { ok: true, value: JSON.parse(trimmed) };
+  } catch {
+    // Try fenced code blocks next.
+  }
+
+  for (const match of trimmed.matchAll(FENCED_JSON_BLOCK)) {
+    const block = match.groups?.json?.trim();
+    if (!block) {
+      continue;
+    }
+    try {
+      return { ok: true, value: JSON.parse(block) };
+    } catch {
+      // Keep scanning other fenced blocks.
+    }
+  }
+
+  const balanced = findBalancedJsonSlice(trimmed);
+  if (balanced !== undefined) {
+    try {
+      return { ok: true, value: JSON.parse(balanced) };
+    } catch {
+      // Fall through to invalid-json failure.
+    }
+  }
+
+  return {
+    message: "Could not parse valid JSON from the model response.",
+    ok: false,
+  };
+};
+
+const extractResponsePayload = (
+  response: AiCompletionResponse
+):
+  | { readonly ok: true; readonly value: unknown; readonly rawText: string }
+  | AiFailure => {
+  if (response.json !== undefined) {
+    return {
+      ok: true,
+      rawText: response.text || JSON.stringify(response.json),
+      value: response.json,
+    };
+  }
+  const parsed = extractJsonFromText(response.text);
+  if (!parsed.ok) {
+    return fail("invalid-json", parsed.message, true);
+  }
+  return { ok: true, rawText: response.text, value: parsed.value };
+};
+
+/**
+ * Normalizes empty `src: ""` / `thumbnail: ""` placeholder values to omitted
+ * (`undefined`) so placeholder Image/Video Blocks pass `@mailquilt/core`'s
+ * strict URL schemas while any non-empty fabricated URL is still rejected.
+ */
+const normalizeEmptyImageUrlsInBlockProps = (
+  props: Record<string, unknown>,
+  blockType: string | undefined,
+  mode: "insert" | "update"
+): Record<string, unknown> => {
+  let changed = false;
+  const next = { ...props };
+
+  if ((blockType === undefined || blockType === "image") && next.src === "") {
+    if (mode === "insert") {
+      delete next.src;
+    } else {
+      next.src = null;
+    }
+    changed = true;
+  }
+  if (
+    (blockType === undefined || blockType === "video") &&
+    next.thumbnail === ""
+  ) {
+    if (mode === "insert") {
+      delete next.thumbnail;
+    } else {
+      next.thumbnail = null;
+    }
+    changed = true;
+  }
+  return changed ? next : props;
+};
+
+const normalizeDocumentPlaceholders = (input: unknown): unknown => {
+  if (!isRecord(input) || !Array.isArray(input.rows)) {
+    return input;
+  }
+  const cloned = structuredClone(input);
+  for (const row of cloned.rows as unknown[]) {
+    if (!isRecord(row) || !Array.isArray(row.columns)) {
+      continue;
+    }
+    for (const column of row.columns as unknown[]) {
+      if (!isRecord(column) || !Array.isArray(column.blocks)) {
+        continue;
+      }
+      for (const block of column.blocks as unknown[]) {
+        if (
+          isRecord(block) &&
+          typeof block.type === "string" &&
+          isRecord(block.props)
+        ) {
+          block.props = normalizeEmptyImageUrlsInBlockProps(
+            block.props,
+            block.type,
+            "insert"
+          );
+        }
+      }
+    }
+  }
+  return cloned;
+};
+
+const normalizeCommandsPlaceholders = (
+  commands: readonly unknown[]
+): unknown[] =>
+  commands.map((command) => {
+    if (!isRecord(command) || typeof command.type !== "string") {
+      return command;
+    }
+    if (
+      (command.type === "insertBlock" ||
+        command.type === "insertBlockInNewRow") &&
+      typeof command.blockType === "string" &&
+      isRecord(command.props)
+    ) {
+      return {
+        ...command,
+        props: normalizeEmptyImageUrlsInBlockProps(
+          command.props,
+          command.blockType,
+          "insert"
+        ),
+      };
+    }
+    if (command.type === "updateBlockProps" && isRecord(command.props)) {
+      return {
+        ...command,
+        props: normalizeEmptyImageUrlsInBlockProps(
+          command.props,
+          undefined,
+          "update"
+        ),
+      };
+    }
+    if (command.type === "insertRow" && Array.isArray(command.columns)) {
+      return {
+        ...command,
+        columns: command.columns.map((column) => {
+          if (!isRecord(column) || !Array.isArray(column.blocks)) {
+            return column;
+          }
+          return {
+            ...column,
+            blocks: column.blocks.map((block) => {
+              if (
+                isRecord(block) &&
+                typeof block.type === "string" &&
+                isRecord(block.props)
+              ) {
+                return {
+                  ...block,
+                  props: normalizeEmptyImageUrlsInBlockProps(
+                    block.props,
+                    block.type,
+                    "insert"
+                  ),
+                };
+              }
+              return block;
+            }),
+          };
+        }),
+      };
+    }
+    return command;
+  });
+
+const checkUrlSafetyInRichText = (node: unknown): AiFailure | undefined => {
+  if (!isRecord(node)) {
+    return undefined;
+  }
+  if (Array.isArray(node.marks)) {
+    for (const mark of node.marks) {
+      if (
+        isRecord(mark) &&
+        mark.type === "link" &&
+        isRecord(mark.attrs) &&
+        typeof mark.attrs.href === "string" &&
+        !isAllowedLinkUrl(mark.attrs.href)
+      ) {
+        return fail(
+          "unsafe-url",
+          `Unsafe link URL "${mark.attrs.href}". Links must start with http:, https:, mailto:, tel:, or a Merge Tag.`,
+          true,
+          { url: mark.attrs.href }
+        );
+      }
+    }
+  }
+  if (Array.isArray(node.content)) {
+    for (const child of node.content) {
+      const failure = checkUrlSafetyInRichText(child);
+      if (failure) {
+        return failure;
+      }
+    }
+  }
+  return undefined;
+};
+
+const checkImageUrl = (
+  url: string,
+  allowedImageUrls: ReadonlySet<string>,
+  fieldLabel: string
+): AiFailure | undefined => {
+  if (url === "") {
+    return undefined;
+  }
+  if (!isAllowedImageUrl(url)) {
+    return fail(
+      "unsafe-url",
+      `Unsafe ${fieldLabel} URL "${url}". Image URLs must start with http:, https:, or a Merge Tag.`,
+      true,
+      { url }
+    );
+  }
+  if (!isMergeTagUrl(url) && !allowedImageUrls.has(url)) {
+    return fail(
+      "unsafe-url",
+      `Fabricated ${fieldLabel} URL "${url}" is not allowed. Omit src or use "" for new Image Blocks unless the user supplied the URL.`,
+      true,
+      { url }
+    );
+  }
+  return undefined;
+};
+
+const checkUrlSafetyInBlockProps = (
+  props: Record<string, unknown>,
+  allowedImageUrls: ReadonlySet<string>
+): AiFailure | undefined => {
+  if (typeof props.href === "string" && !isAllowedLinkUrl(props.href)) {
+    return fail(
+      "unsafe-url",
+      `Unsafe link URL "${props.href}". Links must start with http:, https:, mailto:, tel:, or a Merge Tag.`,
+      true,
+      { url: props.href }
+    );
+  }
+  if (typeof props.url === "string" && !isAllowedLinkUrl(props.url)) {
+    return fail(
+      "unsafe-url",
+      `Unsafe link URL "${props.url}". Links must start with http:, https:, mailto:, tel:, or a Merge Tag.`,
+      true,
+      { url: props.url }
+    );
+  }
+  if (typeof props.src === "string") {
+    const failure = checkImageUrl(props.src, allowedImageUrls, "image");
+    if (failure) {
+      return failure;
+    }
+  }
+  if (typeof props.thumbnail === "string") {
+    const failure = checkImageUrl(
+      props.thumbnail,
+      allowedImageUrls,
+      "thumbnail"
+    );
+    if (failure) {
+      return failure;
+    }
+  }
+  if (Array.isArray(props.links)) {
+    for (const item of props.links) {
+      if (
+        isRecord(item) &&
+        typeof item.url === "string" &&
+        !isAllowedLinkUrl(item.url)
+      ) {
+        return fail(
+          "unsafe-url",
+          `Unsafe link URL "${item.url}". Links must start with http:, https:, mailto:, tel:, or a Merge Tag.`,
+          true,
+          { url: item.url }
+        );
+      }
+    }
+  }
+  if (isRecord(props.content)) {
+    return checkUrlSafetyInRichText(props.content);
+  }
+  return undefined;
+};
+
+const checkUrlSafetyInDocument = (
+  input: unknown,
+  allowedImageUrls: ReadonlySet<string>
+): AiFailure | undefined => {
+  if (!isRecord(input) || !Array.isArray(input.rows)) {
+    return undefined;
+  }
+  for (const row of input.rows) {
+    if (!isRecord(row) || !Array.isArray(row.columns)) {
+      continue;
+    }
+    for (const column of row.columns) {
+      if (!isRecord(column) || !Array.isArray(column.blocks)) {
+        continue;
+      }
+      for (const block of column.blocks) {
+        if (isRecord(block) && isRecord(block.props)) {
+          const failure = checkUrlSafetyInBlockProps(
+            block.props,
+            allowedImageUrls
+          );
+          if (failure) {
+            return failure;
+          }
+        }
+      }
+    }
+  }
+  return undefined;
+};
+
+const checkUrlSafetyInCommands = (
+  commands: readonly unknown[],
+  allowedImageUrls: ReadonlySet<string>
+): AiFailure | undefined => {
+  for (const command of commands) {
+    if (!isRecord(command)) {
+      continue;
+    }
+    if (isRecord(command.props)) {
+      const failure = checkUrlSafetyInBlockProps(
+        command.props,
+        allowedImageUrls
+      );
+      if (failure) {
+        return failure;
+      }
+    }
+    if (Array.isArray(command.columns)) {
+      for (const column of command.columns) {
+        if (!isRecord(column) || !Array.isArray(column.blocks)) {
+          continue;
+        }
+        for (const block of column.blocks) {
+          if (isRecord(block) && isRecord(block.props)) {
+            const failure = checkUrlSafetyInBlockProps(
+              block.props,
+              allowedImageUrls
+            );
+            if (failure) {
+              return failure;
+            }
+          }
+        }
+      }
+    }
+  }
+  return undefined;
+};
+
+const promptRequestsTagRemoval = (
+  prompt: string,
+  droppedTags: readonly string[]
+): boolean => {
+  if (!REMOVAL_INTENT.test(prompt)) {
+    return false;
+  }
+  if (MERGE_TAG_MENTION.test(prompt)) {
+    return true;
+  }
+  const lower = prompt.toLowerCase();
+  return droppedTags.every((tag) => lower.includes(tag.toLowerCase()));
+};
+
+const buildAllowedImageUrlSet = (
+  promptText: string,
+  document?: BlocksDocument,
+  extraAllowed?: readonly string[]
+): Set<string> => {
+  const allowed = extractHttpUrlsFromText(promptText);
+  if (document) {
+    for (const url of extractDocumentImageUrls(document)) {
+      allowed.add(url);
+    }
+  }
+  if (extraAllowed) {
+    for (const url of extraAllowed) {
+      allowed.add(url);
+    }
+  }
+  return allowed;
+};
+
+const summarizeExtractedStyle = (
+  style: EmailStyle,
+  settings?: Record<string, unknown>
+): string => {
+  const parts: string[] = [];
+  if (style.emailBackgroundColor) {
+    parts.push(`email background ${style.emailBackgroundColor}`);
+  }
+  if (typeof settings?.backgroundColor === "string") {
+    parts.push(`page background ${settings.backgroundColor}`);
+  }
+  if (style.textColor) {
+    parts.push(`text ${style.textColor}`);
+  }
+  if (style.linkColor) {
+    parts.push(`links ${style.linkColor}`);
+  }
+  if (style.buttonBackgroundColor) {
+    parts.push(`buttons ${style.buttonBackgroundColor}`);
+  }
+  if (style.buttonBorderRadius !== undefined) {
+    parts.push(`button radius ${style.buttonBorderRadius}px`);
+  }
+  if (style.headingFontFamily) {
+    parts.push(`heading font ${style.headingFontFamily}`);
+  }
+  if (typeof settings?.fontFamily === "string") {
+    parts.push(`body font ${settings.fontFamily}`);
+  }
+  return parts.length > 0
+    ? `Extracted Email style: ${parts.join(", ")}.`
+    : "Extracted Email style.";
+};
+
+const extractRawCommands = (payload: unknown): unknown[] | undefined => {
+  if (Array.isArray(payload)) {
+    return payload;
+  }
+  if (isRecord(payload) && Array.isArray(payload.commands)) {
+    return payload.commands;
+  }
+  return undefined;
+};
+
+const extractSuggestedText = (payload: unknown): string | undefined => {
+  if (!isRecord(payload)) {
+    return undefined;
+  }
+  if (typeof payload.suggested === "string") {
+    return payload.suggested;
+  }
+  if (typeof payload.text === "string") {
+    return payload.text;
+  }
+  return undefined;
+};
+
+const withValidationFeedback = (
+  baseUserPrompt: string,
+  failure: AiFailure,
+  previousRawText: string
+): string => {
+  const snippet =
+    previousRawText.length > MAX_FEEDBACK_PREVIEW
+      ? `${previousRawText.slice(0, MAX_FEEDBACK_PREVIEW)}…`
+      : previousRawText;
+  return [
+    baseUserPrompt,
+    `Previous response failed validation (${failure.code}): ${failure.message}`,
+    snippet ? `Previous response excerpt:\n${snippet}` : "",
+    "Fix the issue and return strictly valid JSON matching the schema.",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+};
+
+/**
+ * Creates a validated Mail Quilt AI client over a Host app's `AiAdapter`.
+ * Automatically validates every model output against `@mailquilt/core` and
+ * retries with structured feedback up to `maxRetries` times (default `1`).
+ */
+export const createAiClient = (
+  adapter: AiAdapter,
+  options: AiClientOptions = {}
+): MailQuiltAiClient => {
+  const maxRetries = Math.max(0, Math.floor(options.maxRetries ?? 1));
+
+  const runWithValidation = async <Result extends { readonly ok: true }>(
+    task: AiTaskKind,
+    built: BuiltAiPrompt,
+    signal: AbortSignal | undefined,
+    validate: (payload: unknown, attempt: number) => Result | AiFailure,
+    context?: Record<string, unknown>
+  ): Promise<Result | AiFailure> => {
+    const attemptOnce = async (
+      attempt: number,
+      userPrompt: string
+    ): Promise<Result | AiFailure> => {
+      if (signal?.aborted) {
+        return fail("aborted", "AI request was aborted.", false);
+      }
+
+      let response: AiCompletionResponse;
+      try {
+        response = await adapter.complete(
+          {
+            ...(context === undefined ? {} : { context }),
+            jsonSchema: built.jsonSchema,
+            schemaName: built.schemaName,
+            systemPrompt: built.systemPrompt,
+            task,
+            userPrompt,
+          },
+          signal === undefined ? undefined : { signal }
+        );
+      } catch (error) {
+        if (isAbortError(error, signal)) {
+          return fail("aborted", "AI request was aborted.", false);
+        }
+        const message = error instanceof Error ? error.message : String(error);
+        return fail("adapter-error", message, true);
+      }
+
+      if (signal?.aborted) {
+        return fail("aborted", "AI request was aborted.", false);
+      }
+
+      const extracted = extractResponsePayload(response);
+      const outcome = extracted.ok
+        ? validate(extracted.value, attempt)
+        : extracted;
+
+      if (outcome.ok) {
+        return outcome;
+      }
+
+      if (!outcome.retryable || attempt > maxRetries) {
+        return outcome;
+      }
+
+      const nextPrompt = withValidationFeedback(
+        built.userPrompt,
+        outcome,
+        extracted.ok ? extracted.rawText : response.text
+      );
+      return await attemptOnce(attempt + 1, nextPrompt);
+    };
+
+    return await attemptOnce(1, built.userPrompt);
+  };
+
+  return {
+    extractEmailStyle: async ({ signal, source, url }) => {
+      const built = buildExtractEmailStylePrompt({ source, url });
+      return await runWithValidation<
+        Extract<ExtractEmailStyleResult, { ok: true }>
+      >(
+        "extract-email-style",
+        built,
+        signal,
+        (payload, attempts) => {
+          if (!isRecord(payload)) {
+            return fail(
+              "validation-failed",
+              "Expected a JSON object containing `style` and `summary`.",
+              true
+            );
+          }
+
+          const rawStyle = isRecord(payload.style) ? payload.style : undefined;
+          if (!rawStyle || Object.keys(rawStyle).length === 0) {
+            return fail(
+              "validation-failed",
+              "Extracted Email style must include at least one valid style property.",
+              true
+            );
+          }
+
+          const dryRun = createEditor({ document: createEmail() });
+          const styleCommand: Extract<Command, { type: "updateEmailStyle" }> = {
+            style: rawStyle,
+            type: "updateEmailStyle",
+          };
+          const styleResult = dryRun.apply(styleCommand);
+          if (!styleResult.ok) {
+            return fail(
+              "validation-failed",
+              `Invalid Email style: ${styleResult.reason}`,
+              true,
+              { code: styleResult.code }
+            );
+          }
+
+          let settingsCommand:
+            | Extract<Command, { type: "updateEmailSettings" }>
+            | undefined;
+          const rawSettings = isRecord(payload.settings)
+            ? payload.settings
+            : undefined;
+          if (rawSettings && Object.keys(rawSettings).length > 0) {
+            const candidate: Extract<Command, { type: "updateEmailSettings" }> =
+              {
+                settings: rawSettings,
+                type: "updateEmailSettings",
+              };
+            const settingsResult = dryRun.apply(candidate);
+            if (!settingsResult.ok && settingsResult.code !== "unchanged") {
+              return fail(
+                "validation-failed",
+                `Invalid email settings: ${settingsResult.reason}`,
+                true,
+                { code: settingsResult.code }
+              );
+            }
+            if (settingsResult.ok) {
+              settingsCommand = candidate;
+            }
+          }
+
+          const validatedStyle = dryRun.getDocument().settings.style ?? {};
+          const summary =
+            typeof payload.summary === "string" &&
+            payload.summary.trim().length > 0
+              ? payload.summary.trim()
+              : summarizeExtractedStyle(validatedStyle, rawSettings);
+
+          return {
+            attempts,
+            command: {
+              style: validatedStyle as Record<string, unknown>,
+              type: "updateEmailStyle",
+            },
+            ok: true,
+            ...(settingsCommand === undefined ? {} : { settingsCommand }),
+            style: validatedStyle,
+            summary,
+          };
+        },
+        url === undefined ? undefined : { url }
+      );
+    },
+
+    fixProblem: async ({ document, mergeTags, problem, signal }) => {
+      const normalizedProblemKind = PROBLEM_CODE_MAP[problem.code];
+      if (!normalizedProblemKind) {
+        return fail(
+          "validation-failed",
+          `Unsupported Check Problem code "${problem.code}". Supported codes: ${Object.keys(PROBLEM_CODE_MAP).join(", ")}.`,
+          false,
+          { problemCode: problem.code }
+        );
+      }
+
+      const loadedBefore = loadDocument(document);
+      if (!loadedBefore.ok) {
+        return fail(
+          "validation-failed",
+          `Input document is invalid: ${loadedBefore.reason}`,
+          false
+        );
+      }
+
+      const built = buildFixProblemPrompt({
+        document: loadedBefore.document,
+        mergeTags,
+        normalizedProblemKind,
+        problem,
+      });
+      const allowedImageUrls = buildAllowedImageUrlSet(
+        problem.message,
+        loadedBefore.document
+      );
+
+      return await runWithValidation<Extract<FixProblemResult, { ok: true }>>(
+        "fix-problem",
+        built,
+        signal,
+        (payload, attempts) => {
+          if (!isRecord(payload) || !Array.isArray(payload.commands)) {
+            return fail(
+              "validation-failed",
+              "Expected a JSON object with `summary`, `proposedValue`, and a `commands` array.",
+              true
+            );
+          }
+          if (payload.commands.length === 0) {
+            return fail(
+              "validation-failed",
+              "Fix response must include at least one Command.",
+              true
+            );
+          }
+
+          const normalizedCommands = normalizeCommandsPlaceholders(
+            payload.commands
+          );
+          const urlFailure = checkUrlSafetyInCommands(
+            normalizedCommands,
+            allowedImageUrls
+          );
+          if (urlFailure) {
+            return urlFailure;
+          }
+
+          const commands = normalizedCommands as Command[];
+          const diffResult = computeDiffPlan(loadedBefore.document, commands);
+          if (!diffResult.ok) {
+            return fail("validation-failed", diffResult.message, true, {
+              reason: diffResult.reason,
+            });
+          }
+
+          if (diffResult.plan.droppedMergeTags.length > 0) {
+            return fail(
+              "merge-tags-lost",
+              `Fix dropped existing Merge Tags: ${diffResult.plan.droppedMergeTags.map((tag) => `{{${tag}}}`).join(", ")}.`,
+              true,
+              { droppedMergeTags: diffResult.plan.droppedMergeTags }
+            );
+          }
+
+          const summary =
+            typeof payload.summary === "string" &&
+            payload.summary.trim().length > 0
+              ? payload.summary.trim()
+              : (diffResult.plan.entries[0]?.summary ??
+                `Fix ${normalizedProblemKind}`);
+          const proposedValue =
+            typeof payload.proposedValue === "string"
+              ? payload.proposedValue
+              : "";
+
+          return {
+            attempts,
+            commands,
+            diffPlan: diffResult.plan,
+            ok: true,
+            proposedValue,
+            summary,
+          };
+        },
+        { problemCode: problem.code }
+      );
+    },
+
+    generateEmail: async ({
+      allowedImageUrls: extraAllowedUrls,
+      emailStyle,
+      mergeTags,
+      prompt,
+      signal,
+    }) => {
+      const built = buildGenerateEmailPrompt({ emailStyle, mergeTags, prompt });
+      const allowedImageUrls = buildAllowedImageUrlSet(
+        prompt,
+        undefined,
+        extraAllowedUrls
+      );
+
+      return await runWithValidation<
+        Extract<GenerateEmailResult, { ok: true }>
+      >("generate-email", built, signal, (payload, attempts) => {
+        const candidate =
+          isRecord(payload) && isRecord(payload.document)
+            ? payload.document
+            : payload;
+
+        const normalized = normalizeDocumentPlaceholders(candidate);
+        const urlFailure = checkUrlSafetyInDocument(
+          normalized,
+          allowedImageUrls
+        );
+        if (urlFailure) {
+          return urlFailure;
+        }
+
+        const loaded = loadDocument(normalized);
+        if (!loaded.ok) {
+          return fail(
+            "validation-failed",
+            `Generated email failed validation: ${loaded.reason}`,
+            true,
+            { reason: loaded.reason }
+          );
+        }
+
+        return {
+          attempts,
+          document: loaded.document,
+          ok: true,
+        };
+      });
+    },
+
+    proposeEdits: async ({
+      allowedImageUrls: extraAllowedUrls,
+      document,
+      mergeTags,
+      preserveMergeTags = true,
+      prompt,
+      selection,
+      signal,
+    }) => {
+      const loadedBefore = loadDocument(document);
+      if (!loadedBefore.ok) {
+        return fail(
+          "validation-failed",
+          `Input document is invalid: ${loadedBefore.reason}`,
+          false
+        );
+      }
+
+      const built = buildProposeEditsPrompt({
+        document: loadedBefore.document,
+        mergeTags,
+        preserveMergeTags,
+        prompt,
+        selection,
+      });
+      const allowedImageUrls = buildAllowedImageUrlSet(
+        prompt,
+        loadedBefore.document,
+        extraAllowedUrls
+      );
+
+      return await runWithValidation<Extract<ProposeEditsResult, { ok: true }>>(
+        "propose-edits",
+        built,
+        signal,
+        (payload, attempts) => {
+          const rawCommands = extractRawCommands(payload);
+
+          if (!rawCommands) {
+            return fail(
+              "validation-failed",
+              'Expected a JSON array of Commands or `{ "commands": Command[] }`.',
+              true
+            );
+          }
+
+          const normalizedCommands = normalizeCommandsPlaceholders(rawCommands);
+          const urlFailure = checkUrlSafetyInCommands(
+            normalizedCommands,
+            allowedImageUrls
+          );
+          if (urlFailure) {
+            return urlFailure;
+          }
+
+          const commands = normalizedCommands as Command[];
+          const diffResult = computeDiffPlan(loadedBefore.document, commands);
+          if (!diffResult.ok) {
+            return fail("validation-failed", diffResult.message, true, {
+              reason: diffResult.reason,
+            });
+          }
+
+          if (
+            preserveMergeTags &&
+            diffResult.plan.droppedMergeTags.length > 0 &&
+            !promptRequestsTagRemoval(prompt, diffResult.plan.droppedMergeTags)
+          ) {
+            return fail(
+              "merge-tags-lost",
+              `Proposed edits dropped Merge Tags: ${diffResult.plan.droppedMergeTags.map((tag) => `{{${tag}}}`).join(", ")}. Keep all existing Merge Tags intact.`,
+              true,
+              { droppedMergeTags: diffResult.plan.droppedMergeTags }
+            );
+          }
+
+          const summary =
+            isRecord(payload) &&
+            typeof payload.summary === "string" &&
+            payload.summary.trim().length > 0
+              ? payload.summary.trim()
+              : undefined;
+
+          return {
+            attempts,
+            commands,
+            diffPlan: diffResult.plan,
+            ok: true,
+            ...(summary === undefined ? {} : { summary }),
+          };
+        },
+        selection === undefined ? undefined : { selection }
+      );
+    },
+
+    rewriteText: async ({
+      action,
+      instruction,
+      mergeTags,
+      signal,
+      targetLanguage,
+      text,
+    }) => {
+      const built = buildRewriteTextPrompt({
+        action,
+        instruction,
+        mergeTags,
+        targetLanguage,
+        text,
+      });
+      const requiredMergeTags = extractTextMergeTags(text);
+
+      return await runWithValidation<Extract<RewriteTextResult, { ok: true }>>(
+        "rewrite-text",
+        built,
+        signal,
+        (payload, attempts) => {
+          const suggested = extractSuggestedText(payload);
+
+          if (suggested === undefined || suggested.trim().length === 0) {
+            return fail(
+              "validation-failed",
+              'Expected JSON with a non-empty string `"suggested"`.',
+              true
+            );
+          }
+
+          if (containsUnsafeScheme(suggested)) {
+            return fail(
+              "unsafe-url",
+              "Rewritten text contains a disallowed URL scheme (javascript:, vbscript:, or data:text/html).",
+              true
+            );
+          }
+
+          const suggestedTags = new Set(extractTextMergeTags(suggested));
+          const missing = requiredMergeTags.filter(
+            (tag) => !suggestedTags.has(tag)
+          );
+          if (missing.length > 0) {
+            return fail(
+              "merge-tags-lost",
+              `Rewritten text dropped Merge Tags: ${missing.map((tag) => `{{${tag}}}`).join(", ")}. Keep every Merge Tag verbatim.`,
+              true,
+              { droppedMergeTags: missing }
+            );
+          }
+
+          return {
+            attempts,
+            ok: true,
+            original: text,
+            suggested,
+            wordDiff: computeWordDiff(text, suggested),
+          };
+        },
+        { action }
+      );
+    },
+  };
+};
