@@ -17,5 +17,6 @@ export type { MailQuiltChrome, MailQuiltTheme } from "./theme.js";
 export type { Mode } from "./top-bar.js";
 export type { HostFont } from "./web-fonts.js";
 export type { SavedRow } from "./saved-rows.js";
+export type { SelectionTarget } from "./selection.js";
 export type { StarterEmail } from "./starter-emails.js";
 export type { BlocksDocument } from "@mailquilt/core";

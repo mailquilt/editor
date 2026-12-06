@@ -8,12 +8,14 @@ import type { TextBlockView } from "./text-block-view.js";
  * Focus is the focus module's.
  */
 
-/** A Block, which the Selection bar acts on, a Row, a Column, or nothing. */
-type Selected =
+/** What can be selected in the editor: a Block, a Column, or a Row. */
+export type SelectionTarget =
   | { blockId: string }
-  | { rowId: string }
   | { columnId: string }
-  | undefined;
+  | { rowId: string };
+
+/** A Block, which the Selection bar acts on, a Row, a Column, or nothing. */
+type Selected = SelectionTarget | undefined;
 
 interface SelectionHost {
   focus: Pick<
@@ -84,21 +86,19 @@ export const createSelection = ({
       return;
     }
     selected = target;
-    if (selectedBlockId() === undefined) {
-      editingText = false;
-    }
+    editingText = false;
     onSelect();
   };
 
   /** Focus on a Block, or in its text, selects the Block. */
   const focusedOn = (blockId: string, inText: boolean) => {
-    if (editingText !== inText) {
-      editingText = inText;
-      requestUpdate();
-    }
     // While focus is being restored, the Block is selected already.
     if (!focus.restoring) {
       select({ blockId });
+    }
+    if (editingText !== inText) {
+      editingText = inText;
+      requestUpdate();
     }
   };
 

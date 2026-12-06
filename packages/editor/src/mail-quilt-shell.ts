@@ -1,5 +1,12 @@
 import { isSameDocument, loadDocument } from "@mailquilt/core";
-import type { BlocksDocument, LoadResult } from "@mailquilt/core";
+import type {
+  ApplyOptions,
+  ApplyResult,
+  BlocksDocument,
+  Command,
+  LoadResult,
+  Operation,
+} from "@mailquilt/core";
 import { css, html, LitElement, nothing, render, unsafeCSS } from "lit";
 import type { PropertyValues, TemplateResult } from "lit";
 import { createRef, ref } from "lit/directives/ref.js";
@@ -19,6 +26,7 @@ import type { Action } from "./key-map.js";
 import { hasRefusedValue, onSuppressedChange } from "./mail-quilt.js";
 import type { MailQuilt } from "./mail-quilt.js";
 import { refuseFiles } from "./refuse-files.js";
+import type { SelectionTarget } from "./selection.js";
 import type { MailQuiltStrings, StringId } from "./strings.js";
 import { createText } from "./text.js";
 import type { Text } from "./text.js";
@@ -205,8 +213,9 @@ const downloadFile = (name: string, type: string, text: string) => {
  * `theme` (`"light"`, `"dark"`, or `"auto"`), passes on every host property of
  * `<mail-quilt>` (`value`, `fonts`, `mergeTags`, `savedRows`, `sender`,
  * `sendTest`, `socialIconsUrl`, `starterEmails`, `strings`, `subject`,
- * `uploadImage`), and offers `mq-change`, `mq-error`, `exportHtml()` and
- * `exportText()`.
+ * `uploadImage`), and offers `mq-change`, `mq-error`, `exportHtml()`,
+ * `exportText()`, `apply()`, `select()`, `getSelection()` and
+ * `subscribeOperations()`.
  */
 export class MailQuiltShell extends LitElement implements HostAppProperties {
   static override properties = {
@@ -768,6 +777,34 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   exportText() {
     this.#requireDocument();
     return this.#editor.exportText();
+  }
+
+  /** As on `<mail-quilt>`, and also straight after `value` is set. */
+  apply(command: Command, options?: ApplyOptions): ApplyResult {
+    this.#ensureOpened();
+    if (!this.#editor.value) {
+      throw new Error("<mail-quilt-shell> has no document");
+    }
+    return this.#editor.apply(command, options);
+  }
+
+  /** As on `<mail-quilt>`, and also straight after `value` is set. */
+  select(target: SelectionTarget | null): void {
+    this.#ensureOpened();
+    this.#editor.select(target);
+  }
+
+  /** As on `<mail-quilt>`, and also straight after `value` is set. */
+  getSelection(): SelectionTarget | null {
+    this.#ensureOpened();
+    return this.#editor.getSelection();
+  }
+
+  /** As on `<mail-quilt>`. Survives new `value` loads and JSON imports. */
+  subscribeOperations(
+    listener: (operations: readonly Operation[]) => void
+  ): () => void {
+    return this.#editor.subscribeOperations(listener);
   }
 
   override connectedCallback() {

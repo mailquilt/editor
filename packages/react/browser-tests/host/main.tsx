@@ -122,6 +122,11 @@ const Host = () => {
   const [withOptionalHostProps, setWithOptionalHostProps] = useState(true);
   const [keys, setKeys] = useState(0);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const attachEditor = useCallback((element: MailQuiltElement | null) => {
+    (
+      window as unknown as { __editorRef?: MailQuiltElement | null }
+    ).__editorRef = element;
+  }, []);
 
   return (
     <main>
@@ -169,6 +174,7 @@ const Host = () => {
           savedRows={savedRows()}
           starterEmails={starterEmails()}
           mergeTags={mergeTags()}
+          ref={attachEditor}
           sendTest={sendTest}
           socialIconsUrl={SOCIAL_ICONS_URL}
           strings={strings()}
@@ -222,6 +228,9 @@ const ShellHost = () => {
   const [keys, setKeys] = useState(0);
   // The wrapper hands over the element only after it has set `value`.
   const attach = useCallback((element: MailQuiltShellElement | null) => {
+    (
+      window as unknown as { __shellRef?: MailQuiltShellElement | null }
+    ).__shellRef = element;
     setReady(element !== null);
   }, []);
   const params = new URLSearchParams(window.location.search);

@@ -335,3 +335,56 @@ test("passing each onChange document back into value keeps the cursor, under Str
   await expect(textBlock(page)).toHaveText(`${fastTyping}Hello`);
   await expect(textBlock(page)).toBeFocused();
 });
+
+test("ref exposes apply(), select(), getSelection(), and subscribeOperations() synced with controlled React state", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(textBlock(page)).toHaveText("Hello");
+  await textBlock(page).click();
+  await expect(textBlock(page)).toBeFocused();
+
+  const result = await page.evaluate(() => {
+    const editor = (
+      window as unknown as { __editorRef?: MailQuiltElement | null }
+    ).__editorRef;
+    if (!editor) {
+      throw new Error("Expected MailQuilt ref to be attached");
+    }
+    const batches: string[][] = [];
+    const stop = editor.subscribeOperations((operations) => {
+      batches.push(operations.map((operation) => operation.type));
+    });
+    editor.select({ blockId: "block-1" });
+    const selection = editor.getSelection();
+    const applied = editor.apply({
+      blockId: "block-1",
+      props: {
+        content: {
+          content: [
+            {
+              content: [{ text: "Via React ref", type: "text" }],
+              type: "paragraph",
+            },
+          ],
+          type: "doc",
+        },
+      },
+      type: "updateBlockProps",
+    });
+    stop();
+    return { applied, batches, selection };
+  });
+
+  expect(result).toStrictEqual({
+    applied: { ok: true },
+    batches: [["setProps"]],
+    selection: { blockId: "block-1" },
+  });
+  await expect(textBlock(page)).toHaveText("Via React ref");
+  await expect(textBlock(page)).toBeFocused();
+  await expect(page.getByTestId("change-count")).toHaveText("1");
+  await expect(page.getByTestId("latest-document")).toContainText(
+    "Via React ref"
+  );
+});

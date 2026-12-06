@@ -2,7 +2,12 @@
 // for both elements are read here, as the attributes its markup takes. A type
 // that fell back to `any` would leave an expected error out, which fails the
 // build.
-import type { BlocksDocument } from "@mailquilt/editor";
+import type {
+  BlocksDocument,
+  MailQuilt,
+  MailQuiltShell,
+  SelectionTarget,
+} from "@mailquilt/editor";
 import type { SvelteHTMLElements } from "svelte/elements";
 
 const keep = (email: BlocksDocument) => email;
@@ -77,4 +82,16 @@ export const notANumber: SvelteHTMLElements["mail-quilt-shell"] = {
 export const unnamedTag: SvelteHTMLElements["mail-quilt-shell"] = {
   // @ts-expect-error A tag needs the name that goes between its braces.
   mergeTags: [{ label: "First name" }],
+};
+
+export const programmatic = (editorEl: MailQuilt, shellEl: MailQuiltShell) => {
+  const selection: SelectionTarget | null = editorEl.getSelection();
+  editorEl.select(selection);
+  shellEl.select({ rowId: "row-1" });
+  const stop = shellEl.subscribeOperations((ops) => ops.length);
+  return {
+    applied: editorEl.apply({ blockId: "block-1", type: "removeBlock" }),
+    shellSelection: shellEl.getSelection(),
+    stop,
+  };
 };

@@ -114,3 +114,50 @@ test("blocks, modes, chrome and header-end slot children reach the mounted Shell
     page.getByRole("button", { exact: true, name: "Publish" })
   ).toBeVisible();
 });
+
+test("Shell ref exposes apply(), select(), getSelection(), and subscribeOperations()", async ({
+  page,
+}) => {
+  await page.goto("/?shell");
+  await expect(textBlock(page)).toHaveText("Hello");
+  await expect(page.getByTestId("ready")).toHaveText("yes");
+
+  const result = await page.evaluate(() => {
+    const host = (
+      window as unknown as { __shellRef?: MailQuiltShellElement | null }
+    ).__shellRef;
+    if (!host) {
+      throw new Error("Expected MailQuiltShell ref to be attached");
+    }
+    const batches: string[][] = [];
+    const stop = host.subscribeOperations((operations) => {
+      batches.push(operations.map((operation) => operation.type));
+    });
+    host.select({ rowId: "row-1" });
+    const selection = host.getSelection();
+    const applied = host.apply({
+      blockId: "block-1",
+      props: {
+        content: {
+          content: [
+            {
+              content: [{ text: "Via Shell ref", type: "text" }],
+              type: "paragraph",
+            },
+          ],
+          type: "doc",
+        },
+      },
+      type: "updateBlockProps",
+    });
+    stop();
+    return { applied, batches, selection };
+  });
+
+  expect(result).toStrictEqual({
+    applied: { ok: true },
+    batches: [["setProps"]],
+    selection: { rowId: "row-1" },
+  });
+  await expect(textBlock(page)).toHaveText("Via Shell ref");
+});
