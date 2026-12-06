@@ -2,6 +2,8 @@
 // build type-checks it, so each package's published types are read here as an
 // app's own TypeScript reads them.
 import type {
+  ApplyOptions,
+  ApplyResult,
   Column,
   ColumnProps,
   Command,
@@ -20,9 +22,16 @@ import type {
   MailQuiltShell,
   MailQuiltTheme,
   Mode,
+  SelectionTarget,
 } from "@mailquilt/editor";
 import { STRINGS } from "@mailquilt/editor/strings";
-import type { MailQuiltProps, MailQuiltShellProps } from "@mailquilt/react";
+import type {
+  MailQuiltElement,
+  MailQuiltProps,
+  MailQuiltShellElement,
+  MailQuiltShellProps,
+  SelectionTarget as ReactSelectionTarget,
+} from "@mailquilt/react";
 import { checkEmail, renderEmail } from "@mailquilt/renderer";
 
 export const command: Command = {
@@ -262,3 +271,59 @@ export const wrongHostAppProps: MailQuiltProps[] = [
 export const defaultUndoLabel: string = STRINGS["topBar.undo"];
 // @ts-expect-error Only known string IDs exist on STRINGS.
 export const missingStringId: string = STRINGS["not.a.string"];
+
+export const programmaticApi = (
+  editor: MailQuilt,
+  shell: MailQuiltShell,
+  reactEditor: MailQuiltElement,
+  reactShell: MailQuiltShellElement,
+  options: ApplyOptions
+) => {
+  const results: ApplyResult[] = [
+    editor.apply(command, options),
+    shell.apply(command, options),
+    reactEditor.apply(command),
+    reactShell.apply(command),
+  ];
+  const targets: readonly (SelectionTarget | ReactSelectionTarget | null)[] = [
+    { blockId: "block-1" },
+    { columnId: "column-1" },
+    { rowId: "row-1" },
+    null,
+  ];
+  for (const target of targets) {
+    editor.select(target);
+    shell.select(target);
+    reactEditor.select(target);
+    reactShell.select(target);
+  }
+  const selections: (SelectionTarget | null)[] = [
+    editor.getSelection(),
+    shell.getSelection(),
+    reactEditor.getSelection(),
+    reactShell.getSelection(),
+  ];
+  const seen: Operation[][] = [];
+  const unsubscribes: (() => void)[] = [
+    editor.subscribeOperations((operations) => seen.push([...operations])),
+    shell.subscribeOperations((operations) => seen.push([...operations])),
+    reactEditor.subscribeOperations((operations) => seen.push([...operations])),
+    reactShell.subscribeOperations((operations) => seen.push([...operations])),
+  ];
+  return { results, seen, selections, unsubscribes };
+};
+
+// @ts-expect-error A SelectionTarget names blockId, columnId, or rowId.
+export const badSelectionTarget: SelectionTarget = { id: "block-1" };
+
+export const badSelectionReturn = (editor: MailQuilt) => {
+  // @ts-expect-error getSelection returns SelectionTarget | null, not a string.
+  const wrong: string = editor.getSelection();
+  return wrong;
+};
+
+export const badOperationMutation = (editor: MailQuilt) =>
+  editor.subscribeOperations((operations) => {
+    // @ts-expect-error subscribeOperations delivers readonly Operation[].
+    operations.pop();
+  });

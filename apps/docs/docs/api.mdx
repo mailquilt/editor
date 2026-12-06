@@ -9,7 +9,7 @@ The editor is the `<mail-quilt>` element, and the [Shell](./shell) is `<mail-qui
 
 ## The editor
 
-`<mail-quilt>` has fifteen properties, two events and two methods:
+`<mail-quilt>` has fifteen properties, two events and six methods:
 
 | Name | What it does |
 | --- | --- |
@@ -32,6 +32,10 @@ The editor is the `<mail-quilt>` element, and the [Shell](./shell) is `<mail-qui
 | `mq-error` | An event fired when the editor refuses an email, which then keeps the email it had. Until you set a `value` it takes, it sends no `mq-change`, even as the person edits, so your app can't save the email still open over the one you set. The reason is in `event.detail.reason`. The [document format](./document-format) page lists what the editor accepts. |
 | `exportHtml()` | Returns a promise of the email's HTML, ready to send. It rejects if the editor has no email. |
 | `exportText()` | Returns the email as plain text, to send beside its HTML for email apps that show only text, as `renderText()` writes it on a [server](./render-on-a-server#plain-text). It throws if the editor has no email. |
+| `apply(command, options)` | Applies a [Command](./change-emails-in-code#commands) to the open email through the same pipeline as edits in the editor, updating the canvas (including mounted Text and Heading Blocks), firing `mq-change`, and notifying `subscribeOperations` listeners when accepted. Returns its `ApplyResult`, and takes optional `{ mergeKey }` to group undo steps. Throws if the editor has no email. |
+| `select(target)` | Selects a Block (`{ blockId }`), Column (`{ columnId }`), or Row (`{ rowId }`), or clears the selection with `null`, without moving DOM focus. Unknown IDs and calls with no email are ignored without changing the current selection. |
+| `getSelection()` | Returns the currently selected `SelectionTarget` (`{ blockId }`, `{ columnId }`, or `{ rowId }`), or `null` when nothing is selected. |
+| `subscribeOperations(listener)` | Calls `listener(operations)` with each batch of [Operations](./change-emails-in-code#listening-for-changes) from UI edits, `apply()`, undo and redo. Survives new `value` loads and returns a function that unsubscribes. |
 
 Some of the [document format](./document-format#colors) checks behind `mq-error` are stricter than CSS. A color is checked as MJML checks it, so every email the editor opens can also be exported: at most one space after each comma, an alpha written as `0.5` and not `.5`, and no named colors such as `red`. A font list goes into the email's CSS, so it holds only nonempty comma-separated font names—letters A to Z, digits, spaces, hyphens, underscores, and matching quotes—with no empty entries, blank quoted names, unquoted names starting with a digit, `-` and a digit, or a bare `-`, or CSS keywords such as `inherit`, `initial`, `unset`, `revert`, `revert-layer` or `default`. The [document format](./document-format#email-settings) page has every rule.
 
@@ -198,6 +202,10 @@ editor.strings = {
 | `mq-error` | Fired when the editor refuses an email you set as `value`. The reason is in `event.detail.reason`, and the message bar shows it too. As on `<mail-quilt>`, no `mq-change` is sent, and nothing is saved under `save-key`, until you set a `value` the editor takes. |
 | `exportHtml()` | Returns a promise of the email's HTML, as on `<mail-quilt>`. |
 | `exportText()` | Returns the email as plain text, as on `<mail-quilt>`. |
+| `apply(command, options)` | Applies a Command to the open email, as on `<mail-quilt>`, saving under `save-key` and firing `mq-change` when accepted. |
+| `select(target)` | Selects a Block, Column, or Row, or clears selection with `null`, as on `<mail-quilt>`. |
+| `getSelection()` | Returns the current `SelectionTarget`, or `null`, as on `<mail-quilt>`. |
+| `subscribeOperations(listener)` | Subscribes to every Operation batch, surviving new `value` loads and JSON imports, as on `<mail-quilt>`. |
 
 ## React
 
@@ -211,7 +219,7 @@ editor.strings = {
 - `value` is the email to open. `onChange` gets the new email after every change, and `onError` gets the reason when the editor refuses one, or when the editor's code can't load. `onError` is always listening in time.
 - `uploadImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `sender`, `sendTest`, `socialIconsUrl`, `strings` and `subject` are the editor's properties, which the component sets on the element once the editor has loaded. A new `fonts`, `mergeTags`, `starterEmails` or `savedRows` array or `strings` object at each render redraws nothing unless something in it changed.
 - `theme` is the element's attribute, so it's in the server's HTML too.
-- `ref` gives you the element once the editor has loaded, so you can call `exportHtml()`.
+- `ref` gives you the element once the editor has loaded, so you can call `exportHtml()`, `exportText()`, `apply()`, `select()`, `getSelection()` and `subscribeOperations()`.
 - Other props go to the element: `aria-*` attributes, React's events such as `onKeyDown`, and `className`, `hidden`, `id`, `inert`, `lang`, `role`, `slot`, `style`, `suppressHydrationWarning` and `title`.
 - On the server, each component renders its empty element, and the editor loads in the browser.
 
@@ -228,11 +236,12 @@ editor.strings = {
 | `Command`, `RowLayout` | `@mailquilt/core` | One of the [Commands](./change-emails-in-code#commands), and one of the layouts in `ROW_LAYOUTS`. |
 | `WebFont` | `@mailquilt/core` | One of an email's web fonts, as the [document format](./document-format) has it: `{ name, url }`. |
 | `NewBlock`, `NewColumn` | `@mailquilt/core` | A Block and a Column for the `columns` of an [`insertRow`](./change-emails-in-code#commands) Command, each with the `props` it starts with. |
-| `Operation` | `@mailquilt/core` | A record of one change, as [`subscribe()`](./change-emails-in-code#listening-for-changes) gives it to you. |
+| `Operation` | `@mailquilt/core` | A record of one change, as [`subscribe()`](./change-emails-in-code#listening-for-changes) and `subscribeOperations()` give it to you. |
 | `Editor` | `@mailquilt/core` | What `createEditor()` returns. |
 | `ApplyOptions`, `ApplyResult`, `RefusalCode` | `@mailquilt/core` | What `apply()` takes as its second argument, what it returns, and the [`code`](./change-emails-in-code#commands) of a refusal. |
 | `LoadResult` | `@mailquilt/core` | What `loadDocument()` returns: the email, or the reason it was refused. |
 | `MailQuilt`, `MailQuiltShell` | `@mailquilt/editor` | The classes of `<mail-quilt>` and `<mail-quilt-shell>`, for a type or `instanceof`. Importing the package registers them, and `querySelector("mail-quilt")` already returns a `MailQuilt`. |
+| `SelectionTarget` | `@mailquilt/editor` and `@mailquilt/react` | What `select()` takes and `getSelection()` returns: `{ blockId }`, `{ columnId }`, or `{ rowId }`. |
 | `MailQuiltChrome`, `Mode` | `@mailquilt/editor` and `@mailquilt/react` | The `chrome` (`"floating" \| "docked"`) and `modes` (`"edit" \| "style" \| "check"`) option types. |
 | `MailQuiltChangeEvent` | `@mailquilt/editor` | The `mq-change` event. |
 | `MailQuiltErrorEvent` | `@mailquilt/editor` | The `mq-error` event. |

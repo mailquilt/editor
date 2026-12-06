@@ -1,0 +1,626 @@
+import type {
+  ApplyOptions,
+  Command,
+  Operation,
+  RichTextDocument,
+} from "@mailquilt/core";
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
+
+import type {
+  MailQuilt,
+  MailQuiltShell,
+  SelectionTarget,
+} from "../src/index.js";
+import {
+  canvas,
+  changeCount,
+  currentValue,
+  emailWith,
+  focusStartOfTextBlock,
+  moveCursorToLineEnd,
+  openTestPage,
+  redoByKey,
+  setEmail,
+  settle,
+  setValue,
+  stopClock,
+  structure,
+  test,
+  textBlock,
+  undoByKey,
+} from "./helpers.js";
+
+const docWith = (text: string): RichTextDocument => ({
+  content: [
+    text === ""
+      ? { type: "paragraph" }
+      : { content: [{ text, type: "text" }], type: "paragraph" },
+  ],
+  type: "doc",
+});
+
+const applyCommand = (page: Page, command: Command, options?: ApplyOptions) =>
+  canvas(page).evaluate(
+    (element, { cmd, opts }) => (element as MailQuilt).apply(cmd, opts),
+    { cmd: command, opts: options }
+  );
+
+const selectTarget = (page: Page, target: SelectionTarget | null) =>
+  canvas(page).evaluate((element, next) => {
+    (element as MailQuilt).select(next);
+  }, target);
+
+const getSelection = (page: Page) =>
+  canvas(page).evaluate((element) => (element as MailQuilt).getSelection());
+
+const shell = (page: Page) => page.locator("mail-quilt-shell");
+
+test.describe("programmatic API on <mail-quilt>", () => {
+  test.beforeEach(async ({ page }) => {
+    await openTestPage(page);
+  });
+
+  test("apply() updates value synchronously, fires mq-change, supports mergeKey, returns refusals cleanly, and throws with no document", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") {
+        errors.push(message.text());
+      }
+    });
+
+    const initial = await currentValue(page);
+    const columnId = initial.rows[0]?.columns[0]?.id ?? "";
+    const firstBlockId = initial.rows[0]?.columns[0]?.blocks[0]?.id ?? "";
+
+    const inserted = await applyCommand(page, {
+      blockType: "text",
+      columnId,
+      index: 1,
+      props: { content: docWith("Added") },
+      type: "insertBlock",
+    });
+    expect(inserted).toStrictEqual({
+      createdId: expect.any(String),
+      ok: true,
+    });
+    expect(await structure(page)).toStrictEqual([[["Hello", "Added"]]]);
+    await expect(changeCount(page)).toHaveText("1");
+    await expect(textBlock(page).nth(1)).toHaveText("Added");
+
+    // Two programmatic edits with the same mergeKey collapse into one undo step.
+    expect(
+      await applyCommand(
+        page,
+        {
+          blockId: firstBlockId,
+          props: { content: docWith("Step 1") },
+          type: "updateBlockProps",
+        },
+        { mergeKey: "batch-1" }
+      )
+    ).toStrictEqual({ ok: true });
+    expect(
+      await applyCommand(
+        page,
+        {
+          blockId: firstBlockId,
+          props: { content: docWith("Step 2") },
+          type: "updateBlockProps",
+        },
+        { mergeKey: "batch-1" }
+      )
+    ).toStrictEqual({ ok: true });
+    await expect(textBlock(page).first()).toHaveText("Step 2");
+
+    await textBlock(page).first().click();
+    await undoByKey(page);
+    await expect(textBlock(page).first()).toHaveText("Hello");
+
+    // Refused Commands return a structured refusal without firing mq-change or logging.
+    const countBeforeRefusal = await changeCount(page).textContent();
+    const refused = await applyCommand(page, {
+      blockId: "no-such-block",
+      type: "removeBlock",
+    });
+    expect(refused).toStrictEqual({
+      code: "noSuchBlock",
+      ok: false,
+      reason: 'No Block with ID "no-such-block"',
+    });
+    await settle(page);
+    await expect(changeCount(page)).toHaveText(countBeforeRefusal ?? "");
+    expect(errors).toStrictEqual([]);
+
+    // Without a loaded document, apply() throws as exportText() does.
+    await setValue(page, null);
+    const errorMessage = await canvas(page).evaluate((element) => {
+      try {
+        (element as MailQuilt).apply({
+          index: 0,
+          layout: "100",
+          type: "insertRow",
+        });
+        return null;
+      } catch (error) {
+        return error instanceof Error ? error.message : String(error);
+      }
+    });
+    expect(errorMessage).toBe("<mail-quilt> has no document");
+  });
+
+  test("external updateBlockProps on a focused Text Block updates ProseMirror immediately without dropping focus or throwing on clamped cursor", async ({
+    page,
+  }) => {
+    const warnings: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "warning" || message.type() === "error") {
+        warnings.push(message.text());
+      }
+    });
+
+    await setEmail(page, [[["Hello world, this is a longer sentence."]]]);
+    const email = await currentValue(page);
+    const blockId = email.rows[0]?.columns[0]?.blocks[0]?.id ?? "";
+
+    await focusStartOfTextBlock(page);
+    await moveCursorToLineEnd(page);
+    await settle(page);
+
+    const result = await applyCommand(page, {
+      blockId,
+      props: { content: docWith("Hi") },
+      type: "updateBlockProps",
+    });
+    expect(result).toStrictEqual({ ok: true });
+    await expect(textBlock(page)).toHaveText("Hi");
+    await expect(textBlock(page)).toBeFocused();
+
+    // Typing continues cleanly at the clamped cursor position as a new undo step.
+    await page.keyboard.type("!");
+    await expect(textBlock(page)).toHaveText("Hi!");
+    expect(await structure(page)).toStrictEqual([[["Hi!"]]]);
+
+    await undoByKey(page);
+    await expect(textBlock(page)).toHaveText("Hi");
+    await undoByKey(page);
+    await expect(textBlock(page)).toHaveText(
+      "Hello world, this is a longer sentence."
+    );
+    expect(warnings).toStrictEqual([]);
+  });
+
+  test("external updateBlockProps on a focused Heading Block updates ProseMirror immediately without dropping focus", async ({
+    page,
+  }) => {
+    const base = emailWith([[["Placeholder"]]]);
+    const headingEmail = {
+      ...base,
+      rows: [
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "heading-1",
+                  props: {
+                    content: docWith("Original Heading"),
+                    level: 2 as const,
+                  },
+                  type: "heading" as const,
+                },
+              ],
+              id: "column-0-0",
+              props: {},
+              width: 100,
+            },
+          ],
+          id: "row-0",
+          props: {},
+        },
+      ],
+    };
+    await setValue(page, headingEmail);
+    const headingBox = page.getByRole("textbox", { name: "Heading Block" });
+
+    await headingBox.click();
+    await expect(headingBox).toBeFocused();
+    await moveCursorToLineEnd(page);
+    await settle(page);
+
+    const result = await applyCommand(page, {
+      blockId: "heading-1",
+      props: { content: docWith("Short") },
+      type: "updateBlockProps",
+    });
+    expect(result).toStrictEqual({ ok: true });
+    await expect(headingBox).toHaveText("Short");
+    await expect(headingBox).toBeFocused();
+
+    await page.keyboard.type("!");
+    await expect(headingBox).toHaveText("Short!");
+  });
+
+  test("external updateBlockProps on an unfocused Text Block does not steal focus, and local typing keeps undo merging", async ({
+    page,
+  }) => {
+    await setEmail(page, [[["First", "Second"]]]);
+    const email = await currentValue(page);
+    const firstId = email.rows[0]?.columns[0]?.blocks[0]?.id ?? "";
+    const secondId = email.rows[0]?.columns[0]?.blocks[1]?.id ?? "";
+    const first = textBlock(page).first();
+    const second = textBlock(page).last();
+
+    await stopClock(page);
+    await first.click();
+    await expect(first).toBeFocused();
+    await page.keyboard.type("ab");
+    await expect(first).toHaveText("Firstab");
+
+    // External update on the second Block leaves focus on the first.
+    expect(
+      await applyCommand(page, {
+        blockId: secondId,
+        props: { content: docWith("Updated remotely") },
+        type: "updateBlockProps",
+      })
+    ).toStrictEqual({ ok: true });
+    await expect(second).toHaveText("Updated remotely");
+    await expect(first).toBeFocused();
+
+    // Non-content update on the focused Block leaves text and focus untouched.
+    expect(
+      await applyCommand(page, {
+        blockId: firstId,
+        props: { color: "#1d4ed8" },
+        type: "updateBlockProps",
+      })
+    ).toStrictEqual({ ok: true });
+    await expect(first).toBeFocused();
+
+    // Local typing after external changes still merges consecutive keystrokes into one undo step.
+    await page.keyboard.type("cd");
+    await expect(first).toHaveText("Firstabcd");
+    await undoByKey(page);
+    await expect(first).toHaveText("Firstab");
+  });
+
+  test("select() and getSelection() manage Block, Column, Row, and null targets safely without stealing host focus", async ({
+    page,
+  }) => {
+    const email = await currentValue(page);
+    const rowId = email.rows[0]?.id ?? "";
+    const columnId = email.rows[0]?.columns[0]?.id ?? "";
+    const blockId = email.rows[0]?.columns[0]?.blocks[0]?.id ?? "";
+    const hostButton = page.getByRole("button", { name: "Host button" });
+
+    expect(await getSelection(page)).toBeNull();
+
+    // Keep host focus outside the editor while selecting programmatically.
+    await hostButton.focus();
+    await expect(hostButton).toBeFocused();
+
+    await selectTarget(page, { blockId });
+    expect(await getSelection(page)).toStrictEqual({ blockId });
+    await expect(
+      canvas(page).locator(`[data-block-id="${blockId}"]`)
+    ).toHaveAttribute("aria-current", "true");
+    await expect(hostButton).toBeFocused();
+
+    await selectTarget(page, { columnId });
+    expect(await getSelection(page)).toStrictEqual({ columnId });
+    await expect(
+      canvas(page).locator(`[data-column-id="${columnId}"]`)
+    ).toHaveAttribute("data-column-selected", "");
+    await expect(hostButton).toBeFocused();
+
+    await selectTarget(page, { rowId });
+    expect(await getSelection(page)).toStrictEqual({ rowId });
+    await expect(
+      canvas(page).locator(`[data-row-id="${rowId}"]`)
+    ).toHaveAttribute("data-row-selected", "");
+    await expect(hostButton).toBeFocused();
+
+    // Unknown IDs are ignored without corrupting the active selection.
+    await selectTarget(page, { blockId: "unknown-block" });
+    await selectTarget(page, { columnId: "unknown-column" });
+    await selectTarget(page, { rowId: "unknown-row" });
+    expect(await getSelection(page)).toStrictEqual({ rowId });
+
+    // Removing the selected Block clears getSelection() synchronously.
+    await selectTarget(page, { blockId });
+    const selectionAfterRemove = await canvas(page).evaluate((element, id) => {
+      const editor = element as MailQuilt;
+      editor.apply({ blockId: id, type: "removeBlock" });
+      return editor.getSelection();
+    }, blockId);
+    expect(selectionAfterRemove).toBeNull();
+
+    // Explicit null clears selection.
+    await selectTarget(page, { rowId });
+    expect(await getSelection(page)).toStrictEqual({ rowId });
+    await selectTarget(page, null);
+    expect(await getSelection(page)).toBeNull();
+  });
+
+  test("subscribeOperations() reports UI typing, apply(), undo, redo, survives value loads, supports re-entrant apply(), and unsubscribes", async ({
+    page,
+  }) => {
+    const email = await currentValue(page);
+    const blockId = email.rows[0]?.columns[0]?.blocks[0]?.id ?? "";
+
+    await canvas(page).evaluate((element) => {
+      const editor = element as MailQuilt;
+      const recorded: Operation[][] = [];
+      const stop = editor.subscribeOperations((operations) => {
+        recorded.push([...operations]);
+      });
+      (
+        window as unknown as {
+          __opLog: Operation[][];
+          __stopOps: () => void;
+        }
+      ).__opLog = recorded;
+      (
+        window as unknown as {
+          __opLog: Operation[][];
+          __stopOps: () => void;
+        }
+      ).__stopOps = stop;
+    });
+
+    const readOpLog = () =>
+      page.evaluate(
+        () => (window as unknown as { __opLog: Operation[][] }).__opLog
+      );
+
+    // 1. UI typing
+    await focusStartOfTextBlock(page);
+    await page.keyboard.type("A");
+    const afterTyping = await readOpLog();
+    expect(
+      afterTyping.map((batch) => batch.map((op) => op.type))
+    ).toStrictEqual([["setProps"]]);
+
+    // 2. Programmatic apply()
+    await applyCommand(page, {
+      blockId,
+      props: { content: docWith("Programmatic") },
+      type: "updateBlockProps",
+    });
+    expect(await readOpLog()).toHaveLength(2);
+
+    // 3. Undo and redo
+    await undoByKey(page);
+    await redoByKey(page);
+    expect(await readOpLog()).toHaveLength(4);
+
+    // 4. Survives clearing and loading a new value (without firing on the load itself)
+    await setValue(page, null);
+    await setValue(page, emailWith([[["Fresh email"]]]));
+    await expect(textBlock(page)).toHaveText("Fresh email");
+    await settle(page);
+    expect(await readOpLog()).toHaveLength(4);
+
+    const fresh = await currentValue(page);
+    const freshBlockId = fresh.rows[0]?.columns[0]?.blocks[0]?.id ?? "";
+    await applyCommand(page, {
+      blockId: freshBlockId,
+      props: { content: docWith("After reload") },
+      type: "updateBlockProps",
+    });
+    await expect(textBlock(page)).toHaveText("After reload");
+    expect(await readOpLog()).toHaveLength(5);
+
+    // 5. Unsubscribe stops further notifications
+    await page.evaluate(() => {
+      (window as unknown as { __stopOps: () => void }).__stopOps();
+    });
+    await applyCommand(page, {
+      blockId: freshBlockId,
+      props: { content: docWith("After unsubscribe") },
+      type: "updateBlockProps",
+    });
+    await settle(page);
+    expect(await readOpLog()).toHaveLength(5);
+
+    // 6. Re-entrant apply() inside a subscriber reconciles mounted TextBlockView
+    await canvas(page).evaluate(
+      (element, { id, nextContent }) => {
+        const editor = element as MailQuilt;
+        let ran = false;
+        const stop = editor.subscribeOperations(() => {
+          if (ran) {
+            return;
+          }
+          ran = true;
+          editor.apply({
+            blockId: id,
+            props: { content: nextContent },
+            type: "updateBlockProps",
+          });
+        });
+        editor.apply({
+          blockId: id,
+          props: {
+            content: {
+              content: [
+                {
+                  content: [{ text: "Trigger", type: "text" }],
+                  type: "paragraph",
+                },
+              ],
+              type: "doc",
+            },
+          },
+          type: "updateBlockProps",
+        });
+        stop();
+      },
+      { id: freshBlockId, nextContent: docWith("Re-entrant final") }
+    );
+    await expect(textBlock(page)).toHaveText("Re-entrant final");
+
+    // 7. A throwing listener does not block other listeners or prevent mq-change
+    const outcome = await canvas(page).evaluate(
+      (element, { id, nextContent }) => {
+        const editor = element as MailQuilt;
+        let secondSaw = 0;
+        let changeFired = false;
+        const onChange = () => {
+          changeFired = true;
+        };
+        editor.addEventListener("mq-change", onChange);
+        const stopFirst = editor.subscribeOperations(() => {
+          throw new Error("boom");
+        });
+        const stopSecond = editor.subscribeOperations((ops) => {
+          secondSaw += ops.length;
+        });
+        let caught = "";
+        try {
+          editor.apply({
+            blockId: id,
+            props: { content: nextContent },
+            type: "updateBlockProps",
+          });
+        } catch (error) {
+          caught = error instanceof Error ? error.message : String(error);
+        } finally {
+          stopFirst();
+          stopSecond();
+          editor.removeEventListener("mq-change", onChange);
+        }
+        return { caught, changeFired, secondSaw };
+      },
+      { id: freshBlockId, nextContent: docWith("After throw") }
+    );
+    expect(outcome).toStrictEqual({
+      caught: "boom",
+      changeFired: true,
+      secondSaw: 1,
+    });
+    await expect(textBlock(page)).toHaveText("After throw");
+  });
+});
+
+test.describe("programmatic API on <mail-quilt-shell>", () => {
+  test("forwards apply(), select(), getSelection(), and subscribeOperations(), saves under save-key, and survives value reloads", async ({
+    page,
+  }) => {
+    await page.goto("/shell.html?save-key=test:programmatic-shell");
+    await expect(textBlock(page)).toHaveText("Hello");
+
+    const result = await shell(page).evaluate(
+      (element, { nextContent, secondEmail }) => {
+        const host = element as MailQuiltShell;
+        const email = host.value;
+        if (!email) {
+          throw new Error("Expected initial email");
+        }
+        const blockId = email.rows[0]?.columns[0]?.blocks[0]?.id ?? "";
+        const batches: string[][] = [];
+        const stop = host.subscribeOperations((ops) => {
+          batches.push(ops.map((op) => op.type));
+        });
+
+        host.select({ blockId });
+        const selected = host.getSelection();
+        const applied = host.apply({
+          blockId,
+          props: { content: nextContent },
+          type: "updateBlockProps",
+        });
+
+        // Subscription survives loading a new email on the Shell.
+        host.value = secondEmail;
+        const secondBlockId =
+          host.value?.rows[0]?.columns[0]?.blocks[0]?.id ?? "";
+        host.apply({
+          blockId: secondBlockId,
+          props: { content: nextContent },
+          type: "updateBlockProps",
+        });
+        stop();
+
+        return {
+          applied,
+          batches,
+          saved: localStorage.getItem("test:programmatic-shell"),
+          selected,
+        };
+      },
+      {
+        nextContent: docWith("Updated via Shell"),
+        secondEmail: emailWith([[["Second email"]]]),
+      }
+    );
+
+    expect(result.selected).toStrictEqual({ blockId: expect.any(String) });
+    expect(result.applied).toStrictEqual({ ok: true });
+    expect(result.batches).toStrictEqual([["setProps"], ["setProps"]]);
+    expect(result.saved).toContain("Updated via Shell");
+    await expect(textBlock(page)).toHaveText("Updated via Shell");
+    await expect(changeCount(page)).toHaveText("2");
+  });
+
+  test("works straight after setting value before first update, and throws when empty", async ({
+    page,
+  }) => {
+    await page.goto("/shell.html");
+    await expect(textBlock(page)).toHaveText("Hello");
+
+    const outcome = await page.evaluate(
+      ({ initial, nextContent }) => {
+        const fresh = document.createElement(
+          "mail-quilt-shell"
+        ) as MailQuiltShell;
+        let emptyError = "";
+        try {
+          fresh.apply({ index: 0, layout: "100", type: "insertRow" });
+        } catch (error) {
+          emptyError = error instanceof Error ? error.message : String(error);
+        }
+
+        const early = document.createElement(
+          "mail-quilt-shell"
+        ) as MailQuiltShell;
+        const seen: string[][] = [];
+        const stop = early.subscribeOperations((ops) => {
+          seen.push(ops.map((op) => op.type));
+        });
+        early.value = initial;
+        const blockId = initial.rows[0]?.columns[0]?.blocks[0]?.id ?? "";
+        early.select({ blockId });
+        const selected = early.getSelection();
+        const applied = early.apply({
+          blockId,
+          props: { content: nextContent },
+          type: "updateBlockProps",
+        });
+        stop();
+        return {
+          applied,
+          emptyError,
+          seen,
+          selected,
+          text: early.exportText(),
+        };
+      },
+      {
+        initial: emailWith([[["Before mount"]]]),
+        nextContent: docWith("Updated early"),
+      }
+    );
+
+    expect(outcome).toStrictEqual({
+      applied: { ok: true },
+      emptyError: "<mail-quilt-shell> has no document",
+      seen: [["setProps"]],
+      selected: { blockId: expect.any(String) },
+      text: "Updated early",
+    });
+  });
+});

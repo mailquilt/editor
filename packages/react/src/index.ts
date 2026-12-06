@@ -40,6 +40,7 @@ export type {
   PluralOverrideId,
   PluralStringId,
   SavedRow,
+  SelectionTarget,
   ShellAction,
   StarterEmail,
   StringId,

@@ -1,9 +1,12 @@
 import { BLOCK_TYPES, isSameDocument, loadDocument } from "@mailquilt/core";
 import type {
+  ApplyOptions,
+  ApplyResult,
   BlocksDocument,
   BlockType,
   Command,
   LoadResult,
+  Operation,
   RichTextDocument,
 } from "@mailquilt/core";
 import {
@@ -109,6 +112,7 @@ import { usableSavedRows } from "./saved-rows.js";
 import type { OfferedSavedRow } from "./saved-rows.js";
 import { renderSelectionBar, selectionBarStyles } from "./selection-bar.js";
 import { createSelection } from "./selection.js";
+import type { SelectionTarget } from "./selection.js";
 import { createSettingsDrafts } from "./settings-drafts.js";
 import { settingsPanelStyles } from "./settings-panel.js";
 import { openSheets, sheetStyles, syncSheetStatus } from "./sheet.js";
@@ -118,7 +122,11 @@ import type { OfferedStarter } from "./starter-emails.js";
 import { createStylePanel, stylePanelStyles } from "./style-panel.js";
 import type { StyleMark } from "./style-panel.js";
 import { styleProperties } from "./style-properties.js";
-import { createTextBlockView, textBlockStyles } from "./text-block-view.js";
+import {
+  createTextBlockView,
+  richTextUpdatesFromOperations,
+  textBlockStyles,
+} from "./text-block-view.js";
 import type { ShownMergeTagPicker, TextBlockView } from "./text-block-view.js";
 import type { TextFormats } from "./text-commands.js";
 import { blockTypeName, createText } from "./text.js";
@@ -531,6 +539,11 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   /** Each of the editor's texts, in the Host app's words where it gives them. */
   readonly #text = createText(() => this.strings);
   #editor: InternalEditor | undefined;
+  readonly #operationListeners = new Set<
+    (operations: readonly Operation[]) => void
+  >();
+  /** Block ID currently being committed from local ProseMirror typing. */
+  #localTextCommit: string | undefined;
   readonly #views = new Map<string, TextBlockView>();
   /** Edits in the same typing session merge into one undo step. */
   #typingSession = 0;
@@ -1239,6 +1252,89 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     return renderText(this.#editor.getDocument());
   }
 
+  /**
+   * Applies a Command to the open email through the same pipeline as UI edits,
+   * firing `mq-change` and notifying operation subscribers when accepted.
+   * Throws if the editor has no document.
+   */
+  apply(command: Command, options?: ApplyOptions): ApplyResult {
+    if (!this.#editor) {
+      throw new Error("<mail-quilt> has no document");
+    }
+    const result = this.#apply(command, {
+      mergeKey: options?.mergeKey,
+      refusable: true,
+    });
+    if (!result) {
+      throw new Error("<mail-quilt> has no document");
+    }
+    return result;
+  }
+
+  /**
+   * Selects a Block, Column, or Row in the open email, or clears selection
+   * with `null`. Unknown IDs and calls without a document are ignored without
+   * changing the current selection.
+   */
+  select(target: SelectionTarget | null): void {
+    if (target === null || target === undefined) {
+      this.#selection.select(undefined);
+      return;
+    }
+    const email = this.#editor?.getDocument();
+    if (!email || typeof target !== "object") {
+      return;
+    }
+    if ("blockId" in target && typeof target.blockId === "string") {
+      if (locate(email, target.blockId)) {
+        this.#selection.select({ blockId: target.blockId });
+      }
+      return;
+    }
+    if ("columnId" in target && typeof target.columnId === "string") {
+      if (locateColumn(email, target.columnId)) {
+        this.#selection.select({ columnId: target.columnId });
+      }
+      return;
+    }
+    if (
+      "rowId" in target &&
+      typeof target.rowId === "string" &&
+      locateRow(email, target.rowId)
+    ) {
+      this.#selection.select({ rowId: target.rowId });
+    }
+  }
+
+  /** Returns the currently selected Block, Column, or Row, or `null`. */
+  getSelection(): SelectionTarget | null {
+    const { blockId, columnId, rowId } = this.#selection;
+    if (blockId !== undefined) {
+      return { blockId };
+    }
+    if (columnId !== undefined) {
+      return { columnId };
+    }
+    if (rowId !== undefined) {
+      return { rowId };
+    }
+    return null;
+  }
+
+  /**
+   * Calls `listener` with the Operations of every change to the open email,
+   * including UI edits, `apply()`, undo, and redo. Survives new `value` loads
+   * and returns an unsubscribe function.
+   */
+  subscribeOperations(
+    listener: (operations: readonly Operation[]) => void
+  ): () => void {
+    this.#operationListeners.add(listener);
+    return () => {
+      this.#operationListeners.delete(listener);
+    };
+  }
+
   override connectedCallback() {
     super.connectedCallback();
     // Laid out for its width from the first frame, rather than as on a laptop
@@ -1773,8 +1869,14 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     if (!editor) {
       return;
     }
-    const result = startFrom(editor, starter.email);
-    if (!result.ok) {
+    let result: ApplyResult | undefined;
+    let listenerError: { error: unknown } | undefined;
+    try {
+      result = startFrom(editor, starter.email);
+    } catch (error) {
+      listenerError = { error };
+    }
+    if (!listenerError && result && !result.ok) {
       // The Starter emails offered are those a pick works for.
       console.error(
         `<mail-quilt> couldn't start from a Starter email: ${result.reason}`
@@ -1786,6 +1888,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#announcements.say(this.#text("said.started", { name: starter.name }));
     this.requestUpdate();
     this.#emitChange(editor.getDocument());
+    if (listenerError) {
+      throw listenerError.error;
+    }
   }
 
   /**
@@ -2426,8 +2531,14 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       return;
     }
     const could = { redo: editor.canRedo(), undo: editor.canUndo() };
-    const result = editor.apply(command, { mergeKey });
-    if (!result.ok) {
+    let result: ApplyResult | undefined;
+    let listenerError: { error: unknown } | undefined;
+    try {
+      result = editor.apply(command, { mergeKey });
+    } catch (error) {
+      listenerError = { error };
+    }
+    if (!listenerError && result && !result.ok) {
       if (!(result.code === "unchanged" || refusable)) {
         // The controls only offer what's allowed, so this is a bug here.
         console.error(`<mail-quilt> rejected a Command: ${result.reason}`);
@@ -2448,6 +2559,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.requestUpdate();
     }
     this.#emitChange(editor.getDocument());
+    if (listenerError) {
+      throw listenerError.error;
+    }
     return result;
   }
 
@@ -2458,17 +2572,90 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.#typingSession += 1;
     }
     this.#lastTypedAt = now;
-    this.#apply(
-      { blockId, props: { content }, type: "updateBlockProps" },
-      {
-        mergeKey: `${blockId}:${this.#typingSession}`,
-        // The Rows list's picture of it, where the list shows pictures.
-        render:
-          !this.#layout.docksAdd(this.#width) &&
-          this.#layout.shownRowsList(this.#width).expanded,
-      }
-    );
+    this.#localTextCommit = blockId;
+    try {
+      this.#apply(
+        { blockId, props: { content }, type: "updateBlockProps" },
+        {
+          mergeKey: `${blockId}:${this.#typingSession}`,
+          // The Rows list's picture of it, where the list shows pictures.
+          render:
+            !this.#layout.docksAdd(this.#width) &&
+            this.#layout.shownRowsList(this.#width).expanded,
+        }
+      );
+    } finally {
+      this.#localTextCommit = undefined;
+    }
   }
+
+  /** Drops a selection targeting a Block, Column, or Row that was removed. */
+  #pruneSelection(email: BlocksDocument) {
+    const { blockId, columnId, rowId } = this.#selection;
+    if (
+      (blockId !== undefined && !locate(email, blockId)) ||
+      (columnId !== undefined && !locateColumn(email, columnId)) ||
+      (rowId !== undefined && !locateRow(email, rowId))
+    ) {
+      this.#selection.select(undefined);
+    }
+  }
+
+  /**
+   * Reconciles mounted TextBlockViews and selection with every Operation
+   * stream (UI edits, programmatic `apply()`, undo, redo), then forwards a
+   * clone to every external `subscribeOperations` listener.
+   */
+  readonly #onOperations = (operations: Operation[]) => {
+    const localBlockId = this.#localTextCommit;
+    this.#localTextCommit = undefined;
+    const isLocalTextCommit =
+      localBlockId !== undefined &&
+      operations.length === 1 &&
+      operations[0]?.type === "setProps" &&
+      "blockId" in operations[0] &&
+      operations[0].blockId === localBlockId;
+
+    if (!isLocalTextCommit) {
+      const updates = richTextUpdatesFromOperations(operations);
+      if (updates.size > 0) {
+        this.#typingSession += 1;
+        for (const [blockId, content] of updates) {
+          if (blockId === this.#selection.blockId) {
+            this.#linkForm.close();
+          }
+          this.#views.get(blockId)?.setContent(content);
+        }
+      }
+    }
+
+    if (operations.some((operation) => operation.type === "remove")) {
+      const email = this.#editor?.getDocument();
+      if (email) {
+        this.#pruneSelection(email);
+      }
+    }
+
+    this.#editing.onOperations(operations);
+    this.#uploads.onChange();
+    this.#videos.onChange();
+
+    if (this.#operationListeners.size === 0) {
+      return;
+    }
+    let failure: { error: unknown } | undefined;
+    const snapshot = [...this.#operationListeners];
+    for (const listener of snapshot) {
+      try {
+        listener(structuredClone(operations));
+      } catch (error) {
+        failure ??= { error };
+      }
+    }
+    if (failure) {
+      throw failure.error;
+    }
+  };
 
   /** A new render can replace the tooltip, along with everything else. */
   #syncTooltips(root: ShadowRoot) {
@@ -2487,7 +2674,16 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     if (!editor) {
       return;
     }
-    if (!editor[step]()) {
+    let stepped = false;
+    let listenerError: { error: unknown } | undefined;
+    try {
+      stepped = editor[step]();
+    } catch (error) {
+      // Core notifies listeners only after popping and applying a step.
+      stepped = true;
+      listenerError = { error };
+    }
+    if (!stepped) {
       return;
     }
     this.#refusal = undefined;
@@ -2497,15 +2693,12 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#drafts.clear();
     this.#stylePanel.clearRefused();
     this.#editing.historyStepped(step);
-    const email = editor.getDocument();
-    for (const block of blocksIn(email)) {
-      if (hasRichText(block)) {
-        this.#views.get(block.id)?.setContent(block.props.content);
-      }
-    }
     // Undo and redo can add, remove or move Blocks, Columns and Rows.
     this.requestUpdate();
-    this.#emitChange(email);
+    this.#emitChange(editor.getDocument());
+    if (listenerError) {
+      throw listenerError.error;
+    }
   }
 
   /** Opens an email that `loadDocument` accepted, or none. */
@@ -2527,9 +2720,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#reset();
     // Checked once, by the value's setter.
     this.#editor = loaded && editorOfLoaded(loaded);
-    this.#editor?.subscribe(this.#editing.onOperations);
-    this.#editor?.subscribe(this.#uploads.onChange);
-    this.#editor?.subscribe(this.#videos.onChange);
+    this.#editor?.subscribe(this.#onOperations);
     this.requestUpdate();
     // Taking down the text views took focus out of the editor if it was in
     // one, before the update could see where it was.

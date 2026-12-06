@@ -33,4 +33,30 @@ describe(createSelection, () => {
       vi.useRealTimers();
     }
   });
+
+  it("clears editingText when selecting another Block, while onTextFocus enables it", () => {
+    const selection = createSelection({
+      focus: {
+        focusWhenRendered: vi.fn<() => void>(),
+        focused: () => null,
+        restoring: false,
+        revealBlock: vi.fn<() => void>(),
+      },
+      hasDocumentFocus: () => true,
+      onSelect: vi.fn<() => void>(),
+      requestUpdate: vi.fn<() => void>(),
+      textOf: () => {},
+    });
+
+    selection.onTextFocus("block-1");
+    expect(selection.blockId).toBe("block-1");
+    expect(selection.editingText).toBe(true);
+
+    selection.select({ blockId: "block-2" });
+    expect(selection.blockId).toBe("block-2");
+    expect(selection.editingText).toBe(false);
+
+    selection.onTextFocus("block-2");
+    expect(selection.editingText).toBe(true);
+  });
 });
