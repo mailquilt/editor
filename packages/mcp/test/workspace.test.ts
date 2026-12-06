@@ -1,0 +1,129 @@
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+import { describe, expect, it, onTestFinished } from "vitest";
+
+import {
+  readWorkspaceFile,
+  resolveWorkspaceReadPath,
+  resolveWorkspaceWritePath,
+  WorkspacePathError,
+  writeWorkspaceFileAtomic,
+} from "../src/workspace.js";
+
+const createTempWorkspace = () => {
+  const base = mkdtempSync(path.join(tmpdir(), "mailquilt-mcp-ws-"));
+  const root = path.join(base, "workspace");
+  const outside = path.join(base, "outside");
+  mkdirSync(root, { recursive: true });
+  mkdirSync(outside, { recursive: true });
+  onTestFinished(() => {
+    rmSync(base, { force: true, recursive: true });
+  });
+  return { outside, root };
+};
+
+describe("workspace path security", () => {
+  it.each([
+    ["../outside/secret.json", "outside_root"],
+    ["nested/../../outside/secret.json", "outside_root"],
+    [".", "outside_root"],
+    ["", "invalid_path"],
+    ["   ", "invalid_path"],
+    ["valid\0.json", "invalid_path"],
+  ] as const)(
+    "refuses unsafe path %j on read and write",
+    async (badPath, code) => {
+      const { root } = createTempWorkspace();
+
+      await expect(
+        resolveWorkspaceReadPath(root, badPath)
+      ).rejects.toMatchObject({
+        code,
+        name: WorkspacePathError.name,
+      });
+      await expect(
+        resolveWorkspaceWritePath(root, badPath)
+      ).rejects.toMatchObject({
+        code,
+        name: WorkspacePathError.name,
+      });
+    }
+  );
+
+  it("refuses absolute paths outside the workspace root", async () => {
+    const { outside, root } = createTempWorkspace();
+    const secretFile = path.join(outside, "secret.json");
+    writeFileSync(secretFile, "{}");
+
+    await expect(
+      resolveWorkspaceReadPath(root, secretFile)
+    ).rejects.toMatchObject({ code: "outside_root" });
+    await expect(
+      resolveWorkspaceWritePath(root, secretFile)
+    ).rejects.toMatchObject({ code: "outside_root" });
+  });
+
+  it("refuses symlinks pointing to files outside the workspace root", async () => {
+    const { outside, root } = createTempWorkspace();
+    const secretFile = path.join(outside, "secret.json");
+    writeFileSync(secretFile, '{"secret":true}');
+    symlinkSync(secretFile, path.join(root, "escape.json"));
+
+    await expect(readWorkspaceFile(root, "escape.json")).rejects.toMatchObject({
+      code: "outside_root",
+    });
+    await expect(
+      writeWorkspaceFileAtomic(root, "escape.json", "{}")
+    ).rejects.toMatchObject({ code: "outside_root" });
+    expect(readFileSync(secretFile, "utf-8")).toBe('{"secret":true}');
+  });
+
+  it("refuses directory symlinks escaping the root even for non-existent child paths", async () => {
+    const { outside, root } = createTempWorkspace();
+    symlinkSync(outside, path.join(root, "linked-dir"));
+
+    await expect(
+      writeWorkspaceFileAtomic(root, "linked-dir/sub/new.json", "{}")
+    ).rejects.toMatchObject({ code: "outside_root" });
+  });
+
+  it("refuses broken symlinks pointing outside the workspace root", async () => {
+    const { outside, root } = createTempWorkspace();
+    symlinkSync(
+      path.join(outside, "does-not-exist.json"),
+      path.join(root, "dangling.json")
+    );
+
+    await expect(
+      resolveWorkspaceReadPath(root, "dangling.json")
+    ).rejects.toMatchObject({ code: "outside_root" });
+    await expect(
+      writeWorkspaceFileAtomic(root, "dangling.json", "{}")
+    ).rejects.toMatchObject({ code: "outside_root" });
+  });
+
+  it("reads and atomically writes files and internal symlinks inside the root", async () => {
+    const { root } = createTempWorkspace();
+
+    const written = await writeWorkspaceFileAtomic(
+      root,
+      "campaigns/welcome.json",
+      '{"hello":"world"}\n'
+    );
+    expect(written.relativePath).toBe("campaigns/welcome.json");
+
+    symlinkSync(written.absolutePath, path.join(root, "alias.json"));
+    const read = await readWorkspaceFile(root, "alias.json");
+    expect(read.content).toBe('{"hello":"world"}\n');
+    expect(read.relativePath).toBe("campaigns/welcome.json");
+  });
+});

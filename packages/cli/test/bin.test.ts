@@ -1,0 +1,102 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+import { createEditor, createEmail } from "@mailquilt/core";
+import { describe, expect, it, onTestFinished } from "vitest";
+
+const binPath = path.resolve(import.meta.dirname, "../dist/bin.js");
+
+const createTempDir = () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "mailquilt-cli-bin-"));
+  onTestFinished(() => {
+    rmSync(dir, { force: true, recursive: true });
+  });
+  return dir;
+};
+
+const runBin = async (
+  args: readonly string[],
+  options: { cwd: string; stdin?: string }
+) => {
+  const child = spawn(process.execPath, [binPath, ...args], {
+    cwd: options.cwd,
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  let stdout = "";
+  let stderr = "";
+  child.stdout.setEncoding("utf-8");
+  child.stderr.setEncoding("utf-8");
+  child.stdout.on("data", (chunk: string) => {
+    stdout += chunk;
+  });
+  child.stderr.on("data", (chunk: string) => {
+    stderr += chunk;
+  });
+  if (options.stdin !== undefined) {
+    child.stdin.write(options.stdin);
+  }
+  child.stdin.end();
+  const [code] = (await once(child, "close")) as [number | null];
+  return { code, stderr, stdout };
+};
+
+describe("mailquilt CLI binary", () => {
+  it("runs render, check, and mcp end-to-end via the built binary", async () => {
+    const dir = createTempDir();
+    const editor = createEditor({ document: createEmail() });
+    editor.apply({
+      settings: { language: "en", preheader: "CLI binary smoke test" },
+      type: "updateEmailSettings",
+    });
+    writeFileSync(
+      path.join(dir, "hello.json"),
+      JSON.stringify(editor.getDocument(), null, 2)
+    );
+
+    const rendered = await runBin(["render", "hello.json"], { cwd: dir });
+    const checked = await runBin(["check", "hello.json", "--json"], {
+      cwd: dir,
+    });
+
+    const mcpPayload = [
+      JSON.stringify({
+        id: 1,
+        jsonrpc: "2.0",
+        method: "initialize",
+        params: { protocolVersion: "2025-03-26" },
+      }),
+      JSON.stringify({ id: 2, jsonrpc: "2.0", method: "tools/list" }),
+    ].join("\n");
+    const mcp = await runBin(["mcp", "--root", dir], {
+      cwd: dir,
+      stdin: `${mcpPayload}\n`,
+    });
+    const mcpLines = mcp.stdout.trim().split("\n");
+    const toolsList = JSON.parse(mcpLines[1] ?? "{}") as {
+      result: { tools: { name: string }[] };
+    };
+
+    expect({
+      checkCode: checked.code,
+      mcpCode: mcp.code,
+      mcpLineCount: mcpLines.length,
+      mcpToolCount: toolsList.result.tools.length,
+      renderCode: rendered.code,
+    }).toStrictEqual({
+      checkCode: 0,
+      mcpCode: 0,
+      mcpLineCount: 2,
+      mcpToolCount: 8,
+      renderCode: 0,
+    });
+    expect(rendered.stdout).toContain("<!doctype html>");
+    expect(JSON.parse(checked.stdout)).toMatchObject({
+      file: "hello.json",
+      passed: true,
+      problemCount: 0,
+    });
+  });
+});

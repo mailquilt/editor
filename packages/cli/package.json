@@ -1,0 +1,67 @@
+{
+  "name": "@mailquilt/cli",
+  "version": "0.4.1",
+  "private": true,
+  "description": "Command-line interface for Mail Quilt: render HTML and plain text, check emails in CI, launch MCP, and run a local live editor.",
+  "keywords": [
+    "cli",
+    "email",
+    "email-builder",
+    "email-editor",
+    "email-template",
+    "html-email",
+    "mcp"
+  ],
+  "homepage": "https://editor.mailquilt.com",
+  "bugs": {
+    "url": "https://github.com/mailquilt/editor/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mailquilt/editor.git",
+    "directory": "packages/cli"
+  },
+  "bin": {
+    "mailquilt": "./dist/bin.js"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "check-types": "tsc --noEmit && tsc --noEmit -p test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@mailquilt/core": "workspace:*",
+    "@mailquilt/editor": "workspace:*",
+    "@mailquilt/mcp": "workspace:*",
+    "@mailquilt/renderer": "workspace:*"
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
+    "@types/node": "^24.19.2",
+    "tsdown": "^0.23.5",
+    "typescript": "7.0.2",
+    "vitest": "^5.1.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
