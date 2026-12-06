@@ -85,7 +85,16 @@ export const leftRailStyles = css`
 
   .rail-btn[aria-expanded="true"] {
     background: var(--mq-color-accent-soft);
+    box-shadow: inset 0 0 0 1px
+      color-mix(in srgb, var(--mq-color-accent) 45%, transparent);
     color: var(--mq-color-accent-strong);
+  }
+
+  @media (forced-colors: active) {
+    .rail-btn[aria-expanded="true"] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
   }
 
   .rail-btn[data-block-type] {

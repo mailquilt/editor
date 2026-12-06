@@ -246,7 +246,7 @@ const placeBy = (kind: PopoverKind, anchor: HTMLElement): Placed => {
   const panelBottom = panel?.bottom ?? 0;
   const box = anchor.getBoundingClientRect();
   const room = roomFor(anchor, scaleY);
-  const gap = 8;
+  const gap = 12;
   const needs = POPOVER_HEIGHTS[kind];
   if (kind === "color") {
     const maxHeight = Math.max(
@@ -1232,7 +1232,13 @@ export const stylePanelStyles = css`
   }
 
   .font-option[data-active] {
-    box-shadow: inset 0 0 0 2px var(--mq-color-accent);
+    background: var(--mq-color-surface-hover);
+    box-shadow: inset 0 0 0 1px
+      color-mix(in srgb, var(--mq-color-accent) 60%, transparent);
+  }
+
+  .font-option[aria-selected="true"][data-active] {
+    background: var(--mq-color-accent-soft);
   }
 
   .font-option .name {

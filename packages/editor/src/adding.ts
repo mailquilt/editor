@@ -217,15 +217,16 @@ export const addingStyles = css`
   .add-dock {
     flex: 0 0 var(--_mq-add-width);
     min-width: 0;
-    padding: var(--_mq-float-gap) 0 var(--_mq-float-gap) 4px;
+    padding: var(--_mq-float-gap) 0 var(--_mq-float-gap) var(--mq-space-2);
     position: relative;
   }
 
   .add-dock.floating {
     flex: 0 0 0;
-    inset-block-start: var(--_mq-float-gap);
-    inset-inline-start: 60px;
-    padding: 0;
+    inset-block: 0;
+    inset-inline-start: calc(var(--_mq-left-rail-dock) + var(--mq-space-2));
+    padding: var(--_mq-float-gap) 0;
+    pointer-events: none;
     position: absolute;
     width: var(--_mq-add-width);
     z-index: var(--_mq-layer-top-bar);
@@ -239,6 +240,7 @@ export const addingStyles = css`
     flex-direction: column;
     max-height: calc(var(--_mq-panel-height) - 2 * var(--_mq-float-gap));
     overflow: hidden;
+    pointer-events: auto;
     position: sticky;
     top: calc(
       var(--_mq-sticky-top) + var(--_mq-top-bar-height) + var(--_mq-float-gap)
@@ -337,17 +339,21 @@ export const addingStyles = css`
     padding: 3px 7px;
   }
 
+  .add-search:focus-within kbd {
+    display: none;
+  }
+
   .add-section-title {
     font-size: var(--mq-font-size-small);
     font-weight: 600;
     margin: var(--mq-space-4) 0 var(--mq-space-2);
   }
 
-  /* The tiles: a Block's icon and name, or a layout's picture. */
+  /* The tiles: a balanced 3-column grid for the 9 Blocks and 6 Row layouts. */
   .add-tiles {
     display: grid;
     gap: var(--mq-space-2);
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .add-tiles.layouts {
@@ -736,7 +742,7 @@ const renderSearch = (
           api.searchAdd(where, (target as HTMLInputElement).value)}
       />
       ${
-        where === "panel"
+        where === "panel" && !api.phone
           ? html`<kbd aria-hidden="true">${keys.keys}</kbd>`
           : nothing
       }

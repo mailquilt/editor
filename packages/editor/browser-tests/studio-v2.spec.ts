@@ -601,4 +601,111 @@ test.describe("Studio v2 workspace, inline controls, and Host-App DX", () => {
     await expect(stylePanel).toHaveCount(0);
     await expect(reopen).toBeFocused();
   });
+
+  test("Inspector keeps single-line breadcrumbs, visible active padding/border ticks, flex radio cards, scroll reset, and stationary Check tabs", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 1440 });
+    await openTestPage(page);
+    await setValue(page, {
+      kind: "blocks",
+      rows: [
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "btn-audit",
+                  props: {
+                    href: "https://example.com",
+                    label: "Confirm",
+                    paddingBottom: 16,
+                    paddingLeft: 16,
+                    paddingRight: 16,
+                    paddingTop: 16,
+                  },
+                  type: "button",
+                },
+                {
+                  id: "vid-audit",
+                  props: {
+                    alt: "Walkthrough",
+                    thumbnail: "https://example.com/thumb.jpg",
+                    url: "https://example.com/video",
+                  },
+                  type: "video",
+                },
+              ],
+              id: "col-audit",
+              props: {},
+              width: 100,
+            },
+          ],
+          id: "row-audit",
+          props: {},
+        },
+      ],
+      settings: {
+        backgroundColor: "#ffffff",
+        fontFamily: "Arial, Helvetica, sans-serif",
+        width: 600,
+      },
+      version: 4,
+    });
+
+    // Select Button: ancestor breadcrumb stays on one line above the bold title, no dangling slash.
+    await blockGroup(page, "Button").click();
+    const inspector = morePanel(page);
+    const crumbMetrics = await inspector.evaluate((el) => {
+      const crumbs = el.querySelector(".ins-crumbs");
+      const title = el.querySelector(".ins-head-title");
+      const ticks = el.querySelector(".ins-ticks");
+      const activeTick = el.querySelector('.ins-tick[aria-pressed="true"]');
+      return {
+        activeBg: activeTick
+          ? getComputedStyle(activeTick).backgroundColor
+          : "",
+        crumbsHeight: crumbs ? crumbs.getBoundingClientRect().height : 0,
+        crumbsText: crumbs?.textContent?.trim() ?? "",
+        ticksBg: ticks ? getComputedStyle(ticks).backgroundColor : "",
+        titleText: title?.textContent?.trim() ?? "",
+      };
+    });
+    expect(crumbMetrics.crumbsHeight).toBeGreaterThanOrEqual(24);
+    expect(crumbMetrics.crumbsHeight).toBeLessThanOrEqual(28);
+    expect(crumbMetrics.crumbsText.endsWith("/")).toBe(false);
+    expect(crumbMetrics.titleText).toBe("Button");
+    expect(crumbMetrics.ticksBg).not.toBe("rgba(0, 0, 0, 0)");
+    expect(crumbMetrics.ticksBg).not.toBe(crumbMetrics.activeBg);
+
+    // Scroll Button inspector down, then switch to Video: scroll resets and Play radio cards stay flex.
+    await inspector.locator(".more-body").evaluate((el) => {
+      el.scrollTop = 240;
+    });
+    await blockGroup(page, "Video").click();
+    const videoMetrics = await inspector.evaluate((el) => {
+      const body = el.querySelector(".more-body");
+      const choice = el.querySelector(".ins-play-choice");
+      return {
+        choiceDisplay: choice ? getComputedStyle(choice).display : "",
+        scrollTop: body ? body.scrollTop : -1,
+      };
+    });
+    expect(videoMetrics.scrollTop).toBe(0);
+    expect(videoMetrics.choiceDisplay).toBe("flex");
+
+    // Check mode tab strip stays at the same X coordinate across Inbox, Plain text, and HTML.
+    await canvas(page)
+      .getByRole("tab", { name: /^Check/u })
+      .click();
+    const views = canvas(page).locator(".check-views");
+    await expect(views).toBeVisible();
+    const inboxBox = await boxOf(views);
+    await canvas(page).getByRole("tab", { name: "Plain text" }).click();
+    const plainBox = await boxOf(views);
+    await canvas(page).getByRole("tab", { name: "HTML" }).click();
+    const htmlBox = await boxOf(views);
+    expect(Math.abs(plainBox.x - inboxBox.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(htmlBox.x - inboxBox.x)).toBeLessThanOrEqual(1);
+  });
 });

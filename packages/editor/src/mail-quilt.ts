@@ -538,6 +538,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   #formats: TextFormats | undefined;
   #mergeTagPicker: ShownMergeTagPicker | undefined;
   #mergeTags: ReturnType<typeof usableMergeTags>;
+  #lastInspectorKey = "";
   readonly #mergeTagsGiven = () => this.#mergeTags ?? [];
   /** The Host app's fonts the editor can use, checked once for each list. */
   #fonts: HostFont[] = [];
@@ -1603,6 +1604,18 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#rowPictures?.sync();
     this.#emailPictures?.sync();
     placeRowsAdd(this.renderRoot);
+    const inspectorKey =
+      this.#selection.blockId ??
+      this.#selection.columnId ??
+      this.#selection.rowId ??
+      "email";
+    if (inspectorKey !== this.#lastInspectorKey) {
+      this.#lastInspectorKey = inspectorKey;
+      const body = this.shadowRoot?.querySelector(".more-body");
+      if (body instanceof HTMLElement) {
+        body.scrollTop = 0;
+      }
+    }
     this.#focus.afterUpdate();
     this.#fixNote.sync();
     if (this.isConnected && this.shadowRoot) {

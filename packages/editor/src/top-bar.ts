@@ -134,6 +134,10 @@ export const topBarStyles = css`
     margin-block-start: var(--mq-space-2);
   }
 
+  .phone-header-slots:empty {
+    display: none;
+  }
+
   .top-bar-start,
   .top-bar-end {
     align-items: center;

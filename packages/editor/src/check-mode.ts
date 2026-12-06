@@ -160,7 +160,8 @@ export const checkStyles = css`
     display: flex;
     flex-direction: column;
     gap: var(--mq-space-4);
-    max-width: 100%;
+    max-width: calc(var(--_mq-inbox-width) + 300px + 36px);
+    width: 100%;
   }
 
   .check-samples {
@@ -221,6 +222,7 @@ export const checkStyles = css`
 
   /* The plain text or the HTML, as tall as the inbox. */
   .check-code {
+    align-self: center;
     background: var(--mq-color-surface);
     border: 1px solid var(--mq-color-border);
     border-radius: var(--mq-radius);
@@ -452,8 +454,8 @@ export const checkStyles = css`
     background: var(--mq-color-surface);
     border-radius: 40px;
     box-shadow:
-      inset 0 0 0 1.5px var(--mq-color-border),
-      var(--mq-shadow-small);
+      inset 0 0 0 1.5px var(--mq-color-border-strong),
+      var(--_mq-float-shadow);
     padding: 7px;
     /* Its own size, which the slot it's scaled in is not. */
     width: max-content;

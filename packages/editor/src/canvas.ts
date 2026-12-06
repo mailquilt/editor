@@ -54,12 +54,21 @@ export const canvasStyles = css`
     display: flex;
   }
 
-  /* In Style, the email is only looked at, so Edit's tools aren't on it. */
+  /* In Style, the email is only looked at, so Edit's tools and selection chrome stay off it. */
   .styling .drag-handle,
   .styling .insert-point,
   .styling .margin-actions,
-  .styling .row-tag {
+  .styling .row-tag,
+  .styling .block::after,
+  .styling .column[data-column-selected] > .column-box::after {
     display: none;
+  }
+
+  .styling .row-frame[data-row-selected] > .row:not([data-style-mark]),
+  .styling .block[aria-current="true"]:not([data-style-mark]),
+  .styling .column[data-column-selected] > .column-box:not([data-style-mark]) {
+    box-shadow: none;
+    outline: none;
   }
 
   /* In Style: what the setting being looked at changes, and what keeps its own. */
@@ -117,18 +126,19 @@ export const canvasStyles = css`
   }
 
   /*
-   * A Row's tag, and a Block's: Studio v2 crisp accent badge.
+   * A Row's tag, and a Block's: quiet surface chrome on hover, accent only when selected.
    */
   .row-tag,
   .block:hover::after,
   .block[aria-current="true"]::after,
   .column[data-column-selected] > .column-box::after {
-    background: var(--mq-color-accent);
-    border-radius: 5px;
-    bottom: calc(100% + 3px);
-    color: var(--mq-color-on-accent);
+    background: var(--mq-color-surface);
+    border-radius: 4px 4px 0 0;
+    bottom: 100%;
+    box-shadow: var(--_mq-float-shadow);
+    color: var(--mq-color-text-muted);
     font:
-      600 var(--_mq-font-size-tag) / 20px var(--mq-font-family),
+      600 10px / 16px var(--mq-font-family),
       sans-serif;
     position: absolute;
     z-index: var(--_mq-layer-tags);
@@ -138,7 +148,13 @@ export const canvasStyles = css`
   .block[aria-current="true"]::after,
   .column[data-column-selected] > .column-box::after {
     background: var(--mq-color-accent);
+    box-shadow: none;
     color: var(--mq-color-on-accent);
+  }
+
+  .row-frame:has(.add-picker) > .row-tag,
+  .row-frame:has(.add-picker) .margin-actions {
+    display: none;
   }
 
   .email[data-dragging] .row-tag,
@@ -361,7 +377,7 @@ export const canvasStyles = css`
     flex-direction: column;
     gap: 1px;
     inset-block-start: 50%;
-    inset-inline-start: calc(100% + 4px);
+    inset-inline-start: calc(100% + 6px);
     padding: 3px 2px;
     position: absolute;
     transform: translateY(-50%);
@@ -457,7 +473,7 @@ export const canvasStyles = css`
     display: flex;
     height: 26px;
     inset-block-start: 50%;
-    inset-inline-end: calc(100% + 8px);
+    inset-inline-end: calc(100% + 6px);
     inset-inline-start: auto;
     justify-content: center;
     opacity: 0;

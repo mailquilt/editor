@@ -93,8 +93,8 @@ export const settingsPanelStyles = css`
   }
 
   .settings .unit-field[data-phone-value] .phone-clear {
-    inset-block-start: 4px;
-    inset-inline-end: 4px;
+    inset-block-start: 3px;
+    inset-inline-end: 3px;
     position: absolute;
   }
 
@@ -291,7 +291,6 @@ export const settingsPanelStyles = css`
   }
 
   .settings .with-control .text-button {
-    height: 32px;
     white-space: nowrap;
   }
 
@@ -471,7 +470,7 @@ export const settingsPanelStyles = css`
 
   .settings input[type="color"]::-moz-color-swatch {
     border: 0;
-    border-radius: var(--mq-radius-small);
+    border-radius: 4px;
     box-shadow: var(--_mq-swatch-edge);
   }
 `;
