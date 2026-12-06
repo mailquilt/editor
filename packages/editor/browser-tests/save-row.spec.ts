@@ -86,7 +86,7 @@ test.describe("Save Row (onSaveRow)", () => {
     await expect(savePopover(page)).toHaveCount(0);
     await expect(trigger).toBeFocused();
     await expect(announcement(page)).toHaveText(
-      'Saved "Hero header" to Saved Rows.'
+      "Saved “Hero header” to Saved Rows."
     );
 
     const saved = await readSavedRows(page);
@@ -153,7 +153,7 @@ test.describe("Save Row (onSaveRow)", () => {
     await page.keyboard.press("Enter");
     await expect(savePopover(page)).toHaveCount(0);
     await expect(saveRow2).toBeFocused();
-    await expect(announcement(page)).toHaveText('Saved "Row 2" to Saved Rows.');
+    await expect(announcement(page)).toHaveText("Saved “Row 2” to Saved Rows.");
 
     const saved = await readSavedRows(page);
     expect(saved.map((item) => item.name)).toStrictEqual(["Row 2"]);
@@ -273,7 +273,7 @@ test.describe("Save Row (onSaveRow)", () => {
     await expect(savePopover(page)).toHaveCount(0);
     await expect(trigger).toBeFocused();
     await expect(announcement(page)).toHaveText(
-      'Saved "Product footer" to Saved Rows.'
+      "Saved “Product footer” to Saved Rows."
     );
     const saved = await page.evaluate(
       () =>
@@ -325,6 +325,9 @@ test.describe("Save Row (onSaveRow)", () => {
     await rowSaveBtn.click();
 
     await expect(saveSheet(page)).toBeVisible();
+    await expect(
+      saveSheet(page).getByRole("heading", { name: "Save to Saved Rows" })
+    ).toBeVisible();
     await expect(saveSheet(page).getByTestId("sheet-grab")).toBeVisible();
 
     const input = saveSheet(page).getByLabel("Row name");
@@ -366,7 +369,7 @@ test.describe("Save Row (onSaveRow)", () => {
     await expect(saveSheet(page)).toHaveCount(0);
     await expect(rowSaveBtn).toBeFocused();
     await expect(rowsDialog.locator("[data-sheet-status]")).toHaveText(
-      'Saved "Mobile hero" to Saved Rows.'
+      "Saved “Mobile hero” to Saved Rows."
     );
     const saved = await readSavedRows(page);
     expect(saved.map((item) => item.name)).toStrictEqual(["Mobile hero"]);
@@ -422,5 +425,94 @@ test.describe("Save Row (onSaveRow)", () => {
       () => (window as unknown as { __shellSaved: SavedRow[] }).__shellSaved
     );
     expect(saved.map((item) => item.name)).toStrictEqual(["Shell row"]);
+  });
+
+  test("keeps typing keys isolated inside Row name input and dismisses desktop popover on Tab out", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["Launch header"]], [["Footer copy"]]]);
+    await attachRecordingSaveRow(page);
+    await selectRow(page, 1);
+
+    // Rows list Save Row buttons keep tabindex="-1" so Rows list stays one Tab stop.
+    await canvas(page).locator('[data-action="rail-rows"]').click();
+    const saveButtons = rowsList(page).locator('[data-action="rows-save-row"]');
+    await expect(saveButtons).toHaveCount(2);
+    expect(
+      await saveButtons.evaluateAll((els) =>
+        els.map((el) => el.getAttribute("tabindex"))
+      )
+    ).toStrictEqual(["-1", "-1"]);
+
+    // Roving arrow focus reaches Save Row 1 from Row 1.
+    const row1 = rowsList(page).getByTestId("rows-item").first();
+    await row1.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(saveButtons.first()).toBeFocused();
+
+    // Open popover and verify `/`, Delete, and Ctrl/Cmd+D stay inside the input.
+    await page.keyboard.press("Enter");
+    await expect(savePopover(page)).toBeVisible();
+    const input = savePopover(page).getByLabel("Row name");
+    await expect(input).toBeFocused();
+
+    await page.keyboard.type("Hero / Q2");
+    await page.keyboard.press("ControlOrMeta+d");
+    await expect(page.getByTestId("add-panel")).toHaveCount(0);
+    await expect(input).toHaveValue("Hero / Q2");
+    // Email still has 2 rows (Ctrl/Cmd+D did not duplicate a Row).
+    await expect(rowsList(page).getByTestId("rows-item")).toHaveCount(2);
+
+    // Tabbing past the Save Row button closes the desktop popover cleanly.
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(savePopover(page)).toHaveCount(0);
+  });
+
+  test("cancels stale in-flight save cleanly when a new email loads", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["Original row"]]]);
+    await canvas(page).evaluate((element) => {
+      let resolvePending: (() => void) | undefined;
+      (
+        window as unknown as {
+          __staleSave: { resolve: () => void };
+        }
+      ).__staleSave = {
+        resolve: () => resolvePending?.(),
+      };
+      (element as MailQuilt).onSaveRow = async () => {
+        // oxlint-disable-next-line promise/avoid-new
+        await new Promise<undefined>((resolve) => {
+          resolvePending = () => resolve(undefined);
+        });
+      };
+    });
+    await selectRow(page, 1);
+
+    await morePanel(page).getByRole("button", { name: "Save Row" }).click();
+    await savePopover(page).getByRole("button", { name: "Save Row" }).click();
+    await expect(
+      savePopover(page).getByRole("button", { name: "Saving…" })
+    ).toBeDisabled();
+
+    // Load a brand-new email while the save promise is still pending.
+    await canvas(page).evaluate(
+      (element, doc) => {
+        (element as MailQuilt).value = doc;
+      },
+      emailWith([[["Replacement email"]]])
+    );
+
+    await expect(savePopover(page)).toHaveCount(0);
+    // Resolving the stale promise later must not announce a stale save.
+    await page.evaluate(() => {
+      (
+        window as unknown as { __staleSave: { resolve: () => void } }
+      ).__staleSave.resolve();
+    });
+    await expect(announcement(page)).not.toContainText("Original row");
   });
 });

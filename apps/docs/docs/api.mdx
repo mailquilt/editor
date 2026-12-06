@@ -127,22 +127,6 @@ editor.value = { ...createEmail(), rows: [] };
 - A Starter email the editor can't open, with no `name`, or with a `description` that isn't text, isn't offered, and the editor says why on the console.
 - A new array at each render, as React gives, redraws nothing unless something in it changed.
 
-To let people save a Row from the editor itself, pass `onSaveRow`. When `onSaveRow` is set, a **Save Row** action appears in the Row Inspector and beside each Row in the Rows list. Submitting the Save Row form calls your handler with a `SavedRow` (`{ name, row, version }`), which you can persist and append to `savedRows`:
-
-```js
-editor.savedRows = initialSavedRows;
-editor.onSaveRow = async (savedRow) => {
-  await fetch("/api/saved-rows", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(savedRow),
-  });
-  editor.savedRows = [...(editor.savedRows ?? []), savedRow];
-};
-```
-
-If `onSaveRow` rejects (or throws), the Save Row popover stays open with the error message and the name the person typed so they can retry without retyping. When `onSaveRow` is omitted, no Save Row controls appear.
-
 [Give customers somewhere to start](./let-customers-design-emails#give-customers-somewhere-to-start) says how to make them.
 
 ### Saved Rows

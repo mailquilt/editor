@@ -51,7 +51,7 @@ export const ROWS_LIST_COLLAPSED_WIDTH_PX = 52;
  * offers a Save Row button beside each Row, the card narrows to make room.
  */
 const PICTURE_WIDTH_PX = 184;
-const PICTURE_WIDTH_WITH_SAVE_PX = 154;
+const PICTURE_WIDTH_WITH_SAVE_PX = 150;
 
 export interface RowsListState {
   /**
@@ -430,7 +430,7 @@ export const rowsListStyles = css`
   .rows-entry {
     align-items: start;
     display: grid;
-    gap: var(--mq-space-1);
+    gap: var(--mq-space-2);
     grid-template-columns: minmax(0, 1fr) 26px;
   }
 
@@ -1298,6 +1298,7 @@ const renderItems = (
                 data-place=${place("rowsSaveButton")}
                 data-save-row-id=${row.id}
                 data-tooltip=${api.text("saveRow.action")}
+                tabindex="-1"
                 type="button"
                 @click=${({ detail }: MouseEvent) =>
                   api.saveRow?.open(row.id, "rowsList", detail === 0)}

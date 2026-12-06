@@ -619,8 +619,8 @@ const KEY_SCOPES = {
     keys: [escape("closeRowsAdd"), ...TOOLBAR],
     within: "editor",
   },
-  /** A Row's Save Row trigger button inside the Rows list. */
-  rowsSaveButton: { keys: [], within: "editor" },
+  /** A Row's Save Row trigger button inside the Rows list (roving inside the Rows Tab stop). */
+  rowsSaveButton: { keys: [OPEN_ADD, ...TOOLBAR], within: "editor" },
   /** The Save Row popover or phone sheet: Escape closes, input keeps typing keys. */
   saveRowPopover: {
     keys: [escape("closeSaveRow")],

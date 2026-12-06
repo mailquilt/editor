@@ -12,7 +12,7 @@ import type { Announcements } from "./announcements.js";
 import { closestPlace, findPlace, place } from "./editor-places.js";
 import { renderRefusalAlert } from "./field-controls.js";
 import type { EditorFocus, FocusTarget } from "./focus.js";
-import { roomFor } from "./geometry.js";
+import { roomFor, shadowRootsUpFrom } from "./geometry.js";
 import type { HostAppProperties } from "./host-app.js";
 import { ICONS } from "./icons.js";
 import { locateRow } from "./positions.js";
@@ -181,23 +181,27 @@ const isTriggerElement = (
   return false;
 };
 
+type PopoverSide = "above" | "below";
+
 /**
- * Anchors the desktop Save Row popover cleanly beside or beneath its trigger,
- * clamping within the visible editor/viewport room and setting transform-origin
- * toward the trigger for crisp scale/fade entrance.
+ * Anchors the desktop Save Row popover cleanly beside or above/beneath its
+ * trigger, clamping within the visible editor/viewport room and setting
+ * transform-origin toward the trigger for crisp scale/fade entrance.
+ * Returns the chosen vertical side so callers can lock it for the open session.
  */
 const positionDesktopPopover = (
   root: ShadowRoot,
   source: SaveRowSource,
-  rowId: string
-) => {
+  rowId: string,
+  lockedSide?: PopoverSide
+): PopoverSide | undefined => {
   const popover = findPlace(root, "saveRowPopover");
   if (!popover || popover.tagName === "DIALOG") {
-    return;
+    return lockedSide;
   }
   const trigger = findTrigger(root, source, rowId);
   if (!trigger || trigger.getClientRects().length === 0) {
-    return;
+    return lockedSide;
   }
   const rect = trigger.getBoundingClientRect();
   const room = roomFor(trigger);
@@ -215,6 +219,7 @@ const positionDesktopPopover = (
   let top: number;
   let originX: "left" | "right";
   let originY: "bottom" | "top";
+  let chosenSide: PopoverSide | undefined = lockedSide;
 
   if (source === "rowsList") {
     const rightSpace = window.innerWidth - rect.right - POPOVER_SIDE_GAP_PX;
@@ -244,18 +249,24 @@ const positionDesktopPopover = (
     originX = "right";
     const belowTop = rect.bottom + POPOVER_GAP_PX;
     const aboveTop = rect.top - POPOVER_GAP_PX - popHeight;
-    if (belowTop + popHeight <= maxBottom || aboveTop < minTop) {
-      top = Math.max(minTop, Math.min(belowTop, maxBottom - popHeight));
-      originY = "top";
-    } else {
+    if (!chosenSide) {
+      // Prefer opening above the Inspector action when room permits so it
+      // stays inside the Inspector card and doesn't flip upward on errors.
+      chosenSide = aboveTop >= minTop ? "above" : "below";
+    }
+    if (chosenSide === "above") {
       top = Math.max(minTop, aboveTop);
       originY = "bottom";
+    } else {
+      top = Math.max(minTop, Math.min(belowTop, maxBottom - popHeight));
+      originY = "top";
     }
   }
 
   popover.style.insetBlockStart = `${Math.round(top)}px`;
   popover.style.insetInlineStart = `${Math.round(left)}px`;
   popover.style.transformOrigin = `${originY} ${originX}`;
+  return chosenSide;
 };
 
 export const createSaveRow = ({
@@ -272,6 +283,7 @@ export const createSaveRow = ({
   let sessionId = 0;
   let validationSeq = 0;
   let errorSeq = 0;
+  let lockedSide: PopoverSide | undefined;
   let positionCleanup: (() => void) | undefined;
 
   const stopPositionTracking = () => {
@@ -281,6 +293,7 @@ export const createSaveRow = ({
 
   const reset = () => {
     sessionId += 1;
+    lockedSide = undefined;
     stopPositionTracking();
     if (state === undefined) {
       return;
@@ -295,6 +308,7 @@ export const createSaveRow = ({
     }
     const { rowId, source } = state;
     sessionId += 1;
+    lockedSide = undefined;
     state = undefined;
     stopPositionTracking();
     if (returnFocus) {
@@ -327,6 +341,7 @@ export const createSaveRow = ({
     }
     onBeforeOpen?.();
     sessionId += 1;
+    lockedSide = undefined;
     stopPositionTracking();
     const fallback = text("canvas.row", { row: located.rowIndex + 1 });
     state = {
@@ -358,7 +373,7 @@ export const createSaveRow = ({
     requestUpdate();
   };
 
-  const submit = async () => {
+  const submit = async (fromKeyboard = false) => {
     if (!state || state.busy) {
       return;
     }
@@ -375,7 +390,10 @@ export const createSaveRow = ({
         hostError: undefined,
         validationRefusals: validationSeq,
       };
-      focus.focusWhenRendered({ on: "saveRowInput", select: false });
+      focus.focusWhenRendered(
+        { on: "saveRowInput", select: false },
+        { focusVisible: fromKeyboard }
+      );
       requestUpdate();
       return;
     }
@@ -407,16 +425,29 @@ export const createSaveRow = ({
         return;
       }
       const rawMessage = error instanceof Error ? error.message.trim() : "";
+      const message = rawMessage || text("saveRow.failed");
+      const currentDoc = email();
+      if (!(currentDoc && locateRow(currentDoc, rowId))) {
+        state = undefined;
+        lockedSide = undefined;
+        stopPositionTracking();
+        announcements.say(message);
+        requestUpdate();
+        return;
+      }
       errorSeq += 1;
       state = {
         ...state,
         busy: false,
         hostError: {
           id: errorSeq,
-          message: rawMessage || text("saveRow.failed"),
+          message,
         },
       };
-      focus.focusWhenRendered({ on: "saveRowInput", select: false });
+      focus.focusWhenRendered(
+        { on: "saveRowInput", select: false },
+        { focusVisible: fromKeyboard }
+      );
       requestUpdate();
       return;
     }
@@ -425,9 +456,12 @@ export const createSaveRow = ({
       return;
     }
     state = undefined;
+    lockedSide = undefined;
     stopPositionTracking();
     announcements.say(text("saveRow.saved", { name: trimmed }));
-    focus.focusWhenRendered(triggerTargetFor(source, rowId));
+    focus.focusWhenRendered(triggerTargetFor(source, rowId), {
+      focusVisible: fromKeyboard,
+    });
     requestUpdate();
   };
 
@@ -436,8 +470,31 @@ export const createSaveRow = ({
 
     destroy() {
       sessionId += 1;
+      lockedSide = undefined;
       stopPositionTracking();
       state = undefined;
+    },
+
+    onFocusout({ relatedTarget, target }: FocusEvent) {
+      if (!state || state.busy || isPhone() || !(target instanceof Element)) {
+        return;
+      }
+      if (closestPlace(target, "saveRowPopover") === null) {
+        return;
+      }
+      if (
+        relatedTarget instanceof Element &&
+        (closestPlace(relatedTarget, "saveRowPopover") !== null ||
+          isTriggerElement(relatedTarget, state.source, state.rowId))
+      ) {
+        return;
+      }
+      // Keep open only when the browser window itself lost focus; if focus
+      // tabbed outside the shadow root while the window stays focused, close.
+      if (relatedTarget === null && !target.ownerDocument.hasFocus()) {
+        return;
+      }
+      close(false);
     },
 
     onPointerdown({ target }: PointerEvent) {
@@ -461,7 +518,7 @@ export const createSaveRow = ({
         return;
       }
       const { rowId, source } = state;
-      positionDesktopPopover(root, source, rowId);
+      lockedSide = positionDesktopPopover(root, source, rowId, lockedSide);
       if (positionCleanup) {
         return;
       }
@@ -470,24 +527,24 @@ export const createSaveRow = ({
           stopPositionTracking();
           return;
         }
-        positionDesktopPopover(root, state.source, state.rowId);
+        lockedSide = positionDesktopPopover(
+          root,
+          state.source,
+          state.rowId,
+          lockedSide
+        );
       };
-      const scrollRoots: EventTarget[] = [window];
-      const moreBody = root.querySelector(".more-body");
-      const rowsScroll = root.querySelector(".rows-scroll");
-      if (moreBody) {
-        scrollRoots.push(moreBody);
-      }
-      if (rowsScroll) {
-        scrollRoots.push(rowsScroll);
-      }
+      const scrollRoots: EventTarget[] = [window, ...shadowRootsUpFrom(root)];
       for (const target of scrollRoots) {
-        target.addEventListener("scroll", sync, { passive: true });
+        target.addEventListener("scroll", sync, {
+          capture: true,
+          passive: true,
+        });
       }
       window.addEventListener("resize", sync, { passive: true });
       positionCleanup = () => {
         for (const target of scrollRoots) {
-          target.removeEventListener("scroll", sync);
+          target.removeEventListener("scroll", sync, { capture: true });
         }
         window.removeEventListener("resize", sync);
       };
@@ -496,6 +553,7 @@ export const createSaveRow = ({
     prune(liveRowIds: ReadonlySet<string>) {
       if (state && !state.busy && !liveRowIds.has(state.rowId)) {
         state = undefined;
+        lockedSide = undefined;
         sessionId += 1;
         stopPositionTracking();
       }
@@ -589,11 +647,21 @@ export const saveRowStyles = css`
 
   .save-row-input::placeholder {
     color: var(--mq-color-text-muted);
-    opacity: 0.8;
+    opacity: 1;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .save-row-input:hover:not(:disabled, [aria-invalid="true"]) {
+      border-color: var(--mq-color-text-muted);
+    }
   }
 
   .save-row-input[aria-invalid="true"] {
     border-color: var(--mq-color-danger);
+  }
+
+  .save-row-input[aria-invalid="true"]:focus-visible {
+    outline-color: var(--mq-color-danger);
   }
 
   .save-row-input:disabled {
@@ -641,9 +709,13 @@ export const saveRowStyles = css`
     }
   }
 
-  .save-row-actions .text-button:disabled {
+  .save-row-actions .text-button:not(.primary):disabled {
     cursor: default;
     opacity: 0.65;
+  }
+
+  .save-row-actions .text-button.primary:disabled {
+    cursor: default;
   }
 
   .save-row-spinner {
@@ -658,6 +730,7 @@ export const saveRowStyles = css`
   /* Phone sheet sizing: 16px input (no iOS zoom) and >= 44px touch targets. */
   dialog.sheet.save-row-sheet .save-row-sheet-close {
     height: 44px;
+    margin-inline-end: -10px;
     width: 44px;
   }
 
@@ -783,11 +856,12 @@ export const renderSaveRow = (
   if (phone) {
     return renderSheet({
       body: form,
+      canClose: !state.busy,
       className: "save-row-sheet",
       head: html`
         <div class="sheet-head">
           <h2 class="sheet-title" id="save-row-title">
-            ${text("saveRow.action")}
+            ${text("saveRow.title")}
           </h2>
           <button
             aria-label=${text("bar.close")}

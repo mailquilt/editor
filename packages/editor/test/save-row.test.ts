@@ -218,11 +218,11 @@ describe(createSaveRow, () => {
     }).toStrictEqual({
       docRowId: "row-1",
       focus: {
-        options: undefined,
+        options: { focusVisible: false },
         target: { action: "more-save-row", on: "more" },
       },
       received: [{ name: "Footer block", version: doc.version }],
-      said: ['Saved "Footer block" to Saved Rows.'],
+      said: ["Saved “Footer block” to Saved Rows."],
       state: undefined,
     });
   });
@@ -266,7 +266,7 @@ describe(createSaveRow, () => {
     await first;
 
     expect({ said, state: controller.state }).toStrictEqual({
-      said: ['Saved "Product footer" to Saved Rows.'],
+      said: ["Saved “Product footer” to Saved Rows."],
       state: undefined,
     });
   });
@@ -309,7 +309,7 @@ describe(createSaveRow, () => {
 
     await controller.submit();
     expect({ said, state: controller.state }).toStrictEqual({
-      said: ['Saved "Promo banner" to Saved Rows.'],
+      said: ["Saved “Promo banner” to Saved Rows."],
       state: undefined,
     });
   });

@@ -265,10 +265,12 @@ export const focusToolbarButton = (from: Element, step: ToolbarStep) => {
   const button = from as HTMLButtonElement;
   const rowsItems = closestPlace(from, "rowsItems");
   const buttons =
-    rowsItems && button.matches('[data-testid="rows-item"]')
+    rowsItems &&
+    (button.matches('[data-testid="rows-item"]') ||
+      button.matches('[data-action="rows-save-row"]'))
       ? [
           ...rowsItems.querySelectorAll<HTMLButtonElement>(
-            '[data-testid="rows-item"]:not(:disabled)'
+            '[data-testid="rows-item"]:not(:disabled), [data-action="rows-save-row"]:not(:disabled)'
           ),
         ]
       : [

@@ -604,6 +604,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     hasDocumentFocus: () => this.ownerDocument.hasFocus(),
     onSelect: () => {
       this.#linkForm.close();
+      if (this.#saveRow.state?.source === "inspector") {
+        this.#saveRow.close(false);
+      }
       this.#barPanels.onSelect();
       this.#formats = this.#selection.selectedText?.formats();
       this.#mergeTagPicker = this.#selection.selectedText?.mergeTagPicker();
@@ -804,6 +807,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         return;
       }
       this.#chosenPreset = preset;
+      this.#saveRow.close(false);
       if (preset === "simple") {
         this.#adding.closePanel(false);
         this.#adding.closePicker(false);
@@ -1232,11 +1236,23 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         { focusVisible: this.#lastInput === "keys" }
       );
     },
-    toggleMore: (fromKeyboard) => this.#barPanels.toggleMore(fromKeyboard),
+    toggleMore: (fromKeyboard) => {
+      if (
+        this.#barPanels.state.moreOpen &&
+        this.#saveRow.state?.source === "inspector"
+      ) {
+        this.#saveRow.close(false);
+      }
+      this.#barPanels.toggleMore(fromKeyboard);
+    },
     togglePopover: (id) => this.#barPanels.togglePopover(id),
     toggleRowsAdd: (fromKeyboard) => this.#rowsList.toggleAdd(fromKeyboard),
-    toggleRowsList: (expanded, fromKeyboard) =>
-      this.#rowsList.toggleExpanded(expanded, fromKeyboard),
+    toggleRowsList: (expanded, fromKeyboard) => {
+      if (!expanded && this.#saveRow.state?.source === "rowsList") {
+        this.#saveRow.close(false);
+      }
+      this.#rowsList.toggleExpanded(expanded, fromKeyboard);
+    },
     showPaddingBySide: (targetId, bySide) =>
       this.#barPanels.showPaddingBySide(targetId, bySide),
   } satisfies Partial<PanelApi>;
@@ -1277,6 +1293,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     root.addEventListener("focusout", (event) => {
       this.#adding.onFocusout(event as FocusEvent);
       this.#rowsList.onFocusout(event as FocusEvent);
+      this.#saveRow.onFocusout(event as FocusEvent);
       this.#fieldMergeTags.onFocusout(event as FocusEvent);
       this.#barPanels.onFocusout(event as FocusEvent);
     });
@@ -1485,6 +1502,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         // Check draws its inbox smaller to fit, but on a phone.
         (this.#mode === "check" && !phone && width !== this.#width);
       // What's only on a phone closes with the phone layout.
+      if (phone !== this.#phone) {
+        this.#saveRow.close(false);
+      }
       if (!phone) {
         this.#phoneSheet.forget();
       }
@@ -1664,6 +1684,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       return;
     }
     this.#chosenPreset = undefined;
+    this.#saveRow.close(false);
     if (this.#simple) {
       this.#adding.closePanel(false);
       this.#adding.closePicker(false);
@@ -2003,20 +2024,20 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     `;
   }
 
-  /** Save Row popover on desktop or bottom sheet on phones, while open. */
+  /** Save Row popover on desktop or bottom sheet on phones, while open in Edit. */
   #renderSaveRow(
     email: BlocksDocument | undefined,
     phone: boolean,
     text: Text
   ) {
-    if (!(email && this.#saveRow.state)) {
+    if (!(email && this.#saveRow.state && this.#mode === "edit")) {
       return nothing;
     }
     return renderSaveRow(this.#saveRow.state, {
       onCancel: (fromKeyboard) => this.#saveRow.close(true, fromKeyboard),
       onInput: (value) => this.#saveRow.setName(value),
       onSubmit: () => {
-        void this.#saveRow.submit();
+        void this.#saveRow.submit(this.#lastInput === "keys");
       },
       phone,
       text,

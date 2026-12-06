@@ -274,7 +274,7 @@ export const STRINGS = {
   "saveRow.saving": "Saving…",
   "saveRow.emptyName": "Enter a name for this Row.",
   "saveRow.failed": "Couldn't save this Row. Try again.",
-  "saveRow.saved": 'Saved "{name}" to Saved Rows.',
+  "saveRow.saved": "Saved “{name}” to Saved Rows.",
 
   // Adding Blocks and Rows: the Add panel, and the picker on the Canvas.
   "add.add": "Add",
