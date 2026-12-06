@@ -30,6 +30,10 @@ export const ICONS = {
   bold: icon(
     svg`<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z" stroke-width="2.25" />`
   ),
+  /** A bookmark, for saving a Row to Saved Rows. */
+  bookmark: icon(
+    svg`<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />`
+  ),
   /** Three bullets, each before a line. */
   bulletList: icon(
     svg`<path d="M10 6h10M10 12h10M10 18h10" /><g fill="currentColor" stroke="none"><circle cx="5" cy="6" r="1.5" /><circle cx="5" cy="12" r="1.5" /><circle cx="5" cy="18" r="1.5" /></g>`

@@ -361,6 +361,7 @@ export const createDragging = ({
       ...findPlaces(root, "linkField"),
       ...findPlaces(root, "mergeTagPicker"),
       ...findPlaces(root, "rowsAdd"),
+      ...findPlaces(root, "saveRowPopover"),
     ];
     if (overlays.some((overlay) => contains(overlay, pointer))) {
       return;

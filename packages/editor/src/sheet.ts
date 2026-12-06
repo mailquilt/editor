@@ -290,6 +290,7 @@ const isOutside = (sheet: HTMLDialogElement, event: MouseEvent) => {
  */
 export const renderSheet = ({
   body,
+  canClose = true,
   className = "",
   head,
   labelledBy,
@@ -300,6 +301,8 @@ export const renderSheet = ({
   testId,
 }: {
   body: unknown;
+  /** When false (e.g. during an in-flight save), drag-to-close is suppressed. */
+  canClose?: boolean;
   className?: string;
   head?: TemplateResult;
   /** The ID of what names it, which is its title. */
@@ -345,7 +348,11 @@ export const renderSheet = ({
       aria-hidden="true"
       class="sheet-grab"
       data-testid="sheet-grab"
-      @pointerdown=${(event: PointerEvent) => dragToClose(event, onClose)}
+      @pointerdown=${(event: PointerEvent) => {
+        if (canClose) {
+          dragToClose(event, onClose);
+        }
+      }}
     ></span>
     ${head ?? nothing} ${note ?? nothing}
     <div class="visually-hidden" data-sheet-status role="status"></div>

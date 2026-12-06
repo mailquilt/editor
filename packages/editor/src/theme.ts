@@ -214,6 +214,7 @@ export const uiStyles = css`
     --_mq-layer-block-tools: 8;
     --_mq-layer-selection-bar: 9;
     --_mq-layer-top-bar: 10;
+    --_mq-layer-popover: 15;
     --_mq-layer-tooltip: 20;
   }
 

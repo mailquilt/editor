@@ -47,9 +47,11 @@ export const ROWS_LIST_COLLAPSED_WIDTH_PX = 52;
 
 /**
  * A picture's width: the list's, less its sides and the Row's number. The
- * Row is drawn at the email's width and scaled down to it.
+ * Row is drawn at the email's width and scaled down to it. When `onSaveRow`
+ * offers a Save Row button beside each Row, the card narrows to make room.
  */
 const PICTURE_WIDTH_PX = 184;
+const PICTURE_WIDTH_WITH_SAVE_PX = 150;
 
 export interface RowsListState {
   /**
@@ -422,6 +424,24 @@ export const rowsListStyles = css`
     gap: var(--mq-space-3);
     padding: var(--mq-space-3) var(--mq-space-3) var(--mq-space-4);
     position: relative;
+  }
+
+  /* When Save Row is offered, each Row pairs its thumbnail with a quiet bookmark button. */
+  .rows-entry {
+    align-items: start;
+    display: grid;
+    gap: var(--mq-space-2);
+    grid-template-columns: minmax(0, 1fr) 26px;
+  }
+
+  .rows-save-btn {
+    height: 26px;
+    width: 26px;
+  }
+
+  .rows-save-btn .icon {
+    height: 14px;
+    width: 14px;
   }
 
   /* A Row: its number, and its picture. */
@@ -1217,50 +1237,76 @@ const renderItems = (
             tabindex: row.id === stop ? "0" : "-1",
             tooltip: moveTooltip(index, rows.length, api),
           };
-          return expanded
-            ? html`
-                <button
-                  aria-current=${shared.current}
-                  class="rows-item"
-                  data-row-id=${row.id}
-                  data-testid="rows-item"
-                  data-tooltip=${shared.tooltip}
-                  data-tooltip-on="focus"
-                  data-tooltip-side="end"
-                  tabindex=${shared.tabindex}
-                  type="button"
-                  @click=${({ detail }: MouseEvent) =>
-                    api.selectRowInList(row.id, detail === 0)}
-                >
-                  <span class="visually-hidden">${name}</span>
-                  <span aria-hidden="true" class="rows-number"
-                    >${index + 1}</span
-                  >
-                  <span aria-hidden="true" class="rows-grip"
-                    >${ICONS.grip}</span
-                  >
-                  ${renderPicture(row, context)}
-                </button>
-              `
-            : html`
-                <button
-                  aria-current=${shared.current}
-                  class="rows-number-button"
-                  data-row-id=${row.id}
-                  data-testid="rows-item"
-                  data-tooltip=${shared.tooltip}
-                  data-tooltip-on="focus"
-                  data-tooltip-side="end"
-                  tabindex=${shared.tabindex}
-                  type="button"
-                  @click=${({ detail }: MouseEvent) =>
-                    api.selectRowInList(row.id, detail === 0)}
-                >
-                  <span class="visually-hidden">${name}</span>
-                  <span aria-hidden="true">${index + 1}</span
-                  >${renderShownOnBadge(row, "rows-number-badge", api)}
-                </button>
-              `;
+          if (!expanded) {
+            return html`
+              <button
+                aria-current=${shared.current}
+                class="rows-number-button"
+                data-row-id=${row.id}
+                data-testid="rows-item"
+                data-tooltip=${shared.tooltip}
+                data-tooltip-on="focus"
+                data-tooltip-side="end"
+                tabindex=${shared.tabindex}
+                type="button"
+                @click=${({ detail }: MouseEvent) =>
+                  api.selectRowInList(row.id, detail === 0)}
+              >
+                <span class="visually-hidden">${name}</span>
+                <span aria-hidden="true">${index + 1}</span
+                >${renderShownOnBadge(row, "rows-number-badge", api)}
+              </button>
+            `;
+          }
+          const itemButton = html`
+            <button
+              aria-current=${shared.current}
+              class="rows-item"
+              data-row-id=${row.id}
+              data-testid="rows-item"
+              data-tooltip=${shared.tooltip}
+              data-tooltip-on="focus"
+              data-tooltip-side="end"
+              tabindex=${shared.tabindex}
+              type="button"
+              @click=${({ detail }: MouseEvent) =>
+                api.selectRowInList(row.id, detail === 0)}
+            >
+              <span class="visually-hidden">${name}</span>
+              <span aria-hidden="true" class="rows-number">${index + 1}</span>
+              <span aria-hidden="true" class="rows-grip">${ICONS.grip}</span>
+              ${renderPicture(row, context)}
+            </button>
+          `;
+          if (!api.saveRow) {
+            return itemButton;
+          }
+          const saveOpen =
+            api.saveRow.state?.source === "rowsList" &&
+            api.saveRow.state.rowId === row.id;
+          return html`
+            <div class="rows-entry">
+              ${itemButton}
+              <button
+                aria-expanded=${saveOpen ? "true" : "false"}
+                aria-haspopup="dialog"
+                aria-label=${api.text("saveRow.rowButton", {
+                  position: index + 1,
+                })}
+                class="icon-button rows-save-btn"
+                data-action="rows-save-row"
+                data-place=${place("rowsSaveButton")}
+                data-save-row-id=${row.id}
+                data-tooltip=${api.text("saveRow.action")}
+                tabindex="-1"
+                type="button"
+                @click=${({ detail }: MouseEvent) =>
+                  api.saveRow?.open(row.id, "rowsList", detail === 0)}
+              >
+                ${ICONS.bookmark}
+              </button>
+            </div>
+          `;
         }
       )}
       <div
@@ -1301,7 +1347,10 @@ export const renderRowsList = (
       style=${styleProperties({
         "--_mq-email-background": email.background,
         "--_mq-email-font": email.font,
-        "--_mq-picture-scale": String(PICTURE_WIDTH_PX / email.width),
+        "--_mq-picture-scale": String(
+          (api.saveRow ? PICTURE_WIDTH_WITH_SAVE_PX : PICTURE_WIDTH_PX) /
+            email.width
+        ),
         "--_mq-rows-width": `${
           expanded ? ROWS_LIST_WIDTH_PX : ROWS_LIST_COLLAPSED_WIDTH_PX
         }px`,
@@ -1445,6 +1494,36 @@ export const renderRowsSheet = (
                           }
                         </span>
                       </button>
+                      ${
+                        api.saveRow
+                          ? html`
+                              <button
+                                aria-expanded=${
+                                  api.saveRow.state?.source === "rowsSheet" &&
+                                  api.saveRow.state.rowId === row.id
+                                    ? "true"
+                                    : "false"
+                                }
+                                aria-haspopup="dialog"
+                                aria-label=${text("saveRow.rowButton", {
+                                  position: index + 1,
+                                })}
+                                class="icon-button"
+                                data-action="rows-save-row"
+                                data-save-row-id=${row.id}
+                                type="button"
+                                @click=${({ detail }: MouseEvent) =>
+                                  api.saveRow?.open(
+                                    row.id,
+                                    "rowsSheet",
+                                    detail === 0
+                                  )}
+                              >
+                                ${ICONS.bookmark}
+                              </button>
+                            `
+                          : nothing
+                      }
                       ${move("up")} ${move("down")}
                     </li>
                   `;
