@@ -38,7 +38,7 @@ export const MAIL_QUILT = {
   account: "None.",
   blocks: `${capitalized(COUNTS.blocks)} Blocks, no template library and no editing together.`,
   browsers: "Its tests run in Chromium, Firefox and WebKit, Safari's engine.",
-  build: `Nothing: the editor comes ready, with its top bar, Rows list, Selection bar, Add panel and ${COUNTS.blocks} Blocks.`,
+  build: `Nothing: the editor comes ready, with its top bar, floating left rail, Rows list, Right Inspector and ${COUNTS.blocks} Blocks.`,
   cost: "MIT. Free, with no paid plan.",
   frameworks:
     "Any framework, as a Web Component, and a React component for React 18 or 19.",

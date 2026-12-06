@@ -34,12 +34,12 @@ Mail Quilt is a set of free, MIT-licensed packages for adding a drag-and-drop em
 | If you want… | Use |
 |---|---|
 | A whole editor page, ready-made | The Shell, `<mail-quilt-shell>` |
-| An editor inside a page of your own | The editor, `<mail-quilt>`, or its React component |
-| The email as data, and the HTML for it | `@mailquilt/core` and `@mailquilt/renderer` |
+| An extensible email editor inside your own app (Studio or Simple writing preset) | The editor, `<mail-quilt>`, or its React component |
+| Server-side rendering, pre-send checking, programmatic generation, or AI/MCP automation | `@mailquilt/core` and `@mailquilt/renderer` |
 
-The editor is a Web Component, so it works in any framework or none. A React wrapper ships today, and Vue and Svelte wrappers follow if the element alone isn't enough. The editor is built on `core` and `renderer`, and an app can build on them too, for example to change emails on a server.
+The editor is a Web Component, so it works in any framework or none. A React wrapper ships today, and Vue and Svelte wrappers follow only if the typed element isn't enough. `@mailquilt/core` and `@mailquilt/renderer` are the headless email engine underneath: they run on servers, in CI, and behind AI tools without a DOM, while `<mail-quilt>` is designed to be extended through providers, slots, presets and custom Blocks rather than rebuilt from scratch.
 
-Today, people build emails by dragging Blocks into Rows and Columns, or with the keyboard. Planned are editing the HTML directly, an AI builder that uses your own AI provider, and an MCP server so coding tools can create and edit emails.
+Today, people build emails by dragging Blocks into Rows and Columns, or with the keyboard. Planned are a distraction-free Simple writing mode, an MCP server and CLI with local live editing, a starter template library, visual AI Command diffs using your own AI provider, custom Blocks, a media library, Pre-Flight Check upgrades (dark-mode simulation, brand guardrails and test personas), dynamic display rules and loops, full HTML mode, importers from Unlayer/Beefree/HTML/MJML, and multiplayer primitives.
 
 ### Who it's for
 
@@ -256,7 +256,7 @@ mailquilt/
     └── typescript-config/   # Shared tsconfig files
 ```
 
-Planned packages are added when their work starts: `checker`, `ai`, `react-email`, `mcp` and `cli`, and `vue` and `svelte` if the element alone isn't enough.
+Planned packages are added when their work starts: `mcp`, `cli`, `templates`, `ai`, and `react-email`, and `vue` and `svelte` only if the typed element isn't enough.
 
 ### Dependency rules
 
@@ -319,49 +319,44 @@ It doesn't include anything in [Planned features](#10-planned-features).
 
 ## 9. Roadmap
 
-There are no dates, and items can move. Each item is tracked in GitHub Issues.
+There are no dates, and items can move. Each item is tracked in GitHub Issues. Releases are grouped into focused waves to batch document format migrations and Email on Acid verification passes cleanly.
 
-**Next**
+**Next (in delivery order)**
 
-Left out of `0.4.0` on purpose, to keep it to what fits the redesign. These come first next, in no order yet.
+1. **Simple mode, MCP, CLI & Templates** _(format v4, zero migration)_
+   - Simple / writing mode (`preset="simple"`) with distraction-free canvas, inline `/` slash block insertion in text, and on-demand contextual controls
+   - Programmatic `<mail-quilt>` API (`apply`, `select`, `getSelection`, `subscribeOperations`) and `TextBlockView` syncing with all external Operations
+   - `@mailquilt/mcp` server and `@mailquilt/cli` (`render`, `check`, `mcp`, and `mailquilt dev` local live mode)
+   - `@mailquilt/templates`: optional MIT starter library of 15+ Starter emails and 15+ Saved Rows, verified with zero Check Problems
+2. **Visual AI Command Diffs & Media Library** _(format v4, zero migration)_
+   - `@mailquilt/ai` (BYO model, tree-shaken when unused): prompt-to-email, chat edits with **visual canvas diffs** (accept/reject whole or per Block as one undo step), inline text rewrite, URL-to-Brand-Kit extraction, and 1-click Check auto-fix
+   - Media library (`media` provider with built-in searchable picker modal + `pickImage` override) and saving a Row from the editor (`onSaveRow`)
+3. **Authoring Core & Custom Blocks** _(format v5, Email on Acid pass)_
+   - 1-file declarative Custom Blocks API (public `SettingsField`, renderer, canvas preview, and dynamic data-backed preview support)
+   - Background images for Rows and Columns (with Outlook VML)
+   - HTML Block (establishing the shared HTML sanitizer + host opt-in toggle), Table Block (inline grid editor), and Countdown Block (built on Custom Blocks)
+   - Expanded Phone values and an editable plain-text version
 
-- Background images for Rows and Columns
-  - First: the VML that Outlook on Windows needs to draw them.
-- Phone values for more settings than font size, padding and an Image's width
-- Table and HTML Blocks
-  - First: for the HTML Block, how its content is sanitized and how a Host app turns it off. For the Table, how a person edits its grid.
-- Right-to-left emails
-  - First: left and right as directions, as they're a Column index of −1 and +1.
-- Translations of the editor's interface, shipped with it
-- A plain-text version a person can edit
-  - First: where it's kept in the email, and what happens to it when the email changes after.
-- More of the email checker: rules from a maintained source such as Can I email, once the HTML Block or HTML mode exists; broken links, through a function the Host app supplies; Merge Tags without a fallback; rules the Host app adds; and `check` in the CLI and the MCP server, as they arrive
-  - First: for fallbacks, a fallback for a Merge Tag, which the format doesn't have.
+**Later (in delivery order)**
 
-**Later**
+4. **Pre-Flight Check Studio & Translations** _(format v5, zero migration)_
+   - Dark-mode inbox simulator in Check (light, darken, and full-invert side-by-side)
+   - Brand Check guardrails (host-defined approved colors, fonts and rules with 1-click fixes)
+   - Expanded email checker: Can I email HTML rules, broken-link callback, and custom host rules
+   - Shipped UI translations (`@mailquilt/editor/locales`) built on `STRINGS`
+5. **Dynamic Emails, Governance & Global** _(format v6, Email on Acid pass)_
+   - Multi-ESP Merge Tags (configurable syntaxes such as Liquid, Handlebars, Mailchimp and Jinja; groups; fallbacks and checker rule)
+   - Structured display conditions and repeating loops, paired with an interactive Test Persona switcher in Check
+   - Design and content locks (with host role/unlock hooks) and Synced Rows
+   - Right-to-left (RTL) emails and Translated emails (multi-language variants sharing one layout)
+6. **HTML Mode, Universal Importers & Multiplayer** _(format v7 `kind: "html"`, Email on Acid pass)_
+   - Full HTML mode (CodeMirror + split live preview + Blocks ↔ HTML switching)
+   - Importers for HTML, MJML, Unlayer JSON and Beefree JSON
+   - `@mailquilt/react-email` (`.tsx` export) and sending-service adapters (Resend, SES, Postmark, Mailgun, Mailchimp)
+   - Real-time collaboration and comments primitives (`applyRemote`, presence hooks, threaded comment pins, `y-prosemirror` seam and Yjs/Liveblocks example)
+   - Vue and Svelte wrappers, only if the typed custom element isn't enough
 
-Wanted. The first five open the editor up to the Host app, so they come first, in this order. The rest have no order yet.
-
-- Custom Blocks
-  - First: the settings fields' interface made public, which `0.4.0`'s fields are built to allow.
-- The editor in parts a Host app arranges itself, with the text editor as its own element, and the selection and Commands reachable from outside
-- Saving a Row from the editor, through a function the Host app supplies
-- Display rules
-  - First: their output in each sending service's template language, such as Liquid or Handlebars.
-- Parts of an email that can't be changed
-  - First: who can unlock them, which needs the Host app's roles.
-- A dark-mode preview
-- HTML mode
-- Import from HTML, MJML and other editors' formats
-- An MCP server, on its own, with its first five tools, then a CLI and local mode
-- The AI builder
-- Vue and Svelte wrappers, if the tested and typed element isn't enough
-- React Email export
-- Sending integrations
-- Translated emails
-- A Countdown Block, with a timer image the Host app serves
-- Collaboration support, with an example
-  - First: a Block's text view that follows every change to the email, as it follows one only on undo and redo.
+_(Intentionally dropped: assembling a custom editor UI from standalone composable parts. Hosts customize `<mail-quilt>` through presets, slots, providers, Custom Blocks and programmatic Commands instead.)_
 
 **Before `1.0.0`**
 
@@ -410,9 +405,9 @@ Compatibility data would come from a maintained source such as Can I email, if i
 
 ### AI builder
 
-- Generate an email from a prompt, edit it through chat ("make the header darker"), rewrite, shorten or translate text, and turn HTML into Blocks.
-- The AI returns documents or Commands, never raw HTML for a Block-based email. Its schemas come from the Block definitions, so custom Blocks work too.
-- Every response is validated, then retried or shown as an error. Changes appear as a preview to accept or reject, and each accepted change is one undo step.
+- Generate an email from a prompt, edit it through chat ("make the header darker"), rewrite, shorten or translate text inline, extract an `EmailStyle` from a brand URL, and one-click auto-fix Check Problems (alt text, vague links, preheader).
+- The AI returns documents or Commands, never raw HTML for a Block-based email. Its schemas come dynamically from `core`'s Block registry, so Custom Blocks work automatically too.
+- Every response is validated, then retried or shown as an error. Changes appear as **visual canvas diffs** highlighting exact added, changed or removed Blocks, to accept or reject whole or per Block, and each accepted change is one undo step.
 - The AI must keep Merge Tags, must not invent image URLs, and any HTML it writes is sanitized.
 
 There's no default AI service. The editor takes a small adapter, and keys stay with whoever runs it:
