@@ -1,0 +1,1409 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mail Quilt 0.6.0 — Design Mockups (AI Diffs, Media Library, Save Row)</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+    color: var(--foreground, #14161a);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  /* Switcher chrome uses host theme vars so it blends seamlessly in T3 Code & standalone */
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    align-items: center;
+    padding: 0 0 12px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--border, rgb(15 23 42 / 10%));
+  }
+  .ctrl-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .ctrl-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted-foreground, #5b6270);
+    margin-right: 2px;
+  }
+  .seg-bar {
+    display: inline-flex;
+    background: var(--muted, #f1f3f6);
+    padding: 2px;
+    border-radius: var(--radius, 8px);
+    gap: 2px;
+  }
+  .seg-btn {
+    border: 0;
+    background: transparent;
+    color: var(--muted-foreground, #5b6270);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 4px 9px;
+    border-radius: calc(var(--radius, 8px) - 2px);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 140ms ease, color 140ms ease, transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .seg-btn:active { transform: scale(0.97); }
+  .seg-btn[aria-pressed="true"] {
+    background: var(--card, #ffffff);
+    color: var(--foreground, #14161a);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+  }
+  .dir-note {
+    font-size: 12px;
+    color: var(--muted-foreground, #5b6270);
+    margin: 0 0 12px;
+    padding: 8px 12px;
+    border-radius: var(--radius, 8px);
+    background: var(--muted, #f5f6f8);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .dir-note strong { color: var(--foreground, #14161a); }
+  .rec-tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--accent-surface, color-mix(in srgb, #2f54eb 14%, transparent));
+    color: var(--accent, #2f54eb);
+    margin-left: 6px;
+  }
+
+  /* Simulated <mail-quilt> editor viewport with exact theme.ts tokens */
+  .stage-wrap {
+    display: flex;
+    justify-content: center;
+  }
+  .mq-editor {
+    --mq-workspace: #eeeff1;
+    --mq-surface: #ffffff;
+    --mq-surface-muted: #f5f6f8;
+    --mq-surface-hover: #ebedf2;
+    --mq-text: #14161a;
+    --mq-text-muted: #5b6270;
+    --mq-border: rgb(15 23 42 / 9%);
+    --mq-border-strong: #8b919b;
+    --mq-accent: #2f54eb;
+    --mq-accent-strong: #2342c2;
+    --mq-accent-soft: color-mix(in srgb, #2f54eb 10%, transparent);
+    --mq-on-accent: #ffffff;
+    --mq-danger: #c42b1c;
+    --mq-danger-soft: color-mix(in srgb, #c42b1c 9%, transparent);
+    --mq-warning: #c2410c;
+    --mq-success: #15803d;
+    --mq-success-soft: color-mix(in srgb, #15803d 10%, transparent);
+    --mq-scrim: rgb(15 23 42 / 36%);
+    --mq-shadow-sm: 0 1px 2px rgb(15 23 42 / 7%);
+    --mq-shadow: 0 0 0 1px rgb(15 23 42 / 7%), 0 4px 16px -4px rgb(15 23 42 / 12%);
+    --mq-radius: 10px;
+    --mq-radius-sm: 7px;
+
+    width: 100%;
+    background: var(--mq-workspace);
+    color: var(--mq-text);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 0 0 1px var(--mq-border), 0 8px 24px -10px rgb(15 23 42 / 14%);
+    position: relative;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 13px;
+  }
+  .mq-editor[data-theme="dark"] {
+    --mq-workspace: #101113;
+    --mq-surface: #161719;
+    --mq-surface-muted: #212226;
+    --mq-surface-hover: #2a2b30;
+    --mq-text: #ededef;
+    --mq-text-muted: #a8a8b1;
+    --mq-border: rgb(255 255 255 / 9%);
+    --mq-border-strong: #6f7179;
+    --mq-accent: #4f68f5;
+    --mq-accent-strong: #8798f8;
+    --mq-accent-soft: color-mix(in srgb, #4f68f5 18%, transparent);
+    --mq-danger: #ff7a6e;
+    --mq-danger-soft: color-mix(in srgb, #ff7a6e 14%, transparent);
+    --mq-warning: #ff9b5e;
+    --mq-success: #4ade80;
+    --mq-success-soft: color-mix(in srgb, #4ade80 14%, transparent);
+    --mq-scrim: rgb(0 0 0 / 62%);
+    --mq-shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
+    --mq-shadow: 0 0 0 1px rgb(255 255 255 / 9%), 0 14px 36px -8px rgb(0 0 0 / 72%);
+  }
+  .mq-editor[data-viewport="phone"] {
+    max-width: 390px;
+    border-radius: 20px;
+  }
+
+  /* Top bar */
+  .mq-topbar {
+    background: var(--mq-surface);
+    border-bottom: 1px solid var(--mq-border);
+    height: 44px;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .mq-topbar-left, .mq-topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mq-pill-group {
+    display: inline-flex;
+    background: var(--mq-surface-muted);
+    padding: 2px;
+    border-radius: 8px;
+    gap: 2px;
+  }
+  .mq-pill {
+    font-size: 12px;
+    font-weight: 500;
+    padding: 3px 9px;
+    border-radius: 6px;
+    color: var(--mq-text-muted);
+  }
+  .mq-pill.active {
+    background: var(--mq-surface);
+    color: var(--mq-text);
+    box-shadow: var(--mq-shadow-sm);
+  }
+  .mq-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 9px;
+    border-radius: var(--mq-radius-sm);
+    border: 1px solid var(--mq-border);
+    background: var(--mq-surface);
+    color: var(--mq-text);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: default;
+    white-space: nowrap;
+  }
+  .mq-btn.active {
+    background: var(--mq-accent-soft);
+    border-color: color-mix(in srgb, var(--mq-accent) 45%, transparent);
+    color: var(--mq-accent-strong);
+  }
+  .mq-btn.primary {
+    background: var(--mq-accent);
+    border-color: transparent;
+    color: var(--mq-on-accent);
+  }
+  .mq-btn.danger {
+    color: var(--mq-danger);
+    border-color: color-mix(in srgb, var(--mq-danger) 35%, transparent);
+    background: var(--mq-danger-soft);
+  }
+  .mq-btn.success {
+    color: var(--mq-success);
+    border-color: color-mix(in srgb, var(--mq-success) 35%, transparent);
+    background: var(--mq-success-soft);
+  }
+  .mq-btn.ghost {
+    border-color: transparent;
+    background: transparent;
+    color: var(--mq-text-muted);
+  }
+  .mq-btn.sm {
+    height: 24px;
+    padding: 0 7px;
+    font-size: 11.5px;
+  }
+  .mq-icon-btn {
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--mq-radius-sm);
+    border: 1px solid transparent;
+    color: var(--mq-text-muted);
+    font-size: 12px;
+  }
+
+  /* Workspace layout */
+  .mq-body {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 248px;
+    gap: 10px;
+    padding: 10px;
+    min-height: 450px;
+    position: relative;
+  }
+  .mq-body.no-right {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+  .mq-editor[data-viewport="phone"] .mq-body {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 8px;
+    min-height: 520px;
+  }
+  .mq-editor[data-viewport="phone"] .mq-rail,
+  .mq-editor[data-viewport="phone"] .mq-right-desktop {
+    display: none;
+  }
+
+  /* Left icon rail */
+  .mq-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .mq-capsule {
+    background: var(--mq-surface);
+    border-radius: 10px;
+    box-shadow: var(--mq-shadow);
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+  .mq-rail-item {
+    width: 32px;
+    height: 30px;
+    border-radius: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--mq-text-muted);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .mq-rail-item.active {
+    background: var(--mq-accent-soft);
+    color: var(--mq-accent-strong);
+  }
+
+  /* Canvas & email paper (email keeps its own light colors in dark mode!) */
+  .mq-canvas-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    position: relative;
+  }
+  .mq-review-ribbon {
+    width: 100%;
+    max-width: 440px;
+    background: var(--mq-surface);
+    border-radius: 10px;
+    box-shadow: var(--mq-shadow);
+    padding: 6px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .mq-review-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .mq-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--mq-accent);
+  }
+  .mq-dot.success { background: var(--mq-success); }
+  .mq-dot.danger { background: var(--mq-danger); }
+
+  .mq-email {
+    width: 100%;
+    max-width: 440px;
+    background: #ffffff;
+    color: #18181b;
+    border-radius: 8px;
+    box-shadow: var(--mq-shadow);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .mq-block {
+    position: relative;
+    border-radius: 6px;
+    padding: 8px 10px;
+    border: 1.5px solid transparent;
+  }
+  .mq-block.selected {
+    border-color: var(--mq-accent);
+  }
+  .mq-block.diff-added {
+    border-color: var(--mq-success);
+    background: color-mix(in srgb, #15803d 6%, #ffffff);
+  }
+  .mq-block.diff-modified {
+    border-color: var(--mq-accent);
+    background: color-mix(in srgb, #2f54eb 5%, #ffffff);
+  }
+  .mq-block.diff-removed {
+    border-color: var(--mq-danger);
+    border-style: dashed;
+    background: color-mix(in srgb, #c42b1c 5%, #ffffff);
+    opacity: 0.78;
+  }
+  .diff-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 5px;
+  }
+  .diff-badge {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 4px;
+  }
+  .diff-badge.added { background: #dcfce7; color: #166534; }
+  .diff-badge.modified { background: #dbeafe; color: #1d4ed8; }
+  .diff-badge.removed { background: #fee2e2; color: #b91c1c; }
+  .diff-actions {
+    display: inline-flex;
+    gap: 4px;
+  }
+  .diff-act {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 5px;
+    border: 1px solid rgb(15 23 42 / 14%);
+    background: #ffffff;
+    color: #14161a;
+  }
+  .diff-act.accept {
+    background: #15803d;
+    border-color: #15803d;
+    color: #ffffff;
+  }
+  .diff-act.reject {
+    color: #b91c1c;
+  }
+  .email-h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: #111827;
+  }
+  .email-p {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #374151;
+  }
+  .del-txt {
+    text-decoration: line-through;
+    color: #b91c1c;
+    background: #fee2e2;
+    padding: 0 3px;
+    border-radius: 3px;
+  }
+  .ins-txt {
+    color: #166534;
+    background: #dcfce7;
+    padding: 0 3px;
+    border-radius: 3px;
+  }
+  .merge-tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 0 5px;
+    border-radius: 4px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+  }
+  .email-cta {
+    display: inline-block;
+    background: #111827;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 7px 14px;
+    border-radius: 7px;
+    text-decoration: none;
+  }
+  .email-hero-img {
+    height: 74px;
+    border-radius: 6px;
+    background: linear-gradient(135deg, #e0e7ff 0%, #f1f5f9 60%, #dbeafe 100%);
+    border: 1px solid rgb(15 23 42 / 8%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #475569;
+    font-size: 11.5px;
+    font-weight: 500;
+  }
+  .email-footer {
+    border-top: 1px solid #e5e7eb;
+    padding-top: 8px;
+    font-size: 11px;
+    color: #6b7280;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  /* Right panel / AI drawer / Inspector */
+  .mq-panel {
+    background: var(--mq-surface);
+    border-radius: var(--mq-radius);
+    box-shadow: var(--mq-shadow);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-width: 0;
+  }
+  .mq-panel-head {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--mq-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 600;
+    font-size: 12.5px;
+  }
+  .mq-panel-body {
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1;
+  }
+  .mq-field-label {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--mq-text-muted);
+    margin-bottom: 4px;
+  }
+  .mq-input, .mq-textarea {
+    width: 100%;
+    border: 1px solid var(--mq-border-strong);
+    border-radius: var(--mq-radius-sm);
+    background: var(--mq-surface);
+    color: var(--mq-text);
+    font: inherit;
+    font-size: 12px;
+    padding: 6px 8px;
+  }
+  .mq-textarea { min-height: 54px; resize: none; }
+  .mq-chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .mq-chip {
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--mq-surface-muted);
+    border: 1px solid var(--mq-border);
+    color: var(--mq-text);
+  }
+  .mq-chip.active {
+    background: var(--mq-accent-soft);
+    border-color: color-mix(in srgb, var(--mq-accent) 45%, transparent);
+    color: var(--mq-accent-strong);
+    font-weight: 600;
+  }
+  .mq-chat-msg {
+    font-size: 12px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--mq-surface-muted);
+    color: var(--mq-text);
+  }
+  .mq-chat-msg.user {
+    background: var(--mq-accent-soft);
+    color: var(--mq-text);
+    align-self: flex-end;
+    max-width: 92%;
+  }
+  .mq-alert {
+    font-size: 11.5px;
+    padding: 8px 10px;
+    border-radius: var(--mq-radius-sm);
+    background: var(--mq-danger-soft);
+    border: 1px solid color-mix(in srgb, var(--mq-danger) 35%, transparent);
+    color: var(--mq-danger);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  /* Floating bars & popovers */
+  .floating-bar {
+    width: 100%;
+    max-width: 440px;
+    background: var(--mq-surface);
+    border-radius: 12px;
+    box-shadow: var(--mq-shadow);
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .inline-prompt {
+    width: 100%;
+    background: var(--mq-surface);
+    border: 1px solid color-mix(in srgb, var(--mq-accent) 45%, transparent);
+    border-radius: 9px;
+    box-shadow: var(--mq-shadow);
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .format-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    background: var(--mq-surface);
+    border-radius: 8px;
+    box-shadow: var(--mq-shadow);
+    padding: 3px 5px;
+    font-size: 12px;
+  }
+  .fmt-btn {
+    padding: 3px 7px;
+    border-radius: 5px;
+    color: var(--mq-text);
+    font-weight: 600;
+  }
+  .fmt-btn.active {
+    background: var(--mq-accent-soft);
+    color: var(--mq-accent-strong);
+  }
+  .rewrite-pop {
+    width: 100%;
+    max-width: 340px;
+    background: var(--mq-surface);
+    border-radius: var(--mq-radius);
+    box-shadow: var(--mq-shadow);
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border: 1px solid var(--mq-border);
+  }
+
+  /* Modal & Phone Sheet */
+  .scrim {
+    position: absolute;
+    inset: 44px 0 0 0;
+    background: var(--mq-scrim);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 10;
+  }
+  .mq-editor[data-viewport="phone"] .scrim {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .modal-card {
+    width: 100%;
+    max-width: 640px;
+    background: var(--mq-surface);
+    border-radius: 14px;
+    box-shadow: var(--mq-shadow);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .mq-editor[data-viewport="phone"] .modal-card,
+  .phone-sheet {
+    width: 100%;
+    max-width: none;
+    background: var(--mq-surface);
+    border-radius: 16px 16px 0 0;
+    box-shadow: var(--mq-shadow);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .sheet-grab {
+    width: 34px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--mq-border-strong);
+    opacity: 0.45;
+    margin: 7px auto 2px;
+  }
+
+  /* Media library grid */
+  .media-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .mq-editor[data-viewport="phone"] .media-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .media-tile {
+    border: 1.5px solid var(--mq-border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--mq-surface-muted);
+    display: flex;
+    flex-direction: column;
+  }
+  .media-tile.selected {
+    border-color: var(--mq-accent);
+    box-shadow: 0 0 0 2px var(--mq-accent-soft);
+  }
+  .media-thumb {
+    height: 62px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 600;
+    color: #334155;
+  }
+  .media-meta {
+    padding: 5px 7px;
+    background: var(--mq-surface);
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .media-meta span {
+    display: block;
+    font-size: 10px;
+    color: var(--mq-text-muted);
+  }
+  .skeleton {
+    background: linear-gradient(90deg, var(--mq-surface-muted) 25%, var(--mq-surface-hover) 50%, var(--mq-surface-muted) 75%);
+    border-radius: 6px;
+  }
+
+  /* Spinner */
+  .spinner {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    border: 2px solid color-mix(in srgb, var(--mq-accent) 25%, transparent);
+    border-top-color: var(--mq-accent);
+    display: inline-block;
+  }
+
+  /* Split panes for Direction B media */
+  .media-split {
+    display: grid;
+    grid-template-columns: 118px minmax(0, 1fr) 156px;
+    min-height: 250px;
+  }
+  .mq-editor[data-viewport="phone"] .media-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mq-editor[data-viewport="phone"] .media-sidebar,
+  .mq-editor[data-viewport="phone"] .media-detail {
+    display: none;
+  }
+  .media-sidebar {
+    border-right: 1px solid var(--mq-border);
+    padding: 10px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .media-detail {
+    border-left: 1px solid var(--mq-border);
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: var(--mq-surface-muted);
+  }
+  .folder-item {
+    padding: 5px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    color: var(--mq-text-muted);
+  }
+  .folder-item.active {
+    background: var(--mq-accent-soft);
+    color: var(--mq-accent-strong);
+    font-weight: 600;
+  }
+
+  /* Check problem card */
+  .problem-card {
+    background: var(--mq-surface-muted);
+    border: 1px solid var(--mq-border);
+    border-radius: 8px;
+    padding: 9px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .problem-title {
+    font-size: 12px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .problem-ai-box {
+    background: var(--mq-surface);
+    border: 1px solid color-mix(in srgb, var(--mq-accent) 35%, transparent);
+    border-radius: 7px;
+    padding: 7px 9px;
+    font-size: 11.5px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  /* Empty state box */
+  .empty-box {
+    border: 1.5px dashed var(--mq-border-strong);
+    border-radius: 10px;
+    padding: 22px 16px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    color: var(--mq-text-muted);
+  }
+</style>
+</head>
+<body>
+  <div class="controls" role="region" aria-label="Mockup controls">
+    <div class="ctrl-group">
+      <span class="ctrl-label">Direction</span>
+      <div class="seg-bar" data-group="dir">
+        <button class="seg-btn" data-val="A" aria-pressed="true">A · Quiet Studio</button>
+        <button class="seg-btn" data-val="B" aria-pressed="false">B · Floating &amp; Split</button>
+        <button class="seg-btn" data-val="C" aria-pressed="false">C · Inline Canvas</button>
+      </div>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">Surface</span>
+      <div class="seg-bar" data-group="surface">
+        <button class="seg-btn" data-val="ai-diff" aria-pressed="true">AI Canvas Diffs</button>
+        <button class="seg-btn" data-val="rewrite-check" aria-pressed="false">Rewrite &amp; Check Fix</button>
+        <button class="seg-btn" data-val="media" aria-pressed="false">Media Library</button>
+        <button class="seg-btn" data-val="save-row" aria-pressed="false">Save Row</button>
+      </div>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">State</span>
+      <div class="seg-bar" data-group="state">
+        <button class="seg-btn" data-val="active" aria-pressed="true">Active</button>
+        <button class="seg-btn" data-val="loading" aria-pressed="false">Loading</button>
+        <button class="seg-btn" data-val="empty" aria-pressed="false">Empty</button>
+        <button class="seg-btn" data-val="error" aria-pressed="false">Error</button>
+      </div>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">View</span>
+      <div class="seg-bar" data-group="viewport">
+        <button class="seg-btn" data-val="desktop" aria-pressed="true">Desktop</button>
+        <button class="seg-btn" data-val="phone" aria-pressed="false">Phone</button>
+      </div>
+      <div class="seg-bar" data-group="theme">
+        <button class="seg-btn" data-val="light" aria-pressed="true">Light</button>
+        <button class="seg-btn" data-val="dark" aria-pressed="false">Dark</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="dir-note" id="dir-note"></div>
+  <div class="stage-wrap">
+    <div class="mq-editor" id="stage" data-theme="light" data-viewport="desktop"></div>
+  </div>
+
+<script>
+const state = {
+  dir: "A",
+  surface: "ai-diff",
+  state: "active",
+  viewport: "desktop",
+  theme: "light"
+};
+
+const DIR_NOTES = {
+  A: {
+    title: "Direction A — Quiet Studio Extensions",
+    rec: true,
+    desc: "Right-docked 300px AI drawer swaps cleanly with Inspector (zero canvas shift); centered Media modal; anchored Save Row popover; bottom sheets on phone."
+  },
+  B: {
+    title: "Direction B — Floating Command Bar & Split Diff",
+    rec: false,
+    desc: "Keeps Right Inspector visible; bottom floating AI capsule with Before/Diff/After toggle; 3-pane Media modal with folder sidebar and alt-text rail; Save Row preview modal."
+  },
+  C: {
+    title: "Direction C — Inline-First Canvas Prompts",
+    rec: false,
+    desc: "No side drawer; inline prompt strip above selected Block; stacked old/new diff cards in column flow; 360px slide-over Media drawer with canvas visible; inline Save Row form."
+  }
+};
+
+function topBar(mode = "edit", aiOpen = false) {
+  const isPhone = state.viewport === "phone";
+  return `
+    <div class="mq-topbar">
+      <div class="mq-topbar-left">
+        <span class="mq-icon-btn" title="Undo">↶</span>
+        ${isPhone ? "" : '<span class="mq-icon-btn" title="Redo">↷</span>'}
+      </div>
+      <div class="mq-pill-group">
+        <span class="mq-pill ${mode === "edit" ? "active" : ""}">Edit</span>
+        <span class="mq-pill ${mode === "style" ? "active" : ""}">Style</span>
+        <span class="mq-pill ${mode === "check" ? "active" : ""}">Check</span>
+      </div>
+      <div class="mq-topbar-right">
+        ${isPhone ? '<span class="mq-btn sm ' + (aiOpen ? 'active' : '') + '">Ask AI</span><span class="mq-icon-btn">⋯</span>' :
+          `<span class="mq-btn sm ${aiOpen ? "active" : ""}">Ask AI</span>
+           <span class="mq-pill-group"><span class="mq-pill">Simple</span><span class="mq-pill active">Studio</span></span>`}
+      </div>
+    </div>`;
+}
+
+function leftRail() {
+  return `
+    <div class="mq-rail">
+      <div class="mq-capsule">
+        <div class="mq-rail-item">+</div>
+        <div class="mq-rail-item">≡</div>
+      </div>
+      <div class="mq-capsule">
+        <div class="mq-rail-item">T</div>
+        <div class="mq-rail-item">H</div>
+        <div class="mq-rail-item">▭</div>
+        <div class="mq-rail-item">▢</div>
+      </div>
+    </div>`;
+}
+
+function renderAiDiff() {
+  const { dir, state: st, viewport } = state;
+  const isPhone = viewport === "phone";
+
+  if (st === "empty") {
+    const emptyCanvas = `
+      <div class="mq-email">
+        <div class="empty-box">
+          <div style="font-weight:600;color:#14161a">Start from a prompt or add a Row</div>
+          <div style="font-size:11.5px;max-width:290px">Describe the email you want, paste a brand URL to pull your Email style, or add a blank Row.</div>
+          <div class="mq-chip-row" style="justify-content:center">
+            <span class="mq-chip">Product launch</span>
+            <span class="mq-chip">Welcome email</span>
+            <span class="mq-chip">Extract Email style</span>
+          </div>
+        </div>
+      </div>`;
+    const drawer = `
+      <div class="mq-panel mq-right-desktop">
+        <div class="mq-panel-head"><span>Ask AI</span><span class="mq-icon-btn">✕</span></div>
+        <div class="mq-panel-body">
+          <div style="font-size:12px;color:var(--mq-text-muted)">Generate a complete email in format v4, preserving your Merge Tags.</div>
+          <div class="mq-chip-row">
+            <span class="mq-chip">Product launch</span>
+            <span class="mq-chip">Changelog update</span>
+            <span class="mq-chip">Extract Email style from URL</span>
+          </div>
+          <textarea class="mq-textarea" readonly>Write a concise launch announcement for {{first_name}} with a hero image and CTA button.</textarea>
+          <div style="display:flex;justify-content:flex-end;gap:6px">
+            <span class="mq-btn primary">Generate email</span>
+          </div>
+        </div>
+      </div>`;
+    return `${topBar("edit", true)}
+      <div class="mq-body ${dir === "C" ? "no-right" : ""}">
+        ${leftRail()}
+        <div class="mq-canvas-col">${emptyCanvas}</div>
+        ${dir === "C" ? "" : drawer}
+      </div>`;
+  }
+
+  const reviewBar = st === "loading"
+    ? `<div class="mq-review-ribbon">
+         <div class="mq-review-meta"><span class="spinner"></span><span>Drafting validated edits…</span></div>
+         <span class="mq-btn sm">Stop</span>
+       </div>`
+    : st === "error"
+    ? `<div class="mq-review-ribbon" style="border:1px solid color-mix(in srgb,var(--mq-danger) 40%,transparent)">
+         <div class="mq-review-meta" style="color:var(--mq-danger)"><span class="mq-dot danger"></span><span>Model returned an invalid URL. Nothing changed.</span></div>
+         <span class="mq-btn sm">Try again</span>
+       </div>`
+    : `<div class="mq-review-ribbon">
+         <div class="mq-review-meta"><span class="mq-dot"></span><span>3 changes · 1 undo step</span></div>
+         ${dir === "B" ? '<div class="mq-pill-group"><span class="mq-pill">Before</span><span class="mq-pill active">Diff</span><span class="mq-pill">After</span></div>' : ""}
+         <div style="display:flex;gap:5px">
+           <span class="mq-btn sm">Reject all</span>
+           <span class="mq-btn sm primary">Accept all</span>
+         </div>
+       </div>`;
+
+  const inlineBarC = dir === "C" ? `
+    <div class="inline-prompt" style="max-width:440px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <span style="font-size:11.5px;font-weight:600;color:var(--mq-accent-strong)">Ask AI · Selected email</span>
+        <span class="mq-btn sm ghost">Esc</span>
+      </div>
+      <div style="display:flex;gap:6px">
+        <input class="mq-input" readonly value="Tighten the intro, add a dark CTA, remove the old note" />
+        <span class="mq-btn primary">Run</span>
+      </div>
+    </div>` : "";
+
+  const emailBlocks = st === "loading" ? `
+    <div class="mq-email">
+      <div class="mq-block"><h2 class="email-h1">Spring release is live</h2></div>
+      <div class="mq-block"><p class="email-p">Hi <span class="merge-tag">{{first_name}}</span>, we shipped faster templates and local previews today.</p></div>
+      <div class="skeleton" style="height:44px;width:100%"></div>
+      <div class="email-footer"><span>Acme Inc.</span><span>Unsubscribe</span></div>
+    </div>` : `
+    <div class="mq-email">
+      <div class="mq-block diff-modified">
+        <div class="diff-head">
+          <span class="diff-badge modified">Modified · Text</span>
+          <div class="diff-actions">
+            <span class="diff-act accept">Accept</span>
+            <span class="diff-act reject">Reject</span>
+          </div>
+        </div>
+        <p class="email-p">Hi <span class="merge-tag">{{first_name}}</span>, <span class="del-txt">we are very excited to share that we have shipped</span> <span class="ins-txt">we just shipped</span> faster templates and local previews today.</p>
+      </div>
+      <div class="mq-block diff-added">
+        <div class="diff-head">
+          <span class="diff-badge added">Added · Button</span>
+          <div class="diff-actions">
+            <span class="diff-act accept">Accept</span>
+            <span class="diff-act reject">Reject</span>
+          </div>
+        </div>
+        <div><span class="email-cta">Explore what's new</span></div>
+      </div>
+      <div class="mq-block diff-removed">
+        <div class="diff-head">
+          <span class="diff-badge removed">Removed · Text</span>
+          <div class="diff-actions">
+            <span class="diff-act accept">Accept</span>
+            <span class="diff-act reject">Reject</span>
+          </div>
+        </div>
+        <p class="email-p" style="text-decoration:line-through">Note: beta access closes Friday at 5pm PT.</p>
+      </div>
+      <div class="email-footer"><span>Acme Inc.</span><span>Unsubscribe</span></div>
+    </div>`;
+
+  const floatingBarB = dir === "B" ? `
+    <div class="floating-bar">
+      <input class="mq-input" readonly value="Tighten the intro, add a dark CTA, remove the old note" />
+      <span class="mq-btn primary">Send</span>
+    </div>` : "";
+
+  const rightPanel = dir === "A" ? `
+    <div class="mq-panel mq-right-desktop">
+      <div class="mq-panel-head"><span>Ask AI</span><span class="mq-btn sm ghost">Inspector</span></div>
+      <div class="mq-panel-body">
+        <div class="mq-chat-msg user">Tighten the intro, add a dark CTA, and remove the old beta note.</div>
+        ${st === "error"
+          ? `<div class="mq-alert"><span>The model proposed an invalid link URL. Your email was not changed.</span><span class="mq-btn sm" style="align-self:flex-start">Try again</span></div>`
+          : `<div class="mq-chat-msg">Proposed 3 validated edits on the canvas. Kept <span class="merge-tag">{{first_name}}</span> intact. Review per Block or accept all.</div>`}
+        <div style="margin-top:auto;display:flex;flex-direction:column;gap:6px">
+          <div class="mq-chip-row">
+            <span class="mq-chip">Make friendlier</span>
+            <span class="mq-chip">Extract Email style</span>
+          </div>
+          <textarea class="mq-textarea" readonly placeholder="Ask for another change…"></textarea>
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <span style="font-size:11px;color:var(--mq-text-muted)">Scope: Whole email</span>
+            <span class="mq-btn primary">Send</span>
+          </div>
+        </div>
+      </div>
+    </div>` : dir === "B" ? `
+    <div class="mq-panel mq-right-desktop">
+      <div class="mq-panel-head"><span>Inspector · Email</span></div>
+      <div class="mq-panel-body">
+        <div><span class="mq-field-label">Width</span><input class="mq-input" readonly value="600 px" /></div>
+        <div><span class="mq-field-label">Background</span><input class="mq-input" readonly value="#ffffff" /></div>
+        <div style="font-size:11.5px;color:var(--mq-text-muted)">Inspector stays docked while AI runs in the bottom floating command bar.</div>
+      </div>
+    </div>` : "";
+
+  const phoneSheet = isPhone && st !== "active" ? `
+    <div class="scrim">
+      <div class="phone-sheet">
+        <div class="sheet-grab"></div>
+        <div class="mq-panel-head"><span>Ask AI</span><span class="mq-btn sm ghost">Done</span></div>
+        <div class="mq-panel-body">
+          ${st === "loading"
+            ? `<div style="display:flex;align-items:center;gap:8px;padding:12px 0"><span class="spinner"></span><span>Drafting validated edits…</span><span class="mq-btn sm" style="margin-left:auto">Stop</span></div>`
+            : `<div class="mq-alert"><span>Could not reach the AI endpoint (503). Nothing changed.</span><span class="mq-btn sm" style="align-self:flex-start">Try again</span></div>`}
+        </div>
+      </div>
+    </div>` : "";
+
+  return `${topBar("edit", true)}
+    <div class="mq-body ${dir === "C" ? "no-right" : ""}">
+      ${leftRail()}
+      <div class="mq-canvas-col">
+        ${inlineBarC}
+        ${reviewBar}
+        ${emailBlocks}
+        ${floatingBarB}
+      </div>
+      ${rightPanel}
+      ${phoneSheet}
+    </div>`;
+}
+
+function renderRewriteCheck() {
+  const { dir, state: st, viewport } = state;
+  const isPhone = viewport === "phone";
+
+  const rewriteSection = `
+    <div class="mq-email">
+      <div class="mq-block selected">
+        <h2 class="email-h1" style="margin-bottom:6px">Spring release is live</h2>
+        <p class="email-p">Hi <span class="merge-tag">{{first_name}}</span>, <mark style="background:#dbeafe;color:#1e3a8a;border-radius:3px;padding:0 2px">we wanted to reach out today to let you know our new templates are finally available</mark>.</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start">
+        <div class="format-bar">
+          <span class="fmt-btn">B</span>
+          <span class="fmt-btn">I</span>
+          <span class="fmt-btn">U</span>
+          <span class="fmt-btn">Link</span>
+          <span class="fmt-btn">{{}}</span>
+          <span class="fmt-btn active">Rewrite</span>
+        </div>
+        <div class="rewrite-pop">
+          <div class="mq-chip-row">
+            <span class="mq-chip active">Shorten</span>
+            <span class="mq-chip">Clearer</span>
+            <span class="mq-chip">Friendly</span>
+            <span class="mq-chip">Translate</span>
+          </div>
+          ${st === "loading"
+            ? `<div style="display:flex;align-items:center;gap:7px;font-size:12px;color:var(--mq-text-muted)"><span class="spinner"></span><span>Rewriting selection…</span></div>`
+            : st === "error"
+            ? `<div class="mq-alert"><span>Rewrite timed out. Original text kept.</span><span class="mq-btn sm" style="align-self:flex-start">Try again</span></div>`
+            : st === "empty"
+            ? `<input class="mq-input" readonly placeholder="Or describe how to rewrite this text…" />`
+            : `<div style="font-size:12px;background:var(--mq-surface-muted);padding:7px 9px;border-radius:7px">
+                 <div style="font-size:11px;color:var(--mq-text-muted);margin-bottom:3px">Suggested replacement</div>
+                 <div><span class="ins-txt">our new templates are ready to use today</span></div>
+               </div>
+               <div style="display:flex;justify-content:flex-end;gap:5px">
+                 <span class="mq-btn sm ghost">Cancel</span>
+                 <span class="mq-btn sm">Try again</span>
+                 <span class="mq-btn sm primary">Replace</span>
+               </div>`}
+        </div>
+      </div>
+    </div>`;
+
+  const checkPanel = `
+    <div class="mq-panel ${isPhone ? "" : "mq-right-desktop"}" style="${isPhone ? "width:100%" : ""}">
+      <div class="mq-panel-head"><span>Before you export</span><span style="font-size:11px;color:var(--mq-warning)">2 Problems</span></div>
+      <div class="mq-panel-body">
+        ${dir === "B" ? `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-radius:7px;background:var(--mq-accent-soft);font-size:11.5px"><span>Fix 2 Problems with AI</span><span class="mq-btn sm primary">Review fixes</span></div>` : ""}
+        <div class="problem-card">
+          <div class="problem-title"><span class="mq-dot" style="background:var(--mq-warning)"></span><span>Image has no alt text</span></div>
+          <div style="font-size:11.5px;color:var(--mq-text-muted)">Screen readers and blocked images rely on alt text.</div>
+          ${st === "active"
+            ? `<div class="problem-ai-box">
+                 <div style="color:var(--mq-text-muted);font-size:11px">Suggested alt text</div>
+                 <div>"Mail Quilt 0.6.0 canvas showing visual diff highlights"</div>
+                 <div style="display:flex;gap:5px;justify-content:flex-end">
+                   <span class="mq-btn sm ghost">Dismiss</span>
+                   <span class="mq-btn sm primary">Apply</span>
+                 </div>
+               </div>`
+            : `<div style="display:flex;gap:6px"><span class="mq-btn sm">Add alt text</span><span class="mq-btn sm active">Fix with AI</span></div>`}
+        </div>
+        <div class="problem-card">
+          <div class="problem-title"><span class="mq-dot" style="background:var(--mq-warning)"></span><span>No preheader text</span></div>
+          <div style="display:flex;gap:6px"><span class="mq-btn sm">Add preheader</span><span class="mq-btn sm active">Fix with AI</span></div>
+        </div>
+      </div>
+    </div>`;
+
+  return `${topBar("check", false)}
+    <div class="mq-body">
+      ${leftRail()}
+      <div class="mq-canvas-col">
+        ${rewriteSection}
+        ${isPhone ? checkPanel : ""}
+      </div>
+      ${isPhone ? "" : checkPanel}
+    </div>`;
+}
+
+function renderMedia() {
+  const { dir, state: st, viewport } = state;
+  const isPhone = viewport === "phone";
+
+  const items = [
+    { name: "hero-launch.png", dim: "1200×640", bg: "linear-gradient(135deg,#dbeafe,#e0e7ff)", sel: true },
+    { name: "brand-mark.png", dim: "320×96", bg: "linear-gradient(135deg,#f3f4f6,#e5e7eb)", sel: false },
+    { name: "team-photo.jpg", dim: "1600×900", bg: "linear-gradient(135deg,#fef3c7,#fde68a)", sel: false },
+    { name: "mobile-preview.png", dim: "750×1200", bg: "linear-gradient(135deg,#dcfce7,#bbf7d0)", sel: false },
+    { name: "product-card.png", dim: "800×600", bg: "linear-gradient(135deg,#fce7f3,#fbcfe8)", sel: false },
+    { name: "footer-badge.png", dim: "240×80", bg: "linear-gradient(135deg,#e0f2fe,#bae6fd)", sel: false }
+  ];
+
+  const gridContent = st === "loading"
+    ? `<div class="media-grid">${Array(6).fill('<div class="media-tile"><div class="skeleton" style="height:62px;border-radius:0"></div><div style="padding:6px"><div class="skeleton" style="height:10px;width:75%"></div></div></div>').join("")}</div>`
+    : st === "empty"
+    ? `<div class="empty-box" style="margin:12px 0">
+         <div style="font-weight:600;color:var(--mq-text)">No images match "pricing"</div>
+         <div style="font-size:11.5px">Try a different search term or upload a new image to your library.</div>
+         <div style="display:flex;gap:6px"><span class="mq-btn sm">Clear search</span><span class="mq-btn sm primary">Upload image</span></div>
+       </div>`
+    : st === "error"
+    ? `<div class="mq-alert">
+         <span>Could not load your Media Library (network timeout).</span>
+         <span class="mq-btn sm" style="align-self:flex-start">Try again</span>
+       </div>`
+    : `<div class="media-grid">
+         ${items.map((it) => `
+           <div class="media-tile ${it.sel ? "selected" : ""}">
+             <div class="media-thumb" style="background:${it.bg}">${it.name.split(".")[0]}</div>
+             <div class="media-meta">${it.name}<span>${it.dim}</span></div>
+           </div>`).join("")}
+       </div>`;
+
+  if (dir === "C" && !isPhone) {
+    return `${topBar("edit", false)}
+      <div class="mq-body" style="grid-template-columns:44px minmax(0,1fr) 310px">
+        ${leftRail()}
+        <div class="mq-canvas-col">
+          <div class="mq-email">
+            <div class="mq-block selected"><div class="email-hero-img">Image Block · Choose an image</div></div>
+            <div class="mq-block"><h2 class="email-h1">Spring release is live</h2></div>
+            <div class="mq-block"><p class="email-p">Canvas stays visible while browsing the Media Library drawer.</p></div>
+          </div>
+        </div>
+        <div class="mq-panel">
+          <div class="mq-panel-head"><span>Media Library</span><span class="mq-icon-btn">✕</span></div>
+          <div class="mq-panel-body">
+            <div style="display:flex;gap:6px"><input class="mq-input" readonly value="${st === "empty" ? "pricing" : ""}" placeholder="Search images…" /><span class="mq-btn sm">Upload</span></div>
+            <div class="mq-chip-row"><span class="mq-chip active">All</span><span class="mq-chip">Logos</span><span class="mq-chip">Products</span></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              ${st === "active" ? items.slice(0, 4).map((it) => `
+                <div class="media-tile ${it.sel ? "selected" : ""}">
+                  <div class="media-thumb" style="background:${it.bg}">${it.name.split(".")[0]}</div>
+                  <div class="media-meta">${it.name}<span>${it.dim}</span></div>
+                </div>`).join("") : `<div style="grid-column:1/-1">${gridContent}</div>`}
+            </div>
+            <div style="margin-top:auto;padding-top:8px;border-top:1px solid var(--mq-border);display:flex;justify-content:space-between;align-items:center">
+              <span style="font-size:11px;color:var(--mq-text-muted)">hero-launch.png</span>
+              <span class="mq-btn sm primary">Use image</span>
+            </div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  const modalBody = dir === "B" ? `
+    <div class="media-split">
+      <div class="media-sidebar">
+        <div class="folder-item active">All images</div>
+        <div class="folder-item">Logos</div>
+        <div class="folder-item">Products</div>
+        <div class="folder-item">Uploads</div>
+      </div>
+      <div style="padding:10px;display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;gap:6px"><input class="mq-input" readonly value="${st === "empty" ? "pricing" : ""}" placeholder="Search images…" /><span class="mq-btn sm">Upload</span></div>
+        ${gridContent}
+      </div>
+      <div class="media-detail">
+        <div style="font-weight:600;font-size:12px">Selected image</div>
+        <div class="media-thumb" style="border-radius:6px;background:linear-gradient(135deg,#dbeafe,#e0e7ff)">hero-launch</div>
+        <div style="font-size:11px;color:var(--mq-text-muted)">hero-launch.png · 1200×640</div>
+        <div><span class="mq-field-label">Alt text</span><input class="mq-input" readonly value="Launch announcement hero" /></div>
+        <span class="mq-btn primary" style="justify-content:center;margin-top:auto">Use image</span>
+      </div>
+    </div>` : `
+    <div style="padding:10px 12px;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <input class="mq-input" style="flex:1;min-width:160px" readonly value="${st === "empty" ? "pricing" : ""}" placeholder="Search images…" />
+        <span class="mq-btn">Upload image</span>
+      </div>
+      <div class="mq-chip-row">
+        <span class="mq-chip active">All images</span>
+        <span class="mq-chip">Logos</span>
+        <span class="mq-chip">Products</span>
+        <span class="mq-chip">Uploads</span>
+      </div>
+      ${gridContent}
+    </div>
+    <div style="padding:9px 12px;border-top:1px solid var(--mq-border);display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--mq-surface-muted)">
+      <span style="font-size:11.5px;color:var(--mq-text-muted)">${st === "active" ? "hero-launch.png · 1200×640 · Alt text included" : "No image selected"}</span>
+      <div style="display:flex;gap:6px">
+        <span class="mq-btn sm">Cancel</span>
+        <span class="mq-btn sm primary" style="${st === "active" ? "" : "opacity:.45"}">Use image</span>
+      </div>
+    </div>`;
+
+  return `${topBar("edit", false)}
+    <div class="mq-body">
+      ${leftRail()}
+      <div class="mq-canvas-col">
+        <div class="mq-email">
+          <div class="mq-block selected"><div class="email-hero-img">Image Block</div></div>
+          <div class="mq-block"><h2 class="email-h1">Spring release is live</h2></div>
+          <div class="mq-block"><p class="email-p">Hi <span class="merge-tag">{{first_name}}</span>, pick an image from your library.</p></div>
+        </div>
+      </div>
+      <div class="mq-panel mq-right-desktop">
+        <div class="mq-panel-head"><span>Image</span></div>
+        <div class="mq-panel-body">
+          <span class="mq-btn primary" style="justify-content:center">Choose from library</span>
+          <span class="mq-btn" style="justify-content:center">Upload image</span>
+        </div>
+      </div>
+      <div class="scrim">
+        <div class="modal-card">
+          ${isPhone ? '<div class="sheet-grab"></div>' : ""}
+          <div class="mq-panel-head"><span>Media Library</span><span class="mq-icon-btn">✕</span></div>
+          ${modalBody}
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderSaveRow() {
+  const { dir, state: st, viewport } = state;
+  const isPhone = viewport === "phone";
+
+  const formBody = `
+    <div>
+      <span class="mq-field-label">Saved Row name</span>
+      <input class="mq-input" readonly value="${st === "empty" ? "" : "Product footer"}" placeholder="e.g. Company footer" style="${st === "error" || st === "empty" ? "border-color:var(--mq-danger)" : ""}" />
+    </div>
+    ${st === "empty" ? `<div style="font-size:11.5px;color:var(--mq-danger)">Enter a name for this Row.</div>` : ""}
+    ${st === "error" ? `<div class="mq-alert"><span>Could not save Row (server returned 500). Your Row is unchanged.</span></div>` : ""}
+    <div style="display:flex;justify-content:flex-end;gap:6px">
+      <span class="mq-btn sm">Cancel</span>
+      <span class="mq-btn sm primary">${st === "loading" ? '<span class="spinner" style="border-color:rgb(255 255 255 / 35%);border-top-color:#fff"></span> Saving…' : "Save Row"}</span>
+    </div>`;
+
+  const rowPreview = `
+    <div style="background:#fff;color:#374151;border:1px solid var(--mq-border);border-radius:6px;padding:8px 10px;font-size:11px;display:flex;justify-content:space-between">
+      <span>Acme Inc. · 123 Market St</span>
+      <span style="color:#2f54eb;text-decoration:underline">Unsubscribe</span>
+    </div>`;
+
+  const rightInspector = `
+    <div class="mq-panel mq-right-desktop">
+      <div class="mq-panel-head"><span>Row 3 · Footer</span></div>
+      <div class="mq-panel-body">
+        <div><span class="mq-field-label">Layout</span><div class="mq-chip-row"><span class="mq-chip active">100%</span><span class="mq-chip">50/50</span></div></div>
+        <div style="border-top:1px solid var(--mq-border);padding-top:8px;display:flex;flex-direction:column;gap:6px">
+          <span class="mq-btn active" style="justify-content:space-between"><span>Save Row</span><span>▾</span></span>
+          ${dir === "C" ? `<div style="padding:8px;border-radius:8px;background:var(--mq-surface-muted);display:flex;flex-direction:column;gap:8px">${formBody}</div>` : ""}
+          <span class="mq-btn ghost" style="justify-content:flex-start">Duplicate Row</span>
+          <span class="mq-btn ghost" style="justify-content:flex-start;color:var(--mq-danger)">Delete Row</span>
+        </div>
+        ${dir === "A" ? `<div style="margin-top:4px;padding:10px;border-radius:10px;box-shadow:var(--mq-shadow);border:1px solid var(--mq-border);background:var(--mq-surface);display:flex;flex-direction:column;gap:8px">
+          <div style="font-weight:600;font-size:12px">Save to Saved Rows</div>
+          ${formBody}
+        </div>` : ""}
+      </div>
+    </div>`;
+
+  const modalB = (dir === "B" || isPhone) ? `
+    <div class="scrim">
+      <div class="modal-card" style="max-width:360px">
+        ${isPhone ? '<div class="sheet-grab"></div>' : ""}
+        <div class="mq-panel-head"><span>Save Row</span><span class="mq-icon-btn">✕</span></div>
+        <div class="mq-panel-body">
+          ${dir === "B" ? rowPreview : ""}
+          ${formBody}
+        </div>
+      </div>
+    </div>` : "";
+
+  return `${topBar("edit", false)}
+    <div class="mq-body">
+      ${leftRail()}
+      <div class="mq-canvas-col">
+        <div class="mq-email">
+          <div class="mq-block"><h2 class="email-h1">Spring release is live</h2></div>
+          <div class="mq-block"><p class="email-p">Hi <span class="merge-tag">{{first_name}}</span>, save reusable Rows back to your library.</p></div>
+          <div class="mq-block selected">
+            <div class="email-footer" style="border-top:0;padding-top:0"><span>Acme Inc. · 123 Market St</span><span>Unsubscribe</span></div>
+          </div>
+        </div>
+      </div>
+      ${rightInspector}
+      ${modalB}
+    </div>`;
+}
+
+function render() {
+  const note = DIR_NOTES[state.dir];
+  document.getElementById("dir-note").innerHTML =
+    `<div><strong>${note.title}</strong>${note.rec ? '<span class="rec-tag">Recommended</span>' : ""} — ${note.desc}</div>`;
+
+  const stage = document.getElementById("stage");
+  stage.dataset.theme = state.theme;
+  stage.dataset.viewport = state.viewport;
+
+  if (state.surface === "ai-diff") stage.innerHTML = renderAiDiff();
+  else if (state.surface === "rewrite-check") stage.innerHTML = renderRewriteCheck();
+  else if (state.surface === "media") stage.innerHTML = renderMedia();
+  else stage.innerHTML = renderSaveRow();
+}
+
+document.querySelectorAll(".seg-bar").forEach((bar) => {
+  const group = bar.dataset.group;
+  bar.addEventListener("click", (e) => {
+    const btn = e.target.closest(".seg-btn");
+    if (!btn) return;
+    state[group] = btn.dataset.val;
+    bar.querySelectorAll(".seg-btn").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+    render();
+  });
+});
+
+render();
+</script>
+</body>
+</html>
