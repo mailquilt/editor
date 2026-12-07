@@ -347,7 +347,7 @@ interface DrawContext {
   /** The email's language, which a Block's own words take. */
   lang: string;
   /** Current timestamp in ms for live ticking Countdown blocks. */
-  nowMs?: number | undefined;
+  liveCountdown?: boolean | undefined;
   /** Whether the editor is in Phone layout (`< 640px`). */
   phone?: boolean | undefined;
   /** Whether this Block is currently selected. */
@@ -855,11 +855,11 @@ const drawCustom = (
       ? context.block
       : { id: "", props, type: "custom" };
   return renderCustomCanvas({
+    active: context.liveCountdown ?? false,
     block,
     customBlocks: context.customBlocks ?? BUILTIN_CUSTOM_MAP,
     device: context.device ?? "desktop",
     lang: context.lang,
-    nowMs: context.nowMs ?? Date.now(),
     settings: context.emailSettings ?? {
       backgroundColor: "#ffffff",
       fontFamily: "Arial, Helvetica, sans-serif",

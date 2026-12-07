@@ -83,7 +83,6 @@ import {
 } from "./check-mode.js";
 import {
   BUILTIN_CUSTOM_TYPE_SET,
-  computeCountdownParts,
   createCustomBlockController,
   customBlockStyles,
 } from "./custom-block-view.js";
@@ -671,8 +670,6 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   #customBlockMap: ReadonlyMap<string, CustomBlockDefinition> =
     resolveCustomBlockMap(undefined, BUILTIN_CUSTOM_BLOCKS);
   #plainTextSession = 0;
-  #nowMs = Date.now();
-  #countdownTimer: ReturnType<typeof setInterval> | undefined;
   readonly #mergeTagsGiven = () => this.#mergeTags ?? [];
   /** The Host app's fonts the editor can use, checked once for each list. */
   #fonts: HostFont[] = [];
@@ -805,6 +802,33 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         input?.focus();
       })();
     },
+    focusMenu: (blockId, which) => {
+      void (async () => {
+        await this.updateComplete;
+        const blockEl = this.shadowRoot
+          ? findBlock(this.shadowRoot, blockId)
+          : null;
+        if (!blockEl) {
+          return;
+        }
+        if (which === "trigger") {
+          blockEl
+            .querySelector<HTMLElement>('[data-testid="table-menu-trigger"]')
+            ?.focus();
+          return;
+        }
+        const popover = blockEl.querySelector<HTMLElement>(
+          '[data-testid="table-menu-popover"]'
+        );
+        const firstEnabled = popover?.querySelector<HTMLElement>(
+          '[role="menuitem"]:not([aria-disabled="true"])'
+        );
+        const firstItem =
+          firstEnabled ??
+          popover?.querySelector<HTMLElement>('[role="menuitem"]');
+        firstItem?.focus();
+      })();
+    },
     requestUpdate: () => this.requestUpdate(),
     say: (words) => this.#announcements.say(words),
     selectBlock: (blockId) => this.#selection.select({ blockId }),
@@ -818,11 +842,25 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     focusCode: (blockId) => {
       void (async () => {
         await this.updateComplete;
-        const blockEl = this.shadowRoot
-          ? findBlock(this.shadowRoot, blockId)
-          : null;
-        const area = blockEl ? findPlace(blockEl, "htmlCode") : null;
-        area?.focus();
+        const root = this.shadowRoot;
+        if (!root) {
+          return;
+        }
+        const blockEl = findBlock(root, blockId);
+        const area =
+          (blockEl ? findPlace(blockEl, "htmlCode") : null) ??
+          findPlace(root, "htmlCode");
+        if (area instanceof HTMLTextAreaElement) {
+          const supportsFieldSizing =
+            typeof CSS !== "undefined" &&
+            typeof CSS.supports === "function" &&
+            CSS.supports("field-sizing", "content");
+          if (!supportsFieldSizing) {
+            area.style.height = "auto";
+            area.style.height = `${Math.min(360, Math.max(148, area.scrollHeight))}px`;
+          }
+          area.focus();
+        }
       })();
     },
     isAllowed: () => Boolean(this.allowHtmlBlock),
@@ -832,13 +870,27 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   });
   readonly #customBlock = createCustomBlockController({
     apply: (command) => this.#apply(command, { refusable: true }),
+    email: () => this.#editor?.getDocument(),
     requestUpdate: () => this.requestUpdate(),
     say: (words) => this.#announcements.say(words),
     text: this.#text,
   });
   readonly #backgroundImage = createBackgroundImageController({
-    apply: (command) => this.#apply(command, { refusable: true }),
+    apply: (command, options) =>
+      this.#apply(command, { mergeKey: options?.mergeKey, refusable: true }),
+    email: () => this.#editor?.getDocument(),
+    focusChoose: (targetId) => {
+      void (async () => {
+        await this.updateComplete;
+        const choose = this.shadowRoot?.querySelector<HTMLElement>(
+          `[data-action="bg-image-choose"][data-target-id="${CSS.escape(targetId)}"]`
+        );
+        choose?.focus();
+      })();
+    },
     requestUpdate: () => this.requestUpdate(),
+    say: (words) => this.#announcements.say(words),
+    text: this.#text,
   });
   readonly #fixNote = createFixNote({
     requestUpdate: () => this.requestUpdate(),
@@ -1324,6 +1376,17 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.#dismissRefusal(true);
     },
     drafts: this.#drafts,
+    editSelectedBlock: () => {
+      const { blockId } = this.#selection;
+      const drawn = this.#drawnEmail();
+      const found =
+        blockId && drawn ? locate(drawn, blockId)?.block : undefined;
+      if (found?.type === "table") {
+        this.#table.openLastOrFirstCell(found);
+        return true;
+      }
+      return false;
+    },
     editing: this.#editing,
     fieldMergeTags: this.#fieldMergeTags,
     // Of the Blocks the Canvas draws, as one it hides has nowhere for focus.
@@ -1901,20 +1964,11 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       onMove: () => this.#tooltips?.tooltips.sync(),
       root: this.renderRoot,
     });
-    this.ownerDocument.addEventListener(
-      "visibilitychange",
-      this.#onVisibilityChange
-    );
     this.requestUpdate();
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback();
-    this.#stopCountdownTimer();
-    this.ownerDocument.removeEventListener(
-      "visibilitychange",
-      this.#onVisibilityChange
-    );
     this.#resizeObserver?.disconnect();
     cancelAnimationFrame(this.#resizeFrame);
     this.#resizeFrame = 0;
@@ -2232,7 +2286,6 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#rowPictures?.sync();
     this.#emailPictures?.sync();
     placeRowsAdd(this.renderRoot);
-    this.#syncCountdownTimer(this.#rendered);
     this.#saveRow.place(this.renderRoot);
     const inspectorKey =
       this.#selection.blockId ??
@@ -2768,6 +2821,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     onDismissCopyFailed: (fromKeyboard: boolean) =>
       this.#dismissCheckCopyFailed(fromKeyboard),
     onFix: this.#checkFix.fix,
+    onPlainTextBlur: () => {
+      this.#plainTextSession += 1;
+    },
     onPlainTextChange: (next: string | null) => {
       if (next === null) {
         this.#plainTextSession += 1;
@@ -3081,65 +3137,6 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     );
   }
 
-  readonly #onVisibilityChange = () => {
-    this.#syncCountdownTimer(this.#rendered);
-  };
-
-  #stopCountdownTimer() {
-    if (this.#countdownTimer !== undefined) {
-      clearInterval(this.#countdownTimer);
-      this.#countdownTimer = undefined;
-    }
-  }
-
-  #syncCountdownTimer(email: BlocksDocument | undefined) {
-    const view = this.ownerDocument.defaultView;
-    const reducedMotion =
-      view?.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-    const hasTickingCountdown =
-      this.isConnected &&
-      !this.ownerDocument.hidden &&
-      !reducedMotion &&
-      this.#mode === "edit" &&
-      Boolean(
-        email &&
-        blocksIn(email).some((block) => {
-          if (
-            block.type !== "custom" ||
-            block.props.customType !== "countdown"
-          ) {
-            return false;
-          }
-          const data = block.props.data as {
-            imageUrl?: string;
-            targetDate?: string;
-          };
-          if (data.imageUrl && data.imageUrl.trim() !== "") {
-            return false;
-          }
-          const state = computeCountdownParts(
-            data.targetDate ?? "",
-            Date.now()
-          );
-          return !state.expired && !state.isTag;
-        })
-      );
-    if (!hasTickingCountdown) {
-      this.#stopCountdownTimer();
-      return;
-    }
-    if (this.#countdownTimer === undefined) {
-      this.#countdownTimer = setInterval(() => {
-        if (this.ownerDocument.hidden) {
-          this.#stopCountdownTimer();
-          return;
-        }
-        this.#nowMs = Date.now();
-        this.requestUpdate();
-      }, 1000);
-    }
-  }
-
   #renderHtmlPhoneSheet(
     email: BlocksDocument | undefined,
     phone: boolean,
@@ -3250,9 +3247,15 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       phone: this.#phone,
       table: this.#table,
       uploadAsset: this.uploadImage
-        ? (file, onUploaded) => {
+        ? (file, onUploaded, onFailed) => {
             const uploadFn = this.uploadImage;
-            if (!uploadFn || !UPLOADABLE_TYPES.includes(file.type)) {
+            if (!uploadFn) {
+              return;
+            }
+            if (!UPLOADABLE_TYPES.includes(file.type)) {
+              const wrongType = this.#text("upload.wrongType");
+              this.#announcements.say(wrongType);
+              onFailed?.(wrongType);
               return;
             }
             const controller = new AbortController();
@@ -3267,9 +3270,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
                 onUploaded(result.url);
                 this.#announcements.say(this.#text("upload.done"));
               } else {
-                this.#announcements.say(
-                  result.message ?? this.#text("upload.failed")
-                );
+                const message = result.message ?? this.#text("upload.failed");
+                this.#announcements.say(message);
+                onFailed?.(message);
               }
             })();
           }
@@ -3329,7 +3332,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       failedImages: this.#failedImages,
       isUploading: this.#uploads.isUploading,
       isAddingPlay: this.#videos.isAdding,
-      nowMs: this.#nowMs,
+      liveCountdown: this.#mode === "edit",
       socialIconsUrl: this.socialIconsUrl,
       textOf: (blockId) => this.#views.get(blockId)?.element,
     };

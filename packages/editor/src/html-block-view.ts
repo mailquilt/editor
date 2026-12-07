@@ -1,11 +1,14 @@
-import { sanitizeEmailHtml } from "@mailquilt/core";
 import type { ApplyOptions, Block, Command } from "@mailquilt/core";
 import { css, html, nothing } from "lit";
 import { live } from "lit/directives/live.js";
-import { unsafeHTML } from "lit/directives/unsafe-html.js";
 
 import { place } from "./editor-places.js";
 import { ICONS } from "./icons.js";
+import {
+  ensureIsolatedHtmlDefined,
+  preventPreviewLinkNavigation,
+  sanitizePreviewHtml,
+} from "./isolated-html.js";
 import type { PanelApi } from "./panel-api.js";
 import { renderSheet, renderSheetHead } from "./sheet.js";
 import type { Text } from "./text.js";
@@ -35,19 +38,20 @@ export interface HtmlControllerHost {
   selectBlock: (blockId: string) => void;
 }
 
-const UNSAFE_HTML_MARKERS =
-  /<\s*(?:script|iframe|object|embed|form|style|link|meta|base|svg|math)\b|\bon[a-z]+\s*=|javascript\s*:|expression\s*\(|url\s*\(\s*['"]?\s*javascript:/giu;
+/** Reports how many unsafe tags, attributes, or CSS rules were removed by the sanitizer. */
+export const countStrippedHtmlConstructs = (raw: string): number =>
+  sanitizePreviewHtml(raw).removedCount;
 
-/** Counts obviously stripped unsafe HTML patterns so the editor can show a quiet pill. */
-export const countStrippedHtmlConstructs = (
-  raw: string,
-  sanitized: string
-): number => {
-  if (!raw.trim() || raw.trim() === sanitized.trim()) {
-    return 0;
+const syncCodeTextareaHeight = (area: HTMLTextAreaElement) => {
+  const supportsFieldSizing =
+    typeof CSS !== "undefined" &&
+    typeof CSS.supports === "function" &&
+    CSS.supports("field-sizing", "content");
+  if (supportsFieldSizing) {
+    return;
   }
-  const matches = raw.match(UNSAFE_HTML_MARKERS);
-  return matches?.length ?? 0;
+  area.style.height = "auto";
+  area.style.height = `${Math.min(360, Math.max(148, area.scrollHeight))}px`;
 };
 
 export const createHtmlController = ({
@@ -131,7 +135,7 @@ export const createHtmlController = ({
       }
     },
 
-    setMode(blockId: string, mode: HtmlViewMode) {
+    setMode(blockId: string, mode: HtmlViewMode, returnFocus = false) {
       if (!isAllowed()) {
         return;
       }
@@ -143,6 +147,9 @@ export const createHtmlController = ({
         codeBlockId = undefined;
         editSession += 1;
         requestUpdate();
+        if (returnFocus) {
+          focusBlock(blockId);
+        }
       }
     },
 
@@ -233,12 +240,23 @@ export const htmlBlockStyles = css`
     background: var(--mq-color-surface);
     border: 1px solid var(--mq-color-border-strong);
     border-radius: var(--mq-radius);
+    display: block;
     overflow: hidden;
+    position: relative;
     transition: border-color 140ms ease;
   }
 
   .html-code-card:focus-within {
-    border-color: var(--mq-color-accent);
+    border-color: transparent;
+  }
+
+  .html-code-card:focus-within::after {
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 2px var(--mq-color-accent);
+    content: "";
+    inset: 0;
+    pointer-events: none;
+    position: absolute;
   }
 
   .html-code-head {
@@ -289,9 +307,12 @@ export const htmlBlockStyles = css`
     color: var(--mq-color-text);
     color-scheme: var(--mq-color-scheme);
     display: block;
+    field-sizing: content;
     font: 400 var(--_mq-font-size-code) / 1.55 var(--_mq-font-family-code);
+    max-height: 360px;
     min-height: 148px;
     outline: none;
+    overflow-y: auto;
     padding: 12px;
     resize: none;
     scroll-padding-block: 12px;
@@ -367,6 +388,11 @@ export const htmlBlockStyles = css`
     border: 1px solid var(--_mq-ctrl-border);
     border-radius: var(--mq-radius-small);
   }
+
+  .html-sheet-body .html-code-foot {
+    border: 1px solid var(--mq-color-border);
+    border-radius: var(--mq-radius-small);
+  }
 `;
 
 export interface HtmlDrawContext {
@@ -428,8 +454,8 @@ export const renderHtmlCanvas = ({
   text,
 }: HtmlDrawContext) => {
   const rawHtml = block.props.html;
-  const sanitized = sanitizeEmailHtml(rawHtml, { allowMsoConditionals: false });
-  const stripped = countStrippedHtmlConstructs(rawHtml, sanitized);
+  const { html: sanitized, removedCount: stripped } =
+    sanitizePreviewHtml(rawHtml);
   const mode = controller?.modeOf(block.id) ?? "preview";
 
   if (allowHtmlBlock && controller && selected && mode === "code" && !phone) {
@@ -455,16 +481,16 @@ export const renderHtmlCanvas = ({
             placeholder=${text("html.codePlaceholder")}
             spellcheck="false"
             .value=${live(rawHtml)}
-            @input=${(event: InputEvent) =>
-              controller.onInput(
-                block.id,
-                (event.currentTarget as HTMLTextAreaElement).value
-              )}
+            @input=${(event: InputEvent) => {
+              const area = event.currentTarget as HTMLTextAreaElement;
+              syncCodeTextareaHeight(area);
+              controller.onInput(block.id, area.value);
+            }}
             @keydown=${(event: KeyboardEvent) => {
               if (event.key === "Escape") {
                 event.preventDefault();
                 event.stopPropagation();
-                controller.setMode(block.id, "preview");
+                controller.setMode(block.id, "preview", true);
               }
             }}
           ></textarea>
@@ -528,10 +554,13 @@ export const renderHtmlCanvas = ({
     `;
   }
 
+  ensureIsolatedHtmlDefined();
   return html`
     <div
       class="padded-block html-canvas-wrap"
       data-testid="html-block"
+      @auxclick=${preventPreviewLinkNavigation}
+      @click=${preventPreviewLinkNavigation}
       @dblclick=${(event: MouseEvent) => {
         if (allowHtmlBlock && controller) {
           event.stopPropagation();
@@ -540,7 +569,7 @@ export const renderHtmlCanvas = ({
       }}
     >
       <div data-testid="html-preview" lang=${lang}>
-        ${unsafeHTML(sanitized)}
+        <mq-isolated-html .markup=${sanitized}></mq-isolated-html>
       </div>
       ${
         selected && allowHtmlBlock && controller && !phone
@@ -570,9 +599,6 @@ export const renderHtmlInspector = (block: HtmlBlock, api: PanelApi) => {
       </div>
     `;
   }
-  const rawHtml = block.props.html;
-  const sanitized = sanitizeEmailHtml(rawHtml, { allowMsoConditionals: false });
-  const stripped = countStrippedHtmlConstructs(rawHtml, sanitized);
   const mode = htmlBlock?.modeOf(block.id) ?? "preview";
   const renderInspectorControl = () => {
     if (!htmlBlock) {
@@ -604,22 +630,9 @@ export const renderHtmlInspector = (block: HtmlBlock, api: PanelApi) => {
         <fieldset>
           <legend>${text("block.html")}</legend>
           ${renderInspectorControl()}
-          <p class="description">${text("html.footer")}</p>
-          <p class="description">${text("html.mergeTagsSupported")}</p>
-          ${
-            stripped > 0
-              ? html`<span
-                  class="html-sanitized-pill"
-                  data-testid="html-sanitized-pill"
-                >
-                  ${
-                    stripped === 1
-                      ? text("html.sanitizedRemovedOne")
-                      : text("html.sanitizedRemovedMany", { count: stripped })
-                  }
-                </span>`
-              : nothing
-          }
+          <p class="description">
+            ${text(phone ? "html.inspectorHintPhone" : "html.inspectorHint")}
+          </p>
         </fieldset>
       </div>
     </div>
@@ -636,8 +649,7 @@ export const renderHtmlPhoneSheet = (
     return nothing;
   }
   const rawHtml = block.props.html;
-  const sanitized = sanitizeEmailHtml(rawHtml, { allowMsoConditionals: false });
-  const stripped = countStrippedHtmlConstructs(rawHtml, sanitized);
+  const { removedCount: stripped } = sanitizePreviewHtml(rawHtml);
   return renderSheet({
     body: html`
       <div class="html-sheet-body">

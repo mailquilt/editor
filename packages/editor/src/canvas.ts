@@ -902,7 +902,7 @@ export interface CanvasState {
   /** Whether a play button is being drawn on a Video's thumbnail and uploaded. */
   isAddingPlay: (blockId: string) => boolean;
   /** Live timestamp (ms) for Countdown blocks. */
-  nowMs?: number | undefined;
+  liveCountdown?: boolean | undefined;
   /** The Host app's folder of Social icons, as the export takes it. */
   socialIconsUrl: string | undefined;
   /** A Block's text, once its editor has been made. */
@@ -1129,7 +1129,7 @@ const renderBlock = (
         failedImages: state.failedImages,
         htmlBlock: api.htmlBlock,
         lang: state.emailLang,
-        nowMs: state.nowMs,
+        liveCountdown: state.liveCountdown,
         onImageError: events.onImageError,
         openMedia: openMediaFor(block, selected, away, api),
         phone: api.phone,

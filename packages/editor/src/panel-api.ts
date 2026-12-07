@@ -219,7 +219,11 @@ export interface OwnPanelsApi {
     | undefined;
   /** Generic image upload hook for Background Images and Custom Block `image` fields. */
   uploadAsset?:
-    | ((file: File, onUploaded: (url: string) => void) => void)
+    | ((
+        file: File,
+        onUploaded: (url: string) => void,
+        onFailed?: (message: string) => void
+      ) => void)
     | undefined;
   /** Optional AI controller when the Host app provides `ai`. Unset renders zero AI UI. */
   ai?: AiController | undefined;

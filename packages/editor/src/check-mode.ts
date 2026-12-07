@@ -1729,6 +1729,7 @@ const renderInboxEmail = (
 interface CheckEvents {
   onDismissCopyFailed: (fromKeyboard: boolean) => void;
   onFix: (problem: Problem, note: FixNote) => void;
+  onPlainTextBlur?: () => void;
   onPlainTextChange?: (next: string | null) => void;
   onSamples: (on: boolean) => void;
 }
@@ -2302,6 +2303,99 @@ ${lines.map((_, index) => index + 1).join("\n")}</pre>
         )}`
     )}</code></pre>`;
 
+const renderPlainTextCode = (view: CheckView, samples: boolean) => {
+  const { check, email, events, text } = view;
+  const { run } = check;
+  const isCustom = email.settings.plainText !== undefined;
+  const rawText = isCustom
+    ? (email.settings.plainText ?? "")
+    : (run?.text ?? "");
+  const sampledText = samples ? (run?.sampledText ?? rawText) : rawText;
+  const modeSwitch = events.onPlainTextChange
+    ? html`<div
+        aria-label=${text("check.plainTextMode")}
+        class="segments check-text-mode"
+        data-testid="plain-text-mode"
+        role="group"
+      >
+        <button
+          aria-pressed=${isCustom ? "false" : "true"}
+          class="segment"
+          data-action="plain-text-auto"
+          type="button"
+          @click=${() => {
+            if (isCustom) {
+              events.onPlainTextChange?.(null);
+            }
+          }}
+        >
+          ${text("check.plainTextAuto")}
+        </button>
+        <button
+          aria-pressed=${isCustom ? "true" : "false"}
+          class="segment"
+          data-action="plain-text-custom"
+          type="button"
+          @click=${() => {
+            if (!isCustom) {
+              events.onPlainTextChange?.(run?.text ?? "");
+            }
+          }}
+        >
+          ${text("check.plainTextCustom")}
+        </button>
+      </div>`
+    : nothing;
+
+  const editable = isCustom && !samples && Boolean(events.onPlainTextChange);
+  const body = editable
+    ? html`<textarea
+        aria-label=${text("check.plainTextLabel")}
+        class="code-text-input thin-scrollbar"
+        data-place=${place("checkPlainText")}
+        data-testid="plain-text-textarea"
+        spellcheck="true"
+        .value=${live(rawText)}
+        @blur=${() => events.onPlainTextBlur?.()}
+        @input=${(event: InputEvent) =>
+          events.onPlainTextChange?.(
+            (event.currentTarget as HTMLTextAreaElement).value
+          )}
+      ></textarea>`
+    : html`<pre class="code-text">${sampledText}</pre>`;
+
+  const customNote =
+    rawText.length === 1
+      ? text("check.plainTextCustomNoteOne")
+      : text("check.plainTextCustomNoteMany", { count: rawText.length });
+
+  const foot = isCustom
+    ? html`<div class="check-code-foot" data-testid="plain-text-foot">
+        <p>${samples ? text("check.plainTextSamplesReadOnly") : customNote}</p>
+        ${
+          events.onPlainTextChange
+            ? html`<button
+                class="text-button check-reset-auto"
+                data-action="plain-text-reset"
+                type="button"
+                @click=${() => events.onPlainTextChange?.(null)}
+              >
+                ${ICONS.rotateCcw}<span>${text("check.plainTextReset")}</span>
+              </button>`
+            : nothing
+        }
+      </div>`
+    : nothing;
+
+  return renderCode(view, "text", {
+    body,
+    copy: rawText,
+    foot,
+    headExtra: modeSwitch,
+    note: isCustom ? text("check.textNoteCustom") : text("check.textNote"),
+  });
+};
+
 /**
  * The plain text, or the HTML once it's rendered, with what's in its place
  * until then. Each copies as it's exported, with its Merge Tags, so a sample
@@ -2312,97 +2406,9 @@ const renderShownCode = (
   checked: Checked | undefined,
   samples: boolean
 ) => {
-  const { check, email, events, text } = view;
-  const { run } = check;
+  const { check, text } = view;
   if (check.view === "text") {
-    const isCustom = email.settings.plainText !== undefined;
-    const rawText = isCustom
-      ? (email.settings.plainText ?? "")
-      : (run?.text ?? "");
-    const sampledText = samples ? (run?.sampledText ?? rawText) : rawText;
-    const modeSwitch = events.onPlainTextChange
-      ? html`<div
-          aria-label=${text("check.plainTextMode")}
-          class="segments check-text-mode"
-          data-testid="plain-text-mode"
-          role="group"
-        >
-          <button
-            aria-pressed=${isCustom ? "false" : "true"}
-            class="segment"
-            data-action="plain-text-auto"
-            type="button"
-            @click=${() => {
-              if (isCustom) {
-                events.onPlainTextChange?.(null);
-              }
-            }}
-          >
-            ${text("check.plainTextAuto")}
-          </button>
-          <button
-            aria-pressed=${isCustom ? "true" : "false"}
-            class="segment"
-            data-action="plain-text-custom"
-            type="button"
-            @click=${() => {
-              if (!isCustom) {
-                events.onPlainTextChange?.(run?.text ?? "");
-              }
-            }}
-          >
-            ${text("check.plainTextCustom")}
-          </button>
-        </div>`
-      : nothing;
-
-    const editable = isCustom && !samples && Boolean(events.onPlainTextChange);
-    const body = editable
-      ? html`<textarea
-          aria-label=${text("check.plainTextLabel")}
-          class="code-text-input thin-scrollbar"
-          data-place=${place("checkPlainText")}
-          data-testid="plain-text-textarea"
-          spellcheck="true"
-          .value=${live(rawText)}
-          @input=${(event: InputEvent) =>
-            events.onPlainTextChange?.(
-              (event.currentTarget as HTMLTextAreaElement).value
-            )}
-        ></textarea>`
-      : html`<pre class="code-text">${sampledText}</pre>`;
-
-    const foot = isCustom
-      ? html`<div class="check-code-foot" data-testid="plain-text-foot">
-          <p>
-            ${
-              samples
-                ? text("check.plainTextSamplesReadOnly")
-                : text("check.plainTextCustomNote", { count: rawText.length })
-            }
-          </p>
-          ${
-            events.onPlainTextChange
-              ? html`<button
-                  class="text-button check-reset-auto"
-                  data-action="plain-text-reset"
-                  type="button"
-                  @click=${() => events.onPlainTextChange?.(null)}
-                >
-                  ${ICONS.rotateCcw}<span>${text("check.plainTextReset")}</span>
-                </button>`
-              : nothing
-          }
-        </div>`
-      : nothing;
-
-    return renderCode(view, "text", {
-      body,
-      copy: rawText,
-      foot,
-      headExtra: modeSwitch,
-      note: text("check.textNote"),
-    });
+    return renderPlainTextCode(view, samples);
   }
   if (checked) {
     return renderCode(view, "html", {

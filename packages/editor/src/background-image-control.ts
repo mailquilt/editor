@@ -1,9 +1,11 @@
 import type {
+  ApplyOptions,
   ApplyResult,
   BackgroundImage,
   BackgroundImagePosition,
   BackgroundImageRepeat,
   BackgroundImageSize,
+  BlocksDocument,
   Command,
 } from "@mailquilt/core";
 import { BACKGROUND_IMAGE_DEFAULTS, MERGE_TAG } from "@mailquilt/core/internal";
@@ -14,7 +16,9 @@ import { live } from "lit/directives/live.js";
 import { place } from "./editor-places.js";
 import { ICONS } from "./icons.js";
 import type { PanelApi } from "./panel-api.js";
+import { locateColumn, locateRow } from "./positions.js";
 import type { StringId } from "./strings.js";
+import type { Text } from "./text.js";
 
 /**
  * Direction A (Compact Expansion + 3×3 Focal Grid) for Row & Column Background Images:
@@ -81,8 +85,12 @@ export const backgroundImageLabel = (url: string): string => {
 };
 
 export interface BackgroundImageControllerHost {
-  apply: (command: Command) => ApplyResult | undefined;
+  apply: (command: Command, options?: ApplyOptions) => ApplyResult | undefined;
+  email?: () => BlocksDocument | undefined;
+  focusChoose?: (targetId: string) => void;
   requestUpdate: () => void;
+  say?: (words: string) => void;
+  text?: Text;
 }
 
 interface UrlEditorState {
@@ -92,32 +100,94 @@ interface UrlEditorState {
   targetId: string;
 }
 
+interface UploadErrorState {
+  message: string;
+  refusals: number;
+  targetId: string;
+}
+
 export const createBackgroundImageController = ({
   apply,
+  email,
+  focusChoose,
   requestUpdate,
+  say,
+  text,
 }: BackgroundImageControllerHost) => {
   let urlEditor: UrlEditorState | undefined;
+  let uploadError: UploadErrorState | undefined;
+  const failedThumbs = new Set<string>();
 
   const updateTarget = (
-    target: BackgroundTarget,
-    next: BackgroundImage | null
+    target: Pick<BackgroundTarget, "id" | "kind">,
+    next: BackgroundImage | null,
+    options?: ApplyOptions
   ): ApplyResult | undefined =>
     target.kind === "row"
-      ? apply({
-          props: { backgroundImage: next },
-          rowId: target.id,
-          type: "updateRowProps",
-        })
-      : apply({
-          columnId: target.id,
-          props: { backgroundImage: next },
-          type: "updateColumnProps",
-        });
+      ? apply(
+          {
+            props: { backgroundImage: next },
+            rowId: target.id,
+            type: "updateRowProps",
+          },
+          options
+        )
+      : apply(
+          {
+            columnId: target.id,
+            props: { backgroundImage: next },
+            type: "updateColumnProps",
+          },
+          options
+        );
+
+  const commitWithBackground = (
+    target: BackgroundTarget,
+    rawUrl: string
+  ): boolean => {
+    const trimmed = rawUrl.trim();
+    if (!trimmed) {
+      urlEditor = {
+        draft: trimmed,
+        error: true,
+        refusals: (urlEditor?.refusals ?? 0) + 1,
+        targetId: target.id,
+      };
+      requestUpdate();
+      return false;
+    }
+    const next: BackgroundImage = target.backgroundImage
+      ? { ...target.backgroundImage, url: trimmed }
+      : {
+          position: BACKGROUND_IMAGE_DEFAULTS.position,
+          repeat: BACKGROUND_IMAGE_DEFAULTS.repeat,
+          size: BACKGROUND_IMAGE_DEFAULTS.size,
+          url: trimmed,
+        };
+    const result = updateTarget(target, next);
+    if (result?.ok || result?.code === "unchanged") {
+      urlEditor = undefined;
+      uploadError = undefined;
+      failedThumbs.delete(trimmed);
+      requestUpdate();
+      return true;
+    }
+    urlEditor = {
+      draft: rawUrl,
+      error: true,
+      refusals: (urlEditor?.refusals ?? 0) + 1,
+      targetId: target.id,
+    };
+    requestUpdate();
+    return false;
+  };
 
   return {
     clear() {
-      if (urlEditor !== undefined) {
+      failedThumbs.clear();
+      if (urlEditor !== undefined || uploadError !== undefined) {
         urlEditor = undefined;
+        uploadError = undefined;
         requestUpdate();
       }
     },
@@ -130,52 +200,81 @@ export const createBackgroundImageController = ({
     },
 
     commitUrl(target: BackgroundTarget, rawUrl: string): boolean {
-      const trimmed = rawUrl.trim();
-      if (!trimmed) {
-        urlEditor = {
-          draft: trimmed,
-          error: true,
-          refusals: (urlEditor?.refusals ?? 0) + 1,
-          targetId: target.id,
-        };
-        requestUpdate();
+      return commitWithBackground(target, rawUrl);
+    },
+
+    /**
+     * Commits an uploaded or picked background URL against fresh live props from
+     * the current document, preventing async callbacks from reverting edits made
+     * while the upload was in flight.
+     */
+    commitUrlById(
+      kind: "column" | "row",
+      targetId: string,
+      rawUrl: string
+    ): boolean {
+      const doc = email?.();
+      if (!doc) {
         return false;
       }
-      const next: BackgroundImage = target.backgroundImage
-        ? { ...target.backgroundImage, url: trimmed }
-        : {
-            position: BACKGROUND_IMAGE_DEFAULTS.position,
-            repeat: BACKGROUND_IMAGE_DEFAULTS.repeat,
-            size: BACKGROUND_IMAGE_DEFAULTS.size,
-            url: trimmed,
-          };
-      const result = updateTarget(target, next);
-      if (result?.ok || result?.code === "unchanged") {
-        urlEditor = undefined;
-        requestUpdate();
-        return true;
+      const existing =
+        kind === "row"
+          ? locateRow(doc, targetId)?.row
+          : locateColumn(doc, targetId)?.column;
+      if (!existing) {
+        return false;
       }
-      urlEditor = {
-        draft: rawUrl,
-        error: true,
-        refusals: (urlEditor?.refusals ?? 0) + 1,
-        targetId: target.id,
+      const freshTarget: BackgroundTarget =
+        kind === "row"
+          ? {
+              backgroundImage: existing.props.backgroundImage,
+              id: targetId,
+              kind: "row",
+            }
+          : {
+              backgroundImage: existing.props.backgroundImage,
+              id: targetId,
+              kind: "column",
+            };
+      return commitWithBackground(freshTarget, rawUrl);
+    },
+
+    failUpload(targetId: string, message: string) {
+      uploadError = {
+        message,
+        refusals:
+          uploadError?.targetId === targetId ? uploadError.refusals + 1 : 1,
+        targetId,
       };
       requestUpdate();
-      return false;
+    },
+
+    isThumbFailed(url: string) {
+      return failedThumbs.has(url);
     },
 
     isUrlEditorOpen(targetId: string) {
       return urlEditor?.targetId === targetId;
     },
 
+    markThumbFailed(url: string) {
+      if (!failedThumbs.has(url)) {
+        failedThumbs.add(url);
+        requestUpdate();
+      }
+    },
+
     onSelectionChanged(selectedId: string | undefined) {
       if (urlEditor && urlEditor.targetId !== selectedId) {
         urlEditor = undefined;
       }
+      if (uploadError && uploadError.targetId !== selectedId) {
+        uploadError = undefined;
+      }
     },
 
     openUrlEditor(targetId: string, initialUrl = "") {
+      uploadError = undefined;
       urlEditor = {
         draft: initialUrl,
         error: false,
@@ -187,7 +286,11 @@ export const createBackgroundImageController = ({
 
     remove(target: BackgroundTarget) {
       urlEditor = undefined;
-      updateTarget(target, null);
+      uploadError = undefined;
+      if (updateTarget(target, null)?.ok) {
+        say?.(text ? text("bgImage.removed") : "Background image removed.");
+        focusChoose?.(target.id);
+      }
       requestUpdate();
     },
 
@@ -200,13 +303,22 @@ export const createBackgroundImageController = ({
     updateField<Key extends "position" | "repeat" | "size">(
       target: BackgroundTarget,
       key: Key,
-      value: NonNullable<BackgroundImage[Key]>
+      value: NonNullable<BackgroundImage[Key]>,
+      options?: ApplyOptions
     ) {
       if (!target.backgroundImage) {
         return;
       }
-      updateTarget(target, { ...target.backgroundImage, [key]: value });
+      updateTarget(
+        target,
+        { ...target.backgroundImage, [key]: value },
+        options
+      );
       requestUpdate();
+    },
+
+    uploadErrorOf(targetId: string): UploadErrorState | undefined {
+      return uploadError?.targetId === targetId ? uploadError : undefined;
     },
 
     urlEditorOf(targetId: string): UrlEditorState | undefined {
@@ -277,14 +389,14 @@ export const backgroundImageStyles = css`
     align-items: center;
     background: var(--mq-color-surface-hover);
     border: 1px solid var(--mq-color-border);
-    border-radius: 5px;
+    border-radius: calc(var(--mq-radius-small) - 2px);
     color: var(--mq-color-text-muted);
     display: flex;
     flex: none;
-    height: 38px;
+    height: 40px;
     justify-content: center;
     overflow: hidden;
-    width: 38px;
+    width: 40px;
   }
 
   .bg-img-thumb img {
@@ -366,7 +478,7 @@ export const backgroundImageStyles = css`
     align-items: center;
     background: transparent;
     border: 0;
-    border-radius: 4px;
+    border-radius: calc(var(--mq-radius-small) - 3px);
     cursor: pointer;
     display: flex;
     height: 100%;
@@ -390,7 +502,7 @@ export const backgroundImageStyles = css`
   }
 
   .focal-dot:active {
-    transform: scale(0.95);
+    transform: scale(0.97);
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -453,6 +565,16 @@ const onFocalKeydown = (
       nextCol = (col + 1) % 3;
       break;
     }
+    case "Home": {
+      nextRow = 0;
+      nextCol = 0;
+      break;
+    }
+    case "End": {
+      nextRow = 2;
+      nextCol = 2;
+      break;
+    }
     default: {
       return;
     }
@@ -464,7 +586,9 @@ const onFocalKeydown = (
   if (!nextPos) {
     return;
   }
-  controller.updateField(target, "position", nextPos.value);
+  controller.updateField(target, "position", nextPos.value, {
+    mergeKey: `bg-position-${target.id}`,
+  });
   const grid = (event.currentTarget as HTMLElement).closest(".focal-grid");
   const buttons = grid?.querySelectorAll<HTMLElement>('[role="radio"]');
   buttons?.[nextIndex]?.focus();
@@ -553,9 +677,16 @@ const renderUrlEditor = (
                   const [file] = input.files ?? [];
                   input.value = "";
                   if (file) {
-                    api.uploadAsset?.(file, (url) => {
-                      controller.commitUrl(target, url);
-                    });
+                    const { id: targetId, kind } = target;
+                    api.uploadAsset?.(
+                      file,
+                      (url) => {
+                        controller.commitUrlById(kind, targetId, url);
+                      },
+                      (message) => {
+                        controller.failUpload(targetId, message);
+                      }
+                    );
                   }
                 }}
               />
@@ -584,14 +715,15 @@ const openPickerOrUrl = (
   fromKeyboard: boolean
 ) => {
   if (api.pickImageAsset) {
+    const { id: targetId, kind } = target;
     api.pickImageAsset({
       currentSrc: target.backgroundImage?.url,
       fromKeyboard,
       onPicked: (url) => {
-        controller.commitUrl(target, url);
+        controller.commitUrlById(kind, targetId, url);
       },
       opener,
-      targetId: target.id,
+      targetId,
     });
     return;
   }
@@ -614,6 +746,15 @@ export const renderBackgroundImageControl = (
   const { text } = api;
   const bg = target.backgroundImage;
   const urlEditor = controller.urlEditorOf(target.id);
+  const uploadErr = controller.uploadErrorOf(target.id);
+  const uploadErrorEl = uploadErr
+    ? keyed(
+        uploadErr.refusals,
+        html`<p class="error" data-testid="bg-image-upload-error" role="alert">
+          ${uploadErr.message}
+        </p>`
+      )
+    : nothing;
 
   if (!bg) {
     return html`
@@ -628,6 +769,7 @@ export const renderBackgroundImageControl = (
             aria-haspopup=${api.mediaPickerMode === "library" ? "dialog" : nothing}
             class="text-button bg-img-choose-btn"
             data-action="bg-image-choose"
+            data-target-id=${target.id}
             type="button"
             @click=${(event: MouseEvent) =>
               openPickerOrUrl(
@@ -646,6 +788,7 @@ export const renderBackgroundImageControl = (
             ? renderUrlEditor(target, urlEditor, controller, api)
             : nothing
         }
+        ${uploadErrorEl}
       </div>
     `;
   }
@@ -657,6 +800,7 @@ export const renderBackgroundImageControl = (
     FOCAL_POSITIONS.find((item) => item.value === position) ??
     FOCAL_POSITIONS[4];
   const isTag = MERGE_TAG.test(bg.url);
+  const thumbFailed = controller.isThumbFailed(bg.url);
   const repeatId = `bg-img-repeat-${target.id}`;
 
   return html`
@@ -666,11 +810,16 @@ export const renderBackgroundImageControl = (
       data-testid="bg-image-control"
     >
       <div class="bg-img-strip" data-testid="bg-image-strip">
-        <div class="bg-img-thumb">
+        <div class="bg-img-thumb" ?data-failed=${thumbFailed}>
           ${
-            isTag
+            isTag || thumbFailed
               ? ICONS.image
-              : html`<img alt="" draggable="false" src=${bg.url} />`
+              : html`<img
+                  alt=""
+                  draggable="false"
+                  src=${bg.url}
+                  @error=${() => controller.markThumbFailed(bg.url)}
+                />`
           }
         </div>
         <div class="bg-img-meta">
@@ -715,6 +864,7 @@ export const renderBackgroundImageControl = (
           ? renderUrlEditor(target, urlEditor, controller, api)
           : nothing
       }
+      ${uploadErrorEl}
 
       <div class="field">
         <span class="list-label">${text("bgImage.size")}</span>

@@ -1,11 +1,8 @@
-import {
-  BUILTIN_CUSTOM_BLOCKS,
-  countdownBlock,
-  sanitizeEmailHtml,
-} from "@mailquilt/core";
+import { BUILTIN_CUSTOM_BLOCKS, countdownBlock } from "@mailquilt/core";
 import type {
   ApplyResult,
   Block,
+  BlocksDocument,
   Command,
   CountdownBlockProps,
   CustomBlockDefinition,
@@ -19,15 +16,22 @@ import { css, html, nothing, svg } from "lit";
 import type { TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { live } from "lit/directives/live.js";
-import { unsafeHTML } from "lit/directives/unsafe-html.js";
 
+import { ensureCountdownPreviewDefined } from "./countdown-preview.js";
 import { place } from "./editor-places.js";
 import { icon, ICONS } from "./icons.js";
+import {
+  ensureIsolatedHtmlDefined,
+  preventPreviewLinkNavigation,
+  sanitizePreviewHtml,
+} from "./isolated-html.js";
 import { isAllowedLinkEntry, linkToSave } from "./links.js";
 import type { PanelApi } from "./panel-api.js";
-import { styleProperties } from "./style-properties.js";
+import { locate } from "./positions.js";
 import type { Text } from "./text.js";
 import type { Device } from "./top-bar.js";
+
+export { computeCountdownParts } from "./countdown-preview.js";
 
 /**
  * Direction A (First-Class Citizens) for Custom Blocks & the built-in Countdown Block:
@@ -129,44 +133,6 @@ export const datetimeLocalToIso = (localValue: string): string | undefined => {
   return parsed.toISOString().replace(/\.\d{3}Z$/u, "Z");
 };
 
-export const computeCountdownParts = (targetDate: string, nowMs: number) => {
-  const trimmed = targetDate.trim();
-  if (EXACT_MERGE_TAG.test(trimmed)) {
-    return {
-      expired: false,
-      isTag: true,
-      parts: { days: 0, hours: 0, minutes: 0, seconds: 0 },
-    };
-  }
-  const targetMs = Date.parse(trimmed);
-  if (Number.isNaN(targetMs)) {
-    return {
-      expired: false,
-      isTag: false,
-      parts: { days: 0, hours: 0, minutes: 0, seconds: 0 },
-    };
-  }
-  const diffMs = targetMs - nowMs;
-  if (diffMs <= 0) {
-    return {
-      expired: true,
-      isTag: false,
-      parts: { days: 0, hours: 0, minutes: 0, seconds: 0 },
-    };
-  }
-  const totalSeconds = Math.floor(diffMs / 1000);
-  return {
-    expired: false,
-    isTag: false,
-    parts: {
-      days: Math.floor(totalSeconds / 86_400),
-      hours: Math.floor((totalSeconds % 86_400) / 3600),
-      minutes: Math.floor((totalSeconds % 3600) / 60),
-      seconds: totalSeconds % 60,
-    },
-  };
-};
-
 export interface CustomFieldDraft {
   error?: string | undefined;
   refusals: number;
@@ -175,6 +141,7 @@ export interface CustomFieldDraft {
 
 export interface CustomBlockControllerHost {
   apply: (command: Command) => ApplyResult | undefined;
+  email?: () => BlocksDocument | undefined;
   requestUpdate: () => void;
   say: (words: string) => void;
   text: Text;
@@ -182,6 +149,7 @@ export interface CustomBlockControllerHost {
 
 export const createCustomBlockController = ({
   apply,
+  email,
   requestUpdate,
   say,
   text,
@@ -232,6 +200,27 @@ export const createCustomBlockController = ({
       }
     },
 
+    clearDraft(blockId: string, fieldKey: string) {
+      const key = draftKeyFor(blockId, fieldKey);
+      if (drafts.delete(key)) {
+        requestUpdate();
+      }
+    },
+
+    clearDraftPrefix(blockId: string, prefix: string) {
+      const fullPrefix = draftKeyFor(blockId, prefix);
+      let removed = false;
+      for (const key of drafts.keys()) {
+        if (key.startsWith(fullPrefix)) {
+          drafts.delete(key);
+          removed = true;
+        }
+      }
+      if (removed) {
+        requestUpdate();
+      }
+    },
+
     commitField(
       block: CustomBlock,
       definition: CustomBlockDefinition,
@@ -244,6 +233,33 @@ export const createCustomBlockController = ({
           ? omitRecordKey(block.props.data, field.key)
           : { ...block.props.data, [field.key]: rawValue };
       return commitData(block, definition, field.key, nextData, draftText);
+    },
+
+    /**
+     * Commits a field update by reading the block's live props from the current
+     * document, preventing async uploads or pickers from overwriting concurrent edits.
+     */
+    commitFieldById(
+      blockId: string,
+      definition: CustomBlockDefinition,
+      field: PublicSettingsField,
+      rawValue: unknown,
+      draftText = String(rawValue ?? "")
+    ): boolean {
+      const doc = email?.();
+      const found = doc ? locate(doc, blockId)?.block : undefined;
+      if (
+        !found ||
+        found.type !== "custom" ||
+        found.props.customType !== definition.type
+      ) {
+        return false;
+      }
+      const nextData =
+        rawValue === undefined || rawValue === ""
+          ? omitRecordKey(found.props.data, field.key)
+          : { ...found.props.data, [field.key]: rawValue };
+      return commitData(found, definition, field.key, nextData, draftText);
     },
 
     draftOf(blockId: string, fieldKey: string): CustomFieldDraft | undefined {
@@ -299,100 +315,7 @@ export type CustomBlockController = ReturnType<
 >;
 
 export const customBlockStyles = css`
-  /* Live tabular-numeral Countdown on the email paper */
-  .countdown-wrap {
-    text-align: center;
-    -webkit-user-select: none;
-    user-select: none;
-  }
-
-  .countdown-label {
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 18px;
-    margin: 0 0 10px;
-  }
-
-  .countdown-expired {
-    font-size: 16px;
-    font-weight: 600;
-    line-height: 24px;
-    margin: 0;
-  }
-
-  .countdown-tiles {
-    display: inline-flex;
-    flex-wrap: wrap;
-    font-variant-numeric: tabular-nums;
-    gap: 10px;
-    justify-content: center;
-  }
-
-  .countdown-unit {
-    align-items: center;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-
-  .countdown-digit-box {
-    border-radius: 6px;
-    font-size: 24px;
-    font-variant-numeric: tabular-nums;
-    font-weight: 700;
-    line-height: 28px;
-    min-width: 52px;
-    padding: 10px 14px;
-    text-align: center;
-  }
-
-  .countdown-unit-label {
-    font-size: 11px;
-    letter-spacing: 0.06em;
-    line-height: 14px;
-    text-transform: uppercase;
-  }
-
-  .countdown-minimal {
-    align-items: flex-start;
-    display: inline-flex;
-    font-variant-numeric: tabular-nums;
-    gap: 8px;
-    justify-content: center;
-  }
-
-  .countdown-minimal-digit {
-    font-size: 24px;
-    font-variant-numeric: tabular-nums;
-    font-weight: 700;
-    line-height: 28px;
-  }
-
-  .countdown-colon {
-    font-size: 22px;
-    font-weight: 700;
-    line-height: 28px;
-  }
-
-  .countdown-pill {
-    border-radius: 999px;
-    display: inline-block;
-    font-size: 18px;
-    font-variant-numeric: tabular-nums;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    line-height: 24px;
-    padding: 10px 20px;
-  }
-
-  .countdown-img {
-    display: block;
-    height: auto;
-    margin: 0 auto;
-    max-width: 100%;
-  }
-
-  /* Calm dashed Mail Quilt slot for unregistered Custom Blocks */
+  /* Calm dashed Mail Quilt slot for unregistered, empty, or errored Custom Blocks */
   .custom-unregistered-slot {
     align-items: center;
     background: var(--mq-color-surface-muted);
@@ -427,7 +350,7 @@ export const customBlockStyles = css`
   .custom-unregistered-slot code {
     background: var(--mq-color-surface-hover);
     border: 1px solid var(--mq-color-border);
-    border-radius: 4px;
+    border-radius: calc(var(--mq-radius-small) - 3px);
     color: var(--mq-color-text);
     font-family: var(--_mq-font-family-code);
     font-size: 12px;
@@ -504,7 +427,7 @@ export const customBlockStyles = css`
     align-self: flex-start;
     background: var(--mq-color-surface-hover);
     border: 1px solid var(--mq-color-border);
-    border-radius: 4px;
+    border-radius: calc(var(--mq-radius-small) - 3px);
     color: var(--mq-color-text);
     font-family: var(--_mq-font-family-code);
     font-size: 12px;
@@ -513,188 +436,72 @@ export const customBlockStyles = css`
 `;
 
 export interface CustomDrawContext {
+  active?: boolean;
   block: CustomBlock;
   customBlocks: ReadonlyMap<string, CustomBlockDefinition>;
   device: Device;
   lang: string;
-  nowMs: number;
   settings: EmailSettings;
   style: EmailStyle;
   text: Text;
 }
 
-const renderCountdownDigits = (
-  visualStyle: "boxed" | "minimal" | "pill",
-  units: readonly { label: string; value: string }[],
-  colors: { bg: string; digitColor: string; labelColor: string }
-): TemplateResult => {
-  if (visualStyle === "minimal") {
-    return html`<div class="countdown-minimal" data-style="minimal">
-      ${units.map(
-        ({ label, value }, index) => html`
-          ${
-            index > 0
-              ? html`<span
-                  aria-hidden="true"
-                  class="countdown-colon"
-                  style=${styleProperties({ color: colors.labelColor })}
-                  >:</span
-                >`
-              : nothing
-          }
-          <div class="countdown-unit">
-            <span
-              class="countdown-minimal-digit"
-              style=${styleProperties({ color: colors.digitColor })}
-              >${value}</span
-            >
-            <span
-              class="countdown-unit-label"
-              style=${styleProperties({ color: colors.labelColor })}
-              >${label}</span
-            >
-          </div>
-        `
-      )}
-    </div>`;
-  }
-  if (visualStyle === "pill") {
-    const summary = units
-      .map(({ label, value }) => `${value}${label.charAt(0).toLowerCase()}`)
-      .join(" : ");
-    return html`<span
-      class="countdown-pill"
-      data-style="pill"
-      style=${styleProperties({
-        "background-color": colors.bg,
-        color: colors.digitColor,
-      })}
-      >${summary}</span
-    >`;
-  }
-  return html`<div class="countdown-tiles" data-style="boxed">
-    ${units.map(
-      ({ label, value }) => html`
-        <div class="countdown-unit">
-          <span
-            class="countdown-digit-box"
-            style=${styleProperties({
-              "background-color": colors.bg,
-              color: colors.digitColor,
-            })}
-            >${value}</span
-          >
-          <span
-            class="countdown-unit-label"
-            style=${styleProperties({ color: colors.labelColor })}
-            >${label}</span
-          >
-        </div>
-      `
-    )}
-  </div>`;
-};
-
-const renderCountdownLabel = (trimmedLabel: string, labelColor: string) =>
-  trimmedLabel
-    ? html`<p
-        class="countdown-label"
-        style=${styleProperties({ color: labelColor })}
-      >
-        ${trimmedLabel}
-      </p>`
-    : nothing;
-
 const renderCountdownCanvas = (
   data: Partial<CountdownBlockProps>,
   settings: EmailSettings,
   style: EmailStyle,
-  nowMs: number,
   lang: string,
+  active: boolean,
   text: Text
 ) => {
+  ensureCountdownPreviewDefined();
   const visualStyle = data.style ?? "boxed";
   const bg = data.backgroundColor ?? "#14161a";
   const labelColor = data.labelColor ?? "#52525b";
   const fallbackDigit =
     visualStyle === "minimal" ? (style.textColor ?? "#14161a") : "#ffffff";
   const digitColor = data.digitColor ?? fallbackDigit;
-  const { fontFamily } = settings;
   const trimmedLabel = data.label?.trim() ?? "";
-
-  if (data.imageUrl?.trim()) {
-    const alt = trimmedLabel
-      ? `${trimmedLabel} (${data.targetDate ?? ""})`
-      : `Countdown ending ${data.targetDate ?? ""}`;
-    return html`
-      <div
-        class="padded-block countdown-wrap"
-        data-testid="countdown-block"
-        lang=${lang}
-        style=${styleProperties({ "font-family": fontFamily })}
-      >
-        ${renderCountdownLabel(trimmedLabel, labelColor)}
-        <img
-          alt=${alt}
-          class="countdown-img"
-          draggable="false"
-          src=${data.imageUrl}
-        />
-      </div>
-    `;
+  const targetDate = data.targetDate ?? "";
+  const trimmedDate = targetDate.trim();
+  const fallbackAlt = trimmedDate
+    ? text("countdown.imageAlt", { date: trimmedDate })
+    : text("countdown.imageAltNoDate");
+  let imageAlt = fallbackAlt;
+  if (trimmedLabel) {
+    imageAlt = trimmedDate ? `${trimmedLabel} (${trimmedDate})` : trimmedLabel;
   }
-
-  const { expired, isTag, parts } = computeCountdownParts(
-    data.targetDate ?? "",
-    nowMs
-  );
-
-  if (expired) {
-    return html`
-      <div
-        class="padded-block countdown-wrap"
-        data-testid="countdown-block"
-        data-expired="true"
-        lang=${lang}
-        style=${styleProperties({ "font-family": fontFamily })}
-      >
-        <p
-          class="countdown-expired"
-          style=${styleProperties({ color: labelColor })}
-        >
-          ${data.expiredMessage ?? "Offer ended"}
-        </p>
-      </div>
-    `;
-  }
-
-  const fmt = (n: number) => (isTag ? "--" : pad2(n));
-  const units = [
-    { label: text("countdown.days"), value: fmt(parts.days) },
-    { label: text("countdown.hours"), value: fmt(parts.hours) },
-    { label: text("countdown.min"), value: fmt(parts.minutes) },
-    { label: text("countdown.sec"), value: fmt(parts.seconds) },
-  ];
 
   return html`
-    <div
-      class="padded-block countdown-wrap"
-      data-testid="countdown-block"
-      lang=${lang}
-      style=${styleProperties({ "font-family": fontFamily })}
-    >
-      ${renderCountdownLabel(trimmedLabel, labelColor)}
-      ${renderCountdownDigits(visualStyle, units, { bg, digitColor, labelColor })}
+    <div class="padded-block">
+      <mq-countdown-preview
+        ?active=${active}
+        .bg=${bg}
+        .daysLabel=${text("countdown.days")}
+        .digitColor=${digitColor}
+        .expiredMessage=${data.expiredMessage ?? text("countdown.expiredDefault")}
+        .fontFamily=${settings.fontFamily ?? ""}
+        .hoursLabel=${text("countdown.hours")}
+        .imageAlt=${imageAlt}
+        .imageUrl=${data.imageUrl ?? ""}
+        .label=${trimmedLabel}
+        .labelColor=${labelColor}
+        .langCode=${lang}
+        .minLabel=${text("countdown.min")}
+        .secLabel=${text("countdown.sec")}
+        .targetDate=${targetDate}
+        .visualStyle=${visualStyle}
+      ></mq-countdown-preview>
     </div>
   `;
 };
 
 export const renderCustomCanvas = ({
+  active = true,
   block,
   customBlocks,
   device,
   lang,
-  nowMs,
   settings,
   style,
   text,
@@ -707,8 +514,8 @@ export const renderCustomCanvas = ({
       data as Partial<CountdownBlockProps>,
       settings,
       style,
-      nowMs,
       lang,
+      active,
       text
     );
   }
@@ -717,24 +524,46 @@ export const renderCustomCanvas = ({
     try {
       const renderer = definition.renderCanvas ?? definition.renderHtml;
       const raw = renderer(data ?? {}, { device, settings, style });
-      const sanitized = sanitizeEmailHtml(raw, { allowMsoConditionals: false });
+      const { html: sanitized } = sanitizePreviewHtml(raw);
       if (sanitized.trim() !== "") {
+        ensureIsolatedHtmlDefined();
         return html`
           <div
             class="padded-block"
             data-custom-type=${customType}
             data-testid="custom-block-canvas"
             lang=${lang}
+            @auxclick=${preventPreviewLinkNavigation}
+            @click=${preventPreviewLinkNavigation}
           >
-            ${unsafeHTML(sanitized)}
+            <mq-isolated-html .markup=${sanitized}></mq-isolated-html>
           </div>
         `;
       }
+      return html`
+        <div class="padded-block" data-testid="custom-empty-slot">
+          <div class="ui custom-unregistered-slot" lang=${text("language")}>
+            ${customBlockIcon(definition.icon)}
+            <span
+              >${text("custom.emptyPreview", { label: definition.label })}</span
+            >
+          </div>
+        </div>
+      `;
     } catch (error) {
       console.error(
         `<mail-quilt> failed rendering Custom Block "${customType}"`,
         error
       );
+      return html`
+        <div class="padded-block" data-testid="custom-error-slot">
+          <div class="ui custom-unregistered-slot" lang=${text("language")}>
+            ${ICONS.info}
+            <b>${definition.label}</b>
+            <span>${text("custom.renderError")}</span>
+          </div>
+        </div>
+      `;
     }
   }
 
@@ -742,10 +571,8 @@ export const renderCustomCanvas = ({
     <div class="padded-block" data-testid="custom-unregistered-slot">
       <div class="ui custom-unregistered-slot" lang=${text("language")}>
         ${CUSTOM_CUBE_ICON}
-        <b
-          >${definition ? definition.label : text("custom.unregistered", { type: customType })}</b
-        >
-        ${definition ? nothing : html`<code>${customType}</code>`}
+        <b>${text("custom.unregistered", { type: customType })}</b>
+        <code>${customType}</code>
         <span>${text("custom.unregisteredBody")}</span>
       </div>
     </div>
@@ -771,6 +598,37 @@ const renderCustomFieldError = (
       )
     : nothing;
 
+const parseListSubfieldValue = (
+  sub: PublicSettingsListItemField,
+  raw: string,
+  badInput: boolean,
+  text: Text
+): { error: string; ok: false } | { ok: true; value: unknown } => {
+  if (sub.type === "number") {
+    const trimmed = raw.trim();
+    if (badInput) {
+      return { error: text("custom.invalidNumber"), ok: false };
+    }
+    const parsed = trimmed === "" ? undefined : Number(trimmed);
+    if (parsed !== undefined && Number.isNaN(parsed)) {
+      return { error: text("custom.invalidNumber"), ok: false };
+    }
+    return { ok: true, value: parsed };
+  }
+  if (sub.type === "url") {
+    const trimmed = raw.trim();
+    if (trimmed === "") {
+      return { ok: true, value: undefined };
+    }
+    const saved = linkToSave(trimmed);
+    if (!isAllowedLinkEntry(saved)) {
+      return { error: text("custom.invalidUrl"), ok: false };
+    }
+    return { ok: true, value: saved };
+  }
+  return { ok: true, value: raw === "" ? undefined : raw };
+};
+
 const renderListSubfield = (
   block: CustomBlock,
   definition: CustomBlockDefinition,
@@ -784,38 +642,35 @@ const renderListSubfield = (
 ) => {
   const entry = items[index] ?? {};
   const value = entry[sub.key];
-  const strValue = value === undefined || value === null ? "" : String(value);
+  const baseValue = value === undefined || value === null ? "" : String(value);
+  const subKey = `${listField.key}:${index}:${sub.key}`;
+  const subDraft = controller.draftOf(block.id, subKey);
+  const strValue = subDraft?.text ?? baseValue;
   const subId = `custom-${block.id}-${listField.key}-${index}-${sub.key}`;
+  const subErrorId = `${subId}-error`;
+  const subError = renderCustomFieldError(subErrorId, subDraft);
+  const hasError = Boolean(subDraft?.error);
+  const describedBy = hasError ? subErrorId : nothing;
+  const invalidAttr = hasError ? "true" : "false";
+  const itemFieldLabel = text("settings.listItem", {
+    label: sub.label,
+    name: itemName,
+  });
 
-  const commitSub = (raw: string) => {
-    let parsed: unknown = raw;
-    if (sub.type === "number") {
-      const trimmed = raw.trim();
-      parsed = trimmed === "" ? undefined : Number(trimmed);
-      if (parsed !== undefined && Number.isNaN(parsed)) {
-        return;
-      }
-    } else if (sub.type === "url") {
-      const trimmed = raw.trim();
-      if (trimmed === "") {
-        parsed = undefined;
-      } else {
-        const saved = linkToSave(trimmed);
-        if (!isAllowedLinkEntry(saved)) {
-          return;
-        }
-        parsed = saved;
-      }
-    } else if (raw === "") {
-      parsed = undefined;
+  const commitSub = (raw: string, badInput = false) => {
+    const parsed = parseListSubfieldValue(sub, raw, badInput, text);
+    if (!parsed.ok) {
+      controller.failField(block.id, subKey, raw, parsed.error);
+      return;
     }
+    controller.clearDraft(block.id, subKey);
     const nextItems = items.map((item, idx) => {
       if (idx !== index) {
         return item;
       }
-      return parsed === undefined
+      return parsed.value === undefined
         ? omitRecordKey(item, sub.key)
-        : { ...item, [sub.key]: parsed };
+        : { ...item, [sub.key]: parsed.value };
     });
     controller.onListChange(block, definition, listField, nextItems);
   };
@@ -834,37 +689,55 @@ const renderListSubfield = (
               commitSub((event.currentTarget as HTMLInputElement).value)}
           />
           <input
-            aria-label=${text("settings.listItem", {
-              label: sub.label,
-              name: itemName,
-            })}
+            aria-describedby=${describedBy}
+            aria-invalid=${invalidAttr}
+            aria-label=${itemFieldLabel}
             id=${subId}
             placeholder=${sub.placeholder ?? text("settings.none")}
             type="text"
             .value=${live(strValue)}
             @change=${(event: Event) =>
               commitSub((event.currentTarget as HTMLInputElement).value)}
+            @input=${(event: InputEvent) =>
+              controller.setDraft(
+                block.id,
+                subKey,
+                (event.currentTarget as HTMLInputElement).value
+              )}
           />
         </div>
+        ${subError}
       </div>
     `;
   }
 
+  const isNumber = sub.type === "number";
+  const defaultPlaceholder =
+    sub.type === "url" ? text("custom.urlPlaceholder") : nothing;
   return html`
     <div class="custom-list-subfield">
       <label for=${subId}>${sub.label}</label>
       <input
-        aria-label=${text("settings.listItem", {
-          label: sub.label,
-          name: itemName,
-        })}
+        aria-describedby=${describedBy}
+        aria-invalid=${invalidAttr}
+        aria-label=${itemFieldLabel}
         id=${subId}
-        placeholder=${sub.placeholder ?? nothing}
-        type=${sub.type === "number" ? "number" : "text"}
+        placeholder=${sub.placeholder ?? defaultPlaceholder}
+        step=${isNumber ? "any" : nothing}
+        type=${isNumber ? "number" : "text"}
         .value=${live(strValue)}
-        @change=${(event: Event) =>
-          commitSub((event.currentTarget as HTMLInputElement).value)}
+        @change=${(event: Event) => {
+          const input = event.currentTarget as HTMLInputElement;
+          commitSub(input.value, input.validity.badInput);
+        }}
+        @input=${(event: InputEvent) =>
+          controller.setDraft(
+            block.id,
+            subKey,
+            (event.currentTarget as HTMLInputElement).value
+          )}
       />
+      ${subError}
     </div>
   `;
 };
@@ -1009,10 +882,19 @@ const commitNumberPublicField = (
     (field.min !== undefined && num < field.min) ||
     (field.max !== undefined && num > field.max);
   if (outOfRange) {
-    const message =
-      field.max !== undefined && field.min !== undefined
-        ? text("invalid.pixelsBetween", { max: field.max, min: field.min })
-        : text("custom.invalidNumber");
+    let message: string;
+    if (field.min !== undefined && field.max !== undefined) {
+      message = text("custom.numberBetween", {
+        max: field.max,
+        min: field.min,
+      });
+    } else if (field.min !== undefined) {
+      message = text("custom.numberAtLeast", { min: field.min });
+    } else if (field.max === undefined) {
+      message = text("custom.invalidNumber");
+    } else {
+      message = text("custom.numberAtMost", { max: field.max });
+    }
     controller.failField(block.id, field.key, trimmed, message);
     return;
   }
@@ -1127,8 +1009,8 @@ const renderImagePublicField = (
                           currentSrc: str || undefined,
                           fromKeyboard: event.detail === 0,
                           onPicked: (url) => {
-                            controller.commitField(
-                              block,
+                            controller.commitFieldById(
+                              block.id,
                               definition,
                               field,
                               url,
@@ -1174,15 +1056,28 @@ const renderImagePublicField = (
                           const [file] = input.files ?? [];
                           input.value = "";
                           if (file) {
-                            api.uploadAsset?.(file, (url) => {
-                              controller.commitField(
-                                block,
-                                definition,
-                                field,
-                                url,
-                                url
-                              );
-                            });
+                            const { id: targetBlockId } = block;
+                            const fallbackDraft = draft?.text ?? str;
+                            api.uploadAsset?.(
+                              file,
+                              (url) => {
+                                controller.commitFieldById(
+                                  targetBlockId,
+                                  definition,
+                                  field,
+                                  url,
+                                  url
+                                );
+                              },
+                              (message) => {
+                                controller.failField(
+                                  targetBlockId,
+                                  field.key,
+                                  fallbackDraft,
+                                  message
+                                );
+                              }
+                            );
                           }
                         }}
                       />`
@@ -1216,6 +1111,7 @@ const renderListPublicField = (
   const addLabel =
     field.addLabel ?? text("custom.addItem", { item: field.itemLabel });
   const moveItem = (from: number, to: number) => {
+    controller.clearDraftPrefix(block.id, `${field.key}:`);
     const next = items.toSpliced(from, 1).toSpliced(to, 0, items[from] ?? {});
     controller.onListChange(block, definition, field, next);
   };
@@ -1282,6 +1178,10 @@ const renderListPublicField = (
                           class="icon-button danger"
                           type="button"
                           @click=${() => {
+                            controller.clearDraftPrefix(
+                              block.id,
+                              `${field.key}:`
+                            );
                             const next = items.toSpliced(index, 1);
                             controller.onListChange(
                               block,
@@ -1430,7 +1330,7 @@ const renderUrlPublicField = (
         aria-describedby=${describedBy || nothing}
         aria-invalid=${draft?.error ? "true" : "false"}
         id=${id}
-        placeholder=${field.placeholder ?? "https://example.com"}
+        placeholder=${field.placeholder ?? api.text("custom.urlPlaceholder")}
         spellcheck="false"
         type="text"
         .value=${live(str)}

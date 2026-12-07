@@ -43,6 +43,7 @@ export interface TableControllerHost {
   apply: (command: Command) => { ok: boolean } | undefined;
   focusBlock: (blockId: string) => void;
   focusCell: (blockId: string, row: number, col: number) => void;
+  focusMenu?: (blockId: string, which: "first" | "trigger") => void;
   requestUpdate: () => void;
   say: (words: string) => void;
   selectBlock: (blockId: string) => void;
@@ -94,7 +95,8 @@ export const removeTableRow = (
 
 export const addTableColumn = (
   rows: readonly (readonly TableCell[])[],
-  afterCol?: number
+  afterCol?: number,
+  columnHeading: (number: number) => string = (number) => `Column ${number}`
 ): TableCell[][] | undefined => {
   const colCount = rows[0]?.length ?? 0;
   if (colCount >= MAX_TABLE_COLUMNS) {
@@ -107,7 +109,7 @@ export const addTableColumn = (
   return rows.map((row, rowIndex) => {
     const next = row.map((cell) => ({ ...cell }));
     next.splice(insertAt, 0, {
-      text: rowIndex === 0 ? `Column ${insertAt + 1}` : "",
+      text: rowIndex === 0 ? columnHeading(insertAt + 1) : "",
     });
     return next;
   });
@@ -151,6 +153,7 @@ export const createTableController = ({
   apply,
   focusBlock,
   focusCell,
+  focusMenu,
   requestUpdate,
   say,
   selectBlock,
@@ -158,6 +161,30 @@ export const createTableController = ({
 }: TableControllerHost) => {
   let activeCell: ActiveTableCell | undefined;
   let menuOpenForBlock: string | undefined;
+  const lastCellByBlock = new Map<string, { col: number; row: number }>();
+
+  const targetCellOf = (
+    block: TableBlock
+  ): { col: number; hasVisited: boolean; row: number } => {
+    const rowCount = Math.max(1, block.props.rows.length);
+    const colCount = Math.max(1, block.props.rows[0]?.length ?? 1);
+    if (activeCell?.blockId === block.id) {
+      return {
+        col: Math.min(colCount - 1, Math.max(0, activeCell.col)),
+        hasVisited: true,
+        row: Math.min(rowCount - 1, Math.max(0, activeCell.row)),
+      };
+    }
+    const last = lastCellByBlock.get(block.id);
+    if (last) {
+      return {
+        col: Math.min(colCount - 1, Math.max(0, last.col)),
+        hasVisited: true,
+        row: Math.min(rowCount - 1, Math.max(0, last.row)),
+      };
+    }
+    return { col: colCount - 1, hasVisited: false, row: rowCount - 1 };
+  };
 
   const commit = (block: TableBlock) => {
     if (!activeCell || activeCell.blockId !== block.id) {
@@ -193,6 +220,7 @@ export const createTableController = ({
     selectBlock(block.id);
     menuOpenForBlock = undefined;
     activeCell = { blockId: block.id, col, draft: cell.text, row };
+    lastCellByBlock.set(block.id, { col, row });
     requestUpdate();
     focusCell(block.id, row, col);
   };
@@ -229,11 +257,13 @@ export const createTableController = ({
       return activeCell;
     },
 
-    addColumn(block: TableBlock, afterCol?: number) {
+    addColumn(block: TableBlock, afterCol?: number, fromKeyboard = false) {
       if (activeCell?.blockId === block.id) {
         commit(block);
       }
-      const nextRows = addTableColumn(block.props.rows, afterCol);
+      const nextRows = addTableColumn(block.props.rows, afterCol, (number) =>
+        text("table.columnHeading", { number })
+      );
       if (!nextRows) {
         return;
       }
@@ -244,13 +274,22 @@ export const createTableController = ({
           type: "updateBlockProps",
         })?.ok
       ) {
+        const wasMenuOpen = menuOpenForBlock === block.id;
         menuOpenForBlock = undefined;
-        say(text("table.columnAdded", { count: nextRows[0]?.length ?? 1 }));
+        const count = nextRows[0]?.length ?? 1;
+        say(
+          count === 1
+            ? text("table.columnAddedOne")
+            : text("table.columnAdded", { count })
+        );
         requestUpdate();
+        if (fromKeyboard && wasMenuOpen) {
+          focusMenu?.(block.id, "trigger");
+        }
       }
     },
 
-    addRow(block: TableBlock, afterRow?: number) {
+    addRow(block: TableBlock, afterRow?: number, fromKeyboard = false) {
       if (activeCell?.blockId === block.id) {
         commit(block);
       }
@@ -265,13 +304,23 @@ export const createTableController = ({
           type: "updateBlockProps",
         })?.ok
       ) {
+        const wasMenuOpen = menuOpenForBlock === block.id;
         menuOpenForBlock = undefined;
-        say(text("table.rowAdded", { count: nextRows.length }));
+        const count = nextRows.length;
+        say(
+          count === 1
+            ? text("table.rowAddedOne")
+            : text("table.rowAdded", { count })
+        );
         requestUpdate();
+        if (fromKeyboard && wasMenuOpen) {
+          focusMenu?.(block.id, "trigger");
+        }
       }
     },
 
     clear() {
+      lastCellByBlock.clear();
       if (activeCell !== undefined || menuOpenForBlock !== undefined) {
         activeCell = undefined;
         menuOpenForBlock = undefined;
@@ -281,10 +330,14 @@ export const createTableController = ({
 
     closeCell,
 
-    closeMenu() {
-      if (menuOpenForBlock !== undefined) {
+    closeMenu(returnFocus = false) {
+      const target = menuOpenForBlock;
+      if (target !== undefined) {
         menuOpenForBlock = undefined;
         requestUpdate();
+        if (returnFocus) {
+          focusMenu?.(target, "trigger");
+        }
       }
     },
 
@@ -356,13 +409,30 @@ export const createTableController = ({
 
     openCell,
 
-    removeColumn(block: TableBlock, colIndex?: number) {
+    openLastOrFirstCell(block: TableBlock) {
+      const rowCount = block.props.rows.length;
+      const colCount = block.props.rows[0]?.length ?? 0;
+      if (rowCount === 0 || colCount === 0) {
+        return;
+      }
+      const last = lastCellByBlock.get(block.id);
+      const row = last ? Math.min(rowCount - 1, Math.max(0, last.row)) : 0;
+      const col = last ? Math.min(colCount - 1, Math.max(0, last.col)) : 0;
+      openCell(block, row, col);
+    },
+
+    openMenu(blockId: string) {
+      menuOpenForBlock = blockId;
+      requestUpdate();
+      focusMenu?.(blockId, "first");
+    },
+
+    removeColumn(block: TableBlock, colIndex?: number, fromKeyboard = false) {
       if (activeCell?.blockId === block.id) {
         commit(block);
       }
-      const targetCol =
-        colIndex ??
-        (activeCell?.blockId === block.id ? activeCell.col : undefined);
+      const target = targetCellOf(block);
+      const targetCol = colIndex ?? target.col;
       const nextRows = removeTableColumn(block.props.rows, targetCol);
       if (!nextRows) {
         return;
@@ -374,22 +444,40 @@ export const createTableController = ({
           type: "updateBlockProps",
         })?.ok
       ) {
+        const nextColCount = nextRows[0]?.length ?? 1;
+        const prevLast = lastCellByBlock.get(block.id);
+        if (prevLast) {
+          lastCellByBlock.set(block.id, {
+            col: Math.min(nextColCount - 1, prevLast.col),
+            row: Math.min(nextRows.length - 1, prevLast.row),
+          });
+        }
         if (activeCell?.blockId === block.id) {
           activeCell = undefined;
         }
+        const wasMenuOpen = menuOpenForBlock === block.id;
         menuOpenForBlock = undefined;
-        say(text("table.columnRemoved", { count: nextRows[0]?.length ?? 1 }));
+        say(
+          nextColCount === 1
+            ? text("table.columnRemovedAtOne", { column: targetCol + 1 })
+            : text("table.columnRemovedAtMany", {
+                column: targetCol + 1,
+                count: nextColCount,
+              })
+        );
         requestUpdate();
+        if (fromKeyboard && wasMenuOpen) {
+          focusMenu?.(block.id, "trigger");
+        }
       }
     },
 
-    removeRow(block: TableBlock, rowIndex?: number) {
+    removeRow(block: TableBlock, rowIndex?: number, fromKeyboard = false) {
       if (activeCell?.blockId === block.id) {
         commit(block);
       }
-      const targetRow =
-        rowIndex ??
-        (activeCell?.blockId === block.id ? activeCell.row : undefined);
+      const target = targetCellOf(block);
+      const targetRow = rowIndex ?? target.row;
       const nextRows = removeTableRow(block.props.rows, targetRow);
       if (!nextRows) {
         return;
@@ -401,18 +489,44 @@ export const createTableController = ({
           type: "updateBlockProps",
         })?.ok
       ) {
+        const nextRowCount = nextRows.length;
+        const nextColCount = nextRows[0]?.length ?? 1;
+        const prevLast = lastCellByBlock.get(block.id);
+        if (prevLast) {
+          lastCellByBlock.set(block.id, {
+            col: Math.min(nextColCount - 1, prevLast.col),
+            row: Math.min(nextRowCount - 1, prevLast.row),
+          });
+        }
         if (activeCell?.blockId === block.id) {
           activeCell = undefined;
         }
+        const wasMenuOpen = menuOpenForBlock === block.id;
         menuOpenForBlock = undefined;
-        say(text("table.rowRemoved", { count: nextRows.length }));
+        say(
+          nextRowCount === 1
+            ? text("table.rowRemovedAtOne", { row: targetRow + 1 })
+            : text("table.rowRemovedAtMany", {
+                count: nextRowCount,
+                row: targetRow + 1,
+              })
+        );
         requestUpdate();
+        if (fromKeyboard && wasMenuOpen) {
+          focusMenu?.(block.id, "trigger");
+        }
       }
     },
 
+    targetCellOf,
+
     toggleMenu(blockId: string) {
-      menuOpenForBlock = menuOpenForBlock === blockId ? undefined : blockId;
+      const opening = menuOpenForBlock !== blockId;
+      menuOpenForBlock = opening ? blockId : undefined;
       requestUpdate();
+      if (opening) {
+        focusMenu?.(blockId, "first");
+      }
     },
   };
 };
@@ -471,6 +585,17 @@ export const tableBlockStyles = css`
     outline: none;
   }
 
+  /* Prevent iOS Safari zoom on inline table cell inputs below 640px. */
+  .app[data-phone] .table-cell-input {
+    font-size: 16px;
+  }
+
+  @media (max-width: 639px) {
+    .table-cell-input {
+      font-size: 16px;
+    }
+  }
+
   .table-cell-text {
     display: block;
     min-height: 1.2em;
@@ -499,12 +624,12 @@ export const tableBlockStyles = css`
       border-color 140ms ease,
       color 140ms ease,
       transform 140ms var(--_mq-ease-out);
-    z-index: var(--_mq-layer-tags);
+    z-index: var(--_mq-layer-block-tools);
   }
 
   .table-edge-row {
-    bottom: -12px;
     height: 24px;
+    inset-block-start: calc(100% + 4px);
     inset-inline-start: 50%;
     padding: 0 10px;
     transform: translateX(-50%);
@@ -513,7 +638,7 @@ export const tableBlockStyles = css`
   .table-edge-col {
     height: 24px;
     inset-block-start: 50%;
-    inset-inline-end: -4px;
+    inset-inline-end: 4px;
     padding: 0;
     transform: translateY(-50%);
     width: 24px;
@@ -573,6 +698,24 @@ export const tableBlockStyles = css`
     position: absolute;
     transform-origin: top right;
     z-index: var(--_mq-layer-popover);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .table-menu-popover {
+      animation: table-menu-in 120ms var(--_mq-ease-out);
+    }
+  }
+
+  @keyframes table-menu-in {
+    from {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
   }
 
   .table-menu-item {
@@ -680,8 +823,60 @@ export interface TableDrawContext {
   text: Text;
 }
 
+const onTableMenuKeydown = (
+  controller: TableController,
+  event: KeyboardEvent
+) => {
+  const menu = event.currentTarget as HTMLElement;
+  const items = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+  if (items.length === 0) {
+    return;
+  }
+  const currentIndex = items.indexOf(event.target as HTMLElement);
+  switch (event.key) {
+    case "Escape": {
+      event.preventDefault();
+      event.stopPropagation();
+      controller.closeMenu(true);
+      return;
+    }
+    case "ArrowDown": {
+      event.preventDefault();
+      event.stopPropagation();
+      const next = items[(currentIndex + 1 + items.length) % items.length];
+      next?.focus();
+      return;
+    }
+    case "ArrowUp": {
+      event.preventDefault();
+      event.stopPropagation();
+      const prev = items[(currentIndex - 1 + items.length) % items.length];
+      prev?.focus();
+      return;
+    }
+    case "Home": {
+      event.preventDefault();
+      event.stopPropagation();
+      items[0]?.focus();
+      return;
+    }
+    case "End": {
+      event.preventDefault();
+      event.stopPropagation();
+      items.at(-1)?.focus();
+      return;
+    }
+    case "Tab": {
+      controller.closeMenu(false);
+      break;
+    }
+    default: {
+      break;
+    }
+  }
+};
+
 const renderTableMenuPopover = ({
-  active,
   block,
   canAddCol,
   canAddRow,
@@ -690,7 +885,6 @@ const renderTableMenuPopover = ({
   controller,
   text,
 }: {
-  active: ActiveTableCell | undefined;
   block: TableBlock;
   canAddCol: boolean;
   canAddRow: boolean;
@@ -698,80 +892,98 @@ const renderTableMenuPopover = ({
   canRemoveRow: boolean;
   controller: TableController;
   text: Text;
-}) => html`
-  <div
-    aria-label=${text("table.cellActions")}
-    class="table-menu-popover"
-    data-testid="table-menu-popover"
-    role="menu"
-  >
-    <button
-      aria-disabled=${canAddRow ? nothing : "true"}
-      class="table-menu-item"
-      data-tooltip=${
-        canAddRow ? nothing : text("table.maxRows", { max: MAX_TABLE_ROWS })
-      }
-      role="menuitem"
-      type="button"
-      @click=${() => {
-        if (canAddRow) {
-          controller.addRow(block, active?.row);
-        }
-      }}
+}) => {
+  const target = controller.targetCellOf(block);
+  const removeRowLabel = target.hasVisited
+    ? text("table.removeRowAt", { row: target.row + 1 })
+    : text("table.removeRow");
+  const removeColLabel = target.hasVisited
+    ? text("table.removeColumnAt", { column: target.col + 1 })
+    : text("table.removeColumn");
+  return html`
+    <div
+      aria-label=${text("table.cellActions")}
+      class="table-menu-popover"
+      data-testid="table-menu-popover"
+      role="menu"
+      @keydown=${(event: KeyboardEvent) =>
+        onTableMenuKeydown(controller, event)}
     >
-      ${ICONS.plus}<span>${text("table.addRow")}</span>
-    </button>
-    <button
-      aria-disabled=${canAddCol ? nothing : "true"}
-      class="table-menu-item"
-      data-tooltip=${
-        canAddCol
-          ? nothing
-          : text("table.maxColumns", { max: MAX_TABLE_COLUMNS })
-      }
-      role="menuitem"
-      type="button"
-      @click=${() => {
-        if (canAddCol) {
-          controller.addColumn(block, active?.col);
+      <button
+        aria-disabled=${canAddRow ? nothing : "true"}
+        class="table-menu-item"
+        data-tooltip=${
+          canAddRow ? nothing : text("table.maxRows", { max: MAX_TABLE_ROWS })
         }
-      }}
-    >
-      ${ICONS.plus}<span>${text("table.addColumn")}</span>
-    </button>
-    <button
-      aria-disabled=${canRemoveRow ? nothing : "true"}
-      class="table-menu-item danger"
-      data-tooltip=${canRemoveRow ? nothing : text("table.minCell")}
-      role="menuitem"
-      type="button"
-      @click=${() => {
-        if (canRemoveRow) {
-          controller.removeRow(block, active?.row);
+        role="menuitem"
+        type="button"
+        @click=${(event: MouseEvent) => {
+          if (canAddRow) {
+            controller.addRow(
+              block,
+              target.hasVisited ? target.row : undefined,
+              event.detail === 0
+            );
+          }
+        }}
+      >
+        ${ICONS.plus}<span>${text("table.addRow")}</span>
+      </button>
+      <button
+        aria-disabled=${canAddCol ? nothing : "true"}
+        class="table-menu-item"
+        data-tooltip=${
+          canAddCol
+            ? nothing
+            : text("table.maxColumns", { max: MAX_TABLE_COLUMNS })
         }
-      }}
-    >
-      ${ICONS.minus}<span>${text("table.removeRow")}</span>
-    </button>
-    <button
-      aria-disabled=${canRemoveCol ? nothing : "true"}
-      class="table-menu-item danger"
-      data-tooltip=${canRemoveCol ? nothing : text("table.minCell")}
-      role="menuitem"
-      type="button"
-      @click=${() => {
-        if (canRemoveCol) {
-          controller.removeColumn(block, active?.col);
-        }
-      }}
-    >
-      ${ICONS.minus}<span>${text("table.removeColumn")}</span>
-    </button>
-  </div>
-`;
+        role="menuitem"
+        type="button"
+        @click=${(event: MouseEvent) => {
+          if (canAddCol) {
+            controller.addColumn(
+              block,
+              target.hasVisited ? target.col : undefined,
+              event.detail === 0
+            );
+          }
+        }}
+      >
+        ${ICONS.plus}<span>${text("table.addColumn")}</span>
+      </button>
+      <button
+        aria-disabled=${canRemoveRow ? nothing : "true"}
+        class="table-menu-item danger"
+        data-tooltip=${canRemoveRow ? nothing : text("table.minCell")}
+        role="menuitem"
+        type="button"
+        @click=${(event: MouseEvent) => {
+          if (canRemoveRow) {
+            controller.removeRow(block, target.row, event.detail === 0);
+          }
+        }}
+      >
+        ${ICONS.minus}<span>${removeRowLabel}</span>
+      </button>
+      <button
+        aria-disabled=${canRemoveCol ? nothing : "true"}
+        class="table-menu-item danger"
+        data-tooltip=${canRemoveCol ? nothing : text("table.minCell")}
+        role="menuitem"
+        type="button"
+        @click=${(event: MouseEvent) => {
+          if (canRemoveCol) {
+            controller.removeColumn(block, target.col, event.detail === 0);
+          }
+        }}
+      >
+        ${ICONS.minus}<span>${removeColLabel}</span>
+      </button>
+    </div>
+  `;
+};
 
 const renderTableEdgeTools = ({
-  active,
   block,
   canAddCol,
   canAddRow,
@@ -781,7 +993,6 @@ const renderTableEdgeTools = ({
   menuOpen,
   text,
 }: {
-  active: ActiveTableCell | undefined;
   block: TableBlock;
   canAddCol: boolean;
   canAddRow: boolean;
@@ -843,13 +1054,23 @@ const renderTableEdgeTools = ({
       data-tooltip=${text("table.cellActions")}
       type="button"
       @click=${() => controller.toggleMenu(block.id)}
+      @keydown=${(event: KeyboardEvent) => {
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          event.stopPropagation();
+          controller.openMenu(block.id);
+        } else if (event.key === "Escape" && menuOpen) {
+          event.preventDefault();
+          event.stopPropagation();
+          controller.closeMenu(true);
+        }
+      }}
     >
       ${ICONS.more}
     </button>
     ${
       menuOpen
         ? renderTableMenuPopover({
-            active,
             block,
             canAddCol,
             canAddRow,
@@ -1100,7 +1321,6 @@ export const renderTableCanvas = ({
       ${
         selected && controller && !phone
           ? renderTableEdgeTools({
-              active,
               block,
               canAddCol: colCount < MAX_TABLE_COLUMNS,
               canAddRow: rowCount < MAX_TABLE_ROWS,
@@ -1185,6 +1405,13 @@ const renderTableStructureActions = (
   const canAddCol = colCount < MAX_TABLE_COLUMNS;
   const canRemoveRow = rowCount > 1;
   const canRemoveCol = colCount > 1;
+  const target = table.targetCellOf(block);
+  const removeRowLabel = target.hasVisited
+    ? text("table.removeRowAt", { row: target.row + 1 })
+    : text("table.removeRow");
+  const removeColLabel = target.hasVisited
+    ? text("table.removeColumnAt", { column: target.col + 1 })
+    : text("table.removeColumn");
   const minTip = text("table.minCell");
   const maxRowsTip = text("table.maxRows", { max: MAX_TABLE_ROWS });
   const maxColsTip = text("table.maxColumns", { max: MAX_TABLE_COLUMNS });
@@ -1201,7 +1428,7 @@ const renderTableStructureActions = (
       type="button"
       @click=${() => {
         if (canAddRow) {
-          table.addRow(block);
+          table.addRow(block, target.hasVisited ? target.row : undefined);
         }
       }}
     >
@@ -1215,7 +1442,7 @@ const renderTableStructureActions = (
       type="button"
       @click=${() => {
         if (canAddCol) {
-          table.addColumn(block);
+          table.addColumn(block, target.hasVisited ? target.col : undefined);
         }
       }}
     >
@@ -1229,11 +1456,11 @@ const renderTableStructureActions = (
       type="button"
       @click=${() => {
         if (canRemoveRow) {
-          table.removeRow(block);
+          table.removeRow(block, target.row);
         }
       }}
     >
-      ${ICONS.minus}<span>${text("table.removeRow")}</span>
+      ${ICONS.minus}<span>${removeRowLabel}</span>
     </button>
     <button
       aria-disabled=${canRemoveCol ? nothing : "true"}
@@ -1243,11 +1470,11 @@ const renderTableStructureActions = (
       type="button"
       @click=${() => {
         if (canRemoveCol) {
-          table.removeColumn(block);
+          table.removeColumn(block, target.col);
         }
       }}
     >
-      ${ICONS.minus}<span>${text("table.removeColumn")}</span>
+      ${ICONS.minus}<span>${removeColLabel}</span>
     </button>
   </div>`;
 };

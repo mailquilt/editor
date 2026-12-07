@@ -3,21 +3,28 @@ import {
   countdownBlock,
   defineCustomBlock,
 } from "@mailquilt/core";
-import { describe, expect, it } from "vitest";
+import type { BlocksDocument, Command } from "@mailquilt/core";
+import { describe, expect, it, vi } from "vitest";
 
-import { backgroundImageLabel } from "../src/background-image-control.js";
+import {
+  backgroundImageLabel,
+  createBackgroundImageController,
+} from "../src/background-image-control.js";
 import {
   computeCountdownParts,
+  createCustomBlockController,
   customBlockIcon,
   datetimeLocalToIso,
   isoToDatetimeLocal,
 } from "../src/custom-block-view.js";
 import { hasCustomBlocksChanged } from "../src/host-app.js";
 import { countStrippedHtmlConstructs } from "../src/html-block-view.js";
+import { sanitizePreviewHtml } from "../src/isolated-html.js";
 import { matchingSlashItems, slashItemsFor } from "../src/slash-menu.js";
 import {
   addTableColumn,
   addTableRow,
+  createTableController,
   removeTableColumn,
   removeTableRow,
   updateTableCellText,
@@ -70,14 +77,30 @@ describe("format v5 UI helpers", () => {
   });
 
   describe("HTML sanitization counter", () => {
-    it("counts stripped script tags and event handlers", () => {
+    it("counts stripped script tags, event handlers, and disallowed CSS from the real sanitizer", () => {
       expect(
         countStrippedHtmlConstructs(
-          '<p>Hello</p><script>alert(1)</script><img src="x" onerror="boom()">',
-          '<p>Hello</p><img src="x">'
+          '<p>Hello</p><script>alert(1)</script><img src="https://example.com/a.png" onerror="boom()">'
         )
-      ).toBeGreaterThanOrEqual(2);
-      expect(countStrippedHtmlConstructs("<p>Safe</p>", "<p>Safe</p>")).toBe(0);
+      ).toBe(2);
+      expect(
+        countStrippedHtmlConstructs(
+          '<p>Hello</p><script>alert(1)</script><img src="x" onerror="boom()">'
+        )
+      ).toBe(3);
+      expect(
+        countStrippedHtmlConstructs(
+          '<div style="position:fixed;color:red">Box</div>'
+        )
+      ).toBe(1);
+      expect(countStrippedHtmlConstructs("<p>Safe</p>")).toBe(0);
+    });
+
+    it("caches sanitized preview reports for identical HTML input", () => {
+      const first = sanitizePreviewHtml("<p>Hi</p><script>x()</script>");
+      const second = sanitizePreviewHtml("<p>Hi</p><script>x()</script>");
+      expect(first).toBe(second);
+      expect(first.removedCount).toBe(1);
     });
   });
 
@@ -204,6 +227,215 @@ describe("format v5 UI helpers", () => {
       ).toBe("hero banner.jpg");
       expect(backgroundImageLabel("{{hero_bg_url}}")).toBe("{{hero_bg_url}}");
       expect(backgroundImageLabel("https://cdn.example/")).toBe("cdn.example");
+    });
+  });
+
+  describe("table last-focused cell memory", () => {
+    it("deletes the last-focused middle row even after cell blur", () => {
+      const applied: Command[] = [];
+      const announcements: string[] = [];
+      const controller = createTableController({
+        apply: (command) => {
+          applied.push(command);
+          return { ok: true };
+        },
+        focusBlock: () => {},
+        focusCell: () => {},
+        requestUpdate: () => {},
+        say: (words) => announcements.push(words),
+        selectBlock: () => {},
+        text,
+      });
+      const tableBlock = {
+        id: "t1",
+        props: {
+          rows: [
+            [{ text: "Plan" }, { text: "Price" }],
+            [{ text: "Starter" }, { text: "$19" }],
+            [{ text: "Agency" }, { text: "$99" }],
+          ],
+        },
+        type: "table" as const,
+      };
+      controller.openCell(tableBlock, 1, 0);
+      controller.closeCell(tableBlock, false, 1, 0);
+      expect(controller.activeCell).toBeUndefined();
+      expect(controller.targetCellOf(tableBlock)).toStrictEqual({
+        col: 0,
+        hasVisited: true,
+        row: 1,
+      });
+
+      controller.removeRow(tableBlock);
+      const lastCmd = applied.at(-1);
+      expect(lastCmd).toStrictEqual({
+        blockId: "t1",
+        props: {
+          rows: [
+            [{ text: "Plan" }, { text: "Price" }],
+            [{ text: "Agency" }, { text: "$99" }],
+          ],
+        },
+        type: "updateBlockProps",
+      });
+      expect(announcements.at(-1)).toBe("Row 2 deleted, 2 rows left.");
+    });
+  });
+
+  describe("async upload live-document commit (no stale closure clobber)", () => {
+    it("preserves concurrent custom block edits and aborts cleanly if block was deleted", () => {
+      const def = defineCustomBlock({
+        defaults: { badge: "Initial", heroImage: "" },
+        fields: [
+          { key: "badge", label: "Badge", type: "text" },
+          { key: "heroImage", label: "Hero image", type: "image" },
+        ],
+        label: "Promo",
+        renderHtml: renderPromo,
+        type: "promo",
+      });
+      let liveDoc: BlocksDocument = {
+        kind: "blocks",
+        rows: [
+          {
+            columns: [
+              {
+                blocks: [
+                  {
+                    id: "cb-1",
+                    props: {
+                      customType: "promo",
+                      data: { badge: "Edited while uploading" },
+                    },
+                    type: "custom",
+                  },
+                ],
+                id: "c1",
+                props: {},
+                width: 100,
+              },
+            ],
+            id: "r1",
+            props: {},
+          },
+        ],
+        settings: {
+          backgroundColor: "#ffffff",
+          fontFamily: "Arial, Helvetica, sans-serif",
+          width: 600,
+        },
+        version: 5,
+      };
+      const apply = vi.fn<(command: Command) => { ok: true }>(() => ({
+        ok: true,
+      }));
+      const controller = createCustomBlockController({
+        apply,
+        email: () => liveDoc,
+        requestUpdate: () => {},
+        say: () => {},
+        text,
+      });
+
+      const [, imageField] = def.fields;
+      expect(imageField).toBeDefined();
+      if (!imageField) {
+        return;
+      }
+      const committed = controller.commitFieldById(
+        "cb-1",
+        def,
+        imageField,
+        "https://cdn.example/new.png",
+        "https://cdn.example/new.png"
+      );
+      expect(committed).toBe(true);
+      expect(apply).toHaveBeenCalledWith({
+        blockId: "cb-1",
+        props: {
+          data: {
+            badge: "Edited while uploading",
+            heroImage: "https://cdn.example/new.png",
+          },
+        },
+        type: "updateBlockProps",
+      });
+
+      // Deleting the block before upload resolves aborts cleanly
+      apply.mockClear();
+      liveDoc = { ...liveDoc, rows: [] };
+      expect(
+        controller.commitFieldById(
+          "cb-1",
+          def,
+          imageField,
+          "https://cdn.example/late.png",
+          "https://cdn.example/late.png"
+        )
+      ).toBe(false);
+      expect(apply).not.toHaveBeenCalled();
+    });
+
+    it("preserves concurrent row background edits and aborts cleanly if row was deleted", () => {
+      let liveDoc: BlocksDocument = {
+        kind: "blocks",
+        rows: [
+          {
+            columns: [{ blocks: [], id: "c1", props: {}, width: 100 }],
+            id: "r1",
+            props: {
+              backgroundImage: {
+                position: "bottom right",
+                repeat: "repeat-x",
+                size: "contain",
+                url: "https://cdn.example/old.jpg",
+              },
+            },
+          },
+        ],
+        settings: {
+          backgroundColor: "#ffffff",
+          fontFamily: "Arial, Helvetica, sans-serif",
+          width: 600,
+        },
+        version: 5,
+      };
+      const apply = vi.fn<(command: Command) => { ok: true }>(() => ({
+        ok: true,
+      }));
+      const controller = createBackgroundImageController({
+        apply,
+        email: () => liveDoc,
+        requestUpdate: () => {},
+        say: () => {},
+        text,
+      });
+
+      expect(
+        controller.commitUrlById("row", "r1", "https://cdn.example/fresh.jpg")
+      ).toBe(true);
+      expect(apply).toHaveBeenCalledWith(
+        {
+          props: {
+            backgroundImage: {
+              position: "bottom right",
+              repeat: "repeat-x",
+              size: "contain",
+              url: "https://cdn.example/fresh.jpg",
+            },
+          },
+          rowId: "r1",
+          type: "updateRowProps",
+        },
+        undefined
+      );
+
+      apply.mockClear();
+      liveDoc = { ...liveDoc, rows: [] };
+      expect(
+        controller.commitUrlById("row", "r1", "https://cdn.example/late.jpg")
+      ).toBe(false);
+      expect(apply).not.toHaveBeenCalled();
     });
   });
 });

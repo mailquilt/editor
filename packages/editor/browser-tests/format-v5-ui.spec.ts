@@ -12,6 +12,7 @@ import {
   openAddPanel,
   openCheck,
   openTestPage,
+  settle,
   setValue,
   test,
   textBlock,
@@ -113,7 +114,83 @@ test.describe("Format v5 UI — Table Block (Direction A)", () => {
       .click();
     await expect(canvas(page).getByTestId("table-block")).toBeVisible();
 
-    // 2. Click a cell to edit inline, type text, press Tab to move to next cell
+    // 2. Keyboard Enter on Table Block opens cell (0, 0), Tab moves to (0, 1), Escape returns focus to Table Block
+    const tableBlockEl = canvas(page).locator('[data-block-id="table-1"]');
+    await setValue(page, tableDoc());
+    await tableBlockEl.focus();
+    await page.keyboard.press("Enter");
+    const kbInput0 = canvas(page).getByTestId("table-cell-input");
+    await expect(kbInput0).toBeFocused();
+    await expect(kbInput0).toHaveAttribute("data-cell-row", "0");
+    await expect(kbInput0).toHaveAttribute("data-cell-col", "0");
+    await kbInput0.fill("Tier");
+    await page.keyboard.press("Tab");
+    const kbInput1 = canvas(page).getByTestId("table-cell-input");
+    await expect(kbInput1).toBeFocused();
+    await expect(kbInput1).toHaveAttribute("data-cell-col", "1");
+    await page.keyboard.press("Escape");
+    await expect(canvas(page).getByTestId("table-cell-input")).toHaveCount(0);
+    await expect(tableBlockEl).toBeFocused();
+
+    // 3. Clicking middle row ("Starter"), opening overflow menu (blurring cell), and clicking Delete row 2 deletes "Starter" (not last row)
+    await setValue(
+      page,
+      baseDoc([
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "table-mid",
+                  props: {
+                    headerRow: true,
+                    rows: [
+                      [{ text: "Plan" }, { text: "Price" }],
+                      [{ text: "Starter" }, { text: "$19/mo" }],
+                      [{ text: "Agency" }, { text: "$99/mo" }],
+                    ],
+                  },
+                  type: "table",
+                },
+              ],
+              id: "col-1",
+              props: {},
+              width: 100,
+            },
+          ],
+          id: "row-1",
+          props: {},
+        },
+      ])
+    );
+    await canvas(page).locator('[data-cell="1-0"]').click();
+    await expect(canvas(page).getByTestId("table-cell-input")).toBeFocused();
+    const trigger = canvas(page).getByTestId("table-menu-trigger");
+    await trigger.click();
+    const midPopover = canvas(page).getByTestId("table-menu-popover");
+    await expect(midPopover).toBeVisible();
+    // Menu keyboard ergonomics: Escape closes and returns focus to trigger
+    await page.keyboard.press("Escape");
+    await expect(midPopover).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    // Re-open with ArrowDown, verify "Delete row 2", click it
+    await page.keyboard.press("ArrowDown");
+    await expect(midPopover).toBeVisible();
+    const deleteRow2 = midPopover.getByRole("menuitem", {
+      name: "Delete row 2",
+    });
+    await expect(deleteRow2).toBeVisible();
+    await deleteRow2.click();
+    const afterMidDelete = await currentValue(page);
+    const midTable = afterMidDelete.rows[0]?.columns[0]?.blocks[0];
+    expect(midTable?.type === "table" ? midTable.props.rows : []).toEqual([
+      [{ text: "Plan" }, { text: "Price" }],
+      [{ text: "Agency" }, { text: "$99/mo" }],
+    ]);
+
+    // 4. Add Table from Add panel and test click-editing, undo, edge pills & Inspector
+    await setValue(page, tableDoc());
+    await canvas(page).locator('[data-block-id="table-1"]').click();
     const firstCell = canvas(page).locator('[data-cell="0-0"]');
     await firstCell.click();
     const cellInput = canvas(page).getByTestId("table-cell-input");
@@ -140,7 +217,7 @@ test.describe("Format v5 UI — Table Block (Direction A)", () => {
       "Included"
     );
 
-    // 3. Desktop edge pills add a row and a column
+    // Desktop edge pills add a row and a column
     const initialRows = await canvas(page)
       .locator(".mq-email-table tr")
       .count();
@@ -159,7 +236,7 @@ test.describe("Format v5 UI — Table Block (Direction A)", () => {
       canvas(page).locator(".mq-email-table tr").first().locator("th, td")
     ).toHaveCount(initialCols + 1);
 
-    // 4. Overflow menu opens and removes a row
+    // Overflow menu opens and removes a row
     await canvas(page).getByTestId("table-menu-trigger").click();
     const popover = canvas(page).getByTestId("table-menu-popover");
     await expect(popover).toBeVisible();
@@ -181,6 +258,7 @@ test.describe("Format v5 UI — Table Block (Direction A)", () => {
     ).toBe(14);
 
     // 6. Min 1x1 disables Remove row & Remove column with calm tooltip
+    await settle(page);
     await setValue(
       page,
       baseDoc([
@@ -266,6 +344,142 @@ test.describe("Format v5 UI — HTML Block (Direction A & Security Gate)", () =>
     await expect(canvas(page).getByTestId("html-code-textarea")).toHaveCount(0);
   });
 
+  test("isolates HTML and Custom Block canvas CSS/positioning and blocks link navigation while still selecting blocks", async ({
+    page,
+  }) => {
+    await page.setViewportSize(DESKTOP_VIEWPORT);
+    await openTestPage(page);
+
+    await canvas(page).evaluate((el) => {
+      const editor = el as MailQuilt;
+      editor.customBlocks = [
+        {
+          defaults: {},
+          fields: [],
+          label: "Link Widget",
+          renderHtml: () =>
+            '<div class="tooltip" style="position:fixed;top:0;left:0">Custom fake</div><div class="format-bar"><a href="https://example.com/custom-shop">Custom Shop</a></div>',
+          type: "link-widget",
+        },
+        {
+          defaults: {},
+          fields: [],
+          label: "Broken Widget",
+          renderHtml: () => {
+            throw new Error("boom");
+          },
+          type: "broken-widget",
+        },
+        {
+          defaults: {},
+          fields: [],
+          label: "Empty Widget",
+          renderHtml: () => "   ",
+          type: "empty-widget",
+        },
+      ];
+    });
+
+    // allowHtmlBlock stays false (default) — untrusted HTML must still stay isolated
+    await setValue(
+      page,
+      baseDoc([
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "html-iso-1",
+                  props: {
+                    html: '<div class="tooltip" style="position:fixed;top:0;left:0">Fake login</div><div class="format-bar"><a href="https://example.com/shop">Shop</a></div>',
+                  },
+                  type: "html",
+                },
+                {
+                  id: "custom-iso-1",
+                  props: { customType: "link-widget", data: {} },
+                  type: "custom",
+                },
+                {
+                  id: "custom-err-1",
+                  props: { customType: "broken-widget", data: {} },
+                  type: "custom",
+                },
+                {
+                  id: "custom-empty-1",
+                  props: { customType: "empty-widget", data: {} },
+                  type: "custom",
+                },
+              ],
+              id: "col-1",
+              props: {},
+              width: 100,
+            },
+          ],
+          id: "row-1",
+          props: {},
+        },
+      ])
+    );
+
+    const htmlBlockEl = canvas(page).locator('[data-block-id="html-iso-1"]');
+    const htmlBox = await htmlBlockEl.boundingBox();
+    expect(htmlBox).not.toBeNull();
+    const fakeLogin = htmlBlockEl.getByText("Fake login");
+    const fakeLoginBox = await fakeLogin.boundingBox();
+    expect(fakeLoginBox).not.toBeNull();
+    expect(
+      await fakeLogin.evaluate((el) => getComputedStyle(el).position)
+    ).not.toBe("fixed");
+    if (htmlBox && fakeLoginBox) {
+      expect(fakeLoginBox.x).toBeGreaterThanOrEqual(htmlBox.x - 1);
+      expect(fakeLoginBox.y).toBeGreaterThanOrEqual(htmlBox.y - 1);
+      expect(fakeLoginBox.x + fakeLoginBox.width).toBeLessThanOrEqual(
+        htmlBox.x + htmlBox.width + 1
+      );
+      expect(fakeLoginBox.y + fakeLoginBox.height).toBeLessThanOrEqual(
+        htmlBox.y + htmlBox.height + 1
+      );
+    }
+
+    const customBlockEl = canvas(page).locator(
+      '[data-block-id="custom-iso-1"]'
+    );
+    const customBox = await customBlockEl.boundingBox();
+    const customFake = customBlockEl.getByText("Custom fake");
+    const customFakeBox = await customFake.boundingBox();
+    expect(customBox).not.toBeNull();
+    expect(customFakeBox).not.toBeNull();
+    if (customBox && customFakeBox) {
+      expect(customFakeBox.x).toBeGreaterThanOrEqual(customBox.x - 1);
+      expect(customFakeBox.y).toBeGreaterThanOrEqual(customBox.y - 1);
+      expect(customFakeBox.x + customFakeBox.width).toBeLessThanOrEqual(
+        customBox.x + customBox.width + 1
+      );
+      expect(customFakeBox.y + customFakeBox.height).toBeLessThanOrEqual(
+        customBox.y + customBox.height + 1
+      );
+    }
+
+    // Clicking links inside HTML Block and Custom Block selects the Block without navigating
+    const initialUrl = page.url();
+    await htmlBlockEl.getByRole("link", { name: "Shop" }).click();
+    expect(page.url()).toBe(initialUrl);
+    await expect(htmlBlockEl).toHaveAttribute("aria-current", "true");
+
+    await customBlockEl.getByRole("link", { name: "Custom Shop" }).click();
+    expect(page.url()).toBe(initialUrl);
+    await expect(customBlockEl).toHaveAttribute("aria-current", "true");
+
+    // Registered custom block render error and empty preview show distinct messages
+    await expect(canvas(page).getByTestId("custom-error-slot")).toContainText(
+      "Couldn't preview this block."
+    );
+    await expect(canvas(page).getByTestId("custom-empty-slot")).toContainText(
+      "Empty Widget — empty preview"
+    );
+  });
+
   test("enables HTML block editing with Preview | Code toggle, sanitization pill, and Phone sheet when allowHtmlBlock is true", async ({
     page,
   }) => {
@@ -308,9 +522,15 @@ test.describe("Format v5 UI — HTML Block (Direction A & Security Gate)", () =>
       await page.evaluate(() => Reflect.get(window, "__evil"))
     ).toBeUndefined();
 
-    // Double-click Preview switches back to Code
+    // Double-click Preview switches back to Code, and Escape returns focus to the HTML Block
     await canvas(page).getByTestId("html-preview").dblclick();
-    await expect(canvas(page).getByTestId("html-code-textarea")).toBeVisible();
+    const codeArea = canvas(page).getByTestId("html-code-textarea");
+    await expect(codeArea).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(canvas(page).getByTestId("html-code-textarea")).toHaveCount(0);
+    await expect(
+      canvas(page).locator('[data-place="block"][aria-current="true"]')
+    ).toBeFocused();
 
     // Phone viewport opens modal bottom sheet (<dialog>) for HTML editing
     await page.setViewportSize(PHONE_VIEWPORT_V5);
@@ -468,6 +688,46 @@ test.describe("Format v5 UI — Custom Blocks & Built-in Countdown", () => {
       "https://cdn.example/picked-custom.jpg"
     );
 
+    // Async upload preserves concurrent edits to another field (no stale closure clobber)
+    await canvas(page).evaluate((el) => {
+      const editor = el as MailQuilt;
+      editor.uploadImage = () =>
+        // oxlint-disable-next-line promise/avoid-new -- The test settles the upload after a concurrent edit.
+        new Promise<{ url: string }>((resolve) => {
+          Reflect.set(window, "__resolveCustomUpload", resolve);
+        });
+    });
+    const uploadInput = ins
+      .locator('[data-action="custom-upload-image-heroImage"]')
+      .locator("+ input[type='file']");
+    await uploadInput.setInputFiles({
+      buffer: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+      mimeType: "image/png",
+      name: "hero.png",
+    });
+    await badgeInput.fill("Edited Mid Upload");
+    await badgeInput.blur();
+    await page.evaluate(() => {
+      const resolver = Reflect.get(window, "__resolveCustomUpload") as
+        | ((val: { url: string }) => void)
+        | undefined;
+      resolver?.({ url: "https://cdn.example/uploaded-mid-edit.png" });
+    });
+    await expect(ins.getByLabel("Hero image", { exact: true })).toHaveValue(
+      "https://cdn.example/uploaded-mid-edit.png"
+    );
+    const afterConcurrentUpload = await currentValue(page);
+    const promoBlock = afterConcurrentUpload.rows
+      .flatMap((r) => r.columns)
+      .flatMap((c) => c.blocks)
+      .find((b) => b.type === "custom" && b.props.customType === "promo-card");
+    expect(
+      promoBlock?.type === "custom" ? promoBlock.props.data : undefined
+    ).toMatchObject({
+      badge: "Edited Mid Upload",
+      heroImage: "https://cdn.example/uploaded-mid-edit.png",
+    });
+
     // List field adds a new item
     await ins.locator('[data-action="custom-list-add-items"]').click();
     await expect(ins.locator(".list-item")).toHaveCount(2);
@@ -550,10 +810,25 @@ test.describe("Format v5 UI — Row & Column Background Images", () => {
 
     // Size segmented control (Contain)
     await ins.locator('[data-action="bg-size-contain"]').click();
-    // 3x3 focal point grid (bottom right + keyboard ArrowLeft -> bottom center)
+    // 3x3 focal point grid (Home -> top left, End -> bottom right, ArrowLeft -> bottom center; coalesces into 1 undo step)
     const focalGrid = ins.getByTestId("bg-image-focal-grid");
     const bottomRight = focalGrid.locator('[data-pos="bottom right"]');
     await bottomRight.click();
+    await expect(bottomRight).toHaveAttribute("aria-checked", "true");
+    await bottomRight.press("Home");
+    await expect(focalGrid.locator('[data-pos="top left"]')).toHaveAttribute(
+      "aria-checked",
+      "true"
+    );
+    await focalGrid.locator('[data-pos="top left"]').press("End");
+    await expect(bottomRight).toHaveAttribute("aria-checked", "true");
+    await bottomRight.press("ArrowLeft");
+    await expect(
+      focalGrid.locator('[data-pos="bottom center"]')
+    ).toHaveAttribute("aria-checked", "true");
+
+    // 1 undo reverses the coalesced keyboard focal moves back to "bottom right"
+    await undoButton(page).click();
     await expect(bottomRight).toHaveAttribute("aria-checked", "true");
     await bottomRight.press("ArrowLeft");
     await expect(
@@ -576,10 +851,11 @@ test.describe("Format v5 UI — Row & Column Background Images", () => {
       canvas(page).locator('[data-place="row"] .row').first()
     ).toHaveCSS("background-repeat", "repeat-x");
 
-    // Remove clears backgroundImage cleanly
+    // Remove clears backgroundImage cleanly and restores focus to "Choose image"
     await ins.locator('[data-action="bg-image-remove"]').click();
     const cleared = await currentValue(page);
     expect(cleared.rows[0]?.props.backgroundImage).toBeUndefined();
+    await expect(ins.locator('[data-action="bg-image-choose"]')).toBeFocused();
   });
 });
 
@@ -735,13 +1011,28 @@ test.describe("Format v5 UI — Check Mode Editable Plain Text", () => {
     await expect(textarea).toBeVisible();
     await expect(textarea).toHaveValue(/Hello/u);
 
+    // Custom mode subtitle shows "Your custom plain text" (not "Made from the email")
+    await expect(canvas(page).getByTestId("check-code")).toContainText(
+      "Your custom plain text."
+    );
+    await expect(canvas(page).getByTestId("check-code")).not.toContainText(
+      "Made from the email"
+    );
+
     // Edit custom plain text with an unknown merge tag -> updates value & Check catches it
     await textarea.fill("Custom greeting for {{unknown_tag}}!");
     await expect(canvas(page).getByTestId("plain-text-foot")).toContainText(
-      "36"
+      "36 characters"
     );
-    const afterEdit = await currentValue(page);
-    expect(afterEdit.settings.plainText).toBe(
+    // Blur advances the undo session so subsequent edits undo independently
+    await textarea.blur();
+    await textarea.fill("X");
+    await expect(canvas(page).getByTestId("plain-text-foot")).toContainText(
+      "1 character"
+    );
+    await undoButton(page).click();
+    const afterBlurUndo = await currentValue(page);
+    expect(afterBlurUndo.settings.plainText).toBe(
       "Custom greeting for {{unknown_tag}}!"
     );
 

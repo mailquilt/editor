@@ -487,61 +487,78 @@ const sanitizeCssUrls = (value: string, allowUrls: boolean) => {
   return rewritten;
 };
 
-const sanitizeStyle = (rawStyle: string) => {
+/** Result of `sanitizeEmailHtmlWithReport`. */
+export interface SanitizeEmailHtmlReport {
+  /** The sanitized HTML string. */
+  html: string;
+  /** Number of unsafe tags, attributes, or CSS declarations removed. */
+  removedCount: number;
+}
+
+interface SanitizeCounter {
+  removed: number;
+}
+
+const sanitizeStyleDeclaration = (
+  part: string
+): { kind: "empty" } | { kind: "keep"; text: string } | { kind: "removed" } => {
+  if (!part.trim()) {
+    return { kind: "empty" };
+  }
+  const colon = part.indexOf(":");
+  if (colon === -1) {
+    return { kind: "removed" };
+  }
+  const property = part.slice(0, colon).trim().toLowerCase();
+  if (
+    !ALLOWED_CSS_PROPERTIES.has(property) &&
+    !/^mso-[a-z-]+$/u.test(property)
+  ) {
+    return { kind: "removed" };
+  }
+  const value = part.slice(colon + 1).trim();
+  if (!value) {
+    return { kind: "empty" };
+  }
+  const withoutMergeTags = value.replaceAll(MERGE_TAGS_GLOBAL, "");
+  if (/[<>{}\\]/u.test(withoutMergeTags)) {
+    return { kind: "removed" };
+  }
+  const collapsed = value.replaceAll(/\s+/gu, "");
+  if (DANGEROUS_CSS_VALUE.test(value) || DANGEROUS_CSS_VALUE.test(collapsed)) {
+    return { kind: "removed" };
+  }
+  if (property === "display") {
+    const base = value
+      .replace(/\s*!important\s*$/iu, "")
+      .trim()
+      .toLowerCase();
+    if (!ALLOWED_DISPLAY_VALUES.has(base)) {
+      return { kind: "removed" };
+    }
+  }
+  const sanitizedValue = sanitizeCssUrls(
+    value,
+    property === "background-image" || property === "background"
+  );
+  if (sanitizedValue === undefined) {
+    return { kind: "removed" };
+  }
+  return { kind: "keep", text: `${property}: ${sanitizedValue}` };
+};
+
+const sanitizeStyle = (rawStyle: string, counter?: SanitizeCounter) => {
   const cleaned = stripCssComments(
     decodeCssEscapes(stripControlChars(rawStyle))
   );
   const declarations: string[] = [];
   for (const part of splitCssDeclarations(cleaned)) {
-    const colon = part.indexOf(":");
-    if (colon === -1) {
-      continue;
+    const result = sanitizeStyleDeclaration(part);
+    if (result.kind === "keep") {
+      declarations.push(result.text);
+    } else if (result.kind === "removed" && counter) {
+      counter.removed += 1;
     }
-    const property = part.slice(0, colon).trim().toLowerCase();
-    if (
-      !ALLOWED_CSS_PROPERTIES.has(property) &&
-      !/^mso-[a-z-]+$/u.test(property)
-    ) {
-      continue;
-    }
-    const value = part.slice(colon + 1).trim();
-    if (!value) {
-      continue;
-    }
-    const withoutMergeTags = value.replaceAll(MERGE_TAGS_GLOBAL, "");
-    if (
-      withoutMergeTags.includes("<") ||
-      withoutMergeTags.includes(">") ||
-      withoutMergeTags.includes("{") ||
-      withoutMergeTags.includes("}") ||
-      withoutMergeTags.includes("\\")
-    ) {
-      continue;
-    }
-    const collapsed = value.replaceAll(/\s+/gu, "");
-    if (
-      DANGEROUS_CSS_VALUE.test(value) ||
-      DANGEROUS_CSS_VALUE.test(collapsed)
-    ) {
-      continue;
-    }
-    if (property === "display") {
-      const base = value
-        .replace(/\s*!important\s*$/iu, "")
-        .trim()
-        .toLowerCase();
-      if (!ALLOWED_DISPLAY_VALUES.has(base)) {
-        continue;
-      }
-    }
-    const sanitizedValue = sanitizeCssUrls(
-      value,
-      property === "background-image" || property === "background"
-    );
-    if (sanitizedValue === undefined) {
-      continue;
-    }
-    declarations.push(`${property}: ${sanitizedValue}`);
   }
   return declarations.join("; ");
 };
@@ -729,7 +746,8 @@ const sanitizeAttributeValue = (
 
 const sanitizeAttributes = (
   tag: string,
-  attributes: readonly ParsedAttribute[]
+  attributes: readonly ParsedAttribute[],
+  counter?: SanitizeCounter
 ) => {
   const kept: [string, string][] = [];
   let hasBlankTarget = false;
@@ -737,10 +755,23 @@ const sanitizeAttributes = (
 
   for (const { name, value } of attributes) {
     if (!isAllowedAttribute(tag, name)) {
+      if (counter) {
+        counter.removed += 1;
+      }
+      continue;
+    }
+    if (name === "style") {
+      const safe = sanitizeStyle(value, counter);
+      if (safe) {
+        kept.push([name, safe]);
+      }
       continue;
     }
     const safe = sanitizeAttributeValue(name, value);
     if (safe === undefined) {
+      if (counter) {
+        counter.removed += 1;
+      }
       continue;
     }
     if (name === "target" && safe === "_blank") {
@@ -847,7 +878,8 @@ const sanitizeComment = (
   html: string,
   pos: number,
   allowMsoConditionals: boolean,
-  msoDepth: number
+  msoDepth: number,
+  counter?: SanitizeCounter
 ): { end: number; output: string } => {
   const rest = html.slice(pos);
 
@@ -864,7 +896,8 @@ const sanitizeComment = (
         const inner = sanitizePass(
           html.slice(innerStart, found.contentEnd),
           true,
-          msoDepth + 1
+          msoDepth + 1,
+          counter
         );
         return {
           end: found.end,
@@ -886,7 +919,7 @@ const sanitizeComment = (
         if (endifMatch) {
           const cleanCond = hiddenMatch.groups.cond.trim();
           const rawInner = body.slice(0, endifMatch.index);
-          const inner = sanitizePass(rawInner, false, msoDepth + 1)
+          const inner = sanitizePass(rawInner, false, msoDepth + 1, counter)
             .replaceAll("<!--", "&lt;!--")
             .replaceAll("-->", "--&gt;")
             .replaceAll("--!>", "--!&gt;");
@@ -929,7 +962,11 @@ const consumeClosingTag = (html: string, pos: number) => {
   };
 };
 
-const consumeOpeningTag = (html: string, pos: number) => {
+const consumeOpeningTag = (
+  html: string,
+  pos: number,
+  counter?: SanitizeCounter
+) => {
   const len = html.length;
   const nameStart = pos + 1;
   if (nameStart >= len || !isAsciiAlpha(html[nameStart] as string)) {
@@ -943,6 +980,9 @@ const consumeOpeningTag = (html: string, pos: number) => {
       : { end: pos + 1, output: "&lt;" };
   }
   if (DROP_RAW_CONTENT_TAGS.has(tag)) {
+    if (counter) {
+      counter.removed += 1;
+    }
     return {
       end: parsed.selfClosing
         ? parsed.end
@@ -951,6 +991,9 @@ const consumeOpeningTag = (html: string, pos: number) => {
     };
   }
   if (DROP_NESTED_CONTENT_TAGS.has(tag)) {
+    if (counter) {
+      counter.removed += 1;
+    }
     return {
       end: parsed.selfClosing
         ? parsed.end
@@ -959,18 +1002,26 @@ const consumeOpeningTag = (html: string, pos: number) => {
     };
   }
   if (DROP_VOID_TAGS.has(tag)) {
+    if (counter) {
+      counter.removed += 1;
+    }
     return { end: parsed.end, output: "" };
   }
-  const output = ALLOWED_TAGS.has(tag)
-    ? `<${tag}${sanitizeAttributes(tag, parsed.attributes)}>`
-    : "";
+  if (!ALLOWED_TAGS.has(tag)) {
+    if (counter) {
+      counter.removed += 1;
+    }
+    return { end: parsed.end, output: "" };
+  }
+  const output = `<${tag}${sanitizeAttributes(tag, parsed.attributes, counter)}>`;
   return { end: parsed.end, output };
 };
 
 const sanitizePass = (
   html: string,
   allowMsoConditionals: boolean,
-  msoDepth: number
+  msoDepth: number,
+  counter?: SanitizeCounter
 ): string => {
   const output: string[] = [];
   let pos = 0;
@@ -988,7 +1039,13 @@ const sanitizePass = (
     }
 
     if (html.startsWith("<!--", pos)) {
-      const result = sanitizeComment(html, pos, allowMsoConditionals, msoDepth);
+      const result = sanitizeComment(
+        html,
+        pos,
+        allowMsoConditionals,
+        msoDepth,
+        counter
+      );
       if (result.output) {
         output.push(result.output);
       }
@@ -1003,7 +1060,7 @@ const sanitizePass = (
     const result =
       html[pos + 1] === "/"
         ? consumeClosingTag(html, pos)
-        : consumeOpeningTag(html, pos);
+        : consumeOpeningTag(html, pos, counter);
     if (result.output) {
       output.push(result.output);
     }
@@ -1011,6 +1068,21 @@ const sanitizePass = (
   }
 
   return output.join("");
+};
+
+/**
+ * Sanitizes an email HTML snippet and reports how many unsafe tags, attributes,
+ * or CSS declarations were removed.
+ */
+export const sanitizeEmailHtmlWithReport = (
+  html: string,
+  options: SanitizeEmailHtmlOptions = {}
+): SanitizeEmailHtmlReport => {
+  const { allowMsoConditionals = true } = options;
+  const withoutNulls = html.replaceAll("\0", "");
+  const counter: SanitizeCounter = { removed: 0 };
+  const clean = sanitizePass(withoutNulls, allowMsoConditionals, 0, counter);
+  return { html: clean, removedCount: counter.removed };
 };
 
 /**
@@ -1024,8 +1096,4 @@ const sanitizePass = (
 export const sanitizeEmailHtml = (
   html: string,
   options: SanitizeEmailHtmlOptions = {}
-): string => {
-  const { allowMsoConditionals = true } = options;
-  const withoutNulls = html.replaceAll("\0", "");
-  return sanitizePass(withoutNulls, allowMsoConditionals, 0);
-};
+): string => sanitizeEmailHtmlWithReport(html, options).html;
