@@ -7,6 +7,7 @@ import type {
   Row,
 } from "@mailquilt/core";
 import {
+  BACKGROUND_IMAGE_DEFAULTS,
   blockBoxStyles,
   blockStyles,
   columnStyles,
@@ -31,6 +32,7 @@ import type { Rgba } from "./color.js";
 import { escapeAttribute, escapeText } from "./escape.js";
 import {
   BOXED_BLOCK,
+  COLUMN_BG,
   HIDDEN_ON_PHONES,
   PHONE_ONLY,
   PHONE_VALUES,
@@ -40,6 +42,7 @@ import {
   SHOWN_ON_PHONES_BLOCK,
   VIDEO_LINE,
 } from "./finish-html.js";
+import type { ColumnBackground } from "./finish-html.js";
 import { socialIconUrl } from "./social-icons.js";
 import {
   headingToHtml,
@@ -89,6 +92,11 @@ interface BlockContext {
    * `finishHtml`, as MJML has no attribute for them on a Block.
    */
   boxes: string[];
+  /**
+   * Each Column's background image, in the order MJML writes their Columns, for
+   * `finishHtml`, as MJML's `<mj-column>` has no `background-url` attribute.
+   */
+  columnBackgrounds: ColumnBackground[];
   /**
    * Each Video's line under its picture, in the order MJML writes their
    * Blocks, for `finishHtml`, as MJML's image has nothing under it.
@@ -155,10 +163,59 @@ const ownPadding = ({ props, type }: Pick<Block, "props" | "type">) => {
 const rule = (selector: string, declarations: string) =>
   declarations ? [`${selector} { ${declarations} }`] : [];
 
+/** Phone alignment CSS rules for a Block whose alignment differs on phones. */
+const phoneAlignRules = (
+  block: Block,
+  selector: string,
+  desktopLook: Record<string, string>,
+  phoneLook: Record<string, string>
+): string[] => {
+  // MJML defaults `<mj-image>` to centered when `align` is omitted.
+  const desktopAlign =
+    desktopLook["text-align"] ??
+    (block.type === "image" ? "center" : undefined);
+  const phoneAlign =
+    phoneLook["text-align"] ?? (block.type === "image" ? "center" : undefined);
+  if (phoneAlign === undefined || phoneAlign === desktopAlign) {
+    return [];
+  }
+  switch (block.type) {
+    case "text":
+    case "heading":
+    case "menu": {
+      return [
+        `${selector}, ${selector} > div { text-align:${phoneAlign} !important; }`,
+      ];
+    }
+    case "button":
+    case "image": {
+      let tableMargin =
+        "margin-left:0 !important;margin-right:auto !important;";
+      if (phoneAlign === "center") {
+        tableMargin =
+          "margin-left:auto !important;margin-right:auto !important;";
+      } else if (phoneAlign === "right") {
+        tableMargin = "margin-left:auto !important;margin-right:0 !important;";
+      }
+      return [
+        `${selector} { text-align:${phoneAlign} !important; }`,
+        `${selector} > table { ${tableMargin} }`,
+      ];
+    }
+    case "social": {
+      return [`${selector} { text-align:${phoneAlign} !important; }`];
+    }
+    default: {
+      return [];
+    }
+  }
+};
+
 /**
  * A Block's Phone values as rules: its padding on its cell, a Social or Menu
- * Block's as its icons or links take it; its font size and line height on what's inside; and
- * an Image's width, which stops at its Column's as on a desktop.
+ * Block's as its icons or links take it; its font size and line height on what's inside;
+ * its alignment; a Spacer's height; and an Image's width, which stops at its
+ * Column's as on a desktop.
  */
 const blockPhoneRules = (block: Block, style: EmailStyle) => {
   const phone = onPhone(block);
@@ -175,12 +232,22 @@ const blockPhoneRules = (block: Block, style: EmailStyle) => {
     const desktopLook = blockStyles(block, style);
     const phoneLook = blockStyles(phone, style);
     const { width } = phone.props as { width?: number };
+    const fontDeclarations = changedOnPhone(desktopLook, phoneLook, [
+      "font-size",
+      "line-height",
+    ]);
+    let fontRules: string[];
+    if (block.type !== "video") {
+      fontRules = rule(`${selector} *`, fontDeclarations);
+    } else if (videoShown(block.props)?.line) {
+      fontRules = rule(`${selector} a`, fontDeclarations);
+    } else {
+      fontRules = [];
+    }
     return [
       ...rule(selector, padding),
-      ...rule(
-        `${selector} *`,
-        changedOnPhone(desktopLook, phoneLook, ["font-size", "line-height"])
-      ),
+      ...fontRules,
+      ...phoneAlignRules(block, selector, desktopLook, phoneLook),
       // A List's indent follows the font size, as on the canvas.
       ...(block.type === "text" &&
       block.props.content.content.some(({ type }) => type !== "paragraph")
@@ -196,6 +263,13 @@ const blockPhoneRules = (block: Block, style: EmailStyle) => {
               ["margin-left"]
             )
           )
+        : []),
+      ...(block.type === "spacer" &&
+      phoneLook.height !== undefined &&
+      phoneLook.height !== desktopLook.height
+        ? [
+            `${selector} > div { height:${phoneLook.height} !important;line-height:${phoneLook.height} !important; }`,
+          ]
         : []),
       ...(block.type === "image" &&
       width !== undefined &&
@@ -483,22 +557,46 @@ const blockToMjml = (
   return mjml;
 };
 
+/** Strips CSS background-image keys that MJML does not accept as raw attributes. */
+const withoutBackgroundImageCss = ({
+  "background-image": _image,
+  "background-position": _position,
+  "background-repeat": _repeat,
+  "background-size": _size,
+  ...rest
+}: Record<string, string>) => rest;
+
 const columnToMjml = (
   column: Column,
   context: BlockContext,
   shared: boolean,
-  rowHiddenOnPhone: boolean
+  rowHiddenOnPhone: boolean,
+  behindColumn: Rgba
 ) => {
   const { blocks, props, width } = column;
-  const { phone, verticalAlign } = props;
-  const styles = columnStyles(column);
+  const { backgroundColor, backgroundImage, phone, verticalAlign } = props;
+  const styles = withoutBackgroundImageCss(columnStyles(column));
   const phoneName =
     !rowHiddenOnPhone &&
     phone &&
     phoneClass(context, boxPhoneRules(styles, columnStyles(onPhone(column))));
+  const hasBackgroundImage = backgroundImage !== undefined;
+  if (hasBackgroundImage) {
+    context.columnBackgrounds.push({
+      fallbackColor:
+        backgroundColor === undefined
+          ? undefined
+          : solidBackground(backgroundColor, behindColumn),
+      position: backgroundImage.position ?? BACKGROUND_IMAGE_DEFAULTS.position,
+      repeat: backgroundImage.repeat ?? BACKGROUND_IMAGE_DEFAULTS.repeat,
+      size: backgroundImage.size ?? BACKGROUND_IMAGE_DEFAULTS.size,
+      url: backgroundImage.url,
+    });
+  }
   const attributes = mjmlAttributes({
-    // The cell its padding goes on, which MJML adds only for padding.
-    ...(phoneName && !PADDING.some((side) => side in styles)
+    // The cell its padding or background image goes on, which MJML adds only for padding.
+    ...((phoneName || hasBackgroundImage) &&
+    !PADDING.some((side) => side in styles)
       ? { padding: "0px" }
       : {}),
     ...styles,
@@ -517,6 +615,7 @@ const columnToMjml = (
   const classes = classAttribute(
     rounded && ROUNDED_COLUMN,
     shared && SHARED_COLUMN,
+    hasBackgroundImage && COLUMN_BG,
     phoneName
   );
   return `<mj-column width="${width}%"${attributes}${classes}>${rendered.join("")}</mj-column>`;
@@ -530,7 +629,8 @@ const stacksColumns = ({ columns, props }: Row) =>
   columns.length > 1 && props.stackOnPhone !== false;
 
 const rowToMjml = (row: Row, context: BlockContext) => {
-  const { phone, showOn, stackOnPhone } = row.props;
+  const { backgroundImage, phone, reverseOnPhone, showOn, stackOnPhone } =
+    row.props;
   const hiddenOnPhone = showOn === "desktop";
   if (hiddenOnPhone) {
     context.hasHiddenOnPhone = true;
@@ -539,25 +639,45 @@ const rowToMjml = (row: Row, context: BlockContext) => {
     context.hasPhoneOnlyRow = true;
   }
   const shared = stacksColumns(row);
-  const rawStyles = rowStyles(row);
-  const styles =
-    rawStyles["background-color"] === undefined
+  const reverse = Boolean(reverseOnPhone) && shared;
+  const rawStyles = withoutBackgroundImageCss(rowStyles(row));
+  const rowColor = rawStyles["background-color"];
+  const effectiveRowColor = rowColor ?? context.style.emailBackgroundColor;
+  const behindColumns =
+    effectiveRowColor === undefined
+      ? context.page
+      : over(effectiveRowColor, context.page);
+  const styles: Record<string, string> = {
+    ...(rowColor === undefined
       ? rawStyles
       : {
           ...rawStyles,
-          "background-color": solidBackground(
-            rawStyles["background-color"],
-            context.page
-          ),
-        };
+          "background-color": solidBackground(rowColor, context.page),
+        }),
+    ...(backgroundImage === undefined
+      ? {}
+      : {
+          "background-position":
+            backgroundImage.position ?? BACKGROUND_IMAGE_DEFAULTS.position,
+          "background-repeat":
+            backgroundImage.repeat ?? BACKGROUND_IMAGE_DEFAULTS.repeat,
+          "background-size":
+            backgroundImage.size ?? BACKGROUND_IMAGE_DEFAULTS.size,
+          "background-url": backgroundImage.url,
+        }),
+    ...(reverse ? { direction: "rtl" } : {}),
+  };
   const classes = classAttribute(
     hiddenOnPhone && HIDDEN_ON_PHONES,
     !hiddenOnPhone &&
       phone &&
       phoneClass(context, boxPhoneRules(styles, rowStyles(onPhone(row))))
   );
-  const columns = row.columns
-    .map((column) => columnToMjml(column, context, shared, hiddenOnPhone))
+  const orderedColumns = reverse ? row.columns.toReversed() : row.columns;
+  const columns = orderedColumns
+    .map((column) =>
+      columnToMjml(column, context, shared, hiddenOnPhone, behindColumns)
+    )
     .join("");
   const section = `<mj-section${mjmlAttributes(styles)}${classes}>${stackOnPhone === false ? `<mj-group>${columns}</mj-group>` : columns}</mj-section>`;
   return showOn === "phone" ? phonesOnly("row", section) : section;
@@ -591,6 +711,7 @@ export const documentToMjml = (
   const pageBackground = solidBackground(settings.backgroundColor, WHITE);
   const context: BlockContext = {
     boxes: [],
+    columnBackgrounds: [],
     hasHeading: false,
     hasHiddenOnPhone: false,
     hasPhoneOnlyBlock: false,
@@ -676,6 +797,7 @@ export const documentToMjml = (
     .flatMap((row) => row.columns.map(() => innerWidth(row, settings.width)));
   return {
     boxes: context.boxes,
+    columnBackgrounds: context.columnBackgrounds,
     mjml,
     sharedRowWidths,
     videoLines: context.videoLines,

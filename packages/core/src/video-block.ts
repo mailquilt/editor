@@ -14,7 +14,7 @@ import type { EmailStyle } from "./document.js";
 import { imageSrcSchema, linkHrefSchema } from "./rich-text.js";
 import { colorField } from "./settings-fields.js";
 import type { SettingsField } from "./settings-fields.js";
-import { colorSchema } from "./value-schemas.js";
+import { colorSchema, fontSizeSchema } from "./value-schemas.js";
 
 /** What a Video's line under its picture looks like until a person changes it. */
 const VIDEO_LOOK = { color: "#000000", label: "Watch the video" } as const;
@@ -36,7 +36,7 @@ const PLAY_OPTIONS = [
 
 export const videoBlockSchema = v.strictObject({
   ...blockBoxEntries,
-  ...deviceEntries(),
+  ...deviceEntries({ fontSize: v.optional(fontSizeSchema) }),
   alt: v.optional(v.string()),
   /** The line's color. */
   color: v.optional(colorSchema),
@@ -142,9 +142,12 @@ export const videoBlock = {
   label: "Video",
   schema: videoBlockSchema,
   // The line's look: its own color, or else the email's links', and the
-  // email's text size.
+  // email's text size (or a Phone font size).
   styles: (props, style) => {
-    const fontSize = style.textFontSize ?? TEXT_LOOK.fontSize;
+    const fontSize =
+      (props as { fontSize?: number }).fontSize ??
+      style.textFontSize ??
+      TEXT_LOOK.fontSize;
     return {
       color: linkColor(
         props,

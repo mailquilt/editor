@@ -20,7 +20,7 @@ describe(getCoreSchemaSummary, () => {
       rowLayouts: summary.rowLayouts,
     }).toStrictEqual({
       blockTypes: BLOCK_TYPES.map((block) => block.type),
-      documentVersion: 4,
+      documentVersion: 5,
       rowLayouts: [...ROW_LAYOUTS],
     });
     expect(buttonEntry?.requiredProps).toContain("label");
@@ -30,7 +30,7 @@ describe(getCoreSchemaSummary, () => {
 });
 
 describe("prompt builders", () => {
-  it("includes format v4 rules, Merge Tags, allowed URL schemes, and empty-src image rule", () => {
+  it("includes format v5 rules, Merge Tags, allowed URL schemes, and empty-src image rule", () => {
     const built = buildGenerateEmailPrompt({
       emailStyle: { buttonBackgroundColor: "#111827", buttonBorderRadius: 6 },
       mergeTags: [
@@ -42,7 +42,7 @@ describe("prompt builders", () => {
 
     expect(built.schemaName).toBe("MailQuiltBlocksDocument");
     expect(built.systemPrompt).toMatch(
-      /version: 4[\s\S]*mailto:[\s\S]*tel:[\s\S]*src: ""/u
+      /version: 5[\s\S]*mailto:[\s\S]*tel:[\s\S]*src: ""/u
     );
     expect(built.userPrompt).toContain("{{first_name}}");
     expect(built.userPrompt).toContain("{{unsubscribe_url}}");

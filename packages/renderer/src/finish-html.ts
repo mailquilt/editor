@@ -1,3 +1,5 @@
+import { escapeAttribute } from "./escape.js";
+
 // The pass over MJML's HTML: what MJML can't be told to do while it renders.
 
 /** Marks a Column that shares its Row, for `limitColumnWidths`. */
@@ -5,6 +7,18 @@ export const SHARED_COLUMN = "mq-column";
 
 /** Marks a Column holding a Block with rounded corners, for `roundBoxes`. */
 export const ROUNDED_COLUMN = "mq-round";
+
+/** Marks a Column with a background image, for `addColumnBackgrounds`. */
+export const COLUMN_BG = "mq-col-bg";
+
+/** A Column's background image and VML fallback, for `addColumnBackgrounds`. */
+export interface ColumnBackground {
+  fallbackColor?: string | undefined;
+  position: string;
+  repeat: string;
+  size: string;
+  url: string;
+}
 
 /** Hides a Row or Block below the phone width, where the email keeps its `<style>`. */
 export const HIDDEN_ON_PHONES = "mq-hide-phone";
@@ -22,6 +36,9 @@ export const PHONE_VALUES = "mq-phone-";
 /** The start of the markers around what only phones show, for `showOnPhonesOnly`. */
 export const PHONE_ONLY = "mq-phone-only-";
 
+/** A Column's optional background-image marker class. */
+const COLUMN_BG_CLASS = String.raw`(?: ${COLUMN_BG})?`;
+
 /** A Column's classes after `mq-column`, which the passes below don't need. */
 const PHONE_CLASS = String.raw`(?: ${PHONE_VALUES}\d+)?`;
 
@@ -31,7 +48,7 @@ const PHONE_CLASS = String.raw`(?: ${PHONE_VALUES}\d+)?`;
  * same is left alone.
  */
 const SHARED_COLUMN_WIDTH = new RegExp(
-  String.raw`(<div class="mj-column-per-(\d+)(?:-(\d+))? mj-outlook-group-fix (?:${ROUNDED_COLUMN} )?${SHARED_COLUMN}${PHONE_CLASS}" style="[^"]*)width:100%;`,
+  String.raw`(<div class="mj-column-per-(\d+)(?:-(\d+))? mj-outlook-group-fix (?:${ROUNDED_COLUMN} )?${SHARED_COLUMN}${COLUMN_BG_CLASS}${PHONE_CLASS}" style="[^"]*)width:100%;`,
   "gu"
 );
 
@@ -66,7 +83,7 @@ export const BOXED_BLOCK = "mq-box";
  * cell its padding or border adds, up to its style's first property.
  */
 const ROUNDED_COLUMN_TABLE = new RegExp(
-  String.raw`(<div class="mj-column-per-[\d-]+ mj-outlook-group-fix ${ROUNDED_COLUMN}(?: ${SHARED_COLUMN})?${PHONE_CLASS}" style="[^"]*" >(?:<table border="0" cellpadding="0" cellspacing="0" role="presentation" width="100%" ><tbody><tr><td  style="[^"]*">)?<table border="0" cellpadding="0" cellspacing="0" role="presentation" style=")`,
+  String.raw`(<div class="mj-column-per-[\d-]+ mj-outlook-group-fix ${ROUNDED_COLUMN}(?: ${SHARED_COLUMN})?${COLUMN_BG_CLASS}${PHONE_CLASS}" style="[^"]*" >(?:<table border="0" cellpadding="0" cellspacing="0" role="presentation" width="100%" ><tbody><tr><td  style="[^"]*">)?<table border="0" cellpadding="0" cellspacing="0" role="presentation" style=")`,
   "gu"
 );
 
@@ -182,23 +199,155 @@ const withoutLayout = (html: string) =>
   });
 
 /**
+ * The wrapper cell of a Column marked with `COLUMN_BG`, up to the end of its
+ * opening `<td ... style="...">`.
+ */
+const COLUMN_BG_CELL = new RegExp(
+  String.raw`(<div class="mj-column-per-[\d-]+ mj-outlook-group-fix (?:${ROUNDED_COLUMN} )?(?:${SHARED_COLUMN} )?${COLUMN_BG}${PHONE_CLASS}" style="[^"]*" ><table border="0" cellpadding="0" cellspacing="0" role="presentation" width="100%" ><tbody><tr><td)(  style="[^"]*")(>)`,
+  "gu"
+);
+
+/** Escapes a URL for safe single-quoted CSS `url('...')` inside a double-quoted `style` attribute. */
+const escapeCssSingleUrl = (url: string) =>
+  escapeAttribute(
+    url
+      .replaceAll("\\", "\\\\")
+      .replaceAll("'", "\\'")
+      .replaceAll(")", "\\)")
+      .replaceAll("\n", "\\a ")
+      .replaceAll("\r", "\\d ")
+      .replaceAll("\f", "\\c ")
+  );
+
+/** Finds the index right after the `</table>` closing the `<table` at `start`. */
+const findClosingTableEnd = (html: string, start: number) => {
+  const tag = /<(?<close>\/?)table(?=[\s>])/giu;
+  tag.lastIndex = start;
+  let depth = 0;
+  for (let match = tag.exec(html); match !== null; match = tag.exec(html)) {
+    if (match.groups?.close === "/") {
+      depth -= 1;
+      if (depth === 0) {
+        const end = html.indexOf(">", match.index);
+        return end === -1 ? -1 : end + 1;
+      }
+    } else {
+      depth += 1;
+    }
+  }
+  return -1;
+};
+
+/**
+ * Adds CSS background-image styles and Outlook VML `<v:rect>` / `<v:fill>` to
+ * each marked Column, as MJML's `<mj-column>` has no `background-url` attribute.
+ */
+const addColumnBackgrounds = (
+  html: string,
+  backgrounds: readonly ColumnBackground[]
+) => {
+  if (backgrounds.length === 0) {
+    return html;
+  }
+  let result = "";
+  let cursor = 0;
+  let index = 0;
+  COLUMN_BG_CELL.lastIndex = 0;
+
+  for (
+    let match = COLUMN_BG_CELL.exec(html);
+    match !== null && index < backgrounds.length;
+    match = COLUMN_BG_CELL.exec(html)
+  ) {
+    const bg = backgrounds[index] as ColumnBackground;
+    index += 1;
+    const prefix = match[1] as string;
+    const styleAttr = match[2] as string;
+    const closeBracket = match[3] as string;
+    const innerStart = match.index + match[0].length;
+    const innerEnd = findClosingTableEnd(html, innerStart);
+    if (innerEnd === -1) {
+      continue;
+    }
+
+    const escapedUrl = escapeAttribute(bg.url);
+    const cssAdditions = `background-image:url('${escapeCssSingleUrl(bg.url)}');background-position:${bg.position};background-repeat:${bg.repeat};background-size:${bg.size};`;
+    const updatedStyle = `${styleAttr.slice(0, -1)}${cssAdditions}"`;
+    const vmlType = bg.repeat === "no-repeat" ? "frame" : "tile";
+    const colorAttr =
+      bg.fallbackColor === undefined
+        ? ""
+        : ` color="${escapeAttribute(bg.fallbackColor)}"`;
+    const vmlOpen = `<!--[if mso | IE]><v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="mso-width-percent:1000;"><v:fill type="${vmlType}" src="${escapedUrl}"${colorAttr} /><v:textbox style="mso-fit-shape-to-text:true" inset="0,0,0,0"><![endif]-->`;
+    const vmlClose = "<!--[if mso | IE]></v:textbox></v:rect><![endif]-->";
+
+    result += `${html.slice(
+      cursor,
+      match.index
+    )}${prefix} background="${escapedUrl}"${updatedStyle}${closeBracket}${
+      vmlOpen
+    }${html.slice(innerStart, innerEnd)}${vmlClose}`;
+    cursor = innerEnd;
+    COLUMN_BG_CELL.lastIndex = innerEnd;
+  }
+
+  return result + html.slice(cursor);
+};
+
+/**
+ * Adds `dir="rtl"` to the Outlook MSO wrapper table of each `direction:rtl`
+ * section (emitted for `reverseOnPhone`) and `dir="ltr"` to its column cells,
+ * so classic Outlook for Windows lays out the reversed DOM columns in desktop
+ * left-to-right visual order while keeping cell text LTR.
+ */
+const reverseOutlookColumns = (html: string) => {
+  const marker = '<td style="direction:rtl;';
+  if (!html.includes(marker)) {
+    return html;
+  }
+  return html.replaceAll(
+    /(?<openTable><td style="direction:rtl;[^"]*" ?><!--\[if mso \| IE\]><table )(?<firstCell>role="presentation" border="0" cellpadding="0" cellspacing="0"><tr><td )(?<middle>[\s\S]*?)(?<closeTable><!--\[if mso \| IE\]><\/td><\/tr><\/table><!\[endif\]-->)/gu,
+    (_match, ...args) => {
+      const { closeTable, firstCell, middle, openTable } = args.at(-1) as {
+        closeTable: string;
+        firstCell: string;
+        middle: string;
+        openTable: string;
+      };
+      const updatedMiddle = middle.replaceAll(
+        "<!--[if mso | IE]></td><td ",
+        '<!--[if mso | IE]></td><td dir="ltr" '
+      );
+      return `${openTable}dir="rtl" ${firstCell.replace(/<td $/u, '<td dir="ltr" ')}${updatedMiddle}${closeTable}`;
+    }
+  );
+};
+
+/**
  * MJML's HTML, made small, with each shared Column's desktop width, each
- * Video's line and each Block's border and corners.
+ * Video's line, each Block's border and corners, each Column's background
+ * image, and Outlook RTL direction for reversed Rows.
  */
 export const finishHtml = (
   html: string,
   sharedRowWidths: readonly number[],
   boxes: readonly string[] = [],
-  videoLines: readonly string[] = []
+  videoLines: readonly string[] = [],
+  columnBackgrounds: readonly ColumnBackground[] = []
 ) =>
   showOnPhonesOnly(
-    roundBoxes(
-      addBoxes(
-        addVideoLines(
-          limitColumnWidths(withoutLayout(html), sharedRowWidths),
-          videoLines
+    reverseOutlookColumns(
+      addColumnBackgrounds(
+        roundBoxes(
+          addBoxes(
+            addVideoLines(
+              limitColumnWidths(withoutLayout(html), sharedRowWidths),
+              videoLines
+            ),
+            boxes
+          )
         ),
-        boxes
+        columnBackgrounds
       )
     )
   );

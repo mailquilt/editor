@@ -43,7 +43,10 @@ import { videoBlock } from "./video-block.js";
 
 const textBlockSchema = v.strictObject({
   ...blockBoxEntries,
-  ...deviceEntries({ fontSize: v.optional(fontSizeSchema) }),
+  ...deviceEntries({
+    align: v.optional(alignSchema),
+    fontSize: v.optional(fontSizeSchema),
+  }),
   align: v.optional(alignSchema),
   color: v.optional(colorSchema),
   content: richTextSchema,
@@ -92,7 +95,10 @@ const LEVEL_OPTIONS = [
 
 const headingBlockSchema = v.strictObject({
   ...blockBoxEntries,
-  ...deviceEntries({ fontSize: v.optional(fontSizeSchema) }),
+  ...deviceEntries({
+    align: v.optional(alignSchema),
+    fontSize: v.optional(fontSizeSchema),
+  }),
   align: v.optional(alignSchema),
   color: v.optional(colorSchema),
   content: headingTextSchema,
@@ -152,7 +158,10 @@ const BUTTON_LOOK = {
 
 const buttonBlockSchema = v.strictObject({
   ...blockBoxEntries,
-  ...deviceEntries({ fontSize: v.optional(fontSizeSchema) }),
+  ...deviceEntries({
+    align: v.optional(alignSchema),
+    fontSize: v.optional(fontSizeSchema),
+  }),
   align: v.optional(alignSchema),
   backgroundColor: v.optional(solidColorSchema),
   color: v.optional(colorSchema),
@@ -225,7 +234,11 @@ const buttonBlock = {
 const imageBlockSchema = v.pipe(
   v.strictObject({
     ...blockBoxEntries,
-    ...deviceEntries({ width: v.optional(wholePixelsSchema) }),
+    ...deviceEntries({
+      align: v.optional(alignSchema),
+      width: v.optional(wholePixelsSchema),
+    }),
+    align: v.optional(alignSchema),
     alt: v.optional(v.string()),
     /** Adds nothing to what the email says, so a screen reader skips it. */
     decorative: v.optional(v.boolean()),
@@ -306,8 +319,10 @@ const imageBlock = {
   },
   label: "Image",
   schema: imageBlockSchema,
-  styles: ({ width }): Record<string, string> =>
-    width === undefined ? {} : { width: `${width}px` },
+  styles: ({ align, width }): Record<string, string> => ({
+    ...(align === undefined ? {} : { "text-align": align }),
+    ...(width === undefined ? {} : { width: `${width}px` }),
+  }),
 } satisfies BlockDefinition<ImageBlockProps>;
 
 /** What a Divider looks like until a person changes it. */
@@ -352,7 +367,7 @@ const MAX_SPACER_HEIGHT = 1000;
 
 const spacerBlockSchema = v.strictObject({
   ...blockBoxEntries,
-  ...deviceEntries(),
+  ...deviceEntries({ height: v.optional(pixelSchema(MAX_SPACER_HEIGHT)) }),
   height: v.optional(pixelSchema(MAX_SPACER_HEIGHT)),
 });
 
@@ -387,7 +402,7 @@ const ICON_SIZE_OPTIONS = [
 
 const socialBlockSchema = v.strictObject({
   ...blockBoxEntries,
-  ...deviceEntries(),
+  ...deviceEntries({ align: v.optional(alignSchema) }),
   align: v.optional(alignSchema),
   iconSize: v.optional(v.picklist(ICON_SIZE_OPTIONS.map(({ value }) => value))),
   iconStyle: v.optional(
@@ -468,7 +483,10 @@ const socialBlock = {
 
 const menuBlockSchema = v.strictObject({
   ...blockBoxEntries,
-  ...deviceEntries({ fontSize: v.optional(fontSizeSchema) }),
+  ...deviceEntries({
+    align: v.optional(alignSchema),
+    fontSize: v.optional(fontSizeSchema),
+  }),
   align: v.optional(alignSchema),
   color: v.optional(colorSchema),
   fontSize: v.optional(fontSizeSchema),

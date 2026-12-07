@@ -1351,4 +1351,57 @@ describe(checkEmail, () => {
       await expect(codes(email)).resolves.toStrictEqual([]);
     });
   });
+
+  describe("format v5 Merge Tag checks", () => {
+    it("reports unknown Merge Tags in Row and Column backgroundImage URLs and settings.plainText", async () => {
+      const email = ready(text());
+      email.version = 5;
+      email.settings.plainText =
+        "Hello {{first_name}} from {{unknown_text_tag}}";
+      const [row] = email.rows;
+      if (row) {
+        row.props = { backgroundImage: { url: "{{unknown_row_bg}}" } };
+        const [column] = row.columns;
+        if (column) {
+          column.props = { backgroundImage: { url: "{{unknown_col_bg}}" } };
+        }
+      }
+
+      const problems = await checkEmail(email, {
+        mergeTags: [{ name: "first_name" }],
+      });
+
+      expect(problems).toStrictEqual([
+        expect.objectContaining({
+          code: "unknown-merge-tag",
+          field: "plainText",
+          mergeTag: "unknown_text_tag",
+        }),
+        expect.objectContaining({
+          code: "unknown-merge-tag",
+          field: "backgroundImage",
+          mergeTag: "unknown_row_bg",
+          rowId: "row-1",
+        }),
+        expect.objectContaining({
+          code: "unknown-merge-tag",
+          columnId: "column-1",
+          field: "backgroundImage",
+          mergeTag: "unknown_col_bg",
+          rowId: "row-1",
+        }),
+      ]);
+
+      await expect(
+        checkEmail(email, {
+          mergeTags: [
+            { name: "first_name" },
+            { name: "unknown_text_tag" },
+            { name: "unknown_row_bg" },
+            { name: "unknown_col_bg" },
+          ],
+        })
+      ).resolves.toStrictEqual([]);
+    });
+  });
 });

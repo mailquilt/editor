@@ -45,7 +45,7 @@ const emailWith = (text: string): Document => ({
     fontFamily: "Arial, Helvetica, sans-serif",
     width: 600,
   },
-  version: 4,
+  version: 5,
 });
 
 /** Gives each file the URL its name says. */

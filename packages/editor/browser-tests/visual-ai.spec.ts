@@ -124,7 +124,7 @@ const sampleEmail = (): BlocksDocument => ({
     preheader: "New tools for designing responsive emails.",
     width: 600,
   },
-  version: 4,
+  version: 5,
 });
 
 const emailWithCheckProblems = (): BlocksDocument => ({
@@ -170,7 +170,7 @@ const emailWithCheckProblems = (): BlocksDocument => ({
     preheader: "",
     width: 600,
   },
-  version: 4,
+  version: 5,
 });
 
 interface MockAiOptions {
@@ -467,7 +467,7 @@ const attachMockAi = async (page: Page, options: MockAiOptions = {}) => {
               preheader: "Visual AI diffs for responsive emails.",
               width: 600,
             },
-            version: 4,
+            version: 5,
           },
           ok: true as const,
         }),

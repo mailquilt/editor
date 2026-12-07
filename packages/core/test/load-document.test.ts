@@ -38,7 +38,7 @@ const pretendVersion0 = () => {
 
 describe(loadDocument, () => {
   it("loads a saved email exactly as it was saved", () => {
-    const document = readFixture("version-4");
+    const document = readFixture("version-5");
     const blockTypes = new Set(
       document.rows.flatMap(
         (row: { columns: { blocks: { type: string }[] }[] }) =>
@@ -50,13 +50,13 @@ describe(loadDocument, () => {
       new Set(BLOCK_TYPES.map(({ type }) => type))
     );
     expect(loadDocument(document)).toStrictEqual({
-      document: readFixture("version-4"),
+      document: readFixture("version-5"),
       ok: true,
     });
   });
 
   it("reads Column widths that are rounded to add up to 100", () => {
-    const email = readFixture("version-4");
+    const email = readFixture("version-5");
     email.rows[1].columns = [
       { blocks: [], id: "a", props: {}, width: 33.3333333 },
       { blocks: [], id: "b", props: {}, width: 33.3333333 },
@@ -77,7 +77,7 @@ describe(loadDocument, () => {
     "RGBA(1, 2, 3, 0.5)",
     "rgb(999, 999, 999)",
   ])("reads the background color %s", (backgroundColor) => {
-    const email = readFixture("version-4");
+    const email = readFixture("version-5");
     email.settings.backgroundColor = backgroundColor;
 
     expect(loadDocument(email)).toMatchObject({ ok: true });
@@ -85,16 +85,16 @@ describe(loadDocument, () => {
 
   // structuredClone() would throw on one.
   it("loads one wrapped in a Proxy, as Vue's reactive() makes", () => {
-    const email = readFixture("version-4");
+    const email = readFixture("version-5");
 
     expect(loadDocument(new Proxy(email, {}))).toStrictEqual({
-      document: readFixture("version-4"),
+      document: readFixture("version-5"),
       ok: true,
     });
   });
 
   it("returns a document that shares nothing with the one passed in", () => {
-    const email = readFixture("version-4");
+    const email = readFixture("version-5");
     const loaded = loadDocument(email);
 
     email.settings.width = 500;
@@ -104,7 +104,7 @@ describe(loadDocument, () => {
     email.rows[1].columns[0].blocks.push("changed");
 
     expect(loaded).toStrictEqual({
-      document: readFixture("version-4"),
+      document: readFixture("version-5"),
       ok: true,
     });
   });
@@ -532,8 +532,21 @@ const upgraded = (name: string) => ({
   version: DOCUMENT_VERSION,
 });
 
+describe("opening an email saved with version 4", () => {
+  it("migrates losslessly to version 5 without changing the saved object", () => {
+    const saved = readFixture("version-4");
+    const before = structuredClone(saved);
+
+    expect(loadDocument(saved)).toStrictEqual({
+      document: upgraded("version-4"),
+      ok: true,
+    });
+    expect(saved).toStrictEqual(before);
+  });
+});
+
 describe("opening an email saved with version 3", () => {
-  it("loads it as version 4, rewriting hideOnPhone and changing nothing else", () => {
+  it("loads it as the current version, rewriting hideOnPhone and changing nothing else", () => {
     const saved = readFixture("version-3");
     const before = structuredClone(saved);
     const expected = upgraded("version-3");
@@ -917,7 +930,7 @@ describe("creating an editor from a saved document", () => {
   });
 
   it("edits a good document", () => {
-    const document = readFixture("version-4");
+    const document = readFixture("version-5");
 
     expect(createEditor({ document }).getDocument()).toStrictEqual(document);
   });

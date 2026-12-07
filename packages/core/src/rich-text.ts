@@ -53,11 +53,16 @@ export const linkHrefSchema = v.pipe(
   )
 );
 
+const IMAGE_SRC = new RegExp(`^(?:${HTTP}|${MERGE_TAG_URL})`, "u");
+
+/** For Mail Quilt's own packages: not documented, and not yet a promise to hosts. */
+export const isAllowedImageSrc = (src: string) => IMAGE_SRC.test(src);
+
 /** Its own allowlist, so that a scheme added for links doesn't reach images. */
 export const imageSrcSchema = v.pipe(
   v.string(),
   v.regex(
-    new RegExp(`^(?:${HTTP}|${MERGE_TAG_URL})`, "u"),
+    IMAGE_SRC,
     "An image URL must start with http:, https: or a Merge Tag"
   )
 );

@@ -2,6 +2,10 @@
 // not documented, and not yet a promise to hosts, so they can change in any
 // release.
 export {
+  BACKGROUND_IMAGE_DEFAULTS,
+  backgroundImageStyles,
+} from "./background-image.js";
+export {
   blockBoxFields,
   blockBoxStyles,
   blockPaddingCss,

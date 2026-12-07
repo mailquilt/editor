@@ -3,7 +3,7 @@ import type { ColumnProps } from "./column-settings.js";
 import type { RowProps } from "./row-settings.js";
 
 /** The version of the saved format that this code writes. */
-export const DOCUMENT_VERSION = 4;
+export const DOCUMENT_VERSION = 5;
 
 export const createId = () => {
   // getRandomValues, unlike randomUUID, also works on plain-HTTP host pages.
@@ -56,6 +56,8 @@ export interface EmailSettings {
   fontFamily: string;
   preheader?: string;
   language?: string;
+  /** Custom plain-text body. Unset, `renderText` generates it from the Blocks. */
+  plainText?: string;
   style?: EmailStyle;
   /** The web fonts the body or heading font names. Each other one is dropped. */
   fonts?: WebFont[];

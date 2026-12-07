@@ -27,7 +27,7 @@ const emailOf = (rows: RichTextText[][][]): BlocksDocument => ({
     fontFamily: "Arial, Helvetica, sans-serif",
     width: 600,
   },
-  version: 4,
+  version: 5,
 });
 
 /** An email from each Row's Columns, as the text of each Column's Blocks. */

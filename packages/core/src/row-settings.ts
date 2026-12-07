@@ -1,6 +1,10 @@
 import * as v from "valibot";
 
 import {
+  backgroundImageSchema,
+  backgroundImageStyles,
+} from "./background-image.js";
+import {
   paddingEntries,
   paddingFields,
   paddingStyles,
@@ -13,8 +17,10 @@ import { colorSchema } from "./value-schemas.js";
 
 export const rowPropsSchema = v.strictObject({
   backgroundColor: v.optional(colorSchema),
+  backgroundImage: v.optional(backgroundImageSchema),
   ...paddingEntries,
   ...deviceEntries(),
+  reverseOnPhone: v.optional(v.boolean()),
   stackOnPhone: v.optional(v.boolean()),
 });
 
@@ -64,11 +70,12 @@ export const rowBackground = (
 export const rowStyles = ({
   props,
 }: Pick<Row, "props">): Record<string, string> => {
-  const { backgroundColor, ...padding } = props;
+  const { backgroundColor, backgroundImage, ...padding } = props;
   return {
     ...(backgroundColor === undefined
       ? {}
       : { "background-color": backgroundColor }),
+    ...backgroundImageStyles(backgroundImage),
     ...paddingStyles(padding),
   };
 };

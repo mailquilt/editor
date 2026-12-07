@@ -1,6 +1,7 @@
 // Checked by the type check only: public prop, Command and Operation types
 // are strict, without falling back to loose records or string block types.
 import type {
+  BackgroundImage,
   Block,
   Column,
   ColumnProps,
@@ -12,14 +13,24 @@ import type {
   RowProps,
 } from "../src/index.js";
 
+export const bgImage: BackgroundImage = {
+  position: "center",
+  repeat: "no-repeat",
+  size: "cover",
+  url: "https://cdn.example/bg.png",
+};
+
 export const rowProps: RowProps = {
   backgroundColor: "#ffffff",
+  backgroundImage: bgImage,
   paddingTop: 16,
+  reverseOnPhone: true,
   stackOnPhone: false,
 };
 
 export const columnProps: ColumnProps = {
   backgroundColor: "#f4f4f5",
+  backgroundImage: bgImage,
   borderWidth: 1,
   verticalAlign: "middle",
 };

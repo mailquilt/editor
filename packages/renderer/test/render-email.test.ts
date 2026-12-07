@@ -1298,6 +1298,198 @@ describe(renderEmail, () => {
     }
   );
 
+  it("renders Row and Column background images with CSS and Outlook VML", async () => {
+    const email = emailWithColumns(
+      { texts: ["Hero left"], width: 50 },
+      { texts: ["Hero right"], width: 50 }
+    );
+    email.version = 5;
+    const [row] = email.rows;
+    if (!row) {
+      throw new Error("Expected row");
+    }
+    row.props = {
+      backgroundColor: "#111827",
+      backgroundImage: {
+        position: "top center",
+        repeat: "no-repeat",
+        size: "cover",
+        url: "https://cdn.example/row-bg.jpg",
+      },
+    };
+    const [leftCol, rightCol] = row.columns;
+    if (leftCol) {
+      leftCol.props = {
+        backgroundColor: "#1e293b",
+        backgroundImage: {
+          position: "center",
+          repeat: "no-repeat",
+          size: "cover",
+          url: "https://cdn.example/col-left.jpg",
+        },
+        paddingTop: 16,
+      };
+    }
+    if (rightCol) {
+      rightCol.props = {
+        backgroundImage: {
+          position: "bottom right",
+          repeat: "repeat",
+          size: "auto",
+          url: "https://cdn.example/col-tile.png",
+        },
+      };
+    }
+
+    const html = await renderEmail(email);
+
+    const expectedSnippets = [
+      'background="https://cdn.example/row-bg.jpg"',
+      'src="https://cdn.example/row-bg.jpg"',
+      'background="https://cdn.example/col-left.jpg"',
+      "background-image:url('https://cdn.example/col-left.jpg');background-position:center;background-repeat:no-repeat;background-size:cover;",
+      '<v:fill type="frame" src="https://cdn.example/col-left.jpg" color="#1e293b" />',
+      'background="https://cdn.example/col-tile.png"',
+      "background-image:url('https://cdn.example/col-tile.png');background-position:bottom right;background-repeat:repeat;background-size:auto;",
+      '<v:fill type="tile" src="https://cdn.example/col-tile.png" />',
+    ];
+    expect(
+      expectedSnippets.filter((snippet) => !html.includes(snippet))
+    ).toStrictEqual([]);
+  });
+
+  it("renders expanded Phone values for alignment, Spacer height, and Video line font size", async () => {
+    const email = emailWith(
+      {
+        props: {
+          align: "left",
+          content: {
+            content: [{ content: [plain("Body")], type: "paragraph" }],
+            type: "doc",
+          },
+          phone: { align: "center" },
+        },
+        type: "text",
+      },
+      {
+        props: {
+          align: "left",
+          content: {
+            content: [{ content: [plain("Title")], type: "paragraph" }],
+            type: "doc",
+          },
+          level: 2,
+          phone: { align: "right" },
+        },
+        type: "heading",
+      },
+      {
+        props: {
+          align: "left",
+          label: "Buy",
+          phone: { align: "center" },
+        },
+        type: "button",
+      },
+      {
+        props: {
+          align: "left",
+          alt: "Logo",
+          phone: { align: "right" },
+          src: "https://cdn.example/logo.png",
+          width: 120,
+        },
+        type: "image",
+      },
+      {
+        props: {
+          align: "left",
+          links: [{ network: "x", url: "https://x.com/mq" }],
+          phone: { align: "center" },
+        },
+        type: "social",
+      },
+      {
+        props: {
+          align: "left",
+          links: [{ label: "Docs", url: "https://example.com/docs" }],
+          phone: { align: "right" },
+        },
+        type: "menu",
+      },
+      {
+        props: {
+          height: 48,
+          phone: { height: 16 },
+        },
+        type: "spacer",
+      },
+      {
+        props: {
+          alt: "Demo",
+          phone: { fontSize: 13 },
+          thumbnail: "https://cdn.example/thumb.jpg",
+          url: "https://youtu.be/demo",
+        },
+        type: "video",
+      }
+    );
+    email.version = 5;
+
+    const html = await renderEmail(email);
+
+    const expectedRules = [
+      ".mq-phone-1, .mq-phone-1 > div { text-align:center !important; }",
+      ".mq-phone-2, .mq-phone-2 > div { text-align:right !important; }",
+      ".mq-phone-3 { text-align:center !important; } .mq-phone-3 > table { margin-left:auto !important;margin-right:auto !important; }",
+      ".mq-phone-4 { text-align:right !important; } .mq-phone-4 > table { margin-left:auto !important;margin-right:0 !important; }",
+      ".mq-phone-5 { text-align:center !important; }",
+      ".mq-phone-6, .mq-phone-6 > div { text-align:right !important; }",
+      ".mq-phone-7 > div { height:16px !important;line-height:16px !important; }",
+      ".mq-phone-8 a { font-size:13px !important;line-height:20px !important; }",
+    ];
+    expect(expectedRules.filter((rule) => !html.includes(rule))).toStrictEqual(
+      []
+    );
+  });
+
+  it("reverses stacked Columns on phones with direction:rtl while keeping desktop visual order", async () => {
+    const email = emailWithColumns(
+      { texts: ["Left desktop"], width: 50 },
+      { texts: ["Right desktop"], width: 50 }
+    );
+    email.version = 5;
+    if (email.rows[0]) {
+      email.rows[0].props = { reverseOnPhone: true };
+    }
+
+    const html = await renderEmail(email);
+
+    expect(html).toContain("direction:rtl;");
+    expect(html).toContain('<table dir="rtl" role="presentation"');
+    expect(html).toContain('<td dir="ltr"');
+    // Reversed DOM order puts Right desktop first so it stacks on top on phones.
+    expect(html.indexOf("Right desktop")).toBeLessThan(
+      html.indexOf("Left desktop")
+    );
+  });
+
+  it("ignores reverseOnPhone when stackOnPhone is false", async () => {
+    const email = emailWithColumns(
+      { texts: ["First"], width: 50 },
+      { texts: ["Second"], width: 50 }
+    );
+    email.version = 5;
+    if (email.rows[0]) {
+      email.rows[0].props = { reverseOnPhone: true, stackOnPhone: false };
+    }
+
+    const html = await renderEmail(email);
+
+    expect(html).not.toContain("direction:rtl;");
+    expect(html.indexOf("First")).toBeLessThan(html.indexOf("Second"));
+  });
+
   it(
     "runs in plain Node with no DOM, editor or ProseMirror code loaded",
     { timeout: 20_000 },

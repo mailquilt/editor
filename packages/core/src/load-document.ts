@@ -329,6 +329,14 @@ const fromVersion3 = (document: Record<string, unknown>) => {
 };
 
 /**
+ * Version 5 adds optional Row and Column background images, Row
+ * `reverseOnPhone`, expanded Phone values, optional Image alignment, and
+ * editable `settings.plainText`. Every version 4 email is already valid in
+ * version 5 with identical rendering.
+ */
+const fromVersion4 = (document: Record<string, unknown>) => document;
+
+/**
  * Checks a saved email and migrates it if it's an older version, without
  * changing what was passed in. It never repairs a document, so a host's
  * auto-save can't overwrite the original with a damaged copy. It gives a reason,
@@ -339,4 +347,5 @@ export const loadDocument = createDocumentLoader(DOCUMENT_VERSION, {
   1: fromVersion1,
   2: fromVersion2,
   3: fromVersion3,
+  4: fromVersion4,
 });

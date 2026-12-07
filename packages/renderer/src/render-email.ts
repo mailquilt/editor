@@ -6,6 +6,7 @@ import type { RenderEmailOptions } from "./to-mjml.js";
 
 const compileMjml = async ({
   boxes,
+  columnBackgrounds,
   mjml,
   sharedRowWidths,
   videoLines,
@@ -19,7 +20,13 @@ const compileMjml = async ({
     fonts: {},
     validationLevel: "strict",
   });
-  return finishHtml(html, sharedRowWidths, boxes, videoLines);
+  return finishHtml(
+    html,
+    sharedRowWidths,
+    boxes,
+    videoLines,
+    columnBackgrounds
+  );
 };
 
 /** Renders a document already accepted by `loadDocument`. */

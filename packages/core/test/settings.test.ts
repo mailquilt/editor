@@ -347,25 +347,39 @@ describe(phoneValueKeys, () => {
       "paddingTop",
     ];
 
-    expect(sorted({ kind: "block", type: "heading" })).toStrictEqual([
-      "fontSize",
-      ...padding,
-    ]);
-    expect(sorted({ kind: "block", type: "image" })).toStrictEqual([
-      ...padding,
-      "width",
-    ]);
-    expect(sorted({ kind: "block", type: "divider" })).toStrictEqual(padding);
-    expect(sorted({ kind: "column" })).toStrictEqual(padding);
-    expect(sorted({ kind: "row" })).toStrictEqual(padding);
+    expect({
+      button: sorted({ kind: "block", type: "button" }),
+      column: sorted({ kind: "column" }),
+      divider: sorted({ kind: "block", type: "divider" }),
+      heading: sorted({ kind: "block", type: "heading" }),
+      image: sorted({ kind: "block", type: "image" }),
+      menu: sorted({ kind: "block", type: "menu" }),
+      row: sorted({ kind: "row" }),
+      social: sorted({ kind: "block", type: "social" }),
+      spacer: sorted({ kind: "block", type: "spacer" }),
+      text: sorted({ kind: "block", type: "text" }),
+      video: sorted({ kind: "block", type: "video" }),
+    }).toStrictEqual({
+      button: ["align", "fontSize", ...padding],
+      column: padding,
+      divider: padding,
+      heading: ["align", "fontSize", ...padding],
+      image: ["align", ...padding, "width"],
+      menu: ["align", "fontSize", ...padding],
+      row: padding,
+      social: ["align", ...padding],
+      spacer: ["height", ...padding],
+      text: ["align", "fontSize", ...padding],
+      video: ["fontSize", ...padding],
+    });
   });
 });
 
 describe("showing on a device, and Phone values", () => {
-  it("stores the devices a Block shows on, and its Phone values for font size and padding", () => {
+  it("stores the devices a Block shows on, and its Phone values for alignment, font size and padding", () => {
     const { blockId, editor } = setup();
     const props = {
-      phone: { fontSize: 14, paddingLeft: 8, paddingRight: 8 },
+      phone: { align: "center", fontSize: 14, paddingLeft: 8, paddingRight: 8 },
       showOn: "phone",
     };
 
@@ -376,20 +390,34 @@ describe("showing on a device, and Phone values", () => {
     expect(loadDocument(editor.getDocument())).toMatchObject({ ok: true });
   });
 
-  it("stores an Image's Phone width", () => {
+  it("stores expanded Phone values for Image, Spacer, Social, Menu, and Video Blocks", () => {
     expect(
       insert("image", {
-        phone: { width: 120 },
+        align: "left",
+        phone: { align: "center", width: 120 },
         src: "https://example.com/a.png",
       })
     ).toMatchObject({ ok: true });
+    expect(
+      insert("spacer", { height: 48, phone: { height: 16 } })
+    ).toMatchObject({ ok: true });
+    expect(
+      insert("social", { links: [], phone: { align: "right" } })
+    ).toMatchObject({ ok: true });
+    expect(
+      insert("menu", { links: [], phone: { align: "center", fontSize: 13 } })
+    ).toMatchObject({ ok: true });
+    expect(insert("video", { phone: { fontSize: 13 } })).toMatchObject({
+      ok: true,
+    });
   });
 
   it.each([
-    ["a Phone value for a setting that has none", "spacer", { height: 8 }],
+    ["a Phone value for a setting that has none", "divider", { thickness: 2 }],
     ["a Phone width on a Button", "button", { width: 120 }],
     ["a Phone font size on a Divider", "divider", { fontSize: 14 }],
     ["a Phone font size past the limit", "button", { fontSize: 201 }],
+    ["a Phone Spacer height past 1000", "spacer", { height: 1001 }],
     ["Phone padding past 200", "spacer", { paddingTop: 201 }],
   ] as const)("refuses %s", (_name, blockType, phone) => {
     expect(
@@ -422,6 +450,94 @@ describe("showing on a device, and Phone values", () => {
         columnId,
         props: { showOn: "phone" },
         type: "updateColumnProps",
+      })
+    ).toMatchObject({ code: "invalidProps", ok: false });
+  });
+
+  it("stores Row reverseOnPhone and Row/Column backgroundImage with safe CSS styles", () => {
+    const { editor, rowId } = setup();
+    const columnId = editor.getDocument().rows[0]?.columns[0]?.id as string;
+    const backgroundImage = {
+      position: "top center" as const,
+      repeat: "no-repeat" as const,
+      size: "cover" as const,
+      url: 'https://cdn.example/hero"1.jpg',
+    };
+
+    const rowResult = editor.apply({
+      props: { backgroundImage, reverseOnPhone: true },
+      rowId,
+      type: "updateRowProps",
+    });
+    const colResult = editor.apply({
+      columnId,
+      props: { backgroundImage: { url: "{{col_bg}}" } },
+      type: "updateColumnProps",
+    });
+    const badResult = editor.apply({
+      props: {
+        backgroundImage: {
+          // oxlint-disable-next-line no-script-url -- Verifying refusal.
+          url: "javascript:alert(1)",
+        },
+      },
+      rowId,
+      type: "updateRowProps",
+    });
+
+    const [row] = editor.getDocument().rows;
+    expect({
+      badCode: badResult.ok ? undefined : badResult.code,
+      colOk: colResult.ok,
+      colStyles: columnStyles(row?.columns[0] as never),
+      rowOk: rowResult.ok,
+      rowProps: row?.props,
+      rowStyles: rowStyles(row as never),
+    }).toStrictEqual({
+      badCode: "invalidProps",
+      colOk: true,
+      colStyles: {
+        "background-image": 'url("{{col_bg}}")',
+        "background-position": "center",
+        "background-repeat": "no-repeat",
+        "background-size": "cover",
+      },
+      rowOk: true,
+      rowProps: { backgroundImage, reverseOnPhone: true },
+      rowStyles: {
+        "background-image": 'url("https://cdn.example/hero\\"1.jpg")',
+        "background-position": "top center",
+        "background-repeat": "no-repeat",
+        "background-size": "cover",
+      },
+    });
+  });
+
+  it("stores and clears settings.plainText via updateEmailSettings", () => {
+    const { editor } = setup();
+
+    expect(
+      editor.apply({
+        settings: { plainText: "Hello {{first_name}}!" },
+        type: "updateEmailSettings",
+      })
+    ).toStrictEqual({ ok: true });
+    expect(editor.getDocument().settings.plainText).toBe(
+      "Hello {{first_name}}!"
+    );
+
+    expect(
+      editor.apply({
+        settings: { plainText: null },
+        type: "updateEmailSettings",
+      })
+    ).toStrictEqual({ ok: true });
+    expect(editor.getDocument().settings).not.toHaveProperty("plainText");
+
+    expect(
+      editor.apply({
+        settings: { plainText: 123 },
+        type: "updateEmailSettings",
       })
     ).toMatchObject({ code: "invalidProps", ok: false });
   });
