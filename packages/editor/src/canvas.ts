@@ -1232,6 +1232,17 @@ const renderMarginActions = (
 const isColumnEmpty = (column: Column, api: PanelApi) =>
   column.blocks.every((block) => awayOf(block, api) === "hide");
 
+/** Tracks whether a pointer press started on a Column's own space rather than a Block inside it. */
+let columnPressTarget: EventTarget | null = null;
+
+const onColumnPointerDown = (event: PointerEvent) => {
+  if (event.target === event.currentTarget) {
+    columnPressTarget = event.currentTarget;
+  } else if (columnPressTarget !== event.target) {
+    columnPressTarget = null;
+  }
+};
+
 /**
  * A Column, with its Blocks, and after each a + that adds a Block there. An
  * empty one has a button that opens the picker in it, one stop for Tab. In a
@@ -1288,9 +1299,12 @@ const renderColumn = (
           )
         )
     : nothing;
-  /** A press on the Column itself, not on what's in it, selects it. */
+  /** A press that starts and ends on the Column's own space, not on a Block inside it, selects it. */
   const onClick = (event: MouseEvent) => {
-    if (event.target === event.currentTarget) {
+    const startedOnSelf =
+      event.detail === 0 || columnPressTarget === event.currentTarget;
+    if (event.target === event.currentTarget && startedOnSelf) {
+      columnPressTarget = null;
       api.selectColumn(id, false);
     }
   };
@@ -1303,6 +1317,7 @@ const renderColumn = (
       data-testid="column"
       style=${styleProperties(columnFrameLook(column))}
       @click=${onClick}
+      @pointerdown=${onColumnPointerDown}
     >
       <div
         class="column-box"
@@ -1312,6 +1327,7 @@ const renderColumn = (
           columnBoxLook(api.device === "phone" ? onPhone(column) : column)
         )}
         @click=${onClick}
+        @pointerdown=${onColumnPointerDown}
       >
         ${repeat(
           blocks,
