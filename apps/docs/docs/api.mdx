@@ -9,12 +9,14 @@ The editor is the `<mail-quilt>` element, and the [Shell](./shell) is `<mail-qui
 
 ## The editor
 
-`<mail-quilt>` has twenty properties, two events and six methods:
+`<mail-quilt>` has twenty-two properties, two events and six methods:
 
 | Name | What it does |
 | --- | --- |
 | `value` | The email the editor shows. Set it to open an email, or to `undefined` or `null` to empty the editor. |
 | `ai` | Optional `EditorAiClient` powering opt-in AI features: a floating bottom AI command bar (drafting empty emails, iterative edits with visual per-Block/Row canvas diffs, and matching brand styles), inline text Rewrite in the format bar, and 1-click Auto-fix on fixable Check Problems. Structurally compatible with `createAiClient` from `@mailquilt/ai` with zero runtime dependency when unset. When omitted, no AI controls render anywhere in the editor. [AI assistant](#ai-assistant) says more. |
+| `allowHtmlBlock` | Opt-in boolean (defaults to `false`) that enables inserting and editing the [HTML Block](./document-format#html) in the Add panel, insert picker, and Simple mode `/` menu. When `false`, existing HTML Blocks in loaded emails still render their sanitized preview read-only with a calm notice. [HTML Block](#html-block) says more. |
+| `customBlocks` | Optional array of `CustomBlockDefinition` objects created with [`defineCustomBlock()`](./custom-blocks), merged over `BUILTIN_CUSTOM_BLOCKS` (so `countdown` works out of the box and can also be overridden). Host definitions appear in a **Custom** section of the Add panel and generate their own Inspector controls automatically. [Custom Blocks](#custom-blocks) says more. |
 | `uploadImage` | A function that uploads an image to your storage and returns a promise of `{ url }`. With it, the Image settings have an Upload / Replace button, and image files can be dropped or pasted on the email. [Upload images](./upload-images) shows one, and what the editor does with it. |
 | `media` | A `MediaLibraryProvider` (`{ list(query) }`) powering Mail Quilt's built-in Media Library picker modal (and bottom sheet on phones) for Image Blocks, Video thumbnails, empty Image placeholders, and Simple mode's quick bar. Supports debounced search, folder pills, pagination (`nextCursor`), upload from the modal when `uploadImage` is also set, and empty `alt` text carry-over. Ignored when `pickImage` is set. [Upload images](./upload-images#media-library) shows how to connect one. |
 | `pickImage` | A function `(context: ImagePickerContext) => Promise<ImagePickerResult \| null \| undefined>` that replaces Mail Quilt's built-in Media Library modal with your app's own image picker. Takes precedence over `media`. Receives `{ blockId, currentSrc, kind, signal }` (`kind` is `"image"` or `"video-thumbnail"`), validates the returned URL through the same allowlist, and carries over `alt` when the Block's alt text is empty and not decorative. [Upload images](./upload-images#bring-your-own-picker) shows how to use it. |
@@ -31,7 +33,7 @@ The editor is the `<mail-quilt>` element, and the [Shell](./shell) is `<mail-qui
 | `theme` | The editor's built-in theme: `light`, the default, `dark`, or `auto`, which follows the person's system. An attribute too, such as `theme="dark"`. A [theme token](./theme-tokens) you set wins over either theme, and the email keeps its own colors. [A dark theme](./theme-the-editor#a-dark-theme) says more. |
 | `chrome` | Surface chrome style: `floating` (the default floating studio cards over a dot-grid desk) or `docked` (flush vertical rails with a flat workspace). An attribute too, such as `chrome="docked"`. |
 | `preset` | Layout preset: `studio` (the default full Studio layout) or `simple` (a distraction-free writing sheet with an inline `/` slash command menu, contextual quick bar for non-text Blocks, and an on-demand Inspector drawer). An attribute too, such as `preset="simple"`. People can also switch between Simple and Studio from the top bar (or the phone `⋯` menu) without losing the document, selection or undo history. |
-| `blocks` | Optional allowlist of Block types (`readonly BlockType[]`) shown in the left rail, Add panel and insert picker in the order given, and in Simple mode's inline `/` menu (where allowed non-Text Blocks keep their order, Lists follow Heading, and Text is placed at the end when Text is allowed). Leave unset to offer every Block type. |
+| `blocks` | Optional allowlist of Block types (`readonly BlockType[]`) shown in the left rail, Add panel and insert picker in the order given, and in Simple mode's inline `/` menu (where allowed non-Text Blocks keep their order, Lists follow Heading, and Text is placed at the end when Text is allowed). Leave unset to offer every built-in Block type (except `html` unless `allowHtmlBlock` is `true`, and excluding raw `custom` in favor of `customBlocks` entries). |
 | `modes` | Optional allowlist of Modes (`readonly Mode[]`, from `"edit"`, `"style"`, `"check"`). When only one Mode is enabled, the top-bar Mode switcher hides automatically. |
 | `mq-change` | An event fired after every change. The new email is in `event.detail.document`. |
 | `mq-error` | An event fired when the editor refuses an email, which then keeps the email it had. Until you set a `value` it takes, it sends no `mq-change`, even as the person edits, so your app can't save the email still open over the one you set. The reason is in `event.detail.reason`. The [document format](./document-format) page lists what the editor accepts. |
@@ -186,6 +188,33 @@ editor.ai = aiClient;
 - **1-Click Check Auto-Fix:** In Check mode, fixable Problems (`image-without-alt`, `empty-preheader`, `low-text-contrast`, `low-button-contrast`, `low-link-contrast`, `vague-link-text`, `no-language`) offer an **Auto-fix** button with an inline preview and one-click **Apply**.
 - **Zero UI when unset:** Leave `ai` undefined and the editor renders no AI controls, command bar, diff overlays, rewrite buttons, or Check auto-fix actions.
 
+### Custom Blocks
+
+Pass an array of definitions created with `defineCustomBlock()` to register domain-specific Blocks alongside Mail Quilt's built-in Blocks:
+
+```js
+import { defineCustomBlock } from "@mailquilt/editor";
+
+editor.customBlocks = [productCardBlock];
+```
+
+- Built-in Custom Blocks (`BUILTIN_CUSTOM_BLOCKS`, including `countdownBlock`) are available automatically without configuring `customBlocks`, and can be overridden by passing a definition with the same `type` (such as `"countdown"`).
+- Host Custom Blocks appear under a **Custom** heading in the Add panel, in the insert picker, and in Simple mode's `/` menu, and generate their Right Inspector controls from `fields`.
+- Canvas previews are sanitized through `sanitizeEmailHtml()` and isolated inside a nested Shadow DOM so custom markup cannot leak styles or navigate the host page.
+- Pass the same `customBlocks` array to [`renderEmail()`, `renderText()`, and `checkEmail()`](./render-on-a-server#custom-blocks) on your server. See the full [Custom Blocks guide](./custom-blocks).
+
+### HTML Block
+
+The HTML Block is off by default so end users only write raw HTML when your app explicitly opts in:
+
+```js
+editor.allowHtmlBlock = true;
+```
+
+- With `allowHtmlBlock` set to `true`, **HTML** appears in the Add panel, insert picker, and Simple mode `/` menu, with an inline **Preview | Code** switcher on the canvas (and a modal code sheet on phones).
+- All HTML is sanitized through `sanitizeEmailHtml()` both on the canvas and during export (`<script>`, `<iframe>`, `<style>`, `<form>`, `on*` handlers, `javascript:` URLs, and unsafe CSS properties are stripped), and the live preview runs inside an isolated Shadow DOM with link navigation blocked.
+- With `allowHtmlBlock` unset or `false`, existing HTML Blocks in saved documents still load and display their sanitized preview read-only without losing their markup.
+
 ### Text in your words
 
 Every word the editor shows, or reads out to a screen reader, has an ID, and `strings` replaces any of them, such as to translate the editor. `STRINGS` lists every ID with its English, which is what shows for any you leave out:
@@ -218,6 +247,8 @@ editor.strings = {
 | --- | --- |
 | `value` | The email the Shell shows, as on `<mail-quilt>`. With `save-key`, a saved email opens instead of the first one you set. With no `value` and nothing saved, the editor is empty and Export is off. |
 | `ai` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
+| `allowHtmlBlock` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
+| `customBlocks` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `uploadImage` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `media` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `pickImage` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
@@ -254,11 +285,11 @@ editor.strings = {
 
 | Component | Props |
 | --- | --- |
-| `MailQuilt` | `value`, `onChange`, `onError`, `ai`, `uploadImage`, `media`, `pickImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `onSaveRow`, `sender`, `sendTest`, `socialIconsUrl`, `strings`, `subject`, `theme`, `chrome`, `preset`, `blocks`, `modes`, `children` (for `slot="header-start"` and `slot="header-end"` controls) and `ref`. |
+| `MailQuilt` | `value`, `onChange`, `onError`, `ai`, `allowHtmlBlock`, `customBlocks`, `uploadImage`, `media`, `pickImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `onSaveRow`, `sender`, `sendTest`, `socialIconsUrl`, `strings`, `subject`, `theme`, `chrome`, `preset`, `blocks`, `modes`, `children` (for `slot="header-start"` and `slot="header-end"` controls) and `ref`. |
 | `MailQuiltShell` | The same, plus `heading`, `actions` and `saveKey`. `actions` is an array of names, such as `["export-html"]`. |
 
 - `value` is the email to open. `onChange` gets the new email after every change, and `onError` gets the reason when the editor refuses one, or when the editor's code can't load. `onError` is always listening in time.
-- `ai`, `uploadImage`, `media`, `pickImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `onSaveRow`, `sender`, `sendTest`, `socialIconsUrl`, `strings` and `subject` are the editor's properties, which the component sets on the element once the editor has loaded. A new `fonts`, `mergeTags`, `starterEmails` or `savedRows` array or `strings` object at each render redraws nothing unless something in it changed.
+- `ai`, `allowHtmlBlock`, `customBlocks`, `uploadImage`, `media`, `pickImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `onSaveRow`, `sender`, `sendTest`, `socialIconsUrl`, `strings` and `subject` are the editor's properties, which the component sets on the element once the editor has loaded. A new `fonts`, `mergeTags`, `starterEmails`, `savedRows` or `customBlocks` array or `strings` object at each render redraws nothing unless something in it changed.
 - `theme` is the element's attribute, so it's in the server's HTML too.
 - `ref` gives you the element once the editor has loaded, so you can call `exportHtml()`, `exportText()`, `apply()`, `select()`, `getSelection()` and `subscribeOperations()`.
 - Other props go to the element: `aria-*` attributes, React's events such as `onKeyDown`, and `className`, `hidden`, `id`, `inert`, `lang`, `role`, `slot`, `style`, `suppressHydrationWarning` and `title`.
@@ -271,7 +302,13 @@ editor.strings = {
 | Type | From | What it is |
 | --- | --- | --- |
 | `BlocksDocument` | `@mailquilt/core`, `@mailquilt/editor` and `@mailquilt/react` | An email, as the [document format](./document-format) describes it. |
-| `Block`, `Row`, `Column`, `RowProps`, `ColumnProps`, `EmailSettings`, `EmailStyle` | `@mailquilt/core` | The parts of an email, as the [document format](./document-format) describes them. A `Block`'s, `Row`'s and `Column`'s `props` match their schemas. |
+| `Block`, `Row`, `Column`, `RowProps`, `ColumnProps`, `EmailSettings`, `EmailStyle` | `@mailquilt/core` | The parts of an email, as the [document format](./document-format) describes them. A `Block`'s, `Row`'s and `Column`'s `props` match their schemas (including `plainText`, `backgroundImage`, and `reverseOnPhone`). |
+| `BackgroundImage`, `BackgroundImageSize`, `BackgroundImagePosition`, `BackgroundImageRepeat` | `@mailquilt/core`, `@mailquilt/editor` and `@mailquilt/react` | Background image settings on a Row or Column. |
+| `TableCell` | `@mailquilt/core`, `@mailquilt/editor` and `@mailquilt/react` | One cell (`{ text, align? }`) in a [Table Block](./document-format#table). |
+| `CustomBlockDefinition`, `CustomBlockRenderContext`, `CustomBlockCheckProblem`, `CustomBlockValidationResult`, `PublicSettingsField`, `PublicSettingsSelectOption`, `PublicSettingsListItemField` | `@mailquilt/core`, `@mailquilt/editor` and `@mailquilt/react` | Types for 1-file declarative [Custom Blocks](./custom-blocks) defined with `defineCustomBlock()` (also exported by all three packages, alongside `countdownBlock` and `BUILTIN_CUSTOM_BLOCKS`). |
+| `CountdownBlockProps`, `CountdownStyle` | `@mailquilt/core`, `@mailquilt/editor` and `@mailquilt/react` | Props and visual style (`"boxed" \| "minimal" \| "pill"`) of the built-in Countdown Block. |
+| `SanitizeEmailHtmlOptions` | `@mailquilt/core` | Options for `sanitizeEmailHtml()`. |
+| `CreateEditorOptions` | `@mailquilt/core` | Options passed to `createEditor()` (`{ document, customBlocks? }`). |
 | `BlockType` | `@mailquilt/core` | One of the Block types, as in `BLOCK_TYPES`. |
 | `RichTextDocument`, `RichTextHeadingDocument`, `RichTextParagraph`, `RichTextList`, `RichTextListItem`, `RichTextText`, `RichTextHardBreak`, `RichTextMergeTag`, `RichTextMark` | `@mailquilt/core` | A Text Block's [rich text](./document-format#rich-text), a Heading's, which has no [Lists](./document-format#lists), and their parts. |
 | `Command`, `RowLayout` | `@mailquilt/core` | One of the [Commands](./change-emails-in-code#commands), and one of the layouts in `ROW_LAYOUTS`. |

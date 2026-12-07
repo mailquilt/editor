@@ -1,0 +1,243 @@
+{
+  "kind": "blocks",
+  "rows": [
+    {
+      "columns": [
+        {
+          "blocks": [
+            {
+              "id": "suite2-title",
+              "props": {
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "Mail Quilt 0.7.0 — Blocks & Custom Blocks",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "level": 1
+              },
+              "type": "heading"
+            },
+            {
+              "id": "table-striped",
+              "props": {
+                "borderColor": "#d4d4d8",
+                "phone": {
+                  "fontSize": 12
+                },
+                "cellPadding": 10,
+                "color": "#14161a",
+                "fontSize": 14,
+                "headerBackgroundColor": "#14161a",
+                "headerRow": true,
+                "headerTextColor": "#ffffff",
+                "rows": [
+                  [
+                    {
+                      "text": "Item"
+                    },
+                    {
+                      "align": "center",
+                      "text": "Qty"
+                    },
+                    {
+                      "align": "right",
+                      "text": "Amount"
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Ethiopia Yirgacheffe (250g)"
+                    },
+                    {
+                      "align": "center",
+                      "text": "2"
+                    },
+                    {
+                      "align": "right",
+                      "text": "$36.00"
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Paper Filters (100 pack)"
+                    },
+                    {
+                      "align": "center",
+                      "text": "1"
+                    },
+                    {
+                      "align": "right",
+                      "text": "$8.00"
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Total"
+                    },
+                    {
+                      "align": "center",
+                      "text": "3"
+                    },
+                    {
+                      "align": "right",
+                      "text": "$44.00"
+                    }
+                  ]
+                ],
+                "striped": true
+              },
+              "type": "table"
+            },
+            {
+              "id": "table-plain",
+              "props": {
+                "borderColor": "#e4e4e7",
+                "cellPadding": 8,
+                "fontSize": 13,
+                "headerRow": false,
+                "rows": [
+                  [
+                    {
+                      "text": "Order number"
+                    },
+                    {
+                      "align": "right",
+                      "text": "#MQ-7042"
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Carrier"
+                    },
+                    {
+                      "align": "right",
+                      "text": "Priority Post"
+                    }
+                  ]
+                ],
+                "striped": false
+              },
+              "type": "table"
+            },
+            {
+              "id": "html-badge",
+              "props": {
+                "html": "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"background-color:#ecfdf5;border:1px solid #a7f3d0;border-radius:6px;\"><tbody><tr><td style=\"padding:12px 16px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:20px;color:#065f46;\"><strong>HTML Block (sanitized):</strong> Dispatched today. <a href=\"https://editor.mailquilt.com/docs/document-format\" style=\"color:#047857;font-weight:600;\">View delivery notes</a>.</td></tr></tbody></table>"
+              },
+              "type": "html"
+            },
+            {
+              "id": "countdown-boxed",
+              "props": {
+                "customType": "countdown",
+                "data": {
+                  "backgroundColor": "#14161a",
+                  "digitColor": "#ffffff",
+                  "expiredMessage": "Offer ended",
+                  "label": "Boxed countdown ends in",
+                  "labelColor": "#52525b",
+                  "style": "boxed",
+                  "targetDate": "2027-12-31T23:59:59Z"
+                }
+              },
+              "type": "custom"
+            },
+            {
+              "id": "countdown-minimal",
+              "props": {
+                "customType": "countdown",
+                "data": {
+                  "digitColor": "#14161a",
+                  "expiredMessage": "Offer ended",
+                  "label": "Minimal countdown",
+                  "labelColor": "#52525b",
+                  "style": "minimal",
+                  "targetDate": "2027-12-31T23:59:59Z"
+                }
+              },
+              "type": "custom"
+            },
+            {
+              "id": "countdown-pill",
+              "props": {
+                "customType": "countdown",
+                "data": {
+                  "backgroundColor": "#1d4ed8",
+                  "digitColor": "#ffffff",
+                  "expiredMessage": "Offer ended",
+                  "label": "Pill countdown",
+                  "labelColor": "#52525b",
+                  "style": "pill",
+                  "targetDate": "2027-12-31T23:59:59Z"
+                }
+              },
+              "type": "custom"
+            },
+            {
+              "id": "countdown-expired",
+              "props": {
+                "customType": "countdown",
+                "data": {
+                  "backgroundColor": "#14161a",
+                  "digitColor": "#ffffff",
+                  "expiredMessage": "Early-bird offer ended",
+                  "label": "Expired state check",
+                  "labelColor": "#52525b",
+                  "style": "boxed",
+                  "targetDate": "2020-01-01T00:00:00Z"
+                }
+              },
+              "type": "custom"
+            },
+            {
+              "id": "custom-product-card",
+              "props": {
+                "customType": "product-card",
+                "data": {
+                  "accentColor": "#b45309",
+                  "badge": "Custom Block",
+                  "ctaLabel": "Shop Ethiopia Yirgacheffe",
+                  "ctaUrl": "https://editor.mailquilt.com/docs/custom-blocks",
+                  "imageUrl": "https://editor.mailquilt.com/img/northbound-coffee.jpg",
+                  "price": "$18 / 250g",
+                  "title": "Ethiopia Yirgacheffe"
+                }
+              },
+              "type": "custom"
+            }
+          ],
+          "id": "suite2-col",
+          "props": {},
+          "width": 100
+        }
+      ],
+      "id": "suite2-row",
+      "props": {
+        "backgroundColor": "#ffffff"
+      }
+    }
+  ],
+  "settings": {
+    "backgroundColor": "#f4f4f5",
+    "fontFamily": "Arial, Helvetica, sans-serif",
+    "language": "en",
+    "plainText": "Mail Quilt 0.7.0 EoA #1 custom plain text.\nOrder #MQ-7042 — Total $44.00.\nhttps://editor.mailquilt.com/docs/custom-blocks",
+    "preheader": "Mail Quilt 0.7.0 EoA #1: Table, HTML, Countdown (boxed/minimal/pill/expired), and Host Custom Block.",
+    "style": {
+      "buttonBorderRadius": 6,
+      "linkColor": "#1d4ed8",
+      "textColor": "#14161a"
+    },
+    "width": 600
+  },
+  "version": 5
+}

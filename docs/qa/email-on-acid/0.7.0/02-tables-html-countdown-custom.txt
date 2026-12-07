@@ -1,0 +1,3 @@
+Mail Quilt 0.7.0 EoA #1 custom plain text.
+Order #MQ-7042 — Total $44.00.
+https://editor.mailquilt.com/docs/custom-blocks

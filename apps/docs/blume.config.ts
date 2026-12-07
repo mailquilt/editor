@@ -191,6 +191,7 @@ export default defineConfig({
             items: [
               "/docs/save-emails",
               "/docs/upload-images",
+              "/docs/custom-blocks",
               "/docs/social-icons",
               "/docs/render-on-a-server",
               "/docs/send-email",

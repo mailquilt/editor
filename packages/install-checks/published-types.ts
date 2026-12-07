@@ -1,20 +1,51 @@
 // No page imports this. It's copied into each project with TypeScript, whose
 // build type-checks it, so each package's published types are read here as an
 // app's own TypeScript reads them.
+import {
+  BUILTIN_CUSTOM_BLOCKS,
+  countdownBlock,
+  createEditor,
+  createEmail,
+  defineCustomBlock,
+  sanitizeEmailHtml,
+} from "@mailquilt/core";
 import type {
   ApplyOptions,
   ApplyResult,
+  BackgroundImage,
+  BackgroundImagePosition,
+  BackgroundImageRepeat,
+  BackgroundImageSize,
   Column,
   ColumnProps,
   Command,
+  CountdownBlockProps,
+  CountdownStyle,
+  CreateEditorOptions,
+  CustomBlockCheckProblem,
+  CustomBlockDefinition,
+  CustomBlockRenderContext,
+  CustomBlockValidationResult,
   EmailSettings,
   NewBlock,
   Operation,
+  PublicSettingsField,
+  PublicSettingsListItemField,
+  PublicSettingsSelectOption,
   Row,
   RowProps,
+  SanitizeEmailHtmlOptions,
+  TableCell,
 } from "@mailquilt/core";
 import { isAllowedLinkHref } from "@mailquilt/core/internal";
+import {
+  BUILTIN_CUSTOM_BLOCKS as EDITOR_BUILTIN_CUSTOM_BLOCKS,
+  countdownBlock as editorCountdownBlock,
+  defineCustomBlock as editorDefineCustomBlock,
+} from "@mailquilt/editor";
 import type {
+  BackgroundImage as EditorBackgroundImage,
+  CustomBlockDefinition as EditorCustomBlockDefinition,
   EditorAiClient,
   EditorAiDiffEntry,
   EditorAiDiffPlan,
@@ -36,9 +67,17 @@ import type {
   Mode,
   SavedRow,
   SelectionTarget,
+  TableCell as EditorTableCell,
 } from "@mailquilt/editor";
 import { STRINGS } from "@mailquilt/editor/strings";
+import {
+  BUILTIN_CUSTOM_BLOCKS as REACT_BUILTIN_CUSTOM_BLOCKS,
+  countdownBlock as reactCountdownBlock,
+  defineCustomBlock as reactDefineCustomBlock,
+} from "@mailquilt/react";
 import type {
+  BackgroundImage as ReactBackgroundImage,
+  CustomBlockDefinition as ReactCustomBlockDefinition,
   EditorAiClient as ReactEditorAiClient,
   EditorAiDiffEntry as ReactEditorAiDiffEntry,
   EditorAiDiffPlan as ReactEditorAiDiffPlan,
@@ -53,8 +92,16 @@ import type {
   MediaListQuery as ReactMediaListQuery,
   MediaListResult as ReactMediaListResult,
   SelectionTarget as ReactSelectionTarget,
+  TableCell as ReactTableCell,
 } from "@mailquilt/react";
-import { checkEmail, renderEmail } from "@mailquilt/renderer";
+import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
+import type {
+  CheckEmailOptions,
+  Problem,
+  ProblemCode,
+  RenderEmailOptions,
+  RenderTextOptions,
+} from "@mailquilt/renderer";
 
 export const command: Command = {
   blockId: "block-1",
@@ -505,3 +552,162 @@ export const badOperationMutation = (editor: MailQuilt) =>
     // @ts-expect-error subscribeOperations delivers readonly Operation[].
     operations.pop();
   });
+
+/** Format v5: Custom Blocks, HTML, Table, Background Images, reverseOnPhone & plainText. */
+interface PromoCardProps {
+  title: string;
+  ctaUrl: string;
+  accent?: string;
+}
+
+const promoCardFieldList: readonly PublicSettingsField[] = [
+  { key: "title", label: "Title", required: true, type: "text" },
+  { key: "ctaUrl", label: "Link", required: true, type: "url" },
+  { key: "accent", label: "Accent", solidOnly: true, type: "color" },
+];
+
+const promoCardListItemField: PublicSettingsListItemField = {
+  key: "label",
+  label: "Label",
+  type: "text",
+};
+
+const promoCardSelectOption: PublicSettingsSelectOption = {
+  label: "Boxed",
+  value: "boxed",
+};
+
+export const promoCardBlock: CustomBlockDefinition<PromoCardProps> =
+  defineCustomBlock<PromoCardProps>({
+    check: (props): readonly CustomBlockCheckProblem[] =>
+      props.ctaUrl
+        ? []
+        : [{ code: "no-link", field: "ctaUrl", message: "Add a link." }],
+    defaults: { ctaUrl: "https://example.com", title: "Spring roast" },
+    fields: promoCardFieldList,
+    label: "Promo card",
+    renderCanvas: (props, ctx: CustomBlockRenderContext) =>
+      `<p style="font-family:${ctx.settings.fontFamily}">${props.title}</p>`,
+    renderHtml: (props, ctx: CustomBlockRenderContext) =>
+      `<a href="${props.ctaUrl}" style="color:${ctx.style.linkColor ?? "#2563eb"}">${props.title}</a>`,
+    renderText: (props) => `${props.title}: ${props.ctaUrl}`,
+    type: "promo-card",
+    validate: (raw): CustomBlockValidationResult<PromoCardProps> =>
+      typeof raw.title === "string" && typeof raw.ctaUrl === "string"
+        ? { ok: true, value: { ctaUrl: raw.ctaUrl, title: raw.title } }
+        : { ok: false, reason: "Missing title or ctaUrl" },
+  });
+
+export const v5HelperReExports = {
+  BUILTIN_CUSTOM_BLOCKS,
+  EDITOR_BUILTIN_CUSTOM_BLOCKS,
+  REACT_BUILTIN_CUSTOM_BLOCKS,
+  countdownBlock,
+  editorCountdownBlock,
+  editorDefineCustomBlock,
+  promoCardListItemField,
+  promoCardSelectOption,
+  reactCountdownBlock,
+  reactDefineCustomBlock,
+};
+
+export const v5CustomBlocks: readonly (CustomBlockDefinition &
+  EditorCustomBlockDefinition &
+  ReactCustomBlockDefinition)[] = [promoCardBlock, countdownBlock];
+
+export const v5BackgroundImage: BackgroundImage &
+  EditorBackgroundImage &
+  ReactBackgroundImage = {
+  position: "center" satisfies BackgroundImagePosition,
+  repeat: "no-repeat" satisfies BackgroundImageRepeat,
+  size: "cover" satisfies BackgroundImageSize,
+  url: "https://cdn.example/hero.jpg",
+};
+
+export const v5RowAndColumnProps: [RowProps, ColumnProps, EmailSettings] = [
+  {
+    backgroundColor: "#14161a",
+    backgroundImage: v5BackgroundImage,
+    reverseOnPhone: true,
+    stackOnPhone: true,
+  },
+  { backgroundImage: v5BackgroundImage },
+  {
+    backgroundColor: "#ffffff",
+    fontFamily: "Arial, sans-serif",
+    plainText: "Custom plain text",
+    width: 600,
+  },
+];
+
+export const v5TableCell: TableCell & EditorTableCell & ReactTableCell = {
+  align: "right",
+  text: "$18",
+};
+
+export const v5CountdownProps: [CountdownBlockProps, CountdownStyle] = [
+  { style: "pill", targetDate: "2026-12-31T23:59:59Z" },
+  "boxed",
+];
+
+export const v5Sanitize = (
+  rawHtml: string,
+  options?: SanitizeEmailHtmlOptions
+): string => sanitizeEmailHtml(rawHtml, options);
+
+export const v5EditorAndRenderer = (
+  editor: MailQuilt,
+  shell: MailQuiltShell
+) => {
+  editor.customBlocks = v5CustomBlocks;
+  shell.customBlocks = v5CustomBlocks;
+  editor.allowHtmlBlock = true;
+  shell.allowHtmlBlock = false;
+
+  const coreOptions: CreateEditorOptions = {
+    customBlocks: v5CustomBlocks,
+    document: createEmail(),
+  };
+  const coreEditor = createEditor(coreOptions);
+  const doc = coreEditor.getDocument();
+
+  const renderOptions: RenderEmailOptions = { customBlocks: v5CustomBlocks };
+  const textOptions: RenderTextOptions = { customBlocks: v5CustomBlocks };
+  const checkOptions: CheckEmailOptions = { customBlocks: v5CustomBlocks };
+
+  const customProblemCode: ProblemCode = "custom-block";
+  const sampleProblem: Problem = {
+    code: customProblemCode,
+    customCode: "no-link",
+    message: "Add a link.",
+  };
+
+  return {
+    checked: checkEmail(doc, checkOptions),
+    html: renderEmail(doc, renderOptions),
+    sampleProblem,
+    text: renderText(doc, textOptions),
+  };
+};
+
+export const v5ReactProps: [MailQuiltProps, MailQuiltShellProps] = [
+  { allowHtmlBlock: true, customBlocks: v5CustomBlocks },
+  { allowHtmlBlock: false, customBlocks: v5CustomBlocks },
+];
+
+export const badV5Types = [
+  // @ts-expect-error allowHtmlBlock must be a boolean, not a string.
+  { allowHtmlBlock: "yes" } satisfies MailQuiltProps,
+  // @ts-expect-error customBlocks requires CustomBlockDefinition objects.
+  { customBlocks: [{ type: "incomplete" }] } satisfies MailQuiltProps,
+  {
+    // @ts-expect-error BackgroundImage size is "cover" | "contain" | "auto".
+    size: "stretch",
+    url: "https://cdn.example/hero.jpg",
+  } satisfies BackgroundImage,
+  {
+    // @ts-expect-error TableCell align is "left" | "center" | "right".
+    align: "justify",
+    text: "Cell",
+  } satisfies TableCell,
+];

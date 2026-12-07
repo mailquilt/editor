@@ -11,9 +11,9 @@ The editor never repairs a document. If one doesn't match this format, the edito
 
 ## JSON Schema
 
-To check an email in your own code, or have your code editor check a file as you write it, use the format's [JSON Schema](/schema/v4.json). From version 4 on, each version of the format has a schema at an address of its own, such as `https://editor.mailquilt.com/schema/v4.json`, which stays when a newer version comes. `@mailquilt/core` includes the one for the version it saves, as `@mailquilt/core/schema.json`. It's written for JSON Schema draft 2020-12, whose patterns are JavaScript regular expressions, so use a validator that reads them as JavaScript does.
+To check an email in your own code, or have your code editor check a file as you write it, use the format's [JSON Schema](/schema/v5.json). From version 4 on, each version of the format has a schema at an address of its own, such as `https://editor.mailquilt.com/schema/v5.json` (with [version 4](/schema/v4.json) kept alongside it), which stays when a newer version comes. `@mailquilt/core` includes the one for the version it saves, as `@mailquilt/core/schema.json`. It's written for JSON Schema draft 2020-12, whose patterns are JavaScript regular expressions, so use a validator that reads them as JavaScript does.
 
-The schema is made from the checks the editor runs, so a version 4 email the schema refuses, the editor refuses too. A few rules compare one value with another, which JSON Schema can't express, so only the editor, and `loadDocument` in `@mailquilt/core`, checks them:
+The schema is made from the checks the editor runs, so a version 5 email the schema refuses, the editor refuses too. A few rules compare one value with another, which JSON Schema can't express, so only the editor, and `loadDocument` in `@mailquilt/core`, checks them:
 
 - Every Row, Column and Block has an [ID](#ids) of its own.
 - A Row's Column widths add up to 100.
@@ -21,6 +21,7 @@ The schema is made from the checks the editor runs, so a version 4 email the sch
 - A Social Block links each network once.
 - A linked Image has alt text.
 - A decorative Image has neither alt text nor a link.
+- Every row in a [Table](#table) Block has the same number of columns.
 - An email has each [web font](#web-fonts) once.
 - Each [web font](#web-fonts)'s `url` parses as a valid URL.
 
@@ -41,7 +42,7 @@ An email can't name its schema in a `$schema` field, because a field the format 
 | Field | Value |
 | --- | --- |
 | `kind` | Always `"blocks"`. |
-| `version` | The format version, a whole number. The current version is `4`, and a newer one is refused. A document saved in an older version is upgraded as it loads, as [versions](#versions) describes. |
+| `version` | The format version, a whole number. The current version is `5`, and a newer one is refused. A document saved in an older version is upgraded as it loads, as [versions](#versions) describes. |
 | `settings` | The [email settings](#email-settings). |
 | `rows` | A list of [Rows](#row), top to bottom. It can be empty. |
 
@@ -55,6 +56,7 @@ Each version of the format, and how a document saved in the one before is upgrad
 | `2` | Mail Quilt 0.2.0 | Stricter colors and URLs. A version 1 email gets a plain space in a color where it has another space after a comma, such as a tab, and `https:` in place of `httpſ:` at the start of a link or image URL. |
 | `3` | Mail Quilt 0.3.0 | The [`mergeTag`](#merge-tags-in-text) node in rich text. Each Merge Tag that sits whole in one piece of text becomes a node, with that text's marks. A tag split across pieces with different marks, such as `{{first` in bold and `_name}}` not, stays text. Bulleted and numbered [Lists](#lists) in a Text Block, a Row's [padding and phone settings](#row), and the [Social](#social) Block, which no older email has. |
 | `4` | Mail Quilt 0.4.0 | The [Email style](#email-style), every Block's [Box](#box), a [Column](#column)'s settings, [showing on a device](#showing-on-a-device), [Phone values](#phone-values), [web fonts](#web-fonts), and the [Menu](#menu) and [Video](#video) Blocks, which no older email has. A Row's `hideOnPhone` is gone: a version 3 Row with `hideOnPhone: true` loads with `showOn: "desktop"`, and one with `false` without either. A version 3 `fontFamily` that 0.3.0 accepted outside the stricter CSS syntax is rewritten into a valid font list. Nothing else changes but the version. |
+| `5` | Mail Quilt 0.7.0 | The [HTML](#html), [Table](#table) and [Custom](#custom) Blocks (including the built-in Countdown Block), [background images](#background-images) on Rows and Columns, `reverseOnPhone` on Rows, expanded [Phone values](#phone-values) (`align`, Spacer `height`, and Video and Table `fontSize`), `align` on Images, and optional custom `settings.plainText`. Upgrading a version 4 email changes only `version` from `4` to `5`; every existing setting, Row, Column and Block stays lossless and exports identically. |
 
 An email saved by a newer version can't be opened by a package that only knows an older one.
 
@@ -67,6 +69,7 @@ An email saved by a newer version can't be opened by a package that only knows a
 | `fontFamily` | Required. The body font, for text, Buttons, Menu links, a Video's line and, unless the [Email style](#email-style) sets one, Headings. A nonempty comma-separated CSS font list, such as `"Arial, Helvetica, sans-serif"`. Each entry is either a non-blank single- or double-quoted name or space-separated CSS identifiers (not starting with a digit, a hyphen followed by a digit, or a bare hyphen, and not `inherit`, `initial`, `unset`, `revert`, `revert-layer` or `default`). Names can hold only the letters A to Z, digits, spaces, hyphens, underscores, and inside quotes, commas or the other kind of quote. The editor offers Arial, Courier New, Georgia, Tahoma, Times New Roman and Verdana. |
 | `preheader` | Optional. The short text inboxes show after the subject. |
 | `language` | Optional. The email's language. A new language has to be a code such as `en` or `pt-BR`, or one [Merge Tag](#merge-tags) such as `{{language}}` that your sending tool fills with each person's code, and `updateEmailSettings` refuses anything else, from the editor or your code. A saved document loads with any text here, and an update that changes another setting (whether it sends the saved language back unchanged or leaves it out) isn't refused for it, so an email with a bad value can still be opened and fixed; as with any Command, sending only the value the email already has is refused as `unchanged`. |
+| `plainText` | Optional. Custom plain-text body for the email. When set, `exportText()` and `renderText()` return this text instead of generating plain text from the Blocks (while still filling `sampleValues` when given). Set to `null` in `updateEmailSettings` to return to auto-generated plain text. |
 | `style` | Optional. The [Email style](#email-style). |
 | `fonts` | Optional. The [web fonts](#web-fonts) the email uses. |
 
@@ -134,9 +137,11 @@ In the editor, every field is in Style, where each can be set, or cleared back t
 | Prop | Value |
 | --- | --- |
 | `backgroundColor` | Optional. A [color](#colors). |
+| `backgroundImage` | Optional. A [background image](#background-images) behind the Row's Columns, rendered with CSS and Outlook VML. Keep a solid `backgroundColor` as a fallback for clients with images turned off. |
 | `paddingTop`, `paddingRight`, `paddingBottom`, `paddingLeft` | Optional. The space inside the Row on that side, a whole number of pixels from 0 to 200. Defaults to `0`. The Row's Columns share the email's width less its left and right padding. |
 | `showOn`, `phone` | Optional. The devices the Row shows on, and its padding's [Phone values](#phone-values), as below. |
 | `stackOnPhone` | Optional. `false` keeps the Row's Columns side by side on phones, each at its share of the width. Defaults to `true`, which puts them one under another on screens under 480px wide. A Row with one Column looks the same either way, and its settings don't show it. |
+| `reverseOnPhone` | Optional. `true` reverses the Column stacking order on screens under 480px wide (for example, placing an image Column above text on phones while keeping text on the left on desktop). Applies when the Row has more than one Column and `stackOnPhone` is not `false`. Defaults to `false`. |
 
 ## Column
 
@@ -150,10 +155,36 @@ In the editor, every field is in Style, where each can be set, or cleared back t
 | Prop | Value |
 | --- | --- |
 | `backgroundColor` | Optional. A [color](#colors). It fills the Column only as far down as its Blocks reach, as email clients draw it. Without it, the Row's color shows through. |
+| `backgroundImage` | Optional. A [background image](#background-images) behind the Column's Blocks, rendered with CSS and Outlook VML. |
 | `paddingTop`, `paddingRight`, `paddingBottom`, `paddingLeft` | Optional. The space inside the Column on that side, a whole number of pixels from 0 to 200. Defaults to `0`. |
 | `verticalAlign` | Optional. Where the Column sits in its Row when it's shorter than the Row: `"top"`, `"middle"` or `"bottom"`. Defaults to `"top"`. |
 | `borderWidth`, `borderStyle`, `borderColor` | Optional. A [border](#borders) around the Column. |
 | `phone` | Optional. Its padding's [Phone values](#phone-values). A Column shows wherever its Row does, so it has no `showOn`. |
+
+## Background images
+
+Both a [Row](#row) and a [Column](#column) accept an optional `backgroundImage` object:
+
+| Field | Value |
+| --- | --- |
+| `url` | Required. An image URL starting with `https:` or `http:`, or a [Merge Tag](#merge-tags) such as `{{hero_bg_url}}`. |
+| `size` | Optional. `"cover"`, `"contain"` or `"auto"`. Defaults to `"cover"`. |
+| `position` | Optional. One of `"top left"`, `"top center"`, `"top right"`, `"center left"`, `"center"`, `"center right"`, `"bottom left"`, `"bottom center"` or `"bottom right"`. Defaults to `"center"`. |
+| `repeat` | Optional. `"no-repeat"`, `"repeat"`, `"repeat-x"` or `"repeat-y"`. Defaults to `"no-repeat"`. |
+
+```json
+{
+  "backgroundColor": "#18181b",
+  "backgroundImage": {
+    "url": "https://example.com/hero-roast.jpg",
+    "size": "cover",
+    "position": "center",
+    "repeat": "no-repeat"
+  }
+}
+```
+
+In the exported HTML, Row and Column background images emit standard CSS `background-*` declarations alongside VML (`v:rect` / `v:fill`) fallbacks for classic Outlook on Windows. Always pair a background image with a solid `backgroundColor` that maintains readable text contrast when images are blocked.
 
 ## Showing on a device
 
@@ -170,8 +201,10 @@ A Block's, Row's or Column's `phone` holds a second value for some of its settin
 | In `phone` | On |
 | --- | --- |
 | `paddingTop`, `paddingRight`, `paddingBottom`, `paddingLeft` | Every Block, Row and Column, as each one's padding. |
-| `fontSize` | A [Text](#text) Block, a [Heading](#heading), a [Button](#button) and a [Menu](#menu), a whole number of pixels from 1 to 200. A Button has a font size only on phones. |
+| `align` | A [Text](#text) Block, [Heading](#heading), [Image](#image), [Button](#button), [Social](#social) Block and [Menu](#menu): `"left"`, `"center"` or `"right"`. |
+| `fontSize` | A [Text](#text) Block, [Heading](#heading), [Button](#button), [Menu](#menu), [Video](#video) and [Table](#table), a whole number of pixels from 1 to 200. A Button and a Video have a font size only on phones. |
 | `width` | An [Image](#image), a whole number of pixels from 1. It stops at its Column's width, as on a desktop. |
+| `height` | A [Spacer](#spacer), a whole number of pixels from 1 to 1000. |
 
 ```json
 { "fontSize": 36, "phone": { "fontSize": 28, "paddingLeft": 8 } }
@@ -223,6 +256,7 @@ Every type of Block also takes these props, which set the box around its content
 | --- | --- |
 | `src` | Optional. The image's URL, starting with `https:` or `http:`, or a [Merge Tag](#merge-tags) such as `{{logo_url}}`. A new Image has none until someone adds one, and an Image without one is left out of the exported HTML. |
 | `alt` | Optional. What a screen reader says, and what shows if images are off. |
+| `align` | Optional. `"left"`, `"center"` or `"right"`. Defaults to `"center"`. |
 | `width` | Optional. A whole number of pixels, 1 or more. Without it, the image fills the Column, and it never grows wider than the Column. |
 | `href` | Optional. A [link](#links). A linked Image needs `alt` text that isn't blank, because the alt text is all that names the link. |
 | `decorative` | Optional. `true` for an image that adds nothing to what the email says, such as a divider graphic, so a screen reader skips it. It exports with `alt=""`, can have neither `alt` nor `href`, and [`checkEmail`](./render-on-a-server#check-an-email-before-you-send) doesn't ask for its alt text. Defaults to `false`. |
@@ -334,7 +368,7 @@ A picture that links to a video, since email can't play one. Readers click it to
 | `label` | Optional. The line's words, as plain text that isn't blank. Defaults to `"Watch the video"`. |
 | `color` | Optional. The line's [color](#colors). Defaults to the [Email style](#email-style)'s `linkColor`, or else its `textColor`, or else `#000000`. The line's size and font are the Email style's text size and body font. |
 
-A Video without both a `url` and a `thumbnail` is left out of the exported HTML, as an Image without a `src` is. The picture fills the Column, and the line sits centred under it. The play mark is a ▶ in a circle of the line's color, which Outlook on Windows draws square. A button laid over the picture would need either CSS that Outlook.com and Yahoo Mail drop, or a background image, which Mail Quilt doesn't write yet, so a play button on the picture is drawn into a copy of it instead.
+A Video without both a `url` and a `thumbnail` is left out of the exported HTML, as an Image without a `src` is. The picture fills the Column, and the line sits centred under it. The play mark is a ▶ in a circle of the line's color, which Outlook on Windows draws square. A button laid over the picture would need CSS that Outlook.com and Yahoo Mail drop, so a play button on the picture is drawn into a copy of it instead.
 
 ```json
 {
@@ -344,6 +378,77 @@ A Video without both a `url` and a `thumbnail` is left out of the exported HTML,
   "label": "Watch the roast"
 }
 ```
+
+### Table
+
+`"type": "table"`
+
+Structured tabular data such as an invoice, order summary, or comparison table, exported as an email-client-safe HTML `<table>`.
+
+| Prop | Value |
+| --- | --- |
+| `rows` | Required. 1 to 50 rows, each a list of 1 to 8 cells (`{ text, align? }`). Every row must have the same number of cells. Each cell's `text` is plain text (and can include [Merge Tags](#merge-tags)); optional `align` is `"left"`, `"center"` or `"right"`. |
+| `headerRow` | Optional. `true` styles the first row as a `<thead>` header row. Defaults to `true`. |
+| `headerBackgroundColor` | Optional. A [color](#colors) behind the header row. Defaults to `#f4f5f7`. |
+| `headerTextColor` | Optional. A [color](#colors) for header row text. Defaults to `#14161a`. |
+| `borderColor` | Optional. A [color](#colors) for cell borders. Defaults to `#e4e4e7`. |
+| `cellPadding` | Optional. Padding inside each cell, a whole number of pixels from 0 to 32. Defaults to `10`. |
+| `striped` | Optional. `true` tints alternating body rows. Defaults to `false`. |
+| `color` | Optional. Body cell text [color](#colors). Defaults to the [Email style](#email-style)'s `textColor`, or else `#14161a`. |
+| `fontSize` | Optional. A whole number of pixels from 1 to 200. Defaults to the Email style's `textFontSize`, or else `14`. Supports a `phone.fontSize` override. |
+
+```json
+{
+  "headerRow": true,
+  "striped": true,
+  "rows": [
+    [{ "text": "Item" }, { "align": "right", "text": "Amount" }],
+    [{ "text": "Ethiopia Yirgacheffe" }, { "align": "right", "text": "$18" }],
+    [{ "text": "Total" }, { "align": "right", "text": "$18" }]
+  ]
+}
+```
+
+### HTML
+
+`"type": "html"`
+
+Raw email-safe HTML for bespoke snippets, badges, or third-party embed markup. In the editor, inserting or editing an HTML Block is opt-in via [`allowHtmlBlock`](./api#html-block) (off by default); saved HTML Blocks still load and preview read-only when `allowHtmlBlock` is `false`.
+
+| Prop | Value |
+| --- | --- |
+| `html` | Required. An HTML fragment string. Always sanitized by `sanitizeEmailHtml()` on the canvas and in exported HTML: `<script>`, `<iframe>`, `<style>`, `<form>`, event-handler attributes (`on*`), `javascript:` / `data:` URLs, and unsafe CSS properties (`position`, `z-index`, `expression()`, `url()`) are stripped automatically. |
+
+```json
+{
+  "html": "<p style=\"margin:0;font-size:14px;\"><strong>Packed fresh</strong> for {{first_name}}.</p>"
+}
+```
+
+### Custom
+
+`"type": "custom"`
+
+A Host-registered or built-in Custom Block defined with [`defineCustomBlock()`](./custom-blocks), such as Mail Quilt's built-in `countdown` Block or your own `product-card` Block.
+
+| Prop | Value |
+| --- | --- |
+| `customType` | Required. The Custom Block's identifier, matching `/^[a-z][a-z0-9:_-]{0,63}$/` (for example `"countdown"` or `"product-card"`). |
+| `data` | Required. A plain JSON object holding the Custom Block's own props, checked by the definition's optional `validate()` hook when registered. |
+
+```json
+{
+  "customType": "countdown",
+  "data": {
+    "targetDate": "2026-12-31T23:59:59Z",
+    "label": "Offer ends in",
+    "expiredMessage": "Offer ended",
+    "style": "boxed"
+  }
+}
+```
+
+An email containing a `customType` that isn't currently registered still loads and saves with its `data` untouched. See [Custom Blocks](./custom-blocks) for defining, previewing, and rendering your own Custom Blocks.
 
 ## Rich text
 

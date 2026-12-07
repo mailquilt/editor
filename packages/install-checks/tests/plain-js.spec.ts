@@ -565,3 +565,165 @@ test("editing and exporting still work when localStorage.setItem throws", async 
   );
   expect(pageErrors).toStrictEqual([]);
 });
+
+test("Format v5 APIs (defineCustomBlock, countdown, table, html, backgroundImage, reverseOnPhone, plainText) work in Node from packed tarballs", async ({
+  browserName,
+}) => {
+  test.skip(
+    browserName !== "chromium",
+    "Runs in Node without a browser page, so Chromium alone runs it."
+  );
+  const { stdout } = await promisify(execFile)(
+    "node",
+    [
+      "--input-type=module",
+      "--eval",
+      `const {
+         BUILTIN_CUSTOM_BLOCKS,
+         countdownBlock,
+         createEditor,
+         createEmail,
+         defineCustomBlock,
+         sanitizeEmailHtml,
+       } = await import("@mailquilt/core");
+       const { checkEmail, renderEmail, renderText } = await import("@mailquilt/renderer");
+
+       const badgeBlock = defineCustomBlock({
+         type: "promo-badge",
+         label: "Promo badge",
+         defaults: { label: "New", href: "https://example.com/new" },
+         fields: [
+           { key: "label", label: "Label", type: "text", required: true },
+           { key: "href", label: "Link", type: "url", required: true },
+         ],
+         renderHtml(props) {
+           return '<a href="' + props.href + '">' + props.label + '</a><script>alert(1)</script>';
+         },
+         renderText(props) {
+           return props.label + " -> " + props.href;
+         },
+         check(props) {
+           return props.label.trim() ? [] : [{ code: "empty-badge", field: "label", message: "Badge needs text" }];
+         },
+       });
+
+       const editor = createEditor({
+         document: createEmail(),
+         customBlocks: [badgeBlock],
+       });
+       const doc = editor.getDocument();
+       const rowId = doc.rows[0].id;
+       const colId = doc.rows[0].columns[0].id;
+
+       editor.apply({
+         type: "updateRowProps",
+         rowId,
+         props: {
+           backgroundColor: "#14161a",
+           backgroundImage: {
+             url: "https://example.com/hero.jpg",
+             size: "cover",
+             position: "center",
+             repeat: "no-repeat",
+           },
+           reverseOnPhone: true,
+         },
+       });
+       editor.apply({
+         type: "insertBlock",
+         columnId: colId,
+         index: 1,
+         blockType: "table",
+         props: {
+           headerRow: true,
+           rows: [
+             [{ text: "Item" }, { text: "Price", align: "right" }],
+             [{ text: "Coffee" }, { text: "$18", align: "right" }],
+           ],
+         },
+       });
+       editor.apply({
+         type: "insertBlock",
+         columnId: colId,
+         index: 2,
+         blockType: "html",
+         props: { html: '<p>Safe <strong>HTML</strong></p><script>bad()</script>' },
+       });
+       editor.apply({
+         type: "insertBlock",
+         columnId: colId,
+         index: 3,
+         blockType: "custom",
+         props: {
+           customType: "countdown",
+           data: {
+             targetDate: "2030-01-01T00:00:00Z",
+             label: "Ends in",
+             style: "boxed",
+           },
+         },
+       });
+       editor.apply({
+         type: "insertBlock",
+         columnId: colId,
+         index: 4,
+         blockType: "custom",
+         props: {
+           customType: "promo-badge",
+           data: { label: "Early access", href: "https://example.com/early" },
+         },
+       });
+       editor.apply({
+         type: "updateEmailSettings",
+         settings: { plainText: "Custom plain text for {{first_name}}" },
+       });
+
+       const finalDoc = editor.getDocument();
+       const html = await renderEmail(finalDoc, { customBlocks: [badgeBlock] });
+       const customText = renderText(finalDoc, {
+         customBlocks: [badgeBlock],
+         sampleValues: { first_name: "Ada" },
+       });
+       editor.apply({
+         type: "updateEmailSettings",
+         settings: { plainText: null },
+       });
+       const autoText = renderText(editor.getDocument(), { customBlocks: [badgeBlock] });
+       const problems = await checkEmail(finalDoc, { customBlocks: [badgeBlock] });
+
+       console.log("RESULT" + JSON.stringify({
+         autoText,
+         builtinCount: BUILTIN_CUSTOM_BLOCKS.length,
+         countdownType: countdownBlock.type,
+         customText,
+         hasEarlyAccess: html.includes("Early access"),
+         hasHeroBg: html.includes("https://example.com/hero.jpg"),
+         hasScript: html.includes("<script"),
+         hasTable: html.includes("Coffee") && html.includes("$18"),
+         hasVml: html.includes("v:rect"),
+         problemCodes: problems.map((p) => p.code),
+         sanitized: sanitizeEmailHtml('<p onclick="x()">Ok</p><script>no()</script>'),
+         version: finalDoc.version,
+       }));`,
+    ],
+    { cwd: freshProjectDir("plain-js") }
+  );
+
+  const result = JSON.parse(
+    stdout.slice(stdout.indexOf("RESULT") + "RESULT".length)
+  );
+  expect(result.version).toBe(5);
+  expect(result.builtinCount).toBeGreaterThanOrEqual(1);
+  expect(result.countdownType).toBe("countdown");
+  expect(result.hasHeroBg).toBe(true);
+  expect(result.hasVml).toBe(true);
+  expect(result.hasTable).toBe(true);
+  expect(result.hasEarlyAccess).toBe(true);
+  expect(result.hasScript).toBe(false);
+  expect(result.customText).toBe("Custom plain text for Ada");
+  expect(result.autoText).toContain(
+    "Early access -> https://example.com/early"
+  );
+  expect(result.sanitized).toBe("<p>Ok</p>");
+  expect(Array.isArray(result.problemCodes)).toBe(true);
+});

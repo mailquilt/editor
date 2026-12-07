@@ -34,7 +34,24 @@ const html = await renderEmail(email);
 const text = renderText(email);
 ```
 
-It needs no MJML, so it returns the text rather than a promise. Each Block is a paragraph of its own: a Heading in capitals, a Text Block's lines and Lists, a link as its text with its URL after it in brackets, a Button as its label and URL, an Image as its alt text in square brackets, a Social Block's links as the network's name and URL, a Menu's links as each label and URL, and a Video with its alt text in square brackets when it has any, followed by its line's words and link, or where it has no line, its link in brackets after the alt text, or the link alone without alt text. Merge Tags stay as written, as in the HTML. The text follows the desktop version: a Row or Block set to show only on phones is left out, as the email holds its desktop twin's words too, and a client that shows only text has no phone to show it on. It refuses the same emails `renderEmail()` does, by throwing with the reason.
+It needs no MJML, so it returns the text rather than a promise. When `settings.plainText` is set on the email (such as from Check's **Custom** plain-text editor), `renderText()` returns that text directly instead of generating from Blocks. Otherwise each Block is a paragraph of its own: a Heading in capitals, a Text Block's lines and Lists, a link as its text with its URL after it in brackets, a Button as its label and URL, an Image as its alt text in square brackets, a Social Block's links as the network's name and URL, a Menu's links as each label and URL, a Video with its alt text in square brackets when it has any followed by its line's words and link (or its link in brackets after the alt text, or the link alone without alt text), a Table's rows and cells separated cleanly, an HTML Block's stripped text, and each Custom Block via its `renderText()` (or stripped `renderHtml()`). Merge Tags stay as written, as in the HTML (unless `sampleValues` is passed). Auto-generated text follows the desktop version: a Row or Block set to show only on phones is left out, as the email holds its desktop twin's words too, and a client that shows only text has no phone to show it on. It refuses the same emails `renderEmail()` does, by throwing with the reason.
+
+## Custom Blocks
+
+Pass your app's [Custom Blocks](./custom-blocks) to `renderEmail()`, `renderText()`, and `checkEmail()` via the `customBlocks` option:
+
+```js
+import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
+import { productCardBlock } from "./blocks/product-card.js";
+
+const customBlocks = [productCardBlock];
+
+const html = await renderEmail(email, { customBlocks });
+const text = renderText(email, { customBlocks });
+const problems = await checkEmail(email, { customBlocks, mergeTags });
+```
+
+Built-in Custom Blocks (`BUILTIN_CUSTOM_BLOCKS`, including `countdownBlock`) are included automatically unless you override a built-in type in `customBlocks`. Every Custom Block's HTML output is sanitized with `sanitizeEmailHtml()`, and an unregistered `customType` renders nothing rather than throwing.
 
 ## Social icons
 
@@ -77,6 +94,7 @@ The promise gives an array of Problems in the email's order: its settings first,
 - `mergeTag`, for `unknown-merge-tag`, the tag's name, which goes between the braces.
 - `contrast`, for the three contrast codes, the first text found too hard to read: its `color` and the `background` behind it, each as `#rrggbb` as it's drawn, the `ratio` between them, and the ratio WCAG AA asks of text its size, `required`, which is 4.5 or 3. The `Contrast` type describes it.
 - `linkText`, for `vague-link-text`, what the link says, such as `Click here`.
+- `customCode`, for `custom-block`, an optional code returned by a Custom Block's `check()` hook.
 
 | Code | What it means | `field` |
 | --- | --- | --- |
@@ -93,6 +111,7 @@ The promise gives an array of Problems in the email's order: its settings first,
 | `unknown-merge-tag` | A Merge Tag isn't in your `mergeTags`, such as a typo like `{{frist_name}}`. One for each tag in each place it's found. An Image with no image and a Menu's link without a label or a URL are left out of the email, so their tags aren't checked, and neither are a Video's where the email leaves it out, nor its line's words where it shows no line — unless `alt` is unset, in which case those words become the exported alt text and are checked with `field` as `alt`. A tag in a Video's drawn play-button picture reports `field` as `thumbnail`. | Where the tag is, such as `content`, `href` or `preheader` |
 | `html-too-large` | The HTML is over 102 KB, counted in bytes, so Gmail cuts it off and hides the rest behind a link. | None |
 | `no-unsubscribe-link` | No link on desktops, on phones, or on either goes to a Merge Tag you marked `unsubscribe`. A link counts only on the devices where both its Row and Block show, when the tag is anywhere in its URL, a URL written in a Text Block's or Heading's text included, as the renderer links it, and not when it's on an Image with no image, a Menu's link with no label, or a Video with no thumbnail, which are left out of the email. | None |
+| `custom-block` | Reported by a [Custom Block](./custom-blocks)'s `check()` hook (such as an invalid Countdown `targetDate` or low tile contrast). Carries the hook's `message`, optional `customCode`, and optional `field`. | Set by the Custom Block's `check()` hook, if any |
 
 Contrast is read as the email shows it: a Block's own colors, or else Email style, or else the built-in look, against its background stack in drawing order — the page's color (over white), Email style's color behind the Rows, the Row's color, the Column's background, and the Block's Box background. A see-through color is mixed with what's behind it, and a Button's label is checked against the Button's own background color. Each piece of text is checked in the color and weight it's drawn in, so bold text counts as bold, and text that's all links isn't checked in the text color. Text is read at its size on a desktop where both its Row and Block show on desktops, and at its Phone size where both show on phones. A Block with no text in it has no contrast to check.
 
