@@ -288,6 +288,7 @@ export const addingStyles = css`
     background: var(--_mq-surface-card-head);
     border-block-end: 1px solid var(--_mq-hairline);
     display: flex;
+    flex: none;
     justify-content: space-between;
     min-height: 44px;
     padding: 8px 10px 8px 14px;
