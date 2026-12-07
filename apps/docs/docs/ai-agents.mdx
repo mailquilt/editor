@@ -37,3 +37,18 @@ npx skills update mail-quilt
 - **[/llms-full.txt](/llms-full.txt)** has all the docs in one file.
 
 Give your agent the page for your setup, such as [React](./react) or [Next.js](./nextjs), and the [Editor API](./api).
+
+## MCP server and local live editing
+
+If you want a coding agent to create, edit, check and render Git-tracked Mail Quilt JSON emails directly, use [`@mailquilt/mcp`](https://www.npmjs.com/package/@mailquilt/mcp) and [`@mailquilt/cli`](https://www.npmjs.com/package/@mailquilt/cli):
+
+```bash
+npx @mailquilt/mcp                 # stdio MCP server with 8 tools backed by core & renderer
+npx @mailquilt/cli dev ./emails    # localhost live editor synced with Git-tracked JSON files
+npx @mailquilt/cli check email.json --strict
+npx @mailquilt/cli render email.json --out email.html
+```
+
+## Add opt-in AI inside the editor
+
+If you want your own app's users to prompt, rewrite, match brand styles or auto-fix Check Problems inside `<mail-quilt>`, install [`@mailquilt/ai`](https://www.npmjs.com/package/@mailquilt/ai) and wire its `createAiClient({ adapter })` (or your own server proxy implementing `EditorAiClient`) into the editor's `ai` property. See [AI assistant](./api#ai-assistant).
