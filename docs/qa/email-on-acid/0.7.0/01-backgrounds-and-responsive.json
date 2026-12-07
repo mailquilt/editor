@@ -1,0 +1,363 @@
+{
+  "kind": "blocks",
+  "rows": [
+    {
+      "columns": [
+        {
+          "blocks": [
+            {
+              "id": "hero-heading",
+              "props": {
+                "phone": {
+                  "align": "left",
+                  "fontSize": 22
+                },
+                "align": "center",
+                "color": "#ffffff",
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "Row Background Image (VML + CSS)",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "fontSize": 28,
+                "level": 1
+              },
+              "type": "heading"
+            },
+            {
+              "id": "hero-body",
+              "props": {
+                "phone": {
+                  "align": "left",
+                  "fontSize": 15
+                },
+                "align": "center",
+                "color": "#f4f4f5",
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "Full-width Row with cover background image, centered focal point, and solid #14161a fallback. Phone overrides align left.",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "fontSize": 16
+              },
+              "type": "text"
+            },
+            {
+              "id": "hero-cta",
+              "props": {
+                "phone": {
+                  "align": "left",
+                  "fontSize": 15
+                },
+                "align": "center",
+                "backgroundColor": "#b45309",
+                "color": "#ffffff",
+                "href": "https://editor.mailquilt.com/docs/document-format",
+                "label": "Inspect format v5"
+              },
+              "type": "button"
+            }
+          ],
+          "id": "hero-col",
+          "props": {
+            "paddingBottom": 24,
+            "paddingLeft": 24,
+            "paddingRight": 24,
+            "paddingTop": 24
+          },
+          "width": 100
+        }
+      ],
+      "id": "row-hero-bg",
+      "props": {
+        "backgroundColor": "#14161a",
+        "backgroundImage": {
+          "position": "center",
+          "repeat": "no-repeat",
+          "size": "cover",
+          "url": "https://editor.mailquilt.com/img/northbound-coffee.jpg"
+        },
+        "paddingBottom": 16,
+        "paddingTop": 16
+      }
+    },
+    {
+      "columns": [
+        {
+          "blocks": [
+            {
+              "id": "col-left-heading",
+              "props": {
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "Solid Column",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "level": 2
+              },
+              "type": "heading"
+            },
+            {
+              "id": "col-left-text",
+              "props": {
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "Left Column has a plain #f8fafc background beside a Column with a VML + CSS background image.",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                }
+              },
+              "type": "text"
+            }
+          ],
+          "id": "col-bg-left",
+          "props": {
+            "backgroundColor": "#f8fafc",
+            "paddingBottom": 16,
+            "paddingLeft": 16,
+            "paddingRight": 16,
+            "paddingTop": 16
+          },
+          "width": 50
+        },
+        {
+          "blocks": [
+            {
+              "id": "col-right-heading",
+              "props": {
+                "color": "#ffffff",
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "Column Background",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "level": 2
+              },
+              "type": "heading"
+            },
+            {
+              "id": "col-right-text",
+              "props": {
+                "color": "#f4f4f5",
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "Right Column uses backgroundImage (cover, top center) with solid #1c1917 fallback.",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                }
+              },
+              "type": "text"
+            }
+          ],
+          "id": "col-bg-right",
+          "props": {
+            "backgroundColor": "#1c1917",
+            "backgroundImage": {
+              "position": "top center",
+              "repeat": "no-repeat",
+              "size": "cover",
+              "url": "https://editor.mailquilt.com/img/northbound-coffee.jpg"
+            },
+            "paddingBottom": 16,
+            "paddingLeft": 16,
+            "paddingRight": 16,
+            "paddingTop": 16
+          },
+          "width": 50
+        }
+      ],
+      "id": "row-col-bg",
+      "props": {
+        "backgroundColor": "#ffffff"
+      }
+    },
+    {
+      "columns": [
+        {
+          "blocks": [
+            {
+              "id": "rev-heading",
+              "props": {
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "Reversed on phone (Text left, Image right)",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "level": 3
+              },
+              "type": "heading"
+            },
+            {
+              "id": "rev-text",
+              "props": {
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "On desktop this text is on the left. On screens under 480px, reverseOnPhone places the photo above this copy.",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                }
+              },
+              "type": "text"
+            }
+          ],
+          "id": "rev-col-1",
+          "props": {
+            "verticalAlign": "middle"
+          },
+          "width": 50
+        },
+        {
+          "blocks": [
+            {
+              "id": "rev-image",
+              "props": {
+                "phone": {
+                  "align": "center",
+                  "width": 220
+                },
+                "align": "right",
+                "alt": "Freshly roasted coffee beans",
+                "src": "https://editor.mailquilt.com/img/northbound-coffee.jpg",
+                "width": 240
+              },
+              "type": "image"
+            }
+          ],
+          "id": "rev-col-2",
+          "props": {
+            "verticalAlign": "middle"
+          },
+          "width": 50
+        }
+      ],
+      "id": "row-reverse-phone",
+      "props": {
+        "backgroundColor": "#ffffff",
+        "paddingBottom": 12,
+        "paddingTop": 12,
+        "reverseOnPhone": true,
+        "stackOnPhone": true
+      }
+    },
+    {
+      "columns": [
+        {
+          "blocks": [
+            {
+              "id": "spacer-phone",
+              "props": {
+                "phone": {
+                  "height": 16
+                },
+                "height": 48
+              },
+              "type": "spacer"
+            },
+            {
+              "id": "video-phone",
+              "props": {
+                "phone": {
+                  "fontSize": 13
+                },
+                "alt": "Northbound Coffee roasting batch",
+                "label": "Watch the roast (13px on phone)",
+                "thumbnail": "https://editor.mailquilt.com/img/northbound-coffee.jpg",
+                "url": "https://editor.mailquilt.com/examples"
+              },
+              "type": "video"
+            }
+          ],
+          "id": "col-phone-values",
+          "props": {},
+          "width": 100
+        }
+      ],
+      "id": "row-phone-values",
+      "props": {
+        "backgroundColor": "#ffffff"
+      }
+    }
+  ],
+  "settings": {
+    "backgroundColor": "#f4f4f5",
+    "fontFamily": "Arial, Helvetica, sans-serif",
+    "language": "en",
+    "preheader": "Mail Quilt 0.7.0 EoA #1: Row & Column VML background images, reverseOnPhone, and Phone values.",
+    "style": {
+      "buttonBorderRadius": 6,
+      "linkColor": "#1d4ed8",
+      "textColor": "#14161a"
+    },
+    "width": 600
+  },
+  "version": 5
+}

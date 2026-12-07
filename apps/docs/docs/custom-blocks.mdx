@@ -1,0 +1,225 @@
+---
+title: Custom Blocks
+description: Define a Custom Block in one file with defineCustomBlock(), generate its editor settings automatically, preview dynamic data, and render it on the server.
+seo:
+  title: "Custom Blocks: build your own email blocks in one file"
+---
+
+Mail Quilt ships with built-in Blocks for text, headings, images, buttons, tables and more, plus a built-in Countdown Block. When your app needs a Block of its own — such as a product card, an order summary, or a booking receipt — define it once with `defineCustomBlock()` and pass it to the editor and the renderer.
+
+One definition gives you:
+
+- A tile in the editor's Add panel, insert picker, and Simple mode `/` menu
+- An Inspector form generated from its `fields`, with undo, validation, and phone sheet support
+- Live sanitized preview on the canvas (isolated in its own Shadow DOM)
+- Email-safe HTML and plain-text export in both the browser and Node
+- Optional Check Problems from its `check()` hook
+- Automatic discovery in `@mailquilt/ai` and `@mailquilt/mcp` when you pass the same `customBlocks` array
+
+## Define a Custom Block in one file
+
+`defineCustomBlock()` is exported by `@mailquilt/core`, `@mailquilt/editor`, and `@mailquilt/react`. Put your definition in a shared file that both your browser app and your server can import, with no DOM dependencies:
+
+```ts
+// blocks/product-card.ts
+import { defineCustomBlock } from "@mailquilt/core";
+
+export interface ProductCardProps {
+  title: string;
+  price: string;
+  imageUrl?: string;
+  ctaLabel: string;
+  ctaUrl: string;
+  badge?: string;
+  accentColor?: string;
+}
+
+const escapeHtml = (value: string) =>
+  value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+
+export const productCardBlock = defineCustomBlock<ProductCardProps>({
+  type: "product-card",
+  label: "Product card",
+  description: "Featured item with image, price and buy button.",
+  category: "Commerce",
+  defaults: {
+    title: "Ethiopia Yirgacheffe",
+    price: "$18",
+    ctaLabel: "Shop now",
+    ctaUrl: "https://example.com/shop/yirgacheffe",
+    badge: "New roast",
+    accentColor: "#b45309",
+  },
+  fields: [
+    { key: "title", label: "Product name", type: "text", required: true },
+    { key: "price", label: "Price", type: "text", placeholder: "$18" },
+    { key: "imageUrl", label: "Product photo", type: "image" },
+    { key: "badge", label: "Badge", type: "text", placeholder: "Optional" },
+    { key: "ctaLabel", label: "Button label", type: "text", required: true },
+    { key: "ctaUrl", label: "Button link", type: "url", required: true },
+    {
+      key: "accentColor",
+      label: "Accent color",
+      type: "color",
+      solidOnly: true,
+    },
+  ],
+  renderHtml(props, ctx) {
+    const font = ctx.settings.fontFamily;
+    const textColor = ctx.style.textColor ?? "#14161a";
+    const accent =
+      props.accentColor ?? ctx.style.buttonBackgroundColor ?? "#2563eb";
+    const imageRow = props.imageUrl
+      ? `<tr><td style="padding-bottom:12px;"><img src="${escapeHtml(props.imageUrl)}" alt="${escapeHtml(props.title)}" width="100%" style="display:block;border:0;max-width:100%;height:auto;border-radius:6px;" /></td></tr>`
+      : "";
+    const badgeHtml = props.badge
+      ? `<div style="font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:${escapeHtml(accent)};margin-bottom:4px;">${escapeHtml(props.badge)}</div>`
+      : "";
+
+    return `
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #e4e4e7;border-radius:8px;background-color:#ffffff;">
+        <tr>
+          <td style="padding:16px;font-family:${escapeHtml(font)};color:${escapeHtml(textColor)};">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              ${imageRow}
+              <tr>
+                <td>
+                  ${badgeHtml}
+                  <div style="font-size:18px;font-weight:700;line-height:24px;">${escapeHtml(props.title)}</div>
+                  <div style="font-size:15px;color:#52525b;margin:4px 0 12px 0;">${escapeHtml(props.price)}</div>
+                  <a href="${escapeHtml(props.ctaUrl)}" style="display:inline-block;background-color:${escapeHtml(accent)};color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:10px 16px;border-radius:6px;">${escapeHtml(props.ctaLabel)}</a>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
+    `;
+  },
+  renderText(props) {
+    return `${props.title} (${props.price})\n${props.ctaLabel}: ${props.ctaUrl}`;
+  },
+  check(props) {
+    const problems = [];
+    if (!props.ctaUrl.trim()) {
+      problems.push({
+        code: "missing-cta-url",
+        field: "ctaUrl",
+        message: "Product card button needs a destination link.",
+      });
+    }
+    return problems;
+  },
+});
+```
+
+`defineCustomBlock()` checks and freezes the definition at startup:
+
+- `type` must start with a lowercase letter and use only lowercase letters, digits, `:`, `_` or `-` (up to 64 characters), and cannot reuse a built-in Block type name such as `"text"`, `"table"`, `"html"` or `"custom"`.
+- `label`, `defaults` (a plain object), `fields` (an array) and `renderHtml` (a function) are required.
+- Always escape user-entered values before interpolating them into HTML. Mail Quilt also runs every `renderHtml()` and `renderCanvas()` result through `sanitizeEmailHtml()`, stripping `<script>`, event handlers, `javascript:` URLs, `<style>`, forms and unsafe CSS.
+
+## Register it in the editor
+
+Pass your array of definitions to `customBlocks` on `<mail-quilt>`, `<mail-quilt-shell>`, or the React components:
+
+```tsx
+import { MailQuilt } from "@mailquilt/react";
+import { productCardBlock } from "./blocks/product-card";
+
+const customBlocks = [productCardBlock];
+
+export function Editor({ email, onChange }) {
+  return (
+    <MailQuilt value={email} onChange={onChange} customBlocks={customBlocks} />
+  );
+}
+```
+
+In plain JavaScript or other frameworks:
+
+```js
+editor.customBlocks = [productCardBlock];
+```
+
+Host-registered Custom Blocks appear in their own **Custom** section of the Add panel (and in the insert picker and `/` slash menu). The document saves them as `"type": "custom"` with `customType: "product-card"` and their props inside `data`, alongside the standard [Box](./document-format#box), `showOn`, and `phone` props.
+
+## Field types
+
+Every entry in `fields` renders a matching Studio control in the Right Inspector (and phone More sheet), using plain `label` strings with no internal translation keys required:
+
+| `type` | Options | Control in the Inspector |
+| --- | --- | --- |
+| `"text"` | `placeholder?` | Single-line text field, with Merge Tag `{{` autocomplete when `mergeTags` is set. |
+| `"textarea"` | `placeholder?`, `rows?` | Multi-line text field. |
+| `"number"` | `min?`, `max?`, `unit?` | Numeric input with optional bounds and unit suffix (such as `"px"`). |
+| `"color"` | `solidOnly?` | Color swatch and hex/rgb input (`solidOnly: true` forbids `rgba()`). |
+| `"select"` | `options` (`{ label, value, description? }[]`) | Dropdown list. |
+| `"toggle"` | — | Boolean on/off switch. |
+| `"url"` | `placeholder?` | Link URL field, with Merge Tag support. |
+| `"image"` | — | Image picker wired to `pickImage`, `media`, `uploadImage`, or direct HTTPS/Merge Tag URL. |
+| `"datetime"` | — | ISO 8601 date/time picker (also accepts a Merge Tag such as `{{sale_ends_at}}`). |
+| `"list"` | `itemLabel`, `addLabel?`, `itemFields` (`{ key, label, type, placeholder? }[]`) | Repeatable list of items with add, reorder and remove controls. Each item field supports `"text"`, `"url"`, `"number"`, or `"color"`. |
+
+Every field also accepts `description?`, `default?`, and `required?`.
+
+To enforce cross-field rules or narrow types beyond what the field controls check, add an optional `validate(props)` hook returning `{ ok: true, value }` or `{ ok: false, reason }`. When you pass `customBlocks` to [`createEditor()`](./change-emails-in-code), Commands that insert or update that Custom Block run `validate()` too and refuse invalid values with `invalidProps`.
+
+## Dynamic preview on the canvas
+
+By default, the canvas previews a Custom Block by calling `renderHtml(props, ctx)`. Add `renderCanvas(props, ctx)` when you want a richer editor preview — for example, filling sample values or showing placeholder rows for a dynamic feed while keeping `renderHtml()` clean for your sending tool:
+
+```ts
+renderCanvas(props, ctx) {
+  const sampleTitle =
+    props.title === "{{featured_product}}"
+      ? (ctx.sampleValues?.featured_product ?? "Sample Roast (dynamic)")
+      : props.title;
+  return renderCardHtml({ ...props, title: sampleTitle }, ctx);
+}
+```
+
+Both `renderHtml` and `renderCanvas` receive `ctx` (`CustomBlockRenderContext`):
+
+- `ctx.style`: the email's [Email style](./document-format#email-style)
+- `ctx.settings`: the email's [settings](./document-format#email-settings) (`width`, `fontFamily`, `backgroundColor`, `language`, and more)
+- `ctx.device`: `"desktop"` or `"phone"` while editing or checking
+- `ctx.sampleValues`: a map of Merge Tag names to sample strings when **Show sample values** is enabled in Check
+
+Canvas previews are sanitized and mounted inside an isolated Shadow DOM container (`contain: layout paint`), and clicks on links select the Block instead of navigating the host page away.
+
+## Render on the server
+
+Pass the same `customBlocks` array to `renderEmail()`, `renderText()`, and `checkEmail()` in `@mailquilt/renderer`:
+
+```js
+import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
+import { productCardBlock } from "./blocks/product-card.js";
+
+const customBlocks = [productCardBlock];
+
+const html = await renderEmail(email, { customBlocks });
+const text = renderText(email, { customBlocks });
+const problems = await checkEmail(email, { customBlocks, mergeTags });
+```
+
+- **Plain text:** If a Custom Block omits `renderText()`, `renderText()` strips tags from its `renderHtml()` output automatically.
+- **Check problems:** Problems returned by a Custom Block's `check()` hook appear in `checkEmail()` and in the editor's Check mode with `code: "custom-block"` (and your optional `customCode` and `field` for jumping straight to the right Inspector field).
+- **Unregistered Custom Blocks:** If an email contains a `customType` that isn't registered in `customBlocks`, the document still loads and saves losslessly. On the canvas, the editor shows a calm placeholder naming the missing `customType` (preserving its `data` untouched and still allowing move, duplicate, or delete). In `renderEmail()` and `renderText()`, an unregistered Custom Block produces no output rather than throwing.
+
+## Built-in Countdown Block
+
+Mail Quilt includes `countdownBlock` (also exported in `BUILTIN_CUSTOM_BLOCKS`), built with `defineCustomBlock()` itself.
+
+- **Works out of the box:** `countdown` is registered automatically in the editor (shown directly in the Built-in Blocks grid), `renderEmail()`, `renderText()`, and `checkEmail()`, with no setup needed.
+- **Static email-safe HTML by default:** Renders a live ticking preview on the canvas and exports an email-safe table in `"boxed"`, `"minimal"`, or `"pill"` style (showing `expiredMessage` once `targetDate` has passed).
+- **Dynamic GIF endpoint (`imageUrl`):** Email clients cannot run JavaScript. To show a live ticking timer when a recipient opens the email, set `imageUrl` to your countdown GIF endpoint (including Merge Tags such as `https://timer.example.com/gif?until={{sale_ends_at}}`). When `imageUrl` is set, the export renders that image with accessible alt text instead of static tiles.
+- **Overriding `countdown`:** Passing your own `defineCustomBlock({ type: "countdown", ... })` in `customBlocks` replaces the built-in definition across the editor and renderer.
+
+## AI and MCP discovery
+
+When you pass the same `customBlocks` array to `createAiClient({ adapter, customBlocks })` from `@mailquilt/ai` or `createMailQuiltMcpServer({ customBlocks })` from `@mailquilt/mcp`, both packages include your Custom Blocks' `type`, `label`, `description`, `defaults`, and `fields` in their schemas and prompts automatically — so AI drafting, visual canvas diffs, and coding agents can insert and edit your Custom Blocks without extra wiring.

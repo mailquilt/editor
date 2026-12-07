@@ -1,0 +1,22 @@
+ROW BACKGROUND IMAGE (VML + CSS)
+
+Full-width Row with cover background image, centered focal point, and solid #14161a fallback. Phone overrides align left.
+
+Inspect format v5: https://editor.mailquilt.com/docs/document-format
+
+SOLID COLUMN
+
+Left Column has a plain #f8fafc background beside a Column with a VML + CSS background image.
+
+COLUMN BACKGROUND
+
+Right Column uses backgroundImage (cover, top center) with solid #1c1917 fallback.
+
+REVERSED ON PHONE (TEXT LEFT, IMAGE RIGHT)
+
+On desktop this text is on the left. On screens under 480px, reverseOnPhone places the photo above this copy.
+
+[Freshly roasted coffee beans]
+
+[Northbound Coffee roasting batch]
+Watch the roast (13px on phone): https://editor.mailquilt.com/examples

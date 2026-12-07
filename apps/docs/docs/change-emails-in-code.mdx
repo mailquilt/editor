@@ -52,16 +52,18 @@ A Command is a plain object with a `type`. `apply()` returns `{ ok: true }` when
 | `updateColumnProps` | `columnId`, `props` | Changes a Column's [settings](./document-format#column), such as its padding, background or border. |
 | `moveRow` | `rowId`, `index` | Moves a Row, with its Blocks. |
 | `removeRow` | `rowId` | Removes a Row. |
-| `updateEmailSettings` | `settings` | Changes the email's width, background, font, `fonts` (web fonts), `style` ([Email style](./document-format#email-style)), preheader or language. |
+| `updateEmailSettings` | `settings` | Changes the email's width, background, font, `fonts` (web fonts), `style` ([Email style](./document-format#email-style)), `preheader`, `language`, or custom `plainText`. |
 | `updateEmailStyle` | `style` | Changes the email's [Email style](./document-format#email-style), such as its text color or button corners. |
 
-A Block's type is one of `text`, `heading`, `image`, `button`, `divider`, `spacer`, `social`, `menu` and `video`. A layout is one of `100`, `50/50`, `33/67`, `67/33`, `33/33/33` and `25/25/25/25`, written as a string. Both lists are exported. `ROW_LAYOUTS` is the layouts as strings, and `BLOCK_TYPES` is an array of `{ type, label }` objects. In TypeScript, a type is a `BlockType`.
+A Block's type is one of `text`, `heading`, `image`, `button`, `divider`, `spacer`, `social`, `menu`, `video`, `html`, `table` and `custom`. A layout is one of `100`, `50/50`, `33/67`, `67/33`, `33/33/33` and `25/25/25/25`, written as a string. Both lists are exported. `ROW_LAYOUTS` is the layouts as strings, and `BLOCK_TYPES` is an array of `{ type, label }` objects. In TypeScript, a type is a `BlockType`.
+
+When working with [Custom Blocks](./custom-blocks), pass `customBlocks` to `createEditor({ document, customBlocks })` so Commands that insert or update a Custom Block run its `validate()` hook as well.
 
 In the Commands that change something, `props`, `settings` and `style` hold only what you're changing. The rest stays as it is. To remove an optional property, set it to `null`:
 
 ```js
 editor.apply({
-  settings: { preheader: null, width: 640 },
+  settings: { plainText: null, preheader: null, width: 640 },
   type: "updateEmailSettings",
 });
 ```
@@ -102,6 +104,25 @@ editor.apply({
 ```
 
 Every Row, Column and Block that's added gets a new ID, which core makes. A Command can't give one, so the same content can be added twice. Adding a Row with its Blocks is still one step for undo.
+
+Rows and Columns also accept `backgroundImage` (`{ url, size?, position?, repeat? }`) and Rows accept `reverseOnPhone: true` alongside `stackOnPhone`:
+
+```js
+editor.apply({
+  props: {
+    backgroundColor: "#14161a",
+    backgroundImage: {
+      position: "center",
+      repeat: "no-repeat",
+      size: "cover",
+      url: "https://example.com/hero.jpg",
+    },
+    reverseOnPhone: true,
+  },
+  rowId,
+  type: "updateRowProps",
+});
+```
 
 ## Undo and redo
 
