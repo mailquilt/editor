@@ -1,0 +1,1543 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mail Quilt 0.7.0 — Design Mockups (Format v5)</title>
+    <style>
+      /* Exact Mail Quilt Studio v2 tokens from packages/editor/src/theme.ts */
+      :root {
+        --mq-font-family:
+          system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+          sans-serif;
+        --mq-mono:
+          ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+        --mq-color-workspace: #eeeff1;
+        --mq-color-surface: #ffffff;
+        --mq-color-surface-muted: #f5f6f8;
+        --mq-color-surface-hover: #ebedf2;
+        --mq-color-text: #14161a;
+        --mq-color-text-muted: #5b6270;
+        --mq-color-border: rgb(15 23 42 / 8%);
+        --mq-color-border-strong: #8b919b;
+        --mq-color-accent: #2f54eb;
+        --mq-color-accent-strong: #2645c1;
+        --mq-color-accent-soft: rgb(47 84 235 / 10%);
+        --mq-color-on-accent: #ffffff;
+        --mq-color-danger: #c42b1c;
+        --mq-color-warning: #c2410c;
+        --mq-color-success: #15803d;
+        --mq-color-stand-in: #e8eaee;
+        --mq-color-on-stand-in: #52525b;
+        --mq-radius-small: 7px;
+        --mq-radius: 10px;
+        --mq-radius-large: 14px;
+        --mq-shadow-small: 0 1px 2px rgb(15 23 42 / 7%);
+        --mq-shadow:
+          0 0 0 1px rgb(15 23 42 / 7%), 0 2px 6px -1px rgb(15 23 42 / 5%),
+          0 14px 32px -12px rgb(15 23 42 / 10%);
+        --_mq-desk-grid: rgb(15 23 42 / 5.5%);
+        --_mq-segments-track: var(--mq-color-surface-hover);
+        --_mq-segment-chosen: var(--mq-color-surface);
+        --_mq-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+      }
+
+      [data-theme="dark"] {
+        color-scheme: dark;
+        --mq-color-workspace: #101113;
+        --mq-color-surface: #161719;
+        --mq-color-surface-muted: #212226;
+        --mq-color-surface-hover: #2a2b30;
+        --mq-color-text: #ededef;
+        --mq-color-text-muted: #a8a8b1;
+        --mq-color-border: rgb(255 255 255 / 8%);
+        --mq-color-border-strong: #6f7179;
+        --mq-color-accent: #4f68f5;
+        --mq-color-accent-strong: #8798f8;
+        --mq-color-accent-soft: rgb(79 104 245 / 16%);
+        --mq-color-on-accent: #ffffff;
+        --mq-color-danger: #ff7a6e;
+        --mq-color-warning: #ff9b5e;
+        --mq-color-success: #4ade80;
+        --mq-shadow-small: 0 1px 2px rgb(0 0 0 / 40%);
+        --mq-shadow:
+          0 0 0 1px rgb(255 255 255 / 9%), 0 14px 36px -8px rgb(0 0 0 / 72%);
+        --_mq-desk-grid: rgb(255 255 255 / 4.5%);
+        --_mq-segments-track: var(--mq-color-surface-muted);
+        --_mq-segment-chosen: var(--mq-color-surface-hover);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: var(--mq-font-family);
+        font-size: 13px;
+        color: var(--mq-color-text);
+        background: var(--mq-color-workspace);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      /* Viewer chrome */
+      .viewer-bar {
+        position: sticky;
+        top: 0;
+        z-index: 50;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 18px;
+        background: var(--mq-color-surface);
+        border-bottom: 1px solid var(--mq-color-border);
+      }
+
+      .viewer-brand {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+      }
+
+      .viewer-brand h1 {
+        margin: 0;
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+
+      .viewer-brand span {
+        color: var(--mq-color-text-muted);
+        font-size: 12px;
+      }
+
+      .viewer-controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .seg {
+        display: inline-flex;
+        padding: 2px;
+        gap: 2px;
+        background: var(--_mq-segments-track);
+        border-radius: 8px;
+      }
+
+      .seg button {
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: var(--mq-color-text-muted);
+        font: inherit;
+        font-size: 12px;
+        font-weight: 500;
+        padding: 5px 10px;
+        border-radius: 6px;
+        cursor: pointer;
+        transition:
+          background 140ms var(--_mq-ease-out),
+          color 140ms var(--_mq-ease-out),
+          transform 120ms var(--_mq-ease-out);
+      }
+
+      .seg button:active {
+        transform: scale(0.97);
+      }
+
+      .seg button[aria-pressed="true"] {
+        background: var(--_mq-segment-chosen);
+        color: var(--mq-color-text);
+        box-shadow: var(--mq-shadow-small);
+      }
+
+      .stage-wrap {
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+      }
+
+      .scene-note {
+        width: 100%;
+        max-width: 1360px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 12px;
+        color: var(--mq-color-text-muted);
+      }
+
+      .scene-note strong {
+        color: var(--mq-color-text);
+        font-weight: 600;
+      }
+
+      /* Simulated Editor Frame */
+      .frame {
+        width: 100%;
+        max-width: 1360px;
+        min-height: 760px;
+        background: var(--mq-color-workspace);
+        background-image: radial-gradient(
+          var(--_mq-desk-grid) 1px,
+          transparent 1px
+        );
+        background-size: 18px 18px;
+        border-radius: var(--mq-radius-large);
+        box-shadow: var(--mq-shadow);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .frame.phone {
+        max-width: 390px;
+        min-height: 780px;
+      }
+
+      /* Editor Top Bar */
+      .topbar {
+        height: 46px;
+        padding: 0 14px;
+        background: var(--mq-color-surface);
+        border-bottom: 1px solid var(--mq-color-border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .topbar-group {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .icon-btn {
+        width: 28px;
+        height: 28px;
+        border-radius: var(--mq-radius-small);
+        border: 0;
+        background: transparent;
+        color: var(--mq-color-text-muted);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        font-size: 13px;
+      }
+
+      .icon-btn:hover {
+        background: var(--mq-color-surface-hover);
+        color: var(--mq-color-text);
+      }
+
+      .icon-btn.active {
+        background: var(--mq-color-accent-soft);
+        color: var(--mq-color-accent-strong);
+      }
+
+      .mode-tabs {
+        display: inline-flex;
+        gap: 2px;
+        padding: 2px;
+        background: var(--_mq-segments-track);
+        border-radius: 8px;
+      }
+
+      .mode-tab {
+        border: 0;
+        background: transparent;
+        color: var(--mq-color-text-muted);
+        font: inherit;
+        font-size: 12px;
+        font-weight: 500;
+        padding: 4px 12px;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+
+      .mode-tab.active {
+        background: var(--_mq-segment-chosen);
+        color: var(--mq-color-text);
+        box-shadow: var(--mq-shadow-small);
+      }
+
+      /* Workspace 3-column Studio v2 grid */
+      .workspace {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 52px 1fr 300px;
+        gap: 12px;
+        padding: 12px;
+        align-items: start;
+      }
+
+      .workspace.with-add {
+        grid-template-columns: 52px 268px 1fr 300px;
+      }
+
+      .workspace.check-mode {
+        grid-template-columns: 1fr 300px;
+      }
+
+      .frame.phone .workspace {
+        grid-template-columns: 1fr;
+        padding: 12px 10px 0;
+        gap: 10px;
+      }
+
+      /* Floating Left Rail */
+      .rail {
+        background: var(--mq-color-surface);
+        border-radius: 12px;
+        box-shadow: var(--mq-shadow);
+        padding: 6px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .frame.phone .rail,
+      .frame.phone .inspector-desktop,
+      .frame.phone .add-panel-desktop {
+        display: none;
+      }
+
+      /* Add Panel */
+      .panel {
+        background: var(--mq-color-surface);
+        border-radius: 12px;
+        box-shadow: var(--mq-shadow);
+        overflow: hidden;
+      }
+
+      .panel-head {
+        padding: 12px 14px 10px;
+        border-bottom: 1px solid var(--mq-color-border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .panel-title {
+        margin: 0;
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .crumb {
+        font-size: 11px;
+        color: var(--mq-color-text-muted);
+        margin-bottom: 2px;
+      }
+
+      .panel-body {
+        padding: 12px 14px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .field-group {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .group-title {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--mq-color-text);
+      }
+
+      .field-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .field-label {
+        font-size: 12px;
+        color: var(--mq-color-text-muted);
+        display: flex;
+        align-items: center;
+        gap: 5px;
+      }
+
+      .phone-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 99px;
+        background: var(--mq-color-accent);
+        display: inline-block;
+      }
+
+      .input,
+      .select {
+        height: 30px;
+        padding: 0 9px;
+        border-radius: var(--mq-radius-small);
+        border: 1px solid var(--mq-color-border-strong);
+        background: var(--mq-color-surface);
+        color: var(--mq-color-text);
+        font: inherit;
+        font-size: 12px;
+        min-width: 0;
+      }
+
+      .input.full {
+        width: 100%;
+      }
+
+      .btn {
+        height: 30px;
+        padding: 0 11px;
+        border-radius: var(--mq-radius-small);
+        border: 1px solid var(--mq-color-border-strong);
+        background: var(--mq-color-surface);
+        color: var(--mq-color-text);
+        font: inherit;
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+      }
+
+      .btn:hover {
+        background: var(--mq-color-surface-hover);
+      }
+
+      .btn.quiet {
+        border-color: transparent;
+        background: var(--mq-color-surface-muted);
+      }
+
+      .btn.primary {
+        border-color: transparent;
+        background: var(--mq-color-accent);
+        color: var(--mq-color-on-accent);
+      }
+
+      /* Toggle switch */
+      .switch {
+        width: 32px;
+        height: 18px;
+        border-radius: 99px;
+        background: var(--mq-color-surface-hover);
+        border: 1px solid var(--mq-color-border-strong);
+        position: relative;
+        flex: none;
+      }
+
+      .switch::after {
+        content: "";
+        position: absolute;
+        top: 1px;
+        left: 1px;
+        width: 14px;
+        height: 14px;
+        border-radius: 99px;
+        background: var(--mq-color-surface);
+        box-shadow: var(--mq-shadow-small);
+      }
+
+      .switch.on {
+        background: var(--mq-color-accent);
+        border-color: transparent;
+      }
+
+      .switch.on::after {
+        left: auto;
+        right: 1px;
+        background: #ffffff;
+      }
+
+      /* Swatch */
+      .swatch-field {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 30px;
+        padding: 0 8px 0 6px;
+        border-radius: var(--mq-radius-small);
+        border: 1px solid var(--mq-color-border-strong);
+        background: var(--mq-color-surface);
+        font-size: 12px;
+        font-family: var(--mq-mono);
+      }
+
+      .swatch {
+        width: 16px;
+        height: 16px;
+        border-radius: 4px;
+        box-shadow: inset 0 0 0 1px rgb(0 0 0 / 15%);
+      }
+
+      /* 3x3 Focal Point Grid */
+      .focal-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 24px);
+        gap: 3px;
+        padding: 4px;
+        background: var(--mq-color-surface-muted);
+        border-radius: 8px;
+        width: fit-content;
+      }
+
+      .focal-dot {
+        width: 24px;
+        height: 24px;
+        border-radius: 5px;
+        border: 0;
+        background: transparent;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+      }
+
+      .focal-dot::after {
+        content: "";
+        width: 5px;
+        height: 5px;
+        border-radius: 99px;
+        background: var(--mq-color-border-strong);
+      }
+
+      .focal-dot.active {
+        background: var(--mq-color-surface);
+        box-shadow: var(--mq-shadow-small);
+      }
+
+      .focal-dot.active::after {
+        width: 7px;
+        height: 7px;
+        background: var(--mq-color-accent);
+      }
+
+      /* Canvas Email Paper (Always real email look) */
+      .canvas-col {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 10px 8px 28px;
+        min-width: 0;
+      }
+
+      .email-paper {
+        width: 100%;
+        max-width: 600px;
+        background: #ffffff;
+        color: #14161a;
+        border-radius: 8px;
+        box-shadow: var(--mq-shadow);
+        overflow: visible;
+      }
+
+      .email-row {
+        padding: 20px 24px;
+        position: relative;
+      }
+
+      .email-row + .email-row {
+        border-top: 1px solid #f1f2f4;
+      }
+
+      .selected-ring {
+        outline: 1.5px solid var(--mq-color-accent);
+        outline-offset: 2px;
+        border-radius: 6px;
+        position: relative;
+      }
+
+      .block-tag {
+        position: absolute;
+        top: -22px;
+        left: 0;
+        height: 20px;
+        padding: 0 7px;
+        border-radius: 5px;
+        background: var(--mq-color-accent);
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      /* Direction A Table Block */
+      .tbl-wrap {
+        position: relative;
+      }
+
+      .email-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+        color: #18181b;
+      }
+
+      .email-table th {
+        background: #f4f5f7;
+        color: #18181b;
+        font-weight: 600;
+        text-align: left;
+        padding: 10px 12px;
+        border-bottom: 1px solid #e4e4e7;
+      }
+
+      .email-table td {
+        padding: 10px 12px;
+        border-bottom: 1px solid #eceef2;
+      }
+
+      .email-table td.editing-cell {
+        outline: 2px solid var(--mq-color-accent);
+        outline-offset: -2px;
+        background: rgb(47 84 235 / 4%);
+      }
+
+      .edge-plus {
+        position: absolute;
+        border: 1px solid var(--mq-color-border-strong);
+        background: var(--mq-color-surface);
+        color: var(--mq-color-text-muted);
+        border-radius: 99px;
+        font-size: 11px;
+        font-weight: 600;
+        box-shadow: var(--mq-shadow-small);
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .edge-plus.add-row {
+        left: 50%;
+        transform: translateX(-50%);
+        bottom: -13px;
+        height: 22px;
+        padding: 0 10px;
+        gap: 4px;
+      }
+
+      .edge-plus.add-col {
+        top: 50%;
+        transform: translateY(-50%);
+        right: -13px;
+        width: 22px;
+        height: 22px;
+      }
+
+      /* HTML Block Code Surface */
+      .html-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 7px 10px;
+        background: var(--mq-color-surface-muted);
+        border-bottom: 1px solid var(--mq-color-border);
+        border-radius: 6px 6px 0 0;
+        color: var(--mq-color-text);
+      }
+
+      .code-box {
+        width: 100%;
+        min-height: 126px;
+        padding: 12px;
+        margin: 0;
+        font-family: var(--mq-mono);
+        font-size: 12px;
+        line-height: 1.55;
+        background: var(--mq-color-surface);
+        color: var(--mq-color-text);
+        border: 0;
+        outline: 0;
+        resize: none;
+        display: block;
+      }
+
+      .html-foot {
+        padding: 6px 10px;
+        background: var(--mq-color-surface-muted);
+        border-top: 1px solid var(--mq-color-border);
+        border-radius: 0 0 6px 6px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 11px;
+        color: var(--mq-color-text-muted);
+      }
+
+      /* Countdown Block */
+      .countdown-row {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        padding: 14px 8px;
+      }
+
+      .countdown-label {
+        font-size: 12px;
+        color: #52525b;
+        font-weight: 500;
+      }
+
+      .countdown-digits {
+        display: flex;
+        gap: 8px;
+      }
+
+      .cd-unit {
+        min-width: 58px;
+        padding: 10px 8px 8px;
+        border-radius: 8px;
+        background: #14161a;
+        color: #ffffff;
+        text-align: center;
+      }
+
+      .cd-num {
+        font-size: 22px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.1;
+      }
+
+      .cd-cap {
+        margin-top: 3px;
+        font-size: 10px;
+        color: #a1a1aa;
+      }
+
+      /* Dashed Slot (Unregistered Custom Block / Empty HTML) */
+      .dashed-slot {
+        border: 1.5px dashed #cbd5e1;
+        border-radius: 8px;
+        padding: 16px;
+        background: #f8fafc;
+        color: #475569;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .dashed-slot strong {
+        color: #0f172a;
+        display: block;
+        font-size: 12.5px;
+      }
+
+      .dashed-slot span {
+        font-size: 11.5px;
+      }
+
+      /* Background Image Hero Row */
+      .bg-hero-row {
+        border-radius: 6px;
+        background:
+          linear-gradient(135deg, rgb(15 23 42 / 68%), rgb(15 23 42 / 36%)),
+          radial-gradient(circle at 75% 30%, #3b82f6 0%, #1e293b 65%, #0f172a 100%);
+        color: #ffffff;
+        padding: 36px 28px;
+      }
+
+      /* Add Panel Tiles */
+      .tile-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+      }
+
+      .tile {
+        padding: 9px 6px;
+        border-radius: 8px;
+        border: 1px solid var(--mq-color-border);
+        background: var(--mq-color-surface-muted);
+        color: var(--mq-color-text);
+        font-size: 11.5px;
+        font-weight: 500;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+      }
+
+      .tile.new-tile {
+        border-color: var(--mq-color-accent-soft);
+        background: var(--mq-color-surface);
+        box-shadow: var(--mq-shadow-small);
+      }
+
+      /* Check Mode Editable Plain Text */
+      .check-surface {
+        width: 100%;
+        max-width: 680px;
+        background: var(--mq-color-surface);
+        border-radius: 12px;
+        box-shadow: var(--mq-shadow);
+        overflow: hidden;
+      }
+
+      .check-subbar {
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--mq-color-border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .plaintext-area {
+        width: 100%;
+        min-height: 280px;
+        padding: 16px 18px;
+        border: 0;
+        outline: 0;
+        background: var(--mq-color-surface);
+        color: var(--mq-color-text);
+        font-family: var(--mq-mono);
+        font-size: 12.5px;
+        line-height: 1.65;
+        resize: none;
+      }
+
+      /* Phone Bottom Bar & Sheet */
+      .phone-bottom {
+        display: none;
+      }
+
+      .frame.phone .phone-bottom {
+        display: flex;
+        flex-direction: column;
+        margin-top: auto;
+        background: var(--mq-color-surface);
+        border-top: 1px solid var(--mq-color-border);
+      }
+
+      .sheet-handle {
+        width: 34px;
+        height: 4px;
+        border-radius: 99px;
+        background: var(--mq-color-border-strong);
+        opacity: 0.45;
+        margin: 8px auto 2px;
+      }
+
+      .bg-thumb-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px;
+        border-radius: 8px;
+        background: var(--mq-color-surface-muted);
+      }
+
+      .bg-thumb {
+        width: 38px;
+        height: 38px;
+        border-radius: 6px;
+        flex: none;
+        background: radial-gradient(
+          circle at 70% 30%,
+          #3b82f6 0%,
+          #1e293b 70%
+        );
+      }
+
+      .hint {
+        font-size: 11.5px;
+        color: var(--mq-color-text-muted);
+        line-height: 1.45;
+      }
+
+      .divider {
+        height: 1px;
+        background: var(--mq-color-border);
+      }
+
+      /* Direction B alternate helpers */
+      .dir-b-matrix {
+        border: 1px solid var(--mq-color-border);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+
+      .dir-b-matrix-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        border-bottom: 1px solid var(--mq-color-border);
+      }
+
+      .dir-b-matrix-row:last-child {
+        border-bottom: 0;
+      }
+
+      .dir-b-matrix-row input {
+        border: 0;
+        border-right: 1px solid var(--mq-color-border);
+        padding: 6px 8px;
+        background: var(--mq-color-surface);
+        color: var(--mq-color-text);
+        font: inherit;
+        font-size: 11.5px;
+      }
+
+      .dir-b-matrix-row input:last-child {
+        border-right: 0;
+      }
+    </style>
+  </head>
+  <body data-theme="light">
+    <header class="viewer-bar">
+      <div class="viewer-brand">
+        <h1>Mail Quilt 0.7.0 — Format v5 Mockups</h1>
+        <span>Pick a direction before Track C UI implementation</span>
+      </div>
+      <div class="viewer-controls">
+        <div class="seg" role="group" aria-label="Screen">
+          <button data-screen="table" aria-pressed="true">1. Table</button>
+          <button data-screen="html" aria-pressed="false">2. HTML</button>
+          <button data-screen="custom" aria-pressed="false">
+            3. Custom &amp; Countdown
+          </button>
+          <button data-screen="bg" aria-pressed="false">
+            4. Background Image &amp; Phone
+          </button>
+          <button data-screen="plaintext" aria-pressed="false">
+            5. Editable Plain Text
+          </button>
+        </div>
+        <div class="seg" role="group" aria-label="Direction">
+          <button data-dir="a" aria-pressed="true">
+            Direction A (Recommended)
+          </button>
+          <button data-dir="b" aria-pressed="false">Direction B</button>
+        </div>
+        <div class="seg" role="group" aria-label="Viewport">
+          <button data-vp="desktop" aria-pressed="true">Desktop 1440</button>
+          <button data-vp="phone" aria-pressed="false">Phone 390</button>
+        </div>
+        <div class="seg" role="group" aria-label="Theme">
+          <button data-theme-btn="light" aria-pressed="true">Light</button>
+          <button data-theme-btn="dark" aria-pressed="false">Dark</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <div class="scene-note" id="scene-note"></div>
+      <section class="frame" id="frame"></section>
+    </main>
+
+    <script>
+      const state = { screen: "table", dir: "a", vp: "desktop", theme: "light" };
+
+      const notes = {
+        table: {
+          a: "<strong>Direction A (Paper-Native Grid):</strong> Click any cell directly on the email paper. Subtle + pills appear only on the selected table's right and bottom edges. Right Inspector stays focused on visual styling.",
+          b: "<strong>Direction B (Inspector Matrix):</strong> Table stays read-only on canvas while cells are edited in a compact grid inside the Right Inspector.",
+        },
+        html: {
+          a: "<strong>Direction A (Inline Preview/Code Toggle):</strong> Sanitized live preview by default; quiet Preview | Code toggle flips the block in place with a calm 1-line sanitization note. Gated behind allowHtmlBlock.",
+          b: "<strong>Direction B (Side Code Drawer):</strong> Canvas always shows sanitized preview while HTML editing opens in a dedicated wider right-side code panel.",
+        },
+        custom: {
+          a: "<strong>Direction A (First-Class Citizens):</strong> Countdown (dogfooding defineCustomBlock) and host customBlocks appear directly in Add panel & / menu; unregistered custom blocks show a calm dashed slot.",
+          b: "<strong>Direction B (Separate Custom Tab):</strong> Moves host customBlocks into a dedicated tab inside the Add panel instead of inline grouping.",
+        },
+        bg: {
+          a: "<strong>Direction A (Compact Background Expansion):</strong> Sits directly inside the existing Row/Column Background section — expands Size, 3x3 focal grid, and Repeat only once an image is chosen. Reverse columns appears under Stack on phone.",
+          b: "<strong>Direction B (Dedicated Accordion):</strong> Separates Background image into its own collapsible section with dropdown position pickers instead of a 3x3 focal grid.",
+        },
+        plaintext: {
+          a: "<strong>Direction A (Inline Auto | Custom Switch):</strong> Adds a quiet Auto | Custom segmented switch in Check's Plain text tab header; unlocks the same paper frame for editing with Reset to auto.",
+          b: "<strong>Direction B (Modal Plain Text Editor):</strong> Keeps Check's Plain text tab read-only and opens a separate dialog to write custom plain text.",
+        },
+      };
+
+      const topbarHtml = (mode = "edit", phone = false) => `
+        <div class="topbar">
+          <div class="topbar-group">
+            <button class="icon-btn" title="Undo">↩</button>
+            ${phone ? "" : '<button class="icon-btn" title="Redo">↪</button>'}
+          </div>
+          <div class="mode-tabs">
+            <button class="mode-tab ${mode === "edit" ? "active" : ""}">Edit</button>
+            <button class="mode-tab ${mode === "style" ? "active" : ""}">Style</button>
+            <button class="mode-tab ${mode === "check" ? "active" : ""}">Check</button>
+          </div>
+          <div class="topbar-group">
+            ${
+              phone
+                ? '<button class="icon-btn">⋯</button>'
+                : '<div class="seg"><button aria-pressed="true">Desktop</button><button aria-pressed="false">Phone</button></div>'
+            }
+          </div>
+        </div>
+      `;
+
+      const railHtml = (addOpen = false) => `
+        <aside class="rail" aria-label="Editor tools">
+          <button class="icon-btn ${addOpen ? "active" : ""}" title="Add Block">+</button>
+          <button class="icon-btn" title="Rows">▤</button>
+          <button class="icon-btn" title="Saved Rows">★</button>
+        </aside>
+      `;
+
+      function renderTable() {
+        const isA = state.dir === "a";
+        const isPhone = state.vp === "phone";
+        const inspectorContent = `
+          <div class="panel-head">
+            <div>
+              <div class="crumb">Email › Row 1 › Column 1</div>
+              <h2 class="panel-title">Table</h2>
+            </div>
+            <button class="icon-btn">⋯</button>
+          </div>
+          <div class="panel-body">
+            ${
+              isA
+                ? ""
+                : `<div class="field-group">
+                    <div class="group-title">Cells (3 × 2)</div>
+                    <div class="dir-b-matrix">
+                      <div class="dir-b-matrix-row"><input value="Plan" /><input value="Price" /></div>
+                      <div class="dir-b-matrix-row"><input value="Starter" /><input value="$29 / mo" /></div>
+                      <div class="dir-b-matrix-row"><input value="Pro" /><input value="$79 / mo" /></div>
+                    </div>
+                    <div class="field-row">
+                      <button class="btn quiet" style="flex:1">+ Row</button>
+                      <button class="btn quiet" style="flex:1">+ Column</button>
+                    </div>
+                  </div>
+                  <div class="divider"></div>`
+            }
+            <div class="field-group">
+              <div class="group-title">Structure</div>
+              <div class="field-row">
+                <span class="field-label">Header row</span>
+                <span class="switch on"></span>
+              </div>
+              <div class="field-row">
+                <span class="field-label">Striped rows</span>
+                <span class="switch"></span>
+              </div>
+            </div>
+            <div class="divider"></div>
+            <div class="field-group">
+              <div class="group-title">Appearance</div>
+              <div class="field-row">
+                <span class="field-label">Header fill</span>
+                <span class="swatch-field"><span class="swatch" style="background:#f4f5f7"></span>#f4f5f7</span>
+              </div>
+              <div class="field-row">
+                <span class="field-label">Borders</span>
+                <span class="swatch-field"><span class="swatch" style="background:#e4e4e7"></span>#e4e4e7</span>
+              </div>
+              <div class="field-row">
+                <span class="field-label">Cell padding</span>
+                <div class="seg"><button aria-pressed="false">6</button><button aria-pressed="true">10</button><button aria-pressed="false">14</button></div>
+              </div>
+              <div class="field-row">
+                <span class="field-label"><span class="phone-dot"></span> Font size</span>
+                <input class="input" style="width:72px" value="13 px" />
+              </div>
+            </div>
+          </div>
+        `;
+
+        return `
+          ${topbarHtml("edit", isPhone)}
+          <div class="workspace">
+            ${railHtml()}
+            <div class="canvas-col">
+              <div class="email-paper">
+                <div class="email-row">
+                  <div style="font-size:18px;font-weight:700;margin-bottom:6px">Your October invoice summary</div>
+                  <div style="font-size:13.5px;color:#52525b;line-height:1.5">Thanks for renewing your workspace. Here is the breakdown for this billing cycle.</div>
+                </div>
+                <div class="email-row">
+                  <div class="selected-ring tbl-wrap" style="padding:2px">
+                    <div class="block-tag">Table ${isA ? "· Row 2, Col 2" : ""}</div>
+                    <table class="email-table">
+                      <thead>
+                        <tr><th>Item</th><th style="text-align:right">Qty</th><th style="text-align:right">Amount</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><td>Team seats</td><td class="${isA ? "editing-cell" : ""}" style="text-align:right">12</td><td style="text-align:right">$180.00</td></tr>
+                        <tr><td>Dedicated IP</td><td style="text-align:right">1</td><td style="text-align:right">$40.00</td></tr>
+                      </tbody>
+                    </table>
+                    ${
+                      isA
+                        ? '<button class="edge-plus add-row">+ Row</button><button class="edge-plus add-col" title="Add column">+</button>'
+                        : ""
+                    }
+                  </div>
+                </div>
+              </div>
+            </div>
+            <aside class="panel inspector-desktop">${inspectorContent}</aside>
+          </div>
+          <div class="phone-bottom">
+            <div class="sheet-handle"></div>
+            ${inspectorContent}
+          </div>
+        `;
+      }
+
+      function renderHtml() {
+        const isA = state.dir === "a";
+        const isPhone = state.vp === "phone";
+        const sampleCode = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+  <tr>
+    <td style="padding:14px 16px;background:#f8fafc;border-radius:8px;font-size:13px;color:#0f172a">
+      <strong>Order #{{order_id}}</strong> · Ships via FedEx Priority
+    </td>
+  </tr>
+</table>`;
+
+        const inspector = `
+          <div class="panel-head">
+            <div>
+              <div class="crumb">Email › Row 1 › Column 1</div>
+              <h2 class="panel-title">HTML</h2>
+            </div>
+            <button class="icon-btn">⋯</button>
+          </div>
+          <div class="panel-body">
+            ${
+              isA
+                ? `<div class="field-group">
+                    <div class="group-title">Mode</div>
+                    <div class="seg" style="width:100%"><button style="flex:1" aria-pressed="false">Preview</button><button style="flex:1" aria-pressed="true">Code</button></div>
+                    <div class="hint">Scripts, iframes, forms, and unsafe styles are removed automatically on preview and export.</div>
+                  </div>`
+                : `<div class="field-group">
+                    <div class="group-title">HTML markup</div>
+                    <textarea class="code-box" style="border:1px solid var(--mq-color-border-strong);border-radius:8px;min-height:170px">${sampleCode}</textarea>
+                    <div class="hint">Sanitized on preview &amp; export.</div>
+                  </div>`
+            }
+            <div class="divider"></div>
+            <div class="field-group">
+              <div class="group-title">Host policy state</div>
+              <div class="hint">When <code>allowHtmlBlock</code> is off, existing HTML blocks render as a read-only sanitized preview so saved emails still open cleanly.</div>
+            </div>
+          </div>
+        `;
+
+        return `
+          ${topbarHtml("edit", isPhone)}
+          <div class="workspace">
+            ${railHtml()}
+            <div class="canvas-col">
+              <div class="email-paper">
+                <div class="email-row">
+                  <div class="selected-ring">
+                    <div class="block-tag">HTML</div>
+                    ${
+                      isA
+                        ? `<div class="html-header">
+                            <span style="font-size:12px;font-weight:500">Custom HTML</span>
+                            <div class="seg"><button aria-pressed="false">Preview</button><button aria-pressed="true">Code</button></div>
+                          </div>
+                          <textarea class="code-box" spellcheck="false">${sampleCode}</textarea>
+                          <div class="html-foot">
+                            <span>Sanitized on export — scripts &amp; unsafe CSS removed</span>
+                            <span>Merge Tags supported</span>
+                          </div>`
+                        : `<div style="padding:14px 16px;background:#f8fafc;border-radius:8px;font-size:13px;color:#0f172a">
+                            <strong>Order #{{order_id}}</strong> · Ships via FedEx Priority
+                          </div>`
+                    }
+                  </div>
+                </div>
+                <div class="email-row">
+                  <div style="font-size:11.5px;color:#64748b;margin-bottom:8px">Preview state (when unselected or toggled to Preview):</div>
+                  <div style="padding:14px 16px;background:#f8fafc;border-radius:8px;font-size:13px;color:#0f172a">
+                    <strong>Order #{{order_id}}</strong> · Ships via FedEx Priority
+                  </div>
+                </div>
+              </div>
+            </div>
+            <aside class="panel inspector-desktop">${inspector}</aside>
+          </div>
+          <div class="phone-bottom">
+            <div class="sheet-handle"></div>
+            ${inspector}
+          </div>
+        `;
+      }
+
+      function renderCustom() {
+        const isA = state.dir === "a";
+        const isPhone = state.vp === "phone";
+
+        const addPanel = `
+          <aside class="panel add-panel-desktop">
+            <div class="panel-head">
+              <h2 class="panel-title">Add</h2>
+              <button class="icon-btn">✕</button>
+            </div>
+            <div class="panel-body">
+              <input class="input full" placeholder="Search blocks…" />
+              ${
+                isA
+                  ? ""
+                  : '<div class="seg" style="width:100%"><button style="flex:1" aria-pressed="false">Built-in</button><button style="flex:1" aria-pressed="true">Custom</button></div>'
+              }
+              <div class="field-group">
+                <div class="group-title">${isA ? "Blocks" : "Custom blocks"}</div>
+                <div class="tile-grid">
+                  ${
+                    isA
+                      ? `
+                        <div class="tile">Text</div>
+                        <div class="tile">Heading</div>
+                        <div class="tile">Button</div>
+                        <div class="tile new-tile">Table</div>
+                        <div class="tile new-tile">HTML</div>
+                        <div class="tile new-tile">Countdown</div>
+                      `
+                      : `
+                        <div class="tile new-tile">Countdown</div>
+                        <div class="tile new-tile">Product</div>
+                        <div class="tile new-tile">Coupon</div>
+                      `
+                  }
+                </div>
+              </div>
+              ${
+                isA
+                  ? `<div class="divider"></div>
+                    <div class="field-group">
+                      <div class="group-title">Custom</div>
+                      <div class="tile-grid">
+                        <div class="tile new-tile">Product</div>
+                        <div class="tile new-tile">Coupon</div>
+                      </div>
+                    </div>`
+                  : ""
+              }
+            </div>
+          </aside>
+        `;
+
+        const inspector = `
+          <div class="panel-head">
+            <div>
+              <div class="crumb">Email › Row 1 › Column 1</div>
+              <h2 class="panel-title">Countdown</h2>
+            </div>
+            <button class="icon-btn">⋯</button>
+          </div>
+          <div class="panel-body">
+            <div class="field-group">
+              <div class="field-row">
+                <span class="field-label">Ends at</span>
+                <input class="input" type="datetime-local" value="2026-12-15T18:00" style="width:168px" />
+              </div>
+              <div class="field-row">
+                <span class="field-label">Label</span>
+                <input class="input" value="Early-bird pricing ends in" style="width:168px" />
+              </div>
+              <div class="field-row">
+                <span class="field-label">Style</span>
+                <div class="seg"><button aria-pressed="true">Boxed</button><button aria-pressed="false">Minimal</button><button aria-pressed="false">Pill</button></div>
+              </div>
+              <div class="field-row">
+                <span class="field-label">Tile color</span>
+                <span class="swatch-field"><span class="swatch" style="background:#14161a"></span>#14161a</span>
+              </div>
+              <div class="field-row">
+                <span class="field-label">Expired text</span>
+                <input class="input" value="Offer ended" style="width:168px" />
+              </div>
+            </div>
+          </div>
+        `;
+
+        return `
+          ${topbarHtml("edit", isPhone)}
+          <div class="workspace with-add">
+            ${railHtml(true)}
+            ${addPanel}
+            <div class="canvas-col">
+              <div class="email-paper">
+                <div class="email-row">
+                  <div class="selected-ring">
+                    <div class="block-tag">Countdown</div>
+                    <div class="countdown-row">
+                      <div class="countdown-label">Early-bird pricing ends in</div>
+                      <div class="countdown-digits">
+                        <div class="cd-unit"><div class="cd-num">04</div><div class="cd-cap">Days</div></div>
+                        <div class="cd-unit"><div class="cd-num">11</div><div class="cd-cap">Hours</div></div>
+                        <div class="cd-unit"><div class="cd-num">42</div><div class="cd-cap">Min</div></div>
+                        <div class="cd-unit"><div class="cd-num">19</div><div class="cd-cap">Sec</div></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="email-row">
+                  <div class="dashed-slot">
+                    <div>
+                      <strong>acme:product-card</strong>
+                      <span>This app hasn't registered this block — kept intact on save.</span>
+                    </div>
+                    <span style="font-size:11px;color:#64748b">Unregistered</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <aside class="panel inspector-desktop">${inspector}</aside>
+          </div>
+          <div class="phone-bottom">
+            <div class="sheet-handle"></div>
+            ${inspector}
+          </div>
+        `;
+      }
+
+      function renderBg() {
+        const isA = state.dir === "a";
+        const isPhone = state.vp === "phone";
+        const inspector = `
+          <div class="panel-head">
+            <div>
+              <div class="crumb">Email › Row 1</div>
+              <h2 class="panel-title">Row</h2>
+            </div>
+            <button class="icon-btn">⋯</button>
+          </div>
+          <div class="panel-body">
+            <div class="field-group">
+              <div class="group-title">Background</div>
+              <div class="field-row">
+                <span class="field-label">Color</span>
+                <span class="swatch-field"><span class="swatch" style="background:#0f172a"></span>#0f172a</span>
+              </div>
+              <div class="bg-thumb-row">
+                <div class="bg-thumb"></div>
+                <div style="min-width:0;flex:1">
+                  <div style="font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">hero-gradient-mesh.jpg</div>
+                  <div class="hint">Outlook VML included</div>
+                </div>
+                <button class="icon-btn" title="Replace">↺</button>
+                <button class="icon-btn" title="Remove">✕</button>
+              </div>
+              <div class="field-row">
+                <span class="field-label">Size</span>
+                <div class="seg"><button aria-pressed="true">Cover</button><button aria-pressed="false">Contain</button><button aria-pressed="false">Auto</button></div>
+              </div>
+              <div class="field-row" style="align-items:flex-start">
+                <span class="field-label" style="padding-top:4px">Position</span>
+                ${
+                  isA
+                    ? `<div class="focal-grid" aria-label="Background position">
+                        <button class="focal-dot"></button><button class="focal-dot"></button><button class="focal-dot"></button>
+                        <button class="focal-dot"></button><button class="focal-dot active"></button><button class="focal-dot"></button>
+                        <button class="focal-dot"></button><button class="focal-dot"></button><button class="focal-dot"></button>
+                      </div>`
+                    : `<select class="select"><option>Center</option><option>Top center</option><option>Bottom center</option></select>`
+                }
+              </div>
+              <div class="field-row">
+                <span class="field-label">Repeat</span>
+                <select class="select"><option>No repeat</option><option>Tile</option></select>
+              </div>
+              <div class="hint">Background color shows while the image loads.</div>
+            </div>
+            <div class="divider"></div>
+            <div class="field-group">
+              <div class="group-title">Phone layout</div>
+              <div class="field-row">
+                <span class="field-label">Stack columns on phone</span>
+                <span class="switch on"></span>
+              </div>
+              <div class="field-row">
+                <span class="field-label">Reverse columns on phone</span>
+                <span class="switch on"></span>
+              </div>
+            </div>
+          </div>
+        `;
+
+        return `
+          ${topbarHtml("edit", isPhone)}
+          <div class="workspace">
+            ${railHtml()}
+            <div class="canvas-col">
+              <div class="email-paper">
+                <div class="email-row">
+                  <div class="selected-ring bg-hero-row">
+                    <div class="block-tag">Row · Background image</div>
+                    <div style="font-size:24px;font-weight:700;letter-spacing:-0.02em;margin-bottom:8px">Autumn release is here</div>
+                    <div style="font-size:14px;opacity:0.9;max-width:400px;line-height:1.5;margin-bottom:16px">Build custom email blocks in one file, backed by Outlook-safe VML backgrounds.</div>
+                    <span style="display:inline-block;padding:9px 16px;border-radius:7px;background:#ffffff;color:#0f172a;font-size:13px;font-weight:600">Read the changelog</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <aside class="panel inspector-desktop">${inspector}</aside>
+          </div>
+          <div class="phone-bottom">
+            <div class="sheet-handle"></div>
+            ${inspector}
+          </div>
+        `;
+      }
+
+      function renderPlaintext() {
+        const isA = state.dir === "a";
+        const isPhone = state.vp === "phone";
+        const textSample = `AUTUMN RELEASE IS HERE
+
+Hi {{first_name}},
+
+Build custom email blocks in one file, backed by Outlook-safe VML backgrounds.
+
+Read the changelog: https://editor.mailquilt.com/docs
+
+— The Mail Quilt team
+Unsubscribe: {{unsubscribe_url}}`;
+
+        const sidebar = `
+          <div class="panel-head">
+            <h2 class="panel-title">Before you export</h2>
+            <button class="btn quiet">Send a test</button>
+          </div>
+          <div class="panel-body">
+            <div style="font-size:12.5px;font-weight:600;color:var(--mq-color-success)">✓ Ready to export</div>
+            <div class="hint">Every check passed. Plain text is using your custom version (214 characters).</div>
+          </div>
+        `;
+
+        return `
+          ${topbarHtml("check", isPhone)}
+          <div class="workspace check-mode">
+            <div class="canvas-col" style="padding-top:12px">
+              <div class="check-surface">
+                <div class="check-subbar">
+                  <div class="seg">
+                    <button aria-pressed="false">Inbox</button>
+                    <button aria-pressed="true">Plain text</button>
+                    <button aria-pressed="false">HTML</button>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px">
+                    ${
+                      isA
+                        ? `<div class="seg" aria-label="Plain text source">
+                            <button aria-pressed="false">Auto</button>
+                            <button aria-pressed="true">Custom</button>
+                          </div>`
+                        : `<button class="btn quiet">Edit plain text…</button>`
+                    }
+                    <button class="btn quiet">Copy text</button>
+                  </div>
+                </div>
+                <textarea class="plaintext-area" ${isA ? "" : "readonly"}>${textSample}</textarea>
+                <div class="html-foot">
+                  <span>${isA ? "Custom plain text · 214 chars · Merge Tags stay intact" : "Auto-generated from blocks · 214 chars"}</span>
+                  ${isA ? '<button class="btn quiet" style="height:24px;padding:0 8px;font-size:11.5px">Reset to auto</button>' : ""}
+                </div>
+              </div>
+            </div>
+            <aside class="panel inspector-desktop">${sidebar}</aside>
+          </div>
+          <div class="phone-bottom">
+            <div class="sheet-handle"></div>
+            ${sidebar}
+          </div>
+        `;
+      }
+
+      function render() {
+        document.body.dataset.theme = state.theme;
+        const frame = document.getElementById("frame");
+        frame.className = state.vp === "phone" ? "frame phone" : "frame";
+        document.getElementById("scene-note").innerHTML =
+          `<span>${notes[state.screen][state.dir]}</span><span>${state.vp === "phone" ? "390px" : "1440px"} · ${state.theme}</span>`;
+
+        const map = {
+          table: renderTable,
+          html: renderHtml,
+          custom: renderCustom,
+          bg: renderBg,
+          plaintext: renderPlaintext,
+        };
+        frame.innerHTML = map[state.screen]();
+      }
+
+      document.querySelectorAll("[data-screen]").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          state.screen = btn.dataset.screen;
+          document
+            .querySelectorAll("[data-screen]")
+            .forEach((b) =>
+              b.setAttribute("aria-pressed", String(b === btn))
+            );
+          render();
+        })
+      );
+
+      document.querySelectorAll("[data-dir]").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          state.dir = btn.dataset.dir;
+          document
+            .querySelectorAll("[data-dir]")
+            .forEach((b) =>
+              b.setAttribute("aria-pressed", String(b === btn))
+            );
+          render();
+        })
+      );
+
+      document.querySelectorAll("[data-vp]").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          state.vp = btn.dataset.vp;
+          document
+            .querySelectorAll("[data-vp]")
+            .forEach((b) =>
+              b.setAttribute("aria-pressed", String(b === btn))
+            );
+          render();
+        })
+      );
+
+      document.querySelectorAll("[data-theme-btn]").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          state.theme = btn.dataset.themeBtn;
+          document
+            .querySelectorAll("[data-theme-btn]")
+            .forEach((b) =>
+              b.setAttribute("aria-pressed", String(b === btn))
+            );
+          render();
+        })
+      );
+
+      render();
+    </script>
+  </body>
+</html>
