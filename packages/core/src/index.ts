@@ -1,5 +1,11 @@
 export { BLOCK_TYPES } from "./blocks.js";
 export type { BlockType } from "./blocks.js";
+export type {
+  BackgroundImage,
+  BackgroundImagePosition,
+  BackgroundImageRepeat,
+  BackgroundImageSize,
+} from "./background-image.js";
 export { createEmail } from "./create-email.js";
 export type {
   Block,
@@ -33,3 +39,5 @@ export type { LoadResult } from "./load-document.js";
 export { isSameDocument } from "./is-same-document.js";
 export { loadDocument } from "./load-document.js";
 export type { Operation } from "./operations.js";
+export { sanitizeEmailHtml } from "./sanitize-html.js";
+export type { SanitizeEmailHtmlOptions } from "./sanitize-html.js";

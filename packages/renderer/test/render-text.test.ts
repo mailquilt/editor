@@ -418,6 +418,33 @@ describe("the plain text", () => {
     expect(renderText(email)).toBe("Desktop only\n\nFor everyone");
   });
 
+  it("returns custom settings.plainText when set, and applies sampleValues when given", () => {
+    const email = emailWith(text(paragraph(words("Ignored body"))));
+    email.version = 5;
+    email.settings.plainText =
+      "Hi {{first_name}}, visit {{cta_url}} or {{other}}.";
+
+    expect(renderText(email)).toBe(
+      "Hi {{first_name}}, visit {{cta_url}} or {{other}}."
+    );
+    expect(
+      renderText(email, {
+        sampleValues: { cta_url: "https://example.com", first_name: "Ada" },
+      })
+    ).toBe("Hi Ada, visit https://example.com or {{other}}.");
+
+    // Explicit empty string overrides auto-generated text.
+    email.settings.plainText = "";
+    expect(renderText(email)).toBe("");
+
+    // Removing plainText falls back to auto-generated text and still applies sampleValues.
+    delete email.settings.plainText;
+    const auto = emailWith(text(paragraph(words("Hello {{first_name}}"))));
+    expect(renderText(auto, { sampleValues: { first_name: "Ada" } })).toBe(
+      "Hello Ada"
+    );
+  });
+
   it("throws with the reason for an email it can't accept", () => {
     expect(() => renderText({ kind: "blocks" })).toThrow(/version/u);
   });

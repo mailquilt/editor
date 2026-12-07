@@ -622,7 +622,7 @@ const blockProblems = (
 };
 
 const settingsProblems = (
-  { language, preheader = "" }: EmailSettings,
+  { language, plainText, preheader = "" }: EmailSettings,
   knownTags: ReadonlySet<string> | undefined
 ) => {
   const problems: Problem[] = [];
@@ -642,7 +642,9 @@ const settingsProblems = (
         "The email has no language, so screen readers may read it in the wrong voice.",
     });
   }
-  problems.push(...unknownMergeTags({ language, preheader }, knownTags));
+  problems.push(
+    ...unknownMergeTags({ language, plainText, preheader }, knownTags)
+  );
   return problems;
 };
 
@@ -719,6 +721,69 @@ const missingUnsubscribeProblem = (
   ];
 };
 
+const collectRowProblems = (
+  row: Row,
+  settings: EmailSettings,
+  style: EmailStyle,
+  knownTags: ReadonlySet<string> | undefined,
+  desktopLinks: string[],
+  phoneLinks: string[]
+): Problem[] => {
+  const problems: Problem[] = [];
+  const rowHiddenOnDesktop = isHiddenOn(row, "desktop");
+  const rowHiddenOnPhone = isHiddenOn(row, "phone");
+  for (const problem of unknownMergeTags(
+    { backgroundImage: row.props.backgroundImage?.url },
+    knownTags
+  )) {
+    problems.push({ ...problem, rowId: row.id });
+  }
+  const behindColumns = behindRow(row, settings, style);
+  for (const column of row.columns) {
+    for (const problem of unknownMergeTags(
+      { backgroundImage: column.props.backgroundImage?.url },
+      knownTags
+    )) {
+      problems.push({ ...problem, columnId: column.id, rowId: row.id });
+    }
+    const behindBlocks = over(column.props.backgroundColor, behindColumns);
+    for (const block of column.blocks) {
+      // A Block's own Box background, over its Column's.
+      const behind = over(
+        (block.props as { boxBackgroundColor?: string }).boxBackgroundColor,
+        behindBlocks
+      );
+      const onDesktop = !rowHiddenOnDesktop && !isHiddenOn(block, "desktop");
+      const onPhoneView = !rowHiddenOnPhone && !isHiddenOn(block, "phone");
+      if (onDesktop || onPhoneView) {
+        const blockLinks = blockLinksIn(block);
+        if (onDesktop) {
+          desktopLinks.push(...blockLinks);
+        }
+        if (onPhoneView) {
+          phoneLinks.push(...blockLinks);
+        }
+      }
+      for (const problem of blockProblems(
+        block,
+        knownTags,
+        behind,
+        style,
+        rowHiddenOnDesktop,
+        rowHiddenOnPhone
+      )) {
+        problems.push({
+          ...problem,
+          blockId: block.id,
+          columnId: column.id,
+          rowId: row.id,
+        });
+      }
+    }
+  }
+  return problems;
+};
+
 /**
  * Lists an email's Problems: first the email's settings, then each Block in
  * order, then the email as a whole. `document` is checked as `renderEmail`
@@ -742,45 +807,16 @@ export const checkEmail = async (
   const desktopLinks: string[] = [];
   const phoneLinks: string[] = [];
   for (const row of rows) {
-    const rowHiddenOnDesktop = isHiddenOn(row, "desktop");
-    const rowHiddenOnPhone = isHiddenOn(row, "phone");
-    const behindColumns = behindRow(row, settings, style);
-    for (const column of row.columns) {
-      const behindBlocks = over(column.props.backgroundColor, behindColumns);
-      for (const block of column.blocks) {
-        // A Block's own Box background, over its Column's.
-        const behind = over(
-          (block.props as { boxBackgroundColor?: string }).boxBackgroundColor,
-          behindBlocks
-        );
-        const onDesktop = !rowHiddenOnDesktop && !isHiddenOn(block, "desktop");
-        const onPhoneView = !rowHiddenOnPhone && !isHiddenOn(block, "phone");
-        if (onDesktop || onPhoneView) {
-          const blockLinks = blockLinksIn(block);
-          if (onDesktop) {
-            desktopLinks.push(...blockLinks);
-          }
-          if (onPhoneView) {
-            phoneLinks.push(...blockLinks);
-          }
-        }
-        for (const problem of blockProblems(
-          block,
-          knownTags,
-          behind,
-          style,
-          rowHiddenOnDesktop,
-          rowHiddenOnPhone
-        )) {
-          problems.push({
-            ...problem,
-            blockId: block.id,
-            columnId: column.id,
-            rowId: row.id,
-          });
-        }
-      }
-    }
+    problems.push(
+      ...collectRowProblems(
+        row,
+        settings,
+        style,
+        knownTags,
+        desktopLinks,
+        phoneLinks
+      )
+    );
   }
   if (
     utf8Bytes(

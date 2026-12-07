@@ -154,7 +154,7 @@ export const getCoreSchemaSummary = (): CoreSchemaSummary => {
   const blockSchemas = extractBlockPropSchemas(schema);
   const versionSchema = getNestedRecord(schema, ["properties", "version"]);
   const documentVersion =
-    typeof versionSchema?.const === "number" ? versionSchema.const : 4;
+    typeof versionSchema?.const === "number" ? versionSchema.const : 5;
   const schemaId = typeof schema.$id === "string" ? schema.$id : null;
 
   const blockTypes: BlockSchemaSummary[] = BLOCK_TYPES.map(

@@ -1,6 +1,10 @@
 import * as v from "valibot";
 
 import {
+  backgroundImageSchema,
+  backgroundImageStyles,
+} from "./background-image.js";
+import {
   BORDER_FIELDS,
   borderEntries,
   borderStyles,
@@ -23,6 +27,7 @@ const VERTICAL_ALIGN_OPTIONS = [
 
 export const columnPropsSchema = v.strictObject({
   backgroundColor: v.optional(colorSchema),
+  backgroundImage: v.optional(backgroundImageSchema),
   ...paddingEntries,
   ...borderEntries,
   ...phoneEntry(),
@@ -61,11 +66,12 @@ export const COLUMN_SETTINGS_FIELDS: readonly SettingsField[] = [
 export const columnStyles = ({
   props,
 }: Pick<Column, "props">): Record<string, string> => {
-  const { backgroundColor, ...rest } = props;
+  const { backgroundColor, backgroundImage, ...rest } = props;
   return {
     ...(backgroundColor === undefined
       ? {}
       : { "background-color": backgroundColor }),
+    ...backgroundImageStyles(backgroundImage),
     ...paddingStyles(rest),
     ...borderStyles(rest),
   };

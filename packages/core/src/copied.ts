@@ -32,7 +32,7 @@ const NOT_COPIED = "Copied content holds one Block or one Row";
 
 /**
  * Minimal valid settings for checking a copied Block or Row via
- * `loadDocument`, matching fields unchanged across versions 1–4.
+ * `loadDocument`, matching fields unchanged across versions 1–5.
  */
 const CLIPBOARD_SETTINGS: Readonly<EmailSettings> = {
   backgroundColor: "#ffffff",

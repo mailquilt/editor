@@ -80,6 +80,7 @@ export const emailSettingsSchema = v.strictObject({
   fontFamily: fontFamilySchema,
   fonts: v.optional(webFontsSchema),
   language: v.optional(v.string()),
+  plainText: v.optional(v.string()),
   preheader: v.optional(v.string()),
   style: v.optional(v.pipe(v.unknown(), plainObject, emailStyleSchema)),
   width: pixelSchema(MAX_EMAIL_WIDTH),

@@ -3,6 +3,7 @@ import type { Block, RichTextParagraph } from "@mailquilt/core";
 import {
   isHiddenOn,
   menuLinks,
+  MERGE_TAG,
   SOCIAL_NETWORKS,
   videoLabel,
   videoShown,
@@ -200,27 +201,64 @@ const blockToText = (block: Block, capitals: Capitals) => {
   }
 };
 
+const MERGE_TAGS = new RegExp(MERGE_TAG.source, "gu");
+
+/** Options for `renderText`. */
+export interface RenderTextOptions {
+  /**
+   * Sample values for Merge Tags, keyed by tag name. Any `{{name}}` whose
+   * trimmed name has a string value in `sampleValues` is replaced with that
+   * value; tags not listed stay as written.
+   */
+  sampleValues?: Readonly<Record<string, string>> | undefined;
+}
+
+const applySampleValues = (
+  text: string,
+  sampleValues: Readonly<Record<string, string>>
+) =>
+  text.replaceAll(MERGE_TAGS, (tag) => {
+    const name = tag.slice(2, -2).trim();
+    if (!Object.hasOwn(sampleValues, name)) {
+      return tag;
+    }
+    const sample = sampleValues[name];
+    return typeof sample === "string" ? sample : tag;
+  });
+
 /**
  * Writes a saved email as plain text, to send beside its HTML. `document` is
  * checked as `renderEmail` checks it, and this throws with the reason if it
  * isn't an email Mail Quilt accepts. It needs no MJML, so it returns at once.
- * It follows the desktop version: a Row or Block shown only on phones is left
- * out, as its desktop twin has the words, and Outlook on Windows never shows
- * it either.
+ * When `settings.plainText` is set, that custom plain text is returned instead
+ * of auto-generating from Blocks. Otherwise it follows the desktop version: a
+ * Row or Block shown only on phones is left out, as its desktop twin has the
+ * words, and Outlook on Windows never shows it either.
  */
-export const renderText = (document: unknown) => {
+export const renderText = (
+  document: unknown,
+  options: RenderTextOptions = {}
+) => {
   const loaded = loadDocument(document);
   if (!loaded.ok) {
     throw new Error(loaded.reason);
   }
   const { rows, settings } = loaded.document;
-  const capitals = capitalsIn(settings.language);
-  return rows
-    .filter((row) => !isHiddenOn(row, "desktop"))
-    .flatMap((row) => row.columns)
-    .flatMap((column) => column.blocks)
-    .filter((block) => !isHiddenOn(block, "desktop"))
-    .map((block) => blockToText(block, capitals))
-    .filter((block) => block.trim() !== "")
-    .join("\n\n");
+  const text =
+    settings.plainText === undefined
+      ? (() => {
+          const capitals = capitalsIn(settings.language);
+          return rows
+            .filter((row) => !isHiddenOn(row, "desktop"))
+            .flatMap((row) => row.columns)
+            .flatMap((column) => column.blocks)
+            .filter((block) => !isHiddenOn(block, "desktop"))
+            .map((block) => blockToText(block, capitals))
+            .filter((block) => block.trim() !== "")
+            .join("\n\n");
+        })()
+      : settings.plainText;
+  return options.sampleValues === undefined
+    ? text
+    : applySampleValues(text, options.sampleValues);
 };
