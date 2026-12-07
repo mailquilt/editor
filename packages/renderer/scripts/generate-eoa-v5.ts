@@ -68,7 +68,7 @@ const productCardBlock = defineCustomBlock<ProductCardProps>({
     const textColor = ctx.style.textColor ?? "#14161a";
     const accent = props.accentColor ?? "#b45309";
     const imgRow = props.imageUrl
-      ? `<tr><td style="padding-bottom:12px;"><img src="${escapeHtml(props.imageUrl)}" alt="${escapeHtml(props.title)}" width="100%" style="display:block;border:0;max-width:100%;height:auto;border-radius:6px;" /></td></tr>`
+      ? `<tr><td style="padding-bottom:12px;"><img src="${escapeHtml(props.imageUrl)}" alt="${escapeHtml(props.title)}" width="536" style="display:block;border:0;width:100%;max-width:100%;height:auto;border-radius:6px;" /></td></tr>`
       : "";
     const badgeRow = props.badge
       ? `<div style="font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:${escapeHtml(accent)};margin-bottom:4px;">${escapeHtml(props.badge)}</div>`
