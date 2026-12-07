@@ -13,6 +13,8 @@ Version 0.3 added Lists, Row padding, hiding a Row on phones, keeping its Column
 
 Version 0.4 added Email style, web fonts, Block Boxes, Column settings, showing a Block or Row on one device, Phone values, Decorative images, and the Menu and Video Blocks. One email with all of them was checked on 4 December 2026, in 108 screenshots of every client below, in light and dark mode where Email on Acid offers both. Web fonts loaded in Apple Mail, iOS Mail and Outlook for Mac, and fell back cleanly in the rest (including Georgia in classic Outlook 2016–2024 rather than Times New Roman); Boxes, Column styles, Menu links, Video blocks, device visibility and Phone values rendered as designed, with square corners in classic Outlook for Windows.
 
+Version 0.7 added Row and Column background images (with Outlook VML), reversing stacked Columns on phones (`reverseOnPhone`), expanded Phone values (`align`, Spacer `height`, and Video and Table `fontSize`), the Table, HTML and Custom Blocks, and the built-in Countdown Block. One email with all of them was checked on 7 December 2026, in 109 screenshots of every client below, in light and dark mode where Email on Acid offers both. The first run found that a Column background image's VML expanded past its Column width in classic Outlook for Windows, that T-Online dropped a Column background image without the `background:` shorthand, and that a Heading's Phone alignment was overridden by the inline alignment on its heading tag. All three were fixed, and a second run checked every client again.
+
 | Client | Checked in | Result |
 | --- | --- | --- |
 | Apple Mail | macOS | Works |
@@ -35,22 +37,23 @@ Classic Outlook draws email with Microsoft Word, which supports less HTML and CS
 
 ## Rows on phones
 
-On screens under 480px wide, a Row's Columns go one under another. That comes from the email's styles, so a client that drops them on a phone, such as the Gmail app with an account that isn't Google's, keeps its Columns at their desktop width, wrapping onto as many lines as they need, such as two Columns of a four-Column Row on each line. A Row set to keep its Columns side by side on phones has their widths written on each Column, so it looks the same in every client.
+On screens under 480px wide, a Row's Columns go one under another. That comes from the email's styles, so a client that drops them on a phone, such as the Gmail app with an account that isn't Google's, keeps its Columns at their desktop width, wrapping onto as many lines as they need, such as two Columns of a four-Column Row on each line. A Row set to keep its Columns side by side on phones has their widths written on each Column, so it looks the same in every client. A Row set to reverse its Columns on phones (`reverseOnPhone`) places its Columns in reverse order inside a `direction: rtl` Row (with `dir="ltr"` on each Column), so desktop clients—including classic Outlook for Windows—show them in their authored left-to-right order while phones stack them bottom-to-top.
 
 ## Showing on a device and Phone values
 
-[Showing a Block or Row on one device](./document-format#showing-on-a-device) and [Phone values](./document-format#phone-values) are rules in the email's styles for screens under 480px wide, as hiding a Row on phones was in version 0.3. Checked on 4 December 2026 across all clients above:
+[Showing a Block or Row on one device](./document-format#showing-on-a-device) and [Phone values](./document-format#phone-values) are rules in the email's styles for screens under 480px wide, as hiding a Row on phones was in version 0.3. Checked on 7 December 2026 across all clients above:
 
 - **Desktop only** is shown, and hidden on a phone by the email's styles. A client that drops them on a phone shows it there too.
 - **Phones only** is hidden in the HTML itself, and shown on a phone by the email's styles. A client that drops them leaves it out on a phone too, so put nothing there that a reader must see. Classic Outlook for Windows reads no media query, so the HTML leaves it out for Outlook altogether.
-- **Phone values** for font size, padding and an Image's width take the place of the desktop's on a phone, from the email's styles. A client that drops them shows the desktop's values on a phone.
+- **Phone values** for alignment, font size, padding, a Spacer's height and an Image's width take the place of the desktop's on a phone, from the email's styles. A client that drops them shows the desktop's values on a phone.
 
 ## Boxes and Columns
 
-A Block's [Box](./document-format#box) and a [Column](./document-format#column)'s settings are written as styles on the table or table cell around the Block or Column (depending on whether the Column sets padding), which every client above reads, Outlook too. Checked on 4 December 2026 across all clients above:
+A Block's [Box](./document-format#box) and a [Column](./document-format#column)'s settings are written as styles on the table or table cell around the Block or Column (depending on whether the Column sets padding), which every client above reads, Outlook too. Checked on 7 December 2026 across all clients above:
 
 - **Padding, borders and a Column's alignment** are plain cell styles, which classic Outlook for Windows draws as set.
 - **Background colors** are drawn as set when they're solid. Classic Outlook for Windows doesn't support see-through colors written as `rgba()`, so it may show no background for one. Use a solid color, such as `#efe6da`, for a background Outlook readers must see.
+- **Background images** on Rows and Columns use CSS `background:` shorthand alongside VML (`v:rect` / `v:fill`) for classic Outlook for Windows, so they render across all clients above, including Outlook 2016–2024 and T-Online. Always set a solid `backgroundColor` alongside a background image so text stays readable when images are blocked or inverted in dark mode.
 - **Corners** are `border-radius`, which classic Outlook for Windows doesn't support, so it draws a Block's corners square, and a Button's too. The background and border still show, in a square box.
 - **A Column's background** reaches only as far down as its Blocks, in every client, so two Columns of different heights have backgrounds of different heights. Keep a Column's background for a Column as tall as its Row, or give the Row the color instead.
 
