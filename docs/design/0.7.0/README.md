@@ -97,3 +97,9 @@ Interactive mockup viewer: `docs/design/0.7.0/preview.html` (supports **Directio
 - **Native `<input type="datetime-local">` (Countdown):** Styled with `color-scheme: var(--mq-color-scheme)` and `font-size: 16px` below 640px so iOS Safari never auto-zooms; paired with clear ISO fallback display.
 - **Native `<textarea>` (HTML Block & Custom Plain Text):** `resize: none` (auto-grows up to sensible max-height with clean scroll), `spellcheck="false"` for HTML, `font-size: 16px` on phones (`< 640px`), tabular monospace stack.
 - **Phone sheets (`<dialog>`):** Reuse Studio v2's `showModal()` bottom sheet with flick-dismissal and focus restoration (`ADR 0011`).
+
+---
+
+## Decision
+
+- **Picked:** **Direction A (Paper-Native Direct Authoring)** across all 5 screens by maintainer on 2026-12-07.
