@@ -1,5 +1,20 @@
 # @mailquilt/react
 
+## 0.6.0
+
+### Minor Changes
+
+- 2024c2a: Add built-in Media Library picker modal (`media` provider) and `pickImage` host override across `<mail-quilt>`, `<mail-quilt-shell>`, and `@mailquilt/react`.
+- 162f0e3: Add optional `onSaveRow` property on `<mail-quilt>`, `<mail-quilt-shell>`, `MailQuilt`, and `MailQuiltShell` so users can save any Row from the Row Inspector or the Rows list back to the host app's Saved Rows library.
+- 0098777: Add opt-in `ai` property (`EditorAiClient`) supporting Visual AI Command Diffs on the canvas, a floating bottom AI command bar (drafting empty emails, iterative edits, and matching brand styles), inline text Rewrite in the format bar, and 1-click Auto-fix for fixable Check Problems. Zero UI or runtime dependency on `@mailquilt/ai` when `ai` is unset.
+
+### Patch Changes
+
+- Updated dependencies [2024c2a]
+- Updated dependencies [162f0e3]
+- Updated dependencies [0098777]
+  - @mailquilt/editor@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes

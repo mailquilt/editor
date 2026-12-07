@@ -1,5 +1,12 @@
 # @mailquilt/mcp
 
+## 0.6.0
+
+### Patch Changes
+
+- @mailquilt/core@0.6.0
+  - @mailquilt/renderer@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes

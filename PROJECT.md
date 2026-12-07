@@ -83,7 +83,7 @@ MCP / CLI ─────┘                                    │
 HTML mode ─────────────────────> "html" document ───────────────────────> HTML
 ```
 
-Drag and drop, the keyboard, the path from Commands to HTML and the email checker's first rules are released. AI, MCP, the CLI, React Email export and HTML mode are planned.
+Drag and drop, the keyboard, the path from Commands to HTML, the email checker, AI, MCP and the CLI are released. React Email export and HTML mode are planned.
 
 ### Design principles
 
@@ -200,7 +200,7 @@ With a bundler, import `@mailquilt/editor`. Without one, such as in Rails, Larav
 ```html
 <mail-quilt id="builder"></mail-quilt>
 <script type="module">
-  import "https://cdn.jsdelivr.net/npm/@mailquilt/editor@0.5.0/dist/cdn/index.js";
+  import "https://cdn.jsdelivr.net/npm/@mailquilt/editor@0.6.0/dist/cdn/index.js";
 
   const builder = document.querySelector("#builder");
   builder.addEventListener("mq-change", (event) => save(event.detail.document));
@@ -291,7 +291,10 @@ Effect isn't used in the published packages, and may be reconsidered for the CLI
 
 ## 8. What's released
 
-- The packages `core`, `renderer`, `editor` (with a CDN build), `react` (supporting React 18 and 19), `templates` (16 Starter emails and 16 Saved Rows), `mcp` (standalone stdio MCP server) and `cli` (`render`, `check`, `mcp`, and localhost `mailquilt dev`), plus Vue, Angular and Svelte tested in `install-checks` with types for the element
+- The packages `core`, `renderer`, `editor` (with a CDN build), `react` (supporting React 18 and 19), `templates` (16 Starter emails and 16 Saved Rows), `mcp` (standalone stdio MCP server), `cli` (`render`, `check`, `mcp`, and localhost `mailquilt dev`) and `ai` (BYO model engine backed by `core` schemas), plus Vue, Angular and Svelte tested in `install-checks` with types for the element
+- Opt-in Visual AI Command Diffs (`ai` property): floating bottom AI command bar (drafting empty emails, iterative edits, and matching brand styles), paper-native per-Block/Row visual diffs with 1-undo-step commits, inline text Rewrite in the format bar, and 1-click Auto-fix on fixable Check Problems (zero UI or runtime dependency when unset)
+- Pluggable Media Library picker modal (`media` provider with search, folders, pagination and upload) and `pickImage` host override across Image Blocks, Video thumbnails, empty Image placeholders and Simple mode's quick bar
+- Save Row from the editor (`onSaveRow` callback) in the Row Inspector and Rows list
 - Simple writing mode (`preset="simple"`) with a distraction-free canvas, inline `/` slash command block insertion in text, floating contextual quick bar, on-demand Right Inspector toggle, and `Simple | Studio` switcher
 - Programmatic `<mail-quilt>` and `<mail-quilt-shell>` API (`apply()`, `select()`, `getSelection()`, `subscribeOperations()`, `SelectionTarget`) with live `TextBlockView` Operation reconciliation
 - Text (with one-level bulleted and numbered Lists), Heading, Image (with Decorative image), Button, Divider, Spacer, Social, Menu and Video Blocks
@@ -328,10 +331,7 @@ There are no dates, and items can move. Each item is tracked in GitHub Issues. R
 
 **Next (in delivery order)**
 
-1. **Visual AI Command Diffs & Media Library** _(format v4, zero migration)_
-   - `@mailquilt/ai` (BYO model, tree-shaken when unused): prompt-to-email, chat edits with **visual canvas diffs** (accept/reject whole or per Block as one undo step), inline text rewrite, URL-to-Brand-Kit extraction, and 1-click Check auto-fix
-   - Media library (`media` provider with built-in searchable picker modal + `pickImage` override) and saving a Row from the editor (`onSaveRow`)
-2. **Authoring Core & Custom Blocks** _(format v5, Email on Acid pass)_
+1. **Authoring Core & Custom Blocks** _(format v5, Email on Acid pass)_
    - 1-file declarative Custom Blocks API (public `SettingsField`, renderer, canvas preview, and dynamic data-backed preview support)
    - Background images for Rows and Columns (with Outlook VML)
    - HTML Block (establishing the shared HTML sanitizer + host opt-in toggle), Table Block (inline grid editor), and Countdown Block (built on Custom Blocks)
@@ -339,17 +339,17 @@ There are no dates, and items can move. Each item is tracked in GitHub Issues. R
 
 **Later (in delivery order)**
 
-3. **Pre-Flight Check Studio & Translations** _(format v5, zero migration)_
+2. **Pre-Flight Check Studio & Translations** _(format v5, zero migration)_
    - Dark-mode inbox simulator in Check (light, darken, and full-invert side-by-side)
    - Brand Check guardrails (host-defined approved colors, fonts and rules with 1-click fixes)
    - Expanded email checker: Can I email HTML rules, broken-link callback, and custom host rules
    - Shipped UI translations (`@mailquilt/editor/locales`) built on `STRINGS`
-4. **Dynamic Emails, Governance & Global** _(format v6, Email on Acid pass)_
+3. **Dynamic Emails, Governance & Global** _(format v6, Email on Acid pass)_
    - Multi-ESP Merge Tags (configurable syntaxes such as Liquid, Handlebars, Mailchimp and Jinja; groups; fallbacks and checker rule)
    - Structured display conditions and repeating loops, paired with an interactive Test Persona switcher in Check
    - Design and content locks (with host role/unlock hooks) and Synced Rows
    - Right-to-left (RTL) emails and Translated emails (multi-language variants sharing one layout)
-5. **HTML Mode, Universal Importers & Multiplayer** _(format v7 `kind: "html"`, Email on Acid pass)_
+4. **HTML Mode, Universal Importers & Multiplayer** _(format v7 `kind: "html"`, Email on Acid pass)_
    - Full HTML mode (CodeMirror + split live preview + Blocks ↔ HTML switching)
    - Importers for HTML, MJML, Unlayer JSON and Beefree JSON
    - `@mailquilt/react-email` (`.tsx` export) and sending-service adapters (Resend, SES, Postmark, Mailgun, Mailchimp)
