@@ -56,4 +56,25 @@ export type { HostFont } from "./web-fonts.js";
 export type { SavedRow } from "./saved-rows.js";
 export type { SelectionTarget } from "./selection.js";
 export type { StarterEmail } from "./starter-emails.js";
-export type { BlocksDocument } from "@mailquilt/core";
+export {
+  BUILTIN_CUSTOM_BLOCKS,
+  countdownBlock,
+  defineCustomBlock,
+} from "@mailquilt/core";
+export type {
+  BackgroundImage,
+  BackgroundImagePosition,
+  BackgroundImageRepeat,
+  BackgroundImageSize,
+  BlocksDocument,
+  CountdownBlockProps,
+  CountdownStyle,
+  CustomBlockCheckProblem,
+  CustomBlockDefinition,
+  CustomBlockRenderContext,
+  CustomBlockValidationResult,
+  PublicSettingsField,
+  PublicSettingsListItemField,
+  PublicSettingsSelectOption,
+  TableCell,
+} from "@mailquilt/core";

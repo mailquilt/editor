@@ -623,7 +623,9 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     this.#editor.ai = value;
   }
   /** As on `<mail-quilt>`. */
+  declare allowHtmlBlock: HostAppProperties["allowHtmlBlock"];
   declare blocks: HostAppProperties["blocks"];
+  declare customBlocks: HostAppProperties["customBlocks"];
   /** As on `<mail-quilt>`. */
   declare fonts: HostAppProperties["fonts"];
   /** As on `<mail-quilt>`. */

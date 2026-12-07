@@ -269,14 +269,17 @@ export const createEditingActions = ({
   };
 
   /** Says a new Block's type and where it is. */
-  const announceAdded = (blockId: string | undefined) => {
+  const announceAdded = (
+    blockId: string | undefined,
+    labelOverride?: string
+  ) => {
     const email = current();
     const position = email && blockId !== undefined && locate(email, blockId);
     if (position) {
       announcements.say(
         text("said.blockAdded", {
           ...blockPlace(email, blockId),
-          type: blockTypeName(position.block.type, text),
+          type: labelOverride ?? blockTypeName(position.block.type, text),
         })
       );
     }
@@ -376,7 +379,9 @@ export const createEditingActions = ({
      */
     addBlock: (
       blockType: BlockType,
-      position?: { columnId: string; index: number }
+      position?: { columnId: string; index: number },
+      props?: Record<string, unknown>,
+      labelOverride?: string
     ) => {
       const email = current();
       if (!email) {
@@ -385,16 +390,22 @@ export const createEditingActions = ({
       const target = position ?? defaultBlockPosition(email);
       const result = apply(
         target
-          ? { blockType, ...target, type: "insertBlock" }
+          ? {
+              blockType,
+              ...target,
+              ...(props === undefined ? {} : { props }),
+              type: "insertBlock",
+            }
           : {
               blockType,
+              ...(props === undefined ? {} : { props }),
               rowIndex: email.rows.length,
               type: "insertBlockInNewRow",
             }
       );
       if (result?.ok) {
         selection.selectLanded(result.createdId);
-        announceAdded(result.createdId);
+        announceAdded(result.createdId, labelOverride);
       }
     },
 

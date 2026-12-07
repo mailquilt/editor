@@ -94,7 +94,13 @@ const grabAt = (
   }
   const tile = closestPlace(target, "paletteItem");
   if (tile) {
-    const { blockType, rowLayout, savedRow } = tile.dataset;
+    const { blockType, customType, rowLayout, savedRow } = tile.dataset;
+    if (customType !== undefined) {
+      return {
+        element: tile,
+        source: { blockType: "custom", props: { customType, data: {} } },
+      };
+    }
     if (blockType !== undefined) {
       const valid = asBlockType(blockType);
       return valid

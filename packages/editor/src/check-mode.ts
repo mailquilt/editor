@@ -1,4 +1,4 @@
-import type { BlocksDocument } from "@mailquilt/core";
+import type { BlocksDocument, CustomBlockDefinition } from "@mailquilt/core";
 import { MERGE_TAG } from "@mailquilt/core/internal";
 import { checkEmail } from "@mailquilt/renderer";
 import type { Problem, ProblemCode } from "@mailquilt/renderer";
@@ -267,6 +267,100 @@ export const checkStyles = css`
   .check-code-head .text-button .icon {
     height: 14px;
     width: 14px;
+  }
+
+  .check-code-head-acts {
+    align-items: center;
+    display: inline-flex;
+    flex: none;
+    gap: var(--mq-space-2);
+  }
+
+  .app[data-phone] .check-code {
+    height: auto;
+    max-height: 100%;
+  }
+
+  .app[data-phone] .code-text-input {
+    min-height: 180px;
+  }
+
+  .app[data-phone] .check-code-head {
+    align-items: stretch;
+    flex-direction: column;
+    gap: var(--mq-space-2);
+    padding: var(--mq-space-3);
+  }
+
+  .app[data-phone] .check-code-head-acts {
+    justify-content: space-between;
+  }
+
+  .check-text-mode {
+    padding: 2px;
+  }
+
+  .check-text-mode .segment {
+    flex: none;
+    font-size: var(--mq-font-size-small);
+    height: 26px;
+    padding: 0 10px;
+  }
+
+  .code-text-input {
+    background: transparent;
+    border: 0;
+    color: var(--mq-color-text);
+    color-scheme: var(--mq-color-scheme);
+    flex: 1;
+    font-family: var(--_mq-font-family-code);
+    font-size: var(--_mq-font-size-code);
+    line-height: 1.7;
+    margin: 0;
+    min-height: 240px;
+    outline: none;
+    padding: var(--mq-space-4);
+    resize: none;
+    width: 100%;
+  }
+
+  .code-text-input:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--mq-color-accent);
+  }
+
+  .check.phone .code-text-input {
+    font-size: 16px;
+  }
+
+  .check-code-foot {
+    align-items: center;
+    background: var(--mq-color-surface-muted);
+    border-block-start: 1px solid var(--mq-color-border);
+    color: var(--mq-color-text-muted);
+    display: flex;
+    flex-wrap: wrap;
+    font-size: var(--mq-font-size-small);
+    gap: 8px 12px;
+    justify-content: space-between;
+    padding: 8px var(--mq-space-4);
+  }
+
+  .check-code-foot p {
+    margin: 0;
+  }
+
+  .check-reset-auto {
+    align-items: center;
+    display: inline-flex;
+    flex: none;
+    gap: 5px;
+    height: 28px;
+    padding: 0 10px;
+  }
+
+  .check-reset-auto .icon {
+    height: 13px;
+    width: 13px;
   }
 
   /* Copied, in green on the button's own surface, hovered or not. */
@@ -1188,6 +1282,8 @@ export const firstWords = (emailHtml: string, count: number) => {
 };
 
 interface CheckHost {
+  /** Host Custom Block definitions (merged with built-ins). */
+  customBlocks?: () => readonly CustomBlockDefinition[] | undefined;
   /** The email as it is now. */
   email: () => BlocksDocument | undefined;
   exportHtml: () => Promise<string>;
@@ -1223,6 +1319,7 @@ const checksRun = (ran: Checked["ran"]) =>
  * the email forgets, and whether sample values are shown, which stays.
  */
 export const createCheck = ({
+  customBlocks,
   email,
   exportHtml,
   exportText,
@@ -1289,6 +1386,7 @@ export const createCheck = ({
         return;
       }
       const problems = await checkEmail(document, {
+        customBlocks: customBlocks?.(),
         html: exported,
         mergeTags: tags,
       });
@@ -1631,6 +1729,7 @@ const renderInboxEmail = (
 interface CheckEvents {
   onDismissCopyFailed: (fromKeyboard: boolean) => void;
   onFix: (problem: Problem, note: FixNote) => void;
+  onPlainTextChange?: (next: string | null) => void;
   onSamples: (on: boolean) => void;
 }
 
@@ -2128,32 +2227,43 @@ const renderCode = (
   {
     body,
     copy,
+    foot,
+    headExtra,
     note,
-  }: { body: unknown; copy: string | undefined; note: string }
+  }: {
+    body: unknown;
+    copy: string | undefined;
+    foot?: unknown;
+    headExtra?: unknown;
+    note: string;
+  }
 ) => {
   const copied = check.copied === shown;
   return html`
     <div class=${`check-code ${shown}`} data-testid="check-code">
       <div class="check-code-head" data-testid="check-code-head">
         <p>${note}</p>
-        ${
-          copy === undefined
-            ? nothing
-            : html`<button
-                class=${copied ? "text-button copied" : "text-button"}
-                data-place=${place("checkCopy")}
-                type="button"
-                @click=${() => check.copy(shown, copy)}
-              >
-                ${copied ? ICONS.check : ICONS.duplicate}${
-                  copied
-                    ? text("check.copied")
-                    : text(
-                        shown === "html" ? "check.copyHtml" : "check.copyText"
-                      )
-                }
-              </button>`
-        }
+        <div class="check-code-head-acts">
+          ${headExtra ?? nothing}
+          ${
+            copy === undefined
+              ? nothing
+              : html`<button
+                  class=${copied ? "text-button copied" : "text-button"}
+                  data-place=${place("checkCopy")}
+                  type="button"
+                  @click=${() => check.copy(shown, copy)}
+                >
+                  ${copied ? ICONS.check : ICONS.duplicate}${
+                    copied
+                      ? text("check.copied")
+                      : text(
+                          shown === "html" ? "check.copyHtml" : "check.copyText"
+                        )
+                  }
+                </button>`
+          }
+        </div>
       </div>
       ${
         check.copyFailed === shown
@@ -2174,6 +2284,7 @@ const renderCode = (
       >
         ${body}
       </div>
+      ${foot ?? nothing}
     </div>
   `;
 };
@@ -2201,13 +2312,95 @@ const renderShownCode = (
   checked: Checked | undefined,
   samples: boolean
 ) => {
-  const { check, text } = view;
+  const { check, email, events, text } = view;
   const { run } = check;
   if (check.view === "text") {
+    const isCustom = email.settings.plainText !== undefined;
+    const rawText = isCustom
+      ? (email.settings.plainText ?? "")
+      : (run?.text ?? "");
+    const sampledText = samples ? (run?.sampledText ?? rawText) : rawText;
+    const modeSwitch = events.onPlainTextChange
+      ? html`<div
+          aria-label=${text("check.plainTextMode")}
+          class="segments check-text-mode"
+          data-testid="plain-text-mode"
+          role="group"
+        >
+          <button
+            aria-pressed=${isCustom ? "false" : "true"}
+            class="segment"
+            data-action="plain-text-auto"
+            type="button"
+            @click=${() => {
+              if (isCustom) {
+                events.onPlainTextChange?.(null);
+              }
+            }}
+          >
+            ${text("check.plainTextAuto")}
+          </button>
+          <button
+            aria-pressed=${isCustom ? "true" : "false"}
+            class="segment"
+            data-action="plain-text-custom"
+            type="button"
+            @click=${() => {
+              if (!isCustom) {
+                events.onPlainTextChange?.(run?.text ?? "");
+              }
+            }}
+          >
+            ${text("check.plainTextCustom")}
+          </button>
+        </div>`
+      : nothing;
+
+    const editable = isCustom && !samples && Boolean(events.onPlainTextChange);
+    const body = editable
+      ? html`<textarea
+          aria-label=${text("check.plainTextLabel")}
+          class="code-text-input thin-scrollbar"
+          data-place=${place("checkPlainText")}
+          data-testid="plain-text-textarea"
+          spellcheck="true"
+          .value=${live(rawText)}
+          @input=${(event: InputEvent) =>
+            events.onPlainTextChange?.(
+              (event.currentTarget as HTMLTextAreaElement).value
+            )}
+        ></textarea>`
+      : html`<pre class="code-text">${sampledText}</pre>`;
+
+    const foot = isCustom
+      ? html`<div class="check-code-foot" data-testid="plain-text-foot">
+          <p>
+            ${
+              samples
+                ? text("check.plainTextSamplesReadOnly")
+                : text("check.plainTextCustomNote", { count: rawText.length })
+            }
+          </p>
+          ${
+            events.onPlainTextChange
+              ? html`<button
+                  class="text-button check-reset-auto"
+                  data-action="plain-text-reset"
+                  type="button"
+                  @click=${() => events.onPlainTextChange?.(null)}
+                >
+                  ${ICONS.rotateCcw}<span>${text("check.plainTextReset")}</span>
+                </button>`
+              : nothing
+          }
+        </div>`
+      : nothing;
+
     return renderCode(view, "text", {
-      body: html`<pre class="code-text">
-${samples ? run?.sampledText : run?.text}</pre>`,
-      copy: run?.text,
+      body,
+      copy: rawText,
+      foot,
+      headExtra: modeSwitch,
       note: text("check.textNote"),
     });
   }

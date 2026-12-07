@@ -2,6 +2,7 @@ import type {
   Block,
   BlockType,
   Command,
+  CustomBlockDefinition,
   RichTextDocument,
 } from "@mailquilt/core";
 import { css, html, nothing } from "lit";
@@ -14,6 +15,7 @@ import { Transform } from "prosemirror-transform";
 import { Decoration, DecorationSet } from "prosemirror-view";
 
 import { BLOCK_VIEWS } from "./block-types.js";
+import { customBlockIcon } from "./custom-block-view.js";
 import { findPlace, place } from "./editor-places.js";
 import { ICONS } from "./icons.js";
 import { PICKER_GAP_PX } from "./merge-tag-picker.js";
@@ -30,7 +32,7 @@ import type { Text } from "./text.js";
  * anchored below the caret, with zero animation on open (emil-design-eng).
  */
 
-export type SlashCommandId = BlockType | ListType;
+export type SlashCommandId = BlockType | ListType | string;
 
 export type SlashItem =
   | {
@@ -40,6 +42,16 @@ export type SlashItem =
       readonly keywords: readonly string[];
       readonly kind: "block";
       readonly labelId: StringId;
+    }
+  | {
+      readonly command: string;
+      readonly customType: string;
+      readonly description: string;
+      readonly iconSpec?: string | undefined;
+      readonly id: string;
+      readonly keywords: readonly string[];
+      readonly kind: "custom";
+      readonly label: string;
     }
   | {
       readonly command: string;
@@ -176,10 +188,13 @@ const LIST_ITEMS: readonly Extract<SlashItem, { kind: "list" }>[] = [
  * Heading (or at the start) and Text at the end when Text is allowed.
  */
 export const slashItemsFor = (
-  allowedBlocks: readonly BlockType[]
+  allowedBlocks: readonly BlockType[],
+  customBlocks: readonly CustomBlockDefinition[] = []
 ): readonly SlashItem[] => {
   const allowsText = allowedBlocks.includes("text");
-  const others = allowedBlocks.filter((type) => type !== "text");
+  const others = allowedBlocks.filter(
+    (type) => type !== "text" && type !== "custom"
+  );
   const items: SlashItem[] = [];
   let listsAdded = false;
   for (const type of others) {
@@ -188,6 +203,22 @@ export const slashItemsFor = (
       items.push(...LIST_ITEMS);
       listsAdded = true;
     }
+  }
+  for (const def of customBlocks) {
+    items.push({
+      command: `/${def.type}`,
+      customType: def.type,
+      description: def.description ?? def.category ?? def.label,
+      iconSpec: def.icon,
+      id: `custom:${def.type}`,
+      keywords: [
+        def.type,
+        def.label.toLowerCase(),
+        ...(def.category ? [def.category.toLowerCase()] : []),
+      ],
+      kind: "custom",
+      label: def.label,
+    });
   }
   if (allowsText) {
     if (!listsAdded) {
@@ -205,9 +236,10 @@ export const slashItemsFor = (
 export const matchingSlashItems = (
   allowedBlocks: readonly BlockType[],
   query: string,
-  text: Text
+  text: Text,
+  customBlocks: readonly CustomBlockDefinition[] = []
 ): readonly SlashItem[] => {
-  const all = slashItemsFor(allowedBlocks);
+  const all = slashItemsFor(allowedBlocks, customBlocks);
   const wanted = query.trim().toLowerCase();
   if (!wanted) {
     return all;
@@ -215,7 +247,9 @@ export const matchingSlashItems = (
   const prefix: SlashItem[] = [];
   const other: SlashItem[] = [];
   for (const item of all) {
-    const label = text(item.labelId).toLowerCase();
+    const label = (
+      item.kind === "custom" ? item.label : text(item.labelId)
+    ).toLowerCase();
     const cmd = item.command.slice(1).toLowerCase();
     const id = item.id.toLowerCase();
     if (
@@ -226,7 +260,9 @@ export const matchingSlashItems = (
       prefix.push(item);
       continue;
     }
-    const description = text(item.descriptionId).toLowerCase();
+    const description = (
+      item.kind === "custom" ? item.description : text(item.descriptionId)
+    ).toLowerCase();
     if (
       label.includes(wanted) ||
       cmd.includes(wanted) ||
@@ -303,6 +339,7 @@ export interface SlashPlaceholder {
 
 export interface SlashMenuPluginConfig {
   allowedBlocks: () => readonly BlockType[];
+  customBlocks?: () => readonly CustomBlockDefinition[];
   enabled: () => boolean;
   placeholder: () => SlashPlaceholder | undefined;
   text: Text;
@@ -339,7 +376,8 @@ export const slashMenuOf = (state: EditorState): SlashMenuState | undefined => {
   const options = matchingSlashItems(
     plugin.config.allowedBlocks(),
     query.text,
-    plugin.config.text
+    plugin.config.text,
+    plugin.config.customBlocks?.() ?? []
   );
   if (options.length === 0) {
     return undefined;
@@ -586,6 +624,7 @@ export const planSlashBlockInsert = ({
   doc,
   from,
   index,
+  props,
   to,
 }: {
   block: Extract<Block, { type: "text" }>;
@@ -594,8 +633,16 @@ export const planSlashBlockInsert = ({
   doc: ProseMirrorNode;
   from: number;
   index: number;
+  props?: Record<string, unknown> | undefined;
   to: number;
 }): SlashBlockInsertPlan => {
+  const insertCmd = (at: number): Command => ({
+    blockType,
+    columnId,
+    index: at,
+    ...(props === undefined ? {} : { props }),
+    type: "insertBlock",
+  });
   const { deleteFrom, deleteTo } = deleteSlashQueryRange(doc, from, to);
   const $start = doc.resolve(deleteFrom);
   const topIndex = $start.index(0);
@@ -618,10 +665,7 @@ export const planSlashBlockInsert = ({
       };
     }
     return {
-      commands: [
-        { blockId: block.id, type: "removeBlock" },
-        { blockType, columnId, index, type: "insertBlock" },
-      ],
+      commands: [{ blockId: block.id, type: "removeBlock" }, insertCmd(index)],
       insertedIndex: index,
       updatedExistingContent: undefined,
     };
@@ -664,7 +708,7 @@ export const planSlashBlockInsert = ({
           props: { content: afterContent },
           type: "updateBlockProps",
         },
-        { blockType, columnId, index, type: "insertBlock" },
+        insertCmd(index),
       ],
       insertedIndex: index,
       updatedExistingContent: afterContent,
@@ -678,7 +722,7 @@ export const planSlashBlockInsert = ({
       props: { content: beforeContent },
       type: "updateBlockProps",
     },
-    { blockType, columnId, index: index + 1, type: "insertBlock" },
+    insertCmd(index + 1),
   ];
 
   // If paragraphs exist after the split point, carry them into a trailing Text Block.
@@ -706,6 +750,9 @@ export const planSlashBlockInsert = ({
 const iconFor = (item: SlashItem): TemplateResult => {
   if (item.kind === "block") {
     return BLOCK_VIEWS[item.id].icon;
+  }
+  if (item.kind === "custom") {
+    return customBlockIcon(item.iconSpec);
   }
   return item.id === "bulletList" ? ICONS.bulletList : ICONS.orderedList;
 };
@@ -754,7 +801,7 @@ export const slashMenuStyles = css`
     gap: 1px;
     list-style: none;
     margin: 0;
-    max-height: 440px;
+    max-height: 480px;
     overflow-y: auto;
     padding: 0;
   }
@@ -878,6 +925,7 @@ export const renderSlashMenu = ({
         class="slash-menu-options thin-scrollbar"
         id=${SLASH_MENU_ID}
         role="listbox"
+        tabindex="0"
       >
         ${options.map(
           (item, index) => html`
@@ -892,8 +940,16 @@ export const renderSlashMenu = ({
                 >${iconFor(item)}</span
               >
               <span class="slash-item-copy">
-                <span class="slash-item-label">${text(item.labelId)}</span>
-                <span class="slash-item-desc">${text(item.descriptionId)}</span>
+                <span class="slash-item-label"
+                  >${item.kind === "custom" ? item.label : text(item.labelId)}</span
+                >
+                <span class="slash-item-desc"
+                  >${
+                    item.kind === "custom"
+                      ? item.description
+                      : text(item.descriptionId)
+                  }</span
+                >
               </span>
               <span aria-hidden="true" class="slash-item-cmd"
                 >${item.command}</span

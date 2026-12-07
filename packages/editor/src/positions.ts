@@ -100,7 +100,7 @@ export const selectedRowPosition = (
  */
 export type DragSource =
   | { blockId: string }
-  | { blockType: BlockType }
+  | { blockType: BlockType; props?: Record<string, unknown> }
   | { rowId: string }
   | { rowLayout: RowLayout }
   | { savedRow: OfferedSavedRow };

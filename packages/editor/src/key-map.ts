@@ -766,6 +766,14 @@ const KEY_SCOPES = {
   mediaLibrary: { keys: [], within: "outside" },
   /** Empty Image Block placeholder button: native Enter/Space activates; Escape returns to Block. */
   mediaCta: { keys: [escape("backToBlock")], within: "email" },
+  /** Inline Table cell input: handles its own Tab, Enter, Escape; keeps typing inside cell. */
+  tableCell: { keys: [], within: "field" },
+  /** Inline HTML Block code textarea: keeps typing, clipboard, and Escape. */
+  htmlCode: { keys: [], within: "field" },
+  /** Phone modal sheet for editing an HTML Block's code. */
+  htmlSheet: { keys: [], within: "field" },
+  /** Editable Custom Plain Text textarea in Check mode: keeps typing and clipboard. */
+  checkPlainText: { keys: [], within: "field" },
   // Anywhere else in the editor, such as the top bar.
   editor: { keys: [], within: "editor" },
   // The email in Check, whose own keys the editor never hears.

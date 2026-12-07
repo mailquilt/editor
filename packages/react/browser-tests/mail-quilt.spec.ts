@@ -409,3 +409,53 @@ test("ref exposes apply(), select(), getSelection(), and subscribeOperations() s
     "Via React ref"
   );
 });
+
+test("forwards customBlocks and allowHtmlBlock props on MailQuilt and MailQuiltShell", async ({
+  page,
+}) => {
+  await page.goto("/?v5");
+  await expect(textBlock(page)).toHaveText("Hello");
+  await expect(page.getByTestId("v5-exports")).toHaveText("1:countdown");
+
+  const editor = page.locator("mail-quilt");
+  await expect
+    .poll(() =>
+      editor.evaluate((el: MailQuiltElement) => ({
+        allowHtmlBlock: el.allowHtmlBlock,
+        customTypes: el.customBlocks?.map((def) => def.type),
+      }))
+    )
+    .toEqual({ allowHtmlBlock: true, customTypes: ["promo-card"] });
+
+  // Add panel shows both HTML (opted in) and Custom Promo Card.
+  await editor
+    .getByTestId("left-rail")
+    .getByRole("button", { exact: true, name: "Add" })
+    .click();
+  const addPanel = editor.getByTestId("add-panel");
+  await expect(
+    addPanel.getByRole("button", { name: "Add HTML Block" })
+  ).toBeVisible();
+  await expect(
+    addPanel.getByRole("button", { name: "Add Promo Card Block" })
+  ).toBeVisible();
+
+  // Toggling allowHtmlBlock off hides HTML block immediately.
+  await page.getByRole("button", { name: "Toggle HTML block" }).click();
+  await expect(
+    addPanel.getByRole("button", { name: "Add HTML Block" })
+  ).toHaveCount(0);
+
+  // MailQuiltShell forwards both props as well.
+  await page.goto("/?shell&v5");
+  await expect(textBlock(page)).toHaveText("Hello");
+  const shell = page.locator("mail-quilt-shell");
+  await expect
+    .poll(() =>
+      shell.evaluate((el: MailQuiltShellElement) => ({
+        allowHtmlBlock: el.allowHtmlBlock,
+        customTypes: el.customBlocks?.map((def) => def.type),
+      }))
+    )
+    .toEqual({ allowHtmlBlock: true, customTypes: ["promo-card"] });
+});

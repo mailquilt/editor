@@ -1,4 +1,4 @@
-import type { BlockType } from "@mailquilt/core";
+import type { BlockType, CustomBlockDefinition } from "@mailquilt/core";
 
 import type { EditorAiClient } from "./ai-types.js";
 import type {
@@ -26,10 +26,23 @@ export interface HostAppProperties {
    */
   ai?: EditorAiClient | undefined;
   /**
+   * Whether the HTML Block is offered in the Add panel, empty-column picker,
+   * and `/` slash menu. Defaults to `false`. Already-saved HTML Blocks still
+   * render their sanitized preview read-only when `false`.
+   */
+  allowHtmlBlock?: boolean | undefined;
+  /**
    * Block types offered in the left rail, Add panel and insert picker. Without
-   * it, all built-in Block types are offered.
+   * it, all built-in Block types (except `html` unless `allowHtmlBlock` is
+   * true) are offered.
    */
   blocks?: readonly BlockType[] | undefined;
+  /**
+   * Host-registered Custom Block definitions, merged over
+   * `BUILTIN_CUSTOM_BLOCKS` (so `countdown` works out of the box and can also
+   * be overridden by passing a custom `"countdown"` definition).
+   */
+  customBlocks?: readonly CustomBlockDefinition[] | undefined;
   /**
    * The Host app's web fonts, which Style's font lists offer as "Your fonts",
    * above the system fonts. `name` is the font's family name, as its
@@ -169,7 +182,9 @@ export interface HostAppProperties {
  */
 export const HOST_APP_PROPERTIES = Object.keys({
   ai: true,
+  allowHtmlBlock: true,
   blocks: true,
+  customBlocks: true,
   fonts: true,
   media: true,
   mergeTags: true,
@@ -215,3 +230,46 @@ export const hasStringsChanged = (
   next: MailQuiltStrings | undefined,
   previous: MailQuiltStrings | undefined
 ) => hasHostListChanged(next ?? {}, previous ?? {});
+
+/**
+ * Whether the Host app's `customBlocks` changed. Custom Block definitions
+ * include functions (`renderHtml`, `renderCanvas`, `validate`, `check`), which
+ * `JSON.stringify` omits, so compare structural metadata and function refs.
+ */
+export const hasCustomBlocksChanged = (
+  next: readonly CustomBlockDefinition[] | undefined,
+  previous: readonly CustomBlockDefinition[] | undefined
+): boolean => {
+  if (next === previous) {
+    return false;
+  }
+  const nextList = next ?? [];
+  const prevList = previous ?? [];
+  if (nextList.length !== prevList.length) {
+    return true;
+  }
+  for (const [index, a] of nextList.entries()) {
+    const b = prevList[index];
+    if (a === b) {
+      continue;
+    }
+    if (
+      !b ||
+      a.type !== b.type ||
+      a.label !== b.label ||
+      a.description !== b.description ||
+      a.icon !== b.icon ||
+      a.category !== b.category ||
+      a.renderHtml !== b.renderHtml ||
+      a.renderCanvas !== b.renderCanvas ||
+      a.renderText !== b.renderText ||
+      a.validate !== b.validate ||
+      a.check !== b.check ||
+      hasHostListChanged(a.defaults, b.defaults) ||
+      hasHostListChanged(a.fields, b.fields)
+    ) {
+      return true;
+    }
+  }
+  return false;
+};
