@@ -110,21 +110,22 @@ export const topBarStyles = css`
 
   .top-bar .ai-toggle {
     align-items: center;
-    background: var(--mq-color-surface);
-    border: 1px solid var(--_mq-ctrl-border);
+    background: transparent;
+    border: 1px solid transparent;
     border-radius: var(--mq-radius-small);
-    color: var(--mq-color-text);
+    color: var(--mq-color-text-muted);
     cursor: pointer;
     display: inline-flex;
     flex: none;
     font: 500 var(--mq-font-size-small) / 1 var(--mq-font-family);
     gap: 5px;
     height: 30px;
-    padding: 0 10px;
+    padding: 0 9px;
     position: relative;
     transition:
       background-color 140ms ease,
       border-color 140ms ease,
+      color 140ms ease,
       transform 140ms var(--_mq-ease-out);
     white-space: nowrap;
   }
@@ -134,7 +135,7 @@ export const topBarStyles = css`
   }
 
   .top-bar .ai-toggle .icon {
-    color: var(--mq-color-accent-strong);
+    color: currentColor;
     height: 14px;
     width: 14px;
   }
@@ -142,22 +143,14 @@ export const topBarStyles = css`
   @media (hover: hover) and (pointer: fine) {
     .top-bar .ai-toggle:hover {
       background: var(--mq-color-surface-hover);
-      border-color: var(--mq-color-border-strong);
+      color: var(--mq-color-text);
     }
   }
 
   .top-bar .ai-toggle[aria-pressed="true"] {
-    background: var(--mq-color-accent-soft);
-    border-color: var(--mq-color-accent-strong);
-    color: var(--mq-color-accent-strong);
-  }
-
-  .top-bar .ai-toggle-dot {
-    background: var(--mq-color-accent);
-    border-radius: 50%;
-    flex: none;
-    height: 6px;
-    width: 6px;
+    background: var(--mq-color-surface-hover);
+    border-color: var(--mq-color-border);
+    color: var(--mq-color-text);
   }
 
   .top-bar[data-compact] .ai-toggle {
@@ -549,11 +542,7 @@ const renderAiToggle = (
     >
       ${ICONS.sparkles}<span aria-hidden="true" class="ai-toggle-label"
         >${label}</span
-      >${
-        ai.pendingCount > 0
-          ? html`<span aria-hidden="true" class="ai-toggle-dot"></span>`
-          : nothing
-      }
+      >
     </button>
   `;
 };
@@ -676,7 +665,6 @@ const renderPhoneTopBar = (
                       aria-expanded=${state.ai.open ? "true" : "false"}
                       aria-haspopup="dialog"
                       aria-label=${text("ai.askAi")}
-                      aria-pressed=${state.ai.open ? "true" : "false"}
                       class="icon-button"
                       data-action="toggle-ai"
                       data-place=${place("aiToggle")}

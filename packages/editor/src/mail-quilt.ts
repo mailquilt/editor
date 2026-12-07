@@ -30,10 +30,14 @@ import {
 } from "./adding.js";
 import { aiCheckFixStyles } from "./ai-check-fix.js";
 import { createAiController } from "./ai-controller.js";
-import { aiDiffStyles, renderAiReviewRibbon } from "./ai-diff-canvas.js";
+import { aiDiffStyles } from "./ai-diff-canvas.js";
 import { indexAiDiffPlan } from "./ai-diff-plan.js";
 import type { IndexedAiDiff } from "./ai-diff-plan.js";
-import { aiDrawerStyles, renderAiDrawer } from "./ai-drawer.js";
+import {
+  aiDrawerStyles,
+  renderAiFloatingBar,
+  renderAiPhoneSheet,
+} from "./ai-drawer.js";
 import { aiRewriteStyles } from "./ai-rewrite.js";
 import { createAnnouncements } from "./announcements.js";
 import { openablePopovers } from "./bar-controls.js";
@@ -912,16 +916,12 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       return;
     }
     const next = event.relatedTarget;
-    if (next === null && !this.ownerDocument.hasFocus()) {
-      return;
-    }
     if (
       next instanceof Element &&
-      closestPlace(next, "aiRewrite", "formatBar", "text")
+      !closestPlace(next, "aiRewrite", "formatBar", "text")
     ) {
-      return;
+      this.#ai.closeRewrite(false);
     }
-    this.#ai.closeRewrite(false);
   }
 
   #onAiRewritePointerdown(event: PointerEvent) {
@@ -2111,11 +2111,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     ) {
       return nothing;
     }
-    return renderAiDrawer({
+    return renderAiPhoneSheet({
       controller: this.#ai,
-      docked: false,
       isEmpty: !email.rows.length,
-      phone: true,
       scopeLabel: this.#aiScopeLabel(email),
       text,
     });
@@ -2403,17 +2401,6 @@ export class MailQuilt extends LitElement implements HostAppProperties {
           @click=${styling ? this.#selectToStyle : this.#presses.onWorkspaceClick}
           @pointerdown=${this.#presses.onWorkspacePointerdown}
         >
-          ${
-            indexedDiff && this.#ai.diff
-              ? renderAiReviewRibbon({
-                  controller: this.#ai,
-                  diff: this.#ai.diff,
-                  emailEntries: indexedDiff.emailEntries,
-                  text: this.#text,
-                  unplacedEntries: indexedDiff.unplacedEntries,
-                })
-              : nothing
-          }
           <div
             class="email"
             data-place=${place("email")}
@@ -2450,6 +2437,18 @@ export class MailQuilt extends LitElement implements HostAppProperties {
                 </div>`
               : nothing
           }
+          ${
+            this.ai
+              ? renderAiFloatingBar({
+                  controller: this.#ai,
+                  indexedDiff,
+                  isEmpty: !email.rows.length,
+                  phone,
+                  scopeLabel: this.#aiScopeLabel(email),
+                  text: this.#text,
+                })
+              : nothing
+          }
         </div>
         ${this.#renderRightPanel(email, api, styling, styleDocked, phone)}
       </div>
@@ -2474,19 +2473,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     email: BlocksDocument,
     api: PanelApi,
     styling: boolean,
-    styleDocked: boolean,
+    _styleDocked: boolean,
     phone: boolean
   ) {
-    if (!phone && this.ai && this.#ai.drawer.open) {
-      return renderAiDrawer({
-        controller: this.#ai,
-        docked: styling ? styleDocked : api.bar.docked,
-        isEmpty: !email.rows.length,
-        phone: false,
-        scopeLabel: this.#aiScopeLabel(email),
-        text: this.#text,
-      });
-    }
     if (!styling && !phone && api.bar.docked) {
       return renderMoreDock(api);
     }

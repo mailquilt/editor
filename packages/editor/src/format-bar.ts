@@ -155,7 +155,7 @@ export const formatBarStyles = css`
     background: transparent;
     border: 0;
     border-radius: var(--mq-radius-small);
-    color: var(--mq-color-accent-strong);
+    color: var(--mq-color-text-muted);
     cursor: pointer;
     display: inline-flex;
     flex: none;
@@ -165,10 +165,12 @@ export const formatBarStyles = css`
     padding: 0 8px;
     transition:
       background-color 140ms ease,
+      color 140ms ease,
       transform 140ms var(--_mq-ease-out);
   }
 
   .format-bar .ai-rewrite-btn .icon {
+    display: none;
     height: 14px;
     width: 14px;
   }
@@ -178,13 +180,14 @@ export const formatBarStyles = css`
   }
 
   .format-bar .ai-rewrite-btn[aria-expanded="true"] {
-    background: var(--mq-color-accent-soft);
-    box-shadow: inset 0 0 0 1px var(--mq-color-accent-strong);
+    background: var(--mq-color-surface-hover);
+    color: var(--mq-color-text);
   }
 
   @media (hover: hover) and (pointer: fine) {
     .format-bar .ai-rewrite-btn:hover:not(:disabled) {
-      background: var(--mq-color-accent-soft);
+      background: var(--mq-color-surface-hover);
+      color: var(--mq-color-text);
     }
   }
 
@@ -193,6 +196,10 @@ export const formatBarStyles = css`
     justify-content: center;
     min-width: 44px;
     padding: 0 8px;
+  }
+
+  .app[data-phone] .format-bar .ai-rewrite-btn .icon {
+    display: inline-block;
   }
 
   .app[data-phone] .format-bar .ai-rewrite-btn > .ai-rewrite-label {

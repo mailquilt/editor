@@ -10,161 +10,60 @@ import { BLOCK_VIEWS, hasRichText, renderBlockContent } from "./block-types.js";
 import { place } from "./editor-places.js";
 import { ICONS } from "./icons.js";
 import { styleProperties } from "./style-properties.js";
-import { blockTypeName } from "./text.js";
 import type { Text } from "./text.js";
 
 /**
- * Direction A — Quiet Studio Extensions Visual Canvas Diffs:
- * - Sticky Review Ribbon directly above the email paper
- * - Surgical per-Block & per-Row diff highlights (Added, Modified, Removed)
- * - Word-level inline diff preserving `{{merge_tag}}` pills
- * - 100% `--mq-*` theme tokens passing WCAG 2.2 AA in Light and Dark themes
+ * Paper-true Visual Canvas Diffs:
+ * - Zero header slabs, zero left color stripes, zero pill badges inside `.email`
+ * - Modified text renders directly in the Block's own typography & padding
+ * - Per-Block / per-Row `✓` and `✕` controls float in the outer right margin
+ *   using the same capsule grammar as `.margin-actions`
  */
 
 export const aiDiffStyles = css`
-  /* Sticky Review Ribbon above the email paper */
-  .ai-diff-ribbon-wrap {
-    align-self: center;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    max-width: 100%;
-    position: sticky;
-    top: calc(
-      var(--_mq-sticky-top) + var(--_mq-top-bar-height) + var(--_mq-float-gap)
-    );
-    width: min(var(--_mq-email-width, 600px), 100%);
-    z-index: var(--_mq-layer-selection-bar);
+  /* Suppress regular selection margin capsule while a Block shows diff controls */
+  .block[data-ai-diff] > .margin-actions,
+  .row-frame[data-ai-diff] > .margin-actions {
+    display: none;
   }
 
-  .ai-diff-ribbon {
-    align-items: center;
-    background: var(--_mq-surface-card);
-    border: 1px solid var(--mq-color-border);
-    border-radius: var(--mq-radius);
-    box-shadow: var(--_mq-float-shadow);
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 12px;
-    justify-content: space-between;
-    padding: 8px 12px;
-  }
-
-  .ai-diff-ribbon-meta {
-    align-items: center;
-    display: flex;
-    flex-wrap: wrap;
-    font-size: var(--mq-font-size-small);
-    font-weight: 600;
-    gap: 7px;
-    min-width: 0;
-  }
-
-  .ai-diff-dot {
-    background: var(--mq-color-accent);
-    border-radius: 50%;
-    flex: none;
-    height: 8px;
-    width: 8px;
-  }
-
-  .ai-diff-sub {
-    color: var(--mq-color-text-muted);
-    font-weight: 500;
-  }
-
-  .ai-diff-warn-pill {
-    background: color-mix(
-      in srgb,
-      var(--mq-color-warning) 14%,
-      var(--mq-color-surface)
-    );
-    border: 1px solid
-      color-mix(in srgb, var(--mq-color-warning) 35%, var(--mq-color-border));
-    border-radius: 999px;
-    color: var(--mq-color-text);
-    font-size: var(--_mq-font-size-tag);
-    font-weight: 500;
-    padding: 1px 8px;
-  }
-
-  .ai-diff-ribbon-actions {
-    align-items: center;
-    display: flex;
-    flex: none;
-    gap: 6px;
-  }
-
-  .ai-diff-email-card {
-    align-items: center;
-    background: var(--_mq-surface-card);
-    border: 1px solid var(--mq-color-border);
-    border-inline-start: 3px solid var(--mq-color-accent);
-    border-radius: var(--mq-radius-small);
-    box-shadow: var(--mq-shadow-small);
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    justify-content: space-between;
-    padding: 8px 10px;
-  }
-
-  .ai-diff-email-info {
-    align-items: center;
-    display: flex;
-    flex-wrap: wrap;
-    font-size: var(--mq-font-size-small);
-    gap: 6px;
-    min-width: 0;
-  }
-
-  /* Per-Block and per-Row canvas diff framing */
+  /* Subtle paper-native highlights — zero thick left stripes or dashed red boxes */
   .block[data-ai-diff="modified"],
   .row-frame[data-ai-diff="modified"] > .row {
     background-image: linear-gradient(
-      color-mix(in srgb, var(--mq-color-accent) 6%, transparent),
-      color-mix(in srgb, var(--mq-color-accent) 6%, transparent)
+      rgb(37 99 235 / 0.03),
+      rgb(37 99 235 / 0.03)
     );
-    box-shadow: inset 3px 0 0 var(--mq-color-accent);
-    outline: 1px solid
-      color-mix(in srgb, var(--mq-color-accent) 45%, transparent);
-    outline-offset: -1px;
   }
 
   .block[data-ai-diff="removed"],
   .row-frame[data-ai-diff="removed"] > .row {
     background-image: linear-gradient(
-      color-mix(in srgb, var(--mq-color-danger) 6%, transparent),
-      color-mix(in srgb, var(--mq-color-danger) 6%, transparent)
+      rgb(220 38 38 / 0.055),
+      rgb(220 38 38 / 0.055)
     );
-    outline: 1.5px dashed var(--mq-color-danger);
-    outline-offset: -1.5px;
   }
 
   .block[data-ai-diff="removed"] > :is(.padded-block, .text-block),
   .row-frame[data-ai-diff="removed"] > .row {
-    opacity: 0.9;
+    opacity: 0.78;
   }
 
   .block[data-ai-diff="removed"] > .text-block,
   .block[data-ai-diff="removed"] > .text-block * {
     text-decoration: line-through;
-    text-decoration-color: var(--mq-color-danger);
-    text-decoration-thickness: 1.5px;
+    text-decoration-color: rgb(185 28 28 / 0.65);
+    text-decoration-thickness: 1px;
   }
 
   .ai-diff-added-frame {
     background: color-mix(
       in srgb,
-      var(--mq-color-success) 7%,
+      #16a34a 5.5%,
       var(--_mq-email-background, #ffffff)
     );
-    border: 1px solid
-      color-mix(in srgb, var(--mq-color-success) 45%, transparent);
-    border-inline-start: 3px solid var(--mq-color-success);
-    border-radius: 0;
-    margin: 0;
-    overflow: hidden;
+    outline: 1px solid rgb(22 163 74 / 0.22);
+    outline-offset: -1px;
     position: relative;
   }
 
@@ -172,213 +71,82 @@ export const aiDiffStyles = css`
     pointer-events: none;
   }
 
-  .ai-diff-entry-bar {
-    align-items: center;
-    background: var(--mq-color-surface);
-    border-block-end: 1px solid var(--mq-color-border);
+  /*
+   * Per-entry Accept / Reject capsule floating outside the right edge of the
+   * email paper — native to Mail Quilt's .margin-actions grammar.
+   */
+  .ai-diff-margin {
+    background: var(--_mq-surface-card-head);
+    border: 1px solid var(--mq-color-border);
+    border-radius: 9px;
+    box-shadow: var(--_mq-float-shadow);
     display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    justify-content: space-between;
-    padding: 5px 8px;
+    flex-direction: row;
+    gap: 2px;
+    inset-block-start: 50%;
+    inset-inline-start: calc(100% + 8px);
+    padding: 2px;
+    position: absolute;
+    transform: translateY(-50%);
+    z-index: var(--_mq-layer-tags);
+  }
+
+  .column:not(:last-child) .block > .ai-diff-margin,
+  .column:not(:last-child) .ai-diff-added-frame > .ai-diff-margin {
+    inset-block-start: -4px;
+    inset-inline-end: 0;
+    inset-inline-start: auto;
+    transform: translateY(-100%);
+  }
+
+  .ai-diff-icon-btn {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
+    color: var(--mq-color-text-muted);
+    cursor: pointer;
+    display: inline-flex;
+    height: 24px;
+    justify-content: center;
+    padding: 0;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease,
+      transform 120ms var(--_mq-ease-out);
+    width: 24px;
+  }
+
+  .ai-diff-icon-btn .icon {
+    height: 14px;
+    width: 14px;
+  }
+
+  .ai-diff-icon-btn:active {
+    transform: scale(0.94);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .ai-diff-icon-btn.accept:hover {
+      background: color-mix(in srgb, var(--mq-color-success) 14%, transparent);
+      color: var(--mq-color-success);
+    }
+
+    .ai-diff-icon-btn.reject:hover {
+      background: color-mix(in srgb, var(--mq-color-danger) 12%, transparent);
+      color: var(--mq-color-danger);
+    }
   }
 
   /*
-   * Inside .email, the email paper keeps its own light colors even in Dark
-   * theme. Harmonize embedded diff strips and inline word diffs with paper so
-   * Added, Modified, and Removed look cohesive and never paint dark chrome slabs
-   * inside light email paper.
+   * Inline editorial word diff inside a modified Text/Heading Block.
+   * Inherits the Block's own font, size, color, alignment, and padding so the
+   * email paper stays visually continuous.
    */
-  .email .ai-diff-entry-bar {
-    background: #f8fafc;
-    border-block-end-color: #e2e8f0;
-    color: #111827;
-  }
-
-  .email .ai-diff-badge {
-    color: #111827;
-  }
-
-  .email .ai-diff-badge.added {
-    background: #dcfce7;
-    color: #14532d;
-  }
-
-  .email .ai-diff-badge.modified {
-    background: #dbeafe;
-    color: #1e3a8a;
-  }
-
-  .email .ai-diff-badge.removed {
-    background: #fee2e2;
-    color: #7f1d1d;
-  }
-
-  .email .ai-diff-btn {
-    background: #ffffff;
-    border-color: #cbd5e1;
-    color: #111827;
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .email .ai-diff-btn:hover {
-      background: #f1f5f9;
-      border-color: #94a3b8;
-    }
-  }
-
-  .email .ai-diff-btn.accept {
-    background: #111827;
-    border-color: #111827;
-    color: #ffffff;
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .email .ai-diff-btn.accept:hover {
-      background: #1f2937;
-      border-color: #1f2937;
-    }
-  }
-
-  .email .ai-diff-text-box {
-    background: #ffffff;
-    color: #111827;
-  }
-
-  .email .ai-diff-text-box .ai-diff-del {
-    background: #fee2e2;
-    color: #7f1d1d;
-    text-decoration-color: #dc2626;
-  }
-
-  .email .ai-diff-text-box .ai-diff-ins {
-    background: #dcfce7;
-    color: #14532d;
-  }
-
-  .email .ai-diff-text-box .ai-inline-tag {
-    background: #eff6ff;
-    border-color: #93c5fd;
-    color: #1d4ed8;
-  }
-
-  .email .ai-diff-summary-note {
-    background: #f8fafc;
-    color: #475569;
-  }
-
-  .ai-diff-badge {
-    align-items: center;
-    border-radius: 5px;
-    color: var(--mq-color-text);
-    display: inline-flex;
-    font-size: var(--_mq-font-size-tag);
-    font-weight: 600;
-    gap: 5px;
-    line-height: 1.3;
-    padding: 2px 7px;
-  }
-
-  .ai-diff-badge::before {
-    border-radius: 50%;
-    content: "";
-    flex: none;
-    height: 6px;
-    width: 6px;
-  }
-
-  .ai-diff-badge.added {
-    background: color-mix(
-      in srgb,
-      var(--mq-color-success) 16%,
-      var(--mq-color-surface)
-    );
-  }
-
-  .ai-diff-badge.added::before {
-    background: var(--mq-color-success);
-  }
-
-  .ai-diff-badge.modified {
-    background: color-mix(
-      in srgb,
-      var(--mq-color-accent) 16%,
-      var(--mq-color-surface)
-    );
-  }
-
-  .ai-diff-badge.modified::before {
-    background: var(--mq-color-accent);
-  }
-
-  .ai-diff-badge.removed {
-    background: color-mix(
-      in srgb,
-      var(--mq-color-danger) 16%,
-      var(--mq-color-surface)
-    );
-  }
-
-  .ai-diff-badge.removed::before {
-    background: var(--mq-color-danger);
-  }
-
-  .ai-diff-entry-actions {
-    display: inline-flex;
-    flex: none;
-    gap: 4px;
-  }
-
-  .ai-diff-btn {
-    align-items: center;
-    background: var(--mq-color-surface);
-    border: 1px solid var(--_mq-ctrl-border);
-    border-radius: 5px;
-    color: var(--mq-color-text);
-    cursor: pointer;
-    display: inline-flex;
-    font: 600 var(--_mq-font-size-tag) / 1 var(--mq-font-family);
-    height: 24px;
-    justify-content: center;
-    padding: 0 8px;
-    transition:
-      background-color 140ms ease,
-      border-color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
-  }
-
-  .ai-diff-btn:active {
-    transform: scale(0.97);
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .ai-diff-btn:hover {
-      background: var(--mq-color-surface-hover);
-    }
-  }
-
-  .ai-diff-btn.accept {
-    background: var(--_mq-cta-bg);
-    border-color: var(--_mq-cta-bg);
-    color: var(--_mq-cta-fg);
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .ai-diff-btn.accept:hover {
-      background: color-mix(in srgb, var(--_mq-cta-bg) 86%, var(--_mq-cta-fg));
-    }
-  }
-
-  /* Word-level inline diff box (shared by Canvas modified text & Rewrite preview) */
   .ai-diff-text-box {
-    background: var(--mq-color-surface);
-    color: var(--mq-color-text);
     display: block;
-    font-family: var(--mq-font-family);
-    font-size: var(--mq-font-size);
-    line-height: 1.6;
     overflow-wrap: anywhere;
-    padding: 12px 16px;
+    padding: var(--_mq-block-padding, 12px 16px);
     white-space: normal;
   }
 
@@ -389,74 +157,130 @@ export const aiDiffStyles = css`
   }
 
   .ai-diff-del {
-    background: color-mix(
-      in srgb,
-      var(--mq-color-danger) 15%,
-      var(--mq-color-surface)
-    );
-    border-radius: 3px;
+    background: color-mix(in srgb, var(--mq-color-danger) 12%, transparent);
+    border-radius: 2px;
     color: var(--mq-color-text);
-    padding: 1px 2px;
+    padding: 0 1px;
     text-decoration: line-through;
-    text-decoration-color: var(--mq-color-danger);
+    text-decoration-color: color-mix(
+      in srgb,
+      var(--mq-color-danger) 75%,
+      currentColor
+    );
     text-decoration-thickness: 1px;
   }
 
   .ai-diff-ins {
-    background: color-mix(
-      in srgb,
-      var(--mq-color-success) 18%,
-      var(--mq-color-surface)
-    );
-    border-radius: 3px;
-    color: var(--mq-color-text);
-    padding: 1px 2px;
+    background: color-mix(in srgb, var(--mq-color-success) 15%, transparent);
+    border-radius: 2px;
+    color: inherit;
+    padding: 0 2px;
     text-decoration: none;
   }
 
-  .ai-diff-summary-note {
-    background: var(--mq-color-surface-muted);
-    color: var(--mq-color-text-muted);
-    display: block;
-    font-size: var(--mq-font-size-small);
-    padding: 8px 12px;
+  .ai-diff-text-box .ai-diff-del {
+    background: rgb(220 38 38 / 0.09);
+    color: #52525b;
+    opacity: 1;
+    text-decoration-color: rgb(185 28 28 / 0.65);
   }
 
-  /* Hide live editable ProseMirror while showing its inline word diff to prevent double text */
+  .ai-diff-text-box .ai-diff-ins {
+    background: rgb(22 163 74 / 0.14);
+    color: inherit;
+  }
+
+  .ai-inline-tag {
+    background: var(--mq-color-surface-muted);
+    border: 1px solid var(--mq-color-border-strong);
+    border-radius: 4px;
+    color: inherit;
+    display: inline-block;
+    font-size: 0.88em;
+    font-weight: 500;
+    line-height: 1.3;
+    padding: 0 4px;
+  }
+
+  .ai-diff-text-box .ai-inline-tag {
+    background: rgb(15 23 42 / 0.06);
+    border-color: rgb(15 23 42 / 0.2);
+    color: #111827;
+  }
+
+  .ai-diff-summary-note {
+    color: #52525b;
+    display: block;
+    font-family: var(--mq-font-family);
+    font-size: var(--mq-font-size-small);
+    padding: 6px 16px 0;
+  }
+
+  /* Hide live editable ProseMirror while showing its inline word diff */
   .block[data-ai-has-text-diff] > .text-block {
     display: none;
   }
 
-  /* Phone viewport: >= 44px touch targets & compact wrapping */
-  .app[data-phone] .ai-diff-ribbon-wrap {
-    padding-inline: var(--mq-space-2);
-    width: 100%;
+  /* Phone viewport: clean top-right corner micro-capsule inside changed blocks */
+  .app[data-phone] .ai-diff-margin {
+    border-radius: 8px;
+    flex-direction: row;
+    gap: 2px;
+    inset-block-start: 4px;
+    inset-inline-end: 6px;
+    inset-inline-start: auto;
+    padding: 2px;
+    transform: none;
   }
 
-  .app[data-phone] .ai-diff-ribbon .text-button,
-  .app[data-phone] .ai-diff-ribbon .ai-cta {
-    height: 44px;
-    min-width: 44px;
+  .app[data-phone] .ai-diff-icon-btn {
+    height: 32px;
+    width: 32px;
   }
 
-  .app[data-phone] .ai-diff-btn {
-    height: 44px;
-    min-width: 44px;
-    padding: 0 12px;
+  .app[data-phone] .block[data-ai-diff],
+  .app[data-phone] .ai-diff-added-frame {
+    padding-block-start: 36px;
   }
 
-  @media (max-width: 420px) {
-    .app[data-phone] .ai-diff-ribbon {
-      align-items: stretch;
-      flex-direction: column;
-      gap: 8px;
-    }
+  /* Unplaced / email-level diff rows stacked cleanly above the bottom review pill */
+  .ai-diff-top-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    margin-block-end: 6px;
+    overflow: hidden;
+    background: var(--_mq-surface-card);
+    border: 1px solid var(--mq-color-border);
+    border-radius: 12px;
+    box-shadow: var(--_mq-float-shadow);
+  }
 
-    .app[data-phone] .ai-diff-ribbon-actions {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      width: 100%;
-    }
+  .ai-diff-top-row {
+    align-items: center;
+    display: flex;
+    gap: 10px;
+    justify-content: space-between;
+    padding: 6px 8px 6px 12px;
+  }
+
+  .ai-diff-top-row + .ai-diff-top-row {
+    border-block-start: 1px solid var(--_mq-hairline);
+  }
+
+  .ai-diff-top-summary {
+    color: var(--mq-color-text);
+    font-size: var(--mq-font-size-small);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ai-diff-top-actions {
+    display: inline-flex;
+    flex: none;
+    gap: 2px;
   }
 `;
 
@@ -467,7 +291,7 @@ const renderRuns = (value: string) =>
       : part.text
   );
 
-/** Renders a word-level diff preserving `{{merge_tag}}` pills intact. */
+/** Renders a calm editorial word-level diff preserving `{{merge_tag}}` tokens intact. */
 export const renderWordDiff = (segments: readonly EditorAiTextDiffSegment[]) =>
   segments.map((segment) => {
     if (segment.kind === "removed") {
@@ -479,54 +303,51 @@ export const renderWordDiff = (segments: readonly EditorAiTextDiffSegment[]) =>
     return html`<span class="ai-diff-eq">${renderRuns(segment.text)}</span>`;
   });
 
-const entryBadgeText = (entry: EditorAiDiffEntry, text: Text): string => {
-  const kindLabel = text(`ai.diff.${entry.kind}`);
-  if (entry.blockType) {
-    return `${kindLabel} · ${blockTypeName(entry.blockType, text)}`;
-  }
-  if (entry.target === "row") {
-    return `${kindLabel} · ${text("canvas.rowTag")}`;
-  }
-  return `${kindLabel} · ${text("bar.email")}`;
-};
-
-const renderEntryActions = (
+const renderMarginCapsule = (
   entry: EditorAiDiffEntry,
   controller: AiController,
   text: Text
 ) => html`
-  <div class="ai-diff-entry-actions">
-    <button
-      aria-label=${text("ai.rejectEntryAria", { summary: entry.summary })}
-      class="ai-diff-btn reject"
-      data-action="ai-reject-entry"
-      data-entry-id=${entry.id}
-      type="button"
-      @click=${(event: MouseEvent) => {
-        event.stopPropagation();
-        controller.rejectDiffEntry(entry.id, event.detail === 0);
-      }}
-    >
-      ${text("ai.reject")}
-    </button>
+  <div
+    class="ui ai-diff-margin"
+    data-ai-entry-id=${entry.id}
+    data-place=${place("aiDiffBar")}
+    data-testid="ai-diff-entry"
+    @click=${(event: MouseEvent) => event.stopPropagation()}
+  >
     <button
       aria-label=${text("ai.acceptEntryAria", { summary: entry.summary })}
-      class="ai-diff-btn accept"
+      class="ai-diff-icon-btn accept"
       data-action="ai-accept-entry"
       data-entry-id=${entry.id}
+      data-tooltip=${text("ai.accept")}
       type="button"
       @click=${(event: MouseEvent) => {
         event.stopPropagation();
         controller.acceptDiffEntry(entry.id, event.detail === 0);
       }}
     >
-      ${text("ai.accept")}
+      ${ICONS.check}
+    </button>
+    <button
+      aria-label=${text("ai.rejectEntryAria", { summary: entry.summary })}
+      class="ai-diff-icon-btn reject"
+      data-action="ai-reject-entry"
+      data-entry-id=${entry.id}
+      data-tooltip=${text("ai.reject")}
+      type="button"
+      @click=${(event: MouseEvent) => {
+        event.stopPropagation();
+        controller.rejectDiffEntry(entry.id, event.detail === 0);
+      }}
+    >
+      ${ICONS.close}
     </button>
   </div>
 `;
 
-/** Sticky review ribbon + any email-level or unplaced diff cards above `.email`. */
-export const renderAiReviewRibbon = ({
+/** Renders email-level or unplaced diff rows (if any) cleanly above the review pill. */
+export const renderUnplacedDiffRows = ({
   controller,
   diff,
   emailEntries,
@@ -539,97 +360,87 @@ export const renderAiReviewRibbon = ({
   text: Text;
   unplacedEntries: readonly EditorAiDiffEntry[];
 }) => {
-  const count = diff.entries.length;
-  const countLabel =
-    count === 1
-      ? text("ai.changesCountOne")
-      : text("ai.changesCountMany", { count });
   const topCards = [...emailEntries, ...unplacedEntries];
   return html`
-    <div
-      aria-label=${text("ai.reviewRegion")}
-      class="ui ai-diff-ribbon-wrap"
-      data-place=${place("aiDiffBar")}
-      data-testid="ai-diff-ribbon"
-      role="region"
-    >
-      <div class="ai-diff-ribbon">
-        <div class="ai-diff-ribbon-meta">
-          <span aria-hidden="true" class="ai-diff-dot"></span>
-          <span>${countLabel}</span>
-          <span class="ai-diff-sub">· ${text("ai.oneUndoStep")}</span>
-          ${
-            diff.droppedMergeTags.length > 0
-              ? html`<span class="ai-diff-warn-pill"
-                  >${text("ai.droppedMergeTags", {
-                    tags: diff.droppedMergeTags
-                      .map((tag) => `{{${tag}}}`)
-                      .join(", "),
-                  })}</span
-                >`
-              : nothing
-          }
-        </div>
-        <div class="ai-diff-ribbon-actions">
-          <button
-            class="text-button ai-btn-sm"
-            data-action="ai-reject-all"
-            data-testid="ai-reject-all"
-            type="button"
-            @click=${({ detail }: MouseEvent) =>
-              controller.rejectAllDiffs(true, detail === 0)}
-          >
-            ${text("ai.rejectAll")}
-          </button>
-          <button
-            class="ai-cta"
-            data-action="ai-accept-all"
-            data-testid="ai-accept-all"
-            type="button"
-            @click=${({ detail }: MouseEvent) =>
-              controller.acceptAllDiffs(detail === 0)}
-          >
-            ${text("ai.acceptAll")}
-          </button>
-        </div>
-      </div>
-      ${
-        diff.applyError
-          ? keyed(
-              diff.applyError.id,
-              html`
-                <div
-                  class="ai-alert"
-                  data-error-id=${diff.applyError.id}
-                  role="alert"
-                >
-                  <div class="ai-alert-row">
-                    ${ICONS.alert}
-                    <p class="ai-alert-text">${diff.applyError.message}</p>
-                  </div>
-                </div>
-              `
-            )
-          : nothing
-      }
-      ${topCards.map(
-        (entry) => html`
-          <div
-            class="ai-diff-email-card"
-            data-ai-entry-id=${entry.id}
-            data-testid="ai-diff-entry"
-          >
-            <div class="ai-diff-email-info">
-              <span class=${`ai-diff-badge ${entry.kind}`}
-                >${entryBadgeText(entry, text)}</span
+    ${
+      diff.applyError
+        ? keyed(
+            diff.applyError.id,
+            html`
+              <div
+                class="ai-alert ai-dock-alert"
+                data-error-id=${diff.applyError.id}
+                role="alert"
               >
-              <span>${entry.summary}</span>
+                <div class="ai-alert-row">
+                  ${ICONS.alert}
+                  <p class="ai-alert-text">${diff.applyError.message}</p>
+                </div>
+              </div>
+            `
+          )
+        : nothing
+    }
+    ${
+      topCards.length > 0
+        ? html`
+            <div class="ai-diff-top-list">
+              ${topCards.map(
+                (entry) => html`
+                  <div
+                    class="ai-diff-top-row"
+                    data-ai-entry-id=${entry.id}
+                    data-place=${place("aiDiffBar")}
+                    data-testid="ai-diff-entry"
+                  >
+                    <span class="ai-diff-top-summary">${entry.summary}</span>
+                    <div class="ai-diff-top-actions">
+                      <button
+                        aria-label=${text("ai.rejectEntryAria", {
+                          summary: entry.summary,
+                        })}
+                        class="ai-diff-icon-btn reject"
+                        data-action="ai-reject-entry"
+                        data-entry-id=${entry.id}
+                        data-tooltip=${text("ai.reject")}
+                        type="button"
+                        @click=${(event: MouseEvent) => {
+                          event.stopPropagation();
+                          controller.rejectDiffEntry(
+                            entry.id,
+                            event.detail === 0
+                          );
+                        }}
+                      >
+                        ${ICONS.close}
+                      </button>
+                      <button
+                        aria-label=${text("ai.acceptEntryAria", {
+                          summary: entry.summary,
+                        })}
+                        class="ai-diff-icon-btn accept"
+                        data-action="ai-accept-entry"
+                        data-entry-id=${entry.id}
+                        data-tooltip=${text("ai.accept")}
+                        type="button"
+                        @click=${(event: MouseEvent) => {
+                          event.stopPropagation();
+                          controller.acceptDiffEntry(
+                            entry.id,
+                            event.detail === 0
+                          );
+                        }}
+                      >
+                        ${ICONS.check}
+                      </button>
+                    </div>
+                  </div>
+                `
+              )}
             </div>
-            ${renderEntryActions(entry, controller, text)}
-          </div>
-        `
-      )}
-    </div>
+          `
+        : nothing
+    }
   `;
 };
 
@@ -638,53 +449,29 @@ const renderModifiedBlockBody = (entry: EditorAiDiffEntry) => {
     return nothing;
   }
   if (entry.textDiff && entry.textDiff.length > 0) {
-    return html`<div class="ui ai-diff-text-box" data-testid="ai-word-diff">
+    return html`<div class="ai-diff-text-box" data-testid="ai-word-diff">
       ${renderWordDiff(entry.textDiff)}
     </div>`;
   }
-  return html`<div class="ui ai-diff-summary-note">${entry.summary}</div>`;
+  return html`<div class="ai-diff-summary-note">${entry.summary}</div>`;
 };
 
-/** Diff header + optional inline word-level diff or summary inside an existing Block. */
+/** Outer-margin diff controls + optional inline editorial word diff on a Block. */
 export const renderBlockDiffHeader = (
   entry: EditorAiDiffEntry,
   controller: AiController,
   text: Text
 ) => html`
-  <div
-    class="ui ai-diff-entry-bar"
-    data-ai-entry-id=${entry.id}
-    data-place=${place("aiDiffBar")}
-    data-testid="ai-diff-entry"
-    @click=${(event: MouseEvent) => event.stopPropagation()}
-  >
-    <span class=${`ai-diff-badge ${entry.kind}`}
-      >${entryBadgeText(entry, text)}</span
-    >
-    ${renderEntryActions(entry, controller, text)}
-  </div>
+  ${renderMarginCapsule(entry, controller, text)}
   ${renderModifiedBlockBody(entry)}
 `;
 
-/** Diff bar rendered at the top of a Modified or Removed Row. */
+/** Outer-margin diff controls on a Modified or Removed Row. */
 export const renderRowDiffHeader = (
   entry: EditorAiDiffEntry,
   controller: AiController,
   text: Text
-) => html`
-  <div
-    class="ui ai-diff-entry-bar"
-    data-ai-entry-id=${entry.id}
-    data-place=${place("aiDiffBar")}
-    data-testid="ai-diff-entry"
-    @click=${(event: MouseEvent) => event.stopPropagation()}
-  >
-    <span class=${`ai-diff-badge ${entry.kind}`}
-      >${entryBadgeText(entry, text)} · ${entry.summary}</span
-    >
-    ${renderEntryActions(entry, controller, text)}
-  </div>
-`;
+) => renderMarginCapsule(entry, controller, text);
 
 export interface PreviewBlockContext {
   readonly emailLang: string;
@@ -726,7 +513,7 @@ const renderPreviewBlockBody = (block: Block, context: PreviewBlockContext) => {
   });
 };
 
-/** Renders an Added Block preview in-place inside its target Column. */
+/** Renders an Added Block preview seamlessly in-place with outer-margin `✓` / `✕` controls. */
 export const renderAddedBlockDiff = (
   entry: EditorAiDiffEntry,
   previewBlock: Block,
@@ -743,12 +530,7 @@ export const renderAddedBlockDiff = (
     data-ai-entry-id=${entry.id}
     data-testid="ai-diff-added-block"
   >
-    <div class="ui ai-diff-entry-bar" data-place=${place("aiDiffBar")}>
-      <span class="ai-diff-badge added"
-        >${entryBadgeText(entry, context.text)}</span
-      >
-      ${renderEntryActions(entry, controller, context.text)}
-    </div>
+    ${renderMarginCapsule(entry, controller, context.text)}
     <div
       class="ai-diff-added-preview"
       inert
@@ -759,7 +541,7 @@ export const renderAddedBlockDiff = (
   </div>
 `;
 
-/** Renders an Added Row preview in-place inside `.email`. */
+/** Renders an Added Row preview seamlessly in-place with outer-margin `✓` / `✕` controls. */
 export const renderAddedRowDiff = (
   entry: EditorAiDiffEntry,
   previewRow: Row,
@@ -788,12 +570,7 @@ export const renderAddedRowDiff = (
     data-ai-entry-id=${entry.id}
     data-testid="ai-diff-added-row"
   >
-    <div class="ui ai-diff-entry-bar" data-place=${place("aiDiffBar")}>
-      <span class="ai-diff-badge added"
-        >${entryBadgeText(entry, context.text)}</span
-      >
-      ${renderEntryActions(entry, controller, context.text)}
-    </div>
+    ${renderMarginCapsule(entry, controller, context.text)}
     <div class="ai-diff-added-preview" inert>
       <div
         class="row"

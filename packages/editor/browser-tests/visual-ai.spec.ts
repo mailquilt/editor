@@ -573,7 +573,8 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     const afterOpenBox = await boxOf(emailPaper);
     expect(Math.abs(afterOpenBox.x - beforeBox.x)).toBeLessThanOrEqual(1);
     const panelBox = await boxOf(aiDrawer(page));
-    expect(Math.round(panelBox.width)).toBe(300);
+    expect(panelBox.width).toBeGreaterThanOrEqual(320);
+    expect(panelBox.width).toBeLessThanOrEqual(520);
 
     // Escape closes drawer and restores focus to Ask AI
     await expect(aiPrompt(page)).toBeFocused();
@@ -604,7 +605,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     await aiToggle(page).click();
     await expect(aiDrawer(page)).toBeVisible();
     await aiDrawer(page)
-      .getByRole("button", { name: "Product launch announcement" })
+      .getByRole("button", { name: "Product launch" })
       .click();
 
     await expect(aiRibbon(page)).toBeVisible();

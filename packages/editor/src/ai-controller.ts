@@ -854,6 +854,7 @@ export const createAiController = (host: AiControllerHost) => {
         result,
         status: "preview",
       };
+      host.focus.focusWhenRendered({ on: "aiRewrite" });
       host.requestUpdate();
     } catch (error) {
       if (

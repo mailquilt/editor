@@ -12,8 +12,8 @@ import type { StringId } from "./strings.js";
 import type { Text } from "./text.js";
 
 /**
- * Direction A — Inline Text Rewrite Popover (desktop) & Bottom Sheet (phone).
- * Opens directly from the text format bar (`format-bar.ts`) when `ai` is set.
+ * Quiet borderless Inline Text Rewrite extension for `format-bar.ts`.
+ * No redundant header, no pill chip soup, no nested boxes.
  */
 
 const PRESETS: readonly { action: EditorAiRewriteAction; labelId: StringId }[] =
@@ -28,20 +28,16 @@ const QUICK_LANGUAGES = ["Spanish", "French", "German", "Japanese"] as const;
 
 export const aiRewriteStyles = css`
   .ai-rewrite-pop {
-    background: transparent;
-    border: 0;
-    border-block-start: 1px solid var(--mq-color-border);
-    border-radius: 0;
-    box-shadow: none;
+    border-block-start: 1px solid var(--_mq-hairline);
     display: flex;
     flex-basis: 100%;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
     margin-block-start: 4px;
-    max-width: min(352px, calc(100vw - 32px));
-    padding: 10px 4px 4px;
+    max-width: min(328px, calc(100vw - 32px));
+    padding: 8px 2px 2px;
     transform-origin: top right;
-    width: 348px;
+    width: 320px;
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -53,161 +49,219 @@ export const aiRewriteStyles = css`
   @keyframes ai-rewrite-in {
     from {
       opacity: 0;
-      transform: scale(0.96);
+      transform: translateY(-3px);
     }
   }
 
-  .ai-rewrite-head {
+  .ai-rewrite-field {
     align-items: center;
+    background: var(--mq-color-surface-muted);
+    border: 1px solid transparent;
+    border-radius: var(--mq-radius-small);
     display: flex;
-    justify-content: space-between;
-    gap: 8px;
+    gap: 4px;
+    padding: 2px 3px 2px 9px;
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease;
   }
 
-  .ai-rewrite-title {
-    align-items: center;
-    display: inline-flex;
+  .ai-rewrite-field:focus-within {
+    background: var(--mq-color-surface);
+    border-color: var(--mq-color-border-strong);
+    box-shadow: 0 0 0 2px var(--mq-color-accent-soft);
+  }
+
+  .ai-rewrite-field input {
+    background: transparent;
+    border: 0;
+    color: var(--mq-color-text);
+    flex: 1 1 auto;
+    font-family: var(--mq-font-family);
     font-size: var(--mq-font-size-small);
-    font-weight: 600;
-    gap: 5px;
-    margin: 0;
+    height: 28px;
+    min-width: 0;
+    outline: none;
+    padding: 0;
   }
 
-  .ai-rewrite-title .icon {
-    color: var(--mq-color-accent-strong);
-    height: 14px;
-    width: 14px;
+  .ui .ai-rewrite-field input:focus-visible {
+    outline: none;
   }
 
-  .ai-rewrite-presets {
+  .ai-rewrite-field input::placeholder {
+    color: var(--mq-color-text-muted);
+    opacity: 1;
+  }
+
+  .ai-rewrite-go {
+    align-items: center;
+    background: var(--_mq-cta-bg);
+    border: 0;
+    border-radius: 5px;
+    color: var(--_mq-cta-fg);
+    cursor: pointer;
+    display: inline-flex;
+    flex: none;
+    height: 24px;
+    justify-content: center;
+    padding: 0 7px;
+    font: 500 var(--_mq-font-size-tag) / 1 var(--mq-font-family);
+    transition:
+      opacity 140ms ease,
+      transform 140ms var(--_mq-ease-out);
+  }
+
+  .ai-rewrite-go:active:not([aria-disabled="true"]) {
+    transform: scale(0.95);
+  }
+
+  .ai-rewrite-go[aria-disabled="true"] {
+    background: transparent;
+    color: var(--mq-color-text-muted);
+    cursor: default;
+    opacity: 0.45;
+  }
+
+  .ai-rewrite-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .ai-rewrite-item {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
+    color: var(--mq-color-text);
+    cursor: pointer;
+    display: flex;
+    font: 450 var(--mq-font-size-small) / 1.2 var(--mq-font-family);
+    height: 30px;
+    justify-content: space-between;
+    padding: 0 8px;
+    text-align: start;
+    transition: background-color 120ms ease;
+    width: 100%;
+  }
+
+  .ai-rewrite-item[aria-disabled="true"] {
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  .ai-rewrite-item[aria-pressed="true"] {
+    background: var(--mq-color-surface-hover);
+    font-weight: 550;
+  }
+
+  .ai-rewrite-item .icon {
+    color: var(--mq-color-text-muted);
+    height: 13px;
+    width: 13px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .ai-rewrite-item:hover:not([aria-disabled="true"]) {
+      background: var(--mq-color-surface-hover);
+    }
+  }
+
+  .ai-rewrite-translate {
+    border-block-start: 1px solid var(--_mq-hairline);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-block-start: 6px;
+  }
+
+  .ai-rewrite-langs {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
+    gap: 2px;
   }
 
-  .ai-rewrite-chip {
-    background: var(--mq-color-surface-muted);
-    border: 1px solid var(--mq-color-border);
-    border-radius: 999px;
-    color: var(--mq-color-text);
+  .ai-rewrite-lang-btn {
+    background: transparent;
+    border: 0;
+    border-radius: 5px;
+    color: var(--mq-color-text-muted);
     cursor: pointer;
     font: 500 var(--mq-font-size-small) / 1.2 var(--mq-font-family);
     height: 26px;
     padding: 0 8px;
     transition:
-      background-color 140ms ease,
-      border-color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+      background-color 120ms ease,
+      color 120ms ease;
   }
 
-  .ai-rewrite-chip:active:not(:disabled):not([aria-disabled="true"]) {
-    transform: scale(0.97);
-  }
-
-  .ai-rewrite-chip[aria-disabled="true"] {
-    cursor: default;
-    opacity: 0.55;
-  }
-
-  .ai-rewrite-chip[aria-pressed="true"] {
-    background: var(--mq-color-accent-soft);
-    border-color: var(--mq-color-accent-strong);
-    color: var(--mq-color-accent-strong);
-    font-weight: 600;
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .ai-rewrite-chip:hover:not(:disabled):not([aria-disabled="true"]) {
-      background: var(--mq-color-surface-hover);
-      border-color: var(--mq-color-border-strong);
-    }
-  }
-
-  .ai-rewrite-row {
-    display: flex;
-    gap: 6px;
-  }
-
-  .ai-rewrite-row input {
-    background: var(--mq-color-surface);
-    border: 1px solid var(--mq-color-border-strong);
-    border-radius: var(--mq-radius-small);
+  .ai-rewrite-lang-btn[aria-pressed="true"],
+  .ai-rewrite-lang-btn:hover:not([aria-disabled="true"]) {
+    background: var(--mq-color-surface-hover);
     color: var(--mq-color-text);
-    flex: 1 1 auto;
-    font-size: var(--mq-font-size-small);
-    height: 30px;
-    min-width: 0;
-    padding: 0 8px;
-  }
-
-  .ai-rewrite-row input:focus-visible {
-    border-color: var(--mq-color-accent);
-    box-shadow: 0 0 0 3px var(--mq-color-accent-soft);
-    outline: none;
-  }
-
-  .ai-rewrite-translate {
-    background: var(--mq-color-surface-muted);
-    border: 1px solid var(--mq-color-border);
-    border-radius: var(--mq-radius-small);
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 8px;
   }
 
   .ai-rewrite-preview {
-    background: var(--mq-color-surface-muted);
-    border: 1px solid var(--mq-color-border);
-    border-radius: var(--mq-radius-small);
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding: 8px 10px;
-  }
-
-  .ai-rewrite-preview-label {
-    color: var(--mq-color-text-muted);
-    font-size: var(--_mq-font-size-tag);
-    font-weight: 600;
-    margin: 0;
+    gap: 10px;
+    padding: 4px 6px 2px;
   }
 
   .ai-rewrite-diff {
     color: var(--mq-color-text);
     font-size: var(--mq-font-size-small);
-    line-height: 1.5;
+    line-height: 1.55;
     overflow-wrap: anywhere;
     white-space: normal;
   }
 
-  .ai-rewrite-actions {
+  .ai-rewrite-footer {
+    align-items: center;
+    border-block-start: 1px solid var(--_mq-hairline);
     display: flex;
     gap: 6px;
-    justify-content: flex-end;
+    justify-content: space-between;
+    padding-block-start: 8px;
+  }
+
+  .ai-rewrite-footer-right {
+    align-items: center;
+    display: inline-flex;
+    gap: 4px;
   }
 
   /* Phone sheet sizing */
   dialog.sheet.ai-rewrite-sheet .ai-rewrite-pop {
     border: 0;
-    box-shadow: none;
     margin: 0;
     max-width: none;
     padding: 0;
     width: 100%;
   }
 
-  dialog.sheet.ai-rewrite-sheet .ai-rewrite-chip {
-    height: 36px;
-    padding: 0 12px;
-  }
-
-  dialog.sheet.ai-rewrite-sheet .ai-rewrite-row input {
+  dialog.sheet.ai-rewrite-sheet .ai-rewrite-field input {
     height: 44px;
   }
 
+  dialog.sheet.ai-rewrite-sheet .ai-rewrite-go {
+    height: 36px;
+    min-width: 44px;
+  }
+
+  dialog.sheet.ai-rewrite-sheet .ai-rewrite-item {
+    height: 44px;
+    padding: 0 10px;
+  }
+
+  dialog.sheet.ai-rewrite-sheet .ai-rewrite-lang-btn {
+    height: 38px;
+    padding: 0 12px;
+  }
+
   dialog.sheet.ai-rewrite-sheet .ai-cta,
-  dialog.sheet.ai-rewrite-sheet .text-button:not(.sheet-done) {
+  dialog.sheet.ai-rewrite-sheet .ai-ghost-btn {
     height: 44px;
     min-width: 44px;
   }
@@ -222,15 +276,16 @@ const renderTranslateControls = (
     return nothing;
   }
   const busy = state.status === "loading";
+  const canTranslate = !busy && state.language.trim().length > 0;
   return html`
     <div class="ai-rewrite-translate" data-testid="ai-rewrite-translate">
-      <div class="ai-rewrite-presets">
+      <div class="ai-rewrite-langs">
         ${QUICK_LANGUAGES.map(
           (language) => html`
             <button
               aria-disabled=${busy ? "true" : nothing}
               aria-pressed=${state.language === language ? "true" : "false"}
-              class="ai-rewrite-chip"
+              class="ai-rewrite-lang-btn"
               type="button"
               @click=${() => {
                 if (busy) {
@@ -248,10 +303,12 @@ const renderTranslateControls = (
         )}
       </div>
       <form
-        class="ai-rewrite-row"
+        class="ai-rewrite-field"
         @submit=${(event: SubmitEvent) => {
           event.preventDefault();
-          void controller.runRewrite("translate");
+          if (canTranslate) {
+            void controller.runRewrite("translate");
+          }
         }}
       >
         <label class="visually-hidden" for="ai-rewrite-lang">
@@ -270,10 +327,8 @@ const renderTranslateControls = (
             )}
         />
         <button
-          aria-disabled=${
-            busy || state.language.trim().length === 0 ? "true" : nothing
-          }
-          class="ai-cta"
+          aria-disabled=${canTranslate ? nothing : "true"}
+          class="ai-rewrite-go"
           type="submit"
         >
           ${text("ai.rewriteTranslateGo")}
@@ -290,81 +345,20 @@ const renderRewriteContent = (
   phone: boolean
 ) => {
   const busy = state.status === "loading";
+  const canSubmitCustom = !busy && state.customInstruction.trim().length > 0;
   return html`
     <div
       class="ai-rewrite-pop"
       data-place=${phone ? nothing : place("aiRewrite")}
       data-testid="ai-rewrite-popover"
     >
-      ${
-        phone
-          ? nothing
-          : html`
-              <div class="ai-rewrite-head">
-                <p class="ai-rewrite-title">
-                  ${ICONS.sparkles}<span>${text("ai.rewrite")}</span>
-                </p>
-                <button
-                  aria-label=${text("ai.close")}
-                  class="icon-button"
-                  type="button"
-                  @click=${() => controller.closeRewrite(true)}
-                >
-                  ${ICONS.close}
-                </button>
-              </div>
-            `
-      }
-      <div
-        class="ai-rewrite-presets"
-        role="group"
-        aria-label=${text("ai.rewritePresets")}
-      >
-        ${PRESETS.map(
-          ({ action, labelId }) => html`
-            <button
-              aria-disabled=${busy ? "true" : nothing}
-              aria-pressed=${state.action === action ? "true" : "false"}
-              class="ai-rewrite-chip"
-              data-rewrite-action=${action}
-              type="button"
-              @click=${() => {
-                if (busy) {
-                  return;
-                }
-                controller.runRewrite(action);
-              }}
-            >
-              ${text(labelId)}
-            </button>
-          `
-        )}
-        <button
-          aria-disabled=${busy ? "true" : nothing}
-          aria-expanded=${state.showTranslate ? "true" : "false"}
-          aria-pressed=${
-            state.action === "translate" || state.showTranslate
-              ? "true"
-              : "false"
-          }
-          class="ai-rewrite-chip"
-          data-rewrite-action="translate"
-          type="button"
-          @click=${() => {
-            if (!busy) {
-              controller.toggleRewriteTranslate();
-            }
-          }}
-        >
-          ${text("ai.rewriteTranslate")}
-        </button>
-      </div>
-      ${renderTranslateControls(state, controller, text)}
       <form
-        class="ai-rewrite-row"
+        class="ai-rewrite-field"
         @submit=${(event: SubmitEvent) => {
           event.preventDefault();
-          void controller.runRewrite("custom");
+          if (canSubmitCustom) {
+            void controller.runRewrite("custom");
+          }
         }}
       >
         <label class="visually-hidden" for="ai-rewrite-custom">
@@ -385,12 +379,8 @@ const renderRewriteContent = (
             )}
         />
         <button
-          aria-disabled=${
-            busy || state.customInstruction.trim().length === 0
-              ? "true"
-              : nothing
-          }
-          class="text-button ai-btn-sm"
+          aria-disabled=${canSubmitCustom ? nothing : "true"}
+          class="ai-rewrite-go"
           data-testid="ai-rewrite-submit"
           type="submit"
         >
@@ -401,7 +391,7 @@ const renderRewriteContent = (
         state.status === "loading"
           ? html`
               <div
-                class="ai-status-card"
+                class="ai-status-row"
                 data-testid="ai-rewrite-loading"
                 role="status"
               >
@@ -410,7 +400,7 @@ const renderRewriteContent = (
                   <span>${text("ai.rewriting")}</span>
                 </span>
                 <button
-                  class="text-button ai-btn-sm"
+                  class="ai-ghost-btn"
                   type="button"
                   @click=${() => controller.cancelRewriteRequest()}
                 >
@@ -437,7 +427,7 @@ const renderRewriteContent = (
                   </div>
                   <div class="ai-alert-actions">
                     <button
-                      class="text-button ai-btn-sm"
+                      class="ai-ghost-btn"
                       type="button"
                       @click=${() => controller.retryRewrite()}
                     >
@@ -453,39 +443,84 @@ const renderRewriteContent = (
         state.status === "preview" && state.result
           ? html`
               <div class="ai-rewrite-preview" data-testid="ai-rewrite-preview">
-                <p class="ai-rewrite-preview-label">
-                  ${text("ai.rewriteSuggested")}
-                </p>
                 <div class="ai-rewrite-diff">
                   ${renderWordDiff(state.result.wordDiff)}
                 </div>
-                <div class="ai-rewrite-actions">
+                <div class="ai-rewrite-footer">
                   <button
-                    class="text-button ai-btn-sm"
-                    type="button"
-                    @click=${() => controller.closeRewrite(true)}
-                  >
-                    ${text("ai.cancel")}
-                  </button>
-                  <button
-                    class="text-button ai-btn-sm"
+                    class="ai-ghost-btn"
                     type="button"
                     @click=${() => controller.retryRewrite()}
                   >
                     ${text("ai.tryAgain")}
                   </button>
-                  <button
-                    class="ai-cta"
-                    data-testid="ai-rewrite-replace"
-                    type="button"
-                    @click=${() => controller.applyRewrite()}
-                  >
-                    ${text("ai.replace")}
-                  </button>
+                  <div class="ai-rewrite-footer-right">
+                    <button
+                      class="ai-ghost-btn"
+                      type="button"
+                      @click=${() => controller.closeRewrite(true)}
+                    >
+                      ${text("ai.cancel")}
+                    </button>
+                    <button
+                      class="ai-cta"
+                      data-testid="ai-rewrite-replace"
+                      type="button"
+                      @click=${() => controller.applyRewrite()}
+                    >
+                      ${text("ai.replace")}
+                    </button>
+                  </div>
                 </div>
               </div>
             `
-          : nothing
+          : html`
+              <div
+                aria-label=${text("ai.rewritePresets")}
+                class="ai-rewrite-list"
+                role="group"
+              >
+                ${PRESETS.map(
+                  ({ action, labelId }) => html`
+                    <button
+                      aria-disabled=${busy ? "true" : nothing}
+                      aria-pressed=${state.action === action ? "true" : "false"}
+                      class="ai-rewrite-item"
+                      data-rewrite-action=${action}
+                      type="button"
+                      @click=${() => {
+                        if (!busy) {
+                          controller.runRewrite(action);
+                        }
+                      }}
+                    >
+                      <span>${text(labelId)}</span>
+                    </button>
+                  `
+                )}
+                <button
+                  aria-disabled=${busy ? "true" : nothing}
+                  aria-expanded=${state.showTranslate ? "true" : "false"}
+                  aria-pressed=${
+                    state.action === "translate" || state.showTranslate
+                      ? "true"
+                      : "false"
+                  }
+                  class="ai-rewrite-item"
+                  data-rewrite-action="translate"
+                  type="button"
+                  @click=${() => {
+                    if (!busy) {
+                      controller.toggleRewriteTranslate();
+                    }
+                  }}
+                >
+                  <span>${text("ai.rewriteTranslate")}</span>
+                  ${ICONS.chevronRight}
+                </button>
+              </div>
+              ${renderTranslateControls(state, controller, text)}
+            `
       }
     </div>
   `;

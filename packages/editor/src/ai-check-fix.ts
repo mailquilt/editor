@@ -8,33 +8,28 @@ import { ICONS } from "./icons.js";
 import type { Text } from "./text.js";
 
 /**
- * 1-Click Check Auto-Fix UI for `check-mode.ts` (Direction A — Quiet Studio Extensions).
+ * Quiet monochrome 1-Click Check Auto-Fix UI for `check-mode.ts`.
  * Renders zero markup unless the Host app provides `ai`.
  */
 
 export const aiCheckFixStyles = css`
   .ai-fix-btn {
     align-items: center;
-    background: var(--mq-color-surface);
-    border: 1px solid var(--_mq-ctrl-border);
+    background: transparent;
+    border: 1px solid transparent;
     border-radius: var(--mq-radius-small);
-    color: var(--mq-color-accent-strong);
+    color: var(--mq-color-text-muted);
     cursor: pointer;
     display: inline-flex;
     flex: none;
     font: 500 var(--mq-font-size-small) / 1 var(--mq-font-family);
-    gap: 5px;
     height: 30px;
-    padding: 0 9px;
+    padding: 0 8px;
     transition:
       background-color 140ms ease,
       border-color 140ms ease,
+      color 140ms ease,
       transform 140ms var(--_mq-ease-out);
-  }
-
-  .ai-fix-btn .icon {
-    height: 13px;
-    width: 13px;
   }
 
   .ai-fix-btn:active:not(:disabled):not([aria-disabled="true"]) {
@@ -44,31 +39,28 @@ export const aiCheckFixStyles = css`
   .ai-fix-btn:disabled,
   .ai-fix-btn[aria-disabled="true"] {
     cursor: default;
-    opacity: 0.55;
+    opacity: 0.5;
   }
 
   .ai-fix-btn[aria-expanded="true"] {
-    background: var(--mq-color-accent-soft);
-    border-color: var(--mq-color-accent-strong);
+    background: var(--mq-color-surface-hover);
+    color: var(--mq-color-text);
   }
 
   @media (hover: hover) and (pointer: fine) {
     .ai-fix-btn:hover:not(:disabled):not([aria-disabled="true"]) {
-      background: var(--mq-color-accent-soft);
-      border-color: var(--mq-color-accent-strong);
+      background: var(--mq-color-surface-hover);
+      color: var(--mq-color-text);
     }
   }
 
   .ai-problem-box {
-    background: var(--mq-color-surface-muted);
-    border: 1px solid
-      color-mix(in srgb, var(--mq-color-accent) 35%, var(--mq-color-border));
-    border-radius: var(--mq-radius-small);
+    border-block-start: 1px solid var(--_mq-hairline);
     display: flex;
     flex-direction: column;
-    gap: 7px;
-    margin-block-start: var(--mq-space-2);
-    padding: 8px 10px;
+    gap: 8px;
+    margin-block-start: 10px;
+    padding-block-start: 10px;
   }
 
   .ai-problem-summary {
@@ -79,18 +71,16 @@ export const aiCheckFixStyles = css`
   }
 
   .ai-problem-value {
-    background: var(--mq-color-surface);
-    border: 1px solid var(--mq-color-border);
-    border-radius: 5px;
     color: var(--mq-color-text);
     font-size: var(--mq-font-size-small);
     font-weight: 500;
-    line-height: 1.45;
+    line-height: 1.5;
+    margin: 0;
     overflow-wrap: anywhere;
-    padding: 6px 8px;
   }
 
   .ai-problem-actions {
+    align-items: center;
     display: flex;
     gap: 6px;
     justify-content: flex-end;
@@ -106,13 +96,13 @@ export const aiCheckFixStyles = css`
 
   .ai-problem-loading-left {
     align-items: center;
-    color: var(--mq-color-text);
+    color: var(--mq-color-text-muted);
     display: inline-flex;
     gap: 7px;
   }
 `;
 
-/** Renders the secondary `Fix with AI` button beside a fixable Check Problem. */
+/** Renders the quiet secondary AI auto-fix button beside a fixable Check Problem. */
 export const renderCheckAiFixButton = (
   problem: Problem,
   id: string,
@@ -140,12 +130,12 @@ export const renderCheckAiFixButton = (
         }
       }}
     >
-      ${ICONS.sparkles}<span>${text("ai.fixWithAi")}</span>
+      ${text("ai.fixWithAi")}
     </button>
   `;
 };
 
-/** Renders the inline loading / proposed fix preview / error box under a Check Problem. */
+/** Renders the hairline inline loading / proposed fix preview / error under a Check Problem. */
 export const renderCheckAiFixBox = (
   problem: Problem,
   controller: AiController | undefined,
@@ -172,7 +162,7 @@ export const renderCheckAiFixBox = (
             <span>${text("ai.checkFixing")}</span>
           </span>
           <button
-            class="text-button ai-btn-sm"
+            class="ai-ghost-btn"
             type="button"
             @click=${() => controller.cancelCheckFix(problem)}
           >
@@ -192,7 +182,6 @@ export const renderCheckAiFixBox = (
           data-error-id=${fixState.error.id}
           data-testid="ai-check-fix-error"
           role="alert"
-          style="margin-block-start:var(--mq-space-2)"
         >
           <div class="ai-alert-row">
             ${ICONS.alert}
@@ -200,7 +189,7 @@ export const renderCheckAiFixBox = (
           </div>
           <div class="ai-alert-actions">
             <button
-              class="text-button ai-btn-sm"
+              class="ai-ghost-btn"
               type="button"
               @click=${() => {
                 controller.startCheckFix(problem);
@@ -209,7 +198,7 @@ export const renderCheckAiFixBox = (
               ${text("ai.tryAgain")}
             </button>
             <button
-              class="text-button ai-btn-sm"
+              class="ai-ghost-btn"
               type="button"
               @click=${() => controller.cancelCheckFix(problem)}
             >
@@ -227,14 +216,14 @@ export const renderCheckAiFixBox = (
         <p class="ai-problem-summary">${fixState.result.summary}</p>
         ${
           fixState.result.proposedValue
-            ? html`<div class="ai-problem-value">
-                ${fixState.result.proposedValue}
-              </div>`
+            ? html`<p class="ai-problem-value">
+                “${fixState.result.proposedValue}”
+              </p>`
             : nothing
         }
         <div class="ai-problem-actions">
           <button
-            class="text-button ai-btn-sm"
+            class="ai-ghost-btn"
             data-testid="ai-check-fix-dismiss"
             type="button"
             @click=${() => controller.cancelCheckFix(problem)}
