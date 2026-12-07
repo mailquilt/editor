@@ -97,6 +97,16 @@ export type FocusTarget =
   | { on: "field"; draftKey: string }
   /** Check's Copy button, to return focus to when its failure notice closes. */
   | { on: "checkCopy" }
+  /** Check's Problems panel, after an AI auto-fix resolves a Problem. */
+  | { on: "checkPanel" }
+  /** Top bar Ask AI toggle button. */
+  | { on: "aiToggle" }
+  /** AI Composer drawer prompt textarea / extract style source field. */
+  | { on: "aiPrompt" }
+  /** Inline Text Rewrite popover input or first preset button. */
+  | { on: "aiRewrite" }
+  /** A pending Visual Canvas Diff entry's Accept/Reject control (or ribbon fallback). */
+  | { on: "aiDiffEntry"; entryId?: string }
   /** The Media Library modal's search input. */
   | { on: "mediaSearch" }
   /** A specific image tile inside the Media Library modal grid. */
@@ -395,12 +405,60 @@ const listTargetOf = (element: Element): FocusTarget | undefined =>
       styleTargetOf(element) ??
       phoneSheetTargetOf(element));
 
+const placeTargetOf = (
+  element: Element,
+  action: string | undefined
+): FocusTarget => {
+  const found = closestPlace(
+    element,
+    "aiRewrite",
+    "aiDrawer",
+    "checkPanel",
+    "text",
+    "block",
+    "history"
+  );
+  switch (found?.dataset.place) {
+    case "aiRewrite": {
+      return { on: "aiRewrite" };
+    }
+    case "aiDrawer": {
+      return { on: "aiPrompt" };
+    }
+    case "checkPanel": {
+      return { on: "checkPanel" };
+    }
+    case "text": {
+      return {
+        blockId: closestPlace(element, "block")?.dataset.blockId,
+        on: "text",
+      };
+    }
+    case "history": {
+      return action === "redo" || action === "undo"
+        ? { action, on: "history" }
+        : { on: "emailTools" };
+    }
+    case "block": {
+      return element === found
+        ? { blockId: found.dataset.blockId, on: "block" }
+        : { on: "emailTools" };
+    }
+    default: {
+      return { on: "emailTools" };
+    }
+  }
+};
+
 /**
  * What focus on an element in the editor is on, or else the floating toolbar.
  * In a place that belongs to the text being edited, it's on that text, which
  * stays when the place closes.
  */
 const targetOf = (element: Element): FocusTarget => {
+  if (closestPlace(element, "aiRewrite")) {
+    return { on: "aiRewrite" };
+  }
   if (isOfText(element)) {
     return { on: "text" };
   }
@@ -439,29 +497,7 @@ const targetOf = (element: Element): FocusTarget => {
       on: "bar",
     };
   }
-  const found = closestPlace(element, "text", "block", "history");
-  const place = found?.dataset.place;
-  switch (place) {
-    case "text": {
-      return {
-        blockId: closestPlace(element, "block")?.dataset.blockId,
-        on: "text",
-      };
-    }
-    case "history": {
-      return action === "redo" || action === "undo"
-        ? { action, on: "history" }
-        : { on: "emailTools" };
-    }
-    case "block": {
-      return element === found
-        ? { blockId: found.dataset.blockId, on: "block" }
-        : { on: "emailTools" };
-    }
-    default: {
-      return { on: "emailTools" };
-    }
-  }
+  return placeTargetOf(element, action);
 };
 
 /**
@@ -844,6 +880,71 @@ export const createFocus = ({
           `[data-media-id="${CSS.escape(target.itemId)}"]`
         ) ?? mediaSearchControl())
       : mediaSearchControl();
+  const aiDiffControl = (entryId?: string): Focusable | null | undefined => {
+    if (entryId !== undefined) {
+      const entryButton = root().querySelector<HTMLElement>(
+        `[data-ai-entry-id="${CSS.escape(entryId)}"] [data-action="ai-accept-entry"]:not(:disabled)`
+      );
+      if (entryButton) {
+        return entryButton;
+      }
+    }
+    return (
+      root().querySelector<HTMLElement>(
+        '[data-action="ai-accept-entry"]:not(:disabled)'
+      ) ??
+      findPlace(root(), "aiDiffBar")?.querySelector<HTMLElement>(
+        '[data-action="ai-accept-all"]:not(:disabled)'
+      ) ??
+      findPlace(root(), "aiDrawer")?.querySelector<HTMLElement>(
+        '[data-action="ai-prompt"]:not(:disabled)'
+      )
+    );
+  };
+
+  const aiOrCheckControl = (
+    target: FocusTarget
+  ): Focusable | null | undefined => {
+    switch (target.on) {
+      case "checkCopy": {
+        return findPlace(root(), "checkCopy");
+      }
+      case "checkPanel": {
+        const panel = findPlace(root(), "checkPanel");
+        return (
+          panel?.querySelector<HTMLElement>(
+            'button:not(:disabled):not([aria-disabled="true"])'
+          ) ?? panel
+        );
+      }
+      case "aiToggle": {
+        return findPlace(root(), "aiToggle");
+      }
+      case "aiPrompt": {
+        const drawer = findPlace(root(), "aiDrawer");
+        return (
+          drawer?.querySelector<HTMLElement>(
+            '[data-action="ai-prompt"]:not(:disabled)'
+          ) ?? drawer
+        );
+      }
+      case "aiRewrite": {
+        const pop = findPlace(root(), "aiRewrite");
+        return (
+          pop?.querySelector<HTMLElement>(
+            '[data-action="ai-rewrite-input"]:not(:disabled), button:not(:disabled)'
+          ) ?? pop
+        );
+      }
+      case "aiDiffEntry": {
+        return aiDiffControl(target.entryId);
+      }
+      default: {
+        return undefined;
+      }
+    }
+  };
+
   /** What takes focus for a target, if it's there. */
   const focusableFor = (target: FocusTarget): Focusable | null | undefined => {
     switch (target.on) {
@@ -886,9 +987,6 @@ export const createFocus = ({
       case "history": {
         return historyStep(target.action);
       }
-      case "checkCopy": {
-        return findPlace(root(), "checkCopy");
-      }
       case "mediaSearch":
       case "mediaTile": {
         return mediaControl(target);
@@ -901,7 +999,7 @@ export const createFocus = ({
       }
 
       default: {
-        return undefined;
+        return aiOrCheckControl(target);
       }
     }
   };

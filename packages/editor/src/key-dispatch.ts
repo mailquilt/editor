@@ -37,6 +37,16 @@ interface KeyDispatchHost {
     closePicker: (returnFocus: boolean) => void;
     openPanel: (fromKeyboard: boolean) => void;
   };
+  /** Optional AI assistant shortcuts (Ctrl/⌘+J and Escape). */
+  ai?: {
+    closeDrawer: (returnFocus: boolean, fromKeyboard?: boolean) => void;
+    closeRewrite: (returnFocus?: boolean) => void;
+    dismissDiff: (returnFocus: boolean, fromKeyboard?: boolean) => void;
+    hasAi: () => boolean;
+    hasDiff: () => boolean;
+    hasOpenDrawer: () => boolean;
+    toggleDrawer: (fromKeyboard?: boolean) => void;
+  };
   /** The Selection bar's popover, menu and More, which Escape closes. */
   bar: {
     closeMenu: (returnFocus: boolean) => void;
@@ -145,6 +155,7 @@ const onClipboardEvent = doNothing;
 
 export const createKeyDispatch = ({
   adding,
+  ai,
   bar,
   canStep,
   closeRefusal,
@@ -210,6 +221,8 @@ export const createKeyDispatch = ({
         adding.closePanel(true);
       }
     },
+    closeAiDrawer: () => ai?.closeDrawer(true, true),
+    closeAiRewrite: () => ai?.closeRewrite(true),
     closeMenu: () => bar.closeMenu(true),
     closeMergeTagPicker: (event) => pickerOf(event)?.closeMergeTagPicker(),
     closeMore: () => bar.closeMore(true),
@@ -231,6 +244,7 @@ export const createKeyDispatch = ({
       }
     },
     discardDraft: (event) => drafts.discard(event),
+    dismissAiDiff: () => ai?.dismissDiff(true, true),
     duplicateBlock: () => editing.duplicateBlock(true),
     duplicateRow: () => {
       const rowId = rowOf();
@@ -265,6 +279,7 @@ export const createKeyDispatch = ({
     redo: () => stepHistory("redo"),
     tabOutOfStylePopover: (event) => style.tabOut(event),
     toAddResults: ({ target }) => focusFirstTile(target as Element),
+    toggleAi: () => ai?.toggleDrawer(true),
     typeInField: doNothing,
     undo: () => stepHistory("undo"),
     // To the selected Column's first Block, which focus selects, or with none,
@@ -356,8 +371,11 @@ export const createKeyDispatch = ({
     canRedo: canStep("redo"),
     canUndo: canStep("undo"),
     dragging: isDragging(),
+    hasAi: ai?.hasAi() ?? false,
+    hasAiDiff: ai?.hasDiff() ?? false,
     hasClosableMore: hasClosableMore(),
     hasMoreRefusal: hasMoreRefusal(),
+    hasOpenAiDrawer: ai?.hasOpenDrawer() ?? false,
     hasRefusal: hasRefusal(),
     selectedText: selection.selectedText !== undefined,
   });

@@ -35,6 +35,7 @@ const PRESETS = [
 
 const UNDO = keyLabel("editor", "undo");
 const REDO = keyLabel("editor", "redo");
+const ASK_AI = keyLabel("editor", "toggleAi");
 
 /** The ID of a Mode's tab, and of the panel it shows. */
 export const modeTabId = (mode: Mode) => `mode-tab-${mode}`;
@@ -85,9 +86,88 @@ export const topBarStyles = css`
     padding: 0 10px;
   }
 
+  @media (max-width: 360px) {
+    .top-bar[data-phone] {
+      gap: var(--mq-space-1);
+      padding: 0 4px;
+    }
+
+    .top-bar[data-phone] .modes > .segment {
+      padding: 0 7px;
+    }
+  }
+
   .top-bar[data-phone] .icon-button {
     height: 44px;
     width: 44px;
+  }
+
+  .top-bar-phone-end {
+    align-items: center;
+    display: inline-flex;
+    gap: 2px;
+  }
+
+  .top-bar .ai-toggle {
+    align-items: center;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--mq-radius-small);
+    color: var(--mq-color-text-muted);
+    cursor: pointer;
+    display: inline-flex;
+    flex: none;
+    font: 500 var(--mq-font-size-small) / 1 var(--mq-font-family);
+    gap: 5px;
+    height: 30px;
+    padding: 0 9px;
+    position: relative;
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      color 140ms ease,
+      transform 140ms var(--_mq-ease-out);
+    white-space: nowrap;
+  }
+
+  .top-bar .ai-toggle:active {
+    transform: scale(0.97);
+  }
+
+  .top-bar .ai-toggle .icon {
+    color: currentColor;
+    height: 14px;
+    width: 14px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .top-bar .ai-toggle:hover {
+      background: var(--mq-color-surface-hover);
+      color: var(--mq-color-text);
+    }
+  }
+
+  .top-bar .ai-toggle[aria-expanded="true"] {
+    background: var(--mq-color-surface-hover);
+    border-color: var(--mq-color-border);
+    color: var(--mq-color-text);
+  }
+
+  .top-bar[data-compact] .ai-toggle {
+    justify-content: center;
+    padding: 0;
+    width: 30px;
+  }
+
+  .top-bar[data-compact] .ai-toggle > .ai-toggle-label {
+    display: none;
+  }
+
+  @media (forced-colors: active) {
+    .top-bar .ai-toggle[aria-expanded="true"] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
   }
 
   .top-bar .done-typing {
@@ -291,6 +371,8 @@ export const topBarStyles = css`
 `;
 
 export interface TopBarState {
+  /** Opt-in AI assistant state. Unset renders zero AI UI in the top bar. */
+  ai?: { open: boolean; pendingCount: number } | undefined;
   canRedo: boolean;
   canUndo: boolean;
   /**
@@ -325,6 +407,8 @@ export interface TopBarEvents {
   stepHistory: (step: "redo" | "undo") => void;
   /** In Simple Edit mode: opens or closes the on-demand Right Inspector drawer. */
   toggleInspector: (fromKeyboard: boolean) => void;
+  /** Opens or closes the opt-in AI Composer drawer (or phone sheet). */
+  toggleAi?: (fromKeyboard: boolean) => void;
   /** On a phone: opens the menu, or closes it. */
   toggleMenu: (fromKeyboard: boolean) => void;
   /** On a phone: leaves the text being typed in, for its Block. */
@@ -433,6 +517,34 @@ const renderPresetSwitch = (
     )}
   </div>
 `;
+
+const renderAiToggle = (
+  { ai, mode, text }: TopBarState,
+  { toggleAi }: TopBarEvents
+) => {
+  if (!ai || mode === "check" || !toggleAi) {
+    return nothing;
+  }
+  const label = text("ai.askAi");
+  return html`
+    <button
+      aria-expanded=${ai.open ? "true" : "false"}
+      aria-keyshortcuts=${ASK_AI.shortcuts}
+      aria-label=${label}
+      class="ai-toggle"
+      data-action="toggle-ai"
+      data-place=${place("aiToggle")}
+      data-testid="ai-toggle"
+      data-tooltip=${withKeys(label, ASK_AI.keys, text)}
+      type="button"
+      @click=${({ detail }: MouseEvent) => toggleAi(detail === 0)}
+    >
+      ${ICONS.sparkles}<span aria-hidden="true" class="ai-toggle-label"
+        >${label}</span
+      >
+    </button>
+  `;
+};
 
 const renderInspectorToggle = (
   { inspectorOpen, text }: TopBarState,
@@ -545,18 +657,38 @@ const renderPhoneTopBar = (
           </button>`
         : html`
             ${renderModes(state, events)}
-            <button
-              aria-expanded=${phone.menuOpen ? "true" : "false"}
-              aria-haspopup="dialog"
-              aria-label=${text("topBar.menu")}
-              class="icon-button"
-              data-place=${place("topMenuButton")}
-              type="button"
-              @click=${({ detail }: MouseEvent) =>
-                events.toggleMenu(detail === 0)}
-            >
-              ${ICONS.more}
-            </button>
+            <div class="top-bar-phone-end">
+              ${
+                state.ai && state.mode !== "check" && events.toggleAi
+                  ? html`<button
+                      aria-expanded=${state.ai.open ? "true" : "false"}
+                      aria-haspopup="dialog"
+                      aria-label=${text("ai.askAi")}
+                      class="icon-button"
+                      data-action="toggle-ai"
+                      data-place=${place("aiToggle")}
+                      data-testid="ai-toggle"
+                      type="button"
+                      @click=${({ detail }: MouseEvent) =>
+                        events.toggleAi?.(detail === 0)}
+                    >
+                      ${ICONS.sparkles}
+                    </button>`
+                  : nothing
+              }
+              <button
+                aria-expanded=${phone.menuOpen ? "true" : "false"}
+                aria-haspopup="dialog"
+                aria-label=${text("topBar.menu")}
+                class="icon-button"
+                data-place=${place("topMenuButton")}
+                type="button"
+                @click=${({ detail }: MouseEvent) =>
+                  events.toggleMenu(detail === 0)}
+              >
+                ${ICONS.more}
+              </button>
+            </div>
           `
     }
   `;
@@ -600,6 +732,7 @@ export const renderTopBar = (state: TopBarState, events: TopBarEvents) => {
               </div>
               ${renderModes(state, events)}
               <div class="top-bar-end">
+                ${renderAiToggle(state, events)}
                 ${
                   mode === "edit" && canEdit(modes)
                     ? renderPresetSwitch(state, events)

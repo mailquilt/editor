@@ -4,6 +4,31 @@ export type {
   MailQuiltErrorEvent,
 } from "./mail-quilt.js";
 export { MailQuiltShell } from "./mail-quilt-shell.js";
+export type {
+  EditorAiCheckContrast,
+  EditorAiCheckProblem,
+  EditorAiClient,
+  EditorAiDiffEntry,
+  EditorAiDiffEntryKind,
+  EditorAiDiffEntryTarget,
+  EditorAiDiffPlan,
+  EditorAiErrorCode,
+  EditorAiExtractEmailStyleInput,
+  EditorAiExtractEmailStyleResult,
+  EditorAiFailure,
+  EditorAiFixProblemInput,
+  EditorAiFixProblemResult,
+  EditorAiGenerateEmailInput,
+  EditorAiGenerateEmailResult,
+  EditorAiMergeTagInput,
+  EditorAiProposeEditsInput,
+  EditorAiProposeEditsResult,
+  EditorAiRewriteAction,
+  EditorAiRewriteTextInput,
+  EditorAiRewriteTextResult,
+  EditorAiSelectionTarget,
+  EditorAiTextDiffSegment,
+} from "./ai-types.js";
 export type { HostAppProperties } from "./host-app.js";
 export type {
   ImagePickerContext,

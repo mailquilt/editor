@@ -149,6 +149,10 @@ export const ICONS = {
   search: icon(
     svg`<circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" />`
   ),
+  /** Four-point sparkle, for opt-in AI controls. */
+  sparkles: icon(
+    svg`<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" /><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" />`
+  ),
   underline: icon(svg`<path d="M7 4v7a5 5 0 0 0 10 0V4M5 20h14" />`),
   undo: icon(svg`<path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />`),
   up: icon(svg`<path d="M12 19V5M6 11l6-6 6 6" />`),

@@ -1,5 +1,6 @@
 import type { BlockType } from "@mailquilt/core";
 
+import type { EditorAiClient } from "./ai-types.js";
 import type {
   ImagePickerContext,
   ImagePickerResult,
@@ -17,6 +18,13 @@ import type { HostFont } from "./web-fonts.js";
  * the React components pass on.
  */
 export interface HostAppProperties {
+  /**
+   * Optional BYO AI client (such as `createAiClient(adapter)` from
+   * `@mailquilt/ai`) enabling the AI Composer drawer, Visual Canvas Diffs,
+   * Inline Text Rewrite, and 1-Click Check Auto-Fix. When unset, zero AI UI is
+   * rendered anywhere in the editor.
+   */
+  ai?: EditorAiClient | undefined;
   /**
    * Block types offered in the left rail, Add panel and insert picker. Without
    * it, all built-in Block types are offered.
@@ -160,6 +168,7 @@ export interface HostAppProperties {
  * and this leaves out is a type error.
  */
 export const HOST_APP_PROPERTIES = Object.keys({
+  ai: true,
   blocks: true,
   fonts: true,
   media: true,

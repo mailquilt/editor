@@ -5,7 +5,7 @@ import { css, unsafeCSS } from "lit";
 import { baseKeymap } from "prosemirror-commands";
 import { keydownHandler } from "prosemirror-keymap";
 import { Slice } from "prosemirror-model";
-import type { Node as ProseMirrorNode } from "prosemirror-model";
+import type { Mark, Node as ProseMirrorNode, Schema } from "prosemirror-model";
 import {
   AllSelection,
   EditorState,
@@ -194,6 +194,20 @@ export interface TextBlockView {
   doc: () => ProseMirrorNode;
   /** Removes `/query` and turns the paragraph into a List in one undo step. */
   applySlashList: (type: ListType, from: number, to: number) => void;
+  /** Returns the active text selection (or whole Block text when collapsed) for AI rewrite. */
+  rewriteRange: () => {
+    from: number;
+    isWholeBlock: boolean;
+    text: string;
+    to: number;
+  };
+  /** Replaces `[from, to]` with `suggested` in one undo step, converting `{{tag}}` tokens to Merge Tag nodes. */
+  replaceRange: (
+    from: number,
+    to: number,
+    suggested: string,
+    isWholeBlock: boolean
+  ) => boolean;
   destroy: () => void;
 }
 
@@ -465,6 +479,103 @@ const textBoxAttributes = (label: string) => ({
  * `element` on the canvas, so the view survives re-renders. The editor keeps
  * the one undo history, so ProseMirror's isn't loaded.
  */
+const commonMarksInRange = (
+  doc: ProseMirrorNode,
+  from: number,
+  to: number
+): readonly Mark[] => {
+  let shared: readonly Mark[] | undefined;
+  doc.nodesBetween(from, to, (node) => {
+    if (!(node.isText || node.type.name === "mergeTag")) {
+      return true;
+    }
+    if (shared === undefined) {
+      shared = node.marks;
+    } else if (shared.length > 0) {
+      shared = shared.filter((mark) => mark.isInSet(node.marks));
+    }
+    return shared.length > 0;
+  });
+  return shared ?? doc.resolve(from).marks();
+};
+
+const hasPartialMarksInRange = (
+  doc: ProseMirrorNode,
+  from: number,
+  to: number,
+  commonMarks: readonly Mark[]
+): boolean => {
+  let partial = false;
+  doc.nodesBetween(from, to, (node) => {
+    if (partial) {
+      return false;
+    }
+    if (!(node.isText || node.type.name === "mergeTag")) {
+      return true;
+    }
+    if (node.marks.some((mark) => !mark.isInSet(commonMarks))) {
+      partial = true;
+      return false;
+    }
+    return true;
+  });
+  return partial;
+};
+
+const buildInlineLineNodes = (
+  schema: Schema,
+  lines: readonly string[],
+  marks: readonly Mark[]
+): ProseMirrorNode[] => {
+  const { hardBreak } = schema.nodes;
+  const nodes: ProseMirrorNode[] = [];
+  for (const [index, line] of lines.entries()) {
+    if (index > 0 && hardBreak) {
+      nodes.push(hardBreak.create());
+    }
+    if (line.length > 0) {
+      nodes.push(schema.text(line, marks));
+    }
+  }
+  return nodes;
+};
+
+const replaceWholeBlockDoc = (
+  schema: Schema,
+  doc: ProseMirrorNode,
+  lines: readonly string[],
+  marks: readonly Mark[]
+): ProseMirrorNode[] => {
+  const { listItem, paragraph } = schema.nodes;
+  if (!paragraph) {
+    return [];
+  }
+  const listNode =
+    doc.childCount === 1 &&
+    (doc.firstChild?.type.name === "bulletList" ||
+      doc.firstChild?.type.name === "orderedList")
+      ? doc.firstChild
+      : undefined;
+  if (listNode && listItem) {
+    const items = lines
+      .filter((line) => line.length > 0)
+      .map((line) =>
+        listItem.create(null, [
+          paragraph.create(null, [schema.text(line, marks)]),
+        ])
+      );
+    if (items.length > 0) {
+      return [listNode.type.create(listNode.attrs, items)];
+    }
+  }
+  return lines.map((line) =>
+    paragraph.create(
+      null,
+      line.length > 0 ? [schema.text(line, marks)] : undefined
+    )
+  );
+};
+
 export const createTextBlockView = ({
   canBold,
   content,
@@ -685,6 +796,56 @@ export const createTextBlockView = ({
       }
     },
     removeLink: () => run(commands.removeLink),
+    replaceRange: (from, to, suggested, isWholeBlock) => {
+      if (view.isDestroyed) {
+        return false;
+      }
+      const { doc } = view.state;
+      const safeFrom = Math.max(0, Math.min(from, doc.content.size));
+      const safeTo = Math.max(safeFrom, Math.min(to, doc.content.size));
+      const preservedMarks = commonMarksInRange(doc, safeFrom, safeTo);
+      const { tr } = view.state;
+      const lines = suggested.split(/\r?\n/u);
+      const isSingleListDoc =
+        isWholeBlock &&
+        doc.childCount === 1 &&
+        (doc.firstChild?.type.name === "bulletList" ||
+          doc.firstChild?.type.name === "orderedList");
+      if (isSingleListDoc || (isWholeBlock && lines.length > 1)) {
+        const blocks = replaceWholeBlockDoc(schema, doc, lines, preservedMarks);
+        tr.replaceWith(0, doc.content.size, blocks);
+        tr.setSelection(Selection.atEnd(tr.doc));
+      } else {
+        const nodes = buildInlineLineNodes(schema, lines, preservedMarks);
+        tr.replaceWith(safeFrom, safeTo, nodes);
+        const endPos = Math.min(tr.mapping.map(safeTo), tr.doc.content.size);
+        tr.setSelection(Selection.near(tr.doc.resolve(endPos), -1));
+      }
+      tr.setMeta(LIST_FORMATTING, true).scrollIntoView();
+      view.dispatch(tr);
+      view.focus();
+      return true;
+    },
+    rewriteRange: () => {
+      const { doc, selection } = view.state;
+      const isWholeBlock = selection.empty;
+      const from = isWholeBlock ? Selection.atStart(doc).from : selection.from;
+      const to = isWholeBlock ? Selection.atEnd(doc).to : selection.to;
+      const commonMarks = commonMarksInRange(doc, from, to);
+      const hasPartialMarks = hasPartialMarksInRange(
+        doc,
+        from,
+        to,
+        commonMarks
+      );
+      const text = doc.textBetween(from, to, "\n", (leaf) => {
+        if (leaf.type.name === "mergeTag") {
+          return `{{${String(leaf.attrs.name ?? "")}}}`;
+        }
+        return leaf.type.name === "hardBreak" ? "\n" : "";
+      });
+      return { from, hasPartialMarks, isWholeBlock, text, to };
+    },
     setContent: (next) => {
       if (view.isDestroyed) {
         return;

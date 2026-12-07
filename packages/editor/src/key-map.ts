@@ -41,6 +41,8 @@ export type Action =
   | "backToText"
   | "cancelLink"
   | "closeAdd"
+  | "closeAiDrawer"
+  | "closeAiRewrite"
   | "closeMenu"
   | "closeMergeTagPicker"
   | "closeMore"
@@ -57,6 +59,7 @@ export type Action =
   | "deleteBlock"
   | "deleteRow"
   | "discardDraft"
+  | "dismissAiDiff"
   | "duplicateBlock"
   | "duplicateRow"
   | "editText"
@@ -92,6 +95,7 @@ export type Action =
   | "selectBlock"
   | "tabOutOfStylePopover"
   | "toAddResults"
+  | "toggleAi"
   | "typeInField"
   | "undo"
   | "unselectColumn"
@@ -165,8 +169,11 @@ interface EntryOptions {
   needs?:
     | "canRedo"
     | "canUndo"
+    | "hasAi"
+    | "hasAiDiff"
     | "hasClosableMore"
     | "hasMoreRefusal"
+    | "hasOpenAiDrawer"
     | "hasRefusal"
     | "selectedText";
   /** Only on devices other than Apple's. */
@@ -422,6 +429,14 @@ const CLOSE_MORE_REFUSAL = escape("closeRefusal", {
   needs: "hasMoreRefusal",
 });
 const CLOSE_REFUSAL = escape("closeRefusal", { needs: "hasRefusal" });
+const TOGGLE_AI: Entry = {
+  action: "toggleAi",
+  keys: ["Mod-j"],
+  needs: "hasAi",
+  stops: true,
+};
+const DISMISS_AI_DIFF = escape("dismissAiDiff", { needs: "hasAiDiff" });
+const CLOSE_AI_DRAWER = escape("closeAiDrawer", { needs: "hasOpenAiDrawer" });
 
 /**
  * What a key scope is within, which gives it the keys for there after its own.
@@ -441,8 +456,8 @@ type Within =
 
 // oxlint-disable-next-line sort-keys -- From the email outwards.
 const KEYS_WITHIN: Record<Within, readonly Entry[]> = {
-  email: [OPEN_LINK, ...HISTORY, CLOSE_REFUSAL],
-  editor: [...HISTORY, CLOSE_REFUSAL],
+  email: [OPEN_LINK, TOGGLE_AI, ...HISTORY, CLOSE_REFUSAL],
+  editor: [TOGGLE_AI, ...HISTORY, CLOSE_REFUSAL],
   field: [],
   text: [],
   outside: [],
@@ -727,6 +742,26 @@ const KEY_SCOPES = {
     ],
     within: "editor",
   },
+  /** Top bar Ask AI toggle button. */
+  aiToggle: {
+    keys: [CLOSE_REFUSAL, CLOSE_AI_DRAWER],
+    within: "editor",
+  },
+  /** Floating AI command bar or phone sheet: Escape closes, Mod+J toggles, textarea keeps typing. */
+  aiDrawer: {
+    keys: [CLOSE_AI_DRAWER, TOGGLE_AI],
+    within: "field",
+  },
+  /** Floating Visual Canvas Diff review bar and margin capsules: Escape dismisses pending diffs. */
+  aiDiffBar: {
+    keys: [DISMISS_AI_DIFF],
+    within: "editor",
+  },
+  /** Inline Text Rewrite popover or phone sheet: Escape closes back to text. */
+  aiRewrite: {
+    keys: [escape("closeAiRewrite")],
+    within: "field",
+  },
   /** Built-in Media Library modal or phone sheet: handles its own grid/search keys and Escape cancel. */
   mediaLibrary: { keys: [], within: "outside" },
   /** Empty Image Block placeholder button: native Enter/Space activates; Escape returns to Block. */
@@ -988,10 +1023,16 @@ interface Context {
   canUndo: boolean;
   /** A Block or Row is being dragged. */
   dragging: boolean;
+  /** The Host app supplied `ai`. */
+  hasAi: boolean;
+  /** Visual Canvas Diffs are awaiting review. */
+  hasAiDiff: boolean;
   /** More is floating or a phone sheet, so Escape can close it. */
   hasClosableMore: boolean;
   /** A visible refusal notice applies to an open More panel or docked More view. */
   hasMoreRefusal: boolean;
+  /** The AI Composer drawer is open. */
+  hasOpenAiDrawer: boolean;
   /** A visible refusal notice is currently shown in Edit or Check. */
   hasRefusal: boolean;
   /** The selected Block has text. */
@@ -1059,8 +1100,11 @@ const bindingIn = <Of extends string>(
     canRedo = false,
     canUndo = false,
     dragging = false,
+    hasAi = false,
+    hasAiDiff = false,
     hasClosableMore = true,
     hasMoreRefusal = false,
+    hasOpenAiDrawer = false,
     hasRefusal = false,
     selectedText = false,
   }: Partial<Context>
@@ -1071,8 +1115,11 @@ const bindingIn = <Of extends string>(
       canRedo,
       canUndo,
       dragging,
+      hasAi,
+      hasAiDiff,
       hasClosableMore,
       hasMoreRefusal,
+      hasOpenAiDrawer,
       hasRefusal,
       selectedText,
     })
