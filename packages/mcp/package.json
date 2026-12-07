@@ -1,6 +1,6 @@
 {
   "name": "@mailquilt/mcp",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Model Context Protocol (MCP) server for Mail Quilt: create, edit, check, and render emails over stdio without a DOM.",
   "keywords": [
     "email",

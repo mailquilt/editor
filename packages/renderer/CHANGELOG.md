@@ -1,5 +1,27 @@
 # @mailquilt/renderer
 
+## 0.7.0
+
+### Minor Changes
+
+- fc20cf5: Add document format v5 foundation with lossless v1–v4 migration and frozen v4 JSON Schema:
+  
+  - Export pure, zero-dependency `sanitizeEmailHtml()` from `@mailquilt/core` with tag/attribute/CSS allowlisting, URL scheme validation, Merge Tag preservation, and recursive Outlook MSO conditional comment sanitization.
+  - Add optional `backgroundImage` (`BackgroundImage`) on Rows and Columns, rendered with CSS and Outlook VML `<v:rect>` / `<v:fill>`, plus `checkEmail()` unknown Merge Tag validation for background image URLs.
+  - Add Row `reverseOnPhone` (rendered with MJML `direction="rtl"` and Outlook MSO RTL tables) and expanded Phone overrides (`align` on Text, Heading, Button, Social, Menu, and Image; `height` on Spacer; `fontSize` on Video).
+  - Add editable `settings.plainText` on `EmailSettings`, supported by `renderText(document, { sampleValues })` and checked for unknown Merge Tags in `checkEmail()`.
+- cbc97a4: Add 1-file declarative Custom Blocks API (`defineCustomBlock`), built-in `countdownBlock`, HTML Block (`html`), Table Block (`table`), and Custom Block (`custom`) across Format v5, `@mailquilt/core`, `@mailquilt/renderer`, `@mailquilt/mcp`, `@mailquilt/ai`, and compile-safe `@mailquilt/editor` support.
+
+### Patch Changes
+
+- 5ca3fd2: Fix two Format v5 rendering issues caught in the 0.7.0 Email on Acid #1 pass:
+  
+  - Use each Column's exact desktop pixel width (`style="width:…px;"`), MJML-aligned `<v:fill origin="0, 0" position="0, 0" size="1,1" aspect="…">`, and `background:` shorthand on Column background images so Classic Outlook (2016–2024 / Microsoft 365) no longer overflows or clips content and T-Online renders Column background images cleanly.
+  - Target the inner `<h1>`/`<h2>`/`<h3>` element in `@media (max-width:479px)` rules so Heading `phone.align` overrides apply on iOS Mail, Gmail mobile, and Outlook mobile.
+- Updated dependencies [fc20cf5]
+- Updated dependencies [cbc97a4]
+  - @mailquilt/core@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes
