@@ -1008,4 +1008,122 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     await expect(sheet(page, "Ask AI")).toBeVisible();
     expect(await violations(page)).toStrictEqual([]);
   });
+
+  test("13. keyboard/phone Rewrite does not self-abort, preserves partial link isolation, keeps Link & Rewrite mutually exclusive, and restores diff focus", async ({
+    page,
+  }) => {
+    await openTestPage(page);
+    const emailWithLink = sampleEmail();
+    const bodyBlock = emailWithLink.rows[0]?.columns[0]?.blocks[1];
+    if (bodyBlock?.type === "text") {
+      bodyBlock.props.content = {
+        content: [
+          {
+            content: [
+              { text: "Check out ", type: "text" },
+              {
+                marks: [
+                  { attrs: { href: "https://example.com" }, type: "link" },
+                ],
+                text: "our docs",
+                type: "text",
+              },
+              { text: " for details.", type: "text" },
+            ],
+            type: "paragraph",
+          },
+        ],
+        type: "doc",
+      };
+    }
+    await setValue(page, emailWithLink);
+    await attachMockAi(page);
+
+    const bodyTextbox = canvas(page).locator(
+      '[data-block-id="b-body"] [role="textbox"]'
+    );
+    await bodyTextbox.click();
+    await aiRewriteBtn(page).click();
+    await expect(aiRewritePop(page)).toBeVisible();
+
+    // Opening Link closes Rewrite cleanly (mutually exclusive)
+    await canvas(page).getByRole("button", { name: "Link" }).click();
+    await expect(aiRewritePop(page)).toHaveCount(0);
+    await aiRewriteBtn(page).click();
+    await expect(aiRewritePop(page)).toBeVisible();
+
+    // Keyboard activation of Shorten must NOT self-abort when loading
+    const shortenChip = aiRewritePop(page).getByRole("button", {
+      name: "Shorten",
+    });
+    await shortenChip.focus();
+    await page.keyboard.press("Enter");
+    await expect(canvas(page).getByTestId("ai-rewrite-preview")).toBeVisible();
+
+    // Applying Rewrite must NOT promote the partial link mark onto the whole paragraph
+    await canvas(page).getByTestId("ai-rewrite-replace").click();
+    await expect(aiRewritePop(page)).toHaveCount(0);
+    const linkCountAfterRewrite = await bodyTextbox.locator("a").count();
+    expect(linkCountAfterRewrite).toBe(0);
+
+    // Keyboard per-entry Reject moves focus to the next remaining diff entry; Accept all returns focus to prompt
+    await aiToggle(page).click();
+    await aiPrompt(page).fill("Tighten and add CTA");
+    await canvas(page).getByTestId("ai-send").click();
+    await expect(aiRibbon(page)).toBeVisible();
+    const firstReject = canvas(page)
+      .locator('[data-action="ai-reject-entry"]')
+      .first();
+    await firstReject.focus();
+    await page.keyboard.press("Enter");
+    await expect(
+      canvas(page).locator('[data-action="ai-reject-entry"]')
+    ).toHaveCount(2);
+    const activeActionAfterReject = await canvas(page).evaluate(
+      (el) =>
+        (el.shadowRoot?.activeElement as HTMLElement | null)?.dataset.action ??
+        ""
+    );
+    expect(activeActionAfterReject).toBe("ai-accept-entry");
+
+    await canvas(page).getByTestId("ai-accept-all").focus();
+    await page.keyboard.press("Enter");
+    await expect(aiRibbon(page)).toHaveCount(0);
+    const activeActionAfterAcceptAll = await canvas(page).evaluate(
+      (el) =>
+        (el.shadowRoot?.activeElement as HTMLElement | null)?.dataset.action ??
+        ""
+    );
+    expect(activeActionAfterAcceptAll).toBe("ai-prompt");
+
+    // In Check mode, Ctrl/Meta+J must not open the AI drawer or preventDefault
+    await openCheck(page);
+    const mod = process.platform === "darwin" ? "Meta" : "Control";
+    const prevented = await page.evaluate((keyMod) => {
+      const event = new KeyboardEvent("keydown", {
+        bubbles: true,
+        cancelable: true,
+        ctrlKey: keyMod === "Control",
+        key: "j",
+        metaKey: keyMod === "Meta",
+      });
+      document.querySelector("mail-quilt")?.dispatchEvent(event);
+      return event.defaultPrevented;
+    }, mod);
+    expect(prevented).toBe(false);
+    await expect(aiDrawer(page)).toHaveCount(0);
+
+    // Phone Inline Rewrite tap on Shorten must not self-abort
+    await page.setViewportSize(PHONE_390);
+    await canvas(page).getByRole("tab", { name: "Edit" }).click();
+    await setValue(page, sampleEmail());
+    await canvas(page)
+      .locator('[data-block-id="b-body"] [role="textbox"]')
+      .click();
+    await aiRewriteBtn(page).click();
+    const rewriteDialog = sheet(page, "Rewrite");
+    await expect(rewriteDialog).toBeVisible();
+    await rewriteDialog.getByRole("button", { name: "Shorten" }).click();
+    await expect(rewriteDialog.getByTestId("ai-rewrite-preview")).toBeVisible();
+  });
 });

@@ -86,6 +86,17 @@ export const topBarStyles = css`
     padding: 0 10px;
   }
 
+  @media (max-width: 360px) {
+    .top-bar[data-phone] {
+      gap: var(--mq-space-1);
+      padding: 0 4px;
+    }
+
+    .top-bar[data-phone] .modes > .segment {
+      padding: 0 7px;
+    }
+  }
+
   .top-bar[data-phone] .icon-button {
     height: 44px;
     width: 44px;
@@ -111,7 +122,15 @@ export const topBarStyles = css`
     height: 30px;
     padding: 0 10px;
     position: relative;
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      transform 140ms var(--_mq-ease-out);
     white-space: nowrap;
+  }
+
+  .top-bar .ai-toggle:active {
+    transform: scale(0.97);
   }
 
   .top-bar .ai-toggle .icon {

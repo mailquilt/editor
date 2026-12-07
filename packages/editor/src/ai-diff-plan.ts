@@ -1,6 +1,6 @@
 import { isSameDocument } from "@mailquilt/core";
 import type { Block, BlocksDocument, Command, Row } from "@mailquilt/core";
-import { MERGE_TAG } from "@mailquilt/core/internal";
+import { isHiddenOn, MERGE_TAG } from "@mailquilt/core/internal";
 
 import type {
   EditorAiCheckProblem,
@@ -182,65 +182,140 @@ export const reconcileCommandForDocument = (
   return command;
 };
 
+interface ReconcileState {
+  blockColumns: Map<string, string>;
+  columnLengths: Map<string, number>;
+  rowCount: number;
+}
+
+const clampIndex = (value: number, max: number) =>
+  Math.max(0, Math.min(value, Math.max(0, max)));
+
+const reconcileMoveBlock = (
+  command: Extract<Command, { type: "moveBlock" }>,
+  state: ReconcileState
+): Command => {
+  const fromColumnId = state.blockColumns.get(command.blockId);
+  const toLen = state.columnLengths.get(command.columnId);
+  if (toLen === undefined) {
+    return command;
+  }
+  const sameColumn = fromColumnId === command.columnId;
+  const maxIndex = sameColumn ? Math.max(0, toLen - 1) : toLen;
+  const clamped = clampIndex(command.index, maxIndex);
+  if (!sameColumn && fromColumnId !== undefined) {
+    const fromLen = state.columnLengths.get(fromColumnId);
+    if (fromLen !== undefined) {
+      state.columnLengths.set(fromColumnId, Math.max(0, fromLen - 1));
+    }
+    state.columnLengths.set(command.columnId, toLen + 1);
+    state.blockColumns.set(command.blockId, command.columnId);
+  }
+  return clamped === command.index ? command : { ...command, index: clamped };
+};
+
+const reconcileOneCommand = (
+  command: Command,
+  state: ReconcileState
+): Command => {
+  switch (command.type) {
+    case "insertRow": {
+      const clamped = clampIndex(command.index, state.rowCount);
+      state.rowCount += 1;
+      return clamped === command.index
+        ? command
+        : { ...command, index: clamped };
+    }
+    case "insertBlockInNewRow": {
+      const clamped = clampIndex(command.rowIndex, state.rowCount);
+      state.rowCount += 1;
+      return clamped === command.rowIndex
+        ? command
+        : { ...command, rowIndex: clamped };
+    }
+    case "insertBlock": {
+      const len = state.columnLengths.get(command.columnId);
+      if (len === undefined) {
+        return command;
+      }
+      const clamped = clampIndex(command.index, len);
+      state.columnLengths.set(command.columnId, len + 1);
+      return clamped === command.index
+        ? command
+        : { ...command, index: clamped };
+    }
+    case "removeRow": {
+      state.rowCount = Math.max(0, state.rowCount - 1);
+      return command;
+    }
+    case "removeBlock": {
+      const columnId = state.blockColumns.get(command.blockId);
+      if (columnId !== undefined) {
+        const len = state.columnLengths.get(columnId);
+        if (len !== undefined) {
+          state.columnLengths.set(columnId, Math.max(0, len - 1));
+        }
+        state.blockColumns.delete(command.blockId);
+      }
+      return command;
+    }
+    case "moveRow": {
+      const clamped = clampIndex(command.index, state.rowCount - 1);
+      return clamped === command.index
+        ? command
+        : { ...command, index: clamped };
+    }
+    case "moveBlock": {
+      return reconcileMoveBlock(command, state);
+    }
+    case "moveBlockToNewRow": {
+      const clamped = clampIndex(command.rowIndex, state.rowCount);
+      const fromColumnId = state.blockColumns.get(command.blockId);
+      if (fromColumnId !== undefined) {
+        const fromLen = state.columnLengths.get(fromColumnId);
+        if (fromLen !== undefined) {
+          state.columnLengths.set(fromColumnId, Math.max(0, fromLen - 1));
+        }
+        state.blockColumns.delete(command.blockId);
+      }
+      state.rowCount += 1;
+      return clamped === command.rowIndex
+        ? command
+        : { ...command, rowIndex: clamped };
+    }
+    default: {
+      return command;
+    }
+  }
+};
+
 /**
- * Reconciles a batch of Commands in order so sequential inserts into the same
- * document/column track growing lengths safely.
+ * Reconciles a batch of Commands in order so sequential inserts, removals, and
+ * moves track live row/column lengths safely without `indexPastEnd` rejections.
  */
 export const collectReconciledCommands = (
   currentDoc: BlocksDocument,
   entries: readonly EditorAiDiffEntry[]
 ): Command[] => {
-  let rowCount = currentDoc.rows.length;
   const columnLengths = new Map<string, number>();
+  const blockColumns = new Map<string, string>();
   for (const row of currentDoc.rows) {
     for (const column of row.columns) {
       columnLengths.set(column.id, column.blocks.length);
+      for (const block of column.blocks) {
+        blockColumns.set(block.id, column.id);
+      }
     }
   }
-
+  const state: ReconcileState = {
+    blockColumns,
+    columnLengths,
+    rowCount: currentDoc.rows.length,
+  };
   const result: Command[] = [];
   for (const entry of entries) {
     for (const command of entry.commands) {
-      if (command.type === "insertRow") {
-        const clamped = Math.max(0, Math.min(command.index, rowCount));
-        rowCount += 1;
-        result.push(
-          clamped === command.index ? command : { ...command, index: clamped }
-        );
-      } else if (command.type === "insertBlockInNewRow") {
-        const clamped = Math.max(0, Math.min(command.rowIndex, rowCount));
-        rowCount += 1;
-        result.push(
-          clamped === command.rowIndex
-            ? command
-            : { ...command, rowIndex: clamped }
-        );
-      } else if (command.type === "insertBlock") {
-        const currentLen = columnLengths.get(command.columnId);
-        if (currentLen === undefined) {
-          result.push(command);
-        } else {
-          const clamped = Math.max(0, Math.min(command.index, currentLen));
-          columnLengths.set(command.columnId, currentLen + 1);
-          result.push(
-            clamped === command.index ? command : { ...command, index: clamped }
-          );
-        }
-      } else if (command.type === "removeRow") {
-        rowCount = Math.max(0, rowCount - 1);
-        result.push(command);
-      } else if (command.type === "removeBlock") {
-        const loc = locate(currentDoc, command.blockId);
-        if (loc) {
-          const len = columnLengths.get(loc.column.id);
-          if (len !== undefined) {
-            columnLengths.set(loc.column.id, Math.max(0, len - 1));
-          }
-        }
-        result.push(command);
-      } else {
-        result.push(command);
-      }
+      result.push(reconcileOneCommand(command, state));
     }
   }
   return result;
@@ -339,81 +414,138 @@ const resolveAddedRow = (
   return { index, previewRow };
 };
 
+export interface DiffVisibilityOptions {
+  readonly device: "desktop" | "phone";
+  readonly notOnDevice: "fade" | "fold" | "hide";
+}
+
+const isItemDrawnOnCanvas = (
+  item: { props: object },
+  visibility: DiffVisibilityOptions | undefined
+): boolean => {
+  if (!visibility || visibility.notOnDevice === "fade") {
+    return true;
+  }
+  return !isHiddenOn(item, visibility.device);
+};
+
+interface DiffIndexBuckets {
+  readonly addedBlocksByColumn: Map<string, AddedBlockPreview[]>;
+  readonly addedRows: AddedRowPreview[];
+  readonly blockEntries: Map<string, EditorAiDiffEntry>;
+  readonly emailEntries: EditorAiDiffEntry[];
+  readonly rowEntries: Map<string, EditorAiDiffEntry>;
+  readonly unplacedEntries: EditorAiDiffEntry[];
+}
+
+const placeAddedEntry = (
+  entry: EditorAiDiffEntry,
+  currentDoc: BlocksDocument,
+  previewDocument: BlocksDocument,
+  visibility: DiffVisibilityOptions | undefined,
+  buckets: DiffIndexBuckets
+): void => {
+  if (entry.target === "block") {
+    const added = resolveAddedBlock(entry, previewDocument);
+    const targetColumn = added && locateColumn(currentDoc, added.columnId);
+    if (
+      added &&
+      targetColumn &&
+      isItemDrawnOnCanvas(targetColumn.row, visibility)
+    ) {
+      const list = buckets.addedBlocksByColumn.get(added.columnId) ?? [];
+      list.push({
+        entry,
+        index: added.index,
+        previewBlock: added.previewBlock,
+      });
+      buckets.addedBlocksByColumn.set(added.columnId, list);
+      return;
+    }
+    buckets.unplacedEntries.push(entry);
+    return;
+  }
+  if (entry.target === "row") {
+    const added = resolveAddedRow(entry, previewDocument);
+    if (added) {
+      buckets.addedRows.push({
+        entry,
+        index: added.index,
+        previewRow: added.previewRow,
+      });
+      return;
+    }
+  }
+  buckets.unplacedEntries.push(entry);
+};
+
+const placeDiffEntry = (
+  entry: EditorAiDiffEntry,
+  currentDoc: BlocksDocument,
+  previewDocument: BlocksDocument,
+  visibility: DiffVisibilityOptions | undefined,
+  buckets: DiffIndexBuckets
+): void => {
+  if (entry.target === "email") {
+    buckets.emailEntries.push(entry);
+    return;
+  }
+  if (entry.kind === "added") {
+    placeAddedEntry(entry, currentDoc, previewDocument, visibility, buckets);
+    return;
+  }
+  if (entry.target === "block" && entry.blockId !== undefined) {
+    const located = locate(currentDoc, entry.blockId);
+    if (
+      located &&
+      isItemDrawnOnCanvas(located.row, visibility) &&
+      isItemDrawnOnCanvas(located.block, visibility)
+    ) {
+      buckets.blockEntries.set(entry.blockId, entry);
+      return;
+    }
+    buckets.unplacedEntries.push(entry);
+    return;
+  }
+  if (entry.target === "row" && entry.rowId !== undefined) {
+    const located = locateRow(currentDoc, entry.rowId);
+    if (located && isItemDrawnOnCanvas(located.row, visibility)) {
+      buckets.rowEntries.set(entry.rowId, entry);
+      return;
+    }
+  }
+  buckets.unplacedEntries.push(entry);
+};
+
 /** Indexes a pending diff plan against `currentDoc` for surgical Canvas rendering. */
 export const indexAiDiffPlan = (
   currentDoc: BlocksDocument,
-  plan: EditorAiDiffPlan
+  plan: EditorAiDiffPlan,
+  visibility?: DiffVisibilityOptions
 ): IndexedAiDiff => {
-  const emailEntries: EditorAiDiffEntry[] = [];
-  const blockEntries = new Map<string, EditorAiDiffEntry>();
-  const rowEntries = new Map<string, EditorAiDiffEntry>();
-  const addedBlocksByColumn = new Map<string, AddedBlockPreview[]>();
-  const addedRows: AddedRowPreview[] = [];
-  const unplacedEntries: EditorAiDiffEntry[] = [];
+  const buckets: DiffIndexBuckets = {
+    addedBlocksByColumn: new Map<string, AddedBlockPreview[]>(),
+    addedRows: [],
+    blockEntries: new Map<string, EditorAiDiffEntry>(),
+    emailEntries: [],
+    rowEntries: new Map<string, EditorAiDiffEntry>(),
+    unplacedEntries: [],
+  };
 
   for (const entry of plan.entries) {
-    if (entry.target === "email") {
-      emailEntries.push(entry);
-      continue;
-    }
-    if (entry.kind === "added" && entry.target === "block") {
-      const added = resolveAddedBlock(entry, plan.previewDocument);
-      if (added && locateColumn(currentDoc, added.columnId)) {
-        const list = addedBlocksByColumn.get(added.columnId) ?? [];
-        list.push({
-          entry,
-          index: added.index,
-          previewBlock: added.previewBlock,
-        });
-        addedBlocksByColumn.set(added.columnId, list);
-      } else {
-        unplacedEntries.push(entry);
-      }
-      continue;
-    }
-    if (entry.kind === "added" && entry.target === "row") {
-      const added = resolveAddedRow(entry, plan.previewDocument);
-      if (added) {
-        addedRows.push({
-          entry,
-          index: added.index,
-          previewRow: added.previewRow,
-        });
-      } else {
-        unplacedEntries.push(entry);
-      }
-      continue;
-    }
-    if (entry.target === "block" && entry.blockId !== undefined) {
-      if (locate(currentDoc, entry.blockId)) {
-        blockEntries.set(entry.blockId, entry);
-      } else {
-        unplacedEntries.push(entry);
-      }
-      continue;
-    }
-    if (entry.target === "row" && entry.rowId !== undefined) {
-      if (locateRow(currentDoc, entry.rowId)) {
-        rowEntries.set(entry.rowId, entry);
-      } else {
-        unplacedEntries.push(entry);
-      }
-      continue;
-    }
-    unplacedEntries.push(entry);
+    placeDiffEntry(
+      entry,
+      currentDoc,
+      plan.previewDocument,
+      visibility,
+      buckets
+    );
   }
 
-  for (const list of addedBlocksByColumn.values()) {
+  for (const list of buckets.addedBlocksByColumn.values()) {
     list.sort((left, right) => left.index - right.index);
   }
-  addedRows.sort((left, right) => left.index - right.index);
+  buckets.addedRows.sort((left, right) => left.index - right.index);
 
-  return {
-    addedBlocksByColumn,
-    addedRows,
-    blockEntries,
-    emailEntries,
-    rowEntries,
-    unplacedEntries,
-  };
+  return buckets;
 };

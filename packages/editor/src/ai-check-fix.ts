@@ -1,5 +1,6 @@
 import type { Problem } from "@mailquilt/renderer";
 import { css, html, nothing } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 
 import type { AiController } from "./ai-controller.js";
 import { isAiFixableProblem } from "./ai-diff-plan.js";
@@ -36,17 +37,23 @@ export const aiCheckFixStyles = css`
     width: 13px;
   }
 
-  .ai-fix-btn:active:not(:disabled) {
+  .ai-fix-btn:active:not(:disabled):not([aria-disabled="true"]) {
     transform: scale(0.97);
   }
 
-  .ai-fix-btn:disabled {
+  .ai-fix-btn:disabled,
+  .ai-fix-btn[aria-disabled="true"] {
     cursor: default;
-    opacity: 0.5;
+    opacity: 0.55;
+  }
+
+  .ai-fix-btn[aria-expanded="true"] {
+    background: var(--mq-color-accent-soft);
+    border-color: var(--mq-color-accent-strong);
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .ai-fix-btn:hover:not(:disabled) {
+    .ai-fix-btn:hover:not(:disabled):not([aria-disabled="true"]) {
       background: var(--mq-color-accent-soft);
       border-color: var(--mq-color-accent-strong);
     }
@@ -120,14 +127,17 @@ export const renderCheckAiFixButton = (
   return html`
     <button
       aria-describedby=${`${id} ${id}-where`}
+      aria-disabled=${loading ? "true" : nothing}
+      aria-expanded=${fixState ? "true" : "false"}
       class="ai-fix-btn"
       data-action="ai-fix-problem"
       data-problem-code=${problem.code}
       data-testid="ai-fix-problem"
-      ?disabled=${loading}
       type="button"
       @click=${() => {
-        controller.startCheckFix(problem);
+        if (!loading) {
+          controller.startCheckFix(problem);
+        }
       }}
     >
       ${ICONS.sparkles}<span>${text("ai.fixWithAi")}</span>
@@ -174,38 +184,41 @@ export const renderCheckAiFixBox = (
   }
 
   if (fixState.status === "error" && fixState.error) {
-    return html`
-      <div
-        class="ai-alert"
-        data-error-id=${fixState.error.id}
-        data-testid="ai-check-fix-error"
-        role="alert"
-        style="margin-block-start:var(--mq-space-2)"
-      >
-        <div class="ai-alert-row">
-          ${ICONS.alert}
-          <p class="ai-alert-text">${fixState.error.message}</p>
+    return keyed(
+      fixState.error.id,
+      html`
+        <div
+          class="ai-alert"
+          data-error-id=${fixState.error.id}
+          data-testid="ai-check-fix-error"
+          role="alert"
+          style="margin-block-start:var(--mq-space-2)"
+        >
+          <div class="ai-alert-row">
+            ${ICONS.alert}
+            <p class="ai-alert-text">${fixState.error.message}</p>
+          </div>
+          <div class="ai-alert-actions">
+            <button
+              class="text-button ai-btn-sm"
+              type="button"
+              @click=${() => {
+                controller.startCheckFix(problem);
+              }}
+            >
+              ${text("ai.tryAgain")}
+            </button>
+            <button
+              class="text-button ai-btn-sm"
+              type="button"
+              @click=${() => controller.cancelCheckFix(problem)}
+            >
+              ${text("ai.dismiss")}
+            </button>
+          </div>
         </div>
-        <div class="ai-alert-actions">
-          <button
-            class="text-button ai-btn-sm"
-            type="button"
-            @click=${() => {
-              controller.startCheckFix(problem);
-            }}
-          >
-            ${text("ai.tryAgain")}
-          </button>
-          <button
-            class="text-button ai-btn-sm"
-            type="button"
-            @click=${() => controller.cancelCheckFix(problem)}
-          >
-            ${text("ai.dismiss")}
-          </button>
-        </div>
-      </div>
-    `;
+      `
+    );
   }
 
   if (fixState.status === "preview" && fixState.result) {

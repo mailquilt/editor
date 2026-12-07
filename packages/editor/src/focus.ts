@@ -105,6 +105,8 @@ export type FocusTarget =
   | { on: "aiPrompt" }
   /** Inline Text Rewrite popover input or first preset button. */
   | { on: "aiRewrite" }
+  /** A pending Visual Canvas Diff entry's Accept/Reject control (or ribbon fallback). */
+  | { on: "aiDiffEntry"; entryId?: string }
   /** The Media Library modal's search input. */
   | { on: "mediaSearch" }
   /** A specific image tile inside the Media Library modal grid. */
@@ -411,6 +413,7 @@ const placeTargetOf = (
     element,
     "aiRewrite",
     "aiDrawer",
+    "checkPanel",
     "text",
     "block",
     "history"
@@ -421,6 +424,9 @@ const placeTargetOf = (
     }
     case "aiDrawer": {
       return { on: "aiPrompt" };
+    }
+    case "checkPanel": {
+      return { on: "checkPanel" };
     }
     case "text": {
       return {
@@ -450,6 +456,9 @@ const placeTargetOf = (
  * stays when the place closes.
  */
 const targetOf = (element: Element): FocusTarget => {
+  if (closestPlace(element, "aiRewrite")) {
+    return { on: "aiRewrite" };
+  }
   if (isOfText(element)) {
     return { on: "text" };
   }
@@ -871,8 +880,32 @@ export const createFocus = ({
           `[data-media-id="${CSS.escape(target.itemId)}"]`
         ) ?? mediaSearchControl())
       : mediaSearchControl();
-  const aiOrCheckControl = (on: string): Focusable | null | undefined => {
-    switch (on) {
+  const aiDiffControl = (entryId?: string): Focusable | null | undefined => {
+    if (entryId !== undefined) {
+      const entryButton = root().querySelector<HTMLElement>(
+        `[data-ai-entry-id="${CSS.escape(entryId)}"] [data-action="ai-accept-entry"]:not(:disabled)`
+      );
+      if (entryButton) {
+        return entryButton;
+      }
+    }
+    return (
+      root().querySelector<HTMLElement>(
+        '[data-action="ai-accept-entry"]:not(:disabled)'
+      ) ??
+      findPlace(root(), "aiDiffBar")?.querySelector<HTMLElement>(
+        '[data-action="ai-accept-all"]:not(:disabled)'
+      ) ??
+      findPlace(root(), "aiDrawer")?.querySelector<HTMLElement>(
+        '[data-action="ai-prompt"]:not(:disabled)'
+      )
+    );
+  };
+
+  const aiOrCheckControl = (
+    target: FocusTarget
+  ): Focusable | null | undefined => {
+    switch (target.on) {
       case "checkCopy": {
         return findPlace(root(), "checkCopy");
       }
@@ -902,6 +935,9 @@ export const createFocus = ({
             '[data-action="ai-rewrite-input"]:not(:disabled), button:not(:disabled)'
           ) ?? pop
         );
+      }
+      case "aiDiffEntry": {
+        return aiDiffControl(target.entryId);
       }
       default: {
         return undefined;
@@ -963,7 +999,7 @@ export const createFocus = ({
       }
 
       default: {
-        return aiOrCheckControl(target.on);
+        return aiOrCheckControl(target);
       }
     }
   };

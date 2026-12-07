@@ -5,7 +5,7 @@ import { css, unsafeCSS } from "lit";
 import { baseKeymap } from "prosemirror-commands";
 import { keydownHandler } from "prosemirror-keymap";
 import { Slice } from "prosemirror-model";
-import type { Node as ProseMirrorNode } from "prosemirror-model";
+import type { Mark, Node as ProseMirrorNode, Schema } from "prosemirror-model";
 import {
   AllSelection,
   EditorState,
@@ -479,6 +479,80 @@ const textBoxAttributes = (label: string) => ({
  * `element` on the canvas, so the view survives re-renders. The editor keeps
  * the one undo history, so ProseMirror's isn't loaded.
  */
+const commonMarksInRange = (
+  doc: ProseMirrorNode,
+  from: number,
+  to: number
+): readonly Mark[] => {
+  let shared: readonly Mark[] | undefined;
+  doc.nodesBetween(from, to, (node) => {
+    if (!(node.isText || node.type.name === "mergeTag")) {
+      return true;
+    }
+    if (shared === undefined) {
+      shared = node.marks;
+    } else if (shared.length > 0) {
+      shared = shared.filter((mark) => mark.isInSet(node.marks));
+    }
+    return shared.length > 0;
+  });
+  return shared ?? doc.resolve(from).marks();
+};
+
+const buildInlineLineNodes = (
+  schema: Schema,
+  lines: readonly string[],
+  marks: readonly Mark[]
+): ProseMirrorNode[] => {
+  const { hardBreak } = schema.nodes;
+  const nodes: ProseMirrorNode[] = [];
+  for (const [index, line] of lines.entries()) {
+    if (index > 0 && hardBreak) {
+      nodes.push(hardBreak.create());
+    }
+    if (line.length > 0) {
+      nodes.push(schema.text(line, marks));
+    }
+  }
+  return nodes;
+};
+
+const replaceWholeBlockDoc = (
+  schema: Schema,
+  doc: ProseMirrorNode,
+  lines: readonly string[],
+  marks: readonly Mark[]
+): ProseMirrorNode[] => {
+  const { listItem, paragraph } = schema.nodes;
+  if (!paragraph) {
+    return [];
+  }
+  const listNode =
+    doc.childCount === 1 &&
+    (doc.firstChild?.type.name === "bulletList" ||
+      doc.firstChild?.type.name === "orderedList")
+      ? doc.firstChild
+      : undefined;
+  if (listNode && listItem) {
+    const items = lines
+      .filter((line) => line.length > 0)
+      .map((line) =>
+        listItem.create(null, [
+          paragraph.create(null, [schema.text(line, marks)]),
+        ])
+      );
+    if (items.length > 0) {
+      return [listNode.type.create(listNode.attrs, items)];
+    }
+  }
+  return lines.map((line) =>
+    paragraph.create(
+      null,
+      line.length > 0 ? [schema.text(line, marks)] : undefined
+    )
+  );
+};
+
 export const createTextBlockView = ({
   canBold,
   content,
@@ -706,38 +780,20 @@ export const createTextBlockView = ({
       const { doc } = view.state;
       const safeFrom = Math.max(0, Math.min(from, doc.content.size));
       const safeTo = Math.max(safeFrom, Math.min(to, doc.content.size));
-      let preservedMarks = view.state.doc.resolve(safeFrom).marks();
-      doc.nodesBetween(safeFrom, safeTo, (node) => {
-        if (
-          (node.isText || node.type.name === "mergeTag") &&
-          node.marks.length > 0
-        ) {
-          preservedMarks = node.marks;
-          return false;
-        }
-        return true;
-      });
+      const preservedMarks = commonMarksInRange(doc, safeFrom, safeTo);
       const { tr } = view.state;
       const lines = suggested.split(/\r?\n/u);
-      if (isWholeBlock && lines.length > 1) {
-        const paragraphs = lines.map((line) =>
-          schema.nodes.paragraph.create(
-            null,
-            line.length > 0 ? [schema.text(line, preservedMarks)] : undefined
-          )
-        );
-        tr.replaceWith(0, doc.content.size, paragraphs);
+      const isSingleListDoc =
+        isWholeBlock &&
+        doc.childCount === 1 &&
+        (doc.firstChild?.type.name === "bulletList" ||
+          doc.firstChild?.type.name === "orderedList");
+      if (isSingleListDoc || (isWholeBlock && lines.length > 1)) {
+        const blocks = replaceWholeBlockDoc(schema, doc, lines, preservedMarks);
+        tr.replaceWith(0, doc.content.size, blocks);
         tr.setSelection(Selection.atEnd(tr.doc));
       } else {
-        const nodes: ProseMirrorNode[] = [];
-        for (const [index, line] of lines.entries()) {
-          if (index > 0) {
-            nodes.push(schema.nodes.hardBreak.create());
-          }
-          if (line.length > 0) {
-            nodes.push(schema.text(line, preservedMarks));
-          }
-        }
+        const nodes = buildInlineLineNodes(schema, lines, preservedMarks);
         tr.replaceWith(safeFrom, safeTo, nodes);
         const endPos = Math.min(tr.mapping.map(safeTo), tr.doc.content.size);
         tr.setSelection(Selection.near(tr.doc.resolve(endPos), -1));

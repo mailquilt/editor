@@ -112,6 +112,7 @@ export interface AiControllerHost {
   readonly focus: Pick<EditorFocus, "focus" | "focusWhenRendered">;
   readonly mergeTags: () => readonly EditorAiMergeTagInput[] | undefined;
   readonly onBeforeOpenDrawer?: () => void;
+  readonly onBeforeOpenRewrite?: () => void;
   readonly onMarkStarted?: () => void;
   readonly replaceRewriteRange: (
     blockId: string,
@@ -578,13 +579,34 @@ export const createAiController = (host: AiControllerHost) => {
     host.requestUpdate();
   };
 
-  const acceptDiffEntry = (entryId: string) => {
+  const focusAfterDiffStep = (
+    remaining: readonly EditorAiDiffEntry[],
+    removedIndex: number,
+    fromKeyboard: boolean
+  ) => {
+    if (remaining.length > 0) {
+      const next =
+        remaining[Math.min(removedIndex, remaining.length - 1)] ?? remaining[0];
+      host.focus.focusWhenRendered(
+        { entryId: next?.id, on: "aiDiffEntry" },
+        { focusVisible: fromKeyboard }
+      );
+      return;
+    }
+    host.focus.focusWhenRendered(
+      drawer.open ? { on: "aiPrompt" } : { on: "emailTools" },
+      { focusVisible: fromKeyboard }
+    );
+  };
+
+  const acceptDiffEntry = (entryId: string, fromKeyboard = false) => {
     const current = diff;
     const doc = host.email();
     if (!(current && doc)) {
       return;
     }
-    const entry = current.entries.find((item) => item.id === entryId);
+    const index = current.entries.findIndex((item) => item.id === entryId);
+    const entry = index === -1 ? undefined : current.entries[index];
     if (!entry) {
       return;
     }
@@ -605,12 +627,17 @@ export const createAiController = (host: AiControllerHost) => {
         ? undefined
         : { ...current, applyError: undefined, entries: remaining };
     host.announcements.say(host.text("ai.saidChangeApplied"));
+    focusAfterDiffStep(remaining, index, fromKeyboard);
     host.requestUpdate();
   };
 
-  const rejectDiffEntry = (entryId: string) => {
+  const rejectDiffEntry = (entryId: string, fromKeyboard = false) => {
     const current = diff;
     if (!current) {
+      return;
+    }
+    const index = current.entries.findIndex((item) => item.id === entryId);
+    if (index === -1) {
       return;
     }
     const remaining = current.entries.filter((item) => item.id !== entryId);
@@ -619,10 +646,11 @@ export const createAiController = (host: AiControllerHost) => {
         ? undefined
         : { ...current, applyError: undefined, entries: remaining };
     host.announcements.say(host.text("ai.saidChangeDismissed"));
+    focusAfterDiffStep(remaining, index, fromKeyboard);
     host.requestUpdate();
   };
 
-  const acceptAllDiffs = () => {
+  const acceptAllDiffs = (fromKeyboard = false) => {
     const current = diff;
     const doc = host.email();
     if (!(current && doc && current.entries.length > 0)) {
@@ -645,6 +673,10 @@ export const createAiController = (host: AiControllerHost) => {
       count === 1
         ? host.text("ai.saidAppliedOne")
         : host.text("ai.saidAppliedMany", { count })
+    );
+    host.focus.focusWhenRendered(
+      drawer.open ? { on: "aiPrompt" } : { on: "emailTools" },
+      { focusVisible: fromKeyboard }
     );
     host.requestUpdate();
   };
@@ -690,6 +722,7 @@ export const createAiController = (host: AiControllerHost) => {
     if (!target || target.text.trim().length === 0) {
       return;
     }
+    host.onBeforeOpenRewrite?.();
     abortRewrite();
     rewrite = {
       action: undefined,
@@ -1057,6 +1090,7 @@ export const createAiController = (host: AiControllerHost) => {
   };
 
   return {
+    abortCheckFixes: abortAllCheckFixes,
     acceptAllDiffs,
     acceptDiffEntry,
     applyCheckFix,

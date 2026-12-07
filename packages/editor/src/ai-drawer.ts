@@ -1,5 +1,6 @@
 import type { EmailStyle } from "@mailquilt/core";
 import { css, html, nothing } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 import { live } from "lit/directives/live.js";
 
 import type { AiController, AiDrawerState } from "./ai-controller.js";
@@ -298,26 +299,40 @@ export const aiDrawerStyles = css`
   }
 
   .ai-pending-summary {
-    background: var(--mq-color-accent-soft);
-    border: 1px solid
-      color-mix(in srgb, var(--mq-color-accent) 32%, transparent);
+    align-items: center;
+    background: var(--mq-color-surface-muted);
+    border: 1px solid var(--mq-color-border);
+    border-inline-start: 3px solid var(--mq-color-accent);
     border-radius: var(--mq-radius-small);
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 9px 10px;
+    padding: 8px 10px;
   }
 
   .ai-pending-summary-text {
-    color: var(--mq-color-text);
+    align-items: center;
+    color: var(--mq-color-text-muted);
+    display: flex;
     font-size: var(--mq-font-size-small);
-    font-weight: 600;
+    font-weight: 500;
+    gap: 7px;
     margin: 0;
+    width: 100%;
+  }
+
+  .ai-pending-summary-dot {
+    background: var(--mq-color-accent);
+    border-radius: 50%;
+    flex: none;
+    height: 6px;
+    width: 6px;
   }
 
   .ai-pending-summary-actions {
     display: flex;
     gap: 6px;
+    width: 100%;
   }
 
   .ai-alert {
@@ -394,7 +409,7 @@ export const aiDrawerStyles = css`
 
   .ai-textarea {
     min-height: 68px;
-    resize: vertical;
+    resize: none;
   }
 
   .ai-input {
@@ -553,9 +568,13 @@ export const aiDrawerStyles = css`
   }
 
   dialog.sheet.ai-sheet .ai-cta,
-  dialog.sheet.ai-sheet .text-button {
+  dialog.sheet.ai-sheet .text-button:not(.sheet-done) {
     height: 44px;
     min-width: 44px;
+  }
+
+  dialog.sheet.ai-sheet .ai-composer-foot {
+    justify-content: flex-end;
   }
 `;
 
@@ -698,29 +717,33 @@ const renderErrorAlert = (drawer: AiDrawerState, text: Text) => {
   if (!drawer.error) {
     return nothing;
   }
-  return html`
-    <div
-      class="ai-alert"
-      data-error-id=${drawer.error.id}
-      data-testid="ai-error"
-      role="alert"
-    >
-      <div class="ai-alert-row">
-        ${ICONS.alert}
-        <p class="ai-alert-text">${drawer.error.message}</p>
+  const { error } = drawer;
+  return keyed(
+    error.id,
+    html`
+      <div
+        class="ai-alert"
+        data-error-id=${error.id}
+        data-testid="ai-error"
+        role="alert"
+      >
+        <div class="ai-alert-row">
+          ${ICONS.alert}
+          <p class="ai-alert-text">${error.message}</p>
+        </div>
+        <div class="ai-alert-actions">
+          <button
+            class="text-button ai-btn-sm"
+            data-action="ai-retry"
+            type="button"
+            @click=${() => error.retry()}
+          >
+            ${text("ai.tryAgain")}
+          </button>
+        </div>
       </div>
-      <div class="ai-alert-actions">
-        <button
-          class="text-button ai-btn-sm"
-          data-action="ai-retry"
-          type="button"
-          @click=${() => drawer.error?.retry()}
-        >
-          ${text("ai.tryAgain")}
-        </button>
-      </div>
-    </div>
-  `;
+    `
+  );
 };
 
 const renderLoadingStatus = (
@@ -755,7 +778,11 @@ const renderLoadingStatus = (
   `;
 };
 
-const renderPendingSummary = (controller: AiController, text: Text) => {
+const renderPendingSummary = (
+  controller: AiController,
+  text: Text,
+  phone: boolean
+) => {
   const count = controller.diff?.entries.length ?? 0;
   if (count === 0) {
     return nothing;
@@ -763,28 +790,37 @@ const renderPendingSummary = (controller: AiController, text: Text) => {
   return html`
     <div class="ai-pending-summary" data-testid="ai-drawer-pending">
       <p class="ai-pending-summary-text">
-        ${
-          count === 1
-            ? text("ai.pendingOne")
-            : text("ai.pendingMany", { count })
-        }
+        <span aria-hidden="true" class="ai-pending-summary-dot"></span>
+        <span>
+          ${
+            count === 1
+              ? text("ai.pendingOne")
+              : text("ai.pendingMany", { count })
+          }
+        </span>
       </p>
-      <div class="ai-pending-summary-actions">
-        <button
-          class="text-button ai-btn-sm"
-          type="button"
-          @click=${() => controller.rejectAllDiffs(false)}
-        >
-          ${text("ai.rejectAll")}
-        </button>
-        <button
-          class="ai-cta"
-          type="button"
-          @click=${() => controller.acceptAllDiffs()}
-        >
-          ${text("ai.acceptAll")}
-        </button>
-      </div>
+      ${
+        phone
+          ? html`
+              <div class="ai-pending-summary-actions">
+                <button
+                  class="text-button ai-btn-sm"
+                  type="button"
+                  @click=${() => controller.rejectAllDiffs(false)}
+                >
+                  ${text("ai.rejectAll")}
+                </button>
+                <button
+                  class="ai-cta"
+                  type="button"
+                  @click=${() => controller.acceptAllDiffs()}
+                >
+                  ${text("ai.acceptAll")}
+                </button>
+              </div>
+            `
+          : nothing
+      }
     </div>
   `;
 };
@@ -792,10 +828,12 @@ const renderPendingSummary = (controller: AiController, text: Text) => {
 const renderChatBody = ({
   controller,
   isEmpty,
+  phone,
   text,
 }: AiDrawerRenderOptions) => {
   const { drawer } = controller;
   const busy = drawer.status === "loading";
+  const hasPendingDiff = (controller.diff?.entries.length ?? 0) > 0;
   const chips = isEmpty ? EMPTY_STARTERS : EDIT_SUGGESTIONS;
   return html`
     <div class="ai-body thin-scrollbar">
@@ -849,23 +887,30 @@ const renderChatBody = ({
                   `
                 )}
               </div>
-              <div class="ai-chips">
-                ${chips.map(
-                  ({ labelId, promptId }) => html`
-                    <button
-                      class="ai-chip"
-                      ?disabled=${busy}
-                      type="button"
-                      @click=${() => controller.submitPrompt(text(promptId))}
-                    >
-                      ${text(labelId)}
-                    </button>
-                  `
-                )}
-              </div>
+              ${
+                hasPendingDiff
+                  ? nothing
+                  : html`
+                      <div class="ai-chips">
+                        ${chips.map(
+                          ({ labelId, promptId }) => html`
+                            <button
+                              class="ai-chip"
+                              ?disabled=${busy}
+                              type="button"
+                              @click=${() =>
+                                controller.submitPrompt(text(promptId))}
+                            >
+                              ${text(labelId)}
+                            </button>
+                          `
+                        )}
+                      </div>
+                    `
+              }
             `
       }
-      ${renderPendingSummary(controller, text)}
+      ${renderPendingSummary(controller, text, phone)}
       ${renderLoadingStatus(drawer, controller, text)}
       ${renderErrorAlert(drawer, text)}
     </div>
@@ -875,7 +920,7 @@ const renderChatBody = ({
 const renderChatComposer = ({
   controller,
   isEmpty,
-  scopeLabel,
+  phone,
   text,
 }: AiDrawerRenderOptions) => {
   const { drawer } = controller;
@@ -914,9 +959,13 @@ const renderChatComposer = ({
         }}
       ></textarea>
       <div class="ai-composer-foot">
-        <span class="ai-composer-hint"
-          >${text("ai.scopePrefix", { scope: scopeLabel })}</span
-        >
+        ${
+          phone
+            ? nothing
+            : html`<span class="ai-composer-hint"
+                >${text("ai.enterToSend")}</span
+              >`
+        }
         <button
           class="ai-cta"
           data-action="ai-send"

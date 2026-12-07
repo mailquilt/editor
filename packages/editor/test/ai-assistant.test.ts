@@ -429,6 +429,99 @@ describe("ai-diff-plan helpers", () => {
     expect(indexed.emailEntries).toHaveLength(0);
     expect(indexed.unplacedEntries).toHaveLength(0);
   });
+
+  it("clamps moveRow, moveBlock, and moveBlockToNewRow indices during partial reconciliation", () => {
+    const doc = makeSampleEmail();
+    const entries: EditorAiDiffEntry[] = [
+      {
+        blockId: "b-body",
+        commands: [
+          {
+            blockId: "b-body",
+            columnId: "col-1",
+            index: 9,
+            type: "moveBlock",
+          },
+          {
+            index: 7,
+            rowId: "row-1",
+            type: "moveRow",
+          },
+          {
+            blockId: "b-head",
+            rowIndex: 8,
+            type: "moveBlockToNewRow",
+          },
+        ],
+        id: "e-moves",
+        kind: "modified",
+        rowId: "row-1",
+        summary: "Reorder blocks and rows",
+        target: "block",
+      },
+    ];
+
+    expect(collectReconciledCommands(doc, entries)).toStrictEqual([
+      {
+        blockId: "b-body",
+        columnId: "col-1",
+        index: 1,
+        type: "moveBlock",
+      },
+      {
+        index: 0,
+        rowId: "row-1",
+        type: "moveRow",
+      },
+      {
+        blockId: "b-head",
+        rowIndex: 1,
+        type: "moveBlockToNewRow",
+      },
+    ]);
+  });
+
+  it("routes folded or hidden Blocks on the active device view into unplacedEntries", async () => {
+    const doc = makeSampleEmail();
+    const desktopOnlyDoc: BlocksDocument = {
+      ...doc,
+      rows: doc.rows.map((row) => ({
+        ...row,
+        columns: row.columns.map((column) => ({
+          ...column,
+          blocks: column.blocks.map((block) =>
+            block.id === "b-body"
+              ? { ...block, props: { ...block.props, showOn: "desktop" } }
+              : block
+          ),
+        })),
+      })) as BlocksDocument["rows"],
+    };
+    const client = makeStubClient();
+    const result = await client.proposeEdits({
+      document: desktopOnlyDoc,
+      prompt: "Improve greeting",
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+
+    const folded = indexAiDiffPlan(desktopOnlyDoc, result.diffPlan, {
+      device: "phone",
+      notOnDevice: "fold",
+    });
+    expect(folded.blockEntries.has("b-body")).toBe(false);
+    expect(folded.unplacedEntries.map((entry) => entry.blockId)).toContain(
+      "b-body"
+    );
+
+    const faded = indexAiDiffPlan(desktopOnlyDoc, result.diffPlan, {
+      device: "phone",
+      notOnDevice: "fade",
+    });
+    expect(faded.blockEntries.has("b-body")).toBe(true);
+  });
 });
 
 describe(createAiController, () => {

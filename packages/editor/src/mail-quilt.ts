@@ -831,6 +831,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       if (mode !== this.#mode) {
         if (this.#mode === "check") {
           this.#check.leave();
+          this.#ai.abortCheckFixes();
         }
         this.#clearRefusal();
         this.#saveRow.close(false);
@@ -901,6 +902,40 @@ export class MailQuilt extends LitElement implements HostAppProperties {
 
   #windowFocusTimer: ReturnType<typeof setTimeout> | undefined;
   #pickingPicker = false;
+
+  #onAiRewriteFocusout(event: FocusEvent) {
+    if (!this.#ai.rewrite || this.#phone) {
+      return;
+    }
+    const from = event.target;
+    if (!(from instanceof Element) || !closestPlace(from, "aiRewrite")) {
+      return;
+    }
+    const next = event.relatedTarget;
+    if (next === null && !this.ownerDocument.hasFocus()) {
+      return;
+    }
+    if (
+      next instanceof Element &&
+      closestPlace(next, "aiRewrite", "formatBar", "text")
+    ) {
+      return;
+    }
+    this.#ai.closeRewrite(false);
+  }
+
+  #onAiRewritePointerdown(event: PointerEvent) {
+    if (!this.#ai.rewrite || this.#phone) {
+      return;
+    }
+    const { target } = event;
+    if (
+      target instanceof Element &&
+      !closestPlace(target, "aiRewrite", "formatBar", "text")
+    ) {
+      this.#ai.closeRewrite(false);
+    }
+  }
 
   #closeOverlays(scope: "outside" | "reset") {
     this.#barPanels.closePopover(false);
@@ -1126,6 +1161,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         this.#barPanels.closeMore(false);
       }
     },
+    onBeforeOpenRewrite: () => {
+      this.#linkForm.close();
+    },
     onMarkStarted: () => {
       this.#started = true;
     },
@@ -1152,7 +1190,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       closeRewrite: (returnFocus) => this.#ai.closeRewrite(returnFocus),
       dismissDiff: (returnFocus, fromKeyboard) =>
         this.#ai.rejectAllDiffs(returnFocus, fromKeyboard),
-      hasAi: () => Boolean(this.ai),
+      hasAi: () => Boolean(this.ai && this.#mode !== "check"),
       hasDiff: () => Boolean(this.ai && this.#ai.diff),
       hasOpenDrawer: () => Boolean(this.ai && this.#ai.drawer.open),
       toggleDrawer: (fromKeyboard) => {
@@ -1284,7 +1322,10 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         { focusVisible: fromKeyboard || this.#lastInput === "keys" }
       );
     },
-    openLinkField: () => this.#linkForm.open(),
+    openLinkField: () => {
+      this.#ai.closeRewrite(false);
+      this.#linkForm.open();
+    },
     closeAddPicker: (returnFocus) => this.#adding.closePicker(returnFocus),
     openPicker: (at, fromKeyboard) => this.#adding.openPicker(at, fromKeyboard),
     openCheck: () => {
@@ -1396,22 +1437,26 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     }
     root.addEventListener("focusin", () => this.#selection.onFocusin());
     root.addEventListener("focusout", (event) => {
-      this.#adding.onFocusout(event as FocusEvent);
-      this.#rowsList.onFocusout(event as FocusEvent);
-      this.#saveRow.onFocusout(event as FocusEvent);
-      this.#fieldMergeTags.onFocusout(event as FocusEvent);
-      this.#barPanels.onFocusout(event as FocusEvent);
+      const focusEvent = event as FocusEvent;
+      this.#adding.onFocusout(focusEvent);
+      this.#rowsList.onFocusout(focusEvent);
+      this.#saveRow.onFocusout(focusEvent);
+      this.#fieldMergeTags.onFocusout(focusEvent);
+      this.#barPanels.onFocusout(focusEvent);
+      this.#onAiRewriteFocusout(focusEvent);
     });
     root.addEventListener("mousedown", (event) =>
       this.#presses.onMousedown(event as MouseEvent)
     );
     root.addEventListener("pointerdown", (event) => {
+      const pointerEvent = event as PointerEvent;
       this.#lastInput = "pointer";
-      this.#adding.onPointerdown(event as PointerEvent);
-      this.#rowsList.onPointerdown(event as PointerEvent);
-      this.#saveRow.onPointerdown(event as PointerEvent);
-      this.#barPanels.onPointerdown(event as PointerEvent);
-      this.#stylePanel.onPointerdown(event as PointerEvent);
+      this.#adding.onPointerdown(pointerEvent);
+      this.#rowsList.onPointerdown(pointerEvent);
+      this.#saveRow.onPointerdown(pointerEvent);
+      this.#barPanels.onPointerdown(pointerEvent);
+      this.#stylePanel.onPointerdown(pointerEvent);
+      this.#onAiRewritePointerdown(pointerEvent);
     });
     root.addEventListener(
       "wheel",
@@ -2328,7 +2373,10 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     const width = this.#layout.canvasWidths()?.email ?? settings.width;
     const indexedDiff =
       !styling && this.ai && this.#ai.diff
-        ? indexAiDiffPlan(email, this.#ai.diff)
+        ? indexAiDiffPlan(email, this.#ai.diff, {
+            device: api.device,
+            notOnDevice: api.notOnDevice,
+          })
         : undefined;
     return html`
       <div

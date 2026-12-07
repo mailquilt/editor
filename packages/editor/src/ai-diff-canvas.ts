@@ -1,5 +1,6 @@
 import type { Block, EmailStyle, Row } from "@mailquilt/core";
 import { css, html, nothing } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 import { DOMSerializer } from "prosemirror-model";
 
 import type { AiActiveDiff, AiController } from "./ai-controller.js";
@@ -142,7 +143,14 @@ export const aiDiffStyles = css`
 
   .block[data-ai-diff="removed"] > :is(.padded-block, .text-block),
   .row-frame[data-ai-diff="removed"] > .row {
-    opacity: 0.62;
+    opacity: 0.9;
+  }
+
+  .block[data-ai-diff="removed"] > .text-block,
+  .block[data-ai-diff="removed"] > .text-block * {
+    text-decoration: line-through;
+    text-decoration-color: var(--mq-color-danger);
+    text-decoration-thickness: 1.5px;
   }
 
   .ai-diff-added-frame {
@@ -154,8 +162,8 @@ export const aiDiffStyles = css`
     border: 1px solid
       color-mix(in srgb, var(--mq-color-success) 45%, transparent);
     border-inline-start: 3px solid var(--mq-color-success);
-    border-radius: 6px;
-    margin: 6px;
+    border-radius: 0;
+    margin: 0;
     overflow: hidden;
     position: relative;
   }
@@ -173,6 +181,90 @@ export const aiDiffStyles = css`
     gap: 6px;
     justify-content: space-between;
     padding: 5px 8px;
+  }
+
+  /*
+   * Inside .email, the email paper keeps its own light colors even in Dark
+   * theme. Harmonize embedded diff strips and inline word diffs with paper so
+   * Added, Modified, and Removed look cohesive and never paint dark chrome slabs
+   * inside light email paper.
+   */
+  .email .ai-diff-entry-bar {
+    background: #f8fafc;
+    border-block-end-color: #e2e8f0;
+    color: #111827;
+  }
+
+  .email .ai-diff-badge {
+    color: #111827;
+  }
+
+  .email .ai-diff-badge.added {
+    background: #dcfce7;
+    color: #14532d;
+  }
+
+  .email .ai-diff-badge.modified {
+    background: #dbeafe;
+    color: #1e3a8a;
+  }
+
+  .email .ai-diff-badge.removed {
+    background: #fee2e2;
+    color: #7f1d1d;
+  }
+
+  .email .ai-diff-btn {
+    background: #ffffff;
+    border-color: #cbd5e1;
+    color: #111827;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .email .ai-diff-btn:hover {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+    }
+  }
+
+  .email .ai-diff-btn.accept {
+    background: #111827;
+    border-color: #111827;
+    color: #ffffff;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .email .ai-diff-btn.accept:hover {
+      background: #1f2937;
+      border-color: #1f2937;
+    }
+  }
+
+  .email .ai-diff-text-box {
+    background: #ffffff;
+    color: #111827;
+  }
+
+  .email .ai-diff-text-box .ai-diff-del {
+    background: #fee2e2;
+    color: #7f1d1d;
+    text-decoration-color: #dc2626;
+  }
+
+  .email .ai-diff-text-box .ai-diff-ins {
+    background: #dcfce7;
+    color: #14532d;
+  }
+
+  .email .ai-diff-text-box .ai-inline-tag {
+    background: #eff6ff;
+    border-color: #93c5fd;
+    color: #1d4ed8;
+  }
+
+  .email .ai-diff-summary-note {
+    background: #f8fafc;
+    color: #475569;
   }
 
   .ai-diff-badge {
@@ -304,10 +396,10 @@ export const aiDiffStyles = css`
     );
     border-radius: 3px;
     color: var(--mq-color-text);
-    padding: 0 3px;
+    padding: 1px 2px;
     text-decoration: line-through;
     text-decoration-color: var(--mq-color-danger);
-    text-decoration-thickness: 1.5px;
+    text-decoration-thickness: 1px;
   }
 
   .ai-diff-ins {
@@ -318,7 +410,7 @@ export const aiDiffStyles = css`
     );
     border-radius: 3px;
     color: var(--mq-color-text);
-    padding: 0 3px;
+    padding: 1px 2px;
     text-decoration: none;
   }
 
@@ -348,9 +440,23 @@ export const aiDiffStyles = css`
   }
 
   .app[data-phone] .ai-diff-btn {
-    height: 36px;
+    height: 44px;
     min-width: 44px;
-    padding: 0 10px;
+    padding: 0 12px;
+  }
+
+  @media (max-width: 420px) {
+    .app[data-phone] .ai-diff-ribbon {
+      align-items: stretch;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .app[data-phone] .ai-diff-ribbon-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      width: 100%;
+    }
   }
 `;
 
@@ -398,7 +504,7 @@ const renderEntryActions = (
       type="button"
       @click=${(event: MouseEvent) => {
         event.stopPropagation();
-        controller.rejectDiffEntry(entry.id);
+        controller.rejectDiffEntry(entry.id, event.detail === 0);
       }}
     >
       ${text("ai.reject")}
@@ -411,7 +517,7 @@ const renderEntryActions = (
       type="button"
       @click=${(event: MouseEvent) => {
         event.stopPropagation();
-        controller.acceptDiffEntry(entry.id);
+        controller.acceptDiffEntry(entry.id, event.detail === 0);
       }}
     >
       ${text("ai.accept")}
@@ -480,7 +586,8 @@ export const renderAiReviewRibbon = ({
             data-action="ai-accept-all"
             data-testid="ai-accept-all"
             type="button"
-            @click=${() => controller.acceptAllDiffs()}
+            @click=${({ detail }: MouseEvent) =>
+              controller.acceptAllDiffs(detail === 0)}
           >
             ${text("ai.acceptAll")}
           </button>
@@ -488,18 +595,21 @@ export const renderAiReviewRibbon = ({
       </div>
       ${
         diff.applyError
-          ? html`
-              <div
-                class="ai-alert"
-                data-error-id=${diff.applyError.id}
-                role="alert"
-              >
-                <div class="ai-alert-row">
-                  ${ICONS.alert}
-                  <p class="ai-alert-text">${diff.applyError.message}</p>
+          ? keyed(
+              diff.applyError.id,
+              html`
+                <div
+                  class="ai-alert"
+                  data-error-id=${diff.applyError.id}
+                  role="alert"
+                >
+                  <div class="ai-alert-row">
+                    ${ICONS.alert}
+                    <p class="ai-alert-text">${diff.applyError.message}</p>
+                  </div>
                 </div>
-              </div>
-            `
+              `
+            )
           : nothing
       }
       ${topCards.map(
@@ -544,6 +654,7 @@ export const renderBlockDiffHeader = (
   <div
     class="ui ai-diff-entry-bar"
     data-ai-entry-id=${entry.id}
+    data-place=${place("aiDiffBar")}
     data-testid="ai-diff-entry"
     @click=${(event: MouseEvent) => event.stopPropagation()}
   >
@@ -564,6 +675,7 @@ export const renderRowDiffHeader = (
   <div
     class="ui ai-diff-entry-bar"
     data-ai-entry-id=${entry.id}
+    data-place=${place("aiDiffBar")}
     data-testid="ai-diff-entry"
     @click=${(event: MouseEvent) => event.stopPropagation()}
   >
@@ -631,7 +743,7 @@ export const renderAddedBlockDiff = (
     data-ai-entry-id=${entry.id}
     data-testid="ai-diff-added-block"
   >
-    <div class="ui ai-diff-entry-bar">
+    <div class="ui ai-diff-entry-bar" data-place=${place("aiDiffBar")}>
       <span class="ai-diff-badge added"
         >${entryBadgeText(entry, context.text)}</span
       >
@@ -676,7 +788,7 @@ export const renderAddedRowDiff = (
     data-ai-entry-id=${entry.id}
     data-testid="ai-diff-added-row"
   >
-    <div class="ui ai-diff-entry-bar">
+    <div class="ui ai-diff-entry-bar" data-place=${place("aiDiffBar")}>
       <span class="ai-diff-badge added"
         >${entryBadgeText(entry, context.text)}</span
       >

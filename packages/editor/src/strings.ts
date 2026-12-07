@@ -865,6 +865,7 @@ export const STRINGS = {
   "ai.promptLabel": "Ask AI prompt",
   "ai.promptPlaceholderEmpty": "Describe the email you want to generate…",
   "ai.promptPlaceholderEdit": "Describe a change to this email…",
+  "ai.enterToSend": "Enter to send",
   "ai.generate": "Generate",
   "ai.send": "Send",
   "ai.stop": "Stop",

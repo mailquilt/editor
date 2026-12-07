@@ -1,4 +1,5 @@
 import { css, html, nothing } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 import { live } from "lit/directives/live.js";
 
 import type { AiController, AiRewriteState } from "./ai-controller.js";
@@ -37,10 +38,10 @@ export const aiRewriteStyles = css`
     flex-direction: column;
     gap: 8px;
     margin-block-start: 4px;
-    max-width: min(344px, calc(100vw - 32px));
+    max-width: min(352px, calc(100vw - 32px));
     padding: 10px 4px 4px;
     transform-origin: top right;
-    width: 336px;
+    width: 348px;
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -81,7 +82,7 @@ export const aiRewriteStyles = css`
   .ai-rewrite-presets {
     display: flex;
     flex-wrap: wrap;
-    gap: 5px;
+    gap: 4px;
   }
 
   .ai-rewrite-chip {
@@ -92,15 +93,20 @@ export const aiRewriteStyles = css`
     cursor: pointer;
     font: 500 var(--mq-font-size-small) / 1.2 var(--mq-font-family);
     height: 26px;
-    padding: 0 9px;
+    padding: 0 8px;
     transition:
       background-color 140ms ease,
       border-color 140ms ease,
       transform 140ms var(--_mq-ease-out);
   }
 
-  .ai-rewrite-chip:active:not(:disabled) {
+  .ai-rewrite-chip:active:not(:disabled):not([aria-disabled="true"]) {
     transform: scale(0.97);
+  }
+
+  .ai-rewrite-chip[aria-disabled="true"] {
+    cursor: default;
+    opacity: 0.55;
   }
 
   .ai-rewrite-chip[aria-pressed="true"] {
@@ -111,7 +117,7 @@ export const aiRewriteStyles = css`
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .ai-rewrite-chip:hover:not(:disabled) {
+    .ai-rewrite-chip:hover:not(:disabled):not([aria-disabled="true"]) {
       background: var(--mq-color-surface-hover);
       border-color: var(--mq-color-border-strong);
     }
@@ -201,7 +207,7 @@ export const aiRewriteStyles = css`
   }
 
   dialog.sheet.ai-rewrite-sheet .ai-cta,
-  dialog.sheet.ai-rewrite-sheet .text-button {
+  dialog.sheet.ai-rewrite-sheet .text-button:not(.sheet-done) {
     height: 44px;
     min-width: 44px;
   }
@@ -222,11 +228,14 @@ const renderTranslateControls = (
         ${QUICK_LANGUAGES.map(
           (language) => html`
             <button
+              aria-disabled=${busy ? "true" : nothing}
               aria-pressed=${state.language === language ? "true" : "false"}
               class="ai-rewrite-chip"
-              ?disabled=${busy}
               type="button"
               @click=${() => {
+                if (busy) {
+                  return;
+                }
                 controller.setRewriteLanguage(language);
                 void controller.runRewrite("translate", {
                   targetLanguage: language,
@@ -261,8 +270,10 @@ const renderTranslateControls = (
             )}
         />
         <button
+          aria-disabled=${
+            busy || state.language.trim().length === 0 ? "true" : nothing
+          }
           class="ai-cta"
-          ?disabled=${busy || state.language.trim().length === 0}
           type="submit"
         >
           ${text("ai.rewriteTranslateGo")}
@@ -312,12 +323,15 @@ const renderRewriteContent = (
         ${PRESETS.map(
           ({ action, labelId }) => html`
             <button
+              aria-disabled=${busy ? "true" : nothing}
               aria-pressed=${state.action === action ? "true" : "false"}
               class="ai-rewrite-chip"
               data-rewrite-action=${action}
-              ?disabled=${busy}
               type="button"
               @click=${() => {
+                if (busy) {
+                  return;
+                }
                 controller.runRewrite(action);
               }}
             >
@@ -326,6 +340,7 @@ const renderRewriteContent = (
           `
         )}
         <button
+          aria-disabled=${busy ? "true" : nothing}
           aria-expanded=${state.showTranslate ? "true" : "false"}
           aria-pressed=${
             state.action === "translate" || state.showTranslate
@@ -334,9 +349,12 @@ const renderRewriteContent = (
           }
           class="ai-rewrite-chip"
           data-rewrite-action="translate"
-          ?disabled=${busy}
           type="button"
-          @click=${() => controller.toggleRewriteTranslate()}
+          @click=${() => {
+            if (!busy) {
+              controller.toggleRewriteTranslate();
+            }
+          }}
         >
           ${text("ai.rewriteTranslate")}
         </button>
@@ -367,9 +385,13 @@ const renderRewriteContent = (
             )}
         />
         <button
+          aria-disabled=${
+            busy || state.customInstruction.trim().length === 0
+              ? "true"
+              : nothing
+          }
           class="text-button ai-btn-sm"
           data-testid="ai-rewrite-submit"
-          ?disabled=${busy || state.customInstruction.trim().length === 0}
           type="submit"
         >
           ${text("ai.rewriteApplyPrompt")}
@@ -400,28 +422,31 @@ const renderRewriteContent = (
       }
       ${
         state.status === "error" && state.error
-          ? html`
-              <div
-                class="ai-alert"
-                data-error-id=${state.error.id}
-                data-testid="ai-rewrite-error"
-                role="alert"
-              >
-                <div class="ai-alert-row">
-                  ${ICONS.alert}
-                  <p class="ai-alert-text">${state.error.message}</p>
+          ? keyed(
+              state.error.id,
+              html`
+                <div
+                  class="ai-alert"
+                  data-error-id=${state.error.id}
+                  data-testid="ai-rewrite-error"
+                  role="alert"
+                >
+                  <div class="ai-alert-row">
+                    ${ICONS.alert}
+                    <p class="ai-alert-text">${state.error.message}</p>
+                  </div>
+                  <div class="ai-alert-actions">
+                    <button
+                      class="text-button ai-btn-sm"
+                      type="button"
+                      @click=${() => controller.retryRewrite()}
+                    >
+                      ${text("ai.tryAgain")}
+                    </button>
+                  </div>
                 </div>
-                <div class="ai-alert-actions">
-                  <button
-                    class="text-button ai-btn-sm"
-                    type="button"
-                    @click=${() => controller.retryRewrite()}
-                  >
-                    ${text("ai.tryAgain")}
-                  </button>
-                </div>
-              </div>
-            `
+              `
+            )
           : nothing
       }
       ${

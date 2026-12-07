@@ -705,6 +705,14 @@ export const checkStyles = css`
     gap: var(--mq-space-2);
   }
 
+  .problem-head {
+    align-items: baseline;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px var(--mq-space-2);
+    justify-content: space-between;
+  }
+
   .problem-where {
     color: var(--mq-color-text-muted);
     font-size: var(--mq-font-size-small);
@@ -1790,7 +1798,10 @@ const renderProblem = (
     <li class="problem">
       ${ICONS.alert}
       <div>
-        <p class="problem-title" id=${id}>${title}</p>
+        <div class="problem-head">
+          <p class="problem-title" id=${id}>${title}</p>
+          <span class="problem-where" id=${`${id}-where`}>${where}</span>
+        </div>
         <p class="problem-why">${why}</p>
         <div class="problem-fix">
           ${
@@ -1806,7 +1817,6 @@ const renderProblem = (
               : nothing
           }
           ${renderCheckAiFixButton(problem, id, view.ai, view.text)}
-          <span class="problem-where" id=${`${id}-where`}>${where}</span>
         </div>
         ${renderCheckAiFixBox(problem, view.ai, view.text)}
       </div>
