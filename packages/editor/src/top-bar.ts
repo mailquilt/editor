@@ -147,7 +147,7 @@ export const topBarStyles = css`
     }
   }
 
-  .top-bar .ai-toggle[aria-pressed="true"] {
+  .top-bar .ai-toggle[aria-expanded="true"] {
     background: var(--mq-color-surface-hover);
     border-color: var(--mq-color-border);
     color: var(--mq-color-text);
@@ -164,7 +164,7 @@ export const topBarStyles = css`
   }
 
   @media (forced-colors: active) {
-    .top-bar .ai-toggle[aria-pressed="true"] {
+    .top-bar .ai-toggle[aria-expanded="true"] {
       outline: 2px solid Highlight;
       outline-offset: -2px;
     }
@@ -531,7 +531,6 @@ const renderAiToggle = (
       aria-expanded=${ai.open ? "true" : "false"}
       aria-keyshortcuts=${ASK_AI.shortcuts}
       aria-label=${label}
-      aria-pressed=${ai.open ? "true" : "false"}
       class="ai-toggle"
       data-action="toggle-ai"
       data-place=${place("aiToggle")}

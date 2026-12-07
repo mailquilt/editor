@@ -756,4 +756,228 @@ describe(createAiController, () => {
     harness.controller.onDocumentMutated();
     expect(harness.controller.diff).toBeUndefined();
   });
+
+  it("aborts and drops an in-flight edit proposal when the document is mutated during loading", async () => {
+    const deferred = makeDeferred<EditorAiProposeEditsResult>();
+    let aborted = false;
+    const client = makeStubClient({
+      proposeEdits: vi.fn<EditorAiClient["proposeEdits"]>(
+        async ({ signal }) => {
+          signal?.addEventListener("abort", () => {
+            aborted = true;
+          });
+          return await deferred.promise;
+        }
+      ),
+    });
+    const harness = makeControllerHarness({ client });
+    const pending = harness.controller.submitPrompt("Edit copy");
+    expect(harness.controller.drawer.status).toBe("loading");
+
+    // User edits the email while the AI request is still in-flight
+    harness.controller.onDocumentMutated();
+    expect(aborted).toBe(true);
+    expect(harness.controller.drawer.status).toBe("idle");
+
+    deferred.resolve({
+      attempts: 1,
+      commands: [],
+      diffPlan: {
+        droppedMergeTags: [],
+        entries: [
+          {
+            blockId: "b-body",
+            commands: [],
+            id: "stale-entry",
+            kind: "modified",
+            summary: "Stale edit",
+            target: "block",
+          },
+        ],
+        preservedMergeTags: [],
+        previewDocument: harness.editor.getDocument(),
+      },
+      ok: true,
+      summary: "Stale proposal",
+    });
+    await pending;
+    expect(harness.controller.diff).toBeUndefined();
+  });
+
+  it("announces Rewrite and Check Auto-Fix previews when ready (WCAG 4.1.3)", async () => {
+    const harness = makeControllerHarness({
+      rewriteTarget: {
+        blockId: "b-body",
+        from: 1,
+        hasPartialMarks: true,
+        isWholeBlock: true,
+        text: "Hi {{first_name}}, welcome to Mail Quilt.",
+        to: 35,
+      },
+    });
+
+    harness.controller.openRewrite();
+    expect(harness.controller.rewrite?.hasPartialMarks).toBe(true);
+    await harness.controller.runRewrite("shorten");
+    expect(harness.said).toContain("Rewrite suggestion ready.");
+
+    const problem = {
+      code: "empty-preheader",
+      field: "preheader",
+      message: "Email has no preheader.",
+    };
+    await harness.controller.startCheckFix(problem);
+    expect(harness.said).toContain("Auto-fix suggestion ready.");
+  });
+
+  it("switches out of Style mode via ensureEditMode when a visual diff activates", async () => {
+    const ensureEditMode = vi.fn<() => void>();
+    const editor = createEditor({ document: makeSampleEmail() });
+    const controller = createAiController({
+      ai: () => makeStubClient(),
+      announcements: { say: vi.fn<() => void>() },
+      applyBatch: (commands) => {
+        for (const cmd of commands) {
+          const res = editor.apply(cmd);
+          if (!res.ok) {
+            return res;
+          }
+        }
+        return { ok: true };
+      },
+      email: () => editor.getDocument(),
+      ensureEditMode,
+      focus: {
+        focus: vi.fn<() => boolean>(() => true),
+        focusWhenRendered: vi.fn<() => void>(),
+      },
+      mergeTags: () => {},
+      replaceRewriteRange: () => true,
+      requestUpdate: vi.fn<() => void>(),
+      rewriteTarget: () => {},
+      selection: () => {},
+      text,
+    });
+
+    await controller.submitPrompt("Edit copy");
+    expect(ensureEditMode).toHaveBeenCalledOnce();
+    expect(controller.diff).toBeDefined();
+  });
+
+  it("maps consecutive added blocks in the same column to their original-column preview slot", () => {
+    const doc = makeSampleEmail();
+    const addedA = {
+      id: "new-a",
+      props: {
+        align: "left" as const,
+        color: "#111111",
+        content: richText("Added A"),
+        fontSize: 16,
+      },
+      type: "text" as const,
+    };
+    const addedB = {
+      id: "new-b",
+      props: {
+        align: "left" as const,
+        color: "#111111",
+        content: richText("Added B"),
+        fontSize: 16,
+      },
+      type: "text" as const,
+    };
+    const previewDoc = structuredClone(doc);
+    previewDoc.rows[0]?.columns[0]?.blocks.splice(1, 0, addedA, addedB);
+
+    const indexed = indexAiDiffPlan(doc, {
+      droppedMergeTags: [],
+      entries: [
+        {
+          after: addedA,
+          blockId: "new-a",
+          commands: [
+            {
+              blockType: "text",
+              columnId: "col-1",
+              index: 1,
+              props: addedA.props,
+              type: "insertBlock",
+            },
+          ],
+          id: "add-a",
+          kind: "added",
+          summary: "Add A",
+          target: "block",
+        },
+        {
+          after: addedB,
+          blockId: "new-b",
+          commands: [
+            {
+              blockType: "text",
+              columnId: "col-1",
+              index: 2,
+              props: addedB.props,
+              type: "insertBlock",
+            },
+          ],
+          id: "add-b",
+          kind: "added",
+          summary: "Add B",
+          target: "block",
+        },
+      ],
+      preservedMergeTags: [],
+      previewDocument: previewDoc,
+    });
+
+    const previews = indexed.addedBlocksByColumn.get("col-1") ?? [];
+    expect(previews.map((item) => [item.entry.id, item.index])).toStrictEqual([
+      ["add-a", 1],
+      ["add-b", 1],
+    ]);
+  });
+
+  it("translates generated diff plan summaries and hides raw core apply reasons", async () => {
+    const customText = createText(() => ({
+      "ai.applyFailed": "Impossible d'appliquer ce changement.",
+      "ai.generatedRowSummaryOne": "Ajouter ligne {row} (1 bloc)",
+      "ai.generatedSettingsSummary": "Appliquer les réglages générés",
+    }));
+    const empty = { ...createEmail(), rows: [] };
+    const generated = makeSampleEmail();
+    generated.rows[0]?.columns[0]?.blocks.pop();
+    generated.settings.preheader = "New preheader";
+    const plan = buildGeneratedEmailDiffPlan(empty, generated, customText);
+    expect(plan.entries[0]?.summary).toBe("Appliquer les réglages générés");
+    expect(plan.entries[1]?.summary).toBe("Ajouter ligne 1 (1 bloc)");
+
+    const editor = createEditor({ document: makeSampleEmail() });
+    const controller = createAiController({
+      ai: () => makeStubClient(),
+      announcements: { say: vi.fn<() => void>() },
+      applyBatch: (): ApplyResult => ({
+        code: "invalidCommand",
+        ok: false,
+        reason: "Raw internal core reason",
+      }),
+      email: () => editor.getDocument(),
+      focus: {
+        focus: vi.fn<() => boolean>(() => true),
+        focusWhenRendered: vi.fn<() => void>(),
+      },
+      mergeTags: () => {},
+      replaceRewriteRange: () => true,
+      requestUpdate: vi.fn<() => void>(),
+      rewriteTarget: () => {},
+      selection: () => {},
+      text: customText,
+    });
+
+    await controller.submitPrompt("Edit copy");
+    controller.acceptAllDiffs();
+    expect(controller.diff?.applyError?.message).toBe(
+      "Impossible d'appliquer ce changement."
+    );
+  });
 });

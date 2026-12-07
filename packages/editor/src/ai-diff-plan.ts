@@ -9,6 +9,7 @@ import type {
 } from "./ai-types.js";
 import { copyRowCommand } from "./editing-actions.js";
 import { locate, locateColumn, locateRow } from "./positions.js";
+import type { Text } from "./text.js";
 
 /**
  * Pure helpers for Visual Canvas Diffs, generated-email staging, command index
@@ -83,7 +84,8 @@ export const splitMergeTagRuns = (text: string): readonly TextRunPart[] => {
  */
 export const buildGeneratedEmailDiffPlan = (
   beforeDoc: BlocksDocument,
-  generatedDoc: BlocksDocument
+  generatedDoc: BlocksDocument,
+  text?: Text
 ): EditorAiDiffPlan => {
   const entries: EditorAiDiffEntry[] = [];
   const hasSettingsDiff = !isSameDocument(
@@ -105,7 +107,9 @@ export const buildGeneratedEmailDiffPlan = (
       commands: [settingsCommand],
       id: "generated-email-settings",
       kind: "modified",
-      summary: "Apply generated email settings and Email style",
+      summary: text
+        ? text("ai.generatedSettingsSummary")
+        : "Apply generated email settings and Email style",
       target: "email",
     });
   }
@@ -116,10 +120,22 @@ export const buildGeneratedEmailDiffPlan = (
       (sum, column) => sum + column.blocks.length,
       0
     );
-    const summary =
-      blockCount === 1
-        ? `Add Row ${index + 1} (1 Block)`
-        : `Add Row ${index + 1} (${blockCount} Blocks)`;
+    const rowNumber = index + 1;
+    let summary: string;
+    if (text) {
+      summary =
+        blockCount === 1
+          ? text("ai.generatedRowSummaryOne", { row: rowNumber })
+          : text("ai.generatedRowSummaryMany", {
+              blocks: blockCount,
+              row: rowNumber,
+            });
+    } else {
+      summary =
+        blockCount === 1
+          ? `Add Row ${rowNumber} (1 Block)`
+          : `Add Row ${rowNumber} (${blockCount} Blocks)`;
+    }
     entries.push({
       after: structuredClone(row),
       commands: [copyRowCommand(row, insertIndex)],
@@ -433,10 +449,31 @@ interface DiffIndexBuckets {
   readonly addedBlocksByColumn: Map<string, AddedBlockPreview[]>;
   readonly addedRows: AddedRowPreview[];
   readonly blockEntries: Map<string, EditorAiDiffEntry>;
+  readonly columnSlots: Map<string, number[]>;
   readonly emailEntries: EditorAiDiffEntry[];
   readonly rowEntries: Map<string, EditorAiDiffEntry>;
   readonly unplacedEntries: EditorAiDiffEntry[];
 }
+
+const mapInsertedBlockSlot = (
+  columnId: string,
+  originalLength: number,
+  rawIndex: number,
+  columnSlots: Map<string, number[]>
+): number => {
+  let slots = columnSlots.get(columnId);
+  if (!slots) {
+    slots = Array.from({ length: originalLength }, (_, i) => i);
+    columnSlots.set(columnId, slots);
+  }
+  const safeIndex = Math.max(0, Math.min(rawIndex, slots.length));
+  const mappedSlot =
+    safeIndex < slots.length
+      ? (slots[safeIndex] ?? originalLength)
+      : originalLength;
+  slots.splice(safeIndex, 0, mappedSlot);
+  return mappedSlot;
+};
 
 const placeAddedEntry = (
   entry: EditorAiDiffEntry,
@@ -453,10 +490,16 @@ const placeAddedEntry = (
       targetColumn &&
       isItemDrawnOnCanvas(targetColumn.row, visibility)
     ) {
+      const slotIndex = mapInsertedBlockSlot(
+        added.columnId,
+        targetColumn.column.blocks.length,
+        added.index,
+        buckets.columnSlots
+      );
       const list = buckets.addedBlocksByColumn.get(added.columnId) ?? [];
       list.push({
         entry,
-        index: added.index,
+        index: slotIndex,
         previewBlock: added.previewBlock,
       });
       buckets.addedBlocksByColumn.set(added.columnId, list);
@@ -527,6 +570,7 @@ export const indexAiDiffPlan = (
     addedBlocksByColumn: new Map<string, AddedBlockPreview[]>(),
     addedRows: [],
     blockEntries: new Map<string, EditorAiDiffEntry>(),
+    columnSlots: new Map<string, number[]>(),
     emailEntries: [],
     rowEntries: new Map<string, EditorAiDiffEntry>(),
     unplacedEntries: [],

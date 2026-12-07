@@ -456,21 +456,8 @@ type Within =
 
 // oxlint-disable-next-line sort-keys -- From the email outwards.
 const KEYS_WITHIN: Record<Within, readonly Entry[]> = {
-  email: [
-    OPEN_LINK,
-    TOGGLE_AI,
-    ...HISTORY,
-    CLOSE_REFUSAL,
-    DISMISS_AI_DIFF,
-    CLOSE_AI_DRAWER,
-  ],
-  editor: [
-    TOGGLE_AI,
-    ...HISTORY,
-    CLOSE_REFUSAL,
-    DISMISS_AI_DIFF,
-    CLOSE_AI_DRAWER,
-  ],
+  email: [OPEN_LINK, TOGGLE_AI, ...HISTORY, CLOSE_REFUSAL],
+  editor: [TOGGLE_AI, ...HISTORY, CLOSE_REFUSAL],
   field: [],
   text: [],
   outside: [],
@@ -760,14 +747,14 @@ const KEY_SCOPES = {
     keys: [CLOSE_REFUSAL, CLOSE_AI_DRAWER],
     within: "editor",
   },
-  /** AI Composer drawer or phone sheet: Escape closes, Mod+J toggles, textarea keeps typing. */
+  /** Floating AI command bar or phone sheet: Escape closes, Mod+J toggles, textarea keeps typing. */
   aiDrawer: {
-    keys: [escape("closeAiDrawer"), TOGGLE_AI],
+    keys: [CLOSE_AI_DRAWER, TOGGLE_AI],
     within: "field",
   },
-  /** Sticky Visual Canvas Diff review bar: Escape dismisses pending diffs. */
+  /** Floating Visual Canvas Diff review bar and margin capsules: Escape dismisses pending diffs. */
   aiDiffBar: {
-    keys: [escape("dismissAiDiff")],
+    keys: [DISMISS_AI_DIFF],
     within: "editor",
   },
   /** Inline Text Rewrite popover or phone sheet: Escape closes back to text. */

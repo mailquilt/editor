@@ -556,7 +556,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     await expect(aiToggle(page)).toHaveCount(0);
   });
 
-  test("2. opens 300px AI drawer via Ask AI & Ctrl/Cmd+J swapping with Inspector with zero canvas shift, closes on Escape and restores focus", async ({
+  test("2. opens floating AI command bar via Ask AI & Ctrl/Cmd+J without shifting canvas or displacing Inspector, closes on Escape and restores focus", async ({
     page,
   }) => {
     await openTestPage(page);
@@ -567,7 +567,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     const emailPaper = canvas(page).getByTestId("email");
     const beforeBox = await boxOf(emailPaper);
 
-    // Click Ask AI -> opens 300px docked drawer replacing Inspector, zero canvas shift
+    // Click Ask AI -> opens floating bottom command bar without shifting canvas
     await aiToggle(page).click();
     await expect(aiDrawer(page)).toBeVisible();
     const afterOpenBox = await boxOf(emailPaper);
@@ -923,10 +923,9 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     );
     expect(promptFontSize).toBeGreaterThanOrEqual(16);
 
-    // Submit prompt -> closes sheet cleanly or shows pending diff
+    // Submit prompt -> closes sheet automatically so the review bar is immediately visible
     await aiPrompt(page).fill("Improve copy");
     await canvas(page).getByTestId("ai-send").click();
-    await aiDialog.getByRole("button", { name: "Done" }).click();
     await expect(aiDialog).toHaveCount(0);
 
     // Mobile diff review ribbon visible with zero horizontal overflow inside the editor
@@ -1061,7 +1060,10 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     await page.keyboard.press("Enter");
     await expect(canvas(page).getByTestId("ai-rewrite-preview")).toBeVisible();
 
-    // Applying Rewrite must NOT promote the partial link mark onto the whole paragraph
+    // Preview warns that partial inline links/formatting will be cleared, and Replace does NOT promote the partial link mark onto the whole paragraph
+    await expect(
+      canvas(page).getByTestId("ai-rewrite-marks-note")
+    ).toBeVisible();
     await canvas(page).getByTestId("ai-rewrite-replace").click();
     await expect(aiRewritePop(page)).toHaveCount(0);
     const linkCountAfterRewrite = await bodyTextbox.locator("a").count();

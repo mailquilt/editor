@@ -71,6 +71,13 @@ export const aiDrawerStyles = css`
       0 0 0 1px rgb(255 255 255 / 0.04);
   }
 
+  .ai-bar-card:has(.ai-cmd-input:focus-visible) {
+    border-color: var(--mq-color-accent);
+    box-shadow:
+      0 0 0 2px var(--mq-color-accent-soft),
+      0 14px 36px -10px rgb(0 0 0 / 0.16);
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     .ai-bar-card {
       animation: ai-bar-in 160ms var(--_mq-ease-out);
@@ -460,7 +467,8 @@ export const aiDrawerStyles = css`
   .ai-textarea:focus-visible,
   .ai-input:focus-visible {
     background: var(--mq-color-surface);
-    border-color: var(--mq-color-border-strong);
+    border-color: var(--mq-color-accent);
+    box-shadow: 0 0 0 2px var(--mq-color-accent-soft);
     outline: none;
   }
 

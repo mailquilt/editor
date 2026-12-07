@@ -24,7 +24,12 @@ const PRESETS: readonly { action: EditorAiRewriteAction; labelId: StringId }[] =
     { action: "formal", labelId: "ai.rewriteFormal" },
   ];
 
-const QUICK_LANGUAGES = ["Spanish", "French", "German", "Japanese"] as const;
+const QUICK_LANGUAGES: readonly { labelId: StringId; value: string }[] = [
+  { labelId: "ai.langSpanish", value: "Spanish" },
+  { labelId: "ai.langFrench", value: "French" },
+  { labelId: "ai.langGerman", value: "German" },
+  { labelId: "ai.langJapanese", value: "Japanese" },
+];
 
 export const aiRewriteStyles = css`
   .ai-rewrite-pop {
@@ -226,6 +231,13 @@ export const aiRewriteStyles = css`
     padding-block-start: 8px;
   }
 
+  .ai-rewrite-note {
+    color: var(--mq-color-text-muted);
+    font-size: var(--_mq-font-size-tag);
+    line-height: 1.4;
+    margin: 0;
+  }
+
   .ai-rewrite-footer-right {
     align-items: center;
     display: inline-flex;
@@ -280,27 +292,32 @@ const renderTranslateControls = (
   return html`
     <div class="ai-rewrite-translate" data-testid="ai-rewrite-translate">
       <div class="ai-rewrite-langs">
-        ${QUICK_LANGUAGES.map(
-          (language) => html`
+        ${QUICK_LANGUAGES.map(({ labelId, value }) => {
+          const label = text(labelId);
+          return html`
             <button
               aria-disabled=${busy ? "true" : nothing}
-              aria-pressed=${state.language === language ? "true" : "false"}
+              aria-pressed=${
+                state.language === label || state.language === value
+                  ? "true"
+                  : "false"
+              }
               class="ai-rewrite-lang-btn"
               type="button"
               @click=${() => {
                 if (busy) {
                   return;
                 }
-                controller.setRewriteLanguage(language);
+                controller.setRewriteLanguage(label);
                 void controller.runRewrite("translate", {
-                  targetLanguage: language,
+                  targetLanguage: value,
                 });
               }}
             >
-              ${language}
+              ${label}
             </button>
-          `
-        )}
+          `;
+        })}
       </div>
       <form
         class="ai-rewrite-field"
@@ -446,6 +463,16 @@ const renderRewriteContent = (
                 <div class="ai-rewrite-diff">
                   ${renderWordDiff(state.result.wordDiff)}
                 </div>
+                ${
+                  state.hasPartialMarks
+                    ? html`<p
+                        class="ai-rewrite-note"
+                        data-testid="ai-rewrite-marks-note"
+                      >
+                        ${text("ai.rewritePartialMarksNote")}
+                      </p>`
+                    : nothing
+                }
                 <div class="ai-rewrite-footer">
                   <button
                     class="ai-ghost-btn"

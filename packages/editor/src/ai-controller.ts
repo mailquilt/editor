@@ -76,6 +76,7 @@ export interface AiRewriteState {
   readonly customInstruction: string;
   readonly error: { readonly id: number; readonly message: string } | undefined;
   readonly from: number;
+  readonly hasPartialMarks: boolean;
   readonly isWholeBlock: boolean;
   readonly language: string;
   readonly originalText: string;
@@ -99,6 +100,7 @@ export interface AiCheckProblemFixState {
 export interface AiRewriteTarget {
   readonly blockId: string;
   readonly from: number;
+  readonly hasPartialMarks?: boolean;
   readonly isWholeBlock: boolean;
   readonly text: string;
   readonly to: number;
@@ -108,8 +110,11 @@ export interface AiControllerHost {
   readonly ai: () => EditorAiClient | undefined;
   readonly announcements: Pick<Announcements, "say">;
   readonly applyBatch: (commands: readonly Command[]) => ApplyResult;
+  readonly canEditMode?: () => boolean;
   readonly email: () => BlocksDocument | undefined;
+  readonly ensureEditMode?: () => void;
   readonly focus: Pick<EditorFocus, "focus" | "focusWhenRendered">;
+  readonly isPhone?: () => boolean;
   readonly mergeTags: () => readonly EditorAiMergeTagInput[] | undefined;
   readonly onBeforeOpenDrawer?: () => void;
   readonly onBeforeOpenRewrite?: () => void;
@@ -157,6 +162,7 @@ export const createAiController = (host: AiControllerHost) => {
 
   let drawerAbort: AbortController | undefined;
   let drawerGeneration = 0;
+  let documentVersion = 0;
   let rewriteAbort: AbortController | undefined;
   let rewriteGeneration = 0;
   let messageSeq = 0;
@@ -222,7 +228,12 @@ export const createAiController = (host: AiControllerHost) => {
       return;
     }
     host.onBeforeOpenDrawer?.();
-    drawer = { ...drawer, open: true };
+    const forceStyleOnly = host.canEditMode ? !host.canEditMode() : false;
+    drawer = {
+      ...drawer,
+      mode: forceStyleOnly ? "extractStyle" : drawer.mode,
+      open: true,
+    };
     host.focus.focusWhenRendered(
       { on: "aiPrompt" },
       { focusVisible: fromKeyboard }
@@ -323,6 +334,7 @@ export const createAiController = (host: AiControllerHost) => {
       host.requestUpdate();
       return;
     }
+    host.ensureEditMode?.();
     diff = {
       applyError: undefined,
       droppedMergeTags: plan.droppedMergeTags,
@@ -331,12 +343,18 @@ export const createAiController = (host: AiControllerHost) => {
       previewDocument: plan.previewDocument,
     };
     addMessage("assistant", summaryText, plan.preservedMergeTags);
-    drawer = { ...drawer, loadingKind: undefined, status: "idle" };
+    drawer = {
+      ...drawer,
+      loadingKind: undefined,
+      open: host.isPhone?.() ? false : drawer.open,
+      status: "idle",
+    };
     host.announcements.say(
       plan.entries.length === 1
         ? host.text("ai.saidProposedOne")
         : host.text("ai.saidProposedMany", { count: plan.entries.length })
     );
+    host.focus.focusWhenRendered({ on: "aiDiffEntry" });
     host.requestUpdate();
   };
 
@@ -348,6 +366,7 @@ export const createAiController = (host: AiControllerHost) => {
     }
     abortDrawer();
     const generation = drawerGeneration;
+    const startDocVersion = documentVersion;
     const controller = new AbortController();
     drawerAbort = controller;
     if (recordUser) {
@@ -362,6 +381,7 @@ export const createAiController = (host: AiControllerHost) => {
       prompt: "",
       status: "loading",
     };
+    host.announcements.say(host.text("ai.thinkingGenerate"));
     host.requestUpdate();
 
     try {
@@ -371,7 +391,10 @@ export const createAiController = (host: AiControllerHost) => {
         prompt: promptText,
         signal: controller.signal,
       });
-      if (generation !== drawerGeneration) {
+      if (
+        generation !== drawerGeneration ||
+        documentVersion !== startDocVersion
+      ) {
         return;
       }
       if (!result.ok) {
@@ -386,8 +409,7 @@ export const createAiController = (host: AiControllerHost) => {
         });
         return;
       }
-      const latestDoc = host.email() ?? doc;
-      const plan = buildGeneratedEmailDiffPlan(latestDoc, result.document);
+      const plan = buildGeneratedEmailDiffPlan(doc, result.document, host.text);
       host.onMarkStarted?.();
       const count = plan.entries.length;
       const summary =
@@ -417,6 +439,7 @@ export const createAiController = (host: AiControllerHost) => {
     }
     abortDrawer();
     const generation = drawerGeneration;
+    const startDocVersion = documentVersion;
     const controller = new AbortController();
     drawerAbort = controller;
     if (recordUser) {
@@ -431,6 +454,7 @@ export const createAiController = (host: AiControllerHost) => {
       prompt: "",
       status: "loading",
     };
+    host.announcements.say(host.text("ai.thinkingEdits"));
     host.requestUpdate();
 
     try {
@@ -441,7 +465,10 @@ export const createAiController = (host: AiControllerHost) => {
         selection: host.selection(),
         signal: controller.signal,
       });
-      if (generation !== drawerGeneration) {
+      if (
+        generation !== drawerGeneration ||
+        documentVersion !== startDocVersion
+      ) {
         return;
       }
       if (!result.ok) {
@@ -508,6 +535,7 @@ export const createAiController = (host: AiControllerHost) => {
       loadingKind: "extractStyle",
       status: "loading",
     };
+    host.announcements.say(host.text("ai.thinkingStyle"));
     host.requestUpdate();
 
     try {
@@ -561,7 +589,7 @@ export const createAiController = (host: AiControllerHost) => {
     }
     const applied = commitCommands(commands);
     if (!applied.ok) {
-      setDrawerError(applied.reason, () => applyExtractedStyle());
+      setDrawerError(host.text("ai.applyFailed"), () => applyExtractedStyle());
       return;
     }
     drawer = {
@@ -616,7 +644,7 @@ export const createAiController = (host: AiControllerHost) => {
       errorSeq += 1;
       diff = {
         ...current,
-        applyError: { id: errorSeq, message: applied.reason },
+        applyError: { id: errorSeq, message: host.text("ai.applyFailed") },
       };
       host.requestUpdate();
       return;
@@ -663,7 +691,7 @@ export const createAiController = (host: AiControllerHost) => {
       errorSeq += 1;
       diff = {
         ...current,
-        applyError: { id: errorSeq, message: applied.reason },
+        applyError: { id: errorSeq, message: host.text("ai.applyFailed") },
       };
       host.requestUpdate();
       return;
@@ -730,8 +758,9 @@ export const createAiController = (host: AiControllerHost) => {
       customInstruction: "",
       error: undefined,
       from: target.from,
+      hasPartialMarks: Boolean(target.hasPartialMarks),
       isWholeBlock: target.isWholeBlock,
-      language: "Spanish",
+      language: host.text("ai.langSpanish"),
       originalText: target.text,
       result: undefined,
       showTranslate: false,
@@ -854,6 +883,7 @@ export const createAiController = (host: AiControllerHost) => {
         result,
         status: "preview",
       };
+      host.announcements.say(host.text("ai.saidRewriteReady"));
       host.focus.focusWhenRendered({ on: "aiRewrite" });
       host.requestUpdate();
     } catch (error) {
@@ -989,6 +1019,7 @@ export const createAiController = (host: AiControllerHost) => {
         result,
         status: "preview",
       });
+      host.announcements.say(host.text("ai.saidFixReady"));
       host.requestUpdate();
     } catch (error) {
       if (
@@ -1033,7 +1064,7 @@ export const createAiController = (host: AiControllerHost) => {
       errorSeq += 1;
       checkFixes.set(key, {
         ...entry,
-        error: { id: errorSeq, message: applied.reason },
+        error: { id: errorSeq, message: host.text("ai.applyFailed") },
         status: "error",
       });
       host.requestUpdate();
@@ -1053,6 +1084,12 @@ export const createAiController = (host: AiControllerHost) => {
       return;
     }
     let changed = false;
+    documentVersion += 1;
+    if (drawer.status === "loading" && drawer.loadingKind !== "extractStyle") {
+      abortDrawer();
+      drawer = { ...drawer, loadingKind: undefined, status: "idle" };
+      changed = true;
+    }
     if (diff) {
       diff = undefined;
       changed = true;
@@ -1073,6 +1110,7 @@ export const createAiController = (host: AiControllerHost) => {
 
   /** Resets all AI state and aborts all in-flight requests. */
   const reset = () => {
+    documentVersion += 1;
     abortDrawer();
     abortRewrite();
     abortAllCheckFixes();

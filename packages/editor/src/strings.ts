@@ -833,17 +833,11 @@ export const STRINGS = {
   // Opt-in AI assistant, Visual Canvas Diffs, Inline Rewrite, and Check Auto-Fix.
   "ai.askAi": "Ask AI",
   "ai.close": "Close AI assistant",
-  "ai.modeGroup": "AI mode",
   "ai.tabAssistant": "Assistant",
   "ai.tabExtractStyle": "Match brand style",
   "ai.scopeWholeEmail": "Whole email",
   "ai.scopeRow": "Row",
   "ai.scopeColumn": "Column",
-  "ai.scopePrefix": "Scope: {scope}",
-  "ai.welcomeEmpty":
-    "Describe the email you want to draft. Every generated Row can be reviewed on the canvas before applying.",
-  "ai.welcomeExisting":
-    "Ask for copy or layout changes. Proposed edits appear as visual diffs on the canvas and undo in one step.",
   "ai.starterLaunch": "Product launch",
   "ai.starterLaunchPrompt":
     "Write a concise product launch announcement email with a headline, short intro, hero image slot, and call-to-action button.",
@@ -865,7 +859,6 @@ export const STRINGS = {
   "ai.promptLabel": "Ask AI prompt",
   "ai.promptPlaceholderEmpty": "Describe the email you want…",
   "ai.promptPlaceholderEdit": "Ask for an edit…",
-  "ai.enterToSend": "Enter to send",
   "ai.generate": "Generate",
   "ai.send": "Send",
   "ai.stop": "Stop",
@@ -882,28 +875,25 @@ export const STRINGS = {
   "ai.thinkingEdits": "Drafting validated edits…",
   "ai.thinkingStyle": "Extracting Email style…",
   "ai.errorFallback": "Something went wrong. Your email was not changed.",
+  "ai.applyFailed":
+    "Couldn't apply this AI change. Your email was not changed.",
   "ai.noChanges": "No changes were proposed for this email.",
-  "ai.keptMergeTags": "Kept:",
-  "ai.pendingOne": "1 pending change on the canvas",
-  "ai.pendingMany": "{count} pending changes on the canvas",
   "ai.reviewRegion": "AI diff review",
   "ai.changesCountOne": "1 change",
   "ai.changesCountMany": "{count} changes",
-  "ai.oneUndoStep": "1 undo step",
   "ai.droppedMergeTags": "Dropped Merge Tags: {tags}",
-  "ai.diff.added": "Added",
-  "ai.diff.modified": "Modified",
-  "ai.diff.removed": "Removed",
   "ai.acceptEntryAria": "Accept: {summary}",
   "ai.rejectEntryAria": "Reject: {summary}",
+  "ai.generatedSettingsSummary":
+    "Apply generated email settings and Email style",
+  "ai.generatedRowSummaryOne": "Add Row {row} (1 Block)",
+  "ai.generatedRowSummaryMany": "Add Row {row} ({blocks} Blocks)",
   "ai.generatedSummaryOne":
     "Drafted 1 Row on the canvas. Review and accept to apply.",
   "ai.generatedSummaryMany":
     "Drafted {count} changes on the canvas. Review per Row or accept all.",
   "ai.proposedSummaryOne": "Proposed 1 validated change on the canvas.",
   "ai.proposedSummaryMany": "Proposed {count} validated changes on the canvas.",
-  "ai.extractDescription":
-    "Paste brand guidelines, CSS, or an HTML snippet to pull colors, fonts, and button corners into your Email style.",
   "ai.extractSourceLabel": "Brand CSS, HTML, or notes",
   "ai.extractSourcePlaceholder":
     "Paste CSS variables, brand hex colors, or HTML…",
@@ -929,11 +919,16 @@ export const STRINGS = {
   "ai.rewriteTranslateGo": "Translate",
   "ai.rewriteLanguageLabel": "Target language",
   "ai.rewriteLanguagePlaceholder": "Language (e.g. Spanish)",
+  "ai.langSpanish": "Spanish",
+  "ai.langFrench": "French",
+  "ai.langGerman": "German",
+  "ai.langJapanese": "Japanese",
   "ai.rewriteCustomLabel": "Custom rewrite instruction",
   "ai.rewriteCustomPlaceholder": "Ask to rewrite…",
   "ai.rewriteApplyPrompt": "Go",
   "ai.rewriting": "Rewriting…",
-  "ai.rewriteSuggested": "Suggested replacement",
+  "ai.rewritePartialMarksNote":
+    "Replacing clears partial links or inline formatting in this selection.",
   "ai.rewriteApplyFailed": "Couldn't apply rewrite to this Block.",
   "ai.fixWithAi": "Auto-fix",
   "ai.checkFixing": "Drafting fix…",
@@ -946,7 +941,9 @@ export const STRINGS = {
   "ai.saidAppliedMany": "{count} AI changes applied.",
   "ai.saidDismissedAll": "AI changes dismissed.",
   "ai.saidStyleApplied": "Email style updated.",
+  "ai.saidRewriteReady": "Rewrite suggestion ready.",
   "ai.saidReplaced": "Text replaced.",
+  "ai.saidFixReady": "Auto-fix suggestion ready.",
   "ai.saidFixApplied": "Fix applied: {summary}",
 } as const;
 

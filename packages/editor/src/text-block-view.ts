@@ -499,6 +499,29 @@ const commonMarksInRange = (
   return shared ?? doc.resolve(from).marks();
 };
 
+const hasPartialMarksInRange = (
+  doc: ProseMirrorNode,
+  from: number,
+  to: number,
+  commonMarks: readonly Mark[]
+): boolean => {
+  let partial = false;
+  doc.nodesBetween(from, to, (node) => {
+    if (partial) {
+      return false;
+    }
+    if (!(node.isText || node.type.name === "mergeTag")) {
+      return true;
+    }
+    if (node.marks.some((mark) => !mark.isInSet(commonMarks))) {
+      partial = true;
+      return false;
+    }
+    return true;
+  });
+  return partial;
+};
+
 const buildInlineLineNodes = (
   schema: Schema,
   lines: readonly string[],
@@ -808,13 +831,20 @@ export const createTextBlockView = ({
       const isWholeBlock = selection.empty;
       const from = isWholeBlock ? Selection.atStart(doc).from : selection.from;
       const to = isWholeBlock ? Selection.atEnd(doc).to : selection.to;
+      const commonMarks = commonMarksInRange(doc, from, to);
+      const hasPartialMarks = hasPartialMarksInRange(
+        doc,
+        from,
+        to,
+        commonMarks
+      );
       const text = doc.textBetween(from, to, "\n", (leaf) => {
         if (leaf.type.name === "mergeTag") {
           return `{{${String(leaf.attrs.name ?? "")}}}`;
         }
         return leaf.type.name === "hardBreak" ? "\n" : "";
       });
-      return { from, isWholeBlock, text, to };
+      return { from, hasPartialMarks, isWholeBlock, text, to };
     },
     setContent: (next) => {
       if (view.isDestroyed) {

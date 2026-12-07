@@ -1141,8 +1141,15 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     ai: () => this.ai,
     announcements: this.#announcements,
     applyBatch: (commands) => this.#applyBatch(commands),
+    canEditMode: () => this.#allowedModes.includes("edit"),
     email: () => this.#editor?.getDocument(),
+    ensureEditMode: () => {
+      if (this.#mode !== "edit" && this.#allowedModes.includes("edit")) {
+        this.#topBarEvents.selectMode("edit");
+      }
+    },
     focus: this.#focus,
+    isPhone: () => this.#phone,
     mergeTags: () =>
       this.#mergeTags?.map(({ label, name, sample, unsubscribe }) => ({
         ...(label === undefined ? {} : { label }),
@@ -1151,9 +1158,6 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         ...(unsubscribe === undefined ? {} : { unsubscribe }),
       })),
     onBeforeOpenDrawer: () => {
-      if (!this.#started && this.#rendered?.rows.length === 0) {
-        this.#started = true;
-      }
       this.#saveRow.close(false);
       this.#adding.closePicker(false);
       this.#rowsList.closeAdd(false);

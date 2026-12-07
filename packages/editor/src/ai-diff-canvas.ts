@@ -487,11 +487,15 @@ const drawPreviewText = (
   const { schema } = BLOCK_VIEWS[block.type].text;
   const element = document.createElement("div");
   element.className = "ProseMirror";
-  element.append(
-    DOMSerializer.fromSchema(schema).serializeFragment(
-      schema.nodeFromJSON(block.props.content).content
-    )
-  );
+  try {
+    element.append(
+      DOMSerializer.fromSchema(schema).serializeFragment(
+        schema.nodeFromJSON(block.props.content).content
+      )
+    );
+  } catch {
+    element.textContent = "";
+  }
   return element;
 };
 
