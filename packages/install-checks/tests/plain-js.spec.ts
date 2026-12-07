@@ -38,7 +38,7 @@ test("a plain JS project's Shell opens, saves and reopens", async ({
   await checkShell(page, `${url}shell/`);
 });
 
-test("the published JSON Schema accepts version 4 emails and refuses a bad one", ({
+test("the published JSON Schema accepts version 5 emails and refuses a bad one", ({
   browserName,
 }) => {
   test.skip(
@@ -53,8 +53,8 @@ test("the published JSON Schema accepts version 4 emails and refuses a bad one",
   );
   const validate = new Ajv2020({ allErrors: true }).compile(schema);
   const emails = {
-    "core's version 4 fixture": readJson(
-      path.join(here, "../../core/test/fixtures/version-4.json")
+    "core's version 5 fixture": readJson(
+      path.join(here, "../../core/test/fixtures/version-5.json")
     ),
     "the docs' example email": readJson(
       path.join(
@@ -90,11 +90,11 @@ test("the published JSON Schema accepts version 4 emails and refuses a bad one",
     expect.objectContaining({ keyword: "pattern" })
   );
 
-  const v4 = structuredClone(emails["core's version 4 fixture"]) as {
+  const v5 = structuredClone(emails["core's version 5 fixture"]) as {
     settings: { fonts: { name: string; url: string }[] };
   };
-  v4.settings.fonts[0] = {
-    ...(v4.settings.fonts[0] as { name: string; url: string }),
+  v5.settings.fonts[0] = {
+    ...(v5.settings.fonts[0] as { name: string; url: string }),
     url: "https://a..b/a.css",
   };
 
@@ -111,7 +111,7 @@ test("the published JSON Schema accepts version 4 emails and refuses a bad one",
       },
       "/settings/fontFamily",
     ],
-    ["an empty host label in a web font URL", v4, "/settings/fonts/0/url"],
+    ["an empty host label in a web font URL", v5, "/settings/fonts/0/url"],
     [
       "a port above 65535 in a web font URL",
       {

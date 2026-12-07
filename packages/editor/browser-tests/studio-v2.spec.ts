@@ -416,7 +416,7 @@ test.describe("Studio v2 workspace, inline controls, and Host-App DX", () => {
             fontFamily: "Arial, Helvetica, sans-serif",
             width: 600,
           },
-          version: 4,
+          version: 5,
         },
       });
     });
@@ -650,7 +650,7 @@ test.describe("Studio v2 workspace, inline controls, and Host-App DX", () => {
         fontFamily: "Arial, Helvetica, sans-serif",
         width: 600,
       },
-      version: 4,
+      version: 5,
     });
 
     // Select Button: ancestor breadcrumb stays on one line above the bold title, no dangling slash.
