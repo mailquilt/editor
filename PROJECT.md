@@ -200,7 +200,7 @@ With a bundler, import `@mailquilt/editor`. Without one, such as in Rails, Larav
 ```html
 <mail-quilt id="builder"></mail-quilt>
 <script type="module">
-  import "https://cdn.jsdelivr.net/npm/@mailquilt/editor@0.6.0/dist/cdn/index.js";
+  import "https://cdn.jsdelivr.net/npm/@mailquilt/editor@0.7.0/dist/cdn/index.js";
 
   const builder = document.querySelector("#builder");
   builder.addEventListener("mq-change", (event) => save(event.detail.document));
@@ -292,12 +292,14 @@ Effect isn't used in the published packages, and may be reconsidered for the CLI
 ## 8. What's released
 
 - The packages `core`, `renderer`, `editor` (with a CDN build), `react` (supporting React 18 and 19), `templates` (16 Starter emails and 16 Saved Rows), `mcp` (standalone stdio MCP server), `cli` (`render`, `check`, `mcp`, and localhost `mailquilt dev`) and `ai` (BYO model engine backed by `core` schemas), plus Vue, Angular and Svelte tested in `install-checks` with types for the element
+- 1-file declarative Custom Blocks API (`defineCustomBlock`, `customBlocks`, 10 plain-label `PublicSettingsField` variants, dynamic `renderCanvas`, SSR `renderHtml`/`renderText`/`check`, automatic `@mailquilt/ai` and `@mailquilt/mcp` schema discovery), plus the built-in `countdownBlock` (`BUILTIN_CUSTOM_BLOCKS`)
+- Table Block (inline cell editing, row/column controls, header/striped styles), opt-in sanitized HTML Block (`allowHtmlBlock`, `sanitizeEmailHtml`, nested Shadow DOM isolation), Row and Column background images (CSS + Outlook VML), reversing stacked Columns on phones (`reverseOnPhone`), expanded Phone values (`align`, Spacer `height`, Video & Table `fontSize`), and editable custom plain text (`settings.plainText`) in Check
 - Opt-in Visual AI Command Diffs (`ai` property): floating bottom AI command bar (drafting empty emails, iterative edits, and matching brand styles), paper-native per-Block/Row visual diffs with 1-undo-step commits, inline text Rewrite in the format bar, and 1-click Auto-fix on fixable Check Problems (zero UI or runtime dependency when unset)
 - Pluggable Media Library picker modal (`media` provider with search, folders, pagination and upload) and `pickImage` host override across Image Blocks, Video thumbnails, empty Image placeholders and Simple mode's quick bar
 - Save Row from the editor (`onSaveRow` callback) in the Row Inspector and Rows list
 - Simple writing mode (`preset="simple"`) with a distraction-free canvas, inline `/` slash command block insertion in text, floating contextual quick bar, on-demand Right Inspector toggle, and `Simple | Studio` switcher
 - Programmatic `<mail-quilt>` and `<mail-quilt-shell>` API (`apply()`, `select()`, `getSelection()`, `subscribeOperations()`, `SelectionTarget`) with live `TextBlockView` Operation reconciliation
-- Text (with one-level bulleted and numbered Lists), Heading, Image (with Decorative image), Button, Divider, Spacer, Social, Menu and Video Blocks
+- Text (with one-level bulleted and numbered Lists), Heading, Image (with Decorative image), Button, Divider, Spacer, Social, Menu, Video, Table, opt-in HTML and Custom (including Countdown) Blocks
 - Rows of 1 to 4 Columns, from preset layouts, with padding, background, and settings to show on all devices, desktop only or phones only, or keep Columns side by side on phones
 - Three Modes: Edit, Style and Check, with a floating left rail, a docked Right Inspector, and full editing on phones (meeting WCAG 2.2 AA including 1.4.10 Reflow)
 - Email style (page and email colors, heading and body fonts including web fonts from the Host app, text sizes and button corners)
@@ -308,7 +310,7 @@ Effect isn't used in the published packages, and may be reconsidered for the CLI
 - Undo and redo
 - Merge Tags as one unit in text, a list of the Host app's Merge Tags (with optional `sample` values and `unsubscribe` flag) that typing `{{` opens in text and in every text or URL setting, and tags kept through rendering, with any `&`, `<` or `>` in them escaped, and a `"` too in a link or image URL
 - Starter emails and Saved Rows supplied by the Host app
-- Save and load as JSON (format version 4), with a published JSON Schema generated from core's checks
+- Save and load as JSON (format version 5, lossless upgrade from v1–v4), with a published JSON Schema generated from core's checks (`/schema/v5.json` alongside frozen `/schema/v4.json`)
 - Check Mode: desktop and phone inbox previews, plain-text version (`renderText` / `exportText`), read-only HTML, `checkEmail` Problems with fixes, and sending a test email through a Host app callback
 - HTML export, tested in Gmail, Apple Mail, Outlook and other major email clients
 - Theme tokens, 1-line `--mq-accent` theming, and a built-in dark theme (`theme="dark"` / `"auto"`)
@@ -331,25 +333,20 @@ There are no dates, and items can move. Each item is tracked in GitHub Issues. R
 
 **Next (in delivery order)**
 
-1. **Authoring Core & Custom Blocks** _(format v5, Email on Acid pass)_
-   - 1-file declarative Custom Blocks API (public `SettingsField`, renderer, canvas preview, and dynamic data-backed preview support)
-   - Background images for Rows and Columns (with Outlook VML)
-   - HTML Block (establishing the shared HTML sanitizer + host opt-in toggle), Table Block (inline grid editor), and Countdown Block (built on Custom Blocks)
-   - Expanded Phone values and an editable plain-text version
-
-**Later (in delivery order)**
-
-2. **Pre-Flight Check Studio & Translations** _(format v5, zero migration)_
+1. **Pre-Flight Check Studio & Translations** _(format v5, zero migration)_
    - Dark-mode inbox simulator in Check (light, darken, and full-invert side-by-side)
    - Brand Check guardrails (host-defined approved colors, fonts and rules with 1-click fixes)
    - Expanded email checker: Can I email HTML rules, broken-link callback, and custom host rules
    - Shipped UI translations (`@mailquilt/editor/locales`) built on `STRINGS`
-3. **Dynamic Emails, Governance & Global** _(format v6, Email on Acid pass)_
+
+**Later (in delivery order)**
+
+2. **Dynamic Emails, Governance & Global** _(format v6, Email on Acid pass)_
    - Multi-ESP Merge Tags (configurable syntaxes such as Liquid, Handlebars, Mailchimp and Jinja; groups; fallbacks and checker rule)
    - Structured display conditions and repeating loops, paired with an interactive Test Persona switcher in Check
    - Design and content locks (with host role/unlock hooks) and Synced Rows
    - Right-to-left (RTL) emails and Translated emails (multi-language variants sharing one layout)
-4. **HTML Mode, Universal Importers & Multiplayer** _(format v7 `kind: "html"`, Email on Acid pass)_
+3. **HTML Mode, Universal Importers & Multiplayer** _(format v7 `kind: "html"`, Email on Acid pass)_
    - Full HTML mode (CodeMirror + split live preview + Blocks ↔ HTML switching)
    - Importers for HTML, MJML, Unlayer JSON and Beefree JSON
    - `@mailquilt/react-email` (`.tsx` export) and sending-service adapters (Resend, SES, Postmark, Mailgun, Mailchimp)
@@ -509,7 +506,7 @@ Pasted content, imported files, links, image URLs, Merge Tags and, later, AI out
 
 What's built:
 
-- No email holds HTML of its own yet, so nothing is sanitized. Pasted HTML is read through the text's schema, so it keeps only what a Text or Heading can store, and a link only if its URL is allowed.
+- HTML Block and Custom Block HTML are sanitized through the pure zero-DOM `sanitizeEmailHtml()` allowlist on both canvas and export, and rendered inside an isolated nested Shadow DOM with link navigation blocked. Pasted HTML is read through the text's schema, so it keeps only what a Text or Heading can store, and a link only if its URL is allowed.
 - An email that doesn't match the document format is refused, never repaired.
 - Links and image URLs are limited to the schemes in [the document's rules](#rules). So are the URLs of a Social Block's links, and the URL an image upload returns.
 - A pasted Block or Row is checked as an imported email is, and gets new IDs, so a crafted clipboard can't put in an email anything a saved email couldn't hold.

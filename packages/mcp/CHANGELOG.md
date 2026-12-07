@@ -1,5 +1,19 @@
 # @mailquilt/mcp
 
+## 0.7.0
+
+### Minor Changes
+
+- cbc97a4: Add 1-file declarative Custom Blocks API (`defineCustomBlock`), built-in `countdownBlock`, HTML Block (`html`), Table Block (`table`), and Custom Block (`custom`) across Format v5, `@mailquilt/core`, `@mailquilt/renderer`, `@mailquilt/mcp`, `@mailquilt/ai`, and compile-safe `@mailquilt/editor` support.
+
+### Patch Changes
+
+- Updated dependencies [5ca3fd2]
+- Updated dependencies [fc20cf5]
+- Updated dependencies [cbc97a4]
+  - @mailquilt/renderer@0.7.0
+  - @mailquilt/core@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes

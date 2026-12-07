@@ -1,5 +1,18 @@
 # @mailquilt/cli
 
+## 0.7.0
+
+### Patch Changes
+
+- Updated dependencies [5ca3fd2]
+- Updated dependencies [fc20cf5]
+- Updated dependencies [cbc97a4]
+- Updated dependencies [09f2706]
+  - @mailquilt/renderer@0.7.0
+  - @mailquilt/core@0.7.0
+  - @mailquilt/mcp@0.7.0
+  - @mailquilt/editor@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes
