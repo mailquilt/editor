@@ -2,10 +2,14 @@ import type { SettingsField } from "@mailquilt/core/internal";
 import { css, html, nothing } from "lit";
 import type { TemplateResult } from "lit";
 
+import { renderBackgroundImageControl } from "./background-image-control.js";
+import type { BackgroundTarget } from "./background-image-control.js";
 import { actionsOf, BORDER_KEYS, PADDING_KEYS } from "./bar-controls.js";
 import { boxSection, sectionOf, targetOf } from "./bar-sections.js";
 import type { Target } from "./bar-sections.js";
+import { renderCustomBlockInspector } from "./custom-block-view.js";
 import { place } from "./editor-places.js";
+import { renderHtmlInspector } from "./html-block-view.js";
 import { ICONS } from "./icons.js";
 import {
   inspectorControlStyles,
@@ -24,6 +28,7 @@ import { fieldText } from "./settings-drafts.js";
 import type { SettingsSection } from "./settings-drafts.js";
 import { renderSheet, renderSheetHead } from "./sheet.js";
 import type { StringId } from "./strings.js";
+import { renderTableInspector } from "./table-block-view.js";
 import { blockTypeName } from "./text.js";
 import type { Text } from "./text.js";
 
@@ -579,13 +584,19 @@ const renderMoreActions = (
   `;
 };
 
-const headingOf = (target: Target, text: Text) => {
+const headingOf = (target: Target, api: PanelApi) => {
+  const { text } = api;
   switch (target.kind) {
     case "block": {
       const { block, columnIndex, rowIndex } = target.position;
+      const title =
+        block.type === "custom"
+          ? (api.customBlocks?.get(block.props.customType)?.label ??
+            blockTypeName(block.type, text))
+          : blockTypeName(block.type, text);
       return {
         subtitle: text("more.blockPlace", columnPlace(rowIndex, columnIndex)),
-        title: blockTypeName(block.type, text),
+        title,
       };
     }
     case "column": {
@@ -706,6 +717,18 @@ const renderPrimaryFields = (
   section: SettingsSection,
   api: PanelApi
 ) => {
+  if (target.kind === "block") {
+    const { block } = target.position;
+    if (block.type === "table") {
+      return renderTableInspector(block, section, api);
+    }
+    if (block.type === "html") {
+      return renderHtmlInspector(block, api);
+    }
+    if (block.type === "custom") {
+      return renderCustomBlockInspector(block, api);
+    }
+  }
   const isVideo =
     target.kind === "block" && target.position.block.type === "video";
   const skip = new Set<string>([
@@ -714,19 +737,40 @@ const renderPrimaryFields = (
     ...(isVideo ? ["play"] : []),
   ]);
   const visible = section.fields.filter(({ key }) => !skip.has(key));
-  if (visible.length === 0 && !isVideo) {
+  let bgTarget: BackgroundTarget | undefined;
+  if (target.kind === "row") {
+    bgTarget = {
+      backgroundImage: target.position.row.props.backgroundImage,
+      id: target.position.row.id,
+      kind: "row",
+    };
+  } else if (target.kind === "column") {
+    bgTarget = {
+      backgroundImage: target.position.column.props.backgroundImage,
+      id: target.position.column.id,
+      kind: "column",
+    };
+  }
+  if (visible.length === 0 && !isVideo && !bgTarget) {
     return nothing;
   }
   return html`
     <div class="settings" data-place=${place("settings")}>
       ${
-        visible.length > 0
+        visible.length > 0 || bgTarget
           ? html`
               <div class="section">
                 <fieldset>
                   <legend class="visually-hidden">${section.legend}</legend>
-                  ${visible.map((field) =>
-                    renderSmartField(target, section, field, api)
+                  ${visible.map(
+                    (field) => html`
+                      ${renderSmartField(target, section, field, api)}
+                      ${
+                        bgTarget && field.key === "backgroundColor"
+                          ? renderBackgroundImageControl(bgTarget, api)
+                          : nothing
+                      }
+                    `
                   )}
                 </fieldset>
               </div>
@@ -898,7 +942,7 @@ export const renderMore = (api: PanelApi) => {
   const { text } = api;
   const target = targetOf(api);
   const section = sectionOf(target, api);
-  const { title } = headingOf(target, text);
+  const { title } = headingOf(target, api);
   const body = renderMoreBody(target, section, api);
   if (api.phone) {
     return renderSheet({

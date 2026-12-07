@@ -993,6 +993,7 @@ interface ModalSession {
   loadMoreError: string | undefined;
   loadingMore: boolean;
   nextCursor: string | undefined;
+  onPicked?: ((url: string, alt?: string) => void) | undefined;
   opener: HTMLElement | undefined;
   query: string;
   refusal: { count: number; message: string } | undefined;
@@ -1485,6 +1486,12 @@ export const createMediaLibrary = ({
     if (!chosen) {
       return;
     }
+    if (active.onPicked) {
+      active.onPicked(chosen.url, chosen.alt);
+      announcements.say(text("media.selected"));
+      close(true);
+      return;
+    }
     const applied = setImage(active.blockId, chosen.url, { alt: chosen.alt });
     if (applied?.ok || applied?.code === "unchanged") {
       blockErrors.delete(active.blockId);
@@ -1526,6 +1533,12 @@ export const createMediaLibrary = ({
 
     if (!uploaded.ok) {
       recordModalRefusal(active, uploaded.message ?? text("upload.failed"));
+      return;
+    }
+    if (active.onPicked) {
+      active.onPicked(uploaded.url);
+      announcements.say(text("upload.done"));
+      close(true);
       return;
     }
     const applied = setImage(active.blockId, uploaded.url);
@@ -2127,6 +2140,97 @@ export const createMediaLibrary = ({
     `;
   };
 
+  const openForCallback = ({
+    currentSrc,
+    fromKeyboard = false,
+    onPicked,
+    opener,
+    targetId,
+  }: {
+    currentSrc?: string | undefined;
+    fromKeyboard?: boolean;
+    onPicked: (url: string, alt?: string) => void;
+    opener?: HTMLElement | undefined;
+    targetId: string;
+  }) => {
+    const pick = hostPickImage();
+    if (pick) {
+      abortPick(targetId);
+      const controller = new AbortController();
+      pendingPicks.set(targetId, controller);
+      void (async () => {
+        try {
+          const picked = await pick({
+            blockId: targetId,
+            currentSrc,
+            kind: "image",
+            signal: controller.signal,
+          });
+          if (
+            pendingPicks.get(targetId) !== controller ||
+            controller.signal.aborted
+          ) {
+            return;
+          }
+          pendingPicks.delete(targetId);
+          if (!picked) {
+            return;
+          }
+          const url = typeof picked.url === "string" ? picked.url.trim() : "";
+          if (!url) {
+            return;
+          }
+          onPicked(url, picked.alt);
+          announcements.say(text("media.selected"));
+        } catch {
+          if (pendingPicks.get(targetId) === controller) {
+            pendingPicks.delete(targetId);
+          }
+        }
+      })();
+      return;
+    }
+    if (!hostMedia()) {
+      return;
+    }
+    if (session) {
+      stopSessionRequests(session);
+    }
+    session = {
+      blockId: targetId,
+      error: undefined,
+      failedThumbs: new Set(),
+      fetchedFolder: undefined,
+      fetchedQuery: "",
+      focusedId: undefined,
+      folder: undefined,
+      folders: [],
+      fromKeyboard,
+      items: [],
+      kind: "image",
+      listController: undefined,
+      loadMoreError: undefined,
+      loadingMore: false,
+      nextCursor: undefined,
+      onPicked,
+      opener,
+      query: "",
+      refusal: undefined,
+      searchTimer: undefined,
+      selectedId: undefined,
+      status: "loading",
+      uploadController: undefined,
+      uploading: false,
+    };
+    void fetchList({ append: false });
+    if (!phone() || fromKeyboard) {
+      focus.focusWhenRendered(
+        { on: "mediaSearch" },
+        { focusVisible: fromKeyboard }
+      );
+    }
+  };
+
   return {
     /** Aborts pending picks/requests and closes the modal (on new email or disconnect). */
     clear: () => {
@@ -2161,7 +2265,17 @@ export const createMediaLibrary = ({
         return;
       }
       const email = currentEmail();
-      const liveIds = new Set(email ? blocksIn(email).map(({ id }) => id) : []);
+      const liveIds = new Set(
+        email
+          ? [
+              ...blocksIn(email).map(({ id }) => id),
+              ...email.rows.map(({ id }) => id),
+              ...email.rows.flatMap(({ columns }) =>
+                columns.map(({ id }) => id)
+              ),
+            ]
+          : []
+      );
       for (const blockId of pendingPicks.keys()) {
         if (!liveIds.has(blockId)) {
           abortPick(blockId);
@@ -2185,6 +2299,7 @@ export const createMediaLibrary = ({
     },
 
     open,
+    openForCallback,
     render,
   };
 };

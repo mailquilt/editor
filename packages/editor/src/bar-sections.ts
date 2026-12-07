@@ -10,7 +10,7 @@ import {
   rowSettingsFields,
   TEXT_LOOK,
 } from "@mailquilt/core/internal";
-import type { PhoneValueTarget } from "@mailquilt/core/internal";
+import type { PhoneValueTarget, SettingsField } from "@mailquilt/core/internal";
 
 import { renderUpload } from "./bar-control-views.js";
 import { renderMediaInspectorActions } from "./inspector-controls.js";
@@ -221,6 +221,28 @@ export const blockSection = (position: BlockPosition, api: PanelApi) =>
     api
   );
 
+const IMAGE_ALIGN_FIELD: SettingsField = {
+  default: "center",
+  invalidMessageId: "invalid.alignment",
+  key: "align",
+  labelId: "field.alignment",
+  options: [
+    { labelId: "align.left", value: "left" },
+    { labelId: "align.center", value: "center" },
+    { labelId: "align.right", value: "right" },
+  ],
+  type: "select",
+};
+
+const ROW_REVERSE_ON_PHONE_FIELD: SettingsField = {
+  default: false,
+  descriptionId: "field.reverseOnPhone.description",
+  invalidMessageId: "invalid.toggle",
+  key: "reverseOnPhone",
+  labelId: "field.reverseOnPhone",
+  type: "toggle",
+};
+
 const desktopBlockSection = (
   { block }: BlockPosition,
   api: PanelApi
@@ -229,7 +251,9 @@ const desktopBlockSection = (
   extras: blockExtras(block, api),
   fields: [
     ...blockSettingsFields(block, api.email.settings.style ?? {}),
-    ...(block.type === "button" && api.device === "phone"
+    ...(block.type === "image" ? [IMAGE_ALIGN_FIELD] : []),
+    ...((block.type === "button" || block.type === "video") &&
+    api.device === "phone"
       ? [
           fontSizeField(
             api.email.settings.style?.textFontSize ?? TEXT_LOOK.fontSize
@@ -269,7 +293,12 @@ const desktopRowSection = (
   api: PanelApi
 ): SettingsSection => ({
   command: (props) => ({ props, rowId: row.id, type: "updateRowProps" }),
-  fields: rowSettingsFields(row),
+  fields: [
+    ...rowSettingsFields(row),
+    ...(row.columns.length > 1 && row.props.stackOnPhone !== false
+      ? [ROW_REVERSE_ON_PHONE_FIELD]
+      : []),
+  ],
   id: "row",
   legend: api.text("bar.row"),
   targetId: row.id,

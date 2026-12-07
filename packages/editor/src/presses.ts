@@ -29,7 +29,8 @@ export const createPresses = ({ focus, selection }: PressesHost) => {
         "settings",
         "settingsDraft",
         "barField",
-        "styleField"
+        "styleField",
+        "tableCell"
       )
     ) {
       (element as HTMLElement).blur();

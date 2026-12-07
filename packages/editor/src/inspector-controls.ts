@@ -180,6 +180,28 @@ export const inspectorControlStyles = css`
     padding: 8px 10px;
   }
 
+  .ins-prop-lbl-wrap {
+    align-items: center;
+    display: inline-flex;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .ins-choice-phone {
+    align-items: center;
+    display: inline-flex;
+    gap: 4px;
+  }
+
+  .ins-choice-phone[data-phone-value] .segments {
+    box-shadow: inset 0 0 0 1px var(--mq-color-accent);
+  }
+
+  .ins-choice-phone[data-phone-value] .segment[aria-pressed="true"] {
+    background: var(--mq-color-accent-soft);
+    color: var(--mq-color-accent-strong);
+  }
+
   .ins-hd-title {
     color: var(--mq-color-text);
     font-size: var(--mq-font-size-small);
@@ -1242,32 +1264,45 @@ export const renderInlineChoiceField = (
   const { drafts, text } = api;
   const current = fieldText(field, section.values);
   const label = fieldWords(field.labelId, text);
+  const id = fieldId(section, field);
+  const mark = settingsPhoneMark(section, field, drafts, text, id);
   return html`
-    <div class="ins-prop-row">
-      <span class="ins-prop-lbl">${label}</span>
-      <span aria-label=${label} class="segments" role="group">
-        ${field.options.map(({ labelId, value }) => {
-          const optionLabel = fieldWords(labelId, text);
-          const icon = options.icons?.[String(value)];
-          const shown = icon ?? options.short?.(value) ?? optionLabel;
-          return html`
-            <button
-              aria-label=${icon ? optionLabel : nothing}
-              aria-pressed=${String(value) === current ? "true" : "false"}
-              class="segment"
-              data-action=${`choice-${field.key}-${value}`}
-              data-tooltip=${icon || options.short ? optionLabel : nothing}
-              type="button"
-              @click=${() =>
-                drafts.onCommit(section, field, {
-                  badInput: false,
-                  text: String(value),
-                })}
-            >
-              ${shown}
-            </button>
-          `;
-        })}
+    <div class="ins-prop-row" ?data-phone-value=${mark.marked}>
+      <span class="ins-prop-lbl-wrap">
+        <span class="ins-prop-lbl">${label}</span>
+        ${mark.icon}
+      </span>
+      <span class="ins-choice-phone" ?data-phone-value=${mark.marked}>
+        <span
+          aria-describedby=${mark.descriptionId ?? nothing}
+          aria-label=${label}
+          class="segments"
+          role="group"
+        >
+          ${field.options.map(({ labelId, value }) => {
+            const optionLabel = fieldWords(labelId, text);
+            const icon = options.icons?.[String(value)];
+            const shown = icon ?? options.short?.(value) ?? optionLabel;
+            return html`
+              <button
+                aria-label=${icon ? optionLabel : nothing}
+                aria-pressed=${String(value) === current ? "true" : "false"}
+                class="segment"
+                data-action=${`choice-${field.key}-${value}`}
+                data-tooltip=${icon || options.short ? optionLabel : nothing}
+                type="button"
+                @click=${() =>
+                  drafts.onCommit(section, field, {
+                    badInput: false,
+                    text: String(value),
+                  })}
+              >
+                ${shown}
+              </button>
+            `;
+          })}
+        </span>
+        ${mark.clear} ${mark.description}
       </span>
     </div>
   `;

@@ -30,6 +30,8 @@ interface CheckFixHost {
   phone: () => boolean;
   /** Whether More currently overlays the canvas (phone or narrow desktop). */
   overlaysMore?: () => boolean;
+  /** Opens Check's Plain text tab in Custom mode and focuses the editable textarea. */
+  openPlainTextFix?: (() => void) | undefined;
   /** Opens Edit. */
   toEdit: () => void;
   selection: Pick<EditorSelection, "select" | "selectRow">;
@@ -134,6 +136,7 @@ export const createCheckFix = ({
   fixNote,
   focus,
   notOnDevice,
+  openPlainTextFix,
   overlaysMore = () => true,
   phone,
   say,
@@ -153,6 +156,65 @@ export const createCheckFix = ({
     }
   };
 
+  const closeChromeForCanvas = () => {
+    barPanels.closePopover(false);
+    if (phone()) {
+      barPanels.closeMore(false);
+    }
+  };
+
+  const resolveFixTarget = (
+    email: BlocksDocument,
+    problem: Problem,
+    position: ReturnType<typeof locate>
+  ): { handled: boolean; showNote: boolean; target?: FocusTarget } => {
+    const { blockId, field } = problem;
+    if (position && field === "content") {
+      closeChromeForCanvas();
+      selection.select({ blockId: position.block.id });
+      const resolved = contentFixTarget(position, device(), notOnDevice());
+      if (resolved.target.on === "more" && !phone()) {
+        openFieldIn();
+      }
+      return { ...resolved, handled: true };
+    }
+    if (position && field) {
+      selection.select({ blockId: position.block.id });
+      openFieldIn();
+      const { block } = position;
+      const target: FocusTarget = isBorderCollapsed(block, field)
+        ? { action: "add-border", on: "more" }
+        : {
+            draftKey: blockDraftKey(
+              block.id,
+              field,
+              listPartForProblem(block, problem)
+            ),
+            on: "field",
+          };
+      return { handled: true, showNote: true, target };
+    }
+    if (field && blockId === undefined) {
+      selection.select(undefined);
+      openFieldIn();
+      return {
+        handled: true,
+        showNote: true,
+        target: { draftKey: emailDraftKey(field), on: "field" },
+      };
+    }
+    if (problem.code === "no-unsubscribe-link") {
+      closeChromeForCanvas();
+      const last = email.rows.at(-1);
+      if (last) {
+        selection.selectRow(last.id, true);
+        focus.revealRow(last.id);
+        return { handled: true, showNote: true };
+      }
+    }
+    return { handled: false, showNote: false };
+  };
+
   /**
    * Opens Edit with what a Problem is about selected and focus in the field
    * that fixes it, opening the popover or More it's in, with the Problem
@@ -164,65 +226,19 @@ export const createCheckFix = ({
     if (!email) {
       return;
     }
-    toEdit();
     const { blockId, field } = problem;
-    const position = blockId === undefined ? undefined : locate(email, blockId);
-    let target: FocusTarget | undefined;
-    let showNote = false;
-    let handled = false;
-    if (position && field === "content") {
-      barPanels.closePopover(false);
-      if (phone()) {
-        barPanels.closeMore(false);
-      }
-      selection.select({ blockId: position.block.id });
-      ({ showNote, target } = contentFixTarget(
-        position,
-        device(),
-        notOnDevice()
-      ));
-      if (target.on === "more" && !phone()) {
-        openFieldIn();
-      }
-      handled = true;
-    } else if (position && field) {
-      selection.select({ blockId: position.block.id });
-      openFieldIn();
-      const { block } = position;
-      target = isBorderCollapsed(block, field)
-        ? { action: "add-border", on: "more" }
-        : {
-            draftKey: blockDraftKey(
-              block.id,
-              field,
-              listPartForProblem(block, problem)
-            ),
-            on: "field",
-          };
-      showNote = true;
-      handled = true;
-    } else if (field && blockId === undefined) {
-      selection.select(undefined);
-      openFieldIn();
-      target = {
-        draftKey: emailDraftKey(field),
-        on: "field",
-      };
-      showNote = true;
-      handled = true;
-    } else if (problem.code === "no-unsubscribe-link") {
-      barPanels.closePopover(false);
-      if (phone()) {
-        barPanels.closeMore(false);
-      }
-      const last = email.rows.at(-1);
-      if (last) {
-        selection.selectRow(last.id, true);
-        focus.revealRow(last.id);
-        showNote = true;
-        handled = true;
-      }
+    if (field === "plainText" && blockId === undefined && openPlainTextFix) {
+      openPlainTextFix();
+      say(text("check.fixSaid", { ...note }));
+      return;
     }
+    toEdit();
+    const position = blockId === undefined ? undefined : locate(email, blockId);
+    const { handled, showNote, target } = resolveFixTarget(
+      email,
+      problem,
+      position
+    );
     if (!handled) {
       fixNote.close();
       return;

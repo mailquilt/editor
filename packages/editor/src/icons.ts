@@ -171,6 +171,18 @@ export const ICONS = {
   cornerSharp: icon(svg`<path d="M6 18V6h12" />`),
   /** A minus line, to remove an active border. */
   minus: icon(svg`<path d="M5 12h14" />`),
+  /** A clock face, for the Countdown Block. */
+  clock: icon(svg`<circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />`),
+  /** Code brackets, for HTML Block Code mode. */
+  code: icon(svg`<path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 4l-4 16" />`),
+  /** An eye, for HTML Block Preview mode. */
+  eye: icon(
+    svg`<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" /><circle cx="12" cy="12" r="2.5" />`
+  ),
+  /** A counter-clockwise arrow, to reset to auto. */
+  rotateCcw: icon(
+    svg`<path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" />`
+  ),
   /** Arrows out to either side, for a width. */
   width: icon(svg`<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4" />`),
 };

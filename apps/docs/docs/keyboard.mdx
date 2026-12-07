@@ -37,7 +37,7 @@ button that opens Check.
 | <kbd>Tab</kbd> | Reaches the selected Block, or with nothing selected the first, and selects it. From there, <kbd>Tab</kbd> goes into its text, if it has any, and then on past the other Blocks, stopping only at the buttons of empty Columns after it, to the Selection bar and the Block's settings. |
 | <kbd>Up</kbd> <kbd>Down</kbd> | Selects the Block before or after this one, in reading order. This reaches every Block in the email. |
 | <kbd>Left</kbd> <kbd>Right</kbd> | Selects a Block in the next Column that has one, as close as it can get to the same position. |
-| <kbd>Enter</kbd> | Goes into the Block's text to edit it. Held down, it goes in and stops, with no empty paragraphs added. A Block folded as it isn't on the device being viewed has no text drawn, so Enter does nothing there; switch to the view it shows on to edit it. |
+| <kbd>Enter</kbd> | Goes into the Block's text to edit it, or opens the active or first cell of a Table Block for inline editing. Held down, it goes in and stops, with no empty paragraphs added. A Block folded as it isn't on the device being viewed has no text drawn, so Enter does nothing there; switch to the view it shows on to edit it. |
 | <kbd>Escape</kbd> | Comes back out of the text to the Block. |
 
 Selecting a Block changes nothing in the email, so it doesn't fire `mq-change`.
@@ -204,6 +204,17 @@ A font opens with focus in its search, which shows only the fonts whose name has
 | <kbd>Enter</kbd> | In a font's search, picks the font the arrow keys are on, closes the list and goes back to the setting. |
 
 A size opens with focus in its field. Each setting changed, and each value cleared with "Use the default", is one step for undo. <kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>Z</kbd> undoes the email from anywhere in the panel.
+
+## Editing a Table
+
+Press <kbd>Enter</kbd> on a selected Table Block to open its last-edited cell (or the first cell) for inline editing.
+
+| Key | What it does |
+| --- | --- |
+| <kbd>Tab</kbd> | Commits the current cell and moves to the next cell across rows, returning to the Table Block after the last cell. |
+| <kbd>Shift</kbd> + <kbd>Tab</kbd> | Commits the current cell and moves to the previous cell, returning to the Table Block before the first cell. |
+| <kbd>Enter</kbd> | Commits the current cell and moves to the cell directly below, returning to the Table Block from the last row. |
+| <kbd>Escape</kbd> | Commits the current cell and returns focus to the Table Block. |
 
 ## Cancelling a drag
 

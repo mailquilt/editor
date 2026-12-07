@@ -82,7 +82,7 @@ export interface PhoneMarkDetails {
 
 export const phoneMarkState = (
   section: SettingsSection,
-  field: Extract<SettingsField, { type: "number" }>,
+  field: Extract<SettingsField, { type: "number" | "select" }>,
   drafts: SettingsDrafts,
   textOf: Text,
   id: string
@@ -100,15 +100,27 @@ export const phoneMarkState = (
   if (phone.set[field.key] === undefined) {
     return { kind: "none" };
   }
-  const unit = textOf(`unit.${field.unit}`);
-  // An Image without a width of its own fills its Column on desktop.
-  const desktopText = fieldText(field, phone.desktop);
-  const desktop = desktopText
-    ? `${desktopText}${unit}`
-    : textOf("phone.fillsColumn");
+  let desktop: string;
+  let phoneDisplay: string;
+  if (field.type === "select") {
+    const labelOf = (raw: string) => {
+      const match = field.options.find(({ value }) => String(value) === raw);
+      return match ? fieldWords(match.labelId, textOf) : raw;
+    };
+    desktop = labelOf(fieldText(field, phone.desktop));
+    phoneDisplay = labelOf(fieldText(field, section.values));
+  } else {
+    const unit = textOf(`unit.${field.unit}`);
+    // An Image without a width of its own fills its Column on desktop.
+    const desktopText = fieldText(field, phone.desktop);
+    desktop = desktopText
+      ? `${desktopText}${unit}`
+      : textOf("phone.fillsColumn");
+    phoneDisplay = `${fieldText(field, section.values)}${unit}`;
+  }
   const values = textOf("phone.values", {
     desktop,
-    phone: `${fieldText(field, section.values)}${unit}`,
+    phone: phoneDisplay,
   });
   return {
     clear: () => drafts.onCommit(section, field, { badInput: false, text: "" }),
@@ -136,7 +148,7 @@ const NO_PANEL_PHONE_MARK = {
 /** Panel / popover Phone mark: clear button + visually hidden both-values description. */
 export const settingsPhoneMark = (
   section: SettingsSection,
-  field: Extract<SettingsField, { type: "number" }>,
+  field: Extract<SettingsField, { type: "number" | "select" }>,
   drafts: SettingsDrafts,
   textOf: Text,
   id: string

@@ -2,7 +2,13 @@ import type { ComponentProps } from "react";
 import { StrictMode, useCallback, useState } from "react";
 import { createRoot } from "react-dom/client";
 
-import { MailQuilt, MailQuiltShell } from "../../src/index.js";
+import {
+  BUILTIN_CUSTOM_BLOCKS,
+  MailQuilt,
+  MailQuiltShell,
+  countdownBlock,
+  defineCustomBlock,
+} from "../../src/index.js";
 import type {
   MailQuiltElement,
   MailQuiltShellElement,
@@ -111,6 +117,17 @@ const noOnError = new URLSearchParams(window.location.search).has(
   "no-on-error"
 );
 
+const v5CustomBlocks = [
+  defineCustomBlock({
+    defaults: { badge: "Featured" },
+    description: "Host promo card",
+    fields: [{ key: "badge", label: "Badge", type: "text" }],
+    label: "Promo Card",
+    renderHtml: (data) => `<p>${String(data.badge ?? "")}</p>`,
+    type: "promo-card",
+  }),
+];
+
 /** A controlled host: every change goes into state and back into `value`. */
 const Host = () => {
   const [document, setDocument] = useState(firstEmail);
@@ -123,6 +140,8 @@ const Host = () => {
   const [keys, setKeys] = useState(0);
   const params = new URLSearchParams(window.location.search);
   const simple = params.has("simple");
+  const v5 = params.has("v5");
+  const [allowHtmlBlock, setAllowHtmlBlock] = useState(v5);
   const [preset, setPreset] = useState<"simple" | "studio" | undefined>(
     simple ? "simple" : undefined
   );
@@ -161,6 +180,12 @@ const Host = () => {
       >
         Toggle preset
       </button>
+      <button onClick={() => setAllowHtmlBlock((now) => !now)} type="button">
+        Toggle HTML block
+      </button>
+      <output data-testid="v5-exports">
+        {`${BUILTIN_CUSTOM_BLOCKS.length}:${countdownBlock.type}`}
+      </output>
       <output data-testid="key-count">{keys}</output>
       <output data-testid="change-count">{changes}</output>
       <output data-testid="errors">{errors.join("\n")}</output>
@@ -168,8 +193,10 @@ const Host = () => {
       {shown && (
         <MailQuilt
           {...elementProps}
+          allowHtmlBlock={v5 ? allowHtmlBlock : undefined}
           aria-label="Newsletter"
           className="host-editor"
+          customBlocks={v5 ? v5CustomBlocks : undefined}
           hidden={hidden}
           inert={inert}
           onKeyDown={() => setKeys((count) => count + 1)}
@@ -250,6 +277,7 @@ const ShellHost = () => {
   const params = new URLSearchParams(window.location.search);
   const studio = params.has("studio-v2");
   const simple = params.has("simple");
+  const v5 = params.has("v5");
   let actions: ShellAction[] | undefined;
   let saveKey: string | undefined;
   if (changed) {
@@ -274,10 +302,12 @@ const ShellHost = () => {
       <MailQuiltShell
         {...elementProps}
         actions={actions}
+        allowHtmlBlock={v5 ? true : undefined}
         aria-label="Newsletter"
         blocks={studio ? ["heading", "text"] : undefined}
         chrome={studio ? "docked" : undefined}
         className="host-editor"
+        customBlocks={v5 ? v5CustomBlocks : undefined}
         heading={changed ? "Renamed" : "Campaign"}
         modes={studio ? ["edit", "check"] : undefined}
         preset={simple ? "simple" : undefined}

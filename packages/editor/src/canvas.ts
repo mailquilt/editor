@@ -587,6 +587,10 @@ export const canvasStyles = css`
     flex-direction: column;
   }
 
+  .row[data-stacked][data-reversed] {
+    flex-direction: column-reverse;
+  }
+
   .row[data-stacked] > .column {
     width: 100% !important;
   }
@@ -897,6 +901,8 @@ export interface CanvasState {
   isUploading: (blockId: string) => boolean;
   /** Whether a play button is being drawn on a Video's thumbnail and uploaded. */
   isAddingPlay: (blockId: string) => boolean;
+  /** Live timestamp (ms) for Countdown blocks. */
+  liveCountdown?: boolean | undefined;
   /** The Host app's folder of Social icons, as the export takes it. */
   socialIconsUrl: string | undefined;
   /** A Block's text, once its editor has been made. */
@@ -1077,7 +1083,11 @@ const renderBlock = (
   const mark = state.styleMarks.get(block.id);
   const selected = block.id === api.selectedBlock?.block.id;
   const rich = hasRichText(block);
-  const type = blockTypeName(block.type, text);
+  const type =
+    block.type === "custom"
+      ? (api.customBlocks?.get(block.props.customType)?.label ??
+        blockTypeName(block.type, text))
+      : blockTypeName(block.type, text);
   // As the device being viewed shows it.
   const drawn = api.device === "phone" ? onPhone(block) : block;
   const away = awayOf(block, api);
@@ -1112,12 +1122,21 @@ const renderBlock = (
       ${rich ? state.textOf(block.id) : nothing}
       ${renderBlockContent(drawn, {
         addingPlay: state.isAddingPlay(block.id),
+        allowHtmlBlock: api.allowHtmlBlock,
+        customBlocks: api.customBlocks,
+        device: api.device,
+        emailSettings: api.email.settings,
         failedImages: state.failedImages,
+        htmlBlock: api.htmlBlock,
         lang: state.emailLang,
+        liveCountdown: state.liveCountdown,
         onImageError: events.onImageError,
         openMedia: openMediaFor(block, selected, away, api),
+        phone: api.phone,
+        selected,
         socialIconsUrl: state.socialIconsUrl,
         style,
+        table: api.table,
         text,
         uploading: state.isUploading(block.id),
       })}
@@ -1612,7 +1631,9 @@ const renderRow = (
     return renderFoldedRow(row, rowIndex, selected, api);
   }
   const drawn = api.device === "phone" ? onPhone(row) : row;
-  const { stackOnPhone } = row.props;
+  const { reverseOnPhone, stackOnPhone } = row.props;
+  const stacked =
+    api.device === "phone" && row.columns.length > 1 && stackOnPhone !== false;
   const emptyRowId = row.columns.every((col) => isColumnEmpty(col, api))
     ? row.id
     : undefined;
@@ -1633,11 +1654,8 @@ const renderRow = (
       <div
         class="row"
         data-style-mark=${state.styleMarks.get(row.id)?.kind ?? nothing}
-        ?data-stacked=${
-          api.device === "phone" &&
-          row.columns.length > 1 &&
-          stackOnPhone !== false
-        }
+        ?data-reversed=${stacked && reverseOnPhone === true}
+        ?data-stacked=${stacked}
         data-testid="row"
         style=${styleProperties(rowLook(drawn, api.email.settings.style ?? {}))}
       >

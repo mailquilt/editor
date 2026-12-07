@@ -1,9 +1,18 @@
 import { BLOCK_TYPES, ROW_LAYOUTS } from "@mailquilt/core";
-import type { BlockType, RowLayout } from "@mailquilt/core";
+import type {
+  BlockType,
+  CustomBlockDefinition,
+  RowLayout,
+} from "@mailquilt/core";
 import { css, html, nothing } from "lit";
+import type { TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 
 import { BLOCK_VIEWS } from "./block-types.js";
+import {
+  BUILTIN_CUSTOM_TYPE_SET,
+  customBlockIcon,
+} from "./custom-block-view.js";
 import { closestPlace, findPlace, findPlaces, place } from "./editor-places.js";
 import type { EditorFocus } from "./focus.js";
 import { ICONS } from "./icons.js";
@@ -279,6 +288,7 @@ export const addingStyles = css`
     background: var(--_mq-surface-card-head);
     border-block-end: 1px solid var(--_mq-hairline);
     display: flex;
+    flex: none;
     justify-content: space-between;
     min-height: 44px;
     padding: 8px 10px 8px 14px;
@@ -689,23 +699,97 @@ export const addingStyles = css`
 const isMatch = (name: string, query: string) =>
   name.toLowerCase().includes(query.trim().toLowerCase());
 
-const blocksMatching = (
+type PaletteBlockEntry =
+  | { kind: "builtin"; type: BlockType; label: string; icon: TemplateResult }
+  | {
+      kind: "custom";
+      customType: string;
+      label: string;
+      icon: TemplateResult;
+      description?: string | undefined;
+    };
+
+const customMatches = (def: CustomBlockDefinition, query: string) =>
+  isMatch(def.label, query) || isMatch(def.type, query);
+
+const builtinBlocksMatching = (
   query: string,
   text: Text,
-  allowed?: readonly BlockType[]
-) => {
-  const ordered = allowed
-    ? allowed
+  api: Pick<
+    PanelApi,
+    | "allowedBlocks"
+    | "allowHtmlBlock"
+    | "customBlocks"
+    | "offersBuiltinCustomBlocks"
+  >
+): PaletteBlockEntry[] => {
+  const ordered = api.allowedBlocks
+    ? api.allowedBlocks
+        .filter(
+          (type) =>
+            type !== "custom" &&
+            (type !== "html" || Boolean(api.allowHtmlBlock))
+        )
         .map((type) => BLOCK_TYPES.find((entry) => entry.type === type))
         .filter((entry): entry is (typeof BLOCK_TYPES)[number] =>
           Boolean(entry)
         )
     : BLOCK_TYPES.filter(
-        ({ type }) => type !== "html" && type !== "table" && type !== "custom"
+        ({ type }) =>
+          type !== "custom" && (type !== "html" || Boolean(api.allowHtmlBlock))
       );
-  return ordered.filter(({ type }) =>
-    isMatch(blockTypeName(type, text), query)
-  );
+
+  const entries: PaletteBlockEntry[] = ordered
+    .filter(({ type }) => isMatch(blockTypeName(type, text), query))
+    .map(({ type }) => ({
+      icon: BLOCK_VIEWS[type].icon,
+      kind: "builtin" as const,
+      label: blockTypeName(type, text),
+      type,
+    }));
+
+  // Built-in Custom Blocks (such as Countdown) sit directly in the Built-in Blocks grid.
+  if (api.offersBuiltinCustomBlocks !== false && api.customBlocks) {
+    for (const type of BUILTIN_CUSTOM_TYPE_SET) {
+      const def = api.customBlocks.get(type);
+      if (def && customMatches(def, query)) {
+        entries.push({
+          customType: def.type,
+          description: def.description,
+          icon: customBlockIcon(def.icon),
+          kind: "custom",
+          label: def.label,
+        });
+      }
+    }
+  }
+
+  return entries;
+};
+
+const hostCustomBlocksMatching = (
+  query: string,
+  api: Pick<PanelApi, "customBlocks">
+): Extract<PaletteBlockEntry, { kind: "custom" }>[] => {
+  if (!api.customBlocks) {
+    return [];
+  }
+  const entries: Extract<PaletteBlockEntry, { kind: "custom" }>[] = [];
+  for (const def of api.customBlocks.values()) {
+    if (BUILTIN_CUSTOM_TYPE_SET.has(def.type)) {
+      continue;
+    }
+    if (customMatches(def, query)) {
+      entries.push({
+        customType: def.type,
+        description: def.description,
+        icon: customBlockIcon(def.icon),
+        kind: "custom",
+        label: def.label,
+      });
+    }
+  }
+  return entries;
 };
 
 /** Every Saved Row for "Saved Rows" or a word of it, or one's own name. */
@@ -761,33 +845,48 @@ const renderSearch = (
  * the panel, each is also what a drag picks up.
  */
 const renderBlockTiles = (
-  types: readonly { type: BlockType }[],
+  entries: readonly PaletteBlockEntry[],
+  groupLabel: string,
   draggable: boolean,
-  onPick: (type: BlockType) => void,
+  onPickBuiltin: (type: BlockType) => void,
+  onPickCustom: (customType: string) => void,
   text: Text
 ) => html`
   <div
-    aria-label=${text("add.blocks")}
+    aria-label=${groupLabel}
     class="add-tiles"
     data-place=${place("addTiles")}
     role="group"
   >
-    ${types.map(
-      ({ type }, index) => html`
-        <button
-          aria-label=${text("add.addBlock", {
-            type: blockTypeName(type, text),
-          })}
-          class="add-tile"
-          data-block-type=${type}
-          data-place=${draggable ? place("paletteItem") : nothing}
-          tabindex=${index === 0 ? "0" : "-1"}
-          type="button"
-          @click=${() => onPick(type)}
-        >
-          ${BLOCK_VIEWS[type].icon}<span>${blockTypeName(type, text)}</span>
-        </button>
-      `
+    ${entries.map((entry, index) =>
+      entry.kind === "builtin"
+        ? html`
+            <button
+              aria-label=${text("add.addBlock", { type: entry.label })}
+              class="add-tile"
+              data-block-type=${entry.type}
+              data-place=${draggable ? place("paletteItem") : nothing}
+              tabindex=${index === 0 ? "0" : "-1"}
+              type="button"
+              @click=${() => onPickBuiltin(entry.type)}
+            >
+              ${entry.icon}<span>${entry.label}</span>
+            </button>
+          `
+        : html`
+            <button
+              aria-label=${text("add.addBlock", { type: entry.label })}
+              class="add-tile"
+              data-block-type="custom"
+              data-custom-type=${entry.customType}
+              data-place=${draggable ? place("paletteItem") : nothing}
+              tabindex=${index === 0 ? "0" : "-1"}
+              type="button"
+              @click=${() => onPickCustom(entry.customType)}
+            >
+              ${entry.icon}<span>${entry.label}</span>
+            </button>
+          `
     )}
   </div>
 `;
@@ -875,11 +974,16 @@ const renderNoMatch = (
 export const renderAddPanel = (api: PanelApi, docked: boolean) => {
   const { text } = api;
   const query = api.adding.panel?.query ?? "";
-  const blocks = blocksMatching(query, text, api.allowedBlocks);
+  const blocks = builtinBlocksMatching(query, text, api);
+  const hostCustom = hostCustomBlocksMatching(query, api);
   const layouts = layoutsMatching(query, text);
   const saved = savedRowsMatching(api.savedRows, query, text);
   const nothingMatches =
-    blocks.length === 0 && layouts.length === 0 && saved.length === 0;
+    blocks.length === 0 &&
+    hostCustom.length === 0 &&
+    layouts.length === 0 &&
+    saved.length === 0;
+  const onPickCustom = (customType: string) => api.addCustomBlock?.(customType);
   const body = html`
     ${renderSearch("panel", query, api)}
     ${
@@ -888,8 +992,27 @@ export const renderAddPanel = (api: PanelApi, docked: boolean) => {
             <h3 class="add-section-title">${text("add.blocks")}</h3>
             ${renderBlockTiles(
               blocks,
+              text("add.blocks"),
               true,
               (type) => api.addBlock(type),
+              onPickCustom,
+              text
+            )}
+          `
+        : nothing
+    }
+    ${
+      hostCustom.length > 0
+        ? html`
+            <h3 class="add-section-title" data-testid="add-custom-heading">
+              ${text("add.customBlocks")}
+            </h3>
+            ${renderBlockTiles(
+              hostCustom,
+              text("add.customBlocks"),
+              true,
+              (type) => api.addBlock(type),
+              onPickCustom,
               text
             )}
           `
@@ -991,7 +1114,10 @@ export const renderAddPicker = (api: PanelApi, inColumn: boolean) => {
     return nothing;
   }
   const { at, query } = picker;
-  const blocks = blocksMatching(query, text, api.allowedBlocks);
+  const blocks = [
+    ...builtinBlocksMatching(query, text, api),
+    ...hostCustomBlocksMatching(query, api),
+  ];
   const above = locate(api.email, findBlockBefore(api, at) ?? "");
   return html`
     <div
@@ -1006,8 +1132,10 @@ export const renderAddPicker = (api: PanelApi, inColumn: boolean) => {
         blocks.length > 0
           ? renderBlockTiles(
               blocks,
+              text("add.blocks"),
               false,
               (type) => api.addBlockAt(type, at),
+              (customType) => api.addCustomBlockAt?.(customType, at),
               text
             )
           : renderNoMatch(query, "add.noBlock", text)

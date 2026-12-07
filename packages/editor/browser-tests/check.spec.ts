@@ -914,10 +914,20 @@ test.describe("the Plain text and HTML tabs", () => {
     );
     await page.keyboard.press("Tab");
     await expect(
+      canvas(page).getByRole("button", { exact: true, name: "Auto" })
+    ).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(
+      canvas(page).getByRole("button", { exact: true, name: "Custom" })
+    ).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(
       canvas(page).getByRole("button", { name: "Copy text" })
     ).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(shown(page, "Plain text")).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Shift+Tab");
     await expect(viewTab(page, "Plain text")).toBeFocused();

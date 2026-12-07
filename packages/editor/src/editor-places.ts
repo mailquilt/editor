@@ -181,6 +181,14 @@ export const PLACES = {
   settingsDraft: {},
   /** A switch in the Selection bar holding a change that was refused. */
   barSwitchDraft: {},
+  /** Inline cell text input inside a Table Block on the canvas. */
+  tableCell: {},
+  /** Monospace HTML code textarea inside an HTML Block on the canvas or sheet. */
+  htmlCode: {},
+  /** Phone bottom sheet for editing an HTML Block's code. */
+  htmlSheet: {},
+  /** Custom plain text editable textarea in Check's Plain text tab. */
+  checkPlainText: {},
   /** A Block's text, made by ProseMirror. */
   text: {},
   /** The Style Mode's panel, of the email's Email style. */

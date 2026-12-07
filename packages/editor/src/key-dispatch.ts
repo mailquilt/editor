@@ -73,6 +73,8 @@ interface KeyDispatchHost {
     | "paste"
     | "selectNeighbour"
   >;
+  /** Opens inline cell editing when Enter is pressed on a selected Table Block. */
+  editSelectedBlock?: () => boolean;
   /** The Merge Tag picker under a field that holds text or a URL. */
   fieldMergeTags: Pick<
     FieldMergeTags,
@@ -160,6 +162,7 @@ export const createKeyDispatch = ({
   canStep,
   closeRefusal,
   drafts,
+  editSelectedBlock,
   editing,
   fieldMergeTags,
   firstBlockIn,
@@ -252,7 +255,12 @@ export const createKeyDispatch = ({
         editing.duplicateRow(rowId);
       }
     },
-    editText: () => focus.focus({ on: "text" }),
+    editText: () => {
+      if (editSelectedBlock?.()) {
+        return;
+      }
+      focus.focus({ on: "text" });
+    },
     firstButton: toolbarStep("first"),
     focusFormatBar: () => focus.focus({ on: "formatBar" }),
     ignore: doNothing,

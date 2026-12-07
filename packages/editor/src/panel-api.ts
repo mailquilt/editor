@@ -1,11 +1,19 @@
-import type { BlocksDocument, BlockType, RowLayout } from "@mailquilt/core";
+import type {
+  BlocksDocument,
+  BlockType,
+  CustomBlockDefinition,
+  RowLayout,
+} from "@mailquilt/core";
 import type { nothing, TemplateResult } from "lit";
 
 import type { AddingState, AddPlace } from "./adding.js";
 import type { AiController } from "./ai-controller.js";
+import type { BackgroundImageController } from "./background-image-control.js";
 import type { BarPanelsState } from "./bar-panels.js";
 import type { NotOnDevice } from "./canvas.js";
+import type { CustomBlockController } from "./custom-block-view.js";
 import type { ShownFieldPicker } from "./field-merge-tags.js";
+import type { HtmlController } from "./html-block-view.js";
 import type { MediaPickKind } from "./media-library.js";
 import type {
   BlockPosition,
@@ -18,6 +26,7 @@ import type { SaveRowPanelApi } from "./save-row.js";
 import type { OfferedSavedRow } from "./saved-rows.js";
 import type { SettingsDrafts } from "./settings-drafts.js";
 import type { ShownSlashMenu } from "./slash-menu.js";
+import type { TableController } from "./table-block-view.js";
 import type { ShownMergeTagPicker } from "./text-block-view.js";
 import type { ListType, TextFormats, ToggleableMark } from "./text-commands.js";
 import type { Text } from "./text.js";
@@ -68,6 +77,10 @@ interface EmailPanelApi {
   addBlock: (blockType: BlockType) => void;
   /** Adds a Block at a place, as `addBlock` does, and closes the picker. */
   addBlockAt: (blockType: BlockType, at: AddPlace) => void;
+  /** Adds a registered Custom Block (including built-in Countdown) by its `customType`. */
+  addCustomBlock?: ((customType: string) => void) | undefined;
+  /** Adds a registered Custom Block at a specific Canvas place, closing the picker. */
+  addCustomBlockAt?: ((customType: string, at: AddPlace) => void) | undefined;
   /**
    * After the selected Row, or the selected Column's or Block's Row, or else at
    * the end, and selects it.
@@ -178,8 +191,40 @@ interface EmailPanelApi {
  * changes it. A host's own panel would keep its own.
  */
 export interface OwnPanelsApi {
+  /** Whether `allowHtmlBlock` host opt-in is enabled (default: `false`). */
+  allowHtmlBlock?: boolean | undefined;
   /** Allowed Block types in the left rail, Add panel and picker (default: all). */
   allowedBlocks?: readonly BlockType[] | undefined;
+  /** Resolved map of built-in + host Custom Block definitions. */
+  customBlocks?: ReadonlyMap<string, CustomBlockDefinition> | undefined;
+  /** Whether built-in Custom Blocks like Countdown are offered in Add/picker. */
+  offersBuiltinCustomBlocks?: boolean | undefined;
+  /** Table Block inline cell & row/column controller. */
+  table?: TableController | undefined;
+  /** HTML Block Preview/Code & sheet controller. */
+  htmlBlock?: HtmlController | undefined;
+  /** Custom Block Inspector draft/commit controller. */
+  customBlock?: CustomBlockController | undefined;
+  /** Row & Column Background Image controller. */
+  backgroundImage?: BackgroundImageController | undefined;
+  /** Generic media picker hook for Background Images and Custom Block `image` fields. */
+  pickImageAsset?:
+    | ((options: {
+        currentSrc?: string | undefined;
+        fromKeyboard: boolean;
+        onPicked: (url: string) => void;
+        opener?: HTMLElement | undefined;
+        targetId: string;
+      }) => void)
+    | undefined;
+  /** Generic image upload hook for Background Images and Custom Block `image` fields. */
+  uploadAsset?:
+    | ((
+        file: File,
+        onUploaded: (url: string) => void,
+        onFailed?: (message: string) => void
+      ) => void)
+    | undefined;
   /** Optional AI controller when the Host app provides `ai`. Unset renders zero AI UI. */
   ai?: AiController | undefined;
   /** The Add panel and the picker, while they're open. */

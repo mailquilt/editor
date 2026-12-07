@@ -173,10 +173,18 @@ const barStyles = css`
 
 export const selectionBarStyles = [barStyles, ...morePanelStyles];
 
-const nameOf = (target: Target, text: Text) => {
+const nameOf = (target: Target, api: PanelApi) => {
+  const { text } = api;
   switch (target.kind) {
     case "block": {
-      return blockTypeName(target.position.block.type, text);
+      const { block } = target.position;
+      if (block.type === "custom") {
+        return (
+          api.customBlocks?.get(block.props.customType)?.label ??
+          blockTypeName(block.type, text)
+        );
+      }
+      return blockTypeName(block.type, text);
     }
     case "column": {
       return text("canvas.column", {
@@ -251,7 +259,7 @@ const renderPhonePillBody = (
 export const renderSelectionBar = (api: PanelApi) => {
   const { text } = api;
   const target = targetOf(api);
-  const name = nameOf(target, text);
+  const name = nameOf(target, api);
   const rowPrefix = rowPrefixOf(target, text);
 
   if (api.phone) {

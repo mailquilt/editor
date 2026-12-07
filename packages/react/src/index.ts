@@ -28,8 +28,23 @@ import type {
   Ref,
 } from "react";
 
+export {
+  BUILTIN_CUSTOM_BLOCKS,
+  countdownBlock,
+  defineCustomBlock,
+} from "@mailquilt/editor/internal";
 export type {
+  BackgroundImage,
+  BackgroundImagePosition,
+  BackgroundImageRepeat,
+  BackgroundImageSize,
   BlocksDocument,
+  CountdownBlockProps,
+  CountdownStyle,
+  CustomBlockCheckProblem,
+  CustomBlockDefinition,
+  CustomBlockRenderContext,
+  CustomBlockValidationResult,
   EditorAiCheckContrast,
   EditorAiCheckProblem,
   EditorAiClient,
@@ -70,11 +85,15 @@ export type {
   Mode,
   PluralOverrideId,
   PluralStringId,
+  PublicSettingsField,
+  PublicSettingsListItemField,
+  PublicSettingsSelectOption,
   SavedRow,
   SelectionTarget,
   ShellAction,
   StarterEmail,
   StringId,
+  TableCell,
 } from "@mailquilt/editor";
 
 /**

@@ -1,5 +1,11 @@
-import { BUILTIN_CUSTOM_BLOCKS, sanitizeEmailHtml } from "@mailquilt/core";
-import type { Block, BlockType, EmailStyle } from "@mailquilt/core";
+import { BUILTIN_CUSTOM_BLOCKS } from "@mailquilt/core";
+import type {
+  Block,
+  BlockType,
+  CustomBlockDefinition,
+  EmailSettings,
+  EmailStyle,
+} from "@mailquilt/core";
 import {
   blockStyles,
   BUTTON_CORNERS,
@@ -12,7 +18,6 @@ import {
   resolveCustomBlockMap,
   SOCIAL_NETWORKS,
   socialIcons,
-  TABLE_LOOK,
   videoLabel,
   videoLook,
 } from "@mailquilt/core/internal";
@@ -20,14 +25,19 @@ import type { BlockProps } from "@mailquilt/core/internal";
 import { socialIconUrl } from "@mailquilt/renderer/internal";
 import { css, html, nothing, svg, unsafeCSS } from "lit";
 import type { TemplateResult } from "lit";
-import { unsafeHTML } from "lit/directives/unsafe-html.js";
 
+import { renderCustomCanvas } from "./custom-block-view.js";
 import { place } from "./editor-places.js";
+import { renderHtmlCanvas } from "./html-block-view.js";
+import type { HtmlController } from "./html-block-view.js";
 import { icon, ICONS } from "./icons.js";
 import { styleProperties } from "./style-properties.js";
+import { renderTableCanvas } from "./table-block-view.js";
+import type { TableController } from "./table-block-view.js";
 import { createTextSchema } from "./text-schema.js";
 import type { TextSchema } from "./text-schema.js";
 import type { Text } from "./text.js";
+import type { Device } from "./top-bar.js";
 
 // The editor's part of each type of Block, in one table, so a type core adds
 // and this doesn't handle is a type error. Core's part is in its `blocks.ts`.
@@ -322,8 +332,28 @@ export const blockTypeStyles = css`
 
 /** What a Block without text needs to draw, apart from its props and styles. */
 interface DrawContext {
+  /** Whether the host opted in to HTML Block editing (`allowHtmlBlock`). */
+  allowHtmlBlock?: boolean | undefined;
+  /** The full Block being drawn (needed by interactive Table, HTML & Custom views). */
+  block?: Block | undefined;
+  /** Resolved built-in + host Custom Block definitions. */
+  customBlocks?: ReadonlyMap<string, CustomBlockDefinition> | undefined;
+  /** Active preview device (`"desktop"` or `"phone"`). */
+  device?: Device | undefined;
+  /** Email settings for Custom Block render context. */
+  emailSettings?: EmailSettings | undefined;
+  /** HTML Block controller for Preview/Code toggle. */
+  htmlBlock?: HtmlController | undefined;
   /** The email's language, which a Block's own words take. */
   lang: string;
+  /** Current timestamp in ms for live ticking Countdown blocks. */
+  liveCountdown?: boolean | undefined;
+  /** Whether the editor is in Phone layout (`< 640px`). */
+  phone?: boolean | undefined;
+  /** Whether this Block is currently selected. */
+  selected?: boolean | undefined;
+  /** Table Block controller for inline cell editing and row/col actions. */
+  table?: TableController | undefined;
   /** The editor's own words, for what stands in for content. */
   text: Text;
   failedImages: ReadonlySet<string>;
@@ -422,10 +452,22 @@ const drawImage = (
   styles: Record<string, string>,
   context: DrawContext
 ) => {
-  const size = styleProperties(styles);
+  const { "text-align": align, ...rest } = styles;
+  let alignMargin: Record<string, string>;
+  if (align === "left") {
+    alignMargin = { "margin-inline-end": "auto", "margin-inline-start": "0" };
+  } else if (align === "right") {
+    alignMargin = { "margin-inline-end": "0", "margin-inline-start": "auto" };
+  } else {
+    alignMargin = { "margin-inline": "auto" };
+  }
+  const size = styleProperties({ ...rest, ...alignMargin });
   const standIn = imageStandIn(src, context);
   return html`
-    <div class="padded-block image-block">
+    <div
+      class="padded-block image-block"
+      style=${styleProperties({ "text-align": align })}
+    >
       ${
         standIn !== undefined || src === undefined
           ? html`
@@ -763,157 +805,69 @@ const BUILTIN_CUSTOM_MAP = resolveCustomBlockMap(
 );
 
 const drawHtml = (
-  { html: rawHtml }: BlockProps["html"],
+  props: BlockProps["html"],
   _styles: Record<string, string>,
-  { lang, text }: DrawContext
+  context: DrawContext
 ) => {
-  const sanitized = sanitizeEmailHtml(rawHtml, { allowMsoConditionals: false });
-  if (sanitized.trim() === "") {
-    return html`
-      <div class="padded-block">
-        <div class="social-placeholder" lang=${text("language")}>
-          ${HTML_ICON}
-          <span>${text("html.empty")}</span>
-        </div>
-      </div>
-    `;
-  }
-  return html`
-    <div class="padded-block" lang=${lang}>${unsafeHTML(sanitized)}</div>
-  `;
+  const block: Extract<Block, { type: "html" }> =
+    context.block?.type === "html"
+      ? context.block
+      : { id: "", props, type: "html" };
+  return renderHtmlCanvas({
+    allowHtmlBlock: Boolean(context.allowHtmlBlock),
+    block,
+    controller: context.htmlBlock,
+    lang: context.lang,
+    phone: Boolean(context.phone),
+    selected: Boolean(context.selected),
+    text: context.text,
+  });
 };
 
 const drawTable = (
   props: BlockProps["table"],
   styles: Record<string, string>,
-  { lang, style }: DrawContext
+  context: DrawContext
 ) => {
-  const {
-    borderColor = TABLE_LOOK.borderColor,
-    cellPadding = TABLE_LOOK.cellPadding,
-    headerBackgroundColor = TABLE_LOOK.headerBackgroundColor,
-    headerRow = TABLE_LOOK.headerRow,
-    headerTextColor = style.textColor ?? TABLE_LOOK.headerTextColor,
-    rows,
-    striped = TABLE_LOOK.striped,
-  } = props;
-  const headRows = headerRow ? rows.slice(0, 1) : [];
-  const bodyRows = headerRow ? rows.slice(1) : rows;
-  const baseCell = {
-    border: `1px solid ${borderColor}`,
-    "font-size": styles["font-size"],
-    "line-height": styles["line-height"],
-    padding: `${cellPadding}px`,
-  };
-  return html`
-    <div class="padded-block" lang=${lang}>
-      <table
-        role="table"
-        style=${styleProperties({
-          "border-collapse": "collapse",
-          width: "100%",
-        })}
-      >
-        ${
-          headRows.length > 0
-            ? html`
-                <thead>
-                  ${headRows.map(
-                    (row) => html`
-                      <tr>
-                        ${row.map(
-                          (cell) => html`
-                            <th
-                              scope="col"
-                              style=${styleProperties({
-                                ...baseCell,
-                                "background-color": headerBackgroundColor,
-                                color: headerTextColor,
-                                "font-weight": "700",
-                                "text-align": cell.align ?? "left",
-                              })}
-                            >
-                              ${cell.text}
-                            </th>
-                          `
-                        )}
-                      </tr>
-                    `
-                  )}
-                </thead>
-              `
-            : nothing
-        }
-        ${
-          bodyRows.length > 0
-            ? html`
-                <tbody>
-                  ${bodyRows.map(
-                    (row, index) => html`
-                      <tr>
-                        ${row.map(
-                          (cell) => html`
-                            <td
-                              style=${styleProperties({
-                                ...baseCell,
-                                ...(striped && index % 2 === 1
-                                  ? {
-                                      "background-color":
-                                        TABLE_LOOK.stripeBackgroundColor,
-                                    }
-                                  : {}),
-                                color: styles.color,
-                                "text-align": cell.align ?? "left",
-                              })}
-                            >
-                              ${cell.text}
-                            </td>
-                          `
-                        )}
-                      </tr>
-                    `
-                  )}
-                </tbody>
-              `
-            : nothing
-        }
-      </table>
-    </div>
-  `;
+  const block: Extract<Block, { type: "table" }> =
+    context.block?.type === "table"
+      ? context.block
+      : { id: "", props, type: "table" };
+  return renderTableCanvas({
+    block,
+    controller: context.table,
+    lang: context.lang,
+    phone: Boolean(context.phone),
+    selected: Boolean(context.selected),
+    style: context.style,
+    styles,
+    text: context.text,
+  });
 };
 
 const drawCustom = (
-  { customType, data }: BlockProps["custom"],
+  props: BlockProps["custom"],
   _styles: Record<string, string>,
-  { lang, style, text }: DrawContext
+  context: DrawContext
 ) => {
-  const definition = BUILTIN_CUSTOM_MAP.get(customType);
-  if (definition) {
-    const renderer = definition.renderCanvas ?? definition.renderHtml;
-    const raw = renderer(data, {
-      device: "desktop",
-      settings: {
-        backgroundColor: "#ffffff",
-        fontFamily: "Arial, Helvetica, sans-serif",
-        width: NEW_EMAIL_WIDTH,
-      },
-      style,
-    });
-    const sanitized = sanitizeEmailHtml(raw, { allowMsoConditionals: false });
-    if (sanitized.trim() !== "") {
-      return html`
-        <div class="padded-block" lang=${lang}>${unsafeHTML(sanitized)}</div>
-      `;
-    }
-  }
-  return html`
-    <div class="padded-block">
-      <div class="social-placeholder" lang=${text("language")}>
-        ${CUSTOM_ICON}
-        <span>${text("custom.unregistered", { type: customType })}</span>
-      </div>
-    </div>
-  `;
+  const block: Extract<Block, { type: "custom" }> =
+    context.block?.type === "custom"
+      ? context.block
+      : { id: "", props, type: "custom" };
+  return renderCustomCanvas({
+    active: context.liveCountdown ?? false,
+    block,
+    customBlocks: context.customBlocks ?? BUILTIN_CUSTOM_MAP,
+    device: context.device ?? "desktop",
+    lang: context.lang,
+    settings: context.emailSettings ?? {
+      backgroundColor: "#ffffff",
+      fontFamily: "Arial, Helvetica, sans-serif",
+      width: NEW_EMAIL_WIDTH,
+    },
+    style: context.style,
+    text: context.text,
+  });
 };
 
 /**
@@ -1000,4 +954,4 @@ export const textBlockLook = (
 
 /** What a Block without text draws on the canvas. */
 export const renderBlockContent = (block: Block, context: DrawContext) =>
-  drawContent(block.type, block.props, context);
+  drawContent(block.type, block.props, { ...context, block });
