@@ -18,6 +18,8 @@ export interface ColumnBackground {
   repeat: string;
   size: string;
   url: string;
+  /** Column's desktop width in pixels, for Classic Outlook VML `<v:rect>`. */
+  widthPx: number;
 }
 
 /** Hides a Row or Block below the phone width, where the email keeps its `<style>`. */
@@ -238,9 +240,16 @@ const findClosingTableEnd = (html: string, start: number) => {
   return -1;
 };
 
+const COLUMN_WRAPPER_CLOSE = "</td></tr></tbody></table></div>";
+
 /**
  * Adds CSS background-image styles and Outlook VML `<v:rect>` / `<v:fill>` to
  * each marked Column, as MJML's `<mj-column>` has no `background-url` attribute.
+ * Mirrors MJML's own `<mj-section background-url>` pattern: exact pixel width on
+ * `<v:rect>` wrapping the Column `<div>` inside its zero-padded Outlook cell, and
+ * `background:` shorthand (without a separate `background-color`) so Classic Outlook
+ * does not paint a solid color over the VML image while modern clients and T-Online
+ * render the CSS background image and solid fallback cleanly.
  */
 const addColumnBackgrounds = (
   html: string,
@@ -266,29 +275,46 @@ const addColumnBackgrounds = (
     const closeBracket = match[3] as string;
     const innerStart = match.index + match[0].length;
     const innerEnd = findClosingTableEnd(html, innerStart);
-    if (innerEnd === -1) {
+    if (innerEnd === -1 || !html.startsWith(COLUMN_WRAPPER_CLOSE, innerEnd)) {
       continue;
     }
+    const divEnd = innerEnd + COLUMN_WRAPPER_CLOSE.length;
 
     const escapedUrl = escapeAttribute(bg.url);
-    const cssAdditions = `background-image:url('${escapeCssSingleUrl(bg.url)}');background-position:${bg.position};background-repeat:${bg.repeat};background-size:${bg.size};`;
-    const updatedStyle = `${styleAttr.slice(0, -1)}${cssAdditions}"`;
+    const cssUrl = escapeCssSingleUrl(bg.url);
+    const colorPrefix =
+      bg.fallbackColor === undefined ? "" : `${bg.fallbackColor} `;
+    const cssBg = `background:${colorPrefix}url('${cssUrl}') ${bg.position} / ${bg.size} ${bg.repeat};background-position:${bg.position};background-repeat:${bg.repeat};background-size:${bg.size};`;
+    // Fold any solid `background-color` into the `background:` shorthand so
+    // Classic Outlook does not paint an opaque cell color over `<v:rect>`.
+    const cleanedStyle = styleAttr.replaceAll(
+      /background-color:[^;"]+;?/gu,
+      ""
+    );
+    const updatedStyle = `${cleanedStyle.slice(0, -1)}${cssBg}"`;
+
     const vmlType = bg.repeat === "no-repeat" ? "frame" : "tile";
+    let vmlAspect = "";
+    if (bg.repeat === "no-repeat") {
+      if (bg.size === "cover") {
+        vmlAspect = ' size="1,1" aspect="atleast"';
+      } else if (bg.size === "contain") {
+        vmlAspect = ' size="1,1" aspect="atmost"';
+      }
+    }
     const colorAttr =
       bg.fallbackColor === undefined
         ? ""
         : ` color="${escapeAttribute(bg.fallbackColor)}"`;
-    const vmlOpen = `<!--[if mso | IE]><v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="mso-width-percent:1000;"><v:fill type="${vmlType}" src="${escapedUrl}"${colorAttr} /><v:textbox style="mso-fit-shape-to-text:true" inset="0,0,0,0"><![endif]-->`;
+    const vmlOpen = `<!--[if mso | IE]><v:rect style="width:${bg.widthPx}px;" xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false"><v:fill origin="0, 0" position="0, 0" src="${escapedUrl}"${colorAttr} type="${vmlType}"${vmlAspect} /><v:textbox style="mso-fit-shape-to-text:true" inset="0,0,0,0"><![endif]-->`;
     const vmlClose = "<!--[if mso | IE]></v:textbox></v:rect><![endif]-->";
 
-    result += `${html.slice(
-      cursor,
-      match.index
-    )}${prefix} background="${escapedUrl}"${updatedStyle}${closeBracket}${
-      vmlOpen
-    }${html.slice(innerStart, innerEnd)}${vmlClose}`;
-    cursor = innerEnd;
-    COLUMN_BG_CELL.lastIndex = innerEnd;
+    result += `${html.slice(cursor, match.index)}${vmlOpen}${prefix} background="${escapedUrl}"${updatedStyle}${closeBracket}${html.slice(
+      innerStart,
+      divEnd
+    )}${vmlClose}`;
+    cursor = divEnd;
+    COLUMN_BG_CELL.lastIndex = divEnd;
   }
 
   return result + html.slice(cursor);

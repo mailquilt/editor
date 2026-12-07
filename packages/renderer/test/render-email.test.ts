@@ -1347,15 +1347,16 @@ describe(renderEmail, () => {
       'background="https://cdn.example/row-bg.jpg"',
       'src="https://cdn.example/row-bg.jpg"',
       'background="https://cdn.example/col-left.jpg"',
-      "background-image:url('https://cdn.example/col-left.jpg');background-position:center;background-repeat:no-repeat;background-size:cover;",
-      '<v:fill type="frame" src="https://cdn.example/col-left.jpg" color="#1e293b" />',
+      "background:#1e293b url('https://cdn.example/col-left.jpg') center / cover no-repeat;background-position:center;background-repeat:no-repeat;background-size:cover;",
+      '<v:rect style="width:300px;" xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false"><v:fill origin="0, 0" position="0, 0" src="https://cdn.example/col-left.jpg" color="#1e293b" type="frame" size="1,1" aspect="atleast" />',
       'background="https://cdn.example/col-tile.png"',
-      "background-image:url('https://cdn.example/col-tile.png');background-position:bottom right;background-repeat:repeat;background-size:auto;",
-      '<v:fill type="tile" src="https://cdn.example/col-tile.png" />',
+      "background:url('https://cdn.example/col-tile.png') bottom right / auto repeat;background-position:bottom right;background-repeat:repeat;background-size:auto;",
+      '<v:rect style="width:300px;" xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false"><v:fill origin="0, 0" position="0, 0" src="https://cdn.example/col-tile.png" type="tile" />',
     ];
     expect(
       expectedSnippets.filter((snippet) => !html.includes(snippet))
     ).toStrictEqual([]);
+    expect(html).not.toContain("mso-width-percent:1000");
   });
 
   it("renders expanded Phone values for alignment, Spacer height, and Video line font size", async () => {
@@ -1440,7 +1441,7 @@ describe(renderEmail, () => {
 
     const expectedRules = [
       ".mq-phone-1, .mq-phone-1 > div { text-align:center !important; }",
-      ".mq-phone-2, .mq-phone-2 > div { text-align:right !important; }",
+      ".mq-phone-2, .mq-phone-2 > div, .mq-phone-2 h2 { text-align:right !important; }",
       ".mq-phone-3 { text-align:center !important; } .mq-phone-3 > table { margin-left:auto !important;margin-right:auto !important; }",
       ".mq-phone-4 { text-align:right !important; } .mq-phone-4 > table { margin-left:auto !important;margin-right:0 !important; }",
       ".mq-phone-5 { text-align:center !important; }",

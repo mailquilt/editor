@@ -196,10 +196,14 @@ const phoneAlignRules = (
   }
   switch (block.type) {
     case "text":
-    case "heading":
     case "menu": {
       return [
         `${selector}, ${selector} > div { text-align:${phoneAlign} !important; }`,
+      ];
+    }
+    case "heading": {
+      return [
+        `${selector}, ${selector} > div, ${selector} h${block.props.level} { text-align:${phoneAlign} !important; }`,
       ];
     }
     case "button":
@@ -698,7 +702,8 @@ const columnToMjml = (
   context: BlockContext,
   shared: boolean,
   rowHiddenOnPhone: boolean,
-  behindColumn: Rgba
+  behindColumn: Rgba,
+  rowInnerWidth: number
 ) => {
   const { blocks, props, width } = column;
   const { backgroundColor, backgroundImage, phone, verticalAlign } = props;
@@ -718,6 +723,7 @@ const columnToMjml = (
       repeat: backgroundImage.repeat ?? BACKGROUND_IMAGE_DEFAULTS.repeat,
       size: backgroundImage.size ?? BACKGROUND_IMAGE_DEFAULTS.size,
       url: backgroundImage.url,
+      widthPx: Math.max(1, Math.floor((rowInnerWidth * width) / 100)),
     });
   }
   const attributes = mjmlAttributes({
@@ -801,9 +807,17 @@ const rowToMjml = (row: Row, context: BlockContext) => {
       phoneClass(context, boxPhoneRules(styles, rowStyles(onPhone(row))))
   );
   const orderedColumns = reverse ? row.columns.toReversed() : row.columns;
+  const rowWidth = innerWidth(row, context.settings.width);
   const columns = orderedColumns
     .map((column) =>
-      columnToMjml(column, context, shared, hiddenOnPhone, behindColumns)
+      columnToMjml(
+        column,
+        context,
+        shared,
+        hiddenOnPhone,
+        behindColumns,
+        rowWidth
+      )
     )
     .join("");
   const section = `<mj-section${mjmlAttributes(styles)}${classes}>${stackOnPhone === false ? `<mj-group>${columns}</mj-group>` : columns}</mj-section>`;
