@@ -170,7 +170,19 @@ export const extractDocumentImageUrls = (
 ): Set<string> => {
   const urls = new Set<string>();
   for (const row of document.rows) {
+    if (
+      typeof row.props.backgroundImage?.url === "string" &&
+      row.props.backgroundImage.url.length > 0
+    ) {
+      urls.add(row.props.backgroundImage.url);
+    }
     for (const column of row.columns) {
+      if (
+        typeof column.props.backgroundImage?.url === "string" &&
+        column.props.backgroundImage.url.length > 0
+      ) {
+        urls.add(column.props.backgroundImage.url);
+      }
       for (const block of column.blocks) {
         const props = block.props as Record<string, unknown>;
         if (
@@ -186,6 +198,13 @@ export const extractDocumentImageUrls = (
           props.thumbnail.length > 0
         ) {
           urls.add(props.thumbnail);
+        }
+        if (
+          block.type === "custom" &&
+          typeof block.props.data.imageUrl === "string" &&
+          block.props.data.imageUrl.length > 0
+        ) {
+          urls.add(block.props.data.imageUrl);
         }
       }
     }

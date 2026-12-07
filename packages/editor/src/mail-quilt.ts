@@ -2845,7 +2845,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   get #allowedBlocks(): readonly BlockType[] {
     const all = BLOCK_TYPES.map(({ type }) => type);
     if (!Array.isArray(this.blocks)) {
-      return all;
+      return all.filter(
+        (type) => type !== "html" && type !== "table" && type !== "custom"
+      );
     }
     const known = new Set<string>(all);
     const seen = new Set<BlockType>();

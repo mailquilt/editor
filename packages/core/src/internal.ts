@@ -32,6 +32,16 @@ export {
 } from "./color.js";
 export type { Rgba } from "./color.js";
 export {
+  CUSTOM_BLOCK_TYPE_PATTERN,
+  resolveCustomBlockMap,
+} from "./custom-blocks.js";
+export {
+  MAX_TABLE_CELL_PADDING,
+  MAX_TABLE_COLUMNS,
+  MAX_TABLE_ROWS,
+  TABLE_LOOK,
+} from "./table-block.js";
+export {
   playMarkColor,
   videoAlt,
   videoLabel,

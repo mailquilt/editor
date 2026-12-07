@@ -61,6 +61,14 @@ const BLOCK_ITEMS: Readonly<
     kind: "block",
     labelId: "block.button",
   },
+  custom: {
+    command: "/custom",
+    descriptionId: "slash.desc.custom",
+    id: "custom",
+    keywords: ["countdown", "widget", "plugin"],
+    kind: "block",
+    labelId: "block.custom",
+  },
   divider: {
     command: "/divider",
     descriptionId: "slash.desc.divider",
@@ -76,6 +84,14 @@ const BLOCK_ITEMS: Readonly<
     keywords: ["h1", "h2", "h3", "title", "header"],
     kind: "block",
     labelId: "block.heading",
+  },
+  html: {
+    command: "/html",
+    descriptionId: "slash.desc.html",
+    id: "html",
+    keywords: ["code", "embed", "markup", "snippet"],
+    kind: "block",
+    labelId: "block.html",
   },
   image: {
     command: "/image",
@@ -108,6 +124,14 @@ const BLOCK_ITEMS: Readonly<
     keywords: ["space", "gap", "padding"],
     kind: "block",
     labelId: "block.spacer",
+  },
+  table: {
+    command: "/table",
+    descriptionId: "slash.desc.table",
+    id: "table",
+    keywords: ["grid", "rows", "columns", "pricing", "data"],
+    kind: "block",
+    labelId: "block.table",
   },
   text: {
     command: "/text",

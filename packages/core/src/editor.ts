@@ -1,6 +1,7 @@
 import type { Command } from "./command-schema.js";
 import { planCommand } from "./commands.js";
 import type { RefusalCode } from "./commands.js";
+import type { CustomBlockDefinition } from "./custom-blocks.js";
 import type { BlocksDocument } from "./document.js";
 import { isSameDocument } from "./is-same-document.js";
 import { loadDocument } from "./load-document.js";
@@ -103,9 +104,12 @@ const mergeSetProps = (
  * An Editor for a document that `loadDocument` accepted, which it doesn't check
  * again. It keeps that document as its own, so nothing else may change it.
  */
-export const editorOfLoaded = ({
-  document: loadedDocument,
-}: Extract<LoadResult, { ok: true }>): InternalEditor => {
+export const editorOfLoaded = (
+  { document: loadedDocument }: Extract<LoadResult, { ok: true }>,
+  {
+    customBlocks,
+  }: { customBlocks?: readonly CustomBlockDefinition[] | undefined } = {}
+): InternalEditor => {
   let current = loadedDocument;
   const undoStack: Operation[][] = [];
   const redoStack: Operation[][] = [];
@@ -156,7 +160,7 @@ export const editorOfLoaded = ({
 
   return {
     apply: (command, options) => {
-      const plan = planCommand(current, command);
+      const plan = planCommand(current, command, customBlocks);
       if (!plan.ok) {
         return plan;
       }
@@ -217,7 +221,7 @@ export const editorOfLoaded = ({
       const working = structuredClone(current);
       const allOperations: Operation[] = [];
       for (const command of commands) {
-        const plan = planCommand(working, command);
+        const plan = planCommand(working, command, customBlocks);
         if (!plan.ok) {
           if (plan.code === "unchanged") {
             continue;
@@ -273,17 +277,23 @@ export const editorOfLoaded = ({
   };
 };
 
+/** Options for `createEditor`. */
+export interface CreateEditorOptions {
+  document: BlocksDocument;
+  /** Optional Custom Block definitions used to validate and default `custom` Blocks. */
+  customBlocks?: readonly CustomBlockDefinition[] | undefined;
+}
+
 /** Throws if `document` isn't an email Mail Quilt accepts, with the reason. */
 export const createEditor = ({
+  customBlocks,
   document: initialDocument,
-}: {
-  document: BlocksDocument;
-}): Editor => {
+}: CreateEditorOptions): Editor => {
   const loaded = loadDocument(initialDocument);
   if (!loaded.ok) {
     throw new Error(loaded.reason);
   }
   const { apply, canRedo, canUndo, getDocument, redo, subscribe, undo } =
-    editorOfLoaded(loaded);
+    editorOfLoaded(loaded, { customBlocks });
   return { apply, canRedo, canUndo, getDocument, redo, subscribe, undo };
 };

@@ -1,3 +1,4 @@
+import { BUILTIN_CUSTOM_BLOCKS, sanitizeEmailHtml } from "@mailquilt/core";
 import type { Block, BlockType, EmailStyle } from "@mailquilt/core";
 import {
   blockStyles,
@@ -6,9 +7,12 @@ import {
   linkColor,
   menuLinks,
   MERGE_TAG,
+  NEW_EMAIL_WIDTH,
   playMarkColor,
+  resolveCustomBlockMap,
   SOCIAL_NETWORKS,
   socialIcons,
+  TABLE_LOOK,
   videoLabel,
   videoLook,
 } from "@mailquilt/core/internal";
@@ -16,6 +20,7 @@ import type { BlockProps } from "@mailquilt/core/internal";
 import { socialIconUrl } from "@mailquilt/renderer/internal";
 import { css, html, nothing, svg, unsafeCSS } from "lit";
 import type { TemplateResult } from "lit";
+import { unsafeHTML } from "lit/directives/unsafe-html.js";
 
 import { place } from "./editor-places.js";
 import { icon, ICONS } from "./icons.js";
@@ -744,6 +749,173 @@ const drawSpacer = (
   </div>
 `;
 
+const HTML_ICON = icon(svg`<path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 4l-4 16" />`);
+const TABLE_ICON = icon(
+  svg`<rect height="16" rx="2" width="18" x="3" y="4" /><path d="M3 10h18M9 4v16M15 4v16" />`
+);
+const CUSTOM_ICON = icon(
+  svg`<path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z" /><path d="M12 12 20 7.5M12 12v9M12 12 4 7.5" />`
+);
+
+const BUILTIN_CUSTOM_MAP = resolveCustomBlockMap(
+  undefined,
+  BUILTIN_CUSTOM_BLOCKS
+);
+
+const drawHtml = (
+  { html: rawHtml }: BlockProps["html"],
+  _styles: Record<string, string>,
+  { lang, text }: DrawContext
+) => {
+  const sanitized = sanitizeEmailHtml(rawHtml, { allowMsoConditionals: false });
+  if (sanitized.trim() === "") {
+    return html`
+      <div class="padded-block">
+        <div class="social-placeholder" lang=${text("language")}>
+          ${HTML_ICON}
+          <span>${text("html.empty")}</span>
+        </div>
+      </div>
+    `;
+  }
+  return html`
+    <div class="padded-block" lang=${lang}>${unsafeHTML(sanitized)}</div>
+  `;
+};
+
+const drawTable = (
+  props: BlockProps["table"],
+  styles: Record<string, string>,
+  { lang, style }: DrawContext
+) => {
+  const {
+    borderColor = TABLE_LOOK.borderColor,
+    cellPadding = TABLE_LOOK.cellPadding,
+    headerBackgroundColor = TABLE_LOOK.headerBackgroundColor,
+    headerRow = TABLE_LOOK.headerRow,
+    headerTextColor = style.textColor ?? TABLE_LOOK.headerTextColor,
+    rows,
+    striped = TABLE_LOOK.striped,
+  } = props;
+  const headRows = headerRow ? rows.slice(0, 1) : [];
+  const bodyRows = headerRow ? rows.slice(1) : rows;
+  const baseCell = {
+    border: `1px solid ${borderColor}`,
+    "font-size": styles["font-size"],
+    "line-height": styles["line-height"],
+    padding: `${cellPadding}px`,
+  };
+  return html`
+    <div class="padded-block" lang=${lang}>
+      <table
+        role="table"
+        style=${styleProperties({
+          "border-collapse": "collapse",
+          width: "100%",
+        })}
+      >
+        ${
+          headRows.length > 0
+            ? html`
+                <thead>
+                  ${headRows.map(
+                    (row) => html`
+                      <tr>
+                        ${row.map(
+                          (cell) => html`
+                            <th
+                              scope="col"
+                              style=${styleProperties({
+                                ...baseCell,
+                                "background-color": headerBackgroundColor,
+                                color: headerTextColor,
+                                "font-weight": "700",
+                                "text-align": cell.align ?? "left",
+                              })}
+                            >
+                              ${cell.text}
+                            </th>
+                          `
+                        )}
+                      </tr>
+                    `
+                  )}
+                </thead>
+              `
+            : nothing
+        }
+        ${
+          bodyRows.length > 0
+            ? html`
+                <tbody>
+                  ${bodyRows.map(
+                    (row, index) => html`
+                      <tr>
+                        ${row.map(
+                          (cell) => html`
+                            <td
+                              style=${styleProperties({
+                                ...baseCell,
+                                ...(striped && index % 2 === 1
+                                  ? {
+                                      "background-color":
+                                        TABLE_LOOK.stripeBackgroundColor,
+                                    }
+                                  : {}),
+                                color: styles.color,
+                                "text-align": cell.align ?? "left",
+                              })}
+                            >
+                              ${cell.text}
+                            </td>
+                          `
+                        )}
+                      </tr>
+                    `
+                  )}
+                </tbody>
+              `
+            : nothing
+        }
+      </table>
+    </div>
+  `;
+};
+
+const drawCustom = (
+  { customType, data }: BlockProps["custom"],
+  _styles: Record<string, string>,
+  { lang, style, text }: DrawContext
+) => {
+  const definition = BUILTIN_CUSTOM_MAP.get(customType);
+  if (definition) {
+    const renderer = definition.renderCanvas ?? definition.renderHtml;
+    const raw = renderer(data, {
+      device: "desktop",
+      settings: {
+        backgroundColor: "#ffffff",
+        fontFamily: "Arial, Helvetica, sans-serif",
+        width: NEW_EMAIL_WIDTH,
+      },
+      style,
+    });
+    const sanitized = sanitizeEmailHtml(raw, { allowMsoConditionals: false });
+    if (sanitized.trim() !== "") {
+      return html`
+        <div class="padded-block" lang=${lang}>${unsafeHTML(sanitized)}</div>
+      `;
+    }
+  }
+  return html`
+    <div class="padded-block">
+      <div class="social-placeholder" lang=${text("language")}>
+        ${CUSTOM_ICON}
+        <span>${text("custom.unregistered", { type: customType })}</span>
+      </div>
+    </div>
+  `;
+};
+
 /**
  * Each type of Block's view. Text and Heading each have a text schema of their
  * own so one can differ from the other (Text allows lists; Heading doesn't).
@@ -755,6 +927,7 @@ export const BLOCK_VIEWS = {
       svg`<rect height="8" rx="3" width="18" x="3" y="8" /><path d="M8 12h8" />`
     ),
   },
+  custom: { draw: drawCustom, icon: CUSTOM_ICON },
   divider: {
     draw: drawDivider,
     icon: icon(
@@ -766,6 +939,7 @@ export const BLOCK_VIEWS = {
     // A Heading is bold already, so the mark would change nothing.
     text: { canBold: false, schema: createTextSchema({ lists: false }) },
   },
+  html: { draw: drawHtml, icon: HTML_ICON },
   image: { draw: drawImage, icon: IMAGE_ICON },
   menu: { draw: drawMenu, icon: MENU_ICON },
   social: { draw: drawSocial, icon: SOCIAL_ICON },
@@ -773,6 +947,7 @@ export const BLOCK_VIEWS = {
     draw: drawSpacer,
     icon: icon(svg`<path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4" />`),
   },
+  table: { draw: drawTable, icon: TABLE_ICON },
   text: {
     icon: icon(svg`<path d="M4 7V5h16v2M9 19h6M12 5v14" />`),
     text: { canBold: true, schema: createTextSchema({ lists: true }) },

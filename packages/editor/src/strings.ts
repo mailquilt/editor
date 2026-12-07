@@ -15,12 +15,15 @@ export const STRINGS = {
 
   // Kinds of Block, as a person calls them.
   "block.button": "Button",
+  "block.custom": "Custom",
   "block.divider": "Divider",
   "block.heading": "Heading",
+  "block.html": "HTML",
   "block.image": "Image",
   "block.menu": "Menu",
   "block.social": "Social",
   "block.spacer": "Spacer",
+  "block.table": "Table",
   "block.text": "Text",
   "block.video": "Video",
 
@@ -121,6 +124,8 @@ export const STRINGS = {
     "Paste its link in the bar above, then add a thumbnail. Readers click the thumbnail to watch it, since email can't play video.",
   "video.noThumbnail": "Add a thumbnail",
   "video.addingPlay": "Adding the play button…",
+  "html.empty": "Empty HTML block",
+  "custom.unregistered": "Custom block ({type})",
 
   // The format bar and its link field.
   "format.bar": "Text formatting",
@@ -169,6 +174,9 @@ export const STRINGS = {
   "slash.desc.social": "Social network icons",
   "slash.desc.menu": "Navigation links",
   "slash.desc.video": "Video thumbnail with link",
+  "slash.desc.html": "Custom HTML snippet",
+  "slash.desc.table": "Structured data table",
+  "slash.desc.custom": "Custom block",
 
   // The Selection bar.
   /** The Selection bar, named for what it's the settings of. */
@@ -794,6 +802,8 @@ export const STRINGS = {
   "problem.unsubscribeWhy":
     "Your sending service, or the law where your readers live, may require one.",
   "problem.unsubscribeFix": "Add the link",
+  "problem.customBlock": "Custom block issue",
+  "problem.customBlockWhy": "Check this block's settings before exporting.",
 
   // The Shell.
   "shell.email": "Email",

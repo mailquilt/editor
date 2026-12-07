@@ -73,7 +73,61 @@ const extractRichTextSnippet = (node: unknown): string => {
   return "";
 };
 
+const summarizeLinksPreview = (
+  links: readonly unknown[]
+): string | undefined => {
+  const items = links
+    .map((item) => {
+      if (typeof item !== "object" || item === null) {
+        return "";
+      }
+      const entry = item as Record<string, unknown>;
+      if (typeof entry.label === "string" && entry.label.trim() !== "") {
+        return entry.label.trim();
+      }
+      return typeof entry.network === "string" ? entry.network : "";
+    })
+    .filter((part) => part !== "");
+  return items.length > 0 ? truncate(items.join(", ")) : undefined;
+};
+
+const summarizeStructuredPreview = (block: Block): string | undefined => {
+  if (block.type === "table") {
+    const firstRow = block.props.rows[0]
+      ?.map(({ text }) => text.trim())
+      .filter(Boolean)
+      .join(" | ");
+    const dims = `${block.props.rows.length}×${block.props.rows[0]?.length ?? 0}`;
+    return truncate(firstRow ? `${firstRow} (${dims})` : `${dims} table`);
+  }
+  if (block.type === "html") {
+    const stripped = block.props.html
+      .replaceAll(/<[^>]+>/gu, " ")
+      .replaceAll(/\s+/gu, " ")
+      .trim();
+    if (stripped) {
+      return truncate(stripped);
+    }
+    return block.props.html.length > 0
+      ? `HTML (${block.props.html.length} chars)`
+      : undefined;
+  }
+  if (block.type === "custom") {
+    const label =
+      typeof block.props.data.label === "string" &&
+      block.props.data.label.trim() !== ""
+        ? `${block.props.customType}: ${block.props.data.label.trim()}`
+        : block.props.customType;
+    return truncate(label);
+  }
+  return undefined;
+};
+
 const summarizeBlockPreview = (block: Block): string | undefined => {
+  const structured = summarizeStructuredPreview(block);
+  if (structured !== undefined) {
+    return structured;
+  }
   const props = block.props as Record<string, unknown>;
   if ("content" in props) {
     const snippet = truncate(extractRichTextSnippet(props.content));
@@ -81,36 +135,16 @@ const summarizeBlockPreview = (block: Block): string | undefined => {
       return snippet;
     }
   }
-  if (typeof props.label === "string" && props.label.trim() !== "") {
-    return truncate(props.label);
-  }
-  if (typeof props.alt === "string" && props.alt.trim() !== "") {
-    return truncate(props.alt);
-  }
-  if (typeof props.src === "string" && props.src.trim() !== "") {
-    return truncate(props.src);
-  }
-  if (typeof props.url === "string" && props.url.trim() !== "") {
-    return truncate(props.url);
+  for (const key of ["label", "alt", "src", "url"] as const) {
+    const value = props[key];
+    if (typeof value === "string" && value.trim() !== "") {
+      return truncate(value);
+    }
   }
   if (Array.isArray(props.links)) {
-    const items = props.links
-      .map((item) => {
-        if (typeof item !== "object" || item === null) {
-          return "";
-        }
-        const entry = item as Record<string, unknown>;
-        if (typeof entry.label === "string" && entry.label.trim() !== "") {
-          return entry.label.trim();
-        }
-        if (typeof entry.network === "string") {
-          return entry.network;
-        }
-        return "";
-      })
-      .filter((part) => part !== "");
-    if (items.length > 0) {
-      return truncate(items.join(", "));
+    const preview = summarizeLinksPreview(props.links);
+    if (preview !== undefined) {
+      return preview;
     }
   }
   if (typeof props.height === "number") {

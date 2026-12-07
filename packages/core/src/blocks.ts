@@ -19,6 +19,8 @@ import {
 import type { BlockDefinition } from "./block-look.js";
 import { blockBoxEntries } from "./box-settings.js";
 import { columnPropsSchema } from "./column-settings.js";
+import { countdownBlock } from "./countdown-block.js";
+import { CUSTOM_BLOCK_TYPE_PATTERN } from "./custom-blocks.js";
 import { deviceEntries } from "./device-settings.js";
 import type { Block, EmailStyle } from "./document.js";
 import {
@@ -30,6 +32,7 @@ import {
 import { rowPropsSchema } from "./row-settings.js";
 import { colorField, pixelField } from "./settings-fields.js";
 import type { SettingsField } from "./settings-fields.js";
+import { tableBlock } from "./table-block.js";
 import { omitFromJsonSchema, parseProps } from "./validation.js";
 import {
   colorSchema,
@@ -573,6 +576,48 @@ const menuBlock = {
   },
 } satisfies BlockDefinition<MenuBlockProps>;
 
+const htmlBlockSchema = v.strictObject({
+  ...blockBoxEntries,
+  ...deviceEntries(),
+  html: v.string(),
+});
+
+type HtmlBlockProps = v.InferOutput<typeof htmlBlockSchema>;
+
+const htmlBlock = {
+  defaults: { html: "" } satisfies HtmlBlockProps,
+  fields: () => [],
+  label: "HTML",
+  schema: htmlBlockSchema,
+  styles: () => ({}),
+} satisfies BlockDefinition<HtmlBlockProps>;
+
+const customBlockSchema = v.strictObject({
+  ...blockBoxEntries,
+  ...deviceEntries(),
+  customType: v.pipe(
+    v.string(),
+    v.regex(
+      CUSTOM_BLOCK_TYPE_PATTERN,
+      "A Custom Block's type must start with a lowercase letter and use only lowercase letters, digits, colons, underscores or hyphens"
+    )
+  ),
+  data: v.pipe(v.unknown(), plainObject, v.looseObject({})),
+});
+
+type CustomBlockProps = v.InferOutput<typeof customBlockSchema>;
+
+const customBlock = {
+  defaults: {
+    customType: countdownBlock.type,
+    data: { ...countdownBlock.defaults },
+  } satisfies CustomBlockProps,
+  fields: () => [],
+  label: "Custom",
+  schema: customBlockSchema,
+  styles: () => ({}),
+} satisfies BlockDefinition<CustomBlockProps>;
+
 /** Each type of Block, in the order the palette shows them. */
 const BLOCKS = [
   ["text", textBlock],
@@ -584,6 +629,9 @@ const BLOCKS = [
   ["social", socialBlock],
   ["menu", menuBlock],
   ["video", videoBlock],
+  ["html", htmlBlock],
+  ["table", tableBlock],
+  ["custom", customBlock],
 ] as const;
 
 /**

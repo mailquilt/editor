@@ -1,10 +1,22 @@
-import { loadDocument } from "@mailquilt/core";
-import type { Block, RichTextParagraph } from "@mailquilt/core";
+import {
+  BUILTIN_CUSTOM_BLOCKS,
+  loadDocument,
+  sanitizeEmailHtml,
+} from "@mailquilt/core";
+import type {
+  Block,
+  CustomBlockDefinition,
+  CustomBlockRenderContext,
+  RichTextParagraph,
+  TableCell,
+} from "@mailquilt/core";
 import {
   isHiddenOn,
   menuLinks,
   MERGE_TAG,
+  resolveCustomBlockMap,
   SOCIAL_NETWORKS,
+  TABLE_LOOK,
   videoLabel,
   videoShown,
 } from "@mailquilt/core/internal";
@@ -125,8 +137,130 @@ const lineToText = (inline: Inline[] = [], capitals?: Capitals) => {
   return line + runToText(run, href, capitals, preserved) + breaks;
 };
 
+const BASIC_HTML_ENTITIES: Readonly<Record<string, string>> = {
+  amp: "&",
+  apos: "'",
+  gt: ">",
+  lt: "<",
+  nbsp: " ",
+  quot: '"',
+};
+
+const decodePlainTextEntities = (text: string) =>
+  text.replaceAll(
+    /&(?:#(?<dec>\d+)|#[xX](?<hex>[\da-fA-F]+)|(?<named>amp|apos|gt|lt|nbsp|quot));/gu,
+    (match, ...args) => {
+      const groups = args.at(-1) as {
+        dec?: string;
+        hex?: string;
+        named?: string;
+      };
+      if (groups.dec !== undefined) {
+        const code = Math.trunc(Number(groups.dec));
+        return code > 0 && code <= 0x10_ff_ff ? String.fromCodePoint(code) : "";
+      }
+      if (groups.hex !== undefined) {
+        const code = Number.parseInt(groups.hex, 16);
+        return code > 0 && code <= 0x10_ff_ff ? String.fromCodePoint(code) : "";
+      }
+      if (groups.named !== undefined) {
+        return BASIC_HTML_ENTITIES[groups.named] ?? match;
+      }
+      return match;
+    }
+  );
+
+/** Sanitizes email HTML and converts it into readable plain text, preserving Merge Tags. */
+const htmlToPlainText = (rawHtml: string): string => {
+  const sanitized = sanitizeEmailHtml(rawHtml, { allowMsoConditionals: false });
+  if (sanitized.trim() === "") {
+    return "";
+  }
+  const withBreaks = sanitized
+    .replaceAll(/<br\s*\/?>/giu, "\n")
+    .replaceAll(
+      /<\/(?:p|div|li|tr|h[1-6]|blockquote|caption|figcaption)>/giu,
+      "\n"
+    )
+    .replaceAll(/<hr\s*\/?>/giu, "\n")
+    .replaceAll(/<\/(?:td|th)>/giu, " ")
+    .replaceAll(/<[^>]+>/gu, "");
+  return decodePlainTextEntities(withBreaks)
+    .split("\n")
+    .map((line) => line.replaceAll(/[ \t\f\r]+/gu, " ").trim())
+    .join("\n")
+    .replaceAll(/\n{3,}/gu, "\n\n")
+    .trim();
+};
+
+const formatTableRow = (row: readonly TableCell[]) =>
+  row.map(({ text }) => text.replaceAll(/\s+/gu, " ").trim()).join(" | ");
+
+const tableToText = ({
+  headerRow = TABLE_LOOK.headerRow,
+  rows,
+}: Extract<Block, { type: "table" }>["props"]) => {
+  if (headerRow && rows.length > 0) {
+    const [head, ...body] = rows;
+    const headLine = head ? formatTableRow(head) : "";
+    if (body.length === 0) {
+      return headLine;
+    }
+    const separator = "-".repeat(Math.max(3, headLine.length));
+    return [headLine, separator, ...body.map(formatTableRow)].join("\n");
+  }
+  return rows.map(formatTableRow).join("\n");
+};
+
+const customBlockToText = (
+  props: Extract<Block, { type: "custom" }>["props"],
+  customBlocks: ReadonlyMap<string, CustomBlockDefinition>,
+  renderContext: CustomBlockRenderContext
+) => {
+  const definition = customBlocks.get(props.customType);
+  if (!definition) {
+    return "";
+  }
+  if (definition.renderText) {
+    return definition.renderText(props.data, renderContext);
+  }
+  return htmlToPlainText(definition.renderHtml(props.data, renderContext));
+};
+
+const videoToText = (props: Extract<Block, { type: "video" }>["props"]) => {
+  const shown = videoShown(props);
+  // Until it has a link and a thumbnail, it's left out, as in the HTML.
+  if (!shown) {
+    return "";
+  }
+  const alt = props.alt?.trim() ? `[${props.alt}]` : "";
+  if (shown.line) {
+    return [alt, `${videoLabel(props)}: ${shown.url}`]
+      .filter(Boolean)
+      .join("\n");
+  }
+  return alt ? `${alt} (${shown.url})` : shown.url;
+};
+
+const imageToText = ({
+  alt = "",
+  href,
+  src,
+}: Extract<Block, { type: "image" }>["props"]) => {
+  // Until it has a URL, there's no image, as in the HTML.
+  if (src === undefined || alt.trim() === "") {
+    return "";
+  }
+  return href === undefined ? `[${alt}]` : `[${alt}] (${href})`;
+};
+
 /** A Block as text, or nothing for one with no words. */
-const blockToText = (block: Block, capitals: Capitals) => {
+const blockToText = (
+  block: Block,
+  capitals: Capitals,
+  customBlocks: ReadonlyMap<string, CustomBlockDefinition>,
+  renderContext: CustomBlockRenderContext
+) => {
   switch (block.type) {
     case "heading": {
       return block.props.content.content
@@ -152,15 +286,7 @@ const blockToText = (block: Block, capitals: Capitals) => {
       return href === undefined ? label : `${label}: ${href}`;
     }
     case "image": {
-      const { alt = "", href, src } = block.props;
-      // Until it has a URL, there's no image, as in the HTML.
-      if (src === undefined) {
-        return "";
-      }
-      if (alt.trim() === "") {
-        return "";
-      }
-      return href === undefined ? `[${alt}]` : `[${alt}] (${href})`;
+      return imageToText(block.props);
     }
     case "social": {
       return block.props.links
@@ -175,22 +301,20 @@ const blockToText = (block: Block, capitals: Capitals) => {
         .join("\n");
     }
     case "video": {
-      const shown = videoShown(block.props);
-      // Until it has a link and a thumbnail, it's left out, as in the HTML.
-      if (!shown) {
-        return "";
-      }
-      const alt = block.props.alt?.trim() ? `[${block.props.alt}]` : "";
-      if (shown.line) {
-        return [alt, `${videoLabel(block.props)}: ${shown.url}`]
-          .filter(Boolean)
-          .join("\n");
-      }
-      return alt ? `${alt} (${shown.url})` : shown.url;
+      return videoToText(block.props);
     }
     case "divider":
     case "spacer": {
       return "";
+    }
+    case "html": {
+      return htmlToPlainText(block.props.html);
+    }
+    case "table": {
+      return tableToText(block.props);
+    }
+    case "custom": {
+      return customBlockToText(block.props, customBlocks, renderContext);
     }
     // Never reached, as core checked each Block's type. A type this doesn't
     // handle fails to compile here.
@@ -211,6 +335,11 @@ export interface RenderTextOptions {
    * value; tags not listed stay as written.
    */
   sampleValues?: Readonly<Record<string, string>> | undefined;
+  /**
+   * Custom Block definitions used to render `custom` Blocks. Built-in Custom
+   * Blocks (such as `countdown`) are included automatically unless overridden.
+   */
+  customBlocks?: readonly CustomBlockDefinition[] | undefined;
 }
 
 const applySampleValues = (
@@ -248,12 +377,24 @@ export const renderText = (
     settings.plainText === undefined
       ? (() => {
           const capitals = capitalsIn(settings.language);
+          const customBlocks = resolveCustomBlockMap(
+            options.customBlocks,
+            BUILTIN_CUSTOM_BLOCKS
+          );
+          const renderContext: CustomBlockRenderContext = {
+            device: "desktop",
+            sampleValues: options.sampleValues,
+            settings,
+            style: settings.style ?? {},
+          };
           return rows
             .filter((row) => !isHiddenOn(row, "desktop"))
             .flatMap((row) => row.columns)
             .flatMap((column) => column.blocks)
             .filter((block) => !isHiddenOn(block, "desktop"))
-            .map((block) => blockToText(block, capitals))
+            .map((block) =>
+              blockToText(block, capitals, customBlocks, renderContext)
+            )
             .filter((block) => block.trim() !== "")
             .join("\n\n");
         })()

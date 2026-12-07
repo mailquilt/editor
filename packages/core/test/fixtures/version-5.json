@@ -303,6 +303,51 @@
                 "thumbnail": "https://i.ytimg.com/vi/q8Ln2kXa_-9/maxresdefault.jpg",
                 "url": "https://www.youtube.com/watch?v=q8Ln2kXa_-9"
               }
+            },
+            {
+              "id": "block-11",
+              "type": "html",
+              "props": {
+                "html": "<p><strong>Member perk:</strong> free shipping for {{first_name}}.</p>"
+              }
+            },
+            {
+              "id": "block-12",
+              "type": "table",
+              "props": {
+                "borderColor": "#e4e4e7",
+                "cellPadding": 10,
+                "color": "#2b1d14",
+                "fontSize": 14,
+                "headerBackgroundColor": "#f4f5f7",
+                "headerRow": true,
+                "headerTextColor": "#14161a",
+                "phone": {
+                  "fontSize": 13
+                },
+                "rows": [
+                  [{ "text": "Item" }, { "align": "right", "text": "Amount" }],
+                  [
+                    { "text": "Starter plan" },
+                    { "align": "right", "text": "$29" }
+                  ],
+                  [{ "text": "Total" }, { "align": "right", "text": "$29" }]
+                ],
+                "striped": true
+              }
+            },
+            {
+              "id": "block-13",
+              "type": "custom",
+              "props": {
+                "customType": "countdown",
+                "data": {
+                  "expiredMessage": "Offer ended",
+                  "label": "Offer ends in",
+                  "style": "boxed",
+                  "targetDate": "2026-12-31T23:59:59Z"
+                }
+              }
             }
           ]
         }
