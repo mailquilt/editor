@@ -1,6 +1,6 @@
 ---
 name: mail-quilt
-description: "Add Mail Quilt's drag-and-drop email editor to a web app (<mail-quilt>, the ready-made <mail-quilt-shell>, or the React components), save and load emails as JSON, export or render them as HTML, change them in code, and lay out, theme or restyle the editor. Use whenever a task involves Mail Quilt or its packages (@mailquilt/editor, @mailquilt/react, @mailquilt/core, @mailquilt/renderer), or adding an email editor or email builder to an app that uses them."
+description: "Add Mail Quilt's drag-and-drop email editor to a web app (<mail-quilt>, the ready-made <mail-quilt-shell>, or the React components), save and load emails as JSON, export or render them as HTML, change them in code, wire up Simple mode, Media Library, Save Row, opt-in BYO AI (@mailquilt/ai), Starter templates (@mailquilt/templates), MCP (@mailquilt/mcp), CLI (@mailquilt/cli), and lay out, theme or restyle the editor. Use whenever a task involves Mail Quilt or any @mailquilt/* package, or adding an email editor or email builder to an app that uses them."
 ---
 
 # Mail Quilt
@@ -18,6 +18,9 @@ Ask what the user's app needs, or read it from the code, before installing anyth
 | A page with no build step, such as Rails, Laravel or plain HTML | The CDN build of either element | Nothing; a `<script type="module">` |
 | HTML on a server from a saved email | `renderEmail()` | `@mailquilt/renderer` |
 | Emails created, checked or changed in code | `createEmail()`, `loadDocument()`, `createEditor()` and Commands | `@mailquilt/core` |
+| Ready-made MIT Starter emails and Saved Rows | 16 Starter emails and 16 Saved Rows (`starterEmails`, `savedRows`) | `@mailquilt/templates` |
+| Opt-in AI inside the editor (drafts, visual canvas diffs, rewrite, auto-fix) | `createAiClient({ adapter })` wired to the editor's `ai` property | `@mailquilt/ai` |
+| Coding-agent MCP tools or CLI `render`/`check`/`dev` | `mailquilt-mcp` stdio server or `mailquilt dev` local live mode | `@mailquilt/mcp`, `@mailquilt/cli` |
 
 React needs React 18 or 19, and `@mailquilt/react` installs the editor with it. An app needs only one of the editor packages. Details: [Packages](https://editor.mailquilt.com/docs/packages.md), [Shell or `<mail-quilt>`](https://editor.mailquilt.com/docs/shell.md).
 
@@ -30,6 +33,12 @@ React needs React 18 or 19, and `@mailquilt/react` installs the editor with it. 
 5. **For Merge Tags, set `mergeTags`** on the element, or pass it as a prop in React: an array of `{ name, label }`, where `name` is what goes between the braces, without them, and `label` is optional. A tag can also have a `sample`, which Check shows in its place, and `unsubscribe: true`, which marks the unsubscribe link Check looks for. Typing `{{` in text, or in any setting that holds text or a URL, then opens a list of them to pick from: [Merge Tags](https://editor.mailquilt.com/docs/api.md#merge-tags).
 6. **For image uploads, set `uploadImage`** on the element, or pass it as a prop in React: a function that sends the file to the app's own storage and returns `{ url }`. Pass its `signal` to `fetch`, and reject with an `Error` whose message the user should see: [Upload images](https://editor.mailquilt.com/docs/upload-images.md).
 7. **For Social icons from the app's own storage, set `socialIconsUrl`** on the element, on `renderEmail()`'s options, or as a prop in React, to the URL of a copy of `@mailquilt/renderer`'s `icons` folder. Without it, the Social Block's icons load from jsDelivr, in sent emails too: [Social icons](https://editor.mailquilt.com/docs/social-icons.md).
+8. **Optional authoring & AI hooks:**
+   - **Simple writing mode:** set `preset="simple"` for a distraction-free writing canvas with inline `/` block insertion (same v4 document format as `preset="studio"`).
+   - **Programmatic control:** call `editor.apply(command)`, `editor.select(target)`, `editor.getSelection()`, and `editor.subscribeOperations(listener)` (or via React `ref`) for live external edits without resetting focus or undo history.
+   - **Media Library & custom image picker:** set `media` (`MediaLibraryProvider`) for the built-in searchable modal/sheet, or `pickImage` (`ImagePickerContext => Promise<ImagePickerResult | null | undefined>`) to open your app's own picker (takes precedence over `media`): [Upload images](https://editor.mailquilt.com/docs/upload-images.md).
+   - **Save Row:** set `onSaveRow` (`(savedRow: SavedRow) => Promise<void> | void`) to let users save any Row from the Row Inspector or Rows list back to your Saved Rows library.
+   - **Opt-in AI (`ai`):** pass an `EditorAiClient` (e.g., `createAiClient({ adapter })` from `@mailquilt/ai`) to enable the floating bottom AI command bar, paper-native Visual AI Command Diffs, inline text Rewrite, brand style matching, and 1-click Check Auto-fix; keep provider keys on your server proxy, never in browser code: [Editor API](https://editor.mailquilt.com/docs/api.md#ai-assistant).
 
 ### Mistakes to avoid
 

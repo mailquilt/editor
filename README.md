@@ -44,9 +44,13 @@ npx skills add mailquilt/editor --skill mail-quilt
 | Package | What it is |
 | --- | --- |
 | `@mailquilt/core` | The email as JSON, the Commands that change it, and undo. Runs without a DOM. |
-| `@mailquilt/renderer` | Turns a document into email HTML with MJML. Runs without a DOM. |
-| `@mailquilt/editor` | The `<mail-quilt>` editor and the `<mail-quilt-shell>` editor page, as Web Components. |
-| `@mailquilt/react` | The editor and the Shell as React components. |
+| `@mailquilt/renderer` | Turns a document into email HTML and plain text with MJML, and checks it for Problems. Runs without a DOM. |
+| `@mailquilt/editor` | The `<mail-quilt>` editor and `<mail-quilt-shell>` editor page as Web Components (Studio and Simple modes, Media Library, Save Row, opt-in Visual AI Command Diffs). |
+| `@mailquilt/react` | The editor and the Shell as React 18 & 19 components. |
+| `@mailquilt/templates` | Optional MIT starter library of 16 Starter emails and 16 Saved Rows with zero runtime dependencies. |
+| `@mailquilt/ai` | Optional provider-agnostic BYO AI engine for prompt-to-email, validated Command diffs, inline rewrite, brand style extraction, and Check auto-fix. |
+| `@mailquilt/mcp` | Standalone stdio JSON-RPC 2.0 MCP server exposing `core` and `renderer` tools to coding agents. |
+| `@mailquilt/cli` | Command-line tool (`mailquilt`) for `render`, `check`, `mcp`, and localhost `mailquilt dev` live editing. |
 
 `apps/docs` is the website: the landing page, the docs and the Playground. `packages/install-checks` installs the built packages into fresh projects and tests them there.
 
