@@ -4,6 +4,9 @@ import { blockChanges, blockDefinitions, validateProps } from "./blocks.js";
 import { columnPropsSchema } from "./column-settings.js";
 import { commandSchema } from "./command-schema.js";
 import type { ParsedCommand } from "./command-schema.js";
+import { BUILTIN_CUSTOM_BLOCKS } from "./countdown-block.js";
+import { resolveCustomBlockMap } from "./custom-blocks.js";
+import type { CustomBlockDefinition } from "./custom-blocks.js";
 import { createId } from "./document.js";
 import type { Block, BlocksDocument, Column, Row } from "./document.js";
 import {
@@ -105,17 +108,62 @@ const planProps = <Props extends object>(
   };
 };
 
+type CustomBlockMap = ReadonlyMap<string, CustomBlockDefinition>;
+
+const validateCustomData = (
+  props: Record<string, unknown>,
+  owner: string,
+  customBlocks: CustomBlockMap
+):
+  | { ok: true; props: Record<string, unknown> }
+  | { ok: false; reason: string } => {
+  const { customType } = props;
+  if (typeof customType !== "string") {
+    return { ok: true, props };
+  }
+  const definition = customBlocks.get(customType);
+  if (!definition?.validate) {
+    return { ok: true, props };
+  }
+  const data = (props.data ?? {}) as Record<string, unknown>;
+  const checked = definition.validate(data);
+  if (!checked.ok) {
+    return {
+      ok: false,
+      reason: `Invalid props for ${owner}: ${checked.reason}`,
+    };
+  }
+  return {
+    ok: true,
+    props: { ...props, data: checked.value },
+  };
+};
+
 const planUpdateBlockProps = (
   document: BlocksDocument,
   blockId: string,
-  props: Record<string, unknown>
+  props: Record<string, unknown>,
+  customBlocks: CustomBlockMap
 ): CommandPlan => {
   const block = findBlock(document, blockId);
   return block
     ? planProps(
         block.props,
         blockChanges(block, props),
-        (merged) => validateProps(block, merged),
+        (merged) => {
+          const parsed = validateProps(block, merged);
+          if (!parsed.ok || block.type !== "custom") {
+            return parsed;
+          }
+          const checked = validateCustomData(
+            parsed.props as Record<string, unknown>,
+            `Block "${blockId}"`,
+            customBlocks
+          );
+          return checked.ok
+            ? { ok: true as const, props: checked.props as Block["props"] }
+            : checked;
+        },
         (next, previousProps) => ({
           blockId,
           previousProps,
@@ -232,21 +280,51 @@ const planUpdateEmailStyle = (
 const newBlock = (
   blockType: string,
   props: Record<string, unknown> | undefined,
-  owner: string
+  owner: string,
+  customBlocks: CustomBlockMap
 ) => {
   const definition = blockDefinitions.get(blockType);
   if (!definition) {
     return refused("unknownBlockType", `Unknown Block type "${blockType}"`);
   }
+  let inputProps = props;
+  if (blockType === "custom" && inputProps !== undefined) {
+    const { customType } = inputProps;
+    if (
+      typeof customType === "string" &&
+      inputProps.data === undefined &&
+      customBlocks.has(customType)
+    ) {
+      const customDef = customBlocks.get(customType);
+      if (customDef) {
+        inputProps = {
+          ...inputProps,
+          data: structuredClone(customDef.defaults),
+        };
+      }
+    }
+  }
   const validated =
-    props === undefined
-      ? { ok: true as const, props: definition.defaults }
-      : parseProps(definition.schema, props, owner);
+    inputProps === undefined
+      ? { ok: true as const, props: structuredClone(definition.defaults) }
+      : parseProps(definition.schema, inputProps, owner);
   if (!validated.ok) {
     return refused("invalidProps", validated.reason);
   }
+  let finalProps = validated.props;
+  if (blockType === "custom") {
+    const checked = validateCustomData(
+      validated.props as Record<string, unknown>,
+      owner,
+      customBlocks
+    );
+    if (!checked.ok) {
+      return refused("invalidProps", checked.reason);
+    }
+    finalProps = checked.props;
+  }
   // The cast is safe, as the definition was found by this type.
-  const block = { id: createId(), props: validated.props, type: blockType };
+  const block = { id: createId(), props: finalProps, type: blockType };
   return { block: block as Block, ok: true as const };
 };
 
@@ -343,7 +421,8 @@ const newRow = (columns: Column[]): Row => ({
 const planNewRow = (
   layout: RowLayout,
   props: Record<string, unknown> | undefined,
-  columns: Extract<ParsedCommand, { type: "insertRow" }>["columns"]
+  columns: Extract<ParsedCommand, { type: "insertRow" }>["columns"],
+  customBlocks: CustomBlockMap
 ) => {
   const widths = LAYOUT_WIDTHS[layout];
   if (columns !== undefined && columns.length !== widths.length) {
@@ -378,7 +457,8 @@ const planNewRow = (
       const made = newBlock(
         block.type,
         block.props,
-        `Block ${index + 1} of Column ${columnIndex + 1} in the new Row`
+        `Block ${index + 1} of Column ${columnIndex + 1} in the new Row`,
+        customBlocks
       );
       if (!made.ok) {
         return made;
@@ -568,8 +648,13 @@ const planSetRowLayout = (
 /** Checks a Command against `document` and works out its Operations. */
 export const planCommand = (
   document: BlocksDocument,
-  command: unknown
+  command: unknown,
+  customBlocks?: readonly CustomBlockDefinition[]
 ): CommandPlan => {
+  const customBlockMap = resolveCustomBlockMap(
+    customBlocks,
+    BUILTIN_CUSTOM_BLOCKS
+  );
   const parsed = v.safeParse(commandSchema, command);
   if (!parsed.success) {
     return refused(
@@ -580,7 +665,12 @@ export const planCommand = (
   const { output } = parsed;
   switch (output.type) {
     case "updateBlockProps": {
-      return planUpdateBlockProps(document, output.blockId, output.props);
+      return planUpdateBlockProps(
+        document,
+        output.blockId,
+        output.props,
+        customBlockMap
+      );
     }
     case "updateRowProps": {
       return planUpdateRowProps(document, output.rowId, output.props);
@@ -595,7 +685,12 @@ export const planCommand = (
       return planUpdateEmailStyle(document, output.style);
     }
     case "insertBlock": {
-      const made = newBlock(output.blockType, output.props, "the new Block");
+      const made = newBlock(
+        output.blockType,
+        output.props,
+        "the new Block",
+        customBlockMap
+      );
       return made.ok
         ? planInsertBlock(document, made.block, output.columnId, output.index)
         : made;
@@ -616,7 +711,12 @@ export const planCommand = (
     }
     case "insertBlockInNewRow": {
       // Before the new Row's place, as moveBlockToNewRow checks its Block.
-      const made = newBlock(output.blockType, output.props, "the new Block");
+      const made = newBlock(
+        output.blockType,
+        output.props,
+        "the new Block",
+        customBlockMap
+      );
       return made.ok
         ? planInNewRow(document, output.rowIndex, (withRow, columnId) =>
             planInsertBlock(withRow, made.block, columnId, 0)
@@ -624,7 +724,12 @@ export const planCommand = (
         : made;
     }
     case "insertRow": {
-      const made = planNewRow(output.layout, output.props, output.columns);
+      const made = planNewRow(
+        output.layout,
+        output.props,
+        output.columns,
+        customBlockMap
+      );
       return made.ok ? planInsertRow(document, made.row, output.index) : made;
     }
     case "removeRow": {

@@ -2,6 +2,7 @@ export { buildBlockCatalog, loadCoreJsonSchema } from "./catalog.js";
 export type {
   BlockCatalog,
   BlockTypeCatalogEntry,
+  CustomBlockCatalogEntry,
   JsonSchemaObject,
 } from "./catalog.js";
 export { createMcpServer, startMcpStdioServer } from "./server.js";

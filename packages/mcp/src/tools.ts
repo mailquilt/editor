@@ -5,7 +5,11 @@ import {
   loadDocument,
   ROW_LAYOUTS,
 } from "@mailquilt/core";
-import type { BlocksDocument, Command } from "@mailquilt/core";
+import type {
+  BlocksDocument,
+  Command,
+  CustomBlockDefinition,
+} from "@mailquilt/core";
 import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
 import type { CheckEmailOptions } from "@mailquilt/renderer";
 import { GMAIL_CLIP_BYTES, gmailKilobytes } from "@mailquilt/renderer/internal";
@@ -33,6 +37,7 @@ export interface McpToolResult {
 export interface ToolContext {
   readonly root: string;
   readonly devUrl?: string | undefined;
+  readonly customBlocks?: readonly CustomBlockDefinition[] | undefined;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -185,13 +190,16 @@ const parseMergeTags = (
   return { ok: true, value: tags };
 };
 
-const handleListBlockTypes = (args: Record<string, unknown>): McpToolResult => {
+const handleListBlockTypes = (
+  context: ToolContext,
+  args: Record<string, unknown>
+): McpToolResult => {
   const blockTypeArg = parseOptionalString(args, "blockType");
   if (!blockTypeArg.ok) {
     return errorResult(blockTypeArg.error);
   }
 
-  const catalog = buildBlockCatalog(blockTypeArg.value);
+  const catalog = buildBlockCatalog(blockTypeArg.value, context.customBlocks);
   if (blockTypeArg.value !== undefined && catalog.blockTypes.length === 0) {
     const valid = BLOCK_TYPES.map(({ type }) => type).join(", ");
     return errorResult(
@@ -224,7 +232,8 @@ const validateCreateArgs = (
 
 const applyCreateRows = (
   initialEditor: ReturnType<typeof createEditor>,
-  rows: readonly unknown[]
+  rows: readonly unknown[],
+  customBlocks?: readonly CustomBlockDefinition[]
 ):
   | { ok: true; editor: ReturnType<typeof createEditor> }
   | { ok: false; result: McpToolResult } => {
@@ -267,7 +276,10 @@ const applyCreateRows = (
           }),
         };
       }
-      editor = createEditor({ document: loaded.document });
+      editor = createEditor({
+        ...(customBlocks === undefined ? {} : { customBlocks }),
+        document: loaded.document,
+      });
     }
   }
   return { editor, ok: true };
@@ -291,7 +303,12 @@ const handleCreateEmail = async (
     base.rows = [];
   }
 
-  let editor = createEditor({ document: base });
+  let editor = createEditor({
+    ...(context.customBlocks === undefined
+      ? {}
+      : { customBlocks: context.customBlocks }),
+    document: base,
+  });
 
   if (isRecord(args.settings)) {
     const applied = editor.apply({
@@ -314,7 +331,7 @@ const handleCreateEmail = async (
   }
 
   if (Array.isArray(args.rows)) {
-    const builtRows = applyCreateRows(editor, args.rows);
+    const builtRows = applyCreateRows(editor, args.rows, context.customBlocks);
     if (!builtRows.ok) {
       return builtRows.result;
     }
@@ -396,7 +413,12 @@ const handleApplyCommands = async (
     }
   }
 
-  const editor = createEditor({ document: target.document });
+  const editor = createEditor({
+    ...(context.customBlocks === undefined
+      ? {}
+      : { customBlocks: context.customBlocks }),
+    document: target.document,
+  });
   const createdIds: string[] = [];
 
   for (let index = 0; index < args.commands.length; index += 1) {
@@ -482,12 +504,14 @@ const handleRenderHtml = async (
   }
 
   try {
-    const html = await renderEmail(
-      target.document,
-      socialIconsUrl.value === undefined
+    const html = await renderEmail(target.document, {
+      ...(context.customBlocks === undefined
         ? {}
-        : { socialIconsUrl: socialIconsUrl.value }
-    );
+        : { customBlocks: context.customBlocks }),
+      ...(socialIconsUrl.value === undefined
+        ? {}
+        : { socialIconsUrl: socialIconsUrl.value }),
+    });
     const bytes = Buffer.byteLength(html, "utf-8");
     const gmailClipped = bytes > GMAIL_CLIP_BYTES;
     return jsonResult({
@@ -516,7 +540,12 @@ const handleRenderText = async (
   }
 
   try {
-    const text = renderText(target.document);
+    const text = renderText(
+      target.document,
+      context.customBlocks === undefined
+        ? {}
+        : { customBlocks: context.customBlocks }
+    );
     return jsonResult({
       bytes: Buffer.byteLength(text, "utf-8"),
       ...(target.relativePath === undefined
@@ -549,6 +578,9 @@ const handleCheckEmail = async (
 
   try {
     const problems = await checkEmail(target.document, {
+      ...(context.customBlocks === undefined
+        ? {}
+        : { customBlocks: context.customBlocks }),
       ...(mergeTags.value === undefined ? {} : { mergeTags: mergeTags.value }),
       ...(socialIconsUrl.value === undefined
         ? {}
@@ -852,7 +884,7 @@ export const dispatchTool = async (
 ): Promise<McpToolResult | null> => {
   switch (name) {
     case "list_block_types": {
-      return handleListBlockTypes(rawArgs);
+      return handleListBlockTypes(context, rawArgs);
     }
     case "create_email": {
       return await handleCreateEmail(context, rawArgs);

@@ -1,8 +1,18 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
-import { BLOCK_TYPES, ROW_LAYOUTS } from "@mailquilt/core";
-import type { BlockType, RowLayout } from "@mailquilt/core";
+import {
+  BLOCK_TYPES,
+  BUILTIN_CUSTOM_BLOCKS,
+  ROW_LAYOUTS,
+} from "@mailquilt/core";
+import type {
+  BlockType,
+  CustomBlockDefinition,
+  PublicSettingsField,
+  RowLayout,
+} from "@mailquilt/core";
+import { resolveCustomBlockMap } from "@mailquilt/core/internal";
 
 export type JsonSchemaObject = Record<string, unknown>;
 
@@ -14,11 +24,21 @@ export interface BlockTypeCatalogEntry {
   readonly propsSchema: JsonSchemaObject | null;
 }
 
+export interface CustomBlockCatalogEntry {
+  readonly type: string;
+  readonly label: string;
+  readonly description?: string | undefined;
+  readonly category?: string | undefined;
+  readonly defaults: Record<string, unknown>;
+  readonly fields: readonly PublicSettingsField[];
+}
+
 export interface BlockCatalog {
   readonly documentVersion: number | null;
   readonly schemaId: string | null;
   readonly rowLayouts: readonly RowLayout[];
   readonly blockTypes: readonly BlockTypeCatalogEntry[];
+  readonly customBlocks: readonly CustomBlockCatalogEntry[];
   readonly rowPropsSchema: JsonSchemaObject | null;
   readonly columnPropsSchema: JsonSchemaObject | null;
   readonly settingsSchema: JsonSchemaObject | null;
@@ -98,10 +118,14 @@ const stringArray = (value: unknown): string[] =>
     : [];
 
 /**
- * Builds the live Block, Row layout, and JSON Schema catalog directly from
- * `@mailquilt/core` (`BLOCK_TYPES`, `ROW_LAYOUTS`, `@mailquilt/core/schema.json`).
+ * Builds the live Block, Row layout, Custom Block, and JSON Schema catalog
+ * directly from `@mailquilt/core` (`BLOCK_TYPES`, `ROW_LAYOUTS`,
+ * `BUILTIN_CUSTOM_BLOCKS`, and `@mailquilt/core/schema.json`).
  */
-export const buildBlockCatalog = (filterBlockType?: string): BlockCatalog => {
+export const buildBlockCatalog = (
+  filterBlockType?: string,
+  customBlocks?: readonly CustomBlockDefinition[]
+): BlockCatalog => {
   const schema = loadCoreJsonSchema();
   const blockSchemas = extractBlockSchemas(schema);
 
@@ -176,9 +200,21 @@ export const buildBlockCatalog = (filterBlockType?: string): BlockCatalog => {
   const settingsSchema =
     getNestedRecord(schema, ["properties", "settings"]) ?? null;
 
+  const customBlockEntries: CustomBlockCatalogEntry[] = [
+    ...resolveCustomBlockMap(customBlocks, BUILTIN_CUSTOM_BLOCKS).values(),
+  ].map((def) => ({
+    ...(def.category === undefined ? {} : { category: def.category }),
+    defaults: structuredClone(def.defaults) as Record<string, unknown>,
+    ...(def.description === undefined ? {} : { description: def.description }),
+    fields: def.fields,
+    label: def.label,
+    type: def.type,
+  }));
+
   return {
     blockTypes,
     columnPropsSchema,
+    customBlocks: customBlockEntries,
     documentVersion,
     rowLayouts: [...ROW_LAYOUTS],
     rowPropsSchema,

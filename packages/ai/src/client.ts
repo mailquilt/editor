@@ -1,5 +1,10 @@
 import { createEditor, createEmail, loadDocument } from "@mailquilt/core";
-import type { BlocksDocument, Command, EmailStyle } from "@mailquilt/core";
+import type {
+  BlocksDocument,
+  Command,
+  CustomBlockDefinition,
+  EmailStyle,
+} from "@mailquilt/core";
 
 import type { AiAdapter, AiCompletionResponse, AiTaskKind } from "./adapter.js";
 import { computeDiffPlan, computeWordDiff } from "./diff.js";
@@ -51,6 +56,8 @@ export interface AiFailure {
 export interface AiClientOptions {
   /** Number of validation retries after the initial attempt (defaults to `1`). */
   readonly maxRetries?: number;
+  /** Optional Custom Block definitions registered for prompts and validation. */
+  readonly customBlocks?: readonly CustomBlockDefinition[];
 }
 
 export interface GenerateEmailInput {
@@ -513,6 +520,33 @@ const checkImageUrl = (
   return undefined;
 };
 
+const checkNestedImageUrls = (
+  props: Record<string, unknown>,
+  allowedImageUrls: ReadonlySet<string>
+): AiFailure | undefined => {
+  if (
+    isRecord(props.backgroundImage) &&
+    typeof props.backgroundImage.url === "string"
+  ) {
+    const failure = checkImageUrl(
+      props.backgroundImage.url,
+      allowedImageUrls,
+      "background image"
+    );
+    if (failure) {
+      return failure;
+    }
+  }
+  if (isRecord(props.data) && typeof props.data.imageUrl === "string") {
+    return checkImageUrl(
+      props.data.imageUrl,
+      allowedImageUrls,
+      "custom block image"
+    );
+  }
+  return undefined;
+};
+
 const checkUrlSafetyInBlockProps = (
   props: Record<string, unknown>,
   allowedImageUrls: ReadonlySet<string>
@@ -564,6 +598,10 @@ const checkUrlSafetyInBlockProps = (
         );
       }
     }
+  }
+  const nestedImageFailure = checkNestedImageUrls(props, allowedImageUrls);
+  if (nestedImageFailure) {
+    return nestedImageFailure;
   }
   if (isRecord(props.content)) {
     return checkUrlSafetyInRichText(props.content);
@@ -760,6 +798,7 @@ export const createAiClient = (
   options: AiClientOptions = {}
 ): MailQuiltAiClient => {
   const maxRetries = Math.max(0, Math.floor(options.maxRetries ?? 1));
+  const { customBlocks } = options;
 
   const runWithValidation = async <Result extends { readonly ok: true }>(
     task: AiTaskKind,
@@ -937,6 +976,7 @@ export const createAiClient = (
       }
 
       const built = buildFixProblemPrompt({
+        customBlocks,
         document: loadedBefore.document,
         mergeTags,
         normalizedProblemKind,
@@ -979,7 +1019,11 @@ export const createAiClient = (
           }
 
           const commands = normalizedCommands as Command[];
-          const diffResult = computeDiffPlan(loadedBefore.document, commands);
+          const diffResult = computeDiffPlan(
+            loadedBefore.document,
+            commands,
+            customBlocks
+          );
           if (!diffResult.ok) {
             return fail("validation-failed", diffResult.message, true, {
               reason: diffResult.reason,
@@ -1026,7 +1070,12 @@ export const createAiClient = (
       prompt,
       signal,
     }) => {
-      const built = buildGenerateEmailPrompt({ emailStyle, mergeTags, prompt });
+      const built = buildGenerateEmailPrompt({
+        customBlocks,
+        emailStyle,
+        mergeTags,
+        prompt,
+      });
       const allowedImageUrls = buildAllowedImageUrlSet(
         prompt,
         undefined,
@@ -1087,6 +1136,7 @@ export const createAiClient = (
       }
 
       const built = buildProposeEditsPrompt({
+        customBlocks,
         document: loadedBefore.document,
         mergeTags,
         preserveMergeTags,
@@ -1124,7 +1174,11 @@ export const createAiClient = (
           }
 
           const commands = normalizedCommands as Command[];
-          const diffResult = computeDiffPlan(loadedBefore.document, commands);
+          const diffResult = computeDiffPlan(
+            loadedBefore.document,
+            commands,
+            customBlocks
+          );
           if (!diffResult.ok) {
             return fail("validation-failed", diffResult.message, true, {
               reason: diffResult.reason,

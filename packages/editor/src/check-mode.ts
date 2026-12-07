@@ -936,6 +936,10 @@ const WORDS: Readonly<
     title: "problem.buttonLink",
     why: "problem.buttonLinkWhy",
   },
+  "custom-block": {
+    title: "problem.customBlock",
+    why: "problem.customBlockWhy",
+  },
   "empty-preheader": {
     fix: "problem.preheaderFix",
     title: "problem.preheader",

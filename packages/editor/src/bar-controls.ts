@@ -222,6 +222,7 @@ const CONTROLS: Readonly<
     { key: "color", kind: "color", label: "bar.textColor" },
     ALIGN,
   ],
+  custom: () => [],
   divider: () => [
     { key: "color", kind: "color", label: "bar.color" },
     { key: "thickness", kind: "number", label: "bar.thickness" },
@@ -241,6 +242,7 @@ const CONTROLS: Readonly<
     { key: "color", kind: "color", label: "bar.color" },
     ALIGN,
   ],
+  html: () => [],
   menu: () => [
     {
       addFirst: "field.menuLinks.add",
@@ -339,6 +341,7 @@ const CONTROLS: Readonly<
     ALIGN,
   ],
   spacer: () => [{ key: "height", kind: "number", label: "bar.height" }],
+  table: () => [],
   text: () => [
     { key: "fontSize", kind: "number" },
     { key: "color", kind: "color", label: "bar.color" },
@@ -395,12 +398,15 @@ const controlId = (control: Control) => {
  */
 const PHONE_BAR: Readonly<Record<BlockType, readonly string[]>> = {
   button: ["href", "backgroundColor"],
+  custom: [],
   divider: ["color", "thickness"],
   heading: ["level", "color"],
+  html: [],
   image: ["upload", "src", "popover-link"],
   menu: ["popover-links", "color"],
   social: ["popover-links"],
   spacer: ["height"],
+  table: [],
   text: ["fontSize", "color"],
   video: ["url", "popover-thumbnail"],
 };

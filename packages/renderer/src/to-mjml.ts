@@ -1,8 +1,14 @@
-import { loadDocument } from "@mailquilt/core";
+import {
+  BUILTIN_CUSTOM_BLOCKS,
+  loadDocument,
+  sanitizeEmailHtml,
+} from "@mailquilt/core";
 import type {
   Block,
   BlocksDocument,
   Column,
+  CustomBlockDefinition,
+  EmailSettings,
   EmailStyle,
   Row,
 } from "@mailquilt/core";
@@ -17,10 +23,12 @@ import {
   menuLinks,
   onPhone,
   playMarkColor,
+  resolveCustomBlockMap,
   rowStyles,
   sameFontName,
   SOCIAL_NETWORKS,
   socialIcons,
+  TABLE_LOOK,
   videoAlt,
   videoLabel,
   videoShown,
@@ -74,10 +82,16 @@ export interface RenderEmailOptions {
    * package's `icons`, in place of jsDelivr.
    */
   socialIconsUrl?: string | undefined;
+  /**
+   * Custom Block definitions used to render `custom` Blocks. Built-in Custom
+   * Blocks (such as `countdown`) are included automatically unless overridden.
+   */
+  customBlocks?: readonly CustomBlockDefinition[] | undefined;
 }
 
 /** What every Block is rendered with. */
 interface BlockContext {
+  customBlocks: ReadonlyMap<string, CustomBlockDefinition>;
   fontFamily: string;
   hasHeading: boolean;
   hasHiddenOnPhone: boolean;
@@ -85,6 +99,7 @@ interface BlockContext {
   hasPhoneOnlyRow: boolean;
   headingFontFamily: string;
   page: Rgba;
+  settings: EmailSettings;
   socialIconsUrl: string | undefined;
   style: EmailStyle;
   /**
@@ -451,6 +466,103 @@ const videoToMjml = (
 };
 
 /**
+ * An email-client-safe data table with inline styles on every `<th>` and `<td>`,
+ * preserving Merge Tags while escaping HTML in cell text.
+ */
+const tableToMjml = (
+  props: BlockProps["table"],
+  attributes: string,
+  blockCss: Record<string, string>,
+  { fontFamily, style }: BlockContext
+) => {
+  const {
+    borderColor = TABLE_LOOK.borderColor,
+    cellPadding = TABLE_LOOK.cellPadding,
+    headerBackgroundColor = TABLE_LOOK.headerBackgroundColor,
+    headerRow = TABLE_LOOK.headerRow,
+    headerTextColor = style.textColor ?? TABLE_LOOK.headerTextColor,
+    rows,
+    striped = TABLE_LOOK.striped,
+  } = props;
+  const bodyColor = blockCss.color as string;
+  const fontSize = blockCss["font-size"] as string;
+  const lineHeight = blockCss["line-height"] as string;
+  const baseCell = `border:1px solid ${borderColor};font-family:${fontFamily};font-size:${fontSize};line-height:${lineHeight};padding:${cellPadding}px;`;
+
+  const renderCells = (
+    cells: readonly { align?: string | undefined; text: string }[],
+    tag: "th" | "td",
+    extraStyle: string
+  ) =>
+    `<tr>${cells
+      .map(({ align = "left", text }) => {
+        const scope = tag === "th" ? ' scope="col"' : "";
+        return `<${tag}${scope} align="${align}" style="${escapeAttribute(`${baseCell}${extraStyle}text-align:${align};`)}">${plainTextToHtml(text)}</${tag}>`;
+      })
+      .join("")}</tr>`;
+
+  const headRows = headerRow ? rows.slice(0, 1) : [];
+  const bodyRows = headerRow ? rows.slice(1) : rows;
+  const thead =
+    headRows.length > 0
+      ? `<thead>${headRows
+          .map((row) =>
+            renderCells(
+              row,
+              "th",
+              `background-color:${headerBackgroundColor};color:${headerTextColor};font-weight:700;`
+            )
+          )
+          .join("")}</thead>`
+      : "";
+  const tbody =
+    bodyRows.length > 0
+      ? `<tbody>${bodyRows
+          .map((row, index) => {
+            const stripeBg =
+              striped && index % 2 === 1
+                ? `background-color:${TABLE_LOOK.stripeBackgroundColor};`
+                : "";
+            return renderCells(row, "td", `${stripeBg}color:${bodyColor};`);
+          })
+          .join("")}</tbody>`
+      : "";
+
+  return `<mj-text${attributes}><table role="table" cellpadding="0" cellspacing="0" border="0" width="100%" style="${escapeAttribute(`border-collapse:collapse;width:100%;font-family:${fontFamily};font-size:${fontSize};line-height:${lineHeight};`)}">${thead}${tbody}</table></mj-text>`;
+};
+
+const htmlBlockToMjml = (
+  block: Extract<Block, { type: "html" }>,
+  context: BlockContext,
+  rowHiddenOnPhone: boolean
+) => {
+  const sanitized = sanitizeEmailHtml(block.props.html);
+  return sanitized.trim() === ""
+    ? ""
+    : `<mj-text${boxAttributes(block, context, rowHiddenOnPhone)}>${sanitized}</mj-text>`;
+};
+
+const customBlockToMjml = (
+  block: Extract<Block, { type: "custom" }>,
+  context: BlockContext,
+  rowHiddenOnPhone: boolean
+) => {
+  const definition = context.customBlocks.get(block.props.customType);
+  if (!definition) {
+    return "";
+  }
+  const rendered = definition.renderHtml(block.props.data, {
+    device: "desktop",
+    settings: context.settings,
+    style: context.style,
+  });
+  const sanitized = sanitizeEmailHtml(rendered);
+  return sanitized.trim() === ""
+    ? ""
+    : `<mj-text${boxAttributes(block, context, rowHiddenOnPhone)}>${sanitized}</mj-text>`;
+};
+
+/**
  * A Block as MJML, wherever it shows. Blocks omitted until they have content
  * return `""` before allocating Box or Phone CSS state. The casts are safe, as
  * core's styles for a type always set the same properties.
@@ -524,6 +636,21 @@ const blockMjml = (
         blockStyles(block, style),
         rowHiddenOnPhone
       );
+    }
+    case "html": {
+      return htmlBlockToMjml(block, context, rowHiddenOnPhone);
+    }
+    case "table": {
+      const blockCss = blockStyles(block, style);
+      return tableToMjml(
+        block.props,
+        attributesFor(blockCss),
+        blockCss,
+        context
+      );
+    }
+    case "custom": {
+      return customBlockToMjml(block, context, rowHiddenOnPhone);
     }
     // Never reached, as core checked each Block's type. A type this doesn't
     // handle fails to compile here.
@@ -704,7 +831,7 @@ const fontTags = (urls: readonly string[]) =>
 /** Builds MJML from a document already accepted by `loadDocument`. */
 export const documentToMjml = (
   { rows, settings }: BlocksDocument,
-  { socialIconsUrl }: RenderEmailOptions = {}
+  { customBlocks, socialIconsUrl }: RenderEmailOptions = {}
 ) => {
   const style = settings.style ?? {};
   const page = over(settings.backgroundColor, WHITE);
@@ -712,12 +839,14 @@ export const documentToMjml = (
   const context: BlockContext = {
     boxes: [],
     columnBackgrounds: [],
+    customBlocks: resolveCustomBlockMap(customBlocks, BUILTIN_CUSTOM_BLOCKS),
     hasHeading: false,
     hasHiddenOnPhone: false,
     hasPhoneOnlyBlock: false,
     hasPhoneOnlyRow: false,
     page,
     phoneRules: [],
+    settings,
     videoLines: [],
     fontFamily: settings.fontFamily,
     headingFontFamily: style.headingFontFamily ?? settings.fontFamily,

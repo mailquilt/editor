@@ -1,6 +1,11 @@
-import { loadDocument } from "@mailquilt/core";
+import {
+  BUILTIN_CUSTOM_BLOCKS,
+  loadDocument,
+  sanitizeEmailHtml,
+} from "@mailquilt/core";
 import type {
   Block,
+  CustomBlockDefinition,
   EmailSettings,
   EmailStyle,
   RichTextParagraph,
@@ -16,7 +21,9 @@ import {
   MERGE_TAG,
   onPhone,
   relativeLuminance,
+  resolveCustomBlockMap,
   rowBackground,
+  TABLE_LOOK,
   videoAlt,
   videoLabel,
   videoShown,
@@ -32,6 +39,7 @@ import type { RenderEmailOptions } from "./to-mjml.js";
 /** What each Problem is, as a code a host can act on. */
 export type ProblemCode =
   | "button-without-link"
+  | "custom-block"
   | "empty-preheader"
   | "html-too-large"
   | "image-without-alt"
@@ -45,6 +53,23 @@ export type ProblemCode =
   | "vague-link-text"
   | "video-without-link";
 
+const KNOWN_PROBLEM_CODES: ReadonlySet<string> = new Set<ProblemCode>([
+  "button-without-link",
+  "custom-block",
+  "empty-preheader",
+  "html-too-large",
+  "image-without-alt",
+  "image-without-src",
+  "low-button-contrast",
+  "low-link-contrast",
+  "low-text-contrast",
+  "no-language",
+  "no-unsubscribe-link",
+  "unknown-merge-tag",
+  "vague-link-text",
+  "video-without-link",
+]);
+
 /**
  * Something in an email that would go wrong for its readers. It never stops an
  * export. A Problem in a Block names its Row, Column and Block, and `field` is
@@ -52,6 +77,8 @@ export type ProblemCode =
  */
 export interface Problem {
   code: ProblemCode;
+  /** Optional custom code returned by a Custom Block's `check()` hook. */
+  customCode?: string;
   /** What's wrong and why it matters, in English, for developers. */
   message: string;
   rowId?: string;
@@ -97,7 +124,13 @@ export interface CheckEmailOptions extends RenderEmailOptions {
 
 type BlockProblem = Pick<
   Problem,
-  "code" | "contrast" | "field" | "linkText" | "mergeTag" | "message"
+  | "code"
+  | "contrast"
+  | "customCode"
+  | "field"
+  | "linkText"
+  | "mergeTag"
+  | "message"
 >;
 
 const MERGE_TAGS = new RegExp(MERGE_TAG.source, "gu");
@@ -282,6 +315,75 @@ const visibleRuns = ({ content }: RichTextParagraph): Run[] =>
 const LINK_CONTRAST_MESSAGE =
   "Links have too little contrast with what's behind them for everyone to read them. They need 4.5:1, or 3:1 for large text.";
 
+const hasVisibleTableText = (cells: readonly { text: string }[]) =>
+  cells.some(({ text }) => text.trim() !== "");
+
+const tableLowContrast = (
+  props: Extract<Block, { type: "table" }>["props"],
+  css: Record<string, string>,
+  behind: Rgba,
+  style: EmailStyle
+): BlockProblem[] => {
+  const problems: BlockProblem[] = [];
+  const {
+    headerBackgroundColor = TABLE_LOOK.headerBackgroundColor,
+    headerRow = TABLE_LOOK.headerRow,
+    headerTextColor = style.textColor ?? TABLE_LOOK.headerTextColor,
+    rows,
+    striped = TABLE_LOOK.striped,
+  } = props;
+  const headRow = headerRow ? rows[0] : undefined;
+  const bodyRows = headerRow ? rows.slice(1) : rows;
+
+  if (headRow && hasVisibleTableText(headRow)) {
+    const headerContrast = contrastOf(
+      headerTextColor,
+      over(headerBackgroundColor, behind),
+      css["font-size"],
+      true
+    );
+    if (!isReadable(headerContrast)) {
+      problems.push({
+        code: "low-text-contrast",
+        contrast: headerContrast,
+        field: "headerTextColor",
+        message:
+          "Table header text has too little contrast with its header background for everyone to read it. It needs 4.5:1, or 3:1 for large text.",
+      });
+    }
+  }
+
+  if (bodyRows.some(hasVisibleTableText)) {
+    const bodyColor = css.color as string;
+    const plainContrast = contrastOf(bodyColor, behind, css["font-size"]);
+    let failingBody = isReadable(plainContrast) ? undefined : plainContrast;
+    if (
+      failingBody === undefined &&
+      striped &&
+      bodyRows.some((row, index) => index % 2 === 1 && hasVisibleTableText(row))
+    ) {
+      const stripedContrast = contrastOf(
+        bodyColor,
+        over(TABLE_LOOK.stripeBackgroundColor, behind),
+        css["font-size"]
+      );
+      if (!isReadable(stripedContrast)) {
+        failingBody = stripedContrast;
+      }
+    }
+    if (failingBody !== undefined) {
+      problems.push({
+        code: "low-text-contrast",
+        contrast: failingBody,
+        field: "color",
+        message:
+          "Table text has too little contrast with what's behind it for everyone to read it. It needs 4.5:1, or 3:1 for large text.",
+      });
+    }
+  }
+  return problems;
+};
+
 const lowContrast = (
   block: Block,
   behind: Rgba,
@@ -383,6 +485,9 @@ const lowContrast = (
                 "A Button's label has too little contrast with the Button's color for everyone to read it. It needs 4.5:1, or 3:1 for large text.",
             },
           ];
+    }
+    case "table": {
+      return tableLowContrast(block.props, css, behind, style);
     }
     default: {
       return [];
@@ -493,6 +598,9 @@ const shownProps = (block: Block): Record<string, unknown> => {
   if (block.type === "menu") {
     return { ...block.props, links: menuLinks(block.props).shown };
   }
+  if (block.type === "custom") {
+    return block.props.data;
+  }
   if (block.type !== "video") {
     return block.props;
   }
@@ -533,18 +641,47 @@ const contrastProblems = (
   return [
     ...desktop,
     ...phone.filter(
-      ({ code }) => !desktop.some((found) => found.code === code)
+      ({ code, field }) =>
+        !desktop.some((found) => found.code === code && found.field === field)
     ),
   ];
+};
+
+const customBlockProblems = (
+  block: Extract<Block, { type: "custom" }>,
+  settings: EmailSettings,
+  style: EmailStyle,
+  customBlocks: ReadonlyMap<string, CustomBlockDefinition>
+): BlockProblem[] => {
+  const definition = customBlocks.get(block.props.customType);
+  if (!definition?.check) {
+    return [];
+  }
+  return definition
+    .check(block.props.data, { settings, style })
+    .map((found) => {
+      const isKnown =
+        found.code !== undefined && KNOWN_PROBLEM_CODES.has(found.code);
+      return {
+        code: isKnown ? (found.code as ProblemCode) : "custom-block",
+        ...(!isKnown && found.code !== undefined
+          ? { customCode: found.code }
+          : {}),
+        ...(found.field === undefined ? {} : { field: found.field }),
+        message: found.message,
+      };
+    });
 };
 
 const blockProblems = (
   block: Block,
   knownTags: ReadonlySet<string> | undefined,
   behind: Rgba,
+  settings: EmailSettings,
   style: EmailStyle,
   rowHiddenOnDesktop: boolean,
-  rowHiddenOnPhone: boolean
+  rowHiddenOnPhone: boolean,
+  customBlocks: ReadonlyMap<string, CustomBlockDefinition>
 ): BlockProblem[] => {
   const problems: BlockProblem[] = [];
   switch (block.type) {
@@ -601,6 +738,12 @@ const blockProblems = (
           message: "A Button has no link, so pressing it does nothing.",
         });
       }
+      break;
+    }
+    case "custom": {
+      problems.push(
+        ...customBlockProblems(block, settings, style, customBlocks)
+      );
       break;
     }
     default:
@@ -676,12 +819,27 @@ const utf8Bytes = (text: string) => {
  * The URLs a Block links to, leaving out an Image with no image, a Menu's link
  * without a label and a Video without a thumbnail.
  */
+const htmlHrefLinks = (rawHtml: string) => {
+  const sanitized = sanitizeEmailHtml(rawHtml);
+  const links: string[] = [];
+  for (const match of sanitized.matchAll(/\bhref="(?<href>[^"]+)"/giu)) {
+    const href = match.groups?.href;
+    if (href) {
+      links.push(href);
+    }
+  }
+  return links;
+};
+
 const blockLinksIn = (block: Block) => {
   if (block.type === "menu") {
     return linksIn(menuLinks(block.props).shown);
   }
   if (block.type === "video") {
     return linksIn({ url: videoShown(block.props)?.url });
+  }
+  if (block.type === "html") {
+    return htmlHrefLinks(block.props.html);
   }
   if (block.type !== "image" || block.props.src !== undefined) {
     return [...linksIn(block.props), ...writtenLinksIn(block)];
@@ -727,7 +885,8 @@ const collectRowProblems = (
   style: EmailStyle,
   knownTags: ReadonlySet<string> | undefined,
   desktopLinks: string[],
-  phoneLinks: string[]
+  phoneLinks: string[],
+  customBlocks: ReadonlyMap<string, CustomBlockDefinition>
 ): Problem[] => {
   const problems: Problem[] = [];
   const rowHiddenOnDesktop = isHiddenOn(row, "desktop");
@@ -768,9 +927,11 @@ const collectRowProblems = (
         block,
         knownTags,
         behind,
+        settings,
         style,
         rowHiddenOnDesktop,
-        rowHiddenOnPhone
+        rowHiddenOnPhone,
+        customBlocks
       )) {
         problems.push({
           ...problem,
@@ -803,6 +964,10 @@ export const checkEmail = async (
   const knownTags = mergeTags
     ? new Set(mergeTags.map(({ name }) => name))
     : undefined;
+  const customBlocks = resolveCustomBlockMap(
+    renderOptions.customBlocks,
+    BUILTIN_CUSTOM_BLOCKS
+  );
   const problems = settingsProblems(settings, knownTags);
   const desktopLinks: string[] = [];
   const phoneLinks: string[] = [];
@@ -814,7 +979,8 @@ export const checkEmail = async (
         style,
         knownTags,
         desktopLinks,
-        phoneLinks
+        phoneLinks,
+        customBlocks
       )
     );
   }

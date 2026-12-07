@@ -1,5 +1,18 @@
 export { BLOCK_TYPES } from "./blocks.js";
 export type { BlockType } from "./blocks.js";
+export { BUILTIN_CUSTOM_BLOCKS, countdownBlock } from "./countdown-block.js";
+export type { CountdownBlockProps, CountdownStyle } from "./countdown-block.js";
+export { defineCustomBlock } from "./custom-blocks.js";
+export type {
+  CustomBlockCheckProblem,
+  CustomBlockDefinition,
+  CustomBlockRenderContext,
+  CustomBlockValidationResult,
+  PublicSettingsField,
+  PublicSettingsListItemField,
+  PublicSettingsSelectOption,
+} from "./custom-blocks.js";
+export type { TableCell } from "./table-block.js";
 export type {
   BackgroundImage,
   BackgroundImagePosition,
@@ -33,7 +46,12 @@ export type { Command, NewBlock, NewColumn } from "./command-schema.js";
 export type { RefusalCode } from "./commands.js";
 export type { RowLayout } from "./row-layouts.js";
 export { ROW_LAYOUTS } from "./row-layouts.js";
-export type { ApplyOptions, ApplyResult, Editor } from "./editor.js";
+export type {
+  ApplyOptions,
+  ApplyResult,
+  CreateEditorOptions,
+  Editor,
+} from "./editor.js";
 export { createEditor } from "./editor.js";
 export type { LoadResult } from "./load-document.js";
 export { isSameDocument } from "./is-same-document.js";

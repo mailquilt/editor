@@ -146,6 +146,42 @@
                 "alt": "How we pack your order",
                 "label": "Watch how we pack it"
               }
+            },
+            {
+              "id": "order-items",
+              "type": "table",
+              "props": {
+                "headerRow": true,
+                "striped": true,
+                "rows": [
+                  [{ "text": "Item" }, { "align": "right", "text": "Amount" }],
+                  [
+                    { "text": "Coffee beans" },
+                    { "align": "right", "text": "$18" }
+                  ],
+                  [{ "text": "Total" }, { "align": "right", "text": "$18" }]
+                ]
+              }
+            },
+            {
+              "id": "delivery-note",
+              "type": "html",
+              "props": {
+                "html": "<p><em>Packed fresh for {{first_name}}.</em></p>"
+              }
+            },
+            {
+              "id": "reorder-timer",
+              "type": "custom",
+              "props": {
+                "customType": "countdown",
+                "data": {
+                  "label": "Reorder discount ends in",
+                  "expiredMessage": "Discount ended",
+                  "style": "boxed",
+                  "targetDate": "2026-12-31T23:59:59Z"
+                }
+              }
             }
           ]
         }

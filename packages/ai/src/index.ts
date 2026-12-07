@@ -55,5 +55,6 @@ export type {
   BlockSchemaSummary,
   BuiltAiPrompt,
   CoreSchemaSummary,
+  CustomBlockSummary,
   RewriteAction,
 } from "./prompts.js";

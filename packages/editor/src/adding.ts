@@ -700,7 +700,9 @@ const blocksMatching = (
         .filter((entry): entry is (typeof BLOCK_TYPES)[number] =>
           Boolean(entry)
         )
-    : BLOCK_TYPES;
+    : BLOCK_TYPES.filter(
+        ({ type }) => type !== "html" && type !== "table" && type !== "custom"
+      );
   return ordered.filter(({ type }) =>
     isMatch(blockTypeName(type, text), query)
   );

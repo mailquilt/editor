@@ -836,6 +836,13 @@ export const setBlocks = async (page: Page, ...columns: BlockType[][]) => {
   if (row) {
     const props: { [Type in BlockType]: BlockProps[Type] } = {
       button: { label: "Buy" },
+      custom: {
+        customType: "countdown",
+        data: {
+          label: "Offer ends in",
+          targetDate: "2027-12-31T23:59:59Z",
+        },
+      },
       divider: {},
       heading: {
         content: {
@@ -846,10 +853,18 @@ export const setBlocks = async (page: Page, ...columns: BlockType[][]) => {
         },
         level: 2,
       },
+      html: { html: "<p>Custom HTML</p>" },
       image: { src: "https://cdn.example/photo.png" },
       menu: { links: [{ label: "Shop", url: "https://shop.example" }] },
       social: { links: [] },
       spacer: {},
+      table: {
+        headerRow: true,
+        rows: [
+          [{ text: "Item" }, { align: "right", text: "Price" }],
+          [{ text: "Plan" }, { align: "right", text: "$29" }],
+        ],
+      },
       text: {
         content: {
           content: [

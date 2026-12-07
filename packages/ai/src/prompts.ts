@@ -1,10 +1,17 @@
-import { BLOCK_TYPES, ROW_LAYOUTS } from "@mailquilt/core";
+import {
+  BLOCK_TYPES,
+  BUILTIN_CUSTOM_BLOCKS,
+  ROW_LAYOUTS,
+} from "@mailquilt/core";
 import type {
   BlocksDocument,
   BlockType,
+  CustomBlockDefinition,
   EmailStyle,
+  PublicSettingsField,
   RowLayout,
 } from "@mailquilt/core";
+import { resolveCustomBlockMap } from "@mailquilt/core/internal";
 import coreDocumentSchema from "@mailquilt/core/schema.json" with { type: "json" };
 
 import { extractRichTextPlain, isRecord } from "./inspect.js";
@@ -66,12 +73,22 @@ export interface BlockSchemaSummary {
   readonly propNames: readonly string[];
 }
 
+/** Per-Custom-Block metadata derived dynamically from registered definitions. */
+export interface CustomBlockSummary {
+  readonly type: string;
+  readonly label: string;
+  readonly description?: string | undefined;
+  readonly defaults: Record<string, unknown>;
+  readonly fields: readonly PublicSettingsField[];
+}
+
 /** Live summary of Mail Quilt's document format derived dynamically at runtime. */
 export interface CoreSchemaSummary {
   readonly documentVersion: number;
   readonly schemaId: string | null;
   readonly rowLayouts: readonly RowLayout[];
   readonly blockTypes: readonly BlockSchemaSummary[];
+  readonly customBlocks: readonly CustomBlockSummary[];
   readonly emailStyleProps: readonly string[];
   readonly emailSettingsProps: readonly string[];
   readonly rowProps: readonly string[];
@@ -146,10 +163,13 @@ const extractBlockPropSchemas = (
 };
 
 /**
- * Inspects `BLOCK_TYPES`, `ROW_LAYOUTS`, and `@mailquilt/core/schema.json` at
- * runtime so prompts and schemas automatically include any registered Block types.
+ * Inspects `BLOCK_TYPES`, `ROW_LAYOUTS`, `BUILTIN_CUSTOM_BLOCKS`, caller
+ * `customBlocks`, and `@mailquilt/core/schema.json` at runtime so prompts and
+ * schemas automatically include every registered Block and Custom Block type.
  */
-export const getCoreSchemaSummary = (): CoreSchemaSummary => {
+export const getCoreSchemaSummary = (
+  customBlocks?: readonly CustomBlockDefinition[]
+): CoreSchemaSummary => {
   const schema = coreDocumentSchema as unknown as Record<string, unknown>;
   const blockSchemas = extractBlockPropSchemas(schema);
   const versionSchema = getNestedRecord(schema, ["properties", "version"]);
@@ -203,9 +223,20 @@ export const getCoreSchemaSummary = (): CoreSchemaSummary => {
     "props",
   ]);
 
+  const resolvedCustomBlocks: CustomBlockSummary[] = [
+    ...resolveCustomBlockMap(customBlocks, BUILTIN_CUSTOM_BLOCKS).values(),
+  ].map((def) => ({
+    defaults: structuredClone(def.defaults) as Record<string, unknown>,
+    ...(def.description === undefined ? {} : { description: def.description }),
+    fields: def.fields,
+    label: def.label,
+    type: def.type,
+  }));
+
   return {
     blockTypes,
     columnProps: objectPropertyNames(columnPropsSchema),
+    customBlocks: resolvedCustomBlocks,
     documentSchema: schema,
     documentVersion,
     emailSettingsProps: objectPropertyNames(settingsSchema),
@@ -250,13 +281,37 @@ const formatMergeTagsSection = (
   return `Available Merge Tags:\n${lines.join("\n")}`;
 };
 
+const formatCustomBlockCatalog = (summary: CoreSchemaSummary): string => {
+  if (summary.customBlocks.length === 0) {
+    return "No Custom Blocks are registered.";
+  }
+  return summary.customBlocks
+    .map((block) => {
+      const fields = block.fields
+        .map(
+          (field) =>
+            `${field.key}: ${field.type}${field.required ? " (required)" : ""}`
+        )
+        .join(", ");
+      const desc = block.description ? ` — ${block.description}` : "";
+      return `- customType "${block.type}" (${block.label})${desc}; data fields: [${fields}]; defaults: ${JSON.stringify(block.defaults)}`;
+    })
+    .join("\n");
+};
+
 const sharedFormatRules = (summary: CoreSchemaSummary): string =>
   [
     `Mail Quilt document format version ${summary.documentVersion} (kind: "blocks", version: ${summary.documentVersion}).`,
     `Available Row layouts: ${summary.rowLayouts.join(", ")}. Every Row's Column widths must sum to 100.`,
+    `Row props: [${summary.rowProps.join(", ")}] (including optional \`backgroundImage: { url, size?, position?, repeat? }\`, \`reverseOnPhone\`, \`showOn\`, and \`phone\` overrides).`,
+    `Column props: [${summary.columnProps.join(", ")}] (including optional \`backgroundImage: { url, size?, position?, repeat? }\`, \`verticalAlign\`, and \`phone\` overrides).`,
     `Available Block types (live from @mailquilt/core):\n${formatBlockCatalog(summary)}`,
-    `Email settings fields: ${summary.emailSettingsProps.join(", ")}.`,
+    `Registered Custom Blocks (emit as \`{ "type": "custom", "props": { "customType": "...", "data": { ... } } }\`):\n${formatCustomBlockCatalog(summary)}`,
+    `Email settings fields: ${summary.emailSettingsProps.join(", ")} (including optional \`plainText\` for a custom plain-text email body overriding auto-generated text).`,
     `Email style fields: ${summary.emailStyleProps.join(", ")}.`,
+    'Table Blocks (`type: "table"`) take a rectangular `rows` 2D array (1–50 rows, 1–8 columns, every row same length) of `{ text: string, align?: "left" | "center" | "right" }` cells, plus optional `headerRow`, `striped`, `borderColor`, `headerBackgroundColor`, `headerTextColor`, `color`, `cellPadding` (0–32), `fontSize`, and `phone.fontSize`.',
+    'HTML Blocks (`type: "html"`) take `{ html: string }`. Output is always sanitized through `sanitizeEmailHtml()` (safe email HTML tags, inline styles, and Outlook MSO conditionals only; scripts/forms/event handlers are stripped).',
+    "Expanded Phone overrides (`phone` object on Rows, Columns, and Blocks) support responsive `paddingTop/Right/Bottom/Left`, plus Block-specific overrides (`align`, `fontSize`, Image `width`, Spacer `height`).",
     'Rich text (`content` on Text and Heading Blocks) uses limited ProseMirror JSON: `{ type: "doc", content: [{ type: "paragraph", content: [...] }] }`. Inline nodes are `{ type: "text", text: "...", marks?: [...] }`, `{ type: "mergeTag", attrs: { name: "first_name" } }`, and `{ type: "hardBreak" }`. Allowed marks: `bold`, `italic`, `underline`, `{ type: "link", attrs: { href: "..." } }`. Text Blocks also allow one-level `bulletList` and `orderedList` containing `listItem` nodes with one `paragraph`. Heading Blocks allow `paragraph` nodes only, with `level` 1, 2, or 3.',
     "Safety rules (strictly enforced):",
     "1. Preserve every existing Merge Tag (`{{tag}}` or `mergeTag` node) unless the user explicitly asks to remove it.",
@@ -341,6 +396,17 @@ const summarizeEmailForContext = (document: BlocksDocument): string => {
         } else if (block.type === "image") {
           const alt = typeof props.alt === "string" ? props.alt : "(no alt)";
           lines.push(`[image ${block.id}] alt="${alt}"`);
+        } else if (block.type === "table") {
+          const firstRow = block.props.rows[0]
+            ?.map(({ text }) => text.trim())
+            .join(" | ");
+          lines.push(
+            `[table ${block.id}] ${block.props.rows.length} rows${firstRow ? ` (${firstRow})` : ""}`
+          );
+        } else if (block.type === "html") {
+          lines.push(`[html ${block.id}] ${block.props.html.length} chars`);
+        } else if (block.type === "custom") {
+          lines.push(`[custom:${block.props.customType} ${block.id}]`);
         }
       }
     }
@@ -353,8 +419,9 @@ export const buildGenerateEmailPrompt = (options: {
   readonly prompt: string;
   readonly emailStyle?: EmailStyle;
   readonly mergeTags?: readonly AiMergeTagInput[];
+  readonly customBlocks?: readonly CustomBlockDefinition[];
 }): BuiltAiPrompt => {
-  const summary = getCoreSchemaSummary();
+  const summary = getCoreSchemaSummary(options.customBlocks);
   const systemPrompt = [
     "You are Mail Quilt's email generation engine. Generate a complete, valid Mail Quilt BlocksDocument JSON matching the schema below.",
     sharedFormatRules(summary),
@@ -385,8 +452,9 @@ export const buildProposeEditsPrompt = (options: {
   readonly selection?: AiSelectionTarget;
   readonly mergeTags?: readonly AiMergeTagInput[];
   readonly preserveMergeTags?: boolean;
+  readonly customBlocks?: readonly CustomBlockDefinition[];
 }): BuiltAiPrompt => {
-  const summary = getCoreSchemaSummary();
+  const summary = getCoreSchemaSummary(options.customBlocks);
   const systemPrompt = [
     "You are Mail Quilt's email editing engine. Return minimal, targeted Mail Quilt Commands that fulfill the user's edit request against the current email document.",
     sharedFormatRules(summary),
@@ -563,8 +631,9 @@ export const buildFixProblemPrompt = (options: {
     | "missing-language"
     | "low-contrast";
   readonly mergeTags?: readonly AiMergeTagInput[];
+  readonly customBlocks?: readonly CustomBlockDefinition[];
 }): BuiltAiPrompt => {
-  const summary = getCoreSchemaSummary();
+  const summary = getCoreSchemaSummary(options.customBlocks);
   const guidanceByKind: Record<typeof options.normalizedProblemKind, string> = {
     "low-contrast":
       "Adjust the color or backgroundColor on the target Block/Row/Email style so the text meets WCAG AA contrast (at least 4.5:1 for normal text, 3:1 for large text) while preserving the email's palette.",

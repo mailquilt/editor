@@ -1,9 +1,11 @@
 import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
 
+import type { CustomBlockDefinition } from "@mailquilt/core";
+
 import packageJson from "../package.json" with { type: "json" };
 import { dispatchTool, getToolDefinitions } from "./tools.js";
-import type { McpToolDefinition, McpToolResult } from "./tools.js";
+import type { McpToolDefinition, McpToolResult, ToolContext } from "./tools.js";
 import { canonicalizeRoot } from "./workspace.js";
 
 const SUPPORTED_PROTOCOL_VERSIONS = [
@@ -45,6 +47,8 @@ export interface McpServerOptions {
   readonly root?: string | undefined;
   /** Optional active `mailquilt dev` preview URL (overrides MAILQUILT_DEV_URL). */
   readonly devUrl?: string | undefined;
+  /** Optional Custom Block definitions registered for validation, rendering, and checks. */
+  readonly customBlocks?: readonly CustomBlockDefinition[] | undefined;
 }
 
 export interface McpServer {
@@ -96,7 +100,7 @@ const negotiateProtocolVersion = (requested: unknown): string => {
 };
 
 const handleMethod = async (
-  context: { readonly devUrl?: string | undefined; readonly root: string },
+  context: ToolContext,
   id: JsonRpcId,
   method: string,
   params: unknown
@@ -182,7 +186,13 @@ const runSequentialBatch = async (
  */
 export const createMcpServer = (options: McpServerOptions = {}): McpServer => {
   const root = canonicalizeRoot(options.root ?? process.cwd());
-  const context = { devUrl: options.devUrl, root };
+  const context: ToolContext = {
+    ...(options.customBlocks === undefined
+      ? {}
+      : { customBlocks: options.customBlocks }),
+    devUrl: options.devUrl,
+    root,
+  };
 
   const callTool = async (
     name: string,

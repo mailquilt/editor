@@ -8,7 +8,12 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { BLOCK_TYPES, createEmail, ROW_LAYOUTS } from "@mailquilt/core";
+import {
+  BLOCK_TYPES,
+  createEmail,
+  defineCustomBlock,
+  ROW_LAYOUTS,
+} from "@mailquilt/core";
 import { GMAIL_CLIP_BYTES } from "@mailquilt/renderer/internal";
 import { describe, expect, it, onTestFinished } from "vitest";
 
@@ -465,5 +470,112 @@ describe("@mailquilt/mcp tools", () => {
       { code: "outside_root", isError: true },
       { code: "outside_root", isError: true },
     ]);
+  });
+
+  it("supports html, table, countdown, and custom blocks across list_block_types, create_email, render_html, render_text, and check_email", async () => {
+    const promoBlock = defineCustomBlock<{ code: string }>({
+      defaults: { code: "SAVE20" },
+      description: "Displays a promo code pill.",
+      fields: [
+        { key: "code", label: "Promo code", required: true, type: "text" },
+      ],
+      label: "Promo Code",
+      renderHtml: (props) => `<p>Use code <strong>${props.code}</strong></p>`,
+      renderText: (props) => `Use code ${props.code}`,
+      type: "acme:promo",
+    });
+
+    const server = createMcpServer({
+      customBlocks: [promoBlock],
+      root: createTempDir(),
+    });
+
+    const catalogResult = await server.callTool("list_block_types");
+    const catalog = parseToolJson<{
+      blockTypes: { type: string }[];
+      customBlocks: { type: string }[];
+    }>(catalogResult);
+    expect({
+      blockTypes: ["html", "table", "custom"].every((type) =>
+        catalog.blockTypes.some((entry) => entry.type === type)
+      ),
+      customBlocks: ["countdown", "acme:promo"].every((type) =>
+        catalog.customBlocks.some((entry) => entry.type === type)
+      ),
+    }).toStrictEqual({ blockTypes: true, customBlocks: true });
+
+    const created = await server.callTool("create_email", {
+      rows: [
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  props: { html: "<p>Special offer</p>" },
+                  type: "html",
+                },
+                {
+                  props: {
+                    headerRow: true,
+                    rows: [
+                      [{ text: "Plan" }, { align: "right", text: "Cost" }],
+                      [{ text: "Pro" }, { align: "right", text: "$29" }],
+                    ],
+                  },
+                  type: "table",
+                },
+                {
+                  props: {
+                    customType: "countdown",
+                    data: {
+                      label: "Offer ends in",
+                      targetDate: "2099-01-01T00:00:00Z",
+                    },
+                  },
+                  type: "custom",
+                },
+                {
+                  props: { customType: "acme:promo" },
+                  type: "custom",
+                },
+              ],
+            },
+          ],
+          layout: "100",
+        },
+      ],
+      settings: { language: "en", preheader: "Limited time offer" },
+    });
+    const { document } = parseToolJson<{ document: Record<string, unknown> }>(
+      created
+    );
+
+    const [renderedHtml, renderedText, checked] = await Promise.all([
+      server.callTool("render_html", { document }),
+      server.callTool("render_text", { document }),
+      server.callTool("check_email", { document }),
+    ]);
+    const htmlPayload = parseToolJson<{ html: string }>(renderedHtml);
+    const textPayload = parseToolJson<{ text: string }>(renderedText);
+
+    expect({
+      createdOk: created.isError === undefined,
+      htmlOk:
+        htmlPayload.html.includes("Special offer") &&
+        htmlPayload.html.includes('role="table"') &&
+        htmlPayload.html.includes("Offer ends in") &&
+        htmlPayload.html.includes("SAVE20"),
+      passed: parseToolJson<{ passed: boolean }>(checked).passed,
+      textOk:
+        textPayload.text.includes("Special offer") &&
+        textPayload.text.includes("Plan | Cost") &&
+        textPayload.text.includes("Offer ends in: Ends 2099-01-01T00:00:00Z") &&
+        textPayload.text.includes("Use code SAVE20"),
+    }).toStrictEqual({
+      createdOk: true,
+      htmlOk: true,
+      passed: true,
+      textOk: true,
+    });
   });
 });

@@ -1,4 +1,9 @@
-import { BLOCK_TYPES, createEmail, ROW_LAYOUTS } from "@mailquilt/core";
+import {
+  BLOCK_TYPES,
+  createEmail,
+  defineCustomBlock,
+  ROW_LAYOUTS,
+} from "@mailquilt/core";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -63,5 +68,44 @@ describe("prompt builders", () => {
     expect(built.systemPrompt).toContain("updateBlockProps");
     expect(built.systemPrompt).toContain("insertRow");
     expect(built.userPrompt).toContain(firstBlockId);
+  });
+
+  it("dynamically describes html, table, custom/countdown, caller customBlocks, backgroundImage, phone, and plainText", () => {
+    const widgetBlock = defineCustomBlock<{ sku: string }>({
+      defaults: { sku: "SKU-1" },
+      description: "Renders a product SKU.",
+      fields: [{ key: "sku", label: "SKU", required: true, type: "text" }],
+      label: "SKU Widget",
+      renderHtml: (props) => `<p>${props.sku}</p>`,
+      type: "acme:sku",
+    });
+
+    const summary = getCoreSchemaSummary([widgetBlock]);
+    const built = buildGenerateEmailPrompt({
+      customBlocks: [widgetBlock],
+      prompt: "Build a launch email with a table and countdown.",
+    });
+
+    expect({
+      hasBlocks: ["html", "table", "custom"].every((type) =>
+        summary.blockTypes.some((entry) => entry.type === type)
+      ),
+      hasCustomBlocks: ["countdown", "acme:sku"].every((type) =>
+        summary.customBlocks.some((entry) => entry.type === type)
+      ),
+      promptMentionsAll: [
+        '"table"',
+        '"html"',
+        'customType "countdown"',
+        'customType "acme:sku"',
+        "backgroundImage",
+        "plainText",
+        "phone",
+      ].every((token) => built.systemPrompt.includes(token)),
+    }).toStrictEqual({
+      hasBlocks: true,
+      hasCustomBlocks: true,
+      promptMentionsAll: true,
+    });
   });
 });

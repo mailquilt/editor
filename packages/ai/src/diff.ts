@@ -5,6 +5,7 @@ import type {
   BlocksDocument,
   BlockType,
   Command,
+  CustomBlockDefinition,
   Editor,
   Row,
 } from "@mailquilt/core";
@@ -774,7 +775,8 @@ const toPublicEntry = (entry: MutableEntry): AiDiffEntry => ({
  */
 export const computeDiffPlan = (
   beforeDoc: BlocksDocument,
-  commands: readonly Command[]
+  commands: readonly Command[],
+  customBlocks?: readonly CustomBlockDefinition[]
 ): AiDiffPlanResult => {
   const loaded = loadDocument(beforeDoc);
   if (!loaded.ok) {
@@ -788,7 +790,10 @@ export const computeDiffPlan = (
   }
 
   const initialDoc = loaded.document;
-  const dryRun = createEditor({ document: initialDoc });
+  const dryRun = createEditor({
+    ...(customBlocks === undefined ? {} : { customBlocks }),
+    document: initialDoc,
+  });
   const state: PlanBuilderState = {
     addCounter: 0,
     entriesByKey: new Map(),
@@ -907,7 +912,8 @@ let diffMergeKeyCounter = 0;
 export const applyAcceptedDiffs = (
   editor: Pick<Editor, "apply" | "getDocument">,
   plan: AiDiffPlan,
-  acceptedIds: ReadonlySet<string> | readonly string[]
+  acceptedIds: ReadonlySet<string> | readonly string[],
+  customBlocks?: readonly CustomBlockDefinition[]
 ): ApplyResult => {
   const acceptedSet =
     acceptedIds instanceof Set ? acceptedIds : new Set(acceptedIds);
@@ -920,7 +926,10 @@ export const applyAcceptedDiffs = (
   }
 
   const candidateCommands = selectedEntries.flatMap((entry) => entry.commands);
-  const dryRun = createEditor({ document: editor.getDocument() });
+  const dryRun = createEditor({
+    ...(customBlocks === undefined ? {} : { customBlocks }),
+    document: editor.getDocument(),
+  });
   const resolvedCommands: Command[] = [];
 
   for (const command of candidateCommands) {

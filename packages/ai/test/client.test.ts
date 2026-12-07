@@ -1,4 +1,4 @@
-import { createEditor, createEmail } from "@mailquilt/core";
+import { createEditor, createEmail, defineCustomBlock } from "@mailquilt/core";
 import type { BlocksDocument } from "@mailquilt/core";
 import { describe, expect, it, vi } from "vitest";
 
@@ -574,5 +574,112 @@ describe("createAiClient.fixProblem", () => {
       retryable: false,
     });
     expect(complete).not.toHaveBeenCalled();
+  });
+
+  it("proposes and validates table, html, countdown, and custom block commands end-to-end", async () => {
+    const badgeBlock = defineCustomBlock<{ text: string }>({
+      defaults: { text: "New" },
+      fields: [{ key: "text", label: "Text", required: true, type: "text" }],
+      label: "Badge",
+      renderHtml: (props) => `<span>${props.text}</span>`,
+      type: "acme:badge",
+      validate: (raw) =>
+        typeof raw.text === "string" && raw.text.trim() !== ""
+          ? { ok: true, value: { text: raw.text } }
+          : { ok: false, reason: "Badge text is required" },
+    });
+
+    const doc = createEmail();
+    const columnId = doc.rows[0]?.columns[0]?.id as string;
+    const { adapter } = stubAdapter([
+      {
+        text: JSON.stringify({
+          commands: [
+            {
+              blockType: "table",
+              columnId,
+              index: 0,
+              props: {
+                headerRow: true,
+                rows: [
+                  [{ text: "Tier" }, { align: "right", text: "Price" }],
+                  [{ text: "Team" }, { align: "right", text: "$49" }],
+                ],
+              },
+              type: "insertBlock",
+            },
+            {
+              blockType: "html",
+              columnId,
+              index: 1,
+              props: { html: "<p>Custom note</p>" },
+              type: "insertBlock",
+            },
+            {
+              blockType: "custom",
+              columnId,
+              index: 2,
+              props: {
+                customType: "countdown",
+                data: { targetDate: "2099-01-01T00:00:00Z" },
+              },
+              type: "insertBlock",
+            },
+            {
+              blockType: "custom",
+              columnId,
+              index: 3,
+              props: { customType: "acme:badge", data: { text: "Beta" } },
+              type: "insertBlock",
+            },
+          ],
+          summary: "Add pricing table, HTML note, countdown, and badge",
+        }),
+      },
+    ]);
+
+    const result = await createAiClient(adapter, {
+      customBlocks: [badgeBlock],
+    }).proposeEdits({
+      document: doc,
+      prompt: "Add pricing table, HTML note, countdown, and beta badge.",
+    });
+
+    expect(result).toMatchObject({
+      commands: expect.arrayContaining([
+        expect.objectContaining({ blockType: "table" }),
+        expect.objectContaining({ blockType: "html" }),
+        expect.objectContaining({ blockType: "custom" }),
+      ]),
+      ok: true,
+    });
+    expect(result.ok ? result.diffPlan.entries : []).toHaveLength(4);
+
+    const { adapter: invalidAdapter } = stubAdapter([
+      {
+        text: JSON.stringify({
+          commands: [
+            {
+              blockType: "custom",
+              columnId,
+              index: 0,
+              props: { customType: "acme:badge", data: { text: "" } },
+              type: "insertBlock",
+            },
+          ],
+        }),
+      },
+    ]);
+    const invalidResult = await createAiClient(invalidAdapter, {
+      customBlocks: [badgeBlock],
+      maxRetries: 0,
+    }).proposeEdits({
+      document: doc,
+      prompt: "Add an empty badge.",
+    });
+    expect(invalidResult).toMatchObject({
+      code: "validation-failed",
+      ok: false,
+    });
   });
 });
