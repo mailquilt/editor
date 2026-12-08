@@ -558,6 +558,159 @@ const handleRenderText = async (
   }
 };
 
+const parseStringList = (
+  value: unknown,
+  field: string
+):
+  | { ok: true; value: readonly string[] | undefined }
+  | { ok: false; error: string } => {
+  if (value === undefined) {
+    return { ok: true, value: undefined };
+  }
+  if (
+    !Array.isArray(value) ||
+    !value.every((entry) => typeof entry === "string" && entry.trim() !== "")
+  ) {
+    return {
+      error: `"${field}" must be an array of non-empty strings.`,
+      ok: false,
+    };
+  }
+  return { ok: true, value };
+};
+
+const parseBrandColors = (
+  value: unknown
+):
+  | {
+      ok: true;
+      value: NonNullable<CheckEmailOptions["brand"]>["colors"] | undefined;
+    }
+  | { ok: false; error: string } => {
+  if (value === undefined) {
+    return { ok: true, value: undefined };
+  }
+  if (!Array.isArray(value)) {
+    return { error: '"brand.colors" must be an array.', ok: false };
+  }
+  const parsedColors: (string | { value: string; name?: string })[] = [];
+  for (const [index, entry] of value.entries()) {
+    if (typeof entry === "string" && entry.trim() !== "") {
+      parsedColors.push(entry);
+      continue;
+    }
+    if (
+      isRecord(entry) &&
+      typeof entry.value === "string" &&
+      entry.value.trim() !== ""
+    ) {
+      if (entry.name !== undefined && typeof entry.name !== "string") {
+        return {
+          error: `"brand.colors[${index}].name" must be a string.`,
+          ok: false,
+        };
+      }
+      parsedColors.push(
+        entry.name === undefined
+          ? { value: entry.value }
+          : { name: entry.name, value: entry.value }
+      );
+      continue;
+    }
+    return {
+      error: `"brand.colors[${index}]" must be a color string or { value, name? } object.`,
+      ok: false,
+    };
+  }
+  return { ok: true, value: parsedColors };
+};
+
+const parseBrand = (
+  value: unknown
+):
+  | { ok: true; value: CheckEmailOptions["brand"] }
+  | { ok: false; error: string } => {
+  if (value === undefined) {
+    return { ok: true, value: undefined };
+  }
+  if (!isRecord(value)) {
+    return { error: '"brand" must be an object.', ok: false };
+  }
+  const colors = parseBrandColors(value.colors);
+  if (!colors.ok) {
+    return colors;
+  }
+  const fonts = parseStringList(value.fonts, "brand.fonts");
+  if (!fonts.ok) {
+    return fonts;
+  }
+  const disallowedWords = parseStringList(
+    value.disallowedWords,
+    "brand.disallowedWords"
+  );
+  if (!disallowedWords.ok) {
+    return disallowedWords;
+  }
+  const allowedLinkDomains = parseStringList(
+    value.allowedLinkDomains,
+    "brand.allowedLinkDomains"
+  );
+  if (!allowedLinkDomains.ok) {
+    return allowedLinkDomains;
+  }
+  if (
+    value.maxHtmlKilobytes !== undefined &&
+    (typeof value.maxHtmlKilobytes !== "number" ||
+      !Number.isFinite(value.maxHtmlKilobytes) ||
+      value.maxHtmlKilobytes <= 0)
+  ) {
+    return {
+      error: '"brand.maxHtmlKilobytes" must be a positive finite number.',
+      ok: false,
+    };
+  }
+  return {
+    ok: true,
+    value: {
+      ...(allowedLinkDomains.value === undefined
+        ? {}
+        : { allowedLinkDomains: allowedLinkDomains.value }),
+      ...(colors.value === undefined ? {} : { colors: colors.value }),
+      ...(disallowedWords.value === undefined
+        ? {}
+        : { disallowedWords: disallowedWords.value }),
+      ...(fonts.value === undefined ? {} : { fonts: fonts.value }),
+      ...(value.maxHtmlKilobytes === undefined
+        ? {}
+        : { maxHtmlKilobytes: value.maxHtmlKilobytes }),
+    },
+  };
+};
+
+const parseCompatibility = (
+  value: unknown
+):
+  | { ok: true; value: CheckEmailOptions["compatibility"] }
+  | { ok: false; error: string } => {
+  if (value === undefined || typeof value === "boolean") {
+    return { ok: true, value };
+  }
+  if (!isRecord(value)) {
+    return {
+      error: '"compatibility" must be a boolean or an options object.',
+      ok: false,
+    };
+  }
+  const clients = parseStringList(value.clients, "compatibility.clients");
+  if (!clients.ok) {
+    return clients;
+  }
+  return {
+    ok: true,
+    value: clients.value === undefined ? {} : { clients: clients.value },
+  };
+};
+
 const handleCheckEmail = async (
   context: ToolContext,
   args: Record<string, unknown>
@@ -570,6 +723,14 @@ const handleCheckEmail = async (
   if (!mergeTags.ok) {
     return errorResult(mergeTags.error);
   }
+  const brand = parseBrand(args.brand);
+  if (!brand.ok) {
+    return errorResult(brand.error);
+  }
+  const compatibility = parseCompatibility(args.compatibility);
+  if (!compatibility.ok) {
+    return errorResult(compatibility.error);
+  }
 
   const target = await loadTargetDocument(context, args);
   if (!target.ok) {
@@ -578,6 +739,10 @@ const handleCheckEmail = async (
 
   try {
     const problems = await checkEmail(target.document, {
+      ...(brand.value === undefined ? {} : { brand: brand.value }),
+      ...(compatibility.value === undefined
+        ? {}
+        : { compatibility: compatibility.value }),
       ...(context.customBlocks === undefined
         ? {}
         : { customBlocks: context.customBlocks }),
@@ -586,12 +751,19 @@ const handleCheckEmail = async (
         ? {}
         : { socialIconsUrl: socialIconsUrl.value }),
     });
+    const blocking = problems.filter(
+      (problem) => problem.severity !== "advisory"
+    );
+    const advisories = problems.filter(
+      (problem) => problem.severity === "advisory"
+    );
     return jsonResult({
-      passed: problems.length === 0,
+      ...(advisories.length > 0 ? { advisoryCount: advisories.length } : {}),
+      passed: blocking.length === 0,
       ...(target.relativePath === undefined
         ? {}
         : { path: target.relativePath }),
-      problemCount: problems.length,
+      problemCount: blocking.length,
       problems,
     });
   } catch (error) {
@@ -820,6 +992,63 @@ export const getToolDefinitions = (): readonly McpToolDefinition[] => [
     inputSchema: {
       additionalProperties: false,
       properties: {
+        brand: {
+          additionalProperties: false,
+          description:
+            "Optional Brand Check guardrails (approved colors, fonts, disallowedWords, allowedLinkDomains, maxHtmlKilobytes).",
+          properties: {
+            allowedLinkDomains: {
+              items: { type: "string" },
+              type: "array",
+            },
+            colors: {
+              items: {
+                oneOf: [
+                  { type: "string" },
+                  {
+                    additionalProperties: false,
+                    properties: {
+                      name: { type: "string" },
+                      value: { type: "string" },
+                    },
+                    required: ["value"],
+                    type: "object",
+                  },
+                ],
+              },
+              type: "array",
+            },
+            disallowedWords: {
+              items: { type: "string" },
+              type: "array",
+            },
+            fonts: {
+              items: { type: "string" },
+              type: "array",
+            },
+            maxHtmlKilobytes: {
+              type: "number",
+            },
+          },
+          type: "object",
+        },
+        compatibility: {
+          description:
+            "Enable Can I email HTML/CSS compatibility advisories (true, or { clients: [...] }).",
+          oneOf: [
+            { type: "boolean" },
+            {
+              additionalProperties: false,
+              properties: {
+                clients: {
+                  items: { type: "string" },
+                  type: "array",
+                },
+              },
+              type: "object",
+            },
+          ],
+        },
         document: {
           description:
             "Inline BlocksDocument to check (mutually exclusive with path).",

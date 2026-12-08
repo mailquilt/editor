@@ -5,17 +5,24 @@ import { parseArgs } from "node:util";
 import { loadDocument } from "@mailquilt/core";
 import type { BlocksDocument } from "@mailquilt/core";
 import { checkEmail } from "@mailquilt/renderer";
-import type { CheckEmailOptions, Problem } from "@mailquilt/renderer";
+import type {
+  BrandCheckOptions,
+  BrandColor,
+  CheckEmailOptions,
+  Problem,
+} from "@mailquilt/renderer";
 
 import type { CliIo } from "./render.js";
 
 const CHECK_HELP = `Usage: mailquilt check <file.json> [options]
 
 Check a Mail Quilt email JSON file for Problems (CI gate).
-Exits non-zero when Problems exist or the document is refused.
+Exits non-zero when blocking Problems exist or the document is refused.
 
 Options:
   --merge-tags <json-or-file>   JSON array or path to JSON file of Merge Tags
+  --brand <json-or-file>        JSON object or path to JSON file of Brand Check rules
+  --compatibility               Include Can I email HTML/CSS compatibility advisories
   --strict                      Also fail if the email used a migrated older version
   --json                        Emit machine-readable JSON output
   -h, --help                    Show this help message
@@ -75,8 +82,109 @@ const parseMergeTagsInput = async (
   return tags;
 };
 
+const parseStringArray = (
+  value: unknown,
+  field: string
+): readonly string[] | undefined => {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (
+    !Array.isArray(value) ||
+    !value.every((entry) => typeof entry === "string" && entry.trim() !== "")
+  ) {
+    throw new TypeError(
+      `--brand.${field} must be an array of non-empty strings.`
+    );
+  }
+  return value;
+};
+
+const parseBrandColors = (
+  value: unknown
+): readonly BrandColor[] | undefined => {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (!Array.isArray(value)) {
+    throw new TypeError("--brand.colors must be an array.");
+  }
+  const colors: BrandColor[] = [];
+  for (const [index, entry] of value.entries()) {
+    if (typeof entry === "string" && entry.trim() !== "") {
+      colors.push(entry);
+      continue;
+    }
+    if (
+      isRecord(entry) &&
+      typeof entry.value === "string" &&
+      entry.value.trim() !== ""
+    ) {
+      if (entry.name !== undefined && typeof entry.name !== "string") {
+        throw new TypeError(`--brand.colors[${index}].name must be a string.`);
+      }
+      colors.push(
+        entry.name === undefined
+          ? { value: entry.value }
+          : { name: entry.name, value: entry.value }
+      );
+      continue;
+    }
+    throw new TypeError(
+      `--brand.colors[${index}] must be a color string or { value, name? } object.`
+    );
+  }
+  return colors;
+};
+
+const parseBrandInput = async (
+  raw: string,
+  cwd: string
+): Promise<BrandCheckOptions> => {
+  const trimmed = raw.trim();
+  const jsonText = trimmed.startsWith("{")
+    ? trimmed
+    : await readFile(path.resolve(cwd, raw), "utf-8");
+  const parsed: unknown = JSON.parse(jsonText);
+  if (!isRecord(parsed)) {
+    throw new TypeError("--brand must be a JSON object.");
+  }
+  const colors = parseBrandColors(parsed.colors);
+  const fonts = parseStringArray(parsed.fonts, "fonts");
+  const disallowedWords = parseStringArray(
+    parsed.disallowedWords,
+    "disallowedWords"
+  );
+  const allowedLinkDomains = parseStringArray(
+    parsed.allowedLinkDomains,
+    "allowedLinkDomains"
+  );
+  if (
+    parsed.maxHtmlKilobytes !== undefined &&
+    (typeof parsed.maxHtmlKilobytes !== "number" ||
+      !Number.isFinite(parsed.maxHtmlKilobytes) ||
+      parsed.maxHtmlKilobytes <= 0)
+  ) {
+    throw new TypeError(
+      "--brand.maxHtmlKilobytes must be a positive finite number."
+    );
+  }
+  return {
+    ...(allowedLinkDomains === undefined ? {} : { allowedLinkDomains }),
+    ...(colors === undefined ? {} : { colors }),
+    ...(disallowedWords === undefined ? {} : { disallowedWords }),
+    ...(fonts === undefined ? {} : { fonts }),
+    ...(parsed.maxHtmlKilobytes === undefined
+      ? {}
+      : { maxHtmlKilobytes: parsed.maxHtmlKilobytes }),
+  };
+};
+
 const formatProblemLine = (problem: Problem): string => {
   const details: string[] = [];
+  if (problem.severity === "advisory") {
+    details.push("advisory");
+  }
   if (problem.blockId !== undefined) {
     details.push(`block: ${problem.blockId}`);
   }
@@ -155,20 +263,29 @@ const emitCheckResult = (
     readonly strict: boolean;
   }
 ): number => {
+  const blockingProblems = report.problems.filter(
+    (problem) => problem.severity !== "advisory"
+  );
+  const advisories = report.problems.filter(
+    (problem) => problem.severity === "advisory"
+  );
   const strictMigrationFailure =
     report.strict && report.migratedFrom !== undefined;
-  const passed = report.problems.length === 0 && !strictMigrationFailure;
+  const passed = blockingProblems.length === 0 && !strictMigrationFailure;
 
   if (asJson) {
     io.stdout.write(
       `${JSON.stringify(
         {
+          ...(advisories.length > 0
+            ? { advisoryCount: advisories.length }
+            : {}),
           file: inputFile,
           ...(report.migratedFrom === undefined
             ? {}
             : { migratedFrom: report.migratedFrom }),
           passed,
-          problemCount: report.problems.length,
+          problemCount: blockingProblems.length,
           problems: report.problems,
           ...(strictMigrationFailure
             ? {
@@ -185,16 +302,34 @@ const emitCheckResult = (
 
   if (passed) {
     io.stdout.write(`✓ ${inputFile}: no Problems found.\n`);
+    if (advisories.length > 0) {
+      const noteNoun = advisories.length === 1 ? "note" : "notes";
+      io.stdout.write(
+        `ℹ ${inputFile}: ${advisories.length} client compatibility ${noteNoun}\n`
+      );
+      for (const advisory of advisories) {
+        io.stdout.write(formatProblemLine(advisory));
+      }
+    }
     return 0;
   }
 
-  if (report.problems.length > 0) {
-    const noun = report.problems.length === 1 ? "Problem" : "Problems";
+  if (blockingProblems.length > 0) {
+    const noun = blockingProblems.length === 1 ? "Problem" : "Problems";
     io.stdout.write(
-      `✗ ${inputFile}: ${report.problems.length} ${noun} found\n`
+      `✗ ${inputFile}: ${blockingProblems.length} ${noun} found\n`
     );
-    for (const problem of report.problems) {
+    for (const problem of blockingProblems) {
       io.stdout.write(formatProblemLine(problem));
+    }
+  }
+  if (advisories.length > 0) {
+    const noteNoun = advisories.length === 1 ? "note" : "notes";
+    io.stdout.write(
+      `ℹ ${inputFile}: ${advisories.length} client compatibility ${noteNoun}\n`
+    );
+    for (const advisory of advisories) {
+      io.stdout.write(formatProblemLine(advisory));
     }
   }
   if (strictMigrationFailure) {
@@ -241,6 +376,8 @@ export const runCheck = async (
       allowPositionals: true,
       args: [...args],
       options: {
+        brand: { type: "string" },
+        compatibility: { type: "boolean" },
         help: { short: "h", type: "boolean" },
         json: { type: "boolean" },
         "merge-tags": { type: "string" },
@@ -284,16 +421,33 @@ export const runCheck = async (
     }
   }
 
+  let brand: BrandCheckOptions | undefined;
+  if (typeof parsed.values.brand === "string") {
+    try {
+      brand = await parseBrandInput(parsed.values.brand, cwd);
+    } catch (error) {
+      return emitFailure(
+        io,
+        inputFile,
+        asJson,
+        `invalid --brand: ${errorMessage(error)}`
+      );
+    }
+  }
+
+  const compatibility = parsed.values.compatibility === true;
+
   const loaded = await loadEmailFile(inputFile, cwd);
   if (!loaded.ok) {
     return emitFailure(io, inputFile, asJson, loaded.error);
   }
 
   try {
-    const problems = await checkEmail(
-      loaded.document,
-      mergeTags === undefined ? {} : { mergeTags }
-    );
+    const problems = await checkEmail(loaded.document, {
+      ...(brand === undefined ? {} : { brand }),
+      ...(compatibility ? { compatibility: true } : {}),
+      ...(mergeTags === undefined ? {} : { mergeTags }),
+    });
     return emitCheckResult(io, inputFile, asJson, {
       documentVersion: loaded.document.version,
       ...(loaded.migratedFrom === undefined

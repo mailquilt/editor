@@ -578,4 +578,87 @@ describe("@mailquilt/mcp tools", () => {
       textOk: true,
     });
   });
+
+  it("check_email supports brand guardrails and compatibility advisories", async () => {
+    const root = createTempDir();
+    const server = createMcpServer({ root });
+
+    const created = await server.callTool("create_email", {
+      rows: [
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  props: {
+                    backgroundColor: "#92400e",
+                    borderRadius: 6,
+                    color: "#ffffff",
+                    href: "https://acme.example/go",
+                    label: "Explore",
+                  },
+                  type: "button",
+                },
+              ],
+            },
+          ],
+          layout: "100",
+        },
+      ],
+      settings: { language: "en", preheader: "Spring release" },
+    });
+    const { document } = parseToolJson<{ document: Record<string, unknown> }>(
+      created
+    );
+
+    const compatOnly = await server.callTool("check_email", {
+      compatibility: true,
+      document,
+    });
+    const compatPayload = parseToolJson<{
+      advisoryCount?: number;
+      passed: boolean;
+      problemCount: number;
+      problems: { code: string }[];
+    }>(compatOnly);
+
+    const brandChecked = await server.callTool("check_email", {
+      brand: {
+        colors: [{ name: "Brand Blue", value: "#2f54eb" }, "#ffffff"],
+        fonts: ["Georgia, serif"],
+      },
+      document,
+    });
+    const brandPayload = parseToolJson<{
+      passed: boolean;
+      problems: { code: string }[];
+    }>(brandChecked);
+
+    const invalid = await server.callTool("check_email", {
+      brand: { colors: "not-an-array" },
+      document,
+    });
+
+    expect({
+      brandHasColor: brandPayload.problems.some(
+        ({ code }) => code === "brand-color"
+      ),
+      brandHasFont: brandPayload.problems.some(
+        ({ code }) => code === "brand-font"
+      ),
+      brandPassed: brandPayload.passed,
+      compatAdvisoryCount: compatPayload.advisoryCount,
+      compatPassed: compatPayload.passed,
+      compatProblemCount: compatPayload.problemCount,
+      invalidIsError: invalid.isError,
+    }).toStrictEqual({
+      brandHasColor: true,
+      brandHasFont: true,
+      brandPassed: false,
+      compatAdvisoryCount: 1,
+      compatPassed: true,
+      compatProblemCount: 0,
+      invalidIsError: true,
+    });
+  });
 });
