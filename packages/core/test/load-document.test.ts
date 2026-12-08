@@ -38,7 +38,7 @@ const pretendVersion0 = () => {
 
 describe(loadDocument, () => {
   it("loads a saved email exactly as it was saved", () => {
-    const document = readFixture("version-5");
+    const document = readFixture("version-6");
     const blockTypes = new Set(
       document.rows.flatMap(
         (row: { columns: { blocks: { type: string }[] }[] }) =>
@@ -50,13 +50,23 @@ describe(loadDocument, () => {
       new Set(BLOCK_TYPES.map(({ type }) => type))
     );
     expect(loadDocument(document)).toStrictEqual({
-      document: readFixture("version-5"),
+      document: readFixture("version-6"),
+      ok: true,
+    });
+  });
+
+  it("migrates version 5 losslessly to version 6", () => {
+    const saved = readFixture("version-5");
+    const expected = { ...readFixture("version-5"), version: 6 };
+
+    expect(loadDocument(saved)).toStrictEqual({
+      document: expected,
       ok: true,
     });
   });
 
   it("reads Column widths that are rounded to add up to 100", () => {
-    const email = readFixture("version-5");
+    const email = readFixture("version-6");
     email.rows[1].columns = [
       { blocks: [], id: "a", props: {}, width: 33.3333333 },
       { blocks: [], id: "b", props: {}, width: 33.3333333 },
@@ -85,16 +95,16 @@ describe(loadDocument, () => {
 
   // structuredClone() would throw on one.
   it("loads one wrapped in a Proxy, as Vue's reactive() makes", () => {
-    const email = readFixture("version-5");
+    const email = readFixture("version-6");
 
     expect(loadDocument(new Proxy(email, {}))).toStrictEqual({
-      document: readFixture("version-5"),
+      document: readFixture("version-6"),
       ok: true,
     });
   });
 
   it("returns a document that shares nothing with the one passed in", () => {
-    const email = readFixture("version-5");
+    const email = readFixture("version-6");
     const loaded = loadDocument(email);
 
     email.settings.width = 500;
@@ -104,7 +114,7 @@ describe(loadDocument, () => {
     email.rows[1].columns[0].blocks.push("changed");
 
     expect(loaded).toStrictEqual({
-      document: readFixture("version-5"),
+      document: readFixture("version-6"),
       ok: true,
     });
   });
@@ -930,7 +940,7 @@ describe("creating an editor from a saved document", () => {
   });
 
   it("edits a good document", () => {
-    const document = readFixture("version-5");
+    const document = readFixture("version-6");
 
     expect(createEditor({ document }).getDocument()).toStrictEqual(document);
   });

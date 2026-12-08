@@ -10,6 +10,11 @@ import type { CustomBlockDefinition } from "./custom-blocks.js";
 import { createId } from "./document.js";
 import type { Block, BlocksDocument, Column, Row } from "./document.js";
 import {
+  cloneRowColumnsWithFreshIds,
+  CONTENT_PROP_KEYS,
+  effectiveLock,
+} from "./dynamic.js";
+import {
   emailSettingsSchema,
   emailStyleSchema,
   newLanguageSettingsSchema,
@@ -21,6 +26,7 @@ import {
   findBlockPosition,
   findColumn,
   findRow,
+  findRowByColumn,
   findRowIndex,
   noSuchItem,
 } from "./operations.js";
@@ -28,6 +34,7 @@ import type { Operation, SetPropsOperation } from "./operations.js";
 import { LAYOUT_WIDTHS, rowLayoutOf } from "./row-layouts.js";
 import type { RowLayout } from "./row-layouts.js";
 import { rowPropsSchema } from "./row-settings.js";
+import type { TranslationVariant } from "./translations.js";
 import { describeIssues, parseProps } from "./validation.js";
 
 /** Why a Command was refused, for a host to tell one refusal from another. */
@@ -36,6 +43,8 @@ export type RefusalCode =
   | "invalidCommand"
   /** The changed props or settings aren't ones that can be saved. */
   | "invalidProps"
+  /** The Row or Block is locked against this kind of edit. */
+  | "locked"
   | "noSuchBlock"
   | "noSuchColumn"
   | "noSuchRow"
@@ -139,82 +148,164 @@ const validateCustomData = (
   };
 };
 
+const checkBlockPropLocks = (
+  document: BlocksDocument,
+  blockId: string,
+  props: Record<string, unknown>,
+  bypassLocks: boolean
+): CommandPlan | undefined => {
+  if (bypassLocks) {
+    return undefined;
+  }
+  const position = findBlockPosition(document, blockId);
+  if (!position) {
+    return undefined;
+  }
+  const row = document.rows[position.rowIndex];
+  const lock = effectiveLock(row?.props.lock, position.block.props.lock);
+  if (!lock.content && !lock.design) {
+    return undefined;
+  }
+  const keys = Object.keys(props);
+  const touchesContent = keys.some((key) => CONTENT_PROP_KEYS.has(key));
+  const touchesDesign = keys.some((key) => !CONTENT_PROP_KEYS.has(key));
+  if (lock.content && touchesContent) {
+    return refused(
+      "locked",
+      `Block "${blockId}" is locked against content edits`
+    );
+  }
+  if (lock.design && touchesDesign) {
+    return refused(
+      "locked",
+      `Block "${blockId}" is locked against design edits`
+    );
+  }
+  return undefined;
+};
+
+const checkRowDesignLock = (
+  row: Row | undefined,
+  bypassLocks: boolean,
+  action: string
+): CommandPlan | undefined => {
+  if (bypassLocks || !row) {
+    return undefined;
+  }
+  const lock = effectiveLock(row.props.lock);
+  if (lock.design || lock.content) {
+    return refused("locked", `Row "${row.id}" is locked against ${action}`);
+  }
+  return undefined;
+};
+
 const planUpdateBlockProps = (
   document: BlocksDocument,
   blockId: string,
   props: Record<string, unknown>,
-  customBlocks: CustomBlockMap
+  customBlocks: CustomBlockMap,
+  bypassLocks = false
 ): CommandPlan => {
   const block = findBlock(document, blockId);
-  return block
-    ? planProps(
-        block.props,
-        blockChanges(block, props),
-        (merged) => {
-          const parsed = validateProps(block, merged);
-          if (!parsed.ok || block.type !== "custom") {
-            return parsed;
-          }
-          const checked = validateCustomData(
-            parsed.props as Record<string, unknown>,
-            `Block "${blockId}"`,
-            customBlocks
-          );
-          return checked.ok
-            ? { ok: true as const, props: checked.props as Block["props"] }
-            : checked;
-        },
-        (next, previousProps) => ({
-          blockId,
-          previousProps,
-          props: next,
-          type: "setProps",
-        })
-      )
-    : noSuch("Block", blockId);
+  if (!block) {
+    return noSuch("Block", blockId);
+  }
+  const lockRefusal = checkBlockPropLocks(
+    document,
+    blockId,
+    props,
+    bypassLocks
+  );
+  if (lockRefusal) {
+    return lockRefusal;
+  }
+  return planProps(
+    block.props,
+    blockChanges(block, props),
+    (merged) => {
+      const parsed = validateProps(block, merged);
+      if (!parsed.ok || block.type !== "custom") {
+        return parsed;
+      }
+      const checked = validateCustomData(
+        parsed.props as Record<string, unknown>,
+        `Block "${blockId}"`,
+        customBlocks
+      );
+      return checked.ok
+        ? { ok: true as const, props: checked.props as Block["props"] }
+        : checked;
+    },
+    (next, previousProps) => ({
+      blockId,
+      previousProps,
+      props: next,
+      type: "setProps",
+    })
+  );
 };
 
 const planUpdateRowProps = (
   document: BlocksDocument,
   rowId: string,
-  props: Record<string, unknown>
+  props: Record<string, unknown>,
+  bypassLocks = false
 ): CommandPlan => {
   const row = findRow(document, rowId);
-  return row
-    ? planProps(
-        row.props,
-        props,
-        (merged) => parseProps(rowPropsSchema, merged, `Row "${rowId}"`),
-        (next, previousProps) => ({
-          previousProps,
-          props: next,
-          rowId,
-          type: "setProps",
-        })
-      )
-    : noSuch("Row", rowId);
+  if (!row) {
+    return noSuch("Row", rowId);
+  }
+  const lockRefusal = checkRowDesignLock(
+    row,
+    bypassLocks,
+    "row property edits"
+  );
+  if (lockRefusal) {
+    return lockRefusal;
+  }
+  return planProps(
+    row.props,
+    props,
+    (merged) => parseProps(rowPropsSchema, merged, `Row "${rowId}"`),
+    (next, previousProps) => ({
+      previousProps,
+      props: next,
+      rowId,
+      type: "setProps",
+    })
+  );
 };
 
 const planUpdateColumnProps = (
   document: BlocksDocument,
   columnId: string,
-  props: Record<string, unknown>
+  props: Record<string, unknown>,
+  bypassLocks = false
 ): CommandPlan => {
   const column = findColumn(document, columnId);
-  return column
-    ? planProps(
-        column.props,
-        props,
-        (merged) =>
-          parseProps(columnPropsSchema, merged, `Column "${columnId}"`),
-        (next, previousProps) => ({
-          columnId,
-          previousProps,
-          props: next,
-          type: "setProps",
-        })
-      )
-    : noSuch("Column", columnId);
+  if (!column) {
+    return noSuch("Column", columnId);
+  }
+  const parentRow = findRowByColumn(document, columnId);
+  const lockRefusal = checkRowDesignLock(
+    parentRow,
+    bypassLocks,
+    "column property edits"
+  );
+  if (lockRefusal) {
+    return lockRefusal;
+  }
+  return planProps(
+    column.props,
+    props,
+    (merged) => parseProps(columnPropsSchema, merged, `Column "${columnId}"`),
+    (next, previousProps) => ({
+      columnId,
+      previousProps,
+      props: next,
+      type: "setProps",
+    })
+  );
 };
 
 const planUpdateEmailSettings = (
@@ -332,11 +423,20 @@ const planInsertBlock = (
   document: BlocksDocument,
   block: Block,
   columnId: string,
-  index: number
+  index: number,
+  bypassLocks = false
 ): CommandPlan => {
   const column = findColumn(document, columnId);
   if (!column) {
     return noSuch("Column", columnId);
+  }
+  const lockRefusal = checkRowDesignLock(
+    findRowByColumn(document, columnId),
+    bypassLocks,
+    "inserting Blocks"
+  );
+  if (lockRefusal) {
+    return lockRefusal;
   }
   if (index > column.blocks.length) {
     return refused(
@@ -353,11 +453,17 @@ const planInsertBlock = (
 
 const planRemoveBlock = (
   document: BlocksDocument,
-  blockId: string
+  blockId: string,
+  bypassLocks = false
 ): CommandPlan => {
   const position = findBlockPosition(document, blockId);
   if (!position) {
     return noSuch("Block", blockId);
+  }
+  const row = document.rows[position.rowIndex];
+  const lock = effectiveLock(row?.props.lock, position.block.props.lock);
+  if (!bypassLocks && (lock.design || lock.content)) {
+    return refused("locked", `Block "${blockId}" is locked against removal`);
   }
   const { block, columnId, index } = position;
   return {
@@ -370,7 +476,8 @@ const planMoveBlock = (
   document: BlocksDocument,
   blockId: string,
   columnId: string,
-  index: number
+  index: number,
+  bypassLocks = false
 ): CommandPlan => {
   const position = findBlockPosition(document, blockId);
   if (!position) {
@@ -379,6 +486,19 @@ const planMoveBlock = (
   const column = findColumn(document, columnId);
   if (!column) {
     return noSuch("Column", columnId);
+  }
+  const sourceRow = document.rows[position.rowIndex];
+  const lock = effectiveLock(sourceRow?.props.lock, position.block.props.lock);
+  if (!bypassLocks && (lock.design || lock.content)) {
+    return refused("locked", `Block "${blockId}" is locked against moving`);
+  }
+  const targetRowRefusal = checkRowDesignLock(
+    findRowByColumn(document, columnId),
+    bypassLocks,
+    "moving Blocks into it"
+  );
+  if (targetRowRefusal) {
+    return targetRowRefusal;
   }
   const from = { columnId: position.columnId, index: position.index };
   const sameColumn = from.columnId === columnId;
@@ -522,7 +642,8 @@ const planInNewRow = (
 const planMoveBlockToNewRow = (
   document: BlocksDocument,
   blockId: string,
-  rowIndex: number
+  rowIndex: number,
+  bypassLocks = false
 ): CommandPlan => {
   const from = findBlockPosition(document, blockId);
   // Before the new Row's place, so a missing Block is named as that.
@@ -530,6 +651,10 @@ const planMoveBlockToNewRow = (
     return noSuch("Block", blockId);
   }
   const row = document.rows[from.rowIndex];
+  const lock = effectiveLock(row?.props.lock, from.block.props.lock);
+  if (!bypassLocks && (lock.design || lock.content)) {
+    return refused("locked", `Block "${blockId}" is locked against moving`);
+  }
   if (
     row?.columns.length === 1 &&
     row.columns[0]?.blocks.length === 1 &&
@@ -541,29 +666,44 @@ const planMoveBlockToNewRow = (
     );
   }
   return planInNewRow(document, rowIndex, (withRow, columnId) =>
-    planMoveBlock(withRow, blockId, columnId, 0)
+    planMoveBlock(withRow, blockId, columnId, 0, bypassLocks)
   );
 };
 
 const planRemoveRow = (
   document: BlocksDocument,
-  rowId: string
+  rowId: string,
+  bypassLocks = false
 ): CommandPlan => {
   const index = findRowIndex(document, rowId);
   const row = document.rows[index];
-  return row
-    ? { ok: true, operations: [{ at: { index }, row, type: "remove" }] }
-    : noSuch("Row", rowId);
+  if (!row) {
+    return noSuch("Row", rowId);
+  }
+  const lockRefusal = checkRowDesignLock(row, bypassLocks, "removal");
+  if (lockRefusal) {
+    return lockRefusal;
+  }
+  return { ok: true, operations: [{ at: { index }, row, type: "remove" }] };
 };
 
 const planMoveRow = (
   document: BlocksDocument,
   rowId: string,
-  index: number
+  index: number,
+  bypassLocks = false
 ): CommandPlan => {
   const from = findRowIndex(document, rowId);
   if (from === -1) {
     return noSuch("Row", rowId);
+  }
+  const lockRefusal = checkRowDesignLock(
+    document.rows[from],
+    bypassLocks,
+    "moving"
+  );
+  if (lockRefusal) {
+    return lockRefusal;
   }
   const length = document.rows.length - 1;
   if (index > length) {
@@ -588,11 +728,16 @@ const planMoveRow = (
 const planSetRowLayout = (
   document: BlocksDocument,
   layout: RowLayout,
-  rowId: string
+  rowId: string,
+  bypassLocks = false
 ): CommandPlan => {
   const row = findRow(document, rowId);
   if (!row) {
     return noSuch("Row", rowId);
+  }
+  const lockRefusal = checkRowDesignLock(row, bypassLocks, "layout changes");
+  if (lockRefusal) {
+    return lockRefusal;
   }
   if (rowLayoutOf(row) === layout) {
     return refused(
@@ -645,12 +790,186 @@ const planSetRowLayout = (
   return { ok: true, operations };
 };
 
+const planDetachSyncedRow = (
+  document: BlocksDocument,
+  rowId: string,
+  bypassLocks = false
+): CommandPlan => {
+  const row = findRow(document, rowId);
+  if (!row) {
+    return noSuch("Row", rowId);
+  }
+  const lockRefusal = checkRowDesignLock(row, bypassLocks, "detaching");
+  if (lockRefusal) {
+    return lockRefusal;
+  }
+  if (
+    row.props.syncedRowId === undefined &&
+    row.props.syncedRowName === undefined
+  ) {
+    return refused("unchanged", `Row "${rowId}" is not synced`);
+  }
+  return planUpdateRowProps(
+    document,
+    rowId,
+    { syncedRowId: null, syncedRowName: null },
+    bypassLocks
+  );
+};
+
+const planSyncRowFromInstance = (
+  document: BlocksDocument,
+  rowId: string,
+  bypassLocks = false
+): CommandPlan => {
+  const sourceRow = findRow(document, rowId);
+  if (!sourceRow) {
+    return noSuch("Row", rowId);
+  }
+  const { syncedRowId } = sourceRow.props;
+  if (!syncedRowId) {
+    return refused("unchanged", `Row "${rowId}" is not a synced Row`);
+  }
+  const operations: Operation[] = [];
+  for (const [index, targetRow] of document.rows.entries()) {
+    if (
+      targetRow.id === sourceRow.id ||
+      targetRow.props.syncedRowId !== syncedRowId
+    ) {
+      continue;
+    }
+    const lockRefusal = checkRowDesignLock(
+      targetRow,
+      bypassLocks,
+      "synced row updates"
+    );
+    if (lockRefusal) {
+      return lockRefusal;
+    }
+    const replacement: Row = {
+      columns: cloneRowColumnsWithFreshIds(sourceRow),
+      id: targetRow.id,
+      props: structuredClone(sourceRow.props),
+    };
+    operations.push(
+      { at: { index }, row: structuredClone(targetRow), type: "remove" },
+      { at: { index }, row: replacement, type: "insert" }
+    );
+  }
+  if (operations.length === 0) {
+    return refused(
+      "unchanged",
+      `No other Rows share syncedRowId "${syncedRowId}"`
+    );
+  }
+  return { ok: true, operations };
+};
+
+const planSetTranslation = (
+  document: BlocksDocument,
+  locale: string,
+  variant: TranslationVariant
+): CommandPlan => {
+  const previousTranslations = document.translations
+    ? structuredClone(document.translations)
+    : undefined;
+  const nextTranslations: Record<string, TranslationVariant> = {
+    ...previousTranslations,
+    [locale]: structuredClone(variant),
+  };
+  if (isSameDocument(nextTranslations, previousTranslations)) {
+    return refused("unchanged", `Translation "${locale}" is unchanged`);
+  }
+  return {
+    ok: true,
+    operations: [
+      {
+        previousTranslations,
+        translations: nextTranslations,
+        type: "setTranslations",
+      },
+    ],
+  };
+};
+
+const planRemoveTranslation = (
+  document: BlocksDocument,
+  locale: string
+): CommandPlan => {
+  if (!document.translations || !Object.hasOwn(document.translations, locale)) {
+    return refused("unchanged", `No translation for locale "${locale}"`);
+  }
+  const previousTranslations = structuredClone(document.translations);
+  const { [locale]: _removed, ...rest } = previousTranslations;
+  const nextTranslations = Object.keys(rest).length > 0 ? rest : undefined;
+  return {
+    ok: true,
+    operations: [
+      {
+        previousTranslations,
+        translations: nextTranslations,
+        type: "setTranslations",
+      },
+    ],
+  };
+};
+
+const planGovernanceOrLayoutCommand = (
+  document: BlocksDocument,
+  output: ParsedCommand,
+  customBlockMap: CustomBlockMap,
+  bypassLocks: boolean
+): CommandPlan => {
+  switch (output.type) {
+    case "insertRow": {
+      const made = planNewRow(
+        output.layout,
+        output.props,
+        output.columns,
+        customBlockMap
+      );
+      return made.ok ? planInsertRow(document, made.row, output.index) : made;
+    }
+    case "removeRow": {
+      return planRemoveRow(document, output.rowId, bypassLocks);
+    }
+    case "moveRow": {
+      return planMoveRow(document, output.rowId, output.index, bypassLocks);
+    }
+    case "setRowLayout": {
+      return planSetRowLayout(
+        document,
+        output.layout,
+        output.rowId,
+        bypassLocks
+      );
+    }
+    case "detachSyncedRow": {
+      return planDetachSyncedRow(document, output.rowId, bypassLocks);
+    }
+    case "syncRowFromInstance": {
+      return planSyncRowFromInstance(document, output.rowId, bypassLocks);
+    }
+    case "setTranslation": {
+      return planSetTranslation(document, output.locale, output.variant);
+    }
+    case "removeTranslation": {
+      return planRemoveTranslation(document, output.locale);
+    }
+    default: {
+      throw new Error("Unknown Command");
+    }
+  }
+};
+
 /** Checks a Command against `document` and works out its Operations. */
 export const planCommand = (
   document: BlocksDocument,
   command: unknown,
-  customBlocks?: readonly CustomBlockDefinition[]
+  customBlocks?: readonly CustomBlockDefinition[],
+  options: { bypassLocks?: boolean | undefined } = {}
 ): CommandPlan => {
+  const bypassLocks = options.bypassLocks ?? false;
   const customBlockMap = resolveCustomBlockMap(
     customBlocks,
     BUILTIN_CUSTOM_BLOCKS
@@ -669,14 +988,25 @@ export const planCommand = (
         document,
         output.blockId,
         output.props,
-        customBlockMap
+        customBlockMap,
+        bypassLocks
       );
     }
     case "updateRowProps": {
-      return planUpdateRowProps(document, output.rowId, output.props);
+      return planUpdateRowProps(
+        document,
+        output.rowId,
+        output.props,
+        bypassLocks
+      );
     }
     case "updateColumnProps": {
-      return planUpdateColumnProps(document, output.columnId, output.props);
+      return planUpdateColumnProps(
+        document,
+        output.columnId,
+        output.props,
+        bypassLocks
+      );
     }
     case "updateEmailSettings": {
       return planUpdateEmailSettings(document, output.settings);
@@ -692,22 +1022,34 @@ export const planCommand = (
         customBlockMap
       );
       return made.ok
-        ? planInsertBlock(document, made.block, output.columnId, output.index)
+        ? planInsertBlock(
+            document,
+            made.block,
+            output.columnId,
+            output.index,
+            bypassLocks
+          )
         : made;
     }
     case "removeBlock": {
-      return planRemoveBlock(document, output.blockId);
+      return planRemoveBlock(document, output.blockId, bypassLocks);
     }
     case "moveBlock": {
       return planMoveBlock(
         document,
         output.blockId,
         output.columnId,
-        output.index
+        output.index,
+        bypassLocks
       );
     }
     case "moveBlockToNewRow": {
-      return planMoveBlockToNewRow(document, output.blockId, output.rowIndex);
+      return planMoveBlockToNewRow(
+        document,
+        output.blockId,
+        output.rowIndex,
+        bypassLocks
+      );
     }
     case "insertBlockInNewRow": {
       // Before the new Row's place, as moveBlockToNewRow checks its Block.
@@ -719,30 +1061,17 @@ export const planCommand = (
       );
       return made.ok
         ? planInNewRow(document, output.rowIndex, (withRow, columnId) =>
-            planInsertBlock(withRow, made.block, columnId, 0)
+            planInsertBlock(withRow, made.block, columnId, 0, bypassLocks)
           )
         : made;
     }
-    case "insertRow": {
-      const made = planNewRow(
-        output.layout,
-        output.props,
-        output.columns,
-        customBlockMap
-      );
-      return made.ok ? planInsertRow(document, made.row, output.index) : made;
-    }
-    case "removeRow": {
-      return planRemoveRow(document, output.rowId);
-    }
-    case "moveRow": {
-      return planMoveRow(document, output.rowId, output.index);
-    }
-    case "setRowLayout": {
-      return planSetRowLayout(document, output.layout, output.rowId);
-    }
     default: {
-      throw new Error("Unknown Command");
+      return planGovernanceOrLayoutCommand(
+        document,
+        output,
+        customBlockMap,
+        bypassLocks
+      );
     }
   }
 };

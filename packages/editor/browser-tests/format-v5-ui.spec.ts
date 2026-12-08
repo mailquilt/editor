@@ -42,7 +42,7 @@ const baseDoc = (
     width: 600,
     ...settings,
   },
-  version: 5,
+  version: 6,
 });
 
 const tableDoc = (): BlocksDocument =>

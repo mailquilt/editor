@@ -1,9 +1,11 @@
 import type { BlockProps, BlockType } from "./blocks.js";
 import type { ColumnProps } from "./column-settings.js";
+import type { BuiltinMergeTagSyntax } from "./dynamic.js";
 import type { RowProps } from "./row-settings.js";
+import type { TextDirection, TranslationVariant } from "./translations.js";
 
 /** The version of the saved format that this code writes. */
-export const DOCUMENT_VERSION = 5;
+export const DOCUMENT_VERSION = 6;
 
 export const createId = () => {
   // getRandomValues, unlike randomUUID, also works on plain-HTTP host pages.
@@ -56,6 +58,10 @@ export interface EmailSettings {
   fontFamily: string;
   preheader?: string;
   language?: string;
+  /** Reading direction (`ltr` or `rtl`). Defaults to `ltr`. */
+  direction?: TextDirection;
+  /** Default ESP Merge Tag syntax when rendering template output. */
+  mergeTagSyntax?: BuiltinMergeTagSyntax;
   /** Custom plain-text body. Unset, `renderText` generates it from the Blocks. */
   plainText?: string;
   style?: EmailStyle;
@@ -87,4 +93,6 @@ export interface BlocksDocument {
   version: number;
   settings: EmailSettings;
   rows: Row[];
+  /** Optional multi-language copy variants sharing this document's layout. */
+  translations?: Record<string, TranslationVariant>;
 }

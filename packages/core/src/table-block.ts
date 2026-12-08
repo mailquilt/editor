@@ -35,7 +35,7 @@ const tableCellSchema = v.strictObject({
 
 export type TableCell = v.InferOutput<typeof tableCellSchema>;
 
-const tableRowsSchema = v.pipe(
+export const tableRowsSchema = v.pipe(
   v.array(
     v.pipe(
       v.array(tableCellSchema),

@@ -59,3 +59,36 @@ export { loadDocument } from "./load-document.js";
 export type { Operation } from "./operations.js";
 export { sanitizeEmailHtml } from "./sanitize-html.js";
 export type { SanitizeEmailHtmlOptions } from "./sanitize-html.js";
+export {
+  applySyncedRowUpdate,
+  BUILTIN_MERGE_TAG_SYNTAXES,
+  CONDITION_OPERATORS,
+  effectiveLock,
+  evaluateCondition,
+  evaluateLoopItems,
+  formatMergeTag,
+  resolvePathValue,
+} from "./dynamic.js";
+export type {
+  BuiltinMergeTagSyntax,
+  ConditionOperator,
+  ConditionRule,
+  CustomMergeTagSyntax,
+  DisplayCondition,
+  LockConfig,
+  MergeTagSyntax,
+  RowLoop,
+  TestPersona,
+} from "./dynamic.js";
+export {
+  countTranslationProgress,
+  isRtlLanguage,
+  resolveDocumentLocale,
+  TEXT_DIRECTIONS,
+} from "./translations.js";
+export type {
+  BlockTranslationOverride,
+  TextDirection,
+  TranslationProgress,
+  TranslationVariant,
+} from "./translations.js";

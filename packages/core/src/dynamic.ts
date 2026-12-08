@@ -1,0 +1,349 @@
+import * as v from "valibot";
+
+import type { Block, BlocksDocument, Row } from "./document.js";
+import { createId } from "./document.js";
+
+/** Built-in ESP syntaxes supported for Merge Tag and dynamic rule output. */
+export const BUILTIN_MERGE_TAG_SYNTAXES = [
+  "handlebars",
+  "liquid",
+  "mailchimp",
+  "jinja",
+] as const;
+
+export type BuiltinMergeTagSyntax = (typeof BUILTIN_MERGE_TAG_SYNTAXES)[number];
+
+/** Custom Merge Tag delimiter pair for proprietary sending tools. */
+export interface CustomMergeTagSyntax {
+  readonly open: string;
+  readonly close: string;
+}
+
+export type MergeTagSyntax = BuiltinMergeTagSyntax | CustomMergeTagSyntax;
+
+export const mergeTagSyntaxSchema = v.picklist(BUILTIN_MERGE_TAG_SYNTAXES);
+
+/** Structured operators for Display Conditions. */
+export const CONDITION_OPERATORS = [
+  "equals",
+  "notEquals",
+  "contains",
+  "notContains",
+  "exists",
+  "notExists",
+  "gt",
+  "lt",
+] as const;
+
+export type ConditionOperator = (typeof CONDITION_OPERATORS)[number];
+
+/** One structured comparison inside a Display Condition. */
+export interface ConditionRule {
+  field: string;
+  operator: ConditionOperator;
+  value?: string | number | boolean;
+}
+
+/** Structured visibility rule on a Row or Block (never raw template syntax). */
+export interface DisplayCondition {
+  match: "all" | "any";
+  rules: ConditionRule[];
+}
+
+/** Structured repeating loop on a Row. */
+export interface RowLoop {
+  collection: string;
+  itemAlias: string;
+}
+
+/**
+ * Governance lock settings on a Row or Block.
+ * - `design: true` locks layout, styling, moving, deleting, and dynamic rules while still allowing content edits.
+ * - `content: true` locks text, links, images, and other content edits.
+ * Setting both `{ content: true, design: true }` makes the item read-only.
+ */
+export interface LockConfig {
+  content?: boolean;
+  design?: boolean;
+}
+
+/** A sample recipient profile used to evaluate Merge Tags, Conditions, and Loops in Check Mode or server preview. */
+export interface TestPersona {
+  id: string;
+  name: string;
+  description?: string;
+  values: Record<string, unknown>;
+}
+
+/** Safe dotted variable path such as `plan` or `order.items`. */
+const PATH_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$/u;
+
+/** Safe single identifier such as `item`. */
+const IDENTIFIER_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/u;
+
+const MAX_CONDITION_RULES = 10;
+const MAX_PATH_LENGTH = 120;
+const MAX_SYNCED_ID_LENGTH = 128;
+const MAX_SYNCED_NAME_LENGTH = 120;
+
+const pathSchema = v.pipe(
+  v.string(),
+  v.nonEmpty(),
+  v.maxLength(MAX_PATH_LENGTH),
+  v.regex(
+    PATH_PATTERN,
+    "Must be a variable path using letters, numbers, underscores, and dots"
+  )
+);
+
+const identifierSchema = v.pipe(
+  v.string(),
+  v.nonEmpty(),
+  v.maxLength(64),
+  v.regex(
+    IDENTIFIER_PATTERN,
+    "Must be an identifier using letters, numbers, and underscores"
+  )
+);
+
+const conditionRuleSchema: v.GenericSchema<unknown, ConditionRule> =
+  v.strictObject({
+    field: pathSchema,
+    operator: v.picklist(CONDITION_OPERATORS),
+    value: v.optional(v.union([v.string(), v.number(), v.boolean()])),
+  });
+
+export const displayConditionSchema: v.GenericSchema<
+  unknown,
+  DisplayCondition
+> = v.strictObject({
+  match: v.picklist(["all", "any"]),
+  rules: v.pipe(
+    v.array(conditionRuleSchema),
+    v.minLength(1),
+    v.maxLength(MAX_CONDITION_RULES)
+  ),
+});
+
+export const rowLoopSchema: v.GenericSchema<unknown, RowLoop> = v.strictObject({
+  collection: pathSchema,
+  itemAlias: identifierSchema,
+});
+
+export const lockConfigSchema: v.GenericSchema<unknown, LockConfig> =
+  v.strictObject({
+    content: v.optional(v.boolean()),
+    design: v.optional(v.boolean()),
+  });
+
+export const syncedRowIdSchema = v.pipe(
+  v.string(),
+  v.nonEmpty(),
+  v.maxLength(MAX_SYNCED_ID_LENGTH)
+);
+
+export const syncedRowNameSchema = v.pipe(
+  v.string(),
+  v.nonEmpty(),
+  v.maxLength(MAX_SYNCED_NAME_LENGTH)
+);
+
+/** Block prop keys that represent editable content (allowed when only `lock.design` is set). */
+export const CONTENT_PROP_KEYS: ReadonlySet<string> = new Set([
+  "alt",
+  "content",
+  "data",
+  "href",
+  "html",
+  "items",
+  "label",
+  "links",
+  "rows",
+  "src",
+  "title",
+  "url",
+]);
+
+/** Merges a parent Row's lock with an optional Block's own lock. */
+export const effectiveLock = (
+  rowLock?: LockConfig,
+  blockLock?: LockConfig
+): { content: boolean; design: boolean } => ({
+  content: Boolean(rowLock?.content || blockLock?.content),
+  design: Boolean(rowLock?.design || blockLock?.design),
+});
+
+/** Escape double quotes inside template string literals. */
+const escapeQuoted = (text: string) =>
+  text.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
+
+/**
+ * Formats a Merge Tag for a target ESP syntax, with an optional fallback value.
+ * Defaults to Handlebars (`{{name}}`) when no syntax is supplied.
+ */
+export const formatMergeTag = (
+  name: string,
+  options: {
+    fallback?: string | undefined;
+    syntax?: MergeTagSyntax | undefined;
+  } = {}
+): string => {
+  const { fallback, syntax = "handlebars" } = options;
+  const hasFallback = fallback !== undefined && fallback.length > 0;
+  if (typeof syntax !== "string") {
+    return `${syntax.open}${name}${syntax.close}`;
+  }
+  switch (syntax) {
+    case "liquid": {
+      return hasFallback
+        ? `{{ ${name} | default: "${escapeQuoted(fallback)}" }}`
+        : `{{ ${name} }}`;
+    }
+    case "jinja": {
+      return hasFallback
+        ? `{{ ${name} | default("${escapeQuoted(fallback)}") }}`
+        : `{{ ${name} }}`;
+    }
+    case "mailchimp": {
+      const upper = name.toUpperCase();
+      return hasFallback
+        ? `*|IF:${upper}|**|${upper}|**|ELSE:|*${fallback}*|END:IF|*`
+        : `*|${upper}|*`;
+    }
+    default: {
+      return hasFallback
+        ? `{{#if ${name}}}{{${name}}}{{else}}${fallback}{{/if}}`
+        : `{{${name}}}`;
+    }
+  }
+};
+
+const BLOCKED_PATH_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+/** Safely resolves a dotted path such as `order.total` against a plain record. */
+export const resolvePathValue = (
+  values: Record<string, unknown>,
+  path: string
+): unknown => {
+  if (Object.hasOwn(values, path)) {
+    return values[path];
+  }
+  let current: unknown = values;
+  for (const segment of path.split(".")) {
+    if (
+      BLOCKED_PATH_KEYS.has(segment) ||
+      current === null ||
+      typeof current !== "object"
+    ) {
+      return undefined;
+    }
+    const record = current as Record<string, unknown>;
+    if (!Object.hasOwn(record, segment)) {
+      return undefined;
+    }
+    current = record[segment];
+  }
+  return current;
+};
+
+const containsValue = (actual: unknown, expected: unknown): boolean => {
+  if (Array.isArray(actual)) {
+    return actual.includes(expected);
+  }
+  if (typeof actual === "string" && expected !== undefined) {
+    return actual.toLowerCase().includes(String(expected).toLowerCase());
+  }
+  return false;
+};
+
+const RULE_EVALUATORS: Record<
+  ConditionOperator,
+  (actual: unknown, expected: ConditionRule["value"]) => boolean
+> = {
+  contains: containsValue,
+  equals: (actual, expected) =>
+    actual === expected || String(actual) === String(expected),
+  exists: (actual) => actual !== undefined && actual !== null && actual !== "",
+  gt: (actual, expected) =>
+    typeof actual === "number" &&
+    typeof expected === "number" &&
+    actual > expected,
+  lt: (actual, expected) =>
+    typeof actual === "number" &&
+    typeof expected === "number" &&
+    actual < expected,
+  notContains: (actual, expected) => !containsValue(actual, expected),
+  notEquals: (actual, expected) =>
+    actual !== expected && String(actual) !== String(expected),
+  notExists: (actual) =>
+    actual === undefined || actual === null || actual === "",
+};
+
+const evaluateRule = (
+  rule: ConditionRule,
+  values: Record<string, unknown>
+): boolean =>
+  RULE_EVALUATORS[rule.operator](
+    resolvePathValue(values, rule.field),
+    rule.value
+  );
+
+/** Evaluates a structured Display Condition against a Persona's values. */
+export const evaluateCondition = (
+  condition: DisplayCondition,
+  values: Record<string, unknown>
+): boolean =>
+  condition.match === "all"
+    ? condition.rules.every((rule) => evaluateRule(rule, values))
+    : condition.rules.some((rule) => evaluateRule(rule, values));
+
+/** Resolves a RowLoop's collection from a Persona's values (empty array if missing or not an array). */
+export const evaluateLoopItems = (
+  loop: RowLoop,
+  values: Record<string, unknown>
+): unknown[] => {
+  const resolved = resolvePathValue(values, loop.collection);
+  return Array.isArray(resolved) ? resolved : [];
+};
+
+/** Clones a Row's columns with fresh IDs while preserving all Block types and props. */
+export const cloneRowColumnsWithFreshIds = (sourceRow: Row): Row["columns"] =>
+  sourceRow.columns.map((column) => ({
+    blocks: column.blocks.map(
+      (block) =>
+        ({
+          id: createId(),
+          props: structuredClone(block.props),
+          type: block.type,
+        }) as Block
+    ),
+    id: createId(),
+    props: structuredClone(column.props),
+    width: column.width,
+  }));
+
+/**
+ * Pure helper for hosts propagating a Synced Row change across other emails in storage.
+ * Replaces every Row matching `syncedRowId` with a fresh-ID clone of `sourceRow`.
+ */
+export const applySyncedRowUpdate = (
+  document: BlocksDocument,
+  syncedRowId: string,
+  sourceRow: Row
+): BlocksDocument => {
+  const next = structuredClone(document);
+  next.rows = next.rows.map((row) => {
+    if (row.props.syncedRowId !== syncedRowId) {
+      return row;
+    }
+    return {
+      columns: cloneRowColumnsWithFreshIds(sourceRow),
+      id: row.id,
+      props: structuredClone({
+        ...sourceRow.props,
+        syncedRowId,
+      }),
+    };
+  });
+  return next;
+};

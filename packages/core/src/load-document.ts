@@ -7,6 +7,7 @@ import type { BlocksDocument } from "./document.js";
 import { emailSettingsSchema } from "./email-settings.js";
 import { MERGE_TAG } from "./rich-text.js";
 import { rowPropsSchema } from "./row-settings.js";
+import { translationsMapSchema } from "./translations.js";
 import { describeIssues } from "./validation.js";
 import {
   isPlainObject,
@@ -67,6 +68,7 @@ export const documentSchema = v.strictObject({
     })
   ),
   settings: emailSettingsSchema,
+  translations: v.optional(translationsMapSchema),
   version: v.pipe(v.number(), v.integer()),
 });
 
@@ -337,6 +339,14 @@ const fromVersion3 = (document: Record<string, unknown>) => {
 const fromVersion4 = (document: Record<string, unknown>) => document;
 
 /**
+ * Version 6 adds optional Multi-ESP Merge Tag syntax/fallbacks, structured
+ * Display Conditions and Repeating Loops, Design and Content Locks, Synced Row
+ * links, RTL reading direction, and Translated Email variants. Every version 5
+ * email is already valid in version 6 with identical rendering.
+ */
+const fromVersion5 = (document: Record<string, unknown>) => document;
+
+/**
  * Checks a saved email and migrates it if it's an older version, without
  * changing what was passed in. It never repairs a document, so a host's
  * auto-save can't overwrite the original with a damaged copy. It gives a reason,
@@ -348,4 +358,5 @@ export const loadDocument = createDocumentLoader(DOCUMENT_VERSION, {
   2: fromVersion2,
   3: fromVersion3,
   4: fromVersion4,
+  5: fromVersion5,
 });

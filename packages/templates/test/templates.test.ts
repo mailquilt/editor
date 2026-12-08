@@ -103,7 +103,7 @@ describe("Starter emails", () => {
         hasRows: true,
         hasUnsubscribe: true,
         textLengthOk: true,
-        version: 5,
+        version: 6,
       });
       expect(problems).toStrictEqual([]);
     }
