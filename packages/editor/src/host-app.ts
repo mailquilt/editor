@@ -1,4 +1,10 @@
 import type { BlockType, CustomBlockDefinition } from "@mailquilt/core";
+import type {
+  BrandCheckOptions,
+  CheckRule,
+  CompatibilityCheckOptions,
+  LinkChecker,
+} from "@mailquilt/renderer";
 
 import type { EditorAiClient } from "./ai-types.js";
 import type {
@@ -37,6 +43,29 @@ export interface HostAppProperties {
    * true) are offered.
    */
   blocks?: readonly BlockType[] | undefined;
+  /**
+   * Optional Brand Check guardrails (approved colors, approved fonts,
+   * disallowed words, allowed link domains, and optional HTML size cap) run in
+   * Check Mode with 1-click undoable fixes. Renders zero Brand UI when unset.
+   */
+  brand?: BrandCheckOptions | undefined;
+  /**
+   * Optional async broken-link validator run on demand from Check Mode's
+   * "Check links" button. Mail Quilt never makes network requests on its own.
+   * Renders zero link-check UI when unset.
+   */
+  checkLinks?: LinkChecker | undefined;
+  /**
+   * Optional sync or async custom host rules evaluated in Check Mode alongside
+   * built-in checks. Supports optional 1-click undoable fixes.
+   */
+  checkRules?: readonly CheckRule[] | undefined;
+  /**
+   * Controls Can I email HTML/CSS compatibility advisories ("Client notes") in
+   * Check Mode. Defaults to `true` in Check Mode; pass `false` to disable or an
+   * options object to filter clients/features.
+   */
+  compatibility?: boolean | CompatibilityCheckOptions | undefined;
   /**
    * Host-registered Custom Block definitions, merged over
    * `BUILTIN_CUSTOM_BLOCKS` (so `countdown` works out of the box and can also
@@ -184,6 +213,10 @@ export const HOST_APP_PROPERTIES = Object.keys({
   ai: true,
   allowHtmlBlock: true,
   blocks: true,
+  brand: true,
+  checkLinks: true,
+  checkRules: true,
+  compatibility: true,
   customBlocks: true,
   fonts: true,
   media: true,
@@ -223,6 +256,22 @@ export const hasHostListChanged = (next: unknown, previous: unknown) => {
   } catch {
     return true;
   }
+};
+
+/** Whether the Host app's `checkRules` array changed (compares function refs). */
+export const hasCheckRulesChanged = (
+  next: readonly CheckRule[] | undefined,
+  previous: readonly CheckRule[] | undefined
+): boolean => {
+  if (next === previous) {
+    return false;
+  }
+  const nextList = next ?? [];
+  const prevList = previous ?? [];
+  if (nextList.length !== prevList.length) {
+    return true;
+  }
+  return nextList.some((rule, index) => rule !== prevList[index]);
 };
 
 /** Whether the Host app's `strings` changed, treating unset as empty. */

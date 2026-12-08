@@ -24,6 +24,7 @@ import {
   resolveCustomBlockMap,
 } from "@mailquilt/core/internal";
 import type { InternalEditor } from "@mailquilt/core/internal";
+import type { Problem } from "@mailquilt/renderer";
 import { renderEmail, renderText } from "@mailquilt/renderer";
 import { css, html, LitElement, nothing, unsafeCSS } from "lit";
 import type { PropertyValues } from "lit";
@@ -102,6 +103,7 @@ import { createFocus } from "./focus.js";
 import type { FocusTarget } from "./focus.js";
 import { createLinkForm, formatBarStyles } from "./format-bar.js";
 import {
+  hasCheckRulesChanged,
   hasCustomBlocksChanged,
   hasHostListChanged,
   hasStringsChanged,
@@ -497,8 +499,16 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     },
     allowHtmlBlock: { attribute: false },
     blocks: { attribute: false, hasChanged: hasHostListChanged },
+    brand: { attribute: false, hasChanged: hasHostListChanged },
+    checkLinks: {
+      attribute: false,
+      hasChanged: (next: unknown, previous: unknown) =>
+        Boolean(next) !== Boolean(previous),
+    },
+    checkRules: { attribute: false, hasChanged: hasCheckRulesChanged },
     // Reflected, so `:host([chrome="docked"])` styles apply directly.
     chrome: { reflect: true },
+    compatibility: { attribute: false, hasChanged: hasHostListChanged },
     customBlocks: { attribute: false, hasChanged: hasCustomBlocksChanged },
     // As mergeTags.
     fonts: { attribute: false, hasChanged: hasHostListChanged },
@@ -594,7 +604,11 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   declare ai: HostAppProperties["ai"];
   declare allowHtmlBlock: HostAppProperties["allowHtmlBlock"];
   declare blocks: HostAppProperties["blocks"];
+  declare brand: HostAppProperties["brand"];
+  declare checkLinks: HostAppProperties["checkLinks"];
+  declare checkRules: HostAppProperties["checkRules"];
   declare chrome: MailQuiltChrome | undefined;
+  declare compatibility: HostAppProperties["compatibility"];
   declare customBlocks: HostAppProperties["customBlocks"];
   declare fonts: HostAppProperties["fonts"];
   declare media: HostAppProperties["media"];
@@ -776,6 +790,10 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     view: () => this.#selection.selectedText,
   });
   readonly #check = createCheck({
+    brand: () => this.brand,
+    checkLinks: () => this.checkLinks,
+    checkRules: () => this.checkRules,
+    compatibility: () => this.compatibility,
     customBlocks: () => this.customBlocks,
     email: () => this.#editor?.getDocument(),
     exportHtml: () => this.exportHtml(),
@@ -2128,7 +2146,14 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     if (changed.has("socialIconsUrl")) {
       this.#failedImages.clear();
     }
-    if (changed.has("socialIconsUrl") || changed.has("mergeTags")) {
+    if (
+      changed.has("socialIconsUrl") ||
+      changed.has("mergeTags") ||
+      changed.has("brand") ||
+      changed.has("checkLinks") ||
+      changed.has("checkRules") ||
+      changed.has("compatibility")
+    ) {
       this.#check.forget();
     }
   }
@@ -2763,6 +2788,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       ai: this.ai ? this.#ai : undefined,
       canEdit: this.#allowedModes.includes("edit"),
       check: this.#check,
+      checksLinks: Boolean(this.checkLinks),
       email,
       events: this.#checkEvents,
       mergeTags: this.#mergeTags,
@@ -2815,12 +2841,66 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     selection: this.#selection,
     text: this.#text,
     toEdit: () => this.#topBarEvents.selectMode("edit"),
+    toStyle: (field?: string) => {
+      if (this.#allowedModes.includes("style")) {
+        this.#topBarEvents.selectMode("style");
+        if (field) {
+          this.#stylePanel.showSetting(field);
+        }
+      } else {
+        this.#topBarEvents.selectMode("edit");
+      }
+    },
   });
 
   readonly #checkEvents = {
+    onApplyFix: (
+      problem: Problem,
+      feedback: { announcement: string; banner: string }
+    ) => {
+      const { fix } = problem;
+      if (!fix || fix.commands.length === 0 || !this.#editor) {
+        return;
+      }
+      const result = this.#applyBatch(fix.commands);
+      if (!result.ok) {
+        return;
+      }
+      this.#check.setAppliedFix(feedback);
+      void (async () => {
+        await this.updateComplete;
+        const root = this.shadowRoot;
+        if (!root || this.#mode !== "check") {
+          return;
+        }
+        const nextFix = root.querySelector<HTMLElement>(
+          '[data-action="apply-check-fix"], [data-action="fix-problem"]'
+        );
+        if (nextFix) {
+          nextFix.focus();
+        } else {
+          findPlace(root, "checkPanel")?.focus();
+        }
+      })();
+    },
     onDismissCopyFailed: (fromKeyboard: boolean) =>
       this.#dismissCheckCopyFailed(fromKeyboard),
     onFix: this.#checkFix.fix,
+    onUndoFix: () => {
+      if (!this.#check.lastAppliedFix) {
+        return;
+      }
+      this.#check.setAppliedFix(undefined);
+      this.#stepHistory("undo");
+      this.#announcements.say(this.#text("check.fixUndoneSaid"));
+      void (async () => {
+        await this.updateComplete;
+        const root = this.shadowRoot;
+        if (root && this.#mode === "check") {
+          findPlace(root, "checkPanel")?.focus();
+        }
+      })();
+    },
     onPlainTextBlur: () => {
       this.#plainTextSession += 1;
     },
@@ -3795,7 +3875,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   /** Opens an email that `loadDocument` accepted, or none. */
   #show(loaded: Extract<LoadResult, { ok: true }> | undefined) {
     const hadFocus = Boolean(this.shadowRoot?.activeElement);
-    this.#check.forget();
+    this.#check.forget({ clearPrevious: true });
     this.#announcements.clear();
     this.#drafts.clear();
     // A URL that failed before may load now, as its image may have been

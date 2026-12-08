@@ -811,6 +811,38 @@ export const ja: MailQuiltLocale = {
   "check.testSent": "テストメールを送信しました。",
   "check.testFailed":
     "テストメールを送信できませんでした。もう一度お試しください。",
+  "check.darkSim": "ダークモードシミュレーション",
+  "check.darkSimLight": "ライト",
+  "check.darkSimDarken": "暗色化",
+  "check.darkSimInvert": "反転",
+  "check.darkSimDarkenNote":
+    "ダークモードのシミュレーション — Outlook.com、新しい Outlook、Outlook for Mac、Gmail Android、Yahoo（書き出される HTML は変更されません）。",
+  "check.darkSimInvertNote":
+    "完全反転のシミュレーション — 従来の Windows 版 Outlook、Gmail iOS（暗い行やボタンを含め、すべての色が反転します）。",
+  "check.checkLinks": "リンクを確認",
+  "check.recheckLinks": "リンクを再確認",
+  "check.checkingLinks": "リンクを確認中…",
+  "check.cancelLinks": "キャンセル",
+  "check.noLinksToCheck": "確認する外部リンクがありません",
+  "check.linksCheckedAllOk":
+    "{count} 件のリンクはすべて正常にアクセスできます。",
+  "check.linksCheckedAllOkOne": "1 件のリンクは正常にアクセスできます。",
+  "check.linksCheckedBrokenOne": "1 件のリンク切れが見つかりました。",
+  "check.linksCheckedBrokenMany": "{count} 件のリンク切れが見つかりました。",
+  "check.linksCancelled": "リンクの確認をキャンセルしました。",
+  "check.linksFailed": "リンクを確認できませんでした。",
+  "check.linksTryAgain": "再試行",
+  "check.clientNotes": "メールクライアントの注意点",
+  "check.whereDetail": "{where} · {detail}",
+  "check.showInEdit": "編集で表示",
+  "check.undoFix": "元に戻す",
+  "check.fixUseColor": "{color} を使用",
+  "check.fixUseFont": "{font} に変更",
+  "check.fixChanged": "{value} に変更しました",
+  "check.fixChangedSaid": "{value} に変更しました。元に戻すで取り消せます。",
+  "check.fixApplied": "適用済み: {label}",
+  "check.fixAppliedSaid": "{label} を適用しました。元に戻すで取り消せます。",
+  "check.fixUndoneSaid": "修正を元に戻しました。",
 
   // 合格したチェック項目
   "passed.imageAlt":
@@ -825,6 +857,10 @@ export const ja: MailQuiltLocale = {
   "passed.contrast": "テキストが読みやすいコントラストです",
   "passed.linkText": "すべてのリンクテキストに遷移先が明示されています",
   "passed.unsubscribe": "配信停止リンクがあります",
+  "passed.brand": "ブランドガイドラインに適合しています",
+  "passed.linksReachableOne": "1 件の外部リンクが正常です",
+  "passed.linksReachableMany": "{count} 件のリンクがすべて正常です",
+  "passed.compatibility": "メールクライアントの注意点は見つかりませんでした",
 
   // 問題項目
   "problem.imageSrc": "画像が設定されていません",
@@ -859,6 +895,9 @@ export const ja: MailQuiltLocale = {
   "problem.size": "{size} KB（Gmailの上限102 KBを超過）",
   "problem.sizeWhy":
     "Gmailではメールの末尾（配信停止リンクを含む）が「メッセージ全体を表示」の後ろに折りたたまれます。",
+  "problem.sizeBrand": "{size} KB（ブランド上限 {limit} KB を超過）",
+  "problem.sizeBrandWhy":
+    "ブランドガイドラインではメール HTML の上限が {limit} KB に設定されています。",
   "problem.language": "言語が設定されていません",
   "problem.languageWhy":
     "スクリーンリーダーが誤った言語の音声で読み上げる可能性があります。",
@@ -880,6 +919,43 @@ export const ja: MailQuiltLocale = {
   "problem.customBlock": "カスタムブロックに問題があります",
   "problem.customBlockWhy":
     "エクスポート前にこのブロックの設定を確認してください。",
+  "problem.brandColor": "ブランド外の色",
+  "problem.brandColorWhy":
+    "{actual} は許可されたブランドパレットに含まれていません。",
+  "problem.brandFont": "ブランド外のフォント",
+  "problem.brandFontWhy":
+    "{actual} は許可されたブランドフォントに含まれていません。",
+  "problem.brandWord": "制限された表現",
+  "problem.brandWordWhy":
+    "ブランドルールで制限されている「{actual}」が含まれています。",
+  "problem.brandLinkDomain": "未承認のリンクドメイン",
+  "problem.brandLinkDomainWhy":
+    "{actual} は許可されたリンクドメインに含まれていません。",
+  "problem.brandLinkDomainFix": "リンクを修正",
+  "problem.brokenLink": "リンク切れ",
+  "problem.brokenLinkStatus": "リンク切れ ({status})",
+  "problem.brokenLinkWhy": "{url} にアクセスできませんでした。",
+  "problem.brokenLinkWhyReason": "{url} — {reason}。",
+  "problem.brokenLinkFix": "リンクを修正",
+  "problem.compatRgba": "半透明の背景 (rgba)",
+  "problem.compatRgbaWhy":
+    "Windows 版クラシック Outlook は半透明の RGBA 背景に対応しておらず、無視または平坦化される場合があります。",
+  "problem.compatBgFallback": "背景画像にフォールバック色がありません",
+  "problem.compatBgFallbackWhy":
+    "Windows 版クラシック Outlook は VML フォールバックのない CSS 背景画像を無視します。背面に単色の背景色を設定してください。",
+  "problem.compatBorderRadius": "角丸",
+  "problem.compatBorderRadiusWhy":
+    "Windows 版クラシック Outlook は border-radius に対応しておらず、角が直角で描画されます。",
+  "problem.compatWebFont": "Web フォントのフォールバック",
+  "problem.compatWebFontWhy":
+    "Gmail、Outlook、Yahoo ではカスタム Web フォントが読み込まれず、システムフォントにフォールバックします。",
+  "problem.compatPhoneOnly": "スマートフォンのみ表示",
+  "problem.compatPhoneOnlyWhy":
+    "一部のモバイルクライアントはメディアクエリを無視するため、スマートフォン専用の行が意図せず表示・非表示になる場合があります。",
+  "problem.compatHtmlCss": "HTML ブロック内の限定的な CSS サポート",
+  "problem.compatHtmlCssWhy":
+    "HTML ブロック内の <style> ルールや複雑な CSS は、Gmail やクラシック Outlook で削除される場合があります。",
+  "problem.customRule": "カスタムルールの問題",
 
   // シェル
   "shell.email": "メール",

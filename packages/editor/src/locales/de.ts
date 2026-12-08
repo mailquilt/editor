@@ -833,6 +833,39 @@ export const de: MailQuiltLocale = {
   "check.testSent": "Test gesendet.",
   "check.testFailed":
     "Der Test wurde nicht gesendet. Bitte versuchen Sie es erneut.",
+  "check.darkSim": "Dark-Mode-Simulation",
+  "check.darkSimLight": "Hell",
+  "check.darkSimDarken": "Abdunkeln",
+  "check.darkSimInvert": "Invertieren",
+  "check.darkSimDarkenNote":
+    "Simulierter Dark Mode — Outlook.com, neues Outlook, Outlook Mac, Gmail Android und Yahoo (exportiertes HTML bleibt unverändert).",
+  "check.darkSimInvertNote":
+    "Simulierte vollständige Invertierung — klassisches Outlook für Windows und Gmail iOS (alle Farben werden invertiert, auch dunkle Zeilen und Buttons).",
+  "check.checkLinks": "Links prüfen",
+  "check.recheckLinks": "Links erneut prüfen",
+  "check.checkingLinks": "Links werden geprüft…",
+  "check.cancelLinks": "Abbrechen",
+  "check.noLinksToCheck": "Keine externen Links zum Prüfen",
+  "check.linksCheckedAllOk": "Alle {count} Links sind erreichbar.",
+  "check.linksCheckedAllOkOne": "1 Link ist erreichbar.",
+  "check.linksCheckedBrokenOne": "1 defekter Link gefunden.",
+  "check.linksCheckedBrokenMany": "{count} defekte Links gefunden.",
+  "check.linksCancelled": "Linkprüfung abgebrochen.",
+  "check.linksFailed": "Links konnten nicht geprüft werden.",
+  "check.linksTryAgain": "Erneut versuchen",
+  "check.clientNotes": "Client-Hinweise",
+  "check.whereDetail": "{where} · {detail}",
+  "check.showInEdit": "In Bearbeiten anzeigen",
+  "check.undoFix": "Rückgängig",
+  "check.fixUseColor": "{color} verwenden",
+  "check.fixUseFont": "Zu {font} wechseln",
+  "check.fixChanged": "Geändert zu {value}",
+  "check.fixChangedSaid":
+    "Geändert zu {value}. Mit Rückgängig wiederherstellen.",
+  "check.fixApplied": "Angewendet: {label}",
+  "check.fixAppliedSaid":
+    "{label} angewendet. Mit Rückgängig wiederherstellen.",
+  "check.fixUndoneSaid": "Korrektur rückgängig gemacht.",
 
   // Each check that passed, in Check's list.
   "passed.imageAlt":
@@ -847,6 +880,10 @@ export const de: MailQuiltLocale = {
   "passed.contrast": "Text ist gut lesbar",
   "passed.linkText": "Jeder Link beschreibt sein Ziel",
   "passed.unsubscribe": "Abmeldelink ist vorhanden",
+  "passed.brand": "Entspricht den Markenrichtlinien",
+  "passed.linksReachableOne": "1 externer Link ist erreichbar",
+  "passed.linksReachableMany": "Alle {count} Links sind erreichbar",
+  "passed.compatibility": "Keine Client-Einschränkungen gefunden",
 
   // Each kind of Problem: what's wrong, why it matters, and its fix button.
   "problem.imageSrc": "Bild hat keine Bilddatei",
@@ -884,6 +921,9 @@ export const de: MailQuiltLocale = {
   "problem.size": "{size} KB, über Gmails 102-KB-Grenze",
   "problem.sizeWhy":
     "Gmail blendet das Ende der E-Mail samt Abmeldelink hinter „Gesamte Nachricht ansehen“ aus.",
+  "problem.sizeBrand": "{size} KB, über Ihrem Markenlimit von {limit} KB",
+  "problem.sizeBrandWhy":
+    "Ihre Markenrichtlinien begrenzen das E-Mail-HTML auf {limit} KB.",
   "problem.language": "Keine Sprache festgelegt",
   "problem.languageWhy":
     "Screenreader lesen die E-Mail möglicherweise mit der falschen Stimme vor.",
@@ -905,6 +945,43 @@ export const de: MailQuiltLocale = {
   "problem.customBlock": "Problem im benutzerdefinierten Block",
   "problem.customBlockWhy":
     "Prüfen Sie die Einstellungen dieses Blocks vor dem Export.",
+  "problem.brandColor": "Markenfremde Farbe",
+  "problem.brandColorWhy":
+    "{actual} gehört nicht zu Ihrer freigegebenen Markenpalette.",
+  "problem.brandFont": "Markenfremde Schriftart",
+  "problem.brandFontWhy":
+    "{actual} gehört nicht zu Ihren freigegebenen Markenschriften.",
+  "problem.brandWord": "Eingeschränkte Formulierung",
+  "problem.brandWordWhy":
+    "Enthält „{actual}“, was Ihre Markenregeln beanstanden.",
+  "problem.brandLinkDomain": "Nicht freigegebene Link-Domain",
+  "problem.brandLinkDomainWhy":
+    "{actual} gehört nicht zu Ihren erlaubten Link-Domains.",
+  "problem.brandLinkDomainFix": "Link korrigieren",
+  "problem.brokenLink": "Defekter Link",
+  "problem.brokenLinkStatus": "Defekter Link ({status})",
+  "problem.brokenLinkWhy": "{url} konnte nicht erreicht werden.",
+  "problem.brokenLinkWhyReason": "{url} — {reason}.",
+  "problem.brokenLinkFix": "Link korrigieren",
+  "problem.compatRgba": "Transparenter Hintergrund (rgba)",
+  "problem.compatRgbaWhy":
+    "Das klassische Outlook für Windows unterstützt keine transparenten RGBA-Hintergründe und ignoriert oder glättet sie möglicherweise.",
+  "problem.compatBgFallback": "Hintergrundbild ohne Ersatzfarbe",
+  "problem.compatBgFallbackWhy":
+    "Das klassische Outlook für Windows ignoriert CSS-Hintergrundbilder ohne VML-Fallback; legen Sie eine deckende Hintergrundfarbe dahinter fest.",
+  "problem.compatBorderRadius": "Abgerundete Ecken",
+  "problem.compatBorderRadiusWhy":
+    "Das klassische Outlook für Windows unterstützt border-radius nicht und stellt Ecken eckig dar.",
+  "problem.compatWebFont": "Webfont-Ersatzschrift",
+  "problem.compatWebFontWhy":
+    "Gmail, Outlook und Yahoo laden keine eigenen Webfonts und weichen auf eine Systemschrift aus.",
+  "problem.compatPhoneOnly": "Nur auf Mobilgeräten sichtbar",
+  "problem.compatPhoneOnlyWhy":
+    "Einige mobile Clients ignorieren Media-Queries und zeigen oder verbergen mobil-exklusive Zeilen unerwartet.",
+  "problem.compatHtmlCss": "Eingeschränkte CSS-Unterstützung im HTML-Block",
+  "problem.compatHtmlCssWhy":
+    "Eingebettete <style>-Regeln oder komplexes CSS in einem HTML-Block werden von Gmail und dem klassischen Outlook möglicherweise entfernt.",
+  "problem.customRule": "Hinweis aus eigener Prüfregel",
 
   // The Shell.
   "shell.email": "E-Mail",

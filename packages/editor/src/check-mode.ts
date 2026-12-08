@@ -1,14 +1,23 @@
 import type { BlocksDocument, CustomBlockDefinition } from "@mailquilt/core";
 import { MERGE_TAG } from "@mailquilt/core/internal";
 import { checkEmail } from "@mailquilt/renderer";
-import type { Problem, ProblemCode } from "@mailquilt/renderer";
-import { gmailKilobytes } from "@mailquilt/renderer/internal";
+import type {
+  CompatibilityFeature,
+  Problem,
+  ProblemCode,
+} from "@mailquilt/renderer";
+import {
+  checkableLinkUrls,
+  gmailKilobytes,
+} from "@mailquilt/renderer/internal";
 import { css, html, nothing, unsafeCSS } from "lit";
 import { guard } from "lit/directives/guard.js";
 import { live } from "lit/directives/live.js";
 
 import { renderCheckAiFixBox, renderCheckAiFixButton } from "./ai-check-fix.js";
 import type { AiController } from "./ai-controller.js";
+import { simulateDarkModeHtml } from "./check-dark-sim.js";
+import type { DarkSimMode } from "./check-dark-sim.js";
 import { findPlace, place } from "./editor-places.js";
 import { shadowRootsUpFrom } from "./geometry.js";
 import type { HostAppProperties } from "./host-app.js";
@@ -142,6 +151,16 @@ export const checkStyles = css`
     min-height: 0;
   }
 
+  .check[data-sim="darken"],
+  .check[data-sim="invert"] {
+    --_mq-inbox-paper: #1a1b1f;
+    --_mq-inbox-ink: #f1f2f5;
+    --_mq-inbox-muted: #9da2ae;
+    --_mq-inbox-line: rgb(255 255 255 / 10%);
+    --_mq-inbox-link: #8ca4ff;
+    --_mq-inbox-danger: #ff7a6e;
+  }
+
   :host([chrome="docked"]) .check {
     background-image: none;
   }
@@ -218,6 +237,37 @@ export const checkStyles = css`
   }
 
   .check-device > .segment .icon {
+    height: 14px;
+    width: 14px;
+  }
+
+  .check-sim {
+    background: var(--_mq-segments-track);
+    box-shadow: inset 0 0 0 1px var(--mq-color-border);
+  }
+
+  .check-sim > .segment {
+    flex: none;
+    height: 28px;
+    padding: 0 11px;
+  }
+
+  .check-sim-legend {
+    align-items: center;
+    background: var(--mq-color-surface);
+    border: 1px solid var(--mq-color-border);
+    border-radius: var(--mq-radius-small);
+    color: var(--mq-color-text-muted);
+    display: flex;
+    font-size: var(--mq-font-size-small);
+    gap: 7px;
+    margin: 0;
+    padding: 6px 10px;
+  }
+
+  .check-sim-legend .icon {
+    color: var(--mq-color-text-muted);
+    flex: none;
     height: 14px;
     width: 14px;
   }
@@ -736,6 +786,160 @@ export const checkStyles = css`
     color: var(--mq-color-warning);
   }
 
+  .check-head-actions {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: var(--mq-space-2);
+  }
+
+  .check-link-cancel,
+  .check-link-retry,
+  .problem-edit-link,
+  .check-undo-btn {
+    background: transparent;
+    border: 0;
+    border-radius: var(--mq-radius-small);
+    color: var(--mq-color-text-muted);
+    cursor: pointer;
+    flex: none;
+    font: inherit;
+    font-size: var(--mq-font-size-small);
+    min-height: 26px;
+    padding: 0 6px;
+    transition:
+      background-color 140ms var(--_mq-ease-out),
+      color 140ms var(--_mq-ease-out),
+      transform 140ms var(--_mq-ease-out);
+    white-space: nowrap;
+  }
+
+  .check-link-retry,
+  .check-undo-btn {
+    color: var(--mq-color-accent-strong);
+    font-weight: 500;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .check-link-cancel:hover,
+    .problem-edit-link:hover {
+      background: var(--mq-color-surface-hover);
+      color: var(--mq-color-text);
+    }
+
+    .check-link-retry:hover,
+    .check-undo-btn:hover {
+      background: var(--mq-color-accent-soft);
+    }
+  }
+
+  .check-link-cancel:focus-visible,
+  .check-link-retry:focus-visible,
+  .problem-edit-link:focus-visible,
+  .check-undo-btn:focus-visible,
+  .check-disclosure:focus-visible {
+    outline: 2px solid var(--mq-color-accent);
+    outline-offset: 1px;
+  }
+
+  .check-fix-banner {
+    align-items: center;
+    background: var(--mq-color-surface-muted);
+    border: 1px solid var(--mq-color-border);
+    border-radius: var(--mq-radius-small);
+    display: flex;
+    font-size: var(--mq-font-size-small);
+    gap: 8px;
+    justify-content: space-between;
+    margin-top: var(--mq-space-2);
+    padding: 5px 6px 5px 9px;
+  }
+
+  .check-fix-banner-text {
+    align-items: center;
+    display: inline-flex;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .check-fix-banner-text .icon {
+    color: var(--mq-color-success);
+    flex: none;
+    height: 14px;
+    width: 14px;
+  }
+
+  .brand-fix-btn {
+    align-items: center;
+    display: inline-flex;
+    gap: 6px;
+  }
+
+  .swatch-pair {
+    align-items: center;
+    display: inline-flex;
+    gap: 3px;
+  }
+
+  .swatch-dot {
+    border-radius: 50%;
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--mq-color-text) 28%, transparent),
+      var(--_mq-swatch-edge);
+    display: inline-block;
+    flex: none;
+    height: 10px;
+    width: 10px;
+  }
+
+  .swatch-arrow {
+    color: var(--mq-color-text-muted);
+    font-size: var(--mq-font-size-small);
+    line-height: 1;
+  }
+
+  .check-notes-heading {
+    margin: 0;
+  }
+
+  .check-disclosure {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: var(--mq-radius-small);
+    color: var(--mq-color-text);
+    cursor: pointer;
+    display: flex;
+    font: inherit;
+    font-weight: 600;
+    justify-content: space-between;
+    min-height: 28px;
+    padding: 2px 0;
+    width: 100%;
+  }
+
+  .check-disclosure-meta {
+    align-items: center;
+    color: var(--mq-color-text-muted);
+    display: inline-flex;
+    font-weight: 500;
+    gap: 4px;
+  }
+
+  .check-disclosure-meta .icon {
+    height: 14px;
+    width: 14px;
+  }
+
+  .check-disclosure[aria-expanded="true"] .check-disclosure-meta .icon {
+    transform: rotate(180deg);
+  }
+
+  .check-notes-list {
+    margin-top: var(--mq-space-2);
+  }
+
   .check-section {
     border-bottom: 1px solid var(--mq-color-border);
     padding: var(--mq-space-4) var(--mq-space-4) var(--mq-space-2);
@@ -780,6 +984,14 @@ export const checkStyles = css`
   .problem > .icon {
     color: var(--mq-color-warning);
     margin-top: 1px;
+  }
+
+  .problem.problem-icon-danger > .icon {
+    color: var(--mq-color-danger);
+  }
+
+  .problem.problem-advisory > .icon {
+    color: var(--mq-color-text-muted);
   }
 
   .problem-title {
@@ -854,6 +1066,18 @@ export const checkStyles = css`
     .check-ready-mark {
       animation: check-ready-in 240ms var(--_mq-ease-out);
     }
+
+    .check-disclosure-meta .icon {
+      transition: transform 160ms var(--_mq-ease-out);
+    }
+
+    .brand-fix-btn:active,
+    .check-link-cancel:active,
+    .check-link-retry:active,
+    .problem-edit-link:active,
+    .check-undo-btn:active {
+      transform: scale(0.97);
+    }
   }
 
   @keyframes check-ready-in {
@@ -927,12 +1151,49 @@ export const checkStyles = css`
   .check.phone .check-stage-inner {
     align-items: center;
     gap: var(--mq-space-3);
+    max-width: 100%;
+    min-width: 0;
     width: 100%;
   }
 
   .check.phone .check-bar {
+    align-items: stretch;
+    flex-direction: column;
+    gap: var(--mq-space-2);
     justify-content: center;
+    max-width: 100%;
+    min-width: 0;
     padding-inline: var(--mq-space-3);
+    width: 100%;
+  }
+
+  .check.phone .check-bar-start {
+    align-items: stretch;
+    flex-direction: column;
+    gap: var(--mq-space-2);
+    min-width: 0;
+    width: 100%;
+  }
+
+  .check.phone .check-views,
+  .check.phone .check-sim {
+    max-width: 100%;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .check.phone .check-views > .segment,
+  .check.phone .check-sim > .segment {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 32px;
+    min-width: 0;
+    padding: 4px 8px;
+  }
+
+  .check.phone .check-sim-legend {
+    margin-inline: var(--mq-space-3);
+    max-width: calc(100% - 2 * var(--mq-space-3));
   }
 
   .check.phone .check-previews,
@@ -993,8 +1254,13 @@ const CHECKS: readonly {
   codes: readonly ProblemCode[];
   passed: StringId;
   /** Only run with what the Host app gives. */
-  needs?: "mergeTags" | "unsubscribe";
+  needs?: "brand" | "compatibility" | "mergeTags" | "unsubscribe";
 }[] = [
+  {
+    codes: ["brand-color", "brand-font", "brand-word", "brand-link-domain"],
+    needs: "brand",
+    passed: "passed.brand",
+  },
   { codes: ["image-without-alt"], passed: "passed.imageAlt" },
   {
     codes: ["button-without-link", "video-without-link"],
@@ -1019,7 +1285,54 @@ const CHECKS: readonly {
     needs: "unsubscribe",
     passed: "passed.unsubscribe",
   },
+  {
+    codes: ["client-compatibility"],
+    needs: "compatibility",
+    passed: "passed.compatibility",
+  },
 ];
+
+const COMPAT_TITLES: Readonly<Record<CompatibilityFeature, StringId>> = {
+  "background-image-fallback": "problem.compatBgFallback",
+  "border-radius": "problem.compatBorderRadius",
+  "html-css": "problem.compatHtmlCss",
+  "phone-only": "problem.compatPhoneOnly",
+  "rgba-background": "problem.compatRgba",
+  "web-font-fallback": "problem.compatWebFont",
+};
+
+const COMPAT_WHY: Readonly<Record<CompatibilityFeature, StringId>> = {
+  "background-image-fallback": "problem.compatBgFallbackWhy",
+  "border-radius": "problem.compatBorderRadiusWhy",
+  "html-css": "problem.compatHtmlCssWhy",
+  "phone-only": "problem.compatPhoneOnlyWhy",
+  "rgba-background": "problem.compatRgbaWhy",
+  "web-font-fallback": "problem.compatWebFontWhy",
+};
+
+const EMAIL_FIELD_LABELS: Readonly<Record<string, StringId>> = {
+  backgroundColor: "style.page",
+  buttonBackgroundColor: "style.buttons",
+  buttonBorderRadius: "style.corners",
+  emailBackgroundColor: "style.email",
+  fontFamily: "style.body",
+  headingFontFamily: "style.headings",
+  linkColor: "style.links",
+  textColor: "style.text",
+};
+
+const ITEM_FIELD_LABELS: Readonly<Record<string, StringId>> = {
+  backgroundColor: "field.backgroundColor",
+  borderColor: "field.borderColor",
+  color: "field.color",
+  textColor: "field.textColor",
+};
+
+const ACTIONABLE_COMPAT_FEATURES = new Set<CompatibilityFeature>([
+  "background-image-fallback",
+  "html-css",
+  "rgba-background",
+]);
 
 /** Each Problem's words: what's wrong, why it matters, and its fix button. */
 const WORDS: Partial<
@@ -1027,6 +1340,31 @@ const WORDS: Partial<
     Record<ProblemCode, { title: StringId; why: StringId; fix?: StringId }>
   >
 > = {
+  "brand-color": {
+    fix: "check.showInEdit",
+    title: "problem.brandColor",
+    why: "problem.brandColorWhy",
+  },
+  "brand-font": {
+    fix: "check.showInEdit",
+    title: "problem.brandFont",
+    why: "problem.brandFontWhy",
+  },
+  "brand-link-domain": {
+    fix: "problem.brandLinkDomainFix",
+    title: "problem.brandLinkDomain",
+    why: "problem.brandLinkDomainWhy",
+  },
+  "brand-word": {
+    fix: "check.showInEdit",
+    title: "problem.brandWord",
+    why: "problem.brandWordWhy",
+  },
+  "broken-link": {
+    fix: "problem.brokenLinkFix",
+    title: "problem.brokenLink",
+    why: "problem.brokenLinkWhy",
+  },
   "button-without-link": {
     fix: "problem.buttonLinkFix",
     title: "problem.buttonLink",
@@ -1122,9 +1460,24 @@ interface Checked {
   /** The HTML laid out to read, once the HTML tab has shown it. */
   lines?: HtmlPart[][];
   problems: readonly Problem[];
-  /** Whether the Host app gave Merge Tags, and marked one to unsubscribe. */
-  ran: { mergeTags: boolean; unsubscribe: boolean };
+  /** Number of deduplicated external HTTP(S) links available for `checkLinks`. */
+  checkableUrlCount: number;
+  /** Optional host-configured `brand.maxHtmlKilobytes` cap in KB. */
+  maxHtmlKilobytes?: number | undefined;
+  /** Which opt-in / configurable checks ran for this email. */
+  ran: {
+    brand: boolean;
+    compatibility: boolean;
+    mergeTags: boolean;
+    unsubscribe: boolean;
+  };
 }
+
+/** Async broken-link check state for a single Check run. */
+type LinksRunState =
+  | { state: "running"; controller: AbortController }
+  | { state: "done"; checkedCount: number; broken: readonly Problem[] }
+  | { state: "failed"; message?: string };
 
 /** One run of the check, for the email as it was then. */
 interface Run {
@@ -1143,6 +1496,8 @@ interface Run {
    * has the host's message, if it gave one.
    */
   test?: { state: "sent" } | { state: "failed"; message?: string };
+  /** Opt-in async broken-link check status for this run. */
+  links?: LinksRunState;
 }
 
 /**
@@ -1284,6 +1639,14 @@ export const firstWords = (emailHtml: string, count: number) => {
 };
 
 interface CheckHost {
+  /** Optional Host Brand Check guardrails. */
+  brand?: () => HostAppProperties["brand"];
+  /** Optional Host async broken-link checker callback. */
+  checkLinks?: () => HostAppProperties["checkLinks"];
+  /** Optional Host custom check rules. */
+  checkRules?: () => HostAppProperties["checkRules"];
+  /** Optional Can I email compatibility setting (defaults to `true` in Check Mode). */
+  compatibility?: () => HostAppProperties["compatibility"];
   /** Host Custom Block definitions (merged with built-ins). */
   customBlocks?: () => readonly CustomBlockDefinition[] | undefined;
   /** The email as it is now. */
@@ -1303,24 +1666,87 @@ interface CheckHost {
 const hasSamples = (tags: MergeTags) =>
   tags?.some(({ sample }) => sample !== undefined) ?? false;
 
+const blockingProblemsOf = (
+  result: Checked,
+  links: LinksRunState | undefined
+): readonly Problem[] => {
+  const base = result.problems.filter(
+    (problem) => problem.severity !== "advisory"
+  );
+  return links?.state === "done" && links.broken.length > 0
+    ? [...links.broken, ...base]
+    : base;
+};
+
+const advisoryProblemsOf = (result: Checked): readonly Problem[] =>
+  result.problems.filter((problem) => problem.severity === "advisory");
+
 /** What a check found, as a sentence, said as it arrives and over the panel. */
-const summaryOf = ({ problems, ran }: Checked, text: Text) => {
-  if (problems.length === 0) {
-    return text("check.allPassed", { count: checksRun(ran).length });
+const summaryOf = (
+  checked: Checked,
+  links: LinksRunState | undefined,
+  text: Text
+) => {
+  const blocking = blockingProblemsOf(checked, links);
+  if (blocking.length === 0) {
+    const passedCount =
+      checksRun(checked.ran).filter(({ codes }) =>
+        codes.every(
+          (code) => !checked.problems.some((problem) => problem.code === code)
+        )
+      ).length + (links?.state === "done" && links.broken.length === 0 ? 1 : 0);
+    return text("check.allPassed", { count: passedCount });
   }
-  return problems.length === 1
-    ? text("check.toFixOne", { count: problems.length })
-    : text("check.toFixMany", { count: problems.length });
+  return blocking.length === 1
+    ? text("check.toFixOne", { count: blocking.length })
+    : text("check.toFixMany", { count: blocking.length });
 };
 
 const checksRun = (ran: Checked["ran"]) =>
   CHECKS.filter(({ needs }) => needs === undefined || ran[needs]);
+
+const DARK_SIM_MODES = [
+  { label: "check.darkSimLight", mode: "light" },
+  { label: "check.darkSimDarken", mode: "darken" },
+  { label: "check.darkSimInvert", mode: "invert" },
+] as const satisfies readonly { label: StringId; mode: DarkSimMode }[];
+
+const CHECK_LINKS_WHY_ID = "check-links-why";
+
+const hasBrandConfig = (brand: HostAppProperties["brand"]): boolean =>
+  brand !== undefined &&
+  Boolean(
+    brand.colors?.length ||
+    brand.fonts?.length ||
+    brand.disallowedWords?.length ||
+    brand.allowedLinkDomains?.length ||
+    brand.maxHtmlKilobytes !== undefined
+  );
+
+const linksAnnouncement = (
+  brokenCount: number,
+  checkedCount: number,
+  text: Text
+): string => {
+  if (brokenCount === 0) {
+    return checkedCount === 1
+      ? text("check.linksCheckedAllOkOne")
+      : text("check.linksCheckedAllOk", { count: checkedCount });
+  }
+  return brokenCount === 1
+    ? text("check.linksCheckedBrokenOne")
+    : text("check.linksCheckedBrokenMany", { count: brokenCount });
+};
 
 /**
  * Check's state: the run for the email as it is now, if any, which a change to
  * the email forgets, and whether sample values are shown, which stays.
  */
 export const createCheck = ({
+  brand: hostBrand,
+  checkLinks: hostCheckLinks,
+  checkRules: hostCheckRules,
+  compatibility: hostCompatibility,
   customBlocks,
   email,
   exportHtml,
@@ -1334,10 +1760,16 @@ export const createCheck = ({
   text,
 }: CheckHost) => {
   let current: Run | undefined;
+  /** Retained previous checked result while re-checking inside Check so the panel doesn't collapse. */
+  let previous: Checked | undefined;
   /** Whether a finished check result was already announced on this visit. */
   let announcedThisVisit = false;
   let showSamples = true;
   let view: CheckViewName = "inbox";
+  let darkSim: DarkSimMode = "light";
+  let clientNotesOpen = true;
+  let lastAppliedFix: { banner: string } | undefined;
+  let pendingFixAnnouncement: string | undefined;
   /** Which preview shows when desktop and phone don't fit side by side. */
   let previewDevice: "desktop" | "phone" = "desktop";
   /**
@@ -1353,6 +1785,13 @@ export const createCheck = ({
   let copyFailed: CheckViewName | undefined;
   /** Whether a test is sending, of this email or one before a change. */
   let sending = false;
+
+  const abortLinks = (run: Run | undefined) => {
+    if (run?.links?.state === "running") {
+      run.links.controller.abort();
+      run.links = undefined;
+    }
+  };
 
   const clearCopied = () => {
     clearTimeout(copiedTimer);
@@ -1376,11 +1815,39 @@ export const createCheck = ({
     }, LOADING_SAID_AFTER_MS);
   };
 
+  const announceRun = (run: Run) => {
+    if (!isShown() || !run.result) {
+      return;
+    }
+    announcedThisVisit = true;
+    const fixAnnouncement = pendingFixAnnouncement;
+    pendingFixAnnouncement = undefined;
+    if ("html" in run.result) {
+      const summary = summaryOf(run.result, run.links, text);
+      say(fixAnnouncement ? `${fixAnnouncement} ${summary}` : summary);
+    } else {
+      run.heardFailure = true;
+      say(text("check.cantCheck"));
+    }
+  };
+
+  const retainedResult = (clearPrevious?: boolean): Checked | undefined => {
+    if (clearPrevious || !isShown()) {
+      return undefined;
+    }
+    return current?.result && "html" in current.result
+      ? current.result
+      : previous;
+  };
+
   const start = async (document: BlocksDocument) => {
     const run: Run = { text: "" };
     current = run;
     scheduleLoading(run);
     const tags = mergeTags();
+    const brandConfig = hostBrand?.();
+    const compatConfig = hostCompatibility?.() ?? true;
+    const rulesConfig = hostCheckRules?.();
     try {
       run.text = exportText();
       const exported = await exportHtml();
@@ -1388,25 +1855,36 @@ export const createCheck = ({
         return;
       }
       const problems = await checkEmail(document, {
+        ...(brandConfig === undefined ? {} : { brand: brandConfig }),
+        compatibility: compatConfig,
         customBlocks: customBlocks?.(),
         html: exported,
         mergeTags: tags,
+        ...(rulesConfig === undefined ? {} : { rules: rulesConfig }),
       });
       if (current !== run) {
         return;
       }
       run.result = {
+        checkableUrlCount: checkableLinkUrls(document).length,
         html: exported,
+        ...(brandConfig?.maxHtmlKilobytes === undefined
+          ? {}
+          : { maxHtmlKilobytes: brandConfig.maxHtmlKilobytes }),
         problems,
-        size: kilobytes(new TextEncoder().encode(exported).length),
-        words: firstWords(exported, 16),
         ran: {
+          brand: hasBrandConfig(brandConfig),
+          compatibility: compatConfig !== false,
           mergeTags: tags !== undefined && tags !== null,
           unsubscribe: tags?.some((tag) => tag.unsubscribe) ?? false,
         },
+        size: kilobytes(new TextEncoder().encode(exported).length),
+        words: firstWords(exported, 16),
       };
+      previous = run.result;
     } catch (error) {
       console.error("<mail-quilt> couldn't check the email", error);
+      previous = undefined;
       run.result = {
         failure: error instanceof Error ? error.message : String(error),
       };
@@ -1419,24 +1897,16 @@ export const createCheck = ({
     if (current !== run) {
       return;
     }
-    if (isShown()) {
-      announcedThisVisit = true;
-      if ("html" in run.result) {
-        say(summaryOf(run.result, text));
-      } else {
-        run.heardFailure = true;
-        say(text("check.cantCheck"));
-      }
-    }
+    announceRun(run);
     requestUpdate();
   };
 
   return {
-    /** The number of Problems the email has, once it's checked as it is now. */
+    /** The number of blocking Problems the email has, once it's checked as it is now. */
     get count() {
       const result = current?.result;
       return result && "problems" in result
-        ? result.problems.length
+        ? blockingProblemsOf(result, current?.links).length
         : undefined;
     },
 
@@ -1461,7 +1931,7 @@ export const createCheck = ({
       if ("html" in result) {
         if (!announcedThisVisit) {
           announcedThisVisit = true;
-          say(summaryOf(result, text));
+          say(summaryOf(result, current.links, text));
         }
         return;
       }
@@ -1474,25 +1944,38 @@ export const createCheck = ({
 
     /** Clears pending timers and drops any in-flight check on disconnect. */
     destroy: () => {
+      abortLinks(current);
       clearLoadingTimer();
       clearCopied();
       current = undefined;
+      previous = undefined;
       copyFailed = undefined;
+      lastAppliedFix = undefined;
+      pendingFixAnnouncement = undefined;
       announcedThisVisit = false;
     },
 
     /** The email, or what it's checked with, changed. */
-    forget: () => {
+    forget: (options?: { clearPrevious?: boolean }) => {
+      abortLinks(current);
       clearLoadingTimer();
+      const retained = retainedResult(options?.clearPrevious);
+      const hadFix =
+        lastAppliedFix !== undefined || pendingFixAnnouncement !== undefined;
+      lastAppliedFix = undefined;
+      pendingFixAnnouncement = undefined;
       if (
         current === undefined &&
+        previous === retained &&
         copyFailed === undefined &&
-        copied === undefined
+        copied === undefined &&
+        !hadFix
       ) {
         return;
       }
       clearCopied();
       current = undefined;
+      previous = retained;
       copyFailed = undefined;
       announcedThisVisit = false;
       requestUpdate();
@@ -1500,9 +1983,13 @@ export const createCheck = ({
 
     /** Leaving Check: a heard failure is tried again on the next visit. */
     leave: () => {
+      abortLinks(current);
       clearLoadingTimer();
       clearCopied();
       copyFailed = undefined;
+      lastAppliedFix = undefined;
+      pendingFixAnnouncement = undefined;
+      previous = undefined;
       announcedThisVisit = false;
       if (
         current?.result &&
@@ -1517,12 +2004,48 @@ export const createCheck = ({
       return current;
     },
 
+    get previousResult() {
+      return previous;
+    },
+
     get showSamples() {
       return showSamples;
     },
 
     get view() {
       return view;
+    },
+
+    get darkSim() {
+      return darkSim;
+    },
+
+    selectDarkSim: (next: DarkSimMode) => {
+      if (next !== darkSim) {
+        darkSim = next;
+        requestUpdate();
+      }
+    },
+
+    get clientNotesOpen() {
+      return clientNotesOpen;
+    },
+
+    toggleClientNotes: () => {
+      clientNotesOpen = !clientNotesOpen;
+      requestUpdate();
+    },
+
+    get lastAppliedFix() {
+      return lastAppliedFix;
+    },
+
+    setAppliedFix: (
+      applied: { announcement: string; banner: string } | undefined
+    ) => {
+      lastAppliedFix = applied ? { banner: applied.banner } : undefined;
+      pendingFixAnnouncement = applied?.announcement;
+      requestUpdate();
     },
 
     get previewDevice() {
@@ -1594,6 +2117,70 @@ export const createCheck = ({
       }, COPIED_SHOWN_MS);
       say(text(shown === "html" ? "check.copiedHtml" : "check.copiedText"));
       requestUpdate();
+    },
+
+    /**
+     * Runs the Host app's opt-in `checkLinks` callback on demand for the
+     * current email, with `AbortController` cancellation support.
+     */
+    runCheckLinks: async () => {
+      const checker = hostCheckLinks?.();
+      const document = email();
+      const run = current;
+      const result = run?.result;
+      if (
+        !checker ||
+        !document ||
+        !result ||
+        !("html" in result) ||
+        result.checkableUrlCount === 0 ||
+        run.links?.state === "running"
+      ) {
+        return;
+      }
+      const controller = new AbortController();
+      run.links = { controller, state: "running" };
+      requestUpdate();
+      try {
+        const found = await checkEmail(document, {
+          checkLinks: checker,
+          customBlocks: customBlocks?.(),
+          html: result.html,
+          signal: controller.signal,
+        });
+        if (current !== run || controller.signal.aborted) {
+          return;
+        }
+        const broken = found.filter(
+          (problem) => problem.code === "broken-link"
+        );
+        run.links = {
+          broken,
+          checkedCount: result.checkableUrlCount,
+          state: "done",
+        };
+        say(linksAnnouncement(broken.length, result.checkableUrlCount, text));
+      } catch (error) {
+        if (current !== run || controller.signal.aborted) {
+          return;
+        }
+        const message =
+          error instanceof Error && error.message ? error.message : undefined;
+        run.links =
+          message === undefined
+            ? { state: "failed" }
+            : { message, state: "failed" };
+        say(message ?? text("check.linksFailed"));
+      }
+      requestUpdate();
+    },
+
+    cancelCheckLinks: () => {
+      if (current?.links?.state === "running") {
+        abortLinks(current);
+        say(text("check.linksCancelled"));
+        requestUpdate();
+      }
     },
 
     /**
@@ -1729,11 +2316,16 @@ const renderInboxEmail = (
 };
 
 interface CheckEvents {
+  onApplyFix?: (
+    problem: Problem,
+    feedback: { announcement: string; banner: string }
+  ) => void;
   onDismissCopyFailed: (fromKeyboard: boolean) => void;
   onFix: (problem: Problem, note: FixNote) => void;
   onPlainTextBlur?: () => void;
   onPlainTextChange?: (next: string | null) => void;
   onSamples: (on: boolean) => void;
+  onUndoFix?: () => void;
 }
 
 interface CheckView {
@@ -1741,6 +2333,8 @@ interface CheckView {
   ai?: AiController | undefined;
   /** Whether Edit mode is enabled, so Fix buttons can jump to a field there. */
   canEdit?: boolean;
+  /** Whether the Host app supplied `checkLinks`, so there's a "Check links" button. */
+  checksLinks?: boolean;
   check: Check;
   email: BlocksDocument;
   events: CheckEvents;
@@ -1811,8 +2405,28 @@ const renderInboxHeader = (
   `;
 };
 
+const fieldDetailFor = (problem: Problem, text: Text): string | undefined => {
+  const { field } = problem;
+  if (!field) {
+    return undefined;
+  }
+  if (problem.blockId === undefined && problem.rowId === undefined) {
+    const id = EMAIL_FIELD_LABELS[field];
+    return id ? text(id) : undefined;
+  }
+  if (problem.code === "brand-color") {
+    const id = ITEM_FIELD_LABELS[field];
+    return id ? text(id) : undefined;
+  }
+  return undefined;
+};
+
 /** Where a Problem is, as its words say it. */
 const whereOf = (problem: Problem, email: BlocksDocument, text: Text) => {
+  const withDetail = (where: string) => {
+    const detail = fieldDetailFor(problem, text);
+    return detail ? text("check.whereDetail", { detail, where }) : where;
+  };
   if (problem.blockId !== undefined) {
     const position = locate(email, problem.blockId);
     if (position) {
@@ -1822,14 +2436,37 @@ const whereOf = (problem: Problem, email: BlocksDocument, text: Text) => {
       };
       return {
         values,
-        words:
+        words: withDetail(
           position.row.columns.length > 1
             ? text("check.inColumn", values)
-            : text("check.inRow", values),
+            : text("check.inRow", values)
+        ),
       };
     }
   }
-  return { values: {}, words: text("check.inEmail") };
+  if (problem.rowId !== undefined) {
+    const rowIndex = email.rows.findIndex((row) => row.id === problem.rowId);
+    const row = rowIndex === -1 ? undefined : email.rows[rowIndex];
+    if (row !== undefined) {
+      const columnIndex =
+        problem.columnId === undefined
+          ? -1
+          : row.columns.findIndex((column) => column.id === problem.columnId);
+      const values = {
+        ...(columnIndex === -1 ? {} : { column: columnIndex + 1 }),
+        row: rowIndex + 1,
+      };
+      return {
+        values,
+        words: withDetail(
+          columnIndex !== -1 && row.columns.length > 1
+            ? text("check.inColumn", values)
+            : text("check.inRow", values)
+        ),
+      };
+    }
+  }
+  return { values: {}, words: withDetail(text("check.inEmail")) };
 };
 
 /** What fills in a Problem's words. */
@@ -1847,11 +2484,19 @@ const valuesOf = (
   const { contrast } = problem;
   return {
     ...row,
+    actual:
+      problem.brand?.kind === "color"
+        ? problem.brand.actual.toUpperCase()
+        : problem.brand?.actual,
     label,
+    limit: checked.maxHtmlKilobytes,
     name: problem.mergeTag,
+    reason: problem.link?.reason,
+    size: checked.size,
+    status: problem.link?.status,
     tag: problem.mergeTag === undefined ? undefined : `{{${problem.mergeTag}}}`,
     text: problem.linkText,
-    size: checked.size,
+    url: problem.link?.url,
     words:
       problem.code === "empty-preheader"
         ? checked.words.split(" ").slice(0, 3).join(" ")
@@ -1868,9 +2513,60 @@ const valuesOf = (
   };
 };
 
+const resolveProblemWordIds = (
+  problem: Problem,
+  words: { title: StringId; why: StringId },
+  values: TextValues,
+  checked: Checked
+): { titleId: StringId; whyId: StringId } => {
+  if (problem.code === "empty-preheader" && !values.words) {
+    return { titleId: words.title, whyId: "problem.preheaderWhyEmpty" };
+  }
+  if (
+    problem.code === "html-too-large" &&
+    checked.maxHtmlKilobytes !== undefined &&
+    checked.size <= 102
+  ) {
+    return { titleId: "problem.sizeBrand", whyId: "problem.sizeBrandWhy" };
+  }
+  if (problem.code === "broken-link") {
+    return {
+      titleId:
+        problem.link?.status === undefined
+          ? words.title
+          : "problem.brokenLinkStatus",
+      whyId: problem.link?.reason ? "problem.brokenLinkWhyReason" : words.why,
+    };
+  }
+  return { titleId: words.title, whyId: words.why };
+};
+
 /** A Problem's title and why, for the note beside the field its fix focuses. */
 const problemWords = (problem: Problem, view: CheckView, checked: Checked) => {
   const { text, email } = view;
+  const where = whereOf(problem, email, text);
+  if (problem.code === "client-compatibility" && problem.compatibility) {
+    const { feature } = problem.compatibility;
+    const actionable = ACTIONABLE_COMPAT_FEATURES.has(feature);
+    return {
+      fix: actionable ? text("check.showInEdit") : undefined,
+      title: text(COMPAT_TITLES[feature]),
+      where: where.words,
+      why: text(COMPAT_WHY[feature]),
+    };
+  }
+  if (problem.code === "custom-rule") {
+    const hasLocation =
+      problem.blockId !== undefined ||
+      problem.rowId !== undefined ||
+      problem.field !== undefined;
+    return {
+      fix: hasLocation ? text("check.showInEdit") : undefined,
+      title: problem.title ?? text("problem.customRule"),
+      where: where.words,
+      why: problem.message,
+    };
+  }
   const block =
     problem.blockId === undefined
       ? undefined
@@ -1878,7 +2574,6 @@ const problemWords = (problem: Problem, view: CheckView, checked: Checked) => {
   const words =
     (block?.type === "video" ? VIDEO_WORDS[problem.code] : undefined) ??
     WORDS[problem.code];
-  const where = whereOf(problem, email, text);
   if (words === undefined) {
     return {
       fix: undefined,
@@ -1888,29 +2583,118 @@ const problemWords = (problem: Problem, view: CheckView, checked: Checked) => {
     };
   }
   const values = valuesOf(problem, view, checked, where.values);
-  const whyId =
-    problem.code === "empty-preheader" && !values.words
-      ? "problem.preheaderWhyEmpty"
-      : words.why;
+  const { titleId, whyId } = resolveProblemWordIds(
+    problem,
+    words,
+    values,
+    checked
+  );
   return {
     fix: words.fix && text(words.fix),
-    title: text(words.title, values),
+    title: text(titleId, values),
     where: where.words,
     why: text(whyId, values),
   };
+};
+
+const localizedFixText = (
+  problem: Problem,
+  text: Text
+): { announcement: string; banner: string; button: string } => {
+  const { brand, fix } = problem;
+  if (problem.code === "brand-color" && brand?.suggested) {
+    const color = brand.suggestedName ?? brand.suggested.toUpperCase();
+    return {
+      announcement: text("check.fixChangedSaid", { value: color }),
+      banner: text("check.fixChanged", { value: color }),
+      button: text("check.fixUseColor", { color }),
+    };
+  }
+  if (problem.code === "brand-font" && brand?.suggested) {
+    const font = brand.suggestedName ?? brand.suggested;
+    return {
+      announcement: text("check.fixChangedSaid", { value: font }),
+      banner: text("check.fixChanged", { value: font }),
+      button: text("check.fixUseFont", { font }),
+    };
+  }
+  const label = fix?.label ?? "";
+  return {
+    announcement: text("check.fixAppliedSaid", { label }),
+    banner: text("check.fixApplied", { label }),
+    button: label,
+  };
+};
+
+const renderApplyFixButton = (
+  problem: Problem,
+  id: string,
+  view: CheckView
+) => {
+  const { fix } = problem;
+  if (!fix || view.canEdit === false || !view.events.onApplyFix) {
+    return nothing;
+  }
+  const showSwatch =
+    problem.code === "brand-color" && problem.brand?.suggested !== undefined;
+  const labels = localizedFixText(problem, view.text);
+  return html`<button
+    aria-describedby=${`${id} ${id}-where`}
+    class="text-button brand-fix-btn"
+    data-action="apply-check-fix"
+    type="button"
+    @click=${() =>
+      view.events.onApplyFix?.(problem, {
+        announcement: labels.announcement,
+        banner: labels.banner,
+      })}
+  >
+    ${
+      showSwatch
+        ? html`<span aria-hidden="true" class="swatch-pair">
+            <span
+              class="swatch-dot"
+              style=${`background:${problem.brand?.actual}`}
+            ></span
+            ><span class="swatch-arrow">→</span
+            ><span
+              class="swatch-dot"
+              style=${`background:${problem.brand?.suggested}`}
+            ></span>
+          </span>`
+        : nothing
+    }<span>${labels.button}</span>
+  </button>`;
+};
+
+const problemItemClass = (problem: Problem): string => {
+  if (problem.severity === "advisory") {
+    return "problem problem-advisory";
+  }
+  if (problem.code === "broken-link") {
+    return "problem problem-icon-danger";
+  }
+  return "problem";
 };
 
 const renderProblem = (
   problem: Problem,
   index: number,
   view: CheckView,
-  checked: Checked
+  checked: Checked,
+  prefix = "check-problem"
 ) => {
   const { fix, title, where, why } = problemWords(problem, view, checked);
-  const id = `check-problem-${index}`;
+  const id = `${prefix}-${index}`;
+  const isAdvisory = problem.severity === "advisory";
+  const hasOneClickFix =
+    Boolean(problem.fix) &&
+    view.canEdit !== false &&
+    Boolean(view.events.onApplyFix);
+  const itemClass = problemItemClass(problem);
   return html`
-    <li class="problem">
-      ${ICONS.alert}
+    <li class=${itemClass} data-problem-code=${problem.code}>
+      ${isAdvisory ? ICONS.info : ICONS.alert}
       <div>
         <div class="problem-head">
           <p class="problem-title" id=${id}>${title}</p>
@@ -1918,11 +2702,13 @@ const renderProblem = (
         </div>
         <p class="problem-why">${why}</p>
         <div class="problem-fix">
+          ${renderApplyFixButton(problem, id, view)}
           ${
             fix && view.canEdit !== false
               ? html`<button
                   aria-describedby=${`${id} ${id}-where`}
-                  class="text-button"
+                  class=${hasOneClickFix ? "problem-edit-link" : "text-button"}
+                  data-action="fix-problem"
                   type="button"
                   @click=${() => view.events.onFix(problem, { title, why })}
                 >
@@ -1930,12 +2716,125 @@ const renderProblem = (
                 </button>`
               : nothing
           }
-          ${renderCheckAiFixButton(problem, id, view.ai, view.text)}
+          ${
+            hasOneClickFix || isAdvisory
+              ? nothing
+              : renderCheckAiFixButton(problem, id, view.ai, view.text)
+          }
         </div>
-        ${renderCheckAiFixBox(problem, view.ai, view.text)}
+        ${
+          hasOneClickFix || isAdvisory
+            ? nothing
+            : renderCheckAiFixBox(problem, view.ai, view.text)
+        }
       </div>
     </li>
   `;
+};
+
+const checkLinksDisabledReason = (
+  result: Run["result"],
+  links: LinksRunState | undefined,
+  text: Text
+): string | undefined => {
+  if (links?.state === "running") {
+    return text("check.checkingLinks");
+  }
+  if (!result) {
+    return text("check.testWaits");
+  }
+  if ("failure" in result) {
+    return text("check.cantCheck");
+  }
+  if (result.checkableUrlCount === 0) {
+    return text("check.noLinksToCheck");
+  }
+  return undefined;
+};
+
+const renderCheckLinksAction = ({ check, text }: CheckView) => {
+  const result = check.run?.result;
+  const links = check.run?.links;
+  const running = links?.state === "running";
+  const why = checkLinksDisabledReason(result, links, text);
+  const off = why !== undefined;
+  const waiting = !running && off;
+  const label =
+    links?.state === "done"
+      ? text("check.recheckLinks")
+      : text("check.checkLinks");
+  return html`<button
+      aria-describedby=${why === undefined ? nothing : CHECK_LINKS_WHY_ID}
+      aria-disabled=${off ? "true" : nothing}
+      class=${waiting ? "text-button send-test waiting" : "text-button send-test"}
+      data-action="check-links"
+      data-tooltip=${why ?? nothing}
+      type="button"
+      @click=${check.runCheckLinks}
+    >
+      ${
+        running
+          ? html`<span aria-hidden="true" class="spinner"></span
+              ><span>${text("check.checkingLinks")}</span>`
+          : html`${ICONS.link}<span>${label}</span>`
+      }</button
+    >${
+      running
+        ? html`<button
+            class="check-link-cancel"
+            data-action="cancel-check-links"
+            type="button"
+            @click=${check.cancelCheckLinks}
+          >
+            ${text("check.cancelLinks")}
+          </button>`
+        : nothing
+    }${
+      why === undefined
+        ? nothing
+        : html`<span class="visually-hidden" id=${CHECK_LINKS_WHY_ID}
+            >${why}</span
+          >`
+    }`;
+};
+
+const renderLinksFailure = ({ check, text }: CheckView) => {
+  const links = check.run?.links;
+  if (links?.state !== "failed") {
+    return nothing;
+  }
+  return html`<div class="test-result failed" data-testid="check-links-error">
+    ${ICONS.alert}
+    <span>${links.message ?? text("check.linksFailed")}</span>
+    <button
+      class="check-link-retry"
+      data-action="retry-check-links"
+      type="button"
+      @click=${check.runCheckLinks}
+    >
+      ${text("check.linksTryAgain")}
+    </button>
+  </div>`;
+};
+
+const renderAppliedFixBanner = ({ check, events, text }: CheckView) => {
+  const applied = check.lastAppliedFix;
+  if (!applied || !events.onUndoFix) {
+    return nothing;
+  }
+  return html`<div class="check-fix-banner" data-testid="check-fix-banner">
+    <span class="check-fix-banner-text"
+      >${ICONS.check}<span>${applied.banner}</span></span
+    >
+    <button
+      class="check-undo-btn"
+      data-action="undo-check-fix"
+      type="button"
+      @click=${events.onUndoFix}
+    >
+      ${text("check.undoFix")}
+    </button>
+  </div>`;
 };
 
 /**
@@ -1995,73 +2894,152 @@ const renderTestResult = ({ check, text }: CheckView) => {
   return nothing;
 };
 
+const renderPanelBody = (
+  view: CheckView,
+  result: Checked,
+  links: LinksRunState | undefined
+) => {
+  const { check, text } = view;
+  const blocking = blockingProblemsOf(result, links);
+  const advisories = advisoryProblemsOf(result);
+  const { size } = result;
+  const failed = new Set(result.problems.map(({ code }) => code));
+  const passedLines: string[] = checksRun(result.ran)
+    .filter(({ codes }) => codes.every((code) => !failed.has(code)))
+    .map(({ passed: line }) => text(line, { size }));
+  if (links?.state === "done" && links.broken.length === 0) {
+    passedLines.unshift(
+      links.checkedCount === 1
+        ? text("passed.linksReachableOne")
+        : text("passed.linksReachableMany", { count: links.checkedCount })
+    );
+  }
+  return html`
+    ${
+      blocking.length === 0
+        ? html`<div class="check-ready">
+            <span aria-hidden="true" class="check-ready-mark">
+              ${ICONS.check}
+            </span>
+            <h3>${text("check.ready")}</h3>
+            <p>${text("check.readyText")}</p>
+          </div>`
+        : html`<section class="check-section">
+            <h3>${text("check.toFix")}<span>${blocking.length}</span></h3>
+            <ul>
+              ${blocking.map((problem, index) =>
+                renderProblem(problem, index, view, result, "check-problem")
+              )}
+            </ul>
+          </section>`
+    }
+    ${
+      advisories.length > 0
+        ? html`<section class="check-section" data-testid="check-client-notes">
+            <h3 class="check-notes-heading">
+              <button
+                aria-controls="check-client-notes-list"
+                aria-expanded=${check.clientNotesOpen ? "true" : "false"}
+                class="check-disclosure"
+                data-action="toggle-client-notes"
+                type="button"
+                @click=${check.toggleClientNotes}
+              >
+                <span>${text("check.clientNotes")}</span>
+                <span class="check-disclosure-meta"
+                  >${advisories.length}${ICONS.chevronDown}</span
+                >
+              </button>
+            </h3>
+            <ul
+              class="check-notes-list"
+              id="check-client-notes-list"
+              ?hidden=${!check.clientNotesOpen}
+            >
+              ${advisories.map((problem, index) =>
+                renderProblem(problem, index, view, result, "check-note")
+              )}
+            </ul>
+          </section>`
+        : nothing
+    }
+    ${
+      passedLines.length > 0
+        ? html`<section class="check-section">
+            <h3>${text("check.passed")}<span>${passedLines.length}</span></h3>
+            <ul class="passed">
+              ${passedLines.map((line) => html`<li>${ICONS.check}${line}</li>`)}
+            </ul>
+          </section>`
+        : nothing
+    }
+  `;
+};
+
+const renderPhoneHandle = ({ check, phone, text }: CheckView) =>
+  phone
+    ? html`<button
+        aria-controls="check-problems"
+        aria-expanded=${check.problemsShown ? "true" : "false"}
+        aria-label=${text(
+          check.problemsShown ? "check.hideProblems" : "check.showProblems"
+        )}
+        class="sheet-grab check-handle"
+        type="button"
+        @click=${check.toggleProblems}
+      ></button>`
+    : nothing;
+
+const renderPanelHead = (
+  view: CheckView,
+  summary: string,
+  links: LinksRunState | undefined
+) => {
+  const { text } = view;
+  const hasActions = Boolean(view.checksLinks) || view.sendsTests;
+  const stackActions =
+    (Boolean(view.checksLinks) && view.sendsTests) ||
+    links?.state === "running";
+  return html`<div class="check-head">
+    <div class="check-title">
+      <h2 id="check-title">${text("check.title")}</h2>
+      ${!stackActions && view.sendsTests ? renderSendTest(view) : nothing}
+      ${
+        !stackActions && view.checksLinks
+          ? renderCheckLinksAction(view)
+          : nothing
+      }
+    </div>
+    <p>${summary}</p>
+    ${
+      stackActions
+        ? html`<div class="check-head-actions">
+            ${view.checksLinks ? renderCheckLinksAction(view) : nothing}
+            ${view.sendsTests ? renderSendTest(view) : nothing}
+          </div>`
+        : nothing
+    }
+    ${hasActions ? renderLinksFailure(view) : nothing}
+    ${view.sendsTests ? renderTestResult(view) : nothing}
+    ${renderAppliedFixBanner(view)}
+  </div>`;
+};
+
 const renderPanel = (view: CheckView) => {
   const { check, text } = view;
-  const result = check.run?.result;
+  const result = check.run?.result ?? check.previousResult;
+  const links = check.run?.result ? check.run.links : undefined;
   let summary = text("check.checking");
   let body: unknown = nothing;
   if (result && "failure" in result) {
     summary = text("check.cantCheck");
   } else if (result) {
-    const { problems } = result;
-    summary = summaryOf(result, text);
-    const { size } = result;
-    const failed = new Set(problems.map(({ code }) => code));
-    const passed = checksRun(result.ran).filter(({ codes }) =>
-      codes.every((code) => !failed.has(code))
-    );
-    body = html`
-      ${
-        problems.length === 0
-          ? html`<div class="check-ready">
-              <span aria-hidden="true" class="check-ready-mark">
-                ${ICONS.check}
-              </span>
-              <h3>${text("check.ready")}</h3>
-              <p>${text("check.readyText")}</p>
-            </div>`
-          : html`<section class="check-section">
-              <h3>${text("check.toFix")}<span>${problems.length}</span></h3>
-              <ul>
-                ${problems.map((problem, index) =>
-                  renderProblem(problem, index, view, result)
-                )}
-              </ul>
-            </section>`
-      }
-      ${
-        passed.length > 0
-          ? html`<section class="check-section">
-              <h3>${text("check.passed")}<span>${passed.length}</span></h3>
-              <ul class="passed">
-                ${passed.map(
-                  ({ passed: line }) =>
-                    html`<li>${ICONS.check}${text(line, { size })}</li>`
-                )}
-              </ul>
-            </section>`
-          : nothing
-      }
-    `;
+    summary = summaryOf(result, links, text);
+    body = renderPanelBody(view, result, links);
   }
   return html`
     <div class="check-dock" data-testid="check-dock">
-      ${
-        view.phone
-          ? html`<button
-              aria-controls="check-problems"
-              aria-expanded=${check.problemsShown ? "true" : "false"}
-              aria-label=${text(
-                check.problemsShown
-                  ? "check.hideProblems"
-                  : "check.showProblems"
-              )}
-              class="sheet-grab check-handle"
-              type="button"
-              @click=${check.toggleProblems}
-            ></button>`
-          : nothing
-      }
+      ${renderPhoneHandle(view)}
       <div
         aria-labelledby="check-title"
         class="check-panel thin-scrollbar"
@@ -2069,14 +3047,7 @@ const renderPanel = (view: CheckView) => {
         role="region"
         tabindex="-1"
       >
-        <div class="check-head">
-          <div class="check-title">
-            <h2 id="check-title">${text("check.title")}</h2>
-            ${view.sendsTests ? renderSendTest(view) : nothing}
-          </div>
-          <p>${summary}</p>
-          ${view.sendsTests ? renderTestResult(view) : nothing}
-        </div>
+        ${renderPanelHead(view, summary, links)}
         <div id="check-problems" ?hidden=${view.phone && !check.problemsShown}>
           ${body}
         </div>
@@ -2155,6 +3126,42 @@ const renderPreviewDevice = ({ check, text }: CheckView) => html`
   </div>
 `;
 
+const renderDarkSim = ({ check, text }: CheckView) => html`
+  <div
+    aria-label=${text("check.darkSim")}
+    class="segments check-sim"
+    data-testid="check-dark-sim"
+    role="group"
+  >
+    ${DARK_SIM_MODES.map(
+      ({ label, mode }) => html`
+        <button
+          aria-pressed=${check.darkSim === mode ? "true" : "false"}
+          class="segment"
+          data-sim=${mode}
+          type="button"
+          @click=${() => check.selectDarkSim(mode)}
+        >
+          ${text(label)}
+        </button>
+      `
+    )}
+  </div>
+`;
+
+const renderDarkSimLegend = ({ check, text }: CheckView) => {
+  if (check.view !== "inbox" || check.darkSim === "light") {
+    return nothing;
+  }
+  const noteId =
+    check.darkSim === "darken"
+      ? "check.darkSimDarkenNote"
+      : "check.darkSimInvertNote";
+  return html`<p class="check-sim-legend" data-testid="check-sim-legend">
+    ${ICONS.moon}<span>${text(noteId)}</span>
+  </p>`;
+};
+
 const renderInbox = (
   view: CheckView,
   shown: Checked["sampled"],
@@ -2166,6 +3173,10 @@ const renderInbox = (
     view.phone || sideBySide || check.previewDevice === "desktop";
   const showPhone =
     !view.phone && (sideBySide || check.previewDevice === "phone");
+  const simulatedHtml =
+    shown?.html === undefined
+      ? undefined
+      : simulateDarkModeHtml(shown.html, check.darkSim);
   return html`
     <div
       aria-labelledby=${viewTabId("inbox")}
@@ -2188,7 +3199,7 @@ const renderInbox = (
                   ${renderInboxHeader(view, shown?.words, samples)}
                   ${renderInboxEmail(
                     check.run,
-                    shown?.html,
+                    simulatedHtml,
                     { title: text("check.desktopFrame") },
                     text
                   )}
@@ -2213,7 +3224,7 @@ const renderInbox = (
                     </span>
                     ${renderInboxEmail(
                       check.run,
-                      shown?.html,
+                      simulatedHtml,
                       { title: text("check.phoneFrame") },
                       text
                     )}
@@ -2446,7 +3457,9 @@ const renderCheckBar = (view: CheckView) => {
   return html`
     <div class="check-bar">
       <div class="check-bar-start">
-        ${renderViews(view)} ${showDevice ? renderPreviewDevice(view) : nothing}
+        ${renderViews(view)}
+        ${check.view === "inbox" ? renderDarkSim(view) : nothing}
+        ${showDevice ? renderPreviewDevice(view) : nothing}
       </div>
       ${showSamples ? renderSamples(view) : nothing}
     </div>
@@ -2458,7 +3471,7 @@ export const renderCheck = (view: CheckView) => {
   const { check, email, mergeTags, zoom } = view;
   const samples = check.showSamples && hasSamples(mergeTags);
   const { run } = check;
-  const result = run?.result;
+  const result = run?.result ?? check.previousResult;
   const checked = result && "html" in result ? result : undefined;
   if (checked && samples) {
     // Once a check, as the sample values can't change without a new one.
@@ -2481,13 +3494,16 @@ export const renderCheck = (view: CheckView) => {
   return html`
     <div
       class=${view.phone ? "check phone" : "check"}
+      data-sim=${check.darkSim}
       style=${styleProperties({
         "--_mq-inbox-width": `${width + 2 * INBOX_MARGIN_PX}px`,
         "--_mq-inbox-zoom": String(singlePhone ? view.phoneZoom : zoom),
       })}
     >
       <div class="check-stage" data-testid="check-stage">
-        <div class="check-stage-inner">${renderCheckBar(view)} ${body}</div>
+        <div class="check-stage-inner">
+          ${renderCheckBar(view)} ${renderDarkSimLegend(view)} ${body}
+        </div>
       </div>
       ${renderPanel(view)}
     </div>
