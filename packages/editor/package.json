@@ -28,6 +28,7 @@
   "files": [
     "dist",
     "internal",
+    "locales",
     "src",
     "strings",
     "svelte",
@@ -51,6 +52,34 @@
     "./internal": {
       "types": "./dist/internal.d.ts",
       "default": "./dist/internal.js"
+    },
+    "./locales": {
+      "types": "./dist/locales/index.d.ts",
+      "default": "./dist/locales/index.js"
+    },
+    "./locales/de": {
+      "types": "./dist/locales/de.d.ts",
+      "default": "./dist/locales/de.js"
+    },
+    "./locales/en": {
+      "types": "./dist/locales/en.d.ts",
+      "default": "./dist/locales/en.js"
+    },
+    "./locales/es": {
+      "types": "./dist/locales/es.d.ts",
+      "default": "./dist/locales/es.js"
+    },
+    "./locales/fr": {
+      "types": "./dist/locales/fr.d.ts",
+      "default": "./dist/locales/fr.js"
+    },
+    "./locales/ja": {
+      "types": "./dist/locales/ja.d.ts",
+      "default": "./dist/locales/ja.js"
+    },
+    "./locales/pt-br": {
+      "types": "./dist/locales/pt-br.d.ts",
+      "default": "./dist/locales/pt-br.js"
     },
     "./strings": {
       "types": "./dist/strings.d.ts",
