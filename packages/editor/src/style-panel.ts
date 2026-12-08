@@ -2599,6 +2599,21 @@ export const createStylePanel = ({
       pickColor({ ...hsv, ...change });
     },
 
+    /** Switches phone section if needed and focuses the named Style setting. */
+    showSetting(key: string) {
+      phoneSection = sectionOf(key);
+      const radius =
+        key === CORNERS_SETTING.key
+          ? (email?.settings.style?.buttonBorderRadius ?? CORNERS[0].radius)
+          : undefined;
+      focus.focusWhenRendered({
+        action:
+          radius === undefined ? `style-${key}` : `style-corner-${radius}`,
+        on: "style",
+      });
+      requestUpdate();
+    },
+
     /**
      * From the key map: Tab from a popover's last control, or Shift+Tab from
      * its first, closes it, and focus goes on to the setting after its own,

@@ -62,6 +62,25 @@ export {
   defineCustomBlock,
 } from "@mailquilt/core";
 export type {
+  BrandCheckOptions,
+  BrandColor,
+  BrandFinding,
+  BrokenLinkDetail,
+  CheckAbortSignal,
+  CheckEmailFix,
+  CheckRule,
+  CheckRuleContext,
+  CompatibilityCheckOptions,
+  CompatibilityDetail,
+  CompatibilityFeature,
+  CustomRuleFinding,
+  LinkChecker,
+  LinkCheckResult,
+  Problem,
+  ProblemCode,
+  ProblemSeverity,
+} from "@mailquilt/renderer";
+export type {
   BackgroundImage,
   BackgroundImagePosition,
   BackgroundImageRepeat,

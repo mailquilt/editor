@@ -853,6 +853,42 @@ export const STRINGS = {
   "check.testSent": "Test sent.",
   /** When the Host app's rejection has no message of its own. */
   "check.testFailed": "The test wasn't sent. Try again.",
+  /** Dark-mode inbox simulator in Check's Inbox toolbar. */
+  "check.darkSim": "Dark mode simulation",
+  "check.darkSimLight": "Light",
+  "check.darkSimDarken": "Darken",
+  "check.darkSimInvert": "Invert",
+  "check.darkSimDarkenNote":
+    "Simulated dark mode — Outlook.com, New Outlook, Outlook Mac, Gmail Android, Yahoo (exported HTML is unchanged).",
+  "check.darkSimInvertNote":
+    "Simulated full inversion — Classic Outlook for Windows, Gmail iOS (every color flips, including dark rows and buttons).",
+  /** Opt-in async broken-link check in Check's header. */
+  "check.checkLinks": "Check links",
+  "check.recheckLinks": "Recheck links",
+  "check.checkingLinks": "Checking links…",
+  "check.cancelLinks": "Cancel",
+  "check.noLinksToCheck": "No external links to check",
+  "check.linksCheckedAllOk": "All {count} links are reachable.",
+  "check.linksCheckedAllOkOne": "1 link is reachable.",
+  "check.linksCheckedBrokenOne": "1 broken link found.",
+  "check.linksCheckedBrokenMany": "{count} broken links found.",
+  "check.linksCancelled": "Link check cancelled.",
+  "check.linksFailed": "Couldn't check links.",
+  "check.linksTryAgain": "Try again",
+  /** Collapsible Can I email client advisories section. */
+  "check.clientNotes": "Client notes",
+  /** Combines a Problem's location with its specific setting, e.g. "Email · Page". */
+  "check.whereDetail": "{where} · {detail}",
+  /** 1-click Brand/Custom fix confirmation & secondary link. */
+  "check.showInEdit": "Show in Edit",
+  "check.undoFix": "Undo",
+  "check.fixUseColor": "Use {color}",
+  "check.fixUseFont": "Switch to {font}",
+  "check.fixChanged": "Changed to {value}",
+  "check.fixChangedSaid": "Changed to {value}. Undo to revert.",
+  "check.fixApplied": "Applied: {label}",
+  "check.fixAppliedSaid": "Applied {label}. Undo to revert.",
+  "check.fixUndoneSaid": "Fix undone.",
 
   // Each check that passed, in Check's list.
   "passed.imageAlt": "Every Image and thumbnail has alt text or is decorative",
@@ -865,6 +901,10 @@ export const STRINGS = {
   "passed.contrast": "Text is easy to read",
   "passed.linkText": "Every link says where it goes",
   "passed.unsubscribe": "There's an unsubscribe link",
+  "passed.brand": "Matches brand guidelines",
+  "passed.linksReachableOne": "1 external link is reachable",
+  "passed.linksReachableMany": "All {count} links are reachable",
+  "passed.compatibility": "No email client caveats found",
 
   // Each kind of Problem: what's wrong, why it matters, and its fix button.
   "problem.imageSrc": "Image has no image",
@@ -900,6 +940,8 @@ export const STRINGS = {
   "problem.size": "{size} KB, over Gmail's 102 KB cut-off",
   "problem.sizeWhy":
     "Gmail hides the end of the email, unsubscribe link included, behind “View entire message”.",
+  "problem.sizeBrand": "{size} KB, over your {limit} KB brand limit",
+  "problem.sizeBrandWhy": "Your brand guidelines cap email HTML at {limit} KB.",
   "problem.language": "No language",
   "problem.languageWhy": "Screen readers may read it in the wrong voice.",
   "problem.languageFix": "Set the language",
@@ -919,6 +961,40 @@ export const STRINGS = {
   "problem.unsubscribeFix": "Add the link",
   "problem.customBlock": "Custom block issue",
   "problem.customBlockWhy": "Check this block's settings before exporting.",
+  "problem.brandColor": "Off-brand color",
+  "problem.brandColorWhy": "{actual} isn't in your approved brand palette.",
+  "problem.brandFont": "Off-brand font",
+  "problem.brandFontWhy": "{actual} isn't in your approved brand fonts.",
+  "problem.brandWord": "Restricted phrase",
+  "problem.brandWordWhy": "Contains “{actual}”, which your brand rules flag.",
+  "problem.brandLinkDomain": "Unapproved link domain",
+  "problem.brandLinkDomainWhy":
+    "{actual} isn't in your allowed brand link domains.",
+  "problem.brandLinkDomainFix": "Fix link",
+  "problem.brokenLink": "Broken link",
+  "problem.brokenLinkStatus": "Broken link ({status})",
+  "problem.brokenLinkWhy": "{url} couldn't be reached.",
+  "problem.brokenLinkWhyReason": "{url} — {reason}.",
+  "problem.brokenLinkFix": "Fix link",
+  "problem.compatRgba": "Transparent background (rgba)",
+  "problem.compatRgbaWhy":
+    "Classic Outlook for Windows doesn't support transparent RGBA backgrounds and may ignore or flatten them.",
+  "problem.compatBgFallback": "Background image has no fallback color",
+  "problem.compatBgFallbackWhy":
+    "Classic Outlook for Windows ignores CSS background images without a VML fallback; set a solid background color behind it.",
+  "problem.compatBorderRadius": "Rounded corners",
+  "problem.compatBorderRadiusWhy":
+    "Classic Outlook for Windows doesn't support border-radius and draws corners square.",
+  "problem.compatWebFont": "Web font fallback",
+  "problem.compatWebFontWhy":
+    "Gmail, Outlook, and Yahoo don't load custom web fonts and fall back to a system font.",
+  "problem.compatPhoneOnly": "Phones-only visibility",
+  "problem.compatPhoneOnlyWhy":
+    "Some mobile clients ignore responsive media queries and may show or hide phone-only rows.",
+  "problem.compatHtmlCss": "Limited CSS support in HTML block",
+  "problem.compatHtmlCssWhy":
+    "Embedded <style> rules or complex CSS in an HTML block may be stripped by Gmail and Classic Outlook.",
+  "problem.customRule": "Custom rule issue",
 
   // The Shell.
   "shell.email": "Email",

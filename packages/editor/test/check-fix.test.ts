@@ -51,7 +51,11 @@ const makeHost = (email: BlocksDocument) => {
     notOnDevice: () => "hide",
     phone: () => false,
     say,
-    selection: { select, selectRow },
+    selection: {
+      select,
+      selectColumn: vi.fn<(columnId: string, fromKeyboard: boolean) => void>(),
+      selectRow,
+    },
     text: (id) => id,
     toEdit,
   });

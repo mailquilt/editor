@@ -15,6 +15,7 @@ import { repeat } from "lit/directives/repeat.js";
 import type { NotOnDevice } from "./canvas.js";
 import { place, placeOf } from "./editor-places.js";
 import {
+  hasCheckRulesChanged,
   hasHostListChanged,
   hasStringsChanged,
   HOST_APP_PROPERTIES,
@@ -236,6 +237,10 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     ),
     ai: { attribute: false, noAccessor: true },
     blocks: { attribute: false, hasChanged: hasHostListChanged },
+    brand: { attribute: false, hasChanged: hasHostListChanged },
+    checkLinks: { attribute: false, noAccessor: true },
+    checkRules: { attribute: false, hasChanged: hasCheckRulesChanged },
+    compatibility: { attribute: false, hasChanged: hasHostListChanged },
     fonts: { attribute: false, hasChanged: hasHostListChanged },
     media: { attribute: false, noAccessor: true },
     mergeTags: { attribute: false, hasChanged: hasHostListChanged },
@@ -625,6 +630,17 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   /** As on `<mail-quilt>`. */
   declare allowHtmlBlock: HostAppProperties["allowHtmlBlock"];
   declare blocks: HostAppProperties["blocks"];
+  declare brand: HostAppProperties["brand"];
+  /** As on `<mail-quilt>`. */
+  get checkLinks(): HostAppProperties["checkLinks"] {
+    return this.#editor.checkLinks;
+  }
+
+  set checkLinks(value: HostAppProperties["checkLinks"]) {
+    this.#editor.checkLinks = value;
+  }
+  declare checkRules: HostAppProperties["checkRules"];
+  declare compatibility: HostAppProperties["compatibility"];
   declare customBlocks: HostAppProperties["customBlocks"];
   /** As on `<mail-quilt>`. */
   declare fonts: HostAppProperties["fonts"];

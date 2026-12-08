@@ -881,6 +881,37 @@ export const fr: MailQuiltLocale = {
   "check.testSent": "Test envoyé.",
   /** When the Host app's rejection has no message of its own. */
   "check.testFailed": "Le test n'a pas pu être envoyé. Réessayez.",
+  "check.darkSim": "Simulation du mode sombre",
+  "check.darkSimLight": "Clair",
+  "check.darkSimDarken": "Assombrir",
+  "check.darkSimInvert": "Inverser",
+  "check.darkSimDarkenNote":
+    "Mode sombre simulé — Outlook.com, nouvel Outlook, Outlook Mac, Gmail Android et Yahoo (le HTML exporté reste inchangé).",
+  "check.darkSimInvertNote":
+    "Inversion complète simulée — Outlook classique pour Windows et Gmail iOS (toutes les couleurs sont inversées, y compris les lignes sombres et les boutons).",
+  "check.checkLinks": "Vérifier les liens",
+  "check.recheckLinks": "Revérifier les liens",
+  "check.checkingLinks": "Vérification des liens…",
+  "check.cancelLinks": "Annuler",
+  "check.noLinksToCheck": "Aucun lien externe à vérifier",
+  "check.linksCheckedAllOk": "Les {count} liens sont accessibles.",
+  "check.linksCheckedAllOkOne": "1 lien est accessible.",
+  "check.linksCheckedBrokenOne": "1 lien cassé détecté.",
+  "check.linksCheckedBrokenMany": "{count} liens cassés détectés.",
+  "check.linksCancelled": "Vérification des liens annulée.",
+  "check.linksFailed": "Impossible de vérifier les liens.",
+  "check.linksTryAgain": "Réessayer",
+  "check.clientNotes": "Notes de compatibilité",
+  "check.whereDetail": "{where} · {detail}",
+  "check.showInEdit": "Voir dans Modifier",
+  "check.undoFix": "Annuler",
+  "check.fixUseColor": "Utiliser {color}",
+  "check.fixUseFont": "Passer à {font}",
+  "check.fixChanged": "Remplacé par {value}",
+  "check.fixChangedSaid": "Remplacé par {value}. Annuler pour revenir.",
+  "check.fixApplied": "Appliqué\u00A0: {label}",
+  "check.fixAppliedSaid": "{label} appliqué. Annuler pour revenir.",
+  "check.fixUndoneSaid": "Correction annulée.",
 
   // Each check that passed, in Check's list.
   "passed.imageAlt":
@@ -895,6 +926,10 @@ export const fr: MailQuiltLocale = {
   "passed.contrast": "Le texte est lisible",
   "passed.linkText": "Chaque lien indique sa destination",
   "passed.unsubscribe": "Un lien de désinscription est présent",
+  "passed.brand": "Conforme à la charte de marque",
+  "passed.linksReachableOne": "1 lien externe est accessible",
+  "passed.linksReachableMany": "Les {count} liens sont accessibles",
+  "passed.compatibility": "Aucune remarque de compatibilité client",
 
   // Each kind of Problem: what's wrong, why it matters, and its fix button.
   "problem.imageSrc": "Image manquante",
@@ -935,6 +970,10 @@ export const fr: MailQuiltLocale = {
     "{size}\u00A0Ko, au-delà de la limite de 102\u00A0Ko de Gmail",
   "problem.sizeWhy":
     "Gmail masque la fin de l'e-mail, y compris le lien de désinscription, derrière «\u00A0Afficher l'intégralité du message\u00A0».",
+  "problem.sizeBrand":
+    "{size}\u00A0Ko, au-delà de votre limite de marque de {limit}\u00A0Ko",
+  "problem.sizeBrandWhy":
+    "Votre charte de marque limite le HTML de l'e-mail à {limit}\u00A0Ko.",
   "problem.language": "Aucune langue définie",
   "problem.languageWhy":
     "Les lecteurs d'écran pourraient utiliser la mauvaise voix.",
@@ -956,6 +995,44 @@ export const fr: MailQuiltLocale = {
   "problem.customBlock": "Problème dans un bloc personnalisé",
   "problem.customBlockWhy":
     "Vérifiez les paramètres de ce bloc avant d'exporter.",
+  "problem.brandColor": "Couleur hors marque",
+  "problem.brandColorWhy":
+    "{actual} ne fait pas partie de votre palette de marque approuvée.",
+  "problem.brandFont": "Police hors marque",
+  "problem.brandFontWhy":
+    "{actual} ne fait pas partie de vos polices de marque approuvées.",
+  "problem.brandWord": "Expression restreinte",
+  "problem.brandWordWhy":
+    "Contient « {actual} », signalé par vos règles de marque.",
+  "problem.brandLinkDomain": "Domaine de lien non approuvé",
+  "problem.brandLinkDomainWhy":
+    "{actual} ne fait pas partie de vos domaines de lien autorisés.",
+  "problem.brandLinkDomainFix": "Corriger le lien",
+  "problem.brokenLink": "Lien cassé",
+  "problem.brokenLinkStatus": "Lien cassé ({status})",
+  "problem.brokenLinkWhy": "Impossible d'atteindre {url}.",
+  "problem.brokenLinkWhyReason": "{url} — {reason}.",
+  "problem.brokenLinkFix": "Corriger le lien",
+  "problem.compatRgba": "Arrière-plan transparent (rgba)",
+  "problem.compatRgbaWhy":
+    "Outlook classique pour Windows ne prend pas en charge les arrière-plans RGBA transparents et peut les ignorer ou les aplatir.",
+  "problem.compatBgFallback":
+    "L'image d'arrière-plan n'a pas de couleur de secours",
+  "problem.compatBgFallbackWhy":
+    "Outlook classique pour Windows ignore les images d'arrière-plan CSS sans secours VML\u00A0; définissez une couleur unie en dessous.",
+  "problem.compatBorderRadius": "Coins arrondis",
+  "problem.compatBorderRadiusWhy":
+    "Outlook classique pour Windows ne prend pas en charge border-radius et affiche des coins carrés.",
+  "problem.compatWebFont": "Police de secours",
+  "problem.compatWebFontWhy":
+    "Gmail, Outlook et Yahoo ne chargent pas les polices web personnalisées et basculent vers une police système.",
+  "problem.compatPhoneOnly": "Visible uniquement sur téléphone",
+  "problem.compatPhoneOnlyWhy":
+    "Certains clients mobiles ignorent les requêtes média et peuvent afficher ou masquer les lignes réservées aux téléphones.",
+  "problem.compatHtmlCss": "Prise en charge CSS limitée dans le bloc HTML",
+  "problem.compatHtmlCssWhy":
+    "Les règles <style> intégrées ou le CSS complexe dans un bloc HTML peuvent être supprimés par Gmail et Outlook classique.",
+  "problem.customRule": "Problème de règle personnalisée",
 
   // The Shell.
   "shell.email": "E-mail",

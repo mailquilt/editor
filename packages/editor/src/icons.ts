@@ -94,6 +94,8 @@ export const ICONS = {
   monitor: icon(
     svg`<rect height="13" rx="2" width="18" x="3" y="4" /><path d="M8 21h8M12 17v4" />`
   ),
+  /** A crescent moon, for Check's dark-mode inbox simulator. */
+  moon: icon(svg`<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />`),
   /** Three dots in a row, for a menu of what else there is. */
   more: icon(
     svg`<g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="19" cy="12" r="1.5" /></g>`

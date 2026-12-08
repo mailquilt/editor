@@ -34,7 +34,9 @@ interface CheckFixHost {
   openPlainTextFix?: (() => void) | undefined;
   /** Opens Edit. */
   toEdit: () => void;
-  selection: Pick<EditorSelection, "select" | "selectRow">;
+  /** Opens Style when a Problem targets an Email Style field (e.g. brand font/color). */
+  toStyle?: ((field?: string) => void) | undefined;
+  selection: Pick<EditorSelection, "select" | "selectColumn" | "selectRow">;
   barPanels: Pick<
     BarPanels,
     "closeMore" | "closePopover" | "state" | "toggleMore" | "togglePopover"
@@ -52,6 +54,52 @@ const hasMergeTag = (value: string, name: string) =>
     tag.slice(2, -2).trim()
   ).includes(name);
 
+const mergeTagListPart = (
+  block: Block,
+  mergeTag: string
+): ListPart | undefined => {
+  if (block.type === "menu") {
+    for (const [index, { label, url }] of block.props.links.entries()) {
+      if (label === undefined || url === undefined) {
+        continue;
+      }
+      if (hasMergeTag(label, mergeTag)) {
+        return { item: String(index), key: "label" };
+      }
+      if (hasMergeTag(url, mergeTag)) {
+        return { item: String(index), key: "url" };
+      }
+    }
+    return undefined;
+  }
+  if (block.type === "social") {
+    const entry = block.props.links.find(
+      ({ url }) => url !== undefined && hasMergeTag(url, mergeTag)
+    );
+    return entry ? { item: entry.network, key: "url" } : undefined;
+  }
+  return undefined;
+};
+
+const urlMatchListPart = (
+  block: Block,
+  needle: string
+): ListPart | undefined => {
+  if (block.type === "menu") {
+    const index = block.props.links.findIndex(
+      ({ url }) => url !== undefined && url.toLowerCase().includes(needle)
+    );
+    return index === -1 ? undefined : { item: String(index), key: "url" };
+  }
+  if (block.type === "social") {
+    const entry = block.props.links.find(
+      ({ url }) => url !== undefined && url.toLowerCase().includes(needle)
+    );
+    return entry ? { item: entry.network, key: "url" } : undefined;
+  }
+  return undefined;
+};
+
 /** Which item subfield in a list field holds a Problem, if any. */
 const listPartForProblem = (
   block: Block,
@@ -66,27 +114,19 @@ const listPartForProblem = (
     return index === -1 ? undefined : { item: String(index), key: "label" };
   }
   if (problem.code === "unknown-merge-tag" && problem.mergeTag !== undefined) {
-    if (block.type === "menu") {
-      for (const [index, { label, url }] of block.props.links.entries()) {
-        if (label === undefined || url === undefined) {
-          continue;
-        }
-        if (hasMergeTag(label, problem.mergeTag)) {
-          return { item: String(index), key: "label" };
-        }
-        if (hasMergeTag(url, problem.mergeTag)) {
-          return { item: String(index), key: "url" };
-        }
-      }
-      return undefined;
-    }
-    if (block.type === "social") {
-      const entry = block.props.links.find(
-        ({ url }) =>
-          url !== undefined && hasMergeTag(url, problem.mergeTag ?? "")
-      );
-      return entry ? { item: entry.network, key: "url" } : undefined;
-    }
+    return mergeTagListPart(block, problem.mergeTag);
+  }
+  if (
+    (problem.code === "broken-link" && problem.link?.url !== undefined) ||
+    (problem.code === "brand-link-domain" &&
+      problem.brand?.actual !== undefined)
+  ) {
+    const needle = (
+      problem.link?.url ??
+      problem.brand?.actual ??
+      ""
+    ).toLowerCase();
+    return urlMatchListPart(block, needle);
   }
   return undefined;
 };
@@ -143,6 +183,7 @@ export const createCheckFix = ({
   selection,
   text,
   toEdit,
+  toStyle,
 }: CheckFixHost) => {
   /**
    * Opens the floating/phone Inspector when it overlays the canvas; on wide
@@ -194,6 +235,20 @@ export const createCheckFix = ({
           };
       return { handled: true, showNote: true, target };
     }
+    if (blockId === undefined && problem.columnId !== undefined) {
+      selection.selectColumn(problem.columnId, true);
+      openFieldIn();
+      if (problem.rowId !== undefined) {
+        focus.revealRow(problem.rowId);
+      }
+      return { handled: true, showNote: true };
+    }
+    if (blockId === undefined && problem.rowId !== undefined) {
+      selection.selectRow(problem.rowId, true);
+      openFieldIn();
+      focus.revealRow(problem.rowId);
+      return { handled: true, showNote: true };
+    }
     if (field && blockId === undefined) {
       selection.select(undefined);
       openFieldIn();
@@ -215,6 +270,17 @@ export const createCheckFix = ({
     return { handled: false, showNote: false };
   };
 
+  const STYLE_FIELDS = new Set([
+    "backgroundColor",
+    "buttonBackgroundColor",
+    "buttonBorderRadius",
+    "emailBackgroundColor",
+    "fontFamily",
+    "headingFontFamily",
+    "linkColor",
+    "textColor",
+  ]);
+
   /**
    * Opens Edit with what a Problem is about selected and focus in the field
    * that fixes it, opening the popover or More it's in, with the Problem
@@ -229,6 +295,17 @@ export const createCheckFix = ({
     const { blockId, field } = problem;
     if (field === "plainText" && blockId === undefined && openPlainTextFix) {
       openPlainTextFix();
+      say(text("check.fixSaid", { ...note }));
+      return;
+    }
+    if (
+      blockId === undefined &&
+      problem.rowId === undefined &&
+      field !== undefined &&
+      STYLE_FIELDS.has(field) &&
+      toStyle
+    ) {
+      toStyle(field);
       say(text("check.fixSaid", { ...note }));
       return;
     }
