@@ -1,5 +1,6 @@
 import {
   BLOCK_TYPES,
+  BUILTIN_MERGE_TAG_SYNTAXES,
   createEditor,
   createEmail,
   loadDocument,
@@ -7,8 +8,11 @@ import {
 } from "@mailquilt/core";
 import type {
   BlocksDocument,
+  BuiltinMergeTagSyntax,
   Command,
   CustomBlockDefinition,
+  MergeTagSyntax,
+  TestPersona,
 } from "@mailquilt/core";
 import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
 import type { CheckEmailOptions } from "@mailquilt/renderer";
@@ -66,6 +70,93 @@ const parseOptionalString = (
     return { ok: false, error: `"${key}" must be a non-empty string.` };
   }
   return { ok: true, value };
+};
+
+const SYNTAX_PRESET_SET = new Set<string>(BUILTIN_MERGE_TAG_SYNTAXES);
+
+const parseMergeTagSyntax = (
+  value: unknown
+):
+  | { ok: true; value: MergeTagSyntax | undefined }
+  | { ok: false; error: string } => {
+  if (value === undefined) {
+    return { ok: true, value: undefined };
+  }
+  if (typeof value === "string" && SYNTAX_PRESET_SET.has(value)) {
+    return { ok: true, value: value as BuiltinMergeTagSyntax };
+  }
+  if (
+    isRecord(value) &&
+    typeof value.open === "string" &&
+    value.open.length > 0 &&
+    typeof value.close === "string" &&
+    value.close.length > 0
+  ) {
+    return { ok: true, value: { close: value.close, open: value.open } };
+  }
+  return {
+    error: `"mergeTagSyntax" must be one of ${BUILTIN_MERGE_TAG_SYNTAXES.join(", ")} or { open, close }.`,
+    ok: false,
+  };
+};
+
+const parseTestPersona = (
+  value: unknown
+):
+  | { ok: true; value: TestPersona | undefined }
+  | { ok: false; error: string } => {
+  if (value === undefined) {
+    return { ok: true, value: undefined };
+  }
+  if (!isRecord(value)) {
+    return { error: '"persona" must be an object.', ok: false };
+  }
+  if (
+    typeof value.id === "string" &&
+    typeof value.name === "string" &&
+    isRecord(value.values)
+  ) {
+    return {
+      ok: true,
+      value: { id: value.id, name: value.name, values: value.values },
+    };
+  }
+  return {
+    error: '"persona" must be { id: string, name: string, values: object }.',
+    ok: false,
+  };
+};
+
+const parseDynamicRenderArgs = (
+  args: Record<string, unknown>
+):
+  | {
+      ok: true;
+      locale?: string;
+      mergeTagSyntax?: MergeTagSyntax;
+      persona?: TestPersona;
+    }
+  | { ok: false; error: string } => {
+  const locale = parseOptionalString(args, "locale");
+  if (!locale.ok) {
+    return locale;
+  }
+  const mergeTagSyntax = parseMergeTagSyntax(args.mergeTagSyntax);
+  if (!mergeTagSyntax.ok) {
+    return mergeTagSyntax;
+  }
+  const persona = parseTestPersona(args.persona);
+  if (!persona.ok) {
+    return persona;
+  }
+  return {
+    ...(locale.value === undefined ? {} : { locale: locale.value }),
+    ...(mergeTagSyntax.value === undefined
+      ? {}
+      : { mergeTagSyntax: mergeTagSyntax.value }),
+    ok: true,
+    ...(persona.value === undefined ? {} : { persona: persona.value }),
+  };
 };
 
 const loadTargetDocument = async (
@@ -497,6 +588,10 @@ const handleRenderHtml = async (
   if (!socialIconsUrl.ok) {
     return errorResult(socialIconsUrl.error);
   }
+  const dynamic = parseDynamicRenderArgs(args);
+  if (!dynamic.ok) {
+    return errorResult(dynamic.error);
+  }
 
   const target = await loadTargetDocument(context, args);
   if (!target.ok) {
@@ -508,6 +603,11 @@ const handleRenderHtml = async (
       ...(context.customBlocks === undefined
         ? {}
         : { customBlocks: context.customBlocks }),
+      ...(dynamic.locale === undefined ? {} : { locale: dynamic.locale }),
+      ...(dynamic.mergeTagSyntax === undefined
+        ? {}
+        : { mergeTagSyntax: dynamic.mergeTagSyntax }),
+      ...(dynamic.persona === undefined ? {} : { persona: dynamic.persona }),
       ...(socialIconsUrl.value === undefined
         ? {}
         : { socialIconsUrl: socialIconsUrl.value }),
@@ -534,18 +634,27 @@ const handleRenderText = async (
   context: ToolContext,
   args: Record<string, unknown>
 ): Promise<McpToolResult> => {
+  const dynamic = parseDynamicRenderArgs(args);
+  if (!dynamic.ok) {
+    return errorResult(dynamic.error);
+  }
+
   const target = await loadTargetDocument(context, args);
   if (!target.ok) {
     return target.result;
   }
 
   try {
-    const text = renderText(
-      target.document,
-      context.customBlocks === undefined
+    const text = renderText(target.document, {
+      ...(context.customBlocks === undefined
         ? {}
-        : { customBlocks: context.customBlocks }
-    );
+        : { customBlocks: context.customBlocks }),
+      ...(dynamic.locale === undefined ? {} : { locale: dynamic.locale }),
+      ...(dynamic.mergeTagSyntax === undefined
+        ? {}
+        : { mergeTagSyntax: dynamic.mergeTagSyntax }),
+      ...(dynamic.persona === undefined ? {} : { persona: dynamic.persona }),
+    });
     return jsonResult({
       bytes: Buffer.byteLength(text, "utf-8"),
       ...(target.relativePath === undefined
@@ -711,25 +820,74 @@ const parseCompatibility = (
   };
 };
 
+const parseCheckOptions = (
+  context: ToolContext,
+  args: Record<string, unknown>
+):
+  | { ok: true; options: CheckEmailOptions }
+  | { ok: false; result: McpToolResult } => {
+  const socialIconsUrl = parseOptionalString(args, "socialIconsUrl");
+  if (!socialIconsUrl.ok) {
+    return { ok: false, result: errorResult(socialIconsUrl.error) };
+  }
+  const dynamic = parseDynamicRenderArgs(args);
+  if (!dynamic.ok) {
+    return { ok: false, result: errorResult(dynamic.error) };
+  }
+  if (
+    args.requireMergeTagFallbacks !== undefined &&
+    typeof args.requireMergeTagFallbacks !== "boolean"
+  ) {
+    return {
+      ok: false,
+      result: errorResult('"requireMergeTagFallbacks" must be a boolean.'),
+    };
+  }
+  const mergeTags = parseMergeTags(args.mergeTags);
+  if (!mergeTags.ok) {
+    return { ok: false, result: errorResult(mergeTags.error) };
+  }
+  const brand = parseBrand(args.brand);
+  if (!brand.ok) {
+    return { ok: false, result: errorResult(brand.error) };
+  }
+  const compatibility = parseCompatibility(args.compatibility);
+  if (!compatibility.ok) {
+    return { ok: false, result: errorResult(compatibility.error) };
+  }
+  return {
+    ok: true,
+    options: {
+      ...(brand.value === undefined ? {} : { brand: brand.value }),
+      ...(compatibility.value === undefined
+        ? {}
+        : { compatibility: compatibility.value }),
+      ...(context.customBlocks === undefined
+        ? {}
+        : { customBlocks: context.customBlocks }),
+      ...(dynamic.locale === undefined ? {} : { locale: dynamic.locale }),
+      ...(mergeTags.value === undefined ? {} : { mergeTags: mergeTags.value }),
+      ...(dynamic.mergeTagSyntax === undefined
+        ? {}
+        : { mergeTagSyntax: dynamic.mergeTagSyntax }),
+      ...(dynamic.persona === undefined ? {} : { persona: dynamic.persona }),
+      ...(args.requireMergeTagFallbacks === true
+        ? { requireMergeTagFallbacks: true }
+        : {}),
+      ...(socialIconsUrl.value === undefined
+        ? {}
+        : { socialIconsUrl: socialIconsUrl.value }),
+    },
+  };
+};
+
 const handleCheckEmail = async (
   context: ToolContext,
   args: Record<string, unknown>
 ): Promise<McpToolResult> => {
-  const socialIconsUrl = parseOptionalString(args, "socialIconsUrl");
-  if (!socialIconsUrl.ok) {
-    return errorResult(socialIconsUrl.error);
-  }
-  const mergeTags = parseMergeTags(args.mergeTags);
-  if (!mergeTags.ok) {
-    return errorResult(mergeTags.error);
-  }
-  const brand = parseBrand(args.brand);
-  if (!brand.ok) {
-    return errorResult(brand.error);
-  }
-  const compatibility = parseCompatibility(args.compatibility);
-  if (!compatibility.ok) {
-    return errorResult(compatibility.error);
+  const parsed = parseCheckOptions(context, args);
+  if (!parsed.ok) {
+    return parsed.result;
   }
 
   const target = await loadTargetDocument(context, args);
@@ -738,19 +896,7 @@ const handleCheckEmail = async (
   }
 
   try {
-    const problems = await checkEmail(target.document, {
-      ...(brand.value === undefined ? {} : { brand: brand.value }),
-      ...(compatibility.value === undefined
-        ? {}
-        : { compatibility: compatibility.value }),
-      ...(context.customBlocks === undefined
-        ? {}
-        : { customBlocks: context.customBlocks }),
-      ...(mergeTags.value === undefined ? {} : { mergeTags: mergeTags.value }),
-      ...(socialIconsUrl.value === undefined
-        ? {}
-        : { socialIconsUrl: socialIconsUrl.value }),
-    });
+    const problems = await checkEmail(target.document, parsed.options);
     const blocking = problems.filter(
       (problem) => problem.severity !== "advisory"
     );
@@ -914,7 +1060,7 @@ export const getToolDefinitions = (): readonly McpToolDefinition[] => [
   },
   {
     description:
-      "Atomically apply an array of Mail Quilt Commands (insertRow, removeRow, moveRow, setRowLayout, updateRowProps, updateColumnProps, insertBlock, insertBlockInNewRow, removeBlock, moveBlock, moveBlockToNewRow, updateBlockProps, updateEmailSettings, updateEmailStyle) to an email file or inline document via createEditor(). Rolls back completely if any Command is refused.",
+      "Atomically apply an array of Mail Quilt Commands (insertRow, removeRow, moveRow, setRowLayout, updateRowProps, updateColumnProps, insertBlock, insertBlockInNewRow, removeBlock, moveBlock, moveBlockToNewRow, updateBlockProps, updateEmailSettings, updateEmailStyle, detachSyncedRow, syncRowFromInstance, setTranslation, removeTranslation) to an email file or inline document via createEditor(). Rolls back completely if any Command is refused (including locked Rows or Blocks).",
     inputSchema: {
       additionalProperties: false,
       properties: {
@@ -950,10 +1096,43 @@ export const getToolDefinitions = (): readonly McpToolDefinition[] => [
             "Inline BlocksDocument to render (mutually exclusive with path).",
           type: "object",
         },
+        locale: {
+          description:
+            "Optional translation locale code (e.g. ar, fr) resolved from document.translations.",
+          type: "string",
+        },
+        mergeTagSyntax: {
+          description:
+            "Optional ESP syntax preset (handlebars, liquid, jinja, mailchimp) or custom { open, close } delimiters.",
+          oneOf: [
+            { enum: [...BUILTIN_MERGE_TAG_SYNTAXES], type: "string" },
+            {
+              additionalProperties: false,
+              properties: {
+                close: { type: "string" },
+                open: { type: "string" },
+              },
+              required: ["open", "close"],
+              type: "object",
+            },
+          ],
+        },
         path: {
           description:
             "Path to the email JSON file inside the workspace root (mutually exclusive with document).",
           type: "string",
+        },
+        persona: {
+          additionalProperties: false,
+          description:
+            "Optional Test Persona ({ id, name, values }) to evaluate Conditions, expand Loops, and fill Merge Tags.",
+          properties: {
+            id: { type: "string" },
+            name: { type: "string" },
+            values: { type: "object" },
+          },
+          required: ["id", "name", "values"],
+          type: "object",
         },
         socialIconsUrl: {
           description:
@@ -976,10 +1155,43 @@ export const getToolDefinitions = (): readonly McpToolDefinition[] => [
             "Inline BlocksDocument to render (mutually exclusive with path).",
           type: "object",
         },
+        locale: {
+          description:
+            "Optional translation locale code (e.g. ar, fr) resolved from document.translations.",
+          type: "string",
+        },
+        mergeTagSyntax: {
+          description:
+            "Optional ESP syntax preset (handlebars, liquid, jinja, mailchimp) or custom { open, close } delimiters.",
+          oneOf: [
+            { enum: [...BUILTIN_MERGE_TAG_SYNTAXES], type: "string" },
+            {
+              additionalProperties: false,
+              properties: {
+                close: { type: "string" },
+                open: { type: "string" },
+              },
+              required: ["open", "close"],
+              type: "object",
+            },
+          ],
+        },
         path: {
           description:
             "Path to the email JSON file inside the workspace root (mutually exclusive with document).",
           type: "string",
+        },
+        persona: {
+          additionalProperties: false,
+          description:
+            "Optional Test Persona ({ id, name, values }) to evaluate Conditions, expand Loops, and fill Merge Tags.",
+          properties: {
+            id: { type: "string" },
+            name: { type: "string" },
+            values: { type: "object" },
+          },
+          required: ["id", "name", "values"],
+          type: "object",
         },
       },
       type: "object",
@@ -1054,6 +1266,11 @@ export const getToolDefinitions = (): readonly McpToolDefinition[] => [
             "Inline BlocksDocument to check (mutually exclusive with path).",
           type: "object",
         },
+        locale: {
+          description:
+            "Optional translation locale code (e.g. ar, fr) resolved from document.translations.",
+          type: "string",
+        },
         mergeTags: {
           description:
             "Optional list of Host app Merge Tags ({ name, unsubscribe? }) to check unknown tags and unsubscribe link presence.",
@@ -1068,10 +1285,43 @@ export const getToolDefinitions = (): readonly McpToolDefinition[] => [
           },
           type: "array",
         },
+        mergeTagSyntax: {
+          description:
+            "Optional ESP syntax preset (handlebars, liquid, jinja, mailchimp) or custom { open, close } delimiters.",
+          oneOf: [
+            { enum: [...BUILTIN_MERGE_TAG_SYNTAXES], type: "string" },
+            {
+              additionalProperties: false,
+              properties: {
+                close: { type: "string" },
+                open: { type: "string" },
+              },
+              required: ["open", "close"],
+              type: "object",
+            },
+          ],
+        },
         path: {
           description:
             "Path to the email JSON file inside the workspace root (mutually exclusive with document).",
           type: "string",
+        },
+        persona: {
+          additionalProperties: false,
+          description:
+            "Optional Test Persona ({ id, name, values }) to evaluate before checking.",
+          properties: {
+            id: { type: "string" },
+            name: { type: "string" },
+            values: { type: "object" },
+          },
+          required: ["id", "name", "values"],
+          type: "object",
+        },
+        requireMergeTagFallbacks: {
+          description:
+            "When true, flag rich-text Merge Tags that omit a fallback value.",
+          type: "boolean",
         },
         socialIconsUrl: {
           description:

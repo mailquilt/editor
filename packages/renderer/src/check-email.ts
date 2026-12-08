@@ -1,5 +1,7 @@
 import {
   BUILTIN_CUSTOM_BLOCKS,
+  countTranslationProgress,
+  isRtlLanguage,
   loadDocument,
   sanitizeEmailHtml,
 } from "@mailquilt/core";
@@ -49,6 +51,7 @@ import type {
 } from "./check-links.js";
 import { hexOf, over, parseColor, sameColor, WHITE } from "./color.js";
 import type { Rgba } from "./color.js";
+import { prepareDynamicDocument } from "./dynamic-render.js";
 import { GMAIL_CLIP_BYTES } from "./gmail-size.js";
 import { renderLoadedDocument } from "./render-email.js";
 import { renderText } from "./render-text.js";
@@ -86,8 +89,11 @@ export type ProblemCode =
   | "low-button-contrast"
   | "low-link-contrast"
   | "low-text-contrast"
+  | "missing-merge-tag-fallback"
+  | "missing-translation"
   | "no-language"
   | "no-unsubscribe-link"
+  | "rtl-direction-mismatch"
   | "unknown-merge-tag"
   | "vague-link-text"
   | "video-without-link";
@@ -153,8 +159,11 @@ const KNOWN_PROBLEM_CODES: ReadonlySet<string> = new Set<ProblemCode>([
   "low-button-contrast",
   "low-link-contrast",
   "low-text-contrast",
+  "missing-merge-tag-fallback",
+  "missing-translation",
   "no-language",
   "no-unsubscribe-link",
+  "rtl-direction-mismatch",
   "unknown-merge-tag",
   "vague-link-text",
   "video-without-link",
@@ -238,6 +247,8 @@ export interface CheckEmailOptions extends RenderEmailOptions {
   mergeTags?:
     | readonly { name: string; unsubscribe?: boolean | undefined }[]
     | undefined;
+  /** When true, flags Merge Tag nodes in Text/Heading blocks that have no fallback value. */
+  requireMergeTagFallbacks?: boolean | undefined;
   /** Optional sync or async custom host rules evaluated after built-in checks. */
   rules?: readonly CheckRule[] | undefined;
   /** Optional AbortSignal forwarded to `checkLinks` and custom `rules`. */
@@ -1220,6 +1231,106 @@ const collectExtendedProblems = async (
   return problems;
 };
 
+const collectMissingTranslationProblems = (
+  document: BlocksDocument,
+  locale?: string
+): Problem[] => {
+  if (!document.translations) {
+    return [];
+  }
+  const problems: Problem[] = [];
+  const localesToCheck = locale ? [locale] : Object.keys(document.translations);
+  for (const code of localesToCheck) {
+    if (!Object.hasOwn(document.translations, code)) {
+      continue;
+    }
+    const progress = countTranslationProgress(document, code);
+    const missingCount =
+      progress.missingBlockIds.length + (progress.missingPreheader ? 1 : 0);
+    if (missingCount > 0) {
+      const [firstBlockId] = progress.missingBlockIds;
+      problems.push({
+        ...(firstBlockId === undefined ? {} : { blockId: firstBlockId }),
+        code: "missing-translation",
+        field: progress.missingPreheader ? "preheader" : "content",
+        message: `Translation "${code}" is missing ${missingCount} ${missingCount === 1 ? "field" : "fields"} (${progress.translated}/${progress.total} translated).`,
+      });
+    }
+  }
+  return problems;
+};
+
+const collectMissingFallbackProblems = (
+  document: BlocksDocument
+): Problem[] => {
+  const problems: Problem[] = [];
+  for (const row of document.rows) {
+    for (const column of row.columns) {
+      for (const block of column.blocks) {
+        if (block.type !== "text" && block.type !== "heading") {
+          continue;
+        }
+        const paragraphs =
+          block.type === "heading"
+            ? block.props.content.content
+            : block.props.content.content.flatMap((node) =>
+                node.type === "paragraph"
+                  ? [node]
+                  : node.content.map((item) => item.content[0])
+              );
+        for (const paragraph of paragraphs) {
+          for (const inline of paragraph.content ?? []) {
+            if (inline.type === "mergeTag" && !inline.attrs.fallback?.trim()) {
+              problems.push({
+                blockId: block.id,
+                code: "missing-merge-tag-fallback",
+                columnId: column.id,
+                field: "content",
+                mergeTag: inline.attrs.name,
+                message: `Merge Tag "{{${inline.attrs.name}}}" has no fallback value.`,
+                rowId: row.id,
+                severity: "advisory",
+              });
+            }
+          }
+        }
+      }
+    }
+  }
+  return problems;
+};
+
+const collectV6GovernanceProblems = (
+  document: BlocksDocument,
+  options: {
+    locale?: string | undefined;
+    requireMergeTagFallbacks?: boolean | undefined;
+  }
+): Problem[] => {
+  const problems: Problem[] = [];
+  if (
+    isRtlLanguage(document.settings.language) &&
+    document.settings.direction !== "rtl"
+  ) {
+    problems.push({
+      code: "rtl-direction-mismatch",
+      field: "direction",
+      fix: {
+        commands: [
+          { settings: { direction: "rtl" }, type: "updateEmailSettings" },
+        ],
+        label: "Set direction to RTL",
+      },
+      message: `Language "${document.settings.language}" is written right-to-left, but email direction is not set to RTL.`,
+    });
+  }
+  problems.push(...collectMissingTranslationProblems(document, options.locale));
+  if (options.requireMergeTagFallbacks) {
+    problems.push(...collectMissingFallbackProblems(document));
+  }
+  return problems;
+};
+
 /**
  * Lists an email's Problems: first the email's settings, then each Block in
  * order, then the email as a whole, followed by optional Brand Check,
@@ -1236,6 +1347,7 @@ export const checkEmail = async (
     compatibility,
     html,
     mergeTags,
+    requireMergeTagFallbacks,
     rules,
     signal,
     ...renderOptions
@@ -1245,7 +1357,11 @@ export const checkEmail = async (
   if (!loaded.ok) {
     throw new Error(loaded.reason);
   }
-  const { rows, settings } = loaded.document;
+  const { document: targetDocument } = prepareDynamicDocument(loaded.document, {
+    locale: renderOptions.locale,
+    persona: renderOptions.persona,
+  });
+  const { rows, settings } = targetDocument;
   const style = settings.style ?? {};
   const knownTags = mergeTags
     ? new Set(mergeTags.map(({ name }) => name))
@@ -1271,11 +1387,15 @@ export const checkEmail = async (
     );
   }
   const renderedHtml =
-    html ?? (await renderLoadedDocument(loaded.document, renderOptions));
+    html ?? (await renderLoadedDocument(targetDocument, renderOptions));
   problems.push(
     ...checkHtmlSizeProblem(renderedHtml, brand?.maxHtmlKilobytes),
     ...missingUnsubscribeProblem(mergeTags, desktopLinks, phoneLinks),
-    ...(await collectExtendedProblems(loaded.document, renderedHtml, {
+    ...collectV6GovernanceProblems(loaded.document, {
+      locale: renderOptions.locale,
+      requireMergeTagFallbacks,
+    }),
+    ...(await collectExtendedProblems(targetDocument, renderedHtml, {
       brand,
       checkLinks,
       compatibility,

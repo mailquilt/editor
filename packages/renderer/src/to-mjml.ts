@@ -10,7 +10,9 @@ import type {
   CustomBlockDefinition,
   EmailSettings,
   EmailStyle,
+  MergeTagSyntax,
   Row,
+  TestPersona,
 } from "@mailquilt/core";
 import {
   BACKGROUND_IMAGE_DEFAULTS,
@@ -37,6 +39,14 @@ import type { BlockProps } from "@mailquilt/core/internal";
 
 import { over, solidBackground, WHITE } from "./color.js";
 import type { Rgba } from "./color.js";
+import {
+  DYNAMIC_MARKER_PREFIX,
+  formatConditionWrapper,
+  formatLoopWrapper,
+  prepareDynamicDocument,
+  rewriteMergeTagsInString,
+} from "./dynamic-render.js";
+import type { DynamicWrapperPair } from "./dynamic-render.js";
 import { escapeAttribute, escapeText } from "./escape.js";
 import {
   BOXED_BLOCK,
@@ -87,17 +97,27 @@ export interface RenderEmailOptions {
    * Blocks (such as `countdown`) are included automatically unless overridden.
    */
   customBlocks?: readonly CustomBlockDefinition[] | undefined;
+  /** Optional translation locale key (e.g. `"ar"`, `"fr"`) resolved from `document.translations`. */
+  locale?: string | undefined;
+  /** Optional ESP syntax for Merge Tags, Display Conditions, and Loops. Overrides `settings.mergeTagSyntax`. */
+  mergeTagSyntax?: MergeTagSyntax | undefined;
+  /** Optional Test Persona used to evaluate Conditions, expand Loops, and fill Merge Tags. */
+  persona?: TestPersona | undefined;
 }
 
 /** What every Block is rendered with. */
 interface BlockContext {
   customBlocks: ReadonlyMap<string, CustomBlockDefinition>;
+  dynamicWrappers: DynamicWrapperPair[];
+  emitDynamic: boolean;
   fontFamily: string;
   hasHeading: boolean;
   hasHiddenOnPhone: boolean;
   hasPhoneOnlyBlock: boolean;
   hasPhoneOnlyRow: boolean;
   headingFontFamily: string;
+  isRtl: boolean;
+  mergeTagSyntax: MergeTagSyntax;
   page: Rgba;
   settings: EmailSettings;
   socialIconsUrl: string | undefined;
@@ -236,7 +256,7 @@ const phoneAlignRules = (
  * its alignment; a Spacer's height; and an Image's width, which stops at its
  * Column's as on a desktop.
  */
-const blockPhoneRules = (block: Block, style: EmailStyle) => {
+const blockPhoneRules = (block: Block, style: EmailStyle, isRtl: boolean) => {
   const phone = onPhone(block);
   return (selector: string) => {
     const own = ownPadding(block);
@@ -270,18 +290,21 @@ const blockPhoneRules = (block: Block, style: EmailStyle) => {
       // A List's indent follows the font size, as on the canvas.
       ...(block.type === "text" &&
       block.props.content.content.some(({ type }) => type !== "paragraph")
-        ? rule(
-            `${selector} ul, ${selector} ol`,
-            changedOnPhone(
-              {
-                "margin-left": `${listIndent(desktopLook["font-size"] as string)}px`,
-              },
-              {
-                "margin-left": `${listIndent(phoneLook["font-size"] as string)}px`,
-              },
-              ["margin-left"]
-            )
-          )
+        ? (() => {
+            const marginProp = isRtl ? "margin-right" : "margin-left";
+            return rule(
+              `${selector} ul, ${selector} ol`,
+              changedOnPhone(
+                {
+                  [marginProp]: `${listIndent(desktopLook["font-size"] as string)}px`,
+                },
+                {
+                  [marginProp]: `${listIndent(phoneLook["font-size"] as string)}px`,
+                },
+                [marginProp]
+              )
+            );
+          })()
         : []),
       ...(block.type === "spacer" &&
       phoneLook.height !== undefined &&
@@ -363,7 +386,7 @@ const boxAttributes = (
     blockHiddenOnPhone && HIDDEN_ON_PHONES,
     !hiddenOnPhone &&
       "phone" in block.props &&
-      phoneClass(context, blockPhoneRules(block, style))
+      phoneClass(context, blockPhoneRules(block, style, context.isRtl))
   );
   return (
     mjmlAttributes({
@@ -566,6 +589,35 @@ const customBlockToMjml = (
     : `<mj-text${boxAttributes(block, context, rowHiddenOnPhone)}>${sanitized}</mj-text>`;
 };
 
+const wrapDynamic = (
+  mjml: string,
+  pair: DynamicWrapperPair | undefined,
+  context: BlockContext
+) => {
+  if (!pair) {
+    return mjml;
+  }
+  const index = context.dynamicWrappers.push(pair) - 1;
+  return `<mj-raw><!--${DYNAMIC_MARKER_PREFIX}open:${index}--></mj-raw>${mjml}<mj-raw><!--${DYNAMIC_MARKER_PREFIX}close:${index}--></mj-raw>`;
+};
+
+const withRtlDefaultAlign = (
+  block: Block,
+  blockCss: Record<string, string>,
+  isRtl: boolean
+) => {
+  if (!isRtl) {
+    return blockCss;
+  }
+  const explicitAlign = (block.props as { align?: string }).align;
+  if (explicitAlign !== undefined) {
+    return blockCss;
+  }
+  return blockCss["text-align"] === "left"
+    ? { ...blockCss, "text-align": "right" }
+    : blockCss;
+};
+
 /**
  * A Block as MJML, wherever it shows. Blocks omitted until they have content
  * return `""` before allocating Box or Phone CSS state. The casts are safe, as
@@ -576,22 +628,40 @@ const blockMjml = (
   context: BlockContext,
   rowHiddenOnPhone: boolean
 ) => {
-  const { fontFamily, headingFontFamily, style } = context;
+  const { fontFamily, headingFontFamily, isRtl, mergeTagSyntax, style } =
+    context;
+  const textOpts = {
+    direction: context.settings.direction,
+    mergeTagSyntax,
+  };
   const attributesFor = (blockCss: Record<string, string>) =>
     mjmlAttributes(blockCss) + boxAttributes(block, context, rowHiddenOnPhone);
   switch (block.type) {
     case "text": {
-      const textCss = blockStyles(block, style) as TextCss;
-      return `<mj-text${attributesFor(textCss)}>${richTextToHtml(block.props.content, fontFamily, textCss, linkColor(block.props, style, textCss.color))}</mj-text>`;
+      const textCss = withRtlDefaultAlign(
+        block,
+        blockStyles(block, style),
+        isRtl
+      ) as TextCss;
+      return `<mj-text${attributesFor(textCss)}>${richTextToHtml(block.props.content, fontFamily, textCss, linkColor(block.props, style, textCss.color), textOpts)}</mj-text>`;
     }
     case "heading": {
       context.hasHeading = true;
-      const textCss = blockStyles(block, style) as TextCss;
-      return `<mj-text${attributesFor(textCss)}>${headingToHtml(block.props, headingFontFamily, textCss, linkColor(block.props, style, textCss.color))}</mj-text>`;
+      const textCss = withRtlDefaultAlign(
+        block,
+        blockStyles(block, style),
+        isRtl
+      ) as TextCss;
+      return `<mj-text${attributesFor(textCss)}>${headingToHtml(block.props, headingFontFamily, textCss, linkColor(block.props, style, textCss.color), textOpts)}</mj-text>`;
     }
     case "button": {
       const { href, label } = block.props;
-      return `<mj-button${attributesFor(blockStyles(block, style))}${linkAttribute(href)}>${plainTextToHtml(label)}</mj-button>`;
+      const formattedLabel = rewriteMergeTagsInString(label, mergeTagSyntax);
+      const formattedHref =
+        href === undefined
+          ? undefined
+          : rewriteMergeTagsInString(href, mergeTagSyntax);
+      return `<mj-button${attributesFor(blockStyles(block, style))}${linkAttribute(formattedHref)}>${plainTextToHtml(formattedLabel)}</mj-button>`;
     }
     case "image": {
       const { alt = "", href, src } = block.props;
@@ -679,13 +749,21 @@ const blockToMjml = (
   if (!mjml) {
     return "";
   }
+  let output = mjml;
   if (block.props.showOn === "phone") {
     if (!rowHiddenOnPhone) {
       context.hasPhoneOnlyBlock = true;
     }
-    return phonesOnly("block", mjml);
+    output = phonesOnly("block", output);
   }
-  return mjml;
+  if (context.emitDynamic && block.props.condition) {
+    output = wrapDynamic(
+      output,
+      formatConditionWrapper(block.props.condition, context.mergeTagSyntax),
+      context
+    );
+  }
+  return output;
 };
 
 /** Strips CSS background-image keys that MJML does not accept as raw attributes. */
@@ -761,6 +839,28 @@ const columnToMjml = (
 const stacksColumns = ({ columns, props }: Row) =>
   columns.length > 1 && props.stackOnPhone !== false;
 
+const wrapRowDynamic = (output: string, row: Row, context: BlockContext) => {
+  if (!context.emitDynamic) {
+    return output;
+  }
+  let wrapped = output;
+  if (row.props.loop) {
+    wrapped = wrapDynamic(
+      wrapped,
+      formatLoopWrapper(row.props.loop, context.mergeTagSyntax),
+      context
+    );
+  }
+  if (row.props.condition) {
+    wrapped = wrapDynamic(
+      wrapped,
+      formatConditionWrapper(row.props.condition, context.mergeTagSyntax),
+      context
+    );
+  }
+  return wrapped;
+};
+
 const rowToMjml = (row: Row, context: BlockContext) => {
   const { backgroundImage, phone, reverseOnPhone, showOn, stackOnPhone } =
     row.props;
@@ -773,6 +873,7 @@ const rowToMjml = (row: Row, context: BlockContext) => {
   }
   const shared = stacksColumns(row);
   const reverse = Boolean(reverseOnPhone) && shared;
+  const rtlSection = context.isRtl ? !reverse : reverse;
   const rawStyles = withoutBackgroundImageCss(rowStyles(row));
   const rowColor = rawStyles["background-color"];
   const effectiveRowColor = rowColor ?? context.style.emailBackgroundColor;
@@ -798,7 +899,7 @@ const rowToMjml = (row: Row, context: BlockContext) => {
             backgroundImage.size ?? BACKGROUND_IMAGE_DEFAULTS.size,
           "background-url": backgroundImage.url,
         }),
-    ...(reverse ? { direction: "rtl" } : {}),
+    ...(rtlSection ? { direction: "rtl" } : {}),
   };
   const classes = classAttribute(
     hiddenOnPhone && HIDDEN_ON_PHONES,
@@ -821,7 +922,8 @@ const rowToMjml = (row: Row, context: BlockContext) => {
     )
     .join("");
   const section = `<mj-section${mjmlAttributes(styles)}${classes}>${stackOnPhone === false ? `<mj-group>${columns}</mj-group>` : columns}</mj-section>`;
-  return showOn === "phone" ? phonesOnly("row", section) : section;
+  const baseOutput = showOn === "phone" ? phonesOnly("row", section) : section;
+  return wrapRowDynamic(baseOutput, row, context);
 };
 
 /** The room a Row leaves its Columns, inside its padding. */
@@ -844,20 +946,35 @@ const fontTags = (urls: readonly string[]) =>
 
 /** Builds MJML from a document already accepted by `loadDocument`. */
 export const documentToMjml = (
-  { rows, settings }: BlocksDocument,
-  { customBlocks, socialIconsUrl }: RenderEmailOptions = {}
+  rawDocument: BlocksDocument,
+  {
+    customBlocks,
+    locale,
+    mergeTagSyntax,
+    persona,
+    socialIconsUrl,
+  }: RenderEmailOptions = {}
 ) => {
+  const { document } = prepareDynamicDocument(rawDocument, { locale, persona });
+  const { rows, settings } = document;
   const style = settings.style ?? {};
+  const isRtl = settings.direction === "rtl";
+  const effectiveSyntax =
+    mergeTagSyntax ?? settings.mergeTagSyntax ?? "handlebars";
   const page = over(settings.backgroundColor, WHITE);
   const pageBackground = solidBackground(settings.backgroundColor, WHITE);
   const context: BlockContext = {
     boxes: [],
     columnBackgrounds: [],
     customBlocks: resolveCustomBlockMap(customBlocks, BUILTIN_CUSTOM_BLOCKS),
+    dynamicWrappers: [],
+    emitDynamic: persona === undefined,
     hasHeading: false,
     hasHiddenOnPhone: false,
     hasPhoneOnlyBlock: false,
     hasPhoneOnlyRow: false,
+    isRtl,
+    mergeTagSyntax: effectiveSyntax,
     page,
     phoneRules: [],
     settings,
@@ -894,8 +1011,12 @@ export const documentToMjml = (
   const language = settings.language
     ? ` lang="${escapeAttribute(settings.language)}"`
     : "";
-  const preheader = settings.preheader
-    ? `<mj-preview>${escapeText(settings.preheader)}</mj-preview>`
+  const dirAttr = isRtl ? ' dir="rtl"' : "";
+  const preheaderText = settings.preheader
+    ? rewriteMergeTagsInString(settings.preheader, effectiveSyntax)
+    : undefined;
+  const preheader = preheaderText
+    ? `<mj-preview>${escapeText(preheaderText)}</mj-preview>`
     : "";
   // Only the fonts the email is drawn in, by whole name, as MJML would load
   // Inter for a font-family naming Inter Tight. The heading font draws only
@@ -914,7 +1035,7 @@ export const documentToMjml = (
     ),
   ];
   const fonts = fontUrls.length > 0 ? fontTags(fontUrls) : "";
-  const mjml = `<mjml${language}>
+  const mjml = `<mjml${language}${dirAttr}>
   <mj-head>
     ${preheader}
     ${fonts}
@@ -941,6 +1062,8 @@ export const documentToMjml = (
   return {
     boxes: context.boxes,
     columnBackgrounds: context.columnBackgrounds,
+    direction: settings.direction,
+    dynamicWrappers: context.dynamicWrappers,
     mjml,
     sharedRowWidths,
     videoLines: context.videoLines,

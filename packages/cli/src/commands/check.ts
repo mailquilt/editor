@@ -12,6 +12,7 @@ import type {
   Problem,
 } from "@mailquilt/renderer";
 
+import { parseDynamicFlags } from "./dynamic-options.js";
 import type { CliIo } from "./render.js";
 
 const CHECK_HELP = `Usage: mailquilt check <file.json> [options]
@@ -23,6 +24,10 @@ Options:
   --merge-tags <json-or-file>   JSON array or path to JSON file of Merge Tags
   --brand <json-or-file>        JSON object or path to JSON file of Brand Check rules
   --compatibility               Include Can I email HTML/CSS compatibility advisories
+  --locale <code>               Check a specific translation locale (e.g. ar, fr)
+  --syntax <preset|json>        ESP syntax (handlebars, liquid, jinja, mailchimp, or JSON)
+  --persona <json-or-file>      Evaluate Conditions, Loops & Merge Tags for a persona
+  --require-fallbacks           Flag Merge Tags without a fallback value
   --strict                      Also fail if the email used a migrated older version
   --json                        Emit machine-readable JSON output
   -h, --help                    Show this help message
@@ -380,8 +385,12 @@ export const runCheck = async (
         compatibility: { type: "boolean" },
         help: { short: "h", type: "boolean" },
         json: { type: "boolean" },
+        locale: { type: "string" },
         "merge-tags": { type: "string" },
+        persona: { type: "string" },
+        "require-fallbacks": { type: "boolean" },
         strict: { type: "boolean" },
+        syntax: { type: "string" },
       },
       strict: true,
     });
@@ -436,6 +445,17 @@ export const runCheck = async (
   }
 
   const compatibility = parsed.values.compatibility === true;
+  const requireMergeTagFallbacks = parsed.values["require-fallbacks"] === true;
+
+  let dynamicOpts: Awaited<ReturnType<typeof parseDynamicFlags>>;
+  try {
+    dynamicOpts = await parseDynamicFlags(
+      parsed.values as Record<string, string | boolean | undefined>,
+      cwd
+    );
+  } catch (error) {
+    return emitFailure(io, inputFile, asJson, errorMessage(error));
+  }
 
   const loaded = await loadEmailFile(inputFile, cwd);
   if (!loaded.ok) {
@@ -444,9 +464,11 @@ export const runCheck = async (
 
   try {
     const problems = await checkEmail(loaded.document, {
+      ...dynamicOpts,
       ...(brand === undefined ? {} : { brand }),
       ...(compatibility ? { compatibility: true } : {}),
       ...(mergeTags === undefined ? {} : { mergeTags }),
+      ...(requireMergeTagFallbacks ? { requireMergeTagFallbacks: true } : {}),
     });
     return emitCheckResult(io, inputFile, asJson, {
       documentVersion: loaded.document.version,

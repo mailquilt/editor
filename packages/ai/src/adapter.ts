@@ -6,7 +6,8 @@ export type AiTaskKind =
   | "propose-edits"
   | "rewrite-text"
   | "extract-email-style"
-  | "fix-problem";
+  | "fix-problem"
+  | "translate-email";
 
 /** Structured completion request handed to an `AiAdapter`. */
 export interface AiCompletionRequest {

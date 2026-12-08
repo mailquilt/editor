@@ -1,8 +1,11 @@
+import { formatMergeTag } from "@mailquilt/core";
 import type {
+  MergeTagSyntax,
   RichTextDocument,
   RichTextHeadingDocument,
   RichTextMark,
   RichTextParagraph,
+  TextDirection,
 } from "@mailquilt/core";
 import type { BlockProps } from "@mailquilt/core/internal";
 
@@ -141,13 +144,22 @@ type InlinePiece =
  * before tags were nodes exports the same. Explicit `mergeTag` nodes stay
  * marked so line breaks accepted in their names remain whole too.
  */
-const tagsAsText = (inline: Inline[] = []): InlinePiece[] =>
+const tagsAsText = (
+  inline: Inline[] = [],
+  syntax?: MergeTagSyntax
+): InlinePiece[] =>
   inline.map((node) =>
     node.type === "mergeTag"
       ? {
           ...(node.marks ? { marks: node.marks } : {}),
           mergeTag: true as const,
-          text: `{{${node.attrs.name}}}`,
+          text:
+            (syntax && syntax !== "handlebars") || node.attrs.fallback
+              ? formatMergeTag(node.attrs.name, {
+                  fallback: node.attrs.fallback,
+                  syntax,
+                })
+              : `{{${node.attrs.name}}}`,
           type: "text",
         }
       : node
@@ -257,7 +269,8 @@ const isSameMark = (a: RichTextMark, b: RichTextMark) =>
  */
 const inlineToHtml = (
   linkColor: string,
-  inline: RichTextParagraph["content"] = []
+  inline: RichTextParagraph["content"] = [],
+  syntax?: MergeTagSyntax
 ) => {
   const open: RichTextMark[] = [];
   let html = "";
@@ -267,7 +280,7 @@ const inlineToHtml = (
       html += `</${MARK_TAGS[mark.type]}>`;
     }
   };
-  const { pieces, text } = linkWrittenAddresses(tagsAsText(inline));
+  const { pieces, text } = linkWrittenAddresses(tagsAsText(inline, syntax));
   const breaks = breakPoints(text);
   for (const { node, start } of pieces) {
     const marks = (node.marks ?? []).toSorted(
@@ -321,6 +334,11 @@ export const listIndent = (fontSize: string) =>
 
 const LIST_TAGS = { bulletList: "ul", orderedList: "ol" } as const;
 
+export interface TextHtmlOptions {
+  direction?: TextDirection | undefined;
+  mergeTagSyntax?: MergeTagSyntax | undefined;
+}
+
 /**
  * A Text Block's paragraphs and Lists. Each paragraph and item has the email's
  * font on its tag, as a heading does, because some clients, such as Libero,
@@ -330,16 +348,21 @@ export const richTextToHtml = (
   { content }: RichTextDocument,
   fontFamily: string,
   { "font-size": fontSize, "line-height": lineHeight }: TextCss,
-  linkColor: string
+  linkColor: string,
+  options: TextHtmlOptions = {}
 ) => {
   const textStyle = `${TEXT_STYLE};font-family:${escapeAttribute(fontFamily)};line-height:${lineHeight};mso-line-height-rule:exactly`;
   // A last empty line takes up space on the canvas, but a <br /> at the end of
   // a paragraph doesn't make one on its own. Nor does an empty paragraph.
   const lineHtml = (inline: RichTextParagraph["content"]) =>
-    `${inlineToHtml(linkColor, inline)}${endsWithoutText(inline) ? "<br />" : ""}`;
+    `${inlineToHtml(linkColor, inline, options.mergeTagSyntax)}${endsWithoutText(inline) ? "<br />" : ""}`;
   // The indent is a margin in pixels, which classic Outlook takes, where it
   // ignores a List's padding. A numbered List starts at 1, its default.
   const indent = listIndent(fontSize);
+  const listMargin =
+    options.direction === "rtl"
+      ? `margin:0 ${indent}px 0 0;padding:0`
+      : `margin:0 0 0 ${indent}px;padding:0`;
   return content
     .map((node) => {
       if (node.type === "paragraph") {
@@ -352,7 +375,7 @@ export const richTextToHtml = (
             `<li style="${textStyle}">${lineHtml(paragraph.content)}</li>`
         )
         .join("");
-      return `<${tag} style="margin:0 0 0 ${indent}px;padding:0">${items}</${tag}>`;
+      return `<${tag} style="${listMargin}">${items}</${tag}>`;
     })
     .join("");
 };
@@ -376,10 +399,13 @@ export const headingToHtml = (
   { content, level }: BlockProps["heading"],
   fontFamily: string,
   { "line-height": lineHeight, ...blockCss }: TextCss,
-  linkColor: string
+  linkColor: string,
+  options: TextHtmlOptions = {}
 ) => {
   const lines = content.content
-    .map((paragraph) => inlineToHtml(linkColor, paragraph.content))
+    .map((paragraph) =>
+      inlineToHtml(linkColor, paragraph.content, options.mergeTagSyntax)
+    )
     .join("<br />");
   const lastLine = endsWithoutText(content.content.at(-1)?.content)
     ? "<br />"

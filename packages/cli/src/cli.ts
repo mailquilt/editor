@@ -8,10 +8,10 @@ import type { CliIo } from "./commands/render.js";
 const MAIN_HELP = `Usage: mailquilt <command> [options]
 
 Commands:
-  render <file.json> [--out <path>] [--text] [--social-icons-url <url>]
+  render <file.json> [--out <path>] [--text] [--locale <code>] [--syntax <preset>] [--persona <json-or-file>] [--social-icons-url <url>]
       Render an email JSON file to HTML or plain text.
 
-  check <file.json> [--merge-tags <json-or-file>] [--strict] [--json]
+  check <file.json> [--merge-tags <json-or-file>] [--locale <code>] [--syntax <preset>] [--persona <json-or-file>] [--strict] [--json]
       Check an email for Problems (exits non-zero when Problems exist).
 
   mcp [--root <dir>] [--dev-url <url>]
