@@ -85,16 +85,30 @@ for (const { blockId, code, message } of problems) {
 
 It takes the same document `renderEmail()` does, refuses the same emails, and renders the email to measure its HTML, with `socialIconsUrl` if you give one. If you've rendered it already, pass that HTML as `html`, and it's measured instead of rendering the email again. Pass `mergeTags`, the list you give the editor, to check each tag's name, read without the spaces around it, so `{{ first_name }}` is `first_name`, and mark your unsubscribe tag to check that the email links to it. Without the list, neither rule runs.
 
+You can also pass Check Studio options to `checkEmail()` (see [Check Studio & Translations](./check-studio)):
+
+- `brand`: `BrandCheckOptions` (`colors`, `fonts`, `disallowedWords`, `allowedLinkDomains`, `maxHtmlKilobytes`) producing findings with executable `fix.commands`.
+- `compatibility`: `true` or `{ clients?: readonly string[]; features?: readonly CompatibilityFeature[] }` to run offline Can I email rules (`severity: "advisory"`, off by default in `checkEmail()`).
+- `checkLinks`: async `(urls, { signal }?) => Promise<readonly LinkCheckResult[]>` callback to verify deduplicated external HTTP/HTTPS links (unresolved Merge Tags are skipped).
+- `rules`: array of sync or async `CheckRule` functions returning custom findings with optional `fix.commands`.
+- `signal`: optional `AbortSignal` / `CheckAbortSignal` forwarded to `checkLinks` and `rules`.
+
 The promise gives an array of Problems in the email's order: its settings first, then each Block, then the email as a whole. Each Problem has:
 
 - `code`, one of the codes below, which stays the same in later versions.
+- `severity`, optional `"problem" | "advisory"` (omitted on classic blocking checks, `"advisory"` on Can I email compatibility notes so callers can separate non-blocking client caveats from blocking Problems).
+- `title`, optional short heading (set on custom rule findings).
 - `message`, what's wrong and why it matters, in English, for your logs or your team. It isn't written for your customers, and its words can change.
-- `rowId`, `columnId` and `blockId`, for a Problem in a Block.
+- `rowId`, `columnId` and `blockId`, for a Problem in a Block, Column, or Row.
 - `field`, the setting that fixes it, such as `alt` on an Image, or `preheader` in the email's settings. A Problem about the email as a whole has none.
 - `mergeTag`, for `unknown-merge-tag`, the tag's name, which goes between the braces.
 - `contrast`, for the three contrast codes, the first text found too hard to read: its `color` and the `background` behind it, each as `#rrggbb` as it's drawn, the `ratio` between them, and the ratio WCAG AA asks of text its size, `required`, which is 4.5 or 3. The `Contrast` type describes it.
 - `linkText`, for `vague-link-text`, what the link says, such as `Click here`.
-- `customCode`, for `custom-block`, an optional code returned by a Custom Block's `check()` hook.
+- `customCode`, for `custom-block` or `custom-rule`, an optional code returned by the hook or rule.
+- `fix`, optional `{ label, commands }` holding atomic `@mailquilt/core` Commands ready to pass to `editor.applyAll(fix.commands)`.
+- `brand`, for `brand-*` codes, `{ kind, actual, suggested?, suggestedName? }`.
+- `compatibility`, for `client-compatibility`, `{ feature, unsupportedClients, partialClients?, note }`.
+- `link`, for `broken-link`, `{ url, status?, reason? }`.
 
 | Code | What it means | `field` |
 | --- | --- | --- |
@@ -109,9 +123,16 @@ The promise gives an array of Problems in the email's order: its settings first,
 | `low-button-contrast` | A Button's label has less contrast than that with the Button's color. | `color` |
 | `vague-link-text` | A link, a Button, a Menu's link or a Video's line says only "click here", "here", "read more", "learn more", "link" or "this link", in any case and with any punctuation. It checks these English phrases only. | `content`, `label` or `links` |
 | `unknown-merge-tag` | A Merge Tag isn't in your `mergeTags`, such as a typo like `{{frist_name}}`. One for each tag in each place it's found. An Image with no image and a Menu's link without a label or a URL are left out of the email, so their tags aren't checked, and neither are a Video's where the email leaves it out, nor its line's words where it shows no line — unless `alt` is unset, in which case those words become the exported alt text and are checked with `field` as `alt`. A tag in a Video's drawn play-button picture reports `field` as `thumbnail`. | Where the tag is, such as `content`, `href` or `preheader` |
-| `html-too-large` | The HTML is over 102 KB, counted in bytes, so Gmail cuts it off and hides the rest behind a link. | None |
+| `html-too-large` | The HTML is over 102 KB (or over `brand.maxHtmlKilobytes` when configured), counted in bytes, so Gmail cuts it off or the email exceeds your brand size cap. | None |
 | `no-unsubscribe-link` | No link on desktops, on phones, or on either goes to a Merge Tag you marked `unsubscribe`. A link counts only on the devices where both its Row and Block show, when the tag is anywhere in its URL, a URL written in a Text Block's or Heading's text included, as the renderer links it, and not when it's on an Image with no image, a Menu's link with no label, or a Video with no thumbnail, which are left out of the email. | None |
 | `custom-block` | Reported by a [Custom Block](./custom-blocks)'s `check()` hook (such as an invalid Countdown `targetDate` or low tile contrast). Carries the hook's `message`, optional `customCode`, and optional `field`. | Set by the Custom Block's `check()` hook, if any |
+| `brand-color` | An authored color isn't in `brand.colors`. Includes `brand` (`actual`, `suggested`, optional `suggestedName`) and an executable nearest-color `fix`. | The offending color field (e.g. `backgroundColor`, `color`, `linkColor`) |
+| `brand-font` | The email body or heading font isn't in `brand.fonts`. Includes `brand` and a 1-click `fix` switching to the first approved font. | `fontFamily` or `headingFontFamily` |
+| `brand-word` | Preheader or visible email text contains a phrase listed in `brand.disallowedWords`. | `preheader`, `content`, `label`, `links`, or `rows` |
+| `brand-link-domain` | An external link points outside `brand.allowedLinkDomains`. | `href`, `content`, `links`, or `url` |
+| `broken-link` | Returned when the host `checkLinks` callback reports `{ ok: false }` for a checked external URL. Includes `link` (`url`, optional `status` and `reason`). | `href`, `content`, `links`, or `url` |
+| `client-compatibility` | Offline Can I email advisory (`severity: "advisory"`) when `compatibility` is enabled (`rgba-background`, `background-image-fallback`, `border-radius`, `web-font-fallback`, `phone-only`, `html-css`). | The relevant field, if any |
+| `custom-rule` | Returned by a host `rules` entry. Carries optional `severity`, `title`, `customCode`, `field`, and `fix`. | Set by the rule, if any |
 
 Contrast is read as the email shows it: a Block's own colors, or else Email style, or else the built-in look, against its background stack in drawing order — the page's color (over white), Email style's color behind the Rows, the Row's color, the Column's background, and the Block's Box background. A see-through color is mixed with what's behind it, and a Button's label is checked against the Button's own background color. Each piece of text is checked in the color and weight it's drawn in, so bold text counts as bold, and text that's all links isn't checked in the text color. Text is read at its size on a desktop where both its Row and Block show on desktops, and at its Phone size where both show on phones. A Block with no text in it has no contrast to check.
 
