@@ -1,3 +1,4 @@
+import { isRtlLanguage } from "@mailquilt/core";
 import type {
   ApplyResult,
   Block,
@@ -833,6 +834,31 @@ export const stylePanelStyles = css`
 
   .style-setting.size {
     min-height: 40px;
+  }
+
+  .style-direction {
+    align-items: center;
+    display: flex;
+    gap: var(--mq-space-2);
+    justify-content: space-between;
+    padding: 4px 0 2px;
+  }
+
+  .style-direction-label {
+    color: var(--mq-color-text-muted);
+    font-size: var(--mq-font-size-small);
+    font-weight: 500;
+  }
+
+  .style-direction-segments > .segment {
+    flex: none;
+    font-size: var(--mq-font-size-small);
+    height: 26px;
+    padding: 0 11px;
+  }
+
+  .app[data-phone] .style-direction-segments > .segment {
+    min-height: 36px;
   }
 
   .style-corners {
@@ -2255,6 +2281,44 @@ export const createStylePanel = ({
     `;
   };
 
+  const renderDirection = (settings: EmailSettings) => {
+    const dir =
+      settings.direction ?? (isRtlLanguage(settings.language) ? "rtl" : "ltr");
+    return html`
+      <div class="style-direction" data-testid="style-direction">
+        <span class="style-direction-label">${text("style.direction")}</span>
+        <div
+          aria-label=${text("style.direction")}
+          class="segments style-direction-segments"
+          role="group"
+        >
+          ${(
+            [
+              { label: "style.ltr", value: "ltr" },
+              { label: "style.rtl", value: "rtl" },
+            ] as const
+          ).map(
+            ({ label, value }) => html`
+              <button
+                aria-pressed=${dir === value ? "true" : "false"}
+                class="segment"
+                data-action=${`style-direction-${value}`}
+                type="button"
+                @click=${() =>
+                  apply({
+                    settings: { direction: value },
+                    type: "updateEmailSettings",
+                  })}
+              >
+                ${text(label)}
+              </button>
+            `
+          )}
+        </div>
+      </div>
+    `;
+  };
+
   const renderCallouts = (
     block: Block | undefined,
     settings: EmailSettings,
@@ -2788,6 +2852,7 @@ export const createStylePanel = ({
                     <h3>${text("style.type")}</h3>
                     ${FONTS.map((setting) => renderFontSetting(setting, settings))}
                     ${SIZES.map((setting) => renderSizeSetting(setting, settings))}
+                    ${renderDirection(settings)}
                   </section>`
                 : nothing
             }

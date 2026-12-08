@@ -23,6 +23,7 @@ import type { PanelApi } from "./panel-api.js";
 import type { StringId } from "./strings.js";
 import { styleProperties } from "./style-properties.js";
 import type { ListType } from "./text-commands.js";
+import { cleanRichTextJson } from "./text-schema.js";
 import type { Text } from "./text.js";
 
 /**
@@ -601,7 +602,9 @@ const docJsonFromNodes = (
   doc: ProseMirrorNode,
   nodes: readonly ProseMirrorNode[]
 ): RichTextDocument =>
-  doc.type.create(null, Fragment.from(nodes)).toJSON() as RichTextDocument;
+  cleanRichTextJson(
+    doc.type.create(null, Fragment.from(nodes)).toJSON()
+  ) as RichTextDocument;
 
 export interface SlashBlockInsertPlan {
   /** Atomic Commands to execute via `editor.applyAll(commands)` as one undo step. */
@@ -650,7 +653,9 @@ export const planSlashBlockInsert = ({
 
   // Case 1: The entire Text Block is empty once `/query` is removed.
   if (isSingleEmptyParagraph(withoutQuery)) {
-    const emptyContent = withoutQuery.toJSON() as RichTextDocument;
+    const emptyContent = cleanRichTextJson(
+      withoutQuery.toJSON()
+    ) as RichTextDocument;
     if (blockType === "text") {
       return {
         commands: [

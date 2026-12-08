@@ -274,6 +274,7 @@ export const createCheckFix = ({
     "backgroundColor",
     "buttonBackgroundColor",
     "buttonBorderRadius",
+    "direction",
     "emailBackgroundColor",
     "fontFamily",
     "headingFontFamily",

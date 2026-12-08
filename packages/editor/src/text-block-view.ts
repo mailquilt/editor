@@ -53,6 +53,7 @@ import {
   paragraphOffset,
 } from "./text-commands.js";
 import type { ListType, TextFormats, ToggleableMark } from "./text-commands.js";
+import { cleanRichTextJson } from "./text-schema.js";
 import type { TextSchema } from "./text-schema.js";
 
 /** ProseMirror's base styles, for a Block's text (ADR 0002). */
@@ -77,7 +78,8 @@ export const textBlockStyles = css`
 
   /* As the export writes them: indented by a margin, numbered from 1. */
   .ProseMirror :is(ul, ol) {
-    margin: 0 0 0 1.5em;
+    margin-block: 0;
+    margin-inline: 1.5em 0;
     padding: 0;
   }
 
@@ -96,6 +98,7 @@ export const textBlockStyles = css`
     border-radius: 5px;
     box-shadow: inset 0 0 0 1px currentColor;
     padding: 1px 5px;
+    unicode-bidi: isolate;
   }
 
   /*
@@ -129,10 +132,16 @@ const mergeTagView =
   (tags: () => readonly MergeTag[]): NodeViewConstructor =>
   (node) => {
     const name = node.attrs.name as string;
+    const fallback = (node.attrs.fallback as string | null) ?? undefined;
     const label = tags().find((tag) => tag.name === name)?.label;
     const dom = document.createElement("span");
     dom.dataset.mergeTag = name;
-    dom.dataset.tooltip = `{{${name}}}`;
+    if (fallback) {
+      dom.dataset.mergeTagFallback = fallback;
+    }
+    dom.dataset.tooltip = fallback
+      ? `{{${name}}} · ${fallback}`
+      : `{{${name}}}`;
     if (label) {
       const shown = document.createElement("span");
       shown.setAttribute("aria-hidden", "true");
@@ -178,7 +187,7 @@ export interface TextBlockView {
   /** Highlights the next tag in the open picker, or the one before. */
   moveInMergeTagPicker: (step: -1 | 1) => void;
   /** Puts in the highlighted tag, or the one at `index`. */
-  pickMergeTag: (index?: number) => void;
+  pickMergeTag: (index?: number, fallbackOverride?: string) => void;
   closeMergeTagPicker: () => boolean;
   /** Shows the tags with the Host app's labels again, after its list changed. */
   showMergeTags: () => void;
@@ -661,7 +670,7 @@ export const createTextBlockView = ({
       if (!isTyping) {
         onTypingBreak();
       }
-      onChange(after.doc.toJSON() as RichTextDocument);
+      onChange(cleanRichTextJson(after.doc.toJSON()) as RichTextDocument);
       if (!isTyping) {
         onTypingBreak();
       }
@@ -789,7 +798,8 @@ export const createTextBlockView = ({
     moveInMergeTagPicker: (step) =>
       moveInMergeTagPicker(step)(view.state, view.dispatch),
     moveInSlashMenu: (step) => moveInSlashMenu(step)(view.state, view.dispatch),
-    pickMergeTag: (index) => run(pickMergeTag(index)),
+    pickMergeTag: (index, fallbackOverride) =>
+      run(pickMergeTag(index, fallbackOverride)),
     refreshSlash: () => {
       if (!view.isDestroyed) {
         view.updateState(view.state);

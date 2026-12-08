@@ -1,4 +1,5 @@
 import { css, html, nothing } from "lit";
+import type { TemplateResult } from "lit";
 
 import { place } from "./editor-places.js";
 import { ICONS } from "./icons.js";
@@ -387,6 +388,10 @@ export interface TopBarState {
   inspectorOpen?: boolean;
   /** With nothing in the email, there's nothing to style or check. */
   isEmpty: boolean;
+  /** Optional anchored Locale switcher control when translations are enabled. */
+  localeControl?: TemplateResult | undefined;
+  /** Optional phone top-menu sheet section for switching email translations. */
+  phoneLocaleSection?: TemplateResult | undefined;
   mode: Mode;
   /** Modes enabled by the host app (defaults to all three). */
   modes?: readonly Mode[] | undefined;
@@ -732,6 +737,7 @@ export const renderTopBar = (state: TopBarState, events: TopBarEvents) => {
               </div>
               ${renderModes(state, events)}
               <div class="top-bar-end">
+                ${state.localeControl ?? nothing}
                 ${renderAiToggle(state, events)}
                 ${
                   mode === "edit" && canEdit(modes)
@@ -836,6 +842,7 @@ export const renderTopMenu = (
             `
           : nothing
       }
+      ${state.phoneLocaleSection ?? nothing}
       <button
         class="sheet-item"
         data-action="redo"

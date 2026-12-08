@@ -1,4 +1,4 @@
-import { ROW_LAYOUTS } from "@mailquilt/core";
+import { effectiveLock, isRtlLanguage, ROW_LAYOUTS } from "@mailquilt/core";
 import type {
   Block,
   BlocksDocument,
@@ -37,6 +37,7 @@ import {
 import { place } from "./editor-places.js";
 import { renderFormatBar } from "./format-bar.js";
 import { ICONS } from "./icons.js";
+import { formatDynamicTabLabel } from "./inspector-dynamic.js";
 import { withKeys } from "./key-map.js";
 import { renderMergeTagPicker } from "./merge-tag-picker.js";
 import type { PanelApi } from "./panel-api.js";
@@ -192,6 +193,64 @@ export const canvasStyles = css`
     background: var(--mq-color-accent);
     box-shadow: none;
     color: var(--mq-color-on-accent);
+  }
+
+  /*
+   * Flush 21px architectural selection tab for active Conditional / Repeating
+   * Rows and Blocks (Direction A Refined), sitting directly on the 1.5px frame.
+   */
+  .dyn-tab {
+    align-items: center;
+    background: var(--mq-color-accent);
+    border-radius: 4px 4px 0 0;
+    bottom: 100%;
+    color: var(--mq-color-on-accent);
+    display: inline-flex;
+    font:
+      600 11px / 21px var(--mq-font-family),
+      sans-serif;
+    gap: 6px;
+    height: 21px;
+    inset-inline-start: 0;
+    max-width: 100%;
+    overflow: hidden;
+    padding: 0 8px;
+    pointer-events: none;
+    position: absolute;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    z-index: calc(var(--_mq-layer-tags) + 1);
+  }
+
+  .dyn-meta {
+    background: var(--mq-color-surface);
+    border: 1px solid var(--mq-color-border);
+    border-radius: 0 0 4px 4px;
+    color: var(--mq-color-text-muted);
+    font:
+      500 10px / 17px var(--mq-font-family),
+      sans-serif;
+    inset-inline-end: 0;
+    padding: 0 7px;
+    pointer-events: none;
+    position: absolute;
+    top: 100%;
+    white-space: nowrap;
+    z-index: var(--_mq-layer-tags);
+  }
+
+  .block[data-has-dyn-tab][aria-current="true"]::after,
+  .row-frame[data-has-dyn-tab][data-row-selected] > .row-tag {
+    display: none;
+  }
+
+  .styling .dyn-tab,
+  .styling .dyn-meta,
+  .app[data-simple] .dyn-tab,
+  .app[data-simple] .dyn-meta,
+  .email[data-dragging] .dyn-tab,
+  .email[data-dragging] .dyn-meta {
+    display: none;
   }
 
   .row-frame:has(.add-picker) > .row-tag,
@@ -972,9 +1031,13 @@ const blockBoxLook = (block: Block) => {
   return { ...box, "--_mq-block-padding": blockPaddingCss(block) };
 };
 
+const isRtlEmail = (email: BlocksDocument) =>
+  (email.settings.direction ??
+    (isRtlLanguage(email.settings.language) ? "rtl" : "ltr")) === "rtl";
+
 /** A Block's wrapper CSS: rich text look (for Heading/Text) plus its Box. */
-export const blockLook = (block: Block, style: EmailStyle) => ({
-  ...(hasRichText(block) ? textBlockLook(block, style) : {}),
+export const blockLook = (block: Block, style: EmailStyle, isRtl = false) => ({
+  ...(hasRichText(block) ? textBlockLook(block, style, isRtl) : {}),
   ...blockBoxLook(block),
 });
 
@@ -1068,6 +1131,45 @@ const blockDiffMeta = (blockId: string, state: CanvasState, api: PanelApi) => {
   };
 };
 
+const renderDynamicChrome = (tabLabel: string, metaLabel: string) => html`
+  ${
+    tabLabel
+      ? html`<div aria-hidden="true" class="ui dyn-tab" data-testid="dyn-tab">
+          ${tabLabel}
+        </div>`
+      : nothing
+  }
+  ${
+    metaLabel
+      ? html`<div aria-hidden="true" class="ui dyn-meta" data-testid="dyn-meta">
+          ${metaLabel}
+        </div>`
+      : nothing
+  }
+`;
+
+const itemMetaLabel = (
+  lock: Block["props"]["lock"],
+  syncedRowId: string | undefined,
+  selected: boolean,
+  api: PanelApi
+): string => {
+  if (!selected) {
+    return "";
+  }
+  const parts: string[] = [];
+  if (syncedRowId) {
+    parts.push(api.text("dynamic.syncedRow"));
+  }
+  const locked = effectiveLock(lock);
+  if (locked.content || locked.design) {
+    parts.push(
+      api.text(locked.content ? "dynamic.lockAll" : "dynamic.lockDesign")
+    );
+  }
+  return parts.join(" · ");
+};
+
 const renderBlock = (
   block: Block,
   /** Where the Block is, as `blockPlace` gives it. */
@@ -1095,6 +1197,8 @@ const renderBlock = (
     return renderFoldedBlock(block, where, isTabStop, api, events);
   }
   const diff = blockDiffMeta(block.id, state, api);
+  const dynLabel = selected ? formatDynamicTabLabel(block.props.condition) : "";
+  const blockMeta = itemMetaLabel(block.props.lock, undefined, selected, api);
   return html`
     <div
       aria-current=${selected ? "true" : nothing}
@@ -1105,19 +1209,20 @@ const renderBlock = (
       ?data-ai-has-text-diff=${diff.hasWordDiff}
       data-away=${away ?? nothing}
       data-block-id=${block.id}
+      ?data-has-dyn-tab=${dynLabel !== ""}
       data-label=${type}
       data-place=${place("block")}
       ?data-rich=${rich}
       data-style-mark=${mark?.kind ?? nothing}
       ?data-style-tagged=${mark?.tag !== undefined}
       role="group"
-      style=${styleProperties(blockLook(drawn, style))}
+      style=${styleProperties(blockLook(drawn, style, isRtlEmail(api.email)))}
       tabindex=${isTabStop ? "0" : "-1"}
       @focus=${() => events.onBlockFocus(block.id)}
       @focusout=${events.onBlockFocusout}
     >
-      ${diff.header} ${renderDragHandle(text("canvas.dragBlock"))}
-      ${renderStyleTag(mark)}
+      ${renderDynamicChrome(dynLabel, blockMeta)} ${diff.header}
+      ${renderDragHandle(text("canvas.dragBlock"))} ${renderStyleTag(mark)}
       ${away === "fade" ? renderAwayTag(block, api) : nothing}
       ${rich ? state.textOf(block.id) : nothing}
       ${renderBlockContent(drawn, {
@@ -1638,18 +1743,28 @@ const renderRow = (
     ? row.id
     : undefined;
   const diff = rowDiffMeta(row.id, state, api);
+  const rowDynLabel = selected
+    ? formatDynamicTabLabel(row.props.condition, row.props.loop)
+    : "";
+  const rowMeta = itemMetaLabel(
+    row.props.lock,
+    row.props.syncedRowId,
+    selected,
+    api
+  );
   return html`
     <div
       class="row-frame"
       data-ai-diff=${diff.kind}
       data-away=${away ?? nothing}
+      ?data-has-dyn-tab=${rowDynLabel !== ""}
       data-place=${place("row")}
       data-row-id=${row.id}
       data-testid="row-frame"
       ?data-row-selected=${selected}
     >
-      ${diff.header} ${renderRowTag(row, api)}
-      ${renderStyleTag(state.styleMarks.get(row.id))}
+      ${renderDynamicChrome(rowDynLabel, rowMeta)} ${diff.header}
+      ${renderRowTag(row, api)} ${renderStyleTag(state.styleMarks.get(row.id))}
       ${away === "fade" ? renderAwayTag(row, api) : nothing}
       <div
         class="row"

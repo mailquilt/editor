@@ -2,7 +2,10 @@ import type {
   BlocksDocument,
   BlockType,
   CustomBlockDefinition,
+  DisplayCondition,
+  LockConfig,
   RowLayout,
+  RowLoop,
 } from "@mailquilt/core";
 import type { nothing, TemplateResult } from "lit";
 
@@ -225,6 +228,28 @@ export interface OwnPanelsApi {
         onFailed?: (message: string) => void
       ) => void)
     | undefined;
+  /** Optional Format v6 dynamic & governance inspector controls. */
+  dynamic?:
+    | {
+        readonly canLock: boolean;
+        readonly canUnlock: boolean;
+        readonly canUpdateSyncedRow: boolean;
+        readonly hasDynamicProps: boolean;
+        readonly setCondition: (
+          kind: "block" | "row",
+          id: string,
+          condition: DisplayCondition | null
+        ) => void;
+        readonly setLoop: (rowId: string, loop: RowLoop | null) => void;
+        readonly setLock: (
+          kind: "block" | "row",
+          id: string,
+          lock: LockConfig | null
+        ) => void;
+        readonly detachSyncedRow: (rowId: string) => void;
+        readonly updateSyncedRow: (rowId: string) => void;
+      }
+    | undefined;
   /** Optional AI controller when the Host app provides `ai`. Unset renders zero AI UI. */
   ai?: AiController | undefined;
   /** The Add panel and the picker, while they're open. */
@@ -329,8 +354,14 @@ export interface OwnPanelsApi {
   submitLink: (href: string) => void;
   removeLink: () => void;
   cancelLink: () => void;
+  /** Optional draft fallback text typed in the open Merge Tag picker. */
+  mergeTagFallback?: string | undefined;
+  /** Updates the draft fallback text for the open Merge Tag picker. */
+  onMergeTagFallbackChange?: ((value: string) => void) | undefined;
+  /** Closes the Merge Tag picker from its fallback input and returns focus to text. */
+  onMergeTagFallbackCancel?: (() => void) | undefined;
   /** Puts in the open picker's tag at `index`, as a click on it does. */
-  pickMergeTag: (index: number) => void;
+  pickMergeTag: (index: number, fallbackOverride?: string) => void;
   /** Executes the open slash menu's item at `index`, or the highlighted item. */
   pickSlashItem: (index?: number) => void;
   /** Opens the Right Inspector drawer and focuses a field by `draftKey`. */

@@ -5,6 +5,7 @@ import { EditorState } from "prosemirror-state";
 
 import { tagsToNodes } from "./merge-tags.js";
 import { inertBody, pastedHtmlParser } from "./pasted-html.js";
+import { cleanRichTextJson } from "./text-schema.js";
 import type { TextSchema } from "./text-schema.js";
 
 /**
@@ -69,7 +70,7 @@ const toRichText = (
   ]) ?? { doc: state.doc };
   return doc.textBetween(0, doc.content.size, " ").trim() === ""
     ? undefined
-    : (doc.toJSON() as RichTextDocument);
+    : (cleanRichTextJson(doc.toJSON()) as RichTextDocument);
 };
 
 /**

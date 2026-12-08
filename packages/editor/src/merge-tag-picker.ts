@@ -17,15 +17,22 @@ export const mergeTagPickerStyles = css`
    * here where there's no room (tool-fitting.ts).
    */
   .merge-tag-picker {
-    display: block;
-    max-height: 240px;
+    display: flex;
+    flex-direction: column;
+    max-height: 280px;
     max-width: min(320px, calc(100vw - 32px));
-    min-width: 200px;
-    overflow-y: auto;
+    min-width: 220px;
+    overflow: hidden;
     padding: var(--mq-space-1);
     position: absolute;
     /* Over the format bar, which it can cover while it's open. */
     z-index: calc(var(--_mq-layer-block-tools) + 1);
+  }
+
+  .merge-tag-picker .merge-tag-options {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
   }
 
   /* Under a field, in the flow, so nothing around it can cut it off. */
@@ -71,6 +78,53 @@ export const mergeTagPickerStyles = css`
     overflow-wrap: anywhere;
   }
 
+  .merge-tag-group {
+    color: var(--mq-color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    padding: 8px var(--mq-space-2) 4px;
+    text-transform: uppercase;
+  }
+
+  .merge-tag-group:first-child {
+    padding-top: 4px;
+  }
+
+  .merge-tag-fallback-row {
+    align-items: center;
+    border-block-start: 1px solid var(--mq-color-border);
+    display: flex;
+    gap: 6px;
+    margin-block-start: 4px;
+    padding: 6px 4px 2px;
+  }
+
+  .merge-tag-fallback-row label {
+    color: var(--mq-color-text-muted);
+    flex: none;
+    font-size: var(--mq-font-size-small);
+    font-weight: 500;
+  }
+
+  .merge-tag-fallback-input {
+    background: var(--mq-color-surface);
+    border: 1px solid var(--mq-color-border);
+    border-radius: var(--mq-radius-small);
+    color: var(--mq-color-text);
+    flex: 1 1 auto;
+    font: inherit;
+    font-size: var(--mq-font-size-small);
+    height: 26px;
+    min-width: 0;
+    padding: 0 7px;
+  }
+
+  .app[data-phone] .merge-tag-fallback-input {
+    font-size: 16px;
+    height: 36px;
+  }
+
   @media (forced-colors: active) {
     .merge-tag-options li[aria-selected="true"] {
       outline: 2px solid Highlight;
@@ -79,37 +133,62 @@ export const mergeTagPickerStyles = css`
   }
 `;
 
-/** The picker's tags, in text or under a field. */
+/** The picker's tags, in text or under a field, grouped when tags provide `group`. */
 const renderOptions = (
   { highlighted, options }: Omit<MergeTagPickerState, "from">,
   pick: (index: number) => void,
   text: Text
-) => html`
-  <ul
-    aria-label=${text("mergeTags.picker")}
-    class="merge-tag-options"
-    id=${PICKER_ID}
-    role="listbox"
-  >
-    ${options.map(
-      ({ label, name }, index) => html`
-        <li
-          aria-selected=${index === highlighted ? "true" : "false"}
-          id=${pickerOptionId(index)}
-          role="option"
-          @click=${() => pick(index)}
-        >
-          <span>${label || name}</span>
+) => {
+  const hasGroups = options.some(({ group }) => Boolean(group));
+  let lastGroup: string | undefined;
+  return html`
+    <ul
+      aria-label=${text("mergeTags.picker")}
+      class="merge-tag-options"
+      id=${PICKER_ID}
+      role="listbox"
+    >
+      ${options.map(({ fallback, group, label, name }, index) => {
+        const showGroup = hasGroups && group && group !== lastGroup;
+        if (group) {
+          lastGroup = group;
+        }
+        const subline = [
+          label ? `{{${name}}}` : "",
+          fallback ? `${text("mergeTags.fallback")}: ${fallback}` : "",
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        return html`
           ${
-            label
-              ? html`<span class="merge-tag-name">{{${name}}}</span>`
+            showGroup
+              ? html`<li
+                  aria-hidden="true"
+                  class="merge-tag-group"
+                  role="presentation"
+                >
+                  ${group}
+                </li>`
               : nothing
           }
-        </li>
-      `
-    )}
-  </ul>
-`;
+          <li
+            aria-selected=${index === highlighted ? "true" : "false"}
+            id=${pickerOptionId(index)}
+            role="option"
+            @click=${() => pick(index)}
+          >
+            <span>${label || name}</span>
+            ${
+              subline
+                ? html`<span class="merge-tag-name">${subline}</span>`
+                : nothing
+            }
+          </li>
+        `;
+      })}
+    </ul>
+  `;
+};
 
 /**
  * The open Merge Tag picker, at the cursor. Focus stays in the text, which
@@ -117,14 +196,19 @@ const renderOptions = (
  * the arrow keys move.
  */
 export const renderMergeTagPicker = ({
+  mergeTagFallback,
   mergeTagPicker: picker,
+  onMergeTagFallbackCancel,
+  onMergeTagFallbackChange,
   pickMergeTag,
   text,
 }: PanelApi) => {
   if (!picker) {
     return nothing;
   }
-  const { anchor } = picker;
+  const { anchor, highlighted, options } = picker;
+  const activeTag = options[highlighted];
+  const fallbackValue = mergeTagFallback ?? "";
   return html`
     <div
       class="ui bar merge-tag-picker"
@@ -135,7 +219,39 @@ export const renderMergeTagPicker = ({
         "inset-inline-start": `${anchor.left}px`,
       })}
     >
-      ${renderOptions(picker, pickMergeTag, text)}
+      ${renderOptions(
+        picker,
+        (index) => pickMergeTag(index, fallbackValue || undefined),
+        text
+      )}
+      <div class="merge-tag-fallback-row">
+        <label for="merge-tag-fallback-input"
+          >${text("mergeTags.fallback")}</label
+        >
+        <input
+          class="merge-tag-fallback-input"
+          data-testid="merge-tag-fallback-input"
+          id="merge-tag-fallback-input"
+          placeholder=${activeTag?.fallback || text("mergeTags.fallbackPlaceholder")}
+          type="text"
+          .value=${fallbackValue}
+          @input=${({ currentTarget }: InputEvent) =>
+            onMergeTagFallbackChange?.(
+              (currentTarget as HTMLInputElement).value
+            )}
+          @keydown=${(event: KeyboardEvent) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              event.stopPropagation();
+              pickMergeTag(highlighted, fallbackValue || undefined);
+            } else if (event.key === "Escape") {
+              event.preventDefault();
+              event.stopPropagation();
+              onMergeTagFallbackCancel?.();
+            }
+          }}
+        />
+      </div>
     </div>
   `;
 };
@@ -203,7 +319,9 @@ export const fieldTags =
 export const showHighlightedTag = (root: ParentNode) => {
   const underField = findPlace(root, "fieldMergeTagPicker");
   underField?.scrollIntoView({ block: "nearest" });
-  const list = findPlace(root, "mergeTagPicker") ?? underField;
+  const picker = findPlace(root, "mergeTagPicker");
+  const list =
+    picker?.querySelector<HTMLElement>(".merge-tag-options") ?? underField;
   const tag = list?.querySelector<HTMLElement>('[aria-selected="true"]');
   if (!(list && tag)) {
     return;

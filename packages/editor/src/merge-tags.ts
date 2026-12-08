@@ -9,6 +9,7 @@ import type {
 import { AddMarkStep, RemoveMarkStep } from "prosemirror-transform";
 import type { EditorView } from "prosemirror-view";
 
+import { closestPlace } from "./editor-places.js";
 import type { HostAppProperties } from "./host-app.js";
 import { usableHostList } from "./host-list.js";
 import type { TextSchema } from "./text-schema.js";
@@ -230,6 +231,10 @@ export interface MergeTag {
   readonly name: string;
   /** What the picker and the Canvas show, instead of the name. */
   readonly label?: string | undefined;
+  /** Optional category heading for grouping tags in the picker. */
+  readonly group?: string | undefined;
+  /** Optional default fallback text inserted with the tag. */
+  readonly fallback?: string | undefined;
 }
 
 /** The `{{` before the cursor, where it starts, and what's typed after it. */
@@ -314,6 +319,10 @@ export const usableMergeTags = (
         ok: true,
         value: {
           name,
+          ...(typeof entry.fallback === "string"
+            ? { fallback: entry.fallback }
+            : {}),
+          ...(typeof entry.group === "string" ? { group: entry.group } : {}),
           ...(typeof entry.label === "string" ? { label: entry.label } : {}),
           ...(typeof entry.sample === "string" ? { sample: entry.sample } : {}),
           ...(typeof entry.unsubscribe === "boolean"
@@ -339,7 +348,9 @@ export const matching = (tags: readonly MergeTag[], text: string) => {
       isMergeTagName(tag.name) &&
       (tag.name.toLowerCase().includes(wanted) ||
         (typeof tag.label === "string" &&
-          tag.label.toLowerCase().includes(wanted)))
+          tag.label.toLowerCase().includes(wanted)) ||
+        (typeof tag.group === "string" &&
+          tag.group.toLowerCase().includes(wanted)))
   );
 };
 
@@ -408,7 +419,14 @@ export const mergeTagPicker = (tags: () => readonly MergeTag[]) =>
       handleDOMEvents: {
         // Not when the window loses focus, as the person may only be
         // looking something up, and focus comes back to the text.
-        blur: (view) => {
+        blur: (view, event) => {
+          const next = event.relatedTarget;
+          if (
+            next instanceof Element &&
+            closestPlace(next, "mergeTagPicker") !== null
+          ) {
+            return false;
+          }
           if (view.dom.ownerDocument.hasFocus()) {
             closeMergeTagPicker(view.state, view.dispatch);
           }
@@ -469,7 +487,7 @@ export const moveInMergeTagPicker =
  * `{{` and what's typed after it, with the marks of that text.
  */
 export const pickMergeTag =
-  (index?: number): TextCommand =>
+  (index?: number, fallbackOverride?: string): TextCommand =>
   (state, dispatch) => {
     const picker = pickerOf(state);
     const tag = picker?.options[index ?? picker.highlighted];
@@ -478,12 +496,19 @@ export const pickMergeTag =
     }
     const { from } = picker;
     const to = state.selection.head;
+    const resolvedFallback =
+      fallbackOverride === undefined
+        ? tag.fallback?.trim() || null
+        : fallbackOverride.trim() || null;
     dispatch?.(
       state.tr.replaceWith(
         from,
         to,
         (state.schema as TextSchema).nodes.mergeTag.create(
-          { name: tag.name },
+          {
+            ...(resolvedFallback ? { fallback: resolvedFallback } : {}),
+            name: tag.name,
+          },
           null,
           marksBetween(state.doc, from, to)
         )

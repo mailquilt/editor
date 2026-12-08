@@ -21,6 +21,10 @@ import {
   renderRowLayoutControl,
   renderSingleField,
 } from "./inspector-controls.js";
+import {
+  inspectorDynamicStyles,
+  renderDynamicInspectorSections,
+} from "./inspector-dynamic.js";
 import type { PanelApi } from "./panel-api.js";
 import { columnPlace } from "./positions.js";
 import type { BlockPosition } from "./positions.js";
@@ -57,6 +61,7 @@ const BORDER_SET = new Set<string>(BORDER_KEYS);
 /** Unified Inspector styles: floating studio card, docked rail, and phone sheet. */
 export const morePanelStyles = [
   inspectorControlStyles,
+  inspectorDynamicStyles,
   css`
     /* Show on's three choices, sharing the Inspector's width without overflowing. */
     .show-on .segments {
@@ -932,6 +937,7 @@ const renderMoreBody = (
       ? renderShowOn(section, api)
       : nothing
   }
+  ${renderDynamicInspectorSections(target, api)}
   ${target.kind === "email" ? nothing : renderMoreActions(target, api)}
 `;
 
