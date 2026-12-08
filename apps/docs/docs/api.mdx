@@ -9,7 +9,7 @@ The editor is the `<mail-quilt>` element, and the [Shell](./shell) is `<mail-qui
 
 ## The editor
 
-`<mail-quilt>` has twenty-six properties, two events and six methods:
+`<mail-quilt>` has thirty-two properties, two events and six methods:
 
 | Name | What it does |
 | --- | --- |
@@ -24,7 +24,13 @@ The editor is the `<mail-quilt>` element, and the [Shell](./shell) is `<mail-qui
 | `uploadImage` | A function that uploads an image to your storage and returns a promise of `{ url }`. With it, the Image settings have an Upload / Replace button, and image files can be dropped or pasted on the email. [Upload images](./upload-images) shows one, and what the editor does with it. |
 | `media` | A `MediaLibraryProvider` (`{ list(query) }`) powering Mail Quilt's built-in Media Library picker modal (and bottom sheet on phones) for Image Blocks, Video thumbnails, empty Image placeholders, and Simple mode's quick bar. Supports debounced search, folder pills, pagination (`nextCursor`), upload from the modal when `uploadImage` is also set, and empty `alt` text carry-over. Ignored when `pickImage` is set. [Upload images](./upload-images#media-library) shows how to connect one. |
 | `pickImage` | A function `(context: ImagePickerContext) => Promise<ImagePickerResult \| null \| undefined>` that replaces Mail Quilt's built-in Media Library modal with your app's own image picker. Takes precedence over `media`. Receives `{ blockId, currentSrc, kind, signal }` (`kind` is `"image"` or `"video-thumbnail"`), validates the returned URL through the same allowlist, and carries over `alt` when the Block's alt text is empty and not decorative. [Upload images](./upload-images#bring-your-own-picker) shows how to use it. |
-| `mergeTags` | Your app's Merge Tags, as an array of `{ name, label, sample, unsubscribe }`, such as `[{ name: "first_name", label: "First name", sample: "Ana" }]`. `name` is what goes between the braces, and the rest are optional. With it, typing `{{` in text, or in any setting that holds text or a URL, opens a list of them to pick from, and the format bar has a Merge Tag button. A tag in text shows its label, or its name without one, but the export always has `{{name}}`. `sample` is what Check shows in the tag's place with Show sample values on, and `unsubscribe: true` marks your unsubscribe link's tag, which Check then looks for. [Merge Tags](#merge-tags) says more. |
+| `availableLocales` | Optional list of [`AvailableLocale`](./governance#translated-emails-multi-language-variants) (`{ code, label, direction? }`) enabling the top-bar (and phone menu) Locale Switcher for editing multi-language translations in one document. Omit to render zero locale-switcher UI unless the document already contains `translations`. |
+| `canLock` | Optional boolean (`false` by default) allowing the user to apply Design or All locks to unlocked Rows and Blocks from the Right Inspector. See [Governance](./governance#template-locks--permissions). |
+| `canUnlock` | Optional boolean (`false` by default) allowing the user to unlock and edit locked Rows and Blocks (passing `bypassLocks: true` on Commands). |
+| `mergeTagSyntax` | Optional default ESP syntax (`"handlebars" \| "liquid" \| "jinja" \| "mailchimp" \| { open, close }`) for exported HTML, plain text, and Check Studio's HTML syntax switcher. Enables Condition and Repeat sections in the Right Inspector. See [Dynamic emails](./dynamic-emails). |
+| `onSyncedRowChange` | Optional callback `({ syncedRowId, row }) => Promise<void> \| void` called when the user clicks **Update all** on a Synced Row. See [Synced Rows](./governance#synced-rows). |
+| `personas` | Optional list of `TestPersona` profiles (`{ id, name, values }`) powering the Check Studio **Persona** switcher (evaluating Conditions, Loops, and Merge Tag fallbacks live in Inbox preview) and enabling Condition/Repeat Inspector sections. See [Dynamic emails](./dynamic-emails#test-personas--check-studio). |
+| `mergeTags` | Your app's Merge Tags, as an array of `{ name, label, group, fallback, sample, unsubscribe }`, such as `[{ name: "first_name", label: "First name", group: "Subscriber", fallback: "there", sample: "Ana" }]`. `name` is what goes between the braces, and the rest are optional. With it, typing `{{` in text opens a grouped list of tags with an inline Fallback input beneath the caret, and the format bar has a Merge Tag button. `sample` is what Check shows with Show sample values on, and `unsubscribe: true` marks your unsubscribe link's tag. [Merge Tags](#merge-tags) says more. |
 | `fonts` | Your app's web fonts, as an array of `{ name, url, fallback }`, such as `[{ name: "Inter", url: "https://fonts.googleapis.com/css2?family=Inter&display=swap", fallback: "Arial, Helvetica, sans-serif" }]`. Style's font lists offer them as Your fonts, above the system fonts. Without it, the lists hold only system fonts. [Web fonts](#web-fonts) says more. |
 | `starterEmails` | Your app's Starter emails, as an array of `{ name, description, email }`, such as `[{ name: "Product launch", description: "Hero, two products, quote", email: launchEmail }]`. While the email has no Rows, a start screen offers them as cards, after Blank, and picking one makes the email a copy of it. Without it, there's no start screen. [Starter emails](#starter-emails) says more. |
 | `savedRows` | Your app's Saved Rows, such as your footer, as an array of `{ name, row, version }`, such as `[{ name: "Footer", row: email.rows[3], version: email.version }]`. Adding a Row offers them after the empty layouts, and picking one adds a copy of it. Without it, adding a Row offers only the layouts. [Saved Rows](#saved-rows) says more. |
@@ -41,8 +47,8 @@ The editor is the `<mail-quilt>` element, and the [Shell](./shell) is `<mail-qui
 | `modes` | Optional allowlist of Modes (`readonly Mode[]`, from `"edit"`, `"style"`, `"check"`). When only one Mode is enabled, the top-bar Mode switcher hides automatically. |
 | `mq-change` | An event fired after every change. The new email is in `event.detail.document`. |
 | `mq-error` | An event fired when the editor refuses an email, which then keeps the email it had. Until you set a `value` it takes, it sends no `mq-change`, even as the person edits, so your app can't save the email still open over the one you set. The reason is in `event.detail.reason`. The [document format](./document-format) page lists what the editor accepts. |
-| `exportHtml()` | Returns a promise of the email's HTML, ready to send. It rejects if the editor has no email. |
-| `exportText()` | Returns the email as plain text, to send beside its HTML for email apps that show only text, as `renderText()` writes it on a [server](./render-on-a-server#plain-text). It throws if the editor has no email. |
+| `exportHtml(options?)` | Returns a promise of the email's HTML, ready to send. Accepts optional `{ locale?, mergeTagSyntax?, persona? }` (defaulting to the active locale and configured `mergeTagSyntax`). Rejects if the editor has no email. |
+| `exportText(options?)` | Returns the email as plain text, accepting optional `{ locale?, mergeTagSyntax?, persona? }`, as `renderText()` writes it on a [server](./render-on-a-server#plain-text). Throws if the editor has no email. |
 | `apply(command, options)` | Applies a [Command](./change-emails-in-code#commands) to the open email through the same pipeline as edits in the editor, updating the canvas (including mounted Text and Heading Blocks), firing `mq-change`, and notifying `subscribeOperations` listeners when accepted. Returns its `ApplyResult`, and takes optional `{ mergeKey }` to group undo steps. Throws if the editor has no email. |
 | `select(target)` | Selects a Block (`{ blockId }`), Column (`{ columnId }`), or Row (`{ rowId }`), or clears the selection with `null`, without moving DOM focus. Unknown IDs and calls with no email are ignored without changing the current selection. |
 | `getSelection()` | Returns the currently selected `SelectionTarget` (`{ blockId }`, `{ columnId }`, or `{ rowId }`), or `null` when nothing is selected. |
@@ -241,7 +247,7 @@ editor.strings = {
 - A message about a refused email, such as the Shell's `shell.cantOpen`, fills `{reason}` with the reason in English, which is for developers. Leave `{reason}` out to show only your words. `mq-error` always gives the English reason.
 - `@mailquilt/editor/strings` and `@mailquilt/editor/locales*` define no custom elements, so a server or SSR framework can import them safely.
 - Setting `strings` again redraws the editor's words. The email doesn't change, so it fires no `mq-change`.
-- Six complete translations ship out of the box at `@mailquilt/editor/locales` (`en`, `es`, `fr`, `de`, `pt-BR`, `ja`) and as tree-shakable per-locale subpaths (`@mailquilt/editor/locales/fr`, `@mailquilt/editor/locales/es`, `@mailquilt/editor/locales/de`, `@mailquilt/editor/locales/pt-br`, `@mailquilt/editor/locales/ja`, `@mailquilt/editor/locales/en`), with `getLocale(tag)` for BCP 47 lookup and region fallback. Spread any locale object with your own overrides to customize individual words; the email's own content is never changed. [Built-in translations](./check-studio#built-in-translations-mailquilteditorlocales) shows examples.
+- Eight complete translations ship out of the box at `@mailquilt/editor/locales` (`en`, `es`, `fr`, `de`, `pt-BR`, `ja`, `ar`, `he`) and as tree-shakable per-locale subpaths (`@mailquilt/editor/locales/ar`, `@mailquilt/editor/locales/he`, `@mailquilt/editor/locales/fr`, `@mailquilt/editor/locales/es`, `@mailquilt/editor/locales/de`, `@mailquilt/editor/locales/pt-br`, `@mailquilt/editor/locales/ja`, `@mailquilt/editor/locales/en`), with `getLocale(tag)` for BCP 47 lookup and region fallback. Spread any locale object with your own overrides to customize individual words; the email's own content is never changed. [Built-in translations](./check-studio#built-in-translations-mailquilteditorlocales) shows examples.
 
 ## The Shell
 
@@ -261,7 +267,13 @@ editor.strings = {
 | `media` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `pickImage` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `fonts` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
+| `availableLocales` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
+| `canLock` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
+| `canUnlock` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `mergeTags` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
+| `mergeTagSyntax` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
+| `onSyncedRowChange` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
+| `personas` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `starterEmails` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `savedRows` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `onSaveRow` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
@@ -280,8 +292,8 @@ editor.strings = {
 | `save-key` | Where the email is kept in the browser, as the `saveKey` property. Use one for each email and each person. Leave it out to store nothing. [Saving](./shell#saving) says how it works. |
 | `mq-change` | Fired after every change, including an import. The new email is in `event.detail.document`. |
 | `mq-error` | Fired when the editor refuses an email you set as `value`. The reason is in `event.detail.reason`, and the message bar shows it too. As on `<mail-quilt>`, no `mq-change` is sent, and nothing is saved under `save-key`, until you set a `value` the editor takes. |
-| `exportHtml()` | Returns a promise of the email's HTML, as on `<mail-quilt>`. |
-| `exportText()` | Returns the email as plain text, as on `<mail-quilt>`. |
+| `exportHtml(options?)` | Returns a promise of the email's HTML, forwarding optional `{ locale?, mergeTagSyntax?, persona? }`, as on `<mail-quilt>`. |
+| `exportText(options?)` | Returns the email as plain text, forwarding optional `{ locale?, mergeTagSyntax?, persona? }`, as on `<mail-quilt>`. |
 | `apply(command, options)` | Applies a Command to the open email, as on `<mail-quilt>`, saving under `save-key` and firing `mq-change` when accepted. |
 | `select(target)` | Selects a Block, Column, or Row, or clears selection with `null`, as on `<mail-quilt>`. |
 | `getSelection()` | Returns the current `SelectionTarget`, or `null`, as on `<mail-quilt>`. |
@@ -293,7 +305,7 @@ editor.strings = {
 
 | Component | Props |
 | --- | --- |
-| `MailQuilt` | `value`, `onChange`, `onError`, `ai`, `allowHtmlBlock`, `brand`, `checkLinks`, `checkRules`, `compatibility`, `customBlocks`, `uploadImage`, `media`, `pickImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `onSaveRow`, `sender`, `sendTest`, `socialIconsUrl`, `strings`, `subject`, `theme`, `chrome`, `preset`, `blocks`, `modes`, `children` (for `slot="header-start"` and `slot="header-end"` controls) and `ref`. |
+| `MailQuilt` | `value`, `onChange`, `onError`, `ai`, `allowHtmlBlock`, `availableLocales`, `brand`, `canLock`, `canUnlock`, `checkLinks`, `checkRules`, `compatibility`, `customBlocks`, `uploadImage`, `media`, `pickImage`, `fonts`, `mergeTags`, `mergeTagSyntax`, `onSyncedRowChange`, `personas`, `starterEmails`, `savedRows`, `onSaveRow`, `sender`, `sendTest`, `socialIconsUrl`, `strings`, `subject`, `theme`, `chrome`, `preset`, `blocks`, `modes`, `children` (for `slot="header-start"` and `slot="header-end"` controls) and `ref`. |
 | `MailQuiltShell` | The same, plus `heading`, `actions` and `saveKey`. `actions` is an array of names, such as `["export-html"]`. |
 
 - `value` is the email to open. `onChange` gets the new email after every change, and `onError` gets the reason when the editor refuses one, or when the editor's code can't load. `onError` is always listening in time.
@@ -336,7 +348,9 @@ editor.strings = {
 | `ShellAction` | `@mailquilt/editor` and `@mailquilt/react` | One of the Shell's button names. |
 | `HostAppProperties` | `@mailquilt/editor` and `@mailquilt/react` | The properties through which your app gives the editor what it can't do itself, such as `uploadImage`. |
 | `MailQuiltStrings`, `StringId`, `PluralStringId`, `PluralOverrideId` | `@mailquilt/editor`, `@mailquilt/editor/strings` and `@mailquilt/react` | What `strings` takes, the ID of one of the editor's texts (`STRINGS`), the counted IDs that accept CLDR plural suffixes, and their `<id>.<category>` override keys. |
-| `LocaleCode`, `MailQuiltLocale` | `@mailquilt/editor/locales` | Types for the six built-in translations (`en`, `es`, `fr`, `de`, `pt-BR`, `ja`), exported alongside `LOCALE_CODES`, `LOCALES` and `getLocale()`. |
+| `LocaleCode`, `MailQuiltLocale` | `@mailquilt/editor/locales` | Types for the eight built-in translations (`en`, `es`, `fr`, `de`, `pt-BR`, `ja`, `ar`, `he`), exported alongside `LOCALE_CODES`, `LOCALES` and `getLocale()`. |
+| `BuiltinMergeTagSyntax`, `CustomMergeTagSyntax`, `MergeTagSyntax`, `ConditionOperator`, `ConditionRule`, `DisplayCondition`, `RowLoop`, `TestPersona`, `LockConfig`, `TextDirection`, `BlockTranslationOverride`, `TranslationVariant` | `@mailquilt/core`, `@mailquilt/editor` and `@mailquilt/react` | Format `v6` types for [Dynamic emails](./dynamic-emails) and [Governance, Synced Rows & RTL](./governance). |
+| `AvailableLocale`, `SyncedRowChangeDetail` | `@mailquilt/editor` and `@mailquilt/react` | Option type for `availableLocales` and payload passed to `onSyncedRowChange`. |
 | `BrandCheckOptions`, `BrandColor`, `BrandFinding`, `BrokenLinkDetail`, `CheckAbortSignal`, `CheckEmailFix`, `CheckRule`, `CheckRuleContext`, `CompatibilityCheckOptions`, `CompatibilityDetail`, `CompatibilityFeature`, `CustomRuleFinding`, `LinkChecker`, `LinkCheckResult`, `Problem`, `ProblemCode`, `ProblemSeverity` | `@mailquilt/renderer`, `@mailquilt/editor` and `@mailquilt/react` | Types for [Check Studio](./check-studio): Brand Check guardrails, Can I email compatibility advisories, on-demand broken-link checking, custom rules, and atomic 1-click fixes. |
 | `HostFont` | `@mailquilt/editor` and `@mailquilt/react` | One of `fonts`: `{ name, url, fallback }`. |
 | `MediaItem`, `MediaListQuery`, `MediaListResult`, `MediaLibraryProvider` | `@mailquilt/editor` and `@mailquilt/react` | Types for the built-in Media Library (`media` property). |

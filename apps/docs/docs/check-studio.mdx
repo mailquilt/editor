@@ -1,6 +1,6 @@
 ---
 title: Check Studio & Translations
-description: Simulate email client dark modes, enforce brand guardrails with 1-click fixes, check broken links, run custom rules, and localize Mail Quilt into six built-in languages.
+description: Simulate email client dark modes, enforce brand guardrails with 1-click fixes, check broken links, run custom rules, and localize Mail Quilt into eight built-in languages.
 seo:
   title: "Pre-flight Check Studio, dark-mode preview & translations"
 ---
@@ -124,7 +124,7 @@ In `@mailquilt/mcp`, the `check_email` tool accepts optional `brand` and `compat
 
 ## Built-in translations (`@mailquilt/editor/locales`)
 
-Mail Quilt ships six complete, tested translations alongside English:
+Mail Quilt ships eight complete, tested translations alongside English:
 
 | Locale  | Language            | Subpath import                    |
 | ------- | ------------------- | --------------------------------- |
@@ -134,6 +134,8 @@ Mail Quilt ships six complete, tested translations alongside English:
 | `de`    | German              | `@mailquilt/editor/locales/de`    |
 | `pt-BR` | Portuguese (Brazil) | `@mailquilt/editor/locales/pt-br` |
 | `ja`    | Japanese            | `@mailquilt/editor/locales/ja`    |
+| `ar`    | Arabic (RTL)        | `@mailquilt/editor/locales/ar`    |
+| `he`    | Hebrew (RTL)        | `@mailquilt/editor/locales/he`    |
 
 Import a single locale subpath so your bundler includes only the language you use (0 bytes added to the default editor bundle):
 

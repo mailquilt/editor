@@ -1,0 +1,100 @@
+---
+title: Governance, Synced Rows & RTL
+description: Protect brand templates with Row and Block locks, keep shared footers in sync across emails, author right-to-left (RTL) emails, and manage multi-language translations in one document.
+seo:
+  title: "Template locks, synced rows, RTL emails & multi-language translations"
+---
+
+Mail Quilt `0.9.0` adds template governance and global authoring primitives directly to Format `v6`, enforced in `@mailquilt/core` and exposed through opt-in controls in `<mail-quilt>` and `<mail-quilt-shell>`.
+
+## Template locks & permissions
+
+Any Row or Block accepts an optional `lock` object (`LockConfig`: `{ content?: boolean; design?: boolean }`):
+
+- **Open** (`undefined`): both copy and design can be edited freely.
+- **Design locked** (`{ design: true }`): colors, typography, padding, borders, column layouts, moves, and removals are blocked; authors can still edit copy, alt text, button labels, and links.
+- **All locked** (`{ content: true, design: true }`): completely read-only — copy, design, moves, and removals are all blocked.
+- **Inheritance:** A Row's lock automatically applies to every Column and Block inside it via `effectiveLock(row.props.lock, block.props.lock)`.
+
+Configure role permissions on `<mail-quilt>` or `<mail-quilt-shell>`:
+
+```ts
+// Template admin: can lock and unlock any Row or Block, and edit locked items
+editor.canLock = true;
+editor.canUnlock = true;
+
+// Marketer: cannot edit or unlock locked items; sees a calm refusal notice if they try
+editor.canLock = false;
+editor.canUnlock = false;
+```
+
+- When `canUnlock` is `false`, `@mailquilt/core` refuses disallowed Commands with `{ ok: false, code: "locked" }`, the editor shows an accessible refusal notice, and typing in a `content`-locked Text or Heading Block reverts immediately.
+- In code, pass `{ bypassLocks: true }` to `editor.apply(command, { bypassLocks: true })` or `editor.applyAll(commands, { bypassLocks: true })` when running privileged admin edits.
+- `@mailquilt/ai`'s `proposeEdits` prompt documents Format `v6` lock semantics so AI edit plans respect locked Rows and Blocks.
+
+## Synced Rows
+
+A Row can reference a shared template component via `syncedRowId` and optional `syncedRowName`:
+
+```json
+{
+  "id": "r-footer",
+  "props": {
+    "syncedRowId": "brand-footer",
+    "syncedRowName": "Global Footer",
+    "lock": { "content": true, "design": true }
+  },
+  "columns": []
+}
+```
+
+Pass `onSyncedRowChange` to handle propagating updates across your saved emails:
+
+```ts
+editor.onSyncedRowChange = async ({ syncedRowId, row }) => {
+  await fetch(`/api/synced-rows/${encodeURIComponent(syncedRowId)}`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(row),
+  });
+};
+```
+
+- Selecting a Synced Row shows a quiet **Synced row** section in the Row Inspector with **Update all** (calls `onSyncedRowChange({ syncedRowId, row })`) and **Detach copy** (applies `detachSyncedRow`, turning it into a normal independent Row).
+- To apply a synced-row update to other stored documents on your server, apply the `syncRowFromInstance` Command (`{ type: "syncRowFromInstance", syncedRowId, sourceRow }`) from `@mailquilt/core`.
+
+## Right-to-left (RTL) emails
+
+Format `v6` supports full RTL authoring and email rendering for Arabic, Hebrew, Persian, Urdu, and other RTL languages:
+
+- **Explicit or inferred direction:** Set `settings.direction` to `"ltr"` or `"rtl"` (or toggle **Direction: LTR | RTL** in Style Mode). When `settings.direction` is omitted, Mail Quilt infers `"rtl"` automatically from RTL language codes (`ar`, `he`, `iw`, `fa`, `ur`, `ps`, `sd`, `ug`, `yi`, `ckb`, `dv`, `ku-Arab`) via `isRtlLanguage()`.
+- **Canvas & HTML export:** RTL emails render with `dir="rtl"` on `<html>`, `<body>`, and the canvas paper, default unset Text/Heading alignment to `"right"`, flip list indentation to the right margin (on desktop and phones), and mirror multi-column stacking naturally.
+- **Direction check:** `checkEmail()` reports `rtl-direction-mismatch` with a 1-click **Set direction to RTL** fix whenever `settings.language` is an RTL language but `settings.direction` is explicitly `"ltr"`.
+
+## Translated emails (Multi-language variants)
+
+Store locale overrides inside a single `BlocksDocument` under `document.translations[locale]` (`TranslationVariant`: `{ preheader?, plainText?, direction?, blocks?: Record<blockId, BlockTranslationOverride> }`):
+
+```ts
+editor.availableLocales = [
+  { code: "ar", label: "Arabic", direction: "rtl" },
+  { code: "fr", label: "French", direction: "ltr" },
+];
+```
+
+- **Topbar & phone Locale Switcher:** When `availableLocales` is set (or the document already has `translations`), an anchored **Locale switcher** appears in the top bar (and inside the phone **More** sheet under `640px`) showing each locale's direction (`LTR`/`RTL`) and translation progress (`3/5`).
+- **Live locale editing:** Selecting a locale shows a calm context strip above the email paper and routes copy, alt text, button label, preheader, plain text, and direction edits into `setTranslation` Commands while keeping the base document structure shared.
+- **Exporting a locale:** Pass `{ locale: "ar" }` to `editor.exportHtml()`, `editor.exportText()`, `renderEmail()`, `renderText()`, `checkEmail()`, or `--locale ar` in `@mailquilt/cli`. Untranslated fields fall back cleanly to the default language (and `checkEmail()` flags incomplete variants with `missing-translation`).
+- **AI translation:** `@mailquilt/ai` exports `client.translateEmail({ document, targetLocale, targetLanguage })`, returning a validated `setTranslation` Command ready to apply in one undo step.
+
+## Arabic & Hebrew UI locales
+
+Alongside `en`, `es`, `fr`, `de`, `pt-BR`, and `ja`, `@mailquilt/editor/locales` now ships complete Arabic (`ar`, with full CLDR 6-category pluralization) and Hebrew (`he`) editor UI translations:
+
+```ts
+import "@mailquilt/editor";
+import { ar } from "@mailquilt/editor/locales/ar";
+import { he } from "@mailquilt/editor/locales/he";
+
+editor.strings = ar; // or he
+```

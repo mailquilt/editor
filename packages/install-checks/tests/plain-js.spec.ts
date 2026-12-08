@@ -813,3 +813,109 @@ test("0.8.0 packed tarballs support @mailquilt/editor/locales in Node and Check 
   expect(result.codes).toContain("client-compatibility");
   expect(result.codes).toContain("custom-rule");
 });
+
+test("0.9.0 packed tarballs support Format v6 dynamic rendering, Personas, Locks, and RTL translations in Node", async ({
+  browserName,
+}) => {
+  test.skip(
+    browserName !== "chromium",
+    "Runs in Node without a browser page, so Chromium alone runs it."
+  );
+  const { stdout } = await promisify(execFile)(
+    "node",
+    [
+      "--input-type=module",
+      "--eval",
+      `import { createEditor, createEmail } from "@mailquilt/core";
+       import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
+
+       const editor = createEditor({ document: createEmail() });
+       const doc = editor.getDocument();
+       const rowId = doc.rows[0].id;
+       const blockId = doc.rows[0].columns[0].blocks[0].id;
+       editor.apply({
+         type: "updateBlockProps",
+         blockId,
+         props: {
+           content: {
+             type: "doc",
+             content: [
+               {
+                 type: "paragraph",
+                 content: [
+                   { type: "text", text: "Hello " },
+                   { type: "mergeTag", attrs: { name: "first_name", fallback: "there" } },
+                 ],
+               },
+             ],
+           },
+         },
+       });
+       editor.apply({
+         type: "updateRowProps",
+         rowId,
+         props: {
+           condition: { match: "all", rules: [{ field: "plan", operator: "equals", value: "pro" }] },
+           lock: { content: true, design: true },
+         },
+       });
+       const refused = editor.apply({
+         type: "updateBlockProps",
+         blockId,
+         props: { color: "#ff0000" },
+       });
+       editor.apply(
+         {
+           type: "setTranslation",
+           locale: "ar",
+           variant: {
+             direction: "rtl",
+             preheader: "ملخصك",
+             blocks: {
+               [blockId]: {
+                 content: {
+                   type: "doc",
+                   content: [{ type: "paragraph", content: [{ type: "text", text: "مرحباً بكم" }] }],
+                 },
+               },
+             },
+           },
+         },
+         { bypassLocks: true }
+       );
+
+       const finalDoc = editor.getDocument();
+       const liquidHtml = await renderEmail(finalDoc, { mergeTagSyntax: "liquid" });
+       const personaText = renderText(finalDoc, {
+         persona: { id: "pro", name: "Pro", values: { plan: "pro" } },
+       });
+       const rtlHtml = await renderEmail(finalDoc, {
+         locale: "ar",
+         persona: { id: "pro", name: "Pro", values: { plan: "pro" } },
+       });
+       const problems = await checkEmail(finalDoc, { requireMergeTagFallbacks: true });
+
+       console.log("RESULT" + JSON.stringify({
+         hasLiquidCondition: liquidHtml.includes('{% if plan == "pro" %}'),
+         hasLiquidFallback: liquidHtml.includes('first_name | default: "there"'),
+         hasRtlDir: rtlHtml.includes('dir="rtl"') && rtlHtml.includes("مرحباً بكم"),
+         personaFallbackUsed: personaText.includes("Hello there"),
+         refusedCode: refused.ok ? null : refused.code,
+         version: finalDoc.version,
+         missingFallbackCount: problems.filter((p) => p.code === "missing-merge-tag-fallback").length,
+       }));`,
+    ],
+    { cwd: freshProjectDir("plain-js") }
+  );
+
+  const result = JSON.parse(
+    stdout.slice(stdout.indexOf("RESULT") + "RESULT".length)
+  );
+  expect(result.version).toBe(6);
+  expect(result.refusedCode).toBe("locked");
+  expect(result.hasLiquidCondition).toBe(true);
+  expect(result.hasLiquidFallback).toBe(true);
+  expect(result.personaFallbackUsed).toBe(true);
+  expect(result.hasRtlDir).toBe(true);
+  expect(result.missingFallbackCount).toBe(0);
+});

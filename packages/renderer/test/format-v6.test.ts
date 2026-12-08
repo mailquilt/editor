@@ -211,7 +211,7 @@ describe("Format v6 rendering — Persona evaluation", () => {
 });
 
 describe("Format v6 rendering — RTL & Translations", () => {
-  it("renders RTL HTML with dir=rtl on html/body, right alignment, and RTL list margin", async () => {
+  it("renders RTL HTML with dir=rtl on html, body, columns, headings, paragraphs, and lists without direction:ltr", async () => {
     const doc = createEmail();
     doc.settings.language = "ar";
     doc.settings.direction = "rtl";
@@ -221,6 +221,24 @@ describe("Format v6 rendering — RTL & Translations", () => {
         columns: [
           {
             blocks: [
+              {
+                id: "rtl-heading",
+                props: {
+                  content: {
+                    content: [
+                      {
+                        content: [
+                          { text: "العنوان الرئيسي (RTL)", type: "text" },
+                        ],
+                        type: "paragraph",
+                      },
+                    ],
+                    type: "doc",
+                  },
+                  level: 1,
+                },
+                type: "heading",
+              },
               {
                 id: "rtl-text",
                 props: {
@@ -244,6 +262,20 @@ describe("Format v6 rendering — RTL & Translations", () => {
                         ],
                         type: "bulletList",
                       },
+                      {
+                        content: [
+                          {
+                            content: [
+                              {
+                                content: [{ text: "خطوة أولى", type: "text" }],
+                                type: "paragraph",
+                              },
+                            ],
+                            type: "listItem",
+                          },
+                        ],
+                        type: "orderedList",
+                      },
                     ],
                     type: "doc",
                   },
@@ -261,10 +293,176 @@ describe("Format v6 rendering — RTL & Translations", () => {
       },
     ];
     const html = await renderEmail(doc);
-    expect(html).toMatch(/<html[^>]*\bdir="rtl"/iu);
-    expect(html).toMatch(/<body[^>]*\bdir="rtl"/iu);
-    expect(html).toContain("text-align:right");
-    expect(html).toContain("margin:0 24px 0 0");
+    expect(html).not.toContain("direction:ltr");
+    expect(html).toMatch(
+      /<html[^>]*\bdir="rtl"[\s\S]*<body[^>]*\bdir="rtl"[\s\S]*<div dir="rtl" class="mj-column-per-100/u
+    );
+    expect(html).toMatch(
+      /<h1 dir="rtl" style="[^"]*direction:rtl[\s\S]*<p dir="rtl" style="[^"]*direction:rtl/u
+    );
+    expect(html).toMatch(
+      /<ul dir="rtl" style="margin:0 24px 0 0;padding:0;direction:rtl"><li dir="rtl" style="[^"]*direction:rtl/u
+    );
+    expect(html).toMatch(
+      /<ol dir="rtl" style="margin:0 24px 0 0;padding:0;direction:rtl"><li dir="rtl" style="[^"]*direction:rtl/u
+    );
+  });
+
+  it("renders RTL tables and menus with dir=rtl without breaking multi-column Outlook wrappers", async () => {
+    const doc = createEmail();
+    doc.settings.language = "ar";
+    doc.settings.direction = "rtl";
+    doc.rows = [
+      {
+        columns: [
+          {
+            blocks: [
+              {
+                id: "rtl-table",
+                props: {
+                  rows: [
+                    [{ text: "المحصول" }, { text: "السعر" }],
+                    [{ text: "إثيوبيا" }, { text: "$18" }],
+                  ],
+                },
+                type: "table",
+              },
+            ],
+            id: "rtl-table-col",
+            props: {},
+            width: 100,
+          },
+        ],
+        id: "rtl-table-row",
+        props: {},
+      },
+      {
+        columns: [
+          {
+            blocks: [
+              {
+                id: "rtl-menu",
+                props: {
+                  links: [
+                    { label: "المتجر", url: "https://example.com/shop" },
+                    { label: "طلباتي", url: "https://example.com/orders" },
+                  ],
+                },
+                type: "menu",
+              },
+            ],
+            id: "rtl-col-1",
+            props: {},
+            width: 50,
+          },
+          {
+            blocks: [
+              {
+                id: "rtl-col-2-text",
+                props: {
+                  content: {
+                    content: [
+                      {
+                        content: [{ text: "عمود ثانٍ", type: "text" }],
+                        type: "paragraph",
+                      },
+                    ],
+                    type: "doc",
+                  },
+                },
+                type: "text",
+              },
+            ],
+            id: "rtl-col-2",
+            props: {},
+            width: 50,
+          },
+        ],
+        id: "rtl-menu-two-col",
+        props: {},
+      },
+    ];
+    const html = await renderEmail(doc);
+    expect(html).toMatch(
+      /<table dir="rtl" role="table"[^>]*direction:rtl;[\s\S]*<th scope="col" align="right"/u
+    );
+    expect(html).toMatch(
+      /<div dir="rtl" style="font-size:0px !important;line-height:0px !important;direction:rtl;">/u
+    );
+    expect(html).toMatch(
+      /<table dir="rtl" role="presentation" border="0" cellpadding="0" cellspacing="0" align="right">/u
+    );
+    // Second column in a row after a Menu block must still receive Outlook dir="rtl"
+    expect(html).toContain(
+      '<!--[if mso | IE]></td><td dir="rtl" class="mq-column-outlook"'
+    );
+    // Menu cells inside MSO table must not have spurious dir attributes injected
+    expect(html).not.toContain('<td dir="rtl" style="padding:0px');
+  });
+
+  it("keeps LTR reverseOnPhone column wrappers direction:ltr", async () => {
+    const doc = createEmail();
+    doc.rows = [
+      {
+        columns: [
+          {
+            blocks: [
+              {
+                id: "left",
+                props: {
+                  content: {
+                    content: [
+                      {
+                        content: [{ text: "Left", type: "text" }],
+                        type: "paragraph",
+                      },
+                    ],
+                    type: "doc",
+                  },
+                },
+                type: "text",
+              },
+            ],
+            id: "c1",
+            props: {},
+            width: 50,
+          },
+          {
+            blocks: [
+              {
+                id: "right",
+                props: {
+                  content: {
+                    content: [
+                      {
+                        content: [{ text: "Right", type: "text" }],
+                        type: "paragraph",
+                      },
+                    ],
+                    type: "doc",
+                  },
+                },
+                type: "text",
+              },
+            ],
+            id: "c2",
+            props: {},
+            width: 50,
+          },
+        ],
+        id: "r1",
+        props: { reverseOnPhone: true },
+      },
+    ];
+    const html = await renderEmail(doc);
+    expect(html).toContain('<td style="direction:rtl;');
+    expect(html).toContain('<table dir="rtl" role="presentation"');
+    expect(html).toContain(
+      '<!--[if mso | IE]></td><td dir="ltr" class="mq-column-outlook"'
+    );
+    expect(html).toMatch(
+      /<div class="mj-column-per-50[^"]*" style="[^"]*direction:ltr;/u
+    );
   });
 
   it("renders a translated RTL locale from document.translations in HTML and plain text", async () => {

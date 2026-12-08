@@ -3,10 +3,16 @@
 // app's own TypeScript reads them.
 import {
   BUILTIN_CUSTOM_BLOCKS,
+  BUILTIN_MERGE_TAG_SYNTAXES,
+  CONDITION_OPERATORS,
   countdownBlock,
   createEditor,
   createEmail,
   defineCustomBlock,
+  effectiveLock,
+  evaluateCondition,
+  isRtlLanguage,
+  resolveDocumentLocale,
   sanitizeEmailHtml,
 } from "@mailquilt/core";
 import type {
@@ -16,9 +22,13 @@ import type {
   BackgroundImagePosition,
   BackgroundImageRepeat,
   BackgroundImageSize,
+  BlockTranslationOverride,
+  BuiltinMergeTagSyntax,
   Column,
   ColumnProps,
   Command,
+  ConditionOperator,
+  ConditionRule,
   CountdownBlockProps,
   CountdownStyle,
   CreateEditorOptions,
@@ -26,16 +36,24 @@ import type {
   CustomBlockDefinition,
   CustomBlockRenderContext,
   CustomBlockValidationResult,
+  CustomMergeTagSyntax,
+  DisplayCondition,
   EmailSettings,
+  LockConfig,
+  MergeTagSyntax,
   NewBlock,
   Operation,
   PublicSettingsField,
   PublicSettingsListItemField,
   PublicSettingsSelectOption,
   Row,
+  RowLoop,
   RowProps,
   SanitizeEmailHtmlOptions,
   TableCell,
+  TestPersona,
+  TextDirection,
+  TranslationVariant,
 } from "@mailquilt/core";
 import { isAllowedLinkHref } from "@mailquilt/core/internal";
 import {
@@ -44,11 +62,14 @@ import {
   defineCustomBlock as editorDefineCustomBlock,
 } from "@mailquilt/editor";
 import type {
+  AvailableLocale,
   BackgroundImage as EditorBackgroundImage,
+  BlockTranslationOverride as EditorBlockTranslationOverride,
   BrandCheckOptions as EditorBrandCheckOptions,
   BrandColor as EditorBrandColor,
   BrandFinding as EditorBrandFinding,
   BrokenLinkDetail as EditorBrokenLinkDetail,
+  BuiltinMergeTagSyntax as EditorBuiltinMergeTagSyntax,
   CheckAbortSignal as EditorCheckAbortSignal,
   CheckEmailFix as EditorCheckEmailFix,
   CheckRule as EditorCheckRule,
@@ -56,8 +77,12 @@ import type {
   CompatibilityCheckOptions as EditorCompatibilityCheckOptions,
   CompatibilityDetail as EditorCompatibilityDetail,
   CompatibilityFeature as EditorCompatibilityFeature,
+  ConditionOperator as EditorConditionOperator,
+  ConditionRule as EditorConditionRule,
   CustomBlockDefinition as EditorCustomBlockDefinition,
+  CustomMergeTagSyntax as EditorCustomMergeTagSyntax,
   CustomRuleFinding as EditorCustomRuleFinding,
+  DisplayCondition as EditorDisplayCondition,
   EditorAiClient,
   EditorAiDiffEntry,
   EditorAiDiffPlan,
@@ -67,6 +92,7 @@ import type {
   ImagePickerResult,
   LinkChecker as EditorLinkChecker,
   LinkCheckResult as EditorLinkCheckResult,
+  LockConfig as EditorLockConfig,
   MailQuilt,
   MailQuiltChangeEvent,
   MailQuiltChrome,
@@ -78,27 +104,37 @@ import type {
   MediaLibraryProvider,
   MediaListQuery,
   MediaListResult,
+  MergeTagSyntax as EditorMergeTagSyntax,
   Mode,
   Problem as EditorProblem,
   ProblemCode as EditorProblemCode,
   ProblemSeverity as EditorProblemSeverity,
+  RowLoop as EditorRowLoop,
   SavedRow,
   SelectionTarget,
+  SyncedRowChangeDetail,
   TableCell as EditorTableCell,
+  TestPersona as EditorTestPersona,
+  TextDirection as EditorTextDirection,
+  TranslationVariant as EditorTranslationVariant,
 } from "@mailquilt/editor";
 import {
+  ar,
   de,
   en,
   es,
   fr,
   getLocale,
+  he,
   ja,
   LOCALE_CODES,
   LOCALES,
   ptBR,
 } from "@mailquilt/editor/locales";
 import type { LocaleCode, MailQuiltLocale } from "@mailquilt/editor/locales";
+import { ar as arSubpath } from "@mailquilt/editor/locales/ar";
 import { fr as frSubpath } from "@mailquilt/editor/locales/fr";
+import { he as heSubpath } from "@mailquilt/editor/locales/he";
 import { STRINGS } from "@mailquilt/editor/strings";
 import {
   BUILTIN_CUSTOM_BLOCKS as REACT_BUILTIN_CUSTOM_BLOCKS,
@@ -106,11 +142,14 @@ import {
   defineCustomBlock as reactDefineCustomBlock,
 } from "@mailquilt/react";
 import type {
+  AvailableLocale as ReactAvailableLocale,
   BackgroundImage as ReactBackgroundImage,
+  BlockTranslationOverride as ReactBlockTranslationOverride,
   BrandCheckOptions as ReactBrandCheckOptions,
   BrandColor as ReactBrandColor,
   BrandFinding as ReactBrandFinding,
   BrokenLinkDetail as ReactBrokenLinkDetail,
+  BuiltinMergeTagSyntax as ReactBuiltinMergeTagSyntax,
   CheckAbortSignal as ReactCheckAbortSignal,
   CheckEmailFix as ReactCheckEmailFix,
   CheckRule as ReactCheckRule,
@@ -118,8 +157,12 @@ import type {
   CompatibilityCheckOptions as ReactCompatibilityCheckOptions,
   CompatibilityDetail as ReactCompatibilityDetail,
   CompatibilityFeature as ReactCompatibilityFeature,
+  ConditionOperator as ReactConditionOperator,
+  ConditionRule as ReactConditionRule,
   CustomBlockDefinition as ReactCustomBlockDefinition,
+  CustomMergeTagSyntax as ReactCustomMergeTagSyntax,
   CustomRuleFinding as ReactCustomRuleFinding,
+  DisplayCondition as ReactDisplayCondition,
   EditorAiClient as ReactEditorAiClient,
   EditorAiDiffEntry as ReactEditorAiDiffEntry,
   EditorAiDiffPlan as ReactEditorAiDiffPlan,
@@ -127,6 +170,7 @@ import type {
   ImagePickerResult as ReactImagePickerResult,
   LinkChecker as ReactLinkChecker,
   LinkCheckResult as ReactLinkCheckResult,
+  LockConfig as ReactLockConfig,
   MailQuiltElement,
   MailQuiltProps,
   MailQuiltShellElement,
@@ -135,11 +179,17 @@ import type {
   MediaLibraryProvider as ReactMediaLibraryProvider,
   MediaListQuery as ReactMediaListQuery,
   MediaListResult as ReactMediaListResult,
+  MergeTagSyntax as ReactMergeTagSyntax,
   Problem as ReactProblem,
   ProblemCode as ReactProblemCode,
   ProblemSeverity as ReactProblemSeverity,
+  RowLoop as ReactRowLoop,
   SelectionTarget as ReactSelectionTarget,
+  SyncedRowChangeDetail as ReactSyncedRowChangeDetail,
   TableCell as ReactTableCell,
+  TestPersona as ReactTestPersona,
+  TextDirection as ReactTextDirection,
+  TranslationVariant as ReactTranslationVariant,
 } from "@mailquilt/react";
 import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
 import type {
@@ -885,12 +935,176 @@ export const checkStudioReactProps: [MailQuiltProps, MailQuiltShellProps] = [
 ];
 
 export const builtInLocales = {
-  all: { de, en, es, fr, frSubpath, ja, ptBR },
+  all: { ar, arSubpath, de, en, es, fr, frSubpath, he, heSubpath, ja, ptBR },
+  arabic: LOCALES.ar satisfies MailQuiltLocale,
   code: "pt-BR" satisfies LocaleCode,
   codes: LOCALE_CODES,
   french: LOCALES.fr satisfies MailQuiltLocale,
+  hebrew: LOCALES.he satisfies MailQuiltLocale,
   resolved: getLocale("fr-CA"),
 };
+
+/** 0.9.0: Format v6 Dynamic Emails, Governance, Synced Rows, RTL & Translations. */
+const v6Condition: DisplayCondition &
+  EditorDisplayCondition &
+  ReactDisplayCondition = {
+  match: "all",
+  rules: [
+    {
+      field: "plan",
+      operator: "equals" satisfies ConditionOperator &
+        EditorConditionOperator &
+        ReactConditionOperator,
+      value: "pro",
+    } satisfies ConditionRule & EditorConditionRule & ReactConditionRule,
+  ],
+};
+
+const v6Loop: RowLoop & EditorRowLoop & ReactRowLoop = {
+  collection: "order.items",
+  itemAlias: "item",
+};
+
+const v6Lock: LockConfig & EditorLockConfig & ReactLockConfig = {
+  content: false,
+  design: true,
+};
+
+const v6Persona: TestPersona & EditorTestPersona & ReactTestPersona = {
+  id: "pro",
+  name: "Pro VIP",
+  values: { first_name: "Maya", plan: "pro" },
+};
+
+const v6Syntax: MergeTagSyntax & EditorMergeTagSyntax & ReactMergeTagSyntax =
+  "liquid" satisfies BuiltinMergeTagSyntax &
+    EditorBuiltinMergeTagSyntax &
+    ReactBuiltinMergeTagSyntax;
+
+const v6CustomSyntax: CustomMergeTagSyntax &
+  EditorCustomMergeTagSyntax &
+  ReactCustomMergeTagSyntax = {
+  close: "]]",
+  open: "[[",
+};
+
+const v6Locale: AvailableLocale & ReactAvailableLocale = {
+  code: "ar",
+  direction: "rtl" satisfies TextDirection &
+    EditorTextDirection &
+    ReactTextDirection,
+  label: "Arabic",
+};
+
+const v6Translation: TranslationVariant &
+  EditorTranslationVariant &
+  ReactTranslationVariant = {
+  blocks: {
+    b1: { label: "عرض الطلب" } satisfies BlockTranslationOverride &
+      EditorBlockTranslationOverride &
+      ReactBlockTranslationOverride,
+  },
+  direction: "rtl",
+  preheader: "ملخص طلبك",
+};
+
+const v6SyncedRowHandler = (
+  detail: SyncedRowChangeDetail & ReactSyncedRowChangeDetail
+): void => {
+  detail.syncedRowId.trim();
+};
+
+export const v6EditorAndRenderer = (
+  editor: MailQuilt,
+  shell: MailQuiltShell
+) => {
+  editor.availableLocales = [v6Locale];
+  editor.canLock = true;
+  editor.canUnlock = true;
+  editor.mergeTagSyntax = v6Syntax;
+  editor.onSyncedRowChange = v6SyncedRowHandler;
+  editor.personas = [v6Persona];
+  shell.availableLocales = [v6Locale];
+  shell.canLock = true;
+  shell.canUnlock = false;
+  shell.mergeTagSyntax = v6CustomSyntax;
+  shell.onSyncedRowChange = v6SyncedRowHandler;
+  shell.personas = [v6Persona];
+
+  const doc = createEmail();
+  const evaluated = evaluateCondition(v6Condition, v6Persona.values);
+  const locked = effectiveLock(v6Lock);
+  const rtl = isRtlLanguage("ar");
+  const resolvedDoc = resolveDocumentLocale(doc, "ar");
+
+  return {
+    checked: checkEmail(doc, {
+      locale: "ar",
+      mergeTagSyntax: v6Syntax,
+      persona: v6Persona,
+      requireMergeTagFallbacks: true,
+    }),
+    evaluated,
+    exportedHtml: editor.exportHtml({
+      locale: "ar",
+      mergeTagSyntax: "liquid",
+      persona: v6Persona,
+    }),
+    exportedText: shell.exportText({
+      locale: "ar",
+      mergeTagSyntax: "liquid",
+      persona: v6Persona,
+    }),
+    html: renderEmail(doc, {
+      locale: "ar",
+      mergeTagSyntax: v6Syntax,
+      persona: v6Persona,
+    }),
+    locked,
+    operators: CONDITION_OPERATORS,
+    resolvedDoc,
+    rtl,
+    syntaxes: BUILTIN_MERGE_TAG_SYNTAXES,
+    text: renderText(doc, {
+      locale: "ar",
+      mergeTagSyntax: v6Syntax,
+      persona: v6Persona,
+    }),
+    v6Loop,
+    v6Translation,
+  };
+};
+
+export const v6ReactProps: [MailQuiltProps, MailQuiltShellProps] = [
+  {
+    availableLocales: [v6Locale],
+    canLock: true,
+    canUnlock: true,
+    mergeTags: [
+      { fallback: "there", group: "Subscriber", label: "First", name: "first" },
+    ],
+    mergeTagSyntax: v6Syntax,
+    onSyncedRowChange: v6SyncedRowHandler,
+    personas: [v6Persona],
+  },
+  {
+    availableLocales: [v6Locale],
+    canLock: false,
+    canUnlock: false,
+    mergeTagSyntax: v6CustomSyntax,
+    onSyncedRowChange: v6SyncedRowHandler,
+    personas: [v6Persona],
+  },
+];
+
+export const badV6Types = [
+  // @ts-expect-error TextDirection is "ltr" | "rtl".
+  "ttb" satisfies TextDirection,
+  // @ts-expect-error BuiltinMergeTagSyntax only allows handlebars, liquid, jinja, or mailchimp.
+  "mustache" satisfies BuiltinMergeTagSyntax,
+  // @ts-expect-error canLock must be a boolean.
+  { canLock: "yes" } satisfies MailQuiltProps,
+];
 
 export const badCheckStudioTypes = [
   // @ts-expect-error compatibility.features only accepts known CompatibilityFeature names.

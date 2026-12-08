@@ -36,6 +36,31 @@ const text = renderText(email);
 
 It needs no MJML, so it returns the text rather than a promise. When `settings.plainText` is set on the email (such as from Check's **Custom** plain-text editor), `renderText()` returns that text directly instead of generating from Blocks. Otherwise each Block is a paragraph of its own: a Heading in capitals, a Text Block's lines and Lists, a link as its text with its URL after it in brackets, a Button as its label and URL, an Image as its alt text in square brackets, a Social Block's links as the network's name and URL, a Menu's links as each label and URL, a Video with its alt text in square brackets when it has any followed by its line's words and link (or its link in brackets after the alt text, or the link alone without alt text), a Table's rows and cells separated cleanly, an HTML Block's stripped text, and each Custom Block via its `renderText()` (or stripped `renderHtml()`). Merge Tags stay as written, as in the HTML (unless `sampleValues` is passed). Auto-generated text follows the desktop version: a Row or Block set to show only on phones is left out, as the email holds its desktop twin's words too, and a client that shows only text has no phone to show it on. It refuses the same emails `renderEmail()` does, by throwing with the reason.
 
+## Dynamic emails, ESP syntax, Personas & locales
+
+`renderEmail()`, `renderText()`, and `checkEmail()` accept Format `v6` options (see [Dynamic emails](./dynamic-emails) and [Governance, Synced Rows & RTL](./governance)):
+
+```js
+const html = await renderEmail(email, {
+  locale: "ar",
+  mergeTagSyntax: "liquid",
+});
+
+const previewHtml = await renderEmail(email, {
+  locale: "en",
+  persona: {
+    id: "pro",
+    name: "Pro VIP",
+    values: { first_name: "Maya", plan: "pro" },
+  },
+});
+```
+
+- `locale`: resolves `document.translations[locale]` (copy, preheader, plain text, and RTL direction) before rendering or checking.
+- `mergeTagSyntax`: overrides `settings.mergeTagSyntax` (`"handlebars"`, `"liquid"`, `"jinja"`, `"mailchimp"`, or `{ open, close }`).
+- `persona`: evaluates `condition` and `loop` rules and substitutes Merge Tags (with fallbacks) for a preview recipient.
+- `requireMergeTagFallbacks` (on `checkEmail()`): flags any Merge Tag missing fallback text (`missing-merge-tag-fallback`).
+
 ## Custom Blocks
 
 Pass your app's [Custom Blocks](./custom-blocks) to `renderEmail()`, `renderText()`, and `checkEmail()` via the `customBlocks` option:
@@ -133,6 +158,9 @@ The promise gives an array of Problems in the email's order: its settings first,
 | `broken-link` | Returned when the host `checkLinks` callback reports `{ ok: false }` for a checked external URL. Includes `link` (`url`, optional `status` and `reason`). | `href`, `content`, `links`, or `url` |
 | `client-compatibility` | Offline Can I email advisory (`severity: "advisory"`) when `compatibility` is enabled (`rgba-background`, `background-image-fallback`, `border-radius`, `web-font-fallback`, `phone-only`, `html-css`). | The relevant field, if any |
 | `custom-rule` | Returned by a host `rules` entry. Carries optional `severity`, `title`, `customCode`, `field`, and `fix`. | Set by the rule, if any |
+| `missing-merge-tag-fallback` | Reported when `requireMergeTagFallbacks: true` and a Merge Tag has no fallback value. | `content` |
+| `missing-translation` | A translation variant in `document.translations` is missing copy for one or more translatable Blocks or the preheader. | None |
+| `rtl-direction-mismatch` | `settings.language` is an RTL language (such as `ar` or `he`) while `settings.direction` is explicitly `"ltr"`. Includes a 1-click `fix` setting `direction: "rtl"`. | `direction` |
 
 Contrast is read as the email shows it: a Block's own colors, or else Email style, or else the built-in look, against its background stack in drawing order — the page's color (over white), Email style's color behind the Rows, the Row's color, the Column's background, and the Block's Box background. A see-through color is mixed with what's behind it, and a Button's label is checked against the Button's own background color. Each piece of text is checked in the color and weight it's drawn in, so bold text counts as bold, and text that's all links isn't checked in the text color. Text is read at its size on a desktop where both its Row and Block show on desktops, and at its Phone size where both show on phones. A Block with no text in it has no contrast to check.
 

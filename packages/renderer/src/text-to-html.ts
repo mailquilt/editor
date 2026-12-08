@@ -351,7 +351,10 @@ export const richTextToHtml = (
   linkColor: string,
   options: TextHtmlOptions = {}
 ) => {
-  const textStyle = `${TEXT_STYLE};font-family:${escapeAttribute(fontFamily)};line-height:${lineHeight};mso-line-height-rule:exactly`;
+  const isRtl = options.direction === "rtl";
+  const dirAttr = isRtl ? ' dir="rtl"' : "";
+  const dirStyle = isRtl ? ";direction:rtl" : "";
+  const textStyle = `${TEXT_STYLE};font-family:${escapeAttribute(fontFamily)};line-height:${lineHeight};mso-line-height-rule:exactly${dirStyle}`;
   // A last empty line takes up space on the canvas, but a <br /> at the end of
   // a paragraph doesn't make one on its own. Nor does an empty paragraph.
   const lineHtml = (inline: RichTextParagraph["content"]) =>
@@ -359,23 +362,22 @@ export const richTextToHtml = (
   // The indent is a margin in pixels, which classic Outlook takes, where it
   // ignores a List's padding. A numbered List starts at 1, its default.
   const indent = listIndent(fontSize);
-  const listMargin =
-    options.direction === "rtl"
-      ? `margin:0 ${indent}px 0 0;padding:0`
-      : `margin:0 0 0 ${indent}px;padding:0`;
+  const listMargin = isRtl
+    ? `margin:0 ${indent}px 0 0;padding:0;direction:rtl`
+    : `margin:0 0 0 ${indent}px;padding:0`;
   return content
     .map((node) => {
       if (node.type === "paragraph") {
-        return `<p style="${textStyle}">${lineHtml(node.content)}</p>`;
+        return `<p${dirAttr} style="${textStyle}">${lineHtml(node.content)}</p>`;
       }
       const tag = LIST_TAGS[node.type];
       const items = node.content
         .map(
           ({ content: [paragraph] }) =>
-            `<li style="${textStyle}">${lineHtml(paragraph.content)}</li>`
+            `<li${dirAttr} style="${textStyle}">${lineHtml(paragraph.content)}</li>`
         )
         .join("");
-      return `<${tag} style="${listMargin}">${items}</${tag}>`;
+      return `<${tag}${dirAttr} style="${listMargin}">${items}</${tag}>`;
     })
     .join("");
 };
@@ -411,13 +413,16 @@ export const headingToHtml = (
     ? "<br />"
     : "";
   const tag = hasText(content) ? `h${level}` : "p";
+  const isRtl = options.direction === "rtl";
+  const dirAttr = isRtl ? ' dir="rtl"' : "";
   const styles = Object.entries({
     "font-family": fontFamily,
     "line-height": lineHeight,
     "mso-line-height-rule": "exactly",
     ...blockCss,
+    ...(isRtl ? { direction: "rtl" } : {}),
   })
     .map(([name, value]) => `${name}:${escapeAttribute(value)}`)
     .join(";");
-  return `<${tag} style="${TEXT_STYLE};${styles}">${lines}${lastLine}</${tag}>`;
+  return `<${tag}${dirAttr} style="${TEXT_STYLE};${styles}">${lines}${lastLine}</${tag}>`;
 };

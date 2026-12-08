@@ -438,14 +438,17 @@ const menuToMjml = (
     "line-height": lineHeight,
     "text-align": align,
   }: Record<string, string>,
-  fontFamily: string
+  fontFamily: string,
+  isRtl: boolean
 ) => {
+  const dirAttr = isRtl ? ' dir="rtl"' : "";
+  const dirStyle = isRtl ? "direction:rtl;" : "";
   const cell = `padding:0px ${linkPadding}px;`;
   const links = shown.map(
     ({ label, url }) =>
       `<a href="${escapeAttribute(url)}" target="_blank" style="${escapeAttribute(`display:inline-block;color:${color};font-family:${fontFamily};font-size:${fontSize};line-height:${lineHeight};text-decoration:none;word-break:break-word;overflow-wrap:anywhere;${cell}`)}">${plainTextToHtml(label)}</a>`
   );
-  return `<mj-text${attributes} padding="${blockPadding}"><div style="font-size:0px !important;line-height:0px !important;"><!--[if mso | IE]><table role="presentation" border="0" cellpadding="0" cellspacing="0" align="${align}"><tr><td style="${cell}"><![endif]-->${links.join(` <!--[if mso | IE]></td><td style="${cell}"><![endif]-->`)}<!--[if mso | IE]></td></tr></table><![endif]--></div></mj-text>`;
+  return `<mj-text${attributes} padding="${blockPadding}"><div${dirAttr} style="font-size:0px !important;line-height:0px !important;${dirStyle}"><!--[if mso | IE]><table${dirAttr} role="presentation" border="0" cellpadding="0" cellspacing="0" align="${align}"><tr><td style="${cell}"><![endif]-->${links.join(` <!--[if mso | IE]></td><td style="${cell}"><![endif]-->`)}<!--[if mso | IE]></td></tr></table><![endif]--></div></mj-text>`;
 };
 
 /**
@@ -500,7 +503,7 @@ const tableToMjml = (
   props: BlockProps["table"],
   attributes: string,
   blockCss: Record<string, string>,
-  { fontFamily, style }: BlockContext
+  { fontFamily, isRtl, style }: BlockContext
 ) => {
   const {
     borderColor = TABLE_LOOK.borderColor,
@@ -514,6 +517,9 @@ const tableToMjml = (
   const bodyColor = blockCss.color as string;
   const fontSize = blockCss["font-size"] as string;
   const lineHeight = blockCss["line-height"] as string;
+  const defaultAlign = isRtl ? "right" : "left";
+  const dirAttr = isRtl ? ' dir="rtl"' : "";
+  const dirStyle = isRtl ? "direction:rtl;" : "";
   const baseCell = `border:1px solid ${borderColor};font-family:${fontFamily};font-size:${fontSize};line-height:${lineHeight};padding:${cellPadding}px;`;
 
   const renderCells = (
@@ -522,7 +528,7 @@ const tableToMjml = (
     extraStyle: string
   ) =>
     `<tr>${cells
-      .map(({ align = "left", text }) => {
+      .map(({ align = defaultAlign, text }) => {
         const scope = tag === "th" ? ' scope="col"' : "";
         return `<${tag}${scope} align="${align}" style="${escapeAttribute(`${baseCell}${extraStyle}text-align:${align};`)}">${plainTextToHtml(text)}</${tag}>`;
       })
@@ -555,7 +561,7 @@ const tableToMjml = (
           .join("")}</tbody>`
       : "";
 
-  return `<mj-text${attributes}><table role="table" cellpadding="0" cellspacing="0" border="0" width="100%" style="${escapeAttribute(`border-collapse:collapse;width:100%;font-family:${fontFamily};font-size:${fontSize};line-height:${lineHeight};`)}">${thead}${tbody}</table></mj-text>`;
+  return `<mj-text${attributes}><table${dirAttr} role="table" cellpadding="0" cellspacing="0" border="0" width="100%" style="${escapeAttribute(`border-collapse:collapse;width:100%;font-family:${fontFamily};font-size:${fontSize};line-height:${lineHeight};${dirStyle}`)}">${thead}${tbody}</table></mj-text>`;
 };
 
 const htmlBlockToMjml = (
@@ -695,8 +701,18 @@ const blockMjml = (
       if (menu.shown.length === 0) {
         return "";
       }
-      const blockCss = blockStyles(block, style);
-      return menuToMjml(menu, attributesFor(blockCss), blockCss, fontFamily);
+      const blockCss = withRtlDefaultAlign(
+        block,
+        blockStyles(block, style),
+        isRtl
+      );
+      return menuToMjml(
+        menu,
+        attributesFor(blockCss),
+        blockCss,
+        fontFamily,
+        isRtl
+      );
     }
     case "video": {
       const shown = videoShown(block.props);
@@ -715,7 +731,11 @@ const blockMjml = (
       return htmlBlockToMjml(block, context, rowHiddenOnPhone);
     }
     case "table": {
-      const blockCss = blockStyles(block, style);
+      const blockCss = withRtlDefaultAlign(
+        block,
+        blockStyles(block, style),
+        isRtl
+      );
       return tableToMjml(
         block.props,
         attributesFor(blockCss),

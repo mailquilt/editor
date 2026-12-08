@@ -1,0 +1,113 @@
+---
+title: Dynamic emails
+description: Build personalized emails with multi-ESP Merge Tag syntax (Handlebars, Liquid, Jinja, Mailchimp), conditional Rows and Blocks, repeating Loops, and Test Personas.
+seo:
+  title: "Dynamic emails: multi-ESP Merge Tags, conditions, loops & personas"
+---
+
+Mail Quilt Format `v6` adds structured personalization directly to the document model so the same email JSON can preview locally against Test Personas and compile into idiomatic syntax for your email service provider (ESP).
+
+Every dynamic control in `<mail-quilt>` is **opt-in**: omit `personas` and `mergeTagSyntax` (on a document without existing conditions or loops) and the editor renders zero extra UI.
+
+## Multi-ESP Merge Tags & fallbacks
+
+Configure your app's Merge Tags with optional `group` headings and `fallback` defaults:
+
+```ts
+editor.mergeTagSyntax = "liquid";
+editor.mergeTags = [
+  {
+    name: "first_name",
+    label: "First name",
+    group: "Subscriber",
+    fallback: "there",
+    sample: "Maya",
+  },
+  { name: "plan", label: "Plan tier", group: "Subscriber", sample: "pro" },
+  { name: "item.title", label: "Item title", group: "Order" },
+  { name: "item.price", label: "Item price", group: "Order" },
+];
+```
+
+- Typing `{{` in a Text or Heading Block opens the grouped Merge Tag picker beneath the caret with an inline **Fallback** input. Authors can accept the tag's default fallback or type a per-tag override before inserting.
+- Fallbacks are stored on `mergeTag` rich-text nodes as `attrs.fallback` and compiled into the target ESP's native fallback syntax when exported.
+- Choose a built-in syntax via `mergeTagSyntax` (or per-document `settings.mergeTagSyntax`), or pass custom `{ open, close }` delimiters:
+
+| Syntax | `mergeTagSyntax` | Merge Tag with fallback | Condition (`equals`) | Loop (`item` in `order.items`) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Handlebars (default) | `"handlebars"` | `{{#if first_name}}{{first_name}}{{else}}there{{/if}}` | `{{#if (eq plan "pro")}}…{{/if}}` | `{{#each order.items as \|item\|}}…{{/each}}` |
+| Liquid (Customer.io, Braze, Shopify) | `"liquid"` | `{{ first_name \| default: "there" }}` | `{% if plan == "pro" %}…{% endif %}` | `{% for item in order.items %}…{% endfor %}` |
+| Jinja (HubSpot, Brevo, SendGrid) | `"jinja"` | `{{ first_name \| default("there", true) }}` | `{% if plan == "pro" %}…{% endif %}` | `{% for item in order.items %}…{% endfor %}` |
+| Mailchimp | `"mailchimp"` | `\* | IF:FIRST_NAME | **\|FIRST_NAME\|**\|ELSE:\|_there_\|END:IF\|\*` | `\* | IF:PLAN = pro | _…_ | END:IF | \*` | `\* | REPEAT:ORDER.ITEMS | _…_ | END:REPEAT | \*` |
+| Custom delimiters | `{ open: "[[", close: "]]" }` | `[[first_name]]` | HTML comment wrapper | HTML comment wrapper |
+
+## Conditional Rows & Blocks
+
+Any Row or Block accepts an optional `condition` (`DisplayCondition`) with `match: "all" | "any"` and one or more rules (`{ field, operator, value? }`):
+
+- Supported operators: `"equals"`, `"notEquals"`, `"contains"`, `"notContains"`, `"gt"`, `"lt"`, `"exists"`, `"notExists"`.
+- In the editor, click **+** beside **Condition** in the Right Inspector to add a rule (and **−** to clear it). Selected conditional Rows and Blocks display a single flush selection tab (for example `plan = pro`) on the canvas frame.
+- On export without a Persona, `renderEmail()` wraps the compiled MJML output in the target ESP's conditional syntax without breaking table nesting or Outlook conditional comments.
+
+## Repeating Rows (Loops)
+
+Any Row accepts an optional `loop` (`RowLoop`: `{ collection, itemAlias }`) to repeat a Row over an array such as `order.items` with item alias `item`:
+
+- In the editor, click **+** beside **Repeat** in the Row Inspector to configure `List` (`collection`) and `Item name` (`itemAlias`).
+- Blocks inside a repeating Row can reference item properties such as `{{item.title}}` and `{{item.price}}`.
+- When both `condition` and `loop` are set on a Row, the condition wraps the loop cleanly in exported HTML and plain text.
+
+## Test Personas & Check Studio
+
+Pass sample recipient profiles via `personas` (`readonly TestPersona[]`) to evaluate Conditions, Loops, and Merge Tag fallbacks live inside Check Studio:
+
+```ts
+editor.personas = [
+  {
+    id: "pro",
+    name: "Pro VIP",
+    values: {
+      first_name: "Maya",
+      plan: "pro",
+      order: {
+        items: [
+          { title: "Linen Scarf", price: "$24" },
+          { title: "Wool Throw", price: "$48" },
+        ],
+      },
+    },
+  },
+  { id: "free", name: "Free User", values: { plan: "free" } },
+];
+```
+
+- **Inbox preview:** Selecting a Persona in Check Studio evaluates every `condition` (hiding non-matching Rows/Blocks), expands every `loop` across the persona's array items, and substitutes every Merge Tag (falling back to `attrs.fallback` when a value is missing). The Check panel displays a compact summary (`Pro VIP · 0 hidden, 2 repeated`).
+- **Template-safe HTML & Copy:** Even while previewing a Persona, the **HTML** tab, **Copy HTML**, and **Copy text** always export the clean ESP template with your chosen **Template syntax** (`Handlebars | Liquid | Jinja | Mailchimp`) so recipient-baked sample HTML is never copied by mistake.
+- **Require fallbacks in Check:** Pass `requireMergeTagFallbacks: true` to `checkEmail()` (or `--require-fallbacks` in CLI) to flag Merge Tags without a fallback (`missing-merge-tag-fallback`).
+
+## Server, CLI & MCP
+
+Render or check dynamic emails with the same options on your server, in CI, or from an MCP agent:
+
+```ts
+import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
+
+// Export Liquid template HTML for your ESP
+const liquidHtml = await renderEmail(email, { mergeTagSyntax: "liquid" });
+
+// Or evaluate a specific Test Persona on the server
+const previewHtml = await renderEmail(email, { persona: proPersona });
+const previewText = renderText(email, { persona: proPersona });
+
+// Flag Merge Tags that are missing fallback text
+const problems = await checkEmail(email, { requireMergeTagFallbacks: true });
+```
+
+```bash
+# Render with Liquid syntax or evaluate a persona JSON file via CLI
+npx mailquilt render email.json --syntax liquid --out email.html
+npx mailquilt render email.json --persona pro-vip.json --out preview.html
+npx mailquilt check email.json --require-fallbacks --json
+```
+
+In `@mailquilt/mcp`, `render_html`, `render_text`, and `check_email` accept optional `mergeTagSyntax`, `persona`, `locale`, and `requireMergeTagFallbacks` parameters.
