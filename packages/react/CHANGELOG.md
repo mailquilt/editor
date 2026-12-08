@@ -1,5 +1,17 @@
 # @mailquilt/react
 
+## 0.8.0
+
+### Minor Changes
+
+- 95b43d6: Add Check Studio UI and Dark-Mode Simulator (`Light | Darken | Invert`) to Check Mode, plus host props `brand`, `checkLinks`, `checkRules`, and `compatibility` with 1-click undoable Brand/Custom fixes, collapsible Can I email Client notes, and on-demand async broken-link checking with `AbortController` cancellation.
+
+### Patch Changes
+
+- Updated dependencies [95b43d6]
+- Updated dependencies [4edab7b]
+  - @mailquilt/editor@0.8.0
+
 ## 0.7.0
 
 ### Minor Changes

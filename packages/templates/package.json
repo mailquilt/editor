@@ -1,6 +1,6 @@
 {
   "name": "@mailquilt/templates",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Production-ready Starter emails and Saved Rows for the Mail Quilt email editor, in format v4. Zero runtime dependencies.",
   "keywords": [
     "email",

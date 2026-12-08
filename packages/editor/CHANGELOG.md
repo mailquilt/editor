@@ -1,5 +1,18 @@
 # @mailquilt/editor
 
+## 0.8.0
+
+### Minor Changes
+
+- 95b43d6: Add Check Studio UI and Dark-Mode Simulator (`Light | Darken | Invert`) to Check Mode, plus host props `brand`, `checkLinks`, `checkRules`, and `compatibility` with 1-click undoable Brand/Custom fixes, collapsible Can I email Client notes, and on-demand async broken-link checking with `AbortController` cancellation.
+- 4edab7b: Ship built-in UI translations at `@mailquilt/editor/locales` (`en`, `es`, `fr`, `de`, `pt-BR`, `ja`) with tree-shakable per-locale subpath exports (`@mailquilt/editor/locales/fr`, etc.), `getLocale()` BCP 47 lookup, CLDR plural overrides, and zero custom-element side effects for SSR/Node.
+
+### Patch Changes
+
+- Updated dependencies [169a517]
+  - @mailquilt/renderer@0.8.0
+  - @mailquilt/core@0.8.0
+
 ## 0.7.0
 
 ### Minor Changes
