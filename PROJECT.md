@@ -200,7 +200,7 @@ With a bundler, import `@mailquilt/editor`. Without one, such as in Rails, Larav
 ```html
 <mail-quilt id="builder"></mail-quilt>
 <script type="module">
-  import "https://cdn.jsdelivr.net/npm/@mailquilt/editor@0.7.0/dist/cdn/index.js";
+  import "https://cdn.jsdelivr.net/npm/@mailquilt/editor@0.8.0/dist/cdn/index.js";
 
   const builder = document.querySelector("#builder");
   builder.addEventListener("mq-change", (event) => save(event.detail.document));
@@ -314,7 +314,8 @@ Effect isn't used in the published packages, and may be reconsidered for the CLI
 - Check Mode: desktop and phone inbox previews, plain-text version (`renderText` / `exportText`), read-only HTML, `checkEmail` Problems with fixes, and sending a test email through a Host app callback
 - HTML export, tested in Gmail, Apple Mail, Outlook and other major email clients
 - Theme tokens, 1-line `--mq-accent` theming, and a built-in dark theme (`theme="dark"` / `"auto"`)
-- All editor English strings in one place (`STRINGS`), replaceable through `strings`
+- All editor English strings in one place (`STRINGS`), replaceable through `strings`, plus 6 shipped UI translations (`@mailquilt/editor/locales`: `en`, `es`, `fr`, `de`, `pt-BR`, `ja`) with tree-shakable per-locale subpaths
+- Check Studio & Dark-Mode Simulator (`Light | Darken | Invert`) in Check Mode, Brand Check guardrails (`brand`) with nearest-color/font 1-click atomic fixes, offline Can I email advisories (`compatibility` / collapsible Client notes), opt-in async broken-link checking (`checkLinks`), and custom host rules (`checkRules` / `rules`) across the editor, renderer, CLI, and MCP server
 - Host-app controls (`blocks`, `modes`, `chrome`) and Shell header slots (`header-start`, `header-end`)
 - An editor that works on a page with a strict Content Security Policy
 - In `core`: `canUndo()`, `canRedo()`, and a code for each Command it refuses
@@ -333,20 +334,15 @@ There are no dates, and items can move. Each item is tracked in GitHub Issues. R
 
 **Next (in delivery order)**
 
-1. **Pre-Flight Check Studio & Translations** _(format v5, zero migration)_
-   - Dark-mode inbox simulator in Check (light, darken, and full-invert side-by-side)
-   - Brand Check guardrails (host-defined approved colors, fonts and rules with 1-click fixes)
-   - Expanded email checker: Can I email HTML rules, broken-link callback, and custom host rules
-   - Shipped UI translations (`@mailquilt/editor/locales`) built on `STRINGS`
-
-**Later (in delivery order)**
-
-2. **Dynamic Emails, Governance & Global** _(format v6, Email on Acid pass)_
+1. **Dynamic Emails, Governance & Global** _(format v6, Email on Acid pass)_
    - Multi-ESP Merge Tags (configurable syntaxes such as Liquid, Handlebars, Mailchimp and Jinja; groups; fallbacks and checker rule)
    - Structured display conditions and repeating loops, paired with an interactive Test Persona switcher in Check
    - Design and content locks (with host role/unlock hooks) and Synced Rows
    - Right-to-left (RTL) emails and Translated emails (multi-language variants sharing one layout)
-3. **HTML Mode, Universal Importers & Multiplayer** _(format v7 `kind: "html"`, Email on Acid pass)_
+
+**Later (in delivery order)**
+
+2. **HTML Mode, Universal Importers & Multiplayer** _(format v7 `kind: "html"`, Email on Acid pass)_
    - Full HTML mode (CodeMirror + split live preview + Blocks ↔ HTML switching)
    - Importers for HTML, MJML, Unlayer JSON and Beefree JSON
    - `@mailquilt/react-email` (`.tsx` export) and sending-service adapters (Resend, SES, Postmark, Mailgun, Mailchimp)
