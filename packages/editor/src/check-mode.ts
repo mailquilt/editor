@@ -1,4 +1,10 @@
-import type { BlocksDocument, CustomBlockDefinition } from "@mailquilt/core";
+import type {
+  BlocksDocument,
+  BuiltinMergeTagSyntax,
+  CustomBlockDefinition,
+  MergeTagSyntax,
+  TestPersona,
+} from "@mailquilt/core";
 import { MERGE_TAG } from "@mailquilt/core/internal";
 import { checkEmail } from "@mailquilt/renderer";
 import type {
@@ -9,7 +15,9 @@ import type {
 import {
   checkableLinkUrls,
   gmailKilobytes,
+  prepareDynamicDocument,
 } from "@mailquilt/renderer/internal";
+import type { PersonaEvaluationSummary } from "@mailquilt/renderer/internal";
 import { css, html, nothing, unsafeCSS } from "lit";
 import { guard } from "lit/directives/guard.js";
 import { live } from "lit/directives/live.js";
@@ -250,6 +258,55 @@ export const checkStyles = css`
     flex: none;
     height: 28px;
     padding: 0 11px;
+  }
+
+  .check-select-pill {
+    align-items: center;
+    background: var(--mq-color-surface);
+    border: 1px solid var(--_mq-ctrl-border);
+    border-radius: var(--mq-radius-small);
+    color: var(--mq-color-text);
+    display: inline-flex;
+    font-size: var(--mq-font-size-small);
+    gap: 6px;
+    height: 30px;
+    padding: 0 8px;
+  }
+
+  .check-select-pill label {
+    color: var(--mq-color-text-muted);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .check-select-pill:focus-within {
+    border-color: var(--mq-color-accent);
+    outline: 2px solid var(--mq-color-accent);
+    outline-offset: 1px;
+  }
+
+  .check-select-pill select {
+    background: transparent;
+    border: 0;
+    color: var(--mq-color-text);
+    cursor: pointer;
+    font: 500 var(--mq-font-size-small) / 1 var(--mq-font-family);
+    max-width: 150px;
+    outline: none;
+    padding: 2px 2px 2px 0;
+  }
+
+  .app[data-phone] .check-select-pill select {
+    font-size: 16px;
+  }
+
+  .check-persona-summary {
+    border-block-end: 1px solid var(--_mq-hairline);
+    color: var(--mq-color-text-muted);
+    font-size: var(--mq-font-size-small);
+    font-variant-numeric: tabular-nums;
+    margin: 0;
+    padding: 8px 14px;
   }
 
   .check-sim-legend {
@@ -1405,6 +1462,14 @@ const WORDS: Partial<
     title: "problem.textContrast",
     why: "problem.contrastWhy",
   },
+  "missing-merge-tag-fallback": {
+    title: "problem.missingFallback",
+    why: "problem.missingFallbackWhy",
+  },
+  "missing-translation": {
+    title: "problem.missingTranslation",
+    why: "problem.missingTranslationWhy",
+  },
   "no-language": {
     fix: "problem.languageFix",
     title: "problem.language",
@@ -1414,6 +1479,10 @@ const WORDS: Partial<
     fix: "problem.unsubscribeFix",
     title: "problem.unsubscribe",
     why: "problem.unsubscribeWhy",
+  },
+  "rtl-direction-mismatch": {
+    title: "problem.rtlMismatch",
+    why: "problem.rtlMismatchWhy",
   },
   "unknown-merge-tag": {
     fix: "problem.mergeTagFix",
@@ -1459,11 +1528,21 @@ interface Checked {
   sampled?: { html: string; words: string };
   /** The HTML laid out to read, once the HTML tab has shown it. */
   lines?: HtmlPart[][];
+  /** Clean ESP template HTML (without persona evaluation) for HTML view & Copy HTML. */
+  templateHtml: string;
+  /** The template HTML's size in KB. */
+  templateSize: number;
+  /** The template HTML laid out to read, once the HTML tab has shown it. */
+  templateLines?: HtmlPart[][];
   problems: readonly Problem[];
   /** Number of deduplicated external HTTP(S) links available for `checkLinks`. */
   checkableUrlCount: number;
   /** Optional host-configured `brand.maxHtmlKilobytes` cap in KB. */
   maxHtmlKilobytes?: number | undefined;
+  /** Optional persona evaluation counters when a Test Persona is active. */
+  personaEvaluation?: PersonaEvaluationSummary | undefined;
+  /** Optional active persona name for the Check panel summary strip. */
+  personaName?: string | undefined;
   /** Which opt-in / configurable checks ran for this email. */
   ran: {
     brand: boolean;
@@ -1483,6 +1562,8 @@ type LinksRunState =
 interface Run {
   /** The plain text, which needs no MJML, so it's there from the start. */
   text: string;
+  /** Clean template plain text (without persona evaluation) for Copy text. */
+  templateText: string;
   /** With each Merge Tag's sample, once it's been shown so. */
   sampledText?: string;
   /** Unset while it renders. */
@@ -1639,6 +1720,8 @@ export const firstWords = (emailHtml: string, count: number) => {
 };
 
 interface CheckHost {
+  /** Active translation locale code, if editing a translation. */
+  activeLocale?: () => string | undefined;
   /** Optional Host Brand Check guardrails. */
   brand?: () => HostAppProperties["brand"];
   /** Optional Host async broken-link checker callback. */
@@ -1651,9 +1734,19 @@ interface CheckHost {
   customBlocks?: () => readonly CustomBlockDefinition[] | undefined;
   /** The email as it is now. */
   email: () => BlocksDocument | undefined;
-  exportHtml: () => Promise<string>;
-  exportText: () => string;
+  exportHtml: (options?: {
+    locale?: string | undefined;
+    mergeTagSyntax?: MergeTagSyntax | undefined;
+    persona?: TestPersona | undefined;
+  }) => Promise<string>;
+  exportText: (options?: {
+    locale?: string | undefined;
+    mergeTagSyntax?: MergeTagSyntax | undefined;
+    persona?: TestPersona | undefined;
+  }) => string;
   mergeTags: () => MergeTags;
+  mergeTagSyntax?: () => MergeTagSyntax | undefined;
+  personas?: () => readonly TestPersona[] | undefined;
   sendTest: () => HostAppProperties["sendTest"];
   subject: () => string | undefined;
   /** Whether Check is shown, so a result that arrives after is still heard. */
@@ -1738,11 +1831,49 @@ const linksAnnouncement = (
     : text("check.linksCheckedBrokenMany", { count: brokenCount });
 };
 
+const buildCheckedResult = (
+  document: BlocksDocument,
+  exported: string,
+  problems: readonly Problem[],
+  meta: {
+    brandConfig: HostAppProperties["brand"];
+    compatConfig: NonNullable<HostAppProperties["compatibility"]>;
+    persona: TestPersona | undefined;
+    personaEval: PersonaEvaluationSummary | undefined;
+    tags: MergeTags;
+    templateHtml: string;
+  }
+): Checked => ({
+  checkableUrlCount: checkableLinkUrls(document).length,
+  html: exported,
+  ...(meta.brandConfig?.maxHtmlKilobytes === undefined
+    ? {}
+    : { maxHtmlKilobytes: meta.brandConfig.maxHtmlKilobytes }),
+  ...(meta.personaEval === undefined
+    ? {}
+    : {
+        personaEvaluation: meta.personaEval,
+        personaName: meta.persona?.name,
+      }),
+  problems,
+  ran: {
+    brand: hasBrandConfig(meta.brandConfig),
+    compatibility: meta.compatConfig !== false,
+    mergeTags: meta.tags !== undefined && meta.tags !== null,
+    unsubscribe: meta.tags?.some((tag) => tag.unsubscribe) ?? false,
+  },
+  size: kilobytes(new TextEncoder().encode(exported).length),
+  templateHtml: meta.templateHtml,
+  templateSize: kilobytes(new TextEncoder().encode(meta.templateHtml).length),
+  words: firstWords(exported, 16),
+});
+
 /**
  * Check's state: the run for the email as it is now, if any, which a change to
  * the email forgets, and whether sample values are shown, which stays.
  */
 export const createCheck = ({
+  activeLocale,
   brand: hostBrand,
   checkLinks: hostCheckLinks,
   checkRules: hostCheckRules,
@@ -1753,6 +1884,8 @@ export const createCheck = ({
   exportText,
   isShown,
   mergeTags,
+  mergeTagSyntax: hostSyntax,
+  personas: hostPersonas,
   requestUpdate,
   say,
   sendTest: hostSendTest,
@@ -1767,6 +1900,8 @@ export const createCheck = ({
   let showSamples = true;
   let view: CheckViewName = "inbox";
   let darkSim: DarkSimMode = "light";
+  let selectedPersonaId: string | undefined;
+  let selectedSyntax: BuiltinMergeTagSyntax | undefined;
   let clientNotesOpen = true;
   let lastAppliedFix: { banner: string } | undefined;
   let pendingFixAnnouncement: string | undefined;
@@ -1840,21 +1975,52 @@ export const createCheck = ({
       : previous;
   };
 
+  const resolveDynamicCheckContext = (document: BlocksDocument) => {
+    const locale = activeLocale?.();
+    const persona = selectedPersonaId
+      ? hostPersonas?.()?.find((p) => p.id === selectedPersonaId)
+      : undefined;
+    const effectiveSyntax: MergeTagSyntax | undefined =
+      selectedSyntax ?? hostSyntax?.() ?? document.settings.mergeTagSyntax;
+    const templateOpts = {
+      ...(locale === undefined ? {} : { locale }),
+      ...(effectiveSyntax === undefined
+        ? {}
+        : { mergeTagSyntax: effectiveSyntax }),
+    };
+    const renderOpts = {
+      ...templateOpts,
+      ...(persona === undefined ? {} : { persona }),
+    };
+    const personaEval = persona
+      ? prepareDynamicDocument(document, { locale, persona }).evaluation
+      : undefined;
+    return { persona, personaEval, renderOpts, templateOpts };
+  };
+
   const start = async (document: BlocksDocument) => {
-    const run: Run = { text: "" };
+    const run: Run = { templateText: "", text: "" };
     current = run;
     scheduleLoading(run);
     const tags = mergeTags();
     const brandConfig = hostBrand?.();
     const compatConfig = hostCompatibility?.() ?? true;
     const rulesConfig = hostCheckRules?.();
+    const { persona, personaEval, renderOpts, templateOpts } =
+      resolveDynamicCheckContext(document);
     try {
-      run.text = exportText();
-      const exported = await exportHtml();
+      run.templateText = exportText(templateOpts);
+      run.text = persona ? exportText(renderOpts) : run.templateText;
+      const exported = await exportHtml(renderOpts);
+      if (current !== run) {
+        return;
+      }
+      const templateHtml = persona ? await exportHtml(templateOpts) : exported;
       if (current !== run) {
         return;
       }
       const problems = await checkEmail(document, {
+        ...renderOpts,
         ...(brandConfig === undefined ? {} : { brand: brandConfig }),
         compatibility: compatConfig,
         customBlocks: customBlocks?.(),
@@ -1865,22 +2031,14 @@ export const createCheck = ({
       if (current !== run) {
         return;
       }
-      run.result = {
-        checkableUrlCount: checkableLinkUrls(document).length,
-        html: exported,
-        ...(brandConfig?.maxHtmlKilobytes === undefined
-          ? {}
-          : { maxHtmlKilobytes: brandConfig.maxHtmlKilobytes }),
-        problems,
-        ran: {
-          brand: hasBrandConfig(brandConfig),
-          compatibility: compatConfig !== false,
-          mergeTags: tags !== undefined && tags !== null,
-          unsubscribe: tags?.some((tag) => tag.unsubscribe) ?? false,
-        },
-        size: kilobytes(new TextEncoder().encode(exported).length),
-        words: firstWords(exported, 16),
-      };
+      run.result = buildCheckedResult(document, exported, problems, {
+        brandConfig,
+        compatConfig,
+        persona,
+        personaEval,
+        tags,
+        templateHtml,
+      });
       previous = run.result;
     } catch (error) {
       console.error("<mail-quilt> couldn't check the email", error);
@@ -2018,6 +2176,30 @@ export const createCheck = ({
 
     get darkSim() {
       return darkSim;
+    },
+
+    get personaId() {
+      return selectedPersonaId;
+    },
+
+    selectPersona: (next: string | undefined) => {
+      if (next !== selectedPersonaId) {
+        selectedPersonaId = next;
+        current = undefined;
+        requestUpdate();
+      }
+    },
+
+    get syntax() {
+      return selectedSyntax;
+    },
+
+    selectSyntax: (next: BuiltinMergeTagSyntax | undefined) => {
+      if (next !== selectedSyntax) {
+        selectedSyntax = next;
+        current = undefined;
+        requestUpdate();
+      }
     },
 
     selectDarkSim: (next: DarkSimMode) => {
@@ -2339,6 +2521,8 @@ interface CheckView {
   email: BlocksDocument;
   events: CheckEvents;
   mergeTags: MergeTags;
+  mergeTagSyntax?: MergeTagSyntax | undefined;
+  personas?: readonly TestPersona[] | undefined;
   sender: string | undefined;
   /** Whether the Host app sends tests, so there's a button to. */
   sendsTests: boolean;
@@ -3048,6 +3232,22 @@ const renderPanel = (view: CheckView) => {
         tabindex="-1"
       >
         ${renderPanelHead(view, summary, links)}
+        ${
+          result && "personaEvaluation" in result && result.personaEvaluation
+            ? html`<p
+                class="check-persona-summary"
+                data-testid="persona-evaluation-summary"
+              >
+                ${text("check.personaSummary", {
+                  hidden:
+                    result.personaEvaluation.hiddenRows +
+                    result.personaEvaluation.hiddenBlocks,
+                  items: result.personaEvaluation.expandedLoopItems,
+                  name: result.personaName ?? "",
+                })}
+              </p>`
+            : nothing
+        }
         <div id="check-problems" ?hidden=${view.phone && !check.problemsShown}>
           ${body}
         </div>
@@ -3324,14 +3524,28 @@ ${lines.map((_, index) => index + 1).join("\n")}</pre>
         )}`
     )}</code></pre>`;
 
-const renderPlainTextCode = (view: CheckView, samples: boolean) => {
-  const { check, email, events, text } = view;
-  const { run } = check;
+const plainTextDisplay = (
+  email: BlocksDocument,
+  run: Run | undefined,
+  samples: boolean
+) => {
   const isCustom = email.settings.plainText !== undefined;
   const rawText = isCustom
     ? (email.settings.plainText ?? "")
-    : (run?.text ?? "");
-  const sampledText = samples ? (run?.sampledText ?? rawText) : rawText;
+    : (run?.templateText ?? run?.text ?? "");
+  const displayText = isCustom ? rawText : (run?.text ?? rawText);
+  const sampledText = samples ? (run?.sampledText ?? displayText) : displayText;
+  return { isCustom, rawText, sampledText };
+};
+
+const renderPlainTextCode = (view: CheckView, samples: boolean) => {
+  const { check, email, events, text } = view;
+  const { run } = check;
+  const { isCustom, rawText, sampledText } = plainTextDisplay(
+    email,
+    run,
+    samples
+  );
   const modeSwitch = events.onPlainTextChange
     ? html`<div
         aria-label=${text("check.plainTextMode")}
@@ -3422,6 +3636,92 @@ const renderPlainTextCode = (view: CheckView, samples: boolean) => {
  * until then. Each copies as it's exported, with its Merge Tags, so a sample
  * shown in their place never goes to every reader.
  */
+const SYNTAX_CHOICES: readonly {
+  label: StringId;
+  value: BuiltinMergeTagSyntax;
+}[] = [
+  { label: "check.syntaxHandlebars", value: "handlebars" },
+  { label: "check.syntaxLiquid", value: "liquid" },
+  { label: "check.syntaxJinja", value: "jinja" },
+  { label: "check.syntaxMailchimp", value: "mailchimp" },
+];
+
+const renderPersonaSelect = ({ check, personas, text }: CheckView) => {
+  if (!personas || personas.length === 0) {
+    return nothing;
+  }
+  return html`
+    <div class="check-select-pill" data-testid="check-persona-select">
+      <label for="check-persona">${text("check.persona")}</label>
+      <select
+        id="check-persona"
+        @change=${({ currentTarget }: Event) => {
+          const val = (currentTarget as HTMLSelectElement).value;
+          check.selectPersona(val || undefined);
+        }}
+      >
+        <option ?selected=${!check.personaId} value="">
+          ${text("check.allPersonas")}
+        </option>
+        ${personas.map(
+          (persona) => html`
+            <option
+              ?selected=${check.personaId === persona.id}
+              value=${persona.id}
+            >
+              ${persona.name}
+            </option>
+          `
+        )}
+      </select>
+    </div>
+  `;
+};
+
+const renderSyntaxSelect = ({
+  check,
+  email,
+  mergeTagSyntax,
+  text,
+}: CheckView) => {
+  const configured = mergeTagSyntax ?? email.settings.mergeTagSyntax;
+  if (configured === undefined) {
+    return nothing;
+  }
+  const active =
+    check.syntax ?? (typeof configured === "string" ? configured : undefined);
+  const isCustomSyntax = active === undefined && typeof configured === "object";
+  return html`
+    <div class="check-select-pill" data-testid="check-syntax-select">
+      <label for="check-syntax">${text("check.syntax")}</label>
+      <select
+        id="check-syntax"
+        @change=${({ currentTarget }: Event) => {
+          const val = (currentTarget as HTMLSelectElement).value;
+          if (val) {
+            check.selectSyntax(val as BuiltinMergeTagSyntax);
+          }
+        }}
+      >
+        ${
+          isCustomSyntax
+            ? html`<option disabled selected value="">
+                ${`${configured.open}…${configured.close}`}
+              </option>`
+            : nothing
+        }
+        ${SYNTAX_CHOICES.map(
+          ({ label, value }) => html`
+            <option ?selected=${active === value} value=${value}>
+              ${text(label)}
+            </option>
+          `
+        )}
+      </select>
+    </div>
+  `;
+};
+
 const renderShownCode = (
   view: CheckView,
   checked: Checked | undefined,
@@ -3434,10 +3734,13 @@ const renderShownCode = (
   if (checked) {
     return renderCode(view, "html", {
       body: guard([checked], () =>
-        renderHtmlLines((checked.lines ??= htmlLines(checked.html)))
+        renderHtmlLines(
+          (checked.templateLines ??= htmlLines(checked.templateHtml))
+        )
       ),
-      copy: checked.html,
-      note: text("check.htmlNote", { size: checked.size }),
+      copy: checked.templateHtml,
+      headExtra: renderSyntaxSelect(view),
+      note: text("check.htmlNote", { size: checked.templateSize }),
     });
   }
   return html`<div
@@ -3453,13 +3756,15 @@ const renderShownCode = (
 const renderCheckBar = (view: CheckView) => {
   const { check, mergeTags } = view;
   const showDevice = !view.phone && !view.sideBySide && check.view === "inbox";
-  const showSamples = hasSamples(mergeTags) && check.view !== "html";
+  const showSamples =
+    !check.personaId && hasSamples(mergeTags) && check.view !== "html";
   return html`
     <div class="check-bar">
       <div class="check-bar-start">
         ${renderViews(view)}
         ${check.view === "inbox" ? renderDarkSim(view) : nothing}
         ${showDevice ? renderPreviewDevice(view) : nothing}
+        ${renderPersonaSelect(view)}
       </div>
       ${showSamples ? renderSamples(view) : nothing}
     </div>

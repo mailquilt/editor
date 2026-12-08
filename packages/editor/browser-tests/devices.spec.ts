@@ -454,6 +454,7 @@ test.describe("showing on a device", () => {
     ).toBe(1);
     expect(await effectiveOpacity(textOf(page, "Phones {{"))).toBe(0.38);
 
+    await page.keyboard.press("Escape");
     await canvas(page).getByTestId("add-blocks").click();
     await expect(canvas(page).getByTestId("add-picker")).toBeVisible();
     expect(await effectiveOpacity(canvas(page).getByTestId("add-picker"))).toBe(

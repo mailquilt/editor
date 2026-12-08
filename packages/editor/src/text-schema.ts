@@ -95,7 +95,10 @@ const nodes = {
    */
   mergeTag: {
     atom: true,
-    attrs: { name: { validate: "string" } },
+    attrs: {
+      fallback: { default: null, validate: "string|null" },
+      name: { validate: "string" },
+    },
     group: "inline",
     inline: true,
     leafText: ({ attrs }) => `{{${attrs.name as string}}}`,
@@ -103,7 +106,11 @@ const nodes = {
       {
         getAttrs: (element) => {
           const name = element.dataset.mergeTag ?? "";
-          return isMergeTagName(name) ? { name } : false;
+          if (!isMergeTagName(name)) {
+            return false;
+          }
+          const fallback = element.dataset.mergeTagFallback ?? null;
+          return { fallback, name };
         },
         tag: "span[data-merge-tag]",
       },
@@ -111,9 +118,16 @@ const nodes = {
     selectable: false,
     toDOM: ({ attrs }) => {
       const name = attrs.name as string;
+      const fallback = attrs.fallback as string | null;
       return [
         "span",
-        { "data-merge-tag": name, "data-tooltip": `{{${name}}}` },
+        {
+          "data-merge-tag": name,
+          ...(fallback ? { "data-merge-tag-fallback": fallback } : {}),
+          "data-tooltip": fallback
+            ? `{{${name}}} · ${fallback}`
+            : `{{${name}}}`,
+        },
         ["span", { class: "merge-tag-hidden" }, "{{"],
         name,
         ["span", { class: "merge-tag-hidden" }, "}}"],
@@ -166,3 +180,30 @@ export const createTextSchema = ({ lists: withLists }: { lists: boolean }) =>
   new Schema({ marks, nodes: withLists ? { ...nodes, ...lists } : nodes });
 
 export type TextSchema = ReturnType<typeof createTextSchema>;
+
+/** Strips ProseMirror's default `fallback: null` from serialized `mergeTag` attrs. */
+export const cleanRichTextJson = (node: unknown): unknown => {
+  if (Array.isArray(node)) {
+    return node.map(cleanRichTextJson);
+  }
+  if (typeof node !== "object" || node === null) {
+    return node;
+  }
+  const rec = node as Record<string, unknown>;
+  if (
+    rec.type === "mergeTag" &&
+    typeof rec.attrs === "object" &&
+    rec.attrs !== null
+  ) {
+    const attrs = rec.attrs as Record<string, unknown>;
+    const cleanedAttrs: Record<string, unknown> = { name: attrs.name };
+    if (typeof attrs.fallback === "string" && attrs.fallback.length > 0) {
+      cleanedAttrs.fallback = attrs.fallback;
+    }
+    return { ...rec, attrs: cleanedAttrs };
+  }
+  if (Array.isArray(rec.content)) {
+    return { ...rec, content: rec.content.map(cleanRichTextJson) };
+  }
+  return rec;
+};

@@ -57,6 +57,10 @@
       "types": "./dist/locales/index.d.ts",
       "default": "./dist/locales/index.js"
     },
+    "./locales/ar": {
+      "types": "./dist/locales/ar.d.ts",
+      "default": "./dist/locales/ar.js"
+    },
     "./locales/de": {
       "types": "./dist/locales/de.d.ts",
       "default": "./dist/locales/de.js"
@@ -72,6 +76,10 @@
     "./locales/fr": {
       "types": "./dist/locales/fr.d.ts",
       "default": "./dist/locales/fr.js"
+    },
+    "./locales/he": {
+      "types": "./dist/locales/he.d.ts",
+      "default": "./dist/locales/he.js"
     },
     "./locales/ja": {
       "types": "./dist/locales/ja.d.ts",

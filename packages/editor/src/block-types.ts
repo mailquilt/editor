@@ -941,9 +941,16 @@ const drawContent = <Type extends BlockType>(
  */
 export const textBlockLook = (
   block: Extract<Block, { type: TextBlockType }>,
-  style: EmailStyle
+  style: EmailStyle,
+  isRtl = false
 ): Record<string, string | undefined> => {
-  const styles = blockStyles(block, style);
+  const raw = blockStyles(block, style);
+  const styles =
+    isRtl &&
+    (block.props as { align?: string }).align === undefined &&
+    raw["text-align"] === "left"
+      ? { ...raw, "text-align": "right" }
+      : raw;
   return {
     ...styles,
     "--_mq-link-color": linkColor(block.props, style, styles.color ?? ""),

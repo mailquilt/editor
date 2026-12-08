@@ -55,10 +55,12 @@ export default defineConfig([
     entry: {
       index: "src/index.ts",
       internal: "src/internal.ts",
+      "locales/ar": "src/locales/ar.ts",
       "locales/de": "src/locales/de.ts",
       "locales/en": "src/locales/en.ts",
       "locales/es": "src/locales/es.ts",
       "locales/fr": "src/locales/fr.ts",
+      "locales/he": "src/locales/he.ts",
       "locales/index": "src/locales/index.ts",
       "locales/ja": "src/locales/ja.ts",
       "locales/pt-br": "src/locales/pt-br.ts",

@@ -1,8 +1,10 @@
 import {
   BLOCK_TYPES,
   BUILTIN_CUSTOM_BLOCKS,
+  isRtlLanguage,
   isSameDocument,
   loadDocument,
+  resolveDocumentLocale,
 } from "@mailquilt/core";
 import type {
   ApplyOptions,
@@ -12,9 +14,14 @@ import type {
   BlockType,
   Command,
   CustomBlockDefinition,
+  DisplayCondition,
   LoadResult,
+  LockConfig,
+  MergeTagSyntax,
   Operation,
   RichTextDocument,
+  RowLoop,
+  TestPersona,
 } from "@mailquilt/core";
 import {
   EMAIL_LOOK,
@@ -123,6 +130,14 @@ import { createKeyDispatch } from "./key-dispatch.js";
 import { keyLabel, keysInWords } from "./key-map.js";
 import type { Action, KeyScope } from "./key-map.js";
 import { leftRailStyles, renderLeftRail } from "./left-rail.js";
+import {
+  buildLocaleOptions,
+  localeSwitcherStyles,
+  renderLocaleContextStrip,
+  renderLocaleSwitcher,
+  renderPhoneLocaleSection,
+  rewriteCommandForLocale,
+} from "./locale-switcher.js";
 import { createMediaLibrary, mediaLibraryStyles } from "./media-library.js";
 import {
   mergeTagPickerStyles,
@@ -498,8 +513,11 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         Boolean(next) !== Boolean(previous),
     },
     allowHtmlBlock: { attribute: false },
+    availableLocales: { attribute: false, hasChanged: hasHostListChanged },
     blocks: { attribute: false, hasChanged: hasHostListChanged },
     brand: { attribute: false, hasChanged: hasHostListChanged },
+    canLock: { attribute: false },
+    canUnlock: { attribute: false },
     checkLinks: {
       attribute: false,
       hasChanged: (next: unknown, previous: unknown) =>
@@ -523,6 +541,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     // one of its tags redraws. No list isn't an empty one, which Check reads
     // as a list that has none of the email's tags.
     mergeTags: { attribute: false, hasChanged: hasHostListChanged },
+    mergeTagSyntax: { attribute: false, hasChanged: hasHostListChanged },
     modes: { attribute: false, hasChanged: hasHostListChanged },
     // As uploadImage: only presence toggles the Save Row UI.
     onSaveRow: {
@@ -530,6 +549,12 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       hasChanged: (next: unknown, previous: unknown) =>
         Boolean(next) !== Boolean(previous),
     },
+    onSyncedRowChange: {
+      attribute: false,
+      hasChanged: (next: unknown, previous: unknown) =>
+        Boolean(next) !== Boolean(previous),
+    },
+    personas: { attribute: false, hasChanged: hasHostListChanged },
     // As uploadImage: overrides Media Library when present.
     pickImage: {
       attribute: false,
@@ -587,6 +612,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     simpleQuickBarStyles,
     checkStyles,
     topBarStyles,
+    localeSwitcherStyles,
     sheetStyles,
     mediaLibraryStyles,
     aiDrawerStyles,
@@ -603,8 +629,11 @@ export class MailQuilt extends LitElement implements HostAppProperties {
 
   declare ai: HostAppProperties["ai"];
   declare allowHtmlBlock: HostAppProperties["allowHtmlBlock"];
+  declare availableLocales: HostAppProperties["availableLocales"];
   declare blocks: HostAppProperties["blocks"];
   declare brand: HostAppProperties["brand"];
+  declare canLock: HostAppProperties["canLock"];
+  declare canUnlock: HostAppProperties["canUnlock"];
   declare checkLinks: HostAppProperties["checkLinks"];
   declare checkRules: HostAppProperties["checkRules"];
   declare chrome: MailQuiltChrome | undefined;
@@ -613,8 +642,11 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   declare fonts: HostAppProperties["fonts"];
   declare media: HostAppProperties["media"];
   declare mergeTags: HostAppProperties["mergeTags"];
+  declare mergeTagSyntax: HostAppProperties["mergeTagSyntax"];
   declare modes: HostAppProperties["modes"];
   declare onSaveRow: HostAppProperties["onSaveRow"];
+  declare onSyncedRowChange: HostAppProperties["onSyncedRowChange"];
+  declare personas: HostAppProperties["personas"];
   declare pickImage: HostAppProperties["pickImage"];
   /** Layout preset: full Studio (default) or distraction-free Simple writing mode. */
   declare preset: MailQuiltPreset | undefined;
@@ -789,17 +821,24 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     requestUpdate: () => this.requestUpdate(),
     view: () => this.#selection.selectedText,
   });
+  #activeLocale: string | undefined;
+  #localeMenuOpen = false;
+  #mergeTagFallback = "";
+
   readonly #check = createCheck({
+    activeLocale: () => this.#activeLocale,
     brand: () => this.brand,
     checkLinks: () => this.checkLinks,
     checkRules: () => this.checkRules,
     compatibility: () => this.compatibility,
     customBlocks: () => this.customBlocks,
     email: () => this.#editor?.getDocument(),
-    exportHtml: () => this.exportHtml(),
-    exportText: () => this.exportText(),
+    exportHtml: (options) => this.exportHtml(options),
+    exportText: (options) => this.exportText(options),
     isShown: () => this.#mode === "check",
     mergeTags: () => this.#mergeTags,
+    mergeTagSyntax: () => this.mergeTagSyntax,
+    personas: () => this.personas,
     requestUpdate: () => this.requestUpdate(),
     say: (words) => this.#announcements.say(words),
     sendTest: () => this.sendTest,
@@ -1109,6 +1148,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   }
 
   #closeOverlays(scope: "outside" | "reset") {
+    this.#localeMenuOpen = false;
     this.#barPanels.closePopover(false);
     this.#barPanels.closeMenu(false);
     this.#adding.closePicker(false);
@@ -1184,6 +1224,14 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     if (!inTableMenu) {
       this.#table.closeMenu();
     }
+    const inLocaleMenu = path.some(
+      (node) =>
+        node instanceof Element && node.closest(".locale-anchor") !== null
+    );
+    if (this.#localeMenuOpen && !inLocaleMenu) {
+      this.#localeMenuOpen = false;
+      this.requestUpdate();
+    }
     if (!this.#phone && !path.includes(this)) {
       this.#closeOverlays("outside");
     }
@@ -1198,8 +1246,22 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       return;
     }
     const path = event.composedPath();
-    this.#closeTextPickersExcept((view) => path.includes(view.element));
+    const inMergeTagPicker = path.some(
+      (node) =>
+        node instanceof Element && closestPlace(node, "mergeTagPicker") !== null
+    );
+    if (!inMergeTagPicker) {
+      this.#closeTextPickersExcept((view) => path.includes(view.element));
+    }
     this.#fieldMergeTags.dismissIfOutside(path);
+    const inLocaleMenu = path.some(
+      (node) =>
+        node instanceof Element && node.closest(".locale-anchor") !== null
+    );
+    if (this.#localeMenuOpen && !inLocaleMenu) {
+      this.#localeMenuOpen = false;
+      this.requestUpdate();
+    }
     if (!this.#phone && !path.includes(this)) {
       this.#closeOverlays("outside");
     }
@@ -1558,7 +1620,13 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     pasteBelow: (fromKeyboard) => {
       void this.#pasteBelow(fromKeyboard);
     },
-    pickMergeTag: (index) => this.#selection.selectedText?.pickMergeTag(index),
+    pickMergeTag: (index, fallbackOverride) => {
+      const override =
+        fallbackOverride ?? (this.#mergeTagFallback || undefined);
+      this.#mergeTagFallback = "";
+      this.#selection.selectedText?.pickMergeTag(index, override);
+      this.#selection.selectedText?.focus();
+    },
     pickSlashItem: (index) => {
       this.#executeSlashItem(index);
     },
@@ -1741,12 +1809,21 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   }
 
   /** Returns the final HTML. MJML loads the first time this is called. */
-  async exportHtml() {
+  async exportHtml(options?: {
+    locale?: string | undefined;
+    mergeTagSyntax?: MergeTagSyntax | undefined;
+    persona?: TestPersona | undefined;
+  }) {
     if (!this.#editor) {
       throw new Error("<mail-quilt> has no document to export");
     }
+    const locale = options?.locale ?? this.#activeLocale;
+    const mergeTagSyntax = options?.mergeTagSyntax ?? this.mergeTagSyntax;
     return await renderEmail(this.#editor.getDocument(), {
       customBlocks: this.customBlocks,
+      ...(locale === undefined ? {} : { locale }),
+      ...(mergeTagSyntax === undefined ? {} : { mergeTagSyntax }),
+      ...(options?.persona === undefined ? {} : { persona: options.persona }),
       socialIconsUrl: this.socialIconsUrl,
     });
   }
@@ -1755,12 +1832,21 @@ export class MailQuilt extends LitElement implements HostAppProperties {
    * Returns the email as plain text, to send beside its HTML, for email apps
    * that show only text. It needs no MJML, so it returns at once.
    */
-  exportText() {
+  exportText(options?: {
+    locale?: string | undefined;
+    mergeTagSyntax?: MergeTagSyntax | undefined;
+    persona?: TestPersona | undefined;
+  }) {
     if (!this.#editor) {
       throw new Error("<mail-quilt> has no document to export");
     }
+    const locale = options?.locale ?? this.#activeLocale;
+    const mergeTagSyntax = options?.mergeTagSyntax ?? this.mergeTagSyntax;
     return renderText(this.#editor.getDocument(), {
       customBlocks: this.customBlocks,
+      ...(locale === undefined ? {} : { locale }),
+      ...(mergeTagSyntax === undefined ? {} : { mergeTagSyntax }),
+      ...(options?.persona === undefined ? {} : { persona: options.persona }),
     });
   }
 
@@ -1774,6 +1860,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       throw new Error("<mail-quilt> has no document");
     }
     const result = this.#apply(command, {
+      bypassLocks: options?.bypassLocks,
       mergeKey: options?.mergeKey,
       refusable: true,
     });
@@ -2149,6 +2236,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     if (
       changed.has("socialIconsUrl") ||
       changed.has("mergeTags") ||
+      changed.has("mergeTagSyntax") ||
+      changed.has("personas") ||
       changed.has("brand") ||
       changed.has("checkLinks") ||
       changed.has("checkRules") ||
@@ -2238,7 +2327,11 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     if (!this.isConnected) {
       return;
     }
-    for (const block of blocks) {
+    const resolvedBlocks =
+      email && this.#activeLocale
+        ? blocksIn(resolveDocumentLocale(email, this.#activeLocale))
+        : blocks;
+    for (const block of resolvedBlocks) {
       if (hasRichText(block) && !this.#views.has(block.id)) {
         const { canBold, schema } = BLOCK_VIEWS[block.type].text;
         this.#views.set(
@@ -2334,12 +2427,84 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     }
   }
 
+  #syncTextViewsForActiveLocale(doc: BlocksDocument) {
+    const resolved = this.#activeLocale
+      ? resolveDocumentLocale(doc, this.#activeLocale)
+      : doc;
+    for (const block of blocksIn(resolved)) {
+      if (hasRichText(block)) {
+        this.#views.get(block.id)?.setContent(block.props.content);
+      }
+    }
+  }
+
+  async #focusLocaleTrigger() {
+    await this.updateComplete;
+    this.shadowRoot
+      ?.querySelector<HTMLButtonElement>(".locale-trigger")
+      ?.focus();
+  }
+
+  async #focusLocaleMenuOption() {
+    await this.updateComplete;
+    const menu = this.shadowRoot?.querySelector<HTMLElement>(".locale-menu");
+    if (!menu) {
+      return;
+    }
+    const target =
+      menu.querySelector<HTMLButtonElement>(
+        '.locale-option[aria-checked="true"]'
+      ) ?? menu.querySelector<HTMLButtonElement>(".locale-option");
+    target?.focus();
+  }
+
+  #closeLocaleMenu(returnFocus: boolean) {
+    if (!this.#localeMenuOpen) {
+      return;
+    }
+    this.#localeMenuOpen = false;
+    this.requestUpdate();
+    if (returnFocus) {
+      void this.#focusLocaleTrigger();
+    }
+  }
+
+  #toggleLocaleMenu(_fromKeyboard: boolean) {
+    this.#localeMenuOpen = !this.#localeMenuOpen;
+    this.requestUpdate();
+    if (this.#localeMenuOpen) {
+      void this.#focusLocaleMenuOption();
+    }
+  }
+
+  #selectLocale(nextLocale: string | undefined, returnFocus = false) {
+    this.#localeMenuOpen = false;
+    if (this.#phone && this.#phoneSheet.open === "menu") {
+      this.#phoneSheet.forget();
+    }
+    if (nextLocale !== this.#activeLocale) {
+      this.#activeLocale = nextLocale;
+      this.#check.forget();
+      const doc = this.#editor?.getDocument();
+      if (doc) {
+        this.#syncTextViewsForActiveLocale(doc);
+      }
+    }
+    this.requestUpdate();
+    if (returnFocus) {
+      void this.#focusLocaleTrigger();
+    }
+  }
+
   #topBarState(
     email: BlocksDocument | undefined,
     allowedModes: readonly Mode[]
   ) {
     const mode = this.#mode;
     const phone = this.#phone;
+    const localeOptions = email
+      ? buildLocaleOptions(email, this.availableLocales, this.#text)
+      : [];
     return {
       ai: this.ai
         ? {
@@ -2354,6 +2519,15 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       device: this.#device,
       inspectorOpen: this.#barPanels.state.moreOpen,
       isEmpty: !email?.rows.length,
+      localeControl: renderLocaleSwitcher({
+        activeLocale: this.#activeLocale,
+        onClose: (returnFocus) => this.#closeLocaleMenu(returnFocus),
+        onSelect: (code, returnFocus) => this.#selectLocale(code, returnFocus),
+        onToggle: (fromKeyboard) => this.#toggleLocaleMenu(fromKeyboard),
+        open: this.#localeMenuOpen,
+        options: localeOptions,
+        text: this.#text,
+      }),
       mode,
       modes: allowedModes,
       phone: phone
@@ -2361,6 +2535,14 @@ export class MailQuilt extends LitElement implements HostAppProperties {
             menuOpen: this.#phoneSheet.open !== undefined,
             typing: mode === "edit" && this.#selection.editingText,
           }
+        : undefined,
+      phoneLocaleSection: phone
+        ? renderPhoneLocaleSection({
+            activeLocale: this.#activeLocale,
+            onSelect: (code) => this.#selectLocale(code),
+            options: localeOptions,
+            text: this.#text,
+          })
         : undefined,
       preset: this.#preset,
       text: this.#text,
@@ -2621,11 +2803,29 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     `;
   }
 
+  #resolvedCanvasEmail(rawEmail: BlocksDocument) {
+    const email = this.#activeLocale
+      ? resolveDocumentLocale(rawEmail, this.#activeLocale)
+      : rawEmail;
+    const emailDir =
+      email.settings.direction ??
+      (isRtlLanguage(email.settings.language) ? "rtl" : "ltr");
+    const localeStrip = renderLocaleContextStrip({
+      activeLocale: this.#activeLocale,
+      onReset: () => this.#selectLocale(undefined),
+      options: buildLocaleOptions(rawEmail, this.availableLocales, this.#text),
+      text: this.#text,
+    });
+    return { email, emailDir, localeStrip };
+  }
+
   /**
    * The Canvas, in Edit with its panels, or in Style,
    * where the email is only looked at, beside the Style panel.
    */
-  #renderCanvas(email: BlocksDocument) {
+  #renderCanvas(rawEmail: BlocksDocument) {
+    const { email, emailDir, localeStrip } =
+      this.#resolvedCanvasEmail(rawEmail);
     const { settings } = email;
     const api = this.#panelApi(email);
     const phone = this.#phone;
@@ -2669,10 +2869,12 @@ export class MailQuilt extends LitElement implements HostAppProperties {
           @click=${styling ? this.#selectToStyle : this.#presses.onWorkspaceClick}
           @pointerdown=${this.#presses.onWorkspacePointerdown}
         >
+          ${localeStrip}
           <div
             class="email"
             data-place=${place("email")}
             data-testid="email"
+            dir=${emailDir === "rtl" ? "rtl" : nothing}
             ?inert=${styling}
             @beforeinput=${this.#keys.onBeforeInput}
             style=${styleProperties({
@@ -2778,6 +2980,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   }
 
   #renderCheck(email: BlocksDocument) {
+    const checkEmail = this.#activeLocale
+      ? resolveDocumentLocale(email, this.#activeLocale)
+      : email;
     const floatGap = this.chrome === "docked" ? 0 : 12;
     const room =
       this.#width -
@@ -2789,19 +2994,21 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       canEdit: this.#allowedModes.includes("edit"),
       check: this.#check,
       checksLinks: Boolean(this.checkLinks),
-      email,
+      email: checkEmail,
       events: this.#checkEvents,
       mergeTags: this.#mergeTags,
+      mergeTagSyntax: this.mergeTagSyntax,
+      personas: this.personas,
       phone: this.#phone,
       phoneZoom: this.#phone ? 1 : checkPhoneZoom(room),
       sender: this.sender,
       sendsTests: Boolean(this.sendTest),
       sideBySide: this.#phone
         ? false
-        : checkFitsSideBySide(room, email.settings.width),
+        : checkFitsSideBySide(room, checkEmail.settings.width),
       subject: this.subject,
       text: this.#text,
-      zoom: this.#phone ? 1 : checkZoom(room, email.settings.width),
+      zoom: this.#phone ? 1 : checkZoom(room, checkEmail.settings.width),
     });
   }
 
@@ -3297,6 +3504,57 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     return filtered.length > 0 ? filtered : ["edit"];
   }
 
+  #dynamicPanelApi(): NonNullable<PanelApi["dynamic"]> {
+    return {
+      canLock: Boolean(this.canLock),
+      canUnlock: Boolean(this.canUnlock),
+      canUpdateSyncedRow: Boolean(this.onSyncedRowChange),
+      detachSyncedRow: (rowId: string) => {
+        this.#apply({ rowId, type: "detachSyncedRow" }, { refusable: true });
+      },
+      hasDynamicProps: Boolean(
+        this.personas !== undefined || this.mergeTagSyntax !== undefined
+      ),
+      setCondition: (
+        kind: "block" | "row",
+        id: string,
+        condition: DisplayCondition | null
+      ) => {
+        const command: Command =
+          kind === "row"
+            ? { props: { condition }, rowId: id, type: "updateRowProps" }
+            : { blockId: id, props: { condition }, type: "updateBlockProps" };
+        this.#apply(command, { refusable: true });
+      },
+      setLock: (kind: "block" | "row", id: string, lock: LockConfig | null) => {
+        const command: Command =
+          kind === "row"
+            ? { props: { lock }, rowId: id, type: "updateRowProps" }
+            : { blockId: id, props: { lock }, type: "updateBlockProps" };
+        this.#apply(command, {
+          bypassLocks: Boolean(this.canUnlock),
+          refusable: true,
+        });
+      },
+      setLoop: (rowId: string, loop: RowLoop | null) => {
+        this.#apply(
+          { props: { loop }, rowId, type: "updateRowProps" },
+          { refusable: true }
+        );
+      },
+      updateSyncedRow: (rowId: string) => {
+        const currentDoc = this.#editor?.getDocument();
+        const row = currentDoc?.rows.find((r) => r.id === rowId);
+        if (row?.props.syncedRowId && this.onSyncedRowChange) {
+          void this.onSyncedRowChange({
+            row: structuredClone(row),
+            syncedRowId: row.props.syncedRowId,
+          });
+        }
+      },
+    };
+  }
+
   /** What the Add panel, the Selection bar and More show, and what they do. */
   #panelApi(email: BlocksDocument): PanelApi {
     // Only with a tag the picker can offer.
@@ -3311,6 +3569,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       customBlock: this.#customBlock,
       customBlocks: this.#customBlockMap,
       device: this.#device,
+      dynamic: this.#dynamicPanelApi(),
       fixNote:
         this.#phone && this.#mode === "edit" ? this.#fixNote.render() : nothing,
       htmlBlock: this.#html,
@@ -3383,7 +3642,18 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       // In the email it's added to, so its look is the email's.
       savedRowPicture: (saved) =>
         this.#emailPicture({ ...email, rows: [saved.row] }),
+      mergeTagFallback: this.#mergeTagFallback,
       mergeTagPicker: this.#mergeTagPicker,
+      onMergeTagFallbackCancel: () => {
+        this.#mergeTagFallback = "";
+        this.#selection.selectedText?.closeMergeTagPicker();
+        this.#syncFormats();
+        this.#selection.selectedText?.focus();
+      },
+      onMergeTagFallbackChange: (value: string) => {
+        this.#mergeTagFallback = value;
+        this.requestUpdate();
+      },
       selectedBlock: this.#editing.selectedBlock(email),
       selectedColumn: this.#editing.selectedColumn(email),
       selectedRow: this.#editing.selectedRow(email),
@@ -3554,6 +3824,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     ) {
       this.#formats = formats;
       this.#mergeTagPicker = picker;
+      if (!picker) {
+        this.#mergeTagFallback = "";
+      }
       this.#slashMenu = slash;
       this.requestUpdate();
     }
@@ -3659,7 +3932,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     let result: ApplyResult | undefined;
     let listenerError: { error: unknown } | undefined;
     try {
-      result = editor.applyAll(commands);
+      result = editor.applyAll(commands, {
+        bypassLocks: Boolean(this.canUnlock),
+      });
     } catch (error) {
       listenerError = { error };
     }
@@ -3675,6 +3950,22 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     return result ?? { ok: true };
   }
 
+  #reportApplyFailure(
+    result: Extract<ApplyResult, { ok: false }>,
+    refusable: boolean
+  ) {
+    if (result.code === "locked") {
+      const message = this.#text("refusal.locked");
+      this.#announcements.say(message);
+      this.#showRefusal({ message });
+      return;
+    }
+    if (!(result.code === "unchanged" || refusable)) {
+      // The controls only offer what's allowed, so this is a bug here.
+      console.error(`<mail-quilt> rejected a Command: ${result.reason}`);
+    }
+  }
+
   /**
    * Applies a Command and reports a change with `mq-change`. A rejection is a bug
    * here unless it's `refusable`, as what a person typed is. Text on the canvas
@@ -3683,11 +3974,13 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   #apply(
     command: Command,
     {
+      bypassLocks,
       keepRefusal = false,
       mergeKey,
       refusable = false,
       render = true,
     }: {
+      bypassLocks?: boolean;
       keepRefusal?: boolean;
       mergeKey?: string;
       refusable?: boolean;
@@ -3698,19 +3991,25 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     if (!editor) {
       return;
     }
+    const effectiveCommand =
+      rewriteCommandForLocale(
+        editor.getDocument(),
+        this.#activeLocale,
+        command
+      ) ?? command;
     const could = { redo: editor.canRedo(), undo: editor.canUndo() };
     let result: ApplyResult | undefined;
     let listenerError: { error: unknown } | undefined;
     try {
-      result = editor.apply(command, { mergeKey });
+      result = editor.apply(effectiveCommand, {
+        bypassLocks: bypassLocks ?? Boolean(this.canUnlock),
+        mergeKey,
+      });
     } catch (error) {
       listenerError = { error };
     }
     if (!listenerError && result && !result.ok) {
-      if (!(result.code === "unchanged" || refusable)) {
-        // The controls only offer what's allowed, so this is a bug here.
-        console.error(`<mail-quilt> rejected a Command: ${result.reason}`);
-      }
+      this.#reportApplyFailure(result, refusable);
       return result;
     }
     const clearedRefusal = !keepRefusal && this.#refusal !== undefined;
@@ -3741,8 +4040,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     }
     this.#lastTypedAt = now;
     this.#localTextCommit = blockId;
+    let result: ApplyResult | undefined;
     try {
-      this.#apply(
+      result = this.#apply(
         { blockId, props: { content }, type: "updateBlockProps" },
         {
           mergeKey: `${blockId}:${this.#typingSession}`,
@@ -3754,6 +4054,18 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       );
     } finally {
       this.#localTextCommit = undefined;
+    }
+    if (result && !result.ok) {
+      const doc = this.#editor?.getDocument();
+      if (doc) {
+        const resolved = this.#activeLocale
+          ? resolveDocumentLocale(doc, this.#activeLocale)
+          : doc;
+        const current = blocksIn(resolved).find((b) => b.id === blockId);
+        if (current && hasRichText(current)) {
+          this.#views.get(blockId)?.setContent(current.props.content);
+        }
+      }
     }
   }
 
@@ -3769,6 +4081,40 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     }
   }
 
+  #reconcileTextViewsFromOperations(
+    operations: Operation[],
+    localBlockId: string | undefined
+  ) {
+    const [first] = operations;
+    const isLocalTextCommit =
+      localBlockId !== undefined &&
+      operations.length === 1 &&
+      ((first?.type === "setProps" &&
+        "blockId" in first &&
+        first.blockId === localBlockId) ||
+        first?.type === "setTranslations");
+    if (isLocalTextCommit) {
+      return;
+    }
+    const updates = richTextUpdatesFromOperations(operations);
+    if (updates.size > 0) {
+      this.#typingSession += 1;
+      for (const [blockId, content] of updates) {
+        if (blockId === this.#selection.blockId) {
+          this.#linkForm.close();
+        }
+        this.#views.get(blockId)?.setContent(content);
+      }
+    }
+    if (operations.some((op) => op.type === "setTranslations")) {
+      const doc = this.#editor?.getDocument();
+      if (doc) {
+        this.#typingSession += 1;
+        this.#syncTextViewsForActiveLocale(doc);
+      }
+    }
+  }
+
   /**
    * Reconciles mounted TextBlockViews and selection with every Operation
    * stream (UI edits, programmatic `apply()`, undo, redo), then forwards a
@@ -3777,25 +4123,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   readonly #onOperations = (operations: Operation[]) => {
     const localBlockId = this.#localTextCommit;
     this.#localTextCommit = undefined;
-    const isLocalTextCommit =
-      localBlockId !== undefined &&
-      operations.length === 1 &&
-      operations[0]?.type === "setProps" &&
-      "blockId" in operations[0] &&
-      operations[0].blockId === localBlockId;
-
-    if (!isLocalTextCommit) {
-      const updates = richTextUpdatesFromOperations(operations);
-      if (updates.size > 0) {
-        this.#typingSession += 1;
-        for (const [blockId, content] of updates) {
-          if (blockId === this.#selection.blockId) {
-            this.#linkForm.close();
-          }
-          this.#views.get(blockId)?.setContent(content);
-        }
-      }
-    }
+    this.#reconcileTextViewsFromOperations(operations, localBlockId);
 
     if (operations.some((operation) => operation.type === "remove")) {
       const email = this.#editor?.getDocument();
@@ -3893,6 +4221,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#customBlock.clear();
     this.#backgroundImage.clear();
     this.#closeOverlays("reset");
+    this.#activeLocale = undefined;
+    this.#localeMenuOpen = false;
+    this.#mergeTagFallback = "";
     this.#started = false;
     this.#reset();
     // Checked once, by the value's setter.

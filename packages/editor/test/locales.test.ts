@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  ar,
   de,
   en,
   es,
   fr,
   getLocale,
+  he,
   ja,
   LOCALE_CODES,
   LOCALES,
@@ -60,7 +62,16 @@ const STRING_KEYS = Object.keys(STRINGS) as StringId[];
 
 describe("@mailquilt/editor/locales", () => {
   it("exports every declared locale code with a valid BCP 47 language tag", () => {
-    expect(LOCALE_CODES).toStrictEqual(["en", "es", "fr", "de", "pt-BR", "ja"]);
+    expect(LOCALE_CODES).toStrictEqual([
+      "en",
+      "es",
+      "fr",
+      "de",
+      "pt-BR",
+      "ja",
+      "ar",
+      "he",
+    ]);
     expect(Object.keys(LOCALES).toSorted()).toStrictEqual(
       [...LOCALE_CODES].toSorted()
     );
@@ -133,19 +144,25 @@ describe("@mailquilt/editor/locales", () => {
 
   it("resolves locales case-insensitively and with base language fallback via getLocale()", () => {
     expect({
+      arRegion: getLocale("ar-EG") === ar,
       deExact: getLocale("de") === de,
       enRegion: getLocale("en-US") === en,
       esRegion: getLocale("es-MX") === es,
       frUnderscore: getLocale("fr_CA") === fr,
+      heAlias: getLocale("iw") === he,
+      heRegion: getLocale("he-IL") === he,
       jaRegion: getLocale("ja-JP") === ja,
       ptBase: getLocale("pt") === ptBR,
       ptLower: getLocale("pt-br") === ptBR,
       unknown: getLocale("tlh"),
     }).toStrictEqual({
+      arRegion: true,
       deExact: true,
       enRegion: true,
       esRegion: true,
       frUnderscore: true,
+      heAlias: true,
+      heRegion: true,
       jaRegion: true,
       ptBase: true,
       ptLower: true,

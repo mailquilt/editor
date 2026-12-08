@@ -743,7 +743,9 @@ test("0.8.0 packed tarballs support @mailquilt/editor/locales in Node and Check 
       `import { createEditor, createEmail } from "@mailquilt/core";
        import { checkEmail } from "@mailquilt/renderer";
        import { getLocale, LOCALE_CODES } from "@mailquilt/editor/locales";
+       import { ar } from "@mailquilt/editor/locales/ar";
        import { fr } from "@mailquilt/editor/locales/fr";
+       import { he } from "@mailquilt/editor/locales/he";
 
        const editor = createEditor({ document: createEmail() });
        const doc = editor.getDocument();
@@ -783,10 +785,12 @@ test("0.8.0 packed tarballs support @mailquilt/editor/locales in Node and Check 
        });
 
        console.log("RESULT" + JSON.stringify({
+         arLang: ar.language,
          codes: problems.map((p) => p.code),
          frUndo: fr["topBar.undo"],
          hasAdvisory: problems.some((p) => p.severity === "advisory"),
          hasBrandFix: problems.some((p) => p.code === "brand-color" && (p.fix?.commands.length ?? 0) > 0),
+         heLang: he.language,
          localeCount: LOCALE_CODES.length,
          ptBrResolved: getLocale("pt").language,
        }));`,
@@ -797,7 +801,9 @@ test("0.8.0 packed tarballs support @mailquilt/editor/locales in Node and Check 
   const result = JSON.parse(
     stdout.slice(stdout.indexOf("RESULT") + "RESULT".length)
   );
-  expect(result.localeCount).toBe(6);
+  expect(result.localeCount).toBe(8);
+  expect(result.arLang).toBe("ar");
+  expect(result.heLang).toBe("he");
   expect(result.frUndo).toBe("Annuler");
   expect(result.ptBrResolved).toBe("pt-BR");
   expect(result.hasAdvisory).toBe(true);

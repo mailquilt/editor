@@ -29,7 +29,11 @@ export type {
   EditorAiSelectionTarget,
   EditorAiTextDiffSegment,
 } from "./ai-types.js";
-export type { HostAppProperties } from "./host-app.js";
+export type {
+  AvailableLocale,
+  HostAppProperties,
+  SyncedRowChangeDetail,
+} from "./host-app.js";
 export type {
   ImagePickerContext,
   ImagePickerResult,
@@ -76,6 +80,7 @@ export type {
   CustomRuleFinding,
   LinkChecker,
   LinkCheckResult,
+  PersonaEvaluationSummary,
   Problem,
   ProblemCode,
   ProblemSeverity,
@@ -86,14 +91,27 @@ export type {
   BackgroundImageRepeat,
   BackgroundImageSize,
   BlocksDocument,
+  BlockTranslationOverride,
+  BuiltinMergeTagSyntax,
+  ConditionOperator,
+  ConditionRule,
   CountdownBlockProps,
   CountdownStyle,
   CustomBlockCheckProblem,
   CustomBlockDefinition,
   CustomBlockRenderContext,
   CustomBlockValidationResult,
+  CustomMergeTagSyntax,
+  DisplayCondition,
+  LockConfig,
+  MergeTagSyntax,
   PublicSettingsField,
   PublicSettingsListItemField,
   PublicSettingsSelectOption,
+  RowLoop,
   TableCell,
+  TestPersona,
+  TextDirection,
+  TranslationProgress,
+  TranslationVariant,
 } from "@mailquilt/core";

@@ -1,4 +1,11 @@
-import type { BlockType, CustomBlockDefinition } from "@mailquilt/core";
+import type {
+  BlockType,
+  CustomBlockDefinition,
+  MergeTagSyntax,
+  Row,
+  TestPersona,
+  TextDirection,
+} from "@mailquilt/core";
 import type {
   BrandCheckOptions,
   CheckRule,
@@ -17,6 +24,22 @@ import type { StarterEmail } from "./starter-emails.js";
 import type { MailQuiltStrings } from "./strings.js";
 import type { Mode } from "./top-bar.js";
 import type { HostFont } from "./web-fonts.js";
+
+/** One translation locale offered by the Host app's locale switcher. */
+export interface AvailableLocale {
+  /** BCP-47 locale code stored in `document.translations` (e.g. `"ar"`, `"fr"`). */
+  readonly code: string;
+  /** Human-readable label shown in the topbar Locale switcher (e.g. `"Arabic"`). */
+  readonly label: string;
+  /** Optional text direction (`"ltr"` or `"rtl"`). Inferred from `code` when omitted. */
+  readonly direction?: TextDirection | undefined;
+}
+
+/** Payload passed to `onSyncedRowChange` when "Update all" is clicked on a Synced Row. */
+export interface SyncedRowChangeDetail {
+  readonly syncedRowId: string;
+  readonly row: Row;
+}
 
 /**
  * What the Host app gives the editor, which it can't do itself, such as storing
@@ -38,6 +61,12 @@ export interface HostAppProperties {
    */
   allowHtmlBlock?: boolean | undefined;
   /**
+   * Optional list of translation locales offered in the topbar Locale switcher.
+   * When omitted (and the document has no `translations`), zero translation UI
+   * is rendered.
+   */
+  availableLocales?: readonly AvailableLocale[] | undefined;
+  /**
    * Block types offered in the left rail, Add panel and insert picker. Without
    * it, all built-in Block types (except `html` unless `allowHtmlBlock` is
    * true) are offered.
@@ -49,6 +78,16 @@ export interface HostAppProperties {
    * Check Mode with 1-click undoable fixes. Renders zero Brand UI when unset.
    */
   brand?: BrandCheckOptions | undefined;
+  /**
+   * When `true`, shows the 3-way Protection (`Open | Design | All`) lock control
+   * in the Right Inspector for Rows and Blocks. Defaults to `false`.
+   */
+  canLock?: boolean | undefined;
+  /**
+   * When `true`, allows editing and unlocking locked Rows and Blocks (threads
+   * `bypassLocks: true` into `editor.apply()`). Defaults to `false`.
+   */
+  canUnlock?: boolean | undefined;
   /**
    * Optional async broken-link validator run on demand from Check Mode's
    * "Check links" button. Mail Quilt never makes network requests on its own.
@@ -104,10 +143,18 @@ export interface HostAppProperties {
     | readonly {
         name: string;
         label?: string | undefined;
+        group?: string | undefined;
+        fallback?: string | undefined;
         sample?: string | undefined;
         unsubscribe?: boolean | undefined;
       }[]
     | undefined;
+  /**
+   * Optional ESP template syntax (`"handlebars"`, `"liquid"`, `"jinja"`,
+   * `"mailchimp"`, or `{ open, close }`) used for Check previews and HTML/text
+   * exports. Overrides `document.settings.mergeTagSyntax`.
+   */
+  mergeTagSyntax?: MergeTagSyntax | undefined;
   /**
    * Modes offered in the top bar (`"edit"`, `"style"`, `"check"`). Without it,
    * all three Modes are shown. With a single Mode, the switcher hides.
@@ -121,6 +168,19 @@ export interface HostAppProperties {
    * Save Row controls are shown.
    */
   onSaveRow?: ((savedRow: SavedRow) => Promise<void> | void) | undefined;
+  /**
+   * Called when the user clicks "Update all" on a Synced Row instance so the
+   * Host app can persist and broadcast the updated Row to other templates.
+   */
+  onSyncedRowChange?:
+    | ((detail: SyncedRowChangeDetail) => Promise<void> | void)
+    | undefined;
+  /**
+   * Optional Test Personas offered in Check Studio's inline Persona selector to
+   * evaluate Display Conditions, expand Loops, and fill Merge Tags. Renders zero
+   * Persona UI when omitted.
+   */
+  personas?: readonly TestPersona[] | undefined;
   /**
    * Host override that replaces Mail Quilt's built-in Media Library modal with
    * the Host app's own asset picker. Takes precedence over `media`. Resolves to
@@ -212,8 +272,11 @@ export interface HostAppProperties {
 export const HOST_APP_PROPERTIES = Object.keys({
   ai: true,
   allowHtmlBlock: true,
+  availableLocales: true,
   blocks: true,
   brand: true,
+  canLock: true,
+  canUnlock: true,
   checkLinks: true,
   checkRules: true,
   compatibility: true,
@@ -221,8 +284,11 @@ export const HOST_APP_PROPERTIES = Object.keys({
   fonts: true,
   media: true,
   mergeTags: true,
+  mergeTagSyntax: true,
   modes: true,
   onSaveRow: true,
+  onSyncedRowChange: true,
+  personas: true,
   pickImage: true,
   savedRows: true,
   sender: true,

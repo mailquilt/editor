@@ -236,16 +236,22 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
       HOST_APP_PROPERTIES.map((name) => [name, { attribute: false }])
     ),
     ai: { attribute: false, noAccessor: true },
+    availableLocales: { attribute: false, hasChanged: hasHostListChanged },
     blocks: { attribute: false, hasChanged: hasHostListChanged },
     brand: { attribute: false, hasChanged: hasHostListChanged },
+    canLock: { attribute: false },
+    canUnlock: { attribute: false },
     checkLinks: { attribute: false, noAccessor: true },
     checkRules: { attribute: false, hasChanged: hasCheckRulesChanged },
     compatibility: { attribute: false, hasChanged: hasHostListChanged },
     fonts: { attribute: false, hasChanged: hasHostListChanged },
     media: { attribute: false, noAccessor: true },
     mergeTags: { attribute: false, hasChanged: hasHostListChanged },
+    mergeTagSyntax: { attribute: false, hasChanged: hasHostListChanged },
     modes: { attribute: false, hasChanged: hasHostListChanged },
     onSaveRow: { attribute: false, noAccessor: true },
+    onSyncedRowChange: { attribute: false, noAccessor: true },
+    personas: { attribute: false, hasChanged: hasHostListChanged },
     pickImage: { attribute: false, noAccessor: true },
     savedRows: { attribute: false, hasChanged: hasHostListChanged },
     sendTest: { attribute: false, noAccessor: true },
@@ -629,8 +635,11 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   }
   /** As on `<mail-quilt>`. */
   declare allowHtmlBlock: HostAppProperties["allowHtmlBlock"];
+  declare availableLocales: HostAppProperties["availableLocales"];
   declare blocks: HostAppProperties["blocks"];
   declare brand: HostAppProperties["brand"];
+  declare canLock: HostAppProperties["canLock"];
+  declare canUnlock: HostAppProperties["canUnlock"];
   /** As on `<mail-quilt>`. */
   get checkLinks(): HostAppProperties["checkLinks"] {
     return this.#editor.checkLinks;
@@ -655,6 +664,8 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   /** As on `<mail-quilt>`. */
   declare mergeTags: HostAppProperties["mergeTags"];
   /** As on `<mail-quilt>`. */
+  declare mergeTagSyntax: HostAppProperties["mergeTagSyntax"];
+  /** As on `<mail-quilt>`. */
   declare modes: HostAppProperties["modes"];
   /** As on `<mail-quilt>`. */
   get onSaveRow(): HostAppProperties["onSaveRow"] {
@@ -664,6 +675,16 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   set onSaveRow(value: HostAppProperties["onSaveRow"]) {
     this.#editor.onSaveRow = value;
   }
+  /** As on `<mail-quilt>`. */
+  get onSyncedRowChange(): HostAppProperties["onSyncedRowChange"] {
+    return this.#editor.onSyncedRowChange;
+  }
+
+  set onSyncedRowChange(value: HostAppProperties["onSyncedRowChange"]) {
+    this.#editor.onSyncedRowChange = value;
+  }
+  /** As on `<mail-quilt>`. */
+  declare personas: HostAppProperties["personas"];
   /** As on `<mail-quilt>`. */
   get pickImage(): HostAppProperties["pickImage"] {
     return this.#editor.pickImage;
@@ -827,17 +848,17 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   }
 
   /** As on `<mail-quilt>`, and also straight after `value` is set. */
-  async exportHtml() {
+  async exportHtml(options?: Parameters<MailQuilt["exportHtml"]>[0]) {
     this.#requireDocument();
     // As the first update would pass it on, which can be yet to come too.
     this.#editor.socialIconsUrl = this.socialIconsUrl;
-    return await this.#editor.exportHtml();
+    return await this.#editor.exportHtml(options);
   }
 
   /** As on `<mail-quilt>`, and also straight after `value` is set. */
-  exportText() {
+  exportText(options?: Parameters<MailQuilt["exportText"]>[0]) {
     this.#requireDocument();
-    return this.#editor.exportText();
+    return this.#editor.exportText(options);
   }
 
   /** As on `<mail-quilt>`, and also straight after `value` is set. */

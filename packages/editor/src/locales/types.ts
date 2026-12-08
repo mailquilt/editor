@@ -13,4 +13,12 @@ export type MailQuiltLocale = Readonly<
 >;
 
 /** Built-in locale codes shipped in `@mailquilt/editor/locales`. */
-export type LocaleCode = "de" | "en" | "es" | "fr" | "ja" | "pt-BR";
+export type LocaleCode =
+  | "ar"
+  | "de"
+  | "en"
+  | "es"
+  | "fr"
+  | "he"
+  | "ja"
+  | "pt-BR";
