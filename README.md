@@ -45,7 +45,7 @@ npx skills add mailquilt/editor --skill mail-quilt
 | --- | --- |
 | `@mailquilt/core` | The email as JSON, the Commands that change it, and undo. Runs without a DOM. |
 | `@mailquilt/renderer` | Turns a document into email HTML and plain text with MJML, and checks it for Problems. Runs without a DOM. |
-| `@mailquilt/editor` | The `<mail-quilt>` editor and `<mail-quilt-shell>` editor page as Web Components (Studio and Simple modes, Media Library, Save Row, opt-in Visual AI Command Diffs). |
+| `@mailquilt/editor` | The `<mail-quilt>` editor and `<mail-quilt-shell>` editor page as Web Components (Studio and Simple modes, Custom/Table/HTML Blocks, Check Studio & Dark-Mode Simulator, 6 built-in translations, Media Library, Save Row, opt-in Visual AI Command Diffs). |
 | `@mailquilt/react` | The editor and the Shell as React 18 & 19 components. |
 | `@mailquilt/templates` | Optional MIT starter library of 16 Starter emails and 16 Saved Rows with zero runtime dependencies. |
 | `@mailquilt/ai` | Optional provider-agnostic BYO AI engine for prompt-to-email, validated Command diffs, inline rewrite, brand style extraction, and Check auto-fix. |

@@ -187,7 +187,7 @@ A Block's definition is split across packages, so a server can render an email w
 | `renderer` | Email output |
 | `editor` | Canvas view |
 
-Because a custom Block needs a piece in each package, the API for custom Blocks stays private until its shape has settled.
+Hosts define custom Blocks in one file with `defineCustomBlock()` (`customBlocks` on `<mail-quilt>`, `<mail-quilt-shell>`, `renderEmail()`, `@mailquilt/ai`, and `@mailquilt/mcp`).
 
 ## 6. Public API
 
@@ -253,13 +253,14 @@ mailquilt/
     ├── editor/              # <mail-quilt> and <mail-quilt-shell>, plus a CDN build
     ├── react/               # React components
     ├── templates/           # Optional MIT starter emails and Saved Rows (zero runtime deps)
+    ├── ai/                  # Optional BYO AI engine (validated Command diffs, zero API keys)
     ├── mcp/                 # Standalone stdio MCP server backed by core and renderer
     ├── cli/                 # CLI: render, check, mcp, and localhost mailquilt dev
     ├── install-checks/      # Installs the packed packages in fresh projects and tests them
     └── typescript-config/   # Shared tsconfig files
 ```
 
-Planned packages are added when their work starts: `ai` and `react-email`, and `vue` and `svelte` only if the typed element isn't enough.
+Planned packages are added when their work starts: `react-email`, and `vue` and `svelte` only if the typed element isn't enough.
 
 ### Dependency rules
 
@@ -268,7 +269,8 @@ Planned packages are added when their work starts: `ai` and `react-email`, and `
 - `editor` depends on `core` and `renderer`, and loads MJML only when it's needed.
 - Framework wrappers depend only on `editor`, and take their framework as a peer dependency.
 - `packages/*` runtime code never imports from `apps/*`. Test-only exceptions (`packages/editor/test/keyboard-page.test.ts`, `packages/install-checks/prepare.ts`, and `packages/install-checks/tests/` specs for CDN, Next.js, plain JS, save, and starter-email) read files from `apps/docs` to copy and verify docs and examples against the code, with matching `inputs` in `packages/editor/turbo.json` and `packages/install-checks/turbo.json`.
-- Planned: `checker` and `ai` depend on `core`, and `ai` holds no API keys and requires no AI provider. `react-email` depends on `core`, so apps that don't use React never install it.
+- `ai` depends on `core`, holds no API keys, and requires no AI provider.
+- Planned: `react-email` depends on `core`, so apps that don't use React never install it.
 
 ### Technology
 
@@ -508,12 +510,11 @@ What's built:
 - A pasted Block or Row is checked as an imported email is, and gets new IDs, so a crafted clipboard can't put in an email anything a saved email couldn't hold.
 - The renderer escapes what it writes in one place. Any `&`, `<` or `>` in a Merge Tag is escaped, and a `"` too in a link or image URL. The value a sending service fills a Merge Tag with is the service's to escape.
 - Preview runs in a sandboxed iframe, with no scripts.
-- Commands from code are validated exactly like the editor's own.
+- Commands from code, AI (`@mailquilt/ai`), and MCP (`@mailquilt/mcp`) are validated through `@mailquilt/core` exactly like the editor's own.
 
 Planned:
 
-- The HTML Block's content, and any HTML the AI writes, are sanitized.
-- Commands from AI, MCP and collaboration are validated exactly like the editor's own.
+- Commands from remote collaboration are validated exactly like the editor's own.
 - The Playground never stores or logs anyone's AI keys or prompts.
 
 ## 13. Risks and open questions
@@ -530,7 +531,6 @@ Planned:
 
 Not yet confirmed:
 
-- Can I email's data can be used under its license.
 - Sending services' APIs support the planned integrations.
 - The Operation model supports Yjs collaboration without major changes.
 
