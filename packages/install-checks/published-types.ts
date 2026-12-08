@@ -799,7 +799,7 @@ const compatibilityConfig: CompatibilityCheckOptions &
 
 const linkChecker: LinkChecker & EditorLinkChecker & ReactLinkChecker = async (
   urls,
-  options?: { readonly signal?: CheckAbortSignal }
+  options?: { readonly signal?: CheckAbortSignal | undefined }
 ): Promise<
   readonly (LinkCheckResult & EditorLinkCheckResult & ReactLinkCheckResult)[]
 > =>
