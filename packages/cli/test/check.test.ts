@@ -158,4 +158,82 @@ describe("mailquilt check", () => {
     expect(report.migratedFrom).toBe(3);
     expect(report.strictFailure).toContain("version 3");
   });
+
+  it("supports --brand rules and non-blocking --compatibility advisories", async () => {
+    const dir = createTempDir();
+    const editor = createEditor({ document: buildCleanEmail() });
+    editor.apply({
+      style: { buttonBorderRadius: 8 },
+      type: "updateEmailStyle",
+    });
+    const emailFile = path.join(dir, "styled.json");
+    writeFileSync(emailFile, JSON.stringify(editor.getDocument()));
+
+    // Compatibility advisories alone keep exit code 0 and passed: true.
+    const compatRun = createBufferIo(dir);
+    const compatExit = await runCheck(
+      ["styled.json", "--compatibility", "--json"],
+      compatRun.io
+    );
+    const compatReport = JSON.parse(compatRun.getStdout()) as {
+      advisoryCount?: number;
+      passed: boolean;
+      problemCount: number;
+      problems: { code: string; severity?: string }[];
+    };
+    expect({
+      advisoryCount: compatReport.advisoryCount,
+      exitCode: compatExit,
+      firstCode: compatReport.problems[0]?.code,
+      passed: compatReport.passed,
+      problemCount: compatReport.problemCount,
+    }).toStrictEqual({
+      advisoryCount: 1,
+      exitCode: 0,
+      firstCode: "client-compatibility",
+      passed: true,
+      problemCount: 0,
+    });
+
+    // Brand violations fail exit code 1.
+    const brandFile = path.join(dir, "brand.json");
+    writeFileSync(
+      brandFile,
+      JSON.stringify({ colors: ["#111111"], fonts: ["Georgia, serif"] })
+    );
+    const brandRun = createBufferIo(dir);
+    const brandExit = await runCheck(
+      ["styled.json", "--brand", "brand.json", "--json"],
+      brandRun.io
+    );
+    const brandReport = JSON.parse(brandRun.getStdout()) as {
+      passed: boolean;
+      problems: { code: string }[];
+    };
+    expect({
+      exitCode: brandExit,
+      hasColor: brandReport.problems.some(({ code }) => code === "brand-color"),
+      hasFont: brandReport.problems.some(({ code }) => code === "brand-font"),
+      passed: brandReport.passed,
+    }).toStrictEqual({
+      exitCode: 1,
+      hasColor: true,
+      hasFont: true,
+      passed: false,
+    });
+
+    // Invalid --brand fails gracefully.
+    const badBrand = createBufferIo(dir);
+    const badExit = await runCheck(
+      ["styled.json", "--brand", '{"colors": 123}'],
+      badBrand.io
+    );
+    expect({
+      exitCode: badExit,
+      stderr: badBrand.getStderr(),
+    }).toStrictEqual({
+      exitCode: 1,
+      stderr: expect.stringContaining("invalid --brand"),
+    });
+  });
 });

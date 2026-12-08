@@ -1,0 +1,463 @@
+import { createEditor } from "@mailquilt/core";
+import { describe, expect, it, vi } from "vitest";
+
+import { checkEmail } from "../src/index.js";
+import type { LinkChecker } from "../src/index.js";
+import { checkableLinkUrls } from "../src/internal.js";
+import { emailWith } from "./email-with.js";
+
+const ready = (...blocks: Parameters<typeof emailWith>) => {
+  const email = emailWith(...blocks);
+  email.settings.preheader = "Spring update";
+  email.settings.language = "en";
+  return email;
+};
+
+describe("checkEmail() — Brand Check, Compatibility, Links & Custom Rules", () => {
+  describe("brand guardrails", () => {
+    it("flags off-brand colors with nearest solid brand suggestion and executable 1-click fix", async () => {
+      const email = ready({
+        props: {
+          backgroundColor: "#d97706",
+          color: "#ffffff",
+          href: "https://acme.example/go",
+          label: "Explore",
+        },
+        type: "button",
+      });
+      email.settings.backgroundColor = "#ffffff";
+
+      const problems = await checkEmail(email, {
+        brand: {
+          colors: [
+            { name: "Paper", value: "#ffffff" },
+            { name: "Brand Blue", value: "#2f54eb" },
+            { name: "Brand Rust", value: "#c2410c" },
+            { name: "Wash", value: "rgba(47, 84, 235, 0.1)" },
+          ],
+        },
+      });
+
+      const colorProblem = problems.find(
+        (item) =>
+          item.code === "brand-color" && item.field === "backgroundColor"
+      );
+      expect(colorProblem).toBeDefined();
+      expect(colorProblem?.brand).toStrictEqual({
+        actual: "#d97706",
+        kind: "color",
+        suggested: "#c2410c",
+        suggestedName: "Brand Rust",
+        target: "block",
+      });
+      expect(colorProblem?.fix?.label).toBe("Use Brand Rust");
+
+      // The 1-click fix command must apply cleanly and eliminate the violation.
+      const editor = createEditor({ document: email });
+      for (const command of colorProblem?.fix?.commands ?? []) {
+        expect(editor.apply(command).ok).toBe(true);
+      }
+      const after = await checkEmail(editor.getDocument(), {
+        brand: {
+          colors: [
+            { name: "Paper", value: "#ffffff" },
+            { name: "Brand Blue", value: "#2f54eb" },
+            { name: "Brand Rust", value: "#c2410c" },
+          ],
+        },
+      });
+      expect(after.filter((item) => item.code === "brand-color")).toStrictEqual(
+        []
+      );
+    });
+
+    it("never suggests an rgba() brand color for solid-only fields like Button backgroundColor", async () => {
+      const email = ready({
+        props: {
+          backgroundColor: "#2f54ea",
+          color: "#ffffff",
+          href: "https://acme.example/go",
+          label: "Explore",
+        },
+        type: "button",
+      });
+      email.settings.backgroundColor = "#ffffff";
+
+      const problems = await checkEmail(email, {
+        brand: {
+          colors: [
+            "rgba(47, 84, 235, 0.5)",
+            "#ffffff",
+            { name: "Brand Navy", value: "#1e3a8a" },
+          ],
+        },
+      });
+
+      const buttonProblem = problems.find(
+        (item) => item.code === "brand-color" && item.blockId === "block-0"
+      );
+      expect(buttonProblem?.brand?.suggested).toBe("#1e3a8a");
+    });
+
+    it("flags unapproved fonts and generates an executable font switch command", async () => {
+      const email = ready();
+      email.settings.fontFamily = "Georgia, 'Times New Roman', serif";
+      email.settings.style = {
+        headingFontFamily: "'Courier New', Courier, monospace",
+      };
+
+      const problems = await checkEmail(email, {
+        brand: {
+          fonts: ["Arial, Helvetica, sans-serif"],
+        },
+      });
+
+      const fontProblems = problems.filter(
+        (item) => item.code === "brand-font"
+      );
+      expect(fontProblems).toHaveLength(2);
+      expect(fontProblems[0]?.brand?.actual).toBe("Georgia");
+      expect(fontProblems[0]?.fix?.label).toBe("Switch to Arial");
+
+      const editor = createEditor({ document: email });
+      for (const problem of fontProblems) {
+        for (const command of problem.fix?.commands ?? []) {
+          expect(editor.apply(command).ok).toBe(true);
+        }
+      }
+      const after = await checkEmail(editor.getDocument(), {
+        brand: { fonts: ["Arial"] },
+      });
+      expect(after.filter((item) => item.code === "brand-font")).toStrictEqual(
+        []
+      );
+    });
+
+    it("flags disallowed words respecting word boundaries and checks preheader", async () => {
+      const email = ready({
+        props: {
+          content: {
+            content: [
+              {
+                content: [
+                  {
+                    text: "Enjoy freedom today — 100% free guaranteed!",
+                    type: "text",
+                  },
+                ],
+                type: "paragraph",
+              },
+            ],
+            type: "doc",
+          },
+        },
+        type: "text",
+      });
+      email.settings.preheader = "Act now for our Free offer";
+
+      const problems = await checkEmail(email, {
+        brand: {
+          disallowedWords: ["free", "free guaranteed"],
+        },
+      });
+
+      const wordProblems = problems.filter(
+        (item) => item.code === "brand-word"
+      );
+      expect(
+        wordProblems.map((item) => ({
+          actual: item.brand?.actual,
+          field: item.field,
+        }))
+      ).toStrictEqual([
+        { actual: "free", field: "preheader" },
+        { actual: "free", field: "content" },
+        { actual: "free guaranteed", field: "content" },
+      ]);
+
+      // "freedom" alone must not trigger "free".
+      const clean = ready({
+        props: {
+          content: {
+            content: [
+              {
+                content: [{ text: "Enjoy freedom today.", type: "text" }],
+                type: "paragraph",
+              },
+            ],
+            type: "doc",
+          },
+        },
+        type: "text",
+      });
+      const cleanProblems = await checkEmail(clean, {
+        brand: { disallowedWords: ["free"] },
+      });
+      expect(
+        cleanProblems.filter((item) => item.code === "brand-word")
+      ).toStrictEqual([]);
+    });
+
+    it("enforces allowedLinkDomains (including subdomains) and maxHtmlKilobytes", async () => {
+      const email = ready(
+        {
+          props: { href: "https://docs.acme.com/start", label: "Docs" },
+          type: "button",
+        },
+        {
+          props: { href: "https://bit.ly/promo", label: "Offer" },
+          type: "button",
+        },
+        {
+          props: { href: "{{unsubscribe_url}}", label: "Unsubscribe" },
+          type: "button",
+        }
+      );
+
+      const problems = await checkEmail(email, {
+        brand: {
+          allowedLinkDomains: ["acme.com"],
+          maxHtmlKilobytes: 1,
+        },
+      });
+
+      expect(
+        problems
+          .filter((item) => item.code === "brand-link-domain")
+          .map((item) => item.brand?.actual)
+      ).toStrictEqual(["bit.ly"]);
+      expect(
+        problems.some(
+          (item) =>
+            item.code === "html-too-large" &&
+            item.message.includes("brand limit of 1 KB")
+        )
+      ).toBe(true);
+    });
+  });
+
+  describe("Can I email HTML/CSS compatibility advisories", () => {
+    it("stays off by default for backwards compatibility and emits advisories when enabled", async () => {
+      const email = ready(
+        {
+          props: {
+            borderRadius: 8,
+            boxBackgroundColor: "rgba(47, 84, 235, 0.1)",
+            content: {
+              content: [
+                {
+                  content: [{ text: "Notice", type: "text" }],
+                  type: "paragraph",
+                },
+              ],
+              type: "doc",
+            },
+            showOn: "phone",
+          },
+          type: "text",
+        },
+        {
+          props: {
+            html: '<div style="display:flex;box-shadow:0 2px 4px #000">Flex</div>',
+          },
+          type: "html",
+        }
+      );
+      email.settings.fonts = [
+        {
+          name: "Inter",
+          url: "https://fonts.googleapis.com/css2?family=Inter",
+        },
+      ];
+      const [firstRow] = email.rows;
+      if (firstRow) {
+        firstRow.props.backgroundImage = {
+          url: "https://acme.example/hero.jpg",
+        };
+      }
+
+      const defaultProblems = await checkEmail(email);
+      const withCompat = await checkEmail(email, { compatibility: true });
+      const advisories = withCompat.filter(
+        (item) => item.code === "client-compatibility"
+      );
+      const gmailOnly = await checkEmail(email, {
+        compatibility: { clients: ["Gmail"] },
+      });
+      const gmailFeatures = gmailOnly
+        .filter((item) => item.code === "client-compatibility")
+        .map((item) => item.compatibility?.feature)
+        .toSorted();
+
+      expect({
+        allAdvisory: advisories.every((item) => item.severity === "advisory"),
+        defaultCompat: defaultProblems.filter(
+          (item) => item.code === "client-compatibility"
+        ),
+        features: advisories
+          .map((item) => item.compatibility?.feature)
+          .toSorted(),
+        gmailFeatures,
+      }).toStrictEqual({
+        allAdvisory: true,
+        defaultCompat: [],
+        features: [
+          "background-image-fallback",
+          "border-radius",
+          "html-css",
+          "phone-only",
+          "rgba-background",
+          "web-font-fallback",
+        ],
+        gmailFeatures: [
+          "background-image-fallback",
+          "html-css",
+          "phone-only",
+          "web-font-fallback",
+        ],
+      });
+    });
+  });
+
+  describe("opt-in async checkLinks callback", () => {
+    it("deduplicates external HTTP(S) URLs, skips merge tags, and reports broken links", async () => {
+      const email = ready(
+        {
+          props: { href: "https://acme.example/ok", label: "Home" },
+          type: "button",
+        },
+        {
+          props: { href: "https://acme.example/missing", label: "Old page" },
+          type: "button",
+        },
+        {
+          props: { href: "https://acme.example/missing", label: "Duplicate" },
+          type: "button",
+        },
+        {
+          props: { href: "{{cta_url}}", label: "Dynamic" },
+          type: "button",
+        }
+      );
+
+      expect(checkableLinkUrls(email)).toStrictEqual([
+        "https://acme.example/ok",
+        "https://acme.example/missing",
+      ]);
+
+      const checker = vi.fn<LinkChecker>((urls) =>
+        urls.map((url) =>
+          url.endsWith("/missing")
+            ? { ok: false, reason: "Not Found", status: 404, url }
+            : { ok: true, status: 200, url }
+        )
+      );
+
+      const problems = await checkEmail(email, { checkLinks: checker });
+      expect(checker).toHaveBeenCalledOnce();
+      expect(checker.mock.calls[0]?.[0]).toStrictEqual([
+        "https://acme.example/ok",
+        "https://acme.example/missing",
+      ]);
+
+      const broken = problems.filter((item) => item.code === "broken-link");
+      expect(broken).toHaveLength(2);
+      expect(broken[0]).toMatchObject({
+        blockId: "block-1",
+        code: "broken-link",
+        field: "href",
+        link: {
+          reason: "Not Found",
+          status: 404,
+          url: "https://acme.example/missing",
+        },
+      });
+    });
+
+    it("aborts cleanly when signal is already aborted", async () => {
+      const email = ready({
+        props: { href: "https://acme.example/ok", label: "Home" },
+        type: "button",
+      });
+      const controller = new AbortController();
+      controller.abort(new Error("Cancelled by user"));
+      const checker = vi.fn<LinkChecker>(() => []);
+
+      await expect(
+        checkEmail(email, {
+          checkLinks: checker,
+          signal: controller.signal,
+        })
+      ).rejects.toThrow("Cancelled by user");
+      expect(checker).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("custom host rules", () => {
+    it("runs sync and async rules with customCode, advisory severity, and 1-click fix", async () => {
+      const email = ready({
+        props: {
+          content: {
+            content: [
+              {
+                content: [{ text: "Quarterly update", type: "text" }],
+                type: "paragraph",
+              },
+            ],
+            type: "doc",
+          },
+        },
+        type: "text",
+      });
+
+      const problems = await checkEmail(email, {
+        rules: [
+          ({ document }) => [
+            {
+              code: "require-utm",
+              fix: {
+                commands: [
+                  {
+                    settings: { preheader: "Quarterly update — Q4" },
+                    type: "updateEmailSettings",
+                  },
+                ],
+                label: "Add Q4 tag",
+              },
+              message: `Email v${document.version} is missing campaign UTM parameters.`,
+              title: "Missing UTM tracking",
+            },
+          ],
+          ({ text }) =>
+            Promise.resolve(
+              text.includes("Quarterly")
+                ? [
+                    {
+                      code: "long-copy-note",
+                      message: "Consider adding an executive summary.",
+                      severity: "advisory" as const,
+                      title: "Editorial note",
+                    },
+                  ]
+                : []
+            ),
+        ],
+      });
+
+      const custom = problems.filter((item) => item.code === "custom-rule");
+      expect(custom).toHaveLength(2);
+      expect(custom[0]).toMatchObject({
+        code: "custom-rule",
+        customCode: "require-utm",
+        fix: { label: "Add Q4 tag" },
+        title: "Missing UTM tracking",
+      });
+      expect(custom[1]).toMatchObject({
+        code: "custom-rule",
+        customCode: "long-copy-note",
+        severity: "advisory",
+        title: "Editorial note",
+      });
+    });
+  });
+});

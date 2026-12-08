@@ -1022,8 +1022,10 @@ const CHECKS: readonly {
 ];
 
 /** Each Problem's words: what's wrong, why it matters, and its fix button. */
-const WORDS: Readonly<
-  Record<ProblemCode, { title: StringId; why: StringId; fix?: StringId }>
+const WORDS: Partial<
+  Readonly<
+    Record<ProblemCode, { title: StringId; why: StringId; fix?: StringId }>
+  >
 > = {
   "button-without-link": {
     fix: "problem.buttonLinkFix",
@@ -1877,6 +1879,14 @@ const problemWords = (problem: Problem, view: CheckView, checked: Checked) => {
     (block?.type === "video" ? VIDEO_WORDS[problem.code] : undefined) ??
     WORDS[problem.code];
   const where = whereOf(problem, email, text);
+  if (words === undefined) {
+    return {
+      fix: undefined,
+      title: problem.title ?? problem.code,
+      where: where.words,
+      why: problem.message,
+    };
+  }
   const values = valuesOf(problem, view, checked, where.values);
   const whyId =
     problem.code === "empty-preheader" && !values.words

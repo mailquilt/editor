@@ -5,6 +5,8 @@ import {
 } from "@mailquilt/core";
 import type {
   Block,
+  BlocksDocument,
+  Command,
   CustomBlockDefinition,
   EmailSettings,
   EmailStyle,
@@ -29,17 +31,54 @@ import {
   videoShown,
 } from "@mailquilt/core/internal";
 
+import { collectBrandProblems } from "./check-brand.js";
+import type { BrandCheckOptions } from "./check-brand.js";
+import { collectCompatibilityProblems } from "./check-compatibility.js";
+import type {
+  CompatibilityCheckOptions,
+  CompatibilityDetail,
+} from "./check-compatibility.js";
+import {
+  collectBrokenLinkProblems,
+  collectCheckableLinks,
+} from "./check-links.js";
+import type {
+  BrokenLinkDetail,
+  CheckAbortSignal,
+  LinkChecker,
+} from "./check-links.js";
 import { hexOf, over, parseColor, sameColor, WHITE } from "./color.js";
 import type { Rgba } from "./color.js";
 import { GMAIL_CLIP_BYTES } from "./gmail-size.js";
 import { renderLoadedDocument } from "./render-email.js";
+import { renderText } from "./render-text.js";
 import { drawnPieces } from "./text-to-html.js";
 import type { RenderEmailOptions } from "./to-mjml.js";
 
+export type { BrandCheckOptions, BrandColor } from "./check-brand.js";
+export type {
+  CompatibilityCheckOptions,
+  CompatibilityDetail,
+  CompatibilityFeature,
+} from "./check-compatibility.js";
+export type {
+  BrokenLinkDetail,
+  CheckAbortSignal,
+  LinkChecker,
+  LinkCheckResult,
+} from "./check-links.js";
+
 /** What each Problem is, as a code a host can act on. */
 export type ProblemCode =
+  | "brand-color"
+  | "brand-font"
+  | "brand-link-domain"
+  | "brand-word"
+  | "broken-link"
   | "button-without-link"
+  | "client-compatibility"
   | "custom-block"
+  | "custom-rule"
   | "empty-preheader"
   | "html-too-large"
   | "image-without-alt"
@@ -53,9 +92,60 @@ export type ProblemCode =
   | "vague-link-text"
   | "video-without-link";
 
+/** Whether a finding blocks readiness (`problem`) or is informational (`advisory`). */
+export type ProblemSeverity = "advisory" | "problem";
+
+/** An executable 1-click fix attached to a Problem (e.g. Brand Check or custom rules). */
+export interface CheckEmailFix {
+  readonly label: string;
+  readonly commands: readonly Command[];
+}
+
+/** Structured Brand Check metadata attached to `brand-*` Problems. */
+export interface BrandFinding {
+  readonly kind: "color" | "font" | "link-domain" | "word";
+  readonly actual: string;
+  readonly suggested?: string | undefined;
+  readonly suggestedName?: string | undefined;
+  readonly target: "block" | "column" | "row" | "settings" | "style";
+}
+
+/** Context passed to each host-supplied custom `CheckRule`. */
+export interface CheckRuleContext {
+  readonly document: BlocksDocument;
+  readonly html: string;
+  readonly text: string;
+  readonly signal?: CheckAbortSignal | undefined;
+}
+
+/** A finding returned by a host-supplied custom `CheckRule`. */
+export interface CustomRuleFinding {
+  readonly code?: string | undefined;
+  readonly severity?: ProblemSeverity | undefined;
+  readonly title?: string | undefined;
+  readonly message: string;
+  readonly rowId?: string | undefined;
+  readonly columnId?: string | undefined;
+  readonly blockId?: string | undefined;
+  readonly field?: string | undefined;
+  readonly fix?: CheckEmailFix | undefined;
+}
+
+/** A sync or async host-supplied custom check rule. */
+export type CheckRule = (
+  context: CheckRuleContext
+) => Promise<readonly CustomRuleFinding[]> | readonly CustomRuleFinding[];
+
 const KNOWN_PROBLEM_CODES: ReadonlySet<string> = new Set<ProblemCode>([
+  "brand-color",
+  "brand-font",
+  "brand-link-domain",
+  "brand-word",
+  "broken-link",
   "button-without-link",
+  "client-compatibility",
   "custom-block",
+  "custom-rule",
   "empty-preheader",
   "html-too-large",
   "image-without-alt",
@@ -77,7 +167,11 @@ const KNOWN_PROBLEM_CODES: ReadonlySet<string> = new Set<ProblemCode>([
  */
 export interface Problem {
   code: ProblemCode;
-  /** Optional custom code returned by a Custom Block's `check()` hook. */
+  /** Optional severity (`"advisory"` for non-blocking client notes; omitted or `"problem"` for blocking issues). */
+  severity?: ProblemSeverity;
+  /** Optional display title returned by a custom host rule. */
+  title?: string;
+  /** Optional custom code returned by a Custom Block's `check()` hook or a custom host rule. */
   customCode?: string;
   /** What's wrong and why it matters, in English, for developers. */
   message: string;
@@ -91,6 +185,14 @@ export interface Problem {
   contrast?: Contrast;
   /** For `vague-link-text`, what the link says. */
   linkText?: string;
+  /** For `brand-*` codes, structured Brand Check details and nearest suggestion. */
+  brand?: BrandFinding;
+  /** For `client-compatibility`, affected email clients and Can I email note. */
+  compatibility?: CompatibilityDetail;
+  /** For `broken-link`, the failed URL, HTTP status, and reason. */
+  link?: BrokenLinkDetail;
+  /** Optional 1-click undoable fix commands (populated by Brand Check and custom rules). */
+  fix?: CheckEmailFix;
 }
 
 /**
@@ -108,6 +210,22 @@ export interface Contrast {
 /** What the Host app tells the check, and how the email is rendered. */
 export interface CheckEmailOptions extends RenderEmailOptions {
   /**
+   * Optional host-defined Brand Check guardrails (approved colors, fonts,
+   * disallowed words, allowed link domains, and optional HTML size budget).
+   */
+  brand?: BrandCheckOptions | undefined;
+  /**
+   * Optional async broken-link callback supplied by the Host app. Mail Quilt
+   * never performs network requests on its own.
+   */
+  checkLinks?: LinkChecker | undefined;
+  /**
+   * Enables offline Can I email HTML/CSS compatibility advisories (`true` or
+   * filter options). Defaults to `false` for backwards compatibility with
+   * existing `checkEmail()` callers.
+   */
+  compatibility?: boolean | CompatibilityCheckOptions | undefined;
+  /**
    * The email's HTML, if it has been rendered already, which is measured
    * instead of rendering it again.
    */
@@ -120,6 +238,10 @@ export interface CheckEmailOptions extends RenderEmailOptions {
   mergeTags?:
     | readonly { name: string; unsubscribe?: boolean | undefined }[]
     | undefined;
+  /** Optional sync or async custom host rules evaluated after built-in checks. */
+  rules?: readonly CheckRule[] | undefined;
+  /** Optional AbortSignal forwarded to `checkLinks` and custom `rules`. */
+  signal?: CheckAbortSignal | undefined;
 }
 
 type BlockProblem = Pick<
@@ -945,15 +1067,179 @@ const collectRowProblems = (
   return problems;
 };
 
+const checkHtmlSizeProblem = (
+  renderedHtml: string,
+  maxHtmlKilobytes: number | undefined
+): Problem[] => {
+  const bytes = utf8Bytes(renderedHtml);
+  if (bytes > GMAIL_CLIP_BYTES) {
+    return [
+      {
+        code: "html-too-large",
+        message:
+          "The email's HTML is over 102 KB, so Gmail cuts it off and hides the rest behind a link.",
+      },
+    ];
+  }
+  if (
+    maxHtmlKilobytes !== undefined &&
+    Number.isFinite(maxHtmlKilobytes) &&
+    maxHtmlKilobytes > 0 &&
+    bytes > Math.floor(maxHtmlKilobytes * 1024)
+  ) {
+    return [
+      {
+        code: "html-too-large",
+        message: `The email's HTML is over your brand limit of ${maxHtmlKilobytes} KB.`,
+      },
+    ];
+  }
+  return [];
+};
+
+const mapCustomRuleFinding = (finding: CustomRuleFinding): Problem => {
+  const isKnown =
+    finding.code !== undefined && KNOWN_PROBLEM_CODES.has(finding.code);
+  return {
+    ...(finding.blockId === undefined ? {} : { blockId: finding.blockId }),
+    code: isKnown ? (finding.code as ProblemCode) : "custom-rule",
+    ...(finding.columnId === undefined ? {} : { columnId: finding.columnId }),
+    ...(!isKnown && finding.code !== undefined
+      ? { customCode: finding.code }
+      : {}),
+    ...(finding.field === undefined ? {} : { field: finding.field }),
+    ...(finding.fix === undefined ? {} : { fix: finding.fix }),
+    message: finding.message,
+    ...(finding.rowId === undefined ? {} : { rowId: finding.rowId }),
+    ...(finding.severity === undefined ? {} : { severity: finding.severity }),
+    ...(finding.title === undefined ? {} : { title: finding.title }),
+  };
+};
+
+/**
+ * Returns the deduplicated external `http:`/`https:` URLs in a loaded document
+ * that `checkLinks` would inspect.
+ * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ */
+export const checkableLinkUrls = (document: unknown): readonly string[] => {
+  const loaded = loadDocument(document);
+  if (!loaded.ok) {
+    return [];
+  }
+  const locations = collectCheckableLinks(
+    loaded.document,
+    writtenLinksIn,
+    linksIn
+  );
+  return [...new Set(locations.map(({ url }) => url))];
+};
+
+const throwIfAborted = (signal: CheckAbortSignal | undefined) => {
+  if (!signal?.aborted) {
+    return;
+  }
+  throw signal.reason instanceof Error
+    ? signal.reason
+    : new Error("Check aborted");
+};
+
+const runCustomRules = async (
+  document: BlocksDocument,
+  renderedHtml: string,
+  rules: readonly CheckRule[],
+  customBlocks: RenderEmailOptions["customBlocks"],
+  signal: CheckAbortSignal | undefined
+): Promise<Problem[]> => {
+  throwIfAborted(signal);
+  const text = renderText(
+    document,
+    customBlocks === undefined ? {} : { customBlocks }
+  );
+  const ruleContext: CheckRuleContext = {
+    document,
+    html: renderedHtml,
+    ...(signal === undefined ? {} : { signal }),
+    text,
+  };
+  const ruleResults = await Promise.all(rules.map((rule) => rule(ruleContext)));
+  throwIfAborted(signal);
+  return ruleResults.flatMap((findings) => findings.map(mapCustomRuleFinding));
+};
+
+const collectExtendedProblems = async (
+  document: BlocksDocument,
+  renderedHtml: string,
+  options: Pick<
+    CheckEmailOptions,
+    | "brand"
+    | "checkLinks"
+    | "compatibility"
+    | "customBlocks"
+    | "rules"
+    | "signal"
+  >
+): Promise<Problem[]> => {
+  const problems: Problem[] = [];
+  const { brand, checkLinks, compatibility, customBlocks, rules, signal } =
+    options;
+  const needsLinks =
+    checkLinks !== undefined || Boolean(brand?.allowedLinkDomains?.length);
+  const checkableLinks = needsLinks
+    ? collectCheckableLinks(document, writtenLinksIn, linksIn)
+    : [];
+
+  if (brand !== undefined) {
+    problems.push(
+      ...collectBrandProblems(document, brand, checkableLinks, textsIn)
+    );
+  }
+  if (compatibility === true || typeof compatibility === "object") {
+    problems.push(
+      ...collectCompatibilityProblems(
+        document,
+        compatibility === true ? {} : compatibility
+      )
+    );
+  }
+  if (checkLinks !== undefined) {
+    problems.push(
+      ...(await collectBrokenLinkProblems(checkableLinks, checkLinks, signal))
+    );
+  }
+  if (rules !== undefined && rules.length > 0) {
+    problems.push(
+      ...(await runCustomRules(
+        document,
+        renderedHtml,
+        rules,
+        customBlocks,
+        signal
+      ))
+    );
+  }
+  return problems;
+};
+
 /**
  * Lists an email's Problems: first the email's settings, then each Block in
- * order, then the email as a whole. `document` is checked as `renderEmail`
- * checks it, and the promise rejects with the reason if it isn't an email Mail
- * Quilt accepts. It renders the email to measure its HTML, unless `html` is given.
+ * order, then the email as a whole, followed by optional Brand Check,
+ * Can I email compatibility advisories, broken-link checks, and custom rules.
+ * `document` is checked as `renderEmail` checks it, and the promise rejects
+ * with the reason if it isn't an email Mail Quilt accepts. It renders the email
+ * to measure its HTML, unless `html` is given.
  */
 export const checkEmail = async (
   document: unknown,
-  { html, mergeTags, ...renderOptions }: CheckEmailOptions = {}
+  {
+    brand,
+    checkLinks,
+    compatibility,
+    html,
+    mergeTags,
+    rules,
+    signal,
+    ...renderOptions
+  }: CheckEmailOptions = {}
 ) => {
   const loaded = loadDocument(document);
   if (!loaded.ok) {
@@ -984,19 +1270,19 @@ export const checkEmail = async (
       )
     );
   }
-  if (
-    utf8Bytes(
-      html ?? (await renderLoadedDocument(loaded.document, renderOptions))
-    ) > GMAIL_CLIP_BYTES
-  ) {
-    problems.push({
-      code: "html-too-large",
-      message:
-        "The email's HTML is over 102 KB, so Gmail cuts it off and hides the rest behind a link.",
-    });
-  }
+  const renderedHtml =
+    html ?? (await renderLoadedDocument(loaded.document, renderOptions));
   problems.push(
-    ...missingUnsubscribeProblem(mergeTags, desktopLinks, phoneLinks)
+    ...checkHtmlSizeProblem(renderedHtml, brand?.maxHtmlKilobytes),
+    ...missingUnsubscribeProblem(mergeTags, desktopLinks, phoneLinks),
+    ...(await collectExtendedProblems(loaded.document, renderedHtml, {
+      brand,
+      checkLinks,
+      compatibility,
+      customBlocks: renderOptions.customBlocks,
+      rules,
+      signal,
+    }))
   );
   return problems;
 };

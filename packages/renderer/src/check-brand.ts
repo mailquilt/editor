@@ -1,0 +1,668 @@
+import type {
+  Block,
+  BlocksDocument,
+  Command,
+  EmailSettings,
+  EmailStyle,
+  Row,
+} from "@mailquilt/core";
+import {
+  fontFamilyNames,
+  isFontFamily,
+  isHiddenOn,
+  isSolidColor,
+  menuLinks,
+  parseColor as parseCoreColor,
+  sameColor,
+  sameFontName,
+  videoLabel,
+  videoShown,
+} from "@mailquilt/core/internal";
+import type { Rgba } from "@mailquilt/core/internal";
+
+import type { BrandFinding, CheckEmailFix, Problem } from "./check-email.js";
+import { parseHttpUrl } from "./check-links.js";
+
+/** An approved brand color: a CSS color string, or an object with a display name. */
+export type BrandColor =
+  | string
+  | {
+      readonly value: string;
+      readonly name?: string | undefined;
+    };
+
+/** Host-defined Brand Check guardrails checked by `checkEmail()`. */
+export interface BrandCheckOptions {
+  /** Approved brand colors. Any authored color outside this list produces a `brand-color` Problem with a nearest-color 1-click fix. */
+  readonly colors?: readonly BrandColor[] | undefined;
+  /** Approved font families (full CSS stacks such as `"Inter, Arial, sans-serif"`, or primary family names such as `"Inter"`). */
+  readonly fonts?: readonly string[] | undefined;
+  /** Disallowed words or phrases (case-insensitive) checked across preheader and visible email text. */
+  readonly disallowedWords?: readonly string[] | undefined;
+  /** Allowed external link hostnames (e.g. `"acme.com"` allows `acme.com` and `*.acme.com`). */
+  readonly allowedLinkDomains?: readonly string[] | undefined;
+  /** Optional stricter maximum HTML size in kilobytes (defaults to Gmail's 102 KB limit). */
+  readonly maxHtmlKilobytes?: number | undefined;
+}
+
+interface NormalizedBrandColor {
+  readonly name?: string | undefined;
+  readonly rgba: Rgba;
+  readonly solid: boolean;
+  readonly value: string;
+}
+
+const normalizeColors = (
+  colors: readonly BrandColor[] | undefined
+): readonly NormalizedBrandColor[] => {
+  if (!colors || colors.length === 0) {
+    return [];
+  }
+  const normalized: NormalizedBrandColor[] = [];
+  for (const entry of colors) {
+    const rawValue = typeof entry === "string" ? entry : entry.value;
+    const trimmed = rawValue.trim();
+    const rgba = parseCoreColor(trimmed);
+    if (!rgba) {
+      continue;
+    }
+    const name =
+      typeof entry === "string" ? undefined : entry.name?.trim() || undefined;
+    normalized.push({
+      ...(name === undefined ? {} : { name }),
+      rgba,
+      solid: isSolidColor(trimmed),
+      value: trimmed,
+    });
+  }
+  return normalized;
+};
+
+/** Weighted RGB perceptual distance (redmean) in 0..1 channel space. */
+const colorDistance = (a: Rgba, b: Rgba): number => {
+  const rMean = (a[0] + b[0]) / 2;
+  const dr = a[0] - b[0];
+  const dg = a[1] - b[1];
+  const db = a[2] - b[2];
+  const da = a[3] - b[3];
+  return Math.sqrt(
+    (2 + rMean) * dr * dr + 4 * dg * dg + (3 - rMean) * db * db + 2 * da * da
+  );
+};
+
+const nearestBrandColor = (
+  actual: string,
+  palette: readonly NormalizedBrandColor[],
+  solidOnly: boolean
+): NormalizedBrandColor | undefined => {
+  const target = parseCoreColor(actual);
+  if (!target) {
+    return undefined;
+  }
+  const candidates = solidOnly
+    ? palette.filter((entry) => entry.solid)
+    : palette;
+  let best: NormalizedBrandColor | undefined;
+  let bestDist = Number.POSITIVE_INFINITY;
+  for (const entry of candidates) {
+    const dist = colorDistance(target, entry.rgba);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = entry;
+    }
+  }
+  return best;
+};
+
+interface ColorTarget {
+  readonly blockId?: string | undefined;
+  readonly columnId?: string | undefined;
+  readonly field: string;
+  readonly rowId?: string | undefined;
+  readonly solidOnly?: boolean | undefined;
+  readonly target: BrandFinding["target"];
+  readonly value: string;
+}
+
+const buildColorFix = (
+  item: ColorTarget,
+  suggested: NormalizedBrandColor
+): CheckEmailFix => {
+  const label = suggested.name
+    ? `Use ${suggested.name}`
+    : `Use ${suggested.value.toUpperCase()}`;
+  let command: Command;
+  switch (item.target) {
+    case "settings": {
+      command = {
+        settings: { [item.field]: suggested.value },
+        type: "updateEmailSettings",
+      };
+      break;
+    }
+    case "style": {
+      command = {
+        style: { [item.field]: suggested.value },
+        type: "updateEmailStyle",
+      };
+      break;
+    }
+    case "row": {
+      command = {
+        props: { [item.field]: suggested.value },
+        rowId: item.rowId as string,
+        type: "updateRowProps",
+      };
+      break;
+    }
+    case "column": {
+      command = {
+        columnId: item.columnId as string,
+        props: { [item.field]: suggested.value },
+        type: "updateColumnProps",
+      };
+      break;
+    }
+    default: {
+      command = {
+        blockId: item.blockId as string,
+        props: { [item.field]: suggested.value },
+        type: "updateBlockProps",
+      };
+      break;
+    }
+  }
+  return { commands: [command], label };
+};
+
+const checkColorTarget = (
+  item: ColorTarget,
+  palette: readonly NormalizedBrandColor[]
+): Problem | undefined => {
+  if (palette.some((entry) => sameColor(entry.value, item.value))) {
+    return undefined;
+  }
+  const nearest = nearestBrandColor(
+    item.value,
+    palette,
+    item.solidOnly === true
+  );
+  const brand: BrandFinding = {
+    actual: item.value,
+    kind: "color",
+    ...(nearest === undefined ? {} : { suggested: nearest.value }),
+    ...(nearest?.name === undefined ? {} : { suggestedName: nearest.name }),
+    target: item.target,
+  };
+  const suggestionText = nearest
+    ? ` Closest approved color: ${nearest.name ? `${nearest.name} (${nearest.value})` : nearest.value}.`
+    : "";
+  return {
+    ...(item.blockId === undefined ? {} : { blockId: item.blockId }),
+    brand,
+    code: "brand-color",
+    ...(item.columnId === undefined ? {} : { columnId: item.columnId }),
+    field: item.field,
+    ...(nearest === undefined ? {} : { fix: buildColorFix(item, nearest) }),
+    message: `Color ${item.value} isn't in your approved brand palette.${suggestionText}`,
+    ...(item.rowId === undefined ? {} : { rowId: item.rowId }),
+  };
+};
+
+const BLOCK_COLOR_FIELDS: readonly {
+  readonly key: string;
+  readonly solidOnly?: boolean;
+}[] = [
+  { key: "color" },
+  { key: "backgroundColor", solidOnly: true },
+  { key: "boxBackgroundColor" },
+  { key: "borderColor" },
+  { key: "headerBackgroundColor" },
+  { key: "headerTextColor" },
+];
+
+const collectColorTargets = (
+  settings: EmailSettings,
+  style: EmailStyle,
+  rows: readonly Row[]
+): ColorTarget[] => {
+  const targets: ColorTarget[] = [
+    {
+      field: "backgroundColor",
+      target: "settings",
+      value: settings.backgroundColor,
+    },
+  ];
+  const styleColors: readonly { key: keyof EmailStyle; solidOnly?: boolean }[] =
+    [
+      { key: "emailBackgroundColor" },
+      { key: "textColor" },
+      { key: "linkColor" },
+      { key: "buttonBackgroundColor", solidOnly: true },
+    ];
+  for (const { key, solidOnly } of styleColors) {
+    const value = style[key];
+    if (typeof value === "string") {
+      targets.push({
+        field: key,
+        ...(solidOnly ? { solidOnly: true } : {}),
+        target: "style",
+        value,
+      });
+    }
+  }
+  for (const row of rows) {
+    if (row.props.backgroundColor !== undefined) {
+      targets.push({
+        field: "backgroundColor",
+        rowId: row.id,
+        target: "row",
+        value: row.props.backgroundColor,
+      });
+    }
+    for (const column of row.columns) {
+      if (column.props.backgroundColor !== undefined) {
+        targets.push({
+          columnId: column.id,
+          field: "backgroundColor",
+          rowId: row.id,
+          target: "column",
+          value: column.props.backgroundColor,
+        });
+      }
+      if (column.props.borderColor !== undefined) {
+        targets.push({
+          columnId: column.id,
+          field: "borderColor",
+          rowId: row.id,
+          target: "column",
+          value: column.props.borderColor,
+        });
+      }
+      for (const block of column.blocks) {
+        const props = block.props as Record<string, unknown>;
+        for (const { key, solidOnly } of BLOCK_COLOR_FIELDS) {
+          const value = props[key];
+          if (typeof value === "string") {
+            targets.push({
+              blockId: block.id,
+              columnId: column.id,
+              field: key,
+              rowId: row.id,
+              ...(solidOnly && block.type === "button"
+                ? { solidOnly: true }
+                : {}),
+              target: "block",
+              value,
+            });
+          }
+        }
+      }
+    }
+  }
+  return targets;
+};
+
+interface ApprovedFont {
+  readonly primary: string;
+  readonly stack: string;
+  readonly validStack: boolean;
+}
+
+const normalizeFonts = (
+  fonts: readonly string[] | undefined
+): readonly ApprovedFont[] => {
+  if (!fonts || fonts.length === 0) {
+    return [];
+  }
+  const list: ApprovedFont[] = [];
+  for (const raw of fonts) {
+    const trimmed = raw.trim();
+    if (trimmed === "") {
+      continue;
+    }
+    const primary = fontFamilyNames(trimmed)[0] ?? trimmed;
+    list.push({
+      primary,
+      stack: trimmed,
+      validStack: isFontFamily(trimmed),
+    });
+  }
+  return list;
+};
+
+const checkFont = (
+  actual: string,
+  field: "fontFamily" | "headingFontFamily",
+  target: "settings" | "style",
+  approved: readonly ApprovedFont[]
+): Problem | undefined => {
+  if (approved.length === 0) {
+    return undefined;
+  }
+  const actualPrimary = fontFamilyNames(actual)[0] ?? actual.trim();
+  const allowed = approved.some(
+    (entry) =>
+      sameFontName(entry.primary, actualPrimary) ||
+      sameFontName(entry.stack, actual.trim())
+  );
+  if (allowed) {
+    return undefined;
+  }
+  const suggested = approved.find((entry) => entry.validStack) ?? approved[0];
+  const brand: BrandFinding = {
+    actual: actualPrimary,
+    kind: "font",
+    ...(suggested === undefined
+      ? {}
+      : { suggested: suggested.stack, suggestedName: suggested.primary }),
+    target,
+  };
+  const fix: CheckEmailFix | undefined =
+    suggested?.validStack === true
+      ? {
+          commands: [
+            target === "settings"
+              ? {
+                  settings: { fontFamily: suggested.stack },
+                  type: "updateEmailSettings",
+                }
+              : {
+                  style: { headingFontFamily: suggested.stack },
+                  type: "updateEmailStyle",
+                },
+          ],
+          label: `Switch to ${suggested.primary}`,
+        }
+      : undefined;
+  return {
+    brand,
+    code: "brand-font",
+    field,
+    ...(fix === undefined ? {} : { fix }),
+    message: `Font “${actualPrimary}” isn't in your approved brand fonts.${
+      suggested ? ` Suggested: ${suggested.primary}.` : ""
+    }`,
+  };
+};
+
+const escapeRegex = (value: string) =>
+  value.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
+
+const compileWordMatcher = (phrase: string): RegExp | undefined => {
+  const trimmed = phrase.trim();
+  if (trimmed === "") {
+    return undefined;
+  }
+  const parts = trimmed.split(/\s+/u).map(escapeRegex);
+  const body = parts.join(String.raw`\s+`);
+  // Enforce non-word boundaries on edges that start/end with a letter or digit
+  // so "free" doesn't match "freedom", while symbols like "$$$" still match.
+  const startBoundary = /^\p{L}|\p{N}/u.test(trimmed)
+    ? String.raw`(?<![\p{L}\p{N}])`
+    : "";
+  const endBoundary = /[\p{L}\p{N}]$/u.test(trimmed)
+    ? String.raw`(?![\p{L}\p{N}])`
+    : "";
+  return new RegExp(`${startBoundary}${body}${endBoundary}`, "iu");
+};
+
+const visibleBlockTexts = (
+  block: Block,
+  extractTexts: (value: unknown) => string[]
+): { field: string; texts: string[] }[] => {
+  switch (block.type) {
+    case "text":
+    case "heading": {
+      return [{ field: "content", texts: extractTexts(block.props.content) }];
+    }
+    case "button": {
+      return [{ field: "label", texts: [block.props.label] }];
+    }
+    case "menu": {
+      return [
+        {
+          field: "links",
+          texts: menuLinks(block.props).shown.map(({ label }) => label),
+        },
+      ];
+    }
+    case "video": {
+      const shown = videoShown(block.props);
+      return shown?.line
+        ? [{ field: "label", texts: [videoLabel(block.props)] }]
+        : [];
+    }
+    case "table": {
+      return [
+        {
+          field: "rows",
+          texts: block.props.rows.flatMap((row) =>
+            row.map((cell) => cell.text)
+          ),
+        },
+      ];
+    }
+    default: {
+      return [];
+    }
+  }
+};
+
+const normalizeDomain = (raw: string): string | undefined => {
+  let cleaned = raw.trim().toLowerCase();
+  if (cleaned === "") {
+    return undefined;
+  }
+  if (/^https?:\/\//u.test(cleaned)) {
+    const parsed = parseHttpUrl(cleaned);
+    if (!parsed) {
+      return undefined;
+    }
+    cleaned = parsed.hostname;
+  }
+  cleaned = cleaned
+    .replace(/^\*\./u, "")
+    .replace(/\/.*$/u, "")
+    .replace(/\.$/u, "");
+  return cleaned === "" ? undefined : cleaned;
+};
+
+const domainAllowed = (
+  hostname: string,
+  allowedDomains: readonly string[]
+): boolean => {
+  const normalized = hostname.toLowerCase().replace(/\.$/u, "");
+  return allowedDomains.some(
+    (domain) => normalized === domain || normalized.endsWith(`.${domain}`)
+  );
+};
+
+export interface ExtractedLinkLocation {
+  readonly blockId: string;
+  readonly columnId: string;
+  readonly field: string;
+  readonly rowId: string;
+  readonly url: string;
+}
+
+const collectDisallowedWordProblems = (
+  document: BlocksDocument,
+  disallowedWords: readonly string[] | undefined,
+  extractTexts: (value: unknown) => string[]
+): Problem[] => {
+  const wordMatchers = (disallowedWords ?? [])
+    .map((phrase) => ({
+      matcher: compileWordMatcher(phrase),
+      phrase: phrase.trim(),
+    }))
+    .filter(
+      (entry): entry is { readonly matcher: RegExp; readonly phrase: string } =>
+        entry.matcher !== undefined
+    );
+  if (wordMatchers.length === 0) {
+    return [];
+  }
+  const problems: Problem[] = [];
+  const preheader = document.settings.preheader ?? "";
+  if (preheader.trim() !== "") {
+    for (const { matcher, phrase } of wordMatchers) {
+      if (matcher.test(preheader)) {
+        problems.push({
+          brand: { actual: phrase, kind: "word", target: "settings" },
+          code: "brand-word",
+          field: "preheader",
+          message: `Preheader contains restricted phrase “${phrase}”.`,
+        });
+      }
+    }
+  }
+  for (const row of document.rows) {
+    if (isHiddenOn(row, "desktop") && isHiddenOn(row, "phone")) {
+      continue;
+    }
+    for (const column of row.columns) {
+      for (const block of column.blocks) {
+        for (const { field, texts } of visibleBlockTexts(block, extractTexts)) {
+          const combined = texts.join("\n");
+          for (const { matcher, phrase } of wordMatchers) {
+            if (matcher.test(combined)) {
+              problems.push({
+                blockId: block.id,
+                brand: { actual: phrase, kind: "word", target: "block" },
+                code: "brand-word",
+                columnId: column.id,
+                field,
+                message: `Contains restricted phrase “${phrase}”.`,
+                rowId: row.id,
+              });
+            }
+          }
+        }
+      }
+    }
+  }
+  return problems;
+};
+
+const collectAllowedDomainProblems = (
+  links: readonly ExtractedLinkLocation[],
+  rawAllowedDomains: readonly string[] | undefined
+): Problem[] => {
+  const allowedDomains = (rawAllowedDomains ?? [])
+    .map(normalizeDomain)
+    .filter((entry): entry is string => entry !== undefined);
+  if (allowedDomains.length === 0) {
+    return [];
+  }
+  const problems: Problem[] = [];
+  const seen = new Set<string>();
+  for (const entry of links) {
+    const parsed = parseHttpUrl(entry.url);
+    if (!parsed) {
+      continue;
+    }
+    const host = parsed.hostname;
+    if (domainAllowed(host, allowedDomains)) {
+      continue;
+    }
+    const dedupeKey = `${entry.blockId}:${entry.field}:${host}`;
+    if (seen.has(dedupeKey)) {
+      continue;
+    }
+    seen.add(dedupeKey);
+    problems.push({
+      blockId: entry.blockId,
+      brand: {
+        actual: host,
+        kind: "link-domain",
+        ...(allowedDomains[0] === undefined
+          ? {}
+          : { suggested: allowedDomains[0] }),
+        target: "block",
+      },
+      code: "brand-link-domain",
+      columnId: entry.columnId,
+      field: entry.field,
+      message: `Link domain “${host}” isn't in your allowed brand domains.`,
+      rowId: entry.rowId,
+    });
+  }
+  return problems;
+};
+
+const collectBrandColorProblems = (
+  settings: EmailSettings,
+  style: EmailStyle,
+  rows: readonly Row[],
+  colors: readonly BrandColor[] | undefined
+): Problem[] => {
+  const palette = normalizeColors(colors);
+  if (palette.length === 0) {
+    return [];
+  }
+  const problems: Problem[] = [];
+  for (const target of collectColorTargets(settings, style, rows)) {
+    const problem = checkColorTarget(target, palette);
+    if (problem) {
+      problems.push(problem);
+    }
+  }
+  return problems;
+};
+
+const collectBrandFontProblems = (
+  settings: EmailSettings,
+  style: EmailStyle,
+  fonts: readonly string[] | undefined
+): Problem[] => {
+  const approvedFonts = normalizeFonts(fonts);
+  if (approvedFonts.length === 0) {
+    return [];
+  }
+  const problems: Problem[] = [];
+  const bodyFontProblem = checkFont(
+    settings.fontFamily,
+    "fontFamily",
+    "settings",
+    approvedFonts
+  );
+  if (bodyFontProblem) {
+    problems.push(bodyFontProblem);
+  }
+  if (style.headingFontFamily !== undefined) {
+    const headingFontProblem = checkFont(
+      style.headingFontFamily,
+      "headingFontFamily",
+      "style",
+      approvedFonts
+    );
+    if (headingFontProblem) {
+      problems.push(headingFontProblem);
+    }
+  }
+  return problems;
+};
+
+/**
+ * Evaluates all host-configured Brand Check guardrails against a loaded document.
+ */
+export const collectBrandProblems = (
+  document: BlocksDocument,
+  brand: BrandCheckOptions,
+  links: readonly ExtractedLinkLocation[],
+  extractTexts: (value: unknown) => string[]
+): Problem[] => {
+  const { rows, settings } = document;
+  const style = settings.style ?? {};
+  return [
+    ...collectBrandColorProblems(settings, style, rows, brand.colors),
+    ...collectBrandFontProblems(settings, style, brand.fonts),
+    ...collectDisallowedWordProblems(
+      document,
+      brand.disallowedWords,
+      extractTexts
+    ),
+    ...collectAllowedDomainProblems(links, brand.allowedLinkDomains),
+  ];
+};
