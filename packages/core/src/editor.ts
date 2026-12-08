@@ -37,6 +37,11 @@ export interface ApplyOptions {
    * take turns, too.
    */
   mergeKey?: string;
+  /**
+   * Allows modifying or unlocking locked Rows and Blocks when the host grants
+   * unlock/admin privileges. Defaults to `false`.
+   */
+  bypassLocks?: boolean;
 }
 
 export interface Editor {
@@ -70,7 +75,10 @@ export interface Editor {
  * Mail Quilt's own packages. Not part of the public `Editor` type.
  */
 export interface InternalEditor extends Editor {
-  applyAll: (commands: readonly Command[]) => ApplyResult;
+  applyAll: (
+    commands: readonly Command[],
+    options?: Pick<ApplyOptions, "bypassLocks">
+  ) => ApplyResult;
 }
 
 /** Joins two setProps Operations if they change the same target. */
@@ -160,7 +168,9 @@ export const editorOfLoaded = (
 
   return {
     apply: (command, options) => {
-      const plan = planCommand(current, command, customBlocks);
+      const plan = planCommand(current, command, customBlocks, {
+        bypassLocks: options?.bypassLocks,
+      });
       if (!plan.ok) {
         return plan;
       }
@@ -217,11 +227,13 @@ export const editorOfLoaded = (
       notify(operations);
       return createdId === undefined ? { ok: true } : { createdId, ok: true };
     },
-    applyAll: (commands) => {
+    applyAll: (commands, options) => {
       const working = structuredClone(current);
       const allOperations: Operation[] = [];
       for (const command of commands) {
-        const plan = planCommand(working, command, customBlocks);
+        const plan = planCommand(working, command, customBlocks, {
+          bypassLocks: options?.bypassLocks,
+        });
         if (!plan.ok) {
           if (plan.code === "unchanged") {
             continue;

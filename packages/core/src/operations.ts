@@ -7,6 +7,7 @@ import type {
   Row,
 } from "./document.js";
 import type { RowProps } from "./row-settings.js";
+import type { TranslationVariant } from "./translations.js";
 
 interface BlockPosition {
   columnId: string;
@@ -76,6 +77,11 @@ export type Operation =
       columnId: string;
       width: number;
       previousWidth: number;
+    }
+  | {
+      type: "setTranslations";
+      translations: Record<string, TranslationVariant> | undefined;
+      previousTranslations: Record<string, TranslationVariant> | undefined;
     };
 
 const columnsIn = (document: BlocksDocument) =>
@@ -112,6 +118,9 @@ export const findRowIndex = (document: BlocksDocument, rowId: string) =>
 
 export const findRow = (document: BlocksDocument, rowId: string) =>
   document.rows[findRowIndex(document, rowId)];
+
+export const findRowByColumn = (document: BlocksDocument, columnId: string) =>
+  document.rows.find((row) => row.columns.some(({ id }) => id === columnId));
 
 /** What a Command refusal and an Operation's error say of a missing item. */
 export const noSuchItem = (kind: "Block" | "Column" | "Row", id: string) =>
@@ -233,6 +242,14 @@ export const applyOperation = (
       getColumn(document, operation.columnId).width = operation.width;
       break;
     }
+    case "setTranslations": {
+      if (operation.translations === undefined) {
+        delete document.translations;
+      } else {
+        document.translations = structuredClone(operation.translations);
+      }
+      break;
+    }
     default: {
       throw new Error("Unknown Operation");
     }
@@ -286,6 +303,13 @@ export const reverseOperation = (operation: Operation): Operation => {
         ...operation,
         previousWidth: operation.width,
         width: operation.previousWidth,
+      };
+    }
+    case "setTranslations": {
+      return {
+        ...operation,
+        previousTranslations: operation.translations,
+        translations: operation.previousTranslations,
       };
     }
     default: {

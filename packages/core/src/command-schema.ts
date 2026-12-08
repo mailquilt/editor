@@ -3,6 +3,8 @@ import * as v from "valibot";
 import type { BlockType } from "./blocks.js";
 import { ROW_LAYOUTS } from "./row-layouts.js";
 import type { RowLayout } from "./row-layouts.js";
+import { localeKeySchema, translationVariantSchema } from "./translations.js";
+import type { TranslationVariant } from "./translations.js";
 import { isPlainObject } from "./value-schemas.js";
 
 const indexSchema = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
@@ -95,7 +97,11 @@ export type Command =
       index: number;
       rowId: string;
     }
-  | { type: "setRowLayout"; layout: RowLayout; rowId: string };
+  | { type: "setRowLayout"; layout: RowLayout; rowId: string }
+  | { type: "detachSyncedRow"; rowId: string }
+  | { type: "syncRowFromInstance"; rowId: string }
+  | { type: "setTranslation"; locale: string; variant: TranslationVariant }
+  | { type: "removeTranslation"; locale: string };
 
 /**
  * Runtime Command shape with string Block types so `newBlock` can keep
@@ -205,6 +211,23 @@ export const commandSchema = v.variant("type", [
     layout: layoutSchema,
     rowId: v.string(),
     type: v.literal("setRowLayout"),
+  }),
+  v.strictObject({
+    rowId: v.string(),
+    type: v.literal("detachSyncedRow"),
+  }),
+  v.strictObject({
+    rowId: v.string(),
+    type: v.literal("syncRowFromInstance"),
+  }),
+  v.strictObject({
+    locale: localeKeySchema,
+    type: v.literal("setTranslation"),
+    variant: translationVariantSchema,
+  }),
+  v.strictObject({
+    locale: localeKeySchema,
+    type: v.literal("removeTranslation"),
   }),
 ]) satisfies v.GenericSchema<unknown, CommandInput>;
 

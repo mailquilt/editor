@@ -10,6 +10,7 @@ import { EDITOR_MIN_HEIGHT, EDITOR_PHONE_WIDTH } from "./site/editor-facts";
 import { BLOCK_NAMES, COUNTS, EMAIL_WIDTH } from "./site/package-facts";
 import { DESCRIPTION, NPM, REPO, SITE_URL, SOCIAL_IMAGE } from "./site/project";
 import schemaV4 from "./site/schemas/v4.json" with { type: "json" };
+import schemaV5 from "./site/schemas/v5.json" with { type: "json" };
 
 /**
  * Security headers for every page. Cloudflare reads them from `_headers`, which
@@ -36,7 +37,7 @@ const securityHeaders: AstroIntegration = {
 };
 
 /** All JSON Schema versions served by the site, from v4 through current. */
-const SUPPORTED_SCHEMAS = [schemaV4, schema] as const;
+const SUPPORTED_SCHEMAS = [schemaV4, schemaV5, schema] as const;
 const FIRST_SCHEMA_VERSION = 4;
 
 /**

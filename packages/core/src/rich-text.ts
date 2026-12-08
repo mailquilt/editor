@@ -102,6 +102,7 @@ const inlineSchema = v.variant("type", [
   }),
   v.strictObject({
     attrs: v.strictObject({
+      fallback: v.optional(v.string()),
       // As typed, so a sending tool's own syntax survives (ADR 0017).
       name: v.pipe(
         v.string(),
@@ -161,7 +162,7 @@ export interface RichTextHardBreak {
  */
 export interface RichTextMergeTag {
   type: "mergeTag";
-  attrs: { name: string };
+  attrs: { name: string; fallback?: string };
   marks?: RichTextMark[];
 }
 

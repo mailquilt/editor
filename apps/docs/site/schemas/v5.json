@@ -1,0 +1,2691 @@
+{
+  "$id": "https://editor.mailquilt.com/schema/v5.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "An email as Mail Quilt saves it. A few rules that compare one value with another, such as every ID being different, are checked by loadDocument in @mailquilt/core: https://editor.mailquilt.com/docs/document-format#json-schema",
+  "title": "Mail Quilt email, format version 5",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "const": "blocks"
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "blocks": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "props": {
+                            "type": "object",
+                            "properties": {
+                              "paddingBottom": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingLeft": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingRight": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingTop": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "borderColor": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "borderStyle": {
+                                "enum": ["solid", "dashed", "dotted"],
+                                "type": "string"
+                              },
+                              "borderWidth": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 20
+                              },
+                              "borderRadius": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
+                              "boxBackgroundColor": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "phone": {
+                                "type": "object",
+                                "properties": {
+                                  "paddingBottom": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingLeft": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingRight": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingTop": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "align": {
+                                    "enum": ["left", "center", "right"],
+                                    "type": "string"
+                                  },
+                                  "fontSize": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 200
+                                  }
+                                },
+                                "required": [],
+                                "additionalProperties": false
+                              },
+                              "showOn": {
+                                "enum": ["desktop", "phone"],
+                                "type": "string"
+                              },
+                              "align": {
+                                "enum": ["left", "center", "right"],
+                                "type": "string"
+                              },
+                              "color": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "content": {
+                                "type": "object",
+                                "properties": {
+                                  "content": {
+                                    "type": "array",
+                                    "items": {
+                                      "oneOf": [
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "content": {
+                                              "type": "array",
+                                              "items": {
+                                                "oneOf": [
+                                                  {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "marks": {
+                                                        "type": "array",
+                                                        "items": {
+                                                          "oneOf": [
+                                                            {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "type": {
+                                                                  "const": "bold"
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "type"
+                                                              ],
+                                                              "additionalProperties": false
+                                                            },
+                                                            {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "type": {
+                                                                  "const": "italic"
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "type"
+                                                              ],
+                                                              "additionalProperties": false
+                                                            },
+                                                            {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "type": {
+                                                                  "const": "underline"
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "type"
+                                                              ],
+                                                              "additionalProperties": false
+                                                            },
+                                                            {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "attrs": {
+                                                                  "type": "object",
+                                                                  "properties": {
+                                                                    "href": {
+                                                                      "type": "string",
+                                                                      "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?:|[Mm][Aa][Ii][Ll][Tt][Oo]:|[Tt][Ee][Ll]:|\\{\\{[^{}]+\\}\\}[^:/?#]*(?:[/?#]|$))"
+                                                                    }
+                                                                  },
+                                                                  "required": [
+                                                                    "href"
+                                                                  ],
+                                                                  "additionalProperties": false
+                                                                },
+                                                                "type": {
+                                                                  "const": "link"
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "attrs",
+                                                                "type"
+                                                              ],
+                                                              "additionalProperties": false
+                                                            }
+                                                          ]
+                                                        }
+                                                      },
+                                                      "text": {
+                                                        "type": "string",
+                                                        "minLength": 1
+                                                      },
+                                                      "type": {
+                                                        "const": "text"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "text",
+                                                      "type"
+                                                    ],
+                                                    "additionalProperties": false
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "marks": {
+                                                        "type": "array",
+                                                        "items": {
+                                                          "oneOf": [
+                                                            {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "type": {
+                                                                  "const": "bold"
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "type"
+                                                              ],
+                                                              "additionalProperties": false
+                                                            },
+                                                            {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "type": {
+                                                                  "const": "italic"
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "type"
+                                                              ],
+                                                              "additionalProperties": false
+                                                            },
+                                                            {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "type": {
+                                                                  "const": "underline"
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "type"
+                                                              ],
+                                                              "additionalProperties": false
+                                                            },
+                                                            {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "attrs": {
+                                                                  "type": "object",
+                                                                  "properties": {
+                                                                    "href": {
+                                                                      "type": "string",
+                                                                      "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?:|[Mm][Aa][Ii][Ll][Tt][Oo]:|[Tt][Ee][Ll]:|\\{\\{[^{}]+\\}\\}[^:/?#]*(?:[/?#]|$))"
+                                                                    }
+                                                                  },
+                                                                  "required": [
+                                                                    "href"
+                                                                  ],
+                                                                  "additionalProperties": false
+                                                                },
+                                                                "type": {
+                                                                  "const": "link"
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "attrs",
+                                                                "type"
+                                                              ],
+                                                              "additionalProperties": false
+                                                            }
+                                                          ]
+                                                        }
+                                                      },
+                                                      "type": {
+                                                        "const": "hardBreak"
+                                                      }
+                                                    },
+                                                    "required": ["type"],
+                                                    "additionalProperties": false
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "attrs": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "name": {
+                                                            "type": "string",
+                                                            "pattern": "^[^{}]+$"
+                                                          }
+                                                        },
+                                                        "required": ["name"],
+                                                        "additionalProperties": false
+                                                      },
+                                                      "marks": {
+                                                        "type": "array",
+                                                        "items": {
+                                                          "oneOf": [
+                                                            {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "type": {
+                                                                  "const": "bold"
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "type"
+                                                              ],
+                                                              "additionalProperties": false
+                                                            },
+                                                            {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "type": {
+                                                                  "const": "italic"
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "type"
+                                                              ],
+                                                              "additionalProperties": false
+                                                            },
+                                                            {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "type": {
+                                                                  "const": "underline"
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "type"
+                                                              ],
+                                                              "additionalProperties": false
+                                                            },
+                                                            {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "attrs": {
+                                                                  "type": "object",
+                                                                  "properties": {
+                                                                    "href": {
+                                                                      "type": "string",
+                                                                      "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?:|[Mm][Aa][Ii][Ll][Tt][Oo]:|[Tt][Ee][Ll]:|\\{\\{[^{}]+\\}\\}[^:/?#]*(?:[/?#]|$))"
+                                                                    }
+                                                                  },
+                                                                  "required": [
+                                                                    "href"
+                                                                  ],
+                                                                  "additionalProperties": false
+                                                                },
+                                                                "type": {
+                                                                  "const": "link"
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "attrs",
+                                                                "type"
+                                                              ],
+                                                              "additionalProperties": false
+                                                            }
+                                                          ]
+                                                        }
+                                                      },
+                                                      "type": {
+                                                        "const": "mergeTag"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "attrs",
+                                                      "type"
+                                                    ],
+                                                    "additionalProperties": false
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            "type": {
+                                              "const": "paragraph"
+                                            }
+                                          },
+                                          "required": ["type"],
+                                          "additionalProperties": false
+                                        },
+                                        {
+                                          "type": "object",
+                                          "properties": {
+                                            "content": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "content": {
+                                                    "type": "array",
+                                                    "prefixItems": [
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "content": {
+                                                            "type": "array",
+                                                            "items": {
+                                                              "oneOf": [
+                                                                {
+                                                                  "type": "object",
+                                                                  "properties": {
+                                                                    "marks": {
+                                                                      "type": "array",
+                                                                      "items": {
+                                                                        "oneOf": [
+                                                                          {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                              "type": {
+                                                                                "const": "bold"
+                                                                              }
+                                                                            },
+                                                                            "required": [
+                                                                              "type"
+                                                                            ],
+                                                                            "additionalProperties": false
+                                                                          },
+                                                                          {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                              "type": {
+                                                                                "const": "italic"
+                                                                              }
+                                                                            },
+                                                                            "required": [
+                                                                              "type"
+                                                                            ],
+                                                                            "additionalProperties": false
+                                                                          },
+                                                                          {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                              "type": {
+                                                                                "const": "underline"
+                                                                              }
+                                                                            },
+                                                                            "required": [
+                                                                              "type"
+                                                                            ],
+                                                                            "additionalProperties": false
+                                                                          },
+                                                                          {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                              "attrs": {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                  "href": {
+                                                                                    "type": "string",
+                                                                                    "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?:|[Mm][Aa][Ii][Ll][Tt][Oo]:|[Tt][Ee][Ll]:|\\{\\{[^{}]+\\}\\}[^:/?#]*(?:[/?#]|$))"
+                                                                                  }
+                                                                                },
+                                                                                "required": [
+                                                                                  "href"
+                                                                                ],
+                                                                                "additionalProperties": false
+                                                                              },
+                                                                              "type": {
+                                                                                "const": "link"
+                                                                              }
+                                                                            },
+                                                                            "required": [
+                                                                              "attrs",
+                                                                              "type"
+                                                                            ],
+                                                                            "additionalProperties": false
+                                                                          }
+                                                                        ]
+                                                                      }
+                                                                    },
+                                                                    "text": {
+                                                                      "type": "string",
+                                                                      "minLength": 1
+                                                                    },
+                                                                    "type": {
+                                                                      "const": "text"
+                                                                    }
+                                                                  },
+                                                                  "required": [
+                                                                    "text",
+                                                                    "type"
+                                                                  ],
+                                                                  "additionalProperties": false
+                                                                },
+                                                                {
+                                                                  "type": "object",
+                                                                  "properties": {
+                                                                    "marks": {
+                                                                      "type": "array",
+                                                                      "items": {
+                                                                        "oneOf": [
+                                                                          {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                              "type": {
+                                                                                "const": "bold"
+                                                                              }
+                                                                            },
+                                                                            "required": [
+                                                                              "type"
+                                                                            ],
+                                                                            "additionalProperties": false
+                                                                          },
+                                                                          {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                              "type": {
+                                                                                "const": "italic"
+                                                                              }
+                                                                            },
+                                                                            "required": [
+                                                                              "type"
+                                                                            ],
+                                                                            "additionalProperties": false
+                                                                          },
+                                                                          {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                              "type": {
+                                                                                "const": "underline"
+                                                                              }
+                                                                            },
+                                                                            "required": [
+                                                                              "type"
+                                                                            ],
+                                                                            "additionalProperties": false
+                                                                          },
+                                                                          {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                              "attrs": {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                  "href": {
+                                                                                    "type": "string",
+                                                                                    "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?:|[Mm][Aa][Ii][Ll][Tt][Oo]:|[Tt][Ee][Ll]:|\\{\\{[^{}]+\\}\\}[^:/?#]*(?:[/?#]|$))"
+                                                                                  }
+                                                                                },
+                                                                                "required": [
+                                                                                  "href"
+                                                                                ],
+                                                                                "additionalProperties": false
+                                                                              },
+                                                                              "type": {
+                                                                                "const": "link"
+                                                                              }
+                                                                            },
+                                                                            "required": [
+                                                                              "attrs",
+                                                                              "type"
+                                                                            ],
+                                                                            "additionalProperties": false
+                                                                          }
+                                                                        ]
+                                                                      }
+                                                                    },
+                                                                    "type": {
+                                                                      "const": "hardBreak"
+                                                                    }
+                                                                  },
+                                                                  "required": [
+                                                                    "type"
+                                                                  ],
+                                                                  "additionalProperties": false
+                                                                },
+                                                                {
+                                                                  "type": "object",
+                                                                  "properties": {
+                                                                    "attrs": {
+                                                                      "type": "object",
+                                                                      "properties": {
+                                                                        "name": {
+                                                                          "type": "string",
+                                                                          "pattern": "^[^{}]+$"
+                                                                        }
+                                                                      },
+                                                                      "required": [
+                                                                        "name"
+                                                                      ],
+                                                                      "additionalProperties": false
+                                                                    },
+                                                                    "marks": {
+                                                                      "type": "array",
+                                                                      "items": {
+                                                                        "oneOf": [
+                                                                          {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                              "type": {
+                                                                                "const": "bold"
+                                                                              }
+                                                                            },
+                                                                            "required": [
+                                                                              "type"
+                                                                            ],
+                                                                            "additionalProperties": false
+                                                                          },
+                                                                          {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                              "type": {
+                                                                                "const": "italic"
+                                                                              }
+                                                                            },
+                                                                            "required": [
+                                                                              "type"
+                                                                            ],
+                                                                            "additionalProperties": false
+                                                                          },
+                                                                          {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                              "type": {
+                                                                                "const": "underline"
+                                                                              }
+                                                                            },
+                                                                            "required": [
+                                                                              "type"
+                                                                            ],
+                                                                            "additionalProperties": false
+                                                                          },
+                                                                          {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                              "attrs": {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                  "href": {
+                                                                                    "type": "string",
+                                                                                    "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?:|[Mm][Aa][Ii][Ll][Tt][Oo]:|[Tt][Ee][Ll]:|\\{\\{[^{}]+\\}\\}[^:/?#]*(?:[/?#]|$))"
+                                                                                  }
+                                                                                },
+                                                                                "required": [
+                                                                                  "href"
+                                                                                ],
+                                                                                "additionalProperties": false
+                                                                              },
+                                                                              "type": {
+                                                                                "const": "link"
+                                                                              }
+                                                                            },
+                                                                            "required": [
+                                                                              "attrs",
+                                                                              "type"
+                                                                            ],
+                                                                            "additionalProperties": false
+                                                                          }
+                                                                        ]
+                                                                      }
+                                                                    },
+                                                                    "type": {
+                                                                      "const": "mergeTag"
+                                                                    }
+                                                                  },
+                                                                  "required": [
+                                                                    "attrs",
+                                                                    "type"
+                                                                  ],
+                                                                  "additionalProperties": false
+                                                                }
+                                                              ]
+                                                            }
+                                                          },
+                                                          "type": {
+                                                            "const": "paragraph"
+                                                          }
+                                                        },
+                                                        "required": ["type"],
+                                                        "additionalProperties": false
+                                                      }
+                                                    ],
+                                                    "minItems": 1,
+                                                    "items": false
+                                                  },
+                                                  "type": {
+                                                    "const": "listItem"
+                                                  }
+                                                },
+                                                "required": ["content", "type"],
+                                                "additionalProperties": false
+                                              },
+                                              "minItems": 1
+                                            },
+                                            "type": {
+                                              "enum": [
+                                                "bulletList",
+                                                "orderedList"
+                                              ],
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": ["content", "type"],
+                                          "additionalProperties": false
+                                        }
+                                      ]
+                                    },
+                                    "minItems": 1
+                                  },
+                                  "type": {
+                                    "const": "doc"
+                                  }
+                                },
+                                "required": ["content", "type"],
+                                "additionalProperties": false
+                              },
+                              "fontSize": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 200
+                              }
+                            },
+                            "required": ["content"],
+                            "additionalProperties": false
+                          },
+                          "type": {
+                            "const": "text"
+                          }
+                        },
+                        "required": ["id", "props", "type"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "props": {
+                            "type": "object",
+                            "properties": {
+                              "paddingBottom": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingLeft": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingRight": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingTop": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "borderColor": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "borderStyle": {
+                                "enum": ["solid", "dashed", "dotted"],
+                                "type": "string"
+                              },
+                              "borderWidth": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 20
+                              },
+                              "borderRadius": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
+                              "boxBackgroundColor": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "phone": {
+                                "type": "object",
+                                "properties": {
+                                  "paddingBottom": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingLeft": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingRight": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingTop": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "align": {
+                                    "enum": ["left", "center", "right"],
+                                    "type": "string"
+                                  },
+                                  "fontSize": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 200
+                                  }
+                                },
+                                "required": [],
+                                "additionalProperties": false
+                              },
+                              "showOn": {
+                                "enum": ["desktop", "phone"],
+                                "type": "string"
+                              },
+                              "align": {
+                                "enum": ["left", "center", "right"],
+                                "type": "string"
+                              },
+                              "color": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "content": {
+                                "type": "object",
+                                "properties": {
+                                  "content": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "content": {
+                                          "type": "array",
+                                          "items": {
+                                            "oneOf": [
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "marks": {
+                                                    "type": "array",
+                                                    "items": {
+                                                      "oneOf": [
+                                                        {
+                                                          "type": "object",
+                                                          "properties": {
+                                                            "type": {
+                                                              "const": "bold"
+                                                            }
+                                                          },
+                                                          "required": ["type"],
+                                                          "additionalProperties": false
+                                                        },
+                                                        {
+                                                          "type": "object",
+                                                          "properties": {
+                                                            "type": {
+                                                              "const": "italic"
+                                                            }
+                                                          },
+                                                          "required": ["type"],
+                                                          "additionalProperties": false
+                                                        },
+                                                        {
+                                                          "type": "object",
+                                                          "properties": {
+                                                            "type": {
+                                                              "const": "underline"
+                                                            }
+                                                          },
+                                                          "required": ["type"],
+                                                          "additionalProperties": false
+                                                        },
+                                                        {
+                                                          "type": "object",
+                                                          "properties": {
+                                                            "attrs": {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "href": {
+                                                                  "type": "string",
+                                                                  "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?:|[Mm][Aa][Ii][Ll][Tt][Oo]:|[Tt][Ee][Ll]:|\\{\\{[^{}]+\\}\\}[^:/?#]*(?:[/?#]|$))"
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "href"
+                                                              ],
+                                                              "additionalProperties": false
+                                                            },
+                                                            "type": {
+                                                              "const": "link"
+                                                            }
+                                                          },
+                                                          "required": [
+                                                            "attrs",
+                                                            "type"
+                                                          ],
+                                                          "additionalProperties": false
+                                                        }
+                                                      ]
+                                                    }
+                                                  },
+                                                  "text": {
+                                                    "type": "string",
+                                                    "minLength": 1
+                                                  },
+                                                  "type": {
+                                                    "const": "text"
+                                                  }
+                                                },
+                                                "required": ["text", "type"],
+                                                "additionalProperties": false
+                                              },
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "marks": {
+                                                    "type": "array",
+                                                    "items": {
+                                                      "oneOf": [
+                                                        {
+                                                          "type": "object",
+                                                          "properties": {
+                                                            "type": {
+                                                              "const": "bold"
+                                                            }
+                                                          },
+                                                          "required": ["type"],
+                                                          "additionalProperties": false
+                                                        },
+                                                        {
+                                                          "type": "object",
+                                                          "properties": {
+                                                            "type": {
+                                                              "const": "italic"
+                                                            }
+                                                          },
+                                                          "required": ["type"],
+                                                          "additionalProperties": false
+                                                        },
+                                                        {
+                                                          "type": "object",
+                                                          "properties": {
+                                                            "type": {
+                                                              "const": "underline"
+                                                            }
+                                                          },
+                                                          "required": ["type"],
+                                                          "additionalProperties": false
+                                                        },
+                                                        {
+                                                          "type": "object",
+                                                          "properties": {
+                                                            "attrs": {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "href": {
+                                                                  "type": "string",
+                                                                  "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?:|[Mm][Aa][Ii][Ll][Tt][Oo]:|[Tt][Ee][Ll]:|\\{\\{[^{}]+\\}\\}[^:/?#]*(?:[/?#]|$))"
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "href"
+                                                              ],
+                                                              "additionalProperties": false
+                                                            },
+                                                            "type": {
+                                                              "const": "link"
+                                                            }
+                                                          },
+                                                          "required": [
+                                                            "attrs",
+                                                            "type"
+                                                          ],
+                                                          "additionalProperties": false
+                                                        }
+                                                      ]
+                                                    }
+                                                  },
+                                                  "type": {
+                                                    "const": "hardBreak"
+                                                  }
+                                                },
+                                                "required": ["type"],
+                                                "additionalProperties": false
+                                              },
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "attrs": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "name": {
+                                                        "type": "string",
+                                                        "pattern": "^[^{}]+$"
+                                                      }
+                                                    },
+                                                    "required": ["name"],
+                                                    "additionalProperties": false
+                                                  },
+                                                  "marks": {
+                                                    "type": "array",
+                                                    "items": {
+                                                      "oneOf": [
+                                                        {
+                                                          "type": "object",
+                                                          "properties": {
+                                                            "type": {
+                                                              "const": "bold"
+                                                            }
+                                                          },
+                                                          "required": ["type"],
+                                                          "additionalProperties": false
+                                                        },
+                                                        {
+                                                          "type": "object",
+                                                          "properties": {
+                                                            "type": {
+                                                              "const": "italic"
+                                                            }
+                                                          },
+                                                          "required": ["type"],
+                                                          "additionalProperties": false
+                                                        },
+                                                        {
+                                                          "type": "object",
+                                                          "properties": {
+                                                            "type": {
+                                                              "const": "underline"
+                                                            }
+                                                          },
+                                                          "required": ["type"],
+                                                          "additionalProperties": false
+                                                        },
+                                                        {
+                                                          "type": "object",
+                                                          "properties": {
+                                                            "attrs": {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "href": {
+                                                                  "type": "string",
+                                                                  "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?:|[Mm][Aa][Ii][Ll][Tt][Oo]:|[Tt][Ee][Ll]:|\\{\\{[^{}]+\\}\\}[^:/?#]*(?:[/?#]|$))"
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "href"
+                                                              ],
+                                                              "additionalProperties": false
+                                                            },
+                                                            "type": {
+                                                              "const": "link"
+                                                            }
+                                                          },
+                                                          "required": [
+                                                            "attrs",
+                                                            "type"
+                                                          ],
+                                                          "additionalProperties": false
+                                                        }
+                                                      ]
+                                                    }
+                                                  },
+                                                  "type": {
+                                                    "const": "mergeTag"
+                                                  }
+                                                },
+                                                "required": ["attrs", "type"],
+                                                "additionalProperties": false
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "type": {
+                                          "const": "paragraph"
+                                        }
+                                      },
+                                      "required": ["type"],
+                                      "additionalProperties": false
+                                    },
+                                    "minItems": 1
+                                  },
+                                  "type": {
+                                    "const": "doc"
+                                  }
+                                },
+                                "required": ["content", "type"],
+                                "additionalProperties": false
+                              },
+                              "fontSize": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 200
+                              },
+                              "level": {
+                                "enum": [1, 2, 3],
+                                "type": "number"
+                              }
+                            },
+                            "required": ["content", "level"],
+                            "additionalProperties": false
+                          },
+                          "type": {
+                            "const": "heading"
+                          }
+                        },
+                        "required": ["id", "props", "type"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "props": {
+                            "type": "object",
+                            "properties": {
+                              "paddingBottom": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingLeft": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingRight": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingTop": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "borderColor": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "borderStyle": {
+                                "enum": ["solid", "dashed", "dotted"],
+                                "type": "string"
+                              },
+                              "borderWidth": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 20
+                              },
+                              "borderRadius": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
+                              "boxBackgroundColor": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "phone": {
+                                "type": "object",
+                                "properties": {
+                                  "paddingBottom": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingLeft": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingRight": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingTop": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "align": {
+                                    "enum": ["left", "center", "right"],
+                                    "type": "string"
+                                  },
+                                  "width": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [],
+                                "additionalProperties": false
+                              },
+                              "showOn": {
+                                "enum": ["desktop", "phone"],
+                                "type": "string"
+                              },
+                              "align": {
+                                "enum": ["left", "center", "right"],
+                                "type": "string"
+                              },
+                              "alt": {
+                                "type": "string"
+                              },
+                              "decorative": {
+                                "type": "boolean"
+                              },
+                              "href": {
+                                "type": "string",
+                                "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?:|[Mm][Aa][Ii][Ll][Tt][Oo]:|[Tt][Ee][Ll]:|\\{\\{[^{}]+\\}\\}[^:/?#]*(?:[/?#]|$))"
+                              },
+                              "src": {
+                                "type": "string",
+                                "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?:|\\{\\{[^{}]+\\}\\}[^:/?#]*(?:[/?#]|$))"
+                              },
+                              "width": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [],
+                            "additionalProperties": false
+                          },
+                          "type": {
+                            "const": "image"
+                          }
+                        },
+                        "required": ["id", "props", "type"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "props": {
+                            "type": "object",
+                            "properties": {
+                              "paddingBottom": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingLeft": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingRight": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingTop": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "borderColor": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "borderStyle": {
+                                "enum": ["solid", "dashed", "dotted"],
+                                "type": "string"
+                              },
+                              "borderWidth": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 20
+                              },
+                              "borderRadius": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
+                              "boxBackgroundColor": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "phone": {
+                                "type": "object",
+                                "properties": {
+                                  "paddingBottom": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingLeft": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingRight": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingTop": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "align": {
+                                    "enum": ["left", "center", "right"],
+                                    "type": "string"
+                                  },
+                                  "fontSize": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 200
+                                  }
+                                },
+                                "required": [],
+                                "additionalProperties": false
+                              },
+                              "showOn": {
+                                "enum": ["desktop", "phone"],
+                                "type": "string"
+                              },
+                              "align": {
+                                "enum": ["left", "center", "right"],
+                                "type": "string"
+                              },
+                              "backgroundColor": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\))$"
+                              },
+                              "color": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "href": {
+                                "type": "string",
+                                "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?:|[Mm][Aa][Ii][Ll][Tt][Oo]:|[Tt][Ee][Ll]:|\\{\\{[^{}]+\\}\\}[^:/?#]*(?:[/?#]|$))"
+                              },
+                              "label": {
+                                "type": "string",
+                                "pattern": "\\S"
+                              }
+                            },
+                            "required": ["label"],
+                            "additionalProperties": false
+                          },
+                          "type": {
+                            "const": "button"
+                          }
+                        },
+                        "required": ["id", "props", "type"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "props": {
+                            "type": "object",
+                            "properties": {
+                              "paddingBottom": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingLeft": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingRight": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingTop": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "borderColor": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "borderStyle": {
+                                "enum": ["solid", "dashed", "dotted"],
+                                "type": "string"
+                              },
+                              "borderWidth": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 20
+                              },
+                              "borderRadius": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
+                              "boxBackgroundColor": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "phone": {
+                                "type": "object",
+                                "properties": {
+                                  "paddingBottom": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingLeft": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingRight": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingTop": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  }
+                                },
+                                "required": [],
+                                "additionalProperties": false
+                              },
+                              "showOn": {
+                                "enum": ["desktop", "phone"],
+                                "type": "string"
+                              },
+                              "color": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "thickness": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 100
+                              }
+                            },
+                            "required": [],
+                            "additionalProperties": false
+                          },
+                          "type": {
+                            "const": "divider"
+                          }
+                        },
+                        "required": ["id", "props", "type"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "props": {
+                            "type": "object",
+                            "properties": {
+                              "paddingBottom": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingLeft": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingRight": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingTop": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "borderColor": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "borderStyle": {
+                                "enum": ["solid", "dashed", "dotted"],
+                                "type": "string"
+                              },
+                              "borderWidth": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 20
+                              },
+                              "borderRadius": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
+                              "boxBackgroundColor": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "phone": {
+                                "type": "object",
+                                "properties": {
+                                  "paddingBottom": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingLeft": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingRight": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingTop": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "height": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 1000
+                                  }
+                                },
+                                "required": [],
+                                "additionalProperties": false
+                              },
+                              "showOn": {
+                                "enum": ["desktop", "phone"],
+                                "type": "string"
+                              },
+                              "height": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1000
+                              }
+                            },
+                            "required": [],
+                            "additionalProperties": false
+                          },
+                          "type": {
+                            "const": "spacer"
+                          }
+                        },
+                        "required": ["id", "props", "type"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "props": {
+                            "type": "object",
+                            "properties": {
+                              "paddingBottom": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingLeft": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingRight": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingTop": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "borderColor": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "borderStyle": {
+                                "enum": ["solid", "dashed", "dotted"],
+                                "type": "string"
+                              },
+                              "borderWidth": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 20
+                              },
+                              "borderRadius": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
+                              "boxBackgroundColor": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "phone": {
+                                "type": "object",
+                                "properties": {
+                                  "paddingBottom": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingLeft": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingRight": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingTop": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "align": {
+                                    "enum": ["left", "center", "right"],
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [],
+                                "additionalProperties": false
+                              },
+                              "showOn": {
+                                "enum": ["desktop", "phone"],
+                                "type": "string"
+                              },
+                              "align": {
+                                "enum": ["left", "center", "right"],
+                                "type": "string"
+                              },
+                              "iconSize": {
+                                "enum": [32, 40, 48],
+                                "type": "number"
+                              },
+                              "iconStyle": {
+                                "enum": ["color", "white"],
+                                "type": "string"
+                              },
+                              "links": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "network": {
+                                      "enum": [
+                                        "bluesky",
+                                        "facebook",
+                                        "instagram",
+                                        "linkedin",
+                                        "pinterest",
+                                        "threads",
+                                        "tiktok",
+                                        "website",
+                                        "x",
+                                        "youtube"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "url": {
+                                      "type": "string",
+                                      "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?:|[Mm][Aa][Ii][Ll][Tt][Oo]:|[Tt][Ee][Ll]:|\\{\\{[^{}]+\\}\\}[^:/?#]*(?:[/?#]|$))"
+                                    }
+                                  },
+                                  "required": ["network"],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": ["links"],
+                            "additionalProperties": false
+                          },
+                          "type": {
+                            "const": "social"
+                          }
+                        },
+                        "required": ["id", "props", "type"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "props": {
+                            "type": "object",
+                            "properties": {
+                              "paddingBottom": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingLeft": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingRight": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingTop": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "borderColor": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "borderStyle": {
+                                "enum": ["solid", "dashed", "dotted"],
+                                "type": "string"
+                              },
+                              "borderWidth": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 20
+                              },
+                              "borderRadius": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
+                              "boxBackgroundColor": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "phone": {
+                                "type": "object",
+                                "properties": {
+                                  "paddingBottom": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingLeft": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingRight": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingTop": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "align": {
+                                    "enum": ["left", "center", "right"],
+                                    "type": "string"
+                                  },
+                                  "fontSize": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 200
+                                  }
+                                },
+                                "required": [],
+                                "additionalProperties": false
+                              },
+                              "showOn": {
+                                "enum": ["desktop", "phone"],
+                                "type": "string"
+                              },
+                              "align": {
+                                "enum": ["left", "center", "right"],
+                                "type": "string"
+                              },
+                              "color": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "fontSize": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 200
+                              },
+                              "gap": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 100
+                              },
+                              "links": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "label": {
+                                      "type": "string",
+                                      "pattern": "\\S"
+                                    },
+                                    "url": {
+                                      "type": "string",
+                                      "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?:|[Mm][Aa][Ii][Ll][Tt][Oo]:|[Tt][Ee][Ll]:|\\{\\{[^{}]+\\}\\}[^:/?#]*(?:[/?#]|$))"
+                                    }
+                                  },
+                                  "required": [],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": ["links"],
+                            "additionalProperties": false
+                          },
+                          "type": {
+                            "const": "menu"
+                          }
+                        },
+                        "required": ["id", "props", "type"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "props": {
+                            "type": "object",
+                            "properties": {
+                              "paddingBottom": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingLeft": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingRight": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingTop": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "borderColor": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "borderStyle": {
+                                "enum": ["solid", "dashed", "dotted"],
+                                "type": "string"
+                              },
+                              "borderWidth": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 20
+                              },
+                              "borderRadius": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
+                              "boxBackgroundColor": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "phone": {
+                                "type": "object",
+                                "properties": {
+                                  "paddingBottom": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingLeft": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingRight": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingTop": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "fontSize": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 200
+                                  }
+                                },
+                                "required": [],
+                                "additionalProperties": false
+                              },
+                              "showOn": {
+                                "enum": ["desktop", "phone"],
+                                "type": "string"
+                              },
+                              "alt": {
+                                "type": "string"
+                              },
+                              "color": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "label": {
+                                "type": "string",
+                                "pattern": "\\S"
+                              },
+                              "play": {
+                                "enum": ["below", "on", "none"],
+                                "type": "string"
+                              },
+                              "playThumbnail": {
+                                "type": "string",
+                                "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?:|\\{\\{[^{}]+\\}\\}[^:/?#]*(?:[/?#]|$))"
+                              },
+                              "thumbnail": {
+                                "type": "string",
+                                "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?:|\\{\\{[^{}]+\\}\\}[^:/?#]*(?:[/?#]|$))"
+                              },
+                              "url": {
+                                "type": "string",
+                                "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?:|[Mm][Aa][Ii][Ll][Tt][Oo]:|[Tt][Ee][Ll]:|\\{\\{[^{}]+\\}\\}[^:/?#]*(?:[/?#]|$))"
+                              }
+                            },
+                            "required": [],
+                            "additionalProperties": false
+                          },
+                          "type": {
+                            "const": "video"
+                          }
+                        },
+                        "required": ["id", "props", "type"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "props": {
+                            "type": "object",
+                            "properties": {
+                              "paddingBottom": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingLeft": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingRight": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingTop": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "borderColor": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "borderStyle": {
+                                "enum": ["solid", "dashed", "dotted"],
+                                "type": "string"
+                              },
+                              "borderWidth": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 20
+                              },
+                              "borderRadius": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
+                              "boxBackgroundColor": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "phone": {
+                                "type": "object",
+                                "properties": {
+                                  "paddingBottom": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingLeft": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingRight": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingTop": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  }
+                                },
+                                "required": [],
+                                "additionalProperties": false
+                              },
+                              "showOn": {
+                                "enum": ["desktop", "phone"],
+                                "type": "string"
+                              },
+                              "html": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["html"],
+                            "additionalProperties": false
+                          },
+                          "type": {
+                            "const": "html"
+                          }
+                        },
+                        "required": ["id", "props", "type"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "props": {
+                            "type": "object",
+                            "properties": {
+                              "paddingBottom": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingLeft": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingRight": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingTop": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "borderColor": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "borderStyle": {
+                                "enum": ["solid", "dashed", "dotted"],
+                                "type": "string"
+                              },
+                              "borderWidth": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 20
+                              },
+                              "borderRadius": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
+                              "boxBackgroundColor": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "phone": {
+                                "type": "object",
+                                "properties": {
+                                  "paddingBottom": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingLeft": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingRight": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingTop": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "fontSize": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 200
+                                  }
+                                },
+                                "required": [],
+                                "additionalProperties": false
+                              },
+                              "showOn": {
+                                "enum": ["desktop", "phone"],
+                                "type": "string"
+                              },
+                              "cellPadding": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 32
+                              },
+                              "color": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "fontSize": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 200
+                              },
+                              "headerBackgroundColor": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "headerRow": {
+                                "type": "boolean"
+                              },
+                              "headerTextColor": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "rows": {
+                                "type": "array",
+                                "items": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "align": {
+                                        "enum": ["left", "center", "right"],
+                                        "type": "string"
+                                      },
+                                      "text": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": ["text"],
+                                    "additionalProperties": false
+                                  },
+                                  "minItems": 1,
+                                  "maxItems": 8
+                                },
+                                "minItems": 1,
+                                "maxItems": 50
+                              },
+                              "striped": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": ["rows"],
+                            "additionalProperties": false
+                          },
+                          "type": {
+                            "const": "table"
+                          }
+                        },
+                        "required": ["id", "props", "type"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "props": {
+                            "type": "object",
+                            "properties": {
+                              "paddingBottom": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingLeft": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingRight": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "paddingTop": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 200
+                              },
+                              "borderColor": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "borderStyle": {
+                                "enum": ["solid", "dashed", "dotted"],
+                                "type": "string"
+                              },
+                              "borderWidth": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 20
+                              },
+                              "borderRadius": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
+                              "boxBackgroundColor": {
+                                "type": "string",
+                                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                              },
+                              "phone": {
+                                "type": "object",
+                                "properties": {
+                                  "paddingBottom": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingLeft": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingRight": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  },
+                                  "paddingTop": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 200
+                                  }
+                                },
+                                "required": [],
+                                "additionalProperties": false
+                              },
+                              "showOn": {
+                                "enum": ["desktop", "phone"],
+                                "type": "string"
+                              },
+                              "customType": {
+                                "type": "string",
+                                "pattern": "^[a-z][a-z0-9:_-]{0,63}$"
+                              },
+                              "data": {
+                                "type": "object",
+                                "properties": {},
+                                "required": []
+                              }
+                            },
+                            "required": ["customType", "data"],
+                            "additionalProperties": false
+                          },
+                          "type": {
+                            "const": "custom"
+                          }
+                        },
+                        "required": ["id", "props", "type"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "props": {
+                  "type": "object",
+                  "properties": {
+                    "backgroundColor": {
+                      "type": "string",
+                      "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                    },
+                    "backgroundImage": {
+                      "type": "object",
+                      "properties": {
+                        "position": {
+                          "enum": [
+                            "top left",
+                            "top center",
+                            "top right",
+                            "center left",
+                            "center",
+                            "center right",
+                            "bottom left",
+                            "bottom center",
+                            "bottom right"
+                          ],
+                          "type": "string"
+                        },
+                        "repeat": {
+                          "enum": [
+                            "no-repeat",
+                            "repeat",
+                            "repeat-x",
+                            "repeat-y"
+                          ],
+                          "type": "string"
+                        },
+                        "size": {
+                          "enum": ["cover", "contain", "auto"],
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string",
+                          "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?:|\\{\\{[^{}]+\\}\\}[^:/?#]*(?:[/?#]|$))"
+                        }
+                      },
+                      "required": ["url"],
+                      "additionalProperties": false
+                    },
+                    "paddingBottom": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 200
+                    },
+                    "paddingLeft": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 200
+                    },
+                    "paddingRight": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 200
+                    },
+                    "paddingTop": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 200
+                    },
+                    "borderColor": {
+                      "type": "string",
+                      "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+                    },
+                    "borderStyle": {
+                      "enum": ["solid", "dashed", "dotted"],
+                      "type": "string"
+                    },
+                    "borderWidth": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 20
+                    },
+                    "phone": {
+                      "type": "object",
+                      "properties": {
+                        "paddingBottom": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 200
+                        },
+                        "paddingLeft": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 200
+                        },
+                        "paddingRight": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 200
+                        },
+                        "paddingTop": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 200
+                        }
+                      },
+                      "required": [],
+                      "additionalProperties": false
+                    },
+                    "verticalAlign": {
+                      "enum": ["top", "middle", "bottom"],
+                      "type": "string"
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                },
+                "width": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 100
+                }
+              },
+              "required": ["blocks", "id", "props", "width"],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 4
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "props": {
+            "type": "object",
+            "properties": {
+              "backgroundColor": {
+                "type": "string",
+                "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+              },
+              "backgroundImage": {
+                "type": "object",
+                "properties": {
+                  "position": {
+                    "enum": [
+                      "top left",
+                      "top center",
+                      "top right",
+                      "center left",
+                      "center",
+                      "center right",
+                      "bottom left",
+                      "bottom center",
+                      "bottom right"
+                    ],
+                    "type": "string"
+                  },
+                  "repeat": {
+                    "enum": ["no-repeat", "repeat", "repeat-x", "repeat-y"],
+                    "type": "string"
+                  },
+                  "size": {
+                    "enum": ["cover", "contain", "auto"],
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string",
+                    "pattern": "^(?:[Hh][Tt][Tt][Pp][Ss]?:|\\{\\{[^{}]+\\}\\}[^:/?#]*(?:[/?#]|$))"
+                  }
+                },
+                "required": ["url"],
+                "additionalProperties": false
+              },
+              "paddingBottom": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 200
+              },
+              "paddingLeft": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 200
+              },
+              "paddingRight": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 200
+              },
+              "paddingTop": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 200
+              },
+              "phone": {
+                "type": "object",
+                "properties": {
+                  "paddingBottom": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 200
+                  },
+                  "paddingLeft": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 200
+                  },
+                  "paddingRight": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 200
+                  },
+                  "paddingTop": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 200
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              },
+              "showOn": {
+                "enum": ["desktop", "phone"],
+                "type": "string"
+              },
+              "reverseOnPhone": {
+                "type": "boolean"
+              },
+              "stackOnPhone": {
+                "type": "boolean"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "required": ["columns", "id", "props"],
+        "additionalProperties": false
+      }
+    },
+    "settings": {
+      "type": "object",
+      "properties": {
+        "backgroundColor": {
+          "type": "string",
+          "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+        },
+        "fontFamily": {
+          "type": "string",
+          "pattern": "^ *(?:'[ ,\"-]*\\w[\\w ,\"-]*'|\"[ ,'-]*\\w[\\w ,'-]*\"|(?!(?:[Rr][Ee][Vv][Ee][Rr][Tt]-[Ll][Aa][Yy][Ee][Rr]|[Ii][Nn][Hh][Ee][Rr][Ii][Tt]|[Ii][Nn][Ii][Tt][Ii][Aa][Ll]|[Uu][Nn][Ss][Ee][Tt]|[Rr][Ee][Vv][Ee][Rr][Tt]|[Dd][Ee][Ff][Aa][Uu][Ll][Tt])(?: *(?:,|$)))(?:[A-Za-z_]|-[A-Za-z_-])[\\w-]*(?: +(?:[A-Za-z_]|-[A-Za-z_-])[\\w-]*)*) *(?:, *(?:'[ ,\"-]*\\w[\\w ,\"-]*'|\"[ ,'-]*\\w[\\w ,'-]*\"|(?!(?:[Rr][Ee][Vv][Ee][Rr][Tt]-[Ll][Aa][Yy][Ee][Rr]|[Ii][Nn][Hh][Ee][Rr][Ii][Tt]|[Ii][Nn][Ii][Tt][Ii][Aa][Ll]|[Uu][Nn][Ss][Ee][Tt]|[Rr][Ee][Vv][Ee][Rr][Tt]|[Dd][Ee][Ff][Aa][Uu][Ll][Tt])(?: *(?:,|$)))(?:[A-Za-z_]|-[A-Za-z_-])[\\w-]*(?: +(?:[A-Za-z_]|-[A-Za-z_-])[\\w-]*)*) *)*$"
+        },
+        "fonts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^\\w(?:[\\w -]*\\w)?$"
+              },
+              "url": {
+                "type": "string",
+                "pattern": "^[Hh][Tt][Tt][Pp][Ss]:\\/\\/[\\dA-Za-z]+(?:-+[\\dA-Za-z]+)*(?:\\.[\\dA-Za-z]+(?:-+[\\dA-Za-z]+)*)*(?::(?:6553[0-5]|655[0-2]\\d|65[0-4]\\d{2}|6[0-4]\\d{3}|[0-5]\\d{4}|\\d{1,4}))?(?:[#/?][\\w!#$%&*+,./:;=?@~-]*)?$"
+              }
+            },
+            "required": ["name", "url"],
+            "additionalProperties": false
+          }
+        },
+        "language": {
+          "type": "string"
+        },
+        "plainText": {
+          "type": "string"
+        },
+        "preheader": {
+          "type": "string"
+        },
+        "style": {
+          "type": "object",
+          "properties": {
+            "buttonBackgroundColor": {
+              "type": "string",
+              "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\))$"
+            },
+            "buttonBorderRadius": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "emailBackgroundColor": {
+              "type": "string",
+              "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+            },
+            "heading1FontSize": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "heading2FontSize": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "heading3FontSize": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "headingFontFamily": {
+              "type": "string",
+              "pattern": "^ *(?:'[ ,\"-]*\\w[\\w ,\"-]*'|\"[ ,'-]*\\w[\\w ,'-]*\"|(?!(?:[Rr][Ee][Vv][Ee][Rr][Tt]-[Ll][Aa][Yy][Ee][Rr]|[Ii][Nn][Hh][Ee][Rr][Ii][Tt]|[Ii][Nn][Ii][Tt][Ii][Aa][Ll]|[Uu][Nn][Ss][Ee][Tt]|[Rr][Ee][Vv][Ee][Rr][Tt]|[Dd][Ee][Ff][Aa][Uu][Ll][Tt])(?: *(?:,|$)))(?:[A-Za-z_]|-[A-Za-z_-])[\\w-]*(?: +(?:[A-Za-z_]|-[A-Za-z_-])[\\w-]*)*) *(?:, *(?:'[ ,\"-]*\\w[\\w ,\"-]*'|\"[ ,'-]*\\w[\\w ,'-]*\"|(?!(?:[Rr][Ee][Vv][Ee][Rr][Tt]-[Ll][Aa][Yy][Ee][Rr]|[Ii][Nn][Hh][Ee][Rr][Ii][Tt]|[Ii][Nn][Ii][Tt][Ii][Aa][Ll]|[Uu][Nn][Ss][Ee][Tt]|[Rr][Ee][Vv][Ee][Rr][Tt]|[Dd][Ee][Ff][Aa][Uu][Ll][Tt])(?: *(?:,|$)))(?:[A-Za-z_]|-[A-Za-z_-])[\\w-]*(?: +(?:[A-Za-z_]|-[A-Za-z_-])[\\w-]*)*) *)*$"
+            },
+            "linkColor": {
+              "type": "string",
+              "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+            },
+            "textColor": {
+              "type": "string",
+              "pattern": "^(?:#[\\dA-Fa-f]{3}(?:[\\dA-Fa-f]{3})?|[Rr][Gg][Bb]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}\\)|[Rr][Gg][Bb][Aa]\\(\\d{1,3}, ?\\d{1,3}, ?\\d{1,3}, ?\\d(?:\\.\\d{1,3})?\\))$"
+            },
+            "textFontSize": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1200
+        }
+      },
+      "required": ["backgroundColor", "fontFamily", "width"],
+      "additionalProperties": false
+    },
+    "version": {
+      "const": 5
+    }
+  },
+  "required": ["kind", "rows", "settings", "version"],
+  "additionalProperties": false
+}

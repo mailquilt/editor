@@ -25,7 +25,7 @@ describe(getCoreSchemaSummary, () => {
       rowLayouts: summary.rowLayouts,
     }).toStrictEqual({
       blockTypes: BLOCK_TYPES.map((block) => block.type),
-      documentVersion: 5,
+      documentVersion: 6,
       rowLayouts: [...ROW_LAYOUTS],
     });
     expect(buttonEntry?.requiredProps).toContain("label");
@@ -47,7 +47,7 @@ describe("prompt builders", () => {
 
     expect(built.schemaName).toBe("MailQuiltBlocksDocument");
     expect(built.systemPrompt).toMatch(
-      /version: 5[\s\S]*mailto:[\s\S]*tel:[\s\S]*src: ""/u
+      /version: 6[\s\S]*mailto:[\s\S]*tel:[\s\S]*src: ""/u
     );
     expect(built.userPrompt).toContain("{{first_name}}");
     expect(built.userPrompt).toContain("{{unsubscribe_url}}");

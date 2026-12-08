@@ -2,9 +2,11 @@ import * as v from "valibot";
 
 import { MAX_CORNERS } from "./box-settings.js";
 import type { EmailSettings, EmailStyle } from "./document.js";
+import { mergeTagSyntaxSchema } from "./dynamic.js";
 import { MERGE_TAG } from "./rich-text.js";
 import { BACKGROUND_COLOR_FIELD, pixelField } from "./settings-fields.js";
 import type { SettingsField } from "./settings-fields.js";
+import { textDirectionSchema } from "./translations.js";
 import { omitFromJsonSchema } from "./validation.js";
 import {
   colorSchema,
@@ -77,9 +79,11 @@ const webFontsSchema = v.pipe(
 
 export const emailSettingsSchema = v.strictObject({
   backgroundColor: colorSchema,
+  direction: v.optional(textDirectionSchema),
   fontFamily: fontFamilySchema,
   fonts: v.optional(webFontsSchema),
   language: v.optional(v.string()),
+  mergeTagSyntax: v.optional(mergeTagSyntaxSchema),
   plainText: v.optional(v.string()),
   preheader: v.optional(v.string()),
   style: v.optional(v.pipe(v.unknown(), plainObject, emailStyleSchema)),

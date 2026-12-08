@@ -1,5 +1,6 @@
 import * as v from "valibot";
 
+import { displayConditionSchema, lockConfigSchema } from "./dynamic.js";
 import { colorField, pixelField } from "./settings-fields.js";
 import type { SettingsField } from "./settings-fields.js";
 import {
@@ -60,6 +61,8 @@ export const blockBoxEntries = {
   ...borderEntries,
   borderRadius: v.optional(nonNegativePixelSchema(MAX_CORNERS)),
   boxBackgroundColor: v.optional(colorSchema),
+  condition: v.optional(displayConditionSchema),
+  lock: v.optional(lockConfigSchema),
 };
 
 /** What a border is drawn in until a person picks its style or color. */

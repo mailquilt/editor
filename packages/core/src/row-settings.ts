@@ -11,6 +11,13 @@ import {
 } from "./box-settings.js";
 import { deviceEntries } from "./device-settings.js";
 import type { EmailStyle, Row } from "./document.js";
+import {
+  displayConditionSchema,
+  lockConfigSchema,
+  rowLoopSchema,
+  syncedRowIdSchema,
+  syncedRowNameSchema,
+} from "./dynamic.js";
 import { BACKGROUND_COLOR_FIELD } from "./settings-fields.js";
 import type { SettingsField } from "./settings-fields.js";
 import { colorSchema } from "./value-schemas.js";
@@ -18,10 +25,15 @@ import { colorSchema } from "./value-schemas.js";
 export const rowPropsSchema = v.strictObject({
   backgroundColor: v.optional(colorSchema),
   backgroundImage: v.optional(backgroundImageSchema),
+  condition: v.optional(displayConditionSchema),
+  lock: v.optional(lockConfigSchema),
+  loop: v.optional(rowLoopSchema),
   ...paddingEntries,
   ...deviceEntries(),
   reverseOnPhone: v.optional(v.boolean()),
   stackOnPhone: v.optional(v.boolean()),
+  syncedRowId: v.optional(syncedRowIdSchema),
+  syncedRowName: v.optional(syncedRowNameSchema),
 });
 
 /** A Row's props, as its schema checks them. */
