@@ -1,0 +1,167 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  de,
+  en,
+  es,
+  fr,
+  getLocale,
+  ja,
+  LOCALE_CODES,
+  LOCALES,
+  ptBR,
+} from "../src/locales/index.js";
+import type { LocaleCode } from "../src/locales/index.js";
+import { STRINGS } from "../src/strings.js";
+import type { PluralStringId, StringId } from "../src/strings.js";
+import { createText } from "../src/text.js";
+
+const PLURAL_BASES = new Set<string>([
+  "check.allPassed",
+  "check.tabCount",
+  "check.toFixMany",
+  "more.columns",
+  "said.itemAdded",
+  "said.itemMoved",
+  "said.savedRowAdded",
+] satisfies readonly PluralStringId[]);
+
+const PLURAL_CATEGORIES = new Set([
+  "zero",
+  "one",
+  "two",
+  "few",
+  "many",
+  "other",
+]);
+
+/** Single-brace `{placeholder}` names in a string, ignoring double-brace `{{merge_tag}}`. */
+const placeholdersOf = (value: string): string[] => {
+  const withoutMergeTags = value.replaceAll(/\{\{[^{}]*\}\}/gu, "");
+  const names = Array.from(
+    withoutMergeTags.matchAll(/\{(?<name>[a-zA-Z0-9_]+)\}/gu),
+    (match) => match.groups?.name as string
+  );
+  return [...new Set(names)].toSorted();
+};
+
+const isAllowedPluralOverride = (key: string): boolean => {
+  const lastDot = key.lastIndexOf(".");
+  if (lastDot === -1) {
+    return false;
+  }
+  return (
+    PLURAL_BASES.has(key.slice(0, lastDot)) &&
+    PLURAL_CATEGORIES.has(key.slice(lastDot + 1))
+  );
+};
+
+const STRING_KEYS = Object.keys(STRINGS) as StringId[];
+
+describe("@mailquilt/editor/locales", () => {
+  it("exports every declared locale code with a valid BCP 47 language tag", () => {
+    expect(LOCALE_CODES).toStrictEqual(["en", "es", "fr", "de", "pt-BR", "ja"]);
+    expect(Object.keys(LOCALES).toSorted()).toStrictEqual(
+      [...LOCALE_CODES].toSorted()
+    );
+    for (const code of LOCALE_CODES) {
+      const locale = LOCALES[code];
+      expect(locale.language).toBe(code);
+      expect(() => new Intl.PluralRules(locale.language)).not.toThrow();
+    }
+  });
+
+  it.each(LOCALE_CODES)(
+    "locale %s covers 100% of STRINGS keys with matching placeholders and valid plural overrides",
+    (code: LocaleCode) => {
+      const locale = LOCALES[code] as Record<string, string>;
+      const missing: string[] = [];
+      const empty: string[] = [];
+      const badPlaceholders: string[] = [];
+      const unexpectedKeys: string[] = [];
+
+      for (const key of STRING_KEYS) {
+        if (!Object.hasOwn(locale, key)) {
+          missing.push(key);
+          continue;
+        }
+        const value = locale[key];
+        if (typeof value !== "string" || value.trim() === "") {
+          empty.push(key);
+          continue;
+        }
+        const expectedPh = placeholdersOf(STRINGS[key]);
+        const actualPh = placeholdersOf(value);
+        if (JSON.stringify(actualPh) !== JSON.stringify(expectedPh)) {
+          badPlaceholders.push(
+            `${key}: expected [${expectedPh.join(",")}], got [${actualPh.join(",")}]`
+          );
+        }
+      }
+
+      for (const key of Object.keys(locale)) {
+        if (Object.hasOwn(STRINGS, key)) {
+          continue;
+        }
+        if (!isAllowedPluralOverride(key)) {
+          unexpectedKeys.push(key);
+          continue;
+        }
+        const baseKey = key.slice(0, key.lastIndexOf(".")) as StringId;
+        const expectedPh = placeholdersOf(STRINGS[baseKey]);
+        const actualPh = placeholdersOf(locale[key] ?? "");
+        if (JSON.stringify(actualPh) !== JSON.stringify(expectedPh)) {
+          badPlaceholders.push(
+            `${key}: expected [${expectedPh.join(",")}], got [${actualPh.join(",")}]`
+          );
+        }
+      }
+
+      expect({
+        badPlaceholders,
+        empty,
+        missing,
+        unexpectedKeys,
+      }).toStrictEqual({
+        badPlaceholders: [],
+        empty: [],
+        missing: [],
+        unexpectedKeys: [],
+      });
+    }
+  );
+
+  it("resolves locales case-insensitively and with base language fallback via getLocale()", () => {
+    expect({
+      deExact: getLocale("de") === de,
+      enRegion: getLocale("en-US") === en,
+      esRegion: getLocale("es-MX") === es,
+      frUnderscore: getLocale("fr_CA") === fr,
+      jaRegion: getLocale("ja-JP") === ja,
+      ptBase: getLocale("pt") === ptBR,
+      ptLower: getLocale("pt-br") === ptBR,
+      unknown: getLocale("tlh"),
+    }).toStrictEqual({
+      deExact: true,
+      enRegion: true,
+      esRegion: true,
+      frUnderscore: true,
+      jaRegion: true,
+      ptBase: true,
+      ptLower: true,
+      unknown: undefined,
+    });
+  });
+
+  it("formats counted strings cleanly via createText() for every shipped locale", () => {
+    for (const code of LOCALE_CODES) {
+      const text = createText(() => LOCALES[code]);
+      const one = text("check.toFixOne", { count: 1 });
+      const many = text("check.toFixMany", { count: 3 });
+      const passed = text("check.allPassed", { count: 5 });
+      expect(one).toContain("1");
+      expect(many).toContain("3");
+      expect(passed).toContain("5");
+    }
+  });
+});

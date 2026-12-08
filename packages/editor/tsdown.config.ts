@@ -50,15 +50,22 @@ const thirdPartyLicenses: Rolldown.Plugin = {
 export default defineConfig([
   {
     dts: true,
-    // The texts and internal helpers are entries of their own, which define no
-    // elements, so a server can read them.
-    entry: [
-      "src/index.ts",
-      "src/internal.ts",
-      "src/strings.ts",
-      "src/svelte.ts",
-      "src/vue.ts",
-    ],
+    // The texts, locales and internal helpers are entries of their own, which
+    // define no elements, so a server can read them.
+    entry: {
+      index: "src/index.ts",
+      internal: "src/internal.ts",
+      "locales/de": "src/locales/de.ts",
+      "locales/en": "src/locales/en.ts",
+      "locales/es": "src/locales/es.ts",
+      "locales/fr": "src/locales/fr.ts",
+      "locales/index": "src/locales/index.ts",
+      "locales/ja": "src/locales/ja.ts",
+      "locales/pt-br": "src/locales/pt-br.ts",
+      strings: "src/strings.ts",
+      svelte: "src/svelte.ts",
+      vue: "src/vue.ts",
+    },
     platform: "browser",
     // The target @repo/typescript-config states.
     target: "es2023",
