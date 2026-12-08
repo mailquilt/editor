@@ -170,8 +170,8 @@ importers:
         specifier: ^3.3.3
         version: 3.3.3
       postcss-selector-parser:
-        specifier: ^6.1.6
-        version: 6.1.6
+        specifier: ^7.2.1
+        version: 7.2.1
       prosemirror-commands:
         specifier: ^1.7.2
         version: 1.7.2
@@ -4509,6 +4509,10 @@ packages:
 
   postcss-selector-parser@6.1.6:
     resolution: {integrity: sha512-BK87/Qgti3DIcgS2PaCVoteFIkjIFvCJBizZDIVSjdlFNg4Jv+SRqbN2JONb/qQUH4ZFqfXYF+izg15W2HVRvA==}
+    engines: {node: '>=4'}
+
+  postcss-selector-parser@7.2.1:
+    resolution: {integrity: sha512-GwxlMgTTXwIom+ebC7an3k6RaJDwklRQQnfiXsLPGicu8FYV/k/+1/9YY2OU2+r938H2t4X0TDxoif+HP2rjzQ==}
     engines: {node: '>=4'}
 
   postcss@8.5.34:
@@ -9710,6 +9714,10 @@ snapshots:
       points-on-curve: 0.2.0
 
   postcss-selector-parser@6.1.6:
+    dependencies:
+      util-deprecate: 1.0.2
+
+  postcss-selector-parser@7.2.1:
     dependencies:
       util-deprecate: 1.0.2
 
