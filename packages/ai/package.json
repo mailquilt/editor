@@ -1,6 +1,6 @@
 {
   "name": "@mailquilt/ai",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Provider-agnostic BYO AI engine for Mail Quilt: dynamic core schemas, validated Command diffs, inline text rewrite, Email style extraction, and Check auto-fix.",
   "keywords": [
     "ai",
