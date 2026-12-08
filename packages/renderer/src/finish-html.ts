@@ -337,7 +337,7 @@ const reverseOutlookColumns = (html: string, direction?: TextDirection) => {
   }
   const cellDir = direction === "rtl" ? "rtl" : "ltr";
   return html.replaceAll(
-    /(?<openTable><td style="direction:rtl;[^"]*" ?><!--\[if mso \| IE\]><table )(?<firstCell>role="presentation" border="0" cellpadding="0" cellspacing="0"><tr><td )(?<middle>[\s\S]*?)(?<closeTable><!--\[if mso \| IE\]><\/td><\/tr><\/table><!\[endif\]-->)/gu,
+    /(?<openTable><td style="direction:rtl;[^"]*" ?><!--\[if mso \| IE\]><table )(?<firstCell>role="presentation" border="0" cellpadding="0" cellspacing="0"><tr><td )(?<middle>[\s\S]*?)(?<closeTable><!--\[if mso \| IE\]><\/td><\/tr><\/table><!\[endif\]--><\/td><\/tr><\/tbody><\/table><\/div>)/gu,
     (_match, ...args) => {
       const { closeTable, firstCell, middle, openTable } = args.at(-1) as {
         closeTable: string;
@@ -346,15 +346,20 @@ const reverseOutlookColumns = (html: string, direction?: TextDirection) => {
         openTable: string;
       };
       const updatedMiddle = middle.replaceAll(
-        "<!--[if mso | IE]></td><td ",
-        `<!--[if mso | IE]></td><td dir="${cellDir}" `
+        '<!--[if mso | IE]></td><td class="',
+        `<!--[if mso | IE]></td><td dir="${cellDir}" class="`
       );
       return `${openTable}dir="rtl" ${firstCell.replace(/<td $/u, `<td dir="${cellDir}" `)}${updatedMiddle}${closeTable}`;
     }
   );
 };
 
-/** Ensures `<html ... dir="rtl">` and `<body ... dir="rtl">` when an email is RTL. */
+/**
+ * Ensures `<html ... dir="rtl">`, `<body ... dir="rtl">`, and RTL column
+ * wrappers when an email is RTL. MJML hardcodes `text-align:left;direction:ltr;`
+ * on every `.mj-column-*` wrapper, which overrides `<body dir="rtl">` in email
+ * clients and flips list markers, tables, and bidi punctuation back to LTR.
+ */
 const applyDocumentDirection = (html: string, direction?: TextDirection) => {
   if (direction !== "rtl") {
     return html;
@@ -366,6 +371,20 @@ const applyDocumentDirection = (html: string, direction?: TextDirection) => {
   );
   output = output.replace(/<html(?![^>]*\bdir=)/iu, '<html dir="rtl"');
   output = output.replace(/<body(?![^>]*\bdir=)/iu, '<body dir="rtl"');
+  output = output.replaceAll(
+    /<div class="(?<classes>mj-column-[^"]+)" style="(?<style>[^"]+)"(?<tail>\s*>)/gu,
+    (_match, ...args) => {
+      const { classes, style, tail } = args.at(-1) as {
+        classes: string;
+        style: string;
+        tail: string;
+      };
+      const rtlStyle = style
+        .replaceAll(/\bdirection:ltr\b/gu, "direction:rtl")
+        .replaceAll(/\btext-align:left\b/gu, "text-align:right");
+      return `<div dir="rtl" class="${classes}" style="${rtlStyle}"${tail}`;
+    }
+  );
   return output;
 };
 

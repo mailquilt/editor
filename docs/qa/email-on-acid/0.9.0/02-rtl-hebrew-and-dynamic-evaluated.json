@@ -1,0 +1,353 @@
+{
+  "kind": "blocks",
+  "rows": [
+    {
+      "columns": [
+        {
+          "blocks": [
+            {
+              "id": "he-title",
+              "props": {
+                "phone": {
+                  "fontSize": 22
+                },
+                "color": "#18181b",
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "Order #4821 Confirmed for ",
+                          "type": "text"
+                        },
+                        {
+                          "attrs": {
+                            "fallback": "Valued Member",
+                            "name": "nickname"
+                          },
+                          "type": "mergeTag"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "fontSize": 26,
+                "level": 1
+              },
+              "type": "heading"
+            },
+            {
+              "id": "he-vip-banner",
+              "props": {
+                "borderColor": "#bfdbfe",
+                "borderStyle": "solid",
+                "borderWidth": 1,
+                "borderRadius": 6,
+                "boxBackgroundColor": "#eff6ff",
+                "condition": {
+                  "match": "all",
+                  "rules": [
+                    {
+                      "field": "plan",
+                      "operator": "equals",
+                      "value": "pro"
+                    }
+                  ]
+                },
+                "color": "#1e3a8a",
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "Pro VIP perks active.",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "fontSize": 15
+              },
+              "type": "text"
+            },
+            {
+              "id": "he-hidden-enterprise",
+              "props": {
+                "condition": {
+                  "match": "all",
+                  "rules": [
+                    {
+                      "field": "plan",
+                      "operator": "equals",
+                      "value": "enterprise"
+                    }
+                  ]
+                },
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "HIDDEN BLOCK: Must not appear when evaluated for Pro persona.",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                }
+              },
+              "type": "text"
+            }
+          ],
+          "id": "col-he-intro",
+          "props": {},
+          "width": 100
+        }
+      ],
+      "id": "row-he-intro",
+      "props": {
+        "backgroundColor": "#ffffff",
+        "paddingBottom": 16,
+        "paddingLeft": 16,
+        "paddingRight": 16,
+        "paddingTop": 20
+      }
+    },
+    {
+      "columns": [
+        {
+          "blocks": [
+            {
+              "id": "he-loop-item-name",
+              "props": {
+                "color": "#18181b",
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "attrs": {
+                            "name": "item.title"
+                          },
+                          "marks": [
+                            {
+                              "type": "bold"
+                            }
+                          ],
+                          "type": "mergeTag"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "fontSize": 15
+              },
+              "type": "text"
+            }
+          ],
+          "id": "col-he-loop-title",
+          "props": {},
+          "width": 67
+        },
+        {
+          "blocks": [
+            {
+              "id": "he-loop-item-price",
+              "props": {
+                "align": "left",
+                "color": "#3f3f46",
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "attrs": {
+                            "name": "item.price"
+                          },
+                          "type": "mergeTag"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "fontSize": 15
+              },
+              "type": "text"
+            }
+          ],
+          "id": "col-he-loop-price",
+          "props": {},
+          "width": 33
+        }
+      ],
+      "id": "row-he-loop",
+      "props": {
+        "backgroundColor": "#fafafa",
+        "condition": {
+          "match": "all",
+          "rules": [
+            {
+              "field": "plan",
+              "operator": "equals",
+              "value": "pro"
+            }
+          ]
+        },
+        "loop": {
+          "collection": "order.items",
+          "itemAlias": "item"
+        },
+        "paddingBottom": 4,
+        "paddingLeft": 16,
+        "paddingRight": 16,
+        "paddingTop": 4
+      }
+    },
+    {
+      "columns": [
+        {
+          "blocks": [
+            {
+              "id": "he-cta",
+              "props": {
+                "borderRadius": 6,
+                "align": "right",
+                "backgroundColor": "#1d4ed8",
+                "color": "#ffffff",
+                "href": "https://editor.mailquilt.com/docs/dynamic-emails",
+                "label": "Track shipment"
+              },
+              "type": "button"
+            },
+            {
+              "id": "he-footer",
+              "props": {
+                "align": "center",
+                "color": "#52525b",
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "Synced Footer — Mail Quilt Studio",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "fontSize": 12
+              },
+              "type": "text"
+            }
+          ],
+          "id": "col-he-footer",
+          "props": {},
+          "width": 100
+        }
+      ],
+      "id": "row-he-footer",
+      "props": {
+        "backgroundColor": "#ffffff",
+        "lock": {
+          "content": true,
+          "design": true
+        },
+        "paddingBottom": 20,
+        "paddingLeft": 16,
+        "paddingRight": 16,
+        "paddingTop": 16,
+        "syncedRowId": "global-he-footer",
+        "syncedRowName": "Global Footer"
+      }
+    }
+  ],
+  "settings": {
+    "backgroundColor": "#f4f4f5",
+    "fontFamily": "Arial, Helvetica, sans-serif",
+    "language": "en",
+    "mergeTagSyntax": "liquid",
+    "preheader": "Your Pro VIP order summary",
+    "width": 600
+  },
+  "translations": {
+    "he": {
+      "blocks": {
+        "he-cta": {
+          "label": "מעקב אחר המשלוח"
+        },
+        "he-footer": {
+          "content": {
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "שורה מסונכרנת ונעולה — סטודיו Mail Quilt",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "doc"
+          }
+        },
+        "he-title": {
+          "content": {
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "הזמנה #4821 אושרה עבור ",
+                    "type": "text"
+                  },
+                  {
+                    "attrs": {
+                      "fallback": "חבר יקר",
+                      "name": "nickname"
+                    },
+                    "type": "mergeTag"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "doc"
+          }
+        },
+        "he-vip-banner": {
+          "content": {
+            "content": [
+              {
+                "content": [
+                  {
+                    "text": "בלוק מותנה (Pro VIP): משלוח מהיר חינם הופעל עבור ההזמנה שלך.",
+                    "type": "text"
+                  }
+                ],
+                "type": "paragraph"
+              }
+            ],
+            "type": "doc"
+          }
+        }
+      },
+      "direction": "rtl",
+      "preheader": "סיכום הזמנת Pro VIP שלך — פריטים חוזרים ותנאים"
+    }
+  },
+  "version": 6
+}

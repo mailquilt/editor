@@ -15,6 +15,8 @@ Version 0.4 added Email style, web fonts, Block Boxes, Column settings, showing 
 
 Version 0.7 added Row and Column background images (with Outlook VML), reversing stacked Columns on phones (`reverseOnPhone`), expanded Phone values (`align`, Spacer `height`, and Video and Table `fontSize`), the Table, HTML and Custom Blocks, and the built-in Countdown Block. One email with all of them was checked on 7 December 2026, in 109 screenshots of every client below, in light and dark mode where Email on Acid offers both. The first run found that a Column background image's VML expanded past its Column width in classic Outlook for Windows, that T-Online dropped a Column background image without the `background:` shorthand, and that a Heading's Phone alignment was overridden by the inline alignment on its heading tag. All three were fixed, and a second run checked every client again.
 
+Version 0.9 added right-to-left (`direction: "rtl"`) email layout, multi-language translations, Merge Tag fallbacks, Display Conditions, Repeating Row Loops, and Locked Synced Rows. Two emails covering Arabic RTL layout (single-column hero, bulleted and numbered lists, 50/50 RTL columns, RTL Table, Button, and Menu) and a Hebrew translation with evaluated Conditions, Repeating Row Loops, and Merge Tag fallbacks were checked on 8 December 2026, in 219 screenshots (110 for Arabic, 109 for Hebrew) of every client below, in light and dark mode where Email on Acid offers both. The first run caught MJML's hardcoded `direction:ltr` on `.mj-column-*` wrappers—which put RTL list bullets on the left and reversed Table, Menu, and mixed-script bidi order across all clients—and an Outlook MSO regex collision with Menu tables. Both were fixed in `@mailquilt/renderer`, and a second run verified every client again.
+
 | Client | Checked in | Result |
 | --- | --- | --- |
 | Apple Mail | macOS | Works |
@@ -33,7 +35,14 @@ Every client renders email in its own way, so send yourself a test of your own e
 
 ## Classic Outlook for Windows
 
-Classic Outlook draws email with Microsoft Word, which supports less HTML and CSS than a browser. Columns, buttons, images, text and spacing come out as designed, but emoji are black and white, and a flag shows as its two letters, such as "IN". A List's bullets and numbers sit at the paragraph's edge in Outlook 2016 and 2019, and further in than in other clients in later versions, and a number of two digits, such as "10.", touches its text. Its dark mode also inverts colors, as [below](#dark-mode-in-gmail-outlook-and-apple-mail).
+Classic Outlook draws email with Microsoft Word, which supports less HTML and CSS than a browser. Columns, buttons, images, text and spacing come out as designed, but emoji are black and white, and a flag shows as its two letters, such as "IN". A List's bullets and numbers sit at the paragraph's edge in Outlook 2016 and 2019, and further in than in other clients in later versions, and a number of two digits, such as "10.", touches its text. In retired Outlook 2016 on Windows 10, RTL Arabic and Hebrew text inside a Button's `<a>` tag renders in reversed character order, while Outlook 2019, 2021, 2024 and Microsoft 365 render RTL buttons as written. Its dark mode also inverts colors, as [below](#dark-mode-in-gmail-outlook-and-apple-mail).
+
+## Right-to-left (RTL) emails
+
+When an email sets `settings.direction: "rtl"` (or renders a locale with `direction: "rtl"`), Mail Quilt writes `dir="rtl"` onto `<html>`, `<body>`, every column wrapper (replacing MJML's default `direction:ltr`), headings, paragraphs, lists, list items, tables, menus, and Outlook MSO wrapper tables. Checked on 8 December 2026 across all clients above:
+
+- **Lists and bidi punctuation:** Bullets and numbers sit on the right margin and mixed RTL/Latin phrases keep their RTL reading order across Apple Mail, iOS Mail, Gmail (web, Android, iOS), Outlook.com, New Outlook, Classic Outlook 2019–2024, Yahoo, AOL, and European webmail (GMX, Web.de, T-Online, Libero, Free.fr).
+- **Columns, Tables and Menus:** Multi-column RTL Rows place the first Column on the right on desktop and on top on phones; Tables flow from right to left (`dir="rtl"`); Menus list links from right to left.
 
 ## Rows on phones
 

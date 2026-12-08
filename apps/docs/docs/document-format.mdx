@@ -11,9 +11,9 @@ The editor never repairs a document. If one doesn't match this format, the edito
 
 ## JSON Schema
 
-To check an email in your own code, or have your code editor check a file as you write it, use the format's [JSON Schema](/schema/v5.json). From version 4 on, each version of the format has a schema at an address of its own, such as `https://editor.mailquilt.com/schema/v5.json` (with [version 4](/schema/v4.json) kept alongside it), which stays when a newer version comes. `@mailquilt/core` includes the one for the version it saves, as `@mailquilt/core/schema.json`. It's written for JSON Schema draft 2020-12, whose patterns are JavaScript regular expressions, so use a validator that reads them as JavaScript does.
+To check an email in your own code, or have your code editor check a file as you write it, use the format's [JSON Schema](/schema/v6.json). From version 4 on, each version of the format has a schema at an address of its own, such as `https://editor.mailquilt.com/schema/v6.json` (with [version 5](/schema/v5.json) and [version 4](/schema/v4.json) kept alongside it), which stays when a newer version comes. `@mailquilt/core` includes the one for the version it saves, as `@mailquilt/core/schema.json`. It's written for JSON Schema draft 2020-12, whose patterns are JavaScript regular expressions, so use a validator that reads them as JavaScript does.
 
-The schema is made from the checks the editor runs, so a version 5 email the schema refuses, the editor refuses too. A few rules compare one value with another, which JSON Schema can't express, so only the editor, and `loadDocument` in `@mailquilt/core`, checks them:
+The schema is made from the checks the editor runs, so a version 6 email the schema refuses, the editor refuses too. A few rules compare one value with another, which JSON Schema can't express, so only the editor, and `loadDocument` in `@mailquilt/core`, checks them:
 
 - Every Row, Column and Block has an [ID](#ids) of its own.
 - A Row's Column widths add up to 100.
@@ -42,9 +42,10 @@ An email can't name its schema in a `$schema` field, because a field the format 
 | Field | Value |
 | --- | --- |
 | `kind` | Always `"blocks"`. |
-| `version` | The format version, a whole number. The current version is `5`, and a newer one is refused. A document saved in an older version is upgraded as it loads, as [versions](#versions) describes. |
+| `version` | The format version, a whole number. The current version is `6`, and a newer one is refused. A document saved in an older version is upgraded as it loads, as [versions](#versions) describes. |
 | `settings` | The [email settings](#email-settings). |
 | `rows` | A list of [Rows](#row), top to bottom. It can be empty. |
+| `translations` | Optional. Map of BCP 47 locale codes (such as `"ar"` or `"fr"`) to [`TranslationVariant`](./governance#translated-emails-multi-language-variants) overrides (`{ preheader?, plainText?, direction?, blocks? }`). |
 
 ## Versions
 
@@ -57,6 +58,7 @@ Each version of the format, and how a document saved in the one before is upgrad
 | `3` | Mail Quilt 0.3.0 | The [`mergeTag`](#merge-tags-in-text) node in rich text. Each Merge Tag that sits whole in one piece of text becomes a node, with that text's marks. A tag split across pieces with different marks, such as `{{first` in bold and `_name}}` not, stays text. Bulleted and numbered [Lists](#lists) in a Text Block, a Row's [padding and phone settings](#row), and the [Social](#social) Block, which no older email has. |
 | `4` | Mail Quilt 0.4.0 | The [Email style](#email-style), every Block's [Box](#box), a [Column](#column)'s settings, [showing on a device](#showing-on-a-device), [Phone values](#phone-values), [web fonts](#web-fonts), and the [Menu](#menu) and [Video](#video) Blocks, which no older email has. A Row's `hideOnPhone` is gone: a version 3 Row with `hideOnPhone: true` loads with `showOn: "desktop"`, and one with `false` without either. A version 3 `fontFamily` that 0.3.0 accepted outside the stricter CSS syntax is rewritten into a valid font list. Nothing else changes but the version. |
 | `5` | Mail Quilt 0.7.0 | The [HTML](#html), [Table](#table) and [Custom](#custom) Blocks (including the built-in Countdown Block), [background images](#background-images) on Rows and Columns, `reverseOnPhone` on Rows, expanded [Phone values](#phone-values) (`align`, Spacer `height`, and Video and Table `fontSize`), `align` on Images, and optional custom `settings.plainText`. Upgrading a version 4 email changes only `version` from `4` to `5`; every existing setting, Row, Column and Block stays lossless and exports identically. |
+| `6` | Mail Quilt 0.9.0 | [Dynamic emails](./dynamic-emails) (`settings.mergeTagSyntax`, `mergeTag` `attrs.fallback`, Row & Block `condition`, Row `loop`), [Governance & Synced Rows](./governance) (Row & Block `lock: { content?, design? }`, Row `syncedRowId` and `syncedRowName`), [RTL & Translations](./governance#right-to-left-rtl-emails) (`settings.direction`, top-level `translations`). Upgrading a version 5 email changes only `version` from `5` to `6`; every existing setting, Row, Column and Block stays lossless and exports identically. |
 
 An email saved by a newer version can't be opened by a package that only knows an older one.
 
@@ -69,6 +71,8 @@ An email saved by a newer version can't be opened by a package that only knows a
 | `fontFamily` | Required. The body font, for text, Buttons, Menu links, a Video's line and, unless the [Email style](#email-style) sets one, Headings. A nonempty comma-separated CSS font list, such as `"Arial, Helvetica, sans-serif"`. Each entry is either a non-blank single- or double-quoted name or space-separated CSS identifiers (not starting with a digit, a hyphen followed by a digit, or a bare hyphen, and not `inherit`, `initial`, `unset`, `revert`, `revert-layer` or `default`). Names can hold only the letters A to Z, digits, spaces, hyphens, underscores, and inside quotes, commas or the other kind of quote. The editor offers Arial, Courier New, Georgia, Tahoma, Times New Roman and Verdana. |
 | `preheader` | Optional. The short text inboxes show after the subject. |
 | `language` | Optional. The email's language. A new language has to be a code such as `en` or `pt-BR`, or one [Merge Tag](#merge-tags) such as `{{language}}` that your sending tool fills with each person's code, and `updateEmailSettings` refuses anything else, from the editor or your code. A saved document loads with any text here, and an update that changes another setting (whether it sends the saved language back unchanged or leaves it out) isn't refused for it, so an email with a bad value can still be opened and fixed; as with any Command, sending only the value the email already has is refused as `unchanged`. |
+| `direction` | Optional. `"ltr"` or `"rtl"`. Sets the email's text and layout direction; when omitted, inferred from `language` for RTL languages (`ar`, `he`, `fa`, `ur`, etc.). See [RTL emails](./governance#right-to-left-rtl-emails). |
+| `mergeTagSyntax` | Optional. Default ESP syntax for exported Merge Tags, Conditions, and Loops: `"handlebars"`, `"liquid"`, `"jinja"`, `"mailchimp"`, or `{ open, close }`. Defaults to `"handlebars"`. See [Dynamic emails](./dynamic-emails). |
 | `plainText` | Optional. Custom plain-text body for the email. When set, `exportText()` and `renderText()` return this text instead of generating plain text from the Blocks (while still filling `sampleValues` when given). Set to `null` in `updateEmailSettings` to return to auto-generated plain text. |
 | `style` | Optional. The [Email style](#email-style). |
 | `fonts` | Optional. The [web fonts](#web-fonts) the email uses. |
@@ -142,6 +146,10 @@ In the editor, every field is in Style, where each can be set, or cleared back t
 | `showOn`, `phone` | Optional. The devices the Row shows on, and its padding's [Phone values](#phone-values), as below. |
 | `stackOnPhone` | Optional. `false` keeps the Row's Columns side by side on phones, each at its share of the width. Defaults to `true`, which puts them one under another on screens under 480px wide. A Row with one Column looks the same either way, and its settings don't show it. |
 | `reverseOnPhone` | Optional. `true` reverses the Column stacking order on screens under 480px wide (for example, placing an image Column above text on phones while keeping text on the left on desktop). Applies when the Row has more than one Column and `stackOnPhone` is not `false`. Defaults to `false`. |
+| `condition` | Optional. A [`DisplayCondition`](./dynamic-emails#conditional-rows--blocks) (`{ match: "all" \| "any", rules: [{ field, operator, value? }] }`) controlling when the Row renders. |
+| `loop` | Optional. A [`RowLoop`](./dynamic-emails#repeating-rows-loops) (`{ collection, itemAlias }`) repeating the Row over a recipient array. |
+| `lock` | Optional. A [`LockConfig`](./governance#template-locks--permissions) (`{ content?: boolean, design?: boolean }`) enforced on the Row and inherited by all Blocks inside it. |
+| `syncedRowId`, `syncedRowName` | Optional. Links the Row to a shared [Synced Row](./governance#synced-rows) identifier and display name. |
 
 ## Column
 
@@ -224,6 +232,8 @@ Every type of Block also takes these props, which set the box around its content
 | `boxBackgroundColor` | A [color](#colors) behind the Block's content and padding. It's named apart from a Button's `backgroundColor`, which is the Button's own color. |
 | `borderWidth`, `borderStyle`, `borderColor` | A [border](#borders) around the Block. |
 | `borderRadius` | The Block's corners, a whole number of pixels from 0 to 100. On a [Button](#button), it shapes the Button itself, over the Email style's `buttonBorderRadius`. Outlook on Windows draws corners square, as [Tested email clients](./email-clients#boxes-and-columns) says. |
+| `condition` | Optional. A [`DisplayCondition`](./dynamic-emails#conditional-rows--blocks) controlling when the Block renders. |
+| `lock` | Optional. A [`LockConfig`](./governance#template-locks--permissions) (`{ content?: boolean, design?: boolean }`) protecting the Block's copy and/or design. |
 
 ### Text
 
@@ -519,11 +529,12 @@ A Text Block can hold bulleted and numbered Lists between its paragraphs, one le
 In text, a [Merge Tag](#merge-tags) is a node of its own, so the editor treats it as one unit: Backspace removes it whole, and the cursor can't go inside it.
 
 ```json
-{ "type": "mergeTag", "attrs": { "name": "first_name" } }
+{ "type": "mergeTag", "attrs": { "name": "first_name", "fallback": "there" } }
 ```
 
 - `name` is what goes between the braces, exactly as written, spaces and all, so tags such as `{{#if vip}}` and `{{ user.name | upcase }}` keep your sending tool's syntax. It can be any text that isn't empty and has no `{` or `}`. Loading a document accepts any such name, while Check in the editor and [`checkEmail()`](./render-on-a-server#check-an-email-before-you-send) warn with `unknown-merge-tag` whenever you supply `mergeTags` and a tag in the email (trimmed of spaces around the name) isn't in that list.
-- The export writes the node as `{{first_name}}`.
+- `fallback` is optional plain text used when a recipient lacks a value for the tag; compiled into your target ESP's fallback syntax (Handlebars, Liquid, Jinja, or Mailchimp) or substituted during Test Persona preview.
+- The export writes the node as `{{first_name}}` (or your configured `mergeTagSyntax` with fallback when set).
 - A tag typed in the editor becomes a node when its `}}` is typed, and so does each tag in pasted text. A mark on part of its text goes on all of it.
 - A `{{…}}` left in a `text` item, such as one split across pieces with different marks, stays text and exports as written, until it's edited in the editor.
 

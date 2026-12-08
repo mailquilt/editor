@@ -1,0 +1,455 @@
+{
+  "kind": "blocks",
+  "rows": [
+    {
+      "columns": [
+        {
+          "blocks": [
+            {
+              "id": "ar-hero-title",
+              "props": {
+                "phone": {
+                  "fontSize": 22
+                },
+                "color": "#ffffff",
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "مرحباً بكم في نشرة محمصة الشمال",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "fontSize": 28,
+                "level": 1
+              },
+              "type": "heading"
+            },
+            {
+              "id": "ar-hero-sub",
+              "props": {
+                "color": "#e4e4e7",
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "أهلاً ",
+                          "type": "text"
+                        },
+                        {
+                          "attrs": {
+                            "fallback": "بصديقنا",
+                            "name": "first_name"
+                          },
+                          "type": "mergeTag"
+                        },
+                        {
+                          "text": "، وصلت دفعتنا الجديدة من القهوة المختصة المحمصة حديثاً.",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "fontSize": 16
+              },
+              "type": "text"
+            },
+            {
+              "id": "ar-hero-cta",
+              "props": {
+                "borderRadius": 6,
+                "align": "right",
+                "backgroundColor": "#b45309",
+                "color": "#ffffff",
+                "href": "https://editor.mailquilt.com/examples",
+                "label": "تصفح المحاصيل الجديدة"
+              },
+              "type": "button"
+            }
+          ],
+          "id": "col-ar-hero",
+          "props": {},
+          "width": 100
+        }
+      ],
+      "id": "row-ar-hero",
+      "props": {
+        "backgroundColor": "#18181b",
+        "paddingBottom": 24,
+        "paddingLeft": 16,
+        "paddingRight": 16,
+        "paddingTop": 24
+      }
+    },
+    {
+      "columns": [
+        {
+          "blocks": [
+            {
+              "id": "ar-list-heading",
+              "props": {
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "مزايا التحميص الأسبوعي (قوائم RTL)",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "fontSize": 20,
+                "level": 2
+              },
+              "type": "heading"
+            },
+            {
+              "id": "ar-lists",
+              "props": {
+                "phone": {
+                  "fontSize": 14
+                },
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "content": [
+                            {
+                              "content": [
+                                {
+                                  "text": "تحميص طازج كل يوم ثلاثاء مع شحن سريع.",
+                                  "type": "text"
+                                }
+                              ],
+                              "type": "paragraph"
+                            }
+                          ],
+                          "type": "listItem"
+                        },
+                        {
+                          "content": [
+                            {
+                              "content": [
+                                {
+                                  "text": "تغليف محكم يحافظ على النكهات العطرية.",
+                                  "type": "text"
+                                }
+                              ],
+                              "type": "paragraph"
+                            }
+                          ],
+                          "type": "listItem"
+                        }
+                      ],
+                      "type": "bulletList"
+                    },
+                    {
+                      "content": [
+                        {
+                          "content": [
+                            {
+                              "content": [
+                                {
+                                  "text": "اختر درجة الطحن المناسبة لأداة التحضير.",
+                                  "type": "text"
+                                }
+                              ],
+                              "type": "paragraph"
+                            }
+                          ],
+                          "type": "listItem"
+                        },
+                        {
+                          "content": [
+                            {
+                              "content": [
+                                {
+                                  "text": "تتبع شحنتك مباشرة عبر البريد الإلكتروني.",
+                                  "type": "text"
+                                }
+                              ],
+                              "type": "paragraph"
+                            }
+                          ],
+                          "type": "listItem"
+                        }
+                      ],
+                      "type": "orderedList"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "fontSize": 15
+              },
+              "type": "text"
+            }
+          ],
+          "id": "col-ar-lists",
+          "props": {},
+          "width": 100
+        }
+      ],
+      "id": "row-ar-lists",
+      "props": {
+        "backgroundColor": "#ffffff",
+        "paddingBottom": 16,
+        "paddingLeft": 16,
+        "paddingRight": 16,
+        "paddingTop": 16
+      }
+    },
+    {
+      "columns": [
+        {
+          "blocks": [
+            {
+              "id": "ar-col-heading",
+              "props": {
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "محصول إثيوبيا يرغاتشيف",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "fontSize": 18,
+                "level": 3
+              },
+              "type": "heading"
+            },
+            {
+              "id": "ar-col-body",
+              "props": {
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "صف من عمودين بترتيب من اليمين إلى اليسار (50/50). يظهر هذا النص على اليمين على سطح المكتب وفي الأعلى على الهاتف.",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "fontSize": 14
+              },
+              "type": "text"
+            }
+          ],
+          "id": "col-ar-right",
+          "props": {
+            "verticalAlign": "middle"
+          },
+          "width": 50
+        },
+        {
+          "blocks": [
+            {
+              "id": "ar-col-image",
+              "props": {
+                "borderRadius": 6,
+                "alt": "حبوب قهوة محمصة حديثاً",
+                "src": "https://editor.mailquilt.com/img/northbound-coffee.jpg"
+              },
+              "type": "image"
+            }
+          ],
+          "id": "col-ar-left",
+          "props": {
+            "verticalAlign": "middle"
+          },
+          "width": 50
+        }
+      ],
+      "id": "row-ar-two-col",
+      "props": {
+        "backgroundColor": "#fafafa",
+        "paddingBottom": 16,
+        "paddingLeft": 16,
+        "paddingRight": 16,
+        "paddingTop": 16
+      }
+    },
+    {
+      "columns": [
+        {
+          "blocks": [
+            {
+              "id": "ar-table",
+              "props": {
+                "borderColor": "#e4e4e7",
+                "cellPadding": 10,
+                "headerBackgroundColor": "#f4f4f5",
+                "headerRow": true,
+                "headerTextColor": "#18181b",
+                "rows": [
+                  [
+                    {
+                      "align": "right",
+                      "text": "المحصول"
+                    },
+                    {
+                      "align": "center",
+                      "text": "الوزن"
+                    },
+                    {
+                      "align": "left",
+                      "text": "السعر"
+                    }
+                  ],
+                  [
+                    {
+                      "align": "right",
+                      "text": "إثيوبيا يرغاتشيف"
+                    },
+                    {
+                      "align": "center",
+                      "text": "250 جم"
+                    },
+                    {
+                      "align": "left",
+                      "text": "$18"
+                    }
+                  ],
+                  [
+                    {
+                      "align": "right",
+                      "text": "كولومبيا ويلا"
+                    },
+                    {
+                      "align": "center",
+                      "text": "500 جم"
+                    },
+                    {
+                      "align": "left",
+                      "text": "$32"
+                    }
+                  ]
+                ],
+                "striped": true
+              },
+              "type": "table"
+            }
+          ],
+          "id": "col-ar-table",
+          "props": {},
+          "width": 100
+        }
+      ],
+      "id": "row-ar-table",
+      "props": {
+        "backgroundColor": "#ffffff",
+        "paddingBottom": 16,
+        "paddingLeft": 16,
+        "paddingRight": 16,
+        "paddingTop": 16
+      }
+    },
+    {
+      "columns": [
+        {
+          "blocks": [
+            {
+              "id": "ar-menu",
+              "props": {
+                "align": "center",
+                "color": "#52525b",
+                "fontSize": 13,
+                "gap": 20,
+                "links": [
+                  {
+                    "label": "المتجر",
+                    "url": "https://editor.mailquilt.com/examples"
+                  },
+                  {
+                    "label": "طلباتي",
+                    "url": "https://editor.mailquilt.com/docs"
+                  },
+                  {
+                    "label": "إلغاء الاشتراك",
+                    "url": "https://editor.mailquilt.com/docs/governance"
+                  }
+                ]
+              },
+              "type": "menu"
+            },
+            {
+              "id": "ar-footer-copy",
+              "props": {
+                "align": "center",
+                "color": "#52525b",
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "صف متزامن ومقفل — محمصة الشمال · جميع الحقوق محفوظة",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "fontSize": 12
+              },
+              "type": "text"
+            }
+          ],
+          "id": "col-ar-footer",
+          "props": {},
+          "width": 100
+        }
+      ],
+      "id": "row-ar-footer",
+      "props": {
+        "backgroundColor": "#f4f4f5",
+        "lock": {
+          "content": true,
+          "design": true
+        },
+        "paddingBottom": 16,
+        "paddingLeft": 16,
+        "paddingRight": 16,
+        "paddingTop": 16,
+        "syncedRowId": "global-rtl-footer",
+        "syncedRowName": "Global RTL Footer"
+      }
+    }
+  ],
+  "settings": {
+    "backgroundColor": "#f4f4f5",
+    "direction": "rtl",
+    "fontFamily": "Tahoma, Arial, sans-serif",
+    "language": "ar",
+    "preheader": "دفعة القهوة المختصة الجديدة وصلت الآن — معاينة RTL",
+    "width": 600
+  },
+  "version": 6
+}
