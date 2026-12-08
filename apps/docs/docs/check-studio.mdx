@@ -1,0 +1,159 @@
+---
+title: Check Studio & Translations
+description: Simulate email client dark modes, enforce brand guardrails with 1-click fixes, check broken links, run custom rules, and localize Mail Quilt into six built-in languages.
+seo:
+  title: "Pre-flight Check Studio, dark-mode preview & translations"
+---
+
+Mail Quilt's Check Mode is a pre-flight studio that runs inside the browser and on your server via `@mailquilt/renderer`, `@mailquilt/cli`, and `@mailquilt/mcp`. Every Check Studio feature is **opt-in**: leave `brand`, `checkLinks`, and `checkRules` unset and Check Mode renders zero extra controls.
+
+## Dark-mode inbox simulator
+
+Check's **Inbox** view includes a **Light | Darken | Invert** switcher that updates both the Desktop (`600px`) and Phone (`375px`) previews simultaneously:
+
+- **Light:** renders the email as authored (Apple Mail, iOS Mail, Gmail web, AOL).
+- **Darken:** simulates partial dark-mode clients (Outlook.com, New Outlook, Outlook Mac, Gmail Android, Yahoo) — light surfaces darken to neutral dark tones, dark text lifts to off-white, and already-dark hero sections and solid buttons stay intact.
+- **Invert:** simulates full-inversion clients (Classic Outlook for Windows, Gmail iOS) — every surface and color flips while photos and media are counter-inverted.
+
+Dark-mode simulation wraps only the preview iframes' `srcdoc`. `exportHtml()`, Copy HTML, and the **HTML** tab always produce the unchanged rendered email.
+
+## Brand Check guardrails
+
+Pass a `brand` config (`BrandCheckOptions`) to `<mail-quilt>`, `<mail-quilt-shell>`, `MailQuilt`, or `checkEmail()` to catch off-brand colors, fonts, restricted phrases, unapproved link domains, and custom HTML size caps:
+
+```ts
+editor.brand = {
+  colors: [
+    { name: "Brand Blue", value: "#2f54eb" },
+    { name: "Canvas White", value: "#ffffff" },
+    { name: "Ink", value: "#18181b" },
+    { name: "Soft Gray", value: "#f3f4f6" },
+  ],
+  fonts: ["Inter, Arial, sans-serif", "Georgia, serif"],
+  disallowedWords: ["guaranteed", "free money"],
+  allowedLinkDomains: ["acme.com", "docs.acme.com"],
+  maxHtmlKilobytes: 80,
+};
+```
+
+- **1-click undoable fixes:** off-brand colors (`brand-color`) and off-brand fonts (`brand-font`) compute the perceptually nearest approved color (enforcing solid colors on Outlook-safe buttons) or first approved font, showing a 1-click fix button with a color swatch pair (`actual → suggested`) and an inline **Undo** banner.
+- **Atomic undo:** every 1-click fix runs through `applyAll()` as a single undo step and single `mq-change`. Pressing Undo (in the banner or `Ctrl/⌘+Z`) reverts the whole fix at once.
+- **Style & Edit jumps:** clicking **Show in Edit** on any Email-level style issue (`backgroundColor`, `emailBackgroundColor`, `textColor`, `linkColor`, `buttonBackgroundColor`, `buttonBorderRadius`, `fontFamily`, `headingFontFamily`) opens Style Mode and focuses that exact setting.
+
+## Email client advisories (`compatibility`)
+
+Mail Quilt includes an offline Can I email ruleset for common client quirks:
+
+| Feature | What it flags |
+| --- | --- |
+| `rgba-background` | Transparent `rgba()` backgrounds that Classic Outlook for Windows ignores or flattens. |
+| `background-image-fallback` | Row or Column background images without a solid fallback color. |
+| `border-radius` | Rounded corners that Classic Outlook for Windows draws square. |
+| `web-font-fallback` | Custom web fonts that Gmail, Outlook, and Yahoo replace with a system fallback. |
+| `phone-only` | Phone-only Rows or Blocks that clients ignoring media queries may not hide. |
+| `html-css` | `<style>` rules or complex CSS inside an HTML Block that Gmail or Outlook may strip. |
+
+Advisories carry `severity: "advisory"` and code `client-compatibility`. In the editor they appear in a collapsible **Client notes** section so they never block **Ready to export** or inflate the **To fix** badge.
+
+- In `<mail-quilt>` / `MailQuilt`, `compatibility` defaults to `true`. Set `compatibility = false` to hide Client notes, or pass `{ clients: ["Classic Outlook"], features: ["rgba-background", "background-image-fallback"] }` to filter advisories to specific clients or features.
+- In `checkEmail()`, `compatibility` is off by default for backwards compatibility — pass `compatibility: true` (or `{ clients?, features? }`) to include advisories on the server.
+
+## On-demand broken-link checking (`checkLinks`)
+
+Browsers cannot `HEAD` arbitrary external URLs because of CORS, and servers should validate outbound targets against SSRF. Instead of making requests itself, Mail Quilt accepts a host `checkLinks` callback:
+
+```ts
+editor.checkLinks = async (urls, { signal } = {}) => {
+  const res = await fetch("/api/check-links", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ urls }),
+    signal,
+  });
+  if (!res.ok) throw new Error(`Link check failed (${res.status})`);
+  return res.json(); // LinkCheckResult[]: { url, ok, status?, reason? }[]
+};
+```
+
+- **Zero UI when omitted:** without `checkLinks`, no **Check links** button renders.
+- **Deduplicated & safe:** external `http:`/`https:` URLs are deduplicated and unresolved Merge Tags (like `https://acme.com/{{slug}}`) are skipped automatically.
+- **Cancellable:** clicking **Cancel** (or editing the email / leaving Check) aborts the `AbortSignal` and discards stale results.
+
+## Custom check rules (`checkRules`)
+
+Run domain-specific compliance or workflow rules (unsubscribe footers, UTM parameters, legal disclaimers) with optional multi-command 1-click fixes:
+
+```ts
+editor.checkRules = [
+  ({ document }) => {
+    const preheader = document.settings.preheader ?? "";
+    if (preheader.includes("Q4")) return [];
+    return [
+      {
+        code: "require-q4-tag",
+        severity: "problem",
+        title: "Missing Q4 campaign tag",
+        message: "Include Q4 in the preheader before scheduling.",
+        fix: {
+          label: "Add Q4 tag",
+          commands: [
+            {
+              type: "updateEmailSettings",
+              settings: { preheader: `${preheader} — Q4`.trim() },
+            },
+          ],
+        },
+      },
+    ];
+  },
+];
+```
+
+Pass the same rules array as `rules` to `checkEmail()` on your server to enforce identical checks in CI and send pipelines.
+
+## CLI & MCP integration
+
+Both `@mailquilt/cli` and `@mailquilt/mcp` expose Brand Check and Can I email compatibility directly:
+
+```bash
+# Check an email in CI against a JSON brand config and compatibility rules
+npx mailquilt check email.json --brand brand.json --compatibility --json
+```
+
+In `@mailquilt/mcp`, the `check_email` tool accepts optional `brand` and `compatibility` arguments and returns structured findings including `severity`, `brand`, `compatibility`, and executable `fix.commands`.
+
+## Built-in translations (`@mailquilt/editor/locales`)
+
+Mail Quilt ships six complete, tested translations alongside English:
+
+| Locale  | Language            | Subpath import                    |
+| ------- | ------------------- | --------------------------------- |
+| `en`    | English             | `@mailquilt/editor/locales/en`    |
+| `es`    | Spanish             | `@mailquilt/editor/locales/es`    |
+| `fr`    | French              | `@mailquilt/editor/locales/fr`    |
+| `de`    | German              | `@mailquilt/editor/locales/de`    |
+| `pt-BR` | Portuguese (Brazil) | `@mailquilt/editor/locales/pt-br` |
+| `ja`    | Japanese            | `@mailquilt/editor/locales/ja`    |
+
+Import a single locale subpath so your bundler includes only the language you use (0 bytes added to the default editor bundle):
+
+```ts
+import "@mailquilt/editor";
+import { fr } from "@mailquilt/editor/locales/fr";
+
+editor.strings = fr;
+```
+
+Or resolve dynamically from a user's BCP 47 language tag (case-insensitive, with region fallback such as `fr-CA → fr` and `pt → pt-BR`):
+
+```ts
+import { getLocale, LOCALES } from "@mailquilt/editor/locales";
+
+editor.strings = {
+  ...getLocale(navigator.language),
+  // Override any individual string on top of a built-in locale
+  "shell.export": "Télécharger",
+};
+```
+
+Every `@mailquilt/editor/locales*` entry defines zero custom elements and has no DOM dependency, so it imports cleanly in Node and SSR frameworks like Next.js.

@@ -727,3 +727,83 @@ test("Format v5 APIs (defineCustomBlock, countdown, table, html, backgroundImage
   expect(result.sanitized).toBe("<p>Ok</p>");
   expect(Array.isArray(result.problemCodes)).toBe(true);
 });
+
+test("0.8.0 packed tarballs support @mailquilt/editor/locales in Node and Check Studio engine options", async ({
+  browserName,
+}) => {
+  test.skip(
+    browserName !== "chromium",
+    "Runs in Node without a browser page, so Chromium alone runs it."
+  );
+  const { stdout } = await promisify(execFile)(
+    "node",
+    [
+      "--input-type=module",
+      "--eval",
+      `import { createEditor, createEmail } from "@mailquilt/core";
+       import { checkEmail } from "@mailquilt/renderer";
+       import { getLocale, LOCALE_CODES } from "@mailquilt/editor/locales";
+       import { fr } from "@mailquilt/editor/locales/fr";
+
+       const editor = createEditor({ document: createEmail() });
+       const doc = editor.getDocument();
+       const colId = doc.rows[0].columns[0].id;
+       editor.apply({
+         type: "insertBlock",
+         columnId: colId,
+         index: 1,
+         blockType: "button",
+         props: {
+           label: "Visit site",
+           href: "https://acme.example/broken",
+           backgroundColor: "#1d4ed8",
+           color: "#ffffff",
+           borderRadius: 8,
+         },
+       });
+       const updated = editor.getDocument();
+       const problems = await checkEmail(updated, {
+         brand: {
+           colors: [{ name: "Brand Blue", value: "#2f54eb" }, "#ffffff"],
+           fonts: ["Georgia, serif"],
+         },
+         compatibility: true,
+         checkLinks: async (urls) =>
+           urls.map((url) => ({ url, ok: false, status: 404, reason: "Not Found" })),
+         rules: [
+           () => [
+             {
+               code: "custom-check",
+               severity: "problem",
+               title: "Custom check",
+               message: "Check custom rule",
+             },
+           ],
+         ],
+       });
+
+       console.log("RESULT" + JSON.stringify({
+         codes: problems.map((p) => p.code),
+         frUndo: fr["topBar.undo"],
+         hasAdvisory: problems.some((p) => p.severity === "advisory"),
+         hasBrandFix: problems.some((p) => p.code === "brand-color" && (p.fix?.commands.length ?? 0) > 0),
+         localeCount: LOCALE_CODES.length,
+         ptBrResolved: getLocale("pt").language,
+       }));`,
+    ],
+    { cwd: freshProjectDir("plain-js") }
+  );
+
+  const result = JSON.parse(
+    stdout.slice(stdout.indexOf("RESULT") + "RESULT".length)
+  );
+  expect(result.localeCount).toBe(6);
+  expect(result.frUndo).toBe("Annuler");
+  expect(result.ptBrResolved).toBe("pt-BR");
+  expect(result.hasAdvisory).toBe(true);
+  expect(result.hasBrandFix).toBe(true);
+  expect(result.codes).toContain("brand-color");
+  expect(result.codes).toContain("broken-link");
+  expect(result.codes).toContain("client-compatibility");
+  expect(result.codes).toContain("custom-rule");
+});

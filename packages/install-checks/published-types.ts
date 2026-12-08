@@ -45,7 +45,19 @@ import {
 } from "@mailquilt/editor";
 import type {
   BackgroundImage as EditorBackgroundImage,
+  BrandCheckOptions as EditorBrandCheckOptions,
+  BrandColor as EditorBrandColor,
+  BrandFinding as EditorBrandFinding,
+  BrokenLinkDetail as EditorBrokenLinkDetail,
+  CheckAbortSignal as EditorCheckAbortSignal,
+  CheckEmailFix as EditorCheckEmailFix,
+  CheckRule as EditorCheckRule,
+  CheckRuleContext as EditorCheckRuleContext,
+  CompatibilityCheckOptions as EditorCompatibilityCheckOptions,
+  CompatibilityDetail as EditorCompatibilityDetail,
+  CompatibilityFeature as EditorCompatibilityFeature,
   CustomBlockDefinition as EditorCustomBlockDefinition,
+  CustomRuleFinding as EditorCustomRuleFinding,
   EditorAiClient,
   EditorAiDiffEntry,
   EditorAiDiffPlan,
@@ -53,6 +65,8 @@ import type {
   EditorAiTextDiffSegment,
   ImagePickerContext,
   ImagePickerResult,
+  LinkChecker as EditorLinkChecker,
+  LinkCheckResult as EditorLinkCheckResult,
   MailQuilt,
   MailQuiltChangeEvent,
   MailQuiltChrome,
@@ -65,10 +79,26 @@ import type {
   MediaListQuery,
   MediaListResult,
   Mode,
+  Problem as EditorProblem,
+  ProblemCode as EditorProblemCode,
+  ProblemSeverity as EditorProblemSeverity,
   SavedRow,
   SelectionTarget,
   TableCell as EditorTableCell,
 } from "@mailquilt/editor";
+import {
+  de,
+  en,
+  es,
+  fr,
+  getLocale,
+  ja,
+  LOCALE_CODES,
+  LOCALES,
+  ptBR,
+} from "@mailquilt/editor/locales";
+import type { LocaleCode, MailQuiltLocale } from "@mailquilt/editor/locales";
+import { fr as frSubpath } from "@mailquilt/editor/locales/fr";
 import { STRINGS } from "@mailquilt/editor/strings";
 import {
   BUILTIN_CUSTOM_BLOCKS as REACT_BUILTIN_CUSTOM_BLOCKS,
@@ -77,12 +107,26 @@ import {
 } from "@mailquilt/react";
 import type {
   BackgroundImage as ReactBackgroundImage,
+  BrandCheckOptions as ReactBrandCheckOptions,
+  BrandColor as ReactBrandColor,
+  BrandFinding as ReactBrandFinding,
+  BrokenLinkDetail as ReactBrokenLinkDetail,
+  CheckAbortSignal as ReactCheckAbortSignal,
+  CheckEmailFix as ReactCheckEmailFix,
+  CheckRule as ReactCheckRule,
+  CheckRuleContext as ReactCheckRuleContext,
+  CompatibilityCheckOptions as ReactCompatibilityCheckOptions,
+  CompatibilityDetail as ReactCompatibilityDetail,
+  CompatibilityFeature as ReactCompatibilityFeature,
   CustomBlockDefinition as ReactCustomBlockDefinition,
+  CustomRuleFinding as ReactCustomRuleFinding,
   EditorAiClient as ReactEditorAiClient,
   EditorAiDiffEntry as ReactEditorAiDiffEntry,
   EditorAiDiffPlan as ReactEditorAiDiffPlan,
   ImagePickerContext as ReactImagePickerContext,
   ImagePickerResult as ReactImagePickerResult,
+  LinkChecker as ReactLinkChecker,
+  LinkCheckResult as ReactLinkCheckResult,
   MailQuiltElement,
   MailQuiltProps,
   MailQuiltShellElement,
@@ -91,14 +135,32 @@ import type {
   MediaLibraryProvider as ReactMediaLibraryProvider,
   MediaListQuery as ReactMediaListQuery,
   MediaListResult as ReactMediaListResult,
+  Problem as ReactProblem,
+  ProblemCode as ReactProblemCode,
+  ProblemSeverity as ReactProblemSeverity,
   SelectionTarget as ReactSelectionTarget,
   TableCell as ReactTableCell,
 } from "@mailquilt/react";
 import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
 import type {
+  BrandCheckOptions,
+  BrandColor,
+  BrandFinding,
+  BrokenLinkDetail,
+  CheckAbortSignal,
+  CheckEmailFix,
   CheckEmailOptions,
+  CheckRule,
+  CheckRuleContext,
+  CompatibilityCheckOptions,
+  CompatibilityDetail,
+  CompatibilityFeature,
+  CustomRuleFinding,
+  LinkChecker,
+  LinkCheckResult,
   Problem,
   ProblemCode,
+  ProblemSeverity,
   RenderEmailOptions,
   RenderTextOptions,
 } from "@mailquilt/renderer";
@@ -710,4 +772,131 @@ export const badV5Types = [
     align: "justify",
     text: "Cell",
   } satisfies TableCell,
+];
+
+/** 0.8.0: Check Studio (brand, compatibility, checkLinks, checkRules) & built-in locales. */
+const brandColor: BrandColor & EditorBrandColor & ReactBrandColor = {
+  name: "Brand Blue",
+  value: "#2f54eb",
+};
+
+const brandConfig: BrandCheckOptions &
+  EditorBrandCheckOptions &
+  ReactBrandCheckOptions = {
+  allowedLinkDomains: ["acme.example"],
+  colors: [brandColor, "#ffffff"],
+  disallowedWords: ["free money"],
+  fonts: ["Arial, Helvetica, sans-serif"],
+  maxHtmlKilobytes: 80,
+};
+
+const compatibilityConfig: CompatibilityCheckOptions &
+  EditorCompatibilityCheckOptions &
+  ReactCompatibilityCheckOptions = {
+  clients: ["Classic Outlook"],
+  features: ["border-radius" satisfies CompatibilityFeature],
+};
+
+const linkChecker: LinkChecker & EditorLinkChecker & ReactLinkChecker = async (
+  urls,
+  options?: { readonly signal?: CheckAbortSignal | undefined }
+): Promise<
+  readonly (LinkCheckResult & EditorLinkCheckResult & ReactLinkCheckResult)[]
+> =>
+  await Promise.resolve(
+    options?.signal?.aborted
+      ? []
+      : urls.map((url) => ({ ok: true, status: 200, url }))
+  );
+
+const customRule: CheckRule & EditorCheckRule & ReactCheckRule = (
+  ctx: CheckRuleContext & EditorCheckRuleContext & ReactCheckRuleContext
+): readonly (CustomRuleFinding &
+  EditorCustomRuleFinding &
+  ReactCustomRuleFinding)[] =>
+  ctx.document.settings.preheader
+    ? []
+    : [
+        {
+          code: "require-preheader",
+          fix: {
+            commands: [
+              {
+                settings: { preheader: "Added by rule" },
+                type: "updateEmailSettings",
+              },
+            ],
+            label: "Add preheader",
+          } satisfies CheckEmailFix & EditorCheckEmailFix & ReactCheckEmailFix,
+          message: "Preheader is required.",
+          severity: "problem" satisfies ProblemSeverity &
+            EditorProblemSeverity &
+            ReactProblemSeverity,
+          title: "Missing preheader",
+        },
+      ];
+
+export const checkStudioTypes = (
+  editor: MailQuilt,
+  shell: MailQuiltShell,
+  finding: BrandFinding & EditorBrandFinding & ReactBrandFinding,
+  compat: CompatibilityDetail &
+    EditorCompatibilityDetail &
+    ReactCompatibilityDetail,
+  broken: BrokenLinkDetail & EditorBrokenLinkDetail & ReactBrokenLinkDetail,
+  feature: CompatibilityFeature &
+    EditorCompatibilityFeature &
+    ReactCompatibilityFeature,
+  signal: CheckAbortSignal & EditorCheckAbortSignal & ReactCheckAbortSignal,
+  problem: Problem & EditorProblem & ReactProblem,
+  code: ProblemCode & EditorProblemCode & ReactProblemCode
+) => {
+  editor.brand = brandConfig;
+  editor.compatibility = compatibilityConfig;
+  editor.checkLinks = linkChecker;
+  editor.checkRules = [customRule];
+  shell.brand = brandConfig;
+  shell.compatibility = true;
+  shell.checkLinks = linkChecker;
+  shell.checkRules = [customRule];
+  const checked = checkEmail(createEmail(), {
+    brand: brandConfig,
+    checkLinks: linkChecker,
+    compatibility: compatibilityConfig,
+    rules: [customRule],
+    signal,
+  });
+  return { broken, checked, code, compat, feature, finding, problem };
+};
+
+export const checkStudioReactProps: [MailQuiltProps, MailQuiltShellProps] = [
+  {
+    brand: brandConfig,
+    checkLinks: linkChecker,
+    checkRules: [customRule],
+    compatibility: compatibilityConfig,
+  },
+  {
+    brand: brandConfig,
+    checkLinks: linkChecker,
+    checkRules: [customRule],
+    compatibility: true,
+  },
+];
+
+export const builtInLocales = {
+  all: { de, en, es, fr, frSubpath, ja, ptBR },
+  code: "pt-BR" satisfies LocaleCode,
+  codes: LOCALE_CODES,
+  french: LOCALES.fr satisfies MailQuiltLocale,
+  resolved: getLocale("fr-CA"),
+};
+
+export const badCheckStudioTypes = [
+  // @ts-expect-error compatibility.features only accepts known CompatibilityFeature names.
+  { features: ["unknown-feature"] } satisfies CompatibilityCheckOptions,
+  // @ts-expect-error ProblemSeverity is "problem" | "advisory".
+  "info" satisfies ProblemSeverity,
+  // @ts-expect-error LocaleCode only allows shipped locale codes.
+  "zh-CN" satisfies LocaleCode,
 ];

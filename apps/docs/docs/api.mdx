@@ -9,13 +9,17 @@ The editor is the `<mail-quilt>` element, and the [Shell](./shell) is `<mail-qui
 
 ## The editor
 
-`<mail-quilt>` has twenty-two properties, two events and six methods:
+`<mail-quilt>` has twenty-six properties, two events and six methods:
 
 | Name | What it does |
 | --- | --- |
 | `value` | The email the editor shows. Set it to open an email, or to `undefined` or `null` to empty the editor. |
 | `ai` | Optional `EditorAiClient` powering opt-in AI features: a floating bottom AI command bar (drafting empty emails, iterative edits with visual per-Block/Row canvas diffs, and matching brand styles), inline text Rewrite in the format bar, and 1-click Auto-fix on fixable Check Problems. Structurally compatible with `createAiClient` from `@mailquilt/ai` with zero runtime dependency when unset. When omitted, no AI controls render anywhere in the editor. [AI assistant](#ai-assistant) says more. |
 | `allowHtmlBlock` | Opt-in boolean (defaults to `false`) that enables inserting and editing the [HTML Block](./document-format#html) in the Add panel, insert picker, and Simple mode `/` menu. When `false`, existing HTML Blocks in loaded emails still render their sanitized preview read-only with a calm notice. [HTML Block](#html-block) says more. |
+| `brand` | Optional `BrandCheckOptions` (`colors`, `fonts`, `disallowedWords`, `allowedLinkDomains`, `maxHtmlKilobytes`) enforced in Check Mode with nearest-color/font 1-click undoable fixes. Omit to render zero Brand UI. [Check Studio & Translations](./check-studio#brand-check-guardrails) says more. |
+| `checkLinks` | Optional async `LinkChecker` callback (`(urls, { signal }?) => Promise<readonly LinkCheckResult[]>`) powering the on-demand **Check links** button in Check Mode with `AbortController` cancellation and retry. Omit to render zero link-check UI. [Check Studio & Translations](./check-studio#on-demand-broken-link-checking-checklinks) says more. |
+| `checkRules` | Optional array of sync or async `CheckRule` functions returning custom findings with optional atomic 1-click `fix.commands`. Omit to run only built-in rules. [Check Studio & Translations](./check-studio#custom-check-rules-checkrules) says more. |
+| `compatibility` | Controls offline Can I email advisories in Check Mode's collapsible **Client notes** section (`boolean \| CompatibilityCheckOptions`). Defaults to `true` in `<mail-quilt>`. Set `false` to hide Client notes or `{ clients?, features? }` to filter advisories. [Check Studio & Translations](./check-studio#email-client-advisories-compatibility) says more. |
 | `customBlocks` | Optional array of `CustomBlockDefinition` objects created with [`defineCustomBlock()`](./custom-blocks), merged over `BUILTIN_CUSTOM_BLOCKS` (so `countdown` works out of the box and can also be overridden). Host definitions appear in a **Custom** section of the Add panel and generate their own Inspector controls automatically. [Custom Blocks](#custom-blocks) says more. |
 | `uploadImage` | A function that uploads an image to your storage and returns a promise of `{ url }`. With it, the Image settings have an Upload / Replace button, and image files can be dropped or pasted on the email. [Upload images](./upload-images) shows one, and what the editor does with it. |
 | `media` | A `MediaLibraryProvider` (`{ list(query) }`) powering Mail Quilt's built-in Media Library picker modal (and bottom sheet on phones) for Image Blocks, Video thumbnails, empty Image placeholders, and Simple mode's quick bar. Supports debounced search, folder pills, pagination (`nextCursor`), upload from the modal when `uploadImage` is also set, and empty `alt` text carry-over. Ignored when `pickImage` is set. [Upload images](./upload-images#media-library) shows how to connect one. |
@@ -235,9 +239,9 @@ editor.strings = {
 - `language` is the language your texts are in, `en` until you set it. The editor marks its own words with it, so a screen reader reads them in that language, and joins lists in it, such as the names of files it can't upload. It's a language tag, such as `fr` or `pt-BR`. One that isn't, such as `en_US`, is left out, so the words stay marked `en`, and the editor says so on the console.
 - Key names in tooltips and in what a screen reader is told to press have IDs too, such as `key.ctrl`, which a German keyboard calls `Strg`.
 - A message about a refused email, such as the Shell's `shell.cantOpen`, fills `{reason}` with the reason in English, which is for developers. Leave `{reason}` out to show only your words. `mq-error` always gives the English reason.
-- `@mailquilt/editor/strings` defines no elements, so a server can import it too.
+- `@mailquilt/editor/strings` and `@mailquilt/editor/locales*` define no custom elements, so a server or SSR framework can import them safely.
 - Setting `strings` again redraws the editor's words. The email doesn't change, so it fires no `mq-change`.
-- Only English ships, and the email's own content is never changed.
+- Six complete translations ship out of the box at `@mailquilt/editor/locales` (`en`, `es`, `fr`, `de`, `pt-BR`, `ja`) and as tree-shakable per-locale subpaths (`@mailquilt/editor/locales/fr`, `@mailquilt/editor/locales/es`, `@mailquilt/editor/locales/de`, `@mailquilt/editor/locales/pt-br`, `@mailquilt/editor/locales/ja`, `@mailquilt/editor/locales/en`), with `getLocale(tag)` for BCP 47 lookup and region fallback. Spread any locale object with your own overrides to customize individual words; the email's own content is never changed. [Built-in translations](./check-studio#built-in-translations-mailquilteditorlocales) shows examples.
 
 ## The Shell
 
@@ -248,6 +252,10 @@ editor.strings = {
 | `value` | The email the Shell shows, as on `<mail-quilt>`. With `save-key`, a saved email opens instead of the first one you set. With no `value` and nothing saved, the editor is empty and Export is off. |
 | `ai` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `allowHtmlBlock` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
+| `brand` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
+| `checkLinks` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
+| `checkRules` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
+| `compatibility` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `customBlocks` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `uploadImage` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `media` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
@@ -285,11 +293,11 @@ editor.strings = {
 
 | Component | Props |
 | --- | --- |
-| `MailQuilt` | `value`, `onChange`, `onError`, `ai`, `allowHtmlBlock`, `customBlocks`, `uploadImage`, `media`, `pickImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `onSaveRow`, `sender`, `sendTest`, `socialIconsUrl`, `strings`, `subject`, `theme`, `chrome`, `preset`, `blocks`, `modes`, `children` (for `slot="header-start"` and `slot="header-end"` controls) and `ref`. |
+| `MailQuilt` | `value`, `onChange`, `onError`, `ai`, `allowHtmlBlock`, `brand`, `checkLinks`, `checkRules`, `compatibility`, `customBlocks`, `uploadImage`, `media`, `pickImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `onSaveRow`, `sender`, `sendTest`, `socialIconsUrl`, `strings`, `subject`, `theme`, `chrome`, `preset`, `blocks`, `modes`, `children` (for `slot="header-start"` and `slot="header-end"` controls) and `ref`. |
 | `MailQuiltShell` | The same, plus `heading`, `actions` and `saveKey`. `actions` is an array of names, such as `["export-html"]`. |
 
 - `value` is the email to open. `onChange` gets the new email after every change, and `onError` gets the reason when the editor refuses one, or when the editor's code can't load. `onError` is always listening in time.
-- `ai`, `allowHtmlBlock`, `customBlocks`, `uploadImage`, `media`, `pickImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `onSaveRow`, `sender`, `sendTest`, `socialIconsUrl`, `strings` and `subject` are the editor's properties, which the component sets on the element once the editor has loaded. A new `fonts`, `mergeTags`, `starterEmails`, `savedRows` or `customBlocks` array or `strings` object at each render redraws nothing unless something in it changed.
+- `ai`, `allowHtmlBlock`, `brand`, `checkLinks`, `checkRules`, `compatibility`, `customBlocks`, `uploadImage`, `media`, `pickImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `onSaveRow`, `sender`, `sendTest`, `socialIconsUrl`, `strings` and `subject` are the editor's properties, which the component sets on the element once the editor has loaded. A new `brand`, `checkRules`, `compatibility`, `fonts`, `mergeTags`, `starterEmails`, `savedRows` or `customBlocks` value or `strings` object at each render redraws nothing unless something in it changed.
 - `theme` is the element's attribute, so it's in the server's HTML too.
 - `ref` gives you the element once the editor has loaded, so you can call `exportHtml()`, `exportText()`, `apply()`, `select()`, `getSelection()` and `subscribeOperations()`.
 - Other props go to the element: `aria-*` attributes, React's events such as `onKeyDown`, and `className`, `hidden`, `id`, `inert`, `lang`, `role`, `slot`, `style`, `suppressHydrationWarning` and `title`.
@@ -328,6 +336,8 @@ editor.strings = {
 | `ShellAction` | `@mailquilt/editor` and `@mailquilt/react` | One of the Shell's button names. |
 | `HostAppProperties` | `@mailquilt/editor` and `@mailquilt/react` | The properties through which your app gives the editor what it can't do itself, such as `uploadImage`. |
 | `MailQuiltStrings`, `StringId`, `PluralStringId`, `PluralOverrideId` | `@mailquilt/editor`, `@mailquilt/editor/strings` and `@mailquilt/react` | What `strings` takes, the ID of one of the editor's texts (`STRINGS`), the counted IDs that accept CLDR plural suffixes, and their `<id>.<category>` override keys. |
+| `LocaleCode`, `MailQuiltLocale` | `@mailquilt/editor/locales` | Types for the six built-in translations (`en`, `es`, `fr`, `de`, `pt-BR`, `ja`), exported alongside `LOCALE_CODES`, `LOCALES` and `getLocale()`. |
+| `BrandCheckOptions`, `BrandColor`, `BrandFinding`, `BrokenLinkDetail`, `CheckAbortSignal`, `CheckEmailFix`, `CheckRule`, `CheckRuleContext`, `CompatibilityCheckOptions`, `CompatibilityDetail`, `CompatibilityFeature`, `CustomRuleFinding`, `LinkChecker`, `LinkCheckResult`, `Problem`, `ProblemCode`, `ProblemSeverity` | `@mailquilt/renderer`, `@mailquilt/editor` and `@mailquilt/react` | Types for [Check Studio](./check-studio): Brand Check guardrails, Can I email compatibility advisories, on-demand broken-link checking, custom rules, and atomic 1-click fixes. |
 | `HostFont` | `@mailquilt/editor` and `@mailquilt/react` | One of `fonts`: `{ name, url, fallback }`. |
 | `MediaItem`, `MediaListQuery`, `MediaListResult`, `MediaLibraryProvider` | `@mailquilt/editor` and `@mailquilt/react` | Types for the built-in Media Library (`media` property). |
 | `ImagePickerContext`, `ImagePickerResult` | `@mailquilt/editor` and `@mailquilt/react` | Context and return type for the `pickImage` host override. |
