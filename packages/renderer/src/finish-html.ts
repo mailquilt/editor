@@ -1,3 +1,7 @@
+import type { TextDirection } from "@mailquilt/core";
+
+import { applyDynamicWrappers } from "./dynamic-render.js";
+import type { DynamicWrapperPair } from "./dynamic-render.js";
 import { escapeAttribute } from "./escape.js";
 
 // The pass over MJML's HTML: what MJML can't be told to do while it renders.
@@ -326,11 +330,12 @@ const addColumnBackgrounds = (
  * so classic Outlook for Windows lays out the reversed DOM columns in desktop
  * left-to-right visual order while keeping cell text LTR.
  */
-const reverseOutlookColumns = (html: string) => {
+const reverseOutlookColumns = (html: string, direction?: TextDirection) => {
   const marker = '<td style="direction:rtl;';
   if (!html.includes(marker)) {
     return html;
   }
+  const cellDir = direction === "rtl" ? "rtl" : "ltr";
   return html.replaceAll(
     /(?<openTable><td style="direction:rtl;[^"]*" ?><!--\[if mso \| IE\]><table )(?<firstCell>role="presentation" border="0" cellpadding="0" cellspacing="0"><tr><td )(?<middle>[\s\S]*?)(?<closeTable><!--\[if mso \| IE\]><\/td><\/tr><\/table><!\[endif\]-->)/gu,
     (_match, ...args) => {
@@ -342,38 +347,62 @@ const reverseOutlookColumns = (html: string) => {
       };
       const updatedMiddle = middle.replaceAll(
         "<!--[if mso | IE]></td><td ",
-        '<!--[if mso | IE]></td><td dir="ltr" '
+        `<!--[if mso | IE]></td><td dir="${cellDir}" `
       );
-      return `${openTable}dir="rtl" ${firstCell.replace(/<td $/u, '<td dir="ltr" ')}${updatedMiddle}${closeTable}`;
+      return `${openTable}dir="rtl" ${firstCell.replace(/<td $/u, `<td dir="${cellDir}" `)}${updatedMiddle}${closeTable}`;
     }
   );
+};
+
+/** Ensures `<html ... dir="rtl">` and `<body ... dir="rtl">` when an email is RTL. */
+const applyDocumentDirection = (html: string, direction?: TextDirection) => {
+  if (direction !== "rtl") {
+    return html;
+  }
+  let output = html;
+  output = output.replace(
+    /<html(?<attrs>[^>]*?)\sdir="auto"/iu,
+    '<html$<attrs> dir="rtl"'
+  );
+  output = output.replace(/<html(?![^>]*\bdir=)/iu, '<html dir="rtl"');
+  output = output.replace(/<body(?![^>]*\bdir=)/iu, '<body dir="rtl"');
+  return output;
 };
 
 /**
  * MJML's HTML, made small, with each shared Column's desktop width, each
  * Video's line, each Block's border and corners, each Column's background
- * image, and Outlook RTL direction for reversed Rows.
+ * image, Outlook RTL direction, document `dir="rtl"`, and ESP dynamic wrappers.
  */
 export const finishHtml = (
   html: string,
   sharedRowWidths: readonly number[],
   boxes: readonly string[] = [],
   videoLines: readonly string[] = [],
-  columnBackgrounds: readonly ColumnBackground[] = []
+  columnBackgrounds: readonly ColumnBackground[] = [],
+  dynamicWrappers: readonly DynamicWrapperPair[] = [],
+  direction?: TextDirection
 ) =>
-  showOnPhonesOnly(
-    reverseOutlookColumns(
-      addColumnBackgrounds(
-        roundBoxes(
-          addBoxes(
-            addVideoLines(
-              limitColumnWidths(withoutLayout(html), sharedRowWidths),
-              videoLines
+  applyDynamicWrappers(
+    applyDocumentDirection(
+      showOnPhonesOnly(
+        reverseOutlookColumns(
+          addColumnBackgrounds(
+            roundBoxes(
+              addBoxes(
+                addVideoLines(
+                  limitColumnWidths(withoutLayout(html), sharedRowWidths),
+                  videoLines
+                ),
+                boxes
+              )
             ),
-            boxes
-          )
-        ),
-        columnBackgrounds
-      )
-    )
+            columnBackgrounds
+          ),
+          direction
+        )
+      ),
+      direction
+    ),
+    dynamicWrappers
   );

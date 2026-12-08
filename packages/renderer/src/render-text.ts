@@ -1,5 +1,6 @@
 import {
   BUILTIN_CUSTOM_BLOCKS,
+  formatMergeTag,
   loadDocument,
   sanitizeEmailHtml,
 } from "@mailquilt/core";
@@ -7,8 +8,10 @@ import type {
   Block,
   CustomBlockDefinition,
   CustomBlockRenderContext,
+  MergeTagSyntax,
   RichTextParagraph,
   TableCell,
+  TestPersona,
 } from "@mailquilt/core";
 import {
   isHiddenOn,
@@ -21,6 +24,10 @@ import {
   videoShown,
 } from "@mailquilt/core/internal";
 
+import {
+  prepareDynamicDocument,
+  rewriteMergeTagsInString,
+} from "./dynamic-render.js";
 import { KEEP_CASE_IN_TEXT } from "./text-patterns.js";
 
 // An email as plain text, for email apps that show only text: its words, each
@@ -102,7 +109,11 @@ const runToText = (
  * text, read across any change of formatting or line break, so a partly bold
  * link is one.
  */
-const lineToText = (inline: Inline[] = [], capitals?: Capitals) => {
+const lineToText = (
+  inline: Inline[] = [],
+  capitals?: Capitals,
+  syntax?: MergeTagSyntax
+) => {
   let line = "";
   // Text with the same link, or none.
   let run = "";
@@ -127,7 +138,13 @@ const lineToText = (inline: Inline[] = [], capitals?: Capitals) => {
     }
     breaks = "";
     if (node.type === "mergeTag") {
-      const tag = `{{${node.attrs.name}}}`;
+      const tag =
+        (syntax && syntax !== "handlebars") || node.attrs.fallback
+          ? formatMergeTag(node.attrs.name, {
+              fallback: node.attrs.fallback,
+              syntax,
+            })
+          : `{{${node.attrs.name}}}`;
       preserved.push({ end: run.length + tag.length, start: run.length });
       run += tag;
     } else {
@@ -259,23 +276,24 @@ const blockToText = (
   block: Block,
   capitals: Capitals,
   customBlocks: ReadonlyMap<string, CustomBlockDefinition>,
-  renderContext: CustomBlockRenderContext
+  renderContext: CustomBlockRenderContext,
+  syntax?: MergeTagSyntax
 ) => {
   switch (block.type) {
     case "heading": {
       return block.props.content.content
-        .map((paragraph) => lineToText(paragraph.content, capitals))
+        .map((paragraph) => lineToText(paragraph.content, capitals, syntax))
         .join("\n");
     }
     case "text": {
       return block.props.content.content
         .map((node) =>
           node.type === "paragraph"
-            ? lineToText(node.content)
+            ? lineToText(node.content, undefined, syntax)
             : node.content
                 .map(
                   ({ content: [item] }, index) =>
-                    `${node.type === "bulletList" ? "-" : `${index + 1}.`} ${lineToText(item.content)}`
+                    `${node.type === "bulletList" ? "-" : `${index + 1}.`} ${lineToText(item.content, undefined, syntax)}`
                 )
                 .join("\n")
         )
@@ -340,6 +358,12 @@ export interface RenderTextOptions {
    * Blocks (such as `countdown`) are included automatically unless overridden.
    */
   customBlocks?: readonly CustomBlockDefinition[] | undefined;
+  /** Optional translation locale key resolved from `document.translations`. */
+  locale?: string | undefined;
+  /** Optional ESP syntax for Merge Tags. Overrides `settings.mergeTagSyntax`. */
+  mergeTagSyntax?: MergeTagSyntax | undefined;
+  /** Optional Test Persona used to evaluate Conditions, expand Loops, and fill Merge Tags. */
+  persona?: TestPersona | undefined;
 }
 
 const applySampleValues = (
@@ -372,7 +396,13 @@ export const renderText = (
   if (!loaded.ok) {
     throw new Error(loaded.reason);
   }
-  const { rows, settings } = loaded.document;
+  const { document: prepared } = prepareDynamicDocument(loaded.document, {
+    locale: options.locale,
+    persona: options.persona,
+  });
+  const { rows, settings } = prepared;
+  const effectiveSyntax =
+    options.mergeTagSyntax ?? settings.mergeTagSyntax ?? "handlebars";
   const text =
     settings.plainText === undefined
       ? (() => {
@@ -393,13 +423,23 @@ export const renderText = (
             .flatMap((column) => column.blocks)
             .filter((block) => !isHiddenOn(block, "desktop"))
             .map((block) =>
-              blockToText(block, capitals, customBlocks, renderContext)
+              blockToText(
+                block,
+                capitals,
+                customBlocks,
+                renderContext,
+                effectiveSyntax
+              )
             )
             .filter((block) => block.trim() !== "")
             .join("\n\n");
         })()
       : settings.plainText;
+  const formatted =
+    options.persona === undefined && effectiveSyntax !== "handlebars"
+      ? rewriteMergeTagsInString(text, effectiveSyntax)
+      : text;
   return options.sampleValues === undefined
-    ? text
-    : applySampleValues(text, options.sampleValues);
+    ? formatted
+    : applySampleValues(formatted, options.sampleValues);
 };

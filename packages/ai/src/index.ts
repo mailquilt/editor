@@ -25,6 +25,8 @@ export type {
   ProposeEditsResult,
   RewriteTextInput,
   RewriteTextResult,
+  TranslateEmailInput,
+  TranslateEmailResult,
 } from "./client.js";
 export {
   applyAcceptedDiffs,
@@ -45,6 +47,7 @@ export {
   buildGenerateEmailPrompt,
   buildProposeEditsPrompt,
   buildRewriteTextPrompt,
+  buildTranslateEmailPrompt,
   getCoreSchemaSummary,
 } from "./prompts.js";
 export type {

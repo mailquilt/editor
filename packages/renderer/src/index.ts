@@ -20,6 +20,7 @@ export type {
   ProblemCode,
   ProblemSeverity,
 } from "./check-email.js";
+export type { PersonaEvaluationSummary } from "./dynamic-render.js";
 export { renderEmail } from "./render-email.js";
 export { renderText } from "./render-text.js";
 export type { RenderTextOptions } from "./render-text.js";

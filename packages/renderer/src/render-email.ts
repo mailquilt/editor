@@ -7,6 +7,8 @@ import type { RenderEmailOptions } from "./to-mjml.js";
 const compileMjml = async ({
   boxes,
   columnBackgrounds,
+  direction,
+  dynamicWrappers,
   mjml,
   sharedRowWidths,
   videoLines,
@@ -25,7 +27,9 @@ const compileMjml = async ({
     sharedRowWidths,
     boxes,
     videoLines,
-    columnBackgrounds
+    columnBackgrounds,
+    dynamicWrappers,
+    direction
   );
 };
 

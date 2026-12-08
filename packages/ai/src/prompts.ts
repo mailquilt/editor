@@ -10,6 +10,7 @@ import type {
   EmailStyle,
   PublicSettingsField,
   RowLayout,
+  TextDirection,
 } from "@mailquilt/core";
 import { resolveCustomBlockMap } from "@mailquilt/core/internal";
 import coreDocumentSchema from "@mailquilt/core/schema.json" with { type: "json" };
@@ -303,12 +304,13 @@ const sharedFormatRules = (summary: CoreSchemaSummary): string =>
   [
     `Mail Quilt document format version ${summary.documentVersion} (kind: "blocks", version: ${summary.documentVersion}).`,
     `Available Row layouts: ${summary.rowLayouts.join(", ")}. Every Row's Column widths must sum to 100.`,
-    `Row props: [${summary.rowProps.join(", ")}] (including optional \`backgroundImage: { url, size?, position?, repeat? }\`, \`reverseOnPhone\`, \`showOn\`, and \`phone\` overrides).`,
+    `Row props: [${summary.rowProps.join(", ")}] (including optional \`backgroundImage\`, \`reverseOnPhone\`, \`showOn\`, \`phone\`, \`condition\`, \`loop\`, \`lock\`, \`syncedRowId\`, and \`syncedRowName\`).`,
     `Column props: [${summary.columnProps.join(", ")}] (including optional \`backgroundImage: { url, size?, position?, repeat? }\`, \`verticalAlign\`, and \`phone\` overrides).`,
     `Available Block types (live from @mailquilt/core):\n${formatBlockCatalog(summary)}`,
     `Registered Custom Blocks (emit as \`{ "type": "custom", "props": { "customType": "...", "data": { ... } } }\`):\n${formatCustomBlockCatalog(summary)}`,
-    `Email settings fields: ${summary.emailSettingsProps.join(", ")} (including optional \`plainText\` for a custom plain-text email body overriding auto-generated text).`,
+    `Email settings fields: ${summary.emailSettingsProps.join(", ")} (including optional \`plainText\`, \`direction\` ("ltr" | "rtl"), and \`mergeTagSyntax\` for Multi-ESP output).`,
     `Email style fields: ${summary.emailStyleProps.join(", ")}.`,
+    "Governance & Locks: Rows and Blocks may set `lock: { content?: boolean, design?: boolean }` (`content: true` locks copy/content/alt/label/links/rows; `design: true` locks layout, colors, padding, borders, fonts, and structural moves/removals; both `true` makes the item read-only). Never emit Commands that violate locks.",
     'Table Blocks (`type: "table"`) take a rectangular `rows` 2D array (1–50 rows, 1–8 columns, every row same length) of `{ text: string, align?: "left" | "center" | "right" }` cells, plus optional `headerRow`, `striped`, `borderColor`, `headerBackgroundColor`, `headerTextColor`, `color`, `cellPadding` (0–32), `fontSize`, and `phone.fontSize`.',
     'HTML Blocks (`type: "html"`) take `{ html: string }`. Output is always sanitized through `sanitizeEmailHtml()` (safe email HTML tags, inline styles, and Outlook MSO conditionals only; scripts/forms/event handlers are stripped).',
     "Expanded Phone overrides (`phone` object on Rows, Columns, and Blocks) support responsive `paddingTop/Right/Bottom/Left`, plus Block-specific overrides (`align`, `fontSize`, Image `width`, Spacer `height`).",
@@ -337,6 +339,10 @@ const COMMANDS_SPEC = [
   '- `{ "type": "removeRow", "rowId": string }`',
   '- `{ "type": "moveRow", "rowId": string, "index": number }`',
   '- `{ "type": "setRowLayout", "rowId": string, "layout": RowLayout }`',
+  '- `{ "type": "detachSyncedRow", "rowId": string }`',
+  '- `{ "type": "syncRowFromInstance", "rowId": string }`',
+  '- `{ "type": "setTranslation", "locale": string, "variant": object }`',
+  '- `{ "type": "removeTranslation", "locale": string }`',
   "Setting a property to `null` clears an optional property.",
 ].join("\n");
 
@@ -362,6 +368,10 @@ const COMMAND_JSON_SCHEMA: Record<string, unknown> = {
               "removeRow",
               "moveRow",
               "setRowLayout",
+              "detachSyncedRow",
+              "syncRowFromInstance",
+              "setTranslation",
+              "removeTranslation",
             ],
             type: "string",
           },
@@ -666,6 +676,93 @@ export const buildFixProblemPrompt = (options: {
   return {
     jsonSchema: FIX_PROBLEM_JSON_SCHEMA,
     schemaName: "MailQuiltCheckProblemFix",
+    systemPrompt,
+    userPrompt: parts.join("\n\n"),
+  };
+};
+
+const TRANSLATE_EMAIL_JSON_SCHEMA: Record<string, unknown> = {
+  additionalProperties: false,
+  properties: {
+    blocks: {
+      additionalProperties: {
+        additionalProperties: false,
+        properties: {
+          alt: { type: "string" },
+          content: { type: "object" },
+          label: { type: "string" },
+          links: {
+            items: {
+              additionalProperties: false,
+              properties: {
+                label: { type: "string" },
+                url: { type: "string" },
+              },
+              required: ["label"],
+              type: "object",
+            },
+            type: "array",
+          },
+          rows: {
+            items: {
+              items: {
+                additionalProperties: false,
+                properties: {
+                  align: { enum: ["left", "center", "right"], type: "string" },
+                  text: { type: "string" },
+                },
+                required: ["text"],
+                type: "object",
+              },
+              type: "array",
+            },
+            type: "array",
+          },
+        },
+        type: "object",
+      },
+      type: "object",
+    },
+    direction: { enum: ["ltr", "rtl"], type: "string" },
+    plainText: { type: "string" },
+    preheader: { type: "string" },
+  },
+  required: ["blocks"],
+  type: "object",
+};
+
+/** Builds the prompt bundle for `translateEmail`. */
+export const buildTranslateEmailPrompt = (options: {
+  readonly document: BlocksDocument;
+  readonly targetLocale: string;
+  readonly targetLanguage?: string;
+  readonly direction?: TextDirection;
+  readonly mergeTags?: readonly AiMergeTagInput[];
+  readonly customBlocks?: readonly CustomBlockDefinition[];
+}): BuiltAiPrompt => {
+  const summary = getCoreSchemaSummary(options.customBlocks);
+  const systemPrompt = [
+    "You are Mail Quilt's email localization engine. Translate all human-readable copy in the provided email into a Mail Quilt DocumentTranslation JSON object.",
+    sharedFormatRules(summary),
+    [
+      "Translation rules:",
+      '1. Return JSON matching `{ "preheader"?: string, "plainText"?: string, "direction"?: "ltr" | "rtl", "blocks": { "<blockId>": { "content"?: RichText, "label"?: string, "alt"?: string, "links"?: [...], "rows"?: [...] } } }`.',
+      "2. Preserve every `blockId`, rich-text structure (paragraphs, lists, marks, link `href`), and every Merge Tag (`mergeTag` node `name` and `{{tag}}` tokens) verbatim. You may translate `mergeTag` `fallback` text naturally.",
+      '3. Set `"direction": "rtl"` for right-to-left languages (Arabic, Hebrew, Persian, Urdu) and `"ltr"` otherwise.',
+      "4. Never alter or invent URLs.",
+    ].join("\n"),
+  ].join("\n\n");
+
+  const parts = [
+    `Target locale: ${options.targetLocale}${options.targetLanguage ? ` (${options.targetLanguage})` : ""}`,
+    options.direction ? `Requested direction: ${options.direction}` : "",
+    formatMergeTagsSection(options.mergeTags),
+    `Source email JSON:\n${JSON.stringify(options.document)}`,
+  ].filter(Boolean);
+
+  return {
+    jsonSchema: TRANSLATE_EMAIL_JSON_SCHEMA,
+    schemaName: "MailQuiltDocumentTranslation",
     systemPrompt,
     userPrompt: parts.join("\n\n"),
   };

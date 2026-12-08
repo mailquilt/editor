@@ -1,9 +1,16 @@
-import { createEditor, createEmail, loadDocument } from "@mailquilt/core";
+import {
+  createEditor,
+  createEmail,
+  isRtlLanguage,
+  loadDocument,
+} from "@mailquilt/core";
 import type {
   BlocksDocument,
   Command,
   CustomBlockDefinition,
   EmailStyle,
+  TextDirection,
+  TranslationVariant,
 } from "@mailquilt/core";
 
 import type { AiAdapter, AiCompletionResponse, AiTaskKind } from "./adapter.js";
@@ -25,6 +32,7 @@ import {
   buildGenerateEmailPrompt,
   buildProposeEditsPrompt,
   buildRewriteTextPrompt,
+  buildTranslateEmailPrompt,
 } from "./prompts.js";
 import type {
   AiCheckProblem,
@@ -153,6 +161,25 @@ export type FixProblemResult =
     }
   | AiFailure;
 
+export interface TranslateEmailInput {
+  readonly document: BlocksDocument;
+  readonly targetLocale: string;
+  readonly targetLanguage?: string;
+  readonly direction?: TextDirection;
+  readonly mergeTags?: readonly AiMergeTagInput[];
+  readonly signal?: AbortSignal;
+}
+
+export type TranslateEmailResult =
+  | {
+      readonly ok: true;
+      readonly locale: string;
+      readonly translation: TranslationVariant;
+      readonly command: Extract<Command, { type: "setTranslation" }>;
+      readonly attempts: number;
+    }
+  | AiFailure;
+
 /** Validated Mail Quilt AI client built over a Host app's `AiAdapter`. */
 export interface MailQuiltAiClient {
   readonly generateEmail: (
@@ -166,6 +193,9 @@ export interface MailQuiltAiClient {
     input: ExtractEmailStyleInput
   ) => Promise<ExtractEmailStyleResult>;
   readonly fixProblem: (input: FixProblemInput) => Promise<FixProblemResult>;
+  readonly translateEmail: (
+    input: TranslateEmailInput
+  ) => Promise<TranslateEmailResult>;
 }
 
 const FENCED_JSON_BLOCK = /```(?:json)?\s*(?<json>[\s\S]*?)```/giu;
@@ -1279,6 +1309,121 @@ export const createAiClient = (
           };
         },
         { action }
+      );
+    },
+
+    translateEmail: async ({
+      direction,
+      document,
+      mergeTags,
+      signal,
+      targetLanguage,
+      targetLocale,
+    }) => {
+      const locale = targetLocale.trim();
+      if (locale === "") {
+        return fail(
+          "validation-failed",
+          "targetLocale must be a non-empty locale code.",
+          false
+        );
+      }
+
+      const loadedBefore = loadDocument(document);
+      if (!loadedBefore.ok) {
+        return fail(
+          "validation-failed",
+          `Input document is invalid: ${loadedBefore.reason}`,
+          false
+        );
+      }
+
+      const effectiveDirection: TextDirection =
+        direction ?? (isRtlLanguage(locale) ? "rtl" : "ltr");
+      const built = buildTranslateEmailPrompt({
+        customBlocks,
+        direction: effectiveDirection,
+        document: loadedBefore.document,
+        mergeTags,
+        ...(targetLanguage === undefined ? {} : { targetLanguage }),
+        targetLocale: locale,
+      });
+
+      return await runWithValidation<
+        Extract<TranslateEmailResult, { ok: true }>
+      >(
+        "translate-email",
+        built,
+        signal,
+        (payload, attempts) => {
+          if (!isRecord(payload)) {
+            return fail(
+              "validation-failed",
+              "Expected a DocumentTranslation JSON object.",
+              true
+            );
+          }
+
+          const candidate: Record<string, unknown> = {
+            ...payload,
+            ...(payload.direction === undefined
+              ? { direction: effectiveDirection }
+              : {}),
+          };
+
+          if (isRecord(candidate.blocks)) {
+            for (const entry of Object.values(candidate.blocks)) {
+              if (!isRecord(entry)) {
+                continue;
+              }
+              const urlFailure = checkUrlSafetyInBlockProps(entry, new Set());
+              if (urlFailure) {
+                return urlFailure;
+              }
+            }
+          }
+
+          const dryRun = createEditor({
+            ...(customBlocks === undefined ? {} : { customBlocks }),
+            document: loadedBefore.document,
+          });
+          const command: Extract<Command, { type: "setTranslation" }> = {
+            locale,
+            type: "setTranslation",
+            variant: candidate as TranslationVariant,
+          };
+          const applied = dryRun.apply(command);
+          if (!applied.ok) {
+            return fail(
+              "validation-failed",
+              `Invalid translation payload: ${applied.reason}`,
+              true,
+              { code: applied.code }
+            );
+          }
+
+          const validated = dryRun.getDocument().translations?.[locale];
+          if (!validated) {
+            return fail(
+              "validation-failed",
+              "Translation was not stored on the document.",
+              true
+            );
+          }
+
+          return {
+            attempts,
+            command: {
+              locale,
+              type: "setTranslation",
+              variant: validated,
+            },
+            locale,
+            ok: true,
+            translation: validated,
+          };
+        },
+        { targetLocale: locale }
       );
     },
   };

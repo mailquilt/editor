@@ -5,6 +5,8 @@ import { parseArgs } from "node:util";
 import { loadDocument } from "@mailquilt/core";
 import { renderEmail, renderText } from "@mailquilt/renderer";
 
+import { parseDynamicFlags } from "./dynamic-options.js";
+
 export interface CliIo {
   readonly stdout: { write: (chunk: string) => unknown };
   readonly stderr: { write: (chunk: string) => unknown };
@@ -18,6 +20,9 @@ Render a Mail Quilt email JSON file to HTML (default) or plain text.
 Options:
   --out <path>                Write output to a file instead of stdout
   --text                      Render plain text instead of HTML
+  --locale <code>             Render a translation locale (e.g. ar, fr)
+  --syntax <preset|json>      ESP syntax (handlebars, liquid, jinja, mailchimp, or JSON)
+  --persona <json-or-file>    Evaluate Conditions, Loops & Merge Tags for a persona
   --social-icons-url <url>    Base URL for Social Block icons
   -h, --help                  Show this help message
 `;
@@ -36,8 +41,11 @@ export const runRender = async (
       args: [...args],
       options: {
         help: { short: "h", type: "boolean" },
+        locale: { type: "string" },
         out: { type: "string" },
+        persona: { type: "string" },
         "social-icons-url": { type: "string" },
+        syntax: { type: "string" },
         text: { type: "boolean" },
       },
       strict: true,
@@ -95,14 +103,25 @@ export const runRender = async (
       ? parsed.values["social-icons-url"]
       : undefined;
 
+  let dynamicOpts: Awaited<ReturnType<typeof parseDynamicFlags>>;
+  try {
+    dynamicOpts = await parseDynamicFlags(
+      parsed.values as Record<string, string | boolean | undefined>,
+      cwd
+    );
+  } catch (error) {
+    io.stderr.write(`mailquilt render: ${errorMessage(error)}\n`);
+    return 1;
+  }
+
   let output: string;
   try {
     output = asText
-      ? renderText(loaded.document)
-      : await renderEmail(
-          loaded.document,
-          socialIconsUrl === undefined ? {} : { socialIconsUrl }
-        );
+      ? renderText(loaded.document, dynamicOpts)
+      : await renderEmail(loaded.document, {
+          ...dynamicOpts,
+          ...(socialIconsUrl === undefined ? {} : { socialIconsUrl }),
+        });
   } catch (error) {
     io.stderr.write(`mailquilt render: ${errorMessage(error)}\n`);
     return 1;
