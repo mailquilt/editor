@@ -1,7 +1,8 @@
+import { isHtmlDocument } from "@mailquilt/core";
 import type {
-  BlocksDocument,
   BuiltinMergeTagSyntax,
   CustomBlockDefinition,
+  EmailDocument,
   MergeTagSyntax,
   TestPersona,
 } from "@mailquilt/core";
@@ -1733,7 +1734,7 @@ interface CheckHost {
   /** Host Custom Block definitions (merged with built-ins). */
   customBlocks?: () => readonly CustomBlockDefinition[] | undefined;
   /** The email as it is now. */
-  email: () => BlocksDocument | undefined;
+  email: () => EmailDocument | undefined;
   exportHtml: (options?: {
     locale?: string | undefined;
     mergeTagSyntax?: MergeTagSyntax | undefined;
@@ -1832,7 +1833,7 @@ const linksAnnouncement = (
 };
 
 const buildCheckedResult = (
-  document: BlocksDocument,
+  document: EmailDocument,
   exported: string,
   problems: readonly Problem[],
   meta: {
@@ -1975,7 +1976,7 @@ export const createCheck = ({
       : previous;
   };
 
-  const resolveDynamicCheckContext = (document: BlocksDocument) => {
+  const resolveDynamicCheckContext = (document: EmailDocument) => {
     const locale = activeLocale?.();
     const persona = selectedPersonaId
       ? hostPersonas?.()?.find((p) => p.id === selectedPersonaId)
@@ -1992,13 +1993,14 @@ export const createCheck = ({
       ...templateOpts,
       ...(persona === undefined ? {} : { persona }),
     };
-    const personaEval = persona
-      ? prepareDynamicDocument(document, { locale, persona }).evaluation
-      : undefined;
+    const personaEval =
+      persona && !isHtmlDocument(document)
+        ? prepareDynamicDocument(document, { locale, persona }).evaluation
+        : undefined;
     return { persona, personaEval, renderOpts, templateOpts };
   };
 
-  const start = async (document: BlocksDocument) => {
+  const start = async (document: EmailDocument) => {
     const run: Run = { templateText: "", text: "" };
     current = run;
     scheduleLoading(run);
@@ -2518,7 +2520,7 @@ interface CheckView {
   /** Whether the Host app supplied `checkLinks`, so there's a "Check links" button. */
   checksLinks?: boolean;
   check: Check;
-  email: BlocksDocument;
+  email: EmailDocument;
   events: CheckEvents;
   mergeTags: MergeTags;
   mergeTagSyntax?: MergeTagSyntax | undefined;
@@ -2606,11 +2608,14 @@ const fieldDetailFor = (problem: Problem, text: Text): string | undefined => {
 };
 
 /** Where a Problem is, as its words say it. */
-const whereOf = (problem: Problem, email: BlocksDocument, text: Text) => {
+const whereOf = (problem: Problem, email: EmailDocument, text: Text) => {
   const withDetail = (where: string) => {
     const detail = fieldDetailFor(problem, text);
     return detail ? text("check.whereDetail", { detail, where }) : where;
   };
+  if (isHtmlDocument(email)) {
+    return { values: {}, words: withDetail(text("check.inEmail")) };
+  }
   if (problem.blockId !== undefined) {
     const position = locate(email, problem.blockId);
     if (position) {
@@ -2661,7 +2666,7 @@ const valuesOf = (
   row: TextValues
 ): TextValues => {
   const block =
-    problem.blockId === undefined
+    problem.blockId === undefined || isHtmlDocument(email)
       ? undefined
       : locate(email, problem.blockId)?.block;
   const label = block?.type === "button" ? block.props.label.trim() : undefined;
@@ -2752,7 +2757,7 @@ const problemWords = (problem: Problem, view: CheckView, checked: Checked) => {
     };
   }
   const block =
-    problem.blockId === undefined
+    problem.blockId === undefined || isHtmlDocument(email)
       ? undefined
       : locate(email, problem.blockId)?.block;
   const words =
@@ -3368,7 +3373,7 @@ const renderInbox = (
   samples: boolean
 ) => {
   const { check, email, sideBySide, text } = view;
-  const { width } = email.settings;
+  const width = isHtmlDocument(email) ? 600 : email.settings.width;
   const showDesktop =
     view.phone || sideBySide || check.previewDevice === "desktop";
   const showPhone =
@@ -3525,7 +3530,7 @@ ${lines.map((_, index) => index + 1).join("\n")}</pre>
     )}</code></pre>`;
 
 const plainTextDisplay = (
-  email: BlocksDocument,
+  email: EmailDocument,
   run: Run | undefined,
   samples: boolean
 ) => {
@@ -3789,7 +3794,7 @@ export const renderCheck = (view: CheckView) => {
     run.sampledText ??= withSamples(run.text, mergeTags);
   }
   const shown = samples ? checked?.sampled : checked;
-  const { width } = email.settings;
+  const width = isHtmlDocument(email) ? 600 : email.settings.width;
   const body =
     check.view === "inbox"
       ? renderInbox(view, shown, samples)

@@ -97,7 +97,10 @@ test.describe("through the system's clipboard", () => {
     await canvas(page).evaluate((element, props) => {
       const mailQuilt = element as MailQuilt;
       const email = structuredClone(mailQuilt.value);
-      const block = email?.rows[0]?.columns[0]?.blocks[0];
+      const block =
+        email && email.kind !== "html"
+          ? email.rows[0]?.columns[0]?.blocks[0]
+          : undefined;
       if (email && block) {
         block.props = props;
         mailQuilt.value = email;
@@ -261,7 +264,10 @@ test.describe("copying", () => {
     await canvas(page).evaluate((element) => {
       const mailQuilt = element as MailQuilt;
       const email = structuredClone(mailQuilt.value);
-      const block = email?.rows[0]?.columns[0]?.blocks[0];
+      const block =
+        email && email.kind !== "html"
+          ? email.rows[0]?.columns[0]?.blocks[0]
+          : undefined;
       if (email && block) {
         block.props = { alt: "Logo", src: "{{logo_url}}" };
         mailQuilt.value = email;

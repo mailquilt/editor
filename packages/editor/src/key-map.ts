@@ -770,6 +770,10 @@ const KEY_SCOPES = {
   tableCell: { keys: [], within: "field" },
   /** Inline HTML Block code textarea: keeps typing, clipboard, and Escape. */
   htmlCode: { keys: [], within: "field" },
+  /** Full HTML Mode CodeMirror / fallback editor: handles its own undo/redo and keeps typing. */
+  htmlModeEditor: { keys: [], within: "field" },
+  /** Anchored HTML email settings popover / sheet: native field undo and Escape dismissal. */
+  htmlSettingsPopover: { keys: [], within: "field" },
   /** Phone modal sheet for editing an HTML Block's code. */
   htmlSheet: { keys: [], within: "field" },
   /** Editable Custom Plain Text textarea in Check mode: keeps typing and clipboard. */

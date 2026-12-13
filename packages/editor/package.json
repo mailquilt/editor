@@ -113,6 +113,12 @@
     "test:unit": "vitest run"
   },
   "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-html": "^6.4.12",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
+    "@lezer/highlight": "^1.2.5",
     "@mailquilt/core": "workspace:*",
     "@mailquilt/renderer": "workspace:*",
     "lit": "^3.3.3",
@@ -126,6 +132,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
+    "@mailquilt/importers": "workspace:*",
     "@playwright/test": "^1.65.0",
     "@repo/typescript-config": "workspace:*",
     "@tailwindcss/vite": "^4.3.4",

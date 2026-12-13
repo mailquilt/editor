@@ -358,6 +358,54 @@ export const topBarStyles = css`
     opacity: 0.45;
   }
 
+  .top-bar .html-mode-btn {
+    align-items: center;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--mq-radius-small);
+    color: var(--mq-color-text-muted);
+    cursor: pointer;
+    display: inline-flex;
+    flex: none;
+    font: 500 var(--mq-font-size-small) / 1 var(--mq-font-family);
+    gap: 5px;
+    height: 30px;
+    padding: 0 9px;
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      color 140ms ease,
+      transform 140ms var(--_mq-ease-out);
+    white-space: nowrap;
+  }
+
+  .top-bar .html-mode-btn .icon {
+    color: currentColor;
+    height: 14px;
+    width: 14px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .top-bar .html-mode-btn:hover {
+      background: var(--mq-color-surface-hover);
+      color: var(--mq-color-text);
+    }
+  }
+
+  .top-bar .html-mode-btn:active {
+    transform: scale(0.97);
+  }
+
+  .top-bar[data-compact] .html-mode-btn {
+    justify-content: center;
+    padding: 0;
+    width: 30px;
+  }
+
+  .top-bar[data-compact] .html-mode-btn > span {
+    display: none;
+  }
+
   .top-bar button:active:not(:disabled, [aria-disabled="true"]) {
     transform: scale(0.97);
   }
@@ -384,6 +432,14 @@ export interface TopBarState {
   /** Narrow desktop width where the top bar tightens spacing and icon-only toggles. */
   compact?: boolean;
   device: Device;
+  /** Opt-in Full HTML Mode state. Unset renders zero HTML mode UI. */
+  htmlMode?:
+    | {
+        readonly active: boolean;
+        readonly canSwitch: boolean;
+        readonly phoneTab: "code" | "preview";
+      }
+    | undefined;
   /** Whether the on-demand Right Inspector drawer is open in Simple mode. */
   inspectorOpen?: boolean;
   /** With nothing in the email, there's nothing to style or check. */
@@ -406,7 +462,9 @@ export interface TopBarState {
 }
 
 export interface TopBarEvents {
+  openHtmlSwitch?: (() => void) | undefined;
   selectDevice: (device: Device) => void;
+  selectHtmlPhoneTab?: ((tab: "code" | "preview") => void) | undefined;
   selectMode: (mode: Mode) => void;
   selectPreset: (preset: MailQuiltPreset) => void;
   stepHistory: (step: "redo" | "undo") => void;
@@ -427,10 +485,142 @@ const EMPTY_EMAIL_WHY_ID = "modes-empty-off";
  * reaches them, as in any tab list. A Mode that's off still takes
  * focus, so its tooltip can say why.
  */
-const renderModes = (
-  { checkCount, isEmpty, mode: current, modes: allowed, text }: TopBarState,
-  { selectMode }: TopBarEvents
+interface HtmlTopBarTab {
+  action: string;
+  badge?: number | undefined;
+  controls: string;
+  disabled?: boolean;
+  id: string;
+  label: string;
+  onSelect: () => void;
+  selected: boolean;
+  tooltip: string;
+}
+
+const renderHtmlTopBarTab = (tab: HtmlTopBarTab, text: Text) => html`
+  <button
+    aria-controls=${tab.controls}
+    aria-describedby=${tab.disabled ? EMPTY_EMAIL_WHY_ID : nothing}
+    aria-disabled=${tab.disabled ? "true" : nothing}
+    aria-selected=${tab.selected ? "true" : "false"}
+    class="segment"
+    data-action=${tab.action}
+    data-tooltip=${tab.tooltip}
+    id=${tab.id}
+    role="tab"
+    tabindex=${tab.selected ? "0" : "-1"}
+    type="button"
+    @click=${tab.onSelect}
+    @focus=${tab.onSelect}
+  >
+    <span>${tab.label}</span>${
+      tab.badge
+        ? html`<span aria-hidden="true" class="count">${tab.badge}</span
+            ><span class="visually-hidden">
+              ${text("check.tabCount", { count: tab.badge })}</span
+            >`
+        : nothing
+    }
+  </button>
+`;
+
+const renderHtmlTopBarModes = (
+  {
+    checkCount,
+    htmlMode,
+    isEmpty,
+    mode: current,
+    modes: allowed,
+    phone,
+    text,
+  }: TopBarState,
+  { selectHtmlPhoneTab, selectMode }: TopBarEvents
 ) => {
+  const showCheck = allowed === undefined || allowed.includes("check");
+  const canEditCode = htmlMode?.canSwitch ?? false;
+  const inCheck = current === "check";
+  const phoneTab = htmlMode?.phoneTab ?? "code";
+  const primaryLabel = text(
+    canEditCode ? "htmlMode.tabCode" : "htmlMode.tabPreview"
+  );
+  const tabs: HtmlTopBarTab[] = [
+    {
+      action: canEditCode ? "html-tab-code" : "html-tab-preview",
+      controls: modePanelId("edit"),
+      id: modeTabId("edit"),
+      label: primaryLabel,
+      onSelect: () => {
+        selectHtmlPhoneTab?.(canEditCode ? "code" : "preview");
+        if (inCheck) {
+          selectMode("edit");
+        }
+      },
+      selected: !inCheck && (!phone || !canEditCode || phoneTab === "code"),
+      tooltip: text("topBar.modeKeys", { mode: primaryLabel }),
+    },
+  ];
+  if (phone && canEditCode) {
+    const previewLabel = text("htmlMode.tabPreview");
+    tabs.push({
+      action: "html-tab-preview",
+      controls: modePanelId("edit"),
+      id: "mode-tab-html-preview",
+      label: previewLabel,
+      onSelect: () => {
+        selectHtmlPhoneTab?.("preview");
+        if (inCheck) {
+          selectMode("edit");
+        }
+      },
+      selected: !inCheck && phoneTab === "preview",
+      tooltip: text("topBar.modeKeys", { mode: previewLabel }),
+    });
+  }
+  if (showCheck) {
+    tabs.push({
+      action: "html-tab-check",
+      badge: checkCount,
+      controls: modePanelId("check"),
+      disabled: isEmpty,
+      id: modeTabId("check"),
+      label: text("topBar.check"),
+      onSelect: () => {
+        if (!isEmpty) {
+          selectMode("check");
+        }
+      },
+      selected: inCheck,
+      tooltip: isEmpty
+        ? text("topBar.emptyEmail")
+        : text("topBar.modeKeys", { mode: text("topBar.check") }),
+    });
+  }
+
+  return html`
+    <div
+      aria-label=${text("topBar.modes")}
+      class="segments modes"
+      data-place=${place("modes")}
+      role="tablist"
+    >
+      ${tabs.map((tab) => renderHtmlTopBarTab(tab, text))}
+    </div>
+    ${
+      isEmpty
+        ? html`<span class="visually-hidden" id=${EMPTY_EMAIL_WHY_ID}
+            >${text("topBar.emptyEmail")}</span
+          >`
+        : nothing
+    }
+  `;
+};
+
+const renderModes = (state: TopBarState, events: TopBarEvents) => {
+  if (state.htmlMode?.active) {
+    return renderHtmlTopBarModes(state, events);
+  }
+  const { checkCount, isEmpty, mode: current, modes: allowed, text } = state;
+  const { selectMode } = events;
   const visible = allowed
     ? MODES.filter(({ mode }) => allowed.includes(mode))
     : MODES;
@@ -706,8 +896,41 @@ const renderPhoneTopBar = (
  * Shell's own, and not yet a promise to hosts. On a phone, the Shell's go in
  * the menu instead.
  */
+const renderHtmlModeSwitch = (
+  { htmlMode, mode, text }: TopBarState,
+  { openHtmlSwitch }: TopBarEvents
+) => {
+  if (!htmlMode?.canSwitch || !openHtmlSwitch) {
+    return nothing;
+  }
+  if (!htmlMode.active && mode === "check") {
+    return nothing;
+  }
+  const label = text(
+    htmlMode.active ? "htmlMode.blocks" : "htmlMode.htmlLabel"
+  );
+  const tooltip = text(
+    htmlMode.active ? "htmlMode.switchToBlocksTip" : "htmlMode.switchToHtmlTip"
+  );
+  return html`
+    <button
+      aria-label=${tooltip}
+      class="html-mode-btn"
+      data-action=${htmlMode.active ? "switch-to-blocks" : "switch-to-html"}
+      data-place=${place("htmlModeSwitch")}
+      data-testid=${htmlMode.active ? "switch-to-blocks" : "switch-to-html"}
+      data-tooltip=${tooltip}
+      type="button"
+      @click=${() => openHtmlSwitch()}
+    >
+      ${htmlMode.active ? ICONS.rows : ICONS.code}
+      <span aria-hidden="true">${label}</span>
+    </button>
+  `;
+};
+
 const renderEndTools = (state: TopBarState, events: TopBarEvents) => {
-  if (state.mode === "check") {
+  if (state.htmlMode?.active || state.mode === "check") {
     return nothing;
   }
   if (state.mode === "edit" && state.preset === "simple") {
@@ -737,14 +960,15 @@ export const renderTopBar = (state: TopBarState, events: TopBarEvents) => {
               </div>
               ${renderModes(state, events)}
               <div class="top-bar-end">
-                ${state.localeControl ?? nothing}
-                ${renderAiToggle(state, events)}
+                ${state.htmlMode?.active ? nothing : (state.localeControl ?? nothing)}
+                ${state.htmlMode?.active ? nothing : renderAiToggle(state, events)}
                 ${
-                  mode === "edit" && canEdit(modes)
+                  !state.htmlMode?.active && mode === "edit" && canEdit(modes)
                     ? renderPresetSwitch(state, events)
                     : nothing
                 }
                 ${renderEndTools(state, events)}
+                ${renderHtmlModeSwitch(state, events)}
                 <slot name="header-end"></slot>
                 <slot name="top-bar-end"></slot>
               </div>
@@ -777,7 +1001,7 @@ export const renderTopMenu = (
   return renderSheet({
     body: html`
       ${
-        mode === "check"
+        mode === "check" || state.htmlMode?.active
           ? nothing
           : html`
               <p class="top-menu-heading" id="top-menu-view">
@@ -811,7 +1035,7 @@ export const renderTopMenu = (
             `
       }
       ${
-        canEdit(modes)
+        canEdit(modes) && !state.htmlMode?.active
           ? html`
               <p class="top-menu-heading" id="top-menu-preset">
                 ${text("topBar.preset")}
@@ -842,7 +1066,31 @@ export const renderTopMenu = (
             `
           : nothing
       }
-      ${state.phoneLocaleSection ?? nothing}
+      ${state.htmlMode?.active ? nothing : (state.phoneLocaleSection ?? nothing)}
+      ${
+        state.htmlMode?.canSwitch && events.openHtmlSwitch
+          ? html`
+              <button
+                class="sheet-item"
+                data-action=${state.htmlMode.active ? "phone-switch-to-blocks" : "phone-switch-to-html"}
+                type="button"
+                @click=${() => {
+                  events.close();
+                  events.openHtmlSwitch?.();
+                }}
+              >
+                ${state.htmlMode.active ? ICONS.rows : ICONS.code}
+                <span>
+                  ${text(
+                    state.htmlMode.active
+                      ? "htmlMode.switchToBlocksTip"
+                      : "htmlMode.switchToHtmlTip"
+                  )}
+                </span>
+              </button>
+            `
+          : nothing
+      }
       <button
         class="sheet-item"
         data-action="redo"
@@ -852,16 +1100,22 @@ export const renderTopMenu = (
       >
         ${ICONS.redo}<span>${text("topBar.redo")}</span>
       </button>
-      <button
-        class="sheet-item"
-        data-action="rows"
-        ?disabled=${rowCount === undefined}
-        type="button"
-        @click=${events.openRows}
-      >
-        ${ICONS.rows}<span>${text("rows.list")}</span>
-        <span class="count">${rowCount ?? 0}</span>
-      </button>
+      ${
+        state.htmlMode?.active
+          ? nothing
+          : html`
+              <button
+                class="sheet-item"
+                data-action="rows"
+                ?disabled=${rowCount === undefined}
+                type="button"
+                @click=${events.openRows}
+              >
+                ${ICONS.rows}<span>${text("rows.list")}</span>
+                <span class="count">${rowCount ?? 0}</span>
+              </button>
+            `
+      }
       <slot name="phone-menu-actions"></slot>
       <div class="phone-header-slots">
         <slot name="header-start"></slot>

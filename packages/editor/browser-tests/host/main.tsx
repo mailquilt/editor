@@ -1,4 +1,4 @@
-import type { BlocksDocument } from "@mailquilt/core";
+import type { EmailDocument } from "@mailquilt/core";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -12,7 +12,7 @@ declare module "react" {
     interface IntrinsicElements {
       "mail-quilt": {
         ref?: React.Ref<MailQuilt>;
-        value?: BlocksDocument;
+        value?: EmailDocument;
       };
     }
   }
@@ -23,7 +23,7 @@ const initialDocument = emailWith([[["Hello"]]]);
 /** A controlled host: every `mq-change` goes into state and back into `value`. */
 const Host = () => {
   const canvas = useRef<MailQuilt>(null);
-  const [document, setDocument] = useState(initialDocument);
+  const [document, setDocument] = useState<EmailDocument>(initialDocument);
   const [changeCount, setChangeCount] = useState(0);
 
   useEffect(() => {

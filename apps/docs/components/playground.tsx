@@ -1,4 +1,5 @@
 import { createEditor, createEmail } from "@mailquilt/core";
+import { importEmail } from "@mailquilt/importers";
 import { MailQuiltShell } from "@mailquilt/react";
 import { withBase } from "blume/components/islands/base-path.ts";
 import { useState, useSyncExternalStore } from "react";
@@ -203,8 +204,10 @@ const Playground = () => {
     <div className="playground">
       <div className="playground-shell">
         <MailQuiltShell
+          allowHtmlMode
           fonts={PLAYGROUND_FONTS}
           heading="Your email"
+          importEmail={importEmail}
           onError={reportFailedLoad}
           saveKey={SAVED_EMAIL_KEY}
           style={SITE_ACCENT}

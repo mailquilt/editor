@@ -248,7 +248,7 @@ export const readOperationSettings = (operation: Operation) => {
 };
 
 export const changedRows = ({ detail }: MailQuiltChangeEvent) =>
-  detail.document.rows.length;
+  detail.document.kind === "html" ? 0 : detail.document.rows.length;
 
 export const reason = ({ detail }: MailQuiltErrorEvent) => detail.reason;
 

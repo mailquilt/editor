@@ -1,4 +1,3 @@
-import type { ComponentProps } from "react";
 import { StrictMode, useCallback, useState } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -10,12 +9,14 @@ import {
   defineCustomBlock,
 } from "../../src/index.js";
 import type {
+  BlocksDocument,
+  EmailDocument,
   MailQuiltElement,
   MailQuiltShellElement,
   ShellAction,
 } from "../../src/index.js";
 
-type Document = NonNullable<ComponentProps<typeof MailQuilt>["value"]>;
+type Document = BlocksDocument;
 
 const emailWith = (text: string): Document => ({
   kind: "blocks",
@@ -130,7 +131,7 @@ const v5CustomBlocks = [
 
 /** A controlled host: every change goes into state and back into `value`. */
 const Host = () => {
-  const [document, setDocument] = useState(firstEmail);
+  const [document, setDocument] = useState<EmailDocument>(firstEmail);
   const [errors, setErrors] = useState<string[]>([]);
   const [changes, setChanges] = useState(0);
   const [shown, setShown] = useState(true);
@@ -262,7 +263,7 @@ const CallbackRefHost = () => {
 
 /** A controlled host of the Shell. */
 const ShellHost = () => {
-  const [document, setDocument] = useState(firstEmail);
+  const [document, setDocument] = useState<EmailDocument>(firstEmail);
   const [ready, setReady] = useState(false);
   const [changed, setChanged] = useState(false);
   const [withOptionalHostProps, setWithOptionalHostProps] = useState(true);

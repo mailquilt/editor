@@ -215,9 +215,12 @@ test.describe("the Rows list", () => {
     await add.click();
     await expect(layouts).toContainText("Adds below Row 1");
     await layouts.getByRole("button", { name: "Add 50/50 Row" }).click();
-    const columns = await canvas(page).evaluate(
-      (element) => (element as MailQuilt).value?.rows[1]?.columns.length
-    );
+    const columns = await canvas(page).evaluate((element) => {
+      const { value } = element as MailQuilt;
+      return value && value.kind !== "html"
+        ? value.rows[1]?.columns.length
+        : undefined;
+    });
 
     expect(columns).toBe(2);
     await expect(layouts).toBeHidden();

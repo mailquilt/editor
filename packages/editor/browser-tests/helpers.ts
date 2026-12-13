@@ -112,7 +112,7 @@ export const tooltip = (page: Page) => canvas(page).getByRole("tooltip");
 export const dragMarks = (page: Page) =>
   canvas(page).locator("[data-drag-ghost], [data-drag-source]");
 
-type Document = NonNullable<MailQuilt["value"]>;
+type Document = BlocksDocument;
 
 export { emailWith } from "./host/email.js";
 
@@ -805,7 +805,8 @@ export const addSecondTextBlock = (page: Page) =>
   canvas(page).evaluate((element) => {
     const mailQuilt = element as MailQuilt;
     const email = mailQuilt.value;
-    const column = email?.rows[0]?.columns[0];
+    const column =
+      email && email.kind !== "html" ? email.rows[0]?.columns[0] : undefined;
     const block = column?.blocks[0];
     if (block) {
       column?.blocks.push({ ...structuredClone(block), id: "block-2" });

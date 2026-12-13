@@ -32,6 +32,12 @@ export type {
 export type {
   AvailableLocale,
   HostAppProperties,
+  ImportEmailFormat,
+  ImportEmailHandler,
+  ImportEmailResult,
+  ImportHtmlHandler,
+  ImportHtmlResult,
+  ImportWarningLike,
   SyncedRowChangeDetail,
 } from "./host-app.js";
 export type {
@@ -103,6 +109,9 @@ export type {
   CustomBlockValidationResult,
   CustomMergeTagSyntax,
   DisplayCondition,
+  EmailDocument,
+  HtmlDocument,
+  HtmlEmailSettings,
   LockConfig,
   MergeTagSyntax,
   PublicSettingsField,

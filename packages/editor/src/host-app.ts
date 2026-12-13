@@ -1,6 +1,8 @@
 import type {
+  BlocksDocument,
   BlockType,
   CustomBlockDefinition,
+  EmailDocument,
   MergeTagSyntax,
   Row,
   TestPersona,
@@ -41,6 +43,55 @@ export interface SyncedRowChangeDetail {
   readonly row: Row;
 }
 
+/** One non-fatal warning produced while importing an external email format. */
+export interface ImportWarningLike {
+  readonly code: string;
+  readonly message: string;
+  readonly path?: string | undefined;
+}
+
+/** External format names passed to `<mail-quilt-shell>`'s `importEmail` handler. */
+export type ImportEmailFormat =
+  | "auto"
+  | "beefree"
+  | "html"
+  | "mjml"
+  | "unlayer";
+
+/** Result returned by `importHtml` when converting an `HtmlDocument` into Blocks. */
+export type ImportHtmlResult =
+  | BlocksDocument
+  | {
+      readonly document: BlocksDocument;
+      readonly warnings?: readonly ImportWarningLike[] | undefined;
+    };
+
+/** Host-supplied HTML → Blocks converter (e.g. `importHtml` from `@mailquilt/importers`). */
+export type ImportHtmlHandler = (
+  html: string,
+  options?: { readonly allowHtmlFallback?: boolean | undefined }
+) => ImportHtmlResult | Promise<ImportHtmlResult>;
+
+/** Result returned by `<mail-quilt-shell>`'s opt-in `importEmail` handler. */
+export interface ImportEmailResult {
+  readonly document: EmailDocument;
+  readonly format?: Exclude<ImportEmailFormat, "auto"> | undefined;
+  readonly warnings?: readonly ImportWarningLike[] | undefined;
+}
+
+/**
+ * Host-supplied multi-format importer for `<mail-quilt-shell>` (for example,
+ * `importEmail` from `@mailquilt/importers`).
+ */
+export type ImportEmailHandler = (
+  input: string,
+  options?: {
+    readonly allowHtmlFallback?: boolean | undefined;
+    readonly from?: ImportEmailFormat | undefined;
+    readonly language?: string | undefined;
+  }
+) => ImportEmailResult | Promise<ImportEmailResult>;
+
 /**
  * What the Host app gives the editor, which it can't do itself, such as storing
  * images. Each is a property of `<mail-quilt>`, which `<mail-quilt-shell>` and
@@ -60,6 +111,12 @@ export interface HostAppProperties {
    * render their sanitized preview read-only when `false`.
    */
   allowHtmlBlock?: boolean | undefined;
+  /**
+   * Enables Full HTML Mode (`HtmlDocument` editing with lazy-loaded CodeMirror
+   * 6 + live sandboxed preview and safe `Blocks ↔ HTML` switching). Defaults to
+   * `false` (zero extra chrome and zero CodeMirror bundle weight).
+   */
+  allowHtmlMode?: boolean | undefined;
   /**
    * Optional list of translation locales offered in the topbar Locale switcher.
    * When omitted (and the document has no `translations`), zero translation UI
@@ -124,6 +181,12 @@ export interface HostAppProperties {
    * hold only system fonts.
    */
   fonts?: readonly HostFont[] | undefined;
+  /**
+   * Optional HTML → Blocks converter (such as `importHtml` from
+   * `@mailquilt/importers`) enabling "Convert HTML to Blocks" inside the
+   * `HTML → Blocks` switch dialog.
+   */
+  importHtml?: ImportHtmlHandler | undefined;
   /**
    * Host-supplied Media Library provider powering Mail Quilt's built-in Media
    * Library modal (or bottom sheet on phones). Ignored when `pickImage` is set.
@@ -272,6 +335,7 @@ export interface HostAppProperties {
 export const HOST_APP_PROPERTIES = Object.keys({
   ai: true,
   allowHtmlBlock: true,
+  allowHtmlMode: true,
   availableLocales: true,
   blocks: true,
   brand: true,
@@ -282,6 +346,7 @@ export const HOST_APP_PROPERTIES = Object.keys({
   compatibility: true,
   customBlocks: true,
   fonts: true,
+  importHtml: true,
   media: true,
   mergeTags: true,
   mergeTagSyntax: true,

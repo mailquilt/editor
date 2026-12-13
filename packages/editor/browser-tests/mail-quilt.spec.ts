@@ -198,7 +198,7 @@ test("a detached element creates no text editors until it's attached again", asy
     const mailQuilt = element as MailQuilt;
     // A different document, so the element has an update waiting when it leaves.
     const different = mailQuilt.value;
-    if (different) {
+    if (different && different.kind !== "html") {
       different.settings.width = 500;
     }
     mailQuilt.value = different;
@@ -652,7 +652,10 @@ test.describe("setting value", () => {
       mailQuilt.addEventListener(
         "mq-change",
         ({ detail: { document: email } }) => {
-          const block = email.rows[0]?.columns[0]?.blocks[0];
+          const block =
+            email.kind === "html"
+              ? undefined
+              : email.rows[0]?.columns[0]?.blocks[0];
           if (block?.type === "text") {
             block.props.content = {
               content: [

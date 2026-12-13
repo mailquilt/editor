@@ -784,7 +784,8 @@ test.describe("Format v5 UI — Row & Column Background Images", () => {
     // Select Row 1 via rows/selection API
     await canvas(page).evaluate((el) => {
       const editor = el as MailQuilt;
-      const rowId = editor.value?.rows[0]?.id;
+      const val = editor.value;
+      const rowId = val && val.kind !== "html" ? val.rows[0]?.id : undefined;
       if (rowId) {
         editor.select({ rowId });
       }

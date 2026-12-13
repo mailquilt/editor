@@ -273,7 +273,7 @@ const dragToClose = (event: PointerEvent, onClose: () => void) => {
 };
 
 /** Whether a press is on the dialog's backdrop, outside the sheet. */
-const isOutside = (sheet: HTMLDialogElement, event: MouseEvent) => {
+export const isOutside = (sheet: HTMLDialogElement, event: MouseEvent) => {
   if (event.target !== sheet) {
     return false;
   }
