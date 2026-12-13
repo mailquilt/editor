@@ -1,5 +1,4 @@
 ---
-"@mailquilt/importers": minor
 "@mailquilt/renderer": minor
 "@mailquilt/cli": minor
 "@mailquilt/mcp": minor

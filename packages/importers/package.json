@@ -1,6 +1,7 @@
 {
   "name": "@mailquilt/importers",
   "version": "0.9.0",
+  "private": true,
   "description": "Import HTML, MJML, Unlayer, and Beefree emails into Mail Quilt BlocksDocument format (v7). Runs without a DOM in Node and browsers.",
   "keywords": [
     "beefree",
