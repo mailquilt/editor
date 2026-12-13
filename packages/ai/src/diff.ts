@@ -1,4 +1,4 @@
-import { createEditor, loadDocument } from "@mailquilt/core";
+import { createEditor, loadBlocksDocument } from "@mailquilt/core";
 import type {
   ApplyResult,
   Block,
@@ -778,7 +778,7 @@ export const computeDiffPlan = (
   commands: readonly Command[],
   customBlocks?: readonly CustomBlockDefinition[]
 ): AiDiffPlanResult => {
-  const loaded = loadDocument(beforeDoc);
+  const loaded = loadBlocksDocument(beforeDoc);
   if (!loaded.ok) {
     return {
       code: "invalid-commands",

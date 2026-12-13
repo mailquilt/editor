@@ -1,7 +1,7 @@
 import { NEW_EMAIL_WIDTH } from "./create-email.js";
 import { createId, DOCUMENT_VERSION } from "./document.js";
 import type { Block, EmailSettings, Row } from "./document.js";
-import { loadDocument } from "./load-document.js";
+import { loadBlocksDocument } from "./load-document.js";
 import { isPlainObject } from "./value-schemas.js";
 
 /**
@@ -32,7 +32,7 @@ const NOT_COPIED = "Copied content holds one Block or one Row";
 
 /**
  * Minimal valid settings for checking a copied Block or Row via
- * `loadDocument`, matching fields unchanged across versions 1–6.
+ * `loadBlocksDocument`, matching fields unchanged across versions 1–7.
  */
 const CLIPBOARD_SETTINGS: Readonly<EmailSettings> = {
   backgroundColor: "#ffffff",
@@ -81,7 +81,7 @@ export const loadCopied = (json: string): PastedResult => {
           props: {},
         }
       : row;
-  const loaded = loadDocument({
+  const loaded = loadBlocksDocument({
     kind: "blocks",
     rows: [holder],
     settings: { ...CLIPBOARD_SETTINGS },

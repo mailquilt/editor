@@ -70,8 +70,10 @@ describe(convertToJsonSchema, () => {
 
   it("converts the document schema using the shared omission set", () => {
     expect(convert(documentSchema)).toMatchObject({
-      properties: { kind: { const: "blocks" } },
-      type: "object",
+      oneOf: [
+        { properties: { kind: { const: "blocks" } }, type: "object" },
+        { properties: { kind: { const: "html" } }, type: "object" },
+      ],
     });
   });
 });

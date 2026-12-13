@@ -3,7 +3,7 @@ import {
   BUILTIN_MERGE_TAG_SYNTAXES,
   createEditor,
   createEmail,
-  loadDocument,
+  loadBlocksDocument,
   ROW_LAYOUTS,
 } from "@mailquilt/core";
 import type {
@@ -210,7 +210,7 @@ const loadTargetDocument = async (
       };
     }
 
-    const loaded = loadDocument(parsed);
+    const loaded = loadBlocksDocument(parsed);
     if (!loaded.ok) {
       return {
         ok: false,
@@ -227,7 +227,7 @@ const loadTargetDocument = async (
     return { document: loaded.document, ok: true, relativePath };
   }
 
-  const loaded = loadDocument(args.document);
+  const loaded = loadBlocksDocument(args.document);
   if (!loaded.ok) {
     return {
       ok: false,
@@ -354,7 +354,7 @@ const applyCreateRows = (
       }
     } else {
       const candidate = editor.getDocument();
-      const loaded = loadDocument({
+      const loaded = loadBlocksDocument({
         ...candidate,
         rows: [...candidate.rows, rowSpec],
       });
@@ -429,7 +429,7 @@ const handleCreateEmail = async (
     ({ editor } = builtRows);
   }
 
-  const finalLoaded = loadDocument(editor.getDocument());
+  const finalLoaded = loadBlocksDocument(editor.getDocument());
   if (!finalLoaded.ok) {
     return errorResult(finalLoaded.reason, { code: "invalid_document" });
   }
@@ -538,7 +538,7 @@ const handleApplyCommands = async (
   }
 
   const updated = editor.getDocument();
-  const verified = loadDocument(updated);
+  const verified = loadBlocksDocument(updated);
   if (!verified.ok) {
     return errorResult(
       `Updated document failed validation: ${verified.reason}`,

@@ -1,4 +1,4 @@
-import { createEmail, loadDocument } from "@mailquilt/core";
+import { createEmail, loadBlocksDocument } from "@mailquilt/core";
 import type { Block, BlocksDocument } from "@mailquilt/core";
 import { editorOfLoaded } from "@mailquilt/core/internal";
 import { EditorState, TextSelection } from "prosemirror-state";
@@ -121,7 +121,7 @@ const emailWithTextBlock = (doc: ReturnType<typeof docWith>) => {
       },
     ],
   };
-  const loaded = loadDocument(email);
+  const loaded = loadBlocksDocument(email);
   if (!loaded.ok) {
     throw new Error(loaded.reason);
   }

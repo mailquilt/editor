@@ -1,7 +1,11 @@
 import * as v from "valibot";
 
 import { MAX_CORNERS } from "./box-settings.js";
-import type { EmailSettings, EmailStyle } from "./document.js";
+import type {
+  EmailSettings,
+  EmailStyle,
+  HtmlEmailSettings,
+} from "./document.js";
 import { mergeTagSyntaxSchema } from "./dynamic.js";
 import { MERGE_TAG } from "./rich-text.js";
 import { BACKGROUND_COLOR_FIELD, pixelField } from "./settings-fields.js";
@@ -90,6 +94,14 @@ export const emailSettingsSchema = v.strictObject({
   width: pixelSchema(MAX_EMAIL_WIDTH),
 }) satisfies v.GenericSchema<unknown, EmailSettings>;
 
+export const htmlEmailSettingsSchema = v.strictObject({
+  direction: v.optional(textDirectionSchema),
+  language: v.optional(v.string()),
+  mergeTagSyntax: v.optional(mergeTagSyntaxSchema),
+  plainText: v.optional(v.string()),
+  preheader: v.optional(v.string()),
+}) satisfies v.GenericSchema<unknown, HtmlEmailSettings>;
+
 /**
  * The settings with only the web fonts their body or heading font names, and
  * no `fonts` once none is left, so the email holds, and the export loads, only
@@ -115,20 +127,27 @@ export const withUsedFonts = (settings: EmailSettings): EmailSettings => {
  * it is. A subtag can be one letter, as in en-x-pirate, where it starts a
  * private one.
  */
+const newLanguageSchema = v.optional(
+  v.pipe(
+    v.string(),
+    v.regex(
+      new RegExp(
+        `^(?:[A-Za-z]{2,3}(?:-[A-Za-z\\d]{1,8})*|${MERGE_TAG.source})$`,
+        "u"
+      ),
+      "Must be a language code such as en or pt-BR, or one Merge Tag"
+    )
+  )
+);
+
 export const newLanguageSettingsSchema = v.strictObject({
   ...emailSettingsSchema.entries,
-  language: v.optional(
-    v.pipe(
-      v.string(),
-      v.regex(
-        new RegExp(
-          `^(?:[A-Za-z]{2,3}(?:-[A-Za-z\\d]{1,8})*|${MERGE_TAG.source})$`,
-          "u"
-        ),
-        "Must be a language code such as en or pt-BR, or one Merge Tag"
-      )
-    )
-  ),
+  language: newLanguageSchema,
+});
+
+export const newHtmlLanguageSettingsSchema = v.strictObject({
+  ...htmlEmailSettingsSchema.entries,
+  language: newLanguageSchema,
 });
 
 /**

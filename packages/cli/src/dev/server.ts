@@ -10,7 +10,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import { createEditor, createEmail, loadDocument } from "@mailquilt/core";
+import { createEditor, createEmail, loadBlocksDocument } from "@mailquilt/core";
 import type { BlocksDocument } from "@mailquilt/core";
 import {
   canonicalizeRoot,
@@ -136,7 +136,7 @@ const createStarterEmail = (): BlocksDocument => {
     type: "insertBlockInNewRow",
   });
 
-  const loaded = loadDocument(editor.getDocument());
+  const loaded = loadBlocksDocument(editor.getDocument());
   if (!loaded.ok) {
     throw new Error(`Starter email failed validation: ${loaded.reason}`);
   }
@@ -462,7 +462,7 @@ export const startDevServer = async (
       return;
     }
 
-    const loaded = loadDocument(parsed);
+    const loaded = loadBlocksDocument(parsed);
     if (!loaded.ok) {
       sendJson(res, 400, {
         error: "Document refused",
@@ -526,7 +526,7 @@ export const startDevServer = async (
       return;
     }
 
-    const loaded = loadDocument(parsed);
+    const loaded = loadBlocksDocument(parsed);
     if (!loaded.ok) {
       sendJson(res, 400, {
         error: "Document refused",
@@ -608,7 +608,7 @@ export const startDevServer = async (
     }
 
     const candidateDoc = parsed.document ?? createEmail();
-    const loaded = loadDocument(candidateDoc);
+    const loaded = loadBlocksDocument(candidateDoc);
     if (!loaded.ok) {
       sendJson(res, 400, {
         error: "Document refused",

@@ -1,4 +1,4 @@
-import { createEmail, loadDocument } from "@mailquilt/core";
+import { createEmail, loadBlocksDocument } from "@mailquilt/core";
 import type { BlocksDocument } from "@mailquilt/core";
 import { editorOfLoaded } from "@mailquilt/core/internal";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { startFrom, usableStarters } from "../src/starter-emails.js";
 
 const editorFor = (document: BlocksDocument) => {
-  const loaded = loadDocument(document);
+  const loaded = loadBlocksDocument(document);
   if (!loaded.ok) {
     throw new Error(loaded.reason);
   }

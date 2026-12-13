@@ -70,18 +70,63 @@ export const writeJsonSchema = async (outDir: URL) => {
     isOmittedFromJsonSchema
   );
 
-  const published = {
-    $id: `${packageJson.homepage}/schema/v${DOCUMENT_VERSION}.json`,
-    $schema,
-    description: `An email as Mail Quilt saves it. A few rules that compare one value with another, such as every ID being different, are checked by loadDocument in @mailquilt/core: ${packageJson.homepage}/docs/document-format#json-schema`,
-    title: `Mail Quilt email, format version ${DOCUMENT_VERSION}`,
-    ...schema,
-    properties: {
-      ...schema.properties,
-      // Older versions load too, once upgraded, but this schema is for this one.
-      version: { const: DOCUMENT_VERSION },
-    },
+  const pinVersion = (node: unknown): unknown => {
+    if (!node || typeof node !== "object" || Array.isArray(node)) {
+      return node;
+    }
+    const record = node as Record<string, unknown>;
+    const next: Record<string, unknown> = { ...record };
+    if (
+      next.properties &&
+      typeof next.properties === "object" &&
+      !Array.isArray(next.properties)
+    ) {
+      const props = next.properties as Record<string, unknown>;
+      const updatedProps: Record<string, unknown> = { ...props };
+      if ("version" in updatedProps) {
+        updatedProps.version = { const: DOCUMENT_VERSION };
+      }
+      if ("previousBlocks" in updatedProps) {
+        updatedProps.previousBlocks = pinVersion(updatedProps.previousBlocks);
+      }
+      next.properties = updatedProps;
+    }
+    return next;
   };
+
+  let rawVariants: unknown[] | undefined;
+  if (Array.isArray(schema.oneOf)) {
+    rawVariants = schema.oneOf;
+  } else if (Array.isArray(schema.anyOf)) {
+    rawVariants = schema.anyOf;
+  }
+  const variants = rawVariants?.map((branch) => pinVersion(branch));
+
+  const published = variants
+    ? {
+        $id: `${packageJson.homepage}/schema/v${DOCUMENT_VERSION}.json`,
+        $schema,
+        description: `An email as Mail Quilt saves it. A few rules that compare one value with another, such as every ID being different, are checked by loadDocument in @mailquilt/core: ${packageJson.homepage}/docs/document-format#json-schema`,
+        oneOf: variants,
+        properties: {
+          // Older versions load too, once upgraded, but this schema is for this one.
+          version: { const: DOCUMENT_VERSION },
+        },
+        title: `Mail Quilt email, format version ${DOCUMENT_VERSION}`,
+        type: "object",
+      }
+    : {
+        $id: `${packageJson.homepage}/schema/v${DOCUMENT_VERSION}.json`,
+        $schema,
+        description: `An email as Mail Quilt saves it. A few rules that compare one value with another, such as every ID being different, are checked by loadDocument in @mailquilt/core: ${packageJson.homepage}/docs/document-format#json-schema`,
+        title: `Mail Quilt email, format version ${DOCUMENT_VERSION}`,
+        ...schema,
+        properties: {
+          ...schema.properties,
+          // Older versions load too, once upgraded, but this schema is for this one.
+          version: { const: DOCUMENT_VERSION },
+        },
+      };
   writeFileSync(
     new URL("schema.json", outDir),
     `${JSON.stringify(published, null, 2)}\n`

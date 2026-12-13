@@ -3,8 +3,15 @@ import * as v from "valibot";
 import { blockDefinitions } from "./blocks.js";
 import { columnPropsSchema } from "./column-settings.js";
 import { DOCUMENT_VERSION } from "./document.js";
-import type { BlocksDocument } from "./document.js";
-import { emailSettingsSchema } from "./email-settings.js";
+import type {
+  BlocksDocument,
+  EmailDocument,
+  HtmlDocument,
+} from "./document.js";
+import {
+  emailSettingsSchema,
+  htmlEmailSettingsSchema,
+} from "./email-settings.js";
 import { MERGE_TAG } from "./rich-text.js";
 import { rowPropsSchema } from "./row-settings.js";
 import { translationsMapSchema } from "./translations.js";
@@ -16,8 +23,19 @@ import {
 } from "./value-schemas.js";
 
 export type LoadResult =
+  | { ok: true; document: EmailDocument }
+  | { ok: false; reason: string };
+
+export type LoadBlocksResult =
   | { ok: true; document: BlocksDocument }
   | { ok: false; reason: string };
+
+export type LoadHtmlResult =
+  | { ok: true; document: HtmlDocument }
+  | { ok: false; reason: string };
+
+/** Format version in which `kind: "html"` documents were introduced. */
+const FIRST_HTML_DOCUMENT_VERSION = 7;
 
 /**
  * Each entry turns a document of the version it's keyed by into the next
@@ -47,7 +65,7 @@ const blockSchema = v.variant(
 
 // Strict at every level, so a field this version doesn't know is refused rather
 // than dropped, which would lose it at the host's next save.
-export const documentSchema = v.strictObject({
+export const blocksDocumentSchema = v.strictObject({
   kind: v.literal("blocks"),
   rows: v.array(
     v.strictObject({
@@ -72,10 +90,24 @@ export const documentSchema = v.strictObject({
   version: v.pipe(v.number(), v.integer()),
 });
 
+export const htmlDocumentSchema = v.strictObject({
+  html: v.string(),
+  kind: v.literal("html"),
+  previousBlocks: v.optional(blocksDocumentSchema),
+  settings: htmlEmailSettingsSchema,
+  version: v.pipe(v.number(), v.integer()),
+});
+
+export const documentSchema = v.variant("kind", [
+  blocksDocumentSchema,
+  htmlDocumentSchema,
+]);
+
+type ParsedBlocksDocument = v.InferOutput<typeof blocksDocumentSchema>;
 type ParsedDocument = v.InferOutput<typeof documentSchema>;
 
 /** What the schema can't see: rules across several items. */
-const findProblem = ({ rows }: ParsedDocument) => {
+const findBlocksProblem = ({ rows }: ParsedBlocksDocument) => {
   const ids = new Set<string>();
   const isRepeat = (id: string) => {
     const seen = ids.has(id);
@@ -100,6 +132,21 @@ const findProblem = ({ rows }: ParsedDocument) => {
           return `Duplicate ID "${block.id}"`;
         }
       }
+    }
+  }
+};
+
+const findProblem = (document: ParsedDocument, currentVersion: number) => {
+  if (document.kind === "blocks") {
+    return findBlocksProblem(document);
+  }
+  if (document.previousBlocks !== undefined) {
+    if (document.previousBlocks.version !== currentVersion) {
+      return `previousBlocks version ${document.previousBlocks.version} must match version ${currentVersion}`;
+    }
+    const problem = findBlocksProblem(document.previousBlocks);
+    if (problem) {
+      return `previousBlocks: ${problem}`;
     }
   }
 };
@@ -164,12 +211,18 @@ export const createDocumentLoader =
     }
 
     let document = input;
-    const { version } = input as { version?: unknown };
+    const { kind, version } = input as { kind?: unknown; version?: unknown };
     if (typeof version === "number" && Number.isInteger(version)) {
       if (version > currentVersion) {
         return {
           ok: false,
           reason: `Version ${version} is newer than the supported version ${currentVersion}`,
+        };
+      }
+      if (kind === "html" && version < FIRST_HTML_DOCUMENT_VERSION) {
+        return {
+          ok: false,
+          reason: `HTML documents require format version ${FIRST_HTML_DOCUMENT_VERSION} or later`,
         };
       }
       const result = migrate(input, version, currentVersion, migrations);
@@ -183,13 +236,13 @@ export const createDocumentLoader =
     if (!parsed.success) {
       return { ok: false, reason: describeIssues(parsed.issues) };
     }
-    const problem = findProblem(parsed.output);
+    const problem = findProblem(parsed.output, currentVersion);
     return problem
       ? { ok: false, reason: problem }
       : {
           // Safe: each Block's props were checked by its own type's schema,
           // which the variant's type doesn't tie to the Block's type.
-          document: parsed.output as BlocksDocument,
+          document: parsed.output as EmailDocument,
           ok: true,
         };
   };
@@ -347,11 +400,19 @@ const fromVersion4 = (document: Record<string, unknown>) => document;
 const fromVersion5 = (document: Record<string, unknown>) => document;
 
 /**
- * Checks a saved email and migrates it if it's an older version, without
- * changing what was passed in. It never repairs a document, so a host's
- * auto-save can't overwrite the original with a damaged copy. It gives a reason,
- * rather than throwing, for anything that isn't an email it accepts. Only
- * reading the value can throw, as a getter or a Proxy can.
+ * Version 7 adds `HtmlDocument` (`kind: "html"`) for Full HTML Mode alongside
+ * `BlocksDocument`. Every version 6 Blocks email is already valid in version 7
+ * with identical rendering.
+ */
+const fromVersion6 = (document: Record<string, unknown>) => document;
+
+/**
+ * Checks a saved email (`kind: "blocks"` or `kind: "html"`) and migrates it if
+ * it's an older version, without changing what was passed in. It never repairs
+ * a document, so a host's auto-save can't overwrite the original with a damaged
+ * copy. It gives a reason, rather than throwing, for anything that isn't an
+ * email it accepts. Only reading the value can throw, as a getter or a Proxy
+ * can.
  */
 export const loadDocument = createDocumentLoader(DOCUMENT_VERSION, {
   1: fromVersion1,
@@ -359,4 +420,41 @@ export const loadDocument = createDocumentLoader(DOCUMENT_VERSION, {
   3: fromVersion3,
   4: fromVersion4,
   5: fromVersion5,
+  6: fromVersion6,
 });
+
+/**
+ * Loads and validates a Blocks document (`kind: "blocks"`), refusing raw HTML
+ * documents (`kind: "html"`) with a clear message.
+ */
+export const loadBlocksDocument = (input: unknown): LoadBlocksResult => {
+  const loaded = loadDocument(input);
+  if (!loaded.ok) {
+    return loaded;
+  }
+  if (loaded.document.kind !== "blocks") {
+    return {
+      ok: false,
+      reason: "Expected a Blocks document, got an HTML document",
+    };
+  }
+  return { document: loaded.document, ok: true };
+};
+
+/**
+ * Loads and validates an HTML document (`kind: "html"`), refusing Blocks
+ * documents (`kind: "blocks"`) with a clear message.
+ */
+export const loadHtmlDocument = (input: unknown): LoadHtmlResult => {
+  const loaded = loadDocument(input);
+  if (!loaded.ok) {
+    return loaded;
+  }
+  if (loaded.document.kind !== "html") {
+    return {
+      ok: false,
+      reason: "Expected an HTML document, got a Blocks document",
+    };
+  }
+  return { document: loaded.document, ok: true };
+};

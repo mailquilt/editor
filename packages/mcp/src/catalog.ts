@@ -74,11 +74,25 @@ const getNestedRecord = (
   return isRecord(cursor) ? cursor : undefined;
 };
 
+const blocksBranchOf = (schema: JsonSchemaObject): JsonSchemaObject => {
+  if (Array.isArray(schema.oneOf)) {
+    const found = schema.oneOf.find(
+      (branch) =>
+        isRecord(branch) &&
+        getNestedRecord(branch, ["properties", "kind"])?.const === "blocks"
+    );
+    if (isRecord(found)) {
+      return found;
+    }
+  }
+  return schema;
+};
+
 const extractBlockSchemas = (
   schema: JsonSchemaObject
 ): Map<string, JsonSchemaObject> => {
   const result = new Map<string, JsonSchemaObject>();
-  const blockItems = getNestedRecord(schema, [
+  const blockItems = getNestedRecord(blocksBranchOf(schema), [
     "properties",
     "rows",
     "items",
@@ -127,6 +141,7 @@ export const buildBlockCatalog = (
   customBlocks?: readonly CustomBlockDefinition[]
 ): BlockCatalog => {
   const schema = loadCoreJsonSchema();
+  const blocksSchema = blocksBranchOf(schema);
   const blockSchemas = extractBlockSchemas(schema);
 
   const versionSchema = getNestedRecord(schema, ["properties", "version"]);
@@ -179,7 +194,7 @@ export const buildBlockCatalog = (
       : allEntries.filter(({ type }) => type === filterBlockType);
 
   const rowPropsSchema =
-    getNestedRecord(schema, [
+    getNestedRecord(blocksSchema, [
       "properties",
       "rows",
       "items",
@@ -187,7 +202,7 @@ export const buildBlockCatalog = (
       "props",
     ]) ?? null;
   const columnPropsSchema =
-    getNestedRecord(schema, [
+    getNestedRecord(blocksSchema, [
       "properties",
       "rows",
       "items",
@@ -198,7 +213,7 @@ export const buildBlockCatalog = (
       "props",
     ]) ?? null;
   const settingsSchema =
-    getNestedRecord(schema, ["properties", "settings"]) ?? null;
+    getNestedRecord(blocksSchema, ["properties", "settings"]) ?? null;
 
   const customBlockEntries: CustomBlockCatalogEntry[] = [
     ...resolveCustomBlockMap(customBlocks, BUILTIN_CUSTOM_BLOCKS).values(),

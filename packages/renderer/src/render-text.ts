@@ -1,7 +1,7 @@
 import {
   BUILTIN_CUSTOM_BLOCKS,
   formatMergeTag,
-  loadDocument,
+  loadBlocksDocument,
   sanitizeEmailHtml,
 } from "@mailquilt/core";
 import type {
@@ -392,7 +392,7 @@ export const renderText = (
   document: unknown,
   options: RenderTextOptions = {}
 ) => {
-  const loaded = loadDocument(document);
+  const loaded = loadBlocksDocument(document);
   if (!loaded.ok) {
     throw new Error(loaded.reason);
   }

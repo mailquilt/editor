@@ -69,9 +69,14 @@ export { fontFamilyNames, hexColor } from "./value-schemas.js";
 export type { SettingsField } from "./settings-fields.js";
 export { editorOfLoaded } from "./editor.js";
 export type { InternalEditor } from "./editor.js";
+export { htmlEditorOfLoaded } from "./html-document.js";
 export { copiedJson, loadCopied } from "./copied.js";
 export type { PasteRefusalCode } from "./copied.js";
 // What the build turns into the format's JSON Schema.
 export { DOCUMENT_VERSION } from "./document.js";
-export { documentSchema } from "./load-document.js";
+export {
+  blocksDocumentSchema,
+  documentSchema,
+  htmlDocumentSchema,
+} from "./load-document.js";
 export { isOmittedFromJsonSchema } from "./validation.js";

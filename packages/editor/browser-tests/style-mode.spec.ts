@@ -102,7 +102,7 @@ const styledEmail = (): BlocksDocument =>
       },
       width: 600,
     },
-    version: 6,
+    version: 7,
   }) as BlocksDocument;
 
 const read = (locator: Locator, names: readonly string[]) =>

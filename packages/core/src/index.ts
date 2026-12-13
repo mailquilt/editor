@@ -19,13 +19,18 @@ export type {
   BackgroundImageRepeat,
   BackgroundImageSize,
 } from "./background-image.js";
-export { createEmail } from "./create-email.js";
+export { createEmail, createHtmlEmail } from "./create-email.js";
+export type { CreateHtmlEmailOptions } from "./create-email.js";
+export { isBlocksDocument, isHtmlDocument } from "./document.js";
 export type {
   Block,
   BlocksDocument,
   Column,
+  EmailDocument,
   EmailSettings,
   EmailStyle,
+  HtmlDocument,
+  HtmlEmailSettings,
   Row,
   WebFont,
 } from "./document.js";
@@ -53,9 +58,32 @@ export type {
   Editor,
 } from "./editor.js";
 export { createEditor } from "./editor.js";
-export type { LoadResult } from "./load-document.js";
+export {
+  createHtmlEditor,
+  toBlocksDocument,
+  toHtmlDocument,
+} from "./html-document.js";
+export type {
+  CreateHtmlEditorOptions,
+  HtmlApplyOptions,
+  HtmlApplyResult,
+  HtmlCommand,
+  HtmlEditor,
+  HtmlOperation,
+  HtmlRefusalCode,
+  ToHtmlDocumentOptions,
+} from "./html-document.js";
+export type {
+  LoadBlocksResult,
+  LoadHtmlResult,
+  LoadResult,
+} from "./load-document.js";
 export { isSameDocument } from "./is-same-document.js";
-export { loadDocument } from "./load-document.js";
+export {
+  loadBlocksDocument,
+  loadDocument,
+  loadHtmlDocument,
+} from "./load-document.js";
 export type { Operation } from "./operations.js";
 export { sanitizeEmailHtml } from "./sanitize-html.js";
 export type { SanitizeEmailHtmlOptions } from "./sanitize-html.js";

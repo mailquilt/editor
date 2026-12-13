@@ -83,7 +83,7 @@ const emptyTextEmail = () => ({
     fontFamily: "Arial, Helvetica, sans-serif",
     width: 600,
   },
-  version: 6,
+  version: 7,
 });
 
 const openSimpleEmail = async (

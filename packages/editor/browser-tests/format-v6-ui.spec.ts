@@ -187,7 +187,7 @@ const dynamicDocument = (): BlocksDocument => ({
       preheader: "ملخصك الشهري",
     },
   },
-  version: 6,
+  version: 7,
 });
 
 const PERSONAS: readonly TestPersona[] = [
@@ -256,7 +256,7 @@ test.describe("Format v6 UI — Dynamic Emails, Governance & Global", () => {
         preheader: "Plain preheader",
         width: 600,
       },
-      version: 6,
+      version: 7,
     };
     await setValue(page, simpleDoc);
     await canvas(page).locator('[data-block-id="b1"]').click();

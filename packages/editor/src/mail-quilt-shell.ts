@@ -1,10 +1,10 @@
-import { isSameDocument, loadDocument } from "@mailquilt/core";
+import { isSameDocument, loadBlocksDocument } from "@mailquilt/core";
 import type {
   ApplyOptions,
   ApplyResult,
   BlocksDocument,
   Command,
-  LoadResult,
+  LoadBlocksResult,
   Operation,
 } from "@mailquilt/core";
 import { css, html, LitElement, nothing, render, unsafeCSS } from "lit";
@@ -85,14 +85,14 @@ const reasonOf = (unread: Unread, text: Text) =>
   "reasonId" in unread ? text(unread.reasonId) : unread.reason;
 
 /** Never throws, as what it reads may have been damaged or edited by hand. */
-const parseEmail = (json: string): LoadResult | Unread => {
+const parseEmail = (json: string): LoadBlocksResult | Unread => {
   let parsed: unknown;
   try {
     parsed = JSON.parse(json);
   } catch {
     return { ok: false, reasonId: "shell.notJson" };
   }
-  return loadDocument(parsed);
+  return loadBlocksDocument(parsed);
 };
 
 /** What the host's next `value` does to the open email, once the Shell starts. */
@@ -1850,7 +1850,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     this.#documentGeneration += 1;
     const generation = this.#documentGeneration;
     const { saveKey } = this;
-    let loaded: LoadResult | Unread;
+    let loaded: LoadBlocksResult | Unread;
     try {
       loaded = parseEmail(await file.text());
     } catch {
