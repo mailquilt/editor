@@ -1,4 +1,5 @@
-import type { Block, BlocksDocument } from "@mailquilt/core";
+import { isHtmlDocument } from "@mailquilt/core";
+import type { Block, EmailDocument } from "@mailquilt/core";
 import { rowLayoutOf } from "@mailquilt/core/internal";
 
 export interface BlockSummary {
@@ -24,7 +25,20 @@ export interface RowSummary {
   readonly columns: readonly ColumnSummary[];
 }
 
-export interface DocumentSummary {
+export interface HtmlDocumentSummary {
+  readonly kind: "html";
+  readonly version: number;
+  readonly htmlBytes: number;
+  readonly hasPreviousBlocks: boolean;
+  readonly settings: {
+    readonly preheader?: string;
+    readonly language?: string;
+    readonly direction?: string;
+  };
+}
+
+export interface BlocksDocumentSummary {
+  readonly kind?: "blocks";
   readonly version: number;
   readonly settings: {
     readonly width: number;
@@ -38,6 +52,8 @@ export interface DocumentSummary {
   readonly blockCount: number;
   readonly rows: readonly RowSummary[];
 }
+
+export type DocumentSummary = BlocksDocumentSummary | HtmlDocumentSummary;
 
 const MAX_PREVIEW_LENGTH = 80;
 
@@ -160,9 +176,27 @@ const summarizeBlockPreview = (block: Block): string | undefined => {
  * Produces a concise structural outline of an email (Rows, Columns, Blocks and
  * their IDs) so agents can target Commands without scanning full ProseMirror JSON.
  */
-export const summarizeDocument = (
-  document: BlocksDocument
-): DocumentSummary => {
+export const summarizeDocument = (document: EmailDocument): DocumentSummary => {
+  if (isHtmlDocument(document)) {
+    const { settings } = document;
+    return {
+      hasPreviousBlocks: document.previousBlocks !== undefined,
+      htmlBytes: Buffer.byteLength(document.html, "utf-8"),
+      kind: "html",
+      settings: {
+        ...(settings.direction === undefined
+          ? {}
+          : { direction: settings.direction }),
+        ...(settings.language === undefined
+          ? {}
+          : { language: settings.language }),
+        ...(settings.preheader === undefined
+          ? {}
+          : { preheader: settings.preheader }),
+      },
+      version: document.version,
+    };
+  }
   let blockCount = 0;
   const rows: RowSummary[] = document.rows.map((row, rowIndex) => {
     const layout = rowLayoutOf(row);

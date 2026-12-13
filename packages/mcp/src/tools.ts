@@ -3,17 +3,21 @@ import {
   BUILTIN_MERGE_TAG_SYNTAXES,
   createEditor,
   createEmail,
+  isHtmlDocument,
   loadBlocksDocument,
+  loadDocument,
   ROW_LAYOUTS,
 } from "@mailquilt/core";
 import type {
-  BlocksDocument,
   BuiltinMergeTagSyntax,
   Command,
   CustomBlockDefinition,
+  EmailDocument,
   MergeTagSyntax,
   TestPersona,
 } from "@mailquilt/core";
+import { importEmail } from "@mailquilt/importers";
+import type { ImportFormat } from "@mailquilt/importers";
 import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
 import type { CheckEmailOptions } from "@mailquilt/renderer";
 import { GMAIL_CLIP_BYTES, gmailKilobytes } from "@mailquilt/renderer/internal";
@@ -163,7 +167,7 @@ const loadTargetDocument = async (
   context: ToolContext,
   args: Record<string, unknown>
 ): Promise<
-  | { ok: true; document: BlocksDocument; relativePath?: string }
+  | { ok: true; document: EmailDocument; relativePath?: string }
   | { ok: false; result: McpToolResult }
 > => {
   const hasPath = args.path !== undefined;
@@ -210,7 +214,7 @@ const loadTargetDocument = async (
       };
     }
 
-    const loaded = loadBlocksDocument(parsed);
+    const loaded = loadDocument(parsed);
     if (!loaded.ok) {
       return {
         ok: false,
@@ -227,7 +231,7 @@ const loadTargetDocument = async (
     return { document: loaded.document, ok: true, relativePath };
   }
 
-  const loaded = loadBlocksDocument(args.document);
+  const loaded = loadDocument(args.document);
   if (!loaded.ok) {
     return {
       ok: false,
@@ -491,6 +495,12 @@ const handleApplyCommands = async (
   const target = await loadTargetDocument(context, args);
   if (!target.ok) {
     return target.result;
+  }
+  if (isHtmlDocument(target.document)) {
+    return errorResult(
+      'apply_commands only edits Blocks documents (kind: "blocks"), not Full HTML documents (kind: "html").',
+      { code: "invalid_document" }
+    );
   }
 
   if (typeof args.path === "string") {
@@ -983,6 +993,168 @@ const handleGetPreviewUrl = async (
 };
 
 /** Returns the live tool definitions dynamically reflecting `@mailquilt/core`. */
+const IMPORT_FORMATS = new Set<string>([
+  "auto",
+  "beefree",
+  "html",
+  "mjml",
+  "unlayer",
+]);
+
+interface ParsedImportArgs {
+  readonly allowHtmlFallback?: boolean;
+  readonly content?: unknown;
+  readonly defaultLanguage?: string;
+  readonly from: "auto" | ImportFormat;
+  readonly outPath?: string;
+  readonly overwrite: boolean;
+  readonly sourcePath?: string;
+}
+
+const parseImportEmailArgs = (
+  args: Record<string, unknown>
+):
+  | { ok: true; parsed: ParsedImportArgs }
+  | { ok: false; result: McpToolResult } => {
+  const sourcePath = parseOptionalString(args, "sourcePath");
+  if (!sourcePath.ok) {
+    return { ok: false, result: errorResult(sourcePath.error) };
+  }
+  const hasContent = args.content !== undefined;
+  if (sourcePath.value !== undefined && hasContent) {
+    return {
+      ok: false,
+      result: errorResult('Pass either "sourcePath" or "content", not both.'),
+    };
+  }
+  if (sourcePath.value === undefined && !hasContent) {
+    return {
+      ok: false,
+      result: errorResult(
+        'Provide either "sourcePath" (workspace file) or "content" (string or JSON object).'
+      ),
+    };
+  }
+  const outPath = parseOptionalString(args, "path");
+  if (!outPath.ok) {
+    return { ok: false, result: errorResult(outPath.error) };
+  }
+  if (args.overwrite !== undefined && typeof args.overwrite !== "boolean") {
+    return { ok: false, result: errorResult('"overwrite" must be a boolean.') };
+  }
+  if (
+    args.allowHtmlFallback !== undefined &&
+    typeof args.allowHtmlFallback !== "boolean"
+  ) {
+    return {
+      ok: false,
+      result: errorResult('"allowHtmlFallback" must be a boolean.'),
+    };
+  }
+  const defaultLanguage = parseOptionalString(args, "defaultLanguage");
+  if (!defaultLanguage.ok) {
+    return { ok: false, result: errorResult(defaultLanguage.error) };
+  }
+  const fromRaw = args.from ?? "auto";
+  if (typeof fromRaw !== "string" || !IMPORT_FORMATS.has(fromRaw)) {
+    return {
+      ok: false,
+      result: errorResult(
+        '"from" must be one of "auto", "html", "mjml", "unlayer", or "beefree".'
+      ),
+    };
+  }
+  return {
+    ok: true,
+    parsed: {
+      ...(args.allowHtmlFallback === undefined
+        ? {}
+        : { allowHtmlFallback: args.allowHtmlFallback }),
+      ...(hasContent ? { content: args.content } : {}),
+      ...(defaultLanguage.value === undefined
+        ? {}
+        : { defaultLanguage: defaultLanguage.value }),
+      from: fromRaw as "auto" | ImportFormat,
+      ...(outPath.value === undefined ? {} : { outPath: outPath.value }),
+      overwrite: args.overwrite === true,
+      ...(sourcePath.value === undefined
+        ? {}
+        : { sourcePath: sourcePath.value }),
+    },
+  };
+};
+
+const handleImportEmail = async (
+  context: ToolContext,
+  args: Record<string, unknown>
+): Promise<McpToolResult> => {
+  const checked = parseImportEmailArgs(args);
+  if (!checked.ok) {
+    return checked.result;
+  }
+  const { parsed } = checked;
+
+  let input: unknown = parsed.content;
+  if (parsed.sourcePath !== undefined) {
+    try {
+      const read = await readWorkspaceFile(context.root, parsed.sourcePath);
+      input = read.content;
+    } catch (error) {
+      return errorResult(
+        errorMessage(error),
+        error instanceof WorkspacePathError ? { code: error.code } : {}
+      );
+    }
+  }
+
+  let imported: ReturnType<typeof importEmail>;
+  try {
+    imported = importEmail(input, {
+      ...(parsed.allowHtmlFallback === undefined
+        ? {}
+        : { allowHtmlFallback: parsed.allowHtmlFallback }),
+      ...(parsed.defaultLanguage === undefined
+        ? {}
+        : { defaultLanguage: parsed.defaultLanguage }),
+      from: parsed.from,
+    });
+  } catch (error) {
+    return errorResult(`Import failed: ${errorMessage(error)}`);
+  }
+
+  const summary = summarizeDocument(imported.document);
+  if (parsed.outPath !== undefined) {
+    try {
+      const written = await writeWorkspaceFileAtomic(
+        context.root,
+        parsed.outPath,
+        `${JSON.stringify(imported.document, null, 2)}\n`,
+        { overwrite: parsed.overwrite }
+      );
+      return jsonResult({
+        format: imported.format,
+        ok: true,
+        path: written.relativePath,
+        summary,
+        warnings: imported.warnings,
+      });
+    } catch (error) {
+      return errorResult(
+        errorMessage(error),
+        error instanceof WorkspacePathError ? { code: error.code } : {}
+      );
+    }
+  }
+
+  return jsonResult({
+    document: imported.document,
+    format: imported.format,
+    ok: true,
+    summary,
+    warnings: imported.warnings,
+  });
+};
+
 export const getToolDefinitions = (): readonly McpToolDefinition[] => [
   {
     description:
@@ -1335,6 +1507,53 @@ export const getToolDefinitions = (): readonly McpToolDefinition[] => [
   },
   {
     description:
+      "Import HTML, MJML, Unlayer JSON, or Beefree JSON into a validated Mail Quilt Format v7 BlocksDocument, optionally saving it to the workspace.",
+    inputSchema: {
+      additionalProperties: false,
+      properties: {
+        allowHtmlFallback: {
+          description:
+            "When true (default), unrecognized HTML widgets are preserved in sanitized HTML Blocks; when false, downgraded to plain text.",
+          type: "boolean",
+        },
+        content: {
+          description:
+            "Inline HTML, MJML, or Unlayer/Beefree JSON content (string or object; mutually exclusive with sourcePath).",
+          oneOf: [{ type: "string" }, { type: "object" }],
+        },
+        defaultLanguage: {
+          description:
+            "Optional BCP 47 language code to apply if the source does not specify one.",
+          type: "string",
+        },
+        from: {
+          description:
+            'Source format: "auto" (default), "html", "mjml", "unlayer", or "beefree".',
+          enum: ["auto", "html", "mjml", "unlayer", "beefree"],
+          type: "string",
+        },
+        overwrite: {
+          description:
+            "When true and path is set, allow overwriting an existing file.",
+          type: "boolean",
+        },
+        path: {
+          description:
+            "Optional output path inside the workspace root to save the imported Blocks JSON file.",
+          type: "string",
+        },
+        sourcePath: {
+          description:
+            "Path to a source HTML, MJML, Unlayer, or Beefree file inside the workspace root (mutually exclusive with content).",
+          type: "string",
+        },
+      },
+      type: "object",
+    },
+    name: "import_email",
+  },
+  {
+    description:
       "Return the active local mailquilt dev preview URL when MAILQUILT_DEV_URL (or a configured dev server URL) is set, or instructions for starting mailquilt dev.",
     inputSchema: {
       additionalProperties: false,
@@ -1382,6 +1601,9 @@ export const dispatchTool = async (
     }
     case "check_email": {
       return await handleCheckEmail(context, rawArgs);
+    }
+    case "import_email": {
+      return await handleImportEmail(context, rawArgs);
     }
     case "get_preview_url": {
       return await handleGetPreviewUrl(context, rawArgs);

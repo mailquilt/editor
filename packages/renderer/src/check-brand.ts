@@ -479,10 +479,10 @@ const domainAllowed = (
 };
 
 export interface ExtractedLinkLocation {
-  readonly blockId: string;
-  readonly columnId: string;
+  readonly blockId?: string | undefined;
+  readonly columnId?: string | undefined;
   readonly field: string;
-  readonly rowId: string;
+  readonly rowId?: string | undefined;
   readonly url: string;
 }
 
@@ -566,26 +566,26 @@ const collectAllowedDomainProblems = (
     if (domainAllowed(host, allowedDomains)) {
       continue;
     }
-    const dedupeKey = `${entry.blockId}:${entry.field}:${host}`;
+    const dedupeKey = `${entry.blockId ?? ""}:${entry.field}:${host}`;
     if (seen.has(dedupeKey)) {
       continue;
     }
     seen.add(dedupeKey);
     problems.push({
-      blockId: entry.blockId,
+      ...(entry.blockId === undefined ? {} : { blockId: entry.blockId }),
       brand: {
         actual: host,
         kind: "link-domain",
         ...(allowedDomains[0] === undefined
           ? {}
           : { suggested: allowedDomains[0] }),
-        target: "block",
+        target: entry.blockId === undefined ? "settings" : "block",
       },
       code: "brand-link-domain",
-      columnId: entry.columnId,
+      ...(entry.columnId === undefined ? {} : { columnId: entry.columnId }),
       field: entry.field,
       message: `Link domain “${host}” isn't in your allowed brand domains.`,
-      rowId: entry.rowId,
+      ...(entry.rowId === undefined ? {} : { rowId: entry.rowId }),
     });
   }
   return problems;
@@ -665,4 +665,49 @@ export const collectBrandProblems = (
     ),
     ...collectAllowedDomainProblems(links, brand.allowedLinkDomains),
   ];
+};
+
+/** Evaluates Brand Check disallowed words and allowed link domains against an `HtmlDocument`. */
+export const collectHtmlBrandProblems = (
+  preheader: string | undefined,
+  renderedText: string,
+  brand: BrandCheckOptions,
+  links: readonly ExtractedLinkLocation[]
+): Problem[] => {
+  const problems: Problem[] = [];
+  const wordMatchers = (brand.disallowedWords ?? [])
+    .map((phrase) => ({
+      matcher: compileWordMatcher(phrase),
+      phrase: phrase.trim(),
+    }))
+    .filter(
+      (entry): entry is { readonly matcher: RegExp; readonly phrase: string } =>
+        entry.matcher !== undefined
+    );
+  if (preheader && preheader.trim() !== "") {
+    for (const { matcher, phrase } of wordMatchers) {
+      if (matcher.test(preheader)) {
+        problems.push({
+          brand: { actual: phrase, kind: "word", target: "settings" },
+          code: "brand-word",
+          field: "preheader",
+          message: `Preheader contains restricted phrase “${phrase}”.`,
+        });
+      }
+    }
+  }
+  for (const { matcher, phrase } of wordMatchers) {
+    if (matcher.test(renderedText)) {
+      problems.push({
+        brand: { actual: phrase, kind: "word", target: "settings" },
+        code: "brand-word",
+        field: "html",
+        message: `Contains restricted phrase “${phrase}”.`,
+      });
+    }
+  }
+  problems.push(
+    ...collectAllowedDomainProblems(links, brand.allowedLinkDomains)
+  );
+  return problems;
 };

@@ -50,6 +50,7 @@
   "dependencies": {
     "@mailquilt/core": "workspace:*",
     "@mailquilt/editor": "workspace:*",
+    "@mailquilt/importers": "workspace:*",
     "@mailquilt/mcp": "workspace:*",
     "@mailquilt/renderer": "workspace:*"
   },

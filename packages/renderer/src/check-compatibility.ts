@@ -364,3 +364,59 @@ export const collectCompatibilityProblems = (
   }
   return problems;
 };
+
+/** Evaluates Can I email HTML/CSS compatibility advisories for a Full HTML document. */
+export const collectHtmlCompatibilityProblems = (
+  rawHtml: string,
+  options: CompatibilityCheckOptions = {}
+): Problem[] => {
+  const allowedFeatures = options.features
+    ? new Set<CompatibilityFeature>(options.features)
+    : undefined;
+  const problems: Problem[] = [];
+
+  const pushAdvisory: PushAdvisory = (detail, location, message) => {
+    if (allowedFeatures && !allowedFeatures.has(detail.feature)) {
+      return;
+    }
+    if (!matchesClients(detail, options.clients)) {
+      return;
+    }
+    problems.push({
+      ...location,
+      code: "client-compatibility",
+      compatibility: detail,
+      message,
+      severity: "advisory",
+    });
+  };
+
+  for (const rule of HTML_CSS_RULES) {
+    if (rule.pattern.test(rawHtml)) {
+      pushAdvisory(
+        {
+          feature: "html-css",
+          note: `HTML uses ${rule.label}, which is unsupported or stripped in ${rule.clients.join(", ")}.`,
+          unsupportedClients: rule.clients,
+        },
+        { field: "html" },
+        `HTML uses ${rule.label}, which is unsupported in ${rule.clients.join(", ")}.`
+      );
+    }
+  }
+  if (/\bborder-radius\s*:\s*[1-9]/iu.test(rawHtml)) {
+    pushAdvisory(
+      BORDER_RADIUS_DETAIL,
+      { field: "html" },
+      "Rounded corners (border-radius) draw square in Classic Outlook for Windows."
+    );
+  }
+  if (/\brgba\s*\(/iu.test(rawHtml)) {
+    pushAdvisory(
+      RGBA_DETAIL,
+      { field: "html" },
+      "HTML uses rgba() transparency, which Classic Outlook for Windows ignores."
+    );
+  }
+  return problems;
+};
