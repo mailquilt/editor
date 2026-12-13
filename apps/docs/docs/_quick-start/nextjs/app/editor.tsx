@@ -1,13 +1,13 @@
 "use client";
 
 import { MailQuilt } from "@mailquilt/react";
-import type { BlocksDocument, MailQuiltElement } from "@mailquilt/react";
+import type { EmailDocument, MailQuiltElement } from "@mailquilt/react";
 import { useRef, useState } from "react";
 
 import { starterEmail } from "./starter-email";
 
 /** Nothing on the page shows the email until the browser has it, so this can't mismatch. */
-const savedEmail = (): BlocksDocument | undefined => {
+const savedEmail = (): EmailDocument | undefined => {
   if (typeof window === "undefined") {
     return;
   }

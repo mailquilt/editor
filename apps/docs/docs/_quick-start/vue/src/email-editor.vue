@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import "@mailquilt/editor";
-import type { BlocksDocument } from "@mailquilt/editor";
+import type { EmailDocument } from "@mailquilt/editor";
 import { shallowRef, useTemplateRef } from "vue";
 
 import { starterEmail } from "./starter-email";
 
 /** The email saved in this browser, or the starter email if there's none. */
-const savedEmail = (): BlocksDocument => {
+const savedEmail = (): EmailDocument => {
   try {
     const saved = localStorage.getItem("email");
     return saved ? JSON.parse(saved) : starterEmail;
@@ -21,7 +21,7 @@ const email = shallowRef(savedEmail());
 const html = shallowRef("");
 const loadError = shallowRef("");
 
-const save = (next: BlocksDocument) => {
+const save = (next: EmailDocument) => {
   email.value = next;
   try {
     localStorage.setItem("email", JSON.stringify(next));

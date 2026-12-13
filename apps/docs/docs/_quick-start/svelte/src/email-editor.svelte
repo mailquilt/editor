@@ -1,11 +1,11 @@
 <script lang="ts">
   import "@mailquilt/editor";
-  import type { BlocksDocument, MailQuilt } from "@mailquilt/editor";
+  import type { EmailDocument, MailQuilt } from "@mailquilt/editor";
 
   import { starterEmail } from "./starter-email";
 
   /** The email saved in this browser, or the starter email if there's none. */
-  const savedEmail = (): BlocksDocument => {
+  const savedEmail = (): EmailDocument => {
     try {
       const saved = localStorage.getItem("email");
       return saved ? JSON.parse(saved) : starterEmail;
@@ -20,7 +20,7 @@
   let html = $state("");
   let loadError = $state("");
 
-  const save = (next: BlocksDocument) => {
+  const save = (next: EmailDocument) => {
     email = next;
     try {
       localStorage.setItem("email", JSON.stringify(next));
