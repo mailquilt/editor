@@ -9,6 +9,7 @@
     "@aws-sdk/client-sesv2": "^3.1184.0",
     "@mailquilt/core": "*",
     "@mailquilt/editor": "*",
+    "@mailquilt/importers": "*",
     "@mailquilt/renderer": "*",
     "@sendgrid/mail": "^8.1.6",
     "form-data": "^4.0.6",

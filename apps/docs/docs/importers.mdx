@@ -1,0 +1,129 @@
+---
+title: Import emails
+description: Convert Unlayer JSON, Beefree JSON, MJML, and raw HTML emails into validated Mail Quilt Format v7 BlocksDocuments via @mailquilt/importers, the Shell Import dialog, CLI, and MCP.
+seo:
+  title: "Import Unlayer, Beefree, MJML and HTML emails into Mail Quilt"
+---
+
+[`@mailquilt/importers`](https://www.npmjs.com/package/@mailquilt/importers) converts existing email templates from **Unlayer JSON**, **Beefree JSON**, **MJML**, and **raw HTML** into validated Mail Quilt Format `v7` `BlocksDocument`s—with plain-English warnings for any feature that cannot map 1:1.
+
+It needs no DOM and runs in both **Node 22+** and **modern browsers**.
+
+```package-install
+npm install @mailquilt/importers
+```
+
+## Auto-detect and import in code
+
+`importEmail()` detects the source format automatically (or uses the explicit `from` option) and returns `{ document, format, warnings }`. Every returned `document` is guaranteed to pass `loadBlocksDocument()` from `@mailquilt/core`:
+
+```ts
+import { detectImportFormat, importEmail } from "@mailquilt/importers";
+
+const format = detectImportFormat(rawInput); // "unlayer" | "beefree" | "mjml" | "html" | null
+
+const { document, warnings } = importEmail(rawInput, {
+  allowHtmlFallback: true, // default: keep unrecognized widgets in sanitized HTML Blocks
+  defaultLanguage: "en",
+  from: "auto", // or "unlayer" | "beefree" | "mjml" | "html"
+});
+
+for (const warning of warnings) {
+  console.log(warning.code, warning.path ?? "", warning.message);
+}
+```
+
+Or import a format-specific function directly (`importUnlayer`, `importBeefree`, `importMjml`, `importHtml`) so bundlers tree-shake the parsers you do not need:
+
+```ts
+import {
+  importBeefree,
+  importHtml,
+  importMjml,
+  importUnlayer,
+} from "@mailquilt/importers";
+
+const fromUnlayer = importUnlayer(unlayerJson);
+const fromBeefree = importBeefree(beefreeJson);
+const fromMjml = importMjml(mjmlSource);
+const fromHtml = importHtml(htmlSource, { allowHtmlFallback: true });
+```
+
+## Supported formats
+
+| Format | `from` value | What maps natively |
+| --- | --- | --- |
+| **Unlayer JSON** | `"unlayer"` | Body settings (width, background, font), multi-column rows (`cells`), padding, background colors/images, Text, Heading, Image, Button, Divider, Spacer, Social, Menu, Video, Table, and HTML blocks. |
+| **Beefree JSON** | `"beefree"` | Page settings (`page.body.container`), multi-column rows (`grid-columns` normalized to 100%), Title/Heading, Paragraph/Text, List, Image, Button, Divider, Spacer, Social, Menu, Video, Table, and HTML modules. |
+| **MJML** | `"mjml"` | `<mj-head>` (`<mj-attributes>`, `<mj-font>`, `<mj-preview>`, `<mj-title>`), `<mj-section>` / `<mj-column>` (1–4 columns), `<mj-text>`, `<mj-image>`, `<mj-button>`, `<mj-divider>`, `<mj-spacer>`, `<mj-social>`, `<mj-navbar>`, `<mj-table>`, and `<mj-raw>`. |
+| **Raw HTML** | `"html"` | Layout `<table>` rows and columns (1–4 columns), headings (`h1`–`h3`), paragraphs and lists, images, button links, `<hr>` dividers, spacer cells, data tables, preheader text, and inline styles. Scripts and unsafe markup are always stripped. |
+
+## Warnings and `allowHtmlFallback`
+
+Every importer returns a `warnings: readonly ImportWarning[]` array (`{ code, message, path? }`) so your UI or migration script can tell users exactly what changed:
+
+| `code` | Meaning |
+| --- | --- |
+| `html-fallback` | An unsupported widget or complex markup block was preserved inside a sanitized `html` Block (when `allowHtmlFallback: true`). |
+| `dropped-element` | An element had no safe email equivalent and was removed. |
+| `dropped-attribute` | An unsupported attribute or style property was ignored. |
+| `lossy-layout` | A layout exceeded Mail Quilt's column limits (e.g., more than 4 columns) or nested tables were flattened. |
+| `stripped-script` | Active content such as `<script>`, event handlers, or disallowed URL schemes was stripped for safety. |
+| `unknown-block` | A vendor-specific block type was not recognized. |
+| `unsupported-feature` | A format-specific feature (such as `<mj-carousel>` or `<mj-accordion>`) is not natively modeled as a Mail Quilt Block. |
+
+Set `allowHtmlFallback: false` when you want strictly native Blocks without `html` Blocks: unrecognized HTML widgets are downgraded to plain text instead, and every fallback is reported in `warnings`.
+
+## Shell Import dialog
+
+Pass `importEmail` to `<mail-quilt-shell>` (or `<MailQuiltShell>` in React) to upgrade the Shell's **More → Import** action from a JSON-only file picker into a multi-format **Import email** dialog (and bottom sheet on phones):
+
+```tsx
+import { importEmail } from "@mailquilt/importers";
+import { MailQuiltShell } from "@mailquilt/react";
+
+export function EditorPage() {
+  return (
+    <MailQuiltShell
+      allowHtmlMode
+      importEmail={importEmail}
+      saveKey="my-app:email"
+    />
+  );
+}
+```
+
+- **File and Paste tabs:** Users can drop a `.json`, `.mjml`, or `.html` file, browse from disk, or paste markup directly.
+- **Native Mail Quilt JSON included:** Mail Quilt JSON documents are detected and validated natively via `loadDocument()` before falling back to your `importEmail` handler.
+- **Format override and fallback toggle:** Users see the detected format badge, row and block counts, any `warnings`, a format override selector, and a **Keep unrecognized HTML as HTML Blocks** switch controlling `allowHtmlFallback`.
+- **Automatic HTML → Blocks conversion:** When `allowHtmlMode` is also enabled, the Shell reuses `importEmail` (`from: "html"`) for **Return to Blocks → Convert HTML to Blocks** unless you pass a separate `importHtml` handler.
+
+## CLI (`mailquilt import`)
+
+Use [`@mailquilt/cli`](./packages#optional-ecosystem-packages) to convert files in scripts or migration pipelines:
+
+```bash
+npx @mailquilt/cli import campaign.mjml -o campaign.json
+npx @mailquilt/cli import unlayer-export.json --from unlayer -o email.json
+npx @mailquilt/cli import newsletter.html --no-html-fallback -o newsletter.json
+```
+
+| Flag | What it does |
+| --- | --- |
+| `--from <format>` | Source format: `auto` (default), `html`, `mjml`, `unlayer`, or `beefree`. |
+| `-o, --out <file>` | Write the imported Format `v7` JSON to a file instead of stdout. |
+| `--no-html-fallback` | Downgrade unrecognized HTML widgets to plain text instead of `html` Blocks. |
+| `--language <code>` | Default BCP 47 language code if the source specifies none. |
+| `--json` | Emit machine-readable JSON (`{ format, warnings, document }`, or `{ format, out, warnings }` with `-o`). |
+
+Warnings are printed to `stderr` so `stdout` stays valid JSON when piping.
+
+## MCP (`import_email`)
+
+[`@mailquilt/mcp`](./ai-agents#mcp-server-and-local-live-editing) exposes the `import_email` tool so coding agents can migrate existing HTML, MJML, Unlayer, or Beefree templates into validated Mail Quilt JSON files inside your workspace:
+
+- `content` or `sourcePath`: inline markup/JSON or a file path inside the workspace root (mutually exclusive).
+- `from`: `"auto"` (default), `"html"`, `"mjml"`, `"unlayer"`, or `"beefree"`.
+- `allowHtmlFallback`: boolean (defaults to `true`).
+- `defaultLanguage`: optional BCP 47 language code.
+- `path` / `overwrite`: optional workspace output path to write the imported JSON file.

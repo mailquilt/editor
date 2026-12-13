@@ -5,15 +5,15 @@ seo:
   title: "Document format: the JSON an email is saved as"
 ---
 
-Mail Quilt saves an email as a JSON document: Rows hold Columns, and Columns hold Blocks. This is the document `mq-change` gives you and `value` takes, so you can store it anywhere JSON goes. In TypeScript, it's the `BlocksDocument` type, exported by `@mailquilt/core`, `@mailquilt/editor` and `@mailquilt/react`.
+Mail Quilt saves an email as a JSON document (`EmailDocument`): either a visual `BlocksDocument` (`kind: "blocks"`, where Rows hold Columns and Columns hold Blocks) or a raw `HtmlDocument` (`kind: "html"`, used by [Full HTML mode](./html-mode)). This is the document `mq-change` gives you and `value` takes, so you can store it anywhere JSON goes. In TypeScript, `EmailDocument`, `BlocksDocument`, and `HtmlDocument` are exported by `@mailquilt/core`, `@mailquilt/editor` and `@mailquilt/react`.
 
 The editor never repairs a document. If one doesn't match this format, the editor refuses it, keeps the email it had, and fires `mq-error` with the reason. Until you set a `value` it takes, it sends no `mq-change`, so your app can't save the email still open over the one you set. A field the editor doesn't know is refused too, rather than dropped, so your next save can't lose it.
 
 ## JSON Schema
 
-To check an email in your own code, or have your code editor check a file as you write it, use the format's [JSON Schema](/schema/v6.json). From version 4 on, each version of the format has a schema at an address of its own, such as `https://editor.mailquilt.com/schema/v6.json` (with [version 5](/schema/v5.json) and [version 4](/schema/v4.json) kept alongside it), which stays when a newer version comes. `@mailquilt/core` includes the one for the version it saves, as `@mailquilt/core/schema.json`. It's written for JSON Schema draft 2020-12, whose patterns are JavaScript regular expressions, so use a validator that reads them as JavaScript does.
+To check an email in your own code, or have your code editor check a file as you write it, use the format's [JSON Schema](/schema/v7.json). From version 4 on, each version of the format has a schema at an address of its own, such as `https://editor.mailquilt.com/schema/v7.json` (with [version 6](/schema/v6.json), [version 5](/schema/v5.json) and [version 4](/schema/v4.json) kept alongside it), which stays when a newer version comes. `@mailquilt/core` includes the one for the version it saves, as `@mailquilt/core/schema.json`. It's written for JSON Schema draft 2020-12, whose patterns are JavaScript regular expressions, so use a validator that reads them as JavaScript does.
 
-The schema is made from the checks the editor runs, so a version 6 email the schema refuses, the editor refuses too. A few rules compare one value with another, which JSON Schema can't express, so only the editor, and `loadDocument` in `@mailquilt/core`, checks them:
+The schema is made from the checks the editor runs (covering both `kind: "blocks"` and `kind: "html"` via `oneOf`), so a version 7 email the schema refuses, the editor refuses too. A few rules compare one value with another, which JSON Schema can't express, so only the editor, and `loadDocument` in `@mailquilt/core`, checks them:
 
 - Every Row, Column and Block has an [ID](#ids) of its own.
 - A Row's Column widths add up to 100.
@@ -41,11 +41,23 @@ An email can't name its schema in a `$schema` field, because a field the format 
 
 | Field | Value |
 | --- | --- |
-| `kind` | Always `"blocks"`. |
-| `version` | The format version, a whole number. The current version is `6`, and a newer one is refused. A document saved in an older version is upgraded as it loads, as [versions](#versions) describes. |
-| `settings` | The [email settings](#email-settings). |
-| `rows` | A list of [Rows](#row), top to bottom. It can be empty. |
-| `translations` | Optional. Map of BCP 47 locale codes (such as `"ar"` or `"fr"`) to [`TranslationVariant`](./governance#translated-emails-multi-language-variants) overrides (`{ preheader?, plainText?, direction?, blocks? }`). |
+| `kind` | `"blocks"` for a `BlocksDocument`, or `"html"` for an [`HtmlDocument`](#html-document-format-v7). |
+| `version` | The format version, a whole number. The current version is `7`, and a newer one is refused. A document saved in an older version is upgraded as it loads, as [versions](#versions) describes. |
+| `settings` | The [email settings](#email-settings) (for `kind: "blocks"`) or [`HtmlEmailSettings`](#html-document-format-v7) (for `kind: "html"`). |
+| `rows` | Required on `kind: "blocks"`. A list of [Rows](#row), top to bottom. It can be empty. |
+| `translations` | Optional on `kind: "blocks"`. Map of BCP 47 locale codes (such as `"ar"` or `"fr"`) to [`TranslationVariant`](./governance#translated-emails-multi-language-variants) overrides (`{ preheader?, plainText?, direction?, blocks? }`). |
+
+## HTML document (format v7)
+
+When authoring in [Full HTML mode](./html-mode), the email is stored as an `HtmlDocument` (`kind: "html"`, `version: 7`):
+
+| Field | Value |
+| --- | --- |
+| `kind` | Always `"html"`. |
+| `version` | Always `7`. |
+| `html` | Required string holding the full HTML email markup. |
+| `settings` | Required object (`HtmlEmailSettings`): optional `preheader`, `language`, `direction` (`"ltr"` or `"rtl"`), `mergeTagSyntax`, and `plainText`. |
+| `previousBlocks` | Optional lossless `BlocksDocument` snapshot saved when switching from Blocks to HTML mode, enabling 1-click lossless revert via `toBlocksDocument()` or the editor's **Restore saved Blocks** choice. |
 
 ## Versions
 
@@ -59,6 +71,7 @@ Each version of the format, and how a document saved in the one before is upgrad
 | `4` | Mail Quilt 0.4.0 | The [Email style](#email-style), every Block's [Box](#box), a [Column](#column)'s settings, [showing on a device](#showing-on-a-device), [Phone values](#phone-values), [web fonts](#web-fonts), and the [Menu](#menu) and [Video](#video) Blocks, which no older email has. A Row's `hideOnPhone` is gone: a version 3 Row with `hideOnPhone: true` loads with `showOn: "desktop"`, and one with `false` without either. A version 3 `fontFamily` that 0.3.0 accepted outside the stricter CSS syntax is rewritten into a valid font list. Nothing else changes but the version. |
 | `5` | Mail Quilt 0.7.0 | The [HTML](#html), [Table](#table) and [Custom](#custom) Blocks (including the built-in Countdown Block), [background images](#background-images) on Rows and Columns, `reverseOnPhone` on Rows, expanded [Phone values](#phone-values) (`align`, Spacer `height`, and Video and Table `fontSize`), `align` on Images, and optional custom `settings.plainText`. Upgrading a version 4 email changes only `version` from `4` to `5`; every existing setting, Row, Column and Block stays lossless and exports identically. |
 | `6` | Mail Quilt 0.9.0 | [Dynamic emails](./dynamic-emails) (`settings.mergeTagSyntax`, `mergeTag` `attrs.fallback`, Row & Block `condition`, Row `loop`), [Governance & Synced Rows](./governance) (Row & Block `lock: { content?, design? }`, Row `syncedRowId` and `syncedRowName`), [RTL & Translations](./governance#right-to-left-rtl-emails) (`settings.direction`, top-level `translations`). Upgrading a version 5 email changes only `version` from `5` to `6`; every existing setting, Row, Column and Block stays lossless and exports identically. |
+| `7` | Mail Quilt 0.10.0 | First-class [`HtmlDocument`](#html-document-format-v7) (`kind: "html"`) alongside `BlocksDocument` in a unified `EmailDocument` union and `/schema/v7.json` (`oneOf`). Upgrading a version 6 `BlocksDocument` changes only `version` from `6` to `7`; every existing setting, Row, Column, Block, and translation stays lossless and exports identically. |
 
 An email saved by a newer version can't be opened by a package that only knows an older one.
 

@@ -76,14 +76,13 @@ The editor designs emails. It works alongside whatever sends them, so it doesn't
 Drag and drop ─┐
 Keyboard ──────┤
 AI ────────────┼─> Commands ──> Operations ──> "blocks" document ──> renderer ──> MJML ──> HTML
-MCP / CLI ─────┘                                    │
-                                                    ├──> email checker
-                                                    └──> React Email export (.tsx)
+MCP / CLI ─────┤                                    │
+Importers ─────┘                                    └──> email checker
 
-HTML mode ─────────────────────> "html" document ───────────────────────> HTML
+HTML mode ─────────────────────> "html" document ───────────────────────> HTML & checker
 ```
 
-Drag and drop, the keyboard, the path from Commands to HTML, the email checker, AI, MCP and the CLI are released. React Email export and HTML mode are planned.
+Drag and drop, the keyboard, the path from Commands to HTML, the email checker, AI, MCP, the CLI, Full HTML mode, and universal importers (`@mailquilt/importers`) are released. Real-time collaboration primitives are planned next. React Email export (`.tsx`) and sending-service adapters were intentionally dropped to keep Mail Quilt focused on email authoring, rendering, and importing.
 
 ### Design principles
 
@@ -252,6 +251,7 @@ mailquilt/
     ├── renderer/            # Document → MJML → HTML
     ├── editor/              # <mail-quilt> and <mail-quilt-shell>, plus a CDN build
     ├── react/               # React components
+    ├── importers/           # Pure TS importers for Unlayer, Beefree, MJML, and raw HTML
     ├── templates/           # Optional MIT starter emails and Saved Rows (zero runtime deps)
     ├── ai/                  # Optional BYO AI engine (validated Command diffs, zero API keys)
     ├── mcp/                 # Standalone stdio MCP server backed by core and renderer
@@ -269,8 +269,7 @@ Planned packages are added when their work starts: `react-email`, and `vue` and 
 - `editor` depends on `core` and `renderer`, and loads MJML only when it's needed.
 - Framework wrappers depend only on `editor`, and take their framework as a peer dependency.
 - `packages/*` runtime code never imports from `apps/*`. Test-only exceptions (`packages/editor/test/keyboard-page.test.ts`, `packages/install-checks/prepare.ts`, and `packages/install-checks/tests/` specs for CDN, Next.js, plain JS, save, and starter-email) read files from `apps/docs` to copy and verify docs and examples against the code, with matching `inputs` in `packages/editor/turbo.json` and `packages/install-checks/turbo.json`.
-- `ai` depends on `core`, holds no API keys, and requires no AI provider.
-- Planned: `react-email` depends on `core`, so apps that don't use React never install it.
+- `ai` and `importers` depend on `core`; `ai` holds no API keys and requires no AI provider.
 
 ### Technology
 
@@ -293,7 +292,8 @@ Effect isn't used in the published packages, and may be reconsidered for the CLI
 
 ## 8. What's released
 
-- The packages `core`, `renderer`, `editor` (with a CDN build), `react` (supporting React 18 and 19), `templates` (16 Starter emails and 16 Saved Rows), `mcp` (standalone stdio MCP server), `cli` (`render`, `check`, `mcp`, and localhost `mailquilt dev`) and `ai` (BYO model engine backed by `core` schemas), plus Vue, Angular and Svelte tested in `install-checks` with types for the element
+- The packages `core`, `renderer`, `editor` (with a CDN build), `react` (supporting React 18 and 19), `importers` (Unlayer JSON, Beefree JSON, MJML, and raw HTML), `templates` (16 Starter emails and 16 Saved Rows), `mcp` (standalone stdio MCP server with 9 tools including `import_email`), `cli` (`import`, `render`, `check`, `mcp`, and localhost `mailquilt dev`) and `ai` (BYO model engine backed by `core` schemas), plus Vue, Angular and Svelte tested in `install-checks` with types for the element
+- Format `v7` (`EmailDocument = BlocksDocument | HtmlDocument`, `/schema/v7.json` `oneOf` alongside frozen `v4`–`v6`), opt-in Full HTML Mode (`allowHtmlMode`, lazy-loaded CodeMirror 6 + live sandboxed split preview, Gmail 102 KB byte gauge, anchored `HTML settings`, Check Studio support, safe `Blocks ↔ HTML` switching with lossless `previousBlocks` restore or `importHtml` conversion), and opt-in Shell multi-format Import dialog (`importEmail` with File/Paste tabs, auto-detection, format override, warnings, and `allowHtmlFallback`)
 - 1-file declarative Custom Blocks API (`defineCustomBlock`, `customBlocks`, 10 plain-label `PublicSettingsField` variants, dynamic `renderCanvas`, SSR `renderHtml`/`renderText`/`check`, automatic `@mailquilt/ai` and `@mailquilt/mcp` schema discovery), plus the built-in `countdownBlock` (`BUILTIN_CUSTOM_BLOCKS`)
 - Table Block (inline cell editing, row/column controls, header/striped styles), opt-in sanitized HTML Block (`allowHtmlBlock`, `sanitizeEmailHtml`, nested Shadow DOM isolation), Row and Column background images (CSS + Outlook VML), reversing stacked Columns on phones (`reverseOnPhone`), expanded Phone values (`align`, Spacer `height`, Video & Table `fontSize`), and editable custom plain text (`settings.plainText`) in Check
 - Opt-in Visual AI Command Diffs (`ai` property): floating bottom AI command bar (drafting empty emails, iterative edits, and matching brand styles), paper-native per-Block/Row visual diffs with 1-undo-step commits, inline text Rewrite in the format bar, and 1-click Auto-fix on fixable Check Problems (zero UI or runtime dependency when unset)
@@ -312,7 +312,7 @@ Effect isn't used in the published packages, and may be reconsidered for the CLI
 - Undo and redo
 - Merge Tags as one unit in text, a list of the Host app's Merge Tags (with optional `sample` values and `unsubscribe` flag) that typing `{{` opens in text and in every text or URL setting, and tags kept through rendering, with any `&`, `<` or `>` in them escaped, and a `"` too in a link or image URL
 - Starter emails and Saved Rows supplied by the Host app
-- Save and load as JSON (format version 6, lossless upgrade from v1–v5), with a published JSON Schema generated from core's checks (`/schema/v6.json` alongside frozen `/schema/v4.json` and `/schema/v5.json`)
+- Save and load as JSON (format version 7, lossless upgrade from v1–v6), with a published JSON Schema generated from core's checks (`/schema/v7.json` alongside frozen `/schema/v4.json`, `/schema/v5.json`, and `/schema/v6.json`)
 - Dynamic Emails, Governance & Global: Multi-ESP Merge Tags (`handlebars`, `liquid`, `jinja`, `mailchimp`, or custom `{ open, close }`) with picker groups and `fallback` values, structured Display Conditions (`condition`) and Repeating Row Loops (`loop`), Check Studio Test Personas (`personas`) and live ESP syntax switching, content/design Template Locks (`lock`, `canLock`, `canUnlock`) and Synced Rows (`syncedRowId`, `onSyncedRowChange`), Right-to-Left (`direction: "rtl"`) email authoring & client-tested RTL HTML rendering, and multi-language Translated emails (`translations`, `availableLocales`, `locale`)
 - Check Mode: desktop and phone inbox previews, plain-text version (`renderText` / `exportText`), read-only HTML, `checkEmail` Problems with fixes, and sending a test email through a Host app callback
 - HTML export, tested in Gmail, Apple Mail, Outlook and other major email clients
@@ -337,21 +337,17 @@ There are no dates, and items can move. Each item is tracked in GitHub Issues. R
 
 **Next (in delivery order)**
 
-1. **HTML Mode, Universal Importers & Multiplayer** _(format v7 `kind: "html"`, Email on Acid pass)_
-   - Full HTML mode (CodeMirror + split live preview + Blocks ↔ HTML switching)
-   - Importers for HTML, MJML, Unlayer JSON and Beefree JSON
-   - `@mailquilt/react-email` (`.tsx` export) and sending-service adapters (Resend, SES, Postmark, Mailgun, Mailchimp)
+1. **Multiplayer & Review (`0.11.0`)**
    - Real-time collaboration and comments primitives (`applyRemote`, presence hooks, threaded comment pins, `y-prosemirror` seam and Yjs/Liveblocks example)
    - Vue and Svelte wrappers, only if the typed custom element isn't enough
 
-_(Intentionally dropped: assembling a custom editor UI from standalone composable parts. Hosts customize `<mail-quilt>` through presets, slots, providers, Custom Blocks and programmatic Commands instead.)_
+2. **Stability & `1.0.0`**
+   - Measure the editor's speed on a large email, and set a limit to keep to
+   - Confirm that dragging works by touch on a tablet
+   - Say how soon an issue gets a first reply
+   - Freeze the document format and the API, with a written promise of what won't change
 
-**Before `1.0.0`**
-
-- Measure the editor's speed on a large email, and set a limit to keep to
-- Confirm that dragging works by touch on a tablet
-- Say how soon an issue gets a first reply
-- Freeze the document format and the API, with a written promise of what won't change
+_(Intentionally dropped: React Email `.tsx` export, sending-service adapters, and assembling a custom editor UI from standalone composable parts. Mail Quilt focuses on email authoring, MJML/HTML rendering, and importing existing templates; sending stays with your app or ESP, and hosts customize `<mail-quilt>` through presets, slots, providers, Custom Blocks and programmatic Commands.)_
 
 ## 10. Planned features
 

@@ -8,12 +8,19 @@ import {
   countdownBlock,
   createEditor,
   createEmail,
+  createHtmlEditor,
+  createHtmlEmail,
   defineCustomBlock,
   effectiveLock,
   evaluateCondition,
+  isBlocksDocument,
+  isHtmlDocument,
   isRtlLanguage,
+  loadDocument,
   resolveDocumentLocale,
   sanitizeEmailHtml,
+  toBlocksDocument,
+  toHtmlDocument,
 } from "@mailquilt/core";
 import type {
   ApplyOptions,
@@ -22,6 +29,7 @@ import type {
   BackgroundImagePosition,
   BackgroundImageRepeat,
   BackgroundImageSize,
+  BlocksDocument,
   BlockTranslationOverride,
   BuiltinMergeTagSyntax,
   Column,
@@ -38,7 +46,10 @@ import type {
   CustomBlockValidationResult,
   CustomMergeTagSyntax,
   DisplayCondition,
+  EmailDocument,
   EmailSettings,
+  HtmlDocument,
+  HtmlEmailSettings,
   LockConfig,
   MergeTagSyntax,
   NewBlock,
@@ -90,6 +101,12 @@ import type {
   EditorAiTextDiffSegment,
   ImagePickerContext,
   ImagePickerResult,
+  ImportEmailFormat,
+  ImportEmailHandler,
+  ImportEmailResult,
+  ImportHtmlHandler,
+  ImportHtmlResult,
+  ImportWarningLike,
   LinkChecker as EditorLinkChecker,
   LinkCheckResult as EditorLinkCheckResult,
   LockConfig as EditorLockConfig,
@@ -1113,4 +1130,90 @@ export const badCheckStudioTypes = [
   "info" satisfies ProblemSeverity,
   // @ts-expect-error LocaleCode only allows shipped locale codes.
   "zh-CN" satisfies LocaleCode,
+];
+
+const v7ImportHtml: ImportHtmlHandler = (raw, options): ImportHtmlResult => ({
+  document: createEmail(),
+  warnings: [
+    {
+      code: options?.allowHtmlFallback ? "html-fallback" : "dropped-element",
+      message: raw.slice(0, 12),
+    } satisfies ImportWarningLike,
+  ],
+});
+
+const v7ImportEmail: ImportEmailHandler = (
+  raw,
+  options
+): ImportEmailResult => ({
+  document: createEmail(),
+  format: options?.from && options.from !== "auto" ? options.from : "html",
+  warnings: [{ code: "html-fallback", message: raw.slice(0, 12) }],
+});
+
+export const v7HtmlModeAndImporters = (
+  editor: MailQuilt,
+  shell: MailQuiltShell
+) => {
+  const htmlSettings: HtmlEmailSettings = {
+    direction: "ltr",
+    language: "en",
+    mergeTagSyntax: "handlebars",
+    preheader: "Preview line",
+  };
+  const htmlDoc: HtmlDocument = createHtmlEmail({
+    html: "<!doctype html><html><body><h1>Hi</h1></body></html>",
+    settings: htmlSettings,
+  });
+  const htmlEditor = createHtmlEditor({ document: htmlDoc });
+  htmlEditor.apply({
+    html: "<!doctype html><html><body><h1>Updated</h1></body></html>",
+    type: "setHtml",
+  });
+  const blocksDoc: BlocksDocument = createEmail();
+  const switched = toHtmlDocument(blocksDoc, "<html><body>Hi</body></html>", {
+    keepPreviousBlocks: true,
+  });
+  const restored = toBlocksDocument(switched);
+  const loaded = loadDocument(switched);
+  const unionDoc: EmailDocument = htmlDoc;
+
+  editor.allowHtmlMode = true;
+  editor.importHtml = v7ImportHtml;
+  editor.value = unionDoc;
+  shell.allowHtmlMode = true;
+  shell.importEmail = v7ImportEmail;
+  shell.importHtml = v7ImportHtml;
+  shell.value = switched;
+
+  return {
+    checked: checkEmail(htmlDoc),
+    isBlocks: isBlocksDocument(unionDoc),
+    isHtml: isHtmlDocument(unionDoc),
+    loaded,
+    renderedHtml: renderEmail(htmlDoc),
+    renderedText: renderText(htmlDoc),
+    restored,
+  };
+};
+
+export const v7ReactProps: [MailQuiltProps, MailQuiltShellProps] = [
+  {
+    allowHtmlMode: true,
+    importHtml: v7ImportHtml,
+    value: createHtmlEmail({ html: "<html><body>Hi</body></html>" }),
+  },
+  {
+    allowHtmlMode: true,
+    importEmail: v7ImportEmail,
+    importHtml: v7ImportHtml,
+    value: createHtmlEmail({ html: "<html><body>Hi</body></html>" }),
+  },
+];
+
+export const badV7Types = [
+  // @ts-expect-error ImportEmailFormat excludes unknown formats.
+  "docx" satisfies ImportEmailFormat,
+  // @ts-expect-error allowHtmlMode must be a boolean.
+  { allowHtmlMode: "yes" } satisfies MailQuiltProps,
 ];

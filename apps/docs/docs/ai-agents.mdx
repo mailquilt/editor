@@ -43,8 +43,9 @@ Give your agent the page for your setup, such as [React](./react) or [Next.js](.
 If you want a coding agent to create, edit, check and render Git-tracked Mail Quilt JSON emails directly, use [`@mailquilt/mcp`](https://www.npmjs.com/package/@mailquilt/mcp) and [`@mailquilt/cli`](https://www.npmjs.com/package/@mailquilt/cli):
 
 ```bash
-npx @mailquilt/mcp                 # stdio MCP server with 8 tools backed by core & renderer
+npx @mailquilt/mcp                 # stdio MCP server with 9 tools (including import_email)
 npx @mailquilt/cli dev ./emails    # localhost live editor synced with Git-tracked JSON files
+npx @mailquilt/cli import email.mjml -o email.json
 npx @mailquilt/cli check email.json --strict
 npx @mailquilt/cli render email.json --out email.html
 ```
