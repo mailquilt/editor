@@ -52,6 +52,7 @@
     "@mailquilt/renderer": "workspace:*"
   },
   "devDependencies": {
+    "@mailquilt/importers": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@types/node": "^24.19.2",
     "tsdown": "^0.23.5",

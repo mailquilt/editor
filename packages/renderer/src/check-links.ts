@@ -212,6 +212,22 @@ export const collectCheckableLinks = (
   return results;
 };
 
+/** Extracts all checkable external `http:`/`https:` href links from raw HTML. */
+export const collectHtmlCheckableLinks = (
+  rawHtml: string
+): ExtractedLinkLocation[] => {
+  const locations: ExtractedLinkLocation[] = [];
+  for (const match of rawHtml.matchAll(
+    /<a\b[^>]*\bhref\s*=\s*(?:"(?<dq>[^"]*)"|'(?<sq>[^']*)')/giu
+  )) {
+    const href = (match.groups?.dq ?? match.groups?.sq ?? "").trim();
+    if (isCheckableHttpUrl(href)) {
+      locations.push({ field: "html", url: href });
+    }
+  }
+  return locations;
+};
+
 const abortError = (signal: CheckAbortSignal): Error => {
   if (signal.reason instanceof Error) {
     return signal.reason;
@@ -221,6 +237,34 @@ const abortError = (signal: CheckAbortSignal): Error => {
   );
   error.name = "AbortError";
   return error;
+};
+
+const buildBrokenLinkProblem = (
+  location: ExtractedLinkLocation,
+  failed: LinkCheckResult
+): Problem => {
+  const detail: BrokenLinkDetail = {
+    ...(failed.reason === undefined ? {} : { reason: failed.reason }),
+    ...(failed.status === undefined ? {} : { status: failed.status }),
+    url: location.url,
+  };
+  let detailSuffix = "couldn't be reached";
+  if (failed.status !== undefined && failed.reason) {
+    detailSuffix = `returned ${failed.status} (${failed.reason})`;
+  } else if (failed.status !== undefined) {
+    detailSuffix = `returned HTTP ${failed.status}`;
+  } else if (failed.reason) {
+    detailSuffix = failed.reason;
+  }
+  return {
+    ...(location.blockId === undefined ? {} : { blockId: location.blockId }),
+    code: "broken-link",
+    ...(location.columnId === undefined ? {} : { columnId: location.columnId }),
+    field: location.field,
+    link: detail,
+    message: `Link ${location.url} ${detailSuffix}.`,
+    ...(location.rowId === undefined ? {} : { rowId: location.rowId }),
+  };
 };
 
 /**
@@ -262,33 +306,12 @@ export const collectBrokenLinkProblems = async (
     if (!failed) {
       continue;
     }
-    const dedupeKey = `${location.blockId}:${location.field}:${location.url}`;
+    const dedupeKey = `${location.blockId ?? ""}:${location.field}:${location.url}`;
     if (seen.has(dedupeKey)) {
       continue;
     }
     seen.add(dedupeKey);
-    const detail: BrokenLinkDetail = {
-      ...(failed.reason === undefined ? {} : { reason: failed.reason }),
-      ...(failed.status === undefined ? {} : { status: failed.status }),
-      url: location.url,
-    };
-    let detailSuffix = "couldn't be reached";
-    if (failed.status !== undefined && failed.reason) {
-      detailSuffix = `returned ${failed.status} (${failed.reason})`;
-    } else if (failed.status !== undefined) {
-      detailSuffix = `returned HTTP ${failed.status}`;
-    } else if (failed.reason) {
-      detailSuffix = failed.reason;
-    }
-    problems.push({
-      blockId: location.blockId,
-      code: "broken-link",
-      columnId: location.columnId,
-      field: location.field,
-      link: detail,
-      message: `Link ${location.url} ${detailSuffix}.`,
-      rowId: location.rowId,
-    });
+    problems.push(buildBrokenLinkProblem(location, failed));
   }
   return problems;
 };

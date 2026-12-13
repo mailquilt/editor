@@ -1,8 +1,9 @@
 import {
   BUILTIN_CUSTOM_BLOCKS,
   countTranslationProgress,
+  isHtmlDocument,
   isRtlLanguage,
-  loadBlocksDocument,
+  loadDocument,
   sanitizeEmailHtml,
 } from "@mailquilt/core";
 import type {
@@ -10,8 +11,10 @@ import type {
   BlocksDocument,
   Command,
   CustomBlockDefinition,
+  EmailDocument,
   EmailSettings,
   EmailStyle,
+  HtmlDocument,
   RichTextParagraph,
   Row,
 } from "@mailquilt/core";
@@ -33,9 +36,15 @@ import {
   videoShown,
 } from "@mailquilt/core/internal";
 
-import { collectBrandProblems } from "./check-brand.js";
+import {
+  collectBrandProblems,
+  collectHtmlBrandProblems,
+} from "./check-brand.js";
 import type { BrandCheckOptions } from "./check-brand.js";
-import { collectCompatibilityProblems } from "./check-compatibility.js";
+import {
+  collectCompatibilityProblems,
+  collectHtmlCompatibilityProblems,
+} from "./check-compatibility.js";
 import type {
   CompatibilityCheckOptions,
   CompatibilityDetail,
@@ -43,6 +52,7 @@ import type {
 import {
   collectBrokenLinkProblems,
   collectCheckableLinks,
+  collectHtmlCheckableLinks,
 } from "./check-links.js";
 import type {
   BrokenLinkDetail,
@@ -118,7 +128,7 @@ export interface BrandFinding {
 
 /** Context passed to each host-supplied custom `CheckRule`. */
 export interface CheckRuleContext {
-  readonly document: BlocksDocument;
+  readonly document: EmailDocument;
   readonly html: string;
   readonly text: string;
   readonly signal?: CheckAbortSignal | undefined;
@@ -1133,15 +1143,13 @@ const mapCustomRuleFinding = (finding: CustomRuleFinding): Problem => {
  * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const checkableLinkUrls = (document: unknown): readonly string[] => {
-  const loaded = loadBlocksDocument(document);
+  const loaded = loadDocument(document);
   if (!loaded.ok) {
     return [];
   }
-  const locations = collectCheckableLinks(
-    loaded.document,
-    writtenLinksIn,
-    linksIn
-  );
+  const locations = isHtmlDocument(loaded.document)
+    ? collectHtmlCheckableLinks(loaded.document.html)
+    : collectCheckableLinks(loaded.document, writtenLinksIn, linksIn);
   return [...new Set(locations.map(({ url }) => url))];
 };
 
@@ -1155,7 +1163,7 @@ const throwIfAborted = (signal: CheckAbortSignal | undefined) => {
 };
 
 const runCustomRules = async (
-  document: BlocksDocument,
+  document: EmailDocument,
   renderedHtml: string,
   rules: readonly CheckRule[],
   customBlocks: RenderEmailOptions["customBlocks"],
@@ -1339,6 +1347,223 @@ const collectV6GovernanceProblems = (
  * with the reason if it isn't an email Mail Quilt accepts. It renders the email
  * to measure its HTML, unless `html` is given.
  */
+const HTML_LANG_ATTR =
+  /<html\b[^>]*\blang\s*=\s*(?:"(?<dq>[^"]*)"|'(?<sq>[^']*)')/iu;
+const HTML_DIR_RTL_ATTR =
+  /<(?:html|body)\b[^>]*\bdir\s*=\s*(?:"rtl"|'rtl'|rtl\b)/iu;
+const HTML_IMG_TAG = /<img\b(?<attrs>[^>]*)>/giu;
+const HTML_ANCHOR_TAG = /<a\b(?<attrs>[^>]*)>(?<inner>[\s\S]*?)<\/a>/giu;
+const ATTR_SRC = /\bsrc\s*=\s*(?:"(?<dq>[^"]*)"|'(?<sq>[^']*)')/iu;
+const ATTR_ALT = /\balt\s*=\s*(?:"(?<dq>[^"]*)"|'(?<sq>[^']*)')/iu;
+const ATTR_HREF = /\bhref\s*=\s*(?:"(?<dq>[^"]*)"|'(?<sq>[^']*)')/iu;
+const ATTR_DECORATIVE =
+  /\b(?:role\s*=\s*(?:"presentation"|"none"|'presentation'|'none')|aria-hidden\s*=\s*(?:"true"|'true'))/iu;
+
+const attrValue = (match: RegExpExecArray | null): string =>
+  (match?.groups?.dq ?? match?.groups?.sq ?? "").trim();
+
+const collectHtmlImageProblems = (rawHtml: string): Problem[] => {
+  const problems: Problem[] = [];
+  let reportedMissingAlt = false;
+  let reportedMissingSrc = false;
+
+  for (const match of rawHtml.matchAll(HTML_IMG_TAG)) {
+    const attrs = match.groups?.attrs ?? "";
+    if (attrValue(ATTR_SRC.exec(attrs)) === "") {
+      if (!reportedMissingSrc) {
+        reportedMissingSrc = true;
+        problems.push({
+          code: "image-without-src",
+          field: "html",
+          message: "An <img> tag in the HTML has no src attribute.",
+        });
+      }
+      continue;
+    }
+    const altMatch = ATTR_ALT.exec(attrs);
+    const hasAltAttr = altMatch !== null;
+    const isDecorative =
+      (hasAltAttr && attrValue(altMatch) === "") || ATTR_DECORATIVE.test(attrs);
+    if (!hasAltAttr && !isDecorative && !reportedMissingAlt) {
+      reportedMissingAlt = true;
+      problems.push({
+        code: "image-without-alt",
+        field: "html",
+        message:
+          "An Image has no alt text, so readers who can't see it, or whose email client blocks images, don't know what it shows.",
+      });
+    }
+  }
+  return problems;
+};
+
+const collectHtmlAnchorInfo = (
+  rawHtml: string
+): { links: string[]; problems: Problem[] } => {
+  const links: string[] = [];
+  const problems: Problem[] = [];
+  let reportedVague = false;
+
+  for (const match of rawHtml.matchAll(HTML_ANCHOR_TAG)) {
+    const attrs = match.groups?.attrs ?? "";
+    const inner = match.groups?.inner ?? "";
+    const href = attrValue(ATTR_HREF.exec(attrs));
+    if (href === "") {
+      continue;
+    }
+    links.push(href);
+    if (reportedVague) {
+      continue;
+    }
+    const visibleText = inner
+      .replaceAll(/<[^>]+>/gu, " ")
+      .replaceAll(/\s+/gu, " ")
+      .trim();
+    if (visibleText !== "" && isVague(visibleText)) {
+      reportedVague = true;
+      problems.push({
+        code: "vague-link-text",
+        field: "html",
+        linkText: visibleText,
+        message:
+          "A link says only something like “click here”, which doesn't say where it goes to someone who hears or scans the email's links on their own.",
+      });
+    }
+  }
+  return { links, problems };
+};
+
+const collectHtmlSettingsProblems = (
+  document: HtmlDocument,
+  renderedHtml: string,
+  knownTags: ReadonlySet<string> | undefined
+): Problem[] => {
+  const { settings } = document;
+  const htmlLang = attrValue(HTML_LANG_ATTR.exec(renderedHtml));
+  const effectiveLang = settings.language?.trim() || htmlLang || undefined;
+  const problems: Problem[] = [];
+
+  if ((settings.preheader ?? "").trim() === "") {
+    problems.push({
+      code: "empty-preheader",
+      field: "preheader",
+      message:
+        "The email has no preheader, so inboxes show its first words after the subject instead.",
+    });
+  }
+  if (effectiveLang === undefined) {
+    problems.push({
+      code: "no-language",
+      field: "language",
+      message:
+        "The email has no language, so screen readers may read it in the wrong voice.",
+    });
+  }
+  if (
+    isRtlLanguage(effectiveLang) &&
+    settings.direction !== "rtl" &&
+    !HTML_DIR_RTL_ATTR.test(renderedHtml)
+  ) {
+    problems.push({
+      code: "rtl-direction-mismatch",
+      field: "direction",
+      message: `Language "${effectiveLang}" is written right-to-left, but email direction is not set to RTL.`,
+    });
+  }
+  problems.push(
+    ...unknownMergeTags(
+      {
+        language: settings.language,
+        plainText: settings.plainText,
+        preheader: settings.preheader,
+      },
+      knownTags
+    )
+  );
+  return problems;
+};
+
+const checkHtmlDocument = async (
+  document: HtmlDocument,
+  options: {
+    brand?: BrandCheckOptions | undefined;
+    checkLinks?: LinkChecker | undefined;
+    compatibility?: boolean | CompatibilityCheckOptions | undefined;
+    html?: string | undefined;
+    mergeTags?: CheckEmailOptions["mergeTags"];
+    renderOptions: RenderEmailOptions;
+    rules?: readonly CheckRule[] | undefined;
+    signal?: CheckAbortSignal | undefined;
+  }
+): Promise<Problem[]> => {
+  const {
+    brand,
+    checkLinks,
+    compatibility,
+    html,
+    mergeTags,
+    renderOptions,
+    rules,
+    signal,
+  } = options;
+  const renderedHtml =
+    html ?? (await renderLoadedDocument(document, renderOptions));
+  const knownTags = mergeTags
+    ? new Set(mergeTags.map(({ name }) => name))
+    : undefined;
+  const anchors = collectHtmlAnchorInfo(renderedHtml);
+  const problems: Problem[] = [
+    ...collectHtmlSettingsProblems(document, renderedHtml, knownTags),
+    ...collectHtmlImageProblems(renderedHtml),
+    ...anchors.problems,
+    ...unknownMergeTags({ html: renderedHtml }, knownTags),
+    ...checkHtmlSizeProblem(renderedHtml, brand?.maxHtmlKilobytes),
+    ...missingUnsubscribeProblem(mergeTags, anchors.links, anchors.links),
+  ];
+
+  const needsLinks =
+    checkLinks !== undefined || Boolean(brand?.allowedLinkDomains?.length);
+  const checkableLinks = needsLinks
+    ? collectHtmlCheckableLinks(renderedHtml)
+    : [];
+
+  if (brand !== undefined) {
+    problems.push(
+      ...collectHtmlBrandProblems(
+        document.settings.preheader,
+        renderText(document, renderOptions),
+        brand,
+        checkableLinks
+      )
+    );
+  }
+  if (compatibility === true || typeof compatibility === "object") {
+    problems.push(
+      ...collectHtmlCompatibilityProblems(
+        renderedHtml,
+        compatibility === true ? {} : compatibility
+      )
+    );
+  }
+  if (checkLinks !== undefined) {
+    problems.push(
+      ...(await collectBrokenLinkProblems(checkableLinks, checkLinks, signal))
+    );
+  }
+  if (rules !== undefined && rules.length > 0) {
+    problems.push(
+      ...(await runCustomRules(
+        document,
+        renderedHtml,
+        rules,
+        renderOptions.customBlocks,
+        signal
+      ))
+    );
+  }
+  return problems;
+};
+
 export const checkEmail = async (
   document: unknown,
   {
@@ -1353,9 +1578,21 @@ export const checkEmail = async (
     ...renderOptions
   }: CheckEmailOptions = {}
 ) => {
-  const loaded = loadBlocksDocument(document);
+  const loaded = loadDocument(document);
   if (!loaded.ok) {
     throw new Error(loaded.reason);
+  }
+  if (isHtmlDocument(loaded.document)) {
+    return await checkHtmlDocument(loaded.document, {
+      brand,
+      checkLinks,
+      compatibility,
+      html,
+      mergeTags,
+      renderOptions,
+      rules,
+      signal,
+    });
   }
   const { document: targetDocument } = prepareDynamicDocument(loaded.document, {
     locale: renderOptions.locale,

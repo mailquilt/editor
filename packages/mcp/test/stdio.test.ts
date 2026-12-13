@@ -101,6 +101,7 @@ describe("MCP stdio protocol", () => {
       "render_html",
       "render_text",
       "check_email",
+      "import_email",
       "get_preview_url",
     ]);
 

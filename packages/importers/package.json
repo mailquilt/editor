@@ -1,0 +1,67 @@
+{
+  "name": "@mailquilt/importers",
+  "version": "0.9.0",
+  "private": true,
+  "description": "Import HTML, MJML, Unlayer, and Beefree emails into Mail Quilt BlocksDocument format (v7). Runs without a DOM in Node and browsers.",
+  "keywords": [
+    "beefree",
+    "email",
+    "email-builder",
+    "email-editor",
+    "email-importer",
+    "email-template",
+    "html",
+    "mailquilt",
+    "mjml",
+    "unlayer"
+  ],
+  "homepage": "https://editor.mailquilt.com",
+  "bugs": {
+    "url": "https://github.com/mailquilt/editor/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mailquilt/editor.git",
+    "directory": "packages/importers"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "check-types": "tsc --noEmit && tsc --noEmit -p test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@mailquilt/core": "workspace:*",
+    "domhandler": "^5.0.3",
+    "htmlparser2": "^10.1.0"
+  },
+  "devDependencies": {
+    "@mailquilt/renderer": "workspace:*",
+    "@repo/typescript-config": "workspace:*",
+    "@types/node": "^24.19.2",
+    "tsdown": "^0.23.5",
+    "typescript": "7.0.2",
+    "vitest": "^5.1.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

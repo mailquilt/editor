@@ -247,7 +247,7 @@ export const rewriteMergeTagsInString = (
   );
 };
 
-const substituteString = (
+export const substituteString = (
   text: string,
   values: Record<string, unknown>
 ): string => {

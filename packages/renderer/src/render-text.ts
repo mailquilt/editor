@@ -1,7 +1,8 @@
 import {
   BUILTIN_CUSTOM_BLOCKS,
   formatMergeTag,
-  loadBlocksDocument,
+  isHtmlDocument,
+  loadDocument,
   sanitizeEmailHtml,
 } from "@mailquilt/core";
 import type {
@@ -27,6 +28,7 @@ import {
 import {
   prepareDynamicDocument,
   rewriteMergeTagsInString,
+  substituteString,
 } from "./dynamic-render.js";
 import { KEEP_CASE_IN_TEXT } from "./text-patterns.js";
 
@@ -189,7 +191,13 @@ const decodePlainTextEntities = (text: string) =>
 
 /** Sanitizes email HTML and converts it into readable plain text, preserving Merge Tags. */
 const htmlToPlainText = (rawHtml: string): string => {
-  const sanitized = sanitizeEmailHtml(rawHtml, { allowMsoConditionals: false });
+  const withoutHead = rawHtml
+    .replaceAll(/<head\b[^>]*>[\s\S]*?<\/head>/giu, "")
+    .replaceAll(/<style\b[^>]*>[\s\S]*?<\/style>/giu, "")
+    .replaceAll(/<script\b[^>]*>[\s\S]*?<\/script>/giu, "");
+  const sanitized = sanitizeEmailHtml(withoutHead, {
+    allowMsoConditionals: false,
+  });
   if (sanitized.trim() === "") {
     return "";
   }
@@ -392,9 +400,29 @@ export const renderText = (
   document: unknown,
   options: RenderTextOptions = {}
 ) => {
-  const loaded = loadBlocksDocument(document);
+  const loaded = loadDocument(document);
   if (!loaded.ok) {
     throw new Error(loaded.reason);
+  }
+  if (isHtmlDocument(loaded.document)) {
+    const { html, settings } = loaded.document;
+    const effectiveSyntax =
+      options.mergeTagSyntax ?? settings.mergeTagSyntax ?? "handlebars";
+    const baseText =
+      settings.plainText === undefined
+        ? htmlToPlainText(html)
+        : settings.plainText;
+    const withPersona =
+      options.persona === undefined
+        ? baseText
+        : substituteString(baseText, options.persona.values);
+    const formatted =
+      options.persona === undefined && effectiveSyntax !== "handlebars"
+        ? rewriteMergeTagsInString(withPersona, effectiveSyntax)
+        : withPersona;
+    return options.sampleValues === undefined
+      ? formatted
+      : applySampleValues(formatted, options.sampleValues);
   }
   const { document: prepared } = prepareDynamicDocument(loaded.document, {
     locale: options.locale,

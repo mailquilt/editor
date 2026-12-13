@@ -804,12 +804,10 @@ describe(checkEmail, () => {
       vi.resetModules();
     });
     const actual = await import("@mailquilt/core");
-    const loadSpy = vi.fn<typeof actual.loadBlocksDocument>(
-      actual.loadBlocksDocument
-    );
+    const loadSpy = vi.fn<typeof actual.loadDocument>(actual.loadDocument);
     vi.doMock(import("@mailquilt/core"), () => ({
       ...actual,
-      loadBlocksDocument: loadSpy,
+      loadDocument: loadSpy,
     }));
     const fresh = await import("../src/index.js");
     const v3Email: unknown = JSON.parse(

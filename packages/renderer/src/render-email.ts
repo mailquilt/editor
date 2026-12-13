@@ -1,7 +1,12 @@
-import type { BlocksDocument } from "@mailquilt/core";
+import { isHtmlDocument, loadDocument } from "@mailquilt/core";
+import type { EmailDocument, HtmlDocument } from "@mailquilt/core";
 
+import {
+  rewriteMergeTagsInString,
+  substituteString,
+} from "./dynamic-render.js";
 import { finishHtml } from "./finish-html.js";
-import { documentToMjml, toMjml } from "./to-mjml.js";
+import { documentToMjml } from "./to-mjml.js";
 import type { RenderEmailOptions } from "./to-mjml.js";
 
 const compileMjml = async ({
@@ -33,25 +38,47 @@ const compileMjml = async ({
   );
 };
 
+const renderHtmlDocument = (
+  document: HtmlDocument,
+  options: RenderEmailOptions
+): string => {
+  const effectiveSyntax =
+    options.mergeTagSyntax ?? document.settings.mergeTagSyntax ?? "handlebars";
+  if (options.persona !== undefined) {
+    return substituteString(document.html, options.persona.values);
+  }
+  if (effectiveSyntax !== "handlebars") {
+    return rewriteMergeTagsInString(document.html, effectiveSyntax);
+  }
+  return document.html;
+};
+
 /** Renders a document already accepted by `loadDocument`. */
 export const renderLoadedDocument = (
-  document: BlocksDocument,
+  document: EmailDocument,
   options: RenderEmailOptions = {}
-) => compileMjml(documentToMjml(document, options));
+): Promise<string> => {
+  if (isHtmlDocument(document)) {
+    return Promise.resolve(renderHtmlDocument(document, options));
+  }
+  return compileMjml(documentToMjml(document, options));
+};
 
 /**
  * Renders a saved email as HTML for email clients. `document` can be any value,
  * such as JSON read from a database, because it's checked first: the promise
- * rejects with the reason if it isn't an email Mail Quilt accepts. MJML loads the
- * first time it's called. The Social Block's icons load from jsDelivr, unless
- * `socialIconsUrl` gives a folder of the Host app's own.
+ * rejects with the reason if it isn't an email Mail Quilt accepts. Supports both
+ * Blocks documents (compiled via MJML) and Full HTML documents (returned intact
+ * with optional persona/syntax processing, without loading MJML).
  */
 export const renderEmail = async (
   document: unknown,
   options: RenderEmailOptions = {}
 ) => {
   // First, so that a refused document never loads MJML.
-  const built = toMjml(document, options);
-  const html = await compileMjml(built);
-  return html;
+  const loaded = loadDocument(document);
+  if (!loaded.ok) {
+    throw new Error(loaded.reason);
+  }
+  return await renderLoadedDocument(loaded.document, options);
 };

@@ -89,7 +89,7 @@ describe("mailquilt CLI binary", () => {
       checkCode: 0,
       mcpCode: 0,
       mcpLineCount: 2,
-      mcpToolCount: 8,
+      mcpToolCount: 9,
       renderCode: 0,
     });
     expect(rendered.stdout).toContain("<!doctype html>");

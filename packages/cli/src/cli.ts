@@ -1,6 +1,7 @@
 import packageJson from "../package.json" with { type: "json" };
 import { runCheck } from "./commands/check.js";
 import { runDev } from "./commands/dev.js";
+import { runImport } from "./commands/import.js";
 import { runMcp } from "./commands/mcp.js";
 import { runRender } from "./commands/render.js";
 import type { CliIo } from "./commands/render.js";
@@ -13,6 +14,9 @@ Commands:
 
   check <file.json> [--merge-tags <json-or-file>] [--locale <code>] [--syntax <preset>] [--persona <json-or-file>] [--strict] [--json]
       Check an email for Problems (exits non-zero when Problems exist).
+
+  import <file> [--from auto|html|mjml|unlayer|beefree] [-o <out.json>] [--no-html-fallback]
+      Import HTML, MJML, Unlayer, or Beefree into a Mail Quilt Blocks JSON file.
 
   mcp [--root <dir>] [--dev-url <url>]
       Start the @mailquilt/mcp server over stdio.
@@ -53,6 +57,9 @@ export const runCli = async (
     }
     case "check": {
       return await runCheck(rest, io);
+    }
+    case "import": {
+      return await runImport(rest, io);
     }
     case "mcp": {
       return await runMcp(rest, io);
