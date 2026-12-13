@@ -110,9 +110,6 @@ importers:
       '@mailquilt/editor':
         specifier: workspace:*
         version: link:../editor
-      '@mailquilt/importers':
-        specifier: workspace:*
-        version: link:../importers
       '@mailquilt/mcp':
         specifier: workspace:*
         version: link:../mcp
@@ -120,6 +117,9 @@ importers:
         specifier: workspace:*
         version: link:../renderer
     devDependencies:
+      '@mailquilt/importers':
+        specifier: workspace:*
+        version: link:../importers
       '@repo/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
@@ -309,13 +309,13 @@ importers:
       '@mailquilt/core':
         specifier: workspace:*
         version: link:../core
-      '@mailquilt/importers':
-        specifier: workspace:*
-        version: link:../importers
       '@mailquilt/renderer':
         specifier: workspace:*
         version: link:../renderer
     devDependencies:
+      '@mailquilt/importers':
+        specifier: workspace:*
+        version: link:../importers
       '@repo/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
