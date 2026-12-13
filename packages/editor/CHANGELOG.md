@@ -1,5 +1,24 @@
 # @mailquilt/editor
 
+## 0.10.0
+
+### Minor Changes
+
+- 25f99f3: Add opt-in Full HTML Mode and multi-format Import UI to `@mailquilt/editor` and `@mailquilt/react`:
+  
+  - **Breaking (types):** `value`, `mq-change` (`MailQuiltChangeEvent`), and React `onChange` now accept and emit `EmailDocument` (`BlocksDocument | HtmlDocument`) instead of `BlocksDocument` alone. Narrow with `isBlocksDocument(doc)` or `isHtmlDocument(doc)` when reading Blocks-only fields like `doc.rows`.
+  - **Opt-in Full HTML Mode (`allowHtmlMode`):** Default `false` (zero extra UI and zero CodeMirror bundle loaded when unset). When enabled, adds a lazy-loaded CodeMirror 6 HTML editor alongside a live sandboxed preview (`Desktop` / `Phone`, `Light` / `Darken` / `Invert`), resizable split seam, Gmail 102 KB byte gauge, anchored `HTML settings` popover/sheet, Check Studio support, and safe `Blocks ↔ HTML` switching with lossless `previousBlocks` revert or `importHtml` conversion.
+  - **Opt-in Multi-Format Import (`importEmail`):** When passed to `<mail-quilt-shell>` or `<MailQuiltShell>`, replaces the JSON-only picker with a File/Paste import dialog supporting Mail Quilt JSON plus any format handled by `@mailquilt/importers` (`unlayer`, `beefree`, `mjml`, `html`), with auto-detection, format override, conversion warnings, and an `allowHtmlFallback` switch.
+  - Localize all new HTML Mode and Import UI strings across all 8 built-in locales (`en`, `ar`, `de`, `es`, `fr`, `he`, `ja`, `pt-br`).
+
+### Patch Changes
+
+- Bundle lazy-loaded CodeMirror 6 packages (`@codemirror/autocomplete@6.20.4`, `@codemirror/commands@6.11.2`, `@codemirror/lang-css@6.3.1`, `@codemirror/lang-html@6.4.12`, `@codemirror/lang-javascript@6.2.5`, `@codemirror/language@6.13.1`, `@codemirror/state@6.7.6`, `@codemirror/view@6.44.3`, `@lezer/common@1.5.7`, `@lezer/css@1.3.9`, `@lezer/highlight@1.2.5`, `@lezer/html@1.3.14`, `@lezer/javascript@1.5.8`, `@lezer/lr@1.4.13`, `@marijn/find-cluster-break@1.0.4`, `style-mod@4.1.5`) in the CDN build's on-demand HTML Mode chunk.
+- Updated dependencies [ba23347]
+- Updated dependencies [f893f66]
+  - @mailquilt/core@0.10.0
+  - @mailquilt/renderer@0.10.0
+
 ## 0.9.0
 
 ### Minor Changes

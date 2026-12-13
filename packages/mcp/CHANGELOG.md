@@ -1,5 +1,19 @@
 # @mailquilt/mcp
 
+## 0.10.0
+
+### Minor Changes
+
+- f893f66: Ship `@mailquilt/importers` (HTML, MJML, Unlayer, and Beefree importers to Format v7 `BlocksDocument`) and add Full HTML (`HtmlDocument`) support across `@mailquilt/renderer`, `@mailquilt/cli` (`mailquilt import`, `render`, `check`), and `@mailquilt/mcp` (`import_email`, `read_email`, `render_html`, `render_text`, `check_email`).
+
+### Patch Changes
+
+- Updated dependencies [ba23347]
+- Updated dependencies [f893f66]
+  - @mailquilt/core@0.10.0
+  - @mailquilt/importers@0.10.0
+  - @mailquilt/renderer@0.10.0
+
 ## 0.9.0
 
 ### Minor Changes

@@ -199,7 +199,7 @@ With a bundler, import `@mailquilt/editor`. Without one, such as in Rails, Larav
 ```html
 <mail-quilt id="builder"></mail-quilt>
 <script type="module">
-  import "https://cdn.jsdelivr.net/npm/@mailquilt/editor@0.9.0/dist/cdn/index.js";
+  import "https://cdn.jsdelivr.net/npm/@mailquilt/editor@0.10.0/dist/cdn/index.js";
 
   const builder = document.querySelector("#builder");
   builder.addEventListener("mq-change", (event) => save(event.detail.document));
@@ -260,7 +260,7 @@ mailquilt/
     └── typescript-config/   # Shared tsconfig files
 ```
 
-Planned packages are added when their work starts: `react-email`, and `vue` and `svelte` only if the typed element isn't enough.
+Planned packages are added when their work starts: `vue` and `svelte` only if the typed element isn't enough.
 
 ### Dependency rules
 
@@ -430,9 +430,9 @@ The CLI:
 
 ```bash
 mailquilt dev
+mailquilt import campaign.mjml -o campaign.json
 mailquilt render email.json
 mailquilt check email.json
-mailquilt export email.json --format react-email
 mailquilt mcp   # the same server as @mailquilt/mcp
 ```
 
@@ -466,10 +466,8 @@ Conflicts and the transport belong to the developer or their library. The design
 
 ### Output and integrations
 
-- **HTML:** the main output, through MJML.
-- **MJML:** export and import.
-- **React Email:** a one-way `.tsx` export. MJML stays the reference, so the two won't match pixel for pixel, and `.tsx` files aren't imported back.
-- **Sending integrations:** push templates to services such as Resend, SES and Mailchimp, with the user's own credentials.
+- **HTML:** the main output, through MJML (or raw HTML passthrough in Full HTML mode).
+- **Importers:** Unlayer JSON, Beefree JSON, MJML, and raw HTML via `@mailquilt/importers`, Shell Import, CLI `mailquilt import`, and MCP `import_email`.
 - **Translations:** several language versions of one email, sharing its layout.
 
 ### Extension points
