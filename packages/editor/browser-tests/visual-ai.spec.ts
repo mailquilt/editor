@@ -611,23 +611,26 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     await expect(aiRibbon(page)).toBeVisible();
     await expect(canvas(page).getByTestId("ai-diff-added-row")).toHaveCount(1);
     // Document is still untouched until Accept
-    const rowsBeforeAccept = await canvas(page).evaluate(
-      (el) => (el as MailQuilt).value?.rows.length ?? 0
-    );
+    const rowsBeforeAccept = await canvas(page).evaluate((el) => {
+      const val = (el as MailQuilt).value;
+      return val && val.kind !== "html" ? val.rows.length : 0;
+    });
     expect(rowsBeforeAccept).toBe(0);
 
     await canvas(page).getByTestId("ai-accept-all").click();
     await expect(aiRibbon(page)).toHaveCount(0);
-    const rowsAfterAccept = await canvas(page).evaluate(
-      (el) => (el as MailQuilt).value?.rows.length ?? 0
-    );
+    const rowsAfterAccept = await canvas(page).evaluate((el) => {
+      const val = (el as MailQuilt).value;
+      return val && val.kind !== "html" ? val.rows.length : 0;
+    });
     expect(rowsAfterAccept).toBe(1);
 
     // 1 undo step reverts back to empty email
     await undoButton(page).click();
-    const rowsAfterUndo = await canvas(page).evaluate(
-      (el) => (el as MailQuilt).value?.rows.length ?? 0
-    );
+    const rowsAfterUndo = await canvas(page).evaluate((el) => {
+      const val = (el as MailQuilt).value;
+      return val && val.kind !== "html" ? val.rows.length : 0;
+    });
     expect(rowsAfterUndo).toBe(0);
   });
 
@@ -673,16 +676,23 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     await canvas(page).getByTestId("ai-accept-all").click();
     await expect(aiRibbon(page)).toHaveCount(0);
 
-    const afterBatchCount = await canvas(page).evaluate(
-      (el) => (el as MailQuilt).value?.rows[0]?.columns[0]?.blocks.length ?? 0
-    );
+    const afterBatchCount = await canvas(page).evaluate((el) => {
+      const val = (el as MailQuilt).value;
+      return val && val.kind !== "html"
+        ? (val.rows[0]?.columns[0]?.blocks.length ?? 0)
+        : 0;
+    });
     // heading + modified body + kept old note + added button
     expect(afterBatchCount).toBe(4);
 
     // Single Undo reverts BOTH modified text and added button!
     await undoButton(page).click();
     const afterUndo = await canvas(page).evaluate((el) => {
-      const blocks = (el as MailQuilt).value?.rows[0]?.columns[0]?.blocks ?? [];
+      const val = (el as MailQuilt).value;
+      const blocks =
+        val && val.kind !== "html"
+          ? (val.rows[0]?.columns[0]?.blocks ?? [])
+          : [];
       return {
         count: blocks.length,
         hasButton: blocks.some((b) => b.type === "button"),
@@ -735,18 +745,30 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     await expect(preview).toContainText("indigo buttons");
 
     await preview.getByRole("button", { name: "Apply Email style" }).click();
-    const appliedStyle = await canvas(page).evaluate((el) => ({
-      bg: (el as MailQuilt).value?.settings.backgroundColor,
-      btnBg: (el as MailQuilt).value?.settings.style?.buttonBackgroundColor,
-    }));
+    const appliedStyle = await canvas(page).evaluate((el) => {
+      const val = (el as MailQuilt).value;
+      if (!val || val.kind === "html") {
+        return { bg: undefined, btnBg: undefined };
+      }
+      return {
+        bg: val.settings.backgroundColor,
+        btnBg: val.settings.style?.buttonBackgroundColor,
+      };
+    });
     expect(appliedStyle).toStrictEqual({ bg: "#eef2ff", btnBg: "#2563eb" });
 
     // Single Undo reverts both settings and Email style
     await undoButton(page).click();
-    const revertedStyle = await canvas(page).evaluate((el) => ({
-      bg: (el as MailQuilt).value?.settings.backgroundColor,
-      btnBg: (el as MailQuilt).value?.settings.style?.buttonBackgroundColor,
-    }));
+    const revertedStyle = await canvas(page).evaluate((el) => {
+      const val = (el as MailQuilt).value;
+      if (!val || val.kind === "html") {
+        return { bg: undefined, btnBg: undefined };
+      }
+      return {
+        bg: val.settings.backgroundColor,
+        btnBg: val.settings.style?.buttonBackgroundColor,
+      };
+    });
     expect(revertedStyle).toStrictEqual({ bg: "#f4f4f5", btnBg: undefined });
   });
 
@@ -855,7 +877,10 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     // Verify document has both alt text and preheader populated
     const fixed = await canvas(page).evaluate((el) => {
       const doc = (el as MailQuilt).value;
-      const img = doc?.rows[0]?.columns[0]?.blocks[0];
+      const img =
+        doc && doc.kind !== "html"
+          ? doc.rows[0]?.columns[0]?.blocks[0]
+          : undefined;
       return {
         alt: img?.type === "image" ? img.props.alt : "",
         preheader: doc?.settings.preheader ?? "",

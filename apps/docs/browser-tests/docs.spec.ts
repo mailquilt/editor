@@ -968,7 +968,7 @@ test("the sizes and accent the site states are the editor's own", async ({
     const bare = document.createElement("mail-quilt");
     bare.dataset.testid = "bare-editor";
     const full = document.querySelector("mail-quilt-shell")?.value;
-    if (full) {
+    if (full && full.kind !== "html") {
       bare.value = { ...full, rows: full.rows.slice(1, 2) };
     }
     document.body.append(bare);

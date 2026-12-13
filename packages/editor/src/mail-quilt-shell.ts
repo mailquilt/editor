@@ -1,10 +1,10 @@
-import { isSameDocument, loadBlocksDocument } from "@mailquilt/core";
+import { isHtmlDocument, isSameDocument, loadDocument } from "@mailquilt/core";
 import type {
   ApplyOptions,
   ApplyResult,
-  BlocksDocument,
   Command,
-  LoadBlocksResult,
+  EmailDocument,
+  LoadResult,
   Operation,
 } from "@mailquilt/core";
 import { css, html, LitElement, nothing, render, unsafeCSS } from "lit";
@@ -20,14 +20,29 @@ import {
   hasStringsChanged,
   HOST_APP_PROPERTIES,
 } from "./host-app.js";
-import type { HostAppProperties } from "./host-app.js";
+import type {
+  HostAppProperties,
+  ImportEmailHandler,
+  ImportHtmlHandler,
+} from "./host-app.js";
 import { ICONS } from "./icons.js";
+import {
+  createImportDialogController,
+  importDialogStyles,
+  renderImportDialog,
+} from "./import-dialog.js";
 import { claim, hasShellKeys, keyFor } from "./key-map.js";
 import type { Action } from "./key-map.js";
-import { hasRefusedValue, onSuppressedChange } from "./mail-quilt.js";
+import {
+  closeEditorTopMenu,
+  focusEditorTopMenuButton,
+  hasRefusedValue,
+  onSuppressedChange,
+} from "./mail-quilt.js";
 import type { MailQuilt } from "./mail-quilt.js";
 import { refuseFiles } from "./refuse-files.js";
 import type { SelectionTarget } from "./selection.js";
+import { openSheets, sheetStyles } from "./sheet.js";
 import type { MailQuiltStrings, StringId } from "./strings.js";
 import { createText } from "./text.js";
 import type { Text } from "./text.js";
@@ -85,14 +100,23 @@ const reasonOf = (unread: Unread, text: Text) =>
   "reasonId" in unread ? text(unread.reasonId) : unread.reason;
 
 /** Never throws, as what it reads may have been damaged or edited by hand. */
-const parseEmail = (json: string): LoadBlocksResult | Unread => {
+const parseEmail = (json: string): LoadResult | Unread => {
   let parsed: unknown;
   try {
     parsed = JSON.parse(json);
   } catch {
     return { ok: false, reasonId: "shell.notJson" };
   }
-  return loadBlocksDocument(parsed);
+  return loadDocument(parsed);
+};
+
+const isDocumentEmpty = (doc: EmailDocument | undefined): boolean => {
+  if (!doc) {
+    return true;
+  }
+  return isHtmlDocument(doc)
+    ? doc.html.trim().length === 0
+    : doc.rows.length === 0;
 };
 
 /** What the host's next `value` does to the open email, once the Shell starts. */
@@ -245,6 +269,8 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     checkRules: { attribute: false, hasChanged: hasCheckRulesChanged },
     compatibility: { attribute: false, hasChanged: hasHostListChanged },
     fonts: { attribute: false, hasChanged: hasHostListChanged },
+    importEmail: { attribute: false, noAccessor: true },
+    importHtml: { attribute: false, noAccessor: true },
     media: { attribute: false, noAccessor: true },
     mergeTags: { attribute: false, hasChanged: hasHostListChanged },
     mergeTagSyntax: { attribute: false, hasChanged: hasHostListChanged },
@@ -264,6 +290,8 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     themeTokens,
     uiStyles,
     inheritTokens,
+    sheetStyles,
+    importDialogStyles,
     css`
       :host {
         display: block;
@@ -635,6 +663,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   }
   /** As on `<mail-quilt>`. */
   declare allowHtmlBlock: HostAppProperties["allowHtmlBlock"];
+  declare allowHtmlMode: HostAppProperties["allowHtmlMode"];
   declare availableLocales: HostAppProperties["availableLocales"];
   declare blocks: HostAppProperties["blocks"];
   declare brand: HostAppProperties["brand"];
@@ -653,6 +682,38 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   declare customBlocks: HostAppProperties["customBlocks"];
   /** As on `<mail-quilt>`. */
   declare fonts: HostAppProperties["fonts"];
+  #importEmail: ImportEmailHandler | undefined;
+  #importHtml: ImportHtmlHandler | undefined;
+
+  /**
+   * Optional multi-format email importer (e.g. `importEmail` from
+   * `@mailquilt/importers`). When set, the Shell's Import action opens the
+   * multi-format Import dialog accepting Mail Quilt JSON, Unlayer, Beefree,
+   * MJML, and HTML, and also powers `HTML → Blocks` conversion unless
+   * `importHtml` is explicitly overridden.
+   */
+  get importEmail(): ImportEmailHandler | undefined {
+    return this.#importEmail;
+  }
+
+  set importEmail(value: ImportEmailHandler | undefined) {
+    const previous = this.#importEmail;
+    this.#importEmail = value;
+    this.#syncImportHtml();
+    if (Boolean(previous) !== Boolean(value)) {
+      this.requestUpdate();
+    }
+  }
+
+  /** As on `<mail-quilt>`. */
+  get importHtml(): ImportHtmlHandler | undefined {
+    return this.#importHtml;
+  }
+
+  set importHtml(value: ImportHtmlHandler | undefined) {
+    this.#importHtml = value;
+    this.#syncImportHtml();
+  }
   /** As on `<mail-quilt>`. */
   get media(): HostAppProperties["media"] {
     return this.#editor.media;
@@ -797,12 +858,58 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
    */
   readonly #notices = new Map<NoticeOf, Notice>();
   #noticeId = 0;
+  readonly #importDialog = createImportDialogController({
+    importEmail: () => this.#importEmail,
+    isPhone: () => this.clientWidth > 0 && this.clientWidth < 640,
+    onApplyImport: (doc) => this.#applyImportedDocument(doc),
+    onClosed: () => {
+      this.requestUpdate();
+      requestAnimationFrame(() => {
+        if (this.clientWidth > 0 && this.clientWidth < 640) {
+          focusEditorTopMenuButton(this.#editor);
+        } else {
+          this.shadowRoot?.querySelector<HTMLElement>("#more-button")?.focus();
+        }
+      });
+    },
+    requestUpdate: () => this.requestUpdate(),
+    text: this.#text,
+  });
+
+  #syncImportHtml() {
+    if (this.#importHtml) {
+      this.#editor.importHtml = this.#importHtml;
+      return;
+    }
+    const multi = this.#importEmail;
+    this.#editor.importHtml = multi
+      ? async (htmlInput, options) => {
+          const result = await multi(htmlInput, {
+            allowHtmlFallback: options?.allowHtmlFallback,
+            from: "html",
+          });
+          if (isHtmlDocument(result.document)) {
+            throw new Error(this.#text("htmlMode.convertFailed"));
+          }
+          return {
+            document: result.document,
+            warnings: result.warnings,
+          };
+        }
+      : undefined;
+  }
 
   constructor() {
     super();
     // Its header is outside <mail-quilt>, which takes or refuses the rest.
     const refuseOutsideEditor = (event: DragEvent) => {
-      if (!event.composedPath().includes(this.#editor)) {
+      const path = event.composedPath();
+      const inImportDialog = path.some(
+        (node) =>
+          node instanceof HTMLElement &&
+          node.dataset.place === place("importDialog")
+      );
+      if (!inImportDialog && !path.includes(this.#editor)) {
         refuseFiles(event);
       }
     };
@@ -829,7 +936,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     });
   }
 
-  get value(): BlocksDocument | undefined {
+  get value(): EmailDocument | undefined {
     // Started early if need be, as for `exportHtml()`, so this is the email the
     // editor opens: with `save-key`, the saved one.
     this.#ensureOpened();
@@ -903,10 +1010,14 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
 
   protected override willUpdate(changed: PropertyValues<this>) {
     for (const name of HOST_APP_PROPERTIES) {
+      if (name === "importHtml") {
+        continue;
+      }
       if (changed.has(name)) {
         Object.assign(this.#editor, { [name]: this[name] });
       }
     }
+    this.#syncImportHtml();
     // The tokens reach the editor anyway, as it inherits them, but what it
     // draws from its own theme, such as a color swatch's edge, needs this.
     if (changed.has("theme")) {
@@ -937,6 +1048,14 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     if (first) {
       this.#editor.requestUpdate();
     }
+    if (this.isConnected && this.shadowRoot) {
+      openSheets(this.shadowRoot);
+      const modal =
+        this.shadowRoot.querySelector<HTMLDialogElement>("dialog.imp-modal");
+      if (modal && !modal.open) {
+        modal.showModal();
+      }
+    }
     const focus = this.#menuFocus;
     this.#menuFocus = undefined;
     if (focus) {
@@ -955,11 +1074,17 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   }
 
   protected override render() {
+    const phone = this.clientWidth > 0 && this.clientWidth < 640;
     return html`
       <div class="ui frame shell" part="frame" @keydown=${this.#onKeydown}>
         <div class="body thin-scrollbar" data-testid="body" ${ref(this.#body)}>
           ${this.#editor}
         </div>
+        ${renderImportDialog({
+          controller: this.#importDialog,
+          phone,
+          text: this.#text,
+        })}
       </div>
     `;
   }
@@ -997,7 +1122,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     const shows = (action: ShellAction) => named?.includes(action) ?? true;
     const text = this.#text;
     const language = text("language");
-    const isEmpty = !this.#editor.value?.rows.length;
+    const isEmpty = isDocumentEmpty(this.#editor.value);
     this.#drawnEmpty = isEmpty;
     const cantSave = text(
       shows("export-json") ? "shell.cantSave" : "shell.cantSaveNoExport"
@@ -1083,8 +1208,12 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
                       {
                         action: "import-json" as const,
                         icon: ICONS.import,
-                        label: text("shell.importJson"),
-                        run: this.#chooseFile,
+                        label: text(
+                          this.#importEmail
+                            ? "shell.importEmail"
+                            : "shell.importJson"
+                        ),
+                        run: this.#openImport,
                       },
                     ],
                   },
@@ -1265,9 +1394,15 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
                       class="sheet-item"
                       data-action="phone-import-json"
                       type="button"
-                      @click=${this.#chooseFile}
+                      @click=${this.#openImport}
                     >
-                      ${ICONS.import}<span>${text("shell.importJson")}</span>
+                      ${ICONS.import}<span
+                        >${text(
+                          this.#importEmail
+                            ? "shell.importEmail"
+                            : "shell.importJson"
+                        )}</span
+                      >
                     </button>`
                   : nothing
               }
@@ -1727,9 +1862,9 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   }
 
   /** Clears ordinary notices and refreshes Export when emptiness changes. */
-  #afterChange(email: BlocksDocument) {
+  #afterChange(email: EmailDocument) {
     this.#documentGeneration += 1;
-    let update = (email.rows.length === 0) !== this.#drawnEmpty;
+    let update = isDocumentEmpty(email) !== this.#drawnEmpty;
     // Only when there are any, as this runs on every keystroke.
     if (this.#notices.size > 0) {
       this.#notices.clear();
@@ -1741,7 +1876,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   }
 
   /** Updates local UI state when an edit's `mq-change` was withheld after a refusal. */
-  #onSuppressedChange(email: BlocksDocument) {
+  #onSuppressedChange(email: EmailDocument) {
     this.#savedBeforeRefusal = false;
     const unsaved = Boolean(this.saveKey);
     if (this.#saved || this.#unsaved !== unsaved) {
@@ -1753,7 +1888,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   }
 
   /** Saves a changed email, which also answers whatever went wrong before it. */
-  #keep(email: BlocksDocument) {
+  #keep(email: EmailDocument) {
     this.#savedBeforeRefusal = false;
     if (this.saveKey) {
       let cantSave = this.saveKey === this.#uncopiedKey;
@@ -1835,9 +1970,47 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     this.#clearNotice("export");
   };
 
+  readonly #openImport = () => {
+    if (this.#importEmail) {
+      this.#closeMenu();
+      closeEditorTopMenu(this.#editor);
+      this.#importDialog.open();
+      return;
+    }
+    this.#chooseFile();
+  };
+
   readonly #chooseFile = () => {
     this.#fileInput.value?.click();
   };
+
+  #applyImportedDocument(document: EmailDocument) {
+    this.#documentGeneration += 1;
+    if (
+      !hasRefusedValue(this.#editor) &&
+      isSameDocument(document, this.#editor.value)
+    ) {
+      this.#clearNotice("import");
+      return;
+    }
+    this.#editor.value = document;
+    const email = this.#editor.value;
+    this.requestUpdate();
+    if (email) {
+      const opening = this.#opening;
+      if (opening.state === "first") {
+        this.#opening = { ...opening, state: "saved" };
+      }
+      this.#keep(email);
+      this.dispatchEvent(
+        new CustomEvent("mq-change", {
+          bubbles: true,
+          composed: true,
+          detail: { document: email },
+        })
+      );
+    }
+  }
 
   readonly #importJson = async ({ currentTarget }: Event) => {
     const input = currentTarget as HTMLInputElement;
@@ -1850,7 +2023,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     this.#documentGeneration += 1;
     const generation = this.#documentGeneration;
     const { saveKey } = this;
-    let loaded: LoadBlocksResult | Unread;
+    let loaded: LoadResult | Unread;
     try {
       loaded = parseEmail(await file.text());
     } catch {
@@ -1870,33 +2043,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
       );
       return;
     }
-    // The email that's open, so nothing changes — unless a refused host value
-    // was withholding saves and mq-change.
-    if (
-      !hasRefusedValue(this.#editor) &&
-      isSameDocument(loaded.document, this.#editor.value)
-    ) {
-      this.#clearNotice("import");
-      return;
-    }
-    this.#editor.value = loaded.document;
-    const email = this.#editor.value;
-    this.requestUpdate();
-    if (email) {
-      const opening = this.#opening;
-      // The person's work, which the host's first email set late can't replace.
-      if (opening.state === "first") {
-        this.#opening = { ...opening, state: "saved" };
-      }
-      this.#keep(email);
-      this.dispatchEvent(
-        new CustomEvent("mq-change", {
-          bubbles: true,
-          composed: true,
-          detail: { document: email },
-        })
-      );
-    }
+    this.#applyImportedDocument(loaded.document);
   };
 }
 

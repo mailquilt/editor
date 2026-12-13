@@ -52,7 +52,10 @@ test("offers web fonts in Style that update the email", async ({
 
   const settings = await page
     .locator("mail-quilt-shell")
-    .evaluate((element) => (element as MailQuiltShell).value?.settings);
+    .evaluate((element) => {
+      const { value } = element as MailQuiltShell;
+      return value && value.kind !== "html" ? value.settings : undefined;
+    });
   expect(settings?.fontFamily).toContain(chosenName);
   expect(settings?.fonts?.some((font) => font.name === chosenName)).toBe(true);
 });

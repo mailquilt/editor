@@ -1,11 +1,11 @@
 import { MailQuilt } from "@mailquilt/react";
-import type { BlocksDocument, MailQuiltElement } from "@mailquilt/react";
+import type { EmailDocument, MailQuiltElement } from "@mailquilt/react";
 import { useRef, useState } from "react";
 
 import { starterEmail } from "./starter-email";
 
 /** The email saved in this browser, or the starter email if there's none. */
-const savedEmail = (): BlocksDocument => {
+const savedEmail = (): EmailDocument => {
   try {
     const saved = localStorage.getItem("email");
     return saved ? JSON.parse(saved) : starterEmail;

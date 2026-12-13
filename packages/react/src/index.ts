@@ -1,8 +1,9 @@
 "use client";
 
 import type {
-  BlocksDocument,
+  EmailDocument,
   HostAppProperties,
+  ImportEmailHandler,
   MailQuiltChrome,
   MailQuiltPreset,
   MailQuiltTheme,
@@ -87,10 +88,19 @@ export type {
   EditorAiRewriteTextResult,
   EditorAiSelectionTarget,
   EditorAiTextDiffSegment,
+  EmailDocument,
   HostAppProperties,
   HostFont,
+  HtmlDocument,
+  HtmlEmailSettings,
   ImagePickerContext,
   ImagePickerResult,
+  ImportEmailFormat,
+  ImportEmailHandler,
+  ImportEmailResult,
+  ImportHtmlHandler,
+  ImportHtmlResult,
+  ImportWarningLike,
   LinkChecker,
   LinkCheckResult,
   LockConfig,
@@ -152,7 +162,7 @@ interface EditorProps<Host> extends HostAppProperties {
   chrome?: MailQuiltChrome | undefined;
   /** Full Studio layout (`"studio"`, default) or distraction-free Simple writing sheet (`"simple"`). */
   preset?: MailQuiltPreset | undefined;
-  onChange?: ((document: BlocksDocument) => void) | undefined;
+  onChange?: ((document: EmailDocument) => void) | undefined;
   /**
    * Why the editor refused a document, as `mq-error` says it, or why the
    * editor's code couldn't load.
@@ -166,7 +176,7 @@ interface EditorProps<Host> extends HostAppProperties {
    * HTML too.
    */
   theme?: MailQuiltTheme | undefined;
-  value?: BlocksDocument | null | undefined;
+  value?: EmailDocument | null | undefined;
 }
 
 /**
@@ -202,6 +212,8 @@ export interface MailQuiltShellProps
   actions?: readonly ShellAction[] | undefined;
   /** The text in the Shell's header. "Email" when left out. */
   heading?: string | undefined;
+  /** Opt-in multi-format importer (e.g. `importEmail` from `@mailquilt/importers`). */
+  importEmail?: ImportEmailHandler | undefined;
   /** Where the Shell keeps the email in the browser. Without it, nothing is stored. */
   saveKey?: string | undefined;
 }
@@ -224,12 +236,14 @@ const useEditorElement = <
   Host extends MailQuiltElement | MailQuiltShellElement,
 >({
   hostApp,
+  importEmail,
   onChange,
   onError,
   ref,
   value,
 }: Omit<EditorProps<Host>, keyof HostAppProperties> & {
   hostApp: HostAppProperties;
+  importEmail?: ImportEmailHandler | undefined;
 }) => {
   const [element, setElement] = useState<Host | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -310,6 +324,9 @@ const useEditorElement = <
         Object.assign(editor, { [name]: next });
       }
     }
+    if (editor && "importEmail" in editor) {
+      Object.assign(editor, { importEmail });
+    }
     appliedHostApp.current = { editor, values: hostApp };
   });
 
@@ -380,6 +397,7 @@ const Shell = (
     actions,
     children,
     heading,
+    importEmail,
     onChange,
     onError,
     saveKey,
@@ -400,7 +418,14 @@ const Shell = (
     "mail-quilt-shell",
     {
       ...attributes,
-      ref: useEditorElement({ hostApp, onChange, onError, ref, value }),
+      ref: useEditorElement({
+        hostApp,
+        importEmail,
+        onChange,
+        onError,
+        ref,
+        value,
+      }),
     },
     children
   );

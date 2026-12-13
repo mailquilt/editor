@@ -3,14 +3,14 @@
 // that fell back to `any` would leave an expected error out, which fails the
 // build.
 import type {
-  BlocksDocument,
+  EmailDocument,
   MailQuilt,
   MailQuiltShell,
   SelectionTarget,
 } from "@mailquilt/editor";
 import type { SvelteHTMLElements } from "svelte/elements";
 
-const keep = (email: BlocksDocument) => email;
+const keep = (email: EmailDocument) => email;
 const show = (reason: string) => reason;
 
 export const editor: SvelteHTMLElements["mail-quilt"] = {

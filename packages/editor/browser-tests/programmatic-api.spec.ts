@@ -517,7 +517,7 @@ test.describe("programmatic API on <mail-quilt-shell>", () => {
       (element, { nextContent, secondEmail }) => {
         const host = element as MailQuiltShell;
         const email = host.value;
-        if (!email) {
+        if (!email || email.kind === "html") {
           throw new Error("Expected initial email");
         }
         const blockId = email.rows[0]?.columns[0]?.blocks[0]?.id ?? "";

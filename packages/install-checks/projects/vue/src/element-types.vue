@@ -5,18 +5,18 @@
 -->
 <script setup lang="ts">
 import type {
-  BlocksDocument,
+  EmailDocument,
   MailQuilt,
   MailQuiltShell,
   SelectionTarget,
 } from "@mailquilt/editor";
 
-const keep = (email: BlocksDocument) => email;
+const keep = (email: EmailDocument) => email;
 const show = (reason: string) => reason;
 const count = (value: number) => value;
 const uploadImage = (file: File) => Promise.resolve({ url: file.name });
-const empty: BlocksDocument | null = null;
-const maybeEmail: BlocksDocument | undefined = undefined;
+const empty: EmailDocument | null = null;
+const maybeEmail: EmailDocument | undefined = undefined;
 const useProgrammatic = (editor: MailQuilt, shell: MailQuiltShell) => {
   const target: SelectionTarget | null = editor.getSelection();
   editor.select(target);

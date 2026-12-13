@@ -15,6 +15,16 @@ const saveKey = params.get("save-key");
 if (saveKey) {
   shell.setAttribute("save-key", saveKey);
 }
+if (params.has("allow-html-mode")) {
+  shell.allowHtmlMode = true;
+}
+if (params.has("importers")) {
+  const loadImporters = async () => {
+    const { importEmail } = await import("@mailquilt/importers");
+    shell.importEmail = importEmail;
+  };
+  void loadImporters();
+}
 const frame = document.querySelector<HTMLElement>('[data-testid="frame"]');
 // Narrower than 640px, where the editor is laid out for a phone.
 if (params.has("narrow")) {

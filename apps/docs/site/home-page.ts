@@ -195,7 +195,9 @@ const startEditor = async (stage: HTMLElement) => {
       cancelAnimationFrame(painting);
       painting = requestAnimationFrame(() => {
         json.innerHTML = paintJson(detail.document);
-        jsonMeta.textContent = emailShape(detail.document);
+        if (detail.document.kind !== "html") {
+          jsonMeta.textContent = emailShape(detail.document);
+        }
       });
     }
     // Said once, as the note is announced each time its words change.

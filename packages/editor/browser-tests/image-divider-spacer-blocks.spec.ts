@@ -296,7 +296,10 @@ test.describe("an Image", () => {
     await context.unroute(missing);
     await canvas(page).evaluate((element, src) => {
       const editor = element as MailQuilt;
-      const email = editor.value as NonNullable<MailQuilt["value"]>;
+      const email = editor.value;
+      if (!email || email.kind === "html") {
+        return;
+      }
       const block = email.rows[0]?.columns[0]?.blocks[0] as { props: object };
       block.props = { src };
       editor.value = email;
