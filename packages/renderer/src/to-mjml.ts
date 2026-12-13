@@ -1,6 +1,6 @@
 import {
   BUILTIN_CUSTOM_BLOCKS,
-  loadDocument,
+  loadBlocksDocument,
   sanitizeEmailHtml,
 } from "@mailquilt/core";
 import type {
@@ -1092,7 +1092,7 @@ export const documentToMjml = (
 
 /** Throws if the document can't be trusted, and renders migrated older ones. */
 export const toMjml = (document: unknown, options: RenderEmailOptions = {}) => {
-  const loaded = loadDocument(document);
+  const loaded = loadBlocksDocument(document);
   if (!loaded.ok) {
     throw new Error(loaded.reason);
   }

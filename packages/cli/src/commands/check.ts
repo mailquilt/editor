@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
-import { loadDocument } from "@mailquilt/core";
+import { loadBlocksDocument } from "@mailquilt/core";
 import type { BlocksDocument } from "@mailquilt/core";
 import { checkEmail } from "@mailquilt/renderer";
 import type {
@@ -240,7 +240,7 @@ const loadEmailFile = async (
       ? parsedJson.version
       : undefined;
 
-  const loaded = loadDocument(parsedJson);
+  const loaded = loadBlocksDocument(parsedJson);
   if (!loaded.ok) {
     return { error: `document refused: ${loaded.reason}`, ok: false };
   }

@@ -5,7 +5,7 @@ import type { RowProps } from "./row-settings.js";
 import type { TextDirection, TranslationVariant } from "./translations.js";
 
 /** The version of the saved format that this code writes. */
-export const DOCUMENT_VERSION = 6;
+export const DOCUMENT_VERSION = 7;
 
 export const createId = () => {
   // getRandomValues, unlike randomUUID, also works on plain-HTTP host pages.
@@ -96,3 +96,42 @@ export interface BlocksDocument {
   /** Optional multi-language copy variants sharing this document's layout. */
   translations?: Record<string, TranslationVariant>;
 }
+
+/** Settings stored on an `HtmlDocument` (`kind: "html"`). */
+export interface HtmlEmailSettings {
+  preheader?: string;
+  language?: string;
+  /** Reading direction (`ltr` or `rtl`). Defaults to `ltr`. */
+  direction?: TextDirection;
+  /** Default ESP Merge Tag syntax when rendering template output. */
+  mergeTagSyntax?: BuiltinMergeTagSyntax;
+  /** Custom plain-text body. Unset, `renderText` extracts text from the HTML. */
+  plainText?: string;
+}
+
+/** A raw HTML email authored in Full HTML Mode (Format `v7`). */
+export interface HtmlDocument {
+  kind: "html";
+  version: number;
+  /** Raw email HTML authored in Full HTML Mode. */
+  html: string;
+  settings: HtmlEmailSettings;
+  /**
+   * Optional snapshot of the Blocks email before switching to Full HTML Mode,
+   * enabling lossless revert back to Blocks.
+   */
+  previousBlocks?: BlocksDocument;
+}
+
+/** Any saved Mail Quilt email: either structured Blocks or raw Full HTML. */
+export type EmailDocument = BlocksDocument | HtmlDocument;
+
+/** Type guard narrowing an `EmailDocument` to `HtmlDocument`. */
+export const isHtmlDocument = (
+  document: EmailDocument
+): document is HtmlDocument => document.kind === "html";
+
+/** Type guard narrowing an `EmailDocument` to `BlocksDocument`. */
+export const isBlocksDocument = (
+  document: EmailDocument
+): document is BlocksDocument => document.kind === "blocks";

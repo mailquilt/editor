@@ -127,11 +127,27 @@ const stringArray = (value: unknown): string[] =>
 const objectPropertyNames = (record: Record<string, unknown> | undefined) =>
   record && isRecord(record.properties) ? Object.keys(record.properties) : [];
 
+const blocksBranchOf = (
+  schema: Record<string, unknown>
+): Record<string, unknown> => {
+  if (Array.isArray(schema.oneOf)) {
+    const found = schema.oneOf.find(
+      (branch) =>
+        isRecord(branch) &&
+        getNestedRecord(branch, ["properties", "kind"])?.const === "blocks"
+    );
+    if (isRecord(found)) {
+      return found;
+    }
+  }
+  return schema;
+};
+
 const extractBlockPropSchemas = (
   schema: Record<string, unknown>
 ): Map<string, Record<string, unknown>> => {
   const result = new Map<string, Record<string, unknown>>();
-  const blockItems = getNestedRecord(schema, [
+  const blockItems = getNestedRecord(blocksBranchOf(schema), [
     "properties",
     "rows",
     "items",
@@ -172,10 +188,11 @@ export const getCoreSchemaSummary = (
   customBlocks?: readonly CustomBlockDefinition[]
 ): CoreSchemaSummary => {
   const schema = coreDocumentSchema as unknown as Record<string, unknown>;
+  const blocksSchema = blocksBranchOf(schema);
   const blockSchemas = extractBlockPropSchemas(schema);
   const versionSchema = getNestedRecord(schema, ["properties", "version"]);
   const documentVersion =
-    typeof versionSchema?.const === "number" ? versionSchema.const : 6;
+    typeof versionSchema?.const === "number" ? versionSchema.const : 7;
   const schemaId = typeof schema.$id === "string" ? schema.$id : null;
 
   const blockTypes: BlockSchemaSummary[] = BLOCK_TYPES.map(
@@ -204,16 +221,19 @@ export const getCoreSchemaSummary = (
     });
   }
 
-  const settingsSchema = getNestedRecord(schema, ["properties", "settings"]);
+  const settingsSchema = getNestedRecord(blocksSchema, [
+    "properties",
+    "settings",
+  ]);
   const styleSchema = getNestedRecord(settingsSchema, ["properties", "style"]);
-  const rowPropsSchema = getNestedRecord(schema, [
+  const rowPropsSchema = getNestedRecord(blocksSchema, [
     "properties",
     "rows",
     "items",
     "properties",
     "props",
   ]);
-  const columnPropsSchema = getNestedRecord(schema, [
+  const columnPropsSchema = getNestedRecord(blocksSchema, [
     "properties",
     "rows",
     "items",

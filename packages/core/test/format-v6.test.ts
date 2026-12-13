@@ -91,7 +91,7 @@ describe("Format v6 — Multi-ESP Merge Tags", () => {
     expect(loadDocument(editor.getDocument())).toMatchObject({
       document: {
         settings: { direction: "rtl", mergeTagSyntax: "liquid" },
-        version: 6,
+        version: 7,
       },
       ok: true,
     });

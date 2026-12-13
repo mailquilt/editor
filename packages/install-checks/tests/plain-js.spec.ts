@@ -38,7 +38,7 @@ test("a plain JS project's Shell opens, saves and reopens", async ({
   await checkShell(page, `${url}shell/`);
 });
 
-test("the published JSON Schema accepts version 6 emails and refuses a bad one", ({
+test("the published JSON Schema accepts version 7 emails and refuses a bad one", ({
   browserName,
 }) => {
   test.skip(
@@ -53,8 +53,11 @@ test("the published JSON Schema accepts version 6 emails and refuses a bad one",
   );
   const validate = new Ajv2020({ allErrors: true }).compile(schema);
   const emails = {
-    "core's version 6 fixture": readJson(
-      path.join(here, "../../core/test/fixtures/version-6.json")
+    "core's version 7 blocks fixture": readJson(
+      path.join(here, "../../core/test/fixtures/version-7.json")
+    ),
+    "core's version 7 HTML fixture": readJson(
+      path.join(here, "../../core/test/fixtures/version-7-html.json")
     ),
     "the docs' example email": readJson(
       path.join(
@@ -90,11 +93,11 @@ test("the published JSON Schema accepts version 6 emails and refuses a bad one",
     expect.objectContaining({ keyword: "pattern" })
   );
 
-  const v6 = structuredClone(emails["core's version 6 fixture"]) as {
+  const v7 = structuredClone(emails["core's version 7 blocks fixture"]) as {
     settings: { fonts: { name: string; url: string }[] };
   };
-  v6.settings.fonts[0] = {
-    ...(v6.settings.fonts[0] as { name: string; url: string }),
+  v7.settings.fonts[0] = {
+    ...(v7.settings.fonts[0] as { name: string; url: string }),
     url: "https://a..b/a.css",
   };
 
@@ -111,7 +114,7 @@ test("the published JSON Schema accepts version 6 emails and refuses a bad one",
       },
       "/settings/fontFamily",
     ],
-    ["an empty host label in a web font URL", v6, "/settings/fonts/0/url"],
+    ["an empty host label in a web font URL", v7, "/settings/fonts/0/url"],
     [
       "a port above 65535 in a web font URL",
       {
@@ -712,7 +715,7 @@ test("Format v5 APIs (defineCustomBlock, countdown, table, html, backgroundImage
   const result = JSON.parse(
     stdout.slice(stdout.indexOf("RESULT") + "RESULT".length)
   );
-  expect(result.version).toBe(6);
+  expect(result.version).toBe(7);
   expect(result.builtinCount).toBeGreaterThanOrEqual(1);
   expect(result.countdownType).toBe("countdown");
   expect(result.hasHeroBg).toBe(true);
@@ -911,7 +914,7 @@ test("0.9.0 packed tarballs support Format v6 dynamic rendering, Personas, Locks
   const result = JSON.parse(
     stdout.slice(stdout.indexOf("RESULT") + "RESULT".length)
   );
-  expect(result.version).toBe(6);
+  expect(result.version).toBe(7);
   expect(result.refusedCode).toBe("locked");
   expect(result.hasLiquidCondition).toBe(true);
   expect(result.hasLiquidFallback).toBe(true);

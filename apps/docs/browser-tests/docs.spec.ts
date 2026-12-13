@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import nodePath from "node:path";
 
-import { BLOCK_TYPES, loadDocument } from "@mailquilt/core";
+import { BLOCK_TYPES, loadBlocksDocument, loadDocument } from "@mailquilt/core";
 import schema from "@mailquilt/core/schema.json" with { type: "json" };
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
@@ -511,7 +511,7 @@ test("the document format reference's example is an email core loads", async ({
     .locator("pre code")
     .textContent();
 
-  const loaded = loadDocument(JSON.parse(example ?? ""));
+  const loaded = loadBlocksDocument(JSON.parse(example ?? ""));
 
   expect(loaded).toMatchObject({ ok: true });
   const used = new Set(

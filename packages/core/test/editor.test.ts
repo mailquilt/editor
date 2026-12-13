@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createEditor, createEmail, loadDocument } from "../src/index.js";
+import { createEditor, createEmail, loadBlocksDocument } from "../src/index.js";
 import type { Operation } from "../src/index.js";
 import { editorOfLoaded } from "../src/internal.js";
 
@@ -155,7 +155,7 @@ describe("refusing a Command", () => {
 });
 
 const internalEditorFor = (document: ReturnType<typeof createEmail>) => {
-  const loaded = loadDocument(document);
+  const loaded = loadBlocksDocument(document);
   if (!loaded.ok) {
     throw new Error(loaded.reason);
   }

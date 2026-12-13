@@ -1,4 +1,8 @@
-import { createEditor, loadDocument } from "@mailquilt/core";
+import {
+  createEditor,
+  loadBlocksDocument,
+  loadDocument,
+} from "@mailquilt/core";
 import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
 import { describe, expect, it } from "vitest";
 
@@ -78,7 +82,7 @@ describe("Starter emails", () => {
   it.each(STARTER_EMAILS.map((starter) => [starter.name, starter] as const))(
     "%s loads, renders to HTML and plain text, and passes checkEmail with 0 Problems",
     async (_name, starter) => {
-      const loaded = loadDocument(starter.email);
+      const loaded = loadBlocksDocument(starter.email);
       expect(loaded.ok).toBe(true);
       if (!loaded.ok) {
         return;
@@ -103,7 +107,7 @@ describe("Starter emails", () => {
         hasRows: true,
         hasUnsubscribe: true,
         textLengthOk: true,
-        version: 6,
+        version: 7,
       });
       expect(problems).toStrictEqual([]);
     }

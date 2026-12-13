@@ -1,4 +1,4 @@
-import { createEmail, loadDocument } from "@mailquilt/core";
+import { createEmail, loadBlocksDocument } from "@mailquilt/core";
 import type { ApplyResult, BlocksDocument, Command } from "@mailquilt/core";
 import { editorOfLoaded } from "@mailquilt/core/internal";
 import type { InternalEditor } from "@mailquilt/core/internal";
@@ -50,7 +50,7 @@ export const startFrom = (
 
 /** Why picking the email would be refused, from an empty one, or nothing. */
 const tryPick = (email: BlocksDocument) => {
-  const loaded = loadDocument({ ...createEmail(), rows: [] });
+  const loaded = loadBlocksDocument({ ...createEmail(), rows: [] });
   if (!loaded.ok) {
     return loaded.reason;
   }
@@ -70,7 +70,7 @@ export const usableStarters = (given: readonly StarterEmail[] | undefined) =>
       if (!(description === undefined || typeof description === "string")) {
         return { ok: false, reason: "its description isn't text" };
       }
-      const loaded = loadDocument(email);
+      const loaded = loadBlocksDocument(email);
       if (!loaded.ok) {
         return { ok: false, reason: loaded.reason };
       }

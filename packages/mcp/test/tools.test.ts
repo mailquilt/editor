@@ -63,7 +63,7 @@ describe("@mailquilt/mcp tools", () => {
     }).toStrictEqual({
       allHaveSchemas: true,
       blockTypes: BLOCK_TYPES.map(({ type }) => type),
-      documentVersion: 6,
+      documentVersion: 7,
       hasSharedSchemas: true,
       rowLayouts: [...ROW_LAYOUTS],
     });
@@ -162,7 +162,7 @@ describe("@mailquilt/mcp tools", () => {
       path: "emails/welcome.json",
     });
     expect(parseToolJson(read)).toMatchObject({
-      document: { version: 6 },
+      document: { version: 7 },
       path: "emails/welcome.json",
       summary: { blockCount: 2 },
     });

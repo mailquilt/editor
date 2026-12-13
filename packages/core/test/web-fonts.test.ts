@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { createEditor, createEmail, loadDocument } from "../src/index.js";
+import {
+  createEditor,
+  createEmail,
+  loadBlocksDocument,
+  loadDocument,
+} from "../src/index.js";
 import type { BlocksDocument } from "../src/index.js";
 import { fontFamilyNames } from "../src/internal.js";
 
@@ -204,7 +209,7 @@ const savedWith = (fonts: unknown): unknown => {
 
 describe("a saved web font", () => {
   it("loads as it was saved", () => {
-    const loaded = loadDocument(savedWith([FRAUNCES]));
+    const loaded = loadBlocksDocument(savedWith([FRAUNCES]));
 
     expect(loaded.ok && loaded.document.settings.fonts).toStrictEqual([
       FRAUNCES,
@@ -213,7 +218,7 @@ describe("a saved web font", () => {
 
   // Only a change drops a font nothing names.
   it("that nothing names is kept when the settings are sent back unchanged", () => {
-    const loaded = loadDocument(savedWith([FRAUNCES]));
+    const loaded = loadBlocksDocument(savedWith([FRAUNCES]));
     const editor = createEditor({
       document: loaded.ok ? loaded.document : createEmail(),
     });

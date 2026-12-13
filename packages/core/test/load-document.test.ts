@@ -7,6 +7,7 @@ import {
   BLOCK_TYPES,
   createEditor,
   isSameDocument,
+  loadBlocksDocument,
   loadDocument,
 } from "../src/index.js";
 import { DOCUMENT_VERSION } from "../src/internal.js";
@@ -38,7 +39,7 @@ const pretendVersion0 = () => {
 
 describe(loadDocument, () => {
   it("loads a saved email exactly as it was saved", () => {
-    const document = readFixture("version-6");
+    const document = readFixture("version-7");
     const blockTypes = new Set(
       document.rows.flatMap(
         (row: { columns: { blocks: { type: string }[] }[] }) =>
@@ -50,17 +51,21 @@ describe(loadDocument, () => {
       new Set(BLOCK_TYPES.map(({ type }) => type))
     );
     expect(loadDocument(document)).toStrictEqual({
-      document: readFixture("version-6"),
+      document: readFixture("version-7"),
       ok: true,
     });
   });
 
-  it("migrates version 5 losslessly to version 6", () => {
-    const saved = readFixture("version-5");
-    const expected = { ...readFixture("version-5"), version: 6 };
+  it("migrates version 5 and version 6 losslessly to version 7", () => {
+    const savedV5 = readFixture("version-5");
+    const savedV6 = readFixture("version-6");
 
-    expect(loadDocument(saved)).toStrictEqual({
-      document: expected,
+    expect(loadDocument(savedV5)).toStrictEqual({
+      document: { ...readFixture("version-5"), version: 7 },
+      ok: true,
+    });
+    expect(loadDocument(savedV6)).toStrictEqual({
+      document: { ...readFixture("version-6"), version: 7 },
       ok: true,
     });
   });
@@ -95,16 +100,16 @@ describe(loadDocument, () => {
 
   // structuredClone() would throw on one.
   it("loads one wrapped in a Proxy, as Vue's reactive() makes", () => {
-    const email = readFixture("version-6");
+    const email = readFixture("version-7");
 
     expect(loadDocument(new Proxy(email, {}))).toStrictEqual({
-      document: readFixture("version-6"),
+      document: readFixture("version-7"),
       ok: true,
     });
   });
 
   it("returns a document that shares nothing with the one passed in", () => {
-    const email = readFixture("version-6");
+    const email = readFixture("version-7");
     const loaded = loadDocument(email);
 
     email.settings.width = 500;
@@ -114,7 +119,7 @@ describe(loadDocument, () => {
     email.rows[1].columns[0].blocks.push("changed");
 
     expect(loaded).toStrictEqual({
-      document: readFixture("version-6"),
+      document: readFixture("version-7"),
       ok: true,
     });
   });
@@ -132,7 +137,7 @@ describe("refusing a document", () => {
     ],
     [
       "a document of another kind",
-      (email) => ({ ...email, kind: "html" }),
+      (email) => ({ ...email, kind: "markdown" }),
       /kind/u,
     ],
     [
@@ -585,7 +590,7 @@ describe("a Row hidden on phones in version 3", () => {
     const email = withHiding(true);
     email.rows[0].props.showOn = "phone";
 
-    const loaded = loadDocument(email);
+    const loaded = loadBlocksDocument(email);
 
     expect(loaded.ok && loaded.document.rows[0]?.props).toStrictEqual({
       backgroundColor: "#ffffff",
@@ -597,7 +602,7 @@ describe("a Row hidden on phones in version 3", () => {
     const email = withHiding(true);
     email.rows[0].props.showOn = undefined;
 
-    const loaded = loadDocument(email);
+    const loaded = loadBlocksDocument(email);
 
     expect(loaded.ok && loaded.document.rows[0]?.props).toStrictEqual({
       backgroundColor: "#ffffff",
@@ -686,7 +691,7 @@ describe("a fontFamily saved with version 3", () => {
     const email = readFixture("version-3");
     email.settings.fontFamily = fontFamily;
 
-    const loaded = loadDocument(email);
+    const loaded = loadBlocksDocument(email);
 
     expect(loaded.ok && loaded.document.settings.fontFamily).toBe(expected);
   });
@@ -704,7 +709,7 @@ describe("a fontFamily saved with version 3", () => {
     const email = syntheticVersion1();
     email.settings.fontFamily = "Arial,";
 
-    const loaded = loadDocument(email);
+    const loaded = loadBlocksDocument(email);
 
     expect(loaded.ok && loaded.document.version).toBe(DOCUMENT_VERSION);
     expect(loaded.ok && loaded.document.settings.fontFamily).toBe("Arial");
@@ -940,7 +945,7 @@ describe("creating an editor from a saved document", () => {
   });
 
   it("edits a good document", () => {
-    const document = readFixture("version-6");
+    const document = readFixture("version-7");
 
     expect(createEditor({ document }).getDocument()).toStrictEqual(document);
   });

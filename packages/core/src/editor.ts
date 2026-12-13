@@ -4,8 +4,8 @@ import type { RefusalCode } from "./commands.js";
 import type { CustomBlockDefinition } from "./custom-blocks.js";
 import type { BlocksDocument } from "./document.js";
 import { isSameDocument } from "./is-same-document.js";
-import { loadDocument } from "./load-document.js";
-import type { LoadResult } from "./load-document.js";
+import { loadBlocksDocument } from "./load-document.js";
+import type { LoadBlocksResult } from "./load-document.js";
 import { applyOperation, reverseOperation } from "./operations.js";
 import type { Operation, SetPropsOperation } from "./operations.js";
 
@@ -113,7 +113,7 @@ const mergeSetProps = (
  * again. It keeps that document as its own, so nothing else may change it.
  */
 export const editorOfLoaded = (
-  { document: loadedDocument }: Extract<LoadResult, { ok: true }>,
+  { document: loadedDocument }: Extract<LoadBlocksResult, { ok: true }>,
   {
     customBlocks,
   }: { customBlocks?: readonly CustomBlockDefinition[] | undefined } = {}
@@ -301,7 +301,7 @@ export const createEditor = ({
   customBlocks,
   document: initialDocument,
 }: CreateEditorOptions): Editor => {
-  const loaded = loadDocument(initialDocument);
+  const loaded = loadBlocksDocument(initialDocument);
   if (!loaded.ok) {
     throw new Error(loaded.reason);
   }

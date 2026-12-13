@@ -2,7 +2,7 @@ import {
   BUILTIN_CUSTOM_BLOCKS,
   countTranslationProgress,
   isRtlLanguage,
-  loadDocument,
+  loadBlocksDocument,
   sanitizeEmailHtml,
 } from "@mailquilt/core";
 import type {
@@ -1133,7 +1133,7 @@ const mapCustomRuleFinding = (finding: CustomRuleFinding): Problem => {
  * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const checkableLinkUrls = (document: unknown): readonly string[] => {
-  const loaded = loadDocument(document);
+  const loaded = loadBlocksDocument(document);
   if (!loaded.ok) {
     return [];
   }
@@ -1353,7 +1353,7 @@ export const checkEmail = async (
     ...renderOptions
   }: CheckEmailOptions = {}
 ) => {
-  const loaded = loadDocument(document);
+  const loaded = loadBlocksDocument(document);
   if (!loaded.ok) {
     throw new Error(loaded.reason);
   }

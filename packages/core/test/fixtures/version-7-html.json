@@ -1,0 +1,11 @@
+{
+  "html": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <title>Welcome</title>\n  </head>\n  <body style=\"margin:0;padding:24px;font-family:Arial,sans-serif;\">\n    <h1>Hello {{first_name}}</h1>\n    <p>Thanks for joining.</p>\n  </body>\n</html>\n",
+  "kind": "html",
+  "settings": {
+    "direction": "ltr",
+    "language": "en",
+    "mergeTagSyntax": "handlebars",
+    "preheader": "Welcome to Mail Quilt"
+  },
+  "version": 7
+}

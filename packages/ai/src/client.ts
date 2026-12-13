@@ -2,7 +2,7 @@ import {
   createEditor,
   createEmail,
   isRtlLanguage,
-  loadDocument,
+  loadBlocksDocument,
 } from "@mailquilt/core";
 import type {
   BlocksDocument,
@@ -996,7 +996,7 @@ export const createAiClient = (
         );
       }
 
-      const loadedBefore = loadDocument(document);
+      const loadedBefore = loadBlocksDocument(document);
       if (!loadedBefore.ok) {
         return fail(
           "validation-failed",
@@ -1129,7 +1129,7 @@ export const createAiClient = (
           return urlFailure;
         }
 
-        const loaded = loadDocument(normalized);
+        const loaded = loadBlocksDocument(normalized);
         if (!loaded.ok) {
           return fail(
             "validation-failed",
@@ -1156,7 +1156,7 @@ export const createAiClient = (
       selection,
       signal,
     }) => {
-      const loadedBefore = loadDocument(document);
+      const loadedBefore = loadBlocksDocument(document);
       if (!loadedBefore.ok) {
         return fail(
           "validation-failed",
@@ -1329,7 +1329,7 @@ export const createAiClient = (
         );
       }
 
-      const loadedBefore = loadDocument(document);
+      const loadedBefore = loadBlocksDocument(document);
       if (!loadedBefore.ok) {
         return fail(
           "validation-failed",

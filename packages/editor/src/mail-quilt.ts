@@ -3,7 +3,7 @@ import {
   BUILTIN_CUSTOM_BLOCKS,
   isRtlLanguage,
   isSameDocument,
-  loadDocument,
+  loadBlocksDocument,
   resolveDocumentLocale,
 } from "@mailquilt/core";
 import type {
@@ -15,7 +15,7 @@ import type {
   Command,
   CustomBlockDefinition,
   DisplayCondition,
-  LoadResult,
+  LoadBlocksResult,
   LockConfig,
   MergeTagSyntax,
   Operation,
@@ -1796,7 +1796,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.#show(undefined);
       return;
     }
-    const loaded = loadDocument(value);
+    const loaded = loadBlocksDocument(value);
     if (!loaded.ok) {
       refusedEditors.add(this);
       this.#emitError(loaded.reason);
@@ -4200,8 +4200,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     }
   }
 
-  /** Opens an email that `loadDocument` accepted, or none. */
-  #show(loaded: Extract<LoadResult, { ok: true }> | undefined) {
+  /** Opens an email that `loadBlocksDocument` accepted, or none. */
+  #show(loaded: Extract<LoadBlocksResult, { ok: true }> | undefined) {
     const hadFocus = Boolean(this.shadowRoot?.activeElement);
     this.#check.forget({ clearPrevious: true });
     this.#announcements.clear();

@@ -1,0 +1,369 @@
+import * as v from "valibot";
+
+import { createHtmlEmail } from "./create-email.js";
+import type {
+  BlocksDocument,
+  HtmlDocument,
+  HtmlEmailSettings,
+} from "./document.js";
+import { newHtmlLanguageSettingsSchema } from "./email-settings.js";
+import { isSameDocument } from "./is-same-document.js";
+import { loadBlocksDocument, loadHtmlDocument } from "./load-document.js";
+import type { LoadBlocksResult, LoadHtmlResult } from "./load-document.js";
+import { describeIssues } from "./validation.js";
+import { isPlainObject } from "./value-schemas.js";
+
+/** A recorded change to an `HtmlDocument`. Plain JSON for undo/redo & sync. */
+export type HtmlOperation =
+  | {
+      type: "setHtml";
+      html: string;
+      previousHtml: string;
+    }
+  | {
+      type: "setHtmlSettings";
+      settings: HtmlEmailSettings;
+      previousSettings: HtmlEmailSettings;
+    };
+
+/** A request to change an `HtmlDocument`. */
+export type HtmlCommand =
+  | { type: "setHtml"; html: string }
+  | { type: "updateHtmlSettings"; settings: Record<string, unknown> };
+
+export type HtmlRefusalCode = "invalidCommand" | "invalidProps" | "unchanged";
+
+export type HtmlApplyResult =
+  | { ok: true }
+  | { ok: false; code: HtmlRefusalCode; reason: string };
+
+export interface HtmlApplyOptions {
+  /** Joins sequential `setHtml` or `updateHtmlSettings` edits into one undo step. */
+  mergeKey?: string;
+}
+
+export interface HtmlEditor {
+  apply: (command: HtmlCommand, options?: HtmlApplyOptions) => HtmlApplyResult;
+  undo: () => boolean;
+  redo: () => boolean;
+  canUndo: () => boolean;
+  canRedo: () => boolean;
+  getDocument: () => HtmlDocument;
+  subscribe: (listener: (operations: HtmlOperation[]) => void) => () => void;
+}
+
+export interface CreateHtmlEditorOptions {
+  document: HtmlDocument;
+}
+
+const htmlCommandSchema = v.variant("type", [
+  v.strictObject({
+    html: v.string(),
+    type: v.literal("setHtml"),
+  }),
+  v.strictObject({
+    settings: v.custom<Record<string, unknown>>(
+      isPlainObject,
+      "Expected an object"
+    ),
+    type: v.literal("updateHtmlSettings"),
+  }),
+]);
+
+const stripUndefined = <T extends object>(obj: T): T =>
+  Object.fromEntries(
+    Object.entries(obj).filter(([, value]) => value !== undefined)
+  ) as T;
+
+const applyHtmlOperation = (
+  document: HtmlDocument,
+  operation: HtmlOperation
+) => {
+  if (operation.type === "setHtml") {
+    document.html = operation.html;
+  } else {
+    document.settings = structuredClone(operation.settings);
+  }
+};
+
+const reverseHtmlOperation = (operation: HtmlOperation): HtmlOperation =>
+  operation.type === "setHtml"
+    ? {
+        html: operation.previousHtml,
+        previousHtml: operation.html,
+        type: "setHtml",
+      }
+    : {
+        previousSettings: operation.settings,
+        settings: operation.previousSettings,
+        type: "setHtmlSettings",
+      };
+
+const planHtmlCommand = (
+  current: HtmlDocument,
+  rawCommand: HtmlCommand
+):
+  | { ok: true; operation: HtmlOperation }
+  | { ok: false; code: HtmlRefusalCode; reason: string } => {
+  const parsed = v.safeParse(htmlCommandSchema, rawCommand);
+  if (!parsed.success) {
+    return {
+      code: "invalidCommand",
+      ok: false,
+      reason: describeIssues(parsed.issues),
+    };
+  }
+  const command = parsed.output;
+  if (command.type === "setHtml") {
+    if (command.html === current.html) {
+      return { code: "unchanged", ok: false, reason: "Nothing would change" };
+    }
+    return {
+      ok: true,
+      operation: {
+        html: command.html,
+        previousHtml: current.html,
+        type: "setHtml",
+      },
+    };
+  }
+  const merged = Object.fromEntries(
+    Object.entries({ ...current.settings, ...command.settings }).map(
+      ([key, value]) => [key, value === null ? undefined : value]
+    )
+  );
+  const validated = v.safeParse(newHtmlLanguageSettingsSchema, merged);
+  if (!validated.success) {
+    return {
+      code: "invalidProps",
+      ok: false,
+      reason: describeIssues(validated.issues),
+    };
+  }
+  const next = stripUndefined(validated.output);
+  if (isSameDocument(next, current.settings)) {
+    return { code: "unchanged", ok: false, reason: "Nothing would change" };
+  }
+  return {
+    ok: true,
+    operation: {
+      previousSettings: { ...current.settings },
+      settings: next,
+      type: "setHtmlSettings",
+    },
+  };
+};
+
+const mergeHtmlOperations = (
+  earlier: HtmlOperation,
+  later: HtmlOperation
+): HtmlOperation | undefined => {
+  if (earlier.type === "setHtml" && later.type === "setHtml") {
+    return { ...earlier, html: later.html };
+  }
+  if (earlier.type === "setHtmlSettings" && later.type === "setHtmlSettings") {
+    return { ...earlier, settings: later.settings };
+  }
+};
+
+const isNoOpHtmlOperation = (operation: HtmlOperation) =>
+  operation.type === "setHtml"
+    ? operation.html === operation.previousHtml
+    : isSameDocument(operation.settings, operation.previousSettings);
+
+/** Creates an `HtmlEditor` from a document already validated by `loadHtmlDocument`. */
+export const htmlEditorOfLoaded = ({
+  document: loadedDocument,
+}: Extract<LoadHtmlResult, { ok: true }>): HtmlEditor => {
+  let current = structuredClone(loadedDocument);
+  const undoStack: HtmlOperation[][] = [];
+  const redoStack: HtmlOperation[][] = [];
+  let openMergeKey: string | undefined;
+  const listeners = new Set<(operations: HtmlOperation[]) => void>();
+  const unheard: HtmlOperation[][] = [];
+  let notifying = false;
+
+  const changeDocument = (operations: HtmlOperation[]) => {
+    const next = structuredClone(current);
+    for (const op of operations) {
+      applyHtmlOperation(next, op);
+    }
+    current = next;
+  };
+
+  const notify = (operations: HtmlOperation[]) => {
+    unheard.push(operations);
+    if (notifying) {
+      return;
+    }
+    notifying = true;
+    let failure: { error: unknown } | undefined;
+    for (let next = unheard.shift(); next; next = unheard.shift()) {
+      const snapshot = [...listeners];
+      for (const listener of snapshot) {
+        try {
+          listener(structuredClone(next));
+        } catch (error) {
+          failure ??= { error };
+        }
+      }
+    }
+    notifying = false;
+    if (failure) {
+      throw failure.error;
+    }
+  };
+
+  return {
+    apply: (command, options) => {
+      const plan = planHtmlCommand(current, command);
+      if (!plan.ok) {
+        return plan;
+      }
+      const { operation } = plan;
+      changeDocument([operation]);
+      const mergeKey = options?.mergeKey;
+      const openStep = undoStack.at(-1);
+      if (openStep && mergeKey !== undefined && mergeKey === openMergeKey) {
+        const index = openStep.findLastIndex(
+          (earlier) => mergeHtmlOperations(earlier, operation) !== undefined
+        );
+        const earlier = openStep[index];
+        const merged = earlier
+          ? mergeHtmlOperations(earlier, operation)
+          : undefined;
+        if (merged) {
+          if (isNoOpHtmlOperation(merged)) {
+            openStep.splice(index, 1);
+          } else {
+            openStep[index] = merged;
+          }
+        } else {
+          openStep.push(operation);
+        }
+        openMergeKey = mergeKey;
+        if (openStep.length === 0) {
+          undoStack.pop();
+          openMergeKey = undefined;
+        }
+      } else {
+        undoStack.push([operation]);
+        openMergeKey = mergeKey;
+      }
+      redoStack.length = 0;
+      notify([operation]);
+      return { ok: true };
+    },
+    canRedo: () => redoStack.length > 0,
+    canUndo: () => undoStack.length > 0,
+    getDocument: () => structuredClone(current),
+    redo: () => {
+      const step = redoStack.pop();
+      if (!step) {
+        return false;
+      }
+      changeDocument(step);
+      undoStack.push(step);
+      openMergeKey = undefined;
+      notify(step);
+      return true;
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    undo: () => {
+      const step = undoStack.pop();
+      if (!step) {
+        return false;
+      }
+      const reversed = step.map(reverseHtmlOperation).toReversed();
+      changeDocument(reversed);
+      redoStack.push(step);
+      openMergeKey = undefined;
+      notify(reversed);
+      return true;
+    },
+  };
+};
+
+/** Throws if `document` isn't a valid `HtmlDocument`, with the reason. */
+export const createHtmlEditor = ({
+  document: initialDocument,
+}: CreateHtmlEditorOptions): HtmlEditor => {
+  const loaded = loadHtmlDocument(initialDocument);
+  if (!loaded.ok) {
+    throw new Error(loaded.reason);
+  }
+  return htmlEditorOfLoaded(loaded);
+};
+
+export interface ToHtmlDocumentOptions {
+  /**
+   * Keeps a validated snapshot of the Blocks document on `previousBlocks` so
+   * the author can revert back to Blocks without re-parsing HTML. Defaults to
+   * `true`.
+   */
+  keepPreviousBlocks?: boolean;
+}
+
+/**
+ * Transitions a `BlocksDocument` into a Format `v7` `HtmlDocument`, copying
+ * shared metadata (`language`, `preheader`, `direction`, `mergeTagSyntax`,
+ * `plainText`) and optionally saving `previousBlocks` for lossless revert.
+ * Throws if `blocksDocument` fails `loadBlocksDocument`.
+ */
+export const toHtmlDocument = (
+  blocksDocument: BlocksDocument,
+  html: string,
+  options: ToHtmlDocumentOptions = {}
+): HtmlDocument => {
+  const loaded = loadBlocksDocument(blocksDocument);
+  if (!loaded.ok) {
+    throw new Error(loaded.reason);
+  }
+  const { direction, language, mergeTagSyntax, plainText, preheader } =
+    loaded.document.settings;
+  const settings: HtmlEmailSettings = stripUndefined({
+    direction,
+    language,
+    mergeTagSyntax,
+    plainText,
+    preheader,
+  });
+  return createHtmlEmail({
+    html,
+    ...(options.keepPreviousBlocks === false
+      ? {}
+      : { previousBlocks: loaded.document }),
+    settings,
+  });
+};
+
+/**
+ * Transitions an `HtmlDocument` back into a validated `BlocksDocument`:
+ * - When `convertedBlocks` is provided (for example from `@mailquilt/importers`'s
+ *   `importHtml()`), validates and returns it.
+ * - Otherwise restores `htmlDocument.previousBlocks` losslessly if present.
+ */
+export const toBlocksDocument = (
+  htmlDocument: HtmlDocument,
+  convertedBlocks?: unknown
+): LoadBlocksResult => {
+  const loadedHtml = loadHtmlDocument(htmlDocument);
+  if (!loadedHtml.ok) {
+    return loadedHtml;
+  }
+  if (convertedBlocks !== undefined) {
+    return loadBlocksDocument(convertedBlocks);
+  }
+  if (!loadedHtml.document.previousBlocks) {
+    return {
+      ok: false,
+      reason: "This HTML document has no saved Blocks snapshot to restore",
+    };
+  }
+  return loadBlocksDocument(loadedHtml.document.previousBlocks);
+};
