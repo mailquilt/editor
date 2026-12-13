@@ -36,6 +36,14 @@ const text = renderText(email);
 
 It needs no MJML, so it returns the text rather than a promise. When `settings.plainText` is set on the email (such as from Check's **Custom** plain-text editor), `renderText()` returns that text directly instead of generating from Blocks. Otherwise each Block is a paragraph of its own: a Heading in capitals, a Text Block's lines and Lists, a link as its text with its URL after it in brackets, a Button as its label and URL, an Image as its alt text in square brackets, a Social Block's links as the network's name and URL, a Menu's links as each label and URL, a Video with its alt text in square brackets when it has any followed by its line's words and link (or its link in brackets after the alt text, or the link alone without alt text), a Table's rows and cells separated cleanly, an HTML Block's stripped text, and each Custom Block via its `renderText()` (or stripped `renderHtml()`). Merge Tags stay as written, as in the HTML (unless `sampleValues` is passed). Auto-generated text follows the desktop version: a Row or Block set to show only on phones is left out, as the email holds its desktop twin's words too, and a client that shows only text has no phone to show it on. It refuses the same emails `renderEmail()` does, by throwing with the reason.
 
+## Rendering `HtmlDocument` (Full HTML mode)
+
+Format `v7` emails with `kind: "html"` ([Full HTML mode](./html-mode)) work with the same three functions—`renderEmail()`, `renderText()`, and `checkEmail()`—without running MJML:
+
+- `renderEmail(htmlDoc)` returns `document.html` intact without loading MJML, applying optional `mergeTagSyntax` rewriting or `persona` substitution when requested.
+- `renderText(htmlDoc)` strips the HTML into clean plain text (or returns `settings.plainText` when set) while preserving Merge Tags.
+- `checkEmail(htmlDoc)` runs preheader, language, RTL direction, alt-text, link, Merge Tag, Gmail 102 KB size, brand, compatibility, broken-link, and custom rules.
+
 ## Dynamic emails, ESP syntax, Personas & locales
 
 `renderEmail()`, `renderText()`, and `checkEmail()` accept Format `v6` options (see [Dynamic emails](./dynamic-emails) and [Governance, Synced Rows & RTL](./governance)):

@@ -1,0 +1,17 @@
+Full HTML Mode Format v7 passthrough test with MSO ghost tables and dark mode͏‌ ͏‌
+
+Full HTML Mode · Format v7
+
+Hi Maya, your raw HTML stays intact
+
+On the Pro workspace, Mail Quilt renders kind: "html" documents without running MJML or stripping MSO conditional comments.
+
+Open HTML Mode Guide
+
+MSO Ghost Table + Fluid Hybrid
+
+This two-column block relies on <!--[if mso]> ghost tables that classic Outlook needs and modern clients ignore.
+
+Read the importers reference
+
+Mail Quilt 0.10.0 Email on Acid #3 · Unsubscribe

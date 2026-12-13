@@ -9,7 +9,7 @@ import {
 } from "./fresh-projects.ts";
 import type { ProjectName } from "./fresh-projects.ts";
 
-const packages = ["core", "renderer", "editor", "react"];
+const packages = ["core", "renderer", "editor", "react", "importers"];
 const here = import.meta.dirname;
 /** The code the quick start shows, which each fresh project is built from. */
 const quickStart = path.join(

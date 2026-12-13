@@ -1,0 +1,117 @@
+---
+title: Full HTML mode
+description: Edit complete HTML emails with a lazy-loaded CodeMirror 6 editor, live sandboxed preview, Gmail size gauge, Check Studio, and safe Blocks ↔ HTML switching.
+seo:
+  title: "Full HTML mode: CodeMirror HTML editor and live email preview"
+---
+
+Full HTML mode lets technical teams author or edit raw HTML emails directly inside `<mail-quilt>` and `<mail-quilt-shell>` while keeping live sandboxed previews, dark-mode simulation, Check Studio, and versioned JSON storage (`HtmlDocument`, format `v7`).
+
+It is **opt-in** (`allowHtmlMode` defaults to `false`). When unset, zero HTML-mode controls appear in the editor and zero CodeMirror code is downloaded.
+
+## Turn it on
+
+Set `allowHtmlMode` on `<mail-quilt>` or `<mail-quilt-shell>` (or pass `allowHtmlMode` in React). Pass `importHtml` (or `importEmail` on the Shell) if you also want users to convert edited HTML back into visual Blocks:
+
+```tsx
+import { importEmail } from "@mailquilt/importers";
+import { MailQuiltShell } from "@mailquilt/react";
+
+export function EmailStudio() {
+  return (
+    <MailQuiltShell
+      allowHtmlMode
+      importEmail={importEmail}
+      saveKey="my-app:email"
+    />
+  );
+}
+```
+
+With `<mail-quilt>` directly:
+
+```js
+import "@mailquilt/editor";
+import { importHtml } from "@mailquilt/importers";
+
+const editor = document.querySelector("mail-quilt");
+editor.allowHtmlMode = true;
+editor.importHtml = importHtml;
+```
+
+On `<mail-quilt-shell>`, passing `importEmail` enables both the multi-format [Import email](./importers#shell-import-dialog) dialog and the **Convert HTML to Blocks** option when leaving HTML mode (unless you override it with a separate `importHtml` handler).
+
+## Code editor and split preview
+
+When a user opens an `HtmlDocument` or switches from Blocks to HTML mode, Mail Quilt lazy-loads CodeMirror 6 in a separate bundle chunk and renders a two-pane workspace:
+
+- **Code card (left):** HTML syntax highlighting tuned for both the light and built-in dark themes, Merge Tag highlighting (`{{tag}}` and `*|TAG|*`), a live **Gmail 102 KB** byte gauge, **Wrap** toggle, and an anchored **Settings** popover for preheader, language, text direction (`LTR` / `RTL`), and default Merge Tag syntax.
+- **Live preview (right):** A debounced sandboxed iframe (`sandbox="allow-same-origin"`, scripts blocked) with **Desktop** (600 px) and **Phone** (375 px) frame widths and **Light | Darken | Invert** dark-mode simulation matching [Check Studio](./check-studio#dark-mode-inbox-simulator).
+- **Resizable split seam:** Drag the divider between the code card and preview, or focus it and press <kbd>ArrowLeft</kbd>, <kbd>ArrowRight</kbd>, <kbd>Home</kbd>, or <kbd>End</kbd>.
+- **Undo and redo:** Edits inside CodeMirror feed directly into `@mailquilt/core`'s `HtmlEditor` undo stack (`Mod+Z` / `Shift+Mod+Z` and top-bar buttons).
+- **Phone layout:** Below 640 px, the top bar switches to **Code | Preview | Check** tabs, **Settings** opens as a bottom sheet, and the code editor and inputs stay at `16px` so iOS Safari never auto-zooms.
+
+## Switching between Blocks and HTML
+
+Mail Quilt never tries to keep raw HTML and visual Blocks in continuous two-way sync. Instead, transitions are explicit and reversible:
+
+1. **Blocks → HTML (`Switch to HTML mode?`):** Compiles the current `BlocksDocument` to HTML, wraps it in a format `v7` `HtmlDocument`, and stores the original `BlocksDocument` inside `previousBlocks`.
+2. **HTML → Blocks (`Return to Blocks`):** Offers two explicit choices:
+   - **Restore saved Blocks (lossless):** Available whenever `previousBlocks` is present. Restores the exact pre-switch `BlocksDocument` and discards raw HTML edits.
+   - **Convert HTML to Blocks:** Available when `importHtml` (or Shell `importEmail`) is provided. Parses the current HTML into editable Rows and Blocks, placing unrecognized markup in sanitized HTML Blocks so content is preserved.
+
+## Read-only HTML documents
+
+If your app loads a saved `HtmlDocument` (`kind: "html"`) while `allowHtmlMode` is `false`, the editor opens it safely in read-only mode: the sandboxed preview and **Check** tab remain available (`Preview | Check` in the top bar), Blocks-only controls are hidden, and no CodeMirror chunk is loaded.
+
+## `HtmlDocument` in code
+
+Format `v7` introduces `EmailDocument = BlocksDocument | HtmlDocument`. Both kinds are accepted by `loadDocument()`, `<mail-quilt>`, `<mail-quilt-shell>`, `renderEmail()`, `renderText()`, and `checkEmail()`:
+
+```ts
+import {
+  createHtmlEditor,
+  createHtmlEmail,
+  isHtmlDocument,
+  loadDocument,
+  toBlocksDocument,
+  toHtmlDocument,
+} from "@mailquilt/core";
+import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
+
+const doc = createHtmlEmail({
+  html: "<!doctype html><html><body><h1>Hello {{first_name}}</h1></body></html>",
+  settings: {
+    direction: "ltr",
+    language: "en",
+    preheader: "Quick update from our team",
+  },
+});
+
+// Edit with coalesced undo/redo in Node or browser
+const editor = createHtmlEditor({ document: doc });
+editor.apply(
+  {
+    html: "<!doctype html><html><body><h1>Updated</h1></body></html>",
+    type: "setHtml",
+  },
+  { mergeKey: "typing:1" }
+);
+
+const current = editor.getDocument();
+const loaded = loadDocument(current);
+if (loaded.ok && isHtmlDocument(loaded.document)) {
+  const html = await renderEmail(loaded.document);
+  const text = renderText(loaded.document);
+  const problems = await checkEmail(loaded.document);
+  console.log({ htmlLength: html.length, problems: problems.length, text });
+}
+```
+
+When rendering an `HtmlDocument`:
+
+- `renderEmail()` returns `document.html` intact without loading MJML, applying optional `mergeTagSyntax` rewriting or `persona` substitution when configured.
+- `renderText()` strips HTML cleanly (or returns `settings.plainText` if set) while preserving Merge Tags.
+- `checkEmail()` runs preheader, language, RTL direction, alt-text, link, Merge Tag, Gmail 102 KB size, brand, compatibility, broken-link, and custom rules against the HTML document.
+
+To convert programmatically between document kinds, use `toHtmlDocument(blocksDoc, compiledHtml, { keepPreviousBlocks: true })` and `toBlocksDocument(htmlDoc)` (which returns the validated `previousBlocks` snapshot when present). See [Document format](./document-format#html-document-format-v7) for the full JSON schema.

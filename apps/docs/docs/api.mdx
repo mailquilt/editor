@@ -9,13 +9,15 @@ The editor is the `<mail-quilt>` element, and the [Shell](./shell) is `<mail-qui
 
 ## The editor
 
-`<mail-quilt>` has thirty-two properties, two events and six methods:
+`<mail-quilt>` has thirty-four properties, two events and six methods:
 
 | Name | What it does |
 | --- | --- |
-| `value` | The email the editor shows. Set it to open an email, or to `undefined` or `null` to empty the editor. |
+| `value` | The email (`EmailDocument` — `BlocksDocument \| HtmlDocument`) the editor shows. Set it to open an email, or to `undefined` or `null` to empty the editor. |
 | `ai` | Optional `EditorAiClient` powering opt-in AI features: a floating bottom AI command bar (drafting empty emails, iterative edits with visual per-Block/Row canvas diffs, and matching brand styles), inline text Rewrite in the format bar, and 1-click Auto-fix on fixable Check Problems. Structurally compatible with `createAiClient` from `@mailquilt/ai` with zero runtime dependency when unset. When omitted, no AI controls render anywhere in the editor. [AI assistant](#ai-assistant) says more. |
 | `allowHtmlBlock` | Opt-in boolean (defaults to `false`) that enables inserting and editing the [HTML Block](./document-format#html) in the Add panel, insert picker, and Simple mode `/` menu. When `false`, existing HTML Blocks in loaded emails still render their sanitized preview read-only with a calm notice. [HTML Block](#html-block) says more. |
+| `allowHtmlMode` | Opt-in boolean (defaults to `false`) that enables [Full HTML mode](./html-mode): switching between Blocks and `HtmlDocument`s with a lazy-loaded CodeMirror 6 editor and live sandboxed split preview. When `false`, zero HTML-mode controls appear and zero CodeMirror code is downloaded; loaded `HtmlDocument`s still open read-only with Preview and Check. |
+| `importHtml` | Optional `ImportHtmlHandler` (such as `importHtml` from [`@mailquilt/importers`](./importers)) enabling **Convert HTML to Blocks** when returning from Full HTML mode to visual Blocks. |
 | `brand` | Optional `BrandCheckOptions` (`colors`, `fonts`, `disallowedWords`, `allowedLinkDomains`, `maxHtmlKilobytes`) enforced in Check Mode with nearest-color/font 1-click undoable fixes. Omit to render zero Brand UI. [Check Studio & Translations](./check-studio#brand-check-guardrails) says more. |
 | `checkLinks` | Optional async `LinkChecker` callback (`(urls, { signal }?) => Promise<readonly LinkCheckResult[]>`) powering the on-demand **Check links** button in Check Mode with `AbortController` cancellation and retry. Omit to render zero link-check UI. [Check Studio & Translations](./check-studio#on-demand-broken-link-checking-checklinks) says more. |
 | `checkRules` | Optional array of sync or async `CheckRule` functions returning custom findings with optional atomic 1-click `fix.commands`. Omit to run only built-in rules. [Check Studio & Translations](./check-studio#custom-check-rules-checkrules) says more. |
@@ -258,6 +260,9 @@ editor.strings = {
 | `value` | The email the Shell shows, as on `<mail-quilt>`. With `save-key`, a saved email opens instead of the first one you set. With no `value` and nothing saved, the editor is empty and Export is off. |
 | `ai` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `allowHtmlBlock` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
+| `allowHtmlMode` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
+| `importHtml` | As on `<mail-quilt>`. The Shell passes it to the editor inside (or derives it from `importEmail` when `importHtml` is unset). |
+| `importEmail` | Optional `ImportEmailHandler` (such as `importEmail` from [`@mailquilt/importers`](./importers)) upgrading **More → Import** into a multi-format File/Paste import dialog supporting Mail Quilt JSON, Unlayer JSON, Beefree JSON, MJML, and HTML with warnings and an `allowHtmlFallback` switch. See [Import emails](./importers#shell-import-dialog). |
 | `brand` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `checkLinks` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `checkRules` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
@@ -305,8 +310,8 @@ editor.strings = {
 
 | Component | Props |
 | --- | --- |
-| `MailQuilt` | `value`, `onChange`, `onError`, `ai`, `allowHtmlBlock`, `availableLocales`, `brand`, `canLock`, `canUnlock`, `checkLinks`, `checkRules`, `compatibility`, `customBlocks`, `uploadImage`, `media`, `pickImage`, `fonts`, `mergeTags`, `mergeTagSyntax`, `onSyncedRowChange`, `personas`, `starterEmails`, `savedRows`, `onSaveRow`, `sender`, `sendTest`, `socialIconsUrl`, `strings`, `subject`, `theme`, `chrome`, `preset`, `blocks`, `modes`, `children` (for `slot="header-start"` and `slot="header-end"` controls) and `ref`. |
-| `MailQuiltShell` | The same, plus `heading`, `actions` and `saveKey`. `actions` is an array of names, such as `["export-html"]`. |
+| `MailQuilt` | `value`, `onChange`, `onError`, `ai`, `allowHtmlBlock`, `allowHtmlMode`, `availableLocales`, `brand`, `canLock`, `canUnlock`, `checkLinks`, `checkRules`, `compatibility`, `customBlocks`, `importHtml`, `uploadImage`, `media`, `pickImage`, `fonts`, `mergeTags`, `mergeTagSyntax`, `onSyncedRowChange`, `personas`, `starterEmails`, `savedRows`, `onSaveRow`, `sender`, `sendTest`, `socialIconsUrl`, `strings`, `subject`, `theme`, `chrome`, `preset`, `blocks`, `modes`, `children` (for `slot="header-start"` and `slot="header-end"` controls) and `ref`. |
+| `MailQuiltShell` | The same, plus `heading`, `actions`, `importEmail` and `saveKey`. `actions` is an array of names, such as `["export-html"]`. |
 
 - `value` is the email to open. `onChange` gets the new email after every change, and `onError` gets the reason when the editor refuses one, or when the editor's code can't load. `onError` is always listening in time.
 - `ai`, `allowHtmlBlock`, `brand`, `checkLinks`, `checkRules`, `compatibility`, `customBlocks`, `uploadImage`, `media`, `pickImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `onSaveRow`, `sender`, `sendTest`, `socialIconsUrl`, `strings` and `subject` are the editor's properties, which the component sets on the element once the editor has loaded. A new `brand`, `checkRules`, `compatibility`, `fonts`, `mergeTags`, `starterEmails`, `savedRows` or `customBlocks` value or `strings` object at each render redraws nothing unless something in it changed.
@@ -321,7 +326,8 @@ editor.strings = {
 
 | Type | From | What it is |
 | --- | --- | --- |
-| `BlocksDocument` | `@mailquilt/core`, `@mailquilt/editor` and `@mailquilt/react` | An email, as the [document format](./document-format) describes it. |
+| `EmailDocument`, `BlocksDocument`, `HtmlDocument`, `HtmlEmailSettings` | `@mailquilt/core`, `@mailquilt/editor` and `@mailquilt/react` | An email (`EmailDocument = BlocksDocument \| HtmlDocument`), as the [document format](./document-format) describes it. |
+| `ImportEmailFormat`, `ImportEmailHandler`, `ImportEmailResult`, `ImportHtmlHandler`, `ImportHtmlResult`, `ImportWarningLike` | `@mailquilt/editor` and `@mailquilt/react` | Structural callback types for `importHtml` and Shell `importEmail`, directly compatible with [`@mailquilt/importers`](./importers). |
 | `Block`, `Row`, `Column`, `RowProps`, `ColumnProps`, `EmailSettings`, `EmailStyle` | `@mailquilt/core` | The parts of an email, as the [document format](./document-format) describes them. A `Block`'s, `Row`'s and `Column`'s `props` match their schemas (including `plainText`, `backgroundImage`, and `reverseOnPhone`). |
 | `BackgroundImage`, `BackgroundImageSize`, `BackgroundImagePosition`, `BackgroundImageRepeat` | `@mailquilt/core`, `@mailquilt/editor` and `@mailquilt/react` | Background image settings on a Row or Column. |
 | `TableCell` | `@mailquilt/core`, `@mailquilt/editor` and `@mailquilt/react` | One cell (`{ text, align? }`) in a [Table Block](./document-format#table). |

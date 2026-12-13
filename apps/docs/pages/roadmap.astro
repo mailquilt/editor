@@ -44,6 +44,7 @@ const stages: Stage[] = [
       "Eight built-in translations of the editor's interface (@mailquilt/editor/locales: en, es, fr, de, pt-BR, ja, ar, he)",
       "Multi-ESP Merge Tags (Liquid, Handlebars, Mailchimp, Jinja, or custom delimiters) with groups and fallbacks, structured Display Conditions, Repeating Row Loops, and live Test Personas in Check Studio",
       "Design and content Template Locks (with host canLock/canUnlock hooks), Synced Rows, right-to-left (RTL) email authoring and export, and multi-language Translated emails",
+      "Opt-in Full HTML mode (lazy-loaded CodeMirror 6 + live sandboxed split preview, Gmail 102 KB gauge, Check Studio on HTML, and safe Blocks ↔ HTML switching) and universal importers (@mailquilt/importers for Unlayer JSON, Beefree JSON, MJML, and raw HTML across the Shell dialog, CLI, and MCP)",
     ],
     name: "Now",
     planned: false,
@@ -51,21 +52,21 @@ const stages: Stage[] = [
   },
   {
     items: [
-      "Full HTML mode (CodeMirror + split live preview + Blocks ↔ HTML switching) and importers for HTML, MJML, Unlayer JSON and Beefree JSON",
-      "Export to React Email (.tsx) and sending-service adapters",
+      "Real-time collaboration and comments primitives (applyRemote, presence hooks, threaded comment pins, y-prosemirror seam, and Yjs example)",
     ],
     name: "Next",
     planned: true,
-    text: "HTML mode, universal importers and integrations.",
+    text: "Multiplayer collaboration and review primitives.",
   },
   {
     items: [
-      "Real-time collaboration and comments primitives, with a Yjs example",
+      "Pre-1.0 performance benchmark, tablet touch-drag verification, and stable 1.0.0 API freeze",
       "Vue and Svelte components, only if the typed element isn't enough",
+      "Intentionally dropped: React Email (.tsx) export and sending-service adapters (Mail Quilt focuses on authoring, rendering, and importing emails; sending stays with your app or ESP)",
     ],
     name: "Later",
     planned: true,
-    text: "Planned in delivery order after Next.",
+    text: "Before 1.0.0, plus scope intentionally kept out.",
   },
 ];
 ---

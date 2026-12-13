@@ -1,0 +1,862 @@
+{
+  "kind": "blocks",
+  "rows": [
+    {
+      "columns": [
+        {
+          "blocks": [
+            {
+              "id": "banner-unlayer-heading",
+              "props": {
+                "align": "left",
+                "color": "#ffffff",
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "1. Imported from Unlayer JSON",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "fontSize": 16,
+                "level": 2
+              },
+              "type": "heading"
+            }
+          ],
+          "id": "banner-unlayer-col",
+          "props": {},
+          "width": 100
+        }
+      ],
+      "id": "banner-unlayer",
+      "props": {
+        "backgroundColor": "#18181b",
+        "paddingBottom": 10,
+        "paddingLeft": 20,
+        "paddingRight": 20,
+        "paddingTop": 10
+      }
+    },
+    {
+      "columns": [
+        {
+          "blocks": [
+            {
+              "id": "unlayer-r0-c0-b0",
+              "props": {
+                "align": "left",
+                "color": "#111827",
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "Autumn Roast Dispatch, ",
+                          "type": "text"
+                        },
+                        {
+                          "attrs": {
+                            "name": "first_name"
+                          },
+                          "type": "mergeTag"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "fontSize": 26,
+                "level": 1
+              },
+              "type": "heading"
+            },
+            {
+              "id": "unlayer-r0-c0-b1",
+              "props": {
+                "color": "#374151",
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "Imported from ",
+                          "type": "text"
+                        },
+                        {
+                          "marks": [
+                            {
+                              "type": "bold"
+                            }
+                          ],
+                          "text": "Unlayer JSON",
+                          "type": "text"
+                        },
+                        {
+                          "text": " with rich marks, links, and a list. Explore the ",
+                          "type": "text"
+                        },
+                        {
+                          "marks": [
+                            {
+                              "attrs": {
+                                "href": "https://editor.mailquilt.com/docs/importers"
+                              },
+                              "type": "link"
+                            }
+                          ],
+                          "text": "importers guide",
+                          "type": "text"
+                        },
+                        {
+                          "text": ".",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    },
+                    {
+                      "content": [
+                        {
+                          "content": [
+                            {
+                              "content": [
+                                {
+                                  "text": "Single-origin washed Ethiopia",
+                                  "type": "text"
+                                }
+                              ],
+                              "type": "paragraph"
+                            }
+                          ],
+                          "type": "listItem"
+                        },
+                        {
+                          "content": [
+                            {
+                              "content": [
+                                {
+                                  "text": "Roasted every Tuesday morning",
+                                  "type": "text"
+                                }
+                              ],
+                              "type": "paragraph"
+                            }
+                          ],
+                          "type": "listItem"
+                        }
+                      ],
+                      "type": "bulletList"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "fontSize": 15
+              },
+              "type": "text"
+            }
+          ],
+          "id": "unlayer-r0-c0",
+          "props": {
+            "paddingBottom": 8,
+            "paddingLeft": 8,
+            "paddingRight": 8,
+            "paddingTop": 8
+          },
+          "width": 100
+        }
+      ],
+      "id": "unlayer-r0",
+      "props": {
+        "backgroundColor": "#ffffff",
+        "paddingBottom": 16,
+        "paddingLeft": 20,
+        "paddingRight": 20,
+        "paddingTop": 16
+      }
+    },
+    {
+      "columns": [
+        {
+          "blocks": [
+            {
+              "id": "unlayer-r1-c0-b0",
+              "props": {
+                "align": "center",
+                "alt": "Freshly roasted Northbound Coffee bags",
+                "href": "https://editor.mailquilt.com/examples",
+                "src": "https://editor.mailquilt.com/img/northbound-coffee.jpg",
+                "width": 260
+              },
+              "type": "image"
+            }
+          ],
+          "id": "unlayer-r1-c0",
+          "props": {
+            "paddingBottom": 6,
+            "paddingLeft": 6,
+            "paddingRight": 6,
+            "paddingTop": 6
+          },
+          "width": 50
+        },
+        {
+          "blocks": [
+            {
+              "id": "unlayer-r1-c1-b0",
+              "props": {
+                "color": "#1f2937",
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "Two-column Unlayer row with a high-contrast button, social icons, and navigation menu.",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "fontSize": 14
+              },
+              "type": "text"
+            },
+            {
+              "id": "unlayer-r1-c1-b1",
+              "props": {
+                "borderRadius": 6,
+                "align": "left",
+                "backgroundColor": "#1d4ed8",
+                "color": "#ffffff",
+                "href": "https://editor.mailquilt.com/examples",
+                "label": "Shop Unlayer Roast"
+              },
+              "type": "button"
+            },
+            {
+              "id": "unlayer-r1-c1-b2",
+              "props": {
+                "align": "left",
+                "links": [
+                  {
+                    "network": "x",
+                    "url": "https://x.com/mailquilt"
+                  },
+                  {
+                    "network": "linkedin",
+                    "url": "https://linkedin.com/company/mailquilt"
+                  }
+                ]
+              },
+              "type": "social"
+            },
+            {
+              "id": "unlayer-r1-c1-b3",
+              "props": {
+                "align": "left",
+                "links": [
+                  {
+                    "label": "Docs",
+                    "url": "https://editor.mailquilt.com/docs"
+                  },
+                  {
+                    "label": "Examples",
+                    "url": "https://editor.mailquilt.com/examples"
+                  }
+                ]
+              },
+              "type": "menu"
+            }
+          ],
+          "id": "unlayer-r1-c1",
+          "props": {
+            "paddingBottom": 6,
+            "paddingLeft": 6,
+            "paddingRight": 6,
+            "paddingTop": 6
+          },
+          "width": 50
+        }
+      ],
+      "id": "unlayer-r1",
+      "props": {
+        "backgroundColor": "#f8fafc",
+        "paddingBottom": 12,
+        "paddingLeft": 20,
+        "paddingRight": 20,
+        "paddingTop": 12
+      }
+    },
+    {
+      "columns": [
+        {
+          "blocks": [
+            {
+              "id": "banner-beefree-heading",
+              "props": {
+                "align": "left",
+                "color": "#ffffff",
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "2. Imported from Beefree JSON",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "fontSize": 16,
+                "level": 2
+              },
+              "type": "heading"
+            }
+          ],
+          "id": "banner-beefree-col",
+          "props": {},
+          "width": 100
+        }
+      ],
+      "id": "banner-beefree",
+      "props": {
+        "backgroundColor": "#18181b",
+        "paddingBottom": 10,
+        "paddingLeft": 20,
+        "paddingRight": 20,
+        "paddingTop": 10
+      }
+    },
+    {
+      "columns": [
+        {
+          "blocks": [
+            {
+              "id": "beefree-r0-c0-b0",
+              "props": {
+                "align": "left",
+                "color": "#0f172a",
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "Beefree 4/8 Grid",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "fontSize": 20,
+                "level": 2
+              },
+              "type": "heading"
+            },
+            {
+              "id": "beefree-r0-c0-b1",
+              "props": {
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "Hello ",
+                          "type": "text"
+                        },
+                        {
+                          "attrs": {
+                            "name": "first_name"
+                          },
+                          "type": "mergeTag"
+                        },
+                        {
+                          "text": ", this 33% / 67% split came from ",
+                          "type": "text"
+                        },
+                        {
+                          "marks": [
+                            {
+                              "type": "bold"
+                            }
+                          ],
+                          "text": "Beefree JSON",
+                          "type": "text"
+                        },
+                        {
+                          "text": ".",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "fontSize": 14
+              },
+              "type": "text"
+            }
+          ],
+          "id": "beefree-r0-c0",
+          "props": {
+            "backgroundColor": "#ffffff",
+            "paddingRight": 10
+          },
+          "width": 33.33
+        },
+        {
+          "blocks": [
+            {
+              "id": "beefree-r0-c1-b0",
+              "props": {
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "Your ",
+                          "type": "text"
+                        },
+                        {
+                          "attrs": {
+                            "name": "plan"
+                          },
+                          "marks": [
+                            {
+                              "type": "bold"
+                            }
+                          ],
+                          "type": "mergeTag"
+                        },
+                        {
+                          "text": " workspace can import Beefree templates directly into editable Mail Quilt blocks.",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "fontSize": 14
+              },
+              "type": "text"
+            },
+            {
+              "id": "beefree-r0-c1-b1",
+              "props": {
+                "borderRadius": 6,
+                "align": "left",
+                "backgroundColor": "#0f766e",
+                "color": "#ffffff",
+                "href": "https://editor.mailquilt.com/docs/importers",
+                "label": "Inspect Beefree Import"
+              },
+              "type": "button"
+            },
+            {
+              "id": "beefree-r0-c1-b2",
+              "props": {
+                "height": 12
+              },
+              "type": "spacer"
+            },
+            {
+              "id": "beefree-r0-c1-b3",
+              "props": {
+                "links": [
+                  {
+                    "network": "instagram",
+                    "url": "https://instagram.com/mailquilt"
+                  }
+                ]
+              },
+              "type": "social"
+            }
+          ],
+          "id": "beefree-r0-c1",
+          "props": {},
+          "width": 66.67
+        }
+      ],
+      "id": "beefree-r0",
+      "props": {
+        "backgroundColor": "#ffffff"
+      }
+    },
+    {
+      "columns": [
+        {
+          "blocks": [
+            {
+              "id": "banner-mjml-heading",
+              "props": {
+                "align": "left",
+                "color": "#ffffff",
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "3. Imported from MJML",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "fontSize": 16,
+                "level": 2
+              },
+              "type": "heading"
+            }
+          ],
+          "id": "banner-mjml-col",
+          "props": {},
+          "width": 100
+        }
+      ],
+      "id": "banner-mjml",
+      "props": {
+        "backgroundColor": "#18181b",
+        "paddingBottom": 10,
+        "paddingLeft": 20,
+        "paddingRight": 20,
+        "paddingTop": 10
+      }
+    },
+    {
+      "columns": [
+        {
+          "blocks": [
+            {
+              "id": "mjml-r0-c0-b0",
+              "props": {
+                "color": "#1f2937",
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "MJML Plan Comparison",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "fontSize": 18,
+                "level": 3
+              },
+              "type": "heading"
+            },
+            {
+              "id": "mjml-r0-c0-b1",
+              "props": {
+                "color": "#1f2937",
+                "headerRow": true,
+                "rows": [
+                  [
+                    {
+                      "text": "Tier"
+                    },
+                    {
+                      "text": "Monthly"
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Starter"
+                    },
+                    {
+                      "text": "$0"
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Pro"
+                    },
+                    {
+                      "text": "$29"
+                    }
+                  ]
+                ]
+              },
+              "type": "table"
+            }
+          ],
+          "id": "mjml-r0-c0",
+          "props": {},
+          "width": 50
+        },
+        {
+          "blocks": [
+            {
+              "id": "mjml-r0-c1-b0",
+              "props": {
+                "color": "#1f2937",
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "Imported from ",
+                          "type": "text"
+                        },
+                        {
+                          "marks": [
+                            {
+                              "type": "bold"
+                            }
+                          ],
+                          "text": "MJML",
+                          "type": "text"
+                        },
+                        {
+                          "text": " with attributes, tables, buttons, and dividers mapped cleanly.",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "fontSize": 14
+              },
+              "type": "text"
+            },
+            {
+              "id": "mjml-r0-c1-b1",
+              "props": {
+                "borderRadius": 6,
+                "backgroundColor": "#9a3412",
+                "color": "#ffffff",
+                "href": "https://editor.mailquilt.com/docs/importers",
+                "label": "View MJML Guide"
+              },
+              "type": "button"
+            },
+            {
+              "id": "mjml-r0-c1-b2",
+              "props": {
+                "color": "#d4d4d8",
+                "thickness": 1
+              },
+              "type": "divider"
+            }
+          ],
+          "id": "mjml-r0-c1",
+          "props": {},
+          "width": 50
+        }
+      ],
+      "id": "mjml-r0",
+      "props": {
+        "backgroundColor": "#ffffff",
+        "paddingBottom": 16,
+        "paddingLeft": 20,
+        "paddingRight": 20,
+        "paddingTop": 16
+      }
+    },
+    {
+      "columns": [
+        {
+          "blocks": [
+            {
+              "id": "banner-html-heading",
+              "props": {
+                "align": "left",
+                "color": "#ffffff",
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "4. Imported from Raw HTML",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "fontSize": 16,
+                "level": 2
+              },
+              "type": "heading"
+            }
+          ],
+          "id": "banner-html-col",
+          "props": {},
+          "width": 100
+        }
+      ],
+      "id": "banner-html",
+      "props": {
+        "backgroundColor": "#18181b",
+        "paddingBottom": 10,
+        "paddingLeft": 20,
+        "paddingRight": 20,
+        "paddingTop": 10
+      }
+    },
+    {
+      "columns": [
+        {
+          "blocks": [
+            {
+              "id": "html-r0-c0-b0",
+              "props": {
+                "color": "#111827",
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "Legacy HTML Table Imported",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "level": 2
+              },
+              "type": "heading"
+            },
+            {
+              "id": "html-r0-c0-b1",
+              "props": {
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "This section was parsed from table-based ",
+                          "type": "text"
+                        },
+                        {
+                          "marks": [
+                            {
+                              "type": "bold"
+                            }
+                          ],
+                          "text": "raw HTML",
+                          "type": "text"
+                        },
+                        {
+                          "text": " into native Mail Quilt rows, headings, text, buttons, and a footer divider.",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                }
+              },
+              "type": "text"
+            },
+            {
+              "id": "html-r0-c0-b2",
+              "props": {
+                "borderRadius": 6,
+                "backgroundColor": "#111827",
+                "color": "#ffffff",
+                "href": "https://editor.mailquilt.com/docs/html-mode",
+                "label": "Read HTML Mode Docs"
+              },
+              "type": "button"
+            },
+            {
+              "id": "html-r0-c0-b3",
+              "props": {
+                "color": "#d4d4d8",
+                "thickness": 1
+              },
+              "type": "divider"
+            },
+            {
+              "id": "html-r0-c0-b4",
+              "props": {
+                "color": "#52525b",
+                "content": {
+                  "content": [
+                    {
+                      "content": [
+                        {
+                          "text": "Mail Quilt QA · ",
+                          "type": "text"
+                        },
+                        {
+                          "marks": [
+                            {
+                              "attrs": {
+                                "href": "https://editor.mailquilt.com/examples"
+                              },
+                              "type": "link"
+                            }
+                          ],
+                          "text": "Unsubscribe",
+                          "type": "text"
+                        }
+                      ],
+                      "type": "paragraph"
+                    }
+                  ],
+                  "type": "doc"
+                },
+                "fontSize": 12
+              },
+              "type": "text"
+            }
+          ],
+          "id": "html-r0-c0",
+          "props": {},
+          "width": 100
+        }
+      ],
+      "id": "html-r0",
+      "props": {
+        "backgroundColor": "#ffffff",
+        "paddingBottom": 16,
+        "paddingLeft": 20,
+        "paddingRight": 20,
+        "paddingTop": 16
+      }
+    }
+  ],
+  "settings": {
+    "backgroundColor": "#f4f4f5",
+    "fontFamily": "Arial, Helvetica, sans-serif",
+    "language": "en",
+    "preheader": "Email on Acid #3: Unlayer, Beefree, MJML, and HTML importer round-trip",
+    "width": 600
+  },
+  "version": 7
+}

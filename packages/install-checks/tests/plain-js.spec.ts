@@ -922,3 +922,125 @@ test("0.9.0 packed tarballs support Format v6 dynamic rendering, Personas, Locks
   expect(result.hasRtlDir).toBe(true);
   expect(result.missingFallbackCount).toBe(0);
 });
+
+test("0.10.0 packed tarballs support Format v7 HtmlDocument and @mailquilt/importers across all 4 formats in Node", async ({
+  browserName,
+}) => {
+  test.skip(
+    browserName !== "chromium",
+    "Runs in Node without a browser page, so Chromium alone runs it."
+  );
+  const { stdout } = await promisify(execFile)(
+    "node",
+    [
+      "--input-type=module",
+      "--eval",
+      `import {
+         createEmail,
+         createHtmlEditor,
+         createHtmlEmail,
+         isHtmlDocument,
+         loadBlocksDocument,
+         loadDocument,
+         toBlocksDocument,
+         toHtmlDocument,
+       } from "@mailquilt/core";
+       import {
+         detectImportFormat,
+         importBeefree,
+         importEmail,
+         importHtml,
+         importMjml,
+         importUnlayer,
+       } from "@mailquilt/importers";
+       import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
+
+       const htmlDoc = createHtmlEmail({
+         html: "<!doctype html><html><body><h1>Hello {{first_name}}</h1><p>Raw HTML email.</p></body></html>",
+         settings: { direction: "ltr", language: "en", preheader: "Fresh update" },
+       });
+       const htmlEditor = createHtmlEditor({ document: htmlDoc });
+       htmlEditor.apply({
+         type: "setHtml",
+         html: "<!doctype html><html><body><h1>Updated {{first_name}}</h1></body></html>",
+       });
+       htmlEditor.undo();
+       const loadedHtml = loadDocument(htmlEditor.getDocument());
+       const renderedHtml = await renderEmail(htmlDoc, { mergeTagSyntax: "liquid" });
+       const renderedText = renderText(htmlDoc);
+       const htmlProblems = await checkEmail(htmlDoc);
+
+       const switched = toHtmlDocument(createEmail(), renderedHtml, { keepPreviousBlocks: true });
+       const restored = toBlocksDocument(switched);
+
+       const mjmlRes = importEmail(
+         '<mjml><mj-body><mj-section><mj-column><mj-carousel><mj-carousel-image src="https://example.com/a.jpg"/></mj-carousel><mj-text>From MJML</mj-text></mj-column></mj-section></mj-body></mjml>'
+       );
+       const htmlRes = importHtml(
+         '<table><tr><td><h1>From HTML</h1><p>Body</p><script>alert(1)</script></td></tr></table>'
+       );
+       const unlayerRes = importUnlayer({
+         body: {
+           rows: [{
+             cells: [1],
+             columns: [{ contents: [{ type: "text", values: { text: "<p>From Unlayer</p>" } }] }],
+             values: {},
+           }],
+           values: { backgroundColor: "#ffffff", contentWidth: "600px" },
+         },
+       });
+       const beefreeRes = importBeefree({
+         page: {
+           body: { container: { style: { "background-color": "#ffffff" } } },
+           rows: [{
+             columns: [{
+               "grid-columns": 12,
+               modules: [{ descriptor: { text: { html: "<p>From Beefree</p>" } }, type: "mailup-bee-newsletter-modules-paragraph" }],
+             }],
+           }],
+         },
+       });
+
+       const mjmlRendered = await renderEmail(mjmlRes.document);
+
+       console.log("RESULT" + JSON.stringify({
+         beefreeValid: loadBlocksDocument(beefreeRes.document).ok,
+         detectedMjml: detectImportFormat("<mjml><mj-body></mj-body></mjml>"),
+         htmlDocValid: loadedHtml.ok && isHtmlDocument(loadedHtml.document),
+         htmlSyntaxRewritten: renderedHtml.includes("{{ first_name }}"),
+         htmlRenderedText: renderedText.includes("Hello {{first_name}}"),
+         htmlProblemsArray: Array.isArray(htmlProblems),
+         htmlScriptStripped: htmlRes.warnings.some((w) => w.code === "stripped-script"),
+         htmlValid: loadBlocksDocument(htmlRes.document).ok,
+         mjmlFormat: mjmlRes.format,
+         mjmlRendered: mjmlRendered.includes("From MJML"),
+         mjmlValid: loadBlocksDocument(mjmlRes.document).ok,
+         mjmlWarnings: mjmlRes.warnings.length,
+         restoredValid: Boolean(restored?.ok && restored.document.kind === "blocks"),
+         unlayerValid: loadBlocksDocument(unlayerRes.document).ok,
+       }));`,
+    ],
+    { cwd: freshProjectDir("plain-js") }
+  );
+
+  const result = JSON.parse(
+    stdout.slice(stdout.indexOf("RESULT") + "RESULT".length)
+  );
+  expect(result).toEqual({
+    beefreeValid: true,
+    detectedMjml: "mjml",
+    htmlDocValid: true,
+    htmlSyntaxRewritten: true,
+    htmlProblemsArray: true,
+    htmlRenderedText: true,
+    htmlScriptStripped: true,
+    htmlValid: true,
+    mjmlFormat: "mjml",
+    mjmlRendered: true,
+    mjmlValid: true,
+    mjmlWarnings: expect.any(Number),
+    restoredValid: true,
+    unlayerValid: true,
+  });
+  expect(result.mjmlWarnings).toBeGreaterThan(0);
+});

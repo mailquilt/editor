@@ -1,0 +1,54 @@
+1. IMPORTED FROM UNLAYER JSON
+
+AUTUMN ROAST DISPATCH, MAYA
+
+Imported from Unlayer JSON with rich marks, links, and a list. Explore the importers guide (https://editor.mailquilt.com/docs/importers).
+- Single-origin washed Ethiopia
+- Roasted every Tuesday morning
+
+[Freshly roasted Northbound Coffee bags] (https://editor.mailquilt.com/examples)
+
+Two-column Unlayer row with a high-contrast button, social icons, and navigation menu.
+
+Shop Unlayer Roast: https://editor.mailquilt.com/examples
+
+X: https://x.com/mailquilt
+LinkedIn: https://linkedin.com/company/mailquilt
+
+Docs: https://editor.mailquilt.com/docs
+Examples: https://editor.mailquilt.com/examples
+
+2. IMPORTED FROM BEEFREE JSON
+
+BEEFREE 4/8 GRID
+
+Hello Maya, this 33% / 67% split came from Beefree JSON.
+
+Your Pro workspace can import Beefree templates directly into editable Mail Quilt blocks.
+
+Inspect Beefree Import: https://editor.mailquilt.com/docs/importers
+
+Instagram: https://instagram.com/mailquilt
+
+3. IMPORTED FROM MJML
+
+MJML PLAN COMPARISON
+
+Tier | Monthly
+--------------
+Starter | $0
+Pro | $29
+
+Imported from MJML with attributes, tables, buttons, and dividers mapped cleanly.
+
+View MJML Guide: https://editor.mailquilt.com/docs/importers
+
+4. IMPORTED FROM RAW HTML
+
+LEGACY HTML TABLE IMPORTED
+
+This section was parsed from table-based raw HTML into native Mail Quilt rows, headings, text, buttons, and a footer divider.
+
+Read HTML Mode Docs: https://editor.mailquilt.com/docs/html-mode
+
+Mail Quilt QA · Unsubscribe (https://editor.mailquilt.com/examples)
