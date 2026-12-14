@@ -6,6 +6,7 @@ import type {
   ChangeMeta,
   ChangeOrigin,
 } from "./collaboration.js";
+import type { NullablePatch } from "./command-schema.js";
 import { createHtmlEmail } from "./create-email.js";
 import type {
   BlocksDocument,
@@ -13,6 +14,7 @@ import type {
   HtmlEmailSettings,
 } from "./document.js";
 import { newHtmlLanguageSettingsSchema } from "./email-settings.js";
+import { MailQuiltError } from "./errors.js";
 import { isSameDocument } from "./is-same-document.js";
 import { loadBlocksDocument, loadHtmlDocument } from "./load-document.js";
 import type { LoadBlocksResult, LoadHtmlResult } from "./load-document.js";
@@ -35,14 +37,20 @@ export type HtmlOperation =
 /** A request to change an `HtmlDocument`. */
 export type HtmlCommand =
   | { type: "setHtml"; html: string }
-  | { type: "updateHtmlSettings"; settings: Record<string, unknown> };
+  | {
+      type: "updateHtmlSettings";
+      settings: NullablePatch<HtmlEmailSettings>;
+    };
 
+/** Machine-readable refusal code returned by `HtmlEditor.apply()`. */
 export type HtmlRefusalCode = "invalidCommand" | "invalidProps" | "unchanged";
 
+/** Discriminated result returned by `HtmlEditor.apply()`. */
 export type HtmlApplyResult =
   | { ok: true }
   | { ok: false; code: HtmlRefusalCode; reason: string };
 
+/** Optional execution flags for `HtmlEditor.apply()`. */
 export interface HtmlApplyOptions {
   /** Joins sequential `setHtml` or `updateHtmlSettings` edits into one undo step. */
   mergeKey?: string;
@@ -70,7 +78,9 @@ export interface HtmlEditor {
   ) => () => void;
 }
 
+/** Options for `createHtmlEditor()`. */
 export interface CreateHtmlEditorOptions {
+  /** Validated Format `v7` `HtmlDocument` to edit. */
   document: HtmlDocument;
 }
 
@@ -342,18 +352,21 @@ export const htmlEditorOfLoaded = ({
  * Creates a headless Format `v7` `HtmlDocument` editor with Command validation
  * and undo/redo history.
  *
- * @throws {Error} If `document` fails `loadHtmlDocument()`.
+ * @param options - Options containing the initial `HtmlDocument`.
+ * @returns A headless `HtmlEditor` instance.
+ * @throws {MailQuiltError} If `options.document` fails `loadHtmlDocument()`.
  */
-export const createHtmlEditor = ({
-  document: initialDocument,
-}: CreateHtmlEditorOptions): HtmlEditor => {
-  const loaded = loadHtmlDocument(initialDocument);
+export const createHtmlEditor = (
+  options: CreateHtmlEditorOptions
+): HtmlEditor => {
+  const loaded = loadHtmlDocument(options.document);
   if (!loaded.ok) {
-    throw new Error(loaded.reason);
+    throw new MailQuiltError(loaded.code, loaded.reason);
   }
   return htmlEditorOfLoaded(loaded);
 };
 
+/** Options for `toHtmlDocument()`. */
 export interface ToHtmlDocumentOptions {
   /**
    * Keeps a validated snapshot of the Blocks document on `previousBlocks` so
@@ -368,7 +381,11 @@ export interface ToHtmlDocumentOptions {
  * shared metadata (`language`, `preheader`, `direction`, `mergeTagSyntax`,
  * `plainText`) and optionally saving `previousBlocks` for lossless revert.
  *
- * @throws {Error} If `blocksDocument` fails `loadBlocksDocument()`.
+ * @param blocksDocument - Source `BlocksDocument` to convert.
+ * @param html - Rendered or custom HTML body for the resulting `HtmlDocument`.
+ * @param options - Optional conversion settings.
+ * @returns A validated Format `v7` `HtmlDocument`.
+ * @throws {MailQuiltError} If `blocksDocument` fails `loadBlocksDocument()`.
  */
 export const toHtmlDocument = (
   blocksDocument: BlocksDocument,
@@ -377,7 +394,7 @@ export const toHtmlDocument = (
 ): HtmlDocument => {
   const loaded = loadBlocksDocument(blocksDocument);
   if (!loaded.ok) {
-    throw new Error(loaded.reason);
+    throw new MailQuiltError(loaded.code, loaded.reason);
   }
   const { direction, language, mergeTagSyntax, plainText, preheader } =
     loaded.document.settings;
@@ -402,6 +419,10 @@ export const toHtmlDocument = (
  * - When `convertedBlocks` is provided (for example from `@mailquilt/importers`'s
  *   `importHtml()`), validates and returns it.
  * - Otherwise restores `htmlDocument.previousBlocks` losslessly if present.
+ *
+ * @param htmlDocument - Source `HtmlDocument`.
+ * @param convertedBlocks - Optional converted `BlocksDocument` (for example from `importHtml()`).
+ * @returns `{ ok: true, document }` on success, or `{ ok: false, code, reason }` if refused.
  */
 export const toBlocksDocument = (
   htmlDocument: HtmlDocument,
@@ -416,8 +437,10 @@ export const toBlocksDocument = (
   }
   if (!loadedHtml.document.previousBlocks) {
     return {
+      code: "no-previous-blocks",
       ok: false,
-      reason: "This HTML document has no saved Blocks snapshot to restore",
+      reason:
+        "This HTML document has no saved Blocks snapshot to restore (pass convertedBlocks from @mailquilt/importers's importHtml() to convert it)",
     };
   }
   return loadBlocksDocument(loadedHtml.document.previousBlocks);

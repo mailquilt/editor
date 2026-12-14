@@ -74,7 +74,11 @@ describe("Text Block settings", () => {
     const { blockId, editor } = setup();
 
     expect(
-      editor.apply({ blockId, props, type: "updateBlockProps" })
+      editor.apply({
+        blockId,
+        props: props as never,
+        type: "updateBlockProps",
+      })
     ).toStrictEqual({
       code: "invalidProps",
       ok: false,
@@ -162,7 +166,7 @@ describe("Text Block settings", () => {
         type: "updateEmailSettings" as const,
       },
     ]) {
-      expect(editor.apply(command)).toMatchObject({
+      expect(editor.apply(command as never)).toMatchObject({
         code: "invalidProps",
         ok: false,
       });
@@ -192,7 +196,7 @@ describe("Row settings", () => {
   it("stores padding on each side, the devices it shows on and stacking on phones", () => {
     const { editor, rowId } = setup();
     const props = {
-      showOn: "desktop",
+      showOn: "desktop" as const,
       paddingBottom: 200,
       paddingLeft: 0,
       paddingRight: 24,
@@ -201,7 +205,7 @@ describe("Row settings", () => {
     };
 
     expect(
-      editor.apply({ props, rowId, type: "updateRowProps" })
+      editor.apply({ props: props as never, rowId, type: "updateRowProps" })
     ).toStrictEqual({ ok: true });
     expect(editor.getDocument().rows[0]?.props).toStrictEqual(props);
     expect(loadDocument(editor.getDocument())).toMatchObject({ ok: true });
@@ -221,7 +225,7 @@ describe("Row settings", () => {
     const { editor, rowId } = setup();
 
     expect(
-      editor.apply({ props, rowId, type: "updateRowProps" })
+      editor.apply({ props: props as never, rowId, type: "updateRowProps" })
     ).toStrictEqual({
       code: "invalidProps",
       ok: false,
@@ -280,7 +284,7 @@ describe("Box settings", () => {
   const box = {
     borderColor: "#b5652b",
     borderRadius: 8,
-    borderStyle: "dashed",
+    borderStyle: "dashed" as const,
     borderWidth: 2,
     boxBackgroundColor: "#efe6da",
     paddingBottom: 0,
@@ -312,7 +316,11 @@ describe("Box settings", () => {
     const { blockId, editor } = setup();
 
     expect(
-      editor.apply({ blockId, props, type: "updateBlockProps" })
+      editor.apply({
+        blockId,
+        props: props as never,
+        type: "updateBlockProps",
+      })
     ).toStrictEqual({
       code: "invalidProps",
       ok: false,
@@ -331,7 +339,7 @@ const insert = (blockType: BlockType, props: Record<string, unknown>) => {
     index: 0,
     props,
     type: "insertBlock",
-  });
+  } as never);
 };
 
 /** A target's settings that can have a Phone value, in order. */
@@ -379,8 +387,13 @@ describe("showing on a device, and Phone values", () => {
   it("stores the devices a Block shows on, and its Phone values for alignment, font size and padding", () => {
     const { blockId, editor } = setup();
     const props = {
-      phone: { align: "center", fontSize: 14, paddingLeft: 8, paddingRight: 8 },
-      showOn: "phone",
+      phone: {
+        align: "center" as const,
+        fontSize: 14,
+        paddingLeft: 8,
+        paddingRight: 8,
+      },
+      showOn: "phone" as const,
     };
 
     expect(
@@ -448,7 +461,7 @@ describe("showing on a device, and Phone values", () => {
     expect(
       editor.apply({
         columnId,
-        props: { showOn: "phone" },
+        props: { showOn: "phone" } as never,
         type: "updateColumnProps",
       })
     ).toMatchObject({ code: "invalidProps", ok: false });
@@ -536,7 +549,7 @@ describe("showing on a device, and Phone values", () => {
 
     expect(
       editor.apply({
-        settings: { plainText: 123 },
+        settings: { plainText: 123 } as never,
         type: "updateEmailSettings",
       })
     ).toMatchObject({ code: "invalidProps", ok: false });
@@ -556,13 +569,13 @@ describe("Column settings", () => {
   const settings = {
     backgroundColor: "#ffffff",
     borderColor: "#b5652b",
-    borderStyle: "solid",
+    borderStyle: "solid" as const,
     borderWidth: 1,
     paddingBottom: 12,
     paddingLeft: 12,
     paddingRight: 12,
     paddingTop: 12,
-    verticalAlign: "middle",
+    verticalAlign: "middle" as const,
   };
 
   it("stores background, padding, alignment and border", () => {
@@ -602,7 +615,7 @@ describe("Column settings", () => {
     expect(
       editor.apply({
         columnId,
-        props: { verticalAlign: "center" },
+        props: { verticalAlign: "center" } as never,
         type: "updateColumnProps",
       })
     ).toStrictEqual({
@@ -644,7 +657,7 @@ describe("Column settings", () => {
 
     expect(
       editor.apply({
-        columns: [{ blocks: [], props: { verticalAlign: "center" } }],
+        columns: [{ blocks: [], props: { verticalAlign: "center" } as never }],
         index: 0,
         layout: "100",
         type: "insertRow",
@@ -820,7 +833,10 @@ describe("Email settings", () => {
     const { editor } = setup();
 
     expect(
-      editor.apply({ settings, type: "updateEmailSettings" })
+      editor.apply({
+        settings: settings as never,
+        type: "updateEmailSettings",
+      })
     ).toStrictEqual({
       code: "invalidProps",
       ok: false,

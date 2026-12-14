@@ -64,6 +64,43 @@ export interface AiAdapter {
   ) => AsyncIterable<AiStreamEvent>;
 }
 
+/**
+ * Error thrown by `createFetchAiAdapter()` (or custom `AiAdapter`s) when an
+ * HTTP or transport failure occurs. Carries `status` and `retryable` so
+ * `createAiClient()` does not retry non-retryable client/auth failures (such as
+ * HTTP `400`, `401`, `403`, `404`, or `422`).
+ */
+export class AiAdapterError extends Error {
+  /** HTTP status code returned by the endpoint, when applicable. */
+  readonly status?: number | undefined;
+  /** Whether `createAiClient()` should retry this error (defaults to `true` for 408, 429, and 5xx). */
+  readonly retryable: boolean;
+
+  constructor(
+    message: string,
+    options?: ErrorOptions & {
+      status?: number | undefined;
+      retryable?: boolean | undefined;
+    }
+  ) {
+    super(
+      message,
+      options?.cause === undefined ? undefined : { cause: options.cause }
+    );
+    this.name = "AiAdapterError";
+    if (options?.status !== undefined) {
+      this.status = options.status;
+    }
+    this.retryable =
+      options?.retryable ??
+      (options?.status === undefined
+        ? true
+        : options.status === 408 ||
+          options.status === 429 ||
+          options.status >= 500);
+  }
+}
+
 /** Options for `createFetchAiAdapter`. */
 export interface FetchAiAdapterOptions {
   /** Static headers or an async header factory (for example, CSRF or session headers). */
@@ -74,6 +111,8 @@ export interface FetchAiAdapterOptions {
   readonly credentials?: RequestCredentials;
   /** Custom `fetch` implementation for tests or edge runtimes. */
   readonly fetch?: typeof fetch;
+  /** Optional per-request timeout in milliseconds (aborts the request when exceeded). */
+  readonly timeoutMs?: number;
 }
 
 const resolveHeaders = async (
@@ -102,6 +141,15 @@ const parseUsage = (value: unknown): AiUsage | undefined => {
   };
 };
 
+const STRUCTURED_TASK_KEYS = new Set([
+  "commands",
+  "document",
+  "rows",
+  "style",
+  "suggested",
+  "translation",
+]);
+
 const normalizeJsonResponse = (payload: unknown): AiCompletionResponse => {
   if (typeof payload === "string") {
     return { text: payload };
@@ -117,7 +165,10 @@ const normalizeJsonResponse = (payload: unknown): AiCompletionResponse => {
     ...(usage === undefined ? {} : { usage }),
   };
 
-  if (typeof payload.text === "string") {
+  if (
+    typeof payload.text === "string" &&
+    !Object.keys(payload).some((key) => STRUCTURED_TASK_KEYS.has(key))
+  ) {
     return {
       ...meta,
       ...(Object.hasOwn(payload, "json") ? { json: payload.json } : {}),
@@ -204,12 +255,14 @@ const parseSseDataPayload = (
         };
       }
       if (parsed.type === "done") {
-        const response = isRecord(parsed.response)
-          ? normalizeJsonResponse(parsed.response)
+        const { type: _eventType, ...donePayload } = parsed;
+        const response = isRecord(donePayload.response)
+          ? normalizeJsonResponse(donePayload.response)
           : normalizeJsonResponse(
-              typeof parsed.text === "string" || Object.hasOwn(parsed, "json")
-                ? parsed
-                : { text: accumulated }
+              typeof donePayload.text === "string" ||
+                Object.hasOwn(donePayload, "json")
+                ? donePayload
+                : { ...donePayload, text: accumulated }
             );
         return { event: { response, type: "done" }, kind: "event" };
       }
@@ -386,10 +439,76 @@ const parseNonStreamResponse = async (
   return { text: rawText };
 };
 
+const NOOP_CLEANUP = () => {
+  // Nothing to release.
+};
+
+const buildRequestSignal = (
+  signal: AbortSignal | undefined,
+  timeoutMs: number | undefined
+): {
+  readonly cleanup: () => void;
+  readonly signal: AbortSignal | undefined;
+} => {
+  if (
+    timeoutMs === undefined ||
+    !Number.isFinite(timeoutMs) ||
+    timeoutMs <= 0
+  ) {
+    return { cleanup: NOOP_CLEANUP, signal };
+  }
+  if (
+    typeof AbortSignal !== "undefined" &&
+    typeof AbortSignal.timeout === "function"
+  ) {
+    if (!signal) {
+      return { cleanup: NOOP_CLEANUP, signal: AbortSignal.timeout(timeoutMs) };
+    }
+    if (typeof AbortSignal.any === "function") {
+      return {
+        cleanup: NOOP_CLEANUP,
+        signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
+      };
+    }
+  }
+  const controller = new AbortController();
+  if (signal?.aborted) {
+    controller.abort(signal.reason);
+    return { cleanup: NOOP_CLEANUP, signal: controller.signal };
+  }
+  const onParentAbort = () => {
+    controller.abort(signal?.reason);
+  };
+  signal?.addEventListener("abort", onParentAbort, { once: true });
+  const timer = setTimeout(() => {
+    const err = new Error(`AI request timed out after ${timeoutMs}ms.`);
+    err.name = "TimeoutError";
+    controller.abort(err);
+  }, timeoutMs);
+  return {
+    cleanup: () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onParentAbort);
+    },
+    signal: controller.signal,
+  };
+};
+
 /**
  * Creates a lightweight `AiAdapter` backed by `fetch` for a Host app's own
  * JSON or `text/event-stream` SSE proxy endpoint. Never stores or requests
  * provider API keys in browser code.
+ *
+ * @param url - Endpoint URL (for example `"/api/ai"`).
+ * @param options - Optional headers, credentials, custom `fetch`, and `timeoutMs`.
+ * @returns An `AiAdapter` supporting both `complete()` and `stream()`.
+ * @example
+ * ```ts
+ * const adapter = createFetchAiAdapter("/api/ai", {
+ *   credentials: "same-origin",
+ *   timeoutMs: 30_000,
+ * });
+ * ```
  */
 export const createFetchAiAdapter = (
   url: string,
@@ -401,72 +520,90 @@ export const createFetchAiAdapter = (
     body: Record<string, unknown>,
     accept: string,
     callOptions?: AiAdapterCallOptions
-  ): Promise<Response> => {
+  ): Promise<{
+    readonly cleanup: () => void;
+    readonly response: Response;
+    readonly signal: AbortSignal | undefined;
+  }> => {
     const customHeaders = await resolveHeaders(options.headers);
-    const response = await fetchImpl(url, {
-      body: JSON.stringify(body),
-      ...(options.credentials === undefined
-        ? {}
-        : { credentials: options.credentials }),
-      headers: {
-        accept,
-        "content-type": "application/json",
-        ...customHeaders,
-      },
-      method: "POST",
-      ...(callOptions?.signal === undefined
-        ? {}
-        : { signal: callOptions.signal }),
-    });
+    const { cleanup, signal: requestSignal } = buildRequestSignal(
+      callOptions?.signal,
+      options.timeoutMs
+    );
+    try {
+      const response = await fetchImpl(url, {
+        body: JSON.stringify(body),
+        ...(options.credentials === undefined
+          ? {}
+          : { credentials: options.credentials }),
+        headers: {
+          accept,
+          "content-type": "application/json",
+          ...customHeaders,
+        },
+        method: "POST",
+        ...(requestSignal === undefined ? {} : { signal: requestSignal }),
+      });
 
-    if (!response.ok) {
-      throw new Error(await readHttpErrorMessage(response));
+      if (!response.ok) {
+        throw new AiAdapterError(await readHttpErrorMessage(response), {
+          status: response.status,
+        });
+      }
+      return { cleanup, response, signal: requestSignal };
+    } catch (error) {
+      cleanup();
+      throw error;
     }
-    return response;
   };
 
   return {
     complete: async (request, callOptions) => {
-      const response = await postRequest(
+      const { cleanup, response, signal } = await postRequest(
         { ...request },
         "application/json, text/event-stream",
         callOptions
       );
-      if (isEventStream(response)) {
-        let accumulated = "";
-        let finalResponse: AiCompletionResponse | undefined;
-        for await (const event of iterateSseResponse(
-          response,
-          callOptions?.signal
-        )) {
-          if (event.type === "delta") {
-            accumulated += event.text;
-          } else if (event.type === "done") {
-            finalResponse = event.response;
-          } else if (event.type === "error") {
-            throw new Error(event.message);
+      try {
+        if (isEventStream(response)) {
+          let accumulated = "";
+          let finalResponse: AiCompletionResponse | undefined;
+          for await (const event of iterateSseResponse(response, signal)) {
+            if (event.type === "delta") {
+              accumulated += event.text;
+            } else if (event.type === "done") {
+              finalResponse = event.response;
+            } else if (event.type === "error") {
+              throw new Error(event.message);
+            }
           }
+          return finalResponse ?? { text: accumulated };
         }
-        return finalResponse ?? { text: accumulated };
+        return await parseNonStreamResponse(response);
+      } finally {
+        cleanup();
       }
-      return await parseNonStreamResponse(response);
     },
 
     async *stream(request, callOptions) {
-      const response = await postRequest(
+      const { cleanup, response, signal } = await postRequest(
         { ...request, stream: true },
         "text/event-stream, application/json",
         callOptions
       );
-      if (isEventStream(response)) {
-        yield* iterateSseResponse(response, callOptions?.signal);
-        return;
+      try {
+        if (isEventStream(response)) {
+          yield* iterateSseResponse(response, signal);
+          return;
+        }
+        const parsed = await parseNonStreamResponse(response);
+        if (parsed.text.length > 0) {
+          yield { text: parsed.text, type: "delta" };
+        }
+        yield { response: parsed, type: "done" };
+      } finally {
+        cleanup();
       }
-      const parsed = await parseNonStreamResponse(response);
-      if (parsed.text.length > 0) {
-        yield { text: parsed.text, type: "delta" };
-      }
-      yield { response: parsed, type: "done" };
     },
   };
 };

@@ -46,9 +46,7 @@ export const hasAltText = (alt: unknown) =>
   typeof alt === "string" && alt.trim() !== "";
 
 /** One type of Block's part of the definition that lives in `core`. */
-export interface BlockDefinition<
-  Props extends Record<string, unknown> = Record<string, unknown>,
-> {
+export interface BlockDefinition<Props extends object = object> {
   label: string;
   defaults: Props;
   schema: v.GenericSchema<unknown, Props>;

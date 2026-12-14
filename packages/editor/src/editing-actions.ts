@@ -116,10 +116,20 @@ const layoutOf = (row: Row): RowLayout =>
  */
 export const copyRowCommand = (row: Row, index: number): Command => ({
   columns: row.columns.map(({ blocks, props }) => ({
-    blocks: blocks.map((block) => ({
-      props: block.props,
-      type: block.type,
-    })),
+    blocks: blocks.map(
+      (block) =>
+        ({
+          props: block.props,
+          type: block.type,
+        }) as unknown as Extract<
+          Command,
+          { type: "insertRow" }
+        >["columns"] extends readonly (infer C)[] | undefined
+          ? C extends { blocks: readonly (infer B)[] }
+            ? B
+            : never
+          : never
+    ),
     props,
   })),
   index,
@@ -355,9 +365,14 @@ export const createEditingActions = ({
     }
     const { props, type: blockType } = pasted.block;
     const result = apply(
-      "columnId" in position
+      ("columnId" in position
         ? { blockType, props, ...position, type: "insertBlock" }
-        : { blockType, props, ...position, type: "insertBlockInNewRow" }
+        : {
+            blockType,
+            props,
+            ...position,
+            type: "insertBlockInNewRow",
+          }) as Command
     );
     if (!result?.ok || result.createdId === undefined) {
       return false;
@@ -389,7 +404,7 @@ export const createEditingActions = ({
       }
       const target = position ?? defaultBlockPosition(email);
       const result = apply(
-        target
+        (target
           ? {
               blockType,
               ...target,
@@ -401,7 +416,7 @@ export const createEditingActions = ({
               ...(props === undefined ? {} : { props }),
               rowIndex: email.rows.length,
               type: "insertBlockInNewRow",
-            }
+            }) as Command
       );
       if (result?.ok) {
         selection.selectLanded(result.createdId);
@@ -573,7 +588,7 @@ export const createEditingActions = ({
         index: index + 1,
         props: block.props,
         type: "insertBlock",
-      });
+      } as Command);
       if (!result?.ok || result.createdId === undefined) {
         return false;
       }

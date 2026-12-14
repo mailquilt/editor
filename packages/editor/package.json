@@ -101,6 +101,9 @@
       "types": "./dist/vue.d.ts",
       "default": "./dist/vue.js"
     },
+    "./custom-elements.json": "./dist/custom-elements.json",
+    "./html-custom-data.json": "./dist/html-custom-data.json",
+    "./css-custom-data.json": "./dist/css-custom-data.json",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -164,5 +167,9 @@
     "vue": {
       "optional": true
     }
-  }
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "customElements": "./dist/custom-elements.json"
 }

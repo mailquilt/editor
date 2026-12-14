@@ -45,10 +45,11 @@ export const parseDynamicFlags = async (
   mergeTagSyntax?: MergeTagSyntax;
   persona?: TestPersona;
 }> => {
+  if (typeof values.locale === "string" && values.locale.trim() === "") {
+    throw new TypeError("--locale must be a non-empty language code.");
+  }
   const locale =
-    typeof values.locale === "string" && values.locale.trim() !== ""
-      ? values.locale.trim()
-      : undefined;
+    typeof values.locale === "string" ? values.locale.trim() : undefined;
   const mergeTagSyntax =
     typeof values.syntax === "string"
       ? parseSyntaxFlag(values.syntax)
@@ -70,9 +71,20 @@ export const parsePersonaFlag = async (
   cwd: string
 ): Promise<TestPersona> => {
   const trimmed = raw.trim();
-  const jsonText = trimmed.startsWith("{")
-    ? trimmed
-    : await readFile(path.resolve(cwd, raw), "utf-8");
+  let jsonText: string;
+  if (trimmed.startsWith("{")) {
+    jsonText = trimmed;
+  } else {
+    try {
+      jsonText = await readFile(path.resolve(cwd, raw), "utf-8");
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new Error(
+        `Could not read --persona file "${raw}" (${detail}). Pass an inline JSON object or a path to a JSON file.`,
+        { cause: error }
+      );
+    }
+  }
   const parsed: unknown = JSON.parse(jsonText);
   if (!isRecord(parsed)) {
     throw new TypeError("--persona must be a JSON object.");

@@ -69,12 +69,16 @@ const MAX_LCS_TOKENS = 1200;
 
 const BLOCK_TYPE_LABELS: Record<string, string> = {
   button: "Button",
+  countdown: "Countdown",
+  custom: "Custom",
   divider: "Divider",
   heading: "Heading",
+  html: "HTML",
   image: "Image",
   menu: "Menu",
   social: "Social",
   spacer: "Spacer",
+  table: "Table",
   text: "Text",
   video: "Video",
 };
@@ -333,13 +337,26 @@ const describeEmailCommand = (command: Command): string => {
     }
     return "Update email settings";
   }
+  if (command.type === "setTranslation") {
+    return `Update "${command.locale}" translation`;
+  }
+  if (command.type === "removeTranslation") {
+    return `Remove "${command.locale}" translation`;
+  }
   return "Update email";
 };
 
 const describeRowMutation = (
   command: Extract<
     Command,
-    { type: "updateRowProps" | "setRowLayout" | "moveRow" }
+    {
+      type:
+        | "updateRowProps"
+        | "setRowLayout"
+        | "moveRow"
+        | "detachSyncedRow"
+        | "syncRowFromInstance";
+    }
   >
 ): string => {
   if (command.type === "setRowLayout") {
@@ -347,6 +364,12 @@ const describeRowMutation = (
   }
   if (command.type === "moveRow") {
     return "Move Row";
+  }
+  if (command.type === "detachSyncedRow") {
+    return "Detach Synced Row";
+  }
+  if (command.type === "syncRowFromInstance") {
+    return "Sync Row updates";
   }
   return "Update Row settings";
 };
@@ -601,7 +624,14 @@ const recordRowUpdate = (
   state: PlanBuilderState,
   command: Extract<
     Command,
-    { type: "updateRowProps" | "setRowLayout" | "moveRow" }
+    {
+      type:
+        | "updateRowProps"
+        | "setRowLayout"
+        | "moveRow"
+        | "detachSyncedRow"
+        | "syncRowFromInstance";
+    }
   >,
   stepBefore: BlocksDocument,
   stepAfter: BlocksDocument
@@ -705,7 +735,9 @@ const recordCommandEffect = (
 ): void => {
   switch (command.type) {
     case "updateEmailSettings":
-    case "updateEmailStyle": {
+    case "updateEmailStyle":
+    case "setTranslation":
+    case "removeTranslation": {
       recordEmailEntry(state, command, stepAfter);
       break;
     }
@@ -736,7 +768,9 @@ const recordCommandEffect = (
     }
     case "updateRowProps":
     case "setRowLayout":
-    case "moveRow": {
+    case "moveRow":
+    case "detachSyncedRow":
+    case "syncRowFromInstance": {
       recordRowUpdate(state, command, stepBefore, stepAfter);
       break;
     }

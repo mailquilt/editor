@@ -1,7 +1,7 @@
 {
   "name": "@mailquilt/templates",
   "version": "0.11.0",
-  "description": "Production-ready Starter emails and Saved Rows for the Mail Quilt email editor, in format v4. Zero runtime dependencies.",
+  "description": "Production-ready Starter emails and Saved Rows for the Mail Quilt email editor, in Format v7. Zero runtime dependencies.",
   "keywords": [
     "email",
     "email-builder",
@@ -24,7 +24,10 @@
   },
   "files": [
     "dist",
-    "src"
+    "merge-tags",
+    "rows",
+    "src",
+    "starters"
   ],
   "type": "module",
   "sideEffects": false,
@@ -34,6 +37,18 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./starters": {
+      "types": "./dist/starters.d.ts",
+      "default": "./dist/starters.js"
+    },
+    "./rows": {
+      "types": "./dist/rows.d.ts",
+      "default": "./dist/rows.js"
+    },
+    "./merge-tags": {
+      "types": "./dist/merge-tags.d.ts",
+      "default": "./dist/merge-tags.js"
     },
     "./package.json": "./package.json"
   },

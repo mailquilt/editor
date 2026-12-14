@@ -1,9 +1,11 @@
 import * as v from "valibot";
 
+import type { BackgroundImage } from "./background-image.js";
 import {
   backgroundImageSchema,
   backgroundImageStyles,
 } from "./background-image.js";
+import type { BorderProps, PaddingProps } from "./box-settings.js";
 import {
   BORDER_FIELDS,
   borderEntries,
@@ -25,19 +27,32 @@ const VERTICAL_ALIGN_OPTIONS = [
   { labelId: "verticalAlign.bottom", value: "bottom" },
 ] as const;
 
-export const columnPropsSchema = v.strictObject({
-  backgroundColor: v.optional(colorSchema),
-  backgroundImage: v.optional(backgroundImageSchema),
-  ...paddingEntries,
-  ...borderEntries,
-  ...phoneEntry(),
-  verticalAlign: v.optional(
-    v.picklist(VERTICAL_ALIGN_OPTIONS.map(({ value }) => value))
-  ),
-});
+/** Vertical alignment of a Column's Blocks inside its Row. */
+export type VerticalAlign = (typeof VERTICAL_ALIGN_OPTIONS)[number]["value"];
 
-/** A Column's props, as its schema checks them. */
-export type ColumnProps = v.InferOutput<typeof columnPropsSchema>;
+/** Visual, layout, and Phone override settings for a Column. */
+export interface ColumnProps extends PaddingProps, BorderProps {
+  /** Column background color (`#rgb`, `#rrggbb`, `rgb()`, or `rgba()`). */
+  backgroundColor?: string;
+  /** Optional Column background image (rendered with CSS and Outlook VML). */
+  backgroundImage?: BackgroundImage;
+  /** Optional Phone-only padding overrides below the phone breakpoint. */
+  phone?: PaddingProps;
+  /** Vertical alignment of Blocks inside this Column (`"top"`, `"middle"`, or `"bottom"`). */
+  verticalAlign?: VerticalAlign;
+}
+
+export const columnPropsSchema: v.GenericSchema<unknown, ColumnProps> =
+  v.strictObject({
+    backgroundColor: v.optional(colorSchema),
+    backgroundImage: v.optional(backgroundImageSchema),
+    ...paddingEntries,
+    ...borderEntries,
+    ...phoneEntry(),
+    verticalAlign: v.optional(
+      v.picklist(VERTICAL_ALIGN_OPTIONS.map(({ value }) => value))
+    ),
+  });
 
 /**
  * The settings fields for a Column.

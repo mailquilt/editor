@@ -426,7 +426,7 @@ const sendTest = async (email: {
 export const sendTestHostApp: HostAppProperties = { sendTest };
 
 /** A Host app's Save Row handler, sync or async, on both elements. */
-const onSaveRow = async (savedRow: SavedRow) => {
+const saveRow = async (savedRow: SavedRow) => {
   await fetch("/saved-rows", {
     body: JSON.stringify(savedRow),
     method: "POST",
@@ -434,13 +434,13 @@ const onSaveRow = async (savedRow: SavedRow) => {
 };
 
 export const giveSaveRow = (editor: MailQuilt, shell: MailQuiltShell) => {
-  editor.onSaveRow = onSaveRow;
-  shell.onSaveRow = onSaveRow;
+  editor.saveRow = saveRow;
+  shell.saveRow = saveRow;
 };
 
 export const badSaveRowProp: HostAppProperties = {
-  // @ts-expect-error onSaveRow receives a SavedRow, not a string.
-  onSaveRow: (name: string) => name,
+  // @ts-expect-error saveRow receives a SavedRow, not a string.
+  saveRow: (name: string) => name,
 };
 
 /** A Host app's Merge Tags, with and without a label. */
@@ -871,13 +871,13 @@ export const v6EditorAndRenderer = (
   editor.canLock = true;
   editor.canUnlock = true;
   editor.mergeTagSyntax = v6Syntax;
-  editor.onSyncedRowChange = v6SyncedRowHandler;
+  editor.syncedRowChange = v6SyncedRowHandler;
   editor.personas = [v6Persona];
   shell.availableLocales = [v6Locale];
   shell.canLock = true;
   shell.canUnlock = false;
   shell.mergeTagSyntax = v6CustomSyntax;
-  shell.onSyncedRowChange = v6SyncedRowHandler;
+  shell.syncedRowChange = v6SyncedRowHandler;
   shell.personas = [v6Persona];
 
   const doc = createEmail();
@@ -1097,16 +1097,16 @@ export const v11Collaboration = (editor: MailQuilt, shell: MailQuiltShell) => {
   editor.comments = [collabThread];
   editor.currentUser = collabAuthor;
   editor.richTextPlugins = collabRichTextProvider;
-  editor.onCreateComment = (input: CreateCommentInput) => {
+  editor.createComment = (input: CreateCommentInput) => {
     input.body.trim();
   };
-  editor.onReplyComment = (input: ReplyCommentInput) => {
+  editor.replyComment = (input: ReplyCommentInput) => {
     input.threadId.trim();
   };
-  editor.onResolveComment = (input: ResolveCommentInput) => {
+  editor.resolveComment = (input: ResolveCommentInput) => {
     void input.resolved;
   };
-  editor.onDeleteComment = (input: DeleteCommentInput) => {
+  editor.deleteComment = (input: DeleteCommentInput) => {
     void input.messageId;
   };
   editor.setPresence("user-sam", {

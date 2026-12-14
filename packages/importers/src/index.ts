@@ -1,13 +1,16 @@
 export { importBeefree } from "./beefree.js";
-export { detectImportFormat, importEmail } from "./detect.js";
+export { detectImportFormat, importEmail, safeImportEmail } from "./detect.js";
 export { importHtml } from "./html.js";
 export { importMjml } from "./mjml.js";
+export { ImportError } from "./types.js";
 export type {
   ImportEmailOptions,
+  ImportErrorCode,
   ImportFormat,
   ImportOptions,
   ImportResult,
   ImportWarning,
   ImportWarningCode,
+  SafeImportResult,
 } from "./types.js";
 export { importUnlayer } from "./unlayer.js";

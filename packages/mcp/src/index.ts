@@ -16,12 +16,18 @@ export type {
 export { summarizeDocument } from "./summary.js";
 export type {
   BlockSummary,
+  BlocksDocumentSummary,
   ColumnSummary,
   DocumentSummary,
+  HtmlDocumentSummary,
   RowSummary,
 } from "./summary.js";
 export { getToolDefinitions } from "./tools.js";
-export type { McpToolDefinition, McpToolResult } from "./tools.js";
+export type {
+  McpToolAnnotations,
+  McpToolDefinition,
+  McpToolResult,
+} from "./tools.js";
 export {
   canonicalizeRoot,
   readWorkspaceFile,
@@ -30,4 +36,7 @@ export {
   WorkspacePathError,
   writeWorkspaceFileAtomic,
 } from "./workspace.js";
-export type { ResolvedWorkspacePath } from "./workspace.js";
+export type {
+  ResolvedWorkspacePath,
+  WorkspacePathErrorCode,
+} from "./workspace.js";

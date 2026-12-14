@@ -190,7 +190,9 @@ export const getCoreSchemaSummary = (
   const schema = coreDocumentSchema as unknown as Record<string, unknown>;
   const blocksSchema = blocksBranchOf(schema);
   const blockSchemas = extractBlockPropSchemas(schema);
-  const versionSchema = getNestedRecord(schema, ["properties", "version"]);
+  const versionSchema =
+    getNestedRecord(blocksSchema, ["properties", "version"]) ??
+    getNestedRecord(schema, ["properties", "version"]);
   const documentVersion =
     typeof versionSchema?.const === "number" ? versionSchema.const : 7;
   const schemaId = typeof schema.$id === "string" ? schema.$id : null;

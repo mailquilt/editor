@@ -19,10 +19,10 @@ import type {
  * An element's attributes in Svelte's markup: its properties, which Svelte sets
  * as properties because the element has them, and the events both elements fire.
  */
-type SvelteElement<
-  Element extends EventTarget,
-  Props,
-> = HTMLAttributes<Element> &
+type SvelteElement<Element extends EventTarget, Props> = Omit<
+  HTMLAttributes<Element>,
+  keyof Props
+> &
   Props & {
     "onmq-change"?: ((event: MailQuiltChangeEvent) => void) | null | undefined;
     "onmq-error"?: ((event: MailQuiltErrorEvent) => void) | null | undefined;

@@ -7,8 +7,10 @@ import {
   TEXT_LOOK,
 } from "./block-look.js";
 import type { BlockDefinition } from "./block-look.js";
+import type { BlockBoxProps, PaddingProps } from "./box-settings.js";
 import { blockBoxEntries } from "./box-settings.js";
 import { contrastRatio, parseColor, relativeLuminance } from "./color.js";
+import type { ShowOn } from "./device-settings.js";
 import { deviceEntries } from "./device-settings.js";
 import type { EmailStyle } from "./document.js";
 import { imageSrcSchema, linkHrefSchema } from "./rich-text.js";
@@ -34,28 +36,55 @@ const PLAY_OPTIONS = [
   },
 ] as const;
 
-export const videoBlockSchema = v.strictObject({
-  ...blockBoxEntries,
-  ...deviceEntries({ fontSize: v.optional(fontSizeSchema) }),
-  alt: v.optional(v.string()),
-  /** The line's color. */
-  color: v.optional(colorSchema),
-  /** The line's words. Plain text, as the whole line is the link. Not blank. */
-  label: v.optional(
-    v.pipe(v.string(), v.regex(/\S/u, "A Video's line can't be blank"))
-  ),
-  play: v.optional(v.picklist(PLAY_OPTIONS.map(({ value }) => value))),
-  /**
-   * A copy of the thumbnail with a play button drawn on it, which the editor
-   * uploads. Shown in its place while `play` is `"on"`.
-   */
-  playThumbnail: v.optional(imageSrcSchema),
-  // Optional, as a new Video has neither until a person gives them.
-  thumbnail: v.optional(imageSrcSchema),
-  url: v.optional(linkHrefSchema),
-});
+/** How a Video Block renders its play affordance (`"below"`, `"on"`, or `"none"`). */
+export type VideoPlayMode = (typeof PLAY_OPTIONS)[number]["value"];
 
-export type VideoBlockProps = v.InferOutput<typeof videoBlockSchema>;
+/** Properties of a Video Block (`type: "video"`). */
+export interface VideoBlockProps extends BlockBoxProps {
+  /** Accessible alt text describing the video thumbnail link. */
+  alt?: string;
+  /** Text and play-badge color for the line below the thumbnail. */
+  color?: string;
+  /** Label shown on the line below the thumbnail. Defaults to `"Watch the video"`. */
+  label?: string;
+  /** Optional Phone-only overrides (`padding*` and `fontSize`). */
+  phone?: PaddingProps & { fontSize?: number };
+  /** Where the play affordance appears (`"below"`, `"on"`, or `"none"`). */
+  play?: VideoPlayMode;
+  /**
+   * Copy of the thumbnail with a play button composited onto it, uploaded by
+   * the editor and displayed when `play` is `"on"`.
+   */
+  playThumbnail?: string;
+  /** Restricts the Block to `"desktop"` or `"phone"`. */
+  showOn?: ShowOn;
+  /** Thumbnail image URL (`http:`, `https:`, or Merge Tag). */
+  thumbnail?: string;
+  /** Destination video URL (`http:`, `https:`, `mailto:`, `tel:`, or Merge Tag). */
+  url?: string;
+}
+
+export const videoBlockSchema: v.GenericSchema<unknown, VideoBlockProps> =
+  v.strictObject({
+    ...blockBoxEntries,
+    ...deviceEntries({ fontSize: v.optional(fontSizeSchema) }),
+    alt: v.optional(v.string()),
+    /** The line's color. */
+    color: v.optional(colorSchema),
+    /** The line's words. Plain text, as the whole line is the link. Not blank. */
+    label: v.optional(
+      v.pipe(v.string(), v.regex(/\S/u, "A Video's line can't be blank"))
+    ),
+    play: v.optional(v.picklist(PLAY_OPTIONS.map(({ value }) => value))),
+    /**
+     * A copy of the thumbnail with a play button drawn on it, which the editor
+     * uploads. Shown in its place while `play` is `"on"`.
+     */
+    playThumbnail: v.optional(imageSrcSchema),
+    // Optional, as a new Video has neither until a person gives them.
+    thumbnail: v.optional(imageSrcSchema),
+    url: v.optional(linkHrefSchema),
+  });
 
 /** The line's fields are there only while the line shows. */
 const videoFields = (

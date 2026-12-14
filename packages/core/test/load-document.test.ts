@@ -516,6 +516,7 @@ describe("refusing a document", () => {
 
   it.each(refused)("refuses %s with a reason", (_name, damage, reason) => {
     expect(loadDocument(damage(readFixture("version-4")))).toStrictEqual({
+      code: expect.any(String),
       ok: false,
       reason: expect.stringMatching(reason),
     });
@@ -612,6 +613,7 @@ describe("a Row hidden on phones in version 3", () => {
 
   it("is refused when its hiding isn't yes or no, rather than dropped", () => {
     expect(loadDocument(withHiding("yes"))).toStrictEqual({
+      code: "invalid-schema",
       ok: false,
       reason: expect.stringMatching(/hideOnPhone/u),
     });
@@ -780,6 +782,7 @@ describe("opening an email saved with version 2", () => {
     ];
 
     expect(loadDocument(email)).toStrictEqual({
+      code: "invalid-schema",
       ok: false,
       reason: expect.stringMatching(/attrs/u),
     });
@@ -891,6 +894,7 @@ describe("migrating an older document", () => {
 
   it("refuses a version it has no migration from", () => {
     expect(loadDocument(pretendVersion0())).toStrictEqual({
+      code: "migration-failed",
       ok: false,
       reason: expect.stringMatching(/no migration from version 0/iu),
     });
@@ -904,6 +908,7 @@ describe("migrating an older document", () => {
     });
 
     expect(load(pretendVersion0())).toStrictEqual({
+      code: "migration-failed",
       ok: false,
       reason: expect.stringMatching(/version 0.*settings is missing/iu),
     });
@@ -913,6 +918,7 @@ describe("migrating an older document", () => {
     const load = createDocumentLoader(1, { 0: (document) => document });
 
     expect(load(pretendVersion0())).toStrictEqual({
+      code: "invalid-schema",
       ok: false,
       reason: expect.stringMatching(/background/u),
     });
@@ -928,6 +934,7 @@ describe("migrating an older document", () => {
     };
 
     expect(load(saved)).toStrictEqual({
+      code: "migration-failed",
       ok: false,
       reason: expect.stringMatching(/version 0.*can't be read/iu),
     });

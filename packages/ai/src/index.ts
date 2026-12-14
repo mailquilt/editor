@@ -1,4 +1,4 @@
-export { createFetchAiAdapter } from "./adapter.js";
+export { AiAdapterError, createFetchAiAdapter } from "./adapter.js";
 export type {
   AiAdapter,
   AiAdapterCallOptions,
@@ -9,11 +9,16 @@ export type {
   AiUsage,
   FetchAiAdapterOptions,
 } from "./adapter.js";
-export { createAiClient, extractJsonFromText } from "./client.js";
+export {
+  createAiClient,
+  extractJsonFromText,
+  normalizeProblemCode,
+} from "./client.js";
 export type {
   AiClientOptions,
   AiErrorCode,
   AiFailure,
+  AiResponseMeta,
   ExtractEmailStyleInput,
   ExtractEmailStyleResult,
   FixProblemInput,
@@ -21,6 +26,7 @@ export type {
   GenerateEmailInput,
   GenerateEmailResult,
   MailQuiltAiClient,
+  NormalizedProblemKind,
   ProposeEditsInput,
   ProposeEditsResult,
   RewriteTextInput,

@@ -370,7 +370,7 @@ export const STRINGS = {
   "more.lastRow": "It's the last Row",
   "more.selectRow": "Select Row {row}",
 
-  // Saving a Row to the Host app's Saved Rows library (`onSaveRow`).
+  // Saving a Row to the Host app's Saved Rows library (`saveRow`).
   "saveRow.action": "Save Row",
   "saveRow.rowButton": "Save Row {position}",
   "saveRow.title": "Save to Saved Rows",

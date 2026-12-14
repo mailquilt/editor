@@ -3,14 +3,25 @@
 import type {
   BackgroundImage,
   Block,
+  BlockOf,
+  ButtonBlockProps,
   Column,
   ColumnProps,
   Command,
   EmailSettings,
+  HeadingBlockProps,
+  HtmlCommand,
+  LoadErrorCode,
   NewBlock,
   Operation,
   Row,
   RowProps,
+} from "../src/index.js";
+import {
+  createEmail,
+  headingText,
+  MailQuiltError,
+  richText,
 } from "../src/index.js";
 
 export const bgImage: BackgroundImage = {
@@ -78,6 +89,61 @@ export const badNewBlock: NewBlock = {
   // @ts-expect-error A misspelled BlockType must fail type-checking.
   type: "imgae",
 };
+
+export const badButtonInsertProps: Command = {
+  blockType: "button",
+  columnId: "c1",
+  index: 0,
+  // @ts-expect-error Unknown property on ButtonBlockProps must fail type-checking.
+  props: { label: "Go", nonexistent: 123 },
+  type: "insertBlock",
+};
+
+export const validNullableUpdate: Command = {
+  settings: { language: "en", preheader: null },
+  type: "updateEmailSettings",
+};
+
+export const badEmailSettingsUpdate: Command = {
+  // @ts-expect-error Unknown property on EmailSettings must fail type-checking.
+  settings: { nonexistent: true },
+  type: "updateEmailSettings",
+};
+
+export const validHtmlSettingsUpdate: HtmlCommand = {
+  settings: { preheader: null },
+  type: "updateHtmlSettings",
+};
+
+export const buttonBlockNarrow = (block: BlockOf<"button">): ButtonBlockProps =>
+  block.props;
+
+export const headingInsert: Command = {
+  blockType: "heading",
+  props: {
+    content: headingText("Hi {{first_name}}"),
+    level: 1,
+  } satisfies HeadingBlockProps,
+  rowIndex: 0,
+  type: "insertBlockInNewRow",
+};
+
+export const textInsert: Command = {
+  blockType: "text",
+  props: { content: richText("Hello\n\nWorld") },
+  rowIndex: 0,
+  type: "insertBlockInNewRow",
+};
+
+export const emptyStarter = createEmail({
+  empty: true,
+  settings: { language: "en" },
+});
+
+export const typedError = new MailQuiltError(
+  "unsupported-version" satisfies LoadErrorCode,
+  "Too new"
+);
 
 export const readSetProps = (operation: Operation) => {
   if (operation.type !== "setProps") {

@@ -235,7 +235,7 @@ export const emailDoc = (
   kind: "blocks",
   rows,
   settings,
-  version: 4,
+  version: 7,
 });
 
 export const defineSavedRow = (
@@ -244,7 +244,7 @@ export const defineSavedRow = (
 ): TemplateSavedRow => ({
   ...meta,
   row: build(),
-  version: 4,
+  version: 7,
 });
 
 export const defineStarterEmail = (

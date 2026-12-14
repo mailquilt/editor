@@ -56,15 +56,15 @@ mailquilt render emails/welcome.json --social-icons-url https://cdn.example.com/
 
 Options:
 
-- `--out <path>` — write output to a file instead of `stdout`
+- `-o, --out <path>` — write output to a file instead of `stdout`
 - `--text` — render plain text via `renderText()` instead of HTML
 - `--locale <code>` — render a translation variant from `document.translations[code]`
-- `--syntax <preset>` — emit ESP syntax (`handlebars`, `liquid`, `jinja`, `mailchimp`)
-- `--persona <json-or-file>` — evaluate Conditions, Loops, and Merge Tags against a `TestPersona`
+- `--syntax <preset|json>` — emit ESP syntax (`handlebars`, `liquid`, `jinja`, `mailchimp`, or custom JSON `{"open","close"}`)
+- `--persona <json-or-file>` — evaluate Conditions, Loops, and Merge Tags against a `TestPersona` (or plain key/value object)
 - `--social-icons-url <url>` — base URL for Social Block icons
 - `-h, --help` — show command help
 
-Exits non-zero with a `stderr` message if the file cannot be read, is invalid JSON, or is refused by `loadDocument()`.
+Pass `-` as the file argument to read email JSON from `stdin`. Exits non-zero with a `stderr` message if the input cannot be read, is invalid JSON, or is refused by `loadDocument()`.
 
 ### `mailquilt check`
 
@@ -82,12 +82,15 @@ Options:
 - `--brand <json-or-file>` — `BrandCheckOptions` JSON string or file path
 - `--compatibility` — include offline Can I email advisories (`severity: "advisory"`, non-blocking)
 - `--locale <code>` — check a specific translation variant
-- `--syntax <preset>` — target ESP syntax (`handlebars`, `liquid`, `jinja`, `mailchimp`)
-- `--persona <json-or-file>` — evaluate a `TestPersona` before checking
+- `--syntax <preset|json>` — target ESP syntax (`handlebars`, `liquid`, `jinja`, `mailchimp`, or custom JSON `{"open","close"}`)
+- `--persona <json-or-file>` — evaluate a `TestPersona` (or plain key/value object) before checking
 - `--require-fallbacks` — flag Merge Tags missing fallback text (`missing-merge-tag-fallback`)
+- `--social-icons-url <url>` — base URL for Social Block icons when measuring HTML size
 - `--strict` — fail if the file used an older migrated document format version
 - `--json` — print machine-readable JSON (`{ file, passed, problemCount, advisoryCount?, migratedFrom?, strictFailure?, problems, error? }`)
 - `-h, --help` — show command help
+
+Pass `-` as the file argument to read email JSON from `stdin`.
 
 ### `mailquilt import`
 
@@ -103,10 +106,12 @@ Options:
 
 - `--from <format>` — `auto` (default), `html`, `mjml`, `unlayer`, or `beefree`
 - `-o, --out <path>` — write JSON output to a file instead of `stdout`
-- `--no-html-fallback` — omit unrecognized HTML fragments instead of wrapping them in sanitized HTML Blocks
+- `--no-html-fallback` — downgrade unrecognized HTML fragments to plain text instead of wrapping them in sanitized HTML Blocks
 - `--language <code>` — set `settings.language` on the imported document
-- `--json` — print `{ format, warnings, document }` as JSON
+- `--json` — print `{ format, warnings, document }` (or `{ format, out, warnings }` when combined with `-o/--out`) as JSON
 - `-h, --help` — show command help
+
+Pass `-` as the file argument to read input from `stdin`.
 
 ### `mailquilt mcp`
 

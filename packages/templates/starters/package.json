@@ -1,0 +1,4 @@
+{
+  "main": "../dist/starters.js",
+  "types": "../dist/starters.d.ts"
+}

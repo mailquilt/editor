@@ -1,0 +1,4 @@
+{
+  "main": "../dist/rows.js",
+  "types": "../dist/rows.d.ts"
+}

@@ -9,6 +9,7 @@ import {
   importHtml,
   importMjml,
   importUnlayer,
+  safeImportEmail,
 } from "../src/index.js";
 
 const SAMPLE_UNLAYER = {
@@ -493,8 +494,25 @@ describe("importHtml & importEmail", () => {
     expect(rendered).toContain("Open App");
   });
 
-  it("throws a clear error when format cannot be detected", () => {
+  it("throws typed ImportError and supports non-throwing safeImportEmail and expanded format detection", () => {
     expect(() => importEmail("not an email")).toThrow(/Could not detect/u);
     expect(() => importHtml("")).toThrow(/non-empty string/u);
+
+    expect(safeImportEmail("not an email")).toMatchObject({
+      code: "unknown-format",
+      ok: false,
+    });
+    expect([
+      detectImportFormat("<section><p>Hi</p></section>"),
+      detectImportFormat(
+        "<mj-wrapper><mj-section><mj-column><mj-text>Hi</mj-text></mj-column></mj-section></mj-wrapper>"
+      ),
+      safeImportEmail("<section><p>Hello</p></section>").ok,
+    ]).toStrictEqual(["html", "mjml", true]);
+
+    const withScript = importMjml(
+      "<mjml><mj-body><mj-section><mj-column><mj-raw><script>alert(1)</script><p>Hi</p></mj-raw></mj-column></mj-section></mj-body></mjml>"
+    );
+    expect(withScript.warnings.map((w) => w.code)).toContain("stripped-script");
   });
 });

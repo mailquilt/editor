@@ -11,17 +11,33 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 
-/** Error thrown when a path resolves outside the configured workspace root. */
+/** Machine-readable reason codes thrown by {@link WorkspacePathError}. */
+export type WorkspacePathErrorCode =
+  | "already_exists"
+  | "invalid_path"
+  | "not_a_file"
+  | "not_found"
+  | "outside_root";
+
+/** Error thrown when a workspace file operation violates root confinement or fails path checks. */
 export class WorkspacePathError extends Error {
-  readonly code: "invalid_path" | "not_a_file" | "not_found" | "outside_root";
+  readonly code: WorkspacePathErrorCode;
+  readonly inputPath?: string | undefined;
 
   constructor(
-    code: "invalid_path" | "not_a_file" | "not_found" | "outside_root",
-    message: string
+    code: WorkspacePathErrorCode,
+    message: string,
+    options?: ErrorOptions & { readonly inputPath?: string | undefined }
   ) {
-    super(message);
+    super(
+      message,
+      options?.cause === undefined ? undefined : { cause: options.cause }
+    );
     this.name = "WorkspacePathError";
     this.code = code;
+    if (options?.inputPath !== undefined) {
+      this.inputPath = options.inputPath;
+    }
   }
 }
 
@@ -358,8 +374,10 @@ export const writeWorkspaceFileAtomic = async (
   if (!overwrite) {
     try {
       await lstat(resolved.absolutePath);
-      throw new Error(
-        `File "${resolved.relativePath}" already exists. Pass overwrite: true to replace it.`
+      throw new WorkspacePathError(
+        "already_exists",
+        `File "${resolved.relativePath}" already exists. Pass overwrite: true to replace it.`,
+        { inputPath }
       );
     } catch (error) {
       if (!isErrnoException(error) || error.code !== "ENOENT") {

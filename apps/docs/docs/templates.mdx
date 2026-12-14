@@ -134,7 +134,7 @@ You can also group templates in your own UI using `STARTER_EMAIL_CATEGORIES` (5 
 
 ## Important defaults and gotchas
 
-- **Start screen only opens on zero Rows:** `createEmail()` creates one empty Text Block in one Row, so passing `createEmail()` directly opens the canvas immediately. Pass `{ ...createEmail(), rows: [] }` when you want the start screen to appear.
-- **Format `v4` auto-migration and `--strict`:** `@mailquilt/templates` stores its static fixtures in Format `v4` for broad compatibility; `loadDocument()`, `renderEmail()`, and `<mail-quilt>` upgrade them losslessly to Format `v7` on load. If you write a raw template directly to disk and run `npx @mailquilt/cli check --strict`, `--strict` will flag the older format version until the document is saved through `loadDocument()` or the editor.
+- **Start screen only opens on zero Rows:** `createEmail()` creates one empty Text Block in one Row, so passing `createEmail()` directly opens the canvas immediately. Pass `createEmail({ empty: true })` when you want the start screen to appear.
+- **Format `v7` native:** `@mailquilt/templates` exports all 16 Starter emails and 16 Saved Rows directly in Format `v7` (`DOCUMENT_VERSION`), passing `npx @mailquilt/cli check --strict` without auto-migration.
 - **Merge Tags in templates:** The 16 Starter emails and 16 Saved Rows reference the 32 tags exported in `TEMPLATE_MERGE_TAGS` (including `unsubscribe_url` with `unsubscribe: true`). If you pass your own `mergeTags` list without those names, `checkEmail()` flags `unknown-merge-tag` until your users replace them or you merge `TEMPLATE_MERGE_TAGS`.
-- **Let users save their own Rows:** Wire `onSaveRow` on `<mail-quilt>` or `<mail-quilt-shell>` to let authors save any Row back into your app's library. See [Saved Rows in the Editor API](./api#saved-rows).
+- **Let users save their own Rows:** Wire `saveRow` on `<mail-quilt>` or `<mail-quilt-shell>` to let authors save any Row back into your app's library. See [Saved Rows in the Editor API](./api#saved-rows).

@@ -2,6 +2,7 @@ import { textBlock } from "./blocks.js";
 import { createId, DOCUMENT_VERSION } from "./document.js";
 import type {
   BlocksDocument,
+  EmailSettings,
   HtmlDocument,
   HtmlEmailSettings,
 } from "./document.js";
@@ -25,36 +26,79 @@ const DEFAULT_HTML_EMAIL = `<!doctype html>
 </html>
 `;
 
-/** Creates a new email with one Row, one Column and one empty Text Block. */
-export const createEmail = (): BlocksDocument => ({
-  kind: "blocks",
-  rows: [
-    {
-      columns: [
-        {
-          blocks: [
-            {
-              id: createId(),
-              props: structuredClone(textBlock.defaults),
-              type: "text",
-            },
-          ],
-          id: createId(),
-          props: {},
-          width: 100,
-        },
-      ],
-      id: createId(),
-      props: {},
-    },
-  ],
-  settings: {
+/** Options for `createEmail()`. */
+export interface CreateEmailOptions {
+  /**
+   * When `true`, creates an email with zero Rows (`rows: []`) so `<mail-quilt>`
+   * displays the Starter email start screen when `starterEmails` are provided.
+   * Defaults to `false` (starts with one Row containing an empty Text Block).
+   */
+  empty?: boolean;
+  /** Optional overrides merged into the default `EmailSettings` (such as `language`, `preheader`, or `width`). */
+  settings?: Partial<EmailSettings>;
+}
+
+/**
+ * Creates a new Format `v7` `BlocksDocument`.
+ *
+ * By default, creates one Row, one Column, and one empty Text Block. Pass
+ * `{ empty: true }` for an empty email with zero Rows (for example to trigger
+ * the Starter email picker in `<mail-quilt>`).
+ *
+ * @param options - Optional initial layout and settings overrides.
+ * @returns A fresh Format `v7` `BlocksDocument`.
+ * @example
+ * ```ts
+ * const email = createEmail({
+ *   settings: { language: "en", preheader: "Welcome to Acme" },
+ * });
+ * const starterScreen = createEmail({ empty: true });
+ * ```
+ */
+export const createEmail = (
+  options: CreateEmailOptions = {}
+): BlocksDocument => {
+  const overrides = options.settings
+    ? Object.fromEntries(
+        Object.entries(structuredClone(options.settings)).filter(
+          ([, value]) => value !== undefined
+        )
+      )
+    : {};
+  const settings: EmailSettings = {
     backgroundColor: "#ffffff",
     fontFamily: "Arial, Helvetica, sans-serif",
     width: NEW_EMAIL_WIDTH,
-  },
-  version: DOCUMENT_VERSION,
-});
+    ...overrides,
+  };
+  return {
+    kind: "blocks",
+    rows: options.empty
+      ? []
+      : [
+          {
+            columns: [
+              {
+                blocks: [
+                  {
+                    id: createId(),
+                    props: structuredClone(textBlock.defaults),
+                    type: "text",
+                  },
+                ],
+                id: createId(),
+                props: {},
+                width: 100,
+              },
+            ],
+            id: createId(),
+            props: {},
+          },
+        ],
+    settings,
+    version: DOCUMENT_VERSION,
+  };
+};
 
 /** Options for `createHtmlEmail`. */
 export interface CreateHtmlEmailOptions {

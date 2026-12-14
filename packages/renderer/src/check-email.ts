@@ -4,6 +4,7 @@ import {
   isHtmlDocument,
   isRtlLanguage,
   loadDocument,
+  MailQuiltError,
   sanitizeEmailHtml,
 } from "@mailquilt/core";
 import type {
@@ -226,6 +227,14 @@ export interface Contrast {
   required: number;
 }
 
+/** A Merge Tag declaration passed to `checkEmail({ mergeTags })`. */
+export interface CheckMergeTag {
+  /** Tag name without braces (for example `"first_name"` or `"unsubscribe_url"`). */
+  readonly name: string;
+  /** Marks this tag as the email's unsubscribe link so `checkEmail()` verifies it is linked. */
+  readonly unsubscribe?: boolean | undefined;
+}
+
 /** What the Host app tells the check, and how the email is rendered. */
 export interface CheckEmailOptions extends RenderEmailOptions {
   /**
@@ -254,9 +263,7 @@ export interface CheckEmailOptions extends RenderEmailOptions {
    * the list is a Problem. A tag with `unsubscribe` is the unsubscribe link, and
    * an email with no link to it is a Problem.
    */
-  mergeTags?:
-    | readonly { name: string; unsubscribe?: boolean | undefined }[]
-    | undefined;
+  mergeTags?: readonly CheckMergeTag[] | undefined;
   /** When true, flags Merge Tag nodes in Text/Heading blocks that have no fallback value. */
   requireMergeTagFallbacks?: boolean | undefined;
   /** Optional sync or async custom host rules evaluated after built-in checks. */
@@ -745,7 +752,7 @@ const shownProps = (block: Block): Record<string, unknown> => {
     return block.props.data;
   }
   if (block.type !== "video") {
-    return block.props;
+    return { ...block.props };
   }
   const shown = videoShown(block.props);
   if (!shown) {
@@ -1157,9 +1164,12 @@ const throwIfAborted = (signal: CheckAbortSignal | undefined) => {
   if (!signal?.aborted) {
     return;
   }
-  throw signal.reason instanceof Error
-    ? signal.reason
-    : new Error("Check aborted");
+  if (signal.reason instanceof Error) {
+    throw signal.reason;
+  }
+  const error = new Error("Check aborted");
+  error.name = "AbortError";
+  throw error;
 };
 
 const runCustomRules = async (
@@ -1508,15 +1518,25 @@ const checkHtmlDocument = async (
   } = options;
   const renderedHtml =
     html ?? (await renderLoadedDocument(document, renderOptions));
+  // Inspect unsubstituted template HTML for Merge Tag / unsubscribe checks so
+  // `sampleValues` matches BlocksDocument behavior (no false-positive
+  // `no-unsubscribe-link` or false-negative `unknown-merge-tag`).
+  const inspectionHtml =
+    html === undefined && renderOptions.sampleValues !== undefined
+      ? await renderLoadedDocument(document, {
+          ...renderOptions,
+          sampleValues: undefined,
+        })
+      : renderedHtml;
   const knownTags = mergeTags
     ? new Set(mergeTags.map(({ name }) => name))
     : undefined;
-  const anchors = collectHtmlAnchorInfo(renderedHtml);
+  const anchors = collectHtmlAnchorInfo(inspectionHtml);
   const problems: Problem[] = [
     ...collectHtmlSettingsProblems(document, renderedHtml, knownTags),
     ...collectHtmlImageProblems(renderedHtml),
     ...anchors.problems,
-    ...unknownMergeTags({ html: renderedHtml }, knownTags),
+    ...unknownMergeTags({ html: inspectionHtml }, knownTags),
     ...checkHtmlSizeProblem(renderedHtml, brand?.maxHtmlKilobytes),
     ...missingUnsubscribeProblem(mergeTags, anchors.links, anchors.links),
   ];
@@ -1573,11 +1593,22 @@ const checkHtmlDocument = async (
  * `compatibility` is enabled, client advisories carry `severity: "advisory"`;
  * filter on `p.severity !== "advisory"` when gating a send or CI check.
  *
- * @throws {Error} Rejects if `document` fails `loadDocument()`.
+ * @param document - Mail Quilt email document (`BlocksDocument`, `HtmlDocument`, or older `v1`–`v6` JSON).
+ * @param options - Optional pre-rendered `html`, `mergeTags`, `brand`, `compatibility`, `checkLinks`, `rules`, `signal`, and rendering options.
+ * @returns Array of structured `Problem` findings.
+ * @throws {MailQuiltError} Rejects with a typed `MailQuiltError` if `document` fails `loadDocument()`.
+ * @example
+ * ```ts
+ * const html = await renderEmail(savedEmail);
+ * const findings = await checkEmail(savedEmail, { html, compatibility: true });
+ * const blocking = findings.filter((p) => p.severity !== "advisory");
+ * ```
  */
 export const checkEmail = async (
   document: unknown,
-  {
+  options: CheckEmailOptions = {}
+): Promise<Problem[]> => {
+  const {
     brand,
     checkLinks,
     compatibility,
@@ -1587,11 +1618,10 @@ export const checkEmail = async (
     rules,
     signal,
     ...renderOptions
-  }: CheckEmailOptions = {}
-) => {
+  } = options;
   const loaded = loadDocument(document);
   if (!loaded.ok) {
-    throw new Error(loaded.reason);
+    throw new MailQuiltError(loaded.code, loaded.reason);
   }
   if (isHtmlDocument(loaded.document)) {
     return await checkHtmlDocument(loaded.document, {

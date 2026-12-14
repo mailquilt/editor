@@ -18,25 +18,25 @@ export interface LocalPresenceState {
 /** Fired when the local user's selection target, editing state, or mode changes. */
 export type MailQuiltPresenceEvent = CustomEvent<LocalPresenceState>;
 
-/** Payload passed to `onCreateComment` when the user submits a new review thread. */
+/** Payload passed to `createComment` when the user submits a new review thread. */
 export interface CreateCommentInput {
   readonly body: string;
   readonly target: CommentTarget;
 }
 
-/** Payload passed to `onReplyComment` when the user replies to an existing thread. */
+/** Payload passed to `replyComment` when the user replies to an existing thread. */
 export interface ReplyCommentInput {
   readonly body: string;
   readonly threadId: string;
 }
 
-/** Payload passed to `onResolveComment` when the user resolves or reopens a thread. */
+/** Payload passed to `resolveComment` when the user resolves or reopens a thread. */
 export interface ResolveCommentInput {
   readonly resolved: boolean;
   readonly threadId: string;
 }
 
-/** Payload passed to `onDeleteComment` when deleting a message or an entire thread. */
+/** Payload passed to `deleteComment` when deleting a message or an entire thread. */
 export interface DeleteCommentInput {
   readonly messageId?: string | undefined;
   readonly threadId: string;

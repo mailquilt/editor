@@ -1,5 +1,6 @@
 import {
   BLOCK_TYPES,
+  BUILTIN_CUSTOM_BLOCKS,
   BUILTIN_MERGE_TAG_SYNTAXES,
   createEditor,
   createEmail,
@@ -16,11 +17,17 @@ import type {
   MergeTagSyntax,
   TestPersona,
 } from "@mailquilt/core";
+import { resolveCustomBlockMap } from "@mailquilt/core/internal";
 import { importEmail } from "@mailquilt/importers";
 import type { ImportFormat } from "@mailquilt/importers";
-import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
+import {
+  checkEmail,
+  GMAIL_CLIP_BYTES,
+  gmailKilobytes,
+  renderEmail,
+  renderText,
+} from "@mailquilt/renderer";
 import type { CheckEmailOptions } from "@mailquilt/renderer";
-import { GMAIL_CLIP_BYTES, gmailKilobytes } from "@mailquilt/renderer/internal";
 
 import { buildBlockCatalog } from "./catalog.js";
 import { summarizeDocument } from "./summary.js";
@@ -31,10 +38,19 @@ import {
   writeWorkspaceFileAtomic,
 } from "./workspace.js";
 
+/** MCP tool behavior hints per Model Context Protocol specification. */
+export interface McpToolAnnotations {
+  readonly readOnlyHint?: boolean;
+  readonly destructiveHint?: boolean;
+  readonly idempotentHint?: boolean;
+  readonly openWorldHint?: boolean;
+}
+
 export interface McpToolDefinition {
   readonly name: string;
   readonly description: string;
   readonly inputSchema: Record<string, unknown>;
+  readonly annotations?: McpToolAnnotations;
 }
 
 export interface McpToolResult {
@@ -125,9 +141,10 @@ const parseTestPersona = (
       value: { id: value.id, name: value.name, values: value.values },
     };
   }
+  // Shorthand: accept any plain key/value data map (matching @mailquilt/cli --persona).
   return {
-    error: '"persona" must be { id: string, name: string, values: object }.',
-    ok: false,
+    ok: true,
+    value: { id: "inline", name: "Inline persona", values: value },
   };
 };
 
@@ -257,13 +274,23 @@ const parseMergeTags = (
   }
   const tags: { name: string; unsubscribe?: boolean }[] = [];
   for (const [index, entry] of value.entries()) {
+    if (typeof entry === "string") {
+      if (entry.trim() === "") {
+        return {
+          error: `"mergeTags[${index}]" must be a non-empty string or { name, unsubscribe? } object.`,
+          ok: false,
+        };
+      }
+      tags.push({ name: entry });
+      continue;
+    }
     if (
       !isRecord(entry) ||
       typeof entry.name !== "string" ||
       entry.name.trim() === ""
     ) {
       return {
-        error: `"mergeTags[${index}]" must be an object with a non-empty string "name".`,
+        error: `"mergeTags[${index}]" must be a non-empty string or { name, unsubscribe? } object.`,
         ok: false,
       };
     }
@@ -295,8 +322,20 @@ const handleListBlockTypes = (
   }
 
   const catalog = buildBlockCatalog(blockTypeArg.value, context.customBlocks);
-  if (blockTypeArg.value !== undefined && catalog.blockTypes.length === 0) {
-    const valid = BLOCK_TYPES.map(({ type }) => type).join(", ");
+  if (
+    blockTypeArg.value !== undefined &&
+    catalog.blockTypes.length === 0 &&
+    catalog.customBlocks.length === 0
+  ) {
+    const valid = [
+      ...new Set([
+        ...BLOCK_TYPES.map(({ type }) => type),
+        ...resolveCustomBlockMap(
+          context.customBlocks,
+          BUILTIN_CUSTOM_BLOCKS
+        ).keys(),
+      ]),
+    ].join(", ");
     return errorResult(
       `Unknown Block type "${blockTypeArg.value}". Available Block types: ${valid}.`
     );
@@ -531,9 +570,15 @@ const handleApplyCommands = async (
       while (editor.undo()) {
         // Rewind applied steps before discarding.
       }
+      const hint =
+        applied.code === "locked"
+          ? "Target is locked. Edit unlocked properties or remove the lock first."
+          : "Call list_block_types to inspect valid Block types, prop schemas, and Row layouts.";
       return jsonResult(
         {
           code: applied.code,
+          error: applied.reason,
+          hint,
           index,
           ok: false,
           reason: applied.reason,
@@ -992,7 +1037,6 @@ const handleGetPreviewUrl = async (
   });
 };
 
-/** Returns the live tool definitions dynamically reflecting `@mailquilt/core`. */
 const IMPORT_FORMATS = new Set<string>([
   "auto",
   "beefree",
@@ -1155,420 +1199,446 @@ const handleImportEmail = async (
   });
 };
 
-export const getToolDefinitions = (): readonly McpToolDefinition[] => [
-  {
-    description:
-      "Return the live catalog of Mail Quilt Block types, Row layouts, and JSON Schemas derived directly from @mailquilt/core.",
-    inputSchema: {
-      additionalProperties: false,
-      properties: {
-        blockType: {
-          description:
-            "Optional Block type to filter the returned catalog to a single Block type.",
-          enum: BLOCK_TYPES.map(({ type }) => type),
-          type: "string",
-        },
-      },
-      type: "object",
-    },
-    name: "list_block_types",
-  },
-  {
-    description:
-      "Create a new validated Mail Quilt email (BlocksDocument), optionally applying initial settings, Email style, and Rows, and either write it inside the workspace root or return the JSON.",
-    inputSchema: {
-      additionalProperties: false,
-      properties: {
-        blank: {
-          description:
-            "When true and rows is omitted, create an email with zero Rows instead of the default single-Text Row.",
-          type: "boolean",
-        },
-        overwrite: {
-          description:
-            "Allow overwriting an existing file at path (default false).",
-          type: "boolean",
-        },
-        path: {
-          description:
-            "Optional path inside the workspace root where the JSON email will be written.",
-          type: "string",
-        },
-        rows: {
-          description:
-            "Optional initial Rows, either as insertRow specs ({ layout, props?, columns? }) or full validated Row objects.",
-          items: { type: "object" },
-          type: "array",
-        },
-        settings: {
-          description:
-            "Optional EmailSettings overrides (width, backgroundColor, fontFamily, preheader, language, style, fonts).",
-          type: "object",
-        },
-        style: {
-          description: "Optional EmailStyle overrides.",
-          type: "object",
-        },
-      },
-      type: "object",
-    },
-    name: "create_email",
-  },
-  {
-    description:
-      "Read and validate an email JSON file inside the workspace root via loadDocument(), returning both the document and a concise structural summary of Row, Column, and Block IDs.",
-    inputSchema: {
-      additionalProperties: false,
-      properties: {
-        path: {
-          description: "Path to the email JSON file inside the workspace root.",
-          type: "string",
-        },
-      },
-      required: ["path"],
-      type: "object",
-    },
-    name: "read_email",
-  },
-  {
-    description:
-      "Atomically apply an array of Mail Quilt Commands (insertRow, removeRow, moveRow, setRowLayout, updateRowProps, updateColumnProps, insertBlock, insertBlockInNewRow, removeBlock, moveBlock, moveBlockToNewRow, updateBlockProps, updateEmailSettings, updateEmailStyle, detachSyncedRow, syncRowFromInstance, setTranslation, removeTranslation) to an email file or inline document via createEditor(). Rolls back completely if any Command is refused (including locked Rows or Blocks).",
-    inputSchema: {
-      additionalProperties: false,
-      properties: {
-        commands: {
-          description: `Ordered list of Mail Quilt Commands to apply atomically. Supported Row layouts: ${ROW_LAYOUTS.join(", ")}. Call list_block_types for live Block types and prop schemas.`,
-          items: { type: "object" },
-          type: "array",
-        },
-        document: {
-          description:
-            "Inline BlocksDocument to update in memory (mutually exclusive with path).",
-          type: "object",
-        },
-        path: {
-          description:
-            "Path to the email JSON file inside the workspace root to update (mutually exclusive with document).",
-          type: "string",
-        },
-      },
-      required: ["commands"],
-      type: "object",
-    },
-    name: "apply_commands",
-  },
-  {
-    description:
-      "Render a Mail Quilt email file or inline document to email-client HTML via renderEmail(), returning HTML, UTF-8 byte size, and Gmail 102 KB clipping status.",
-    inputSchema: {
-      additionalProperties: false,
-      properties: {
-        document: {
-          description:
-            "Inline BlocksDocument to render (mutually exclusive with path).",
-          type: "object",
-        },
-        locale: {
-          description:
-            "Optional translation locale code (e.g. ar, fr) resolved from document.translations.",
-          type: "string",
-        },
-        mergeTagSyntax: {
-          description:
-            "Optional ESP syntax preset (handlebars, liquid, jinja, mailchimp) or custom { open, close } delimiters.",
-          oneOf: [
-            { enum: [...BUILTIN_MERGE_TAG_SYNTAXES], type: "string" },
-            {
-              additionalProperties: false,
-              properties: {
-                close: { type: "string" },
-                open: { type: "string" },
-              },
-              required: ["open", "close"],
-              type: "object",
-            },
-          ],
-        },
-        path: {
-          description:
-            "Path to the email JSON file inside the workspace root (mutually exclusive with document).",
-          type: "string",
-        },
-        persona: {
-          additionalProperties: false,
-          description:
-            "Optional Test Persona ({ id, name, values }) to evaluate Conditions, expand Loops, and fill Merge Tags.",
-          properties: {
-            id: { type: "string" },
-            name: { type: "string" },
-            values: { type: "object" },
+const READ_ONLY_ANNOTATIONS: McpToolAnnotations = {
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+  readOnlyHint: true,
+};
+
+const CREATE_ANNOTATIONS: McpToolAnnotations = {
+  destructiveHint: true,
+  idempotentHint: false,
+  openWorldHint: false,
+  readOnlyHint: false,
+};
+
+const MUTATE_ANNOTATIONS: McpToolAnnotations = {
+  destructiveHint: true,
+  idempotentHint: false,
+  openWorldHint: false,
+  readOnlyHint: false,
+};
+
+/** Returns the live MCP tool definitions dynamically reflecting `@mailquilt/core` and any registered `customBlocks`. */
+export const getToolDefinitions = (
+  customBlocks?: readonly CustomBlockDefinition[]
+): readonly McpToolDefinition[] => {
+  const blockTypeEnum = [
+    ...new Set([
+      ...BLOCK_TYPES.map(({ type }) => type),
+      ...resolveCustomBlockMap(customBlocks, BUILTIN_CUSTOM_BLOCKS).keys(),
+    ]),
+  ];
+  return [
+    {
+      annotations: READ_ONLY_ANNOTATIONS,
+      description:
+        "Return the live catalog of Mail Quilt Block types, Row layouts, and JSON Schemas derived directly from @mailquilt/core.",
+      inputSchema: {
+        additionalProperties: false,
+        properties: {
+          blockType: {
+            description:
+              "Optional Block type (or custom Block type) to filter the returned catalog to a single entry.",
+            enum: blockTypeEnum,
+            type: "string",
           },
-          required: ["id", "name", "values"],
-          type: "object",
         },
-        socialIconsUrl: {
-          description:
-            "Optional base URL of a folder hosting Social Block icons instead of jsDelivr.",
-          type: "string",
-        },
+        type: "object",
       },
-      type: "object",
+      name: "list_block_types",
     },
-    name: "render_html",
-  },
-  {
-    description:
-      "Render a Mail Quilt email file or inline document to plain text via renderText().",
-    inputSchema: {
-      additionalProperties: false,
-      properties: {
-        document: {
-          description:
-            "Inline BlocksDocument to render (mutually exclusive with path).",
-          type: "object",
-        },
-        locale: {
-          description:
-            "Optional translation locale code (e.g. ar, fr) resolved from document.translations.",
-          type: "string",
-        },
-        mergeTagSyntax: {
-          description:
-            "Optional ESP syntax preset (handlebars, liquid, jinja, mailchimp) or custom { open, close } delimiters.",
-          oneOf: [
-            { enum: [...BUILTIN_MERGE_TAG_SYNTAXES], type: "string" },
-            {
-              additionalProperties: false,
-              properties: {
-                close: { type: "string" },
-                open: { type: "string" },
-              },
-              required: ["open", "close"],
-              type: "object",
-            },
-          ],
-        },
-        path: {
-          description:
-            "Path to the email JSON file inside the workspace root (mutually exclusive with document).",
-          type: "string",
-        },
-        persona: {
-          additionalProperties: false,
-          description:
-            "Optional Test Persona ({ id, name, values }) to evaluate Conditions, expand Loops, and fill Merge Tags.",
-          properties: {
-            id: { type: "string" },
-            name: { type: "string" },
-            values: { type: "object" },
+    {
+      annotations: CREATE_ANNOTATIONS,
+      description:
+        "Create a new validated Mail Quilt email (BlocksDocument), optionally applying initial settings, Email style, and Rows, and either write it inside the workspace root or return the JSON.",
+      inputSchema: {
+        additionalProperties: false,
+        properties: {
+          blank: {
+            description:
+              "When true and rows is omitted, create an email with zero Rows instead of the default single-Text Row.",
+            type: "boolean",
           },
-          required: ["id", "name", "values"],
-          type: "object",
-        },
-      },
-      type: "object",
-    },
-    name: "render_text",
-  },
-  {
-    description:
-      "Run Mail Quilt's checkEmail() on a file or inline document, returning structured Problems and pass/fail status.",
-    inputSchema: {
-      additionalProperties: false,
-      properties: {
-        brand: {
-          additionalProperties: false,
-          description:
-            "Optional Brand Check guardrails (approved colors, fonts, disallowedWords, allowedLinkDomains, maxHtmlKilobytes).",
-          properties: {
-            allowedLinkDomains: {
-              items: { type: "string" },
-              type: "array",
-            },
-            colors: {
-              items: {
-                oneOf: [
-                  { type: "string" },
-                  {
-                    additionalProperties: false,
-                    properties: {
-                      name: { type: "string" },
-                      value: { type: "string" },
-                    },
-                    required: ["value"],
-                    type: "object",
-                  },
-                ],
-              },
-              type: "array",
-            },
-            disallowedWords: {
-              items: { type: "string" },
-              type: "array",
-            },
-            fonts: {
-              items: { type: "string" },
-              type: "array",
-            },
-            maxHtmlKilobytes: {
-              type: "number",
-            },
+          overwrite: {
+            description:
+              "Allow overwriting an existing file at path (default false).",
+            type: "boolean",
           },
-          type: "object",
-        },
-        compatibility: {
-          description:
-            "Enable Can I email HTML/CSS compatibility advisories (true, or { clients: [...] }).",
-          oneOf: [
-            { type: "boolean" },
-            {
-              additionalProperties: false,
-              properties: {
-                clients: {
-                  items: { type: "string" },
-                  type: "array",
-                },
-              },
-              type: "object",
-            },
-          ],
-        },
-        document: {
-          description:
-            "Inline BlocksDocument to check (mutually exclusive with path).",
-          type: "object",
-        },
-        locale: {
-          description:
-            "Optional translation locale code (e.g. ar, fr) resolved from document.translations.",
-          type: "string",
-        },
-        mergeTags: {
-          description:
-            "Optional list of Host app Merge Tags ({ name, unsubscribe? }) to check unknown tags and unsubscribe link presence.",
-          items: {
-            additionalProperties: false,
-            properties: {
-              name: { type: "string" },
-              unsubscribe: { type: "boolean" },
-            },
-            required: ["name"],
+          path: {
+            description:
+              "Optional path inside the workspace root where the JSON email will be written.",
+            type: "string",
+          },
+          rows: {
+            description:
+              "Optional initial Rows, either as insertRow specs ({ layout, props?, columns? }) or full validated Row objects.",
+            items: { type: "object" },
+            type: "array",
+          },
+          settings: {
+            description:
+              "Optional EmailSettings overrides (width, backgroundColor, fontFamily, preheader, language, style, fonts).",
             type: "object",
           },
-          type: "array",
-        },
-        mergeTagSyntax: {
-          description:
-            "Optional ESP syntax preset (handlebars, liquid, jinja, mailchimp) or custom { open, close } delimiters.",
-          oneOf: [
-            { enum: [...BUILTIN_MERGE_TAG_SYNTAXES], type: "string" },
-            {
-              additionalProperties: false,
-              properties: {
-                close: { type: "string" },
-                open: { type: "string" },
-              },
-              required: ["open", "close"],
-              type: "object",
-            },
-          ],
-        },
-        path: {
-          description:
-            "Path to the email JSON file inside the workspace root (mutually exclusive with document).",
-          type: "string",
-        },
-        persona: {
-          additionalProperties: false,
-          description:
-            "Optional Test Persona ({ id, name, values }) to evaluate before checking.",
-          properties: {
-            id: { type: "string" },
-            name: { type: "string" },
-            values: { type: "object" },
+          style: {
+            description: "Optional EmailStyle overrides.",
+            type: "object",
           },
-          required: ["id", "name", "values"],
-          type: "object",
         },
-        requireMergeTagFallbacks: {
-          description:
-            "When true, flag rich-text Merge Tags that omit a fallback value.",
-          type: "boolean",
-        },
-        socialIconsUrl: {
-          description:
-            "Optional base URL of a folder hosting Social Block icons when measuring rendered HTML.",
-          type: "string",
-        },
+        type: "object",
       },
-      type: "object",
+      name: "create_email",
     },
-    name: "check_email",
-  },
-  {
-    description:
-      "Import HTML, MJML, Unlayer JSON, or Beefree JSON into a validated Mail Quilt Format v7 BlocksDocument, optionally saving it to the workspace.",
-    inputSchema: {
-      additionalProperties: false,
-      properties: {
-        allowHtmlFallback: {
-          description:
-            "When true (default), unrecognized HTML widgets are preserved in sanitized HTML Blocks; when false, downgraded to plain text.",
-          type: "boolean",
+    {
+      annotations: READ_ONLY_ANNOTATIONS,
+      description:
+        "Read and validate an email JSON file inside the workspace root via loadDocument(), returning both the document and a concise structural summary of Row, Column, and Block IDs.",
+      inputSchema: {
+        additionalProperties: false,
+        properties: {
+          path: {
+            description:
+              "Path to the email JSON file inside the workspace root.",
+            type: "string",
+          },
         },
-        content: {
-          description:
-            "Inline HTML, MJML, or Unlayer/Beefree JSON content (string or object; mutually exclusive with sourcePath).",
-          oneOf: [{ type: "string" }, { type: "object" }],
-        },
-        defaultLanguage: {
-          description:
-            "Optional BCP 47 language code to apply if the source does not specify one.",
-          type: "string",
-        },
-        from: {
-          description:
-            'Source format: "auto" (default), "html", "mjml", "unlayer", or "beefree".',
-          enum: ["auto", "html", "mjml", "unlayer", "beefree"],
-          type: "string",
-        },
-        overwrite: {
-          description:
-            "When true and path is set, allow overwriting an existing file.",
-          type: "boolean",
-        },
-        path: {
-          description:
-            "Optional output path inside the workspace root to save the imported Blocks JSON file.",
-          type: "string",
-        },
-        sourcePath: {
-          description:
-            "Path to a source HTML, MJML, Unlayer, or Beefree file inside the workspace root (mutually exclusive with content).",
-          type: "string",
-        },
+        required: ["path"],
+        type: "object",
       },
-      type: "object",
+      name: "read_email",
     },
-    name: "import_email",
-  },
-  {
-    description:
-      "Return the active local mailquilt dev preview URL when MAILQUILT_DEV_URL (or a configured dev server URL) is set, or instructions for starting mailquilt dev.",
-    inputSchema: {
-      additionalProperties: false,
-      properties: {
-        path: {
-          description:
-            "Optional email file path inside the workspace root to link directly in the dev editor.",
-          type: "string",
+    {
+      annotations: MUTATE_ANNOTATIONS,
+      description:
+        "Atomically apply an array of Mail Quilt Commands (insertRow, removeRow, moveRow, setRowLayout, updateRowProps, updateColumnProps, insertBlock, insertBlockInNewRow, removeBlock, moveBlock, moveBlockToNewRow, updateBlockProps, updateEmailSettings, updateEmailStyle, detachSyncedRow, syncRowFromInstance, setTranslation, removeTranslation) to an email file or inline document via createEditor(). Rolls back completely if any Command is refused (including locked Rows or Blocks).",
+      inputSchema: {
+        additionalProperties: false,
+        properties: {
+          commands: {
+            description: `Ordered list of Mail Quilt Commands to apply atomically. Supported Row layouts: ${ROW_LAYOUTS.join(", ")}. Call list_block_types for live Block types and prop schemas.`,
+            items: { type: "object" },
+            type: "array",
+          },
+          document: {
+            description:
+              "Inline BlocksDocument to update in memory (mutually exclusive with path).",
+            type: "object",
+          },
+          path: {
+            description:
+              "Path to the email JSON file inside the workspace root to update (mutually exclusive with document).",
+            type: "string",
+          },
         },
+        required: ["commands"],
+        type: "object",
       },
-      type: "object",
+      name: "apply_commands",
     },
-    name: "get_preview_url",
-  },
-];
+    {
+      annotations: READ_ONLY_ANNOTATIONS,
+      description:
+        "Render a Mail Quilt email file or inline document to email-client HTML via renderEmail(), returning HTML, UTF-8 byte size, and Gmail 102 KB clipping status.",
+      inputSchema: {
+        additionalProperties: false,
+        properties: {
+          document: {
+            description:
+              "Inline EmailDocument (BlocksDocument or HtmlDocument) to render (mutually exclusive with path).",
+            type: "object",
+          },
+          locale: {
+            description:
+              "Optional translation locale code (e.g. ar, fr) resolved from document.translations.",
+            type: "string",
+          },
+          mergeTagSyntax: {
+            description:
+              "Optional ESP syntax preset (handlebars, liquid, jinja, mailchimp) or custom { open, close } delimiters.",
+            oneOf: [
+              { enum: [...BUILTIN_MERGE_TAG_SYNTAXES], type: "string" },
+              {
+                additionalProperties: false,
+                properties: {
+                  close: { type: "string" },
+                  open: { type: "string" },
+                },
+                required: ["open", "close"],
+                type: "object",
+              },
+            ],
+          },
+          path: {
+            description:
+              "Path to the email JSON file inside the workspace root (mutually exclusive with document).",
+            type: "string",
+          },
+          persona: {
+            description:
+              "Optional Test Persona ({ id, name, values }) or plain key/value object to evaluate Conditions, expand Loops, and fill Merge Tags.",
+            type: "object",
+          },
+          socialIconsUrl: {
+            description:
+              "Optional base URL of a folder hosting Social Block icons instead of jsDelivr.",
+            type: "string",
+          },
+        },
+        type: "object",
+      },
+      name: "render_html",
+    },
+    {
+      annotations: READ_ONLY_ANNOTATIONS,
+      description:
+        "Render a Mail Quilt email file or inline document to plain text via renderText().",
+      inputSchema: {
+        additionalProperties: false,
+        properties: {
+          document: {
+            description:
+              "Inline EmailDocument (BlocksDocument or HtmlDocument) to render (mutually exclusive with path).",
+            type: "object",
+          },
+          locale: {
+            description:
+              "Optional translation locale code (e.g. ar, fr) resolved from document.translations.",
+            type: "string",
+          },
+          mergeTagSyntax: {
+            description:
+              "Optional ESP syntax preset (handlebars, liquid, jinja, mailchimp) or custom { open, close } delimiters.",
+            oneOf: [
+              { enum: [...BUILTIN_MERGE_TAG_SYNTAXES], type: "string" },
+              {
+                additionalProperties: false,
+                properties: {
+                  close: { type: "string" },
+                  open: { type: "string" },
+                },
+                required: ["open", "close"],
+                type: "object",
+              },
+            ],
+          },
+          path: {
+            description:
+              "Path to the email JSON file inside the workspace root (mutually exclusive with document).",
+            type: "string",
+          },
+          persona: {
+            description:
+              "Optional Test Persona ({ id, name, values }) or plain key/value object to evaluate Conditions, expand Loops, and fill Merge Tags.",
+            type: "object",
+          },
+        },
+        type: "object",
+      },
+      name: "render_text",
+    },
+    {
+      annotations: READ_ONLY_ANNOTATIONS,
+      description:
+        "Run Mail Quilt's checkEmail() on a file or inline document, returning structured Problems and pass/fail status.",
+      inputSchema: {
+        additionalProperties: false,
+        properties: {
+          brand: {
+            additionalProperties: false,
+            description:
+              "Optional Brand Check guardrails (approved colors, fonts, disallowedWords, allowedLinkDomains, maxHtmlKilobytes).",
+            properties: {
+              allowedLinkDomains: {
+                items: { type: "string" },
+                type: "array",
+              },
+              colors: {
+                items: {
+                  oneOf: [
+                    { type: "string" },
+                    {
+                      additionalProperties: false,
+                      properties: {
+                        name: { type: "string" },
+                        value: { type: "string" },
+                      },
+                      required: ["value"],
+                      type: "object",
+                    },
+                  ],
+                },
+                type: "array",
+              },
+              disallowedWords: {
+                items: { type: "string" },
+                type: "array",
+              },
+              fonts: {
+                items: { type: "string" },
+                type: "array",
+              },
+              maxHtmlKilobytes: {
+                type: "number",
+              },
+            },
+            type: "object",
+          },
+          compatibility: {
+            description:
+              "Enable Can I email HTML/CSS compatibility advisories (true, or { clients: [...] }).",
+            oneOf: [
+              { type: "boolean" },
+              {
+                additionalProperties: false,
+                properties: {
+                  clients: {
+                    items: { type: "string" },
+                    type: "array",
+                  },
+                },
+                type: "object",
+              },
+            ],
+          },
+          document: {
+            description:
+              "Inline EmailDocument (BlocksDocument or HtmlDocument) to check (mutually exclusive with path).",
+            type: "object",
+          },
+          locale: {
+            description:
+              "Optional translation locale code (e.g. ar, fr) resolved from document.translations.",
+            type: "string",
+          },
+          mergeTags: {
+            description:
+              "Optional list of Host app Merge Tags (strings or { name, unsubscribe? } objects) to check unknown tags and unsubscribe link presence.",
+            items: {
+              oneOf: [
+                { type: "string" },
+                {
+                  additionalProperties: false,
+                  properties: {
+                    name: { type: "string" },
+                    unsubscribe: { type: "boolean" },
+                  },
+                  required: ["name"],
+                  type: "object",
+                },
+              ],
+            },
+            type: "array",
+          },
+          mergeTagSyntax: {
+            description:
+              "Optional ESP syntax preset (handlebars, liquid, jinja, mailchimp) or custom { open, close } delimiters.",
+            oneOf: [
+              { enum: [...BUILTIN_MERGE_TAG_SYNTAXES], type: "string" },
+              {
+                additionalProperties: false,
+                properties: {
+                  close: { type: "string" },
+                  open: { type: "string" },
+                },
+                required: ["open", "close"],
+                type: "object",
+              },
+            ],
+          },
+          path: {
+            description:
+              "Path to the email JSON file inside the workspace root (mutually exclusive with document).",
+            type: "string",
+          },
+          persona: {
+            description:
+              "Optional Test Persona ({ id, name, values }) or plain key/value object to evaluate before checking.",
+            type: "object",
+          },
+          requireMergeTagFallbacks: {
+            description:
+              "When true, flag rich-text Merge Tags that omit a fallback value.",
+            type: "boolean",
+          },
+          socialIconsUrl: {
+            description:
+              "Optional base URL of a folder hosting Social Block icons when measuring rendered HTML.",
+            type: "string",
+          },
+        },
+        type: "object",
+      },
+      name: "check_email",
+    },
+    {
+      annotations: CREATE_ANNOTATIONS,
+      description:
+        "Import HTML, MJML, Unlayer JSON, or Beefree JSON into a validated Mail Quilt Format v7 BlocksDocument, optionally saving it to the workspace.",
+      inputSchema: {
+        additionalProperties: false,
+        properties: {
+          allowHtmlFallback: {
+            description:
+              "When true (default), unrecognized HTML widgets are preserved in sanitized HTML Blocks; when false, downgraded to plain text.",
+            type: "boolean",
+          },
+          content: {
+            description:
+              "Inline HTML, MJML, or Unlayer/Beefree JSON content (string or object; mutually exclusive with sourcePath).",
+            oneOf: [{ type: "string" }, { type: "object" }],
+          },
+          defaultLanguage: {
+            description:
+              "Optional BCP 47 language code to apply if the source does not specify one.",
+            type: "string",
+          },
+          from: {
+            description:
+              'Source format: "auto" (default), "html", "mjml", "unlayer", or "beefree".',
+            enum: ["auto", "html", "mjml", "unlayer", "beefree"],
+            type: "string",
+          },
+          overwrite: {
+            description:
+              "When true and path is set, allow overwriting an existing file.",
+            type: "boolean",
+          },
+          path: {
+            description:
+              "Optional output path inside the workspace root to save the imported Blocks JSON file.",
+            type: "string",
+          },
+          sourcePath: {
+            description:
+              "Path to a source HTML, MJML, Unlayer, or Beefree file inside the workspace root (mutually exclusive with content).",
+            type: "string",
+          },
+        },
+        type: "object",
+      },
+      name: "import_email",
+    },
+    {
+      annotations: READ_ONLY_ANNOTATIONS,
+      description:
+        "Return the active local mailquilt dev preview URL when MAILQUILT_DEV_URL (or a configured dev server URL) is set, or instructions for starting mailquilt dev.",
+      inputSchema: {
+        additionalProperties: false,
+        properties: {
+          path: {
+            description:
+              "Optional email file path inside the workspace root to link directly in the dev editor.",
+            type: "string",
+          },
+        },
+        type: "object",
+      },
+      name: "get_preview_url",
+    },
+  ];
+};
 
 export const TOOL_NAMES: ReadonlySet<string> = new Set(
   getToolDefinitions().map(({ name }) => name)

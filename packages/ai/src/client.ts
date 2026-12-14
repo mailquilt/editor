@@ -3,6 +3,7 @@ import {
   createEmail,
   isRtlLanguage,
   loadBlocksDocument,
+  resolveDocumentLocale,
 } from "@mailquilt/core";
 import type {
   BlocksDocument,
@@ -13,12 +14,19 @@ import type {
   TranslationVariant,
 } from "@mailquilt/core";
 
-import type { AiAdapter, AiCompletionResponse, AiTaskKind } from "./adapter.js";
+import { AiAdapterError } from "./adapter.js";
+import type {
+  AiAdapter,
+  AiCompletionResponse,
+  AiTaskKind,
+  AiUsage,
+} from "./adapter.js";
 import { computeDiffPlan, computeWordDiff } from "./diff.js";
 import type { AiDiffPlan, TextDiffSegment } from "./diff.js";
 import {
   containsUnsafeScheme,
   extractDocumentImageUrls,
+  extractDocumentMergeTags,
   extractHttpUrlsFromText,
   extractTextMergeTags,
   isAllowedImageUrl,
@@ -68,69 +76,113 @@ export interface AiClientOptions {
   readonly customBlocks?: readonly CustomBlockDefinition[];
 }
 
+/** Shared optional telemetry returned on every successful `MailQuiltAiClient` call. */
+export interface AiResponseMeta {
+  /** Number of model attempts required (1 = succeeded on first try). */
+  readonly attempts: number;
+  /** Optional model identifier reported by the adapter on the final attempt. */
+  readonly model?: string;
+  /** Accumulated token usage across all attempts when reported by the adapter. */
+  readonly usage?: AiUsage;
+}
+
+/** Input options for `MailQuiltAiClient.generateEmail()`. */
 export interface GenerateEmailInput {
+  /** Natural-language brief describing the email to draft. */
   readonly prompt: string;
+  /** Optional brand `EmailStyle` defaults to apply to the generated email. */
   readonly emailStyle?: EmailStyle;
+  /** Optional Merge Tags the model may insert. */
   readonly mergeTags?: readonly AiMergeTagInput[];
+  /** Explicit allowlist of `http:`/`https:` image URLs the model may reference beyond URLs in `prompt`. */
   readonly allowedImageUrls?: readonly string[];
+  /** Optional streaming text delta callback (uses `adapter.stream()` when available). */
+  readonly onDelta?: (delta: string) => void;
+  /** Optional `AbortSignal` to cancel the request. */
   readonly signal?: AbortSignal;
 }
 
+/** Discriminated result returned by `MailQuiltAiClient.generateEmail()`. */
 export type GenerateEmailResult =
-  | {
+  | ({
       readonly ok: true;
       readonly document: BlocksDocument;
-      readonly attempts: number;
-    }
+    } & AiResponseMeta)
   | AiFailure;
 
+/** Input options for `MailQuiltAiClient.proposeEdits()`. */
 export interface ProposeEditsInput {
+  /** Current Format `v7` `BlocksDocument` to edit. */
   readonly document: BlocksDocument;
+  /** Natural-language edit request. */
   readonly prompt: string;
+  /** Optional currently selected Block or Row to focus edits on. */
   readonly selection?: AiSelectionTarget;
+  /** Optional Merge Tags available in the Host app. */
   readonly mergeTags?: readonly AiMergeTagInput[];
+  /** When `true` (default), rejects edits that drop existing Merge Tags unless the prompt asks to remove them. */
   readonly preserveMergeTags?: boolean;
+  /** Explicit allowlist of `http:`/`https:` image URLs the model may insert. */
   readonly allowedImageUrls?: readonly string[];
+  /** Optional streaming text delta callback (uses `adapter.stream()` when available). */
+  readonly onDelta?: (delta: string) => void;
+  /** Optional `AbortSignal` to cancel the request. */
   readonly signal?: AbortSignal;
 }
 
+/** Discriminated result returned by `MailQuiltAiClient.proposeEdits()`. */
 export type ProposeEditsResult =
-  | {
+  | ({
       readonly ok: true;
       readonly commands: readonly Command[];
       readonly diffPlan: AiDiffPlan;
       readonly summary?: string;
-      readonly attempts: number;
-    }
+    } & AiResponseMeta)
   | AiFailure;
 
+/** Input options for `MailQuiltAiClient.rewriteText()`. */
 export interface RewriteTextInput {
+  /** Original selected text to rewrite. */
   readonly text: string;
+  /** Rewrite transformation preset or `"custom"`. */
   readonly action: RewriteAction;
+  /** Custom instruction (used when `action` is `"custom"`). */
   readonly instruction?: string;
+  /** Target language (used when `action` is `"translate"`). */
   readonly targetLanguage?: string;
+  /** Optional Merge Tags available in the Host app. */
   readonly mergeTags?: readonly AiMergeTagInput[];
+  /** Optional streaming text delta callback (uses `adapter.stream()` when available). */
+  readonly onDelta?: (delta: string) => void;
+  /** Optional `AbortSignal` to cancel the request. */
   readonly signal?: AbortSignal;
 }
 
+/** Discriminated result returned by `MailQuiltAiClient.rewriteText()`. */
 export type RewriteTextResult =
-  | {
+  | ({
       readonly ok: true;
       readonly original: string;
       readonly suggested: string;
       readonly wordDiff: readonly TextDiffSegment[];
-      readonly attempts: number;
-    }
+    } & AiResponseMeta)
   | AiFailure;
 
+/** Input options for `MailQuiltAiClient.extractEmailStyle()`. */
 export interface ExtractEmailStyleInput {
+  /** Brand CSS, HTML snippet, design tokens, or plain-English style notes. */
   readonly source: string;
+  /** Optional website or stylesheet URL for context. */
   readonly url?: string;
+  /** Optional streaming text delta callback (uses `adapter.stream()` when available). */
+  readonly onDelta?: (delta: string) => void;
+  /** Optional `AbortSignal` to cancel the request. */
   readonly signal?: AbortSignal;
 }
 
+/** Discriminated result returned by `MailQuiltAiClient.extractEmailStyle()`. */
 export type ExtractEmailStyleResult =
-  | {
+  | ({
       readonly ok: true;
       readonly style: EmailStyle;
       readonly command: Extract<Command, { type: "updateEmailStyle" }>;
@@ -139,45 +191,60 @@ export type ExtractEmailStyleResult =
         { type: "updateEmailSettings" }
       >;
       readonly summary: string;
-      readonly attempts: number;
-    }
+    } & AiResponseMeta)
   | AiFailure;
 
+/** Input options for `MailQuiltAiClient.fixProblem()`. */
 export interface FixProblemInput {
+  /** Current Format `v7` `BlocksDocument`. */
   readonly document: BlocksDocument;
+  /** Check `Problem` to auto-fix. */
   readonly problem: AiCheckProblem;
+  /** Optional Merge Tags available in the Host app. */
   readonly mergeTags?: readonly AiMergeTagInput[];
+  /** Optional streaming text delta callback (uses `adapter.stream()` when available). */
+  readonly onDelta?: (delta: string) => void;
+  /** Optional `AbortSignal` to cancel the request. */
   readonly signal?: AbortSignal;
 }
 
+/** Discriminated result returned by `MailQuiltAiClient.fixProblem()`. */
 export type FixProblemResult =
-  | {
+  | ({
       readonly ok: true;
       readonly summary: string;
       readonly proposedValue: string;
       readonly commands: readonly Command[];
       readonly diffPlan: AiDiffPlan;
-      readonly attempts: number;
-    }
+    } & AiResponseMeta)
   | AiFailure;
 
+/** Input options for `MailQuiltAiClient.translateEmail()`. */
 export interface TranslateEmailInput {
+  /** Base Format `v7` `BlocksDocument` to translate. */
   readonly document: BlocksDocument;
+  /** Target BCP 47 locale key (for example `"es"`, `"fr"`, `"ar"`, `"pt-BR"`). */
   readonly targetLocale: string;
+  /** Optional human-readable target language name for the prompt (for example `"Brazilian Portuguese"`). */
   readonly targetLanguage?: string;
+  /** Optional explicit text direction override (otherwise inferred from `targetLocale`). */
   readonly direction?: TextDirection;
+  /** Optional Merge Tags available in the Host app. */
   readonly mergeTags?: readonly AiMergeTagInput[];
+  /** Optional streaming text delta callback (uses `adapter.stream()` when available). */
+  readonly onDelta?: (delta: string) => void;
+  /** Optional `AbortSignal` to cancel the request. */
   readonly signal?: AbortSignal;
 }
 
+/** Discriminated result returned by `MailQuiltAiClient.translateEmail()`. */
 export type TranslateEmailResult =
-  | {
+  | ({
       readonly ok: true;
       readonly locale: string;
       readonly translation: TranslationVariant;
       readonly command: Extract<Command, { type: "setTranslation" }>;
-      readonly attempts: number;
-    }
+    } & AiResponseMeta)
   | AiFailure;
 
 /** Validated Mail Quilt AI client built over a Host app's `AiAdapter`. Every method resolves to `{ ok: true, ... } | AiFailure` instead of throwing on model or validation errors. */
@@ -209,7 +276,8 @@ const REMOVAL_INTENT = /\b(?:remove|delete|drop|strip|clear|omit|replace)\b/iu;
 const MERGE_TAG_MENTION = /merge\s*tags?|\{\{/iu;
 const MAX_FEEDBACK_PREVIEW = 600;
 
-type NormalizedProblemKind =
+/** Canonical Check Problem categories supported by `fixProblem()` and `buildFixProblemPrompt()`. */
+export type NormalizedProblemKind =
   | "missing-alt-text"
   | "vague-link-text"
   | "missing-preheader"
@@ -230,6 +298,14 @@ const PROBLEM_CODE_MAP: Record<string, NormalizedProblemKind> = {
   "vague-link-text": "vague-link-text",
 };
 
+/**
+ * Maps a `@mailquilt/renderer` `ProblemCode` (such as `"image-without-alt"` or
+ * `"empty-preheader"`) to the normalized category accepted by `buildFixProblemPrompt()`.
+ */
+export const normalizeProblemCode = (
+  code: string
+): NormalizedProblemKind | undefined => PROBLEM_CODE_MAP[code];
+
 const fail = (
   code: AiErrorCode,
   message: string,
@@ -242,6 +318,16 @@ const fail = (
   ok: false,
   retryable,
 });
+
+const toAdapterFailure = (error: unknown): AiFailure => {
+  const message = error instanceof Error ? error.message : String(error);
+  const retryable = error instanceof AiAdapterError ? error.retryable : true;
+  const details =
+    error instanceof AiAdapterError && error.status !== undefined
+      ? { status: error.status }
+      : undefined;
+  return fail("adapter-error", message, retryable, details);
+};
 
 const isAbortError = (error: unknown, signal?: AbortSignal): boolean => {
   if (signal?.aborted) {
@@ -824,10 +910,40 @@ const withValidationFeedback = (
     .join("\n\n");
 };
 
+const mergeUsage = (
+  accumulated: AiUsage | undefined,
+  next: AiUsage | undefined
+): AiUsage | undefined => {
+  if (!next) {
+    return accumulated;
+  }
+  const inputTokens =
+    accumulated?.inputTokens !== undefined || next.inputTokens !== undefined
+      ? (accumulated?.inputTokens ?? 0) + (next.inputTokens ?? 0)
+      : undefined;
+  const outputTokens =
+    accumulated?.outputTokens !== undefined || next.outputTokens !== undefined
+      ? (accumulated?.outputTokens ?? 0) + (next.outputTokens ?? 0)
+      : undefined;
+  if (inputTokens === undefined && outputTokens === undefined) {
+    return accumulated;
+  }
+  return {
+    ...(inputTokens === undefined ? {} : { inputTokens }),
+    ...(outputTokens === undefined ? {} : { outputTokens }),
+  };
+};
+
 /**
  * Creates a validated Mail Quilt AI client over a Host app's `AiAdapter`.
- * Automatically validates every model output against `@mailquilt/core` and
- * retries with structured feedback up to `maxRetries` times (default `1`).
+ * Automatically validates every model output against `@mailquilt/core`,
+ * accumulates `model`/`usage` telemetry across attempts, supports streaming
+ * via `onDelta` when `adapter.stream` is implemented, and retries with
+ * structured feedback up to `maxRetries` times (default `1`).
+ *
+ * @param adapter - Host app's `AiAdapter` (for example from `createFetchAiAdapter()`).
+ * @param options - Optional retry count (`maxRetries`) and registered `customBlocks`.
+ * @returns A validated `MailQuiltAiClient`.
  */
 export const createAiClient = (
   adapter: AiAdapter,
@@ -836,13 +952,43 @@ export const createAiClient = (
   const maxRetries = Math.max(0, Math.floor(options.maxRetries ?? 1));
   const { customBlocks } = options;
 
-  const runWithValidation = async <Result extends { readonly ok: true }>(
+  const invokeAdapter = async (
+    request: Parameters<AiAdapter["complete"]>[0],
+    signal: AbortSignal | undefined,
+    onDelta: ((delta: string) => void) | undefined
+  ): Promise<AiCompletionResponse> => {
+    const callOptions = signal === undefined ? undefined : { signal };
+    if (onDelta && adapter.stream) {
+      let accumulated = "";
+      let finalResponse: AiCompletionResponse | undefined;
+      for await (const event of adapter.stream(request, callOptions)) {
+        if (event.type === "delta") {
+          accumulated += event.text;
+          onDelta(event.text);
+        } else if (event.type === "done") {
+          finalResponse = event.response;
+        } else if (event.type === "error") {
+          throw new Error(event.message);
+        }
+      }
+      return finalResponse ?? { text: accumulated };
+    }
+    return await adapter.complete(request, callOptions);
+  };
+
+  const runWithValidation = async <
+    Result extends { readonly ok: true } & AiResponseMeta,
+  >(
     task: AiTaskKind,
     built: BuiltAiPrompt,
     signal: AbortSignal | undefined,
     validate: (payload: unknown, attempt: number) => Result | AiFailure,
-    context?: Record<string, unknown>
+    context?: Record<string, unknown>,
+    onDelta?: (delta: string) => void
   ): Promise<Result | AiFailure> => {
+    let totalUsage: AiUsage | undefined;
+    let lastModel: string | undefined;
+
     const attemptOnce = async (
       attempt: number,
       userPrompt: string
@@ -853,7 +999,7 @@ export const createAiClient = (
 
       let response: AiCompletionResponse;
       try {
-        response = await adapter.complete(
+        response = await invokeAdapter(
           {
             ...(context === undefined ? {} : { context }),
             jsonSchema: built.jsonSchema,
@@ -862,15 +1008,24 @@ export const createAiClient = (
             task,
             userPrompt,
           },
-          signal === undefined ? undefined : { signal }
+          signal,
+          onDelta
         );
       } catch (error) {
         if (isAbortError(error, signal)) {
           return fail("aborted", "AI request was aborted.", false);
         }
-        const message = error instanceof Error ? error.message : String(error);
-        return fail("adapter-error", message, true);
+        const failure = toAdapterFailure(error);
+        if (failure.retryable && attempt <= maxRetries) {
+          return await attemptOnce(attempt + 1, userPrompt);
+        }
+        return failure;
       }
+
+      if (response.model !== undefined) {
+        lastModel = response.model;
+      }
+      totalUsage = mergeUsage(totalUsage, response.usage);
 
       if (signal?.aborted) {
         return fail("aborted", "AI request was aborted.", false);
@@ -882,7 +1037,11 @@ export const createAiClient = (
         : extracted;
 
       if (outcome.ok) {
-        return outcome;
+        return {
+          ...outcome,
+          ...(lastModel === undefined ? {} : { model: lastModel }),
+          ...(totalUsage === undefined ? {} : { usage: totalUsage }),
+        };
       }
 
       if (!outcome.retryable || attempt > maxRetries) {
@@ -901,7 +1060,7 @@ export const createAiClient = (
   };
 
   return {
-    extractEmailStyle: async ({ signal, source, url }) => {
+    extractEmailStyle: async ({ onDelta, signal, source, url }) => {
       const built = buildExtractEmailStylePrompt({ source, url });
       return await runWithValidation<
         Extract<ExtractEmailStyleResult, { ok: true }>
@@ -963,9 +1122,7 @@ export const createAiClient = (
                 { code: settingsResult.code }
               );
             }
-            if (settingsResult.ok) {
-              settingsCommand = candidate;
-            }
+            settingsCommand = candidate;
           }
 
           const validatedStyle = dryRun.getDocument().settings.style ?? {};
@@ -978,7 +1135,7 @@ export const createAiClient = (
           return {
             attempts,
             command: {
-              style: validatedStyle as Record<string, unknown>,
+              style: validatedStyle,
               type: "updateEmailStyle",
             },
             ok: true,
@@ -987,11 +1144,12 @@ export const createAiClient = (
             summary,
           };
         },
-        url === undefined ? undefined : { url }
+        url === undefined ? undefined : { url },
+        onDelta
       );
     },
 
-    fixProblem: async ({ document, mergeTags, problem, signal }) => {
+    fixProblem: async ({ document, mergeTags, onDelta, problem, signal }) => {
       const normalizedProblemKind = PROBLEM_CODE_MAP[problem.code];
       if (!normalizedProblemKind) {
         return fail(
@@ -1095,7 +1253,8 @@ export const createAiClient = (
             summary,
           };
         },
-        { problemCode: problem.code }
+        { problemCode: problem.code },
+        onDelta
       );
     },
 
@@ -1103,6 +1262,7 @@ export const createAiClient = (
       allowedImageUrls: extraAllowedUrls,
       emailStyle,
       mergeTags,
+      onDelta,
       prompt,
       signal,
     }) => {
@@ -1120,43 +1280,51 @@ export const createAiClient = (
 
       return await runWithValidation<
         Extract<GenerateEmailResult, { ok: true }>
-      >("generate-email", built, signal, (payload, attempts) => {
-        const candidate =
-          isRecord(payload) && isRecord(payload.document)
-            ? payload.document
-            : payload;
+      >(
+        "generate-email",
+        built,
+        signal,
+        (payload, attempts) => {
+          const candidate =
+            isRecord(payload) && isRecord(payload.document)
+              ? payload.document
+              : payload;
 
-        const normalized = normalizeDocumentPlaceholders(candidate);
-        const urlFailure = checkUrlSafetyInDocument(
-          normalized,
-          allowedImageUrls
-        );
-        if (urlFailure) {
-          return urlFailure;
-        }
-
-        const loaded = loadBlocksDocument(normalized);
-        if (!loaded.ok) {
-          return fail(
-            "validation-failed",
-            `Generated email failed validation: ${loaded.reason}`,
-            true,
-            { reason: loaded.reason }
+          const normalized = normalizeDocumentPlaceholders(candidate);
+          const urlFailure = checkUrlSafetyInDocument(
+            normalized,
+            allowedImageUrls
           );
-        }
+          if (urlFailure) {
+            return urlFailure;
+          }
 
-        return {
-          attempts,
-          document: loaded.document,
-          ok: true,
-        };
-      });
+          const loaded = loadBlocksDocument(normalized);
+          if (!loaded.ok) {
+            return fail(
+              "validation-failed",
+              `Generated email failed validation: ${loaded.reason}`,
+              true,
+              { reason: loaded.reason }
+            );
+          }
+
+          return {
+            attempts,
+            document: loaded.document,
+            ok: true,
+          };
+        },
+        undefined,
+        onDelta
+      );
     },
 
     proposeEdits: async ({
       allowedImageUrls: extraAllowedUrls,
       document,
       mergeTags,
+      onDelta,
       preserveMergeTags = true,
       prompt,
       selection,
@@ -1249,7 +1417,8 @@ export const createAiClient = (
             ...(summary === undefined ? {} : { summary }),
           };
         },
-        selection === undefined ? undefined : { selection }
+        selection === undefined ? undefined : { selection },
+        onDelta
       );
     },
 
@@ -1257,6 +1426,7 @@ export const createAiClient = (
       action,
       instruction,
       mergeTags,
+      onDelta,
       signal,
       targetLanguage,
       text,
@@ -1314,7 +1484,8 @@ export const createAiClient = (
             wordDiff: computeWordDiff(text, suggested),
           };
         },
-        { action }
+        { action },
+        onDelta
       );
     },
 
@@ -1322,6 +1493,7 @@ export const createAiClient = (
       direction,
       document,
       mergeTags,
+      onDelta,
       signal,
       targetLanguage,
       targetLocale,
@@ -1417,6 +1589,26 @@ export const createAiClient = (
             );
           }
 
+          const baseTags = extractDocumentMergeTags(loadedBefore.document);
+          if (baseTags.length > 0) {
+            const resolvedDoc = resolveDocumentLocale(
+              dryRun.getDocument(),
+              locale
+            );
+            const translatedTags = new Set(
+              extractDocumentMergeTags(resolvedDoc)
+            );
+            const missing = baseTags.filter((tag) => !translatedTags.has(tag));
+            if (missing.length > 0) {
+              return fail(
+                "merge-tags-lost",
+                `Translation dropped Merge Tags: ${missing.map((tag) => `{{${tag}}}`).join(", ")}. Keep every Merge Tag verbatim.`,
+                true,
+                { droppedMergeTags: missing }
+              );
+            }
+          }
+
           return {
             attempts,
             command: {
@@ -1429,7 +1621,8 @@ export const createAiClient = (
             translation: validated,
           };
         },
-        { targetLocale: locale }
+        { targetLocale: locale },
+        onDelta
       );
     },
   };

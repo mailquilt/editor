@@ -12,12 +12,14 @@ import { planCommand } from "./commands.js";
 import type { RefusalCode } from "./commands.js";
 import type { CustomBlockDefinition } from "./custom-blocks.js";
 import type { BlocksDocument } from "./document.js";
+import { MailQuiltError } from "./errors.js";
 import { isSameDocument } from "./is-same-document.js";
 import { loadBlocksDocument } from "./load-document.js";
 import type { LoadBlocksResult } from "./load-document.js";
 import { applyOperation, reverseOperation } from "./operations.js";
 import type { Operation, SetPropsOperation } from "./operations.js";
 
+/** Discriminated result returned by `Editor.apply()` and `Editor.applyAll()`. */
 export type ApplyResult =
   | {
       ok: true;
@@ -36,6 +38,7 @@ export type ApplyResult =
       reason: string;
     };
 
+/** Optional execution flags for `Editor.apply()` and `Editor.applyAll()`. */
 export interface ApplyOptions {
   /**
    * Joins this Command to the undo step made by the last accepted Command
@@ -53,6 +56,10 @@ export interface ApplyOptions {
   bypassLocks?: boolean;
 }
 
+/**
+ * Headless Format `v7` `BlocksDocument` editor returned by `createEditor()`.
+ * Validates every Command, records Operations, and maintains undo/redo history.
+ */
 export interface Editor {
   /**
    * Validates and executes a `Command`, recording one undo step on success
@@ -61,13 +68,22 @@ export interface Editor {
    */
   apply: (command: Command, options?: ApplyOptions) => ApplyResult;
   /**
+   * Validates and applies multiple `Command`s atomically as a single undo step.
+   * If any Command is refused, rolls back the entire batch and returns that
+   * refusal without mutating the email or notifying subscribers.
+   */
+  applyAll: (
+    commands: readonly Command[],
+    options?: Pick<ApplyOptions, "bypassLocks">
+  ) => ApplyResult;
+  /**
    * Validates and applies a batch of remote `Operation`s atomically without
    * adding them to the local undo stack or clearing local redo.
    */
   applyRemote: (operations: readonly Operation[]) => ApplyRemoteResult;
-  /** Returns false when there is nothing to undo. */
+  /** Undoes the last local step. Returns `false` when there is nothing to undo. */
   undo: () => boolean;
-  /** Returns false when there is nothing to redo. */
+  /** Redoes the last undone step. Returns `false` when there is nothing to redo. */
   redo: () => boolean;
   /** Whether there is a step to undo. */
   canUndo: () => boolean;
@@ -78,31 +94,15 @@ export interface Editor {
   /**
    * Calls `listener` with the Operations of each change, including remote
    * changes, undo and redo, along with `meta.origin`. Returns a function that
-   * ends the subscription. Subscribing a function that's already subscribed
-   * adds nothing, so one call ends it. Each change is delivered to the
-   * listeners subscribed when its delivery starts. A listener that throws
-   * doesn't stop the others hearing of the change. Once they all have, the
-   * first error is thrown from the `apply()`, `applyRemote()`, `undo()` or
-   * `redo()` that made it. A Command that a listener applies is heard of once
-   * every listener has heard of the change before it, which is after that
-   * `apply()` has returned, so an error from hearing of it is thrown from the
-   * call that made the first change.
+   * ends the subscription.
    */
   subscribe: (
     listener: (operations: Operation[], meta: ChangeMeta) => void
   ) => () => void;
 }
 
-/**
- * Core's own Editor, with multi-Command atomic batches (`applyAll`) for
- * Mail Quilt's own packages. Not part of the public `Editor` type.
- */
-export interface InternalEditor extends Editor {
-  applyAll: (
-    commands: readonly Command[],
-    options?: Pick<ApplyOptions, "bypassLocks">
-  ) => ApplyResult;
-}
+/** Alias retained for internal Mail Quilt packages (`applyAll` is now public on `Editor`). */
+export type InternalEditor = Editor;
 
 /** Joins two setProps Operations if they change the same target. */
 const mergeSetProps = (
@@ -402,36 +402,26 @@ export interface CreateEditorOptions {
 
 /**
  * Creates a headless Format `v7` `BlocksDocument` editor with Command validation,
- * Operations, and undo/redo history.
+ * atomic batching (`applyAll`), Operations, and undo/redo history.
  *
- * @throws {Error} If `document` fails `loadBlocksDocument()` (including when passed an `HtmlDocument`).
+ * @param options - Initial `BlocksDocument` and optional Custom Block definitions.
+ * @returns A headless `Editor` instance.
+ * @throws {MailQuiltError} If `options.document` fails `loadBlocksDocument()` (including when passed an `HtmlDocument`).
+ * @example
+ * ```ts
+ * const editor = createEditor({ document: createEmail() });
+ * editor.apply({
+ *   type: "insertBlockInNewRow",
+ *   blockType: "heading",
+ *   rowIndex: 0,
+ *   props: { content: headingText("Hello"), level: 1 },
+ * });
+ * ```
  */
-export const createEditor = ({
-  customBlocks,
-  document: initialDocument,
-}: CreateEditorOptions): Editor => {
-  const loaded = loadBlocksDocument(initialDocument);
+export const createEditor = (options: CreateEditorOptions): Editor => {
+  const loaded = loadBlocksDocument(options.document);
   if (!loaded.ok) {
-    throw new Error(loaded.reason);
+    throw new MailQuiltError(loaded.code, loaded.reason);
   }
-  const {
-    apply,
-    applyRemote,
-    canRedo,
-    canUndo,
-    getDocument,
-    redo,
-    subscribe,
-    undo,
-  } = editorOfLoaded(loaded, { customBlocks });
-  return {
-    apply,
-    applyRemote,
-    canRedo,
-    canUndo,
-    getDocument,
-    redo,
-    subscribe,
-    undo,
-  };
+  return editorOfLoaded(loaded, { customBlocks: options.customBlocks });
 };

@@ -110,9 +110,6 @@ importers:
       '@mailquilt/core':
         specifier: workspace:*
         version: link:../core
-      '@mailquilt/editor':
-        specifier: workspace:*
-        version: link:../editor
       '@mailquilt/importers':
         specifier: workspace:*
         version: link:../importers
@@ -138,6 +135,10 @@ importers:
       vitest:
         specifier: ^5.1.0
         version: 5.1.2(@types/node@24.19.4)(vite@8.4.0(@types/node@24.19.4)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+    optionalDependencies:
+      '@mailquilt/editor':
+        specifier: workspace:*
+        version: link:../editor
 
   packages/core:
     dependencies:

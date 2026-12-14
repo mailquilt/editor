@@ -1,8 +1,9 @@
-import { isHtmlDocument, loadDocument } from "@mailquilt/core";
+import { isHtmlDocument, loadDocument, MailQuiltError } from "@mailquilt/core";
 import type { EmailDocument, HtmlDocument } from "@mailquilt/core";
 
 import {
   rewriteMergeTagsInString,
+  substituteSampleString,
   substituteString,
 } from "./dynamic-render.js";
 import { finishHtml } from "./finish-html.js";
@@ -47,10 +48,14 @@ const renderHtmlDocument = (
   if (options.persona !== undefined) {
     return substituteString(document.html, options.persona.values);
   }
+  const withSamples =
+    options.sampleValues === undefined
+      ? document.html
+      : substituteSampleString(document.html, options.sampleValues, "html");
   if (effectiveSyntax !== "handlebars") {
-    return rewriteMergeTagsInString(document.html, effectiveSyntax);
+    return rewriteMergeTagsInString(withSamples, effectiveSyntax);
   }
-  return document.html;
+  return withSamples;
 };
 
 /** Renders a document already accepted by `loadDocument`. */
@@ -66,19 +71,29 @@ export const renderLoadedDocument = (
 
 /**
  * Renders a saved Mail Quilt email (`BlocksDocument` or `HtmlDocument`) into
- * email-client HTML. Supports lazy MJML compilation for Blocks documents and
- * zero-MJML passthrough for Full HTML documents.
+ * client-tested HTML. Compiles `BlocksDocument` through MJML (loaded lazily on
+ * first call) and passes `HtmlDocument` through without loading MJML.
  *
- * @throws {Error} Rejects if `document` fails `loadDocument()`.
+ * @param document - Mail Quilt email document (`BlocksDocument`, `HtmlDocument`, or older `v1`–`v6` JSON).
+ * @param options - Optional locale, Merge Tag syntax, persona, sample values, Custom Blocks, and Social icon URL.
+ * @returns The compiled email-client HTML string.
+ * @throws {MailQuiltError} Rejects with a typed `MailQuiltError` if `document` fails `loadDocument()`.
+ * @example
+ * ```ts
+ * const html = await renderEmail(savedEmail, {
+ *   locale: "en",
+ *   mergeTagSyntax: "handlebars",
+ * });
+ * ```
  */
 export const renderEmail = async (
   document: unknown,
   options: RenderEmailOptions = {}
-) => {
+): Promise<string> => {
   // First, so that a refused document never loads MJML.
   const loaded = loadDocument(document);
   if (!loaded.ok) {
-    throw new Error(loaded.reason);
+    throw new MailQuiltError(loaded.code, loaded.reason);
   }
   return await renderLoadedDocument(loaded.document, options);
 };

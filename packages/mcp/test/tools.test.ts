@@ -495,6 +495,21 @@ describe("@mailquilt/mcp tools", () => {
       blockTypes: { type: string }[];
       customBlocks: { type: string }[];
     }>(catalogResult);
+    const filteredCustom = parseToolJson<{
+      blockTypes: { type: string }[];
+      customBlocks: { type: string }[];
+    }>(await server.callTool("list_block_types", { blockType: "acme:promo" }));
+    const plainPersonaRender = parseToolJson<{ text: string }>(
+      await server.callTool("render_text", {
+        document: {
+          html: "<p>Hello {{name}}</p>",
+          kind: "html",
+          settings: {},
+          version: 7,
+        },
+        persona: { name: "Ada" },
+      })
+    );
     expect({
       blockTypes: ["html", "table", "custom"].every((type) =>
         catalog.blockTypes.some((entry) => entry.type === type)
@@ -502,7 +517,14 @@ describe("@mailquilt/mcp tools", () => {
       customBlocks: ["countdown", "acme:promo"].every((type) =>
         catalog.customBlocks.some((entry) => entry.type === type)
       ),
-    }).toStrictEqual({ blockTypes: true, customBlocks: true });
+      filteredCustomTypes: filteredCustom.customBlocks.map(({ type }) => type),
+      plainPersonaText: plainPersonaRender.text,
+    }).toStrictEqual({
+      blockTypes: true,
+      customBlocks: true,
+      filteredCustomTypes: ["acme:promo"],
+      plainPersonaText: "Hello Ada",
+    });
 
     const created = await server.callTool("create_email", {
       rows: [

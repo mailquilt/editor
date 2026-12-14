@@ -1,10 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createEditor, createEmail, loadBlocksDocument } from "../src/index.js";
-import type { Operation } from "../src/index.js";
+import {
+  createEditor,
+  createEmail,
+  headingText,
+  loadBlocksDocument,
+  MailQuiltError,
+  richText,
+} from "../src/index.js";
+import type { Operation, RichTextDocument } from "../src/index.js";
 import { editorOfLoaded } from "../src/internal.js";
 
-const paragraph = (text: string) => ({
+const paragraph = (text: string): RichTextDocument => ({
   content: [{ content: [{ text, type: "text" }], type: "paragraph" }],
   type: "doc",
 });
@@ -30,6 +37,77 @@ describe(createEmail, () => {
     );
 
     expect(new Set(ids).size).toBe(6);
+  });
+
+  it("supports empty starter emails and ignores undefined settings overrides", () => {
+    const empty = createEmail({
+      empty: true,
+      settings: {
+        backgroundColor: undefined as unknown as string,
+        language: "en",
+        preheader: "Preview",
+        width: undefined as unknown as number,
+      },
+    });
+
+    expect(empty.rows).toStrictEqual([]);
+    expect(empty.settings).toMatchObject({
+      backgroundColor: "#ffffff",
+      language: "en",
+      preheader: "Preview",
+      width: 600,
+    });
+    expect(loadBlocksDocument(empty)).toMatchObject({ ok: true });
+  });
+
+  it("builds validated richText and headingText with inline Merge Tags and line breaks", () => {
+    const body = richText("Hi {{first_name}},\nLine 2\n\nSecond paragraph");
+    const heading = headingText("Welcome, {{company}}!");
+
+    expect(body).toStrictEqual({
+      content: [
+        {
+          content: [
+            { text: "Hi ", type: "text" },
+            { attrs: { name: "first_name" }, type: "mergeTag" },
+            { text: ",", type: "text" },
+            { type: "hardBreak" },
+            { text: "Line 2", type: "text" },
+          ],
+          type: "paragraph",
+        },
+        {
+          content: [{ text: "Second paragraph", type: "text" }],
+          type: "paragraph",
+        },
+      ],
+      type: "doc",
+    });
+    expect(richText("")).toStrictEqual({
+      content: [{ type: "paragraph" }],
+      type: "doc",
+    });
+
+    const editor = createEditor({ document: createEmail() });
+    expect(
+      editor.apply({
+        blockType: "heading",
+        props: { content: heading, level: 1 },
+        rowIndex: 0,
+        type: "insertBlockInNewRow",
+      })
+    ).toMatchObject({ ok: true });
+  });
+
+  it("throws MailQuiltError with a typed code when createEditor receives an invalid document", () => {
+    let caught: unknown;
+    try {
+      createEditor({ document: null as never });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(MailQuiltError);
+    expect(caught).toMatchObject({ code: "not-an-object" });
   });
 });
 
@@ -163,9 +241,17 @@ const internalEditorFor = (document: ReturnType<typeof createEmail>) => {
 };
 
 describe("applying a batch of Commands atomically", () => {
-  it("does not expose applyAll on createEditor", () => {
+  it("exposes applyAll on createEditor for atomic multi-Command batches", () => {
     const editor = createEditor({ document: createEmail() });
-    expect("applyAll" in editor).toBe(false);
+    const result = editor.applyAll([
+      { settings: { preheader: "Public batch" }, type: "updateEmailSettings" },
+      { index: 1, layout: "100", type: "insertRow" },
+    ]);
+    expect(result).toStrictEqual({ ok: true });
+    expect(editor.getDocument().settings.preheader).toBe("Public batch");
+    expect(editor.getDocument().rows).toHaveLength(2);
+    expect(editor.undo()).toBe(true);
+    expect(editor.getDocument().rows).toHaveLength(1);
   });
 
   it("applies multiple Commands atomically and notifies subscribers once", () => {

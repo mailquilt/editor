@@ -2,6 +2,7 @@ import { createEditor, createEmail, defineCustomBlock } from "@mailquilt/core";
 import type { BlocksDocument } from "@mailquilt/core";
 import { describe, expect, it, vi } from "vitest";
 
+import { createFetchAiAdapter } from "../src/adapter.js";
 import type { AiAdapter, AiCompletionResponse } from "../src/adapter.js";
 import { createAiClient, extractJsonFromText } from "../src/client.js";
 import type { AiCheckProblem } from "../src/prompts.js";
@@ -680,6 +681,100 @@ describe("createAiClient.fixProblem", () => {
     expect(invalidResult).toMatchObject({
       code: "validation-failed",
       ok: false,
+    });
+  });
+
+  it("streams deltas via adapter.stream, accumulates usage/model telemetry, and respects non-retryable AiAdapterError", async () => {
+    const deltas: string[] = [];
+    const streamingAdapter: AiAdapter = {
+      complete: vi.fn<AiAdapter["complete"]>(() =>
+        Promise.resolve({ text: "{}" })
+      ),
+      async *stream() {
+        yield { text: '{"suggested":', type: "delta" };
+        yield { text: '"Hi {{first_name}}!"}', type: "delta" };
+        yield {
+          response: {
+            model: "test-model",
+            text: '{"suggested":"Hi {{first_name}}!"}',
+            usage: { inputTokens: 12, outputTokens: 8 },
+          },
+          type: "done",
+        };
+      },
+    };
+
+    const result = await createAiClient(streamingAdapter).rewriteText({
+      action: "shorten",
+      onDelta: (chunk) => deltas.push(chunk),
+      text: "Hello there {{first_name}}!",
+    });
+
+    expect(result).toMatchObject({
+      attempts: 1,
+      model: "test-model",
+      ok: true,
+      suggested: "Hi {{first_name}}!",
+      usage: { inputTokens: 12, outputTokens: 8 },
+    });
+    expect(deltas).toStrictEqual(['{"suggested":', '"Hi {{first_name}}!"}']);
+
+    const authFetch = vi.fn<typeof fetch>(() =>
+      Promise.resolve(Response.json({ error: "Unauthorized" }, { status: 401 }))
+    );
+    const failed = await createAiClient(
+      createFetchAiAdapter("https://example.test/ai", { fetch: authFetch }),
+      { maxRetries: 2 }
+    ).rewriteText({
+      action: "shorten",
+      text: "Hello",
+    });
+
+    let serverCalls = 0;
+    const flakyFetch = vi.fn<typeof fetch>(() => {
+      serverCalls += 1;
+      if (serverCalls === 1) {
+        return Promise.resolve(
+          Response.json({ error: "Temporary outage" }, { status: 503 })
+        );
+      }
+      return Promise.resolve(
+        new Response(
+          'data: {"type":"done","text":"{\\"suggested\\":\\"Recovered!\\"}"}\n\n',
+          { headers: { "content-type": "text/event-stream" }, status: 200 }
+        )
+      );
+    });
+    const recovered = await createAiClient(
+      createFetchAiAdapter("https://example.test/ai", {
+        fetch: flakyFetch,
+        timeoutMs: Number.POSITIVE_INFINITY,
+      }),
+      { maxRetries: 1 }
+    ).rewriteText({
+      action: "shorten",
+      text: "Hello",
+    });
+
+    expect({
+      authCalls: authFetch.mock.calls.length,
+      failed,
+      recovered,
+      serverCalls,
+    }).toMatchObject({
+      authCalls: 1,
+      failed: {
+        code: "adapter-error",
+        details: { status: 401 },
+        ok: false,
+        retryable: false,
+      },
+      recovered: {
+        attempts: 2,
+        ok: true,
+        suggested: "Recovered!",
+      },
+      serverCalls: 2,
     });
   });
 });

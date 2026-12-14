@@ -9,7 +9,7 @@ Mail Quilt never hosts a collaboration server or bundles a CRDT library. Instead
 
 1. **Operation sync:** `subscribeOperations(operations, meta)` with `meta.origin` (`"local" | "undo" | "redo" | "remote"`), `loadOperations()` / `loadHtmlOperations()` for untrusted network validation, and `applyRemote()` to apply peer changes without polluting local undo history or stealing focus.
 2. **Live collaborator presence:** declarative `presence` (or imperative `setPresence()` / `clearPresence()`), `currentUser`, and `mq-presence` (`onmq-presence` in React) showing active peers in the top bar and subtle outline + corner badges on the canvas.
-3. **Threaded review comments:** `comments`, `currentUser`, and CRUD callbacks (`onCreateComment`, `onReplyComment`, `onResolveComment`, `onDeleteComment`) rendering margin comment pins on desktop, a floating or docked **Comments** panel, and bottom sheets on phones.
+3. **Threaded review comments:** `comments`, `currentUser`, and CRUD callbacks (`createComment`, `replyComment`, `resolveComment`, `deleteComment`) rendering margin comment pins on desktop, a floating or docked **Comments** panel, and bottom sheets on phones.
 4. **Collaborative rich text:** a `richTextPlugins` factory mounted per Text and Heading Block so `y-prosemirror` or custom ProseMirror plugins can own character-level text CRDT sync.
 
 All four primitives are **opt-in**. When none are configured, Mail Quilt renders zero presence or comment chrome and ships zero CRDT dependencies. Presence and comments are host-owned metadata anchored to stable Row and Block IDs—they are never written into exported `EmailDocument` JSON or HTML.
@@ -127,9 +127,7 @@ import type {
   CommentTarget,
   CommentThread,
   EmailDocument,
-  MailQuilt,
 } from "@mailquilt/editor";
-import { useLayoutEffect, useRef } from "react";
 
 const currentUser: CommentAuthor = {
   color: "#2563eb",
@@ -139,49 +137,39 @@ const currentUser: CommentAuthor = {
 
 export function ReviewableEmailEditor({
   comments,
+  createComment,
+  deleteComment,
   document,
   onChange,
-  onCreateComment,
-  onDeleteComment,
-  onReplyComment,
-  onResolveComment,
+  replyComment,
+  resolveComment,
 }: {
   comments: readonly CommentThread[];
   document: EmailDocument;
   onChange: (doc: EmailDocument) => void;
-  onCreateComment: (input: {
+  createComment: (input: {
     body: string;
     target: CommentTarget;
   }) => Promise<void>;
-  onReplyComment: (input: { body: string; threadId: string }) => Promise<void>;
-  onResolveComment: (input: {
+  replyComment: (input: { body: string; threadId: string }) => Promise<void>;
+  resolveComment: (input: {
     resolved: boolean;
     threadId: string;
   }) => Promise<void>;
-  onDeleteComment: (input: {
+  deleteComment: (input: {
     messageId?: string;
     threadId: string;
   }) => Promise<void>;
 }) {
-  const editorRef = useRef<MailQuilt>(null);
-
-  // React 19 treats `on*` function props on custom elements as DOM event
-  // listeners, so assign comment callbacks directly on the element ref.
-  useLayoutEffect(() => {
-    const el = editorRef.current;
-    if (!el) return;
-    el.onCreateComment = onCreateComment;
-    el.onDeleteComment = onDeleteComment;
-    el.onReplyComment = onReplyComment;
-    el.onResolveComment = onResolveComment;
-  }, [onCreateComment, onDeleteComment, onReplyComment, onResolveComment]);
-
   return (
     <mail-quilt
       comments={comments}
+      createComment={createComment}
       currentUser={currentUser}
+      deleteComment={deleteComment}
       onmq-change={(event) => onChange(event.detail.document)}
-      ref={editorRef}
+      replyComment={replyComment}
+      resolveComment={resolveComment}
       value={document}
     />
   );
@@ -190,10 +178,10 @@ export function ReviewableEmailEditor({
 
 How review comments work in the editor:
 
-- **Top-bar Comments toggle:** Appears whenever `comments` is passed (even empty `[]`) or `onCreateComment` is provided, showing the open thread count badge.
+- **Top-bar Comments toggle:** Appears whenever `comments` is passed (even empty `[]`) or `createComment` is provided, showing the open thread count badge.
 - **Canvas margin pins:** On desktop, Blocks and Rows with open threads display a `24px` numbered pin in the outer desk margin connected by an `8px` hairline tick so the email paper stays clean. Clicking a pin opens the **Comments** panel focused on that thread. On phones, a compact badge sits in the top-end corner of the Block.
 - **Comments panel & phone sheet:** Lists threads grouped under **Open** and **Resolved** tabs (with full arrow-key tablist navigation), shows a `2px` accent rail on the active thread, lets reviewers jump to the anchored Block or Row, and opens inline **Add comment** and **Reply** composers (`Mod+Enter` submits, `Escape` cancels, IME-safe).
-- **Error recovery:** If any callback (`onCreateComment`, `onReplyComment`, `onResolveComment`, or `onDeleteComment`) throws or rejects, the error message displays in an inline `role="alert"` notice and any typed draft stays intact so the reviewer can retry without retyping.
+- **Error recovery:** If any callback (`createComment`, `replyComment`, `resolveComment`, or `deleteComment`) throws or rejects, the error message displays in an inline `role="alert"` notice and any typed draft stays intact so the reviewer can retry without retyping.
 - **Orphaned threads:** If the Block or Row a thread was anchored to has been deleted, the thread still appears in the panel labeled as detached so feedback is never silently lost.
 
 ## Integrating with Yjs + `y-prosemirror`
@@ -441,7 +429,7 @@ export function CollaborativeEmailEditor({
   useLayoutEffect(() => {
     const el = editorRef.current;
     if (!el) return;
-    el.onCreateComment = async ({ body, target }) => {
+    el.createComment = async ({ body, target }) => {
       createThread({
         body: {
           content: [{ children: [{ text: body }], type: "paragraph" }],

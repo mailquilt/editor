@@ -47,7 +47,7 @@ export interface AvailableLocale {
   readonly direction?: TextDirection | undefined;
 }
 
-/** Payload passed to `onSyncedRowChange` when "Update all" is clicked on a Synced Row. */
+/** Payload passed to `syncedRowChange` when "Update all" is clicked on a Synced Row. */
 export interface SyncedRowChangeDetail {
   readonly syncedRowId: string;
   readonly row: Row;
@@ -104,8 +104,8 @@ export type ImportEmailHandler = (
 
 /**
  * What the Host app gives the editor, which it can't do itself, such as storing
- * images. Each is a property of `<mail-quilt>`, which `<mail-quilt-shell>` and
- * the React components pass on.
+ * images. Each is a property of `<mail-quilt>`, which `<mail-quilt-shell>`
+ * forwards directly.
  */
 export interface HostAppProperties {
   /**
@@ -169,7 +169,7 @@ export interface HostAppProperties {
   /**
    * Optional host-owned threaded review comments anchored to Email, Row, or
    * Block IDs. Never serialized into `EmailDocument` JSON. When unset (and no
-   * `onCreateComment` handler is passed), zero comment UI is rendered.
+   * `createComment` handler is passed), zero comment UI is rendered.
    */
   comments?: readonly CommentThread[] | undefined;
   /**
@@ -248,25 +248,25 @@ export interface HostAppProperties {
    * Called when the user submits a new review comment thread on a Block, Row,
    * or the whole email. Passing this enables the Comments panel and composer.
    */
-  onCreateComment?:
+  createComment?:
     | ((input: CreateCommentInput) => Promise<void> | void)
     | undefined;
   /**
    * Called when the user deletes a comment message or thread.
    */
-  onDeleteComment?:
+  deleteComment?:
     | ((input: DeleteCommentInput) => Promise<void> | void)
     | undefined;
   /**
    * Called when the user submits a reply inside an existing comment thread.
    */
-  onReplyComment?:
+  replyComment?:
     | ((input: ReplyCommentInput) => Promise<void> | void)
     | undefined;
   /**
    * Called when the user resolves or reopens an existing comment thread.
    */
-  onResolveComment?:
+  resolveComment?:
     | ((input: ResolveCommentInput) => Promise<void> | void)
     | undefined;
   /**
@@ -276,12 +276,12 @@ export interface HostAppProperties {
    * the Save Row form while keeping the entered name for retry. Without it, no
    * Save Row controls are shown.
    */
-  onSaveRow?: ((savedRow: SavedRow) => Promise<void> | void) | undefined;
+  saveRow?: ((savedRow: SavedRow) => Promise<void> | void) | undefined;
   /**
    * Called when the user clicks "Update all" on a Synced Row instance so the
    * Host app can persist and broadcast the updated Row to other templates.
    */
-  onSyncedRowChange?:
+  syncedRowChange?:
     | ((detail: SyncedRowChangeDetail) => Promise<void> | void)
     | undefined;
   /**
@@ -411,12 +411,12 @@ export const HOST_APP_PROPERTIES = Object.keys({
   mergeTags: true,
   mergeTagSyntax: true,
   modes: true,
-  onCreateComment: true,
-  onDeleteComment: true,
-  onReplyComment: true,
-  onResolveComment: true,
-  onSaveRow: true,
-  onSyncedRowChange: true,
+  createComment: true,
+  deleteComment: true,
+  replyComment: true,
+  resolveComment: true,
+  saveRow: true,
+  syncedRowChange: true,
   personas: true,
   pickImage: true,
   presence: true,

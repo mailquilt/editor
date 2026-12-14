@@ -240,7 +240,7 @@ describe("html Block", () => {
         blockType: "html",
         columnId,
         index: 0,
-        props: { html: 42 },
+        props: { html: 42 } as never,
         type: "insertBlock",
       })
     ).toMatchObject({ code: "invalidProps", ok: false });

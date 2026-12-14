@@ -268,7 +268,7 @@ const desktopBlockSection = (
       ? (props) => onVideoApplied(block, props, api)
       : undefined,
   targetId: block.id,
-  values: block.props,
+  values: { ...block.props },
 });
 
 export const rowSection = (position: RowPosition, api: PanelApi) =>
@@ -303,7 +303,7 @@ const desktopRowSection = (
   legend: api.text("bar.row"),
   targetId: row.id,
   unsetColor: behindEmail(api),
-  values: row.props,
+  values: { ...row.props },
 });
 
 const columnSection = (position: ColumnPosition, api: PanelApi) =>
@@ -328,7 +328,7 @@ const desktopColumnSection = (
   legend: api.text("bar.column"),
   targetId: position.column.id,
   unsetColor: behindRow(position.row, api),
-  values: position.column.props,
+  values: { ...position.column.props },
 });
 
 /**
@@ -355,7 +355,7 @@ const desktopBoxSection = (
   id: "box",
   legend: api.text("more.box"),
   targetId: block.id,
-  values: block.props,
+  values: { ...block.props },
 });
 
 /** The email's look, its background and font, which is set in Style. */

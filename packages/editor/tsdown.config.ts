@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { defineConfig } from "tsdown";
 import type { Rolldown } from "tsdown";
 
+import { writeEditorManifests } from "./custom-elements-manifest.ts";
 import {
   collectThirdPartyLicenses,
   verifyBundledLicenses,
@@ -67,6 +68,10 @@ export default defineConfig([
       strings: "src/strings.ts",
       svelte: "src/svelte.ts",
       vue: "src/vue.ts",
+    },
+    hooks: {
+      "build:done": () =>
+        writeEditorManifests(new URL("dist/", import.meta.url)),
     },
     platform: "browser",
     // The target @repo/typescript-config states.

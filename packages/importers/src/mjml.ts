@@ -34,6 +34,7 @@ import {
   serializeChildren,
 } from "./helpers.js";
 import type { PaddingProps, SocialNetworkKey } from "./helpers.js";
+import { ImportError } from "./types.js";
 import type { ImportOptions, ImportResult, ImportWarning } from "./types.js";
 
 type MjmlDefaults = Map<string, Record<string, string>>;
@@ -702,14 +703,21 @@ const buildMjmlSettings = (
 /**
  * Imports an MJML markup string into a validated Format `v7` `BlocksDocument`.
  *
- * @throws {Error} Synchronously if `mjml` is not a non-empty string or contains no `<mjml>` / `<mj-body>` root.
+ * @param mjml - MJML markup containing `<mjml>`, `<mj-body>`, `<mj-section>`, `<mj-wrapper>`, or `<mj-hero>`.
+ * @param options - Optional `allowHtmlFallback` and `defaultLanguage`.
+ * @returns Validated `ImportResult` with `format: "mjml"`.
+ * @throws {ImportError} Synchronously if `mjml` is not a non-empty string or contains no MJML root/section element.
  */
 export const importMjml = (
   mjml: string,
   options: ImportOptions = {}
 ): ImportResult => {
   if (typeof mjml !== "string" || mjml.trim() === "") {
-    throw new Error("MJML input must be a non-empty string.");
+    throw new ImportError(
+      "invalid-input",
+      "MJML input must be a non-empty string.",
+      { format: "mjml" }
+    );
   }
 
   const dom = parseDocument(mjml, {
@@ -719,9 +727,17 @@ export const importMjml = (
   });
   const mjmlRoot = findElementByTag(dom, "mjml");
   const mjBody = findElementByTag(mjmlRoot ?? dom, "mj-body");
-  if (!mjmlRoot && !mjBody && !findElementByTag(dom, "mj-section")) {
-    throw new Error(
-      "Invalid MJML input: expected <mjml>, <mj-body>, or <mj-section>."
+  if (
+    !mjmlRoot &&
+    !mjBody &&
+    !findElementByTag(dom, "mj-section") &&
+    !findElementByTag(dom, "mj-wrapper") &&
+    !findElementByTag(dom, "mj-hero")
+  ) {
+    throw new ImportError(
+      "invalid-structure",
+      "Invalid MJML input: expected <mjml>, <mj-body>, <mj-section>, <mj-wrapper>, or <mj-hero>.",
+      { format: "mjml" }
     );
   }
 

@@ -17,12 +17,15 @@ import {
   TEXT_LOOK,
 } from "./block-look.js";
 import type { BlockDefinition } from "./block-look.js";
+import type { BlockBoxProps, PaddingProps } from "./box-settings.js";
 import { blockBoxEntries } from "./box-settings.js";
 import { columnPropsSchema } from "./column-settings.js";
 import { countdownBlock } from "./countdown-block.js";
 import { CUSTOM_BLOCK_TYPE_PATTERN } from "./custom-blocks.js";
+import type { ShowOn } from "./device-settings.js";
 import { deviceEntries } from "./device-settings.js";
 import type { Block, EmailStyle } from "./document.js";
+import type { RichTextDocument, RichTextHeadingDocument } from "./rich-text.js";
 import {
   headingTextSchema,
   imageSrcSchema,
@@ -32,6 +35,7 @@ import {
 import { rowPropsSchema } from "./row-settings.js";
 import { colorField, pixelField } from "./settings-fields.js";
 import type { SettingsField } from "./settings-fields.js";
+import type { TableBlockProps } from "./table-block.js";
 import { tableBlock } from "./table-block.js";
 import { omitFromJsonSchema, parseProps } from "./validation.js";
 import {
@@ -42,21 +46,68 @@ import {
   solidColorSchema,
   wholePixelsSchema,
 } from "./value-schemas.js";
+import type { VideoBlockProps } from "./video-block.js";
 import { videoBlock } from "./video-block.js";
 
-const textBlockSchema = v.strictObject({
-  ...blockBoxEntries,
-  ...deviceEntries({
-    align: v.optional(alignSchema),
-    fontSize: v.optional(fontSizeSchema),
-  }),
-  align: v.optional(alignSchema),
-  color: v.optional(colorSchema),
-  content: richTextSchema,
-  fontSize: v.optional(fontSizeSchema),
-});
+/** Horizontal alignment of a Block or its text content. */
+export type Align = "left" | "center" | "right";
 
-type TextBlockProps = v.InferOutput<typeof textBlockSchema>;
+/** Heading outline level (`1` = H1, `2` = H2, `3` = H3). */
+export type HeadingLevel = 1 | 2 | 3;
+
+/** Supported Social Block network identifiers. */
+export type SocialNetwork = keyof typeof SOCIAL_NETWORKS;
+
+/** Visual style for Social Block icons. */
+export type SocialIconStyle = "color" | "white";
+
+/** Supported Social Block icon sizes in pixels. */
+export type SocialIconSize = 32 | 40 | 48;
+
+/** A single network link inside a Social Block. */
+export interface SocialLink {
+  /** Social network identifier (each network may appear at most once per Block). */
+  network: SocialNetwork;
+  /** Destination URL (`http:`, `https:`, `mailto:`, `tel:`, or Merge Tag). */
+  url?: string;
+}
+
+/** A single navigation item inside a Menu Block. */
+export interface MenuLink {
+  /** Visible link text (must contain at least one non-whitespace character when set). */
+  label?: string;
+  /** Destination URL (`http:`, `https:`, `mailto:`, `tel:`, or Merge Tag). */
+  url?: string;
+}
+
+/** Properties of a Text Block (`type: "text"`). */
+export interface TextBlockProps extends BlockBoxProps {
+  /** Horizontal text alignment. Defaults to `"left"`. */
+  align?: Align;
+  /** Text color (`#rgb`, `#rrggbb`, `rgb()`, or `rgba()`). */
+  color?: string;
+  /** Rich-text content (paragraphs, lists, marks, and Merge Tags). */
+  content: RichTextDocument;
+  /** Font size in pixels (`1`–`200`). */
+  fontSize?: number;
+  /** Optional Phone-only overrides (`padding*`, `align`, `fontSize`). */
+  phone?: PaddingProps & { align?: Align; fontSize?: number };
+  /** Restricts the Block to `"desktop"` or `"phone"`. */
+  showOn?: ShowOn;
+}
+
+const textBlockSchema: v.GenericSchema<unknown, TextBlockProps> =
+  v.strictObject({
+    ...blockBoxEntries,
+    ...deviceEntries({
+      align: v.optional(alignSchema),
+      fontSize: v.optional(fontSizeSchema),
+    }),
+    align: v.optional(alignSchema),
+    color: v.optional(colorSchema),
+    content: richTextSchema,
+    fontSize: v.optional(fontSizeSchema),
+  });
 
 export const textBlock = {
   defaults: {
@@ -96,20 +147,37 @@ const LEVEL_OPTIONS = [
   { labelId: "level.3", value: 3 },
 ] as const;
 
-const headingBlockSchema = v.strictObject({
-  ...blockBoxEntries,
-  ...deviceEntries({
-    align: v.optional(alignSchema),
-    fontSize: v.optional(fontSizeSchema),
-  }),
-  align: v.optional(alignSchema),
-  color: v.optional(colorSchema),
-  content: headingTextSchema,
-  fontSize: v.optional(fontSizeSchema),
-  level: v.picklist(LEVEL_OPTIONS.map(({ value }) => value)),
-});
+/** Properties of a Heading Block (`type: "heading"`). */
+export interface HeadingBlockProps extends BlockBoxProps {
+  /** Horizontal heading alignment. Defaults to `"left"`. */
+  align?: Align;
+  /** Heading text color. */
+  color?: string;
+  /** Rich-text heading content (paragraphs only, no lists). */
+  content: RichTextHeadingDocument;
+  /** Font size in pixels (`1`–`200`). */
+  fontSize?: number;
+  /** Heading outline level (`1`, `2`, or `3`). */
+  level: HeadingLevel;
+  /** Optional Phone-only overrides (`padding*`, `align`, `fontSize`). */
+  phone?: PaddingProps & { align?: Align; fontSize?: number };
+  /** Restricts the Block to `"desktop"` or `"phone"`. */
+  showOn?: ShowOn;
+}
 
-type HeadingBlockProps = v.InferOutput<typeof headingBlockSchema>;
+const headingBlockSchema: v.GenericSchema<unknown, HeadingBlockProps> =
+  v.strictObject({
+    ...blockBoxEntries,
+    ...deviceEntries({
+      align: v.optional(alignSchema),
+      fontSize: v.optional(fontSizeSchema),
+    }),
+    align: v.optional(alignSchema),
+    color: v.optional(colorSchema),
+    content: headingTextSchema,
+    fontSize: v.optional(fontSizeSchema),
+    level: v.picklist(LEVEL_OPTIONS.map(({ value }) => value)),
+  });
 
 const headingBlock = {
   defaults: {
@@ -159,22 +227,39 @@ const BUTTON_LOOK = {
   color: "#ffffff",
 } as const;
 
-const buttonBlockSchema = v.strictObject({
-  ...blockBoxEntries,
-  ...deviceEntries({
-    align: v.optional(alignSchema),
-    fontSize: v.optional(fontSizeSchema),
-  }),
-  align: v.optional(alignSchema),
-  backgroundColor: v.optional(solidColorSchema),
-  color: v.optional(colorSchema),
-  href: v.optional(linkHrefSchema),
-  // Plain text, because the whole Button is the link.
-  // Not blank: \s is the white space trim() removes.
-  label: v.pipe(v.string(), v.regex(/\S/u, "A Button needs a label")),
-});
+/** Properties of a Button Block (`type: "button"`). */
+export interface ButtonBlockProps extends BlockBoxProps {
+  /** Horizontal alignment of the button inside its Column. */
+  align?: Align;
+  /** Solid button fill color (`#rgb`, `#rrggbb`, or `rgb()` — no `rgba()`). */
+  backgroundColor?: string;
+  /** Button label text color. */
+  color?: string;
+  /** Destination link URL (`http:`, `https:`, `mailto:`, `tel:`, or Merge Tag). */
+  href?: string;
+  /** Plain-text button label (must contain at least one non-whitespace character). */
+  label: string;
+  /** Optional Phone-only overrides (`padding*`, `align`, `fontSize`). */
+  phone?: PaddingProps & { align?: Align; fontSize?: number };
+  /** Restricts the Block to `"desktop"` or `"phone"`. */
+  showOn?: ShowOn;
+}
 
-type ButtonBlockProps = v.InferOutput<typeof buttonBlockSchema>;
+const buttonBlockSchema: v.GenericSchema<unknown, ButtonBlockProps> =
+  v.strictObject({
+    ...blockBoxEntries,
+    ...deviceEntries({
+      align: v.optional(alignSchema),
+      fontSize: v.optional(fontSizeSchema),
+    }),
+    align: v.optional(alignSchema),
+    backgroundColor: v.optional(solidColorSchema),
+    color: v.optional(colorSchema),
+    href: v.optional(linkHrefSchema),
+    // Plain text, because the whole Button is the link.
+    // Not blank: \s is the white space trim() removes.
+    label: v.pipe(v.string(), v.regex(/\S/u, "A Button needs a label")),
+  });
 
 const BUTTON_LABEL_FIELD: SettingsField = {
   invalidMessageId: "invalid.buttonLabel",
@@ -234,7 +319,27 @@ const buttonBlock = {
   },
 } satisfies BlockDefinition<ButtonBlockProps>;
 
-const imageBlockSchema = v.pipe(
+/** Properties of an Image Block (`type: "image"`). */
+export interface ImageBlockProps extends BlockBoxProps {
+  /** Horizontal alignment of the image inside its Column. */
+  align?: Align;
+  /** Alternative text for screen readers and blocked images (required when `href` is set). */
+  alt?: string;
+  /** Marks the image as purely decorative (`alt=""`, cannot have `alt` or `href`). */
+  decorative?: boolean;
+  /** Destination link URL (requires non-blank `alt` and `decorative !== true`). */
+  href?: string;
+  /** Optional Phone-only overrides (`padding*`, `align`, `width`). */
+  phone?: PaddingProps & { align?: Align; width?: number };
+  /** Restricts the Block to `"desktop"` or `"phone"`. */
+  showOn?: ShowOn;
+  /** Image URL (`http:`, `https:`, or Merge Tag). */
+  src?: string;
+  /** Displayed width in whole pixels (`>= 1`). */
+  width?: number;
+}
+
+const imageBlockSchema: v.GenericSchema<unknown, ImageBlockProps> = v.pipe(
   v.strictObject({
     ...blockBoxEntries,
     ...deviceEntries({
@@ -269,8 +374,6 @@ const imageBlockSchema = v.pipe(
     )
   )
 );
-
-type ImageBlockProps = v.InferOutput<typeof imageBlockSchema>;
 
 /** A decorative Image has no alt text field, as it can't have any. */
 const imageFields = (
@@ -333,14 +436,25 @@ const DIVIDER_LOOK = { color: "#d4d4d8", thickness: 1 } as const;
 
 const MAX_DIVIDER_THICKNESS = 100;
 
-const dividerBlockSchema = v.strictObject({
-  ...blockBoxEntries,
-  ...deviceEntries(),
-  color: v.optional(colorSchema),
-  thickness: v.optional(pixelSchema(MAX_DIVIDER_THICKNESS)),
-});
+/** Properties of a Divider Block (`type: "divider"`). */
+export interface DividerBlockProps extends BlockBoxProps {
+  /** Line color (`#rgb`, `#rrggbb`, `rgb()`, or `rgba()`). */
+  color?: string;
+  /** Optional Phone-only padding overrides. */
+  phone?: PaddingProps;
+  /** Restricts the Block to `"desktop"` or `"phone"`. */
+  showOn?: ShowOn;
+  /** Line thickness in pixels (`1`–`100`). Defaults to `1`. */
+  thickness?: number;
+}
 
-type DividerBlockProps = v.InferOutput<typeof dividerBlockSchema>;
+const dividerBlockSchema: v.GenericSchema<unknown, DividerBlockProps> =
+  v.strictObject({
+    ...blockBoxEntries,
+    ...deviceEntries(),
+    color: v.optional(colorSchema),
+    thickness: v.optional(pixelSchema(MAX_DIVIDER_THICKNESS)),
+  });
 
 const DIVIDER_FIELDS: readonly SettingsField[] = [
   colorField({ fallback: DIVIDER_LOOK.color }),
@@ -368,13 +482,22 @@ const DEFAULT_SPACER_HEIGHT = 24;
 
 const MAX_SPACER_HEIGHT = 1000;
 
-const spacerBlockSchema = v.strictObject({
-  ...blockBoxEntries,
-  ...deviceEntries({ height: v.optional(pixelSchema(MAX_SPACER_HEIGHT)) }),
-  height: v.optional(pixelSchema(MAX_SPACER_HEIGHT)),
-});
+/** Properties of a Spacer Block (`type: "spacer"`). */
+export interface SpacerBlockProps extends BlockBoxProps {
+  /** Vertical gap height in pixels (`1`–`1000`). Defaults to `24`. */
+  height?: number;
+  /** Optional Phone-only overrides (`padding*` and `height`). */
+  phone?: PaddingProps & { height?: number };
+  /** Restricts the Block to `"desktop"` or `"phone"`. */
+  showOn?: ShowOn;
+}
 
-type SpacerBlockProps = v.InferOutput<typeof spacerBlockSchema>;
+const spacerBlockSchema: v.GenericSchema<unknown, SpacerBlockProps> =
+  v.strictObject({
+    ...blockBoxEntries,
+    ...deviceEntries({ height: v.optional(pixelSchema(MAX_SPACER_HEIGHT)) }),
+    height: v.optional(pixelSchema(MAX_SPACER_HEIGHT)),
+  });
 
 const SPACER_FIELDS: readonly SettingsField[] = [
   pixelField("height", "field.height", {
@@ -403,35 +526,52 @@ const ICON_SIZE_OPTIONS = [
   { labelId: "iconSize.48", value: 48 },
 ] as const;
 
-const socialBlockSchema = v.strictObject({
-  ...blockBoxEntries,
-  ...deviceEntries({ align: v.optional(alignSchema) }),
-  align: v.optional(alignSchema),
-  iconSize: v.optional(v.picklist(ICON_SIZE_OPTIONS.map(({ value }) => value))),
-  iconStyle: v.optional(
-    v.picklist(ICON_STYLE_OPTIONS.map(({ value }) => value))
-  ),
-  // In the person's order. A link without a URL is kept, and left out of the email.
-  links: v.pipe(
-    v.array(
-      v.strictObject({
-        network: v.picklist(
-          Object.keys(SOCIAL_NETWORKS) as (keyof typeof SOCIAL_NETWORKS)[]
-        ),
-        url: v.optional(linkHrefSchema),
-      })
-    ),
-    omitFromJsonSchema(
-      v.check(
-        (links) =>
-          new Set(links.map(({ network }) => network)).size === links.length,
-        "A Social Block can link each network only once"
-      )
-    )
-  ),
-});
+/** Properties of a Social Block (`type: "social"`). */
+export interface SocialBlockProps extends BlockBoxProps {
+  /** Horizontal alignment of the icon row. Defaults to `"left"`. */
+  align?: Align;
+  /** Icon width and height in pixels (`32`, `40`, or `48`). */
+  iconSize?: SocialIconSize;
+  /** Icon color style (`"color"` or `"white"`). */
+  iconStyle?: SocialIconStyle;
+  /** Ordered list of linked social networks (each network at most once). */
+  links: SocialLink[];
+  /** Optional Phone-only overrides (`padding*` and `align`). */
+  phone?: PaddingProps & { align?: Align };
+  /** Restricts the Block to `"desktop"` or `"phone"`. */
+  showOn?: ShowOn;
+}
 
-type SocialBlockProps = v.InferOutput<typeof socialBlockSchema>;
+const socialBlockSchema: v.GenericSchema<unknown, SocialBlockProps> =
+  v.strictObject({
+    ...blockBoxEntries,
+    ...deviceEntries({ align: v.optional(alignSchema) }),
+    align: v.optional(alignSchema),
+    iconSize: v.optional(
+      v.picklist(ICON_SIZE_OPTIONS.map(({ value }) => value))
+    ),
+    iconStyle: v.optional(
+      v.picklist(ICON_STYLE_OPTIONS.map(({ value }) => value))
+    ),
+    // In the person's order. A link without a URL is kept, and left out of the email.
+    links: v.pipe(
+      v.array(
+        v.strictObject({
+          network: v.picklist(
+            Object.keys(SOCIAL_NETWORKS) as (keyof typeof SOCIAL_NETWORKS)[]
+          ),
+          url: v.optional(linkHrefSchema),
+        })
+      ),
+      omitFromJsonSchema(
+        v.check(
+          (links) =>
+            new Set(links.map(({ network }) => network)).size === links.length,
+          "A Social Block can link each network only once"
+        )
+      )
+    ),
+  });
 
 const SOCIAL_FIELDS: readonly SettingsField[] = [
   {
@@ -484,37 +624,54 @@ const socialBlock = {
   styles: ({ align = SOCIAL_LOOK.align }) => ({ "text-align": align }),
 } satisfies BlockDefinition<SocialBlockProps>;
 
-const menuBlockSchema = v.strictObject({
-  ...blockBoxEntries,
-  ...deviceEntries({
-    align: v.optional(alignSchema),
-    fontSize: v.optional(fontSizeSchema),
-  }),
-  align: v.optional(alignSchema),
-  color: v.optional(colorSchema),
-  fontSize: v.optional(fontSizeSchema),
-  gap: v.optional(pixelSchema(MAX_MENU_GAP)),
-  // In the person's order. A link without a label or a URL is kept, and left
-  // out of the email.
-  links: v.array(
-    v.pipe(
-      v.unknown(),
-      plainObject,
-      v.strictObject({
-        // Plain text, as the whole label is the link. Not blank.
-        label: v.optional(
-          v.pipe(
-            v.string(),
-            v.regex(/\S/u, "A Menu link's label can't be blank")
-          )
-        ),
-        url: v.optional(linkHrefSchema),
-      })
-    )
-  ),
-});
+/** Properties of a Menu Block (`type: "menu"`). */
+export interface MenuBlockProps extends BlockBoxProps {
+  /** Horizontal alignment of the menu links. Defaults to `"left"`. */
+  align?: Align;
+  /** Link text color. */
+  color?: string;
+  /** Link font size in pixels (`1`–`200`). */
+  fontSize?: number;
+  /** Horizontal spacing between menu links in pixels (`1`–`100`). */
+  gap?: number;
+  /** Ordered list of navigation links. */
+  links: MenuLink[];
+  /** Optional Phone-only overrides (`padding*`, `align`, `fontSize`). */
+  phone?: PaddingProps & { align?: Align; fontSize?: number };
+  /** Restricts the Block to `"desktop"` or `"phone"`. */
+  showOn?: ShowOn;
+}
 
-type MenuBlockProps = v.InferOutput<typeof menuBlockSchema>;
+const menuBlockSchema: v.GenericSchema<unknown, MenuBlockProps> =
+  v.strictObject({
+    ...blockBoxEntries,
+    ...deviceEntries({
+      align: v.optional(alignSchema),
+      fontSize: v.optional(fontSizeSchema),
+    }),
+    align: v.optional(alignSchema),
+    color: v.optional(colorSchema),
+    fontSize: v.optional(fontSizeSchema),
+    gap: v.optional(pixelSchema(MAX_MENU_GAP)),
+    // In the person's order. A link without a label or a URL is kept, and left
+    // out of the email.
+    links: v.array(
+      v.pipe(
+        v.unknown(),
+        plainObject,
+        v.strictObject({
+          // Plain text, as the whole label is the link. Not blank.
+          label: v.optional(
+            v.pipe(
+              v.string(),
+              v.regex(/\S/u, "A Menu link's label can't be blank")
+            )
+          ),
+          url: v.optional(linkHrefSchema),
+        })
+      )
+    ),
+  });
 
 const MENU_LINKS_FIELD: SettingsField = {
   addLabelId: "field.menuLinks.add",
@@ -576,13 +733,22 @@ const menuBlock = {
   },
 } satisfies BlockDefinition<MenuBlockProps>;
 
-const htmlBlockSchema = v.strictObject({
-  ...blockBoxEntries,
-  ...deviceEntries(),
-  html: v.string(),
-});
+/** Properties of an HTML Block (`type: "html"`). */
+export interface HtmlBlockProps extends BlockBoxProps {
+  /** Custom HTML fragment (sanitized via `sanitizeEmailHtml()` on canvas and export). */
+  html: string;
+  /** Optional Phone-only padding overrides. */
+  phone?: PaddingProps;
+  /** Restricts the Block to `"desktop"` or `"phone"`. */
+  showOn?: ShowOn;
+}
 
-type HtmlBlockProps = v.InferOutput<typeof htmlBlockSchema>;
+const htmlBlockSchema: v.GenericSchema<unknown, HtmlBlockProps> =
+  v.strictObject({
+    ...blockBoxEntries,
+    ...deviceEntries(),
+    html: v.string(),
+  });
 
 const htmlBlock = {
   defaults: { html: "" } satisfies HtmlBlockProps,
@@ -592,20 +758,31 @@ const htmlBlock = {
   styles: () => ({}),
 } satisfies BlockDefinition<HtmlBlockProps>;
 
-const customBlockSchema = v.strictObject({
-  ...blockBoxEntries,
-  ...deviceEntries(),
-  customType: v.pipe(
-    v.string(),
-    v.regex(
-      CUSTOM_BLOCK_TYPE_PATTERN,
-      "A Custom Block's type must start with a lowercase letter and use only lowercase letters, digits, colons, underscores or hyphens"
-    )
-  ),
-  data: v.pipe(v.unknown(), plainObject, v.looseObject({})),
-});
+/** Properties of a Custom Block (`type: "custom"`). */
+export interface CustomBlockProps extends BlockBoxProps {
+  /** Identifier matching `CustomBlockDefinition.type` (for example `"countdown"`). */
+  customType: string;
+  /** Custom Block payload validated by the matching `CustomBlockDefinition`. */
+  data: Record<string, unknown>;
+  /** Optional Phone-only padding overrides. */
+  phone?: PaddingProps;
+  /** Restricts the Block to `"desktop"` or `"phone"`. */
+  showOn?: ShowOn;
+}
 
-type CustomBlockProps = v.InferOutput<typeof customBlockSchema>;
+const customBlockSchema: v.GenericSchema<unknown, CustomBlockProps> =
+  v.strictObject({
+    ...blockBoxEntries,
+    ...deviceEntries(),
+    customType: v.pipe(
+      v.string(),
+      v.regex(
+        CUSTOM_BLOCK_TYPE_PATTERN,
+        "A Custom Block's type must start with a lowercase letter and use only lowercase letters, digits, colons, underscores or hyphens"
+      )
+    ),
+    data: v.pipe(v.unknown(), plainObject, v.looseObject({})),
+  });
 
 const customBlock = {
   defaults: {
@@ -643,15 +820,21 @@ export const blockDefinitions = new Map(
   BLOCKS as unknown as readonly (readonly [string, BlockDefinition])[]
 );
 
-/**
- * Each type of Block's props, as its schema checks them.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
- */
-export type BlockProps = {
-  [Entry in (typeof BLOCKS)[number] as Entry[0]]: v.InferOutput<
-    Entry[1]["schema"]
-  >;
-};
+/** Map from every built-in `BlockType` to its strongly typed `props` interface. */
+export interface BlockProps {
+  text: TextBlockProps;
+  heading: HeadingBlockProps;
+  image: ImageBlockProps;
+  button: ButtonBlockProps;
+  divider: DividerBlockProps;
+  spacer: SpacerBlockProps;
+  social: SocialBlockProps;
+  menu: MenuBlockProps;
+  video: VideoBlockProps;
+  html: HtmlBlockProps;
+  table: TableBlockProps;
+  custom: CustomBlockProps;
+}
 
 /** Each type of Block, from the one list of them. */
 export type BlockType = keyof BlockProps;

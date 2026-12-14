@@ -17,7 +17,7 @@ import {
 } from "../src/index.js";
 import type { TemplateDocument, TemplateSavedRow } from "../src/index.js";
 
-/** Wraps a Saved Row inside a valid format v4 email for full render and check verification. */
+/** Wraps a Saved Row inside a valid Format v7 email for full render and check verification. */
 const wrapSavedRow = (
   saved: TemplateSavedRow,
   includeFooter: boolean
@@ -38,7 +38,7 @@ const wrapSavedRow = (
     },
     width: 600,
   },
-  version: 4,
+  version: 7,
 });
 
 describe("catalog metadata", () => {
@@ -57,11 +57,12 @@ describe("catalog metadata", () => {
     for (const starter of STARTER_EMAILS) {
       expect(starterCategoryIds.has(starter.category)).toBe(true);
       expect(starter.description.trim().length).toBeGreaterThan(0);
+      expect(starter.email.version).toBe(7);
     }
 
     for (const saved of SAVED_ROWS) {
       expect(rowCategoryIds.has(saved.category)).toBe(true);
-      expect(saved.version).toBe(4);
+      expect(saved.version).toBe(7);
     }
   });
 
@@ -118,7 +119,7 @@ describe("Saved Rows", () => {
   const standaloneFooters = new Set([footerLight.name, footerDark.name]);
 
   it.each(SAVED_ROWS.map((saved) => [saved.name, saved] as const))(
-    "%s loads inside a v4 email, renders cleanly, and passes checkEmail with 0 Problems",
+    "%s loads inside a Format v7 email, renders cleanly, and passes checkEmail with 0 Problems",
     async (_name, saved) => {
       const isFooter = standaloneFooters.has(saved.name);
       const email = wrapSavedRow(saved, !isFooter);

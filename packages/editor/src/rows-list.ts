@@ -47,7 +47,7 @@ export const ROWS_LIST_COLLAPSED_WIDTH_PX = 52;
 
 /**
  * A picture's width: the list's, less its sides and the Row's number. The
- * Row is drawn at the email's width and scaled down to it. When `onSaveRow`
+ * Row is drawn at the email's width and scaled down to it. When `saveRow`
  * offers a Save Row button beside each Row, the card narrows to make room.
  */
 const PICTURE_WIDTH_PX = 184;

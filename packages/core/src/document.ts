@@ -16,8 +16,8 @@ export const createId = () => {
 };
 
 /**
- * The look every Block in an email uses unless it sets its own (ADR 0022). Each
- * field left out gives the built-in look.
+ * The email-wide look that every Block inherits unless the Block sets its own
+ * override. Leaving any field unset uses the built-in default.
  */
 export interface EmailStyle {
   /** Behind the email's Rows. The page around them is the settings' `backgroundColor`. */
@@ -53,49 +53,76 @@ export interface WebFont {
   url: string;
 }
 
+/** Document-level settings stored on a `BlocksDocument`. */
 export interface EmailSettings {
   /** Email content width in pixels (integer `1`–`1200`). */
   width: number;
-  /** The page, around the email. */
+  /** Page background color behind the centered email card. */
   backgroundColor: string;
-  /** The body font. */
+  /** Default body CSS font-family list. */
   fontFamily: string;
+  /** Optional inbox preview snippet shown beside the subject line. */
   preheader?: string;
+  /** Optional BCP 47 language code (for example `"en"`, `"pt-BR"`) or a single Merge Tag. */
   language?: string;
-  /** Reading direction (`ltr` or `rtl`). Defaults to `ltr`. */
+  /** Reading direction (`"ltr"` or `"rtl"`). Defaults to `"ltr"`. */
   direction?: TextDirection;
   /** Default ESP Merge Tag syntax when rendering template output. */
   mergeTagSyntax?: BuiltinMergeTagSyntax;
-  /** Custom plain-text body. Unset, `renderText` generates it from the Blocks. */
+  /** Custom plain-text body. Unset, `renderText()` generates it from the Blocks. */
   plainText?: string;
+  /** Shared colors, fonts, text sizes, and button corner defaults inherited by Blocks. */
   style?: EmailStyle;
-  /** The web fonts the body or heading font names. Each other one is dropped. */
+  /** Web fonts referenced by `fontFamily` or `style.headingFontFamily`. Unused fonts are pruned automatically. */
   fonts?: WebFont[];
 }
 
-/** A Block of any type, whose props are its own type's. */
+/** A Block of any type, whose `props` are narrowed by its `type` discriminant. */
 export type Block = {
   [Type in BlockType]: { id: string; type: Type; props: BlockProps[Type] };
 }[BlockType];
 
+/**
+ * Narrows `Block` to a single Block type by discriminant.
+ *
+ * @example
+ * ```ts
+ * type ButtonBlock = BlockOf<"button">;
+ * ```
+ */
+export type BlockOf<Type extends BlockType> = Extract<Block, { type: Type }>;
+
+/** A vertical slot inside a `Row` that holds ordered `Block`s. */
 export interface Column {
+  /** Stable, unique Column ID within the email. */
   id: string;
-  /** Percentage. A Row's Column widths add up to 100. */
+  /** Width percentage (`1`–`100`). A Row's Column widths always sum to `100`. */
   width: number;
+  /** Visual, padding, border, and vertical-alignment settings for this Column. */
   props: ColumnProps;
+  /** Ordered Blocks inside this Column. */
   blocks: Block[];
 }
 
+/** A horizontal group of 1 to 4 `Column`s in a `BlocksDocument`. */
 export interface Row {
+  /** Stable, unique Row ID within the email. */
   id: string;
+  /** Visual, responsive, dynamic, and governance settings for this Row. */
   props: RowProps;
+  /** Ordered Columns whose `width` values sum to `100`. */
   columns: Column[];
 }
 
+/** A structured Format `v7` Mail Quilt email composed of Rows, Columns, and Blocks. */
 export interface BlocksDocument {
+  /** Discriminant identifying structured Blocks documents. */
   kind: "blocks";
+  /** Document format version (currently `7`; older `v1`–`v6` documents migrate automatically in `loadDocument()`). */
   version: number;
+  /** Email-wide settings (width, background, fonts, preheader, language, style). */
   settings: EmailSettings;
+  /** Ordered Rows in the email. An empty array shows the Starter email picker in `<mail-quilt>`. */
   rows: Row[];
   /** Optional multi-language copy variants sharing this document's layout. */
   translations?: Record<string, TranslationVariant>;

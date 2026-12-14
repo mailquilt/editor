@@ -1,7 +1,7 @@
 /** Text or Block alignment. */
 export type TemplateAlign = "left" | "center" | "right";
 
-/** Border line styles supported by format v4 Boxes and Columns. */
+/** Border line styles supported by Format `v7` Boxes and Columns. */
 export type TemplateBorderStyle = "solid" | "dashed" | "dotted";
 
 /** Vertical alignment of a Column inside its Row. */
@@ -38,7 +38,7 @@ export interface TemplateBorderProps {
   borderWidth?: number;
 }
 
-/** Box properties available on every Block type in format v4. */
+/** Box properties available on every Block type in Format `v7`. */
 export interface TemplateBoxProps
   extends TemplatePaddingProps, TemplateBorderProps {
   borderRadius?: number;
@@ -108,6 +108,7 @@ export interface TemplateRichTextHeadingDocument {
   content: TemplateRichTextParagraph[];
 }
 
+/** Text Block props used by built-in templates. */
 export interface TemplateTextBlockProps extends TemplateBoxProps {
   align?: TemplateAlign;
   color?: string;
@@ -117,6 +118,7 @@ export interface TemplateTextBlockProps extends TemplateBoxProps {
   showOn?: TemplateShowOn;
 }
 
+/** Heading Block props used by built-in templates. */
 export interface TemplateHeadingBlockProps extends TemplateBoxProps {
   align?: TemplateAlign;
   color?: string;
@@ -127,6 +129,7 @@ export interface TemplateHeadingBlockProps extends TemplateBoxProps {
   showOn?: TemplateShowOn;
 }
 
+/** Button Block props used by built-in templates. */
 export interface TemplateButtonBlockProps extends TemplateBoxProps {
   align?: TemplateAlign;
   backgroundColor?: string;
@@ -137,6 +140,7 @@ export interface TemplateButtonBlockProps extends TemplateBoxProps {
   showOn?: TemplateShowOn;
 }
 
+/** Image Block props used by built-in templates. */
 export interface TemplateImageBlockProps extends TemplateBoxProps {
   alt?: string;
   decorative?: boolean;
@@ -147,6 +151,7 @@ export interface TemplateImageBlockProps extends TemplateBoxProps {
   width?: number;
 }
 
+/** Divider Block props used by built-in templates. */
 export interface TemplateDividerBlockProps extends TemplateBoxProps {
   color?: string;
   phone?: TemplatePaddingProps;
@@ -154,17 +159,20 @@ export interface TemplateDividerBlockProps extends TemplateBoxProps {
   thickness?: number;
 }
 
+/** Spacer Block props used by built-in templates. */
 export interface TemplateSpacerBlockProps extends TemplateBoxProps {
   height?: number;
   phone?: TemplatePaddingProps;
   showOn?: TemplateShowOn;
 }
 
+/** Single linked social network entry inside a template Social Block. */
 export interface TemplateSocialLink {
   network: TemplateSocialNetwork;
   url?: string;
 }
 
+/** Social Block props used by built-in templates. */
 export interface TemplateSocialBlockProps extends TemplateBoxProps {
   align?: TemplateAlign;
   iconSize?: 32 | 40 | 48;
@@ -174,11 +182,13 @@ export interface TemplateSocialBlockProps extends TemplateBoxProps {
   showOn?: TemplateShowOn;
 }
 
+/** Single navigation item inside a template Menu Block. */
 export interface TemplateMenuLink {
   label?: string;
   url?: string;
 }
 
+/** Menu Block props used by built-in templates. */
 export interface TemplateMenuBlockProps extends TemplateBoxProps {
   align?: TemplateAlign;
   color?: string;
@@ -189,6 +199,7 @@ export interface TemplateMenuBlockProps extends TemplateBoxProps {
   showOn?: TemplateShowOn;
 }
 
+/** Video Block props used by built-in templates. */
 export interface TemplateVideoBlockProps extends TemplateBoxProps {
   alt?: string;
   color?: string;
@@ -275,10 +286,10 @@ export interface TemplateEmailSettings {
   fonts?: TemplateWebFont[];
 }
 
-/** A format v4 email document, structurally assignable to `@mailquilt/core`'s `BlocksDocument`. */
+/** A Format `v7` email document, structurally assignable to `@mailquilt/core`'s `BlocksDocument`. */
 export interface TemplateDocument {
   kind: "blocks";
-  version: 4;
+  version: 7;
   settings: TemplateEmailSettings;
   rows: TemplateRow[];
 }
@@ -319,7 +330,7 @@ export interface TemplateStarterEmail {
 export interface TemplateSavedRow {
   readonly name: string;
   readonly category: SavedRowCategory;
-  readonly version: 4;
+  readonly version: 7;
   readonly row: TemplateRow;
 }
 

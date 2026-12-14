@@ -28,7 +28,7 @@ import type {
  */
 type VueElement<Element, Props> = new () => Element & {
   /** @deprecated Not on the element. Vue's templates read its props from here. */
-  $props: HTMLAttributes &
+  $props: Omit<HTMLAttributes, keyof Props> &
     Props &
     VNodeProps &
     AllowedComponentProps &

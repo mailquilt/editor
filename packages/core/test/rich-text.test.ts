@@ -72,7 +72,11 @@ describe("limited rich text", () => {
   ])("refuses %s", (_name, node, reason) => {
     expect(
       loadDocument(emailWithInline({ ...node, type: "text" }))
-    ).toStrictEqual({ ok: false, reason: expect.stringMatching(reason) });
+    ).toStrictEqual({
+      code: "invalid-schema",
+      ok: false,
+      reason: expect.stringMatching(reason),
+    });
   });
 
   it("keeps a Merge Tag's name byte for byte, and its marks", () => {
@@ -92,13 +96,18 @@ describe("limited rich text", () => {
   ])("refuses a Merge Tag with %s", (_name, attrs, reason) => {
     expect(
       loadDocument(emailWithInline({ attrs, type: "mergeTag" }))
-    ).toStrictEqual({ ok: false, reason: expect.stringMatching(reason) });
+    ).toStrictEqual({
+      code: "invalid-schema",
+      ok: false,
+      reason: expect.stringMatching(reason),
+    });
   });
 
   it("refuses an inline node it doesn't know", () => {
     const email = emailWithInline({ attrs: { src: "x" }, type: "image" });
 
     expect(loadDocument(email)).toStrictEqual({
+      code: "invalid-schema",
       ok: false,
       reason: expect.stringMatching(/content\.0\.content\.0\.type: /u),
     });
@@ -111,6 +120,7 @@ describe("limited rich text", () => {
     });
 
     expect(loadDocument(email)).toStrictEqual({
+      code: "invalid-schema",
       ok: false,
       reason: expect.stringMatching(/props\.content\.content\.0\.type: /u),
     });
@@ -199,7 +209,11 @@ describe("limited rich text", () => {
   ])("refuses %s", (_name, list, reason) => {
     expect(
       loadDocument(emailWithContent({ content: [list], type: "doc" }))
-    ).toStrictEqual({ ok: false, reason: expect.stringMatching(reason) });
+    ).toStrictEqual({
+      code: "invalid-schema",
+      ok: false,
+      reason: expect.stringMatching(reason),
+    });
   });
 
   it("refuses an executable link, naming the problem", () => {

@@ -218,7 +218,12 @@ export const readPasted = (data: DataTransfer): Pasted => {
     }
     return "row" in loaded
       ? { row: loaded.row }
-      : { block: { props: loaded.block.props, type: loaded.block.type } };
+      : {
+          block: {
+            props: loaded.block.props,
+            type: loaded.block.type,
+          } as NewBlock,
+        };
   }
   const files = [...data.files];
   if (files.length > 0 && text === "") {

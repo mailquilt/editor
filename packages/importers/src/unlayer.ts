@@ -32,6 +32,7 @@ import {
   sanitizeLinkUrl,
 } from "./helpers.js";
 import type { PaddingProps, SocialNetworkKey } from "./helpers.js";
+import { ImportError } from "./types.js";
 import type { ImportOptions, ImportResult, ImportWarning } from "./types.js";
 
 const extractUnlayerHref = (value: unknown): string | undefined => {
@@ -518,17 +519,22 @@ const mapUnlayerRow = (
  * Imports an Unlayer design JSON object or JSON string into a validated Format
  * `v7` `BlocksDocument`.
  *
- * @throws {Error} Synchronously if `input` is invalid JSON or lacks a `body.rows` array.
+ * @param input - Unlayer design object or JSON string containing `body.rows`.
+ * @param options - Optional `allowHtmlFallback` and `defaultLanguage`.
+ * @returns Validated `ImportResult` with `format: "unlayer"`.
+ * @throws {ImportError} Synchronously if `input` is invalid JSON or lacks a `body.rows` array.
  */
 export const importUnlayer = (
   input: unknown,
   options: ImportOptions = {}
 ): ImportResult => {
-  const root = parseJsonObjectInput(input, "Unlayer");
+  const root = parseJsonObjectInput(input, "Unlayer", "unlayer");
   const body = isRecord(root.body) ? root.body : undefined;
   if (!body || !Array.isArray(body.rows)) {
-    throw new Error(
-      'Invalid Unlayer design: expected an object with "body.rows" array.'
+    throw new ImportError(
+      "invalid-structure",
+      'Invalid Unlayer design: expected an object with "body.rows" array.',
+      { format: "unlayer" }
     );
   }
 

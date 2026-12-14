@@ -36,7 +36,7 @@ Save the JSON from the editor's change event, keyed however your app keys a cust
 
 You can start with the optional [`@mailquilt/templates`](./templates) package — 16 MIT-licensed Starter emails and 16 Saved Rows with zero runtime dependencies — or build your own to match your product. To build your own, design each email in the [Playground](/playground) or a [Shell](./shell) and keep what Export JSON gives you. When a customer creates an email, pass your Starter emails as [`starterEmails`](./api#starter-emails) and an email with no Rows as `value` (`{ ...createEmail(), rows: [] }`), and a start screen lets them pick one or start blank. To skip the choice, pass one Starter email as `value` instead.
 
-The parts your customers reuse, such as a branded footer, can be [Saved Rows](./api#saved-rows) — either from `@mailquilt/templates` or saved directly from the editor via `onSaveRow`.
+The parts your customers reuse, such as a branded footer, can be [Saved Rows](./api#saved-rows) — either from `@mailquilt/templates` or saved directly from the editor via `saveRow`.
 
 To generate Starter emails in code instead, such as one per customer with their name already in it, use [Commands](./change-emails-in-code) from `@mailquilt/core`.
 

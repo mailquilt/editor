@@ -1,0 +1,4 @@
+{
+  "main": "../dist/mjml.js",
+  "types": "../dist/mjml.d.ts"
+}

@@ -12,6 +12,7 @@ import {
   emailSettingsSchema,
   htmlEmailSettingsSchema,
 } from "./email-settings.js";
+import type { LoadErrorCode } from "./errors.js";
 import { MERGE_TAG } from "./rich-text.js";
 import { rowPropsSchema } from "./row-settings.js";
 import { translationsMapSchema } from "./translations.js";
@@ -22,17 +23,20 @@ import {
   plainObject,
 } from "./value-schemas.js";
 
+/** Discriminated result returned by `loadDocument()`. */
 export type LoadResult =
   | { ok: true; document: EmailDocument }
-  | { ok: false; reason: string };
+  | { ok: false; code: LoadErrorCode; reason: string };
 
+/** Discriminated result returned by `loadBlocksDocument()` and `toBlocksDocument()`. */
 export type LoadBlocksResult =
   | { ok: true; document: BlocksDocument }
-  | { ok: false; reason: string };
+  | { ok: false; code: LoadErrorCode; reason: string };
 
+/** Discriminated result returned by `loadHtmlDocument()`. */
 export type LoadHtmlResult =
   | { ok: true; document: HtmlDocument }
-  | { ok: false; reason: string };
+  | { ok: false; code: LoadErrorCode; reason: string };
 
 /** Format version in which `kind: "html"` documents were introduced. */
 const FIRST_HTML_DOCUMENT_VERSION = 7;
@@ -78,7 +82,7 @@ export const rowSchema = v.strictObject({
 
 // Strict at every level, so a field this version doesn't know is refused rather
 // than dropped, which would lose it at the host's next save.
-export const blocksDocumentSchema = v.strictObject({
+const rawBlocksDocumentSchema = v.strictObject({
   kind: v.literal("blocks"),
   rows: v.array(rowSchema),
   settings: emailSettingsSchema,
@@ -86,24 +90,44 @@ export const blocksDocumentSchema = v.strictObject({
   version: v.pipe(v.number(), v.integer()),
 });
 
-export const htmlDocumentSchema = v.strictObject({
+const rawHtmlDocumentSchema = v.strictObject({
   html: v.string(),
   kind: v.literal("html"),
-  previousBlocks: v.optional(blocksDocumentSchema),
+  previousBlocks: v.optional(rawBlocksDocumentSchema),
   settings: htmlEmailSettingsSchema,
   version: v.pipe(v.number(), v.integer()),
 });
 
-export const documentSchema = v.variant("kind", [
-  blocksDocumentSchema,
-  htmlDocumentSchema,
+const rawDocumentSchema = v.variant("kind", [
+  rawBlocksDocumentSchema,
+  rawHtmlDocumentSchema,
 ]);
 
-type ParsedBlocksDocument = v.InferOutput<typeof blocksDocumentSchema>;
-type ParsedDocument = v.InferOutput<typeof documentSchema>;
+// Typed via GenericSchema so consumers don't pay TypeScript to parse 28 KB of
+// nested Valibot internal schema types in .d.ts files.
+export const blocksDocumentSchema =
+  rawBlocksDocumentSchema as unknown as v.GenericSchema<
+    unknown,
+    BlocksDocument
+  >;
+
+export const htmlDocumentSchema =
+  rawHtmlDocumentSchema as unknown as v.GenericSchema<unknown, HtmlDocument>;
+
+export const documentSchema = rawDocumentSchema as unknown as v.GenericSchema<
+  unknown,
+  EmailDocument
+>;
+
+type ParsedBlocksDocument = v.InferOutput<typeof rawBlocksDocumentSchema>;
+type ParsedDocument = v.InferOutput<typeof rawDocumentSchema>;
 
 /** What the schema can't see: rules across several items. */
-const findBlocksProblem = ({ rows }: ParsedBlocksDocument) => {
+const findBlocksProblem = ({
+  rows,
+}: ParsedBlocksDocument):
+  | { code: LoadErrorCode; reason: string }
+  | undefined => {
   const ids = new Set<string>();
   const isRepeat = (id: string) => {
     const seen = ids.has(id);
@@ -113,36 +137,51 @@ const findBlocksProblem = ({ rows }: ParsedBlocksDocument) => {
 
   for (const row of rows) {
     if (isRepeat(row.id)) {
-      return `Duplicate ID "${row.id}"`;
+      return { code: "duplicate-id", reason: `Duplicate ID "${row.id}"` };
     }
     const totalWidth = row.columns.reduce((sum, { width }) => sum + width, 0);
     if (Math.abs(totalWidth - 100) > COLUMN_WIDTH_TOLERANCE) {
-      return `Column widths in Row "${row.id}" add up to ${totalWidth}, not 100`;
+      return {
+        code: "invalid-column-widths",
+        reason: `Column widths in Row "${row.id}" add up to ${totalWidth}, not 100`,
+      };
     }
     for (const column of row.columns) {
       if (isRepeat(column.id)) {
-        return `Duplicate ID "${column.id}"`;
+        return { code: "duplicate-id", reason: `Duplicate ID "${column.id}"` };
       }
       for (const block of column.blocks) {
         if (isRepeat(block.id)) {
-          return `Duplicate ID "${block.id}"`;
+          return {
+            code: "duplicate-id",
+            reason: `Duplicate ID "${block.id}"`,
+          };
         }
       }
     }
   }
 };
 
-const findProblem = (document: ParsedDocument, currentVersion: number) => {
+const findProblem = (
+  document: ParsedDocument,
+  currentVersion: number
+): { code: LoadErrorCode; reason: string } | undefined => {
   if (document.kind === "blocks") {
     return findBlocksProblem(document);
   }
   if (document.previousBlocks !== undefined) {
     if (document.previousBlocks.version !== currentVersion) {
-      return `previousBlocks version ${document.previousBlocks.version} must match version ${currentVersion}`;
+      return {
+        code: "unsupported-version",
+        reason: `previousBlocks version ${document.previousBlocks.version} must match version ${currentVersion}`,
+      };
     }
     const problem = findBlocksProblem(document.previousBlocks);
     if (problem) {
-      return `previousBlocks: ${problem}`;
+      return {
+        code: problem.code,
+        reason: `previousBlocks: ${problem.reason}`,
+      };
     }
   }
 };
@@ -203,7 +242,11 @@ export const createDocumentLoader =
   (currentVersion: number, migrations: Migrations) =>
   (input: unknown): LoadResult => {
     if (!isPlainObject(input)) {
-      return { ok: false, reason: "A document must be an object" };
+      return {
+        code: "not-an-object",
+        ok: false,
+        reason: "A document must be an object",
+      };
     }
 
     let document = input;
@@ -211,30 +254,40 @@ export const createDocumentLoader =
     if (typeof version === "number" && Number.isInteger(version)) {
       if (version > currentVersion) {
         return {
+          code: "unsupported-version",
           ok: false,
           reason: `Version ${version} is newer than the supported version ${currentVersion}`,
         };
       }
       if (kind === "html" && version < FIRST_HTML_DOCUMENT_VERSION) {
         return {
+          code: "unsupported-version",
           ok: false,
           reason: `HTML documents require format version ${FIRST_HTML_DOCUMENT_VERSION} or later`,
         };
       }
       const result = migrate(input, version, currentVersion, migrations);
       if (!result.migrated) {
-        return { ok: false, reason: result.reason };
+        return {
+          code: "migration-failed",
+          ok: false,
+          reason: result.reason,
+        };
       }
       ({ document } = result);
     }
 
     const parsed = v.safeParse(documentSchema, document);
     if (!parsed.success) {
-      return { ok: false, reason: describeIssues(parsed.issues) };
+      return {
+        code: "invalid-schema",
+        ok: false,
+        reason: describeIssues(parsed.issues),
+      };
     }
     const problem = findProblem(parsed.output, currentVersion);
     return problem
-      ? { ok: false, reason: problem }
+      ? { code: problem.code, ok: false, reason: problem.reason }
       : {
           // Safe: each Block's props were checked by its own type's schema,
           // which the variant's type doesn't tie to the Block's type.
@@ -421,7 +474,17 @@ export const loadDocument = createDocumentLoader(DOCUMENT_VERSION, {
 
 /**
  * Loads and validates a Blocks document (`kind: "blocks"`), refusing raw HTML
- * documents (`kind: "html"`) with a clear message.
+ * documents (`kind: "html"`) with `code: "wrong-document-kind"`.
+ *
+ * @param input - Untrusted JSON value to validate and migrate to Format `v7`.
+ * @returns `{ ok: true, document }` on success, or `{ ok: false, code, reason }` if refused.
+ * @example
+ * ```ts
+ * const loaded = loadBlocksDocument(JSON.parse(savedJson));
+ * if (!loaded.ok) {
+ *   console.error(loaded.code, loaded.reason);
+ * }
+ * ```
  */
 export const loadBlocksDocument = (input: unknown): LoadBlocksResult => {
   const loaded = loadDocument(input);
@@ -430,8 +493,10 @@ export const loadBlocksDocument = (input: unknown): LoadBlocksResult => {
   }
   if (loaded.document.kind !== "blocks") {
     return {
+      code: "wrong-document-kind",
       ok: false,
-      reason: "Expected a Blocks document, got an HTML document",
+      reason:
+        "Expected a Blocks document, got an HTML document (use loadHtmlDocument() or createHtmlEditor() instead)",
     };
   }
   return { document: loaded.document, ok: true };
@@ -439,7 +504,10 @@ export const loadBlocksDocument = (input: unknown): LoadBlocksResult => {
 
 /**
  * Loads and validates an HTML document (`kind: "html"`), refusing Blocks
- * documents (`kind: "blocks"`) with a clear message.
+ * documents (`kind: "blocks"`) with `code: "wrong-document-kind"`.
+ *
+ * @param input - Untrusted JSON value to validate as a Format `v7` `HtmlDocument`.
+ * @returns `{ ok: true, document }` on success, or `{ ok: false, code, reason }` if refused.
  */
 export const loadHtmlDocument = (input: unknown): LoadHtmlResult => {
   const loaded = loadDocument(input);
@@ -448,8 +516,10 @@ export const loadHtmlDocument = (input: unknown): LoadHtmlResult => {
   }
   if (loaded.document.kind !== "html") {
     return {
+      code: "wrong-document-kind",
       ok: false,
-      reason: "Expected an HTML document, got a Blocks document",
+      reason:
+        "Expected an HTML document, got a Blocks document (use loadBlocksDocument() or createEditor() instead)",
     };
   }
   return { document: loaded.document, ok: true };
