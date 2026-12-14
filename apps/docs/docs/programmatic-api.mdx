@@ -9,7 +9,7 @@ Replacing `editor.value` with a modified document treats it as a new email load,
 
 ## Apply Commands live (`apply()`)
 
-`editor.apply(command, options?)` validates and executes any `@mailquilt/core` [Command](./change-emails-in-code#commands) on the active email, preserving cursor focus, pushing onto the editor's undo stack, and firing `mq-change` (`onChange` in React):
+`editor.apply(command, options?)` validates and executes any `@mailquilt/core` [Command](./change-emails-in-code#commands) on the active email, preserving cursor focus, pushing onto the editor's undo stack, and firing `mq-change`:
 
 ```ts
 import type { ApplyResult, MailQuilt } from "@mailquilt/editor";
@@ -90,13 +90,11 @@ For applying remote peer Operations without touching local undo history (`applyR
 
 ## Using the programmatic API in React
 
-Attach a `ref` typed as `MailQuiltElement` (or `MailQuiltShellElement`) to call any imperative method from React event handlers or effects:
+Attach a `ref` typed as `MailQuilt` (or `MailQuiltShell`) to call any imperative method from React event handlers or effects:
 
 ```tsx
-"use client";
-
-import { MailQuilt } from "@mailquilt/react";
-import type { EmailDocument, MailQuiltElement } from "@mailquilt/react";
+import "@mailquilt/editor";
+import type { EmailDocument, MailQuilt } from "@mailquilt/editor";
 import { useEffect, useRef } from "react";
 
 export function ControlledStudio({
@@ -106,7 +104,7 @@ export function ControlledStudio({
   email: EmailDocument;
   onChange: (doc: EmailDocument) => void;
 }) {
-  const editorRef = useRef<MailQuiltElement>(null);
+  const editorRef = useRef<MailQuilt>(null);
 
   useEffect(() => {
     const el = editorRef.current;
@@ -134,7 +132,11 @@ export function ControlledStudio({
       <button type="button" onClick={insertDivider}>
         Add divider
       </button>
-      <MailQuilt ref={editorRef} value={email} onChange={onChange} />
+      <mail-quilt
+        onmq-change={(event) => onChange(event.detail.document)}
+        ref={editorRef}
+        value={email}
+      />
     </>
   );
 }

@@ -1,4 +1,4 @@
-import type { BlocksDocument } from "@mailquilt/react";
+import type { BlocksDocument } from "@mailquilt/editor";
 
 /** The email to open when nothing is saved yet: one Text Block saying "Hello". */
 export const starterEmail: BlocksDocument = {

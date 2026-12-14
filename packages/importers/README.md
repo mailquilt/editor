@@ -70,18 +70,16 @@ const fromHtml = importHtml(htmlSource, { allowHtmlFallback: true });
 Pass `importEmail` to upgrade the Shell's **Import** action into a multi-format File/Paste dialog and enable **Convert HTML to Blocks** when leaving Full HTML Mode:
 
 ```tsx
-"use client";
-
+import "@mailquilt/editor";
 import { importEmail } from "@mailquilt/importers";
-import { MailQuiltShell } from "@mailquilt/react";
 
 export function EmailStudio() {
   return (
     <div style={{ height: "100dvh" }}>
-      <MailQuiltShell
+      <mail-quilt-shell
         allowHtmlMode
         importEmail={importEmail}
-        saveKey="my-app:email"
+        save-key="my-app:email"
       />
     </div>
   );

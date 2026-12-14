@@ -8,7 +8,7 @@ seo:
 Mail Quilt never hosts a collaboration server or bundles a CRDT library. Instead, it gives your app four clean, transport-agnostic primitives so you can connect any realtime backend—Yjs, Liveblocks, PartyKit, Supabase Realtime, or plain WebSockets—while keeping your saved `EmailDocument` JSON unchanged (format `v7`):
 
 1. **Operation sync:** `subscribeOperations(operations, meta)` with `meta.origin` (`"local" | "undo" | "redo" | "remote"`), `loadOperations()` / `loadHtmlOperations()` for untrusted network validation, and `applyRemote()` to apply peer changes without polluting local undo history or stealing focus.
-2. **Live collaborator presence:** declarative `presence` (or imperative `setPresence()` / `clearPresence()`), `currentUser`, and `mq-presence` (`onPresenceChange` in React) showing active peers in the top bar and subtle outline + corner badges on the canvas.
+2. **Live collaborator presence:** declarative `presence` (or imperative `setPresence()` / `clearPresence()`), `currentUser`, and `mq-presence` (`onmq-presence` in React) showing active peers in the top bar and subtle outline + corner badges on the canvas.
 3. **Threaded review comments:** `comments`, `currentUser`, and CRUD callbacks (`onCreateComment`, `onReplyComment`, `onResolveComment`, `onDeleteComment`) rendering margin comment pins on desktop, a floating or docked **Comments** panel, and bottom sheets on phones.
 4. **Collaborative rich text:** a `richTextPlugins` factory mounted per Text and Heading Block so `y-prosemirror` or custom ProseMirror plugins can own character-level text CRDT sync.
 
@@ -69,7 +69,7 @@ socket.addEventListener("message", (event) => {
 
 ## Live collaborator presence
 
-Pass remote peers declaratively through `presence` (or imperatively via `setPresence(userId, state)` / `clearPresence()`), and listen to `mq-presence` (React: `onPresenceChange`) to publish where the local user is working.
+Pass remote peers declaratively through `presence` (or imperatively via `setPresence(userId, state)` / `clearPresence()`), and listen to `mq-presence` (`onmq-presence` in React) to publish where the local user is working.
 
 ```ts
 const editor = document.querySelector("mail-quilt");
@@ -121,13 +121,15 @@ How presence renders in the editor:
 Comments are stored by your app (in your database, Liveblocks Threads, Yjs `Y.Map`, etc.) and passed in via `comments`. Because threads anchor to stable IDs (`{ type: "block", blockId }`, `{ type: "row", rowId }`, or `{ type: "email" }`), they survive reordering and style changes without touching `EmailDocument` JSON.
 
 ```tsx
-import { MailQuilt } from "@mailquilt/react";
+import "@mailquilt/editor";
 import type {
   CommentAuthor,
   CommentTarget,
   CommentThread,
   EmailDocument,
-} from "@mailquilt/react";
+  MailQuilt,
+} from "@mailquilt/editor";
+import { useLayoutEffect, useRef } from "react";
 
 const currentUser: CommentAuthor = {
   color: "#2563eb",
@@ -161,15 +163,25 @@ export function ReviewableEmailEditor({
     threadId: string;
   }) => Promise<void>;
 }) {
+  const editorRef = useRef<MailQuilt>(null);
+
+  // React 19 treats `on*` function props on custom elements as DOM event
+  // listeners, so assign comment callbacks directly on the element ref.
+  useLayoutEffect(() => {
+    const el = editorRef.current;
+    if (!el) return;
+    el.onCreateComment = onCreateComment;
+    el.onDeleteComment = onDeleteComment;
+    el.onReplyComment = onReplyComment;
+    el.onResolveComment = onResolveComment;
+  }, [onCreateComment, onDeleteComment, onReplyComment, onResolveComment]);
+
   return (
-    <MailQuilt
+    <mail-quilt
       comments={comments}
       currentUser={currentUser}
-      onChange={onChange}
-      onCreateComment={onCreateComment}
-      onDeleteComment={onDeleteComment}
-      onReplyComment={onReplyComment}
-      onResolveComment={onResolveComment}
+      onmq-change={(event) => onChange(event.detail.document)}
+      ref={editorRef}
       value={document}
     />
   );
@@ -323,15 +335,21 @@ import {
   useUpdateMyPresence,
 } from "@liveblocks/react/suspense";
 import { loadOperations } from "@mailquilt/core";
-import { MailQuilt } from "@mailquilt/react";
+import "@mailquilt/editor";
 import type {
   CollaboratorPresence,
   CommentThread,
   EmailDocument,
   LocalPresenceState,
-  MailQuiltElement,
-} from "@mailquilt/react";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+  MailQuilt,
+} from "@mailquilt/editor";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
 
 export function CollaborativeEmailEditor({
   currentUser,
@@ -342,7 +360,7 @@ export function CollaborativeEmailEditor({
   document: EmailDocument;
   onChange: (doc: EmailDocument) => void;
 }) {
-  const editorRef = useRef<MailQuiltElement>(null);
+  const editorRef = useRef<MailQuilt>(null);
   const broadcast = useBroadcastEvent();
   const updateMyPresence = useUpdateMyPresence();
   const others = useOthers();
@@ -420,26 +438,31 @@ export function CollaborativeEmailEditor({
     [threads]
   );
 
+  useLayoutEffect(() => {
+    const el = editorRef.current;
+    if (!el) return;
+    el.onCreateComment = async ({ body, target }) => {
+      createThread({
+        body: {
+          content: [{ children: [{ text: body }], type: "paragraph" }],
+          version: 1,
+        },
+        metadata:
+          target.type === "block"
+            ? { blockId: target.blockId }
+            : target.type === "row"
+              ? { rowId: target.rowId }
+              : {},
+      });
+    };
+  }, [createThread]);
+
   return (
-    <MailQuilt
+    <mail-quilt
       comments={comments}
       currentUser={currentUser}
-      onChange={onChange}
-      onCreateComment={async ({ body, target }) => {
-        createThread({
-          body: {
-            content: [{ children: [{ text: body }], type: "paragraph" }],
-            version: 1,
-          },
-          metadata:
-            target.type === "block"
-              ? { blockId: target.blockId }
-              : target.type === "row"
-                ? { rowId: target.rowId }
-                : {},
-        });
-      }}
-      onPresenceChange={handlePresenceChange}
+      onmq-change={(event) => onChange(event.detail.document)}
+      onmq-presence={(event) => handlePresenceChange(event.detail)}
       presence={presence}
       ref={editorRef}
       value={document}

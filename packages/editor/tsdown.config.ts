@@ -50,11 +50,10 @@ const thirdPartyLicenses: Rolldown.Plugin = {
 export default defineConfig([
   {
     dts: true,
-    // The texts, locales and internal helpers are entries of their own, which
-    // define no elements, so a server can read them.
+    // The texts, locales and framework type helpers are entries of their own,
+    // which define no elements, so a server can read them.
     entry: {
       index: "src/index.ts",
-      internal: "src/internal.ts",
       "locales/ar": "src/locales/ar.ts",
       "locales/de": "src/locales/de.ts",
       "locales/en": "src/locales/en.ts",
@@ -64,6 +63,7 @@ export default defineConfig([
       "locales/index": "src/locales/index.ts",
       "locales/ja": "src/locales/ja.ts",
       "locales/pt-br": "src/locales/pt-br.ts",
+      react: "src/react.ts",
       strings: "src/strings.ts",
       svelte: "src/svelte.ts",
       vue: "src/vue.ts",

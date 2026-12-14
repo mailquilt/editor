@@ -1,8 +1,8 @@
 ---
 title: Packages
-description: All 9 published Mail Quilt packages, what each one is for, runtime prerequisites, and which one to install.
+description: All 8 published Mail Quilt packages, what each one is for, runtime prerequisites, and which one to install.
 seo:
-  title: "Packages: all 9 Mail Quilt packages for email editing, rendering, AI, MCP and CLI"
+  title: "Packages: all 8 Mail Quilt packages for email editing, rendering, AI, MCP and CLI"
 ---
 
 Most apps install one package, and `@mailquilt/core` too if they create emails in code. Which one depends on whether you want the editor, the HTML, or the email as data.
@@ -11,14 +11,13 @@ Each package is on npm, linked below, and the code for all of them is in [one re
 
 | Package | What it gives you | Install it when |
 | --- | --- | --- |
-| [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) | The `<mail-quilt>` and `<mail-quilt-shell>` elements, opt-in [Full HTML mode](./html-mode) (lazy-loaded CodeMirror 6 + split preview) and multi-format Import UI, opt-in [real-time collaboration & review comments](./collaboration) (`applyRemote`, presence, threaded comments, `richTextPlugins`), dynamic email & governance UI, RTL & multi-language editing, Check Studio & Dark-Mode Simulator, 8 built-in translations (`@mailquilt/editor/locales`, including `ar` and `he`), and a CDN build. | Your app isn't a React app. A page with no build step loads its CDN build instead, with nothing to install. |
-| [`@mailquilt/react`](https://www.npmjs.com/package/@mailquilt/react) | The `MailQuilt` and `MailQuiltShell` components. | Your app uses React 18 or 19. It installs the editor for you. |
+| [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) | The `<mail-quilt>` and `<mail-quilt-shell>` elements, opt-in [Full HTML mode](./html-mode) (lazy-loaded CodeMirror 6 + split preview) and multi-format Import UI, opt-in [real-time collaboration & review comments](./collaboration) (`applyRemote`, presence, threaded comments, `richTextPlugins`), dynamic email & governance UI, RTL & multi-language editing, Check Studio & Dark-Mode Simulator, 8 built-in translations (`@mailquilt/editor/locales`, including `ar` and `he`), typed React/Vue/Svelte bindings, and a CDN build. | You want the drag-and-drop editor in React, Vue, Angular, Svelte, or plain JS. A page with no build step loads its CDN build instead, with nothing to install. |
 | [`@mailquilt/renderer`](https://www.npmjs.com/package/@mailquilt/renderer) | `renderEmail()`, `renderText()`, and `checkEmail()` for both `BlocksDocument` and `HtmlDocument`, with multi-ESP syntax emission (Handlebars, Liquid, Jinja, Mailchimp), Test Persona evaluation, RTL & translation rendering, Brand Check guardrails, Can I email advisories, broken links, and custom rules. | You want the HTML, plain text, or pre-flight checks on your server, such as just before you send. |
 | [`@mailquilt/core`](https://www.npmjs.com/package/@mailquilt/core) | Format `v7` document types (`EmailDocument`, `BlocksDocument`, `HtmlDocument`), `createEmail()`, `createHtmlEmail()`, `loadDocument()`, `createEditor()`, `createHtmlEditor()`, `toHtmlDocument()` / `toBlocksDocument()`, collaboration primitives (`applyRemote()`, `loadOperations()`, `loadHtmlOperations()`, `validateOperation()`, `ChangeMeta`), condition/loop evaluation, lock enforcement, translation resolution, and the Commands that change an email. | You create, check or change emails in code. |
 
 ### Optional ecosystem packages
 
-Add any of these alongside the four core packages when you need importers, templates, AI, an MCP server or a CLI:
+Add any of these alongside the three core packages when you need importers, templates, AI, an MCP server or a CLI:
 
 | Package | What it gives you | Install it when |
 | --- | --- | --- |
@@ -30,11 +29,10 @@ Add any of these alongside the four core packages when you need importers, templ
 
 ## How they fit together
 
-`core` knows what an email is. `renderer` turns one into HTML. `editor` lets a person change one, and `react` wraps the editor.
+`core` knows what an email is. `renderer` turns one into HTML. `editor` lets a person change one.
 
 | Package | What it brings with it |
 | --- | --- |
-| `@mailquilt/react` | The editor, and so the renderer and the core. |
 | `@mailquilt/editor` | The renderer and the core. |
 | `@mailquilt/renderer` | The core. |
 | `@mailquilt/core` | Nothing else from Mail Quilt. |
@@ -50,7 +48,7 @@ Add any of these alongside the four core packages when you need importers, templ
 
 | Package | Runs in |
 | --- | --- |
-| `@mailquilt/editor` and `@mailquilt/react` | Chrome and Edge 111, Firefox 121 and Safari 16.4, or later. |
+| `@mailquilt/editor` | Chrome and Edge 111, Firefox 121 and Safari 16.4, or later. |
 | `@mailquilt/renderer` | Node 22 or later, and Chrome and Edge 110, Firefox 115 and Safari 16.4, or later. |
 | `@mailquilt/core` and `@mailquilt/importers` | Node 22 or later, and Chrome and Edge 110, Firefox 115 and Safari 16, or later. |
 | `@mailquilt/templates` | Node 22 or later, and any modern browser. |
@@ -61,13 +59,13 @@ The packages are ES modules, with no CommonJS build. They are built for ES2023, 
 
 ## The editor in your app
 
-Install `@mailquilt/editor`, or `@mailquilt/react` in a React app. The [quick start](./quick-start) links to working code for each setup: an HTML page, Vite, React and Next.js.
+Install `@mailquilt/editor`. The [quick start](./quick-start) links to working code for each setup: an HTML page, Vite, React, Vue, Angular and Svelte.
 
 ```package-install
 npm install @mailquilt/editor
 ```
 
-If the editor is a page of its own, the [Shell](./shell) is that page ready-made, and it comes in the same two packages.
+If the editor is a page of its own, the [Shell](./shell) is that page ready-made, and it comes in `@mailquilt/editor` too.
 
 ## HTML on your server
 

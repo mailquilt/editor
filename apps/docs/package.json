@@ -13,7 +13,6 @@
     "@mailquilt/core": "workspace:*",
     "@mailquilt/editor": "workspace:*",
     "@mailquilt/importers": "workspace:*",
-    "@mailquilt/react": "workspace:*",
     "@mailquilt/renderer": "workspace:*",
     "@mailquilt/templates": "workspace:*",
     "blume": "2.2.7",

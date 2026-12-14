@@ -59,7 +59,7 @@ const wireCopy = () => {
   }
 };
 
-/** The four packages, as tabs laid out like the logo's grid. */
+/** The four package tiles, as tabs laid out like the logo's 2x2 grid. */
 const wirePackages = () => {
   const container = find("[data-home-packages]")?.closest(".home-packages");
   const tabs = findAll<HTMLButtonElement>("[data-home-packages] [role=tab]");

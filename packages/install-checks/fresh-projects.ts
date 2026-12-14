@@ -5,9 +5,7 @@ import path from "node:path";
 export const projectNames = [
   "angular",
   "cdn",
-  "nextjs",
   "plain-js",
-  "react-18-vite",
   "react-vite",
   "svelte",
   "vue",

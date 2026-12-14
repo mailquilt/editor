@@ -130,7 +130,7 @@ export default defineConfig({
     // Blume lists only the docs pages, so the site's own pages and schemas are named here.
     llmsTxt: {
       details: [
-        "Mail Quilt ships 9 MIT-licensed ES-module packages (Format v7 JSON, 12 built-in Blocks + Custom Blocks, 8 UI locales, Node 22+).",
+        "Mail Quilt ships 8 MIT-licensed ES-module packages (Format v7 JSON, 12 built-in Blocks + Custom Blocks, 8 UI locales, Node 22+).",
         "",
         "Beyond the docs, the site publishes these pages and machine-readable artifacts:",
         "",
@@ -192,12 +192,7 @@ export default defineConfig({
             label: "Get started",
           },
           {
-            items: [
-              "/docs/html",
-              "/docs/react",
-              "/docs/nextjs",
-              "/docs/other-frameworks",
-            ],
+            items: ["/docs/html", "/docs/react", "/docs/other-frameworks"],
             label: "Frameworks",
           },
           {

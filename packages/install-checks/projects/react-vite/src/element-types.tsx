@@ -1,48 +1,69 @@
-// No page shows this. TypeScript compiles it to check <MailQuilt> and
-// <MailQuiltShell> JSX props under strict + exactOptionalPropertyTypes.
-import { MailQuilt, MailQuiltShell } from "@mailquilt/react";
-import type { BlocksDocument } from "@mailquilt/react";
+// No page shows this. TypeScript compiles it to check <mail-quilt> and
+// <mail-quilt-shell> JSX props via `@mailquilt/editor/react` under strict +
+// exactOptionalPropertyTypes.
+import type {
+  BlocksDocument,
+  MailQuilt,
+  MailQuiltShell,
+} from "@mailquilt/editor";
+import { useRef } from "react";
 
 const emptyEmail: BlocksDocument | null = null;
 const maybeEmail: BlocksDocument | undefined = undefined;
 
-export const ElementTypesCheck = () => (
-  <>
-    <MailQuilt value={null} />
-    <MailQuilt value={emptyEmail} />
-    <MailQuilt
-      inert={undefined}
-      mergeTags={[
-        {
-          label: undefined,
-          name: "first_name",
-          sample: undefined,
-          unsubscribe: undefined,
-        },
-      ]}
-      onChange={undefined}
-      onError={undefined}
-      ref={undefined}
-      strings={{ "topBar.undo": undefined }}
-      theme={undefined}
-      value={maybeEmail}
-    />
-    <MailQuiltShell value={null} />
-    <MailQuiltShell value={emptyEmail} />
-    <MailQuiltShell
-      actions={undefined}
-      heading={undefined}
-      inert={undefined}
-      onChange={undefined}
-      onError={undefined}
-      ref={undefined}
-      saveKey={undefined}
-      theme={undefined}
-      value={maybeEmail}
-    />
-    {/* @ts-expect-error An email isn't a number. */}
-    <MailQuilt value={42} />
-    {/* @ts-expect-error An email isn't a number. */}
-    <MailQuiltShell value={42} />
-  </>
-);
+export const ElementTypesCheck = () => {
+  const editorRef = useRef<MailQuilt>(null);
+  const shellRef = useRef<MailQuiltShell>(null);
+  return (
+    <>
+      <mail-quilt value={null} />
+      <mail-quilt value={emptyEmail} />
+      <mail-quilt
+        inert={undefined}
+        mergeTags={[
+          {
+            label: undefined,
+            name: "first_name",
+            sample: undefined,
+            unsubscribe: undefined,
+          },
+        ]}
+        onmq-change={(event) => {
+          void event.detail.document;
+        }}
+        onmq-error={(event) => {
+          void event.detail.reason;
+        }}
+        onmq-presence={(event) => {
+          void event.detail.mode;
+        }}
+        ref={editorRef}
+        strings={{ "topBar.undo": undefined }}
+        theme={undefined}
+        value={maybeEmail}
+      />
+      <mail-quilt-shell value={null} />
+      <mail-quilt-shell value={emptyEmail} />
+      <mail-quilt-shell
+        actions={undefined}
+        heading={undefined}
+        inert={undefined}
+        onmq-change={undefined}
+        onmq-error={undefined}
+        ref={shellRef}
+        save-key={undefined}
+        saveKey={undefined}
+        theme={undefined}
+        value={maybeEmail}
+      />
+      {/* @ts-expect-error An email isn't a number. */}
+      <mail-quilt value={42} />
+      {/* @ts-expect-error An email isn't a number. */}
+      <mail-quilt-shell value={42} />
+      {/* @ts-expect-error Use onmq-change instead of React's onChange. */}
+      <mail-quilt onChange={() => null} />
+      {/* @ts-expect-error React 19 turns on* functions into addEventListener; set onSaveRow via ref. */}
+      <mail-quilt onSaveRow={() => null} />
+    </>
+  );
+};

@@ -25,10 +25,14 @@ const editor = document.querySelector("mail-quilt");
 editor.uploadImage = uploadImage;
 ```
 
-`<mail-quilt-shell>` takes the same property, and passes it to the editor inside. In React, `MailQuilt` and `MailQuiltShell` take it as a prop:
+`<mail-quilt-shell>` takes the same property, and passes it to the editor inside. In React, pass it straight to `<mail-quilt>` or `<mail-quilt-shell>`:
 
 ```tsx
-<MailQuilt onChange={setEmail} uploadImage={uploadImage} value={email} />
+<mail-quilt
+  onmq-change={(event) => setEmail(event.detail.document)}
+  uploadImage={uploadImage}
+  value={email}
+/>
 ```
 
 Without it, there's no Upload image button, a file dropped or pasted on the editor is refused, and the editor is as it was.
@@ -179,12 +183,12 @@ const media: MediaLibraryProvider = {
 
 Each `MediaItem` holds `{ id, url, name }` and optional `alt`, `width`, `height`, `folder`, `thumbnailUrl`, `mimeType`, and `sizeBytes`. Returning `folders?: readonly string[]` displays a horizontal folder pill filter strip (`All images` plus each folder), and returning a `nextCursor` string enables pagination via `Load more`.
 
-Set `media` on `<mail-quilt>`, `<mail-quilt-shell>`, or as a prop on `MailQuilt` / `MailQuiltShell` in React:
+Set `media` on `<mail-quilt>` or `<mail-quilt-shell>`:
 
 ```tsx
-<MailQuilt
+<mail-quilt
   media={media}
-  onChange={setEmail}
+  onmq-change={(event) => setEmail(event.detail.document)}
   uploadImage={uploadImage}
   value={email}
 />

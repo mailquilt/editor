@@ -1,28 +1,34 @@
 ---
-// The packages, laid out as the logo's grid, and the three ways to use them.
+// The packages, laid out as the logo's 2x2 grid, and the three ways to use them.
 import { withBase } from "blume/components/islands/base-path.ts";
 
 import { capitalized, COUNTS } from "../../site/package-facts.ts";
 
-/** In the order of the logo's grid: top left, top right, bottom left, bottom right. */
+/** In the order of the logo's 2x2 grid: top left, top right, bottom left, bottom right. */
 const packages = [
   {
-    href: "/docs/react",
-    id: "react",
-    link: "Read the React guide",
-    needs: "Installs the editor for you.",
-    when: "Your app uses React 18 or 19.",
+    href: "/docs/packages",
+    id: "more",
+    install: false,
+    label: "+5 more",
+    link: "See all 8 packages",
+    needs: "Only @mailquilt/core (or zero dependencies for templates). Add one without the rest.",
+    when: "You want importers, starter templates, BYO AI, an MCP server or a CLI.",
   },
   {
     href: "/docs/quick-start",
     id: "editor",
+    install: true,
+    label: "editor",
     link: "Read the quick start",
     needs: "Brings the core and the renderer with it.",
-    when: "Your app isn't a React app. A page with no build step loads its CDN build instead, with nothing to install.",
+    when: "You want the drag-and-drop editor in React, Vue, Angular, Svelte, or plain JS. A page with no build step loads its CDN build instead, with nothing to install.",
   },
   {
     href: "/docs/change-emails-in-code",
     id: "core",
+    install: true,
+    label: "core",
     link: "Read how to change emails in code",
     needs: "Needs no DOM, and nothing else from Mail Quilt.",
     when: "You create, check or change emails in code.",
@@ -30,6 +36,8 @@ const packages = [
   {
     href: "/docs/render-on-a-server",
     id: "renderer",
+    install: true,
+    label: "renderer",
     link: "Read how to render on a server",
     needs: "Needs no DOM. It brings the core, and no editor code.",
     when: "You want the HTML on your server, such as just before you send.",
@@ -74,21 +82,21 @@ const levels = [
         renderer. Add optional packages for importers, Starter emails, BYO AI,
         MCP and the CLI when you need them.{" "}
         <a class="site-link" href={withBase("/docs/packages")}
-          >See all 9 packages</a
+          >See all 8 packages</a
         >
       </p>
     </div>
 
     <div class="home-packages">
-      <!-- The logo's own grid, with a package in each place. -->
+      <!-- The logo's own 2x2 grid: three core packages and the five optional add-ons. -->
       <div
-        aria-label={`The ${COUNTS.packages} packages`}
+        aria-label="The Mail Quilt packages"
         class="home-pieces"
         data-home-packages
         role="tablist"
       >
         {
-          packages.map(({ id }) => (
+          packages.map(({ id, label }) => (
             <button
               aria-controls={`package-${id}`}
               aria-selected={id === FIRST_PACKAGE ? "true" : "false"}
@@ -105,7 +113,7 @@ const levels = [
                   <polyline points="7,8 22,21 37,8" />
                 </svg>
               )}
-              <span>{id}</span>
+              <span>{label}</span>
             </button>
           ))
         }
@@ -113,26 +121,31 @@ const levels = [
 
       <div>
         {
-          packages.map(({ href, id, link, needs, when }) => (
+          packages.map(({ href, id, install, link, needs, when }) => (
             <div
               class="home-panel"
               data-default={id === FIRST_PACKAGE ? "" : undefined}
               id={`package-${id}`}
             >
-              <h3 class="site-mono">@mailquilt/{id}</h3>
+              <h3 class="site-mono">
+                {id === "more" ? "Optional packages" : `@mailquilt/${id}`}
+              </h3>
+              {id === "more" && (
+                <p>
+                  Five focused add-ons: <code>@mailquilt/importers</code>{" "}
+                  (Unlayer, Beefree, MJML and HTML),{" "}
+                  <code>@mailquilt/templates</code> (16 Starter emails and 16
+                  Saved Rows), <code>@mailquilt/ai</code> (BYO AI diffs and
+                  translation), <code>@mailquilt/mcp</code> and{" "}
+                  <code>@mailquilt/cli</code>.
+                </p>
+              )}
               {id === "editor" && (
                 <p>
                   The <code>&lt;mail-quilt&gt;</code> element, and{" "}
                   <code>&lt;mail-quilt-shell&gt;</code>, an editor page
-                  ready-made. It works in any framework, or from a CDN on a
-                  page with no build step.
-                </p>
-              )}
-              {id === "react" && (
-                <p>
-                  The <code>MailQuilt</code> and <code>MailQuiltShell</code>{" "}
-                  components. They render on the server, and load the editor
-                  in the browser.
+                  ready-made. Works in React, Vue, Angular, Svelte, or from a
+                  CDN on a page with no build step.
                 </p>
               )}
               {id === "core" && (
@@ -150,23 +163,25 @@ const levels = [
               )}
               <dl class="site-facts">
                 <div>
-                  <dt>Install it when</dt>
+                  <dt>{id === "more" ? "Install them when" : "Install it when"}</dt>
                   <dd>{when}</dd>
                 </div>
                 <div>
-                  <dt>It comes with</dt>
+                  <dt>{id === "more" ? "They come with" : "It comes with"}</dt>
                   <dd>{needs}</dd>
                 </div>
               </dl>
               <div class="home-panel-foot">
-                <div class="site-command">
-                  <code>npm install @mailquilt/{id}</code>
-                  <button
-                    data-copy={`npm install @mailquilt/${id}`}
-                    type="button">Copy</button
-                  >
-                  <span class="site-visually-hidden" role="status"></span>
-                </div>
+                {install && (
+                  <div class="site-command">
+                    <code>npm install @mailquilt/{id}</code>
+                    <button
+                      data-copy={`npm install @mailquilt/${id}`}
+                      type="button">Copy</button
+                    >
+                    <span class="site-visually-hidden" role="status"></span>
+                  </div>
+                )}
                 <a class="site-link site-small" href={withBase(href)}>{link}</a>
               </div>
             </div>

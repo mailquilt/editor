@@ -9,7 +9,6 @@ body:
       label: Package
       options:
         - "@mailquilt/editor"
-        - "@mailquilt/react"
         - "@mailquilt/renderer"
         - "@mailquilt/core"
         - "@mailquilt/importers"

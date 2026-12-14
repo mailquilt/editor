@@ -7,7 +7,7 @@ import type {
 
 /**
  * Structural AI client and diff types accepted by `<mail-quilt>`,
- * `<mail-quilt-shell>`, and `@mailquilt/react`.
+ * `<mail-quilt-shell>`.
  *
  * These interfaces mirror `@mailquilt/ai`'s `MailQuiltAiClient` 100%
  * structurally without adding a runtime dependency on `@mailquilt/ai`, so AI

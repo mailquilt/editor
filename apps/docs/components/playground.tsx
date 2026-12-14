@@ -1,13 +1,12 @@
 import { createEditor, createEmail } from "@mailquilt/core";
 import { importEmail } from "@mailquilt/importers";
-import { MailQuiltShell } from "@mailquilt/react";
 import {
   SAVED_ROWS,
   STARTER_EMAILS,
   TEMPLATE_MERGE_TAGS,
 } from "@mailquilt/templates";
 import { withBase } from "blume/components/islands/base-path.ts";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
 
 import { paragraph } from "../site/rich-text";
@@ -190,44 +189,82 @@ const SITE_ACCENT = {
  */
 const getServerTheme = (): SiteTheme => "light";
 
+/** Only called from an effect, so a server never runs the editor. */
+const loadEditor = () => import("@mailquilt/editor");
+
 const Playground = () => {
+  const [ready, setReady] = useState(
+    () =>
+      typeof customElements !== "undefined" &&
+      customElements.get("mail-quilt-shell") !== undefined
+  );
   const [failed, setFailed] = useState<string>();
   const theme = useSyncExternalStore(
     watchSiteTheme,
     readSiteTheme,
     getServerTheme
   );
-  // The Shell shows an email it refused itself. Only the editor's code failing
-  // to load leaves it undefined, and an empty box with nothing to say.
-  const reportFailedLoad = (reason: string) => {
-    if (!customElements.get("mail-quilt-shell")) {
-      setFailed(reason);
+
+  useEffect(() => {
+    if (ready) {
+      return;
     }
-  };
-  return failed === undefined ? (
+    let cancelled = false;
+    const load = async () => {
+      try {
+        await loadEditor();
+        if (!cancelled) {
+          setReady(true);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setFailed(error instanceof Error ? error.message : String(error));
+        }
+      }
+    };
+    load();
+    return () => {
+      // oxlint-disable-next-line react/immutability -- React's own pattern for ignoring an effect's late result.
+      cancelled = true;
+    };
+  }, [ready]);
+
+  if (failed !== undefined) {
+    return (
+      <div className="playground-failed" role="alert">
+        <p>The Playground couldn&apos;t start. Reload the page to try again.</p>
+        <p className="site-small site-muted">{failed}</p>
+      </div>
+    );
+  }
+
+  return (
     // No side padding, so the editor lines up with the page's title.
     <div className="playground">
       <div className="playground-shell">
-        <MailQuiltShell
-          allowHtmlMode
-          fonts={PLAYGROUND_FONTS}
-          heading="Your email"
-          importEmail={importEmail}
-          mergeTags={TEMPLATE_MERGE_TAGS}
-          onError={reportFailedLoad}
-          savedRows={SAVED_ROWS}
-          saveKey={SAVED_EMAIL_KEY}
-          starterEmails={STARTER_EMAILS}
-          style={SITE_ACCENT}
-          theme={theme}
-          value={STARTER_EMAIL}
-        />
+        {ready ? (
+          <mail-quilt-shell
+            allowHtmlMode
+            fonts={PLAYGROUND_FONTS}
+            heading="Your email"
+            importEmail={importEmail}
+            mergeTags={TEMPLATE_MERGE_TAGS}
+            savedRows={SAVED_ROWS}
+            save-key={SAVED_EMAIL_KEY}
+            starterEmails={STARTER_EMAILS}
+            style={SITE_ACCENT}
+            theme={theme}
+            value={STARTER_EMAIL}
+          />
+        ) : (
+          <mail-quilt-shell
+            heading="Your email"
+            save-key={SAVED_EMAIL_KEY}
+            style={SITE_ACCENT}
+            theme={theme}
+          />
+        )}
       </div>
-    </div>
-  ) : (
-    <div className="playground-failed" role="alert">
-      <p>The Playground couldn&apos;t start. Reload the page to try again.</p>
-      <p className="site-small site-muted">{failed}</p>
     </div>
   );
 };

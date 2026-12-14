@@ -1,10 +1,9 @@
-import { MailQuiltShell } from "@mailquilt/react";
-
+import "@mailquilt/editor";
 import { starterEmail } from "./starter-email";
 
-/** A whole editor page. With saveKey, the Shell saves the email in the browser. */
+/** A whole editor page. With save-key, the Shell saves the email in the browser. */
 export const EmailPage = () => (
   <div style={{ height: "100dvh" }}>
-    <MailQuiltShell saveKey="my-app:email" value={starterEmail} />
+    <mail-quilt-shell save-key="my-app:email" value={starterEmail} />
   </div>
 );

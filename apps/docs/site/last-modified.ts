@@ -33,7 +33,7 @@ const PAGE_DEPENDENCIES: Record<string, readonly string[]> = {
     "components/finale.astro",
     "components/home",
     "docs/_quick-start/cdn/index.html",
-    "docs/_quick-start/nextjs/app/editor.tsx",
+    "docs/_quick-start/react-vite/src/editor.tsx",
     "docs/_quick-start/plain-js/main.js",
     "public/editor-small.webp",
     "public/editor.webp",

@@ -12,11 +12,10 @@ export { BLOCK_NAMES, inWords, MOST_COLUMNS } from "./core-facts";
 const CORE_PACKAGES = new Set([
   "@mailquilt/core",
   "@mailquilt/editor",
-  "@mailquilt/react",
   "@mailquilt/renderer",
 ]);
 
-/** The four core published packages shown in the site's 2x2 grid. */
+/** The three core published packages. */
 const packages = Object.keys(site.dependencies).filter((name) =>
   CORE_PACKAGES.has(name)
 );

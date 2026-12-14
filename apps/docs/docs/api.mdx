@@ -1,11 +1,11 @@
 ---
 title: Editor API
-description: Every property, event, method, prop, type and CSS part of the Mail Quilt editor and Shell, as Web Components and React components, and the CSP they need.
+description: Every property, event, method, type and CSS part of the Mail Quilt editor and Shell Web Components, and the CSP they need.
 seo:
   title: "Email editor API: properties, events and React props"
 ---
 
-The editor is the `<mail-quilt>` element, and the [Shell](./shell) is `<mail-quilt-shell>`, the editor with the email's name, Export, Import and messages added. `@mailquilt/editor` registers both, and `@mailquilt/react` wraps both as components.
+The editor is the `<mail-quilt>` element, and the [Shell](./shell) is `<mail-quilt-shell>`, the editor with the email's name, Export, Import and messages added. `@mailquilt/editor` registers both, and ships type-only JSX/template declarations for React (`@mailquilt/editor/react`), Vue (`@mailquilt/editor/vue`), and Svelte (`@mailquilt/editor/svelte`).
 
 ## The editor
 
@@ -306,35 +306,17 @@ editor.strings = {
 | `clearPresence()` | Clears all imperative collaborator presence entries, as on `<mail-quilt>`. |
 | `subscribeOperations(listener)` | Subscribes to every `(operations, meta)` batch, surviving new `value` loads and JSON imports, as on `<mail-quilt>`. |
 
-## React
-
-`@mailquilt/react` has two components, which render the same elements:
-
-| Component | Props |
-| --- | --- |
-| `MailQuilt` | `value`, `onChange`, `onError`, `onPresenceChange`, `ai`, `allowHtmlBlock`, `allowHtmlMode`, `availableLocales`, `brand`, `canLock`, `canUnlock`, `checkLinks`, `checkRules`, `comments`, `compatibility`, `currentUser`, `customBlocks`, `importHtml`, `uploadImage`, `media`, `pickImage`, `fonts`, `mergeTags`, `mergeTagSyntax`, `onCreateComment`, `onDeleteComment`, `onReplyComment`, `onResolveComment`, `onSyncedRowChange`, `personas`, `presence`, `richTextPlugins`, `starterEmails`, `savedRows`, `onSaveRow`, `sender`, `sendTest`, `socialIconsUrl`, `strings`, `subject`, `theme`, `chrome`, `preset`, `blocks`, `modes`, `children` (for `slot="header-start"` and `slot="header-end"` controls) and `ref`. |
-| `MailQuiltShell` | The same, plus `heading`, `actions`, `importEmail` and `saveKey`. `actions` is an array of names, such as `["export-html"]`. |
-
-- `value` is the email to open. `onChange` gets the new email after every change, and `onError` gets the reason when the editor refuses one, or when the editor's code can't load. `onError` is always listening in time.
-- Every editor property on `HostAppProperties` — including `ai`, `allowHtmlBlock`, `allowHtmlMode`, `availableLocales`, `blocks`, `brand`, `canLock`, `canUnlock`, `checkLinks`, `checkRules`, `comments`, `compatibility`, `currentUser`, `customBlocks`, `fonts`, `importHtml`, `media`, `mergeTags`, `mergeTagSyntax`, `modes`, `onCreateComment`, `onDeleteComment`, `onReplyComment`, `onResolveComment`, `onSaveRow`, `onSyncedRowChange`, `personas`, `pickImage`, `presence`, `richTextPlugins`, `savedRows`, `sender`, `sendTest`, `socialIconsUrl`, `starterEmails`, `strings`, and `subject` — is set on the element once the editor loads. Passing a new object or array reference at each render redraws nothing unless its content changed.
-- `theme`, `chrome`, and `preset` are rendered as attributes on the element, so they are present in server-rendered HTML too.
-- `ref` gives you the element once the editor has loaded, so you can call `exportHtml()`, `exportText()`, `apply()`, `applyRemote()`, `select()`, `getSelection()`, `setPresence()`, `clearPresence()` and `subscribeOperations()`.
-- Other props go to the element: `aria-*` attributes, React's events such as `onKeyDown`, and `className`, `hidden`, `id`, `inert`, `lang`, `role`, `slot`, `style`, `suppressHydrationWarning` and `title`.
-- On the server, each component renders its empty element, and the editor loads in the browser.
-
-`@mailquilt/react` works with React 18 and 19. The [React](./react) and [Next.js](./nextjs) pages show both components in use.
-
 ## TypeScript
 
 | Type | From | What it is |
 | --- | --- | --- |
-| `EmailDocument`, `BlocksDocument`, `HtmlDocument`, `HtmlEmailSettings` | `@mailquilt/core`, `@mailquilt/editor` and `@mailquilt/react` | An email (`EmailDocument = BlocksDocument \| HtmlDocument`), as the [document format](./document-format) describes it. |
-| `ImportEmailFormat`, `ImportEmailHandler`, `ImportEmailResult`, `ImportHtmlHandler`, `ImportHtmlResult`, `ImportWarningLike` | `@mailquilt/editor` and `@mailquilt/react` | Structural callback types for `importHtml` and Shell `importEmail`, directly compatible with [`@mailquilt/importers`](./importers). |
+| `EmailDocument`, `BlocksDocument`, `HtmlDocument`, `HtmlEmailSettings` | `@mailquilt/core` and `@mailquilt/editor` | An email (`EmailDocument = BlocksDocument \| HtmlDocument`), as the [document format](./document-format) describes it. |
+| `ImportEmailFormat`, `ImportEmailHandler`, `ImportEmailResult`, `ImportHtmlHandler`, `ImportHtmlResult`, `ImportWarningLike` | `@mailquilt/editor` | Structural callback types for `importHtml` and Shell `importEmail`, directly compatible with [`@mailquilt/importers`](./importers). |
 | `Block`, `Row`, `Column`, `RowProps`, `ColumnProps`, `EmailSettings`, `EmailStyle` | `@mailquilt/core` | The parts of an email, as the [document format](./document-format) describes them. A `Block`'s, `Row`'s and `Column`'s `props` match their schemas (including `plainText`, `backgroundImage`, and `reverseOnPhone`). |
-| `BackgroundImage`, `BackgroundImageSize`, `BackgroundImagePosition`, `BackgroundImageRepeat` | `@mailquilt/core`, `@mailquilt/editor` and `@mailquilt/react` | Background image settings on a Row or Column. |
-| `TableCell` | `@mailquilt/core`, `@mailquilt/editor` and `@mailquilt/react` | One cell (`{ text, align? }`) in a [Table Block](./document-format#table). |
-| `CustomBlockDefinition`, `CustomBlockRenderContext`, `CustomBlockCheckProblem`, `CustomBlockValidationResult`, `PublicSettingsField`, `PublicSettingsSelectOption`, `PublicSettingsListItemField` | `@mailquilt/core`, `@mailquilt/editor` and `@mailquilt/react` | Types for 1-file declarative [Custom Blocks](./custom-blocks) defined with `defineCustomBlock()` (also exported by all three packages, alongside `countdownBlock` and `BUILTIN_CUSTOM_BLOCKS`). |
-| `CountdownBlockProps`, `CountdownStyle` | `@mailquilt/core`, `@mailquilt/editor` and `@mailquilt/react` | Props and visual style (`"boxed" \| "minimal" \| "pill"`) of the built-in Countdown Block. |
+| `BackgroundImage`, `BackgroundImageSize`, `BackgroundImagePosition`, `BackgroundImageRepeat` | `@mailquilt/core` and `@mailquilt/editor` | Background image settings on a Row or Column. |
+| `TableCell` | `@mailquilt/core` and `@mailquilt/editor` | One cell (`{ text, align? }`) in a [Table Block](./document-format#table). |
+| `CustomBlockDefinition`, `CustomBlockRenderContext`, `CustomBlockCheckProblem`, `CustomBlockValidationResult`, `PublicSettingsField`, `PublicSettingsSelectOption`, `PublicSettingsListItemField` | `@mailquilt/core` and `@mailquilt/editor` | Types for 1-file declarative [Custom Blocks](./custom-blocks) defined with `defineCustomBlock()` (also exported by both packages, alongside `countdownBlock` and `BUILTIN_CUSTOM_BLOCKS`). |
+| `CountdownBlockProps`, `CountdownStyle` | `@mailquilt/core` and `@mailquilt/editor` | Props and visual style (`"boxed" \| "minimal" \| "pill"`) of the built-in Countdown Block. |
 | `SanitizeEmailHtmlOptions` | `@mailquilt/core` | Options for `sanitizeEmailHtml()`. |
 | `CreateEditorOptions` | `@mailquilt/core` | Options passed to `createEditor()` (`{ document, customBlocks? }`). |
 | `BlockType` | `@mailquilt/core` | One of the Block types, as in `BLOCK_TYPES`. |
@@ -348,30 +330,28 @@ editor.strings = {
 | `LoadResult`, `LoadBlocksResult`, `LoadHtmlResult` | `@mailquilt/core` | What `loadDocument()`, `loadBlocksDocument()`, and `loadHtmlDocument()` return: the validated email, or the reason it was refused. |
 | `TranslationProgress`, `Contrast` | `@mailquilt/core` | Translation completion counts (`countTranslationProgress()`) and contrast helper types. |
 | `RenderEmailOptions`, `RenderTextOptions`, `CheckEmailOptions` | `@mailquilt/renderer` | Options accepted by `renderEmail()`, `renderText()`, and `checkEmail()`. |
-| `EditorAiClient`, `EditorAiDraftResult`, `EditorAiProposeResult`, `EditorAiRewriteResult`, `EditorAiStyleResult`, `EditorAiFixResult`, `EditorAiRewriteMode`, `EditorAiDiffPlan`, `EditorAiDiffEntry` | `@mailquilt/editor` and `@mailquilt/react` | Structural client contract for the editor's opt-in `ai` property (satisfied directly by `createAiClient()` from [`@mailquilt/ai`](./ai-assistant)). |
+| `EditorAiClient`, `EditorAiDraftResult`, `EditorAiProposeResult`, `EditorAiRewriteResult`, `EditorAiStyleResult`, `EditorAiFixResult`, `EditorAiRewriteMode`, `EditorAiDiffPlan`, `EditorAiDiffEntry` | `@mailquilt/editor` | Structural client contract for the editor's opt-in `ai` property (satisfied directly by `createAiClient()` from [`@mailquilt/ai`](./ai-assistant)). |
 | `MailQuilt`, `MailQuiltShell` | `@mailquilt/editor` | The classes of `<mail-quilt>` and `<mail-quilt-shell>`, for a type or `instanceof`. Importing the package registers them, and `querySelector("mail-quilt")` already returns a `MailQuilt`. |
-| `SelectionTarget` | `@mailquilt/editor` and `@mailquilt/react` | What `select()` takes and `getSelection()` returns: `{ blockId }`, `{ columnId }`, or `{ rowId }`. |
-| `MailQuiltChrome`, `MailQuiltPreset`, `Mode` | `@mailquilt/editor` and `@mailquilt/react` | The `chrome` (`"floating" \| "docked"`), `preset` (`"studio" \| "simple"`) and `modes` (`"edit" \| "style" \| "check"`) option types. |
-| `MailQuiltChangeEvent`, `MailQuiltErrorEvent`, `MailQuiltPresenceEvent` | `@mailquilt/editor` (`MailQuiltPresenceEvent` also from `@mailquilt/react`) | The `mq-change`, `mq-error`, and `mq-presence` events. |
-| `ChangeOrigin`, `ChangeMeta`, `RemoteRefusalCode`, `ApplyRemoteResult`, `LoadOperationsResult`, `LoadHtmlOperationsResult`, `PresenceTarget`, `CollaboratorPresence`, `CommentTarget`, `CommentAuthor`, `CommentMessage`, `CommentThread` | `@mailquilt/core`, `@mailquilt/editor` and `@mailquilt/react` | Real-time [collaboration and review](./collaboration) types for remote Operations, live presence, and threaded review comments. |
-| `LocalPresenceState`, `CreateCommentInput`, `ReplyCommentInput`, `ResolveCommentInput`, `DeleteCommentInput`, `RichTextPluginContext`, `RichTextCollaborationBinding`, `RichTextPluginProvider` | `@mailquilt/editor` and `@mailquilt/react` | Editor callback, local presence, and ProseMirror `richTextPlugins` collaboration types. |
-| `MailQuiltElement`, `MailQuiltShellElement` | `@mailquilt/react` | The elements a `ref` gives you: `MailQuilt` and `MailQuiltShell` under the names React uses. |
-| `MailQuiltProps`, `MailQuiltShellProps` | `@mailquilt/react` | The components' props. |
-| `ShellAction` | `@mailquilt/editor` and `@mailquilt/react` | One of the Shell's button names. |
-| `HostAppProperties` | `@mailquilt/editor` and `@mailquilt/react` | The properties through which your app gives the editor what it can't do itself, such as `uploadImage`. |
-| `MailQuiltStrings`, `StringId`, `PluralStringId`, `PluralOverrideId` | `@mailquilt/editor`, `@mailquilt/editor/strings` and `@mailquilt/react` | What `strings` takes, the ID of one of the editor's texts (`STRINGS`), the counted IDs that accept CLDR plural suffixes, and their `<id>.<category>` override keys. |
+| `SelectionTarget` | `@mailquilt/editor` | What `select()` takes and `getSelection()` returns: `{ blockId }`, `{ columnId }`, or `{ rowId }`. |
+| `MailQuiltChrome`, `MailQuiltPreset`, `Mode` | `@mailquilt/editor` | The `chrome` (`"floating" \| "docked"`), `preset` (`"studio" \| "simple"`) and `modes` (`"edit" \| "style" \| "check"`) option types. |
+| `MailQuiltChangeEvent`, `MailQuiltErrorEvent`, `MailQuiltPresenceEvent` | `@mailquilt/editor` | The `mq-change`, `mq-error`, and `mq-presence` events. |
+| `ChangeOrigin`, `ChangeMeta`, `RemoteRefusalCode`, `ApplyRemoteResult`, `LoadOperationsResult`, `LoadHtmlOperationsResult`, `PresenceTarget`, `CollaboratorPresence`, `CommentTarget`, `CommentAuthor`, `CommentMessage`, `CommentThread` | `@mailquilt/core` and `@mailquilt/editor` | Real-time [collaboration and review](./collaboration) types for remote Operations, live presence, and threaded review comments. |
+| `LocalPresenceState`, `CreateCommentInput`, `ReplyCommentInput`, `ResolveCommentInput`, `DeleteCommentInput`, `RichTextPluginContext`, `RichTextCollaborationBinding`, `RichTextPluginProvider` | `@mailquilt/editor` | Editor callback, local presence, and ProseMirror `richTextPlugins` collaboration types. |
+| `ShellAction` | `@mailquilt/editor` | One of the Shell's button names. |
+| `HostAppProperties` | `@mailquilt/editor` | The properties through which your app gives the editor what it can't do itself, such as `uploadImage`. |
+| `MailQuiltStrings`, `StringId`, `PluralStringId`, `PluralOverrideId` | `@mailquilt/editor` and `@mailquilt/editor/strings` | What `strings` takes, the ID of one of the editor's texts (`STRINGS`), the counted IDs that accept CLDR plural suffixes, and their `<id>.<category>` override keys. |
 | `LocaleCode`, `MailQuiltLocale` | `@mailquilt/editor/locales` | Types for the eight built-in translations (`en`, `es`, `fr`, `de`, `pt-BR`, `ja`, `ar`, `he`), exported alongside `LOCALE_CODES`, `LOCALES` and `getLocale()`. |
-| `BuiltinMergeTagSyntax`, `CustomMergeTagSyntax`, `MergeTagSyntax`, `ConditionOperator`, `ConditionRule`, `DisplayCondition`, `RowLoop`, `TestPersona`, `LockConfig`, `TextDirection`, `BlockTranslationOverride`, `TranslationVariant` | `@mailquilt/core`, `@mailquilt/editor` and `@mailquilt/react` | Format `v7` types for [Dynamic emails](./dynamic-emails) and [Governance, Synced Rows & RTL](./governance). |
-| `AvailableLocale`, `SyncedRowChangeDetail` | `@mailquilt/editor` and `@mailquilt/react` | Option type for `availableLocales` and payload passed to `onSyncedRowChange`. |
-| `BrandCheckOptions`, `BrandColor`, `BrandFinding`, `BrokenLinkDetail`, `CheckAbortSignal`, `CheckEmailFix`, `CheckRule`, `CheckRuleContext`, `CompatibilityCheckOptions`, `CompatibilityDetail`, `CompatibilityFeature`, `CustomRuleFinding`, `LinkChecker`, `LinkCheckResult`, `Problem`, `ProblemCode`, `ProblemSeverity` | `@mailquilt/renderer`, `@mailquilt/editor` and `@mailquilt/react` | Types for [Check Studio](./check-studio): Brand Check guardrails, Can I email compatibility advisories, on-demand broken-link checking, custom rules, and atomic 1-click fixes. |
-| `HostFont` | `@mailquilt/editor` and `@mailquilt/react` | One of `fonts`: `{ name, url, fallback }`. |
-| `MediaItem`, `MediaListQuery`, `MediaListResult`, `MediaLibraryProvider` | `@mailquilt/editor` and `@mailquilt/react` | Types for the built-in Media Library (`media` property). |
-| `ImagePickerContext`, `ImagePickerResult` | `@mailquilt/editor` and `@mailquilt/react` | Context and return type for the `pickImage` host override. |
-| `StarterEmail` | `@mailquilt/editor` and `@mailquilt/react` | One of `starterEmails`: `{ name, description, email }`. |
-| `SavedRow` | `@mailquilt/editor` and `@mailquilt/react` | One of `savedRows`: `{ name, row, version }`. |
-| `MailQuiltTheme` | `@mailquilt/editor` and `@mailquilt/react` | What `theme` takes: `"light"`, `"dark"` or `"auto"`. |
+| `BuiltinMergeTagSyntax`, `CustomMergeTagSyntax`, `MergeTagSyntax`, `ConditionOperator`, `ConditionRule`, `DisplayCondition`, `RowLoop`, `TestPersona`, `LockConfig`, `TextDirection`, `BlockTranslationOverride`, `TranslationVariant` | `@mailquilt/core` and `@mailquilt/editor` | Format `v7` types for [Dynamic emails](./dynamic-emails) and [Governance, Synced Rows & RTL](./governance). |
+| `AvailableLocale`, `SyncedRowChangeDetail` | `@mailquilt/editor` | Option type for `availableLocales` and payload passed to `onSyncedRowChange`. |
+| `BrandCheckOptions`, `BrandColor`, `BrandFinding`, `BrokenLinkDetail`, `CheckAbortSignal`, `CheckEmailFix`, `CheckRule`, `CheckRuleContext`, `CompatibilityCheckOptions`, `CompatibilityDetail`, `CompatibilityFeature`, `CustomRuleFinding`, `LinkChecker`, `LinkCheckResult`, `Problem`, `ProblemCode`, `ProblemSeverity` | `@mailquilt/renderer` and `@mailquilt/editor` | Types for [Check Studio](./check-studio): Brand Check guardrails, Can I email compatibility advisories, on-demand broken-link checking, custom rules, and atomic 1-click fixes. |
+| `HostFont` | `@mailquilt/editor` | One of `fonts`: `{ name, url, fallback }`. |
+| `MediaItem`, `MediaListQuery`, `MediaListResult`, `MediaLibraryProvider` | `@mailquilt/editor` | Types for the built-in Media Library (`media` property). |
+| `ImagePickerContext`, `ImagePickerResult` | `@mailquilt/editor` | Context and return type for the `pickImage` host override. |
+| `StarterEmail` | `@mailquilt/editor` | One of `starterEmails`: `{ name, description, email }`. |
+| `SavedRow` | `@mailquilt/editor` | One of `savedRows`: `{ name, row, version }`. |
+| `MailQuiltTheme` | `@mailquilt/editor` | What `theme` takes: `"light"`, `"dark"` or `"auto"`. |
 
-`addEventListener` on the elements knows `mq-change`, `mq-error` and `mq-presence` by name, so their events are typed without a cast. Angular's templates type them the same way. For Vue's and Svelte's templates, `@mailquilt/editor/vue` and `@mailquilt/editor/svelte` type both elements' properties and events, as [Vue, Angular and Svelte](./other-frameworks) shows.
+`addEventListener` on the elements knows `mq-change`, `mq-error` and `mq-presence` by name, so their events are typed without a cast. Angular's templates type them the same way. For React, Vue and Svelte templates, `@mailquilt/editor/react`, `@mailquilt/editor/vue` and `@mailquilt/editor/svelte` type both elements' properties and events, as [React](./react) and [Vue, Angular and Svelte](./other-frameworks) show.
 
 ## CSS parts
 

@@ -125,6 +125,7 @@ import type {
   EditorAiDiffPlan,
   EditorAiRewriteAction,
   EditorAiTextDiffSegment,
+  HostAppProperties,
   ImagePickerContext,
   ImagePickerResult,
   ImportEmailFormat,
@@ -188,80 +189,6 @@ import { ar as arSubpath } from "@mailquilt/editor/locales/ar";
 import { fr as frSubpath } from "@mailquilt/editor/locales/fr";
 import { he as heSubpath } from "@mailquilt/editor/locales/he";
 import { STRINGS } from "@mailquilt/editor/strings";
-import {
-  BUILTIN_CUSTOM_BLOCKS as REACT_BUILTIN_CUSTOM_BLOCKS,
-  countdownBlock as reactCountdownBlock,
-  defineCustomBlock as reactDefineCustomBlock,
-} from "@mailquilt/react";
-import type {
-  ApplyRemoteResult as ReactApplyRemoteResult,
-  AvailableLocale as ReactAvailableLocale,
-  BackgroundImage as ReactBackgroundImage,
-  BlockTranslationOverride as ReactBlockTranslationOverride,
-  BrandCheckOptions as ReactBrandCheckOptions,
-  BrandColor as ReactBrandColor,
-  BrandFinding as ReactBrandFinding,
-  BrokenLinkDetail as ReactBrokenLinkDetail,
-  BuiltinMergeTagSyntax as ReactBuiltinMergeTagSyntax,
-  ChangeMeta as ReactChangeMeta,
-  ChangeOrigin as ReactChangeOrigin,
-  CheckAbortSignal as ReactCheckAbortSignal,
-  CheckEmailFix as ReactCheckEmailFix,
-  CheckRule as ReactCheckRule,
-  CheckRuleContext as ReactCheckRuleContext,
-  CollaboratorPresence as ReactCollaboratorPresence,
-  CommentAuthor as ReactCommentAuthor,
-  CommentMessage as ReactCommentMessage,
-  CommentTarget as ReactCommentTarget,
-  CommentThread as ReactCommentThread,
-  CompatibilityCheckOptions as ReactCompatibilityCheckOptions,
-  CompatibilityDetail as ReactCompatibilityDetail,
-  CompatibilityFeature as ReactCompatibilityFeature,
-  ConditionOperator as ReactConditionOperator,
-  ConditionRule as ReactConditionRule,
-  CreateCommentInput as ReactCreateCommentInput,
-  CustomBlockDefinition as ReactCustomBlockDefinition,
-  CustomMergeTagSyntax as ReactCustomMergeTagSyntax,
-  CustomRuleFinding as ReactCustomRuleFinding,
-  DeleteCommentInput as ReactDeleteCommentInput,
-  DisplayCondition as ReactDisplayCondition,
-  EditorAiClient as ReactEditorAiClient,
-  EditorAiDiffEntry as ReactEditorAiDiffEntry,
-  EditorAiDiffPlan as ReactEditorAiDiffPlan,
-  ImagePickerContext as ReactImagePickerContext,
-  ImagePickerResult as ReactImagePickerResult,
-  LinkChecker as ReactLinkChecker,
-  LinkCheckResult as ReactLinkCheckResult,
-  LocalPresenceState as ReactLocalPresenceState,
-  LockConfig as ReactLockConfig,
-  MailQuiltElement,
-  MailQuiltPresenceEvent as ReactMailQuiltPresenceEvent,
-  MailQuiltProps,
-  MailQuiltShellElement,
-  MailQuiltShellProps,
-  MediaItem as ReactMediaItem,
-  MediaLibraryProvider as ReactMediaLibraryProvider,
-  MediaListQuery as ReactMediaListQuery,
-  MediaListResult as ReactMediaListResult,
-  MergeTagSyntax as ReactMergeTagSyntax,
-  PresenceTarget as ReactPresenceTarget,
-  Problem as ReactProblem,
-  ProblemCode as ReactProblemCode,
-  ProblemSeverity as ReactProblemSeverity,
-  RemoteRefusalCode as ReactRemoteRefusalCode,
-  ReplyCommentInput as ReactReplyCommentInput,
-  ResolveCommentInput as ReactResolveCommentInput,
-  RichTextCollaborationBinding as ReactRichTextCollaborationBinding,
-  RichTextPluginContext as ReactRichTextPluginContext,
-  RichTextPluginProvider as ReactRichTextPluginProvider,
-  RowLoop as ReactRowLoop,
-  SelectionTarget as ReactSelectionTarget,
-  SyncedRowChangeDetail as ReactSyncedRowChangeDetail,
-  TableCell as ReactTableCell,
-  TestPersona as ReactTestPersona,
-  TextDirection as ReactTextDirection,
-  TranslationVariant as ReactTranslationVariant,
-} from "@mailquilt/react";
 import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
 import type {
   BrandCheckOptions,
@@ -331,34 +258,18 @@ export const notANumber: number = ({} as MailQuiltChangeEvent).detail.document;
 // @ts-expect-error A link check gives a boolean, not text.
 export const notText: string = isAllowedLinkHref("https://example.com");
 
-export const elementProps: MailQuiltProps = {
-  "aria-label": "Newsletter",
-  className: "editor",
-  onKeyDown: (event) => event.key,
-};
-
-export const themes: [MailQuiltTheme, MailQuiltProps, MailQuiltShellProps] = [
-  "auto",
-  { chrome: "docked", theme: "dark" },
-  { chrome: "floating", theme: "light" },
-];
+export const themes: readonly MailQuiltTheme[] = ["auto", "dark", "light"];
 
 export const chromeAndModes: [
   MailQuiltChrome,
   MailQuiltPreset,
   readonly Mode[],
-  MailQuiltProps,
-  MailQuiltShellProps,
+  HostAppProperties,
 ] = [
   "floating",
   "simple",
   ["edit", "check"],
-  { blocks: ["heading", "text", "button"], modes: ["edit"], preset: "simple" },
-  {
-    blocks: ["text", "image"],
-    modes: ["edit", "style", "check"],
-    preset: "studio",
-  },
+  { blocks: ["heading", "text", "button"], modes: ["edit", "style", "check"] },
 ];
 
 // @ts-expect-error The preset is simple or studio.
@@ -367,10 +278,7 @@ export const unknownPreset: MailQuiltPreset = "minimal";
 // @ts-expect-error The theme is light, dark or auto.
 export const unknownTheme: MailQuiltTheme = "blue";
 
-// @ts-expect-error A form field's prop means nothing on the editor.
-export const formFieldProps: MailQuiltProps = { defaultValue: "Hello" };
-
-/** A Host app's upload, which both elements and both components take. */
+/** A Host app's upload, which both elements take. */
 const uploadImage = async (file: File, { signal }: { signal: AbortSignal }) => {
   const response = await fetch("/uploads", {
     body: file,
@@ -385,18 +293,13 @@ export const giveUploadImage = (editor: MailQuilt, shell: MailQuiltShell) => {
   shell.uploadImage = uploadImage;
 };
 
-export const uploadProps: [MailQuiltProps, MailQuiltShellProps] = [
-  { uploadImage },
-  { uploadImage },
-];
-
-export const bareUrl: MailQuiltProps = {
+export const bareUrl: HostAppProperties = {
   // @ts-expect-error The URL comes in an object, so fields can be added later.
   uploadImage: () => Promise.resolve("https://cdn.example/photo.png"),
 };
 
 /** Host-supplied Media Library provider and pickImage override. */
-const mediaItem: MediaItem & ReactMediaItem = {
+const mediaItem: MediaItem = {
   alt: "Launch hero",
   folder: "Campaigns",
   height: 640,
@@ -409,9 +312,9 @@ const mediaItem: MediaItem & ReactMediaItem = {
   width: 1200,
 };
 
-const media: MediaLibraryProvider & ReactMediaLibraryProvider = {
-  list: async (query: MediaListQuery & ReactMediaListQuery) => {
-    const result: MediaListResult & ReactMediaListResult = {
+const media: MediaLibraryProvider = {
+  list: async (query: MediaListQuery) => {
+    const result: MediaListResult = {
       folders: ["Campaigns", "Logos"],
       items: query.signal.aborted ? [] : [mediaItem],
       nextCursor: null,
@@ -421,8 +324,8 @@ const media: MediaLibraryProvider & ReactMediaLibraryProvider = {
 };
 
 const pickImage = async (
-  context: ImagePickerContext & ReactImagePickerContext
-): Promise<(ImagePickerResult & ReactImagePickerResult) | null> => {
+  context: ImagePickerContext
+): Promise<ImagePickerResult | null> => {
   if (context.signal.aborted) {
     return null;
   }
@@ -442,20 +345,15 @@ export const giveMediaAndPickImage = (
   shell.pickImage = pickImage;
 };
 
-export const mediaProps: [MailQuiltProps, MailQuiltShellProps] = [
-  { media, pickImage },
-  { media, pickImage },
-];
-
-export const badMediaProps: MailQuiltProps[] = [
+export const badMediaProps: HostAppProperties[] = [
   // @ts-expect-error MediaLibraryProvider requires a list() method.
   { media: {} },
   // @ts-expect-error pickImage resolves to { url, alt? } | null | undefined, not a bare URL.
   { pickImage: () => Promise.resolve("https://cdn.example/photo.png") },
 ];
 
-/** Structural AI client accepted by both elements and both React components. */
-const aiClient: EditorAiClient & ReactEditorAiClient = {
+/** Structural AI client accepted by both elements. */
+const aiClient: EditorAiClient = {
   extractEmailStyle: async () =>
     await Promise.resolve({
       code: "adapter-error" as const,
@@ -494,8 +392,8 @@ const aiClient: EditorAiClient & ReactEditorAiClient = {
 };
 
 export const aiTypesCheck = (
-  entry: EditorAiDiffEntry & ReactEditorAiDiffEntry,
-  plan: EditorAiDiffPlan & ReactEditorAiDiffPlan,
+  entry: EditorAiDiffEntry,
+  plan: EditorAiDiffPlan,
   action: EditorAiRewriteAction,
   segment: EditorAiTextDiffSegment
 ) => ({ action, entry, plan, segment });
@@ -505,12 +403,7 @@ export const giveAi = (editor: MailQuilt, shell: MailQuiltShell) => {
   shell.ai = aiClient;
 };
 
-export const aiProps: [MailQuiltProps, MailQuiltShellProps] = [
-  { ai: aiClient },
-  { ai: aiClient },
-];
-
-export const badAiProp: MailQuiltProps = {
+export const badAiProp: HostAppProperties = {
   // @ts-expect-error EditorAiClient requires generateEmail, proposeEdits, rewriteText, extractEmailStyle, and fixProblem.
   ai: {},
 };
@@ -530,12 +423,9 @@ const sendTest = async (email: {
   }
 };
 
-export const sendTestProps: [MailQuiltProps, MailQuiltShellProps] = [
-  { sendTest },
-  { sendTest },
-];
+export const sendTestHostApp: HostAppProperties = { sendTest };
 
-/** A Host app's Save Row handler, sync or async, on both elements and React components. */
+/** A Host app's Save Row handler, sync or async, on both elements. */
 const onSaveRow = async (savedRow: SavedRow) => {
   await fetch("/saved-rows", {
     body: JSON.stringify(savedRow),
@@ -548,16 +438,7 @@ export const giveSaveRow = (editor: MailQuilt, shell: MailQuiltShell) => {
   shell.onSaveRow = onSaveRow;
 };
 
-export const saveRowProps: [MailQuiltProps, MailQuiltShellProps] = [
-  { onSaveRow },
-  {
-    onSaveRow: (savedRow) => {
-      savedRow.name.trim();
-    },
-  },
-];
-
-export const badSaveRowProp: MailQuiltProps = {
+export const badSaveRowProp: HostAppProperties = {
   // @ts-expect-error onSaveRow receives a SavedRow, not a string.
   onSaveRow: (name: string) => name,
 };
@@ -573,12 +454,7 @@ export const giveMergeTags = (editor: MailQuilt, shell: MailQuiltShell) => {
   shell.mergeTags = mergeTags;
 };
 
-export const mergeTagProps: [MailQuiltProps, MailQuiltShellProps] = [
-  { mergeTags },
-  { mergeTags },
-];
-
-export const unnamedTag: MailQuiltProps = {
+export const unnamedTag: HostAppProperties = {
   // @ts-expect-error A tag needs the name that goes between its braces.
   mergeTags: [{ label: "First name" }],
 };
@@ -586,53 +462,22 @@ export const unnamedTag: MailQuiltProps = {
 /** JSON from a database is `unknown` until the renderer has checked it. */
 export const htmlFor = (saved: unknown): Promise<string> => renderEmail(saved);
 
-export const emptyAndOptionalProps: [MailQuiltProps, MailQuiltShellProps] = [
-  {
-    inert: undefined,
-    mergeTags: [
-      {
-        label: undefined,
-        name: "first_name",
-        sample: undefined,
-        unsubscribe: undefined,
-      },
-    ],
-    onChange: undefined,
-    onError: undefined,
-    ref: undefined,
-    strings: { "topBar.undo": undefined },
-    theme: undefined,
-    value: null,
-  },
-  {
-    actions: undefined,
-    heading: undefined,
-    inert: undefined,
-    onChange: undefined,
-    onError: undefined,
-    ref: undefined,
-    saveKey: undefined,
-    theme: undefined,
-    value: null,
-  },
-];
+export const emptyAndOptionalHostApp: HostAppProperties = {
+  mergeTags: [
+    {
+      label: undefined,
+      name: "first_name",
+      sample: undefined,
+      unsubscribe: undefined,
+    },
+  ],
+  strings: { "topBar.undo": undefined },
+};
 
 export const giveNullValue = (editor: MailQuilt, shell: MailQuiltShell) => {
   editor.value = null;
   shell.value = null;
 };
-
-export const undefinedValueProps: [MailQuiltProps, MailQuiltShellProps] = [
-  { value: undefined },
-  { value: undefined },
-];
-
-export const badReactValues: [MailQuiltProps, MailQuiltShellProps] = [
-  // @ts-expect-error An email isn't a number.
-  { value: 42 },
-  // @ts-expect-error An email isn't a number.
-  { value: 42 },
-];
 
 export const checkEmailOptionalUnsubscribe = (saved: unknown) =>
   checkEmail(saved, {
@@ -640,26 +485,23 @@ export const checkEmailOptionalUnsubscribe = (saved: unknown) =>
   });
 
 /** The rest of the Host app's properties, each of a type that isn't `any`. */
-export const hostAppProps: [MailQuiltProps, MailQuiltShellProps] = [
-  {
-    fonts: [
-      {
-        fallback: "Georgia, serif",
-        name: "Fraunces",
-        url: "https://fonts.example/f.css",
-      },
-    ],
-    savedRows: [{ name: "Footer", row: {}, version: 4 }],
-    sender: "Northbound",
-    socialIconsUrl: "https://cdn.example/icons/",
-    starterEmails: [{ email: {}, name: "Letter" }],
-    strings: { "topBar.undo": "Annuler" },
-    subject: "Spring roast",
-  },
-  { sender: "Northbound" },
-];
+export const hostAppProps: HostAppProperties = {
+  fonts: [
+    {
+      fallback: "Georgia, serif",
+      name: "Fraunces",
+      url: "https://fonts.example/f.css",
+    },
+  ],
+  savedRows: [{ name: "Footer", row: {}, version: 4 }],
+  sender: "Northbound",
+  socialIconsUrl: "https://cdn.example/icons/",
+  starterEmails: [{ email: {}, name: "Letter" }],
+  strings: { "topBar.undo": "Annuler" },
+  subject: "Spring roast",
+};
 
-export const wrongHostAppProps: MailQuiltProps[] = [
+export const wrongHostAppProps: HostAppProperties[] = [
   // @ts-expect-error A font needs its fallback.
   { fonts: [{ name: "Fraunces", url: "https://fonts.example/f.css" }] },
   // @ts-expect-error A Saved Row needs the email's version it's from.
@@ -683,17 +525,13 @@ export const missingStringId: string = STRINGS["not.a.string"];
 export const programmaticApi = (
   editor: MailQuilt,
   shell: MailQuiltShell,
-  reactEditor: MailQuiltElement,
-  reactShell: MailQuiltShellElement,
   options: ApplyOptions
 ) => {
   const results: ApplyResult[] = [
     editor.apply(command, options),
     shell.apply(command, options),
-    reactEditor.apply(command),
-    reactShell.apply(command),
   ];
-  const targets: readonly (SelectionTarget | ReactSelectionTarget | null)[] = [
+  const targets: readonly (SelectionTarget | null)[] = [
     { blockId: "block-1" },
     { columnId: "column-1" },
     { rowId: "row-1" },
@@ -702,21 +540,15 @@ export const programmaticApi = (
   for (const target of targets) {
     editor.select(target);
     shell.select(target);
-    reactEditor.select(target);
-    reactShell.select(target);
   }
   const selections: (SelectionTarget | null)[] = [
     editor.getSelection(),
     shell.getSelection(),
-    reactEditor.getSelection(),
-    reactShell.getSelection(),
   ];
   const seen: Operation[][] = [];
   const unsubscribes: (() => void)[] = [
     editor.subscribeOperations((operations) => seen.push([...operations])),
     shell.subscribeOperations((operations) => seen.push([...operations])),
-    reactEditor.subscribeOperations((operations) => seen.push([...operations])),
-    reactShell.subscribeOperations((operations) => seen.push([...operations])),
   ];
   return { results, seen, selections, unsubscribes };
 };
@@ -784,23 +616,17 @@ export const promoCardBlock: CustomBlockDefinition<PromoCardProps> =
 export const v5HelperReExports = {
   BUILTIN_CUSTOM_BLOCKS,
   EDITOR_BUILTIN_CUSTOM_BLOCKS,
-  REACT_BUILTIN_CUSTOM_BLOCKS,
   countdownBlock,
   editorCountdownBlock,
   editorDefineCustomBlock,
   promoCardListItemField,
   promoCardSelectOption,
-  reactCountdownBlock,
-  reactDefineCustomBlock,
 };
 
 export const v5CustomBlocks: readonly (CustomBlockDefinition &
-  EditorCustomBlockDefinition &
-  ReactCustomBlockDefinition)[] = [promoCardBlock, countdownBlock];
+  EditorCustomBlockDefinition)[] = [promoCardBlock, countdownBlock];
 
-export const v5BackgroundImage: BackgroundImage &
-  EditorBackgroundImage &
-  ReactBackgroundImage = {
+export const v5BackgroundImage: BackgroundImage & EditorBackgroundImage = {
   position: "center" satisfies BackgroundImagePosition,
   repeat: "no-repeat" satisfies BackgroundImageRepeat,
   size: "cover" satisfies BackgroundImageSize,
@@ -823,7 +649,7 @@ export const v5RowAndColumnProps: [RowProps, ColumnProps, EmailSettings] = [
   },
 ];
 
-export const v5TableCell: TableCell & EditorTableCell & ReactTableCell = {
+export const v5TableCell: TableCell & EditorTableCell = {
   align: "right",
   text: "$18",
 };
@@ -873,16 +699,11 @@ export const v5EditorAndRenderer = (
   };
 };
 
-export const v5ReactProps: [MailQuiltProps, MailQuiltShellProps] = [
-  { allowHtmlBlock: true, customBlocks: v5CustomBlocks },
-  { allowHtmlBlock: false, customBlocks: v5CustomBlocks },
-];
-
 export const badV5Types = [
   // @ts-expect-error allowHtmlBlock must be a boolean, not a string.
-  { allowHtmlBlock: "yes" } satisfies MailQuiltProps,
+  { allowHtmlBlock: "yes" } satisfies HostAppProperties,
   // @ts-expect-error customBlocks requires CustomBlockDefinition objects.
-  { customBlocks: [{ type: "incomplete" }] } satisfies MailQuiltProps,
+  { customBlocks: [{ type: "incomplete" }] } satisfies HostAppProperties,
   {
     // @ts-expect-error BackgroundImage size is "cover" | "contain" | "auto".
     size: "stretch",
@@ -896,14 +717,12 @@ export const badV5Types = [
 ];
 
 /** 0.8.0: Check Studio (brand, compatibility, checkLinks, checkRules) & built-in locales. */
-const brandColor: BrandColor & EditorBrandColor & ReactBrandColor = {
+const brandColor: BrandColor & EditorBrandColor = {
   name: "Brand Blue",
   value: "#2f54eb",
 };
 
-const brandConfig: BrandCheckOptions &
-  EditorBrandCheckOptions &
-  ReactBrandCheckOptions = {
+const brandConfig: BrandCheckOptions & EditorBrandCheckOptions = {
   allowedLinkDomains: ["acme.example"],
   colors: [brandColor, "#ffffff"],
   disallowedWords: ["free money"],
@@ -912,29 +731,24 @@ const brandConfig: BrandCheckOptions &
 };
 
 const compatibilityConfig: CompatibilityCheckOptions &
-  EditorCompatibilityCheckOptions &
-  ReactCompatibilityCheckOptions = {
+  EditorCompatibilityCheckOptions = {
   clients: ["Classic Outlook"],
   features: ["border-radius" satisfies CompatibilityFeature],
 };
 
-const linkChecker: LinkChecker & EditorLinkChecker & ReactLinkChecker = async (
+const linkChecker: LinkChecker & EditorLinkChecker = async (
   urls,
   options?: { readonly signal?: CheckAbortSignal | undefined }
-): Promise<
-  readonly (LinkCheckResult & EditorLinkCheckResult & ReactLinkCheckResult)[]
-> =>
+): Promise<readonly (LinkCheckResult & EditorLinkCheckResult)[]> =>
   await Promise.resolve(
     options?.signal?.aborted
       ? []
       : urls.map((url) => ({ ok: true, status: 200, url }))
   );
 
-const customRule: CheckRule & EditorCheckRule & ReactCheckRule = (
-  ctx: CheckRuleContext & EditorCheckRuleContext & ReactCheckRuleContext
-): readonly (CustomRuleFinding &
-  EditorCustomRuleFinding &
-  ReactCustomRuleFinding)[] =>
+const customRule: CheckRule & EditorCheckRule = (
+  ctx: CheckRuleContext & EditorCheckRuleContext
+): readonly (CustomRuleFinding & EditorCustomRuleFinding)[] =>
   ctx.document.settings.preheader
     ? []
     : [
@@ -948,11 +762,9 @@ const customRule: CheckRule & EditorCheckRule & ReactCheckRule = (
               },
             ],
             label: "Add preheader",
-          } satisfies CheckEmailFix & EditorCheckEmailFix & ReactCheckEmailFix,
+          } satisfies CheckEmailFix & EditorCheckEmailFix,
           message: "Preheader is required.",
-          severity: "problem" satisfies ProblemSeverity &
-            EditorProblemSeverity &
-            ReactProblemSeverity,
+          severity: "problem" satisfies ProblemSeverity & EditorProblemSeverity,
           title: "Missing preheader",
         },
       ];
@@ -960,17 +772,13 @@ const customRule: CheckRule & EditorCheckRule & ReactCheckRule = (
 export const checkStudioTypes = (
   editor: MailQuilt,
   shell: MailQuiltShell,
-  finding: BrandFinding & EditorBrandFinding & ReactBrandFinding,
-  compat: CompatibilityDetail &
-    EditorCompatibilityDetail &
-    ReactCompatibilityDetail,
-  broken: BrokenLinkDetail & EditorBrokenLinkDetail & ReactBrokenLinkDetail,
-  feature: CompatibilityFeature &
-    EditorCompatibilityFeature &
-    ReactCompatibilityFeature,
-  signal: CheckAbortSignal & EditorCheckAbortSignal & ReactCheckAbortSignal,
-  problem: Problem & EditorProblem & ReactProblem,
-  code: ProblemCode & EditorProblemCode & ReactProblemCode
+  finding: BrandFinding & EditorBrandFinding,
+  compat: CompatibilityDetail & EditorCompatibilityDetail,
+  broken: BrokenLinkDetail & EditorBrokenLinkDetail,
+  feature: CompatibilityFeature & EditorCompatibilityFeature,
+  signal: CheckAbortSignal & EditorCheckAbortSignal,
+  problem: Problem & EditorProblem,
+  code: ProblemCode & EditorProblemCode
 ) => {
   editor.brand = brandConfig;
   editor.compatibility = compatibilityConfig;
@@ -990,21 +798,6 @@ export const checkStudioTypes = (
   return { broken, checked, code, compat, feature, finding, problem };
 };
 
-export const checkStudioReactProps: [MailQuiltProps, MailQuiltShellProps] = [
-  {
-    brand: brandConfig,
-    checkLinks: linkChecker,
-    checkRules: [customRule],
-    compatibility: compatibilityConfig,
-  },
-  {
-    brand: brandConfig,
-    checkLinks: linkChecker,
-    checkRules: [customRule],
-    compatibility: true,
-  },
-];
-
 export const builtInLocales = {
   all: { ar, arSubpath, de, en, es, fr, frSubpath, he, heSubpath, ja, ptBR },
   arabic: LOCALES.ar satisfies MailQuiltLocale,
@@ -1016,72 +809,57 @@ export const builtInLocales = {
 };
 
 /** 0.9.0: Format v6 Dynamic Emails, Governance, Synced Rows, RTL & Translations. */
-const v6Condition: DisplayCondition &
-  EditorDisplayCondition &
-  ReactDisplayCondition = {
+const v6Condition: DisplayCondition & EditorDisplayCondition = {
   match: "all",
   rules: [
     {
       field: "plan",
-      operator: "equals" satisfies ConditionOperator &
-        EditorConditionOperator &
-        ReactConditionOperator,
+      operator: "equals" satisfies ConditionOperator & EditorConditionOperator,
       value: "pro",
-    } satisfies ConditionRule & EditorConditionRule & ReactConditionRule,
+    } satisfies ConditionRule & EditorConditionRule,
   ],
 };
 
-const v6Loop: RowLoop & EditorRowLoop & ReactRowLoop = {
+const v6Loop: RowLoop & EditorRowLoop = {
   collection: "order.items",
   itemAlias: "item",
 };
 
-const v6Lock: LockConfig & EditorLockConfig & ReactLockConfig = {
+const v6Lock: LockConfig & EditorLockConfig = {
   content: false,
   design: true,
 };
 
-const v6Persona: TestPersona & EditorTestPersona & ReactTestPersona = {
+const v6Persona: TestPersona & EditorTestPersona = {
   id: "pro",
   name: "Pro VIP",
   values: { first_name: "Maya", plan: "pro" },
 };
 
-const v6Syntax: MergeTagSyntax & EditorMergeTagSyntax & ReactMergeTagSyntax =
-  "liquid" satisfies BuiltinMergeTagSyntax &
-    EditorBuiltinMergeTagSyntax &
-    ReactBuiltinMergeTagSyntax;
+const v6Syntax: MergeTagSyntax & EditorMergeTagSyntax =
+  "liquid" satisfies BuiltinMergeTagSyntax & EditorBuiltinMergeTagSyntax;
 
-const v6CustomSyntax: CustomMergeTagSyntax &
-  EditorCustomMergeTagSyntax &
-  ReactCustomMergeTagSyntax = {
+const v6CustomSyntax: CustomMergeTagSyntax & EditorCustomMergeTagSyntax = {
   close: "]]",
   open: "[[",
 };
 
-const v6Locale: AvailableLocale & ReactAvailableLocale = {
+const v6Locale: AvailableLocale = {
   code: "ar",
-  direction: "rtl" satisfies TextDirection &
-    EditorTextDirection &
-    ReactTextDirection,
+  direction: "rtl" satisfies TextDirection & EditorTextDirection,
   label: "Arabic",
 };
 
-const v6Translation: TranslationVariant &
-  EditorTranslationVariant &
-  ReactTranslationVariant = {
+const v6Translation: TranslationVariant & EditorTranslationVariant = {
   blocks: {
     b1: { label: "عرض الطلب" } satisfies BlockTranslationOverride &
-      EditorBlockTranslationOverride &
-      ReactBlockTranslationOverride,
+      EditorBlockTranslationOverride,
   },
   direction: "rtl",
   preheader: "ملخص طلبك",
 };
 
-const v6SyncedRowHandler = (
-  detail: SyncedRowChangeDetail & ReactSyncedRowChangeDetail
-): void => {
+const v6SyncedRowHandler = (detail: SyncedRowChangeDetail): void => {
   detail.syncedRowId.trim();
 };
 
@@ -1146,35 +924,13 @@ export const v6EditorAndRenderer = (
   };
 };
 
-export const v6ReactProps: [MailQuiltProps, MailQuiltShellProps] = [
-  {
-    availableLocales: [v6Locale],
-    canLock: true,
-    canUnlock: true,
-    mergeTags: [
-      { fallback: "there", group: "Subscriber", label: "First", name: "first" },
-    ],
-    mergeTagSyntax: v6Syntax,
-    onSyncedRowChange: v6SyncedRowHandler,
-    personas: [v6Persona],
-  },
-  {
-    availableLocales: [v6Locale],
-    canLock: false,
-    canUnlock: false,
-    mergeTagSyntax: v6CustomSyntax,
-    onSyncedRowChange: v6SyncedRowHandler,
-    personas: [v6Persona],
-  },
-];
-
 export const badV6Types = [
   // @ts-expect-error TextDirection is "ltr" | "rtl".
   "ttb" satisfies TextDirection,
   // @ts-expect-error BuiltinMergeTagSyntax only allows handlebars, liquid, jinja, or mailchimp.
   "mustache" satisfies BuiltinMergeTagSyntax,
   // @ts-expect-error canLock must be a boolean.
-  { canLock: "yes" } satisfies MailQuiltProps,
+  { canLock: "yes" } satisfies HostAppProperties,
 ];
 
 export const badCheckStudioTypes = [
@@ -1251,42 +1007,23 @@ export const v7HtmlModeAndImporters = (
   };
 };
 
-export const v7ReactProps: [MailQuiltProps, MailQuiltShellProps] = [
-  {
-    allowHtmlMode: true,
-    importHtml: v7ImportHtml,
-    value: createHtmlEmail({ html: "<html><body>Hi</body></html>" }),
-  },
-  {
-    allowHtmlMode: true,
-    importEmail: v7ImportEmail,
-    importHtml: v7ImportHtml,
-    value: createHtmlEmail({ html: "<html><body>Hi</body></html>" }),
-  },
-];
-
 export const badV7Types = [
   // @ts-expect-error ImportEmailFormat excludes unknown formats.
   "docx" satisfies ImportEmailFormat,
   // @ts-expect-error allowHtmlMode must be a boolean.
-  { allowHtmlMode: "yes" } satisfies MailQuiltProps,
+  { allowHtmlMode: "yes" } satisfies HostAppProperties,
 ];
 
 /** 0.11.0: Multiplayer collaboration, live presence, review comments & richTextPlugins. */
-const collabOrigin: ChangeOrigin & EditorChangeOrigin & ReactChangeOrigin =
-  "remote";
-const collabMeta: ChangeMeta & EditorChangeMeta & ReactChangeMeta = {
+const collabOrigin: ChangeOrigin & EditorChangeOrigin = "remote";
+const collabMeta: ChangeMeta & EditorChangeMeta = {
   origin: collabOrigin,
 };
-const collabTarget: PresenceTarget &
-  EditorPresenceTarget &
-  ReactPresenceTarget = {
+const collabTarget: PresenceTarget & EditorPresenceTarget = {
   blockId: "b1",
   type: "block",
 };
-const collabPeer: CollaboratorPresence &
-  EditorCollaboratorPresence &
-  ReactCollaboratorPresence = {
+const collabPeer: CollaboratorPresence & EditorCollaboratorPresence = {
   color: "#2563eb",
   editing: true,
   mode: "edit",
@@ -1294,35 +1031,30 @@ const collabPeer: CollaboratorPresence &
   target: collabTarget,
   userId: "user-maya",
 };
-const collabAuthor: CommentAuthor & EditorCommentAuthor & ReactCommentAuthor = {
+const collabAuthor: CommentAuthor & EditorCommentAuthor = {
   color: "#059669",
   id: "user-ada",
   name: "Ada Lovelace",
 };
-const collabMessage: CommentMessage &
-  EditorCommentMessage &
-  ReactCommentMessage = {
+const collabMessage: CommentMessage & EditorCommentMessage = {
   author: collabAuthor,
   body: "Tighten the CTA label.",
   createdAt: "2026-12-14T10:00:00Z",
   id: "msg-1",
 };
-const collabCommentTarget: CommentTarget &
-  EditorCommentTarget &
-  ReactCommentTarget = {
+const collabCommentTarget: CommentTarget & EditorCommentTarget = {
   blockId: "b1",
   type: "block",
 };
-const collabThread: CommentThread & EditorCommentThread & ReactCommentThread = {
+const collabThread: CommentThread & EditorCommentThread = {
   id: "thread-1",
   messages: [collabMessage],
   resolved: false,
   target: collabCommentTarget,
 };
-const collabRichTextProvider: RichTextPluginProvider &
-  ReactRichTextPluginProvider = (
-  ctx: RichTextPluginContext & ReactRichTextPluginContext
-): RichTextCollaborationBinding & ReactRichTextCollaborationBinding => ({
+const collabRichTextProvider: RichTextPluginProvider = (
+  ctx: RichTextPluginContext
+): RichTextCollaborationBinding => ({
   destroy: () => {
     ctx.blockId.trim();
   },
@@ -1354,11 +1086,8 @@ export const v11Collaboration = (editor: MailQuilt, shell: MailQuiltShell) => {
     },
     opsOptions
   );
-  const coreRemoteResult: ApplyRemoteResult &
-    EditorApplyRemoteResult &
-    ReactApplyRemoteResult = coreEditor.applyRemote(
-    loadedOps.ok ? loadedOps.operations : []
-  );
+  const coreRemoteResult: ApplyRemoteResult & EditorApplyRemoteResult =
+    coreEditor.applyRemote(loadedOps.ok ? loadedOps.operations : []);
   const coreUnsub = coreEditor.subscribe((_ops, meta: ChangeMeta) => {
     const origin: ChangeOrigin = meta.origin;
     void origin;
@@ -1368,24 +1097,16 @@ export const v11Collaboration = (editor: MailQuilt, shell: MailQuiltShell) => {
   editor.comments = [collabThread];
   editor.currentUser = collabAuthor;
   editor.richTextPlugins = collabRichTextProvider;
-  editor.onCreateComment = (
-    input: CreateCommentInput & ReactCreateCommentInput
-  ) => {
+  editor.onCreateComment = (input: CreateCommentInput) => {
     input.body.trim();
   };
-  editor.onReplyComment = (
-    input: ReplyCommentInput & ReactReplyCommentInput
-  ) => {
+  editor.onReplyComment = (input: ReplyCommentInput) => {
     input.threadId.trim();
   };
-  editor.onResolveComment = (
-    input: ResolveCommentInput & ReactResolveCommentInput
-  ) => {
+  editor.onResolveComment = (input: ResolveCommentInput) => {
     void input.resolved;
   };
-  editor.onDeleteComment = (
-    input: DeleteCommentInput & ReactDeleteCommentInput
-  ) => {
+  editor.onDeleteComment = (input: DeleteCommentInput) => {
     void input.messageId;
   };
   editor.setPresence("user-sam", {
@@ -1396,7 +1117,7 @@ export const v11Collaboration = (editor: MailQuilt, shell: MailQuiltShell) => {
   editor.setPresence("user-sam", null);
   editor.clearPresence();
   editor.addEventListener("mq-presence", (event: MailQuiltPresenceEvent) => {
-    const state: LocalPresenceState & ReactLocalPresenceState = event.detail;
+    const state: LocalPresenceState = event.detail;
     void state.mode;
   });
 
@@ -1411,9 +1132,7 @@ export const v11Collaboration = (editor: MailQuilt, shell: MailQuiltShell) => {
     void meta.origin;
   });
 
-  const refusalCode: RemoteRefusalCode &
-    EditorRemoteRefusalCode &
-    ReactRemoteRefusalCode = "conflict";
+  const refusalCode: RemoteRefusalCode & EditorRemoteRefusalCode = "conflict";
 
   return {
     collabMeta,
@@ -1429,47 +1148,11 @@ export const v11Collaboration = (editor: MailQuilt, shell: MailQuiltShell) => {
   };
 };
 
-export const v11ReactProps: [MailQuiltProps, MailQuiltShellProps] = [
-  {
-    comments: [collabThread],
-    currentUser: collabAuthor,
-    onCreateComment: (input) => {
-      void input.target;
-    },
-    onDeleteComment: (input) => {
-      void input.threadId;
-    },
-    onPresenceChange: (state: ReactLocalPresenceState) => {
-      void state.editing;
-    },
-    onReplyComment: (input) => {
-      void input.body;
-    },
-    onResolveComment: (input) => {
-      void input.resolved;
-    },
-    presence: [collabPeer],
-    richTextPlugins: collabRichTextProvider,
-  },
-  {
-    comments: [collabThread],
-    currentUser: collabAuthor,
-    onPresenceChange: (state: ReactLocalPresenceState) => {
-      void state.target;
-    },
-    presence: [collabPeer],
-    richTextPlugins: collabRichTextProvider,
-  },
-];
-
-export const v11PresenceEventType = (event: ReactMailQuiltPresenceEvent) =>
-  event.detail.target;
-
 export const badV11Types = [
   // @ts-expect-error ChangeOrigin only allows local, undo, redo, or remote.
   "server" satisfies ChangeOrigin,
   // @ts-expect-error CommentTarget only allows email, row, or block.
   { columnId: "c1", type: "column" } satisfies CommentTarget,
   // @ts-expect-error presence expects CollaboratorPresence[].
-  { presence: "maya" } satisfies MailQuiltProps,
+  { presence: "maya" } satisfies HostAppProperties,
 ];
