@@ -662,7 +662,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       hasChanged: (next: unknown, previous: unknown) =>
         Boolean(next) !== Boolean(previous),
     },
-    replyComment: {
+    replyToComment: {
       attribute: false,
       hasChanged: (next: unknown, previous: unknown) =>
         Boolean(next) !== Boolean(previous),
@@ -678,7 +678,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       hasChanged: (next: unknown, previous: unknown) =>
         Boolean(next) !== Boolean(previous),
     },
-    syncedRowChange: {
+    updateSyncedRow: {
       attribute: false,
       hasChanged: (next: unknown, previous: unknown) =>
         Boolean(next) !== Boolean(previous),
@@ -810,13 +810,13 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   /** Callback invoked when the user deletes a comment message or thread. */
   declare deleteComment: HostAppProperties["deleteComment"];
   /** Callback invoked when the user replies to an existing review comment thread. */
-  declare replyComment: HostAppProperties["replyComment"];
+  declare replyToComment: HostAppProperties["replyToComment"];
   /** Callback invoked when the user resolves or reopens a review comment thread. */
   declare resolveComment: HostAppProperties["resolveComment"];
   /** Callback invoked when the user saves a Row to the Host app's Saved Rows library. Enables Save Row UI. */
   declare saveRow: HostAppProperties["saveRow"];
   /** Callback invoked when the user clicks "Update all" on a Synced Row instance. */
-  declare syncedRowChange: HostAppProperties["syncedRowChange"];
+  declare updateSyncedRow: HostAppProperties["updateSyncedRow"];
   /** Optional Test Personas offered in Check Studio to preview Display Conditions, Loops, and Merge Tags. */
   declare personas: HostAppProperties["personas"];
   /** Custom host image picker overriding the built-in Media Library modal. */
@@ -3126,7 +3126,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   }
 
   async #submitReplyComment(threadId: string) {
-    const handler = this.replyComment;
+    const handler = this.replyToComment;
     const body = (this.#replyDrafts.get(threadId) ?? "").trim();
     if (!handler || body.length === 0 || this.#replySubmittingThreadId) {
       return;
@@ -3214,7 +3214,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       activeThreadId: this.#activeThreadId,
       canCreate: Boolean(this.createComment),
       canDelete: Boolean(this.deleteComment),
-      canReply: Boolean(this.replyComment),
+      canReply: Boolean(this.replyToComment),
       canResolve: Boolean(this.resolveComment),
       composerError: this.#composerError,
       composerSubmitting: this.#composerSubmitting,
@@ -4510,7 +4510,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     return {
       canLock: Boolean(this.canLock),
       canUnlock: Boolean(this.canUnlock),
-      canUpdateSyncedRow: Boolean(this.syncedRowChange),
+      canUpdateSyncedRow: Boolean(this.updateSyncedRow),
       detachSyncedRow: (rowId: string) => {
         this.#apply({ rowId, type: "detachSyncedRow" }, { refusable: true });
       },
@@ -4547,8 +4547,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       updateSyncedRow: (rowId: string) => {
         const currentDoc = this.#editor?.getDocument();
         const row = currentDoc?.rows.find((r) => r.id === rowId);
-        if (row?.props.syncedRowId && this.syncedRowChange) {
-          void this.syncedRowChange({
+        if (row?.props.syncedRowId && this.updateSyncedRow) {
+          void this.updateSyncedRow({
             row: structuredClone(row),
             syncedRowId: row.props.syncedRowId,
           });

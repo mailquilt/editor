@@ -44,7 +44,7 @@ export const ElementTypesCheck = () => {
           void event.detail.mode;
         }}
         ref={editorRef}
-        replyComment={(input) => {
+        replyToComment={(input) => {
           void input.threadId;
         }}
         resolveComment={(input) => {
@@ -54,10 +54,10 @@ export const ElementTypesCheck = () => {
           void savedRow.name;
         }}
         strings={{ "topBar.undo": undefined }}
-        syncedRowChange={(detail) => {
+        theme={undefined}
+        updateSyncedRow={(detail) => {
           void detail.syncedRowId;
         }}
-        theme={undefined}
         value={maybeEmail}
       />
       <mail-quilt-shell value={null} />

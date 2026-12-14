@@ -1,0 +1,47 @@
+import { readFileSync } from "node:fs";
+
+import { describe, expect, it } from "vitest";
+
+import { buildEditorManifests } from "../custom-elements-manifest.ts";
+import { HOST_APP_PROPERTIES } from "../src/host-app.js";
+
+const themeSource = readFileSync(
+  new URL("../src/theme.ts", import.meta.url),
+  "utf-8"
+);
+
+describe(buildEditorManifests, () => {
+  it("lists every HostAppProperties field on both MailQuilt and MailQuiltShell", () => {
+    const { customElementsManifest } = buildEditorManifests(themeSource);
+    const declarations = customElementsManifest.modules[0]?.declarations ?? [];
+    const expectedShared = [
+      ...HOST_APP_PROPERTIES,
+      "chrome",
+      "preset",
+      "theme",
+      "value",
+    ].toSorted();
+
+    for (const name of ["MailQuilt", "MailQuiltShell"]) {
+      const decl = declarations.find((entry) => entry.name === name);
+      expect(decl).toBeDefined();
+      const fieldNames = (decl?.members ?? [])
+        .filter((member) => member.kind === "field")
+        .map((member) => member.name);
+
+      for (const expected of expectedShared) {
+        expect(fieldNames).toContain(expected);
+      }
+    }
+  });
+
+  it("extracts every --mq-* token from theme.ts into CEM and CSS custom data", () => {
+    const { cssCustomData, customElementsManifest } =
+      buildEditorManifests(themeSource);
+    const decl = customElementsManifest.modules[0]?.declarations[0];
+    expect(decl?.cssProperties.length).toBeGreaterThan(20);
+    expect(cssCustomData.properties.map((p) => p.name)).toStrictEqual(
+      decl?.cssProperties.map((p) => p.name)
+    );
+  });
+});

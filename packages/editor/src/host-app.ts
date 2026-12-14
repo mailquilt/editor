@@ -47,7 +47,7 @@ export interface AvailableLocale {
   readonly direction?: TextDirection | undefined;
 }
 
-/** Payload passed to `syncedRowChange` when "Update all" is clicked on a Synced Row. */
+/** Payload passed to `updateSyncedRow` when "Update all" is clicked on a Synced Row. */
 export interface SyncedRowChangeDetail {
   readonly syncedRowId: string;
   readonly row: Row;
@@ -260,7 +260,7 @@ export interface HostAppProperties {
   /**
    * Called when the user submits a reply inside an existing comment thread.
    */
-  replyComment?:
+  replyToComment?:
     | ((input: ReplyCommentInput) => Promise<void> | void)
     | undefined;
   /**
@@ -281,7 +281,7 @@ export interface HostAppProperties {
    * Called when the user clicks "Update all" on a Synced Row instance so the
    * Host app can persist and broadcast the updated Row to other templates.
    */
-  syncedRowChange?:
+  updateSyncedRow?:
     | ((detail: SyncedRowChangeDetail) => Promise<void> | void)
     | undefined;
   /**
@@ -403,31 +403,31 @@ export const HOST_APP_PROPERTIES = Object.keys({
   checkRules: true,
   comments: true,
   compatibility: true,
+  createComment: true,
   currentUser: true,
   customBlocks: true,
+  deleteComment: true,
   fonts: true,
   importHtml: true,
   media: true,
   mergeTags: true,
   mergeTagSyntax: true,
   modes: true,
-  createComment: true,
-  deleteComment: true,
-  replyComment: true,
-  resolveComment: true,
-  saveRow: true,
-  syncedRowChange: true,
   personas: true,
   pickImage: true,
   presence: true,
+  replyToComment: true,
+  resolveComment: true,
   richTextPlugins: true,
   savedRows: true,
+  saveRow: true,
   sender: true,
   sendTest: true,
   socialIconsUrl: true,
   starterEmails: true,
   strings: true,
   subject: true,
+  updateSyncedRow: true,
   uploadImage: true,
 } satisfies {
   [Name in keyof HostAppProperties]-?: true;

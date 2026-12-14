@@ -871,13 +871,13 @@ export const v6EditorAndRenderer = (
   editor.canLock = true;
   editor.canUnlock = true;
   editor.mergeTagSyntax = v6Syntax;
-  editor.syncedRowChange = v6SyncedRowHandler;
+  editor.updateSyncedRow = v6SyncedRowHandler;
   editor.personas = [v6Persona];
   shell.availableLocales = [v6Locale];
   shell.canLock = true;
   shell.canUnlock = false;
   shell.mergeTagSyntax = v6CustomSyntax;
-  shell.syncedRowChange = v6SyncedRowHandler;
+  shell.updateSyncedRow = v6SyncedRowHandler;
   shell.personas = [v6Persona];
 
   const doc = createEmail();
@@ -1100,7 +1100,7 @@ export const v11Collaboration = (editor: MailQuilt, shell: MailQuiltShell) => {
   editor.createComment = (input: CreateCommentInput) => {
     input.body.trim();
   };
-  editor.replyComment = (input: ReplyCommentInput) => {
+  editor.replyToComment = (input: ReplyCommentInput) => {
     input.threadId.trim();
   };
   editor.resolveComment = (input: ResolveCommentInput) => {

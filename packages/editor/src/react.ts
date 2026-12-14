@@ -18,7 +18,7 @@ import type {
 /**
  * An element's props in React 19 JSX: HTML attributes, all custom-element
  * properties (including callbacks such as `uploadImage`, `saveRow`,
- * `syncedRowChange`, and comment handlers, which React 19 sets directly as
+ * `updateSyncedRow`, and comment handlers, which React 19 sets directly as
  * properties), and the `mq-*` custom events both elements dispatch.
  */
 export type MailQuiltReactElementProps<

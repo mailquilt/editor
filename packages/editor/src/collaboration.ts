@@ -24,7 +24,7 @@ export interface CreateCommentInput {
   readonly target: CommentTarget;
 }
 
-/** Payload passed to `replyComment` when the user replies to an existing thread. */
+/** Payload passed to `replyToComment` when the user replies to an existing thread. */
 export interface ReplyCommentInput {
   readonly body: string;
   readonly threadId: string;
