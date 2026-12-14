@@ -1,5 +1,12 @@
 # @mailquilt/ai
 
+## 0.11.0
+
+### Patch Changes
+
+- Updated dependencies [fe4058f]
+  - @mailquilt/core@0.11.0
+
 ## 0.10.0
 
 ### Patch Changes
