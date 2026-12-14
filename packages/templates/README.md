@@ -38,13 +38,11 @@ editor.mergeTags = TEMPLATE_MERGE_TAGS;
 editor.value = { ...createEmail(), rows: [] };
 ```
 
-### Wire into React (`@mailquilt/react`)
+### Wire into React
 
 ```tsx
-"use client";
-
 import { createEmail } from "@mailquilt/core";
-import { MailQuiltShell } from "@mailquilt/react";
+import "@mailquilt/editor";
 import {
   SAVED_ROWS,
   STARTER_EMAILS,
@@ -56,7 +54,7 @@ const emptyEmail = { ...createEmail(), rows: [] };
 export function EmailStudio() {
   return (
     <div style={{ height: "100dvh" }}>
-      <MailQuiltShell
+      <mail-quilt-shell
         heading="Campaigns"
         mergeTags={TEMPLATE_MERGE_TAGS}
         savedRows={SAVED_ROWS}
@@ -144,7 +142,6 @@ const problems = await checkEmail(saasWelcome.email, {
 ## Related packages
 
 - [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mail-quilt>` and `<mail-quilt-shell>` Web Components.
-- [`@mailquilt/react`](https://www.npmjs.com/package/@mailquilt/react) — React 18 & 19 components (`MailQuilt`, `MailQuiltShell`).
 - [`@mailquilt/core`](https://www.npmjs.com/package/@mailquilt/core) — `createEmail()`, `loadDocument()`, and Commands.
 - [`@mailquilt/renderer`](https://www.npmjs.com/package/@mailquilt/renderer) — Render templates to HTML/plain text and run `checkEmail()`.
 

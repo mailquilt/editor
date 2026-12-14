@@ -62,7 +62,7 @@ if (edits.ok) {
 }
 ```
 
-Pass the same `ai` client straight to `<mail-quilt>` (`editor.ai = ai`) or `<MailQuilt ai={ai} />` to enable the floating bottom AI command bar, visual canvas diffs, inline text Rewrite, and 1-click Check Auto-fix.
+Pass the same `ai` client straight to `<mail-quilt>` (`editor.ai = ai`, or `<mail-quilt ai={ai} />` in React) to enable the floating bottom AI command bar, visual canvas diffs, inline text Rewrite, and 1-click Check Auto-fix.
 
 ## Your `/api/ai` endpoint contract
 
@@ -91,7 +91,6 @@ Return JSON as `{ "text": "<model output>" }` (with optional `model` and `usage:
 
 - [`@mailquilt/core`](https://www.npmjs.com/package/@mailquilt/core) — Document schemas, Commands, and `createEditor()`.
 - [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mail-quilt>` and `<mail-quilt-shell>` (wire `ai` into the editor UI).
-- [`@mailquilt/react`](https://www.npmjs.com/package/@mailquilt/react) — React 18 & 19 components (`<MailQuilt ai={ai} />`).
 - [`@mailquilt/mcp`](https://www.npmjs.com/package/@mailquilt/mcp) — Standalone stdio MCP server for coding agents.
 
 [Docs](https://editor.mailquilt.com/docs/ai-assistant) · [AI coding agents](https://editor.mailquilt.com/docs/ai-agents) · [Playground](https://editor.mailquilt.com/playground) · [Source](https://github.com/mailquilt/editor) · MIT

@@ -1,11 +1,11 @@
 ---
 name: mail-quilt
-description: "Add Mail Quilt's MIT drag-and-drop email editor (<mail-quilt>, <mail-quilt-shell>, or @mailquilt/react) to any web app, save and render Format v7 JSON (BlocksDocument or HtmlDocument), wire opt-in collaboration & comments (applyRemote, presence, comments, richTextPlugins), Full HTML mode, Unlayer/Beefree/MJML/HTML importers (@mailquilt/importers), Custom Blocks (defineCustomBlock), Dynamic emails (multi-ESP Merge Tags, Conditions, Loops, Personas), Governance/Locks/Synced Rows/RTL/Translations, Check Studio, 8 UI locales, Media Library, Starter emails (@mailquilt/templates), BYO AI (@mailquilt/ai), CLI/MCP (@mailquilt/cli, @mailquilt/mcp), or theme/restyle the editor. Use whenever a task involves Mail Quilt or any @mailquilt/* package."
+description: "Add Mail Quilt's MIT drag-and-drop email editor (<mail-quilt> and <mail-quilt-shell>) to any web app (React, Vue, Angular, Svelte, or plain HTML), save and render Format v7 JSON (BlocksDocument or HtmlDocument), wire opt-in collaboration & comments (applyRemote, presence, comments, richTextPlugins), Full HTML mode, Unlayer/Beefree/MJML/HTML importers (@mailquilt/importers), Custom Blocks (defineCustomBlock), Dynamic emails (multi-ESP Merge Tags, Conditions, Loops, Personas), Governance/Locks/Synced Rows/RTL/Translations, Check Studio, 8 UI locales, Media Library, Starter emails (@mailquilt/templates), BYO AI (@mailquilt/ai), CLI/MCP (@mailquilt/cli, @mailquilt/mcp), or theme/restyle the editor. Use whenever a task involves Mail Quilt or any @mailquilt/* package."
 ---
 
 # Mail Quilt
 
-Mail Quilt is a suite of 9 free, MIT-licensed, ES-module packages (Node 22+, Format `v7`) for adding a drag-and-drop email editor to any web app. The docs at `https://editor.mailquilt.com` are the source of truth: fetch the `.md` copy of the relevant page before writing code rather than relying on memory (`0.x` APIs can still change). This skill gives you the package chooser, routing table, setup order, and mistakes to avoid.
+Mail Quilt is a suite of 8 free, MIT-licensed, ES-module packages (Node 22+, Format `v7`) for adding a drag-and-drop email editor to any web app. The docs at `https://editor.mailquilt.com` are the source of truth: fetch the `.md` copy of the relevant page before writing code rather than relying on memory (`0.x` APIs can still change). This skill gives you the package chooser, routing table, setup order, and mistakes to avoid.
 
 ## Pick the package
 
@@ -13,8 +13,8 @@ Check the app's framework and needs before installing anything:
 
 | The app needs | Use | Install |
 | --- | --- | --- |
-| Whole editor page with Export, Import, messages, optional `save-key` | `<mail-quilt-shell>` or `MailQuiltShell` | `@mailquilt/editor` or `@mailquilt/react` |
-| Embeddable editor inside your own page layout | `<mail-quilt>` or `MailQuilt` | `@mailquilt/editor` or `@mailquilt/react` |
+| Whole editor page with Export, Import, messages, optional `save-key` | `<mail-quilt-shell>` | `@mailquilt/editor` |
+| Embeddable editor inside your own page layout | `<mail-quilt>` | `@mailquilt/editor` |
 | Plain HTML / Rails / Laravel with no build step | Pinned CDN build (`dist/cdn/index.js`) | Nothing (`<script type="module">`) |
 | Server-side HTML, plain text, or `checkEmail()` without a DOM | `renderEmail()`, `renderText()`, `checkEmail()` | `@mailquilt/renderer` |
 | Create, validate, migrate, or mutate emails in code | `createEmail()`, `createHtmlEmail()`, `loadDocument()`, `loadBlocksDocument()`, `createEditor()`, Commands | `@mailquilt/core` |
@@ -23,13 +23,13 @@ Check the app's framework and needs before installing anything:
 | Opt-in BYO AI inside the editor or `translateEmail()` | `createAiClient(adapter, options)` + `createFetchAiAdapter("/api/ai")` | `@mailquilt/ai` |
 | CI checks, local live editor (`dev`), or coding-agent MCP (9 tools) | `mailquilt` CLI (`render`, `check`, `import`, `mcp`, `dev`) or `mailquilt-mcp` / `createMcpServer()` | `@mailquilt/cli`, `@mailquilt/mcp` |
 
-`@mailquilt/react` supports React 18 & 19 and installs `@mailquilt/editor` for you. Details: [Packages](https://editor.mailquilt.com/docs/packages.md), [Shell](https://editor.mailquilt.com/docs/shell.md).
+`@mailquilt/editor` works directly in React 19, Vue, Angular, Svelte, and plain HTML, with type-only JSX/template augmentations at `@mailquilt/editor/react`, `@mailquilt/editor/vue`, and `@mailquilt/editor/svelte`. Details: [Packages](https://editor.mailquilt.com/docs/packages.md), [Shell](https://editor.mailquilt.com/docs/shell.md).
 
 ## Set it up (order of work)
 
-1. **Copy the tested example for the app's framework** rather than wiring from scratch: [HTML, no build step](https://editor.mailquilt.com/docs/html.md), [Quick start](https://editor.mailquilt.com/docs/quick-start.md), [React](https://editor.mailquilt.com/docs/react.md), [Next.js](https://editor.mailquilt.com/docs/nextjs.md), [Shell](https://editor.mailquilt.com/docs/shell.md), [Vue, Angular & Svelte](https://editor.mailquilt.com/docs/other-frameworks.md) (typed via `@mailquilt/editor/vue` and `@mailquilt/editor/svelte`).
+1. **Copy the tested example for the app's framework** rather than wiring from scratch: [HTML, no build step](https://editor.mailquilt.com/docs/html.md), [Quick start](https://editor.mailquilt.com/docs/quick-start.md), [React](https://editor.mailquilt.com/docs/react.md) (typed via `@mailquilt/editor/react`), [Shell](https://editor.mailquilt.com/docs/shell.md), [Vue, Angular & Svelte](https://editor.mailquilt.com/docs/other-frameworks.md) (typed via `@mailquilt/editor/vue` and `@mailquilt/editor/svelte`).
 2. **Start from a valid Format `v7` email:** use a saved document, `createEmail()` (one Row with an empty Text Block), `{ ...createEmail(), rows: [] }` (to open the Starter email start screen), or `@mailquilt/templates`.
-3. **Store JSON, render HTML at send time:** save `event.detail.document` from `mq-change` (`onChange` in React, typed as `EmailDocument = BlocksDocument | HtmlDocument`). Generate HTML via `exportHtml()` in the browser or `renderEmail()` on your server: [Render on a server](https://editor.mailquilt.com/docs/render-on-a-server.md).
+3. **Store JSON, render HTML at send time:** save `event.detail.document` from `mq-change` (`onmq-change` in React 19, typed as `EmailDocument = BlocksDocument | HtmlDocument`). Generate HTML via `exportHtml()` in the browser or `renderEmail()` on your server: [Render on a server](https://editor.mailquilt.com/docs/render-on-a-server.md).
 4. **Validate untrusted JSON before storing or rendering:** call `loadDocument()` (or `loadBlocksDocument()` / `loadHtmlDocument()`). Narrow with `isBlocksDocument()` before calling `createEditor()`.
 5. **Wire only the optional features the app needs** using the routing table below — every optional feature renders zero UI when omitted.
 
@@ -37,7 +37,7 @@ Check the app's framework and needs before installing anything:
 
 | Task | Key APIs / props | Read first |
 | --- | --- | --- |
-| Full properties, events, types, CSP | `<mail-quilt>`, `<mail-quilt-shell>`, `MailQuilt`, `HostAppProperties` | [api.md](https://editor.mailquilt.com/docs/api.md) |
+| Full properties, events, types, CSP | `<mail-quilt>`, `<mail-quilt-shell>`, `HostAppProperties` | [api.md](https://editor.mailquilt.com/docs/api.md) |
 | Format `v7` schema & Block props | `BlocksDocument`, `HtmlDocument`, `/schema/v7.json` | [document-format.md](https://editor.mailquilt.com/docs/document-format.md) |
 | Simple mode, docked chrome, slots, restrictions | `preset="simple"`, `chrome="docked"`, `blocks`, `modes`, `header-start`/`header-end` | [presets-and-chrome.md](https://editor.mailquilt.com/docs/presets-and-chrome.md) |
 | Live imperative edits & selection | `apply()`, `select()`, `getSelection()`, `subscribeOperations()`, `mergeKey` | [programmatic-api.md](https://editor.mailquilt.com/docs/programmatic-api.md) |
@@ -60,11 +60,11 @@ Check the app's framework and needs before installing anything:
 
 - **Passing `{ adapter }` to `createAiClient`:** `createAiClient(adapter, options)` takes `adapter` as its **first positional argument**, not an object property. Keep LLM provider keys on your server proxy (`/api/ai`), never in browser code.
 - **Passing `loadDocument().document` straight to `createEditor()` or typing React state as `BlocksDocument`:** Format `v7` uses `EmailDocument = BlocksDocument | HtmlDocument`. Narrow with `isBlocksDocument()` (or use `loadBlocksDocument()`) before `createEditor()`, and type React state as `EmailDocument`.
-- **Listening for `mq-error` too late:** attach the listener before setting `value` (not in a later `useEffect`), or initial refusals are missed. React's `onError` is always in time.
+- **Listening for `mq-error` too late:** attach the listener before setting `value` (not in a later `useEffect`), or initial refusals are missed. In React 19, `onmq-error` on `<mail-quilt>` attaches in the same commit as `value`.
 - **Setting `value` from stale server save responses:** echoing back the exact `mq-change` document is safe, but an older server response reloads the email and wipes undo. Use `editor.apply()` for live programmatic edits and `editor.applyRemote()` for peer collaboration edits.
 - **Treating `checkEmail()` advisories as blocking errors:** when `compatibility: true` is passed, Can I email advisories have `severity: "advisory"`. Filter on `p.severity !== "advisory"` before blocking a send. Also remember `renderText()` throws synchronously while `renderEmail()` / `checkEmail()` reject Promises.
 - **Using a short or unpinned CDN URL:** always pin the full path `https://cdn.jsdelivr.net/npm/@mailquilt/editor@<version>/dist/cdn/index.js`.
-- **Passing callbacks from a Next.js Server Component:** `MailQuilt` and `MailQuiltShell` SSR safely, but `onChange`/`onError` require `"use client"`. A Shell with `saveKey` and no callbacks can stay a Server Component.
+- **Importing `@mailquilt/editor` during SSR or passing `on*` callback properties in React JSX:** `@mailquilt/editor` references `HTMLElement` on import, so in SSR frameworks (Next.js, React Router, TanStack Start, Astro) load it inside `useEffect` and wait until `customElements.get("mail-quilt")` is defined before passing object/function props. In React 19, assign the six `on*` callback properties (`onSaveRow`, `onSyncedRowChange`, `onCreateComment`, `onReplyComment`, `onResolveComment`, `onDeleteComment`) through a `ref` in `useLayoutEffect` because React treats `on*` function props on custom elements as DOM event listeners (`addEventListener`).
 - **Sharing one `save-key` across emails or users:** scope it per app, user, and email (for example `my-app:${userId}:${emailId}`) before the Shell opens.
 - **Clipping `<mail-quilt>` in a small box:** `<mail-quilt>` is at least 600 px tall and grows with the email; below 640 px wide it switches to its phone layout with the bottom dock. Use `<mail-quilt-shell>` for fixed-height panels.
 - **Forgetting CSP rules:** Check Mode needs `style-src 'unsafe-inline'`; `img-src` must allow email image hosts, `https://cdn.jsdelivr.net` (unless `socialIconsUrl` is set), and any presence/comment `avatarUrl` host; CDN builds need `script-src` allowing the trailing-slash `dist/cdn/` folder: [Content Security Policy](https://editor.mailquilt.com/docs/api.md#content-security-policy).

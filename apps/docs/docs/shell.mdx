@@ -39,18 +39,20 @@ The Shell fills the width and height of the space you give it. If the email is l
 ## React
 
 ```package-install
-npm install @mailquilt/react
+npm install @mailquilt/editor
 ```
 
-<include meta='title="app/shell/page.tsx"'>./_shell/nextjs/page.tsx</include>
+<include meta='title="src/email-page.tsx"'>
+  ./_shell/react-vite/email-page.tsx
+</include>
 
 The starter email in TypeScript, typed as `BlocksDocument`:
 
-<include meta='title="app/starter-email.ts"'>
+<include meta='title="src/starter-email.ts"'>
   ./_quick-start/starter-email.ts
 </include>
 
-`MailQuiltShell` renders an empty `<mail-quilt-shell>` on the server, with its attributes, and the editor loads in the browser. Because `saveKey` keeps the email, this page can stay a Server Component. Pass `onChange` or `onError` from a Client Component, as with [`MailQuilt`](./nextjs). Outside Next.js, the [React](./react) page has a Shell in a plain component.
+Add `/// <reference types="@mailquilt/editor/react" />` in your project for typed JSX props and `onmq-*` events. See [React](./react) for client-only loading in SSR frameworks.
 
 ## Saving
 
@@ -69,7 +71,7 @@ Without `save-key`, the Shell stores nothing. Save the email yourself from `mq-c
 
 ## The Shell's API
 
-The Shell takes `value`, `heading`, `actions`, `importEmail` and `save-key`, and forwards every `<mail-quilt>` property—including `ai`, `allowHtmlBlock`, `allowHtmlMode`, `availableLocales`, `blocks`, `brand`, `canLock`, `canUnlock`, `checkLinks`, `checkRules`, `chrome`, `comments`, `compatibility`, `currentUser`, `customBlocks`, `fonts`, `importHtml`, `media`, `mergeTags`, `mergeTagSyntax`, `modes`, `onCreateComment`, `onDeleteComment`, `onReplyComment`, `onResolveComment`, `onSaveRow`, `onSyncedRowChange`, `personas`, `pickImage`, `presence`, `preset`, `richTextPlugins`, `savedRows`, `sender`, `sendTest`, `socialIconsUrl`, `starterEmails`, `strings`, `subject`, `theme`, and `uploadImage`—to the editor inside. It fires `mq-change`, `mq-error` and `mq-presence`, and exposes `exportHtml()`, `exportText()`, `apply()`, `applyRemote()`, `select()`, `getSelection()`, `setPresence()`, `clearPresence()` and `subscribeOperations()`. In React, the same properties are passed as props (with `onChange`, `onError`, `onPresenceChange`, `saveKey`, and `actions` as an array of names). The [Editor API](./api#the-shell) describes each one.
+The Shell takes `value`, `heading`, `actions`, `importEmail` and `save-key`, and forwards every `<mail-quilt>` property—including `ai`, `allowHtmlBlock`, `allowHtmlMode`, `availableLocales`, `blocks`, `brand`, `canLock`, `canUnlock`, `checkLinks`, `checkRules`, `chrome`, `comments`, `compatibility`, `currentUser`, `customBlocks`, `fonts`, `importHtml`, `media`, `mergeTags`, `mergeTagSyntax`, `modes`, `onCreateComment`, `onDeleteComment`, `onReplyComment`, `onResolveComment`, `onSaveRow`, `onSyncedRowChange`, `personas`, `pickImage`, `presence`, `preset`, `richTextPlugins`, `savedRows`, `sender`, `sendTest`, `socialIconsUrl`, `starterEmails`, `strings`, `subject`, `theme`, and `uploadImage`—to the editor inside. It fires `mq-change`, `mq-error` and `mq-presence`, and exposes `exportHtml()`, `exportText()`, `apply()`, `applyRemote()`, `select()`, `getSelection()`, `setPresence()`, `clearPresence()` and `subscribeOperations()`. The [Editor API](./api#the-shell) describes each one.
 
 ## Customizing it
 
@@ -79,10 +81,6 @@ Choose what the Shell offers with `actions`. An app that keeps emails on its own
 
 ```html
 <mail-quilt-shell actions="export-html"></mail-quilt-shell>
-```
-
-```tsx
-<MailQuiltShell actions={["export-html"]} />
 ```
 
 `export-html` and `export-json` are the Export menu's items, and `import-json` is More's. They keep their own order, whatever order you name them in. Export shows while it has an item. More always shows, as it has Not on this device too, so `actions=""` shows only More. Without `export-json`, a failed save says the browser can't save without suggesting it. If you leave out `export-html`, call `exportHtml()` from a control of your own, so people can still get the HTML.

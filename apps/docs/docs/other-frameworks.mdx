@@ -23,7 +23,7 @@ Each example opens an email, saves every change in the browser, shows the reason
 Each one opens `starterEmail`, the email to open when nothing is saved yet, from a file beside it:
 
 <include meta='title="starter-email.ts"'>
-  ./_quick-start/other-frameworks/starter-email.ts
+  ./_quick-start/starter-email.ts
 </include>
 
 ## Vue
@@ -96,4 +96,4 @@ For types, add this file to your `src` folder:
 
 ## With server rendering
 
-In Nuxt, Angular with server rendering or SvelteKit, the server sends an empty `<mail-quilt>`, and the editor starts in the browser. These setups haven't been tested. The [Next.js](./nextjs) page shows how it works in a setup that has been.
+In Nuxt, Angular with server rendering or SvelteKit, the server sends an empty `<mail-quilt>`, and the editor imports and starts in the browser (never import `@mailquilt/editor` at the top level of a module evaluated on the server, since it references `HTMLElement`). See [Server rendering in React](./react#server-rendering-nextjs-react-router-tanstack-start-astro) for the client-only loading pattern.

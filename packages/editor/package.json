@@ -27,8 +27,8 @@
   },
   "files": [
     "dist",
-    "internal",
     "locales",
+    "react",
     "src",
     "strings",
     "svelte",
@@ -48,10 +48,6 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    },
-    "./internal": {
-      "types": "./dist/internal.d.ts",
-      "default": "./dist/internal.js"
     },
     "./locales": {
       "types": "./dist/locales/index.d.ts",
@@ -88,6 +84,10 @@
     "./locales/pt-br": {
       "types": "./dist/locales/pt-br.d.ts",
       "default": "./dist/locales/pt-br.js"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "default": "./dist/react.js"
     },
     "./strings": {
       "types": "./dist/strings.d.ts",
@@ -150,10 +150,14 @@
     "vue": "^3.5.46"
   },
   "peerDependencies": {
+    "react": "*",
     "svelte": "*",
     "vue": "*"
   },
   "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
     "svelte": {
       "optional": true
     },

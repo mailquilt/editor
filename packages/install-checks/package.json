@@ -10,7 +10,6 @@
   "devDependencies": {
     "@mailquilt/core": "workspace:*",
     "@mailquilt/editor": "workspace:*",
-    "@mailquilt/react": "workspace:*",
     "@mailquilt/renderer": "workspace:*",
     "@playwright/test": "^1.65.0",
     "@repo/typescript-config": "workspace:*",

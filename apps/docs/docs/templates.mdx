@@ -37,13 +37,11 @@ editor.mergeTags = TEMPLATE_MERGE_TAGS;
 editor.value = { ...createEmail(), rows: [] };
 ```
 
-In React (`@mailquilt/react`):
+In React:
 
 ```tsx
-"use client";
-
 import { createEmail } from "@mailquilt/core";
-import { MailQuiltShell } from "@mailquilt/react";
+import "@mailquilt/editor";
 import {
   SAVED_ROWS,
   STARTER_EMAILS,
@@ -55,7 +53,7 @@ const emptyEmail = { ...createEmail(), rows: [] };
 export function EmailStudio() {
   return (
     <div style={{ height: "100dvh" }}>
-      <MailQuiltShell
+      <mail-quilt-shell
         heading="Campaigns"
         mergeTags={TEMPLATE_MERGE_TAGS}
         savedRows={SAVED_ROWS}

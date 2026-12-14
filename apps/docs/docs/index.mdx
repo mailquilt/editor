@@ -12,7 +12,7 @@ Mail Quilt is {{package-count}} core npm packages (plus optional packages for im
 There are three ways in, from the most done for you to the least:
 
 - **The Shell** is a whole editor page, ready-made. You build nothing. The [Playground](/playground) is one.
-- **The editor** is the `<mail-quilt>` element, or `MailQuilt` in React: the canvas, the floating left rail, the Rows list, the Right Inspector and the Add panel. You build your own page around it.
+- **The editor** is the `<mail-quilt>` element: the canvas, the floating left rail, the Rows list, the Right Inspector and the Add panel. You build your own page around it.
 - **The core and the renderer** are the email as data, the Commands that change it, and the HTML. The editor is built on them, and you can [build on them too](./change-emails-in-code).
 
 Most of these docs are about the editor, because that's where most apps start. [Packages](./packages) says what each one is for.
@@ -41,10 +41,9 @@ The editor doesn't send email, store emails for you, or run a server. Its packag
 
 ## Add it to your app
 
-- **Any framework, or none:** `@mailquilt/editor` registers the `<mail-quilt>` element. Load it from a CDN on a page with no build step, as [HTML, no build step](./html) shows, or through your bundler, as the [quick start](./quick-start) shows. [Vue, Angular and Svelte](./other-frameworks) use the same element.
-- **React:** `@mailquilt/react` wraps it as a `MailQuilt` component, which also works with server rendering. See [React](./react) and [Next.js](./nextjs).
+- **Any framework, or none:** `@mailquilt/editor` registers the `<mail-quilt>` and `<mail-quilt-shell>` elements, with TypeScript template types for React (`@mailquilt/editor/react`), Vue (`@mailquilt/editor/vue`), and Svelte (`@mailquilt/editor/svelte`). Load it from a CDN on a page with no build step, as [HTML, no build step](./html) shows, or through your bundler, as the [quick start](./quick-start), [React](./react), and [Vue, Angular and Svelte](./other-frameworks) guides show.
 
-[Packages](./packages) says what every core and optional package is for. Wrappers for Vue and Svelte will follow if the element alone isn't enough. To match the editor to your app's colors and font, set its [theme tokens](./theme-tokens).
+[Packages](./packages) says what every core and optional package is for. To match the editor to your app's colors and font, set its [theme tokens](./theme-tokens).
 
 ## Before you rely on it
 
@@ -55,7 +54,7 @@ The editor doesn't send email, store emails for you, or run a server. Its packag
 
 <CardGroup cols={2}>
   <Card title="Quick start" href="/docs/quick-start">
-    Pick your setup, from a plain HTML page to React and Next.js.
+    Pick your setup, from a plain HTML page to React, Vue, Angular and Svelte.
   </Card>
   <Card
     title="Let customers design emails"
@@ -70,7 +69,7 @@ The editor doesn't send email, store emails for you, or run a server. Its packag
     The agent skill, and Markdown copies of these docs.
   </Card>
   <Card title="Packages" href="/docs/packages">
-    All 9 packages — four core and five optional — and which one to install.
+    All 8 packages — three core and five optional — and which one to install.
   </Card>
   <Card title="Starter emails & Saved Rows" href="/docs/templates">
     16 MIT Starter emails and 16 Saved Rows ready to drop in.

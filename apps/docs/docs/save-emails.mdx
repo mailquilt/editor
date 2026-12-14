@@ -25,7 +25,7 @@ Change `url` to where your server keeps the email, and send it in whatever shape
 - **It asks before the page closes** while a change isn't saved, or a save is still on its way. A save that hasn't finished when the page closes may never finish, so the browser asks whether to leave.
 - **It never sets `value` from your server's answer.** The editor already shows the newest email. Setting an older one would open it as a different email, clear undo, and lose what was typed since. [Two things to get right](./quick-start#two-things-to-get-right) explains.
 
-In React, `onChange` gets the same email as `event.detail.document`, so the same saving code can start from there.
+In React, `onmq-change` delivers the same `event.detail.document`, so the same saving code works unchanged.
 
 ## On your server
 

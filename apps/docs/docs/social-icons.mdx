@@ -35,11 +35,11 @@ const html = await renderEmail(email, {
 editor.socialIconsUrl = "https://cdn.example.com/mail-icons/";
 ```
 
-`<mail-quilt-shell>` takes the same property, and passes it to the editor inside. In React, `MailQuilt` and `MailQuiltShell` take it as a prop:
+`<mail-quilt-shell>` takes the same property, and passes it to the editor inside. In React, pass it straight to `<mail-quilt>` or `<mail-quilt-shell>`:
 
 ```tsx
-<MailQuilt
-  onChange={setEmail}
+<mail-quilt
+  onmq-change={(event) => setEmail(event.detail.document)}
   socialIconsUrl="https://cdn.example.com/mail-icons/"
   value={email}
 />

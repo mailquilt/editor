@@ -9,7 +9,7 @@ seo:
 
 ## Writing presets (`preset`)
 
-Set `preset` as an HTML attribute, DOM property, or React prop:
+Set `preset` as an HTML attribute or DOM property:
 
 - **`preset="studio"` (default):** the full email design workspace with the floating left rail, Rows drawer, Add panel, and docked Right Inspector.
 - **`preset="simple"`:** a distraction-free writing canvas where authors type naturally, type `/` at the start of a paragraph or after whitespace to insert allowed Blocks or Lists, see a contextual quick bar on non-text Blocks, and toggle the Right Inspector drawer on demand. Users can also switch between **Simple** and **Studio** in the top bar (or phone **More** menu).
@@ -19,10 +19,14 @@ Set `preset` as an HTML attribute, DOM property, or React prop:
 ```
 
 ```tsx
-<MailQuilt preset="simple" value={email} onChange={setEmail} />
+<mail-quilt
+  onmq-change={(event) => setEmail(event.detail.document)}
+  preset="simple"
+  value={email}
+/>
 ```
 
-Because `preset` is an HTML attribute as well as a property, `@mailquilt/react` includes it in server-rendered HTML so there is no layout flash on hydration. Both presets read and write the exact same `EmailDocument`.
+Because `preset` is an HTML attribute as well as a property, server-rendered `<mail-quilt preset="simple">` keeps the preset before the element upgrades, avoiding layout flash. Both presets read and write the exact same `EmailDocument`.
 
 ## Floating vs docked chrome (`chrome`)
 
@@ -32,11 +36,11 @@ Set `chrome` to control how the editor sits inside your page:
 - **`chrome="docked"`:** removes outer margins and corner radii so the editor sits flush edge-to-edge inside an existing app panel, modal, or split pane.
 
 ```tsx
-<MailQuiltShell
+<mail-quilt-shell
   chrome="docked"
   heading="Onboarding email"
+  onmq-change={(event) => setEmail(event.detail.document)}
   value={email}
-  onChange={setEmail}
 />
 ```
 
@@ -68,14 +72,18 @@ Place your own buttons, status badges, or audience pickers inside the top bar us
 </mail-quilt-shell>
 ```
 
-In React (`@mailquilt/react`), pass slotted elements as `children`:
+In React, pass slotted elements as `children`:
 
 ```tsx
-<MailQuiltShell heading="Weekly digest" value={email} onChange={setEmail}>
+<mail-quilt-shell
+  heading="Weekly digest"
+  onmq-change={(event) => setEmail(event.detail.document)}
+  value={email}
+>
   <button slot="header-end" type="button" onClick={handleSend}>
     Send campaign
   </button>
-</MailQuiltShell>
+</mail-quilt-shell>
 ```
 
 On screens narrower than {{editor-phone-width}}px, slotted controls move cleanly into the top bar's **More** menu so they stay reachable without crowding the phone header.

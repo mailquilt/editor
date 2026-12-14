@@ -34,16 +34,20 @@ const editor = document.querySelector("mail-quilt");
 editor.strings = fr;
 ```
 
-In React (`@mailquilt/react`):
+In React:
 
 ```tsx
-"use client";
-
+import "@mailquilt/editor";
 import { fr } from "@mailquilt/editor/locales/fr";
-import { MailQuilt } from "@mailquilt/react";
 
 export function FrenchEditor({ email, onChange }) {
-  return <MailQuilt strings={fr} value={email} onChange={onChange} />;
+  return (
+    <mail-quilt
+      onmq-change={(event) => onChange(event.detail.document)}
+      strings={fr}
+      value={email}
+    />
+  );
 }
 ```
 

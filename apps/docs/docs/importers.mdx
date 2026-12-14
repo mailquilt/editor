@@ -76,21 +76,19 @@ Set `allowHtmlFallback: false` when you want strictly native Blocks without `htm
 
 ## Shell Import dialog
 
-Pass `importEmail` to `<mail-quilt-shell>` (or `<MailQuiltShell>` in React) to upgrade the Shell's **More → Import** action from a JSON-only file picker into a multi-format **Import email** dialog (and bottom sheet on phones):
+Pass `importEmail` to `<mail-quilt-shell>` to upgrade the Shell's **More → Import** action from a JSON-only file picker into a multi-format **Import email** dialog (and bottom sheet on phones):
 
 ```tsx
-"use client";
-
+import "@mailquilt/editor";
 import { importEmail } from "@mailquilt/importers";
-import { MailQuiltShell } from "@mailquilt/react";
 
 export function EditorPage() {
   return (
     <div style={{ height: "100dvh" }}>
-      <MailQuiltShell
+      <mail-quilt-shell
         allowHtmlMode
         importEmail={importEmail}
-        saveKey="my-app:email"
+        save-key="my-app:email"
       />
     </div>
   );

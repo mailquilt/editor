@@ -18,7 +18,7 @@ One definition gives you:
 
 ## Define a Custom Block in one file
 
-`defineCustomBlock()` is exported by `@mailquilt/core`, `@mailquilt/editor`, and `@mailquilt/react`. Put your definition in a shared file that both your browser app and your server can import, with no DOM dependencies:
+`defineCustomBlock()` is exported by `@mailquilt/core` and `@mailquilt/editor`. Put your definition in a shared file that both your browser app and your server can import, with no DOM dependencies:
 
 ```ts
 // blocks/product-card.ts
@@ -125,17 +125,21 @@ export const productCardBlock = defineCustomBlock<ProductCardProps>({
 
 ## Register it in the editor
 
-Pass your array of definitions to `customBlocks` on `<mail-quilt>`, `<mail-quilt-shell>`, or the React components:
+Pass your array of definitions to `customBlocks` on `<mail-quilt>` or `<mail-quilt-shell>`:
 
 ```tsx
-import { MailQuilt } from "@mailquilt/react";
+import "@mailquilt/editor";
 import { productCardBlock } from "./blocks/product-card";
 
 const customBlocks = [productCardBlock];
 
 export function Editor({ email, onChange }) {
   return (
-    <MailQuilt value={email} onChange={onChange} customBlocks={customBlocks} />
+    <mail-quilt
+      customBlocks={customBlocks}
+      onmq-change={(event) => onChange(event.detail.document)}
+      value={email}
+    />
   );
 }
 ```

@@ -1,6 +1,6 @@
 ---
 title: Quick start
-description: Add the Mail Quilt email editor to an app with a bundler, save and export emails, and find the page for your setup, from a plain HTML page to React and Next.js.
+description: Add the Mail Quilt email editor to an app with a bundler, save and export emails, and find the page for your setup, from a plain HTML page to React, Vue, Angular and Svelte.
 seo:
   title: "Quick start: add a drag-and-drop email editor to your app"
 ---
@@ -29,16 +29,14 @@ If the editor will be a page of its own, the [Shell](./shell) gives you that pag
 
 ## Other setups
 
-<CardGroup cols={2}>
+<CardGroup cols={3}>
   <Card title="HTML, no build step" href="/docs/html">
     A plain HTML page, or a Rails, Laravel or Django template, with the CDN
     build.
   </Card>
   <Card title="React" href="/docs/react">
-    The `MailQuilt` and `MailQuiltShell` components, in a React 18 or 19 app.
-  </Card>
-  <Card title="Next.js" href="/docs/nextjs">
-    The editor in a Client Component, and the HTML from a Route Handler.
+    Use `<mail-quilt>` and `<mail-quilt-shell>` directly in React, with typed
+    JSX and SSR guidance.
   </Card>
   <Card title="Vue, Angular and Svelte" href="/docs/other-frameworks">
     How each one passes the email to the element and hears its events.
@@ -48,7 +46,7 @@ If the editor will be a page of its own, the [Shell](./shell) gives you that pag
 ## Two things to get right
 
 - **Only pass back the latest email.** An older one counts as a different email, so it opens and clears undo history. If you save each change to a server, don't set `value` from each response, or a slow response could replace what someone typed since.
-- **Listen for `mq-error` before the editor can refuse anything.** It fires just after the code that sets `value` finishes, and it isn't fired again. A listener added before setting `value`, as in the examples, or straight after it, hears it. One added later, such as in a React `useEffect`, misses it, and people see an empty editor with no explanation. The React component's `onError` is always listening in time. After a refusal, the editor keeps showing the email it had, and sends no `mq-change` until you set a `value` it takes, so the email still open isn't saved over the one you set. Edits made meanwhile aren't sent.
+- **Listen for `mq-error` before the editor can refuse anything.** It fires just after the code that sets `value` finishes, and it isn't fired again. A listener added before setting `value`, as in the examples, or straight after it (including React 19's `onmq-error` prop), hears it. One added later, such as in a React `useEffect`, misses it, and people see an empty editor with no explanation. After a refusal, the editor keeps showing the email it had, and sends no `mq-change` until you set a `value` it takes, so the email still open isn't saved over the one you set. Edits made meanwhile aren't sent.
 
 ## Next
 

@@ -19,7 +19,7 @@ Dark-mode simulation wraps only the preview iframes' `srcdoc`. `exportHtml()`, C
 
 ## Brand Check guardrails
 
-Pass a `brand` config (`BrandCheckOptions`) to `<mail-quilt>`, `<mail-quilt-shell>`, `MailQuilt`, or `checkEmail()` to catch off-brand colors, fonts, restricted phrases, unapproved link domains, and custom HTML size caps:
+Pass a `brand` config (`BrandCheckOptions`) to `<mail-quilt>`, `<mail-quilt-shell>`, or `checkEmail()` to catch off-brand colors, fonts, restricted phrases, unapproved link domains, and custom HTML size caps:
 
 ```ts
 editor.brand = {
@@ -55,7 +55,7 @@ Mail Quilt includes an offline Can I email ruleset for common client quirks:
 
 Advisories carry `severity: "advisory"` and code `client-compatibility`. In the editor they appear in a collapsible **Client notes** section so they never block **Ready to export** or inflate the **To fix** badge.
 
-- In `<mail-quilt>` / `MailQuilt`, `compatibility` defaults to `true`. Set `compatibility = false` to hide Client notes, or pass `{ clients: ["Classic Outlook"], features: ["rgba-background", "background-image-fallback"] }` to filter advisories to specific clients or features.
+- In `<mail-quilt>` and `<mail-quilt-shell>`, `compatibility` defaults to `true`. Set `compatibility = false` to hide Client notes, or pass `{ clients: ["Classic Outlook"], features: ["rgba-background", "background-image-fallback"] }` to filter advisories to specific clients or features.
 - In `checkEmail()`, `compatibility` is off by default for backwards compatibility — pass `compatibility: true` (or `{ clients?, features? }`) to include advisories on the server.
 
 ## On-demand broken-link checking (`checkLinks`)

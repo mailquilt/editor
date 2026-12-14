@@ -10,7 +10,7 @@ import cdnExample from "../../docs/_quick-start/cdn/index.html?raw";
 // oxlint-disable-next-line import/default -- "?raw" gives the file's text as its default export.
 import bundlerExample from "../../docs/_quick-start/plain-js/main.js?raw";
 // oxlint-disable-next-line import/default -- As above.
-import reactExample from "../../docs/_quick-start/nextjs/app/editor.tsx?raw";
+import reactExample from "../../docs/_quick-start/react-vite/src/editor.tsx?raw";
 
 /**
  * The quick start's files, each after its install command, highlighted as the
@@ -28,10 +28,10 @@ const examples = await Promise.all(
     { code: cdnExample, lang: "html", tab: "From a CDN", title: "index.html" },
     {
       code: reactExample,
-      install: "npm install @mailquilt/react",
+      install: "npm install @mailquilt/editor",
       lang: "tsx",
       tab: "React",
-      title: "app/editor.tsx",
+      title: "src/editor.tsx",
     },
   ].map(async ({ install, tab, ...source }) => ({
     html: await codeBlockHtml(source, data.config.codeThemes),
@@ -61,7 +61,7 @@ const examples = await Promise.all(
         These come from the{" "}
         <a class="site-link" href={withBase("/docs/quick-start")}>quick start</a
         >, <a class="site-link" href={withBase("/docs/html")}>HTML</a> and{" "}
-        <a class="site-link" href={withBase("/docs/nextjs")}>Next.js</a>{" "}
+        <a class="site-link" href={withBase("/docs/react")}>React</a>{" "}
         guides. The project's tests install each one in a fresh project and run
         it in a browser.
       </p>

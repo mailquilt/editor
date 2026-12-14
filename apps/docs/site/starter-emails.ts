@@ -10,12 +10,8 @@ const QUICK_START_DIR = path.join(
 
 const TARGET_SPECS = [
   {
-    packageName: "@mailquilt/react",
-    relativePath: "starter-email.ts",
-  },
-  {
     packageName: "@mailquilt/editor",
-    relativePath: path.join("other-frameworks", "starter-email.ts"),
+    relativePath: "starter-email.ts",
   },
 ] as const;
 
@@ -29,7 +25,7 @@ const TYPED_EXPORT_LINE = "export const starterEmail: BlocksDocument =";
  */
 const renderTypedStarterEmail = (
   source: string,
-  packageName: "@mailquilt/editor" | "@mailquilt/react",
+  packageName: "@mailquilt/editor",
   sourcePath: string
 ) => {
   if (!source.includes(EXPORT_LINE)) {

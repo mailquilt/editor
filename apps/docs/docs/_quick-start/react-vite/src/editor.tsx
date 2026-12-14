@@ -1,5 +1,5 @@
-import { MailQuilt } from "@mailquilt/react";
-import type { EmailDocument, MailQuiltElement } from "@mailquilt/react";
+import "@mailquilt/editor";
+import type { EmailDocument, MailQuilt } from "@mailquilt/editor";
 import { useRef, useState } from "react";
 
 import { starterEmail } from "./starter-email";
@@ -16,15 +16,16 @@ const savedEmail = (): EmailDocument => {
 };
 
 export const Editor = () => {
-  const editor = useRef<MailQuiltElement>(null);
+  const editor = useRef<MailQuilt>(null);
   const [email, setEmail] = useState(savedEmail);
   const [html, setHtml] = useState("");
   const [loadError, setLoadError] = useState("");
 
   return (
     <main>
-      <MailQuilt
-        onChange={(next) => {
+      <mail-quilt
+        onmq-change={(event) => {
+          const next = event.detail.document;
           setEmail(next);
           try {
             localStorage.setItem("email", JSON.stringify(next));
@@ -32,7 +33,7 @@ export const Editor = () => {
             // Storage is blocked or full.
           }
         }}
-        onError={setLoadError}
+        onmq-error={(event) => setLoadError(event.detail.reason)}
         ref={editor}
         value={email}
       />

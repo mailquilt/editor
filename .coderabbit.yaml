@@ -42,8 +42,6 @@ reviews:
     - path: "packages/editor/src/**"
       instructions: >-
         A Lit Web Component in Shadow DOM (ADR 0002), styled only through its theme tokens in theme.ts; any other property of its own is named --_mq-…. Preserve <mail-quilt>'s public contract (value, mq-change, mq-error, exportHtml()). Check keyboard, focus, position, text-boundary, and Selection bar paths against the ADRs (0004, 0007, 0008, 0011, 0012, 0014, 0015, 0016, 0020, 0021, 0023), WCAG 2.2 AA, and docs/agents/design.md.
-    - path: "packages/react/**"
-      instructions: The React components take only the props that mean something on their element, as the API page lists. Don't re-test the editor through them.
     - path: "**/test/**/*.test.ts"
       instructions: >-
         Follow docs/agents/testing.md: test each rule once at the lowest layer that can see it, one representative type for shared paths, each table row a different branch. Always keep security, public contract and accessibility cases.
@@ -103,7 +101,7 @@ reviews:
       - name: Changeset present
         mode: warning
         instructions: >-
-          Fail if code in a published package (packages/core, packages/renderer, packages/editor, packages/react) changes in a way users can see and no .changeset/*.md file is added or updated.
+          Fail if code in a published package (packages/core, packages/renderer, packages/editor, packages/importers, packages/templates, packages/ai, packages/mcp, packages/cli) changes in a way users can see and no .changeset/*.md file is added or updated.
       - name: Breaking changes declared
         mode: warning
         instructions: >-

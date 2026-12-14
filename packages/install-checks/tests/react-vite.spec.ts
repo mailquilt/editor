@@ -15,7 +15,7 @@ test("a React app built with Vite loads, saves and exports an email", async ({
   await checkLoadSaveExport(page, url);
 });
 
-test("a refused document reaches onError in a Vite React app", async ({
+test("a refused document fires onmq-error in a Vite React app", async ({
   page,
 }) => {
   await checkRefusedDocument(page, url);

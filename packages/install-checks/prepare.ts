@@ -9,7 +9,7 @@ import {
 } from "./fresh-projects.ts";
 import type { ProjectName } from "./fresh-projects.ts";
 
-const packages = ["core", "renderer", "editor", "react", "importers"];
+const packages = ["core", "renderer", "editor", "importers"];
 const here = import.meta.dirname;
 /** The code the quick start shows, which each fresh project is built from. */
 const quickStart = path.join(
@@ -24,32 +24,28 @@ const quickStart = path.join(
 /** The Shell's examples, each copied into a fresh project as a page of its own. */
 const shellExamples = path.join(quickStart, "..", "_shell");
 const shellPages = {
-  nextjs: path.join("app", "shell"),
   "plain-js": "shell",
   "react-vite": "src",
 } as const;
 /**
  * The starter email the setup pages show, and each folder whose samples import
- * it from beside them. Vue, Angular and Svelte's is typed from the editor.
+ * it from beside them.
  */
 const starterEmails = {
-  angular: { dirs: ["src/app"], file: "other-frameworks/starter-email.ts" },
+  angular: { dirs: ["src/app"], file: "starter-email.ts" },
   cdn: { dirs: ["."], file: "starter-email.js" },
-  nextjs: { dirs: ["app"], file: "starter-email.ts" },
   "plain-js": { dirs: [".", "save", "shell"], file: "starter-email.js" },
   "react-vite": { dirs: ["src"], file: "starter-email.ts" },
-  svelte: { dirs: ["src"], file: "other-frameworks/starter-email.ts" },
-  vue: { dirs: ["src"], file: "other-frameworks/starter-email.ts" },
+  svelte: { dirs: ["src"], file: "starter-email.ts" },
+  vue: { dirs: ["src"], file: "starter-email.ts" },
 } as const;
 /** Read by each project with TypeScript, which its build type-checks. */
 const publishedTypes = {
   file: path.join(here, "published-types.ts"),
-  into: { nextjs: "app", "react-vite": "src" },
+  into: { "react-vite": "src" },
 } as const;
 /** The docs' server-side examples, run in Node against the packed packages. */
 const serverCode = path.join(quickStart, "..", "_code");
-/** The Next.js guide's own files, added to the Next.js project. */
-const nextjsGuide = path.join(quickStart, "..", "_nextjs");
 const tarballs = path.join(freshProjectsDir, "tarballs");
 
 const pnpm = (cwd: string, ...args: string[]) => {
@@ -204,43 +200,34 @@ const prepareAll = () => {
 
   for (const project of projectNames) {
     const dir = freshProjectDir(project);
-    // The React project with React 18. It's built from the same code, and its
-    // own files then replace the React project's.
-    const name = project === "react-18-vite" ? "react-vite" : project;
-    cpSync(path.join(here, "projects", name), dir, { recursive: true });
-    cpSync(path.join(quickStart, name), dir, { recursive: true });
-    if (name === "plain-js") {
+    cpSync(path.join(here, "projects", project), dir, { recursive: true });
+    cpSync(path.join(quickStart, project), dir, { recursive: true });
+    if (project === "plain-js") {
       cpSync(serverCode, path.join(dir, "server"), { recursive: true });
     }
-    if (name === "nextjs") {
-      cpSync(nextjsGuide, dir, { recursive: true });
-    }
-    if (name in shellPages) {
+    if (project in shellPages) {
       cpSync(
-        path.join(shellExamples, name),
-        path.join(dir, shellPages[name as keyof typeof shellPages]),
+        path.join(shellExamples, project),
+        path.join(dir, shellPages[project as keyof typeof shellPages]),
         { recursive: true }
       );
     }
-    if (name in publishedTypes.into) {
+    if (project in publishedTypes.into) {
       cpSync(
         publishedTypes.file,
         path.join(
           dir,
-          publishedTypes.into[name as keyof typeof publishedTypes.into],
+          publishedTypes.into[project as keyof typeof publishedTypes.into],
           "published-types.ts"
         )
       );
     }
-    const { dirs, file } = starterEmails[name];
+    const { dirs, file } = starterEmails[project];
     for (const each of dirs) {
       cpSync(
         path.join(quickStart, file),
         path.join(dir, each, path.basename(file))
       );
-    }
-    if (project !== name) {
-      cpSync(path.join(here, "projects", project), dir, { recursive: true });
     }
     writeFileSync(
       path.join(dir, "pnpm-workspace.yaml"),
@@ -249,7 +236,7 @@ const prepareAll = () => {
     pnpm(dir, "install");
     checkInstalledFromTarballs(dir, project, packed);
     // A page with no bundler has no build step.
-    if (name !== "cdn") {
+    if (project !== "cdn") {
       pnpm(dir, "run", "build");
     }
   }

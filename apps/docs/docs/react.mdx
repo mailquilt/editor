@@ -1,17 +1,15 @@
 ---
 title: React
-description: Add the Mail Quilt drag-and-drop email editor to a React 18 or 19 app, such as one built with Vite, with the MailQuilt and MailQuiltShell components.
+description: Use the Mail Quilt drag-and-drop email editor Web Components directly in React 19 (and React 18), with TypeScript JSX types and SSR guidance.
 seo:
   title: "React email editor: add drag-and-drop email design to a React app"
 ---
 
-`@mailquilt/react` puts the editor in a React app as two components: `MailQuilt`, the editor, and `MailQuiltShell`, a whole editor page. Mail Quilt's tests build the code on this page in a Vite app with React 19, and again with React 18, type-check it, and run it in a browser, so it works as written. For Next.js, see the [Next.js](./nextjs) page.
+There's no separate React wrapper package. `<mail-quilt>` and `<mail-quilt-shell>` are Web Components, and React 19 passes their properties and listens to their custom events directly in JSX. Mail Quilt's tests build the code on this page in a Vite app with React 19, type-check it, and run it in a browser, so it works as written.
 
 ```package-install
-npm install @mailquilt/react
+npm install @mailquilt/editor
 ```
-
-`@mailquilt/react` works with React 18 and 19, and it installs the editor for you.
 
 ## The editor
 
@@ -23,18 +21,24 @@ npm install @mailquilt/react
   ./_quick-start/starter-email.ts
 </include>
 
+For TypeScript, add one reference file in your `src` folder so JSX checks `<mail-quilt>` and `<mail-quilt-shell>` props, `ref`, and custom event handlers:
+
+<include meta='title="src/mail-quilt.d.ts"'>
+  ./_quick-start/react-vite/src/mail-quilt.d.ts
+</include>
+
 Render `<Editor />` wherever the editor goes, such as from your `main.tsx`.
 
-- `value` opens an email, and `onChange` gets the new email after every change. Keep it in state, as here, and pass it back as `value`.
-- `onError` gets the reason when the editor refuses an email, or when its code can't load. It's always listening in time, so nobody is left looking at an empty editor.
-- `ref` gives you the `<mail-quilt>` element once the editor has loaded, so you can call `exportHtml()`.
+- Importing `@mailquilt/editor` defines `<mail-quilt>` and `<mail-quilt-shell>` before React renders, so React 19 sees every property on the element and sets `value` as a DOM property instead of an attribute.
+- `onmq-change` and `onmq-error` attach native DOM listeners for `mq-change` and `mq-error` in the same commit as `value`, so `onmq-error` is always listening in time if the first email is refused.
+- `ref` gives you the `<mail-quilt>` element directly, so you can call `exportHtml()`, `exportText()`, `apply()`, `select()`, or `subscribeOperations()`.
 - `starterEmail` is the email to open when nothing is saved yet. Your app can open one it already has, or the [example email](./document-format#example), which has a Block of each type.
 
-This example keeps the email in `localStorage` so it runs on its own. In your app, send each email to your server from `onChange` instead, as [Save emails to your server](./save-emails) shows, and don't set `value` from the server's answers.
+This example keeps the email in `localStorage` so it runs on its own. In your app, send each email to your server from `onmq-change` instead, as [Save emails to your server](./save-emails) shows, and don't set `value` from the server's answers.
 
 ## A whole editor page
 
-`MailQuiltShell` is the [Shell](./shell): the editor with the email's name, Export and Import, messages and saving in the browser. With `saveKey`, it keeps the email in the browser, and needs no callbacks:
+`<mail-quilt-shell>` is the [Shell](./shell): the editor with the email's name, Export and Import, messages and saving in the browser. With `save-key`, it keeps the email in the browser and needs no callbacks:
 
 <include meta='title="src/email-page.tsx"'>
   ./_shell/react-vite/email-page.tsx
@@ -42,17 +46,9 @@ This example keeps the email in `localStorage` so it runs on its own. In your ap
 
 The Shell fills the space you give it, so give its parent a height.
 
-## Image uploads
+## Host properties
 
-Pass `uploadImage` to let people upload images to your storage, from an Upload image button in the Image settings, or by dropping or pasting image files on the email. [Upload images](./upload-images) shows a function that does it:
-
-```tsx
-<MailQuilt onChange={setEmail} uploadImage={uploadImage} value={email} />
-```
-
-## Merge Tags
-
-Pass `mergeTags` with your app's tags, and typing `{{` in text, or in a setting that holds text or a URL, opens a list of them to pick from. The format bar gets a Merge Tag button too. [Merge Tags](./api#merge-tags) says how the list works:
+Pass `<mail-quilt>` properties directly in JSX — including `value`, `theme`, `chrome`, `preset`, `blocks`, `modes`, `uploadImage`, `media`, `pickImage`, `fonts`, `mergeTags`, `mergeTagSyntax`, `personas`, `starterEmails`, `savedRows`, `customBlocks`, `allowHtmlBlock`, `allowHtmlMode`, `importHtml`, `brand`, `compatibility`, `checkLinks`, `checkRules`, `canLock`, `canUnlock`, `availableLocales`, `presence`, `comments`, `currentUser`, `richTextPlugins`, `ai`, `sender`, `sendTest`, `socialIconsUrl`, `strings`, and `subject`:
 
 ```tsx
 const mergeTags = [
@@ -60,25 +56,130 @@ const mergeTags = [
   { name: "company" },
 ];
 
-<MailQuilt mergeTags={mergeTags} onChange={setEmail} value={email} />;
+<mail-quilt
+  mergeTags={mergeTags}
+  onmq-change={(event) => setEmail(event.detail.document)}
+  socialIconsUrl="https://cdn.example.com/mail-icons/"
+  uploadImage={uploadImage}
+  value={email}
+/>;
 ```
 
-A new array at each render is fine. The editor redraws its labels only when a tag in it changes.
+A new array or object reference at each render is fine — the editor only redraws when its contents change. For `<mail-quilt-shell>`, pass `heading`, `actions` (space-separated, such as `actions="export-html"`), `save-key`, and `importEmail` the same way. Standard HTML props such as `className`, `style`, and `aria-label` pass through to the element, and children with `slot="header-start"` or `slot="header-end"` slot into the top bar.
 
-## Social icons
+### Callback properties starting with `on`
 
-A Social Block's icons load from jsDelivr unless you serve them yourself. Pass `socialIconsUrl` with the URL of a folder in your storage that holds a copy of the renderer's icons, and the canvas, Check and export load them from there. [Social icons](./social-icons) says how:
+React 19 treats any custom-element JSX prop starting with `on` whose value is a function as a DOM event listener (`addEventListener`) instead of a property write. Because of that, assign the six `on*` callback properties (`onSaveRow`, `onSyncedRowChange`, `onCreateComment`, `onReplyComment`, `onResolveComment`, and `onDeleteComment`) through a `ref` instead of JSX:
 
 ```tsx
-<MailQuilt
-  onChange={setEmail}
-  socialIconsUrl="https://cdn.example.com/mail-icons/"
-  value={email}
-/>
+const editorRef = useRef<MailQuilt>(null);
+
+useLayoutEffect(() => {
+  const el = editorRef.current;
+  if (!el) return;
+  el.onSaveRow = handleSaveRow;
+  return () => {
+    el.onSaveRow = undefined;
+  };
+}, [handleSaveRow]);
+
+return <mail-quilt ref={editorRef} value={email} />;
 ```
 
-## Props
+`@mailquilt/editor/react` omits those six keys from JSX props so TypeScript catches accidental JSX usage at compile time.
 
-`MailQuilt` accepts every `<mail-quilt>` property as a React prop — including `value`, `onChange`, `onError`, `onPresenceChange`, `theme`, `chrome`, `preset`, `blocks`, `modes`, `uploadImage`, `media`, `pickImage`, `fonts`, `mergeTags`, `mergeTagSyntax`, `personas`, `starterEmails`, `savedRows`, `onSaveRow`, `customBlocks`, `allowHtmlBlock`, `allowHtmlMode`, `importHtml`, `brand`, `compatibility`, `checkLinks`, `checkRules`, `canLock`, `canUnlock`, `onSyncedRowChange`, `availableLocales`, `presence`, `comments`, `currentUser`, `onCreateComment`, `onReplyComment`, `onResolveComment`, `onDeleteComment`, `richTextPlugins`, `ai`, `sender`, `sendTest`, `socialIconsUrl`, `strings`, `subject`, and `ref`.
+## Server rendering (Next.js, React Router, TanStack Start, Astro)
 
-`MailQuiltShell` accepts all of those plus `heading`, `actions`, `saveKey`, and `importEmail`. Standard HTML props such as `className`, `style`, and `aria-label` pass through to the custom element. The [Editor API](./api#react) lists every prop with its type.
+`@mailquilt/editor` registers custom elements in the browser and references `HTMLElement` when imported, so importing it at the top level of a server-rendered module fails on the server.
+
+In an SSR framework, import `@mailquilt/editor` inside a client-only component's `useEffect` and wait until the element is defined before passing object/function props (or mount the component client-only with your framework's helper, such as `next/dynamic(..., { ssr: false })` or Astro's `client:only="react"`):
+
+```tsx
+"use client";
+
+import type { EmailDocument, MailQuilt } from "@mailquilt/editor";
+import { useEffect, useRef, useState } from "react";
+
+export function ClientEditor({ initial }: { initial: EmailDocument }) {
+  const editor = useRef<MailQuilt>(null);
+  const [ready, setReady] = useState(
+    () =>
+      typeof customElements !== "undefined" &&
+      customElements.get("mail-quilt") !== undefined
+  );
+  const [email, setEmail] = useState<EmailDocument>(initial);
+
+  useEffect(() => {
+    if (ready) return;
+    let cancelled = false;
+    import("@mailquilt/editor").then(() => {
+      if (!cancelled) setReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ready]);
+
+  if (!ready) {
+    // Empty element placeholder on the server and until the bundle loads.
+    return <mail-quilt />;
+  }
+
+  return (
+    <mail-quilt
+      onmq-change={(event) => setEmail(event.detail.document)}
+      ref={editor}
+      value={email}
+    />
+  );
+}
+```
+
+Waiting for `ready` matters even in React 19: if `<mail-quilt value={email} />` renders before `customElements.define("mail-quilt", ...)` runs, React sees no `value` property on the element yet and writes an attribute instead. To render HTML on the server from the saved JSON, use [`@mailquilt/renderer`](./render-on-a-server) in your server route or action — it has no DOM dependency.
+
+## React 18
+
+React 18 doesn't assign custom-element properties or attach custom event listeners from JSX props. If your app is still on React 18, assign properties and attach listeners through a `ref` in `useLayoutEffect`:
+
+```tsx
+import "@mailquilt/editor";
+import type { EmailDocument, MailQuilt } from "@mailquilt/editor";
+import { useLayoutEffect, useRef } from "react";
+
+export function EditorReact18({
+  email,
+  onChange,
+  onError,
+}: {
+  email: EmailDocument;
+  onChange: (next: EmailDocument) => void;
+  onError: (reason: string) => void;
+}) {
+  const ref = useRef<MailQuilt>(null);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const handleChange = (e: HTMLElementEventMap["mq-change"]) =>
+      onChange(e.detail.document);
+    const handleError = (e: HTMLElementEventMap["mq-error"]) =>
+      onError(e.detail.reason);
+    el.addEventListener("mq-change", handleChange);
+    el.addEventListener("mq-error", handleError);
+    return () => {
+      el.removeEventListener("mq-change", handleChange);
+      el.removeEventListener("mq-error", handleError);
+    };
+  }, [onChange, onError]);
+
+  useLayoutEffect(() => {
+    if (ref.current) {
+      ref.current.value = email;
+    }
+  }, [email]);
+
+  return <mail-quilt ref={ref} />;
+}
+```
+
+Use `useLayoutEffect` (not `useEffect`) so `mq-error` is attached before `value` is set and edits during fast typing aren't overwritten by a delayed effect.

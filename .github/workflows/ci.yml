@@ -236,7 +236,7 @@ jobs:
       # One suite at a time, as each builds and serves its own page first.
       - if: ${{ needs.changes.outputs.tested == 'true' }}
         run: >-
-          pnpm turbo run test --concurrency=1 --filter=@mailquilt/editor --filter=@mailquilt/react --filter=docs -- --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/${{ matrix.shards }}
+          pnpm turbo run test --concurrency=1 --filter=@mailquilt/editor --filter=docs -- --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/${{ matrix.shards }}
         env:
           CI: true
       # A failed first try leaves its screenshot, error snapshot and trace, even

@@ -225,5 +225,4 @@ test("active docs pages avoid retired 0.3 promises and duplicate HostFont rows",
     .filter((line) => /^\|\s*`HostFont`\s*\|/u.test(line));
   expect(hostFontRows).toHaveLength(1);
   expect(hostFontRows[0]).toContain("@mailquilt/editor");
-  expect(hostFontRows[0]).toContain("@mailquilt/react");
 });

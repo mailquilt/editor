@@ -377,10 +377,12 @@ test("the landing page shows only the default package before its script runs", a
   await expect(
     page.getByRole("heading", { name: "@mailquilt/editor" })
   ).toBeVisible();
-  for (const name of ["react", "core", "renderer"]) {
-    await expect(
-      page.getByRole("heading", { name: `@mailquilt/${name}` })
-    ).toBeHidden();
+  for (const name of [
+    "Optional packages",
+    "@mailquilt/core",
+    "@mailquilt/renderer",
+  ]) {
+    await expect(page.getByRole("heading", { name })).toBeHidden();
   }
 
   paused.resolve();
@@ -397,7 +399,7 @@ test("the landing page shows one package at a time, chosen by its tab", async ({
   await page.goto("/");
   // The code beside it has tabs of its own.
   const panels = page.getByRole("tabpanel", {
-    name: /^(?:editor|react|core|renderer)$/u,
+    name: /^(?:\+5 more|editor|core|renderer)$/u,
   });
 
   await expect(panels).toHaveCount(1);
@@ -408,6 +410,8 @@ test("the landing page shows one package at a time, chosen by its tab", async ({
   // On the bottom row, down goes nowhere.
   await page.keyboard.press("ArrowDown");
   await expect(panels).toContainText("@mailquilt/core");
+  await page.keyboard.press("ArrowUp");
+  await expect(panels).toContainText("Optional packages");
   await page.keyboard.press("End");
   await expect(panels).toContainText("@mailquilt/renderer");
 });
@@ -422,10 +426,13 @@ test.describe("without JavaScript", () => {
     test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
     await page.goto("/");
 
-    for (const name of ["editor", "react", "core", "renderer"]) {
-      await expect(
-        page.getByRole("heading", { name: `@mailquilt/${name}` })
-      ).toBeVisible();
+    for (const name of [
+      "Optional packages",
+      "@mailquilt/editor",
+      "@mailquilt/core",
+      "@mailquilt/renderer",
+    ]) {
+      await expect(page.getByRole("heading", { name })).toBeVisible();
     }
   });
 
@@ -440,7 +447,7 @@ test.describe("without JavaScript", () => {
     await expect(page.getByRole("tabpanel")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Copy" })).toHaveCount(0);
     await expect(page.getByRole("group", { name: "Row layout" })).toBeHidden();
-    for (const id of ["editor", "react", "core", "renderer"]) {
+    for (const id of ["more", "editor", "core", "renderer"]) {
       await expect(page.locator(`#package-${id}`)).not.toHaveAttribute(
         "tabindex"
       );
@@ -1055,10 +1062,7 @@ test("syncStarterEmails reports missing generated files as stale and recreates t
     );
     expect(
       syncStarterEmails({ check: true, quickStartDir: dir })
-    ).toStrictEqual([
-      "starter-email.ts",
-      nodePath.join("other-frameworks", "starter-email.ts"),
-    ]);
+    ).toStrictEqual(["starter-email.ts"]);
     expect(
       syncStarterEmails({ check: false, quickStartDir: dir })
     ).toStrictEqual([]);

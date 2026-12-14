@@ -84,7 +84,6 @@ if (!result.ok) {
 
 - [`@mailquilt/renderer`](https://www.npmjs.com/package/@mailquilt/renderer) — Render a document to email-client HTML and plain text, and run `checkEmail()`.
 - [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mail-quilt>` and `<mail-quilt-shell>` Web Components for any framework.
-- [`@mailquilt/react`](https://www.npmjs.com/package/@mailquilt/react) — React 18 & 19 components (`MailQuilt` and `MailQuiltShell`).
 - [`@mailquilt/importers`](https://www.npmjs.com/package/@mailquilt/importers) — Import Unlayer, Beefree, MJML, and raw HTML into Format `v7`.
 
 [Docs](https://editor.mailquilt.com/docs/change-emails-in-code) · [Document format](https://editor.mailquilt.com/docs/document-format) · [Playground](https://editor.mailquilt.com/playground) · [Source](https://github.com/mailquilt/editor) · MIT

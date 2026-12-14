@@ -33,10 +33,10 @@ Mail Quilt is a set of free, MIT-licensed packages for adding a drag-and-drop em
 | If you want… | Use |
 |---|---|
 | A whole editor page, ready-made | The Shell, `<mail-quilt-shell>` |
-| An extensible email editor inside your own app (Studio or Simple writing preset) | The editor, `<mail-quilt>`, or its React component |
+| An extensible email editor inside your own app (Studio or Simple writing preset) | The editor, `<mail-quilt>` |
 | Server-side rendering, pre-send checking, programmatic generation, or AI/MCP automation | `@mailquilt/core` and `@mailquilt/renderer` |
 
-The editor is a Web Component, so it works in any framework or none. A React wrapper ships today, and Vue and Svelte wrappers follow only if the typed element isn't enough. `@mailquilt/core` and `@mailquilt/renderer` are the headless email engine underneath: they run on servers, in CI, and behind AI tools without a DOM, while `<mail-quilt>` is designed to be extended through providers, slots, presets and custom Blocks rather than rebuilt from scratch.
+The editor is a Web Component, so it works directly in React, Vue, Angular, Svelte, or plain HTML without framework wrapper packages (with type-only JSX/template augmentations from `@mailquilt/editor/react`, `@mailquilt/editor/vue`, and `@mailquilt/editor/svelte`). `@mailquilt/core` and `@mailquilt/renderer` are the headless email engine underneath: they run on servers, in CI, and behind AI tools without a DOM, while `<mail-quilt>` is designed to be extended through providers, slots, presets and custom Blocks rather than rebuilt from scratch.
 
 Today, people build emails by dragging Blocks into Rows and Columns, from the keyboard, in distraction-free Simple mode (`preset="simple"`), in Full HTML mode (`allowHtmlMode`), through BYO AI visual Command diffs (`@mailquilt/ai`), or via coding agents using `@mailquilt/mcp` and `@mailquilt/cli` (`mailquilt dev`), with starter templates (`@mailquilt/templates`), multi-format importers (`@mailquilt/importers`), dynamic display rules/loops/personas, template governance/locks/RTL/translations, Check Studio (dark-mode simulation, brand guardrails, Can I email advisories, custom rules), Custom Blocks, Media Library, and opt-in real-time collaboration & review comment primitives all shipped in `0.11.0`.
 
@@ -228,15 +228,19 @@ With a bundler, import `@mailquilt/editor`. Without one, such as in Rails, Larav
 
 ### The Shell
 
-`<mail-quilt-shell>` is a ready-made editor page: the editor with a header, Import and Export, and messages. It takes the same `value`, events and `exportHtml()` as `<mail-quilt>`, plus `heading`, `actions` to choose its buttons, and `save-key` to keep the email in the browser. React has it as `MailQuiltShell`. The [Shell page](apps/docs/docs/shell.mdx) has the details.
+`<mail-quilt-shell>` is a ready-made editor page: the editor with a header, Import and Export, and messages. It takes the same `value`, events and `exportHtml()` as `<mail-quilt>`, plus `heading`, `actions` to choose its buttons, and `save-key` to keep the email in the browser. The [Shell page](apps/docs/docs/shell.mdx) has the details.
 
-### React
+### React and other frameworks
 
 ```tsx
-<MailQuilt value={document} onChange={setDocument} onError={showError} />
+<mail-quilt
+  value={document}
+  onmq-change={(event) => setDocument(event.detail.document)}
+  onmq-error={(event) => showError(event.detail.reason)}
+/>
 ```
 
-The custom element is only registered in the browser, so the components are safe in server-rendered apps such as Next.js. Other frameworks, such as Vue, Svelte, Solid and Angular, use `<mail-quilt>` directly. Vue and Svelte wrappers follow if the element alone isn't enough, with the same ideas in each framework's conventions.
+React 19, Vue, Svelte, Solid, and Angular all use `<mail-quilt>` and `<mail-quilt-shell>` directly, with zero framework wrapper packages to maintain. `@mailquilt/editor/react`, `@mailquilt/editor/vue`, and `@mailquilt/editor/svelte` provide type-only JSX/template declarations. In SSR frameworks, import `@mailquilt/editor` inside a client-only effect or component so the server renders an empty `<mail-quilt>` placeholder.
 
 ### Without the editor
 
@@ -258,8 +262,7 @@ mailquilt/
 └── packages/
     ├── core/                # The document, Commands, Operations, undo and migrations
     ├── renderer/            # Document → MJML → HTML
-    ├── editor/              # <mail-quilt> and <mail-quilt-shell>, plus a CDN build
-    ├── react/               # React components
+    ├── editor/              # <mail-quilt> and <mail-quilt-shell>, plus a CDN build and React/Vue/Svelte types
     ├── importers/           # Pure TS importers for Unlayer, Beefree, MJML, and raw HTML
     ├── templates/           # Optional MIT starter emails and Saved Rows (zero runtime deps)
     ├── ai/                  # Optional BYO AI engine (validated Command diffs, zero API keys)
@@ -269,7 +272,7 @@ mailquilt/
     └── typescript-config/   # Shared tsconfig files
 ```
 
-Planned packages are added when their work starts: `vue` and `svelte` only if the typed element isn't enough.
+Framework wrapper packages are intentionally omitted: `<mail-quilt>` and `<mail-quilt-shell>` are used directly in React, Vue, Angular, and Svelte, with type-only JSX/template augmentations shipped from `@mailquilt/editor/react`, `@mailquilt/editor/vue`, and `@mailquilt/editor/svelte`.
 
 ### Dependency rules
 
@@ -301,7 +304,7 @@ Ultracite's framework rules are set per package, because the rules of different 
 
 ## 8. What's released
 
-- The packages `core`, `renderer`, `editor` (with a CDN build), `react` (supporting React 18 and 19), `importers` (Unlayer JSON, Beefree JSON, MJML, and raw HTML), `templates` (16 Starter emails and 16 Saved Rows), `mcp` (standalone stdio MCP server with 9 tools including `import_email`), `cli` (`import`, `render`, `check`, `mcp`, and localhost `mailquilt dev`) and `ai` (BYO model engine backed by `core` schemas), plus Vue, Angular and Svelte tested in `install-checks` with types for the element
+- The packages `core`, `renderer`, `editor` (with a CDN build and typed React, Vue, and Svelte bindings), `importers` (Unlayer JSON, Beefree JSON, MJML, and raw HTML), `templates` (16 Starter emails and 16 Saved Rows), `mcp` (standalone stdio MCP server with 9 tools including `import_email`), `cli` (`import`, `render`, `check`, `mcp`, and localhost `mailquilt dev`) and `ai` (BYO model engine backed by `core` schemas), plus React, Vue, Angular and Svelte tested in `install-checks` with types for the element
 - Opt-in Multiplayer & Review primitives (staying cleanly on Format `v7` with zero bundled CRDT dependency): validated `applyRemote()` on `Editor`, `HtmlEditor`, `<mail-quilt>`, and `<mail-quilt-shell>` without touching local undo history or focus, `ChangeMeta.origin` on `subscribe()` / `subscribeOperations()`, `loadOperations()` / `loadHtmlOperations()` / `validateOperation()` for untrusted network payloads, live collaborator presence (`presence`, `setPresence()`, `clearPresence()`, `mq-presence` / `onPresenceChange`, top-bar avatar stack + Collaborators popover + WCAG-contrasted canvas peer pills), host-owned threaded review comments (`comments`, `currentUser`, `onCreateComment`, `onReplyComment`, `onResolveComment`, `onDeleteComment`, desktop margin pins, floating/docked Comments card, phone sheets), and `richTextPlugins` ProseMirror (`y-prosemirror`) seam
 - Format `v7` (`EmailDocument = BlocksDocument | HtmlDocument`, `/schema/v7.json` `oneOf` alongside frozen `v4`–`v6`), opt-in Full HTML Mode (`allowHtmlMode`, lazy-loaded CodeMirror 6 + live sandboxed split preview, Gmail 102 KB byte gauge, anchored `HTML settings`, Check Studio support, safe `Blocks ↔ HTML` switching with lossless `previousBlocks` restore or `importHtml` conversion), and opt-in Shell multi-format Import dialog (`importEmail` with File/Paste tabs, auto-detection, format override, warnings, and `allowHtmlFallback`)
 - 1-file declarative Custom Blocks API (`defineCustomBlock`, `customBlocks`, 10 plain-label `PublicSettingsField` variants, dynamic `renderCanvas`, SSR `renderHtml`/`renderText`/`check`, automatic `@mailquilt/ai` and `@mailquilt/mcp` schema discovery), plus the built-in `countdownBlock` (`BUILTIN_CUSTOM_BLOCKS`)
@@ -337,7 +340,7 @@ Ultracite's framework rules are set per package, because the rules of different 
 
 ### The docs and the Playground
 
-`apps/docs` is one static site, built with Blume and served from its root. It has the docs, a live visual gallery of all 16 Starter emails and 16 Saved Rows in `@mailquilt/templates`, a page of tested email clients that lists where the export was checked and its known limits, and the Playground: one page where anyone can try the editor. The Playground keeps emails in the browser, imports and exports JSON, and exports HTML. It runs on `@mailquilt/react`, so it tests the wrapper too.
+`apps/docs` is one static site, built with Blume and served from its root. It has the docs, a live visual gallery of all 16 Starter emails and 16 Saved Rows in `@mailquilt/templates`, a page of tested email clients that lists where the export was checked and its known limits, and the Playground: one page where anyone can try the editor. The Playground keeps emails in the browser, imports and exports JSON, and exports HTML. It mounts `<mail-quilt-shell>` directly inside React, using `@mailquilt/editor/react` types.
 
 ## 9. Subsystem design notes
 
@@ -397,8 +400,8 @@ Includes validated `applyRemote()` (leaves local undo/focus intact), live `prese
 ## 10. Quality and testing
 
 - **Unit tests (Vitest):** Commands, undo and redo, migrations, the renderer and the editor's key map.
-- **Browser tests (Playwright):** drag and drop, the keyboard, undo, settings, export and the React wrapper, in Chromium, Firefox and WebKit, with automated accessibility checks.
-- **Install checks:** the packed packages are installed in fresh CDN, plain JavaScript, React with Vite, React 18 with Vite, Next.js, Vue, Svelte, and Angular projects, and tested there.
+- **Browser tests (Playwright):** drag and drop, the keyboard, undo, settings, export, the Shell, and the docs site/Playground, in Chromium, Firefox and WebKit, with automated accessibility checks.
+- **Install checks:** the packed packages are installed in fresh CDN, plain JavaScript, React with Vite, Vue, Svelte, and Angular projects, and tested there.
 - **Email clients:** the export is checked in Email on Acid, in Gmail, Apple Mail, iOS Mail, every version of Outlook, Yahoo, AOL and European webmail, in light and dark mode. The docs list the clients, when they were checked, and the known limits.
 - **By hand, before each release that adds a Block or changes what the renderer writes:** the same check in Email on Acid, with a fixed set of test emails that use every Block and layout. The docs' page of tested clients then gets the new date.
 - **By hand, before `1.0.0`:** typing Japanese in Safari, Firefox and Chrome (automated tests can only simulate it in Chromium), and touch.

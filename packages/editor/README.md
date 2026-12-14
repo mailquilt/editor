@@ -10,7 +10,7 @@ Part of the [Mail Quilt](https://editor.mailquilt.com/docs/packages) suite — f
 
 - **Browsers:** Chrome/Edge 111+, Firefox 121+, Safari 16.4+. Requires a browser DOM (`@mailquilt/editor/strings` and `@mailquilt/editor/locales*` are Node/SSR-safe).
 - **ES modules only** (`"type": "module"`). Importing `@mailquilt/editor` has the side effect of registering `<mail-quilt>` and `<mail-quilt-shell>`.
-- **Optional peer dependencies:** `vue` or `svelte` only if you import the template type augmentations `@mailquilt/editor/vue` or `@mailquilt/editor/svelte`.
+- **Optional peer dependencies:** `react`, `vue`, or `svelte` only if you import the template type augmentations `@mailquilt/editor/react`, `@mailquilt/editor/vue`, or `@mailquilt/editor/svelte`.
 
 ## Install
 
@@ -76,7 +76,7 @@ try {
 - **`@mailquilt/editor`** — Registers `<mail-quilt>` and `<mail-quilt-shell>`, exports `MailQuilt`, `MailQuiltShell`, `STRINGS`, `defineCustomBlock`, `countdownBlock`, `BUILTIN_CUSTOM_BLOCKS`, and all TypeScript types.
 - **`@mailquilt/editor/locales` & `@mailquilt/editor/locales/<code >`** — 8 built-in UI locales (`en`, `es`, `fr`, `de`, `pt-br`, `ja`, `ar`, `he`) plus `getLocale(tag)`, tree-shakable and Node/SSR-safe.
 - **`@mailquilt/editor/strings`** — `STRINGS` default English dictionary and `MailQuiltStrings` / `PluralStringId` types (Node/SSR-safe).
-- **`@mailquilt/editor/vue` & `@mailquilt/editor/svelte`** — TypeScript template augmentations for `<mail-quilt>` and `<mail-quilt-shell>` properties and `mq-*` events.
+- **`@mailquilt/editor/react`, `@mailquilt/editor/vue` & `@mailquilt/editor/svelte`** — TypeScript template/JSX augmentations for `<mail-quilt>` and `<mail-quilt-shell>` properties and `mq-*` events.
 - **Host properties & opt-in features:** `theme` (`"light" | "dark" | "auto"`), `chrome` (`"floating" | "docked"`), `preset` (`"studio" | "simple"`), `blocks`, `modes`, `uploadImage`, `media`, `pickImage`, `mergeTags`, `mergeTagSyntax`, `personas`, `starterEmails`, `savedRows`, `onSaveRow`, `customBlocks`, `allowHtmlBlock`, `allowHtmlMode`, `importHtml`, `importEmail` (Shell), `brand`, `compatibility`, `checkLinks`, `checkRules`, `canLock`, `canUnlock`, `onSyncedRowChange`, `availableLocales`, `presence`, `comments`, `currentUser`, `richTextPlugins`, `ai`, `socialIconsUrl`, and `strings`.
 - **Programmatic & collaboration methods:** `apply()`, `applyRemote()`, `select()`, `getSelection()`, `setPresence()`, `clearPresence()`, `subscribeOperations()`, plus `mq-change`, `mq-error`, and `mq-presence` events.
 
@@ -89,7 +89,6 @@ try {
 
 ## Related packages
 
-- [`@mailquilt/react`](https://www.npmjs.com/package/@mailquilt/react) — React 18 & 19 wrapper components (installs `@mailquilt/editor` for you).
 - [`@mailquilt/core`](https://www.npmjs.com/package/@mailquilt/core) — Document model, Commands, and `createEmail()`.
 - [`@mailquilt/renderer`](https://www.npmjs.com/package/@mailquilt/renderer) — Server-side HTML/text rendering and `checkEmail()`.
 - [`@mailquilt/templates`](https://www.npmjs.com/package/@mailquilt/templates) — 16 MIT Starter emails and 16 Saved Rows.
