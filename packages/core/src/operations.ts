@@ -173,6 +173,9 @@ const editPlacement = (
 };
 
 const insertItem: ListEdit = (list, index, item) => {
+  if (index < 0 || index > list.length) {
+    throw new Error(`Index ${index} out of bounds for length ${list.length}`);
+  }
   // A copy, because later Operations change this item in place.
   list.splice(index, 0, structuredClone(item));
 };
@@ -183,6 +186,41 @@ const removeItem: ListEdit = (list, index, item) => {
     throw new Error(`No "${item.id}" at index ${index}`);
   }
   list.splice(index, 1);
+};
+
+const applyMove = (
+  document: BlocksDocument,
+  operation: Extract<Operation, { type: "move" }>
+) => {
+  if ("rowId" in operation) {
+    const { from, rowId, to } = operation;
+    if (document.rows[from.index]?.id !== rowId) {
+      throw new Error(`No Row "${rowId}" at index ${from.index}`);
+    }
+    const [row] = document.rows.splice(from.index, 1) as [Row];
+    if (to.index < 0 || to.index > document.rows.length) {
+      throw new Error(
+        `Target index ${to.index} out of bounds for length ${document.rows.length}`
+      );
+    }
+    document.rows.splice(to.index, 0, row);
+    return;
+  }
+  const { blockId, from, to } = operation;
+  const { blocks } = getColumn(document, from.columnId);
+  if (blocks[from.index]?.id !== blockId) {
+    throw new Error(
+      `No Block "${blockId}" at index ${from.index} of "${from.columnId}"`
+    );
+  }
+  const target = getColumn(document, to.columnId).blocks;
+  const [block] = blocks.splice(from.index, 1) as [Block];
+  if (to.index < 0 || to.index > target.length) {
+    throw new Error(
+      `Target index ${to.index} out of bounds for length ${target.length}`
+    );
+  }
+  target.splice(to.index, 0, block);
 };
 
 /** Changes `document` in place. */
@@ -200,25 +238,7 @@ export const applyOperation = (
       break;
     }
     case "move": {
-      if ("rowId" in operation) {
-        const { from, rowId, to } = operation;
-        if (document.rows[from.index]?.id !== rowId) {
-          throw new Error(`No Row "${rowId}" at index ${from.index}`);
-        }
-        const [row] = document.rows.splice(from.index, 1) as [Row];
-        document.rows.splice(to.index, 0, row);
-        break;
-      }
-      const { blockId, from, to } = operation;
-      const { blocks } = getColumn(document, from.columnId);
-      if (blocks[from.index]?.id !== blockId) {
-        throw new Error(
-          `No Block "${blockId}" at index ${from.index} of "${from.columnId}"`
-        );
-      }
-      const target = getColumn(document, to.columnId).blocks;
-      const [block] = blocks.splice(from.index, 1) as [Block];
-      target.splice(to.index, 0, block);
+      applyMove(document, operation);
       break;
     }
     case "setProps": {

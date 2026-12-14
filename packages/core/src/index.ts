@@ -84,6 +84,26 @@ export {
   loadDocument,
   loadHtmlDocument,
 } from "./load-document.js";
+export {
+  loadHtmlOperations,
+  loadOperations,
+  validateOperation,
+} from "./collaboration.js";
+export type {
+  ApplyRemoteResult,
+  ChangeMeta,
+  ChangeOrigin,
+  CollaboratorPresence,
+  CommentAuthor,
+  CommentMessage,
+  CommentTarget,
+  CommentThread,
+  LoadHtmlOperationsResult,
+  LoadOperationsResult,
+  PresenceTarget,
+  RemoteRefusalCode,
+  ValidateOperationsOptions,
+} from "./collaboration.js";
 export type { Operation } from "./operations.js";
 export { sanitizeEmailHtml } from "./sanitize-html.js";
 export type { SanitizeEmailHtmlOptions } from "./sanitize-html.js";

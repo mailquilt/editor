@@ -1,3 +1,12 @@
+import {
+  loadOperations,
+  validateBlockPropsForDocument,
+} from "./collaboration.js";
+import type {
+  ApplyRemoteResult,
+  ChangeMeta,
+  ChangeOrigin,
+} from "./collaboration.js";
 import type { Command } from "./command-schema.js";
 import { planCommand } from "./commands.js";
 import type { RefusalCode } from "./commands.js";
@@ -46,6 +55,11 @@ export interface ApplyOptions {
 
 export interface Editor {
   apply: (command: Command, options?: ApplyOptions) => ApplyResult;
+  /**
+   * Validates and applies a batch of remote `Operation`s atomically without
+   * adding them to the local undo stack or clearing local redo.
+   */
+  applyRemote: (operations: readonly Operation[]) => ApplyRemoteResult;
   /** Returns false when there is nothing to undo. */
   undo: () => boolean;
   /** Returns false when there is nothing to redo. */
@@ -56,18 +70,21 @@ export interface Editor {
   canRedo: () => boolean;
   getDocument: () => BlocksDocument;
   /**
-   * Calls `listener` with the Operations of each change, including undo and
-   * redo. Returns a function that ends the subscription. Subscribing a function
-   * that's already subscribed adds nothing, so one call ends it. Each change is
-   * delivered to the listeners subscribed when its delivery starts. A listener
-   * that throws doesn't stop the others hearing of the change. Once they all
-   * have, the first error is thrown from the `apply()`, `undo()` or `redo()`
-   * that made it. A Command that a listener applies is heard of once every
-   * listener has heard of the change before it, which is after that `apply()`
-   * has returned, so an error from hearing of it is thrown from the call that
-   * made the first change.
+   * Calls `listener` with the Operations of each change, including remote
+   * changes, undo and redo, along with `meta.origin`. Returns a function that
+   * ends the subscription. Subscribing a function that's already subscribed
+   * adds nothing, so one call ends it. Each change is delivered to the
+   * listeners subscribed when its delivery starts. A listener that throws
+   * doesn't stop the others hearing of the change. Once they all have, the
+   * first error is thrown from the `apply()`, `applyRemote()`, `undo()` or
+   * `redo()` that made it. A Command that a listener applies is heard of once
+   * every listener has heard of the change before it, which is after that
+   * `apply()` has returned, so an error from hearing of it is thrown from the
+   * call that made the first change.
    */
-  subscribe: (listener: (operations: Operation[]) => void) => () => void;
+  subscribe: (
+    listener: (operations: Operation[], meta: ChangeMeta) => void
+  ) => () => void;
 }
 
 /**
@@ -122,7 +139,52 @@ export const editorOfLoaded = (
   const undoStack: Operation[][] = [];
   const redoStack: Operation[][] = [];
   let openMergeKey: string | undefined;
-  const listeners = new Set<(operations: Operation[]) => void>();
+  const listeners = new Set<
+    (operations: Operation[], meta: ChangeMeta) => void
+  >();
+
+  const tryApplyBatch = (
+    operations: readonly Operation[]
+  ):
+    | { ok: true; next: BlocksDocument }
+    | { ok: false; code: "conflict" | "invalidDocument"; reason: string } => {
+    const working = structuredClone(current);
+    for (const [index, operation] of operations.entries()) {
+      const propsError = validateBlockPropsForDocument(
+        working,
+        operation,
+        customBlocks
+      );
+      if (propsError) {
+        return {
+          code: "invalidDocument",
+          ok: false,
+          reason: `operations[${index}]: ${propsError}`,
+        };
+      }
+      try {
+        applyOperation(working, operation);
+      } catch (error) {
+        return {
+          code: "conflict",
+          ok: false,
+          reason:
+            error instanceof Error
+              ? `operations[${index}]: ${error.message}`
+              : `operations[${index}]: Failed to apply operation`,
+        };
+      }
+    }
+    const checked = loadBlocksDocument(working);
+    if (!checked.ok) {
+      return {
+        code: "invalidDocument",
+        ok: false,
+        reason: checked.reason,
+      };
+    }
+    return { next: checked.document, ok: true };
+  };
 
   const changeDocument = (operations: Operation[]) => {
     const next = structuredClone(current);
@@ -135,7 +197,7 @@ export const editorOfLoaded = (
   // A listener can apply a Command of its own. Its change happens at once, but
   // listeners hear of it only after every listener has heard of the one before,
   // so each hears them in order.
-  const unheard: Operation[][] = [];
+  const unheard: { meta: ChangeMeta; operations: Operation[] }[] = [];
   let notifying = false;
 
   /**
@@ -143,8 +205,8 @@ export const editorOfLoaded = (
    * listener that throws doesn't stop the others hearing of a change that has
    * happened. Its error is thrown once they all have.
    */
-  const notify = (operations: Operation[]) => {
-    unheard.push(operations);
+  const notify = (operations: Operation[], origin: ChangeOrigin) => {
+    unheard.push({ meta: { origin }, operations });
     if (notifying) {
       return;
     }
@@ -154,7 +216,7 @@ export const editorOfLoaded = (
       const snapshot = [...listeners];
       for (const listener of snapshot) {
         try {
-          listener(structuredClone(next));
+          listener(structuredClone(next.operations), { ...next.meta });
         } catch (error) {
           failure ??= { error };
         }
@@ -224,7 +286,7 @@ export const editorOfLoaded = (
         openMergeKey = mergeKey;
       }
       redoStack.length = 0;
-      notify(operations);
+      notify(operations, "local");
       return createdId === undefined ? { ok: true } : { createdId, ok: true };
     },
     applyAll: (commands, options) => {
@@ -250,23 +312,51 @@ export const editorOfLoaded = (
         undoStack.push([...allOperations]);
         openMergeKey = undefined;
         redoStack.length = 0;
-        notify(allOperations);
+        notify(allOperations, "local");
       }
       return { ok: true };
+    },
+    applyRemote: (rawOperations) => {
+      const loadedOps = loadOperations(rawOperations, { customBlocks });
+      if (!loadedOps.ok) {
+        return {
+          code: "invalidOperation",
+          ok: false,
+          reason: loadedOps.reason,
+        };
+      }
+      if (loadedOps.operations.length === 0) {
+        return { appliedCount: 0, ok: true };
+      }
+      const applied = tryApplyBatch(loadedOps.operations);
+      if (!applied.ok) {
+        return applied;
+      }
+      current = applied.next;
+      openMergeKey = undefined;
+      notify(loadedOps.operations, "remote");
+      return { appliedCount: loadedOps.operations.length, ok: true };
     },
     canRedo: () => redoStack.length > 0,
     canUndo: () => undoStack.length > 0,
     getDocument: () => structuredClone(current),
     redo: () => {
-      const step = redoStack.pop();
-      if (!step) {
-        return false;
+      while (redoStack.length > 0) {
+        const step = redoStack.pop();
+        if (!step) {
+          return false;
+        }
+        const applied = tryApplyBatch(step);
+        if (!applied.ok) {
+          continue;
+        }
+        current = applied.next;
+        undoStack.push(step);
+        openMergeKey = undefined;
+        notify(step, "redo");
+        return true;
       }
-      changeDocument(step);
-      undoStack.push(step);
-      openMergeKey = undefined;
-      notify(step);
-      return true;
+      return false;
     },
     subscribe: (listener) => {
       listeners.add(listener);
@@ -275,16 +365,23 @@ export const editorOfLoaded = (
       };
     },
     undo: () => {
-      const step = undoStack.pop();
-      if (!step) {
-        return false;
+      while (undoStack.length > 0) {
+        const step = undoStack.pop();
+        if (!step) {
+          return false;
+        }
+        const reversed = step.map(reverseOperation).toReversed();
+        const applied = tryApplyBatch(reversed);
+        if (!applied.ok) {
+          continue;
+        }
+        current = applied.next;
+        redoStack.push(step);
+        openMergeKey = undefined;
+        notify(reversed, "undo");
+        return true;
       }
-      const reversed = step.map(reverseOperation).toReversed();
-      changeDocument(reversed);
-      redoStack.push(step);
-      openMergeKey = undefined;
-      notify(reversed);
-      return true;
+      return false;
     },
   };
 };
@@ -305,7 +402,24 @@ export const createEditor = ({
   if (!loaded.ok) {
     throw new Error(loaded.reason);
   }
-  const { apply, canRedo, canUndo, getDocument, redo, subscribe, undo } =
-    editorOfLoaded(loaded, { customBlocks });
-  return { apply, canRedo, canUndo, getDocument, redo, subscribe, undo };
+  const {
+    apply,
+    applyRemote,
+    canRedo,
+    canUndo,
+    getDocument,
+    redo,
+    subscribe,
+    undo,
+  } = editorOfLoaded(loaded, { customBlocks });
+  return {
+    apply,
+    applyRemote,
+    canRedo,
+    canUndo,
+    getDocument,
+    redo,
+    subscribe,
+    undo,
+  };
 };
