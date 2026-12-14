@@ -1,5 +1,16 @@
 # @mailquilt/react
 
+## 0.11.0
+
+### Minor Changes
+
+- 31d5e2b: Add opt-in real-time multiplayer presence, threaded review comments, `applyRemote()`, `setPresence()`, `mq-presence` / `onPresenceChange`, `ChangeMeta` in `subscribeOperations()`, and the `richTextPlugins` ProseMirror collaboration seam (supporting `y-prosemirror` with zero bundled CRDT dependency).
+
+### Patch Changes
+
+- Updated dependencies [31d5e2b]
+  - @mailquilt/editor@0.11.0
+
 ## 0.10.0
 
 ### Minor Changes
