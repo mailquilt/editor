@@ -9,21 +9,27 @@ import {
 } from "@mailquilt/core";
 import type {
   ApplyOptions,
+  ApplyRemoteResult,
   ApplyResult,
   Block,
   BlocksDocument,
   BlockType,
+  ChangeMeta,
+  CollaboratorPresence,
   Command,
+  CommentTarget,
   CustomBlockDefinition,
   DisplayCondition,
   EmailDocument,
   HtmlDocument,
   HtmlEditor,
   HtmlEmailSettings,
+  HtmlOperation,
   LoadResult,
   LockConfig,
   MergeTagSyntax,
   Operation,
+  PresenceTarget,
   RichTextDocument,
   RowLoop,
   TestPersona,
@@ -96,6 +102,31 @@ import {
   renderCheck,
 } from "./check-mode.js";
 import {
+  collaborationStyles,
+  indexCanvasCollaboration,
+  renderCommentsPanel,
+  renderPhoneCommentsButton,
+  renderPhoneCommentsSheet,
+  renderPhonePresenceMenuItem,
+  renderPhonePresenceSheet,
+  renderTopBarCommentsToggle,
+  renderTopBarPresence,
+} from "./collaboration-ui.js";
+import type {
+  CommentFilterTab,
+  CommentsPanelEvents,
+  CommentsPanelModel,
+} from "./collaboration-ui.js";
+import {
+  isSameLocalPresence,
+  resolveCollaborators,
+  resolveRichTextPlugins,
+} from "./collaboration.js";
+import type {
+  LocalPresenceState,
+  MailQuiltPresenceEvent,
+} from "./collaboration.js";
+import {
   BUILTIN_CUSTOM_TYPE_SET,
   createCustomBlockController,
   customBlockStyles,
@@ -108,6 +139,7 @@ import {
   findBlock,
   findPlace,
   findPlaces,
+  findRow,
   place,
 } from "./editor-places.js";
 import { createEmailPictures } from "./email-pictures.js";
@@ -314,10 +346,12 @@ const elementStyles = css`
    * height the host gives, but never shrinks below the email.
    */
   .app {
+    --_mq-panel-width: ${unsafeCSS(PANEL_WIDTH_PX)}px;
     display: flex;
     flex: 1 0 auto;
     flex-direction: column;
     min-height: 600px;
+    position: relative;
   }
 
   /*
@@ -536,6 +570,23 @@ export const onSuppressedChange = (
   suppressedChangeListeners.set(editor, listener);
 };
 
+const isLocalTextCommitOp = (
+  operations: Operation[],
+  localBlockId: string | undefined,
+  isRemote: boolean
+): boolean => {
+  if (isRemote || localBlockId === undefined || operations.length !== 1) {
+    return false;
+  }
+  const [first] = operations;
+  return (
+    (first?.type === "setProps" &&
+      "blockId" in first &&
+      first.blockId === localBlockId) ||
+    first?.type === "setTranslations"
+  );
+};
+
 export class MailQuilt extends LitElement implements HostAppProperties {
   static override properties = {
     // As uploadImage: only presence toggles AI UI, and a React host may pass a
@@ -560,7 +611,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     checkRules: { attribute: false, hasChanged: hasCheckRulesChanged },
     // Reflected, so `:host([chrome="docked"])` styles apply directly.
     chrome: { reflect: true },
+    comments: { attribute: false, hasChanged: hasHostListChanged },
     compatibility: { attribute: false, hasChanged: hasHostListChanged },
+    currentUser: { attribute: false, hasChanged: hasHostListChanged },
     customBlocks: { attribute: false, hasChanged: hasCustomBlocksChanged },
     // As mergeTags.
     fonts: { attribute: false, hasChanged: hasHostListChanged },
@@ -582,6 +635,26 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     mergeTags: { attribute: false, hasChanged: hasHostListChanged },
     mergeTagSyntax: { attribute: false, hasChanged: hasHostListChanged },
     modes: { attribute: false, hasChanged: hasHostListChanged },
+    onCreateComment: {
+      attribute: false,
+      hasChanged: (next: unknown, previous: unknown) =>
+        Boolean(next) !== Boolean(previous),
+    },
+    onDeleteComment: {
+      attribute: false,
+      hasChanged: (next: unknown, previous: unknown) =>
+        Boolean(next) !== Boolean(previous),
+    },
+    onReplyComment: {
+      attribute: false,
+      hasChanged: (next: unknown, previous: unknown) =>
+        Boolean(next) !== Boolean(previous),
+    },
+    onResolveComment: {
+      attribute: false,
+      hasChanged: (next: unknown, previous: unknown) =>
+        Boolean(next) !== Boolean(previous),
+    },
     // As uploadImage: only presence toggles the Save Row UI.
     onSaveRow: {
       attribute: false,
@@ -600,8 +673,13 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       hasChanged: (next: unknown, previous: unknown) =>
         Boolean(next) !== Boolean(previous),
     },
+    presence: { attribute: false, hasChanged: hasHostListChanged },
     // Reflected, so hosts can read or style against the configured preset.
     preset: { reflect: true },
+    richTextPlugins: {
+      attribute: false,
+      hasChanged: (next: unknown, previous: unknown) => next !== previous,
+    },
     savedRows: { attribute: false, hasChanged: hasHostListChanged },
     sender: { attribute: false },
     socialIconsUrl: { attribute: false },
@@ -659,6 +737,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     aiDiffStyles,
     aiRewriteStyles,
     aiCheckFixStyles,
+    collaborationStyles,
     elementStyles,
     canvasStyles,
     textBlockStyles,
@@ -678,7 +757,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   declare checkLinks: HostAppProperties["checkLinks"];
   declare checkRules: HostAppProperties["checkRules"];
   declare chrome: MailQuiltChrome | undefined;
+  declare comments: HostAppProperties["comments"];
   declare compatibility: HostAppProperties["compatibility"];
+  declare currentUser: HostAppProperties["currentUser"];
   declare customBlocks: HostAppProperties["customBlocks"];
   declare fonts: HostAppProperties["fonts"];
   declare importHtml: HostAppProperties["importHtml"];
@@ -686,12 +767,18 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   declare mergeTags: HostAppProperties["mergeTags"];
   declare mergeTagSyntax: HostAppProperties["mergeTagSyntax"];
   declare modes: HostAppProperties["modes"];
+  declare onCreateComment: HostAppProperties["onCreateComment"];
+  declare onDeleteComment: HostAppProperties["onDeleteComment"];
+  declare onReplyComment: HostAppProperties["onReplyComment"];
+  declare onResolveComment: HostAppProperties["onResolveComment"];
   declare onSaveRow: HostAppProperties["onSaveRow"];
   declare onSyncedRowChange: HostAppProperties["onSyncedRowChange"];
   declare personas: HostAppProperties["personas"];
   declare pickImage: HostAppProperties["pickImage"];
+  declare presence: HostAppProperties["presence"];
   /** Layout preset: full Studio (default) or distraction-free Simple writing mode. */
   declare preset: MailQuiltPreset | undefined;
+  declare richTextPlugins: HostAppProperties["richTextPlugins"];
   declare savedRows: HostAppProperties["savedRows"];
   declare sender: HostAppProperties["sender"];
   declare sendTest: HostAppProperties["sendTest"];
@@ -742,8 +829,22 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   #htmlEditSession = 0;
   #renderedHtml: HtmlDocument | undefined;
   readonly #operationListeners = new Set<
-    (operations: readonly Operation[]) => void
+    (operations: readonly Operation[], meta: ChangeMeta) => void
   >();
+  /** Imperative remote collaborator presence overrides set via `setPresence()`. */
+  readonly #imperativePresence = new Map<string, CollaboratorPresence | null>();
+  #lastLocalPresence: LocalPresenceState | undefined;
+  #presencePopoverOpen = false;
+  #commentsOpen = false;
+  #commentsFilter: CommentFilterTab = "open";
+  #activeThreadId: string | undefined;
+  #composerText = "";
+  #composerWholeEmail = false;
+  #composerSubmitting = false;
+  #composerError: string | undefined;
+  readonly #replyDrafts = new Map<string, string>();
+  readonly #replyErrors = new Map<string, string>();
+  #replySubmittingThreadId: string | undefined;
   /** Block ID currently being committed from local ProseMirror typing. */
   #localTextCommit: string | undefined;
   readonly #views = new Map<string, TextBlockView>();
@@ -780,6 +881,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     onSelect: () => {
       this.#linkForm.close();
       this.#ai.closeRewrite(false);
+      this.#composerWholeEmail = false;
       if (this.#saveRow.state?.source === "inspector") {
         this.#saveRow.close(false);
       }
@@ -1180,6 +1282,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     },
     toggleInspector: () => {
       this.#ai.closeDrawer(false);
+      this.#commentsOpen = false;
       this.#barPanels.toggleMore(true);
     },
     toggleMenu: (fromKeyboard) => this.#phoneSheet.toggle(fromKeyboard),
@@ -1246,6 +1349,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
 
   #closeOverlays(scope: "outside" | "reset") {
     this.#localeMenuOpen = false;
+    this.#presencePopoverOpen = false;
     this.#barPanels.closePopover(false);
     this.#barPanels.closeMenu(false);
     this.#adding.closePicker(false);
@@ -1263,6 +1367,10 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     }
     this.#stylePanel.closePopover(false, scope === "reset");
     if (scope === "reset") {
+      this.#commentsOpen = false;
+      this.#activeThreadId = undefined;
+      this.#composerError = undefined;
+      this.#replyErrors.clear();
       this.#saveRow.reset();
       this.#mediaLibrary.close(false);
       this.#barPanels.closeMore(false);
@@ -1329,6 +1437,14 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.#localeMenuOpen = false;
       this.requestUpdate();
     }
+    const inPresenceMenu = path.some(
+      (node) =>
+        node instanceof Element && node.closest(".collab-anchor") !== null
+    );
+    if (this.#presencePopoverOpen && !this.#phone && !inPresenceMenu) {
+      this.#presencePopoverOpen = false;
+      this.requestUpdate();
+    }
     const [firstTarget] = path;
     if (firstTarget instanceof Node) {
       this.#htmlMode.onPointerDownOutside(firstTarget);
@@ -1361,6 +1477,14 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     );
     if (this.#localeMenuOpen && !inLocaleMenu) {
       this.#localeMenuOpen = false;
+      this.requestUpdate();
+    }
+    const inPresenceMenu = path.some(
+      (node) =>
+        node instanceof Element && node.closest(".collab-anchor") !== null
+    );
+    if (this.#presencePopoverOpen && !this.#phone && !inPresenceMenu) {
+      this.#presencePopoverOpen = false;
       this.requestUpdate();
     }
     const [firstTarget] = path;
@@ -1703,6 +1827,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.#adding.openPanel(fromKeyboard, fromKeyboard || !this.#phone),
     openInspectorField: (draftKey, fromKeyboard) => {
       this.#ai.closeDrawer(false);
+      this.#commentsOpen = false;
       if (!this.#barPanels.state.moreOpen) {
         this.#barPanels.toggleMore(false);
       }
@@ -2040,12 +2165,77 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   }
 
   /**
+   * Applies validated remote Operations from a collaborator without touching
+   * local undo/redo history, keeping local selection and focus intact unless a
+   * remote delete removes the selected item.
+   */
+  applyRemote(
+    operations: readonly Operation[] | readonly HtmlOperation[]
+  ): ApplyRemoteResult {
+    const htmlEditor = this.#htmlEditor;
+    if (htmlEditor) {
+      const result = htmlEditor.applyRemote(
+        operations as readonly HtmlOperation[]
+      );
+      if (result.ok && result.appliedCount > 0) {
+        const doc = htmlEditor.getDocument();
+        this.#htmlMode.onDocumentChanged(doc, true);
+        this.requestUpdate();
+        this.#emitChange(doc);
+      }
+      return result;
+    }
+    const editor = this.#editor;
+    if (!editor) {
+      return {
+        code: "invalidDocument",
+        ok: false,
+        reason: "<mail-quilt> has no document",
+      };
+    }
+    const result = editor.applyRemote(operations as readonly Operation[]);
+    if (result.ok && result.appliedCount > 0) {
+      this.requestUpdate();
+      this.#emitChange(editor.getDocument());
+    }
+    return result;
+  }
+
+  /**
+   * Imperatively sets or removes one remote collaborator's live presence entry
+   * (merged with the declarative `presence` property). Pass `null` to clear.
+   */
+  setPresence(
+    userId: string,
+    state: Omit<CollaboratorPresence, "userId"> | null
+  ): void {
+    if (typeof userId !== "string" || userId.length === 0) {
+      return;
+    }
+    if (state === null) {
+      this.#imperativePresence.set(userId, null);
+    } else {
+      this.#imperativePresence.set(userId, { ...state, userId });
+    }
+    this.requestUpdate();
+  }
+
+  /** Clears all imperatively set collaborator presence overrides. */
+  clearPresence(): void {
+    if (this.#imperativePresence.size === 0) {
+      return;
+    }
+    this.#imperativePresence.clear();
+    this.requestUpdate();
+  }
+
+  /**
    * Calls `listener` with the Operations of every change to the open email,
-   * including UI edits, `apply()`, undo, and redo. Survives new `value` loads
-   * and returns an unsubscribe function.
+   * including UI edits, `apply()`, `applyRemote()`, undo, and redo. Survives
+   * new `value` loads and returns an unsubscribe function.
    */
   subscribeOperations(
-    listener: (operations: readonly Operation[]) => void
+    listener: (operations: readonly Operation[], meta: ChangeMeta) => void
   ): () => void {
     this.#operationListeners.add(listener);
     return () => {
@@ -2079,6 +2269,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         phone !== this.#phone ||
         height !== this.#height ||
         this.#width < 920 !== width < 920 ||
+        this.#width < 1120 !== width < 1120 ||
         this.#layout.fitChanged(this.#width, width) ||
         // Check draws its inbox smaller to fit, but on a phone.
         (this.#mode === "check" && !phone && width !== this.#width);
@@ -2348,6 +2539,12 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     if (changed.has("allowHtmlBlock") && !this.allowHtmlBlock) {
       this.#html.clear();
     }
+    if (changed.has("richTextPlugins")) {
+      for (const view of this.#views.values()) {
+        view.destroy();
+      }
+      this.#views.clear();
+    }
     this.#takePreset(changed);
     this.#syncMediaProviders(changed);
     if (changed.has("mergeTags")) {
@@ -2477,14 +2674,22 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     for (const block of resolvedBlocks) {
       if (hasRichText(block) && !this.#views.has(block.id)) {
         const { canBold, schema } = BLOCK_VIEWS[block.type].text;
+        const pluginBinding = resolveRichTextPlugins(this.richTextPlugins, {
+          blockId: block.id,
+          blockType: block.type,
+          schema,
+        });
         this.#views.set(
           block.id,
           createTextBlockView({
             canBold,
             content: block.props.content,
+            extraPlugins: pluginBinding?.plugins,
             label: this.#textLabel(block.type),
+            managesRemoteSync: pluginBinding?.managesRemoteSync,
             mergeTags: this.#mergeTagsGiven,
             onChange: (next) => this.#commitText(block.id, next),
+            onDestroy: pluginBinding?.destroy,
             onFocus: () => {
               // As on the Block: focus back in the text closes the link field.
               this.#linkForm.close();
@@ -2571,7 +2776,435 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         this.#renderedHtml ?? this.#rendered,
         this.#mode === "check"
       );
+      this.#emitLocalPresenceIfChanged();
     }
+  }
+
+  get #collaborators(): CollaboratorPresence[] {
+    return resolveCollaborators(
+      this.presence,
+      this.#imperativePresence,
+      this.currentUser?.id
+    );
+  }
+
+  get #commentsEnabled(): boolean {
+    return this.comments !== undefined || this.onCreateComment !== undefined;
+  }
+
+  #localPresenceTarget(): PresenceTarget {
+    if (this.#htmlEditor) {
+      return { type: "html" };
+    }
+    const { blockId, columnId, rowId } = this.#selection;
+    if (blockId !== undefined) {
+      return { blockId, type: "block" };
+    }
+    if (columnId !== undefined) {
+      return { columnId, type: "column" };
+    }
+    if (rowId !== undefined) {
+      return { rowId, type: "row" };
+    }
+    return { type: "email" };
+  }
+
+  #emitLocalPresenceIfChanged() {
+    if (!(this.#editor || this.#htmlEditor)) {
+      return;
+    }
+    const next: LocalPresenceState = {
+      editing: this.#mode === "edit" && this.#selection.editingText,
+      mode: this.#mode,
+      target: this.#localPresenceTarget(),
+    };
+    if (isSameLocalPresence(this.#lastLocalPresence, next)) {
+      return;
+    }
+    this.#lastLocalPresence = next;
+    this.dispatchEvent(
+      new CustomEvent("mq-presence", {
+        bubbles: true,
+        composed: true,
+        detail: next,
+      })
+    );
+  }
+
+  async #focusPresenceTrigger() {
+    await this.updateComplete;
+    findPlace(
+      this.renderRoot,
+      this.#phone ? "topMenuButton" : "presenceToggle"
+    )?.focus();
+  }
+
+  async #focusCommentsTrigger() {
+    await this.updateComplete;
+    findPlace(this.renderRoot, "commentsToggle")?.focus();
+  }
+
+  async #focusPresencePopover(fromKeyboard: boolean) {
+    await this.updateComplete;
+    if (fromKeyboard) {
+      this.shadowRoot
+        ?.querySelector<HTMLButtonElement>(".collab-peer-row")
+        ?.focus();
+    } else {
+      this.shadowRoot
+        ?.querySelector<HTMLElement>(".collab-popover")
+        ?.focus({ preventScroll: true });
+    }
+  }
+
+  async #focusCommentsClose() {
+    await this.updateComplete;
+    this.shadowRoot
+      ?.querySelector<HTMLElement>('[data-testid="comments-close"]')
+      ?.focus();
+  }
+
+  async #scrollThreadIntoView(threadId: string) {
+    await this.updateComplete;
+    this.shadowRoot
+      ?.querySelector<HTMLElement>(`[data-thread-id="${CSS.escape(threadId)}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  }
+
+  async #scrollTargetIntoView(target: PresenceTarget | CommentTarget) {
+    await this.updateComplete;
+    const reduced =
+      this.ownerDocument.defaultView?.matchMedia?.(
+        "(prefers-reduced-motion: reduce)"
+      ).matches ?? false;
+    const behavior: ScrollBehavior = reduced ? "auto" : "smooth";
+    if (target.type === "block") {
+      findBlock(this.renderRoot, target.blockId)?.scrollIntoView({
+        behavior,
+        block: "center",
+      });
+    } else if (target.type === "column") {
+      this.shadowRoot
+        ?.querySelector<HTMLElement>(
+          `[data-column-id="${CSS.escape(target.columnId)}"]`
+        )
+        ?.scrollIntoView({
+          behavior,
+          block: "center",
+        });
+    } else if (target.type === "row") {
+      findRow(this.renderRoot, target.rowId)?.scrollIntoView({
+        behavior,
+        block: "center",
+      });
+    }
+  }
+
+  async #runThreadAction(threadId: string, action: () => Promise<void> | void) {
+    try {
+      await action();
+    } catch (error) {
+      this.#replyErrors.set(
+        threadId,
+        error instanceof Error && error.message
+          ? error.message
+          : this.#text("collab.actionFailed")
+      );
+      this.requestUpdate();
+    }
+  }
+
+  #togglePresencePopover(fromKeyboard: boolean) {
+    this.#presencePopoverOpen = !this.#presencePopoverOpen;
+    if (this.#presencePopoverOpen) {
+      this.#localeMenuOpen = false;
+      if (this.#phone) {
+        this.#phoneSheet.forget();
+        this.#commentsOpen = false;
+      }
+    }
+    this.requestUpdate();
+    if (this.#presencePopoverOpen && !this.#phone) {
+      void this.#focusPresencePopover(fromKeyboard);
+    }
+  }
+
+  #closePresencePopover(returnFocus: boolean) {
+    if (!this.#presencePopoverOpen) {
+      return;
+    }
+    this.#presencePopoverOpen = false;
+    this.requestUpdate();
+    if (returnFocus) {
+      void this.#focusPresenceTrigger();
+    }
+  }
+
+  #toggleCommentsPanel(fromKeyboard: boolean) {
+    this.#commentsOpen = !this.#commentsOpen;
+    if (this.#commentsOpen) {
+      this.#presencePopoverOpen = false;
+      this.#localeMenuOpen = false;
+      this.#ai.closeDrawer(false);
+      if (!this.#layout.docksMore(this.#width) || this.#simple) {
+        this.#barPanels.closeMore(false);
+      }
+      if (this.#phone) {
+        this.#phoneSheet.forget();
+      }
+    }
+    this.requestUpdate();
+    if (this.#commentsOpen && fromKeyboard) {
+      void this.#focusCommentsClose();
+    }
+  }
+
+  #closeCommentsPanel(returnFocus: boolean) {
+    if (!this.#commentsOpen) {
+      return;
+    }
+    this.#commentsOpen = false;
+    this.requestUpdate();
+    if (returnFocus) {
+      void this.#focusCommentsTrigger();
+    }
+  }
+
+  #openCommentsForTarget(target: CommentTarget) {
+    const matching = (this.comments ?? []).find(
+      (thread) =>
+        !thread.resolved &&
+        thread.target.type === target.type &&
+        ((target.type === "block" &&
+          thread.target.type === "block" &&
+          thread.target.blockId === target.blockId) ||
+          (target.type === "row" &&
+            thread.target.type === "row" &&
+            thread.target.rowId === target.rowId) ||
+          target.type === "email")
+    );
+    this.#commentsFilter = "open";
+    this.#activeThreadId = matching?.id;
+    this.#presencePopoverOpen = false;
+    this.#commentsOpen = true;
+    if (!this.#layout.docksMore(this.#width) || this.#simple) {
+      this.#barPanels.closeMore(false);
+    }
+    if (this.#phone) {
+      this.#phoneSheet.forget();
+    }
+    this.requestUpdate();
+    if (matching) {
+      void this.#scrollThreadIntoView(matching.id);
+    }
+  }
+
+  #jumpToTarget(target: PresenceTarget | CommentTarget, mode?: Mode) {
+    if (mode && this.#allowedModes.includes(mode) && this.#mode !== mode) {
+      this.#mode = mode;
+    } else if (
+      (target.type === "block" ||
+        target.type === "column" ||
+        target.type === "row") &&
+      this.#mode !== "edit" &&
+      this.#allowedModes.includes("edit")
+    ) {
+      this.#mode = "edit";
+    }
+    const email = this.#editor?.getDocument();
+    if (email) {
+      if (target.type === "block" && locate(email, target.blockId)) {
+        this.#selection.select({ blockId: target.blockId });
+      } else if (
+        target.type === "column" &&
+        locateColumn(email, target.columnId)
+      ) {
+        this.#selection.select({ columnId: target.columnId });
+      } else if (target.type === "row" && locateRow(email, target.rowId)) {
+        this.#selection.select({ rowId: target.rowId });
+      }
+    }
+    this.#presencePopoverOpen = false;
+    if (this.#phone) {
+      this.#commentsOpen = false;
+      this.#phoneSheet.forget();
+    }
+    this.requestUpdate();
+    void this.#scrollTargetIntoView(target);
+  }
+
+  #currentComposerTarget(): CommentTarget {
+    if (this.#composerWholeEmail || this.#htmlEditor) {
+      return { type: "email" };
+    }
+    if (this.#selection.blockId !== undefined) {
+      return { blockId: this.#selection.blockId, type: "block" };
+    }
+    if (this.#selection.rowId !== undefined) {
+      return { rowId: this.#selection.rowId, type: "row" };
+    }
+    return { type: "email" };
+  }
+
+  async #submitNewComment() {
+    const handler = this.onCreateComment;
+    const body = this.#composerText.trim();
+    if (!handler || body.length === 0 || this.#composerSubmitting) {
+      return;
+    }
+    this.#composerSubmitting = true;
+    this.#composerError = undefined;
+    this.requestUpdate();
+    try {
+      await handler({ body, target: this.#currentComposerTarget() });
+      this.#composerText = "";
+      this.#composerError = undefined;
+    } catch (error) {
+      this.#composerError =
+        error instanceof Error && error.message
+          ? error.message
+          : this.#text("collab.postFailed");
+    } finally {
+      this.#composerSubmitting = false;
+      this.requestUpdate();
+    }
+  }
+
+  async #submitReplyComment(threadId: string) {
+    const handler = this.onReplyComment;
+    const body = (this.#replyDrafts.get(threadId) ?? "").trim();
+    if (!handler || body.length === 0 || this.#replySubmittingThreadId) {
+      return;
+    }
+    this.#replySubmittingThreadId = threadId;
+    this.#replyErrors.delete(threadId);
+    this.requestUpdate();
+    try {
+      await handler({ body, threadId });
+      this.#replyDrafts.delete(threadId);
+      this.#replyErrors.delete(threadId);
+    } catch (error) {
+      this.#replyErrors.set(
+        threadId,
+        error instanceof Error && error.message
+          ? error.message
+          : this.#text("collab.postFailed")
+      );
+    } finally {
+      this.#replySubmittingThreadId = undefined;
+      this.requestUpdate();
+    }
+  }
+
+  readonly #commentsPanelEvents: CommentsPanelEvents = {
+    onActivateThread: (threadId) => {
+      this.#activeThreadId = threadId;
+      this.requestUpdate();
+    },
+    onClose: (fromKeyboard) => this.#closeCommentsPanel(fromKeyboard),
+    onComposerInput: (value) => {
+      this.#composerText = value;
+      if (this.#composerError) {
+        this.#composerError = undefined;
+      }
+      this.requestUpdate();
+    },
+    onCreateSubmit: () => {
+      void this.#submitNewComment();
+    },
+    onDeleteMessage: (threadId, messageId) => {
+      void this.#runThreadAction(threadId, () =>
+        this.onDeleteComment?.({ messageId, threadId })
+      );
+    },
+    onDeleteThread: (threadId) => {
+      void this.#runThreadAction(threadId, () =>
+        this.onDeleteComment?.({ threadId })
+      );
+    },
+    onFilterChange: (tab) => {
+      this.#commentsFilter = tab;
+      this.requestUpdate();
+    },
+    onJumpToTarget: (target, threadId) => {
+      this.#activeThreadId = threadId;
+      this.#jumpToTarget(target);
+    },
+    onReplyInput: (threadId, value) => {
+      this.#replyDrafts.set(threadId, value);
+      if (this.#replyErrors.has(threadId)) {
+        this.#replyErrors.delete(threadId);
+      }
+      this.requestUpdate();
+    },
+    onReplySubmit: (threadId) => {
+      void this.#submitReplyComment(threadId);
+    },
+    onResetComposerTarget: () => {
+      this.#composerWholeEmail = true;
+      this.requestUpdate();
+    },
+    onResolveToggle: (threadId, resolved) => {
+      void this.#runThreadAction(threadId, () =>
+        this.onResolveComment?.({ resolved, threadId })
+      );
+    },
+  };
+
+  #commentsPanelModel(
+    email: BlocksDocument | undefined,
+    isDocked: boolean
+  ): CommentsPanelModel {
+    return {
+      activeThreadId: this.#activeThreadId,
+      canCreate: Boolean(this.onCreateComment),
+      canDelete: Boolean(this.onDeleteComment),
+      canReply: Boolean(this.onReplyComment),
+      canResolve: Boolean(this.onResolveComment),
+      composerError: this.#composerError,
+      composerSubmitting: this.#composerSubmitting,
+      composerTarget: this.#currentComposerTarget(),
+      composerText: this.#composerText,
+      currentUser: this.currentUser,
+      email,
+      filter: this.#commentsFilter,
+      isDocked,
+      lang: this.#text("language"),
+      phone: this.#phone,
+      replyDrafts: this.#replyDrafts,
+      replyErrorByThread: this.#replyErrors,
+      replySubmittingThreadId: this.#replySubmittingThreadId,
+      text: this.#text,
+      threads: this.comments ?? [],
+    };
+  }
+
+  #renderPhoneCollaborationSheets(
+    email: BlocksDocument | undefined,
+    phone: boolean,
+    text: Text
+  ) {
+    if (!phone) {
+      return nothing;
+    }
+    if (this.#commentsOpen && this.#commentsEnabled) {
+      return renderPhoneCommentsSheet(
+        this.#commentsPanelModel(email, false),
+        this.#commentsPanelEvents
+      );
+    }
+    const collaborators = this.#collaborators;
+    if (this.#presencePopoverOpen && collaborators.length > 0) {
+      return renderPhonePresenceSheet({
+        collaborators,
+        email,
+        onClose: () => this.#closePresencePopover(true),
+        onJumpToPeer: (peer) =>
+          this.#jumpToTarget(peer.target ?? { type: "email" }, peer.mode),
+        text,
+      });
+    }
+    return nothing;
   }
 
   #syncTextViewsForActiveLocale(doc: BlocksDocument) {
@@ -2651,6 +3284,62 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     };
   }
 
+  #topBarCollabControls(
+    email: BlocksDocument | undefined,
+    phone: boolean,
+    compact: boolean,
+    collaborators: readonly CollaboratorPresence[]
+  ) {
+    const openCount = (this.comments ?? []).filter(
+      (thread) => !thread.resolved
+    ).length;
+    if (phone) {
+      return {
+        commentsControl: undefined,
+        phoneCommentsControl: renderPhoneCommentsButton({
+          enabled: this.#commentsEnabled,
+          onToggle: (fromKeyboard) => this.#toggleCommentsPanel(fromKeyboard),
+          open: this.#commentsOpen,
+          openCount,
+          text: this.#text,
+        }),
+        phonePresenceItem: renderPhonePresenceMenuItem({
+          collaborators,
+          onOpen: () => {
+            this.#phoneSheet.forget();
+            this.#presencePopoverOpen = true;
+            this.requestUpdate();
+          },
+          text: this.#text,
+        }),
+        presenceControl: undefined,
+      };
+    }
+    return {
+      commentsControl: renderTopBarCommentsToggle({
+        enabled: this.#commentsEnabled,
+        onToggle: (fromKeyboard) => this.#toggleCommentsPanel(fromKeyboard),
+        open: this.#commentsOpen,
+        openCount,
+        text: this.#text,
+      }),
+      phoneCommentsControl: undefined,
+      phonePresenceItem: undefined,
+      presenceControl: renderTopBarPresence({
+        collaborators,
+        compact,
+        email,
+        maxVisible: this.#width > 0 && this.#width < 920 ? 1 : undefined,
+        onClose: (returnFocus) => this.#closePresencePopover(returnFocus),
+        onJumpToPeer: (peer) =>
+          this.#jumpToTarget(peer.target ?? { type: "email" }, peer.mode),
+        onToggle: (fromKeyboard) => this.#togglePresencePopover(fromKeyboard),
+        open: this.#presencePopoverOpen,
+        text: this.#text,
+      }),
+    };
+  }
+
   #topBarState(
     email: BlocksDocument | undefined,
     htmlDoc: HtmlDocument | undefined,
@@ -2664,6 +3353,12 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     const isEmpty = htmlDoc
       ? htmlDoc.html.trim().length === 0
       : !email?.rows.length;
+    const collaborators = this.#collaborators;
+    const hasCollabControls = collaborators.length > 0 || this.#commentsEnabled;
+    const compact =
+      !phone &&
+      this.#width > 0 &&
+      this.#width < (hasCollabControls ? 1120 : 920);
     return {
       ai: this.ai
         ? {
@@ -2673,7 +3368,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         : undefined,
       ...this.#historyFlags(),
       checkCount: this.#check.count,
-      compact: !phone && this.#width > 0 && this.#width < 920,
+      ...this.#topBarCollabControls(email, phone, compact, collaborators),
+      compact,
       device: this.#device,
       htmlMode:
         htmlDoc || this.allowHtmlMode
@@ -2713,6 +3409,26 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       preset: this.#preset,
       text: this.#text,
     };
+  }
+
+  #renderDesktopOverlayComments(
+    email: BlocksDocument | undefined,
+    htmlDoc: HtmlDocument | undefined,
+    mode: Mode,
+    phone: boolean
+  ) {
+    if (
+      phone ||
+      !this.#commentsOpen ||
+      !this.#commentsEnabled ||
+      (htmlDoc === undefined && mode !== "check")
+    ) {
+      return nothing;
+    }
+    return renderCommentsPanel(
+      this.#commentsPanelModel(email, false),
+      this.#commentsPanelEvents
+    );
   }
 
   #renderPhoneAiDrawer(
@@ -2865,6 +3581,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         }
         ${this.#renderSaveRow(email, phone, text)}
         ${this.#renderPhoneAiDrawer(email, phone, mode, text)}
+        ${this.#renderPhoneCollaborationSheets(email, phone, text)}
+        ${this.#renderDesktopOverlayComments(email, htmlDoc, mode, phone)}
         ${this.#renderHtmlPhoneSheet(email, phone, text)}
         ${email ? this.#mediaLibrary.render() : nothing}
         ${renderHtmlSwitchDialog({
@@ -3166,6 +3884,12 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     _styleDocked: boolean,
     phone: boolean
   ) {
+    if (!phone && this.#commentsOpen && this.#commentsEnabled) {
+      return renderCommentsPanel(
+        this.#commentsPanelModel(email, !styling && api.bar.docked),
+        this.#commentsPanelEvents
+      );
+    }
     if (!styling && !phone && api.bar.docked) {
       return renderMoreDock(api);
     }
@@ -3312,7 +4036,10 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     },
     onDismissCopyFailed: (fromKeyboard: boolean) =>
       this.#dismissCheckCopyFailed(fromKeyboard),
-    onFix: this.#checkFix.fix,
+    onFix: (...args: Parameters<ReturnType<typeof createCheckFix>["fix"]>) => {
+      this.#commentsOpen = false;
+      this.#checkFix.fix(...args);
+    },
     onUndoFix: () => {
       if (!this.#check.lastAppliedFix) {
         return;
@@ -3892,8 +4619,21 @@ export class MailQuilt extends LitElement implements HostAppProperties {
 
   #canvasStateWith(aiDiff: IndexedAiDiff | undefined): CanvasState {
     const email = this.#rendered;
+    const collaborators = this.#collaborators;
+    const hasComments = (this.comments?.length ?? 0) > 0;
     return {
       aiDiff,
+      collaboration:
+        collaborators.length > 0 || hasComments
+          ? indexCanvasCollaboration({
+              activeThreadId: this.#activeThreadId,
+              collaborators,
+              comments: this.comments,
+              commentsOpen: this.#commentsOpen,
+              onOpenTargetComments: (target) =>
+                this.#openCommentsForTarget(target),
+            })
+          : undefined,
       emailLang: this.#emailLang,
       styleMarks:
         this.#mode === "style" && email
@@ -4307,27 +5047,26 @@ export class MailQuilt extends LitElement implements HostAppProperties {
 
   #reconcileTextViewsFromOperations(
     operations: Operation[],
-    localBlockId: string | undefined
+    localBlockId: string | undefined,
+    isRemote: boolean
   ) {
-    const [first] = operations;
-    const isLocalTextCommit =
-      localBlockId !== undefined &&
-      operations.length === 1 &&
-      ((first?.type === "setProps" &&
-        "blockId" in first &&
-        first.blockId === localBlockId) ||
-        first?.type === "setTranslations");
-    if (isLocalTextCommit) {
+    if (isLocalTextCommitOp(operations, localBlockId, isRemote)) {
       return;
     }
     const updates = richTextUpdatesFromOperations(operations);
     if (updates.size > 0) {
-      this.#typingSession += 1;
+      if (!isRemote) {
+        this.#typingSession += 1;
+      }
       for (const [blockId, content] of updates) {
+        const view = this.#views.get(blockId);
+        if (isRemote && view?.managesRemoteSync) {
+          continue;
+        }
         if (blockId === this.#selection.blockId) {
           this.#linkForm.close();
         }
-        this.#views.get(blockId)?.setContent(content);
+        view?.setContent(content);
       }
     }
     if (operations.some((op) => op.type === "setTranslations")) {
@@ -4341,13 +5080,18 @@ export class MailQuilt extends LitElement implements HostAppProperties {
 
   /**
    * Reconciles mounted TextBlockViews and selection with every Operation
-   * stream (UI edits, programmatic `apply()`, undo, redo), then forwards a
-   * clone to every external `subscribeOperations` listener.
+   * stream (UI edits, programmatic `apply()`, `applyRemote()`, undo, redo),
+   * then forwards a clone and ChangeMeta to every external `subscribeOperations`
+   * listener.
    */
-  readonly #onOperations = (operations: Operation[]) => {
+  readonly #onOperations = (operations: Operation[], meta: ChangeMeta) => {
     const localBlockId = this.#localTextCommit;
     this.#localTextCommit = undefined;
-    this.#reconcileTextViewsFromOperations(operations, localBlockId);
+    this.#reconcileTextViewsFromOperations(
+      operations,
+      localBlockId,
+      meta.origin === "remote"
+    );
 
     if (operations.some((operation) => operation.type === "remove")) {
       const email = this.#editor?.getDocument();
@@ -4369,7 +5113,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     const snapshot = [...this.#operationListeners];
     for (const listener of snapshot) {
       try {
-        listener(structuredClone(operations));
+        listener(structuredClone(operations), meta);
       } catch (error) {
         failure ??= { error };
       }
@@ -4600,11 +5344,13 @@ if (!customElements.get("mail-quilt")) {
 export type MailQuiltChangeEvent = CustomEvent<{ document: EmailDocument }>;
 /** Fired when a document set as `value` is refused, with why. */
 export type MailQuiltErrorEvent = CustomEvent<{ reason: string }>;
+export type { MailQuiltPresenceEvent } from "./collaboration.js";
 
 declare global {
   interface HTMLElementEventMap {
     "mq-change": MailQuiltChangeEvent;
     "mq-error": MailQuiltErrorEvent;
+    "mq-presence": MailQuiltPresenceEvent;
   }
 
   interface HTMLElementTagNameMap {

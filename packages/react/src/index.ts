@@ -4,6 +4,7 @@ import type {
   EmailDocument,
   HostAppProperties,
   ImportEmailHandler,
+  LocalPresenceState,
   MailQuiltChrome,
   MailQuiltPreset,
   MailQuiltTheme,
@@ -35,6 +36,7 @@ export {
   defineCustomBlock,
 } from "@mailquilt/editor/internal";
 export type {
+  ApplyRemoteResult,
   AvailableLocale,
   BackgroundImage,
   BackgroundImagePosition,
@@ -47,10 +49,17 @@ export type {
   BrandFinding,
   BrokenLinkDetail,
   BuiltinMergeTagSyntax,
+  ChangeMeta,
+  ChangeOrigin,
   CheckAbortSignal,
   CheckEmailFix,
   CheckRule,
   CheckRuleContext,
+  CollaboratorPresence,
+  CommentAuthor,
+  CommentMessage,
+  CommentTarget,
+  CommentThread,
   CompatibilityCheckOptions,
   CompatibilityDetail,
   CompatibilityFeature,
@@ -58,12 +67,14 @@ export type {
   ConditionRule,
   CountdownBlockProps,
   CountdownStyle,
+  CreateCommentInput,
   CustomBlockCheckProblem,
   CustomBlockDefinition,
   CustomBlockRenderContext,
   CustomBlockValidationResult,
   CustomMergeTagSyntax,
   CustomRuleFinding,
+  DeleteCommentInput,
   DisplayCondition,
   EditorAiCheckContrast,
   EditorAiCheckProblem,
@@ -93,6 +104,7 @@ export type {
   HostFont,
   HtmlDocument,
   HtmlEmailSettings,
+  HtmlOperation,
   ImagePickerContext,
   ImagePickerResult,
   ImportEmailFormat,
@@ -103,9 +115,13 @@ export type {
   ImportWarningLike,
   LinkChecker,
   LinkCheckResult,
+  LoadHtmlOperationsResult,
+  LoadOperationsResult,
+  LocalPresenceState,
   LockConfig,
   MailQuilt as MailQuiltElement,
   MailQuiltChrome,
+  MailQuiltPresenceEvent,
   MailQuiltPreset,
   MailQuiltShell as MailQuiltShellElement,
   MailQuiltStrings,
@@ -116,15 +132,23 @@ export type {
   MediaListResult,
   MergeTagSyntax,
   Mode,
+  Operation,
   PersonaEvaluationSummary,
   PluralOverrideId,
   PluralStringId,
+  PresenceTarget,
   Problem,
   ProblemCode,
   ProblemSeverity,
   PublicSettingsField,
   PublicSettingsListItemField,
   PublicSettingsSelectOption,
+  RemoteRefusalCode,
+  ReplyCommentInput,
+  ResolveCommentInput,
+  RichTextCollaborationBinding,
+  RichTextPluginContext,
+  RichTextPluginProvider,
   RowLoop,
   SavedRow,
   SelectionTarget,
@@ -168,6 +192,11 @@ interface EditorProps<Host> extends HostAppProperties {
    * editor's code couldn't load.
    */
   onError?: ((reason: string) => void) | undefined;
+  /**
+   * Called whenever the local user's selection target, editing state, or mode
+   * changes (`mq-presence`), ready to broadcast to collaborators.
+   */
+  onPresenceChange?: ((state: LocalPresenceState) => void) | undefined;
   /** The element, once the editor has loaded in the browser. */
   ref?: Ref<Host> | undefined;
   /**
@@ -239,6 +268,7 @@ const useEditorElement = <
   importEmail,
   onChange,
   onError,
+  onPresenceChange,
   ref,
   value,
 }: Omit<EditorProps<Host>, keyof HostAppProperties> & {
@@ -306,6 +336,16 @@ const useEditorElement = <
     editor.addEventListener("mq-error", listener);
     return () => editor.removeEventListener("mq-error", listener);
   }, [editor, onError]);
+
+  useLayoutEffect(() => {
+    if (!(editor && onPresenceChange)) {
+      return;
+    }
+    const listener = ({ detail }: HTMLElementEventMap["mq-presence"]) =>
+      onPresenceChange(detail);
+    editor.addEventListener("mq-presence", listener);
+    return () => editor.removeEventListener("mq-presence", listener);
+  }, [editor, onPresenceChange]);
 
   // Only write Host app properties that changed since the last commit (or on
   // first mount of an element), avoiding redundant writes on every render.
@@ -377,7 +417,14 @@ const elementAttributes = ({
 
 /** The editor. Its `ref` comes as an argument, as React 18 has no `ref` prop. */
 const Editor = (
-  { children, onChange, onError, value, ...props }: MailQuiltProps,
+  {
+    children,
+    onChange,
+    onError,
+    onPresenceChange,
+    value,
+    ...props
+  }: MailQuiltProps,
   ref: ForwardedRef<MailQuiltElement>
 ) => {
   const { hostApp, rest } = splitHostApp(props);
@@ -385,7 +432,14 @@ const Editor = (
     "mail-quilt",
     {
       ...elementAttributes(rest),
-      ref: useEditorElement({ hostApp, onChange, onError, ref, value }),
+      ref: useEditorElement({
+        hostApp,
+        onChange,
+        onError,
+        onPresenceChange,
+        ref,
+        value,
+      }),
     },
     children
   );
@@ -400,6 +454,7 @@ const Shell = (
     importEmail,
     onChange,
     onError,
+    onPresenceChange,
     saveKey,
     value,
     ...props
@@ -423,6 +478,7 @@ const Shell = (
         importEmail,
         onChange,
         onError,
+        onPresenceChange,
         ref,
         value,
       }),

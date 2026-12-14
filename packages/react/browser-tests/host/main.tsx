@@ -140,8 +140,10 @@ const Host = () => {
   const [withOptionalHostProps, setWithOptionalHostProps] = useState(true);
   const [keys, setKeys] = useState(0);
   const params = new URLSearchParams(window.location.search);
+  const collab = params.has("collab");
   const simple = params.has("simple");
   const v5 = params.has("v5");
+  const [lastPresence, setLastPresence] = useState("");
   const [allowHtmlBlock, setAllowHtmlBlock] = useState(v5);
   const [preset, setPreset] = useState<"simple" | "studio" | undefined>(
     simple ? "simple" : undefined
@@ -187,6 +189,7 @@ const Host = () => {
       <output data-testid="v5-exports">
         {`${BUILTIN_CUSTOM_BLOCKS.length}:${countdownBlock.type}`}
       </output>
+      <output data-testid="presence-log">{lastPresence}</output>
       <output data-testid="key-count">{keys}</output>
       <output data-testid="change-count">{changes}</output>
       <output data-testid="errors">{errors.join("\n")}</output>
@@ -210,6 +213,38 @@ const Host = () => {
             noOnError
               ? undefined
               : (reason) => setErrors((all) => [...all, reason])
+          }
+          onPresenceChange={
+            collab
+              ? (state) =>
+                  setLastPresence(
+                    `${state.mode}:${state.target.type}:${state.editing}`
+                  )
+              : undefined
+          }
+          presence={
+            collab
+              ? [{ color: "#2563eb", name: "React Peer", userId: "u-react" }]
+              : undefined
+          }
+          comments={
+            collab
+              ? [
+                  {
+                    id: "rt-1",
+                    messages: [
+                      {
+                        author: { id: "u-react", name: "React Peer" },
+                        body: "Looks sharp.",
+                        createdAt: "2026-04-01T12:00:00.000Z",
+                        id: "rm-1",
+                      },
+                    ],
+                    resolved: false,
+                    target: { type: "email" },
+                  },
+                ]
+              : undefined
           }
           fonts={fonts()}
           preset={preset}

@@ -12,6 +12,7 @@ import type {
   MailQuilt,
   MailQuiltChangeEvent,
   MailQuiltErrorEvent,
+  MailQuiltPresenceEvent,
 } from "./mail-quilt.js";
 
 /**
@@ -25,6 +26,10 @@ type SvelteElement<
   Props & {
     "onmq-change"?: ((event: MailQuiltChangeEvent) => void) | null | undefined;
     "onmq-error"?: ((event: MailQuiltErrorEvent) => void) | null | undefined;
+    "onmq-presence"?:
+      | ((event: MailQuiltPresenceEvent) => void)
+      | null
+      | undefined;
   };
 
 declare module "svelte/elements" {

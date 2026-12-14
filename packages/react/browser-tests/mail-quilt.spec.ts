@@ -459,3 +459,51 @@ test("forwards customBlocks and allowHtmlBlock props on MailQuilt and MailQuiltS
     )
     .toEqual({ allowHtmlBlock: true, customTypes: ["promo-card"] });
 });
+
+test("forwards presence, comments, onPresenceChange, and ref.applyRemote() on MailQuilt", async ({
+  page,
+}) => {
+  await page.goto("/?collab");
+  await expect(textBlock(page)).toHaveText("Hello");
+
+  const editor = page.locator("mail-quilt");
+  await expect(editor.getByTestId("presence-stack")).toBeVisible();
+  await expect(editor.getByTestId("comments-toggle")).toContainText("1");
+
+  await textBlock(page).click();
+  await expect(page.getByTestId("presence-log")).toContainText("edit:block:");
+
+  const applied = await page.evaluate(() => {
+    const el = (window as unknown as { __editorRef?: MailQuiltElement | null })
+      .__editorRef;
+    const doc = el?.value;
+    const block =
+      doc && doc.kind === "blocks"
+        ? doc.rows[0]?.columns[0]?.blocks[0]
+        : undefined;
+    if (!(el && block && block.type === "text")) {
+      return null;
+    }
+    return el.applyRemote([
+      {
+        blockId: block.id,
+        previousProps: { content: block.props.content },
+        props: {
+          content: {
+            content: [
+              {
+                content: [{ text: "Remote via React ref", type: "text" }],
+                type: "paragraph",
+              },
+            ],
+            type: "doc",
+          },
+        },
+        type: "setProps",
+      },
+    ]);
+  });
+
+  expect(applied).toStrictEqual({ appliedCount: 1, ok: true });
+  await expect(textBlock(page)).toHaveText("Remote via React ref");
+});

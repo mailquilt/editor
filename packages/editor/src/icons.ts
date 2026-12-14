@@ -71,8 +71,16 @@ export const ICONS = {
   ),
   /** A tick, beside what's chosen in a list. */
   check: icon(svg`<path d="m5 12.5 4.5 4.5L19 7.5" />`),
+  /** A tick inside a circle, for resolving a review thread. */
+  checkCircle: icon(
+    svg`<circle cx="12" cy="12" r="9" /><path d="m9 12 2 2 4-4" />`
+  ),
   /** A cross, to close a panel. */
   close: icon(svg`<path d="M18 6 6 18M6 6l12 12" />`),
+  /** A clean speech bubble, for review comment pins and the Comments panel. */
+  comment: icon(
+    svg`<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />`
+  ),
   /** Scissors. */
   cut: icon(
     svg`<circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12" />`
@@ -184,6 +192,10 @@ export const ICONS = {
   /** A counter-clockwise arrow, to reset to auto. */
   rotateCcw: icon(
     svg`<path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" />`
+  ),
+  /** Two people silhouettes, for the Collaborators list on phones. */
+  users: icon(
+    svg`<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" />`
   ),
   /** Arrows out to either side, for a width. */
   width: icon(svg`<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4" />`),

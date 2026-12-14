@@ -2,7 +2,18 @@ export { MailQuilt } from "./mail-quilt.js";
 export type {
   MailQuiltChangeEvent,
   MailQuiltErrorEvent,
+  MailQuiltPresenceEvent,
 } from "./mail-quilt.js";
+export type {
+  CreateCommentInput,
+  DeleteCommentInput,
+  LocalPresenceState,
+  ReplyCommentInput,
+  ResolveCommentInput,
+  RichTextCollaborationBinding,
+  RichTextPluginContext,
+  RichTextPluginProvider,
+} from "./collaboration.js";
 export { MailQuiltShell } from "./mail-quilt-shell.js";
 export type {
   EditorAiCheckContrast,
@@ -92,6 +103,7 @@ export type {
   ProblemSeverity,
 } from "@mailquilt/renderer";
 export type {
+  ApplyRemoteResult,
   BackgroundImage,
   BackgroundImagePosition,
   BackgroundImageRepeat,
@@ -99,6 +111,13 @@ export type {
   BlocksDocument,
   BlockTranslationOverride,
   BuiltinMergeTagSyntax,
+  ChangeMeta,
+  ChangeOrigin,
+  CollaboratorPresence,
+  CommentAuthor,
+  CommentMessage,
+  CommentTarget,
+  CommentThread,
   ConditionOperator,
   ConditionRule,
   CountdownBlockProps,
@@ -112,11 +131,17 @@ export type {
   EmailDocument,
   HtmlDocument,
   HtmlEmailSettings,
+  HtmlOperation,
+  LoadHtmlOperationsResult,
+  LoadOperationsResult,
   LockConfig,
   MergeTagSyntax,
+  Operation,
+  PresenceTarget,
   PublicSettingsField,
   PublicSettingsListItemField,
   PublicSettingsSelectOption,
+  RemoteRefusalCode,
   RowLoop,
   TableCell,
   TestPersona,

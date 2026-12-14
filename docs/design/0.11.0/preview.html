@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mail Quilt 0.11.0 — Multiplayer &amp; Review Mockups</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px 24px 80px;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+      background: #0d0e11;
+      color: #ededef;
+      line-height: 1.45;
+    }
+    .board-wrap { max-width: 1520px; margin: 0 auto; }
+    .board-head { margin-bottom: 28px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 20px; }
+    .board-head h1 { margin: 0 0 6px; font-size: 24px; font-weight: 650; letter-spacing: -0.02em; }
+    .board-head p { margin: 0; color: #a1a1aa; font-size: 14px; max-width: 82ch; }
+    .section-title {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+      margin: 36px 0 14px; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .section-title h2 { margin: 0; font-size: 17px; font-weight: 600; }
+    .section-title .tag {
+      font-size: 12px; padding: 2px 8px; border-radius: 999px; font-weight: 550;
+      background: rgba(59, 130, 246, 0.18); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.35);
+    }
+    .section-title .tag.rec { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.35); }
+    .section-desc { margin: 0 0 16px; color: #a1a1aa; font-size: 13px; max-width: 90ch; }
+
+    /* Mail Quilt Studio v2 Exact Tokens */
+    .mq-frame {
+      --mq-workspace: #eeeff1;
+      --mq-surface: #ffffff;
+      --mq-surface-muted: #f5f6f8;
+      --mq-surface-hover: #ebedf2;
+      --mq-text: #14161a;
+      --mq-text-muted: #5b6270;
+      --mq-border: rgba(15, 23, 42, 0.08);
+      --mq-border-strong: rgba(15, 23, 42, 0.18);
+      --mq-accent: #2563eb;
+      --mq-accent-soft: rgba(37, 99, 235, 0.11);
+      --mq-danger: #dc2626;
+      --mq-danger-soft: rgba(220, 38, 38, 0.08);
+      --mq-success: #15803d;
+      --mq-cta-bg: #14161a;
+      --mq-cta-fg: #ffffff;
+      --mq-shadow: 0 0 0 1px rgba(15, 23, 42, 0.07), 0 14px 36px -8px rgba(15, 23, 42, 0.14);
+      --mq-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.08);
+      --mq-desk-grid: rgba(15, 23, 42, 0.055);
+      --mq-segment-chosen: #ffffff;
+
+      background: var(--mq-workspace);
+      color: var(--mq-text);
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.12);
+      font-size: 13px;
+      position: relative;
+    }
+    .mq-frame.dark {
+      --mq-workspace: #101113;
+      --mq-surface: #161719;
+      --mq-surface-muted: #212226;
+      --mq-surface-hover: #2a2b30;
+      --mq-text: #ededef;
+      --mq-text-muted: #a8a8b1;
+      --mq-border: rgba(255, 255, 255, 0.08);
+      --mq-border-strong: #6f7179;
+      --mq-accent: #4f68f5;
+      --mq-accent-soft: rgba(79, 104, 245, 0.18);
+      --mq-danger: #ff7a6e;
+      --mq-danger-soft: rgba(255, 122, 110, 0.12);
+      --mq-success: #4ade80;
+      --mq-cta-bg: #ededef;
+      --mq-cta-fg: #101113;
+      --mq-shadow: 0 0 0 1px rgba(255, 255, 255, 0.09), 0 14px 36px -8px rgba(0, 0, 0, 0.72);
+      --mq-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+      --mq-desk-grid: rgba(255, 255, 255, 0.045);
+      --mq-segment-chosen: #2a2b30;
+    }
+
+    /* Top bar */
+    .top-bar {
+      height: 48px;
+      background: var(--mq-surface);
+      border-bottom: 1px solid var(--mq-border);
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      padding: 0 14px;
+      gap: 10px;
+    }
+    .tb-start { display: flex; align-items: center; gap: 6px; }
+    .tb-end { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+    .icon-btn {
+      width: 30px; height: 30px; border-radius: 6px; border: 1px solid transparent;
+      background: transparent; color: var(--mq-text-muted);
+      display: inline-flex; align-items: center; justify-content: center; font-size: 13px;
+    }
+    .icon-btn.bordered { border-color: var(--mq-border-strong); color: var(--mq-text); }
+    .segments {
+      display: inline-flex; background: var(--mq-surface-muted); padding: 2px; border-radius: 8px; gap: 2px;
+      border: 1px solid var(--mq-border);
+    }
+    .seg {
+      height: 28px; padding: 0 11px; border-radius: 6px; font-size: 12.5px; font-weight: 500;
+      color: var(--mq-text-muted); display: inline-flex; align-items: center; gap: 5px;
+    }
+    .seg.active { background: var(--mq-segment-chosen); color: var(--mq-text); box-shadow: var(--mq-shadow-sm); }
+
+    /* Collaborator Avatar Stack */
+    .avatar-stack {
+      display: inline-flex; align-items: center; padding: 2px 4px 2px 2px;
+      border-radius: 999px; border: 1px solid var(--mq-border); background: var(--mq-surface-muted);
+      cursor: pointer;
+    }
+    .avatar {
+      width: 24px; height: 24px; border-radius: 999px; font-size: 10.5px; font-weight: 650;
+      color: #fff; display: inline-flex; align-items: center; justify-content: center;
+      border: 2px solid var(--mq-surface); margin-left: -6px; flex: none;
+    }
+    .avatar:first-child { margin-left: 0; }
+    .avatar.more { background: var(--mq-surface-hover); color: var(--mq-text-muted); font-size: 10px; }
+
+    /* Comments Toggle Button */
+    .comments-btn {
+      height: 30px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--mq-border-strong);
+      background: var(--mq-surface); color: var(--mq-text); font-size: 12.5px; font-weight: 500;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .comments-btn.active {
+      background: var(--mq-accent-soft); border-color: var(--mq-accent); color: var(--mq-accent);
+    }
+    .badge-count {
+      min-width: 17px; height: 17px; padding: 0 5px; border-radius: 999px;
+      background: var(--mq-accent); color: #fff; font-size: 11px; font-weight: 650;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+
+    /* Desk */
+    .desk {
+      background-color: var(--mq-workspace);
+      background-image: radial-gradient(var(--mq-desk-grid) 1px, transparent 1px);
+      background-size: 16px 16px;
+      padding: 20px;
+      display: grid;
+      gap: 16px;
+      min-height: 540px;
+      position: relative;
+    }
+    .desk.dir-a { grid-template-columns: 56px 1fr 320px; align-items: start; }
+    .desk.dir-b { grid-template-columns: 56px 1fr 296px; align-items: start; }
+    .desk.dir-c { grid-template-columns: 56px 640px 1fr; align-items: start; }
+
+    /* Left mini rail */
+    .left-rail {
+      background: var(--mq-surface); border-radius: 10px; box-shadow: var(--mq-shadow);
+      padding: 8px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+    }
+    .rail-dot {
+      width: 36px; height: 28px; border-radius: 6px; background: var(--mq-surface-muted);
+      border: 1px solid var(--mq-border); display: flex; align-items: center; justify-content: center;
+      font-size: 11px; color: var(--mq-text-muted); font-weight: 600;
+    }
+    .rail-dot.sel { border-color: var(--mq-accent); color: var(--mq-accent); background: var(--mq-accent-soft); }
+
+    /* Email paper */
+    .canvas-col { display: flex; justify-content: center; position: relative; padding-top: 8px; }
+    .paper {
+      width: 580px; background: #ffffff; color: #14161a; border-radius: 8px;
+      box-shadow: var(--mq-shadow); padding: 24px 28px; position: relative;
+    }
+    .block-box {
+      position: relative; padding: 12px 14px; border-radius: 5px; margin-bottom: 12px;
+      border: 1.5px solid transparent;
+    }
+    .block-box.local-selected {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
+    }
+    .block-box.peer-purple {
+      border-color: #7c3aed;
+      box-shadow: 0 0 0 1px #ffffff;
+    }
+    .block-box.peer-teal {
+      border-color: #0d9488;
+      box-shadow: 0 0 0 1px #ffffff;
+    }
+    /* Collaborator flush name pill (matches 0.9.0 architectural tab) */
+    .peer-pill {
+      position: absolute; top: -20px; right: -1.5px; height: 19px; padding: 0 7px;
+      border-radius: 5px 5px 0 0; font-size: 11px; font-weight: 600; color: #ffffff;
+      display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+    }
+    .peer-pill.purple { background: #7c3aed; }
+    .peer-pill.teal { background: #0d9488; }
+    .peer-pill .dot { width: 5px; height: 5px; border-radius: 999px; background: rgba(255,255,255,0.85); }
+
+    /* Local selection subtle comment action */
+    .local-tag {
+      position: absolute; top: -20px; left: -1.5px; height: 19px; padding: 0 7px;
+      border-radius: 5px 5px 0 0; font-size: 11px; font-weight: 600;
+      background: #2563eb; color: #fff; display: inline-flex; align-items: center; gap: 6px;
+    }
+
+    /* Margin comment pin (Direction A) */
+    .margin-pin {
+      position: absolute; right: -42px; top: 10px;
+      width: 28px; height: 28px; border-radius: 999px 999px 999px 4px;
+      background: var(--mq-surface); color: var(--mq-text);
+      border: 1.5px solid var(--mq-border-strong); box-shadow: var(--mq-shadow-sm);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .margin-pin.active {
+      background: var(--mq-accent); color: #ffffff; border-color: var(--mq-accent);
+      box-shadow: 0 0 0 3px var(--mq-accent-soft);
+    }
+
+    /* Corner pin (Direction B) */
+    .corner-pin {
+      position: absolute; top: -10px; right: -10px;
+      width: 24px; height: 24px; border-radius: 999px;
+      background: #2563eb; color: #fff; border: 2px solid #fff;
+      font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+
+    /* Email content styling */
+    .em-h1 { margin: 0 0 6px; font-size: 24px; font-weight: 700; color: #111827; letter-spacing: -0.02em; }
+    .em-p { margin: 0; font-size: 14.5px; color: #374151; line-height: 1.55; }
+    .em-btn {
+      display: inline-block; padding: 10px 18px; border-radius: 6px; background: #14161a;
+      color: #fff; font-size: 13.5px; font-weight: 600; text-decoration: none;
+    }
+    .em-footer { font-size: 12px; color: #6b7280; border-top: 1px solid #e5e7eb; padding-top: 12px; margin-top: 8px; }
+
+    /* Right Studio Card (Comments Panel / Inspector) */
+    .studio-card {
+      background: var(--mq-surface); border-radius: 10px; box-shadow: var(--mq-shadow);
+      overflow: hidden; display: flex; flex-direction: column;
+    }
+    .card-head {
+      padding: 12px 14px; border-bottom: 1px solid var(--mq-border);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .card-head h3 { margin: 0; font-size: 13.5px; font-weight: 600; }
+    .card-body { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .card-foot {
+      padding: 10px 12px; border-top: 1px solid var(--mq-border);
+      background: var(--mq-surface-muted); display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+
+    /* Thread item */
+    .thread {
+      border: 1px solid var(--mq-border); border-radius: 8px; padding: 10px 11px;
+      background: var(--mq-surface); display: flex; flex-direction: column; gap: 8px;
+    }
+    .thread.focused { border-color: var(--mq-accent); box-shadow: 0 0 0 1px var(--mq-accent-soft); }
+    .thread-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .target-chip {
+      font-size: 11px; font-weight: 550; padding: 2px 7px; border-radius: 5px;
+      background: var(--mq-surface-muted); color: var(--mq-text-muted); border: 1px solid var(--mq-border);
+    }
+    .thread-actions { display: inline-flex; gap: 4px; }
+    .mini-btn {
+      height: 24px; padding: 0 7px; border-radius: 5px; border: 1px solid var(--mq-border-strong);
+      background: var(--mq-surface); color: var(--mq-text-muted); font-size: 11px; font-weight: 550;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .mini-btn.resolve { color: var(--mq-text); }
+    .msg { display: flex; gap: 8px; align-items: flex-start; }
+    .msg .av-sm {
+      width: 22px; height: 22px; border-radius: 999px; color: #fff; font-size: 10px; font-weight: 650;
+      display: inline-flex; align-items: center; justify-content: center; flex: none; margin-top: 1px;
+    }
+    .msg-content { min-width: 0; flex: 1; }
+    .msg-meta { display: flex; align-items: baseline; gap: 6px; margin-bottom: 2px; }
+    .msg-meta strong { font-size: 12px; font-weight: 600; color: var(--mq-text); }
+    .msg-meta span { font-size: 11px; color: var(--mq-text-muted); }
+    .msg-text { margin: 0; font-size: 12.5px; color: var(--mq-text); line-height: 1.45; }
+
+    .reply-box {
+      display: flex; flex-direction: column; gap: 6px; padding-top: 6px;
+      border-top: 1px solid var(--mq-border);
+    }
+    .reply-input {
+      width: 100%; min-height: 54px; border-radius: 6px; border: 1px solid var(--mq-border-strong);
+      background: var(--mq-surface); color: var(--mq-text); padding: 7px 9px; font: inherit; font-size: 12.5px;
+      resize: none;
+    }
+    .reply-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .hint { font-size: 11px; color: var(--mq-text-muted); }
+    .cta-btn {
+      height: 28px; padding: 0 11px; border-radius: 6px; border: 0;
+      background: var(--mq-cta-bg); color: var(--mq-cta-fg); font-size: 12px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .ghost-btn {
+      height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--mq-border-strong);
+      background: transparent; color: var(--mq-text); font-size: 12px; font-weight: 550;
+    }
+
+    /* Anchored Popover (Direction B thread / Presence list) */
+    .popover-card {
+      background: var(--mq-surface); border-radius: 10px; box-shadow: var(--mq-shadow);
+      border: 1px solid var(--mq-border); padding: 10px; width: 292px;
+    }
+    .presence-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 8px; border-radius: 6px;
+    }
+    .presence-row:hover { background: var(--mq-surface-muted); }
+    .presence-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .presence-name { font-size: 12.5px; font-weight: 550; color: var(--mq-text); }
+    .presence-loc { font-size: 11px; color: var(--mq-text-muted); }
+
+    /* States grid */
+    .states-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+    .state-cell { display: flex; flex-direction: column; gap: 8px; }
+    .state-label { font-size: 12px; font-weight: 600; color: #a1a1aa; }
+    .err-banner {
+      padding: 8px 10px; border-radius: 6px; font-size: 12px;
+      background: var(--mq-danger-soft); color: var(--mq-danger);
+      border: 1px solid var(--mq-danger);
+    }
+
+    /* Phone grid */
+    .phone-row { display: grid; grid-template-columns: repeat(3, 390px); gap: 20px; overflow-x: auto; padding-bottom: 6px; }
+    .phone-shell { width: 390px; min-height: 660px; display: flex; flex-direction: column; }
+    .phone-tb {
+      height: 48px; background: var(--mq-surface); border-bottom: 1px solid var(--mq-border);
+      display: grid; grid-template-columns: auto 1fr auto; align-items: center; padding: 0 8px; gap: 6px;
+    }
+    .phone-canvas { flex: 1; padding: 12px; position: relative; background: var(--mq-workspace); }
+    .phone-paper { background: #fff; color: #14161a; border-radius: 8px; padding: 16px; box-shadow: var(--mq-shadow-sm); }
+    .scrim {
+      position: absolute; inset: 0; background: rgba(0,0,0,0.45);
+      display: flex; flex-direction: column; justify-content: flex-end;
+    }
+    .sheet {
+      background: var(--mq-surface); color: var(--mq-text);
+      border-radius: 14px 14px 0 0; box-shadow: var(--mq-shadow);
+      padding-bottom: 14px; max-height: 82%; display: flex; flex-direction: column;
+    }
+    .sheet-grab { width: 36px; height: 4px; border-radius: 999px; background: var(--mq-border-strong); margin: 8px auto 4px; }
+    .sheet-head {
+      padding: 8px 14px 10px; border-bottom: 1px solid var(--mq-border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .sheet-head h4 { margin: 0; font-size: 15px; font-weight: 600; }
+    .sheet-input {
+      width: 100%; min-height: 68px; border-radius: 8px; border: 1px solid var(--mq-border-strong);
+      background: var(--mq-surface); color: var(--mq-text); padding: 10px 12px;
+      font: inherit; font-size: 16px; /* 16px prevents iOS Safari zoom */
+    }
+    .phone-tap { min-height: 44px; padding: 0 14px; font-size: 14px; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  </style>
+</head>
+<body>
+  <div class="board-wrap">
+    <div class="board-head">
+      <h1>Mail Quilt 0.11.0 — Multiplayer &amp; Review Mockups</h1>
+      <p>Opt-in live collaborator presence, threaded comment pins, and review panel across Desktop (1440px) and Phone (390px), Light &amp; Dark. Zero extra chrome when <code>presence</code> and <code>comments</code> are unset; stays on Format <code>v7</code>.</p>
+    </div>
+
+    <!-- DIRECTION A (LIGHT) -->
+    <div class="section-title">
+      <h2>Direction A — Margin Pins + Studio Review Card (Desktop 1440px · Light)</h2>
+      <span class="tag rec">Recommended</span>
+    </div>
+    <p class="section-desc">Crisp 24px comment pins sit in the right desk gutter outside the email paper (zero text obstruction). Clicking Comments or a pin swaps the 320px floating right Studio card between Inspector and Comments, keeping the email centered and the top bar to one calm center Mode switch.</p>
+
+    <div class="mq-frame" id="dir-a-light">
+      <div class="top-bar">
+        <div class="tb-start">
+          <span class="icon-btn">↶</span>
+          <span class="icon-btn">↷</span>
+        </div>
+        <div class="segments">
+          <span class="seg active">Edit</span>
+          <span class="seg">Style</span>
+          <span class="seg">Check</span>
+        </div>
+        <div class="tb-end">
+          <div class="avatar-stack" title="3 collaborators online">
+            <span class="avatar" style="background:#7c3aed">PK</span>
+            <span class="avatar" style="background:#0d9488">MR</span>
+            <span class="avatar" style="background:#b45309">AL</span>
+            <span class="avatar more">+1</span>
+          </div>
+          <span class="comments-btn active">💬 Comments <span class="badge-count">2</span></span>
+          <div class="segments">
+            <span class="seg active">🖥</span>
+            <span class="seg">📱</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="desk dir-a">
+        <div class="left-rail">
+          <div class="rail-dot">+</div>
+          <div class="rail-dot sel">1</div>
+          <div class="rail-dot">2</div>
+          <div class="rail-dot">3</div>
+        </div>
+
+        <div class="canvas-col">
+          <div class="paper">
+            <div class="block-box local-selected">
+              <span class="local-tag">Heading</span>
+              <h1 class="em-h1">Autumn Roast Dispatch</h1>
+              <span class="margin-pin active" title="Open thread (2 replies)">2</span>
+            </div>
+
+            <div class="block-box peer-purple">
+              <span class="peer-pill purple"><span class="dot"></span>Priya · Editing</span>
+              <p class="em-p">Our washed Ethiopian lot arrived this morning. Tasting notes of bergamot, jasmine, and honeyed peach — roasted to order every Tuesday.</p>
+              <span class="margin-pin" title="Open thread (1 message)">1</span>
+            </div>
+
+            <div class="block-box peer-teal">
+              <span class="peer-pill teal"><span class="dot"></span>Marcus</span>
+              <a class="em-btn" href="#cta">Reserve your bag</a>
+            </div>
+
+            <div class="em-footer">Northbound Coffee Roasters · 412 Alder St · Unsubscribe</div>
+          </div>
+        </div>
+
+        <div class="studio-card">
+          <div class="card-head">
+            <h3>Comments</h3>
+            <div class="segments">
+              <span class="seg active" style="height:24px;padding:0 8px;font-size:11.5px">Open (2)</span>
+              <span class="seg" style="height:24px;padding:0 8px;font-size:11.5px">Resolved (1)</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="thread focused">
+              <div class="thread-top">
+                <span class="target-chip">Heading · Row 1</span>
+                <div class="thread-actions">
+                  <span class="mini-btn resolve">✓ Resolve</span>
+                </div>
+              </div>
+              <div class="msg">
+                <span class="av-sm" style="background:#7c3aed">PK</span>
+                <div class="msg-content">
+                  <div class="msg-meta"><strong>Priya Kapoor</strong><span>4m ago</span></div>
+                  <p class="msg-text">Can we add the roast date to the headline so subscribers know this is fresh?</p>
+                </div>
+              </div>
+              <div class="msg">
+                <span class="av-sm" style="background:#0d9488">MR</span>
+                <div class="msg-content">
+                  <div class="msg-meta"><strong>Marcus Reid</strong><span>2m ago</span></div>
+                  <p class="msg-text">Good call — let's try "Autumn Roast · Oct 14" once legal approves the subhead.</p>
+                </div>
+              </div>
+              <div class="reply-box">
+                <textarea class="reply-input" placeholder="Reply to thread…">Sounds good, updating now.</textarea>
+                <div class="reply-foot">
+                  <span class="hint">⌘Enter to reply</span>
+                  <button class="cta-btn" type="button">Reply</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="thread">
+              <div class="thread-top">
+                <span class="target-chip">Text · Row 1</span>
+                <div class="thread-actions">
+                  <span class="mini-btn resolve">✓ Resolve</span>
+                </div>
+              </div>
+              <div class="msg">
+                <span class="av-sm" style="background:#b45309">AL</span>
+                <div class="msg-content">
+                  <div class="msg-meta"><strong>Ana Lima</strong><span>18m ago</span></div>
+                  <p class="msg-text">Double-check Tuesday shipping cutoff for West Coast orders.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="card-foot">
+            <span class="hint">Target: Heading · Row 1</span>
+            <button class="ghost-btn" type="button">+ New comment</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DIRECTION A (DARK) -->
+    <div class="section-title">
+      <h2>Direction A — Margin Pins + Studio Review Card (Desktop 1440px · Dark)</h2>
+      <span class="tag rec">Dark Theme</span>
+    </div>
+
+    <div class="mq-frame dark" id="dir-a-dark">
+      <div class="top-bar">
+        <div class="tb-start">
+          <span class="icon-btn">↶</span>
+          <span class="icon-btn">↷</span>
+        </div>
+        <div class="segments">
+          <span class="seg active">Edit</span>
+          <span class="seg">Style</span>
+          <span class="seg">Check</span>
+        </div>
+        <div class="tb-end">
+          <div class="avatar-stack">
+            <span class="avatar" style="background:#7c3aed">PK</span>
+            <span class="avatar" style="background:#0d9488">MR</span>
+            <span class="avatar" style="background:#b45309">AL</span>
+            <span class="avatar more">+1</span>
+          </div>
+          <span class="comments-btn active">💬 Comments <span class="badge-count">2</span></span>
+          <div class="segments">
+            <span class="seg active">🖥</span>
+            <span class="seg">📱</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="desk dir-a">
+        <div class="left-rail">
+          <div class="rail-dot">+</div>
+          <div class="rail-dot sel">1</div>
+          <div class="rail-dot">2</div>
+          <div class="rail-dot">3</div>
+        </div>
+
+        <div class="canvas-col">
+          <div class="paper">
+            <div class="block-box local-selected">
+              <span class="local-tag">Heading</span>
+              <h1 class="em-h1">Autumn Roast Dispatch</h1>
+              <span class="margin-pin active">2</span>
+            </div>
+
+            <div class="block-box peer-purple">
+              <span class="peer-pill purple"><span class="dot"></span>Priya · Editing</span>
+              <p class="em-p">Our washed Ethiopian lot arrived this morning. Tasting notes of bergamot, jasmine, and honeyed peach — roasted to order every Tuesday.</p>
+              <span class="margin-pin">1</span>
+            </div>
+
+            <div class="block-box peer-teal">
+              <span class="peer-pill teal"><span class="dot"></span>Marcus</span>
+              <a class="em-btn" href="#cta">Reserve your bag</a>
+            </div>
+
+            <div class="em-footer">Northbound Coffee Roasters · 412 Alder St · Unsubscribe</div>
+          </div>
+        </div>
+
+        <div class="studio-card">
+          <div class="card-head">
+            <h3>Comments</h3>
+            <div class="segments">
+              <span class="seg active" style="height:24px;padding:0 8px;font-size:11.5px">Open (2)</span>
+              <span class="seg" style="height:24px;padding:0 8px;font-size:11.5px">Resolved (1)</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="thread focused">
+              <div class="thread-top">
+                <span class="target-chip">Heading · Row 1</span>
+                <span class="mini-btn resolve">✓ Resolve</span>
+              </div>
+              <div class="msg">
+                <span class="av-sm" style="background:#7c3aed">PK</span>
+                <div class="msg-content">
+                  <div class="msg-meta"><strong>Priya Kapoor</strong><span>4m ago</span></div>
+                  <p class="msg-text">Can we add the roast date to the headline so subscribers know this is fresh?</p>
+                </div>
+              </div>
+              <div class="reply-box">
+                <textarea class="reply-input" placeholder="Reply to thread…">Sounds good, updating now.</textarea>
+                <div class="reply-foot">
+                  <span class="hint">⌘Enter to reply</span>
+                  <button class="cta-btn" type="button">Reply</button>
+                </div>
+              </div>
+            </div>
+            <div class="thread">
+              <div class="thread-top">
+                <span class="target-chip">Text · Row 1</span>
+                <span class="mini-btn resolve">✓ Resolve</span>
+              </div>
+              <div class="msg">
+                <span class="av-sm" style="background:#b45309">AL</span>
+                <div class="msg-content">
+                  <div class="msg-meta"><strong>Ana Lima</strong><span>18m ago</span></div>
+                  <p class="msg-text">Double-check Tuesday shipping cutoff for West Coast orders.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="card-foot">
+            <span class="hint">Target: Heading · Row 1</span>
+            <button class="ghost-btn" type="button">+ New comment</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DIRECTION B & C COMPARISON -->
+    <div class="section-title">
+      <h2>Direction B (Inline Canvas Popover) vs Direction C (Editorial Margin Notes)</h2>
+      <span class="tag">Alternatives</span>
+    </div>
+    <p class="section-desc"><strong>Direction B</strong> opens a single floating thread popover right beside the pin while keeping the Right Inspector open. <strong>Direction C</strong> places full comment cards directly in the right desk margin beside their target Blocks (collapsing to a drawer below 1280px).</p>
+
+    <div class="two-col" id="dir-bc">
+      <!-- Direction B -->
+      <div class="mq-frame">
+        <div class="top-bar">
+          <div class="tb-start"><span class="hint" style="font-weight:600">Direction B · Inline Popover</span></div>
+          <div class="segments"><span class="seg active">Edit</span><span class="seg">Style</span><span class="seg">Check</span></div>
+          <div class="tb-end">
+            <div class="avatar-stack">
+              <span class="avatar" style="background:#7c3aed">PK</span>
+              <span class="avatar" style="background:#0d9488">MR</span>
+            </div>
+            <span class="comments-btn">💬 2</span>
+          </div>
+        </div>
+        <div class="desk" style="grid-template-columns: 1fr 220px; min-height: 410px;">
+          <div style="position:relative; display:flex; justify-content:center;">
+            <div class="paper" style="width:380px; padding:18px;">
+              <div class="block-box local-selected">
+                <span class="local-tag">Heading</span>
+                <span class="corner-pin">1</span>
+                <h1 class="em-h1" style="font-size:20px">Autumn Roast Dispatch</h1>
+              </div>
+              <div class="block-box peer-purple">
+                <span class="peer-pill purple"><span class="dot"></span>Priya</span>
+                <p class="em-p" style="font-size:13px">Our washed Ethiopian lot arrived this morning.</p>
+              </div>
+            </div>
+            <!-- Floating popover beside pin -->
+            <div class="popover-card" style="position:absolute; right:-12px; top:38px; width:246px; z-index:4;">
+              <div class="thread-top" style="margin-bottom:8px;">
+                <span class="target-chip">Heading · Row 1</span>
+                <span class="mini-btn resolve">✓ Resolve</span>
+              </div>
+              <div class="msg" style="margin-bottom:8px;">
+                <span class="av-sm" style="background:#7c3aed">PK</span>
+                <div class="msg-content">
+                  <div class="msg-meta"><strong>Priya</strong><span>4m</span></div>
+                  <p class="msg-text">Add the roast date to the headline?</p>
+                </div>
+              </div>
+              <input style="width:100%;height:28px;border-radius:6px;border:1px solid var(--mq-border-strong);padding:0 8px;font-size:12px;" placeholder="Reply…" />
+            </div>
+          </div>
+          <div class="studio-card" style="opacity:0.88;">
+            <div class="card-head"><h3>Heading Inspector</h3></div>
+            <div class="card-body">
+              <div class="hint">Inspector stays open beside the floating popover (but popover overlaps on narrow screens).</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Direction C -->
+      <div class="mq-frame">
+        <div class="top-bar">
+          <div class="tb-start"><span class="hint" style="font-weight:600">Direction C · Margin Cards</span></div>
+          <div class="segments"><span class="seg active">Edit</span><span class="seg">Style</span><span class="seg">Check</span></div>
+          <div class="tb-end">
+            <div class="avatar-stack">
+              <span class="avatar" style="background:#7c3aed">PK</span>
+              <span class="avatar" style="background:#0d9488">MR</span>
+            </div>
+            <span class="comments-btn active">💬 Margin</span>
+          </div>
+        </div>
+        <div class="desk" style="grid-template-columns: 1fr 248px; min-height: 410px;">
+          <div class="paper" style="width:100%; padding:18px;">
+            <div class="block-box local-selected" style="margin-bottom:28px;">
+              <span class="local-tag">Heading</span>
+              <h1 class="em-h1" style="font-size:20px">Autumn Roast Dispatch</h1>
+            </div>
+            <div class="block-box peer-purple">
+              <span class="peer-pill purple"><span class="dot"></span>Priya</span>
+              <p class="em-p" style="font-size:13px">Our washed Ethiopian lot arrived this morning. Tasting notes of bergamot and peach.</p>
+            </div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:18px; padding-top:8px;">
+            <div class="thread focused" style="box-shadow:var(--mq-shadow-sm);">
+              <div class="thread-top">
+                <span class="target-chip">Heading</span>
+                <span class="mini-btn resolve">✓</span>
+              </div>
+              <div class="msg">
+                <span class="av-sm" style="background:#7c3aed">PK</span>
+                <div class="msg-content">
+                  <div class="msg-meta"><strong>Priya</strong><span>4m</span></div>
+                  <p class="msg-text">Add the roast date to the headline?</p>
+                </div>
+              </div>
+            </div>
+            <div class="thread" style="box-shadow:var(--mq-shadow-sm);">
+              <div class="thread-top">
+                <span class="target-chip">Text</span>
+                <span class="mini-btn resolve">✓</span>
+              </div>
+              <div class="msg">
+                <span class="av-sm" style="background:#b45309">AL</span>
+                <div class="msg-content">
+                  <div class="msg-meta"><strong>Ana</strong><span>18m</span></div>
+                  <p class="msg-text">Check West Coast shipping cutoff.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- KEY STATES (PRESENCE POPOVER, COMPOSER, EMPTY/RESOLVED, ERROR) -->
+    <div class="section-title">
+      <h2>All UI States (Presence Popover · New Comment · Empty &amp; Resolved · Error)</h2>
+      <span class="tag">Step 1 Coverage</span>
+    </div>
+
+    <div class="states-grid" id="states-grid">
+      <!-- State 1: Presence Popover -->
+      <div class="state-cell">
+        <span class="state-label">1. Collaborators Popover (Light)</span>
+        <div class="mq-frame" style="padding:14px;">
+          <div class="popover-card" style="width:100%;">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:2px 6px 8px;border-bottom:1px solid var(--mq-border);margin-bottom:6px;">
+              <strong style="font-size:12.5px;">Collaborators (3)</strong>
+              <span class="hint">Click to jump</span>
+            </div>
+            <div class="presence-row">
+              <div class="presence-left">
+                <span class="av-sm" style="width:24px;height:24px;border-radius:999px;background:#7c3aed;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:650;">PK</span>
+                <div>
+                  <div class="presence-name">Priya Kapoor</div>
+                  <div class="presence-loc">Editing Text · Row 1</div>
+                </div>
+              </div>
+              <span class="mini-btn">Jump</span>
+            </div>
+            <div class="presence-row">
+              <div class="presence-left">
+                <span class="av-sm" style="width:24px;height:24px;border-radius:999px;background:#0d9488;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:650;">MR</span>
+                <div>
+                  <div class="presence-name">Marcus Reid</div>
+                  <div class="presence-loc">Selected Button · Row 1</div>
+                </div>
+              </div>
+              <span class="mini-btn">Jump</span>
+            </div>
+            <div class="presence-row">
+              <div class="presence-left">
+                <span class="av-sm" style="width:24px;height:24px;border-radius:999px;background:#b45309;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:650;">AL</span>
+                <div>
+                  <div class="presence-name">Ana Lima</div>
+                  <div class="presence-loc">Viewing Check</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- State 2: New Comment Composer -->
+      <div class="state-cell">
+        <span class="state-label">2. New Comment Composer</span>
+        <div class="mq-frame" style="padding:14px;">
+          <div class="studio-card">
+            <div class="card-head">
+              <h3>New comment</h3>
+              <span class="target-chip">Button · Row 1</span>
+            </div>
+            <div class="card-body">
+              <textarea class="reply-input" style="min-height:74px;">Should this link to the new subscription page instead of the catalog?</textarea>
+              <div class="reply-foot">
+                <button class="ghost-btn" type="button">Cancel</button>
+                <button class="cta-btn" type="button">Post comment</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- State 3: Empty + Resolved -->
+      <div class="state-cell">
+        <span class="state-label">3. Empty Open &amp; Resolved Thread (Dark)</span>
+        <div class="mq-frame dark" style="padding:14px;">
+          <div class="studio-card">
+            <div class="card-head">
+              <h3>Comments</h3>
+              <div class="segments">
+                <span class="seg" style="height:24px;padding:0 8px;font-size:11px">Open (0)</span>
+                <span class="seg active" style="height:24px;padding:0 8px;font-size:11px">Resolved (1)</span>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="thread" style="opacity:0.85;">
+                <div class="thread-top">
+                  <span class="target-chip">Whole email</span>
+                  <span class="mini-btn">Reopen</span>
+                </div>
+                <div class="msg">
+                  <span class="av-sm" style="background:#0d9488">MR</span>
+                  <div class="msg-content">
+                    <div class="msg-meta"><strong>Marcus Reid</strong><span>1h ago</span></div>
+                    <p class="msg-text">Preheader updated for Gmail mobile truncation.</p>
+                  </div>
+                </div>
+                <div class="hint">✓ Resolved by Priya Kapoor</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- State 4: Submitting / Error -->
+      <div class="state-cell">
+        <span class="state-label">4. Host Callback Error (Draft Kept)</span>
+        <div class="mq-frame" style="padding:14px;">
+          <div class="studio-card">
+            <div class="card-head">
+              <h3>Comments</h3>
+              <span class="target-chip">Heading · Row 1</span>
+            </div>
+            <div class="card-body">
+              <div class="err-banner" role="alert">Couldn't post comment. Connection lost — your draft is kept below.</div>
+              <textarea class="reply-input" style="min-height:56px;">Updated headline with the Oct 14 roast date.</textarea>
+              <div class="reply-foot">
+                <span class="hint">⌘Enter to retry</span>
+                <button class="cta-btn" type="button">Try again</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PHONE (390px) LIGHT & DARK -->
+    <div class="section-title">
+      <h2>Phone Layout (390px · Light &amp; Dark · Native Bottom Sheets)</h2>
+      <span class="tag rec">1.4.10 Reflow · 16px Inputs</span>
+    </div>
+    <p class="section-desc">Below 640px, the top bar keeps Undo, the center Modes switch, a compact Comments badge button, and ⋯. Presence and Comments open as native <code>&lt;dialog class="sheet"&gt;</code> bottom sheets with 16px textareas (preventing iOS Safari zoom) and 44px tap targets.</p>
+
+    <div class="phone-row" id="phone-row">
+      <!-- Phone 1: Canvas with presence + Comments button -->
+      <div class="mq-frame phone-shell">
+        <div class="phone-tb">
+          <span class="icon-btn" style="width:40px;height:40px">↶</span>
+          <div class="segments" style="justify-self:center">
+            <span class="seg active">Edit</span>
+            <span class="seg">Style</span>
+            <span class="seg">Check</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:2px;">
+            <span class="comments-btn" style="height:36px;padding:0 8px;">💬 <span class="badge-count">2</span></span>
+            <span class="icon-btn" style="width:36px;height:40px">⋯</span>
+          </div>
+        </div>
+        <div class="phone-canvas">
+          <div class="phone-paper">
+            <div class="block-box local-selected" style="padding:10px;">
+              <span class="local-tag">Heading · 💬 2</span>
+              <h1 class="em-h1" style="font-size:20px;">Autumn Roast Dispatch</h1>
+            </div>
+            <div class="block-box peer-purple" style="padding:10px;margin-top:20px;">
+              <span class="peer-pill purple"><span class="dot"></span>Priya · Editing</span>
+              <p class="em-p" style="font-size:14px;">Our washed Ethiopian lot arrived this morning. Roasted to order every Tuesday.</p>
+            </div>
+            <div class="block-box" style="padding:10px;">
+              <a class="em-btn" href="#cta">Reserve your bag</a>
+            </div>
+          </div>
+        </div>
+        <div style="height:52px;background:var(--mq-surface);border-top:1px solid var(--mq-border);display:flex;align-items:center;justify-content:space-between;padding:0 12px;">
+          <span class="target-chip" style="font-size:12px;padding:4px 8px;">Heading ▾</span>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span class="hint">3 online</span>
+            <span class="ghost-btn" style="height:34px;display:inline-flex;align-items:center;">More</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Phone 2: Comments Bottom Sheet (Light) -->
+      <div class="mq-frame phone-shell">
+        <div class="phone-tb">
+          <span class="icon-btn" style="width:40px;height:40px">↶</span>
+          <div class="segments" style="justify-self:center"><span class="seg active">Edit</span><span class="seg">Style</span><span class="seg">Check</span></div>
+          <span class="icon-btn" style="width:36px;height:40px">⋯</span>
+        </div>
+        <div class="phone-canvas">
+          <div class="phone-paper" style="opacity:0.4;">
+            <h1 class="em-h1" style="font-size:20px;">Autumn Roast Dispatch</h1>
+          </div>
+          <div class="scrim">
+            <div class="sheet">
+              <div class="sheet-grab"></div>
+              <div class="sheet-head">
+                <h4>Comments</h4>
+                <button class="ghost-btn phone-tap" style="min-height:36px;" type="button">Done</button>
+              </div>
+              <div class="card-body" style="gap:12px;">
+                <div class="segments" style="width:100%;">
+                  <span class="seg active" style="flex:1;justify-content:center;height:34px;">Open (2)</span>
+                  <span class="seg" style="flex:1;justify-content:center;height:34px;">Resolved (1)</span>
+                </div>
+                <div class="thread focused">
+                  <div class="thread-top">
+                    <span class="target-chip">Heading · Row 1</span>
+                    <span class="mini-btn resolve" style="height:30px;padding:0 10px;">✓ Resolve</span>
+                  </div>
+                  <div class="msg">
+                    <span class="av-sm" style="background:#7c3aed">PK</span>
+                    <div class="msg-content">
+                      <div class="msg-meta"><strong>Priya Kapoor</strong><span>4m</span></div>
+                      <p class="msg-text">Can we add the roast date to the headline?</p>
+                    </div>
+                  </div>
+                  <textarea class="sheet-input" placeholder="Write a reply…"></textarea>
+                  <button class="cta-btn phone-tap" style="justify-content:center;width:100%;" type="button">Reply</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Phone 3: Collaborators & Comments Sheet (Dark) -->
+      <div class="mq-frame dark phone-shell">
+        <div class="phone-tb">
+          <span class="icon-btn" style="width:40px;height:40px">↶</span>
+          <div class="segments" style="justify-self:center"><span class="seg active">Edit</span><span class="seg">Style</span><span class="seg">Check</span></div>
+          <span class="icon-btn" style="width:36px;height:40px">⋯</span>
+        </div>
+        <div class="phone-canvas">
+          <div class="phone-paper" style="opacity:0.3;">
+            <h1 class="em-h1" style="font-size:20px;">Autumn Roast Dispatch</h1>
+          </div>
+          <div class="scrim">
+            <div class="sheet">
+              <div class="sheet-grab"></div>
+              <div class="sheet-head">
+                <h4>Collaborators (3)</h4>
+                <button class="ghost-btn phone-tap" style="min-height:36px;" type="button">Done</button>
+              </div>
+              <div class="card-body">
+                <div class="presence-row" style="min-height:48px;">
+                  <div class="presence-left">
+                    <span class="av-sm" style="width:28px;height:28px;border-radius:999px;background:#7c3aed;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:650;">PK</span>
+                    <div>
+                      <div class="presence-name">Priya Kapoor</div>
+                      <div class="presence-loc">Editing Text · Row 1</div>
+                    </div>
+                  </div>
+                  <span class="ghost-btn" style="height:34px;display:inline-flex;align-items:center;">Jump</span>
+                </div>
+                <div class="presence-row" style="min-height:48px;">
+                  <div class="presence-left">
+                    <span class="av-sm" style="width:28px;height:28px;border-radius:999px;background:#0d9488;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:650;">MR</span>
+                    <div>
+                      <div class="presence-name">Marcus Reid</div>
+                      <div class="presence-loc">Selected Button · Row 1</div>
+                    </div>
+                  </div>
+                  <span class="ghost-btn" style="height:34px;display:inline-flex;align-items:center;">Jump</span>
+                </div>
+                <div class="presence-row" style="min-height:48px;">
+                  <div class="presence-left">
+                    <span class="av-sm" style="width:28px;height:28px;border-radius:999px;background:#b45309;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:650;">AL</span>
+                    <div>
+                      <div class="presence-name">Ana Lima</div>
+                      <div class="presence-loc">Viewing Check</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

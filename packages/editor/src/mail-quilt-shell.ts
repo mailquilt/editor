@@ -1,9 +1,13 @@
 import { isHtmlDocument, isSameDocument, loadDocument } from "@mailquilt/core";
 import type {
   ApplyOptions,
+  ApplyRemoteResult,
   ApplyResult,
+  ChangeMeta,
+  CollaboratorPresence,
   Command,
   EmailDocument,
+  HtmlOperation,
   LoadResult,
   Operation,
 } from "@mailquilt/core";
@@ -267,7 +271,9 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     canUnlock: { attribute: false },
     checkLinks: { attribute: false, noAccessor: true },
     checkRules: { attribute: false, hasChanged: hasCheckRulesChanged },
+    comments: { attribute: false, hasChanged: hasHostListChanged },
     compatibility: { attribute: false, hasChanged: hasHostListChanged },
+    currentUser: { attribute: false, hasChanged: hasHostListChanged },
     fonts: { attribute: false, hasChanged: hasHostListChanged },
     importEmail: { attribute: false, noAccessor: true },
     importHtml: { attribute: false, noAccessor: true },
@@ -275,10 +281,16 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     mergeTags: { attribute: false, hasChanged: hasHostListChanged },
     mergeTagSyntax: { attribute: false, hasChanged: hasHostListChanged },
     modes: { attribute: false, hasChanged: hasHostListChanged },
+    onCreateComment: { attribute: false, noAccessor: true },
+    onDeleteComment: { attribute: false, noAccessor: true },
+    onReplyComment: { attribute: false, noAccessor: true },
+    onResolveComment: { attribute: false, noAccessor: true },
     onSaveRow: { attribute: false, noAccessor: true },
     onSyncedRowChange: { attribute: false, noAccessor: true },
     personas: { attribute: false, hasChanged: hasHostListChanged },
     pickImage: { attribute: false, noAccessor: true },
+    presence: { attribute: false, hasChanged: hasHostListChanged },
+    richTextPlugins: { attribute: false, noAccessor: true },
     savedRows: { attribute: false, hasChanged: hasHostListChanged },
     sendTest: { attribute: false, noAccessor: true },
     starterEmails: { attribute: false, hasChanged: hasHostListChanged },
@@ -729,6 +741,42 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   /** As on `<mail-quilt>`. */
   declare modes: HostAppProperties["modes"];
   /** As on `<mail-quilt>`. */
+  declare comments: HostAppProperties["comments"];
+  /** As on `<mail-quilt>`. */
+  declare currentUser: HostAppProperties["currentUser"];
+  /** As on `<mail-quilt>`. */
+  get onCreateComment(): HostAppProperties["onCreateComment"] {
+    return this.#editor.onCreateComment;
+  }
+
+  set onCreateComment(value: HostAppProperties["onCreateComment"]) {
+    this.#editor.onCreateComment = value;
+  }
+  /** As on `<mail-quilt>`. */
+  get onDeleteComment(): HostAppProperties["onDeleteComment"] {
+    return this.#editor.onDeleteComment;
+  }
+
+  set onDeleteComment(value: HostAppProperties["onDeleteComment"]) {
+    this.#editor.onDeleteComment = value;
+  }
+  /** As on `<mail-quilt>`. */
+  get onReplyComment(): HostAppProperties["onReplyComment"] {
+    return this.#editor.onReplyComment;
+  }
+
+  set onReplyComment(value: HostAppProperties["onReplyComment"]) {
+    this.#editor.onReplyComment = value;
+  }
+  /** As on `<mail-quilt>`. */
+  get onResolveComment(): HostAppProperties["onResolveComment"] {
+    return this.#editor.onResolveComment;
+  }
+
+  set onResolveComment(value: HostAppProperties["onResolveComment"]) {
+    this.#editor.onResolveComment = value;
+  }
+  /** As on `<mail-quilt>`. */
   get onSaveRow(): HostAppProperties["onSaveRow"] {
     return this.#editor.onSaveRow;
   }
@@ -753,6 +801,16 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
 
   set pickImage(value: HostAppProperties["pickImage"]) {
     this.#editor.pickImage = value;
+  }
+  /** As on `<mail-quilt>`. */
+  declare presence: HostAppProperties["presence"];
+  /** As on `<mail-quilt>`. */
+  get richTextPlugins(): HostAppProperties["richTextPlugins"] {
+    return this.#editor.richTextPlugins;
+  }
+
+  set richTextPlugins(value: HostAppProperties["richTextPlugins"]) {
+    this.#editor.richTextPlugins = value;
   }
   /** As on `<mail-quilt>`. */
   declare sender: HostAppProperties["sender"];
@@ -977,6 +1035,27 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     return this.#editor.apply(command, options);
   }
 
+  /** As on `<mail-quilt>`: applies remote Operations without touching local undo history. */
+  applyRemote(
+    operations: readonly Operation[] | readonly HtmlOperation[]
+  ): ApplyRemoteResult {
+    this.#ensureOpened();
+    return this.#editor.applyRemote(operations);
+  }
+
+  /** As on `<mail-quilt>`: sets or clears one remote collaborator's live presence. */
+  setPresence(
+    userId: string,
+    state: Omit<CollaboratorPresence, "userId"> | null
+  ): void {
+    this.#editor.setPresence(userId, state);
+  }
+
+  /** As on `<mail-quilt>`: clears all imperatively set collaborator presence entries. */
+  clearPresence(): void {
+    this.#editor.clearPresence();
+  }
+
   /** As on `<mail-quilt>`, and also straight after `value` is set. */
   select(target: SelectionTarget | null): void {
     this.#ensureOpened();
@@ -991,7 +1070,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
 
   /** As on `<mail-quilt>`. Survives new `value` loads and JSON imports. */
   subscribeOperations(
-    listener: (operations: readonly Operation[]) => void
+    listener: (operations: readonly Operation[], meta: ChangeMeta) => void
   ): () => void {
     return this.#editor.subscribeOperations(listener);
   }
