@@ -1044,3 +1044,222 @@ test("0.10.0 packed tarballs support Format v7 HtmlDocument and @mailquilt/impor
   });
   expect(result.mjmlWarnings).toBeGreaterThan(0);
 });
+
+test("0.11.0 packed tarballs support validated remote Operations, ChangeMeta origins, and resilient undo in Node", async ({
+  browserName,
+}) => {
+  test.skip(
+    browserName !== "chromium",
+    "Runs in Node without a browser page, so Chromium alone runs it."
+  );
+  const { stdout } = await promisify(execFile)(
+    "node",
+    [
+      "--input-type=module",
+      "--eval",
+      `import {
+         createEditor,
+         createEmail,
+         createHtmlEditor,
+         createHtmlEmail,
+         loadHtmlOperations,
+         loadOperations,
+         validateOperation,
+       } from "@mailquilt/core";
+
+       const seed = createEmail();
+       const peerA = createEditor({ document: structuredClone(seed) });
+       const peerB = createEditor({ document: structuredClone(seed) });
+
+       const originsA = [];
+       const originsB = [];
+       peerA.subscribe((ops, meta) => {
+         originsA.push(meta.origin);
+         if (meta.origin !== "remote") {
+           const loaded = loadOperations(ops);
+           if (!loaded.ok) throw new Error(loaded.reason);
+           const res = peerB.applyRemote(loaded.operations);
+           if (!res.ok) throw new Error(res.reason);
+         }
+       });
+       peerB.subscribe((_ops, meta) => {
+         originsB.push(meta.origin);
+       });
+
+       const colId = peerA.getDocument().rows[0].columns[0].id;
+       const ins = peerA.apply({
+         blockType: "button",
+         columnId: colId,
+         index: 1,
+         props: { href: "https://example.com/start", label: "Start" },
+         type: "insertBlock",
+       });
+       peerA.undo();
+       peerA.redo();
+
+       // Untrusted remote op with disallowed link scheme is refused standalone (insert) and by applyRemote (setProps).
+       const badInsert = validateOperation({
+         at: { columnId: colId, index: 0 },
+         block: {
+           id: "bad-btn",
+           props: { href: "javascript:alert(1)", label: "Bad" },
+           type: "button",
+         },
+         type: "insert",
+       });
+       const badRemote = peerB.applyRemote([
+         {
+           blockId: ins.createdId,
+           previousProps: { href: "https://example.com/start", label: "Start" },
+           props: { href: "javascript:alert(1)", label: "Start" },
+           type: "setProps",
+         },
+       ]);
+
+       // HtmlEditor remote sync.
+       const htmlSeed = createHtmlEmail({ html: "<html><body><p>One</p></body></html>" });
+       const htmlA = createHtmlEditor({ document: structuredClone(htmlSeed) });
+       const htmlB = createHtmlEditor({ document: structuredClone(htmlSeed) });
+       let htmlRemoteOk = false;
+       htmlA.subscribe((ops, meta) => {
+         if (meta.origin !== "remote") {
+           const loaded = loadHtmlOperations(ops);
+           if (loaded.ok) {
+             htmlRemoteOk = htmlB.applyRemote(loaded.operations).ok;
+           }
+         }
+       });
+       htmlA.apply({ html: "<html><body><p>Two</p></body></html>", type: "setHtml" });
+
+       console.log("RESULT" + JSON.stringify({
+         badInsertOk: badInsert.ok,
+         badRemoteOk: badRemote.ok,
+         htmlBContent: htmlB.getDocument().html,
+         htmlRemoteOk,
+         originsA,
+         originsB,
+         peerBCanUndo: peerB.canUndo(),
+         peerBBlockCount: peerB.getDocument().rows[0].columns[0].blocks.length,
+       }));`,
+    ],
+    { cwd: freshProjectDir("plain-js") }
+  );
+
+  const result = JSON.parse(
+    stdout.slice(stdout.indexOf("RESULT") + "RESULT".length)
+  );
+  expect(result).toEqual({
+    badInsertOk: false,
+    badRemoteOk: false,
+    htmlBContent: "<html><body><p>Two</p></body></html>",
+    htmlRemoteOk: true,
+    originsA: ["local", "undo", "redo"],
+    originsB: ["remote", "remote", "remote"],
+    peerBBlockCount: 2,
+    peerBCanUndo: false,
+  });
+});
+
+test("0.11.0 packed <mail-quilt> supports applyRemote, setPresence, mq-presence, and comments in the browser", async ({
+  browserName,
+  page,
+}) => {
+  test.skip(
+    browserName !== "chromium",
+    "Browser-specific rendering is covered across all 3 engines in packages/editor/browser-tests/collaboration.spec.ts."
+  );
+  await page.goto(url);
+  await expect(page.locator("mail-quilt")).toBeVisible();
+
+  const summary = await page.evaluate(async () => {
+    const editor = document.querySelector("mail-quilt") as HTMLElement & {
+      apply: (cmd: unknown) => { ok: boolean; createdId?: string };
+      applyRemote: (ops: readonly unknown[]) => {
+        ok: boolean;
+        appliedCount?: number;
+      };
+      clearPresence: () => void;
+      comments: unknown;
+      currentUser: unknown;
+      presence: unknown;
+      select: (target: unknown) => void;
+      setPresence: (userId: string, state: unknown) => void;
+      subscribeOperations: (
+        fn: (ops: readonly unknown[], meta: { origin: string }) => void
+      ) => () => void;
+      value: {
+        rows: {
+          id: string;
+          columns: { id: string; blocks: { id: string }[] }[];
+        }[];
+        settings: Record<string, unknown>;
+      };
+    };
+
+    const presenceEvents: unknown[] = [];
+    editor.addEventListener("mq-presence", (event) => {
+      presenceEvents.push((event as CustomEvent).detail);
+    });
+
+    const origins: string[] = [];
+    const stop = editor.subscribeOperations((_ops, meta) => {
+      origins.push(meta.origin);
+    });
+
+    const firstBlockId = editor.value.rows[0]?.columns[0]?.blocks[0]?.id ?? "";
+    editor.currentUser = { color: "#2563eb", id: "me", name: "Ada" };
+    editor.setPresence("peer-1", {
+      color: "#059669",
+      editing: false,
+      mode: "edit",
+      name: "Maya Lin",
+      target: { blockId: firstBlockId, type: "block" },
+    });
+    editor.comments = [
+      {
+        id: "t1",
+        messages: [
+          {
+            author: { id: "peer-1", name: "Maya Lin" },
+            body: "Looks good",
+            createdAt: "2026-12-14T10:00:00Z",
+            id: "m1",
+          },
+        ],
+        resolved: false,
+        target: { blockId: firstBlockId, type: "block" },
+      },
+    ];
+    editor.select({ blockId: firstBlockId });
+
+    const currentSettings = editor.value.settings;
+    const remoteRes = editor.applyRemote([
+      {
+        emailSettings: true,
+        previousProps: currentSettings,
+        props: { ...currentSettings, width: 640 },
+        type: "setProps",
+      },
+    ]);
+    await (editor as unknown as { updateComplete: Promise<boolean> })
+      .updateComplete;
+
+    const shadowText = editor.shadowRoot?.textContent ?? "";
+    editor.clearPresence();
+    stop();
+
+    return {
+      hasCommentsButton: shadowText.includes("1"),
+      hasPeerPill: shadowText.includes("Maya Lin"),
+      origins,
+      presenceEventsCount: presenceEvents.length,
+      remoteRes,
+    };
+  });
+
+  expect(summary.remoteRes).toEqual({ appliedCount: 1, ok: true });
+  expect(summary.origins).toEqual(["remote"]);
+  expect(summary.presenceEventsCount).toBeGreaterThan(0);
+  expect(summary.hasPeerPill).toBe(true);
+  expect(summary.hasCommentsButton).toBe(true);
+});

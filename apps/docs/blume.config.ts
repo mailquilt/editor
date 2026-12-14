@@ -199,6 +199,7 @@ export default defineConfig({
               "/docs/check-studio",
               "/docs/dynamic-emails",
               "/docs/governance",
+              "/docs/collaboration",
               "/docs/social-icons",
               "/docs/render-on-a-server",
               "/docs/send-email",

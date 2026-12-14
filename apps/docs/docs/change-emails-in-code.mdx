@@ -143,10 +143,13 @@ editor.apply(second, { mergeKey: "import" });
 
 ## Listening for changes
 
-`subscribe()` calls you after every change, including undo and redo, with what changed. It returns a function that stops the calls. Subscribing a function that's already subscribed adds nothing, and either function you got back stops it.
+`subscribe()` calls you after every change, including undo, redo, and `applyRemote()`, with the Operations and a `ChangeMeta` object (`{ origin: "local" | "undo" | "redo" | "remote" }`). It returns a function that stops the calls. Subscribing a function that's already subscribed adds nothing, and either function you got back stops it.
 
 ```js
-const stop = editor.subscribe((operations) => {
+const stop = editor.subscribe((operations, meta) => {
+  if (meta.origin !== "remote") {
+    broadcast(operations);
+  }
   save(editor.getDocument());
 });
 ```
@@ -185,6 +188,25 @@ const operations = [
   { type: "setColumnWidth", columnId: "c2", width: 40, previousWidth: 50 },
 ];
 ```
+
+## Applying remote changes
+
+To sync edits from another peer without adding them to local undo history, validate untrusted network payloads with `loadOperations()` (or `loadHtmlOperations()` for `HtmlEditor`, or `validateOperation()` for a single Operation) and apply them through `applyRemote()`:
+
+```js
+import { loadOperations } from "@mailquilt/core";
+
+const loaded = loadOperations(remotePayload);
+if (loaded.ok) {
+  const result = editor.applyRemote(loaded.operations);
+  if (!result.ok) {
+    // result.code is "invalidOperation" | "conflict" | "invalidDocument"
+    console.warn("Could not apply remote batch:", result.reason);
+  }
+}
+```
+
+`applyRemote()` notifies `subscribe()` listeners with `meta.origin === "remote"`, leaves local undo and redo intact (gracefully skipping targets deleted remotely when undoing later), and refuses invalid or conflicting batches atomically. See [Collaboration & review](./collaboration) for presence, review comments, Yjs (`y-prosemirror`), and Liveblocks examples.
 
 ## Checking an email
 

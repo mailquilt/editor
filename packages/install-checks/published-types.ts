@@ -17,13 +17,17 @@ import {
   isHtmlDocument,
   isRtlLanguage,
   loadDocument,
+  loadHtmlOperations,
+  loadOperations,
   resolveDocumentLocale,
   sanitizeEmailHtml,
   toBlocksDocument,
   toHtmlDocument,
+  validateOperation,
 } from "@mailquilt/core";
 import type {
   ApplyOptions,
+  ApplyRemoteResult,
   ApplyResult,
   BackgroundImage,
   BackgroundImagePosition,
@@ -32,9 +36,16 @@ import type {
   BlocksDocument,
   BlockTranslationOverride,
   BuiltinMergeTagSyntax,
+  ChangeMeta,
+  ChangeOrigin,
+  CollaboratorPresence,
   Column,
   ColumnProps,
   Command,
+  CommentAuthor,
+  CommentMessage,
+  CommentTarget,
+  CommentThread,
   ConditionOperator,
   ConditionRule,
   CountdownBlockProps,
@@ -50,13 +61,17 @@ import type {
   EmailSettings,
   HtmlDocument,
   HtmlEmailSettings,
+  LoadHtmlOperationsResult,
+  LoadOperationsResult,
   LockConfig,
   MergeTagSyntax,
   NewBlock,
   Operation,
+  PresenceTarget,
   PublicSettingsField,
   PublicSettingsListItemField,
   PublicSettingsSelectOption,
+  RemoteRefusalCode,
   Row,
   RowLoop,
   RowProps,
@@ -65,6 +80,7 @@ import type {
   TestPersona,
   TextDirection,
   TranslationVariant,
+  ValidateOperationsOptions,
 } from "@mailquilt/core";
 import { isAllowedLinkHref } from "@mailquilt/core/internal";
 import {
@@ -73,6 +89,7 @@ import {
   defineCustomBlock as editorDefineCustomBlock,
 } from "@mailquilt/editor";
 import type {
+  ApplyRemoteResult as EditorApplyRemoteResult,
   AvailableLocale,
   BackgroundImage as EditorBackgroundImage,
   BlockTranslationOverride as EditorBlockTranslationOverride,
@@ -81,18 +98,27 @@ import type {
   BrandFinding as EditorBrandFinding,
   BrokenLinkDetail as EditorBrokenLinkDetail,
   BuiltinMergeTagSyntax as EditorBuiltinMergeTagSyntax,
+  ChangeMeta as EditorChangeMeta,
+  ChangeOrigin as EditorChangeOrigin,
   CheckAbortSignal as EditorCheckAbortSignal,
   CheckEmailFix as EditorCheckEmailFix,
   CheckRule as EditorCheckRule,
   CheckRuleContext as EditorCheckRuleContext,
+  CollaboratorPresence as EditorCollaboratorPresence,
+  CommentAuthor as EditorCommentAuthor,
+  CommentMessage as EditorCommentMessage,
+  CommentTarget as EditorCommentTarget,
+  CommentThread as EditorCommentThread,
   CompatibilityCheckOptions as EditorCompatibilityCheckOptions,
   CompatibilityDetail as EditorCompatibilityDetail,
   CompatibilityFeature as EditorCompatibilityFeature,
   ConditionOperator as EditorConditionOperator,
   ConditionRule as EditorConditionRule,
+  CreateCommentInput,
   CustomBlockDefinition as EditorCustomBlockDefinition,
   CustomMergeTagSyntax as EditorCustomMergeTagSyntax,
   CustomRuleFinding as EditorCustomRuleFinding,
+  DeleteCommentInput,
   DisplayCondition as EditorDisplayCondition,
   EditorAiClient,
   EditorAiDiffEntry,
@@ -109,11 +135,13 @@ import type {
   ImportWarningLike,
   LinkChecker as EditorLinkChecker,
   LinkCheckResult as EditorLinkCheckResult,
+  LocalPresenceState,
   LockConfig as EditorLockConfig,
   MailQuilt,
   MailQuiltChangeEvent,
   MailQuiltChrome,
   MailQuiltErrorEvent,
+  MailQuiltPresenceEvent,
   MailQuiltPreset,
   MailQuiltShell,
   MailQuiltTheme,
@@ -123,9 +151,16 @@ import type {
   MediaListResult,
   MergeTagSyntax as EditorMergeTagSyntax,
   Mode,
+  PresenceTarget as EditorPresenceTarget,
   Problem as EditorProblem,
   ProblemCode as EditorProblemCode,
   ProblemSeverity as EditorProblemSeverity,
+  RemoteRefusalCode as EditorRemoteRefusalCode,
+  ReplyCommentInput,
+  ResolveCommentInput,
+  RichTextCollaborationBinding,
+  RichTextPluginContext,
+  RichTextPluginProvider,
   RowLoop as EditorRowLoop,
   SavedRow,
   SelectionTarget,
@@ -159,6 +194,7 @@ import {
   defineCustomBlock as reactDefineCustomBlock,
 } from "@mailquilt/react";
 import type {
+  ApplyRemoteResult as ReactApplyRemoteResult,
   AvailableLocale as ReactAvailableLocale,
   BackgroundImage as ReactBackgroundImage,
   BlockTranslationOverride as ReactBlockTranslationOverride,
@@ -167,18 +203,27 @@ import type {
   BrandFinding as ReactBrandFinding,
   BrokenLinkDetail as ReactBrokenLinkDetail,
   BuiltinMergeTagSyntax as ReactBuiltinMergeTagSyntax,
+  ChangeMeta as ReactChangeMeta,
+  ChangeOrigin as ReactChangeOrigin,
   CheckAbortSignal as ReactCheckAbortSignal,
   CheckEmailFix as ReactCheckEmailFix,
   CheckRule as ReactCheckRule,
   CheckRuleContext as ReactCheckRuleContext,
+  CollaboratorPresence as ReactCollaboratorPresence,
+  CommentAuthor as ReactCommentAuthor,
+  CommentMessage as ReactCommentMessage,
+  CommentTarget as ReactCommentTarget,
+  CommentThread as ReactCommentThread,
   CompatibilityCheckOptions as ReactCompatibilityCheckOptions,
   CompatibilityDetail as ReactCompatibilityDetail,
   CompatibilityFeature as ReactCompatibilityFeature,
   ConditionOperator as ReactConditionOperator,
   ConditionRule as ReactConditionRule,
+  CreateCommentInput as ReactCreateCommentInput,
   CustomBlockDefinition as ReactCustomBlockDefinition,
   CustomMergeTagSyntax as ReactCustomMergeTagSyntax,
   CustomRuleFinding as ReactCustomRuleFinding,
+  DeleteCommentInput as ReactDeleteCommentInput,
   DisplayCondition as ReactDisplayCondition,
   EditorAiClient as ReactEditorAiClient,
   EditorAiDiffEntry as ReactEditorAiDiffEntry,
@@ -187,8 +232,10 @@ import type {
   ImagePickerResult as ReactImagePickerResult,
   LinkChecker as ReactLinkChecker,
   LinkCheckResult as ReactLinkCheckResult,
+  LocalPresenceState as ReactLocalPresenceState,
   LockConfig as ReactLockConfig,
   MailQuiltElement,
+  MailQuiltPresenceEvent as ReactMailQuiltPresenceEvent,
   MailQuiltProps,
   MailQuiltShellElement,
   MailQuiltShellProps,
@@ -197,9 +244,16 @@ import type {
   MediaListQuery as ReactMediaListQuery,
   MediaListResult as ReactMediaListResult,
   MergeTagSyntax as ReactMergeTagSyntax,
+  PresenceTarget as ReactPresenceTarget,
   Problem as ReactProblem,
   ProblemCode as ReactProblemCode,
   ProblemSeverity as ReactProblemSeverity,
+  RemoteRefusalCode as ReactRemoteRefusalCode,
+  ReplyCommentInput as ReactReplyCommentInput,
+  ResolveCommentInput as ReactResolveCommentInput,
+  RichTextCollaborationBinding as ReactRichTextCollaborationBinding,
+  RichTextPluginContext as ReactRichTextPluginContext,
+  RichTextPluginProvider as ReactRichTextPluginProvider,
   RowLoop as ReactRowLoop,
   SelectionTarget as ReactSelectionTarget,
   SyncedRowChangeDetail as ReactSyncedRowChangeDetail,
@@ -1216,4 +1270,206 @@ export const badV7Types = [
   "docx" satisfies ImportEmailFormat,
   // @ts-expect-error allowHtmlMode must be a boolean.
   { allowHtmlMode: "yes" } satisfies MailQuiltProps,
+];
+
+/** 0.11.0: Multiplayer collaboration, live presence, review comments & richTextPlugins. */
+const collabOrigin: ChangeOrigin & EditorChangeOrigin & ReactChangeOrigin =
+  "remote";
+const collabMeta: ChangeMeta & EditorChangeMeta & ReactChangeMeta = {
+  origin: collabOrigin,
+};
+const collabTarget: PresenceTarget &
+  EditorPresenceTarget &
+  ReactPresenceTarget = {
+  blockId: "b1",
+  type: "block",
+};
+const collabPeer: CollaboratorPresence &
+  EditorCollaboratorPresence &
+  ReactCollaboratorPresence = {
+  color: "#2563eb",
+  editing: true,
+  mode: "edit",
+  name: "Maya Lin",
+  target: collabTarget,
+  userId: "user-maya",
+};
+const collabAuthor: CommentAuthor & EditorCommentAuthor & ReactCommentAuthor = {
+  color: "#059669",
+  id: "user-ada",
+  name: "Ada Lovelace",
+};
+const collabMessage: CommentMessage &
+  EditorCommentMessage &
+  ReactCommentMessage = {
+  author: collabAuthor,
+  body: "Tighten the CTA label.",
+  createdAt: "2026-12-14T10:00:00Z",
+  id: "msg-1",
+};
+const collabCommentTarget: CommentTarget &
+  EditorCommentTarget &
+  ReactCommentTarget = {
+  blockId: "b1",
+  type: "block",
+};
+const collabThread: CommentThread & EditorCommentThread & ReactCommentThread = {
+  id: "thread-1",
+  messages: [collabMessage],
+  resolved: false,
+  target: collabCommentTarget,
+};
+const collabRichTextProvider: RichTextPluginProvider &
+  ReactRichTextPluginProvider = (
+  ctx: RichTextPluginContext & ReactRichTextPluginContext
+): RichTextCollaborationBinding & ReactRichTextCollaborationBinding => ({
+  destroy: () => {
+    ctx.blockId.trim();
+  },
+  managesRemoteSync: true,
+  plugins: [],
+});
+
+export const v11Collaboration = (editor: MailQuilt, shell: MailQuiltShell) => {
+  const coreEditor = createEditor({ document: createEmail() });
+  const opsOptions: ValidateOperationsOptions = {
+    customBlocks: BUILTIN_CUSTOM_BLOCKS,
+  };
+  const loadedOps: LoadOperationsResult = loadOperations([], opsOptions);
+  const loadedHtmlOps: LoadHtmlOperationsResult = loadHtmlOperations([]);
+  const validatedSingle = validateOperation(
+    {
+      emailSettings: true,
+      previousProps: {
+        backgroundColor: "#f4f4f4",
+        fontFamily: "Arial, Helvetica, sans-serif",
+        width: 600,
+      },
+      props: {
+        backgroundColor: "#f4f4f4",
+        fontFamily: "Arial, Helvetica, sans-serif",
+        width: 640,
+      },
+      type: "setProps",
+    },
+    opsOptions
+  );
+  const coreRemoteResult: ApplyRemoteResult &
+    EditorApplyRemoteResult &
+    ReactApplyRemoteResult = coreEditor.applyRemote(
+    loadedOps.ok ? loadedOps.operations : []
+  );
+  const coreUnsub = coreEditor.subscribe((_ops, meta: ChangeMeta) => {
+    const origin: ChangeOrigin = meta.origin;
+    void origin;
+  });
+
+  editor.presence = [collabPeer];
+  editor.comments = [collabThread];
+  editor.currentUser = collabAuthor;
+  editor.richTextPlugins = collabRichTextProvider;
+  editor.onCreateComment = (
+    input: CreateCommentInput & ReactCreateCommentInput
+  ) => {
+    input.body.trim();
+  };
+  editor.onReplyComment = (
+    input: ReplyCommentInput & ReactReplyCommentInput
+  ) => {
+    input.threadId.trim();
+  };
+  editor.onResolveComment = (
+    input: ResolveCommentInput & ReactResolveCommentInput
+  ) => {
+    void input.resolved;
+  };
+  editor.onDeleteComment = (
+    input: DeleteCommentInput & ReactDeleteCommentInput
+  ) => {
+    void input.messageId;
+  };
+  editor.setPresence("user-sam", {
+    color: "#7c3aed",
+    name: "Sam",
+    target: { type: "email" },
+  });
+  editor.setPresence("user-sam", null);
+  editor.clearPresence();
+  editor.addEventListener("mq-presence", (event: MailQuiltPresenceEvent) => {
+    const state: LocalPresenceState & ReactLocalPresenceState = event.detail;
+    void state.mode;
+  });
+
+  const editorRemote = editor.applyRemote([]);
+  const shellRemote = shell.applyRemote([]);
+  shell.setPresence("user-sam", { color: "#7c3aed", name: "Sam" });
+  shell.clearPresence();
+  const editorStop = editor.subscribeOperations((_ops, meta) => {
+    void meta.origin;
+  });
+  const shellStop = shell.subscribeOperations((_ops, meta) => {
+    void meta.origin;
+  });
+
+  const refusalCode: RemoteRefusalCode &
+    EditorRemoteRefusalCode &
+    ReactRemoteRefusalCode = "conflict";
+
+  return {
+    collabMeta,
+    coreRemoteResult,
+    coreUnsub,
+    editorRemote,
+    editorStop,
+    loadedHtmlOps,
+    refusalCode,
+    shellRemote,
+    shellStop,
+    validatedSingle,
+  };
+};
+
+export const v11ReactProps: [MailQuiltProps, MailQuiltShellProps] = [
+  {
+    comments: [collabThread],
+    currentUser: collabAuthor,
+    onCreateComment: (input) => {
+      void input.target;
+    },
+    onDeleteComment: (input) => {
+      void input.threadId;
+    },
+    onPresenceChange: (state: ReactLocalPresenceState) => {
+      void state.editing;
+    },
+    onReplyComment: (input) => {
+      void input.body;
+    },
+    onResolveComment: (input) => {
+      void input.resolved;
+    },
+    presence: [collabPeer],
+    richTextPlugins: collabRichTextProvider,
+  },
+  {
+    comments: [collabThread],
+    currentUser: collabAuthor,
+    onPresenceChange: (state: ReactLocalPresenceState) => {
+      void state.target;
+    },
+    presence: [collabPeer],
+    richTextPlugins: collabRichTextProvider,
+  },
+];
+
+export const v11PresenceEventType = (event: ReactMailQuiltPresenceEvent) =>
+  event.detail.target;
+
+export const badV11Types = [
+  // @ts-expect-error ChangeOrigin only allows local, undo, redo, or remote.
+  "server" satisfies ChangeOrigin,
+  // @ts-expect-error CommentTarget only allows email, row, or block.
+  { columnId: "c1", type: "column" } satisfies CommentTarget,
+  // @ts-expect-error presence expects CollaboratorPresence[].
+  { presence: "maya" } satisfies MailQuiltProps,
 ];
