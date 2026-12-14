@@ -156,6 +156,12 @@ const mergeTagView =
 export interface TextBlockView {
   element: HTMLElement;
   /**
+   * True when a host-provided `richTextPlugins` binding (such as `y-prosemirror`)
+   * owns remote text sync for this Block, so remote `Operation` batches skip
+   * overwriting this view via `setContent()`.
+   */
+  readonly managesRemoteSync: boolean;
+  /**
    * Shows `content` without reporting a change, and puts the cursor after the
    * text that changed.
    */
@@ -444,11 +450,17 @@ interface TextBlockViewHost {
   /** False for text that's bold already, where the mark would change nothing. */
   canBold: boolean;
   content: RichTextDocument;
+  /** Optional host-provided ProseMirror plugins (e.g. `y-prosemirror`). */
+  extraPlugins?: readonly Plugin[] | undefined;
   /** What a screen reader calls the text box. */
   label: string;
+  /** Whether host plugins manage remote rich-text sync for this Block. */
+  managesRemoteSync?: boolean | undefined;
   /** The Host app's Merge Tags, for the picker and the labels shown. */
   mergeTags: () => readonly MergeTag[];
   onChange: (content: RichTextDocument) => void;
+  /** Optional cleanup hook paired with `extraPlugins`. */
+  onDestroy?: (() => void) | undefined;
   onFocus: () => void;
   /**
    * Called for each key the text's own keys, or ProseMirror's base keys,
@@ -588,9 +600,12 @@ const replaceWholeBlockDoc = (
 export const createTextBlockView = ({
   canBold,
   content,
+  extraPlugins,
   label,
+  managesRemoteSync = false,
   mergeTags,
   onChange,
+  onDestroy,
   onFocus,
   onKeyAnswered,
   onPickerKey,
@@ -721,6 +736,7 @@ export const createTextBlockView = ({
         ),
         mergeTagPicker(mergeTags),
         ...(slashConfig ? [slashMenuPlugin(slashConfig)] : []),
+        ...(extraPlugins ?? []),
       ],
     }),
     transformPasted: (slice) =>
@@ -779,12 +795,19 @@ export const createTextBlockView = ({
     },
     closeMergeTagPicker: () => closeMergeTagPicker(view.state, view.dispatch),
     closeSlashMenu: () => closeSlashMenu(view.state, view.dispatch),
-    destroy: () => view.destroy(),
+    destroy: () => {
+      try {
+        view.destroy();
+      } finally {
+        onDestroy?.();
+      }
+    },
     doc: () => view.state.doc,
     element,
     focus: () => view.focus(),
     formats: () => commands.formats(view.state),
     insertLineBreak: () => run(commands.insertLineBreak),
+    managesRemoteSync,
     mergeTagPicker: () => {
       const picker = pickerOf(view.state);
       if (!picker) {

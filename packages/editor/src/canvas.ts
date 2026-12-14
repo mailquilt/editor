@@ -34,6 +34,9 @@ import {
   renderBlockContent,
   textBlockLook,
 } from "./block-types.js";
+import { renderMarginCommentPin, renderPeerPill } from "./collaboration-ui.js";
+import type { CanvasCollaborationIndex } from "./collaboration-ui.js";
+import { safeCollaboratorColor } from "./collaboration.js";
 import { place } from "./editor-places.js";
 import { renderFormatBar } from "./format-bar.js";
 import { ICONS } from "./icons.js";
@@ -968,6 +971,8 @@ export interface CanvasState {
   textOf: (blockId: string) => HTMLElement | undefined;
   /** In Style, what the setting being looked at changes, or leaves its own. */
   styleMarks: ReadonlyMap<string, StyleMark>;
+  /** Opt-in live presence & comment pin lookup tables (unset when idle). */
+  collaboration?: CanvasCollaborationIndex | undefined;
 }
 
 export interface CanvasEvents {
@@ -1170,6 +1175,75 @@ const itemMetaLabel = (
   return parts.join(" · ");
 };
 
+const blockCollabChrome = (
+  blockId: string,
+  targetLabel: string,
+  selected: boolean,
+  state: CanvasState,
+  api: PanelApi
+) => {
+  const collab = state.collaboration;
+  const peers = collab?.peersByBlock.get(blockId);
+  const threads = collab?.openThreadsByBlock.get(blockId);
+  const pinActive = Boolean(
+    collab?.commentsOpen && threads?.some((t) => t.id === collab.activeThreadId)
+  );
+  return {
+    hasPeers: Boolean(peers?.length),
+    peerColor: peers?.[0] ? safeCollaboratorColor(peers[0].color) : undefined,
+    peerPill: renderPeerPill(peers),
+    pin:
+      threads?.length && collab
+        ? renderMarginCommentPin({
+            active: pinActive,
+            count: threads.length,
+            onClick: () =>
+              collab.onOpenTargetComments({ blockId, type: "block" }),
+            phone: api.phone,
+            selected,
+            targetLabel,
+            text: api.text,
+          })
+        : nothing,
+  };
+};
+
+const rowCollabChrome = (
+  rowId: string,
+  rowIndex: number,
+  selected: boolean,
+  state: CanvasState,
+  api: PanelApi
+) => {
+  const collab = state.collaboration;
+  const peers = collab?.peersByRow.get(rowId);
+  const threads = collab?.openThreadsByRow.get(rowId);
+  const pinActive = Boolean(
+    collab?.commentsOpen && threads?.some((t) => t.id === collab.activeThreadId)
+  );
+  return {
+    frameStyle: peers?.[0]
+      ? styleProperties({
+          "--_mq-peer-color": safeCollaboratorColor(peers[0].color),
+        })
+      : nothing,
+    hasPeers: Boolean(peers?.length),
+    peerPill: renderPeerPill(peers),
+    pin:
+      threads?.length && collab
+        ? renderMarginCommentPin({
+            active: pinActive,
+            count: threads.length,
+            onClick: () => collab.onOpenTargetComments({ rowId, type: "row" }),
+            phone: api.phone,
+            selected,
+            targetLabel: api.text("canvas.row", { row: rowIndex + 1 }),
+            text: api.text,
+          })
+        : nothing,
+  };
+};
+
 const renderBlock = (
   block: Block,
   /** Where the Block is, as `blockPlace` gives it. */
@@ -1199,6 +1273,11 @@ const renderBlock = (
   const diff = blockDiffMeta(block.id, state, api);
   const dynLabel = selected ? formatDynamicTabLabel(block.props.condition) : "";
   const blockMeta = itemMetaLabel(block.props.lock, undefined, selected, api);
+  const collab = blockCollabChrome(block.id, type, selected, state, api);
+  const blockStyle = {
+    ...blockLook(drawn, style, isRtlEmail(api.email)),
+    ...(collab.peerColor ? { "--_mq-peer-color": collab.peerColor } : {}),
+  };
   return html`
     <div
       aria-current=${selected ? "true" : nothing}
@@ -1211,18 +1290,20 @@ const renderBlock = (
       data-block-id=${block.id}
       ?data-has-dyn-tab=${dynLabel !== ""}
       data-label=${type}
+      ?data-peer-active=${collab.hasPeers}
       data-place=${place("block")}
       ?data-rich=${rich}
       data-style-mark=${mark?.kind ?? nothing}
       ?data-style-tagged=${mark?.tag !== undefined}
       role="group"
-      style=${styleProperties(blockLook(drawn, style, isRtlEmail(api.email)))}
+      style=${styleProperties(blockStyle)}
       tabindex=${isTabStop ? "0" : "-1"}
       @focus=${() => events.onBlockFocus(block.id)}
       @focusout=${events.onBlockFocusout}
     >
-      ${renderDynamicChrome(dynLabel, blockMeta)} ${diff.header}
-      ${renderDragHandle(text("canvas.dragBlock"))} ${renderStyleTag(mark)}
+      ${renderDynamicChrome(dynLabel, blockMeta)} ${collab.peerPill}
+      ${diff.header} ${renderDragHandle(text("canvas.dragBlock"))}
+      ${renderStyleTag(mark)}
       ${away === "fade" ? renderAwayTag(block, api) : nothing}
       ${rich ? state.textOf(block.id) : nothing}
       ${renderBlockContent(drawn, {
@@ -1245,7 +1326,7 @@ const renderBlock = (
         text,
         uploading: state.isUploading(block.id),
       })}
-      ${renderBlockOverlays(selected, rich, api)}
+      ${collab.pin} ${renderBlockOverlays(selected, rich, api)}
     </div>
   `;
 };
@@ -1752,19 +1833,23 @@ const renderRow = (
     selected,
     api
   );
+  const collab = rowCollabChrome(row.id, rowIndex, selected, state, api);
   return html`
     <div
       class="row-frame"
       data-ai-diff=${diff.kind}
       data-away=${away ?? nothing}
       ?data-has-dyn-tab=${rowDynLabel !== ""}
+      ?data-peer-active=${collab.hasPeers}
       data-place=${place("row")}
       data-row-id=${row.id}
       data-testid="row-frame"
       ?data-row-selected=${selected}
+      style=${collab.frameStyle}
     >
-      ${renderDynamicChrome(rowDynLabel, rowMeta)} ${diff.header}
-      ${renderRowTag(row, api)} ${renderStyleTag(state.styleMarks.get(row.id))}
+      ${renderDynamicChrome(rowDynLabel, rowMeta)} ${collab.peerPill}
+      ${diff.header} ${renderRowTag(row, api)}
+      ${renderStyleTag(state.styleMarks.get(row.id))}
       ${away === "fade" ? renderAwayTag(row, api) : nothing}
       <div
         class="row"
@@ -1789,6 +1874,7 @@ const renderRow = (
             )
         )}
       </div>
+      ${collab.pin}
       ${
         selected && !api.phone && !api.simple && api.selectedRow
           ? renderMarginActions({ kind: "row", position: api.selectedRow }, api)

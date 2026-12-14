@@ -19,6 +19,7 @@ import type {
   MailQuilt,
   MailQuiltChangeEvent,
   MailQuiltErrorEvent,
+  MailQuiltPresenceEvent,
 } from "./mail-quilt.js";
 
 /**
@@ -34,7 +35,8 @@ type VueElement<Element, Props> = new () => Element & {
     ComponentCustomProps;
   /** @deprecated Not on the element. Vue's templates read its events from here. */
   $emit: ((name: "mq-change", event: MailQuiltChangeEvent) => void) &
-    ((name: "mq-error", event: MailQuiltErrorEvent) => void);
+    ((name: "mq-error", event: MailQuiltErrorEvent) => void) &
+    ((name: "mq-presence", event: MailQuiltPresenceEvent) => void);
 };
 
 declare module "vue" {

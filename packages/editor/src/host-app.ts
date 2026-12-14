@@ -1,6 +1,9 @@
 import type {
   BlocksDocument,
   BlockType,
+  CollaboratorPresence,
+  CommentAuthor,
+  CommentThread,
   CustomBlockDefinition,
   EmailDocument,
   MergeTagSyntax,
@@ -16,6 +19,13 @@ import type {
 } from "@mailquilt/renderer";
 
 import type { EditorAiClient } from "./ai-types.js";
+import type {
+  CreateCommentInput,
+  DeleteCommentInput,
+  ReplyCommentInput,
+  ResolveCommentInput,
+  RichTextPluginProvider,
+} from "./collaboration.js";
 import type {
   ImagePickerContext,
   ImagePickerResult,
@@ -157,11 +167,22 @@ export interface HostAppProperties {
    */
   checkRules?: readonly CheckRule[] | undefined;
   /**
+   * Optional host-owned threaded review comments anchored to Email, Row, or
+   * Block IDs. Never serialized into `EmailDocument` JSON. When unset (and no
+   * `onCreateComment` handler is passed), zero comment UI is rendered.
+   */
+  comments?: readonly CommentThread[] | undefined;
+  /**
    * Controls Can I email HTML/CSS compatibility advisories ("Client notes") in
    * Check Mode. Defaults to `true` in Check Mode; pass `false` to disable or an
    * options object to filter clients/features.
    */
   compatibility?: boolean | CompatibilityCheckOptions | undefined;
+  /**
+   * Current signed-in user for comment attribution, delete permissions, and
+   * filtering self out of the peer presence stack.
+   */
+  currentUser?: CommentAuthor | undefined;
   /**
    * Host-registered Custom Block definitions, merged over
    * `BUILTIN_CUSTOM_BLOCKS` (so `countdown` works out of the box and can also
@@ -224,6 +245,31 @@ export interface HostAppProperties {
    */
   modes?: readonly Mode[] | undefined;
   /**
+   * Called when the user submits a new review comment thread on a Block, Row,
+   * or the whole email. Passing this enables the Comments panel and composer.
+   */
+  onCreateComment?:
+    | ((input: CreateCommentInput) => Promise<void> | void)
+    | undefined;
+  /**
+   * Called when the user deletes a comment message or thread.
+   */
+  onDeleteComment?:
+    | ((input: DeleteCommentInput) => Promise<void> | void)
+    | undefined;
+  /**
+   * Called when the user submits a reply inside an existing comment thread.
+   */
+  onReplyComment?:
+    | ((input: ReplyCommentInput) => Promise<void> | void)
+    | undefined;
+  /**
+   * Called when the user resolves or reopens an existing comment thread.
+   */
+  onResolveComment?:
+    | ((input: ResolveCommentInput) => Promise<void> | void)
+    | undefined;
+  /**
    * Saves a Row to the Host app's Saved Rows library, offered from the Row
    * Inspector and the Rows list. Given `{ name, row, version }`, ready to pass
    * back in `savedRows`. Rejecting or throwing an `Error` shows its message in
@@ -254,6 +300,18 @@ export interface HostAppProperties {
         context: ImagePickerContext
       ) => Promise<ImagePickerResult | null | undefined>)
     | undefined;
+  /**
+   * Optional live remote collaborators currently viewing or editing this email.
+   * Never serialized into `EmailDocument` JSON. When unset (and no imperative
+   * `setPresence()` entries exist), zero presence UI is rendered.
+   */
+  presence?: readonly CollaboratorPresence[] | undefined;
+  /**
+   * Optional ProseMirror plugin factory mounted on each Heading and Text Block
+   * view so hosts can connect `y-prosemirror` or custom collaborative text
+   * plugins with zero bundled CRDT dependency.
+   */
+  richTextPlugins?: RichTextPluginProvider | undefined;
   /**
    * Who the email is from, as Check's inbox shows it, such as the Host app's
    * name for the sender. Without it, the inbox shows no sender.
@@ -343,7 +401,9 @@ export const HOST_APP_PROPERTIES = Object.keys({
   canUnlock: true,
   checkLinks: true,
   checkRules: true,
+  comments: true,
   compatibility: true,
+  currentUser: true,
   customBlocks: true,
   fonts: true,
   importHtml: true,
@@ -351,10 +411,16 @@ export const HOST_APP_PROPERTIES = Object.keys({
   mergeTags: true,
   mergeTagSyntax: true,
   modes: true,
+  onCreateComment: true,
+  onDeleteComment: true,
+  onReplyComment: true,
+  onResolveComment: true,
   onSaveRow: true,
   onSyncedRowChange: true,
   personas: true,
   pickImage: true,
+  presence: true,
+  richTextPlugins: true,
   savedRows: true,
   sender: true,
   sendTest: true,

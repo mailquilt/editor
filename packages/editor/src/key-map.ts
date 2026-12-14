@@ -778,6 +778,10 @@ const KEY_SCOPES = {
   htmlSheet: { keys: [], within: "field" },
   /** Editable Custom Plain Text textarea in Check mode: keeps typing and clipboard. */
   checkPlainText: { keys: [], within: "field" },
+  /** Floating Studio Comments panel or phone sheet: keeps typing, clipboard, and Escape dismissal. */
+  commentsPanel: { keys: [], within: "field" },
+  /** Anchored Collaborators popover or phone sheet: native navigation and Escape dismissal. */
+  presencePopover: { keys: [], within: "field" },
   // Anywhere else in the editor, such as the top bar.
   editor: { keys: [], within: "editor" },
   // The email in Check, whose own keys the editor never hears.

@@ -89,12 +89,17 @@ export const topBarStyles = css`
 
   @media (max-width: 360px) {
     .top-bar[data-phone] {
-      gap: var(--mq-space-1);
+      gap: 2px;
       padding: 0 4px;
     }
 
+    .top-bar[data-phone] .icon-button {
+      width: 34px;
+    }
+
     .top-bar[data-phone] .modes > .segment {
-      padding: 0 7px;
+      font-size: var(--mq-font-size-small);
+      padding: 0 6px;
     }
   }
 
@@ -239,6 +244,16 @@ export const topBarStyles = css`
     margin-inline-start: auto;
   }
 
+  .top-bar-start ::slotted(*) {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .top-bar-start > [data-place="history"] {
+    flex: none;
+  }
+
   .top-bar .modes > .segment {
     flex: none;
     height: 28px;
@@ -262,8 +277,22 @@ export const topBarStyles = css`
   }
 
   .top-bar[data-compact] {
-    grid-template-columns: minmax(0, auto) auto minmax(0, 1fr);
-    padding: 0 var(--mq-space-2) 0 var(--mq-space-3);
+    gap: var(--mq-space-1);
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    padding: 0 var(--mq-space-2);
+  }
+
+  .top-bar[data-compact] .top-bar-start {
+    overflow: hidden;
+  }
+
+  .top-bar[data-compact] .top-bar-start .icon-button {
+    flex: none;
+    width: 26px;
+  }
+
+  .top-bar[data-compact] .modes > .segment {
+    padding: 0 7px;
   }
 
   .top-bar[data-compact] .top-bar-end {
@@ -446,8 +475,16 @@ export interface TopBarState {
   isEmpty: boolean;
   /** Optional anchored Locale switcher control when translations are enabled. */
   localeControl?: TemplateResult | undefined;
+  /** Optional opt-in top-bar Comments toggle button (desktop). */
+  commentsControl?: TemplateResult | undefined;
+  /** Optional opt-in top-bar Collaborators avatar stack + popover (desktop). */
+  presenceControl?: TemplateResult | undefined;
+  /** Optional opt-in compact Comments button in the phone top bar. */
+  phoneCommentsControl?: TemplateResult | undefined;
   /** Optional phone top-menu sheet section for switching email translations. */
   phoneLocaleSection?: TemplateResult | undefined;
+  /** Optional phone top-menu sheet item opening the Collaborators sheet. */
+  phonePresenceItem?: TemplateResult | undefined;
   mode: Mode;
   /** Modes enabled by the host app (defaults to all three). */
   modes?: readonly Mode[] | undefined;
@@ -853,6 +890,7 @@ const renderPhoneTopBar = (
         : html`
             ${renderModes(state, events)}
             <div class="top-bar-phone-end">
+              ${state.phoneCommentsControl ?? nothing}
               ${
                 state.ai && state.mode !== "check" && events.toggleAi
                   ? html`<button
@@ -960,6 +998,8 @@ export const renderTopBar = (state: TopBarState, events: TopBarEvents) => {
               </div>
               ${renderModes(state, events)}
               <div class="top-bar-end">
+                ${state.presenceControl ?? nothing}
+                ${state.commentsControl ?? nothing}
                 ${state.htmlMode?.active ? nothing : (state.localeControl ?? nothing)}
                 ${state.htmlMode?.active ? nothing : renderAiToggle(state, events)}
                 ${
@@ -1067,6 +1107,7 @@ export const renderTopMenu = (
           : nothing
       }
       ${state.htmlMode?.active ? nothing : (state.phoneLocaleSection ?? nothing)}
+      ${state.phonePresenceItem ?? nothing}
       ${
         state.htmlMode?.canSwitch && events.openHtmlSwitch
           ? html`

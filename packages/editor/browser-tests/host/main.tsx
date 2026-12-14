@@ -1,10 +1,18 @@
 import type { EmailDocument } from "@mailquilt/core";
+import { Plugin } from "prosemirror-state";
+import { Decoration, DecorationSet } from "prosemirror-view";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 import "../../src/index.js";
 import type { MailQuilt } from "../../src/index.js";
 import { emailWith } from "./email.js";
+
+(window as unknown as Record<string, unknown>).__prosemirrorTest = {
+  Decoration,
+  DecorationSet,
+  Plugin,
+};
 
 declare module "react" {
   // oxlint-disable-next-line typescript/no-namespace -- React declares JSX as a namespace, so only a namespace can extend it.

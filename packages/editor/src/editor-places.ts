@@ -44,6 +44,14 @@ export const PLACES = {
   barField: {},
   /** The Selection bar while a Block is selected. */
   blockBar: { press: "keepsFocus" },
+  /** Top bar Comments panel toggle button. */
+  commentsToggle: {},
+  /** The floating Studio Comments panel or phone bottom sheet. */
+  commentsPanel: {},
+  /** Top bar Collaborators avatar stack button. */
+  presenceToggle: {},
+  /** Anchored Collaborators popover or phone bottom sheet. */
+  presencePopover: {},
   /** A Column. Its `data-column-id` names it. */
   column: {},
   /**
