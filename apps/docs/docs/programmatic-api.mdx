@@ -1,0 +1,150 @@
+---
+title: Programmatic editor API
+description: Apply Commands, control selection, and subscribe to Operations directly on a live <mail-quilt> or <mail-quilt-shell> instance without resetting focus or undo history.
+seo:
+  title: "Programmatic email editor API: apply Commands, selection & Operations"
+---
+
+Replacing `editor.value` with a modified document treats it as a new email load, which clears local undo history and moves focus. When your app needs to drive changes into a **live** `<mail-quilt>` or `<mail-quilt-shell>` — for example from a custom sidebar, a toolbar button, an AI workflow, or a keyboard shortcut — use the imperative methods directly on the element (or React `ref`).
+
+## Apply Commands live (`apply()`)
+
+`editor.apply(command, options?)` validates and executes any `@mailquilt/core` [Command](./change-emails-in-code#commands) on the active email, preserving cursor focus, pushing onto the editor's undo stack, and firing `mq-change` (`onChange` in React):
+
+```ts
+import type { ApplyResult, MailQuilt } from "@mailquilt/editor";
+
+const editor = document.querySelector<MailQuilt>("mail-quilt")!;
+
+const result: ApplyResult = editor.apply({
+  blockType: "button",
+  props: {
+    href: "https://example.com/start",
+    label: "Get started",
+  },
+  rowIndex: 0,
+  type: "insertBlockInNewRow",
+});
+
+if (!result.ok) {
+  // result.code is RefusalCode ("invalidProps" | "locked" | "noSuchRow" | ...)
+  console.warn("Command refused:", result.code, result.reason);
+} else if (result.createdId) {
+  // Jump selection straight to the newly inserted Block
+  editor.select({ blockId: result.createdId });
+}
+```
+
+### Batching multiple Commands into one undo step (`mergeKey`)
+
+Pass the same `mergeKey` in `options` so consecutive Commands coalesce into a single undo entry:
+
+```ts
+editor.apply(
+  {
+    settings: { preheader: "Spring release notes" },
+    type: "updateEmailSettings",
+  },
+  { mergeKey: "apply-campaign-preset" }
+);
+editor.apply(
+  { style: { buttonBackgroundColor: "#111827" }, type: "updateEmailStyle" },
+  { mergeKey: "apply-campaign-preset" }
+);
+```
+
+To apply privileged admin edits against locked Rows or Blocks, pass `{ bypassLocks: true }` alongside or instead of `mergeKey`. See [Governance, Synced Rows & RTL](./governance#template-locks--permissions).
+
+## Control and read selection (`select()`, `getSelection()`)
+
+Programmatically focus any Block, Column, or Row — or clear selection to show email-level settings in the Right Inspector:
+
+```ts
+import type { SelectionTarget } from "@mailquilt/editor";
+
+const current: SelectionTarget | null = editor.getSelection();
+// { blockId: "..." } | { columnId: "..." } | { rowId: "..." } | null
+
+editor.select({ blockId: "blk_hero_cta" });
+editor.select({ rowId: "row_footer" });
+editor.select(null); // Clear selection
+```
+
+Calling `select()` updates the canvas and Inspector without modifying the document or firing `mq-change`.
+
+## Subscribe to Operations (`subscribeOperations()`)
+
+`editor.subscribeOperations(listener)` streams every validated Operation batch produced by user edits, `apply()`, undo, redo, or `applyRemote()` along with its `ChangeMeta` (`{ origin: "local" | "undo" | "redo" | "remote" }`). Unlike subscribing to an individual headless `createEditor()` instance, `subscribeOperations()` survives new `value` loads and Shell JSON imports automatically:
+
+```ts
+const unsubscribe = editor.subscribeOperations((operations, meta) => {
+  if (meta.origin === "remote") return;
+  console.log("Local operations:", operations.length, "origin:", meta.origin);
+});
+
+// Clean up when unmounting
+unsubscribe();
+```
+
+For applying remote peer Operations without touching local undo history (`applyRemote()`, `setPresence()`, `clearPresence()`), see [Collaboration & review](./collaboration).
+
+## Using the programmatic API in React
+
+Attach a `ref` typed as `MailQuiltElement` (or `MailQuiltShellElement`) to call any imperative method from React event handlers or effects:
+
+```tsx
+"use client";
+
+import { MailQuilt } from "@mailquilt/react";
+import type { EmailDocument, MailQuiltElement } from "@mailquilt/react";
+import { useEffect, useRef } from "react";
+
+export function ControlledStudio({
+  email,
+  onChange,
+}: {
+  email: EmailDocument;
+  onChange: (doc: EmailDocument) => void;
+}) {
+  const editorRef = useRef<MailQuiltElement>(null);
+
+  useEffect(() => {
+    const el = editorRef.current;
+    if (!el) return;
+    return el.subscribeOperations((ops, meta) => {
+      if (meta.origin !== "remote") {
+        // Sync or log incremental operations
+      }
+    });
+  }, []);
+
+  const insertDivider = () => {
+    const res = editorRef.current?.apply({
+      blockType: "divider",
+      rowIndex: 0,
+      type: "insertBlockInNewRow",
+    });
+    if (res?.ok && res.createdId) {
+      editorRef.current?.select({ blockId: res.createdId });
+    }
+  };
+
+  return (
+    <>
+      <button type="button" onClick={insertDivider}>
+        Add divider
+      </button>
+      <MailQuilt ref={editorRef} value={email} onChange={onChange} />
+    </>
+  );
+}
+```
+
+## When to use `value` vs `apply()`
+
+| Scenario | Use | Why |
+| --- | --- | --- |
+| Opening a different email or switching drafts | `editor.value = doc` | Resets undo history cleanly for the new document. |
+| Echoing back the exact document from `mq-change` | `editor.value = doc` | Safe — Mail Quilt detects identical content via `isSameDocument()` and ignores it. |
+| Mutating the currently open email from your app's UI | `editor.apply(cmd)` | Keeps cursor focus intact and records a clean undo step. |
+| Applying remote multiplayer edits from another user | `editor.applyRemote(ops)` | Applies atomically without polluting local undo or moving focus. |

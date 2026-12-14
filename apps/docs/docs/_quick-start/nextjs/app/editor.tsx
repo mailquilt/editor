@@ -42,9 +42,15 @@ export const Editor = () => {
         value={email}
       />
       <button
-        onClick={async () =>
-          setHtml((await editor.current?.exportHtml()) ?? "")
-        }
+        onClick={async () => {
+          try {
+            setHtml((await editor.current?.exportHtml()) ?? "");
+          } catch (error) {
+            setLoadError(
+              error instanceof Error ? error.message : String(error)
+            );
+          }
+        }}
         type="button"
       >
         Export HTML

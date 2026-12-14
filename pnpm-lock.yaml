@@ -57,6 +57,9 @@ importers:
       '@mailquilt/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
+      '@mailquilt/templates':
+        specifier: workspace:*
+        version: link:../../packages/templates
       blume:
         specifier: 2.2.7
         version: 2.2.7(patch_hash=41a386efab9ffde39533d923b946456ad362eb6f7aeec10e03fab9663b0c5096)(@shikijs/themes@4.6.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(@vercel/functions@3.10.6)(csstype@3.2.4)(prettier@3.9.10)(svelte@5.59.2)(terser@5.51.4)(vite@8.4.0(@types/node@24.19.4)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(vue@3.5.46(typescript@7.0.2))(yaml@2.9.1)

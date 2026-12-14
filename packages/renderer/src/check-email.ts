@@ -1564,6 +1564,17 @@ const checkHtmlDocument = async (
   return problems;
 };
 
+/**
+ * Runs pre-flight checks on a Format `v7` email (`BlocksDocument` or
+ * `HtmlDocument`), returning accessibility, size, Merge Tag, Brand Check,
+ * broken-link, custom-rule, and optional Can I email compatibility findings.
+ *
+ * Pass a pre-rendered `html` string to avoid compiling MJML twice. When
+ * `compatibility` is enabled, client advisories carry `severity: "advisory"`;
+ * filter on `p.severity !== "advisory"` when gating a send or CI check.
+ *
+ * @throws {Error} Rejects if `document` fails `loadDocument()`.
+ */
 export const checkEmail = async (
   document: unknown,
   {

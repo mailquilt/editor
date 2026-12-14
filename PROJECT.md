@@ -1,13 +1,13 @@
-# Mail Quilt: design and roadmap
+# Mail Quilt: architecture and design
 
-This document explains what Mail Quilt is for, how it's designed, and where it's going. It's for anyone who wants to understand the project or contribute to it.
+This document explains what Mail Quilt is for and how it's designed. It's for anyone who wants to understand the project or contribute to it.
 
 - To use the packages, read the [docs](apps/docs/docs).
 - Words such as Block, Row, Command and Merge Tag are defined in [`GLOSSARY.md`](GLOSSARY.md).
 - The main design decisions, and why they were made, are in [`docs/adr/`](docs/adr).
-- Plans and progress are tracked in [GitHub Issues](https://github.com/mailquilt/editor/issues).
+- Bugs and feature discussions live in [GitHub Issues](https://github.com/mailquilt/editor/issues).
 
-**Status:** Mail Quilt is on `0.x`, so the API can still change between minor versions. Each package's changelog says what a release changed. Sections marked _planned_ describe intended designs, not promises, and can change before they're built.
+**Status:** Mail Quilt is on `0.x`, so the API can still change between minor versions. Each package's changelog says what a release changed.
 
 ## Contents
 
@@ -19,13 +19,12 @@ This document explains what Mail Quilt is for, how it's designed, and where it's
 6. [Public API](#6-public-api)
 7. [Packages](#7-packages)
 8. [What's released](#8-whats-released)
-9. [Roadmap](#9-roadmap)
-10. [Planned features](#10-planned-features)
-11. [Quality and testing](#11-quality-and-testing)
-12. [Security](#12-security)
-13. [Risks and open questions](#13-risks-and-open-questions)
-14. [Versioning and releases](#14-versioning-and-releases)
-15. [Open source model](#15-open-source-model)
+9. [Subsystem design notes](#9-subsystem-design-notes)
+10. [Quality and testing](#10-quality-and-testing)
+11. [Security](#11-security)
+12. [Risks and open questions](#12-risks-and-open-questions)
+13. [Versioning and releases](#13-versioning-and-releases)
+14. [Open source model](#14-open-source-model)
 
 ## 1. What Mail Quilt is
 
@@ -39,13 +38,13 @@ Mail Quilt is a set of free, MIT-licensed packages for adding a drag-and-drop em
 
 The editor is a Web Component, so it works in any framework or none. A React wrapper ships today, and Vue and Svelte wrappers follow only if the typed element isn't enough. `@mailquilt/core` and `@mailquilt/renderer` are the headless email engine underneath: they run on servers, in CI, and behind AI tools without a DOM, while `<mail-quilt>` is designed to be extended through providers, slots, presets and custom Blocks rather than rebuilt from scratch.
 
-Today, people build emails by dragging Blocks into Rows and Columns, or with the keyboard. Planned are a distraction-free Simple writing mode, an MCP server and CLI with local live editing, a starter template library, visual AI Command diffs using your own AI provider, custom Blocks, a media library, Pre-Flight Check upgrades (dark-mode simulation, brand guardrails and test personas), dynamic display rules and loops, full HTML mode, importers from Unlayer/Beefree/HTML/MJML, and multiplayer primitives.
+Today, people build emails by dragging Blocks into Rows and Columns, from the keyboard, in distraction-free Simple mode (`preset="simple"`), in Full HTML mode (`allowHtmlMode`), through BYO AI visual Command diffs (`@mailquilt/ai`), or via coding agents using `@mailquilt/mcp` and `@mailquilt/cli` (`mailquilt dev`), with starter templates (`@mailquilt/templates`), multi-format importers (`@mailquilt/importers`), dynamic display rules/loops/personas, template governance/locks/RTL/translations, Check Studio (dark-mode simulation, brand guardrails, Can I email advisories, custom rules), Custom Blocks, Media Library, and opt-in real-time collaboration & review comment primitives all shipped in `0.11.0`.
 
 ### Who it's for
 
 - **Developers** building email design into their product.
 - **Their users**, such as marketers and founders, who design emails without code.
-- Later, **developers using coding tools** who want agents to build emails in their repo, and **anyone** who wants to design and export an email in the free Playground.
+- **Developers using coding tools** who want agents to create, import, edit, and check Git-tracked JSON emails in their repo via MCP and the CLI, and **anyone** designing and exporting emails in the free Playground.
 
 ## 2. Goals and non-goals
 
@@ -88,7 +87,7 @@ Drag and drop, the keyboard, the path from Commands to HTML, the email checker, 
 
 - **The document is the source of truth.** An email is stored as JSON, not HTML. The HTML is generated from it.
 - **Every edit is a Command.** A Command is a request that can be refused. An accepted one produces Operations and is one undo step. Undo applies the reverse Operations.
-- **Operations are a small, fixed set:** insert, remove, move, set properties and set a Column's width. Moving is its own Operation, so collaboration can later tell a move from a delete and a new Block.
+- **Operations are a small, fixed set:** insert, remove, move, set properties, set a Column's width, and set translations. Moving is its own Operation, so real-time collaboration can tell a move from a delete and a new Block.
 - **Commands are plain JSON.** Setting properties merges their top-level keys, so a nested value is replaced whole, and `null` removes one where the schema allows it.
 - **There's one undo history.** Typing in a Block merges into one undo step until the user pauses or leaves it.
 - **`core` and `renderer` need no browser.** They run on a server without a DOM or a UI framework, and a server can render an email without loading any editor code.
@@ -100,14 +99,25 @@ Drag and drop, the keyboard, the path from Commands to HTML, the email checker, 
 
 ## 4. The document
 
-An email is a `BlocksDocument`:
+An email is an `EmailDocument` (`BlocksDocument | HtmlDocument`, currently Format `v7`):
 
 ```ts
+type EmailDocument = BlocksDocument | HtmlDocument;
+
 type BlocksDocument = {
   kind: "blocks";
-  version: number;
+  version: 7;
   settings: EmailSettings;
   rows: Row[];
+  translations?: Record<string, TranslationVariant>;
+};
+
+type HtmlDocument = {
+  kind: "html";
+  version: 7;
+  html: string;
+  settings: HtmlEmailSettings;
+  previousBlocks?: BlocksDocument;
 };
 
 type EmailSettings = {
@@ -116,6 +126,9 @@ type EmailSettings = {
   fontFamily: string;
   preheader?: string;
   language?: string;
+  direction?: "ltr" | "rtl";
+  mergeTagSyntax?: BuiltinMergeTagSyntax;
+  plainText?: string;
   style?: EmailStyle;
   fonts?: WebFont[];
 };
@@ -139,12 +152,12 @@ type Block = {
 }[BlockType];
 ```
 
-The [document format reference](apps/docs/docs/document-format.mdx) lists every Block's props.
+The [document format reference](apps/docs/docs/document-format.mdx) lists every Block's props and the published JSON Schema (`/schema/v7.json`).
 
 ### Rules
 
-- **IDs are stable and unique,** which later AI edits and collaboration rely on.
-- **`kind` leaves room for HTML documents,** which HTML mode will add.
+- **IDs are stable and unique,** which AI diffs, review comments, and real-time collaboration rely on.
+- **`kind` distinguishes `"blocks"` and `"html"` documents** (Full HTML Mode, shipped in Format `v7`).
 - **A Row has 1 to 4 Columns,** chosen from preset layouts such as equal widths or ⅓ + ⅔. Columns can't be resized by dragging.
 - **A Column can be empty.** Moving its last Block out leaves it in place until the Row's layout changes.
 - **Text and Heading Blocks store limited ProseMirror JSON** ([ADR 0001](docs/adr/0001-store-rich-text-as-limited-json.md)). A Heading has a level from 1 to 3, and exports as one heading however many lines it has.
@@ -153,19 +166,15 @@ The [document format reference](apps/docs/docs/document-format.mdx) lists every 
 - **Documents that can't be trusted are refused, never repaired:** malformed ones, unknown Block types and versions newer than the package supports. Nothing changes them, so a host's auto-save can't overwrite the original.
 - **Whatever loads also exports,** so values follow what MJML accepts. Colors are `#rgb`, `#rrggbb`, `rgb()` or `rgba()`—except Button `backgroundColor` and Email style `buttonBackgroundColor`, which use `solidColorSchema` and refuse `rgba()` because MJML paints buttons in two layers—the email width is a whole number of pixels up to 1200, and a Column is at least 1% wide. A language set by a Command must be a code such as `en` or `pt-BR`, or one Merge Tag as its whole value, such as `{{language}}`. A saved one loads whatever it is, so the email can still be opened and fixed, and the renderer escapes it.
 
-### Planned additions
-
-Later versions add display rules, more Phone values and HTML documents, each through a migration, as its feature is built.
-
 ## 5. Blocks and settings
 
-| | Released | Planned |
-|---|---|---|
-| **Layout** | Rows, and Columns from preset layouts | — |
-| **Blocks** | Text (with Lists), Heading, Image (with Decorative image), Button, Divider, Spacer, Social, Menu, Video | Tables, headers and footers, custom HTML |
-| **Settings** | Alignment, colors, font size, sizes, links and alt text. Email width, background, font, preheader, language, Email style and web fonts. Padding, background, border, corners, Column settings, showing on all devices / desktop only / phones only, and Phone values for font size, padding and Image width | Background images, more Phone values |
+| | Shipped (`0.11.0`, Format `v7`) |
+|---|---|
+| **Layout** | Rows (1–4 Columns from preset layouts, `stackOnPhone`, `reverseOnPhone`, Display Conditions, Repeating Loops, Locks, Synced Rows) |
+| **Blocks** | Text (with Lists), Heading, Image (with Decorative image), Button, Divider, Spacer, Social, Menu, Video, Table, opt-in sanitized HTML, Custom Blocks (`defineCustomBlock`, including built-in `countdownBlock`) |
+| **Settings** | Alignment, colors, font size, sizes, links and alt text. Email width, background, font, preheader, language, `direction` (`ltr`/`rtl`), `mergeTagSyntax`, custom `plainText`, Email style, web fonts, and multi-language `translations`. Padding, background, Row/Column background images (CSS + VML), borders, corners, Column vertical alignment, showing on all devices / desktop only / phones only, and Phone values for alignment, font size, padding, Spacer height, and Image width |
 
-Settings are defined as data (`SettingsField`, using `labelId` and `invalidMessageId` for `strings.ts`) and drawn by the Selection bar, its popovers, and `More`:
+Settings are defined as data (`SettingsField`, using `labelId` and `invalidMessageId` for `strings.ts`) and drawn by the docked Right Inspector (and bottom sheets on phones):
 
 ```ts
 {
@@ -288,7 +297,7 @@ Planned packages are added when their work starts: `vue` and `svelte` only if th
 | Linting and formatting | Ultracite, with Oxlint and Oxfmt |
 | Versioning | Changesets |
 
-Effect isn't used in the published packages, and may be reconsidered for the CLI and the MCP server. Ultracite's framework rules are set per package, because the rules of different frameworks can conflict.
+Ultracite's framework rules are set per package, because the rules of different frameworks can conflict.
 
 ## 8. What's released
 
@@ -324,155 +333,68 @@ Effect isn't used in the published packages, and may be reconsidered for the CLI
 - An editor that works on a page with a strict Content Security Policy
 - In `core`: `canUndo()`, `canRedo()`, and a code for each Command it refuses
 - The Shell: a ready-made editor page with Import, Export and messages
-- The docs (including sending-service sections in Send an email) and the Playground
-
-It doesn't include anything in [Planned features](#10-planned-features).
+- The docs (including sending-service sections in Send an email), the live template gallery (`/templates`), and the Playground
 
 ### The docs and the Playground
 
-`apps/docs` is one static site, built with Blume and served from its root. It has the docs, a page of tested email clients that lists where the export was checked and its known limits, and the Playground: one page where anyone can try the editor. The Playground keeps emails in the browser, imports and exports JSON, and exports HTML. It runs on `@mailquilt/react`, so it tests the wrapper too.
+`apps/docs` is one static site, built with Blume and served from its root. It has the docs, a live visual gallery of all 16 Starter emails and 16 Saved Rows in `@mailquilt/templates`, a page of tested email clients that lists where the export was checked and its known limits, and the Playground: one page where anyone can try the editor. The Playground keeps emails in the browser, imports and exports JSON, and exports HTML. It runs on `@mailquilt/react`, so it tests the wrapper too.
 
-## 9. Roadmap
+## 9. Subsystem design notes
 
-There are no dates, and items can move. Each item is tracked in GitHub Issues. Releases are grouped into focused waves to batch document format migrations and Email on Acid verification passes cleanly.
+All major authoring, AI, CLI/MCP, importer, and collaboration subsystems are shipped as of `0.11.0`. The summaries below record their implemented architecture; for usage, read the user docs in `apps/docs/docs/`. _(Intentionally out of scope: React Email `.tsx` export, sending-service adapters, and assembling a custom editor UI from standalone composable parts.)_
 
-**Next (in delivery order)**
+### HTML mode (`allowHtmlMode`)
 
-1. **Stability & `1.0.0`**
-   - Measure the editor's speed on a large email, and set a limit to keep to
-   - Confirm that dragging works by touch on a tablet
-   - Say how soon an issue gets a first reply
-   - Freeze the document format and the API, with a written promise of what won't change
-   - Vue and Svelte wrappers, only if the typed custom element isn't enough
+Three levels of HTML access are shipped:
 
-_(Intentionally dropped: React Email `.tsx` export, sending-service adapters, and assembling a custom editor UI from standalone composable parts. Mail Quilt focuses on email authoring, MJML/HTML rendering, and importing existing templates; sending stays with your app or ESP, and hosts customize `<mail-quilt>` through presets, slots, providers, Custom Blocks and programmatic Commands.)_
+1. **View code:** read-only generated HTML in Check Mode.
+2. **HTML Block (`allowHtmlBlock`):** opt-in sanitized custom HTML inside a `BlocksDocument`, isolated in nested Shadow DOM.
+3. **Full HTML mode (`allowHtmlMode`):** Format `v7` `HtmlDocument` edited in a lazy-loaded CodeMirror 6 split view with live sandboxed preview, Gmail 102 KB gauge, and Check Studio.
 
-## 10. Planned features
+Switching from Blocks to HTML keeps `previousBlocks` so users can revert losslessly; switching from HTML to Blocks converts via `importHtml` (`@mailquilt/importers`) on a best-effort basis without keeping the two in continuous sync.
 
-These are the intended designs. Each is settled in its own issue before it's built.
+### Email style, Merge Tags, and dynamic rules
 
-### HTML mode
+- **Email style:** Blocks inherit email colors, fonts, sizes, and button corners unless overridden; the renderer inlines values directly for email client compatibility.
+- **Merge Tags & ESP syntax:** grouped pickers with inline fallback defaults, compiling to Handlebars, Liquid, Jinja, Mailchimp, or custom `{ open, close }` delimiters.
+- **Display rules & loops:** structured Row/Block `condition` and Row `loop` metadata evaluated locally against Test Personas in Check Studio and compiled into clean ESP tags on export.
 
-There are three levels of access to HTML:
+### Email checker (`checkEmail`)
 
-1. **View code:** the generated HTML, read-only.
-2. **HTML Block:** custom HTML inside a Block-based email.
-3. **Full HTML mode:** the whole email in a code editor (CodeMirror), with a live preview.
+Runs in the editor's Check Studio, `@mailquilt/renderer`, `@mailquilt/cli`, and `@mailquilt/mcp` across Gmail 102 KB size, WCAG accessibility, Merge Tags, Brand Check guardrails (`brand`), offline Can I email advisories (`compatibility`, `severity: "advisory"`), opt-in host broken-link checks (`checkLinks`), and custom host rules (`checkRules` / `rules`) with atomic multi-command 1-click fixes.
 
-Switching from Blocks to HTML always works. It warns that the email leaves the visual editor, and keeps the Block version so the user can go back, losing their HTML edits. Switching from HTML to Blocks is best effort: what's recognized becomes Blocks, and the rest becomes HTML Blocks, so nothing is lost. The two are never kept in continuous sync.
+### AI builder (`@mailquilt/ai`)
 
-The HTML Block comes first, on its own. It's the one Block that lets a person put markup of their own on the canvas, so how its content is sanitized, and how a Host app turns the Block off, are settled before it's built. The Block is off unless the Host app turns it on.
+Provider-agnostic BYO engine (`createAiClient(adapter, options)` + `createFetchAiAdapter("/api/ai")`) with zero vendor SDK dependencies and no keys in browser code: `generateEmail()`, `proposeEdits()` (paper-native visual canvas diffs in one undo step), `rewriteText()`, `extractEmailStyle()`, `fixProblem()`, and `translateEmail()`. Every output is validated through `@mailquilt/core`, preserves Merge Tags, enforces locks, and rejects fabricated image URLs (`unsafe-url`).
 
-### Email style, Merge Tags and display rules
+### MCP server, CLI, and local live mode (`@mailquilt/mcp`, `@mailquilt/cli`)
 
-- **Email style:** Blocks use the email's own colors, fonts, sizes and button corners unless they set their own, so changing one updates the whole email. The renderer writes the values in directly, because email clients support CSS variables poorly.
-- **Merge Tags:** groups in the picker, sample data for Preview, and output for Handlebars and Liquid. Merge Tags stay intact through editing, AI changes and rendering.
-- **Display rules:** show or hide Rows and Blocks, and repeat content such as product lists. Rules are stored as structured data, not as template syntax mixed into the content.
+`@mailquilt/mcp` exposes 9 sandboxed stdio JSON-RPC 2.0 tools (`list_block_types`, `create_email`, `read_email`, `apply_commands`, `render_html`, `render_text`, `check_email`, `import_email`, `get_preview_url`) backed by `core`, `renderer`, and `importers`.
 
-### Email checker
+`@mailquilt/cli` provides `mailquilt import`, `render`, `check`, `mcp`, and localhost-only (`127.0.0.1`) `mailquilt dev` with two-way SSE sync between browser `<mail-quilt-shell>` edits and agent MCP file edits.
 
-The checker will run in the editor, the CLI and the MCP server. Its rules are a function of their own in the renderer, which Check calls. Each Problem has an explanation, the Block or Row it's about and a fix. A severity comes once something can block an export or be turned off. `0.4.0` has the size, accessibility and content rules, and the Merge Tags not in the Host app's list.
+### Collaboration & review primitives
 
-| Category | Examples |
-|---|---|
-| Compatibility | CSS or HTML that target clients don't support |
-| Size | HTML large enough for Gmail to clip |
-| Accessibility | Missing alt text or language, low contrast, unclear link text |
-| Links | Empty, malformed or broken URLs. Checking for broken links needs the network, so it's optional |
-| Content | A missing preheader or unsubscribe link |
-| Merge Tags | Unknown tags, or tags without a fallback |
-| Custom | Rules added by developers |
-
-Compatibility data would come from a maintained source such as Can I email, if its license allows.
-
-### AI builder
-
-- Generate an email from a prompt, edit it through chat ("make the header darker"), rewrite, shorten or translate text inline, extract an `EmailStyle` from a brand URL, and one-click auto-fix Check Problems (alt text, vague links, preheader).
-- The AI returns documents or Commands, never raw HTML for a Block-based email. Its schemas come dynamically from `core`'s Block registry, so Custom Blocks work automatically too.
-- Every response is validated, then retried or shown as an error. Changes appear as **visual canvas diffs** highlighting exact added, changed or removed Blocks, to accept or reject whole or per Block, and each accepted change is one undo step.
-- The AI must keep Merge Tags, must not invent image URLs, and any HTML it writes is sanitized.
-
-There's no default AI service. The editor takes a small adapter, and keys stay with whoever runs it:
+Mail Quilt hosts no collaboration server; instead it exposes CRDT-agnostic primitives on Format `v7`:
 
 ```ts
-editor.ai = {
-  stream: (request) => fetch("/api/ai", { /* … */ }),
-};
+const stop = editor.subscribeOperations((ops, meta) => {
+  if (meta.origin !== "remote") transport.send(ops);
+});
+transport.onMessage((payload) => {
+  const loaded = loadOperations(payload);
+  if (loaded.ok) editor.applyRemote(loaded.operations);
+});
+editor.setPresence(user.id, { color: "#2563eb", name: "Ada", target: { blockId: "abc" } });
 ```
 
-| Where it runs | Where the keys are |
-|---|---|
-| In a developer's app | On the developer's server |
-| Local mode | In the user's local environment |
-| The Playground | Supplied by the user, never stored or logged |
-
-**Open question:** the Playground is a static page, so it can't run a proxy for AI requests. Any proxy would have to be hosted separately, and hold no state.
-
-### MCP server, CLI and local mode
-
-The MCP server gives AI agents the same engine as the editor. `@mailquilt/mcp` runs on its own and starts with five tools. The others come with the features they need.
-
-| Tool | What it does | When |
-|---|---|---|
-| `list_block_types` | Lists Blocks and their schemas | First version |
-| `create_email` | Creates an email | First version |
-| `read_email` | Reads an email | First version |
-| `apply_commands` | Applies validated Commands | First version |
-| `render_html` | Returns the HTML | First version |
-| `check_email` | Runs the email checker | With the checker |
-| `import_html` | Turns HTML into an email | With HTML import |
-| `export_react_email` | Exports a `.tsx` template | With React Email export |
-| `get_preview_url` | Returns the local preview URL | With local mode |
-
-The CLI:
-
-```bash
-mailquilt dev
-mailquilt import campaign.mjml -o campaign.json
-mailquilt render email.json
-mailquilt check email.json
-mailquilt mcp   # the same server as @mailquilt/mcp
-```
-
-Local mode opens the full editor on a project's own files and connects a coding tool through MCP:
-
-```text
-Coding tool ──> MCP server ──> Commands ──> ./emails/welcome.json
-                                                  │
-                         local editor and preview ┘
-```
-
-Emails are JSON files, so they work with Git and code review. An agent's edits appear live in the editor, and edits in the editor save back to the files. No account or hosted service is needed. Local mode listens on `localhost` only, checks where requests come from, reads and writes only the chosen project folder, and treats all email content as untrusted.
-
-### Collaboration support
-
-Mail Quilt won't host real-time collaboration, but it will give developers what they need to build it:
-
-- A stream of serializable Operations, and a way to apply remote ones without adding them to local undo
-- Stable IDs for Rows, Columns and Blocks
-- Presence hooks, for cursors and selected Blocks
-- A point to plug in ProseMirror collaboration, such as `y-prosemirror`
-- A documented example, probably with Yjs
-
-```ts
-editor.subscribe((operations) => transport.send(operations));
-transport.onMessage((operations) => editor.applyRemote(operations));
-editor.setPresence(user.id, { selectedBlockId: "abc" });
-```
-
-Conflicts and the transport belong to the developer or their library. The design will be tested against this before the API is called stable.
-
-### Output and integrations
-
-- **HTML:** the main output, through MJML (or raw HTML passthrough in Full HTML mode).
-- **Importers:** Unlayer JSON, Beefree JSON, MJML, and raw HTML via `@mailquilt/importers`, Shell Import, CLI `mailquilt import`, and MCP `import_email`.
-- **Translations:** several language versions of one email, sharing its layout.
+Includes validated `applyRemote()` (leaves local undo/focus intact), live `presence` / `mq-presence`, host-owned threaded `comments`, and `richTextPlugins` (`y-prosemirror`) per Text/Heading Block.
 
 ### Extension points
 
-Custom Blocks and settings fields, custom checker rules, a media library adapter, the AI adapter, sending adapters, translations of the editor's interface, and white-labeling with no required Mail Quilt branding. Theme tokens, `uploadImage`, `mergeTags` and `socialIconsUrl` are already available.
+1-file `defineCustomBlock()`, custom `checkRules`, `media` / `pickImage` / `uploadImage`, BYO `ai` client, `importEmail` / `importHtml`, 8 built-in UI locales (`@mailquilt/editor/locales`) + `STRINGS`, `preset`, `chrome`, `blocks`, `modes`, `header-start`/`header-end` slots, and full `--mq-*` theme tokens with zero required Mail Quilt branding.
 
-## 11. Quality and testing
+## 10. Quality and testing
 
 - **Unit tests (Vitest):** Commands, undo and redo, migrations, the renderer and the editor's key map.
 - **Browser tests (Playwright):** drag and drop, the keyboard, undo, settings, export and the React wrapper, in Chromium, Firefox and WebKit, with automated accessibility checks.
@@ -483,9 +405,9 @@ Custom Blocks and settings fields, custom checker rules, a media library adapter
 
 [`docs/agents/testing.md`](docs/agents/testing.md) says how tests are written here.
 
-## 12. Security
+## 11. Security
 
-Pasted content, imported files, links, image URLs, Merge Tags and, later, AI output are untrusted.
+Pasted content, imported files, links, image URLs, Merge Tags, remote Operations, and AI output are all treated as untrusted.
 
 What's built:
 
@@ -501,7 +423,7 @@ Planned:
 
 - The Playground never stores or logs anyone's AI keys or prompts.
 
-## 13. Risks and open questions
+## 12. Risks and open questions
 
 | Risk | How it's handled |
 |---|---|
@@ -513,12 +435,12 @@ Planned:
 | AI writes invalid or poor emails | Schemas, validation, previews and a fixed set of test prompts |
 | The project is large for one maintainer | Small releases that each work on their own, thin wrappers, and Block definitions that drive the interface |
 
-Not yet confirmed:
+Remaining pre-`1.0.0` verification items:
 
-- Sending services' APIs support the planned integrations.
-- The Operation model supports Yjs collaboration without major changes.
+- Large-document performance benchmarks and target budgets.
+- Real-device touch drag confirmation on tablets and Japanese IME confirmation across Safari, Firefox, and Chrome.
 
-## 14. Versioning and releases
+## 13. Versioning and releases
 
 - All the published packages share one version, managed with Changesets.
 - On `0.x`, a patch fixes bugs, and a minor version adds features or makes breaking changes. `1.0.0` comes once real users have proven the API.
@@ -538,16 +460,12 @@ git grep -l "/@mailquilt/editor@[0-9]" -- PROJECT.md README.md apps/docs/docs "p
 #    `renderer@` in apps/docs/docs/social-icons.mdx too:
 git grep -n "/@mailquilt/renderer@[0-9]" -- apps/docs/docs
 # 2. The version placeholder in the bug report form, .github/ISSUE_TEMPLATE/bug.yml.
-# 3. The roadmap in this file: take out what shipped, and add it to "What's released".
-# 4. The roadmap page, apps/docs/pages/roadmap.astro: move what shipped from
-#    "Next" to "Now".
-# 5. The accessibility statement, apps/docs/docs/accessibility.mdx: update the
+# 3. The accessibility statement, apps/docs/docs/accessibility.mdx: update the
 #    release version, scope, and Reflow wording for what shipped.
-# 6. The home page, apps/docs/pages/index.astro, and package grid,
-#    apps/docs/components/home/packages.astro: move shipped features out of
-#    "Planned next", and verify package descriptions, dependencies, and install
-#    examples against the release.
-# 7. Bundled CDN dependencies: build the editor first so dist/ is current,
+# 4. The home page, apps/docs/pages/index.astro, and package grid,
+#    apps/docs/components/home/packages.astro: verify package descriptions,
+#    dependencies, and install examples against the release.
+# 5. Bundled CDN dependencies: build the editor first so dist/ is current,
 #    then compare the package/version header lines of
 #    packages/editor/dist/cdn/THIRD-PARTY-LICENSES.txt against the previous
 #    release's published tarball (or tag) and note any lockfile-only bumped
@@ -567,9 +485,9 @@ Once the packages are on npm, three steps are by hand:
 - **The docs site.** The live site is built from the `docs-live` branch, so its docs match the packages on npm. Move the branch to the release commit: `git push origin <release commit>:docs-live`.
 - **The GitHub release.** Make one named `Mail Quilt <version>`, on the tag `@mailquilt/editor@<version>`, with a line on what the release brings, the install command, links to the docs and the Playground, and each package's changelog entry.
 
-## 15. Open source model
+## 14. Open source model
 
 - MIT licensed, with every feature free.
 - Supported by optional sponsorships only, such as GitHub Sponsors.
-- The roadmap is public, in GitHub Issues, and has no dates, because this is a one-person project.
+- Issues and discussions live in GitHub Issues.
 - The Playground stays cheap to run: a static page with no accounts and no central database.

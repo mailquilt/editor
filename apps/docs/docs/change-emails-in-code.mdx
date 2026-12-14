@@ -36,6 +36,7 @@ A Command is a plain object with a `type`. `apply()` returns `{ ok: true }` when
 | `noSuchBlock`, `noSuchColumn`, `noSuchRow` | the email has no Block, Column or Row with the ID it names. |
 | `unknownBlockType` | its `blockType` isn't one of the Block types. |
 | `indexPastEnd` | its index is past the end of the Column, or of the email's Rows. |
+| `locked` | the target Row or Block has a `lock` (`content` or `design`) that forbids the change, and `{ bypassLocks: true }` wasn't passed. |
 | `unchanged` | the email is already as it asks, so nothing went wrong. |
 
 | `type` | Other fields | What it does |
@@ -52,8 +53,14 @@ A Command is a plain object with a `type`. `apply()` returns `{ ok: true }` when
 | `updateColumnProps` | `columnId`, `props` | Changes a Column's [settings](./document-format#column), such as its padding, background or border. |
 | `moveRow` | `rowId`, `index` | Moves a Row, with its Blocks. |
 | `removeRow` | `rowId` | Removes a Row. |
-| `updateEmailSettings` | `settings` | Changes the email's width, background, font, `fonts` (web fonts), `style` ([Email style](./document-format#email-style)), `preheader`, `language`, or custom `plainText`. |
+| `updateEmailSettings` | `settings` | Changes the email's width, background, font, `fonts` (web fonts), `style` ([Email style](./document-format#email-style)), `preheader`, `language`, `direction`, `mergeTagSyntax`, or custom `plainText`. |
 | `updateEmailStyle` | `style` | Changes the email's [Email style](./document-format#email-style), such as its text color or button corners. |
+| `detachSyncedRow` | `rowId` | Clears `syncedRowId` and `syncedRowName` on a Row so it edits independently. |
+| `syncRowFromInstance` | `rowId` | Copies a Synced Row's Columns and props to every other Row in the same email with the same `syncedRowId`. (To propagate to other stored emails on a server, call `applySyncedRowUpdate()` instead.) |
+| `setTranslation` | `locale`, `variant` | Sets or updates a multi-language translation variant under `document.translations[locale]`. |
+| `removeTranslation` | `locale` | Removes a locale variant from `document.translations`. |
+
+Pass `{ bypassLocks: true }` as the second argument to `apply()` or `applyAll()` when running privileged admin edits against locked Rows or Blocks. See [Governance, Synced Rows & RTL](./governance).
 
 A Block's type is one of `text`, `heading`, `image`, `button`, `divider`, `spacer`, `social`, `menu`, `video`, `html`, `table` and `custom`. A layout is one of `100`, `50/50`, `33/67`, `67/33`, `33/33/33` and `25/25/25/25`, written as a string. Both lists are exported. `ROW_LAYOUTS` is the layouts as strings, and `BLOCK_TYPES` is an array of `{ type, label }` objects. In TypeScript, a type is a `BlockType`.
 
@@ -165,6 +172,7 @@ Each Operation is a record of one thing that happened to the email, and is plain
 | `move` | A Block moved, with `blockId`, or a Row did, with `rowId`. `from` is where it was, and `to` where it is, as an index once it had left `from`. |
 | `setProps` | A Block's, a Row's, a Column's or the email's settings changed, named by `blockId`, `rowId`, `columnId` or `emailSettings: true`, which `updateEmailStyle` gives too. `props` holds all of them after the change, and `previousProps` all of them before it. |
 | `setColumnWidth` | A Column's width changed: `columnId`, its `width`, and its `previousWidth`, as percentages. |
+| `setTranslations` | The email's `translations` map changed: `translations` holds the new map (or `undefined`) and `previousTranslations` holds the previous map. |
 
 A Block's position, in `at`, `from` or `to`, is `{ columnId, index }`. A Column's is `{ rowId, index }`, and a Row's is `{ index }`:
 
@@ -210,19 +218,24 @@ if (loaded.ok) {
 
 ## Checking an email
 
-`loadDocument()` checks a value that's meant to be an email, such as one that arrived in a request. It returns the email, brought up to the current version of the format if it was saved by an older one, or the reason it was refused.
+`loadDocument()` checks a value that's meant to be an email, such as one that arrived in a request. It returns an `EmailDocument` (`BlocksDocument | HtmlDocument`), brought up to Format `v7` if it was saved by an older version, or the reason it was refused.
 
 ```js
-import { loadDocument } from "@mailquilt/core";
+import { isBlocksDocument, loadDocument } from "@mailquilt/core";
 
 const loaded = loadDocument(JSON.parse(body));
 if (!loaded.ok) {
   return new Response(loaded.reason, { status: 400 });
 }
 await saveEmail(loaded.document);
+
+// Narrow before passing to createEditor(), which only accepts a BlocksDocument
+if (isBlocksDocument(loaded.document)) {
+  const editor = createEditor({ document: loaded.document });
+}
 ```
 
-`createEditor()` runs the same check and throws if the email fails it.
+When you expect only a Blocks email or only a Full HTML email, call `loadBlocksDocument()` or `loadHtmlDocument()` directly. `createEditor()` runs `loadBlocksDocument()` and throws if the value isn't a valid `BlocksDocument`; `createHtmlEditor()` runs `loadHtmlDocument()` and throws if the value isn't a valid `HtmlDocument`.
 
 `isSameDocument(first, second)` tells you whether two emails are the same, whatever order their keys are in. The editor uses it to tell an email you pass back from one that's new.
 

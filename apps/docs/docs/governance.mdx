@@ -5,7 +5,7 @@ seo:
   title: "Template locks, synced rows, RTL emails & multi-language translations"
 ---
 
-Mail Quilt `0.9.0` adds template governance and global authoring primitives directly to Format `v6`, enforced in `@mailquilt/core` and exposed through opt-in controls in `<mail-quilt>` and `<mail-quilt-shell>`.
+Mail Quilt includes template governance and global authoring primitives directly in Format `v7`, enforced in `@mailquilt/core` and exposed through opt-in controls in `<mail-quilt>` and `<mail-quilt-shell>`.
 
 ## Template locks & permissions
 
@@ -30,7 +30,7 @@ editor.canUnlock = false;
 
 - When `canUnlock` is `false`, `@mailquilt/core` refuses disallowed Commands with `{ ok: false, code: "locked" }`, the editor shows an accessible refusal notice, and typing in a `content`-locked Text or Heading Block reverts immediately.
 - In code, pass `{ bypassLocks: true }` to `editor.apply(command, { bypassLocks: true })` or `editor.applyAll(commands, { bypassLocks: true })` when running privileged admin edits.
-- `@mailquilt/ai`'s `proposeEdits` prompt documents Format `v6` lock semantics so AI edit plans respect locked Rows and Blocks.
+- `@mailquilt/ai`'s `proposeEdits` prompt documents Format `v7` lock semantics so AI edit plans respect locked Rows and Blocks.
 
 ## Synced Rows
 
@@ -61,11 +61,11 @@ editor.onSyncedRowChange = async ({ syncedRowId, row }) => {
 ```
 
 - Selecting a Synced Row shows a quiet **Synced row** section in the Row Inspector with **Update all** (calls `onSyncedRowChange({ syncedRowId, row })`) and **Detach copy** (applies `detachSyncedRow`, turning it into a normal independent Row).
-- To apply a synced-row update to other stored documents on your server, apply the `syncRowFromInstance` Command (`{ type: "syncRowFromInstance", syncedRowId, sourceRow }`) from `@mailquilt/core`.
+- To apply a synced-row update to other stored documents on your server, call `applySyncedRowUpdate(document, syncedRowId, sourceRow)` from `@mailquilt/core` (which returns `{ document, updatedCount }`). Inside the currently open document, the `syncRowFromInstance` Command (`{ type: "syncRowFromInstance", rowId }`) synchronizes other Rows that share the same `syncedRowId`.
 
 ## Right-to-left (RTL) emails
 
-Format `v6` supports full RTL authoring and email rendering for Arabic, Hebrew, Persian, Urdu, and other RTL languages:
+Mail Quilt supports full RTL authoring and email rendering for Arabic, Hebrew, Persian, Urdu, and other RTL languages:
 
 - **Explicit or inferred direction:** Set `settings.direction` to `"ltr"` or `"rtl"` (or toggle **Direction: LTR | RTL** in Style Mode). When `settings.direction` is omitted, Mail Quilt infers `"rtl"` automatically from RTL language codes (`ar`, `he`, `iw`, `fa`, `ur`, `ps`, `sd`, `ug`, `yi`, `ckb`, `dv`, `ku-Arab`) via `isRtlLanguage()`.
 - **Canvas & HTML export:** RTL emails render with `dir="rtl"` on `<html>`, `<body>`, and the canvas paper, default unset Text/Heading alignment to `"right"`, flip list indentation to the right margin (on desktop and phones), and mirror multi-column stacking naturally.
@@ -85,16 +85,8 @@ editor.availableLocales = [
 - **Topbar & phone Locale Switcher:** When `availableLocales` is set (or the document already has `translations`), an anchored **Locale switcher** appears in the top bar (and inside the phone **More** sheet under `640px`) showing each locale's direction (`LTR`/`RTL`) and translation progress (`3/5`).
 - **Live locale editing:** Selecting a locale shows a calm context strip above the email paper and routes copy, alt text, button label, preheader, plain text, and direction edits into `setTranslation` Commands while keeping the base document structure shared.
 - **Exporting a locale:** Pass `{ locale: "ar" }` to `editor.exportHtml()`, `editor.exportText()`, `renderEmail()`, `renderText()`, `checkEmail()`, or `--locale ar` in `@mailquilt/cli`. Untranslated fields fall back cleanly to the default language (and `checkEmail()` flags incomplete variants with `missing-translation`).
-- **AI translation:** `@mailquilt/ai` exports `client.translateEmail({ document, targetLocale, targetLanguage })`, returning a validated `setTranslation` Command ready to apply in one undo step.
+- **AI translation:** `@mailquilt/ai` exports `client.translateEmail({ document, targetLocale, targetLanguage })`, returning a validated `setTranslation` Command ready to apply in one undo step. See [AI assistant](./ai-assistant).
 
 ## Arabic & Hebrew UI locales
 
-Alongside `en`, `es`, `fr`, `de`, `pt-BR`, and `ja`, `@mailquilt/editor/locales` now ships complete Arabic (`ar`, with full CLDR 6-category pluralization) and Hebrew (`he`) editor UI translations:
-
-```ts
-import "@mailquilt/editor";
-import { ar } from "@mailquilt/editor/locales/ar";
-import { he } from "@mailquilt/editor/locales/he";
-
-editor.strings = ar; // or he
-```
+Alongside `en`, `es`, `fr`, `de`, `pt-BR`, and `ja`, `@mailquilt/editor/locales` ships complete Arabic (`ar`, with full CLDR 6-category pluralization) and Hebrew (`he`) editor UI translations. See [Localization & UI strings](./localization) for all eight built-in locales and custom string overrides.

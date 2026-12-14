@@ -79,4 +79,6 @@ A Social Block's icons load from jsDelivr unless you serve them yourself. Pass `
 
 ## Props
 
-`MailQuilt` takes `value`, `onChange`, `onError`, `uploadImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `sender`, `sendTest`, `socialIconsUrl`, `strings`, `subject`, `theme` and `ref`. `MailQuiltShell` takes those, and `heading`, `actions` and `saveKey`. Other props, such as `className`, `style` and `aria-label`, go to the element. The [editor's API](./api#react) lists them all, with their types.
+`MailQuilt` accepts every `<mail-quilt>` property as a React prop — including `value`, `onChange`, `onError`, `onPresenceChange`, `theme`, `chrome`, `preset`, `blocks`, `modes`, `uploadImage`, `media`, `pickImage`, `fonts`, `mergeTags`, `mergeTagSyntax`, `personas`, `starterEmails`, `savedRows`, `onSaveRow`, `customBlocks`, `allowHtmlBlock`, `allowHtmlMode`, `importHtml`, `brand`, `compatibility`, `checkLinks`, `checkRules`, `canLock`, `canUnlock`, `onSyncedRowChange`, `availableLocales`, `presence`, `comments`, `currentUser`, `onCreateComment`, `onReplyComment`, `onResolveComment`, `onDeleteComment`, `richTextPlugins`, `ai`, `sender`, `sendTest`, `socialIconsUrl`, `strings`, `subject`, and `ref`.
+
+`MailQuiltShell` accepts all of those plus `heading`, `actions`, `saveKey`, and `importEmail`. Standard HTML props such as `className`, `style`, and `aria-label` pass through to the custom element. The [Editor API](./api#react) lists every prop with its type.

@@ -54,6 +54,11 @@ export interface ApplyOptions {
 }
 
 export interface Editor {
+  /**
+   * Validates and executes a `Command`, recording one undo step on success
+   * (or coalescing into the open step when `options.mergeKey` matches).
+   * Returns `{ ok: false, code, reason }` without mutating the email if refused.
+   */
   apply: (command: Command, options?: ApplyOptions) => ApplyResult;
   /**
    * Validates and applies a batch of remote `Operation`s atomically without
@@ -68,6 +73,7 @@ export interface Editor {
   canUndo: () => boolean;
   /** Whether there is a step to redo. */
   canRedo: () => boolean;
+  /** Returns the current immutable Format `v7` `BlocksDocument` snapshot. */
   getDocument: () => BlocksDocument;
   /**
    * Calls `listener` with the Operations of each change, including remote
@@ -388,12 +394,18 @@ export const editorOfLoaded = (
 
 /** Options for `createEditor`. */
 export interface CreateEditorOptions {
+  /** Validated `BlocksDocument` to edit (auto-migrated from v1–v6 when needed). */
   document: BlocksDocument;
   /** Optional Custom Block definitions used to validate and default `custom` Blocks. */
   customBlocks?: readonly CustomBlockDefinition[] | undefined;
 }
 
-/** Throws if `document` isn't an email Mail Quilt accepts, with the reason. */
+/**
+ * Creates a headless Format `v7` `BlocksDocument` editor with Command validation,
+ * Operations, and undo/redo history.
+ *
+ * @throws {Error} If `document` fails `loadBlocksDocument()` (including when passed an `HtmlDocument`).
+ */
 export const createEditor = ({
   customBlocks,
   document: initialDocument,

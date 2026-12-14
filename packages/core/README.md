@@ -1,34 +1,90 @@
 # @mailquilt/core
 
-The Mail Quilt email as data: the document format, the Commands that change it, and undo. It runs without a DOM, in Node or a browser.
+The Mail Quilt email as data: Format `v7` document schemas (`BlocksDocument` and `HtmlDocument`), validated Commands, Operations, undo/redo, migrations, Custom Blocks, and collaboration primitives. Runs without a DOM in Node and browsers.
+
+Part of the [Mail Quilt](https://editor.mailquilt.com/docs/packages) suite — free, MIT-licensed packages for adding a drag-and-drop email editor to any web app.
+
+## Prerequisites
+
+- **Node.js `>=22`** (or Chrome/Edge 110+, Firefox 115+, Safari 16+ in the browser).
+- **ES modules only** (`"type": "module"`). No CommonJS `require()` build.
+- **Zero DOM or UI framework dependencies.**
+
+## Install
 
 ```bash
 npm install @mailquilt/core
 ```
 
-```js
-import { createEditor, createEmail, loadDocument } from "@mailquilt/core";
+## Quick start
 
-// Start a new email, or check one your app saved before trusting it.
-const loaded = savedJson ? loadDocument(JSON.parse(savedJson)) : undefined;
+```ts
+import {
+  createEditor,
+  createEmail,
+  loadBlocksDocument,
+} from "@mailquilt/core";
+
+// Validate untrusted JSON before opening it; never overwrite a refused document.
+const loaded = savedJson
+  ? loadBlocksDocument(JSON.parse(savedJson))
+  : undefined;
+
 if (loaded && !loaded.ok) {
-  // Keep the saved email as it is, rather than saving a blank one over it.
-  throw new Error(`The saved email can't be opened: ${loaded.reason}`);
+  throw new Error(`Refused saved email: ${loaded.reason}`);
 }
+
 const editor = createEditor({ document: loaded?.document ?? createEmail() });
 
-// Commands change the email, and each one can be undone.
+// Every change goes through a validated Command and records one undo step.
 const result = editor.apply({
   blockType: "heading",
+  props: {
+    content: {
+      content: [
+        {
+          content: [{ text: "Welcome to Acme", type: "text" }],
+          type: "paragraph",
+        },
+      ],
+      type: "doc",
+    },
+    level: 1,
+  },
   rowIndex: 0,
   type: "insertBlockInNewRow",
 });
+
 if (!result.ok) {
-  console.log(result.reason);
+  // result.code is RefusalCode ("invalidProps" | "locked" | "noSuchRow" | ...)
+  console.error(`Command refused (${result.code}): ${result.reason}`);
+} else {
+  // result.createdId holds the new Block's stable ID
+  const document = editor.getDocument();
+  editor.undo();
 }
-editor.undo();
 ```
 
-The other Mail Quilt packages are built on this one. To turn an email into HTML, use [`@mailquilt/renderer`](https://www.npmjs.com/package/@mailquilt/renderer). For the editor, use [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) or [`@mailquilt/react`](https://www.npmjs.com/package/@mailquilt/react).
+## Key exports
 
-[Docs](https://editor.mailquilt.com/docs/change-emails-in-code) · [Playground](https://editor.mailquilt.com/playground) · [Source](https://github.com/mailquilt/editor) · MIT
+- **Documents & validation:** `createEmail()`, `createHtmlEmail()`, `loadDocument()`, `loadBlocksDocument()`, `loadHtmlDocument()`, `isBlocksDocument()`, `isHtmlDocument()`, `toHtmlDocument()`, `toBlocksDocument()`, `isSameDocument()`, plus the published JSON Schema at `@mailquilt/core/schema.json`.
+- **Headless editors & undo:** `createEditor()` (for `BlocksDocument`) and `createHtmlEditor()` (for `HtmlDocument`), with `apply()`, `applyAll()`, `applyRemote()`, `undo()`, `redo()`, `canUndo()`, `canRedo()`, `subscribe()`, and `getDocument()`.
+- **Custom Blocks & HTML safety:** `defineCustomBlock()`, `countdownBlock`, `BUILTIN_CUSTOM_BLOCKS`, `BLOCK_TYPES`, `ROW_LAYOUTS`, and zero-DOM `sanitizeEmailHtml()`.
+- **Collaboration:** `loadOperations()`, `loadHtmlOperations()`, `validateOperation()`, and `applyRemote()` (applies peer batches without polluting local undo history; notifies `subscribe()` with `meta.origin === "remote"`).
+- **Dynamic emails, governance & translations:** `formatMergeTag()`, `evaluateCondition()`, `evaluateLoopItems()`, `resolvePathValue()`, `effectiveLock()`, `applySyncedRowUpdate()`, `resolveDocumentLocale()`, `countTranslationProgress()`, and `isRtlLanguage()`.
+
+## Important defaults and gotchas
+
+- **Narrow `loadDocument()` before `createEditor()`:** `loadDocument()` returns `EmailDocument` (`BlocksDocument | HtmlDocument`). `createEditor()` accepts only a `BlocksDocument` and **throws** on `HtmlDocument` (`kind: "html"`). Use `loadBlocksDocument()`, or narrow with `isBlocksDocument(loaded.document)` before calling `createEditor()`.
+- **Refuse, never repair:** Malformed JSON, unknown Block types, or versions newer than `v7` are refused by `loadDocument()` so auto-save never overwrites a customer's original email. Older versions (`v1`–`v6`) migrate losslessly to `v7`.
+- **Lock enforcement:** Commands targeting a `content`- or `design`-locked Row or Block fail with `{ ok: false, code: "locked" }` unless `{ bypassLocks: true }` is passed to `apply()` or `applyAll()`.
+- **Remove optional fields with `null`:** In `updateBlockProps`, `updateRowProps`, `updateColumnProps`, `updateEmailSettings`, and `updateEmailStyle`, pass `null` to clear an optional field; omitting a key leaves it unchanged.
+
+## Related packages
+
+- [`@mailquilt/renderer`](https://www.npmjs.com/package/@mailquilt/renderer) — Render a document to email-client HTML and plain text, and run `checkEmail()`.
+- [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mail-quilt>` and `<mail-quilt-shell>` Web Components for any framework.
+- [`@mailquilt/react`](https://www.npmjs.com/package/@mailquilt/react) — React 18 & 19 components (`MailQuilt` and `MailQuiltShell`).
+- [`@mailquilt/importers`](https://www.npmjs.com/package/@mailquilt/importers) — Import Unlayer, Beefree, MJML, and raw HTML into Format `v7`.
+
+[Docs](https://editor.mailquilt.com/docs/change-emails-in-code) · [Document format](https://editor.mailquilt.com/docs/document-format) · [Playground](https://editor.mailquilt.com/playground) · [Source](https://github.com/mailquilt/editor) · MIT

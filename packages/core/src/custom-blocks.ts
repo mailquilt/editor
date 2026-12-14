@@ -142,6 +142,9 @@ export interface CustomBlockDefinition<Props extends object = object> {
 /**
  * Validates and freezes a 1-file declarative Custom Block definition with full
  * TypeScript inference for its `Props`.
+ *
+ * @throws {TypeError} If `def` is not a plain object.
+ * @throws {Error} If `type`, `label`, `defaults`, `fields`, or `renderHtml` are invalid or collide with a built-in Block type.
  */
 export const defineCustomBlock = <Props extends object = object>(
   def: CustomBlockDefinition<Props>

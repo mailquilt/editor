@@ -241,13 +241,16 @@ const downloadFile = (name: string, type: string, text: string) => {
 };
 
 /**
- * A ready-made editor page: `<mail-quilt>` with a header, Import and Export,
- * and messages. It takes `heading`, `actions`, `save-key` (`saveKey`) and
- * `theme` (`"light"`, `"dark"`, or `"auto"`), passes on every host property of
- * `<mail-quilt>` (`value`, `fonts`, `mergeTags`, `onSaveRow`, `savedRows`,
- * `sender`, `sendTest`, `socialIconsUrl`, `starterEmails`, `strings`,
- * `subject`, `uploadImage`), and offers `mq-change`, `mq-error`, `exportHtml()`,
- * `exportText()`, `apply()`, `select()`, `getSelection()` and
+ * Ready-made `<mail-quilt-shell>` editor page: `<mail-quilt>` with a top-bar
+ * heading, Export/Import menus, optional `localStorage` persistence (`save-key`),
+ * and an accessible message bar.
+ *
+ * Accepts `heading`, `actions`, `save-key` (`saveKey`), `importEmail`,
+ * `theme` (`"light" | "dark" | "auto"`), `chrome` (`"floating" | "docked"`),
+ * `preset` (`"studio" | "simple"`), and forwards every `HostAppProperties`
+ * property to `<mail-quilt>`. Emits `mq-change`, `mq-error`, and `mq-presence`,
+ * and exposes `exportHtml()`, `exportText()`, `apply()`, `applyRemote()`,
+ * `select()`, `getSelection()`, `setPresence()`, `clearPresence()`, and
  * `subscribeOperations()`.
  */
 export class MailQuiltShell extends LitElement implements HostAppProperties {

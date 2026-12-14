@@ -18,6 +18,7 @@ Options:
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
+/** Runs `mailquilt mcp`, starting `@mailquilt/mcp` over stdio scoped to `--root` and returning `0` on clean exit or `1` on invalid flags/startup error. */
 export const runMcp = async (
   args: readonly string[],
   io: CliIo

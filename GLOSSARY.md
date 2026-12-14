@@ -104,7 +104,7 @@ _Avoid_: Mobile view
 A CSS custom property starting with `--mq-` that sets one of the editor's own colors, spaces, corners or fonts, and that a host can override on the element. It never changes the email.
 
 **Place**:
-A part of the editor's own interface that focus, keys, a press or a drag finds by name, such as the Selection bar, the link field or the Rows list.
+A part of the editor's own interface that focus, keys, a press or a drag finds by name, such as the Inspector, the link field or the Rows list.
 _Avoid_: Region, area
 
 **Key scope**:

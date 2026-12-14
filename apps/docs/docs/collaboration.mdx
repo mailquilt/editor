@@ -122,7 +122,12 @@ Comments are stored by your app (in your database, Liveblocks Threads, Yjs `Y.Ma
 
 ```tsx
 import { MailQuilt } from "@mailquilt/react";
-import type { CommentAuthor, CommentThread } from "@mailquilt/react";
+import type {
+  CommentAuthor,
+  CommentTarget,
+  CommentThread,
+  EmailDocument,
+} from "@mailquilt/react";
 
 const currentUser: CommentAuthor = {
   color: "#2563eb",
@@ -312,7 +317,6 @@ In a React app using [Liveblocks](https://liveblocks.io), wire Room broadcasts f
 import {
   useBroadcastEvent,
   useCreateThread,
-  useEditComment,
   useEventListener,
   useOthers,
   useThreads,

@@ -1,0 +1,165 @@
+---
+title: CLI & MCP server
+description: Render, check, and import Mail Quilt emails from the terminal or CI with @mailquilt/cli, edit Git-tracked JSON emails locally with mailquilt dev, and connect coding agents via @mailquilt/mcp.
+seo:
+  title: "Mail Quilt CLI and MCP server: CI checks, live local editor & agent tools"
+---
+
+`@mailquilt/cli` and `@mailquilt/mcp` bring Mail Quilt's deterministic document engine, renderer, checker, and importers into your terminal, CI pipeline, and AI coding tools — with no account or hosted service. Both packages require **Node 22 or later** and ship as **ES modules only**.
+
+```package-install
+npm install -D @mailquilt/cli @mailquilt/mcp
+```
+
+Or run either command on demand with `npx @mailquilt/cli ...` or `npx @mailquilt/mcp ...`.
+
+## CLI commands (`@mailquilt/cli`)
+
+Global flags: `-h, --help` and `-v, --version`.
+
+### `mailquilt render`
+
+Render a validated Mail Quilt JSON email (`BlocksDocument` or `HtmlDocument`) to HTML or plain text:
+
+```bash
+npx @mailquilt/cli render emails/welcome.json --out dist/welcome.html
+npx @mailquilt/cli render emails/welcome.json --text --out dist/welcome.txt
+npx @mailquilt/cli render emails/welcome.json --locale ar --syntax liquid --out dist/welcome-ar.html
+npx @mailquilt/cli render emails/welcome.json --persona personas/pro.json --out dist/preview.html
+```
+
+| Flag | Purpose |
+| --- | --- |
+| `--out <path>` | Write output to a file instead of `stdout`. |
+| `--text` | Render plain text via `renderText()` instead of HTML. |
+| `--locale <code>` | Render a specific translation variant from `document.translations[code]`. |
+| `--syntax <preset>` | Emit ESP syntax: `handlebars`, `liquid`, `jinja`, or `mailchimp`. |
+| `--persona <json-or-file>` | Evaluate Conditions, Loops, and Merge Tags against a `TestPersona` JSON string or file. |
+| `--social-icons-url <url>` | Base URL for Social Block icons (defaults to jsDelivr). |
+
+Exits non-zero with a clear `stderr` error if the file cannot be read, is invalid JSON, or is refused by `loadDocument()`.
+
+### `mailquilt check`
+
+Run `checkEmail()` as a zero-config CI gate for email pull requests:
+
+```bash
+npx @mailquilt/cli check emails/welcome.json
+npx @mailquilt/cli check emails/welcome.json --brand brand.json --compatibility --json
+npx @mailquilt/cli check emails/welcome.json --merge-tags merge-tags.json --require-fallbacks --strict
+```
+
+| Flag | Purpose |
+| --- | --- |
+| `--merge-tags <json-or-file>` | Inline JSON array or path to a JSON file listing Merge Tags (`string` or `{ name, unsubscribe? }`). |
+| `--brand <json-or-file>` | `BrandCheckOptions` JSON string or file path for Brand Check guardrails. |
+| `--compatibility` | Include offline Can I email client advisories (`severity: "advisory"`). |
+| `--locale <code>` | Check a specific translation variant (flags `missing-translation` when incomplete). |
+| `--syntax <preset>` | Target ESP syntax (`handlebars`, `liquid`, `jinja`, `mailchimp`). |
+| `--persona <json-or-file>` | Evaluate a `TestPersona` before checking. |
+| `--require-fallbacks` | Flag Merge Tags missing fallback text (`missing-merge-tag-fallback`). |
+| `--strict` | Fail if the JSON file was saved in an older format version and required migration. |
+| `--json` | Print machine-readable JSON: `{ file, passed, problemCount, advisoryCount?, migratedFrom?, strictFailure?, problems, error? }`. |
+
+**Exit code behavior:** `mailquilt check` exits `0` when there are zero blocking Problems (`severity !== "advisory"`) and no `--strict` failure. Can I email advisories (`--compatibility`) are printed in output without failing CI.
+
+### `mailquilt import`
+
+Convert Unlayer JSON, Beefree JSON, MJML, or raw HTML into a validated Format `v7` `BlocksDocument`:
+
+```bash
+npx @mailquilt/cli import campaign.mjml -o emails/campaign.json
+npx @mailquilt/cli import unlayer-export.json --from unlayer --out emails/unlayer.json
+npx @mailquilt/cli import legacy.html --no-html-fallback --language en --json
+```
+
+| Flag | Purpose |
+| --- | --- |
+| `--from <format>` | Source format: `auto` (default), `html`, `mjml`, `unlayer`, or `beefree`. |
+| `-o, --out <path>` | Write the resulting JSON file instead of printing to `stdout`. |
+| `--no-html-fallback` | Refuse lossy HTML fallback blocks rather than wrapping unrecognized fragments in sanitized HTML Blocks. |
+| `--language <code>` | Set `settings.language` on the imported document. |
+| `--json` | Output `{ format, warnings, document }` as JSON. |
+
+### `mailquilt dev`
+
+Start a localhost-only (`127.0.0.1`) live editor and preview server over a folder of `.json` email files (defaults to `./emails`, creating a starter `welcome.json` if empty):
+
+```bash
+npx @mailquilt/cli dev ./emails --port 4173 --open
+```
+
+- **Binds strictly to `127.0.0.1`:** validates `Host`, `Origin`, and `Sec-Fetch-Site` headers, blocks path traversal (`..`) and symlinks escaping the watched folder, and validates every save through `loadDocument()` before writing atomically.
+- **Two-way live sync:** edits made visually in the browser write back to disk, and edits written to disk by a coding agent via MCP push an SSE reload straight to `<mail-quilt-shell>`.
+
+### `mailquilt mcp`
+
+Start `@mailquilt/mcp` over stdio scoped to `--root` (defaults to `process.cwd()`):
+
+```bash
+npx @mailquilt/cli mcp --root ./emails --dev-url http://127.0.0.1:4173
+```
+
+## MCP server (`@mailquilt/mcp`)
+
+`@mailquilt/mcp` implements JSON-RPC 2.0 MCP over stdio (`mailquilt-mcp`) so coding agents can inspect schemas, create and edit emails atomically through `@mailquilt/core`, import legacy templates, check them, and render HTML.
+
+### Configure Claude Code, Cursor, or Codex
+
+In **Claude Code** (`.mcp.json` at project root) or **Cursor** (`.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "mailquilt": {
+      "command": "npx",
+      "args": ["-y", "@mailquilt/mcp", "--root", "./emails"],
+      "env": {
+        "MAILQUILT_DEV_URL": "http://127.0.0.1:4173"
+      }
+    }
+  }
+}
+```
+
+In **Codex** (`~/.codex/config.toml` or `.codex/config.toml`):
+
+```toml
+[mcp_servers.mailquilt]
+command = "npx"
+args = ["-y", "@mailquilt/mcp", "--root", "./emails"]
+
+[mcp_servers.mailquilt.env]
+MAILQUILT_DEV_URL = "http://127.0.0.1:4173"
+```
+
+### All 9 MCP tools
+
+| Tool | What it does |
+| --- | --- |
+| `list_block_types` | Returns live `BLOCK_TYPES`, `ROW_LAYOUTS`, registered `customBlocks`, and Format `v7` JSON Schemas from `@mailquilt/core`. |
+| `create_email` | Creates a validated `BlocksDocument` (blank or with initial settings, style, and Rows) and writes it inside `--root` or returns JSON. |
+| `read_email` | Reads and validates an email JSON file via `loadDocument()`, returning the document and a structural summary of Row, Column, and Block IDs. |
+| `apply_commands` | Applies an array of `Command` objects atomically via `createEditor()`, rolling back completely if any Command is refused (including lock violations) and returning `{ code, reason, index }`. Refuses `HtmlDocument` (`kind: "html"`). |
+| `render_html` | Renders a file or inline document via `renderEmail()` (accepting `locale`, `mergeTagSyntax`, `persona`, `socialIconsUrl`), returning HTML, UTF-8 byte size, and Gmail 102 KB clipping status. |
+| `render_text` | Renders a file or inline document to plain text via `renderText()` (accepting `locale`, `mergeTagSyntax`, `persona`). |
+| `check_email` | Runs `checkEmail()` (accepting `mergeTags`, `brand`, `compatibility`, `locale`, `mergeTagSyntax`, `persona`, `requireMergeTagFallbacks`), returning structured findings and pass/fail status. |
+| `import_email` | Imports Unlayer JSON, Beefree JSON, MJML, or raw HTML via `@mailquilt/importers` into a validated `BlocksDocument` with structured warnings, optionally writing inside `--root`. |
+| `get_preview_url` | Returns the active `mailquilt dev` URL from `--dev-url` / `MAILQUILT_DEV_URL`, or instructions to start it. |
+
+### Workspace sandboxing and programmatic use
+
+Every file read and write in `@mailquilt/mcp` is confined inside `--root` (path traversal, absolute paths outside root, and escaping symlinks are rejected with `WorkspacePathError`), and every document is validated through `loadDocument()` before writing atomically.
+
+To register your own [Custom Blocks](./custom-blocks) inside an embedded MCP server, call `createMcpServer()` or `startMcpStdioServer()` programmatically:
+
+```ts
+import { startMcpStdioServer } from "@mailquilt/mcp";
+import { productCardBlock } from "./blocks/product-card.js";
+
+await startMcpStdioServer({
+  customBlocks: [productCardBlock],
+  devUrl: process.env.MAILQUILT_DEV_URL,
+  root: "./emails",
+});
+```

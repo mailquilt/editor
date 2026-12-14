@@ -371,6 +371,7 @@ const emitFailure = (
   return 1;
 };
 
+/** Runs `mailquilt check`, returning `0` when zero blocking Problems exist (advisories do not fail) and `1` on blocking Problems, `--strict` failure, or invalid input. */
 export const runCheck = async (
   args: readonly string[],
   io: CliIo

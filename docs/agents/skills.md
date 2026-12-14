@@ -6,15 +6,9 @@ The planning and build flow is `grill-with-docs` → `to-spec` → `to-tickets` 
 
 UI work on the editor or the site uses `frontend-design` for visual direction and `emil-design-eng` for interaction polish, as `docs/agents/design.md` sets out.
 
-## To install later
+## Historical skill notes
 
-Install with `npx skills add <skill> -y`.
-
-| When | Skill | For |
-|---|---|---|
-| Building the MCP server | `anthropics/skills@mcp-builder` | Designing the MCP server and its tools |
-| Building the React Email export | `resend/react-email@react-email` | Generating `.tsx` that uses real React Email components |
-| Building the collaboration support | `liveblocks/skills@yjs-best-practices` | The Yjs example, and testing the Operation model against it |
+Earlier build phases planned separate third-party skills for MCP (`mcp-builder`), React Email export (since dropped), and Yjs collaboration (`yjs-best-practices`); all shipped features now live in the repo without requiring extra external skills.
 
 ## Mail Quilt's own skills
 

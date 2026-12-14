@@ -9,6 +9,7 @@ import { codeDark, codeLight } from "./site/code-themes";
 import { EDITOR_MIN_HEIGHT, EDITOR_PHONE_WIDTH } from "./site/editor-facts";
 import { BLOCK_NAMES, COUNTS, EMAIL_WIDTH } from "./site/package-facts";
 import { DESCRIPTION, NPM, REPO, SITE_URL, SOCIAL_IMAGE } from "./site/project";
+import { writeTemplateAssets } from "./site/rendered-templates";
 import schemaV4 from "./site/schemas/v4.json" with { type: "json" };
 import schemaV5 from "./site/schemas/v5.json" with { type: "json" };
 import schemaV6 from "./site/schemas/v6.json" with { type: "json" };
@@ -110,18 +111,36 @@ const jsonSchema: AstroIntegration = {
   name: "mailquilt-json-schema",
 };
 
+/**
+ * Emits static JSON, HTML, and preview HTML files for every Starter email and
+ * Saved Row in @mailquilt/templates so /templates stays lightweight and scales
+ * to any number of templates without bloating the page HTML.
+ */
+const templateAssets: AstroIntegration = {
+  hooks: {
+    "astro:config:setup": async ({ config }) => {
+      await writeTemplateAssets(config.publicDir);
+    },
+  },
+  name: "mailquilt-template-assets",
+};
+
 export default defineConfig({
   agents: {
-    // Blume lists only the docs pages, so the site's own pages are named here.
+    // Blume lists only the docs pages, so the site's own pages and schemas are named here.
     llmsTxt: {
       details: [
-        "Beyond the docs, the site has these pages:",
+        "Mail Quilt ships 9 MIT-licensed ES-module packages (Format v7 JSON, 12 built-in Blocks + Custom Blocks, 8 UI locales, Node 22+).",
         "",
+        "Beyond the docs, the site publishes these pages and machine-readable artifacts:",
+        "",
+        `- [Agent Skill](${SITE_URL}/skill.md): concise setup, package chooser, and pitfalls for coding agents.`,
+        `- [Format v7 JSON Schema](${SITE_URL}/schema/v7.json): authoritative schema for BlocksDocument and HtmlDocument.`,
         `- [Playground](${SITE_URL}/playground): the Shell, to try the editor with nothing to install.`,
+        `- [Templates](${SITE_URL}/templates): live visual previews of all 16 MIT Starter emails and 16 Saved Rows from @mailquilt/templates.`,
         `- [Examples](${SITE_URL}/examples): example emails, with their JSON and HTML to download.`,
-        `- [Compare](${SITE_URL}/compare): Mail Quilt beside other email editors, and when to choose them.`,
+        `- [Compare](${SITE_URL}/compare): Mail Quilt beside [Unlayer](${SITE_URL}/compare/unlayer), [Beefree](${SITE_URL}/compare/beefree), [GrapesJS](${SITE_URL}/compare/grapesjs), and [Easy Email](${SITE_URL}/compare/easy-email).`,
         `- [Why Mail Quilt](${SITE_URL}/why): why it exists, and what the editor will never do.`,
-        `- [Roadmap](${SITE_URL}/roadmap): what's built, and what comes next.`,
       ].join("\n"),
     },
     // The hand-written skill, at the repo root so `npx skills add` finds it
@@ -142,7 +161,7 @@ export default defineConfig({
     repo: "editor",
   },
   // Blume runs its own first, so `_headers` is there to add to.
-  integrations: [securityHeaders, jsonSchema],
+  integrations: [securityHeaders, jsonSchema, templateAssets],
   // Each docs page's date comes from the last commit that changed it, for
   // the page and the sitemap.
   lastModified: "git",
@@ -168,7 +187,7 @@ export default defineConfig({
               "/docs/quick-start",
               "/docs/packages",
               "/docs/let-customers-design-emails",
-              "/docs/ai-agents",
+              "/docs/templates",
             ],
             label: "Get started",
           },
@@ -184,8 +203,10 @@ export default defineConfig({
           {
             items: [
               "/docs/shell",
+              "/docs/presets-and-chrome",
               "/docs/design-your-editor-page",
               "/docs/theme-the-editor",
+              "/docs/localization",
             ],
             label: "The editor page",
           },
@@ -201,11 +222,25 @@ export default defineConfig({
               "/docs/governance",
               "/docs/collaboration",
               "/docs/social-icons",
+            ],
+            label: "Authoring & workflows",
+          },
+          {
+            items: [
+              "/docs/ai-assistant",
+              "/docs/cli-and-mcp",
+              "/docs/ai-agents",
+            ],
+            label: "AI, CLI & MCP",
+          },
+          {
+            items: [
+              "/docs/programmatic-api",
               "/docs/render-on-a-server",
               "/docs/send-email",
               "/docs/change-emails-in-code",
             ],
-            label: "Your emails",
+            label: "Server & programmatic API",
           },
           {
             items: [
@@ -225,10 +260,10 @@ export default defineConfig({
     ],
     tabs: [
       { label: "Docs", path: "/docs" },
+      { label: "Templates", path: "/templates" },
       { label: "Examples", path: "/examples" },
       { label: "Compare", path: "/compare" },
       { label: "Why Mail Quilt", path: "/why" },
-      { label: "Roadmap", path: "/roadmap" },
     ],
   },
   seo: {

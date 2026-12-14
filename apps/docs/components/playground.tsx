@@ -1,6 +1,11 @@
 import { createEditor, createEmail } from "@mailquilt/core";
 import { importEmail } from "@mailquilt/importers";
 import { MailQuiltShell } from "@mailquilt/react";
+import {
+  SAVED_ROWS,
+  STARTER_EMAILS,
+  TEMPLATE_MERGE_TAGS,
+} from "@mailquilt/templates";
 import { withBase } from "blume/components/islands/base-path.ts";
 import { useState, useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
@@ -208,8 +213,11 @@ const Playground = () => {
           fonts={PLAYGROUND_FONTS}
           heading="Your email"
           importEmail={importEmail}
+          mergeTags={TEMPLATE_MERGE_TAGS}
           onError={reportFailedLoad}
+          savedRows={SAVED_ROWS}
           saveKey={SAVED_EMAIL_KEY}
+          starterEmails={STARTER_EMAILS}
           style={SITE_ACCENT}
           theme={theme}
           value={STARTER_EMAIL}

@@ -5,7 +5,7 @@ seo:
   title: "Dynamic emails: multi-ESP Merge Tags, conditions, loops & personas"
 ---
 
-Mail Quilt Format `v6` adds structured personalization directly to the document model so the same email JSON can preview locally against Test Personas and compile into idiomatic syntax for your email service provider (ESP).
+Mail Quilt's document model includes structured personalization directly in Format `v7` so the same email JSON can preview locally against Test Personas and compile into idiomatic syntax for your email service provider (ESP).
 
 Every dynamic control in `<mail-quilt>` is **opt-in**: omit `personas` and `mergeTagSyntax` (on a document without existing conditions or loops) and the editor renders zero extra UI.
 
@@ -34,12 +34,12 @@ editor.mergeTags = [
 - Choose a built-in syntax via `mergeTagSyntax` (or per-document `settings.mergeTagSyntax`), or pass custom `{ open, close }` delimiters:
 
 | Syntax | `mergeTagSyntax` | Merge Tag with fallback | Condition (`equals`) | Loop (`item` in `order.items`) |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| --- | --- | --- | --- | --- |
 | Handlebars (default) | `"handlebars"` | `{{#if first_name}}{{first_name}}{{else}}there{{/if}}` | `{{#if (eq plan "pro")}}…{{/if}}` | `{{#each order.items as \|item\|}}…{{/each}}` |
 | Liquid (Customer.io, Braze, Shopify) | `"liquid"` | `{{ first_name \| default: "there" }}` | `{% if plan == "pro" %}…{% endif %}` | `{% for item in order.items %}…{% endfor %}` |
-| Jinja (HubSpot, Brevo, SendGrid) | `"jinja"` | `{{ first_name \| default("there", true) }}` | `{% if plan == "pro" %}…{% endif %}` | `{% for item in order.items %}…{% endfor %}` |
-| Mailchimp | `"mailchimp"` | `\* | IF:FIRST_NAME | **\|FIRST_NAME\|**\|ELSE:\|_there_\|END:IF\|\*` | `\* | IF:PLAN = pro | _…_ | END:IF | \*` | `\* | REPEAT:ORDER.ITEMS | _…_ | END:REPEAT | \*` |
-| Custom delimiters | `{ open: "[[", close: "]]" }` | `[[first_name]]` | HTML comment wrapper | HTML comment wrapper |
+| Jinja (HubSpot, Brevo, SendGrid) | `"jinja"` | `{{ first_name \| default("there") }}` | `{% if plan == "pro" %}…{% endif %}` | `{% for item in order.items %}…{% endfor %}` |
+| Mailchimp | `"mailchimp"` | `\*\|IF:FIRST_NAME\|\*\*\|FIRST_NAME\|\*\*\|ELSE:\|\*there\*\|END:IF\|\*` | `\*\|IF:PLAN=pro\|\*…\*\|END:IF\|\*` | Not emitted (no native Mailchimp loop tag) |
+| Custom delimiters | `{ open: "[[", close: "]]" }` | `[[first_name]]` | Not emitted | Not emitted |
 
 ## Conditional Rows & Blocks
 
@@ -105,9 +105,9 @@ const problems = await checkEmail(email, { requireMergeTagFallbacks: true });
 
 ```bash
 # Render with Liquid syntax or evaluate a persona JSON file via CLI
-npx mailquilt render email.json --syntax liquid --out email.html
-npx mailquilt render email.json --persona pro-vip.json --out preview.html
-npx mailquilt check email.json --require-fallbacks --json
+npx @mailquilt/cli render email.json --syntax liquid --out email.html
+npx @mailquilt/cli render email.json --persona pro-vip.json --out preview.html
+npx @mailquilt/cli check email.json --require-fallbacks --json
 ```
 
-In `@mailquilt/mcp`, `render_html`, `render_text`, and `check_email` accept optional `mergeTagSyntax`, `persona`, `locale`, and `requireMergeTagFallbacks` parameters.
+In `@mailquilt/mcp`, `render_html`, `render_text`, and `check_email` accept optional `mergeTagSyntax`, `persona`, `locale`, and `requireMergeTagFallbacks` parameters. See [CLI & MCP server](./cli-and-mcp) for the complete flag and tool reference.

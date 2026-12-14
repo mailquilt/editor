@@ -1,0 +1,142 @@
+---
+title: Starter emails & Saved Rows
+description: Drop 16 MIT-licensed Starter emails and 16 Saved Rows from @mailquilt/templates into Mail Quilt, with zero runtime dependencies and full tree-shaking.
+seo:
+  title: "Starter emails and Saved Rows: 16 MIT email templates for Mail Quilt"
+---
+
+`@mailquilt/templates` is an optional MIT-licensed library of 16 Starter emails and 16 Saved Rows built for Mail Quilt. It has zero runtime dependencies, tree-shakes down to the individual items you import, and runs in Node 22+ and modern browsers (ES modules only).
+
+Every Starter email and Saved Row in the package is verified against `loadDocument()`, `renderEmail()`, `renderText()`, and `checkEmail()` with zero blocking Problems — including WCAG AA contrast, Merge Tags, descriptive link text, and Gmail 102 KB size limits.
+
+**Preview all 32 items live:** browse rendered HTML previews, shapes, byte sizes, and downloadable JSON/HTML for every Starter email and Saved Row in the [Templates & Saved Rows gallery](/templates).
+
+```package-install
+npm install @mailquilt/templates
+```
+
+## Wire the full library into `<mail-quilt>` or `<mail-quilt-shell>`
+
+Pass `STARTER_EMAILS`, `SAVED_ROWS`, and `TEMPLATE_MERGE_TAGS` to the editor or the Shell. When a user opens an email with no Rows (`{ ...createEmail(), rows: [] }`), Mail Quilt displays the start screen so they can pick a Starter email or start blank.
+
+```js
+import { createEmail } from "@mailquilt/core";
+import "@mailquilt/editor";
+import {
+  SAVED_ROWS,
+  STARTER_EMAILS,
+  TEMPLATE_MERGE_TAGS,
+} from "@mailquilt/templates";
+
+const editor = document.querySelector("mail-quilt");
+editor.starterEmails = STARTER_EMAILS;
+editor.savedRows = SAVED_ROWS;
+editor.mergeTags = TEMPLATE_MERGE_TAGS;
+
+// Passing an empty rows array triggers the Starter email picker on open
+editor.value = { ...createEmail(), rows: [] };
+```
+
+In React (`@mailquilt/react`):
+
+```tsx
+"use client";
+
+import { createEmail } from "@mailquilt/core";
+import { MailQuiltShell } from "@mailquilt/react";
+import {
+  SAVED_ROWS,
+  STARTER_EMAILS,
+  TEMPLATE_MERGE_TAGS,
+} from "@mailquilt/templates";
+
+const emptyEmail = { ...createEmail(), rows: [] };
+
+export function EmailStudio() {
+  return (
+    <div style={{ height: "100dvh" }}>
+      <MailQuiltShell
+        heading="Campaigns"
+        mergeTags={TEMPLATE_MERGE_TAGS}
+        savedRows={SAVED_ROWS}
+        starterEmails={STARTER_EMAILS}
+        value={emptyEmail}
+      />
+    </div>
+  );
+}
+```
+
+## Pick only the items you need
+
+Every Starter email and Saved Row is exported individually so your bundler drops anything you don't import:
+
+```ts
+import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
+import {
+  footerDark,
+  founderLetter,
+  headerWithNav,
+  saasWelcome,
+  TEMPLATE_MERGE_TAGS,
+} from "@mailquilt/templates";
+
+const html = await renderEmail(saasWelcome.email);
+const text = renderText(saasWelcome.email);
+const problems = await checkEmail(saasWelcome.email, {
+  html,
+  mergeTags: TEMPLATE_MERGE_TAGS,
+});
+// problems.length === 0
+```
+
+You can also group templates in your own UI using `STARTER_EMAIL_CATEGORIES` (5 categories) and `SAVED_ROW_CATEGORIES` (5 categories).
+
+## Included Starter emails (16)
+
+| Export                | Name                 | Category        |
+| --------------------- | -------------------- | --------------- |
+| `founderLetter`       | Founder letter       | `editorial`     |
+| `saasWelcome`         | SaaS welcome         | `onboarding`    |
+| `productLaunch`       | Product launch       | `product`       |
+| `changelog`           | Monthly changelog    | `product`       |
+| `newsletter`          | Editorial newsletter | `editorial`     |
+| `receipt`             | Payment receipt      | `transactional` |
+| `passwordReset`       | Password reset       | `transactional` |
+| `onboardingTip`       | Onboarding tip       | `onboarding`    |
+| `eventInvite`         | Event invitation     | `engagement`    |
+| `trialEnding`         | Trial ending         | `onboarding`    |
+| `reengagement`        | Win-back check-in    | `engagement`    |
+| `promoOffer`          | Seasonal offer       | `engagement`    |
+| `feedbackRequest`     | Feedback request     | `engagement`    |
+| `weeklyDigest`        | Weekly digest        | `editorial`     |
+| `videoSpotlight`      | Video spotlight      | `product`       |
+| `companyAnnouncement` | Company announcement | `editorial`     |
+
+## Included Saved Rows (16)
+
+| Export                | Name                   | Category  |
+| --------------------- | ---------------------- | --------- |
+| `headerMinimal`       | Minimal header         | `header`  |
+| `headerWithNav`       | Header with navigation | `header`  |
+| `heroCentered`        | Centered hero          | `hero`    |
+| `heroSplit`           | Split hero             | `hero`    |
+| `featureGridTwoCol`   | Two-column features    | `content` |
+| `featureGridThreeCol` | Three-column benefits  | `content` |
+| `statStrip`           | Key metrics strip      | `content` |
+| `testimonialQuote`    | Customer testimonial   | `content` |
+| `ctaBannerDark`       | Dark CTA banner        | `cta`     |
+| `ctaBannerSoft`       | Soft CTA card          | `cta`     |
+| `pricingHighlight`    | Pricing highlight      | `content` |
+| `videoCard`           | Video spotlight        | `content` |
+| `founderSignOff`      | Founder sign-off       | `content` |
+| `socialBar`           | Social links bar       | `footer`  |
+| `footerLight`         | Light footer           | `footer`  |
+| `footerDark`          | Dark footer            | `footer`  |
+
+## Important defaults and gotchas
+
+- **Start screen only opens on zero Rows:** `createEmail()` creates one empty Text Block in one Row, so passing `createEmail()` directly opens the canvas immediately. Pass `{ ...createEmail(), rows: [] }` when you want the start screen to appear.
+- **Format `v4` auto-migration and `--strict`:** `@mailquilt/templates` stores its static fixtures in Format `v4` for broad compatibility; `loadDocument()`, `renderEmail()`, and `<mail-quilt>` upgrade them losslessly to Format `v7` on load. If you write a raw template directly to disk and run `npx @mailquilt/cli check --strict`, `--strict` will flag the older format version until the document is saved through `loadDocument()` or the editor.
+- **Merge Tags in templates:** The 16 Starter emails and 16 Saved Rows reference the 32 tags exported in `TEMPLATE_MERGE_TAGS` (including `unsubscribe_url` with `unsubscribe: true`). If you pass your own `mergeTags` list without those names, `checkEmail()` flags `unknown-merge-tag` until your users replace them or you merge `TEMPLATE_MERGE_TAGS`.
+- **Let users save their own Rows:** Wire `onSaveRow` on `<mail-quilt>` or `<mail-quilt-shell>` to let authors save any Row back into your app's library. See [Saved Rows in the Editor API](./api#saved-rows).

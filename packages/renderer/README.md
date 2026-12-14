@@ -1,27 +1,71 @@
 # @mailquilt/renderer
 
-Turns a Mail Quilt email into HTML that email clients can show, with MJML. It runs without a DOM, so you can render on your server just before you send.
+Turns a Mail Quilt Format `v7` email (`BlocksDocument` or `HtmlDocument`) into email-client HTML and plain text, and runs pre-flight checks (`checkEmail()`). Runs without a DOM in Node and browsers.
+
+Part of the [Mail Quilt](https://editor.mailquilt.com/docs/packages) suite — free, MIT-licensed packages for adding a drag-and-drop email editor to any web app.
+
+## Prerequisites
+
+- **Node.js `>=22`** (or Chrome/Edge 110+, Firefox 115+, Safari 16.4+ in the browser).
+- **ES modules only** (`"type": "module"`). No CommonJS `require()` build.
+- **Zero DOM required:** installs `@mailquilt/core`, `mjml-browser`, and `cheerio` without pulling in any editor UI code.
+
+## Install
 
 ```bash
 npm install @mailquilt/renderer
 ```
 
-```js
-import { renderEmail } from "@mailquilt/renderer";
+## Quick start
 
-// `email` is the JSON your app saved from the editor.
-const html = await renderEmail(email);
+```ts
+import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
+
+try {
+  // 1. Render email-client HTML (MJML loads lazily on the first BlocksDocument render)
+  const html = await renderEmail(savedEmail, {
+    locale: "en",
+    mergeTagSyntax: "handlebars",
+    socialIconsUrl: "https://cdn.example.com/mail-icons/",
+  });
+
+  // 2. Render plain text synchronously (no MJML required)
+  const text = renderText(savedEmail, { locale: "en" });
+
+  // 3. Run pre-flight checks (pass `html` to avoid rendering twice)
+  const findings = await checkEmail(savedEmail, {
+    compatibility: true,
+    html,
+    mergeTags: [
+      { name: "first_name" },
+      { name: "unsubscribe_url", unsubscribe: true },
+    ],
+  });
+
+  // Filter out non-blocking Can I email advisories before gating a send
+  const blocking = findings.filter((p) => p.severity !== "advisory");
+  if (blocking.length > 0) {
+    console.error("Blocked send:", blocking.map((p) => `${p.code}: ${p.message}`));
+  }
+} catch (error) {
+  // renderEmail, renderText, and checkEmail fail if the document is invalid
+  console.error("Invalid email document:", error);
+}
 ```
 
-`renderEmail` rejects with the reason if the email isn't one Mail Quilt accepts. MJML loads the first time you call it.
+## Key exports
 
-`renderText(email)` returns the email as plain text, to send beside the HTML for email apps that show only text, with each link's URL and Merge Tags as written. It needs no MJML, so it returns at once. [Plain text](https://editor.mailquilt.com/docs/render-on-a-server#plain-text) says how each Block is written.
+- **`renderEmail(document, options?)`** — Async. Compiles `BlocksDocument` through MJML into client-tested HTML, or passes `HtmlDocument` through without loading MJML. Supports `customBlocks`, `locale`, `mergeTagSyntax`, `persona`, `sampleValues`, and `socialIconsUrl`.
+- **`renderText(document, options?)`** — Synchronous. Returns `settings.plainText` when set, or converts Blocks/HTML into clean plain text while keeping link URLs and Merge Tags intact. Supports `customBlocks`, `locale`, `mergeTagSyntax`, `persona`, and `sampleValues`.
+- **`checkEmail(document, options?)`** — Async. Returns `Problem[]` covering Gmail 102 KB clipping, accessibility (alt text, contrast, language, RTL direction, vague link text), Merge Tags (unknown or missing fallback), Brand Check guardrails (`brand`), offline Can I email advisories (`compatibility`), async broken-link checks (`checkLinks` with `signal`), `customBlocks`, and custom host `rules`.
 
-`await checkEmail(email, { mergeTags })` returns a promise of the email's Problems, what would go wrong for its readers, such as an Image with no alt text, so your server can stop a send that has any. Like `renderEmail`, it rejects with the reason if the email isn't one Mail Quilt accepts, and renders the email with MJML to measure its HTML unless you pass `html`. Each Problem has a `code` and an English `message`, and, where it applies, the Row, Column and Block it's in and the `field` that fixes it. [Check an email before you send](https://editor.mailquilt.com/docs/render-on-a-server#check-an-email-before-you-send) lists every code.
+## Important defaults and gotchas
 
-A Social Block's icons are PNGs in this package's `icons` folder, and an email loads them from jsDelivr at this package's exact version. To serve them from your own storage, copy the folder there and pass its URL: `renderEmail(email, { socialIconsUrl: "https://cdn.example.com/mail-icons/" })`. The logos are their owners' trademarks, and `icons/NOTICE.md` credits where each comes from. [Social icons](https://editor.mailquilt.com/docs/social-icons) says more.
-
-MJML needs `cheerio` without listing it, so this package lists it and relies on it being hoisted, as npm and pnpm do by default. With Yarn Plug'n'Play, or pnpm with `hoist=false`, add it for `mjml-browser` with `packageExtensions`, in `.yarnrc.yml` or `pnpm-workspace.yaml`:
+- **Sync throw vs async rejection:** `renderText()` **throws synchronously** if `document` fails `loadDocument()`, whereas `renderEmail()` and `checkEmail()` return rejected Promises.
+- **Advisory vs blocking findings:** When `compatibility: true` is passed to `checkEmail()`, Can I email advisories carry `severity: "advisory"`. Filter on `problem.severity !== "advisory"` if you use `checkEmail()` as a send or CI gate.
+- **`HtmlDocument` skips MJML:** Calling `renderEmail()` on a Full HTML mode document (`kind: "html"`) never loads MJML; it returns `document.html` with optional `mergeTagSyntax` rewriting or `persona` substitution.
+- **Social Block icons default to jsDelivr:** Icons are PNGs in this package's `icons/` folder (`icons/NOTICE.md` credits trademarks) and load from jsDelivr at this package's exact version unless you host a copy and pass `socialIconsUrl`.
+- **Yarn Plug'n'Play and pnpm with `hoist=false`:** `mjml-browser` requires `cheerio` without declaring it. This package lists `cheerio` so npm and default pnpm hoist it; under Yarn PnP or `hoist=false`, add a package extension in `.yarnrc.yml` or `pnpm-workspace.yaml`:
 
 ```yaml
 packageExtensions:
@@ -30,4 +74,11 @@ packageExtensions:
       cheerio: ^1.2.0
 ```
 
-[Docs](https://editor.mailquilt.com/docs/render-on-a-server) · [Playground](https://editor.mailquilt.com/playground) · [Source](https://github.com/mailquilt/editor) · MIT
+## Related packages
+
+- [`@mailquilt/core`](https://www.npmjs.com/package/@mailquilt/core) — Document schemas, Commands, Operations, and Custom Blocks.
+- [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mail-quilt>` and `<mail-quilt-shell>` Web Components.
+- [`@mailquilt/cli`](https://www.npmjs.com/package/@mailquilt/cli) — Terminal `render`, `check`, `import`, `mcp`, and `dev` commands.
+- [`@mailquilt/importers`](https://www.npmjs.com/package/@mailquilt/importers) — Convert Unlayer, Beefree, MJML, and raw HTML into Mail Quilt JSON.
+
+[Docs](https://editor.mailquilt.com/docs/render-on-a-server) · [Tested email clients](https://editor.mailquilt.com/docs/email-clients) · [Playground](https://editor.mailquilt.com/playground) · [Source](https://github.com/mailquilt/editor) · MIT

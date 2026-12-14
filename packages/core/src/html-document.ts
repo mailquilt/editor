@@ -48,14 +48,23 @@ export interface HtmlApplyOptions {
   mergeKey?: string;
 }
 
+/** Headless Format `v7` Full HTML Mode editor with Command validation and undo/redo. */
 export interface HtmlEditor {
+  /** Validates and executes an `HtmlCommand`, recording one undo step on success. */
   apply: (command: HtmlCommand, options?: HtmlApplyOptions) => HtmlApplyResult;
+  /** Validates and applies remote `HtmlOperation`s atomically without touching local undo history. */
   applyRemote: (operations: readonly HtmlOperation[]) => ApplyRemoteResult;
+  /** Undoes the last local step. Returns `false` when nothing is left to undo. */
   undo: () => boolean;
+  /** Redoes the last undone step. Returns `false` when nothing is left to redo. */
   redo: () => boolean;
+  /** Returns `true` when at least one local step can be undone. */
   canUndo: () => boolean;
+  /** Returns `true` when at least one undone step can be redone. */
   canRedo: () => boolean;
+  /** Returns the current immutable Format `v7` `HtmlDocument` snapshot. */
   getDocument: () => HtmlDocument;
+  /** Subscribes to every `(operations, meta)` change batch and returns an unsubscribe function. */
   subscribe: (
     listener: (operations: HtmlOperation[], meta: ChangeMeta) => void
   ) => () => void;
@@ -329,7 +338,12 @@ export const htmlEditorOfLoaded = ({
   };
 };
 
-/** Throws if `document` isn't a valid `HtmlDocument`, with the reason. */
+/**
+ * Creates a headless Format `v7` `HtmlDocument` editor with Command validation
+ * and undo/redo history.
+ *
+ * @throws {Error} If `document` fails `loadHtmlDocument()`.
+ */
 export const createHtmlEditor = ({
   document: initialDocument,
 }: CreateHtmlEditorOptions): HtmlEditor => {
@@ -353,7 +367,8 @@ export interface ToHtmlDocumentOptions {
  * Transitions a `BlocksDocument` into a Format `v7` `HtmlDocument`, copying
  * shared metadata (`language`, `preheader`, `direction`, `mergeTagSyntax`,
  * `plainText`) and optionally saving `previousBlocks` for lossless revert.
- * Throws if `blocksDocument` fails `loadBlocksDocument`.
+ *
+ * @throws {Error} If `blocksDocument` fails `loadBlocksDocument()`.
  */
 export const toHtmlDocument = (
   blocksDocument: BlocksDocument,

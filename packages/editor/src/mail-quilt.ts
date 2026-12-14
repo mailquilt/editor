@@ -587,6 +587,15 @@ const isLocalTextCommitOp = (
   );
 };
 
+/**
+ * The `<mail-quilt>` drag-and-drop email editor Web Component.
+ *
+ * Set `value` to open a Format `v7` `EmailDocument` (`BlocksDocument` or
+ * `HtmlDocument`) and listen for `mq-change`, `mq-error` (attach before setting
+ * `value`), and `mq-presence`. Use `exportHtml()`, `exportText()`, `apply()`,
+ * `applyRemote()`, `select()`, `getSelection()`, `setPresence()`,
+ * `clearPresence()`, and `subscribeOperations()` for imperative control.
+ */
 export class MailQuilt extends LitElement implements HostAppProperties {
   static override properties = {
     // As uploadImage: only presence toggles AI UI, and a React host may pass a

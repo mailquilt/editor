@@ -60,6 +60,7 @@ const waitForTerminationSignal = async (): Promise<void> => {
   }
 };
 
+/** Runs `mailquilt dev`, starting the localhost-only (`127.0.0.1`) live editor server over a folder of JSON emails until interrupted (`SIGINT`/`SIGTERM`). */
 export const runDev = async (
   args: readonly string[],
   io: CliIo

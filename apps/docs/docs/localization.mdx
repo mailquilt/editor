@@ -1,0 +1,92 @@
+---
+title: Localization & UI strings
+description: Translate the Mail Quilt editor interface into eight built-in locales with tree-shakable imports, resolve BCP 47 browser tags, and customize individual labels or CLDR plurals.
+seo:
+  title: "Localize the email editor: 8 built-in UI locales and custom strings"
+---
+
+Every label, tooltip, refusal notice, and screen-reader announcement in `<mail-quilt>` and `<mail-quilt-shell>` comes from the `strings` property. Changing `strings` translates only the editor's own interface — never the email content your users author.
+
+For authoring right-to-left (RTL) emails or storing multi-language translations of an email's own content, see [Governance, Synced Rows & RTL](./governance#translated-emails-multi-language-variants).
+
+## Eight built-in locales (`@mailquilt/editor/locales`)
+
+`@mailquilt/editor` ships eight complete, tested locales (English plus seven translations), including Arabic and Hebrew with full RTL support:
+
+| Locale | Language | Tree-shakable subpath import |
+| --- | --- | --- |
+| `en` | English | `@mailquilt/editor/locales/en` |
+| `es` | Spanish | `@mailquilt/editor/locales/es` |
+| `fr` | French | `@mailquilt/editor/locales/fr` |
+| `de` | German | `@mailquilt/editor/locales/de` |
+| `pt-BR` | Portuguese (Brazil) | `@mailquilt/editor/locales/pt-br` |
+| `ja` | Japanese | `@mailquilt/editor/locales/ja` |
+| `ar` | Arabic (RTL, 6-category CLDR plurals) | `@mailquilt/editor/locales/ar` |
+| `he` | Hebrew (RTL) | `@mailquilt/editor/locales/he` |
+
+Import a single locale subpath so your bundler includes only that language (zero extra bytes in the default English editor bundle):
+
+```ts
+import "@mailquilt/editor";
+import { fr } from "@mailquilt/editor/locales/fr";
+
+const editor = document.querySelector("mail-quilt");
+editor.strings = fr;
+```
+
+In React (`@mailquilt/react`):
+
+```tsx
+"use client";
+
+import { fr } from "@mailquilt/editor/locales/fr";
+import { MailQuilt } from "@mailquilt/react";
+
+export function FrenchEditor({ email, onChange }) {
+  return <MailQuilt strings={fr} value={email} onChange={onChange} />;
+}
+```
+
+## Resolve dynamically from a BCP 47 tag
+
+When your app chooses the language at runtime (for example from `navigator.language` or a user profile), import `getLocale()` from `@mailquilt/editor/locales`. Lookup is case-insensitive and applies region fallback (such as `fr-CA → fr` and `pt → pt-BR`, falling back to `en`):
+
+```ts
+import { getLocale } from "@mailquilt/editor/locales";
+
+editor.strings = {
+  ...getLocale(navigator.language),
+  // Override any individual string on top of the built-in locale
+  "shell.export": "Télécharger",
+};
+```
+
+Every `@mailquilt/editor/locales*` and `@mailquilt/editor/strings` entrypoint defines zero custom elements and has no DOM dependency, so it imports safely in Node and SSR frameworks such as Next.js.
+
+## Override individual strings or add a new language
+
+`STRINGS` from `@mailquilt/editor/strings` exports every string ID with its English default. Any ID you omit falls back to English automatically:
+
+```ts
+import { STRINGS } from "@mailquilt/editor/strings";
+import type { MailQuiltStrings } from "@mailquilt/editor/strings";
+
+const dutch: MailQuiltStrings = {
+  language: "nl",
+  "topBar.undo": "Ongedaan maken",
+  "topBar.redo": "Opnieuw",
+  "said.blockMoved":
+    "Verplaatst: rij {row}, kolom {column}, positie {position} van {count}.",
+};
+
+editor.strings = dutch;
+```
+
+### Interpolation, plurals, and accessibility notes
+
+- **Placeholders:** Single-brace tokens such as `{row}` or `{count}` are filled in by the editor and can be reordered or omitted. Double-brace Merge Tags in examples (such as `{{cta_url}}`) are literal text and are never interpolated.
+- **CLDR plural overrides:** Counted string IDs (`PluralStringId`: `check.allPassed`, `check.tabCount`, `check.toFixMany`, `more.columns`, `said.itemAdded`, `said.itemMoved`, `said.savedRowAdded`) accept optional `<id>.zero`, `.one`, `.two`, `.few`, `.many`, and `.other` keys, selected via `Intl.PluralRules` for `strings.language` and falling back to the base ID.
+- **Language attribute (`language`):** Set a valid BCP 47 tag (such as `"fr"` or `"pt-BR"`) so screen readers announce controls in that language and `Intl.ListFormat` joins lists naturally. Invalid tags such as `"en_US"` are ignored (with a console warning) and default back to `"en"`.
+- **Keyboard names:** Key labels in tooltips and screen-reader hints have their own IDs (such as `key.ctrl`, translated to `"Strg"` in German).
+- **Developer refusal diagnostics (`{reason}`):** Shell messages such as `shell.cantOpen` fill `{reason}` with the English developer diagnostic. Omit `{reason}` if you prefer to show only localized end-user copy (`mq-error` always passes the English reason to your code).
+- **No document mutation:** Reassigning `strings` redraws the editor UI immediately without changing the email or firing `mq-change`.

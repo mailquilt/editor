@@ -59,7 +59,10 @@ export const detectImportFormat = (input: unknown): ImportFormat | null => {
 
 /**
  * Imports an Unlayer JSON, Beefree JSON, MJML markup, or raw HTML email into a
- * validated Format v7 `BlocksDocument`. Auto-detects format by default.
+ * validated Format `v7` `BlocksDocument`. Auto-detects the format when
+ * `options.from` is omitted or `"auto"`.
+ *
+ * @throws {Error} Synchronously if the format cannot be detected, or if the input is empty, invalid JSON, or missing expected root structures.
  */
 export const importEmail = (
   input: unknown,

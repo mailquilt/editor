@@ -48,7 +48,7 @@ const text = fillTextMergeTags(renderText(email), values);
 
 - **It doesn't check a URL.** Escaping HTML attributes prevents a value from breaking out of `href="..."`, but it does not validate the URL: a value such as `javascript:alert(1)` would still become the link. Make link values on your server, rather than taking them from what someone typed.
 - **It doesn't know triple braces.** It fills the two braces inside them and leaves the outer ones, so `{{{first_name}}}` becomes `{Ada}`. Tell customers to use two braces, as a service that knows triple braces wouldn't escape the value either.
-- **It only knows names.** A tag such as `{{#if vip}}` has no value, so the function throws. For logic like that, use a service's templates.
+- **It only knows names.** A tag such as `{{#if vip}}` has no value, so the function throws. For conditional Rows, Blocks, or repeating Loops, author structured rules in Mail Quilt and export with `mergeTagSyntax` (`"handlebars"`, `"liquid"`, `"jinja"`, `"mailchimp"`) — or evaluate a `persona` on your server with `renderEmail(email, { persona })`. See [Dynamic emails](./dynamic-emails).
 
 ## Sending services
 
@@ -77,7 +77,7 @@ npm install resend
 
 <include meta='title="send-resend.js"'>./_code/send-resend.js</include>
 
-**Resend templates:** [Resend templates](https://resend.com/docs/dashboard/templates/introduction) use triple braces, `{{{NAME}}}`, so they don't fill a Mail Quilt Merge Tag (`{{name}}`). Fill the tags yourself with `fillMergeTags()` and `fillTextMergeTags()`.
+**Resend templates:** [Resend templates](https://resend.com/docs/dashboard/templates/introduction) use triple braces, `{{{NAME}}}`, rather than Mail Quilt's default `{{name}}`. Either fill the tags on your server with `fillMergeTags()` and `fillTextMergeTags()`, or pass `mergeTagSyntax: { open: "{{{", close: "}}}" }` to `renderEmail()` (remembering that triple braces in Resend skip HTML escaping unless your values are already safe).
 
 ## Amazon SES
 

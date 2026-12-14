@@ -51,17 +51,28 @@ export interface McpServerOptions {
   readonly customBlocks?: readonly CustomBlockDefinition[] | undefined;
 }
 
+/** Running Mail Quilt MCP server instance scoped to a canonicalized workspace root. */
 export interface McpServer {
+  /** Canonicalized absolute workspace root directory; all file access is confined inside it. */
   readonly root: string;
+  /** Returns all 9 MCP tool definitions with live schemas (including any registered `customBlocks`). */
   readonly listTools: () => readonly McpToolDefinition[];
+  /**
+   * Executes an MCP tool by name with JSON arguments.
+   *
+   * @throws {Error} If `name` is not a known tool.
+   */
   readonly callTool: (
     name: string,
     args?: Record<string, unknown>
   ) => Promise<McpToolResult>;
+  /** Processes a single JSON-RPC 2.0 request or batch and returns response(s), or `null` for notifications. */
   readonly handleJsonRpcMessage: (
     message: unknown
   ) => Promise<JsonRpcResponse | readonly JsonRpcResponse[] | null>;
+  /** Parses and dispatches one newline-delimited JSON-RPC line from stdio. */
   readonly handleLine: (line: string) => Promise<string | null>;
+  /** Connects the server to `input` (default `process.stdin`) and `output` (default `process.stdout`). */
   readonly startStdio: (input?: Readable, output?: Writable) => Promise<void>;
 }
 

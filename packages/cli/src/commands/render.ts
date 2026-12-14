@@ -7,6 +7,7 @@ import { renderEmail, renderText } from "@mailquilt/renderer";
 
 import { parseDynamicFlags } from "./dynamic-options.js";
 
+/** Stream and working-directory bindings injected into CLI command runners. */
 export interface CliIo {
   readonly stdout: { write: (chunk: string) => unknown };
   readonly stderr: { write: (chunk: string) => unknown };
@@ -30,6 +31,7 @@ Options:
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
+/** Runs `mailquilt render`, writing rendered HTML or plain text and returning the process exit code (`0` on success, `1` on error). */
 export const runRender = async (
   args: readonly string[],
   io: CliIo

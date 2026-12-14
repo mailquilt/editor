@@ -79,16 +79,20 @@ Set `allowHtmlFallback: false` when you want strictly native Blocks without `htm
 Pass `importEmail` to `<mail-quilt-shell>` (or `<MailQuiltShell>` in React) to upgrade the Shell's **More → Import** action from a JSON-only file picker into a multi-format **Import email** dialog (and bottom sheet on phones):
 
 ```tsx
+"use client";
+
 import { importEmail } from "@mailquilt/importers";
 import { MailQuiltShell } from "@mailquilt/react";
 
 export function EditorPage() {
   return (
-    <MailQuiltShell
-      allowHtmlMode
-      importEmail={importEmail}
-      saveKey="my-app:email"
-    />
+    <div style={{ height: "100dvh" }}>
+      <MailQuiltShell
+        allowHtmlMode
+        importEmail={importEmail}
+        saveKey="my-app:email"
+      />
+    </div>
   );
 }
 ```
@@ -100,7 +104,7 @@ export function EditorPage() {
 
 ## CLI (`mailquilt import`)
 
-Use [`@mailquilt/cli`](./packages#optional-ecosystem-packages) to convert files in scripts or migration pipelines:
+Use [`@mailquilt/cli`](./cli-and-mcp#mailquilt-import) to convert files in scripts or migration pipelines:
 
 ```bash
 npx @mailquilt/cli import campaign.mjml -o campaign.json
@@ -120,7 +124,7 @@ Warnings are printed to `stderr` so `stdout` stays valid JSON when piping.
 
 ## MCP (`import_email`)
 
-[`@mailquilt/mcp`](./ai-agents#mcp-server-and-local-live-editing) exposes the `import_email` tool so coding agents can migrate existing HTML, MJML, Unlayer, or Beefree templates into validated Mail Quilt JSON files inside your workspace:
+[`@mailquilt/mcp`](./cli-and-mcp#all-9-mcp-tools) exposes the `import_email` tool so coding agents can migrate existing HTML, MJML, Unlayer, or Beefree templates into validated Mail Quilt JSON files inside your workspace:
 
 - `content` or `sourcePath`: inline markup/JSON or a file path inside the workspace root (mutually exclusive).
 - `from`: `"auto"` (default), `"html"`, `"mjml"`, `"unlayer"`, or `"beefree"`.
