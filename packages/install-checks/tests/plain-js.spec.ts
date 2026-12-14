@@ -1172,33 +1172,14 @@ test("0.11.0 packed <mail-quilt> supports applyRemote, setPresence, mq-presence,
   await expect(page.locator("mail-quilt")).toBeVisible();
 
   const summary = await page.evaluate(async () => {
-    const editor = document.querySelector("mail-quilt") as HTMLElement & {
-      apply: (cmd: unknown) => { ok: boolean; createdId?: string };
-      applyRemote: (ops: readonly unknown[]) => {
-        ok: boolean;
-        appliedCount?: number;
-      };
-      clearPresence: () => void;
-      comments: unknown;
-      currentUser: unknown;
-      presence: unknown;
-      select: (target: unknown) => void;
-      setPresence: (userId: string, state: unknown) => void;
-      subscribeOperations: (
-        fn: (ops: readonly unknown[], meta: { origin: string }) => void
-      ) => () => void;
-      value: {
-        rows: {
-          id: string;
-          columns: { id: string; blocks: { id: string }[] }[];
-        }[];
-        settings: Record<string, unknown>;
-      };
-    };
+    const editor = document.querySelector("mail-quilt");
+    if (!editor || editor.value?.kind !== "blocks") {
+      throw new Error("Expected <mail-quilt> with a blocks document");
+    }
 
     const presenceEvents: unknown[] = [];
     editor.addEventListener("mq-presence", (event) => {
-      presenceEvents.push((event as CustomEvent).detail);
+      presenceEvents.push(event.detail);
     });
 
     const origins: string[] = [];
@@ -1241,8 +1222,7 @@ test("0.11.0 packed <mail-quilt> supports applyRemote, setPresence, mq-presence,
         type: "setProps",
       },
     ]);
-    await (editor as unknown as { updateComplete: Promise<boolean> })
-      .updateComplete;
+    await editor.updateComplete;
 
     const shadowText = editor.shadowRoot?.textContent ?? "";
     editor.clearPresence();
