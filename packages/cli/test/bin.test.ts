@@ -7,6 +7,8 @@ import path from "node:path";
 import { createEditor, createEmail } from "@mailquilt/core";
 import { describe, expect, it, onTestFinished } from "vitest";
 
+import { runCli } from "../src/cli.js";
+
 const binPath = path.resolve(import.meta.dirname, "../dist/bin.js");
 
 const createTempDir = () => {
@@ -15,6 +17,25 @@ const createTempDir = () => {
     rmSync(dir, { force: true, recursive: true });
   });
   return dir;
+};
+
+const captureCli = async (argv: readonly string[]) => {
+  let stdout = "";
+  let stderr = "";
+  const code = await runCli(argv, {
+    cwd: process.cwd(),
+    stderr: {
+      write: (chunk) => {
+        stderr += chunk;
+      },
+    },
+    stdout: {
+      write: (chunk) => {
+        stdout += chunk;
+      },
+    },
+  });
+  return { code, stderr, stdout };
 };
 
 const runBin = async (
@@ -98,5 +119,20 @@ describe("mailquilt CLI binary", () => {
       passed: true,
       problemCount: 0,
     });
+  });
+
+  it("handles help -h and help --help cleanly while rejecting unknown flags", async () => {
+    const shortHelp = await captureCli(["help", "-h"]);
+    const longHelp = await captureCli(["help", "--help"]);
+    const badFlag = await captureCli(["help", "--version"]);
+
+    expect({
+      badCode: badFlag.code,
+      longCode: longHelp.code,
+      shortCode: shortHelp.code,
+    }).toStrictEqual({ badCode: 1, longCode: 0, shortCode: 0 });
+    expect(shortHelp.stdout).toContain("Usage: mailquilt <command>");
+    expect(longHelp.stdout).toContain("Usage: mailquilt <command>");
+    expect(badFlag.stderr).toContain('unknown command "--version"');
   });
 });

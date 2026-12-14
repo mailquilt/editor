@@ -299,7 +299,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     personas: { attribute: false, hasChanged: hasHostListChanged },
     pickImage: { attribute: false, noAccessor: true },
     presence: { attribute: false, hasChanged: hasHostListChanged },
-    replyComment: { attribute: false, noAccessor: true },
+    replyToComment: { attribute: false, noAccessor: true },
     resolveComment: { attribute: false, noAccessor: true },
     richTextPlugins: { attribute: false, noAccessor: true },
     savedRows: { attribute: false, hasChanged: hasHostListChanged },
@@ -307,7 +307,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     sendTest: { attribute: false, noAccessor: true },
     starterEmails: { attribute: false, hasChanged: hasHostListChanged },
     strings: { attribute: false, hasChanged: hasStringsChanged },
-    syncedRowChange: { attribute: false, noAccessor: true },
+    updateSyncedRow: { attribute: false, noAccessor: true },
     uploadImage: { attribute: false, noAccessor: true },
   };
 
@@ -783,12 +783,12 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     this.#editor.deleteComment = value;
   }
   /** Callback invoked when the user replies to an existing review comment thread. */
-  get replyComment(): HostAppProperties["replyComment"] {
-    return this.#editor.replyComment;
+  get replyToComment(): HostAppProperties["replyToComment"] {
+    return this.#editor.replyToComment;
   }
 
-  set replyComment(value: HostAppProperties["replyComment"]) {
-    this.#editor.replyComment = value;
+  set replyToComment(value: HostAppProperties["replyToComment"]) {
+    this.#editor.replyToComment = value;
   }
   /** Callback invoked when the user resolves or reopens a review comment thread. */
   get resolveComment(): HostAppProperties["resolveComment"] {
@@ -807,12 +807,12 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     this.#editor.saveRow = value;
   }
   /** Callback invoked when the user clicks "Update all" on a Synced Row instance. */
-  get syncedRowChange(): HostAppProperties["syncedRowChange"] {
-    return this.#editor.syncedRowChange;
+  get updateSyncedRow(): HostAppProperties["updateSyncedRow"] {
+    return this.#editor.updateSyncedRow;
   }
 
-  set syncedRowChange(value: HostAppProperties["syncedRowChange"]) {
-    this.#editor.syncedRowChange = value;
+  set updateSyncedRow(value: HostAppProperties["updateSyncedRow"]) {
+    this.#editor.updateSyncedRow = value;
   }
   /** Optional Test Personas offered in Check Studio. */
   declare personas: HostAppProperties["personas"];

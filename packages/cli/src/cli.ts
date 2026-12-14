@@ -3,6 +3,7 @@ import { DEFAULT_CLI_IO } from "./commands/io.js";
 import type { CliIo } from "./commands/io.js";
 
 const SUBCOMMANDS = new Set(["check", "dev", "import", "mcp", "render"]);
+const MAIN_HELP_TOPICS = new Set(["-h", "--help", "help", "version"]);
 
 const COMMANDS = [
   "render",
@@ -77,6 +78,15 @@ const suggestCommand = (input: string): string | undefined => {
   return best;
 };
 
+const writeUnknownCommand = (name: string, io: CliIo): 1 => {
+  const suggestion = suggestCommand(name);
+  const hint = suggestion ? ` Did you mean "${suggestion}"?` : "";
+  io.stderr.write(
+    `mailquilt: unknown command "${name}".${hint} Run "mailquilt --help" for usage.\n`
+  );
+  return 1;
+};
+
 /** Executes the Mail Quilt CLI for `argv` and returns the exit code. */
 export const runCli = async (
   argv: readonly string[],
@@ -96,19 +106,14 @@ export const runCli = async (
 
   if (command === "help") {
     const [topic] = rest;
-    if (topic === undefined || topic === "help" || topic === "version") {
+    if (topic === undefined || MAIN_HELP_TOPICS.has(topic)) {
       io.stdout.write(MAIN_HELP);
       return 0;
     }
     if (SUBCOMMANDS.has(topic)) {
       return await runCli([topic, "--help"], io);
     }
-    const suggestion = suggestCommand(topic);
-    const hint = suggestion ? ` Did you mean "${suggestion}"?` : "";
-    io.stderr.write(
-      `mailquilt: unknown command "${topic}".${hint} Run "mailquilt --help" for usage.\n`
-    );
-    return 1;
+    return writeUnknownCommand(topic, io);
   }
 
   switch (command) {
@@ -133,12 +138,7 @@ export const runCli = async (
       return await runDev(rest, io);
     }
     default: {
-      const suggestion = suggestCommand(command);
-      const hint = suggestion ? ` Did you mean "${suggestion}"?` : "";
-      io.stderr.write(
-        `mailquilt: unknown command "${command}".${hint} Run "mailquilt --help" for usage.\n`
-      );
-      return 1;
+      return writeUnknownCommand(command, io);
     }
   }
 };

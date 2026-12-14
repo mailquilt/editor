@@ -48,10 +48,10 @@ A Row can reference a shared template component via `syncedRowId` and optional `
 }
 ```
 
-Pass `syncedRowChange` to handle propagating updates across your saved emails:
+Pass `updateSyncedRow` to handle propagating updates across your saved emails:
 
 ```ts
-editor.syncedRowChange = async ({ syncedRowId, row }) => {
+editor.updateSyncedRow = async ({ syncedRowId, row }) => {
   await fetch(`/api/synced-rows/${encodeURIComponent(syncedRowId)}`, {
     method: "PUT",
     headers: { "content-type": "application/json" },
@@ -60,7 +60,7 @@ editor.syncedRowChange = async ({ syncedRowId, row }) => {
 };
 ```
 
-- Selecting a Synced Row shows a quiet **Synced row** section in the Row Inspector with **Update all** (calls `syncedRowChange({ syncedRowId, row })`) and **Detach copy** (applies `detachSyncedRow`, turning it into a normal independent Row).
+- Selecting a Synced Row shows a quiet **Synced row** section in the Row Inspector with **Update all** (calls `updateSyncedRow({ syncedRowId, row })`) and **Detach copy** (applies `detachSyncedRow`, turning it into a normal independent Row).
 - To apply a synced-row update to other stored documents on your server, call `applySyncedRowUpdate(document, syncedRowId, sourceRow)` from `@mailquilt/core` (which returns `{ document, updatedCount }`). Inside the currently open document, the `syncRowFromInstance` Command (`{ type: "syncRowFromInstance", rowId }`) synchronizes other Rows that share the same `syncedRowId`.
 
 ## Right-to-left (RTL) emails

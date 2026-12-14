@@ -434,7 +434,7 @@ const SHARED_FIELDS: readonly CemField[] = [
     description:
       "Callback invoked when a user replies inside a review comment thread.",
     kind: "field",
-    name: "replyComment",
+    name: "replyToComment",
     type: {
       text: "((input: ReplyCommentInput) => Promise<void> | void) | undefined",
     },
@@ -510,21 +510,21 @@ const SHARED_FIELDS: readonly CemField[] = [
     type: { text: "string | undefined" },
   },
   {
-    description:
-      "Callback invoked when a user clicks Update all on a Synced Row.",
-    kind: "field",
-    name: "syncedRowChange",
-    type: {
-      text: "((detail: SyncedRowChangeDetail) => Promise<void> | void) | undefined",
-    },
-  },
-  {
     attribute: "theme",
     default: '"light"',
     description: 'Editor UI theme: "light", "dark", or "auto".',
     kind: "field",
     name: "theme",
     type: { text: "MailQuiltTheme | undefined" },
+  },
+  {
+    description:
+      "Callback invoked when a user clicks Update all on a Synced Row.",
+    kind: "field",
+    name: "updateSyncedRow",
+    type: {
+      text: "((detail: SyncedRowChangeDetail) => Promise<void> | void) | undefined",
+    },
   },
   {
     description:
@@ -660,7 +660,7 @@ const SHARED_METHODS: readonly CemMethod[] = [
     parameters: [
       { name: "userId", type: { text: "string" } },
       {
-        name: "entry",
+        name: "state",
         type: { text: "Omit<CollaboratorPresence, 'userId'> | null" },
       },
     ],

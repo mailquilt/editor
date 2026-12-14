@@ -30,7 +30,7 @@ The editor is the `<mail-quilt>` element, and the [Shell](./shell) is `<mail-qui
 | `canLock` | Optional boolean (`false` by default) allowing the user to apply Design or All locks to unlocked Rows and Blocks from the Right Inspector. See [Governance](./governance#template-locks--permissions). |
 | `canUnlock` | Optional boolean (`false` by default) allowing the user to unlock and edit locked Rows and Blocks (passing `bypassLocks: true` on Commands). |
 | `mergeTagSyntax` | Optional default ESP syntax (`"handlebars" \| "liquid" \| "jinja" \| "mailchimp" \| { open, close }`) for exported HTML, plain text, and Check Studio's HTML syntax switcher. Enables Condition and Repeat sections in the Right Inspector. See [Dynamic emails](./dynamic-emails). |
-| `syncedRowChange` | Optional callback `({ syncedRowId, row }) => Promise<void> \| void` called when the user clicks **Update all** on a Synced Row. See [Synced Rows](./governance#synced-rows). |
+| `updateSyncedRow` | Optional callback `({ syncedRowId, row }) => Promise<void> \| void` called when the user clicks **Update all** on a Synced Row. See [Synced Rows](./governance#synced-rows). |
 | `personas` | Optional list of `TestPersona` profiles (`{ id, name, values }`) powering the Check Studio **Persona** switcher (evaluating Conditions, Loops, and Merge Tag fallbacks live in Inbox preview) and enabling Condition/Repeat Inspector sections. See [Dynamic emails](./dynamic-emails#test-personas--check-studio). |
 | `mergeTags` | Your app's Merge Tags, as an array of `{ name, label, group, fallback, sample, unsubscribe }`, such as `[{ name: "first_name", label: "First name", group: "Subscriber", fallback: "there", sample: "Ana" }]`. `name` is what goes between the braces, and the rest are optional. With it, typing `{{` in text opens a grouped list of tags with an inline Fallback input beneath the caret, and the format bar has a Merge Tag button. `sample` is what Check shows with Show sample values on, and `unsubscribe: true` marks your unsubscribe link's tag. [Merge Tags](#merge-tags) says more. |
 | `fonts` | Your app's web fonts, as an array of `{ name, url, fallback }`, such as `[{ name: "Inter", url: "https://fonts.googleapis.com/css2?family=Inter&display=swap", fallback: "Arial, Helvetica, sans-serif" }]`. Style's font lists offer them as Your fonts, above the system fonts. Without it, the lists hold only system fonts. [Web fonts](#web-fonts) says more. |
@@ -51,7 +51,7 @@ The editor is the `<mail-quilt>` element, and the [Shell](./shell) is `<mail-qui
 | `comments` | Optional array of host-owned `CommentThread` objects anchored to stable Email, Row, or Block IDs (never written into `EmailDocument` JSON). Renders the top-bar Comments toggle, desktop margin pins, and the floating/docked Comments panel (or phone sheet). See [Collaboration & review](./collaboration#threaded-review-comments). |
 | `currentUser` | Optional `CommentAuthor` identifying the signed-in person for comment attribution, delete permissions, and automatically omitting self from the peer presence stack. |
 | `createComment` | Optional callback `(input: CreateCommentInput) => Promise<void> \| void` called when the user submits a new review comment thread. Passing this enables the Comments panel and composer even when `comments` is empty. |
-| `replyComment` | Optional callback `(input: ReplyCommentInput) => Promise<void> \| void` called when the user submits a reply inside a comment thread. |
+| `replyToComment` | Optional callback `(input: ReplyCommentInput) => Promise<void> \| void` called when the user submits a reply inside a comment thread. |
 | `resolveComment` | Optional callback `(input: ResolveCommentInput) => Promise<void> \| void` called when the user resolves or reopens a comment thread. |
 | `deleteComment` | Optional callback `(input: DeleteCommentInput) => Promise<void> \| void` called when the user deletes a comment message or entire thread. |
 | `richTextPlugins` | Optional `RichTextPluginProvider` factory called whenever a Text or Heading Block mounts a ProseMirror view (`{ blockId, blockType, schema }`). Return `Plugin[]` or `{ plugins, managesRemoteSync?, destroy? }` to plug in `y-prosemirror` or custom collaborative text plugins with zero bundled CRDT dependency. |
@@ -270,7 +270,7 @@ editor.strings = {
 | `canUnlock` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `mergeTags` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `mergeTagSyntax` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `syncedRowChange` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
+| `updateSyncedRow` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `personas` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `starterEmails` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `savedRows` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
@@ -288,7 +288,7 @@ editor.strings = {
 | `presence` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `comments` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `currentUser` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `createComment`, `replyComment`, `resolveComment`, `deleteComment` | As on `<mail-quilt>`. The Shell passes them to the editor inside. |
+| `createComment`, `replyToComment`, `resolveComment`, `deleteComment` | As on `<mail-quilt>`. The Shell passes them to the editor inside. |
 | `richTextPlugins` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `heading` | The email's name, at the left of the top bar. It's "Email" when unset, or your `shell.email`. |
 | `actions` | What the Shell offers, by name and separated by spaces: `export-html` and `export-json` in the Export menu, and `import-json` in the More menu. Leave it out to offer all three. |
@@ -342,7 +342,7 @@ editor.strings = {
 | `MailQuiltStrings`, `StringId`, `PluralStringId`, `PluralOverrideId` | `@mailquilt/editor` and `@mailquilt/editor/strings` | What `strings` takes, the ID of one of the editor's texts (`STRINGS`), the counted IDs that accept CLDR plural suffixes, and their `<id>.<category>` override keys. |
 | `LocaleCode`, `MailQuiltLocale` | `@mailquilt/editor/locales` | Types for the eight built-in translations (`en`, `es`, `fr`, `de`, `pt-BR`, `ja`, `ar`, `he`), exported alongside `LOCALE_CODES`, `LOCALES` and `getLocale()`. |
 | `BuiltinMergeTagSyntax`, `CustomMergeTagSyntax`, `MergeTagSyntax`, `ConditionOperator`, `ConditionRule`, `DisplayCondition`, `RowLoop`, `TestPersona`, `LockConfig`, `TextDirection`, `BlockTranslationOverride`, `TranslationVariant` | `@mailquilt/core` and `@mailquilt/editor` | Format `v7` types for [Dynamic emails](./dynamic-emails) and [Governance, Synced Rows & RTL](./governance). |
-| `AvailableLocale`, `SyncedRowChangeDetail` | `@mailquilt/editor` | Option type for `availableLocales` and payload passed to `syncedRowChange`. |
+| `AvailableLocale`, `SyncedRowChangeDetail` | `@mailquilt/editor` | Option type for `availableLocales` and payload passed to `updateSyncedRow`. |
 | `BrandCheckOptions`, `BrandColor`, `BrandFinding`, `BrokenLinkDetail`, `CheckAbortSignal`, `CheckEmailFix`, `CheckRule`, `CheckRuleContext`, `CompatibilityCheckOptions`, `CompatibilityDetail`, `CompatibilityFeature`, `CustomRuleFinding`, `LinkChecker`, `LinkCheckResult`, `Problem`, `ProblemCode`, `ProblemSeverity` | `@mailquilt/renderer` and `@mailquilt/editor` | Types for [Check Studio](./check-studio): Brand Check guardrails, Can I email compatibility advisories, on-demand broken-link checking, custom rules, and atomic 1-click fixes. |
 | `HostFont` | `@mailquilt/editor` | One of `fonts`: `{ name, url, fallback }`. |
 | `MediaItem`, `MediaListQuery`, `MediaListResult`, `MediaLibraryProvider` | `@mailquilt/editor` | Types for the built-in Media Library (`media` property). |

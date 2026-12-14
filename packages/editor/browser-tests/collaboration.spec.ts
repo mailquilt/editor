@@ -426,7 +426,7 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
         });
         sync();
       };
-      editor.replyComment = ({ body, threadId }) => {
+      editor.replyToComment = ({ body, threadId }) => {
         state.threads = state.threads.map((thread) =>
           thread.id === threadId
             ? {
