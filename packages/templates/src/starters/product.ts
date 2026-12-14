@@ -692,7 +692,7 @@ export const changelog: TemplateStarterEmail =
       )
   );
 
-/** Video demo and walkthrough spotlight built around a format v4 Video Block. */
+/** Video demo and walkthrough spotlight built around a Video Block. */
 export const videoSpotlight: TemplateStarterEmail =
   /* #__PURE__ */
   defineStarterEmail(

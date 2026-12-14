@@ -15,7 +15,7 @@ const SUPPORTED_PROTOCOL_VERSIONS = [
   "2024-11-05",
 ] as const;
 
-const DEFAULT_PROTOCOL_VERSION = "2025-03-26";
+const DEFAULT_PROTOCOL_VERSION = "2025-11-25";
 
 const JSON_RPC_PARSE_ERROR = -32_700;
 const JSON_RPC_INVALID_REQUEST = -32_600;
@@ -138,7 +138,7 @@ const handleMethod = async (
       return success(id, {});
     }
     case "tools/list": {
-      return success(id, { tools: getToolDefinitions() });
+      return success(id, { tools: getToolDefinitions(context.customBlocks) });
     }
     case "tools/call": {
       if (!isRecord(params) || typeof params.name !== "string") {
@@ -227,9 +227,7 @@ export const createMcpServer = (options: McpServerOptions = {}): McpServer => {
     const id: JsonRpcId = hasId && isValidId(message.id) ? message.id : null;
 
     if (message.jsonrpc !== "2.0" || typeof message.method !== "string") {
-      return hasId
-        ? failure(id, JSON_RPC_INVALID_REQUEST, "Invalid Request")
-        : null;
+      return failure(id, JSON_RPC_INVALID_REQUEST, "Invalid Request");
     }
 
     // Notifications carry no `id` and MUST NOT receive a response.
@@ -302,7 +300,7 @@ export const createMcpServer = (options: McpServerOptions = {}): McpServer => {
     callTool,
     handleJsonRpcMessage,
     handleLine,
-    listTools: getToolDefinitions,
+    listTools: () => getToolDefinitions(context.customBlocks),
     root,
     startStdio,
   };

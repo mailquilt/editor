@@ -26,6 +26,7 @@ import {
   sanitizeLinkUrl,
 } from "./helpers.js";
 import type { PaddingProps, SocialNetworkKey } from "./helpers.js";
+import { ImportError } from "./types.js";
 import type { ImportOptions, ImportResult, ImportWarning } from "./types.js";
 
 const toStyleRecord = (raw: unknown): Record<string, string> => {
@@ -484,17 +485,22 @@ const mapBeefreeRow = (
  * Imports a Beefree template JSON object or JSON string into a validated Format
  * `v7` `BlocksDocument`.
  *
- * @throws {Error} Synchronously if `input` is invalid JSON or lacks a `page.rows` array.
+ * @param input - Beefree template object or JSON string containing `page.rows`.
+ * @param options - Optional `allowHtmlFallback` and `defaultLanguage`.
+ * @returns Validated `ImportResult` with `format: "beefree"`.
+ * @throws {ImportError} Synchronously if `input` is invalid JSON or lacks a `page.rows` array.
  */
 export const importBeefree = (
   input: unknown,
   options: ImportOptions = {}
 ): ImportResult => {
-  const root = parseJsonObjectInput(input, "Beefree");
+  const root = parseJsonObjectInput(input, "Beefree", "beefree");
   const page = isRecord(root.page) ? root.page : undefined;
   if (!page || !Array.isArray(page.rows)) {
-    throw new Error(
-      'Invalid Beefree template: expected an object with "page.rows" array.'
+    throw new ImportError(
+      "invalid-structure",
+      'Invalid Beefree template: expected an object with "page.rows" array.',
+      { format: "beefree" }
     );
   }
 

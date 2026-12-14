@@ -25,8 +25,12 @@
     "directory": "packages/importers"
   },
   "files": [
+    "beefree",
     "dist",
-    "src"
+    "html",
+    "mjml",
+    "src",
+    "unlayer"
   ],
   "type": "module",
   "sideEffects": false,
@@ -36,6 +40,22 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./html": {
+      "types": "./dist/html.d.ts",
+      "default": "./dist/html.js"
+    },
+    "./mjml": {
+      "types": "./dist/mjml.d.ts",
+      "default": "./dist/mjml.js"
+    },
+    "./unlayer": {
+      "types": "./dist/unlayer.d.ts",
+      "default": "./dist/unlayer.js"
+    },
+    "./beefree": {
+      "types": "./dist/beefree.d.ts",
+      "default": "./dist/beefree.js"
     },
     "./package.json": "./package.json"
   },

@@ -13,11 +13,12 @@ import type {
 } from "@mailquilt/renderer";
 
 import { parseDynamicFlags } from "./dynamic-options.js";
-import type { CliIo } from "./render.js";
+import { DEFAULT_CLI_IO, readInputText } from "./io.js";
+import type { CliIo } from "./io.js";
 
-const CHECK_HELP = `Usage: mailquilt check <file.json> [options]
+const CHECK_HELP = `Usage: mailquilt check <file.json|-> [options]
 
-Check a Mail Quilt email JSON file for Problems (CI gate).
+Check a Mail Quilt email JSON file (or stdin via "-") for Problems (CI gate).
 Exits non-zero when blocking Problems exist or the document is refused.
 
 Options:
@@ -28,6 +29,7 @@ Options:
   --syntax <preset|json>        ESP syntax (handlebars, liquid, jinja, mailchimp, or JSON)
   --persona <json-or-file>      Evaluate Conditions, Loops & Merge Tags for a persona
   --require-fallbacks           Flag Merge Tags without a fallback value
+  --social-icons-url <url>      Base URL for Social Block icons when measuring HTML
   --strict                      Also fail if the email used a migrated older version
   --json                        Emit machine-readable JSON output
   -h, --help                    Show this help message
@@ -44,10 +46,19 @@ const parseMergeTagsInput = async (
   cwd: string
 ): Promise<NonNullable<CheckEmailOptions["mergeTags"]>> => {
   const trimmed = raw.trim();
-  const jsonText =
-    trimmed.startsWith("[") || trimmed.startsWith("{")
-      ? trimmed
-      : await readFile(path.resolve(cwd, raw), "utf-8");
+  let jsonText: string;
+  if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
+    jsonText = trimmed;
+  } else {
+    try {
+      jsonText = await readFile(path.resolve(cwd, raw), "utf-8");
+    } catch (error) {
+      throw new Error(
+        `could not read file "${raw}" (${errorMessage(error)}). Pass an inline JSON array or a path to a JSON file.`,
+        { cause: error }
+      );
+    }
+  }
 
   const parsed: unknown = JSON.parse(jsonText);
   if (!Array.isArray(parsed)) {
@@ -147,9 +158,19 @@ const parseBrandInput = async (
   cwd: string
 ): Promise<BrandCheckOptions> => {
   const trimmed = raw.trim();
-  const jsonText = trimmed.startsWith("{")
-    ? trimmed
-    : await readFile(path.resolve(cwd, raw), "utf-8");
+  let jsonText: string;
+  if (trimmed.startsWith("{")) {
+    jsonText = trimmed;
+  } else {
+    try {
+      jsonText = await readFile(path.resolve(cwd, raw), "utf-8");
+    } catch (error) {
+      throw new Error(
+        `could not read file "${raw}" (${errorMessage(error)}). Pass an inline JSON object or a path to a JSON file.`,
+        { cause: error }
+      );
+    }
+  }
   const parsed: unknown = JSON.parse(jsonText);
   if (!isRecord(parsed)) {
     throw new TypeError("--brand must be a JSON object.");
@@ -205,7 +226,8 @@ const formatProblemLine = (problem: Problem): string => {
 
 const loadEmailFile = async (
   inputFile: string,
-  cwd: string
+  cwd: string,
+  io: CliIo
 ): Promise<
   | {
       ok: true;
@@ -214,10 +236,9 @@ const loadEmailFile = async (
     }
   | { ok: false; error: string }
 > => {
-  const resolvedInput = path.resolve(cwd, inputFile);
   let rawText: string;
   try {
-    rawText = await readFile(resolvedInput, "utf-8");
+    rawText = await readInputText(inputFile, cwd, io);
   } catch (error) {
     return {
       error: `failed to read "${inputFile}": ${errorMessage(error)}`,
@@ -371,11 +392,69 @@ const emitFailure = (
   return 1;
 };
 
+const buildCheckOptions = async (
+  values: Record<string, string | boolean | undefined>,
+  cwd: string
+): Promise<
+  { ok: true; options: CheckEmailOptions } | { ok: false; error: string }
+> => {
+  const socialIconsUrl =
+    typeof values["social-icons-url"] === "string"
+      ? values["social-icons-url"]
+      : undefined;
+  if (socialIconsUrl !== undefined && socialIconsUrl.trim() === "") {
+    return { error: "--social-icons-url must be a non-empty URL.", ok: false };
+  }
+
+  let mergeTags: CheckEmailOptions["mergeTags"];
+  if (typeof values["merge-tags"] === "string") {
+    try {
+      mergeTags = await parseMergeTagsInput(values["merge-tags"], cwd);
+    } catch (error) {
+      return {
+        error: `invalid --merge-tags: ${errorMessage(error)}`,
+        ok: false,
+      };
+    }
+  }
+
+  let brand: BrandCheckOptions | undefined;
+  if (typeof values.brand === "string") {
+    try {
+      brand = await parseBrandInput(values.brand, cwd);
+    } catch (error) {
+      return { error: `invalid --brand: ${errorMessage(error)}`, ok: false };
+    }
+  }
+
+  let dynamicOpts: Awaited<ReturnType<typeof parseDynamicFlags>>;
+  try {
+    dynamicOpts = await parseDynamicFlags(values, cwd);
+  } catch (error) {
+    return { error: errorMessage(error), ok: false };
+  }
+
+  return {
+    ok: true,
+    options: {
+      ...dynamicOpts,
+      ...(brand === undefined ? {} : { brand }),
+      ...(values.compatibility === true ? { compatibility: true } : {}),
+      ...(mergeTags === undefined ? {} : { mergeTags }),
+      ...(values["require-fallbacks"] === true
+        ? { requireMergeTagFallbacks: true }
+        : {}),
+      ...(socialIconsUrl === undefined ? {} : { socialIconsUrl }),
+    },
+  };
+};
+
 /** Runs `mailquilt check`, returning `0` when zero blocking Problems exist (advisories do not fail) and `1` on blocking Problems, `--strict` failure, or invalid input. */
 export const runCheck = async (
   args: readonly string[],
-  io: CliIo
+  io: CliIo = DEFAULT_CLI_IO
 ): Promise<number> => {
+  const requestedJson = args.includes("--json");
   let parsed: ReturnType<typeof parseArgs>;
   try {
     parsed = parseArgs({
@@ -390,14 +469,14 @@ export const runCheck = async (
         "merge-tags": { type: "string" },
         persona: { type: "string" },
         "require-fallbacks": { type: "boolean" },
+        "social-icons-url": { type: "string" },
         strict: { type: "boolean" },
         syntax: { type: "string" },
       },
       strict: true,
     });
   } catch (error) {
-    io.stderr.write(`mailquilt check: ${errorMessage(error)}\n`);
-    return 1;
+    return emitFailure(io, "", requestedJson, errorMessage(error));
   }
 
   if (parsed.values.help) {
@@ -405,79 +484,40 @@ export const runCheck = async (
     return 0;
   }
 
+  const asJson = parsed.values.json === true;
   const [inputFile] = parsed.positionals;
   if (!inputFile || parsed.positionals.length > 1) {
-    io.stderr.write(
-      "mailquilt check: expected a single <file.json> argument.\n"
+    return emitFailure(
+      io,
+      inputFile ?? "",
+      asJson,
+      "expected a single <file.json> argument."
     );
-    return 1;
   }
 
   const cwd = io.cwd ?? process.cwd();
-  const asJson = parsed.values.json === true;
-  const strict = parsed.values.strict === true;
-
-  let mergeTags: CheckEmailOptions["mergeTags"];
-  if (typeof parsed.values["merge-tags"] === "string") {
-    try {
-      mergeTags = await parseMergeTagsInput(parsed.values["merge-tags"], cwd);
-    } catch (error) {
-      return emitFailure(
-        io,
-        inputFile,
-        asJson,
-        `invalid --merge-tags: ${errorMessage(error)}`
-      );
-    }
+  const resolvedOptions = await buildCheckOptions(
+    parsed.values as Record<string, string | boolean | undefined>,
+    cwd
+  );
+  if (!resolvedOptions.ok) {
+    return emitFailure(io, inputFile, asJson, resolvedOptions.error);
   }
 
-  let brand: BrandCheckOptions | undefined;
-  if (typeof parsed.values.brand === "string") {
-    try {
-      brand = await parseBrandInput(parsed.values.brand, cwd);
-    } catch (error) {
-      return emitFailure(
-        io,
-        inputFile,
-        asJson,
-        `invalid --brand: ${errorMessage(error)}`
-      );
-    }
-  }
-
-  const compatibility = parsed.values.compatibility === true;
-  const requireMergeTagFallbacks = parsed.values["require-fallbacks"] === true;
-
-  let dynamicOpts: Awaited<ReturnType<typeof parseDynamicFlags>>;
-  try {
-    dynamicOpts = await parseDynamicFlags(
-      parsed.values as Record<string, string | boolean | undefined>,
-      cwd
-    );
-  } catch (error) {
-    return emitFailure(io, inputFile, asJson, errorMessage(error));
-  }
-
-  const loaded = await loadEmailFile(inputFile, cwd);
+  const loaded = await loadEmailFile(inputFile, cwd, io);
   if (!loaded.ok) {
     return emitFailure(io, inputFile, asJson, loaded.error);
   }
 
   try {
-    const problems = await checkEmail(loaded.document, {
-      ...dynamicOpts,
-      ...(brand === undefined ? {} : { brand }),
-      ...(compatibility ? { compatibility: true } : {}),
-      ...(mergeTags === undefined ? {} : { mergeTags }),
-      ...(requireMergeTagFallbacks ? { requireMergeTagFallbacks: true } : {}),
-    });
+    const problems = await checkEmail(loaded.document, resolvedOptions.options);
     return emitCheckResult(io, inputFile, asJson, {
       documentVersion: loaded.document.version,
       ...(loaded.migratedFrom === undefined
         ? {}
         : { migratedFrom: loaded.migratedFrom }),
       problems,
-      strict,
+      strict: parsed.values.strict === true,
     });
   } catch (error) {
     return emitFailure(io, inputFile, asJson, errorMessage(error));

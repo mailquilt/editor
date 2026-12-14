@@ -58,9 +58,10 @@ void useProgrammatic;
 <template>
   <mail-quilt
     :comments="threads"
-    :merge-tags="[{ label: 'First name', name: 'first_name' }]"
+    :mergeTags="[{ label: 'First name', name: 'first_name' }]"
     :presence="peers"
-    :upload-image="uploadImage"
+    :saveRow="() => undefined"
+    :uploadImage="uploadImage"
     :value.prop="null"
     theme="dark"
     @mq-change="keep($event.detail.document)"
@@ -68,7 +69,7 @@ void useProgrammatic;
     @mq-presence="trackPresence($event.detail)"
   />
   <mail-quilt
-    :merge-tags="[
+    :mergeTags="[
       {
         label: undefined,
         name: 'first_name',
@@ -106,5 +107,5 @@ void useProgrammatic;
   <!-- @vue-expect-error A reason is text. -->
   <mail-quilt-shell @mq-error="count($event.detail.reason)" />
   <!-- @vue-expect-error A tag needs the name that goes between its braces. -->
-  <mail-quilt-shell :merge-tags="[{ label: 'First name' }]" />
+  <mail-quilt-shell :mergeTags="[{ label: 'First name' }]" />
 </template>

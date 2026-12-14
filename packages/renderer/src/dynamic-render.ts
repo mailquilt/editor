@@ -16,13 +16,21 @@ import type {
   RowLoop,
   TestPersona,
 } from "@mailquilt/core";
-import { MERGE_TAG } from "@mailquilt/core/internal";
+import {
+  isAllowedImageSrc,
+  isAllowedLinkHref,
+  MERGE_TAG,
+} from "@mailquilt/core/internal";
 
 const MERGE_TAGS_GLOBAL = new RegExp(MERGE_TAG.source, "gu");
 
+/** Summary of how a `TestPersona` affected dynamic Rows and Blocks during rendering. */
 export interface PersonaEvaluationSummary {
+  /** Number of conditional Rows omitted because their `condition` evaluated to `false`. */
   readonly hiddenRows: number;
+  /** Number of conditional Blocks omitted because their `condition` evaluated to `false`. */
   readonly hiddenBlocks: number;
+  /** Total number of Row instances expanded from repeating `loop` Rows. */
   readonly expandedLoopItems: number;
 }
 
@@ -268,9 +276,77 @@ export const substituteString = (
   });
 };
 
+const escapeHtmlSample = (value: string): string =>
+  value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+
+export type SampleSubstitutionContext = "html" | "image" | "link" | "plain";
+
+/**
+ * Replaces `{{name}}` tags whose trimmed name is an own string property of
+ * `sampleValues`, escaping HTML in HTML contexts and rejecting disallowed URL
+ * schemes (such as `javascript:`) in link/image contexts.
+ */
+export const substituteSampleString = (
+  text: string,
+  sampleValues: Readonly<Record<string, string>>,
+  context: SampleSubstitutionContext = "plain"
+): string => {
+  if (!MERGE_TAG.test(text)) {
+    return text;
+  }
+  const replaced = text.replaceAll(MERGE_TAGS_GLOBAL, (tag) => {
+    const rawName = tag.slice(2, -2).trim();
+    if (!Object.hasOwn(sampleValues, rawName)) {
+      return tag;
+    }
+    const sample = sampleValues[rawName];
+    if (typeof sample !== "string") {
+      return tag;
+    }
+    return context === "html" ? escapeHtmlSample(sample) : sample;
+  });
+  if (context === "link" && !isAllowedLinkHref(replaced)) {
+    return text;
+  }
+  if (context === "image" && !isAllowedImageSrc(replaced)) {
+    return text;
+  }
+  return replaced;
+};
+
+interface SubstitutionMode {
+  readonly sampleValues?: Readonly<Record<string, string>>;
+  readonly stripCondition: boolean;
+}
+
+const substituteField = (
+  text: string,
+  values: Record<string, unknown>,
+  mode: SubstitutionMode,
+  context: SampleSubstitutionContext = "plain"
+): string => {
+  if (mode.sampleValues !== undefined) {
+    return substituteSampleString(text, mode.sampleValues, context);
+  }
+  const replaced = substituteString(text, values);
+  if (context === "link" && !isAllowedLinkHref(replaced)) {
+    return text;
+  }
+  if (context === "image" && !isAllowedImageSrc(replaced)) {
+    return text;
+  }
+  return replaced;
+};
+
 const substituteInline = (
   inline: RichTextParagraph["content"],
-  values: Record<string, unknown>
+  values: Record<string, unknown>,
+  mode: SubstitutionMode
 ): RichTextParagraph["content"] => {
   if (!inline) {
     return inline;
@@ -280,11 +356,27 @@ const substituteInline = (
       mark.type === "link"
         ? {
             ...mark,
-            attrs: { href: substituteString(mark.attrs.href, values) },
+            attrs: {
+              href: substituteField(mark.attrs.href, values, mode, "link"),
+            },
           }
         : mark
     );
     if (node.type === "mergeTag") {
+      if (mode.sampleValues !== undefined) {
+        const key = node.attrs.name.trim();
+        if (Object.hasOwn(mode.sampleValues, key)) {
+          const sample = mode.sampleValues[key];
+          if (typeof sample === "string") {
+            return {
+              ...(marks ? { marks } : {}),
+              text: sample,
+              type: "text" as const,
+            };
+          }
+        }
+        return { ...node, ...(marks ? { marks } : {}) };
+      }
       const resolved = resolvePathValue(values, node.attrs.name.trim());
       const filled =
         resolved !== undefined && resolved !== null && String(resolved) !== ""
@@ -303,32 +395,74 @@ const substituteInline = (
       return {
         ...node,
         ...(marks ? { marks } : {}),
-        text: substituteString(node.text, values),
+        text: substituteField(node.text, values, mode, "plain"),
       };
     }
     return { ...node, ...(marks ? { marks } : {}) };
   });
 };
 
+const PERSONA_SUBSTITUTION_MODE: SubstitutionMode = { stripCondition: true };
+
+const substituteVideoProps = (
+  props: Extract<Block, { type: "video" }>["props"],
+  baseProps: Record<string, unknown>,
+  values: Record<string, unknown>,
+  mode: SubstitutionMode
+) => ({
+  ...baseProps,
+  ...(props.alt === undefined
+    ? {}
+    : { alt: substituteField(props.alt, values, mode, "plain") }),
+  ...(props.label === undefined
+    ? {}
+    : { label: substituteField(props.label, values, mode, "plain") }),
+  ...(props.playThumbnail === undefined
+    ? {}
+    : {
+        playThumbnail: substituteField(
+          props.playThumbnail,
+          values,
+          mode,
+          "image"
+        ),
+      }),
+  ...(props.thumbnail === undefined
+    ? {}
+    : { thumbnail: substituteField(props.thumbnail, values, mode, "image") }),
+  ...(props.url === undefined
+    ? {}
+    : { url: substituteField(props.url, values, mode, "link") }),
+});
+
 const substituteBlock = (
   block: Block,
-  values: Record<string, unknown>
+  values: Record<string, unknown>,
+  mode: SubstitutionMode = PERSONA_SUBSTITUTION_MODE
 ): Block => {
-  const { condition: _cond, ...restProps } = block.props;
+  const baseProps = mode.stripCondition
+    ? (() => {
+        const { condition: _cond, ...restProps } = block.props;
+        return restProps;
+      })()
+    : { ...block.props };
   switch (block.type) {
     case "text": {
       const content = {
         ...block.props.content,
         content: block.props.content.content.map((node) =>
           node.type === "paragraph"
-            ? { ...node, content: substituteInline(node.content, values) }
+            ? {
+                ...node,
+                content: substituteInline(node.content, values, mode),
+              }
             : {
                 ...node,
                 content: node.content.map(({ content: [para], type }) => ({
                   content: [
                     {
                       ...para,
-                      content: substituteInline(para.content, values),
+                      content: substituteInline(para.content, values, mode),
                     },
                   ] as [RichTextParagraph],
                   type,
@@ -336,27 +470,29 @@ const substituteBlock = (
               }
         ),
       };
-      return { ...block, props: { ...restProps, content } } as Block;
+      return { ...block, props: { ...baseProps, content } } as Block;
     }
     case "heading": {
       const content = {
         ...block.props.content,
         content: block.props.content.content.map((para) => ({
           ...para,
-          content: substituteInline(para.content, values),
+          content: substituteInline(para.content, values, mode),
         })),
       };
-      return { ...block, props: { ...restProps, content } } as Block;
+      return { ...block, props: { ...baseProps, content } } as Block;
     }
     case "button": {
       return {
         ...block,
         props: {
-          ...restProps,
+          ...baseProps,
           ...(block.props.href === undefined
             ? {}
-            : { href: substituteString(block.props.href, values) }),
-          label: substituteString(block.props.label, values),
+            : {
+                href: substituteField(block.props.href, values, mode, "link"),
+              }),
+          label: substituteField(block.props.label, values, mode, "plain"),
         },
       } as Block;
     }
@@ -364,16 +500,20 @@ const substituteBlock = (
       return {
         ...block,
         props: {
-          ...restProps,
+          ...baseProps,
           ...(block.props.alt === undefined
             ? {}
-            : { alt: substituteString(block.props.alt, values) }),
+            : { alt: substituteField(block.props.alt, values, mode, "plain") }),
           ...(block.props.href === undefined
             ? {}
-            : { href: substituteString(block.props.href, values) }),
+            : {
+                href: substituteField(block.props.href, values, mode, "link"),
+              }),
           ...(block.props.src === undefined
             ? {}
-            : { src: substituteString(block.props.src, values) }),
+            : {
+                src: substituteField(block.props.src, values, mode, "image"),
+              }),
         },
       } as Block;
     }
@@ -381,11 +521,11 @@ const substituteBlock = (
       return {
         ...block,
         props: {
-          ...restProps,
+          ...baseProps,
           rows: block.props.rows.map((row) =>
             row.map((cell) => ({
               ...cell,
-              text: substituteString(cell.text, values),
+              text: substituteField(cell.text, values, mode, "plain"),
             }))
           ),
         },
@@ -395,41 +535,32 @@ const substituteBlock = (
       return {
         ...block,
         props: {
-          ...restProps,
-          html: substituteString(block.props.html, values),
+          ...baseProps,
+          html: substituteField(block.props.html, values, mode, "html"),
         },
       } as Block;
     }
     case "video": {
       return {
         ...block,
-        props: {
-          ...restProps,
-          ...(block.props.label === undefined
-            ? {}
-            : { label: substituteString(block.props.label, values) }),
-          ...(block.props.thumbnail === undefined
-            ? {}
-            : { thumbnail: substituteString(block.props.thumbnail, values) }),
-          ...(block.props.url === undefined
-            ? {}
-            : { url: substituteString(block.props.url, values) }),
-        },
+        props: substituteVideoProps(block.props, baseProps, values, mode),
       } as Block;
     }
     case "menu": {
       return {
         ...block,
         props: {
-          ...restProps,
+          ...baseProps,
           links: block.props.links.map((link) => ({
             ...link,
             ...(link.label === undefined
               ? {}
-              : { label: substituteString(link.label, values) }),
+              : {
+                  label: substituteField(link.label, values, mode, "plain"),
+                }),
             ...(link.url === undefined
               ? {}
-              : { url: substituteString(link.url, values) }),
+              : { url: substituteField(link.url, values, mode, "link") }),
           })),
         },
       } as Block;
@@ -438,18 +569,18 @@ const substituteBlock = (
       return {
         ...block,
         props: {
-          ...restProps,
+          ...baseProps,
           links: block.props.links.map((link) => ({
             ...link,
             ...(link.url === undefined
               ? {}
-              : { url: substituteString(link.url, values) }),
+              : { url: substituteField(link.url, values, mode, "link") }),
           })),
         },
       } as Block;
     }
     default: {
-      return { ...block, props: restProps } as Block;
+      return { ...block, props: baseProps } as Block;
     }
   }
 };
@@ -480,15 +611,58 @@ const evaluateRowForPersona = (
 };
 
 /**
- * Resolves a document's optional `locale` and optional `persona` before HTML,
- * plain-text, or check rendering. Returns the original document untouched when
- * neither `locale` nor `persona` is supplied.
+ * Replaces Merge Tags across a `BlocksDocument` using `sampleValues` without
+ * evaluating Display Conditions or expanding Repeating Loops.
+ */
+export const applyDocumentSampleValues = (
+  document: BlocksDocument,
+  sampleValues: Readonly<Record<string, string>>
+): BlocksDocument => {
+  const mode: SubstitutionMode = { sampleValues, stripCondition: false };
+  return {
+    ...document,
+    rows: document.rows.map((row) => ({
+      ...row,
+      columns: row.columns.map((column) => ({
+        ...column,
+        blocks: column.blocks.map((block) => substituteBlock(block, {}, mode)),
+      })),
+    })),
+    settings: {
+      ...document.settings,
+      ...(document.settings.preheader === undefined
+        ? {}
+        : {
+            preheader: substituteSampleString(
+              document.settings.preheader,
+              sampleValues,
+              "plain"
+            ),
+          }),
+      ...(document.settings.plainText === undefined
+        ? {}
+        : {
+            plainText: substituteSampleString(
+              document.settings.plainText,
+              sampleValues,
+              "plain"
+            ),
+          }),
+    },
+  };
+};
+
+/**
+ * Resolves a document's optional `locale`, `persona`, and `sampleValues` before
+ * HTML, plain-text, or check rendering. Returns the original document untouched
+ * when none are supplied.
  */
 export const prepareDynamicDocument = (
   document: BlocksDocument,
   options: {
     locale?: string | undefined;
     persona?: TestPersona | undefined;
+    sampleValues?: Readonly<Record<string, string>> | undefined;
   } = {}
 ): {
   document: BlocksDocument;
@@ -496,6 +670,11 @@ export const prepareDynamicDocument = (
 } => {
   const localized = resolveDocumentLocale(document, options.locale);
   if (!options.persona) {
+    if (options.sampleValues) {
+      return {
+        document: applyDocumentSampleValues(localized, options.sampleValues),
+      };
+    }
     return { document: localized };
   }
   const { values } = options.persona;

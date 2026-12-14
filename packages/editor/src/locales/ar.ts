@@ -347,7 +347,7 @@ export const ar: MailQuiltLocale = {
   "more.lastRow": "هذا هو الصف الأخير",
   "more.selectRow": "تحديد الصف {row}",
 
-  // Saving a Row to the Host app's Saved Rows library (`onSaveRow`).
+  // Saving a Row to the Host app's Saved Rows library (`saveRow`).
   "saveRow.action": "حفظ الصف",
   "saveRow.rowButton": "حفظ الصف {position}",
   "saveRow.title": "حفظ في الصفوف المحفوظة",

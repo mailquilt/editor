@@ -319,7 +319,9 @@ export const dropCommand = (
       ? { ...source, ...position, type: "moveBlock" }
       : { ...source, ...position, type: "moveBlockToNewRow" };
   }
-  return "columnId" in position
-    ? { ...source, ...position, type: "insertBlock" }
-    : { ...source, ...position, type: "insertBlockInNewRow" };
+  return (
+    "columnId" in position
+      ? { ...source, ...position, type: "insertBlock" }
+      : { ...source, ...position, type: "insertBlockInNewRow" }
+  ) as Command;
 };

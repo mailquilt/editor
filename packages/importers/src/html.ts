@@ -34,6 +34,7 @@ import {
   serializeNode,
 } from "./helpers.js";
 import type { PaddingProps } from "./helpers.js";
+import { ImportError } from "./types.js";
 import type { ImportOptions, ImportResult, ImportWarning } from "./types.js";
 
 const SKIP_TAGS = new Set([
@@ -1096,14 +1097,21 @@ const extractRowsFromNodes = (
  * `v7` `BlocksDocument`, stripping `<script>` tags and optionally wrapping
  * unrecognized fragments in sanitized HTML Blocks (`allowHtmlFallback`).
  *
- * @throws {Error} Synchronously if `html` is not a non-empty string.
+ * @param html - Raw email HTML string.
+ * @param options - Optional `allowHtmlFallback` and `defaultLanguage`.
+ * @returns Validated `ImportResult` with `format: "html"`.
+ * @throws {ImportError} Synchronously if `html` is not a non-empty string.
  */
 export const importHtml = (
   html: string,
   options: ImportOptions = {}
 ): ImportResult => {
   if (typeof html !== "string" || html.trim() === "") {
-    throw new Error("HTML input must be a non-empty string.");
+    throw new ImportError(
+      "invalid-input",
+      "HTML input must be a non-empty string.",
+      { format: "html" }
+    );
   }
 
   const dom = parseDocument(html);

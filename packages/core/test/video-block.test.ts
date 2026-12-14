@@ -103,7 +103,11 @@ describe("Video Block", () => {
   ])("given a new thumbnail, %s", (_name, before, after) => {
     const editor = createEditor({ document: withVideo() });
     const apply = (props: Record<string, unknown>) =>
-      editor.apply({ blockId: "video-1", props, type: "updateBlockProps" });
+      editor.apply({
+        blockId: "video-1",
+        props: props as never,
+        type: "updateBlockProps",
+      });
     apply({
       ...before,
       playThumbnail: "https://a.co/p.jpg",
@@ -118,7 +122,11 @@ describe("Video Block", () => {
   it("leaves the play button on when clearing a thumbnail it doesn't have", () => {
     const editor = createEditor({ document: withVideo() });
     const apply = (props: Record<string, unknown>) =>
-      editor.apply({ blockId: "video-1", props, type: "updateBlockProps" });
+      editor.apply({
+        blockId: "video-1",
+        props: props as never,
+        type: "updateBlockProps",
+      });
     apply({ play: "on" });
 
     apply({ thumbnail: null });
@@ -128,7 +136,7 @@ describe("Video Block", () => {
 
   it("keeps a copy given with the new thumbnail", () => {
     const props = {
-      play: "on",
+      play: "on" as const,
       playThumbnail: "https://a.co/p2.jpg",
       thumbnail: "https://a.co/new.jpg",
     };
@@ -151,7 +159,11 @@ describe("Video Block", () => {
   it("resets play from on to below when a new thumbnail passes playThumbnail: null, and undoes in one step", () => {
     const editor = createEditor({ document: withVideo() });
     const apply = (props: Record<string, unknown>) =>
-      editor.apply({ blockId: "video-1", props, type: "updateBlockProps" });
+      editor.apply({
+        blockId: "video-1",
+        props: props as never,
+        type: "updateBlockProps",
+      });
     apply({
       play: "on",
       playThumbnail: "https://a.co/p.jpg",
@@ -174,7 +186,11 @@ describe("Video Block", () => {
   it("keeps an explicit play choice when replacing a thumbnail with playThumbnail: null", () => {
     const editor = createEditor({ document: withVideo() });
     const apply = (props: Record<string, unknown>) =>
-      editor.apply({ blockId: "video-1", props, type: "updateBlockProps" });
+      editor.apply({
+        blockId: "video-1",
+        props: props as never,
+        type: "updateBlockProps",
+      });
     apply({
       play: "on",
       playThumbnail: "https://a.co/p.jpg",
@@ -197,7 +213,11 @@ describe("Video Block", () => {
   it("still refuses an invalid non-null playThumbnail given with a new thumbnail", () => {
     const editor = createEditor({ document: withVideo() });
     const apply = (props: Record<string, unknown>) =>
-      editor.apply({ blockId: "video-1", props, type: "updateBlockProps" });
+      editor.apply({
+        blockId: "video-1",
+        props: props as never,
+        type: "updateBlockProps",
+      });
     apply({
       play: "on",
       playThumbnail: "https://a.co/p.jpg",

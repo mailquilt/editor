@@ -639,13 +639,14 @@ export const planSlashBlockInsert = ({
   props?: Record<string, unknown> | undefined;
   to: number;
 }): SlashBlockInsertPlan => {
-  const insertCmd = (at: number): Command => ({
-    blockType,
-    columnId,
-    index: at,
-    ...(props === undefined ? {} : { props }),
-    type: "insertBlock",
-  });
+  const insertCmd = (at: number): Command =>
+    ({
+      blockType,
+      columnId,
+      index: at,
+      ...(props === undefined ? {} : { props }),
+      type: "insertBlock",
+    }) as Command;
   const { deleteFrom, deleteTo } = deleteSlashQueryRange(doc, from, to);
   const $start = doc.resolve(deleteFrom);
   const topIndex = $start.index(0);

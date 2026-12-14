@@ -347,7 +347,7 @@ export const de: MailQuiltLocale = {
   "more.lastRow": "Bereits die letzte Zeile",
   "more.selectRow": "Zeile {row} auswählen",
 
-  // Saving a Row to the Host app's Saved Rows library (`onSaveRow`).
+  // Saving a Row to the Host app's Saved Rows library (`saveRow`).
   "saveRow.action": "Zeile speichern",
   "saveRow.rowButton": "Zeile {position} speichern",
   "saveRow.title": "In „Gespeicherte Zeilen“ sichern",

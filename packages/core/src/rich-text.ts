@@ -139,26 +139,29 @@ const listSchema = v.strictObject({
   type: v.picklist(["bulletList", "orderedList"]),
 });
 
+/** Inline formatting mark applied to text, line breaks, or Merge Tags. */
 export type RichTextMark =
   | { type: "bold" }
   | { type: "italic" }
   | { type: "underline" }
   | { type: "link"; attrs: { href: string } };
 
+/** A non-empty run of plain text inside a rich-text paragraph. */
 export interface RichTextText {
   type: "text";
   text: string;
   marks?: RichTextMark[];
 }
 
+/** An explicit line break (`<br>`) inside a rich-text paragraph. */
 export interface RichTextHardBreak {
   type: "hardBreak";
   marks?: RichTextMark[];
 }
 
 /**
- * A Merge Tag in text, one unit (ADR 0017). Its name is what goes between the
- * braces, exactly as written, and the export writes it as `{{name}}`.
+ * An atomic Merge Tag node inside rich text. Its `attrs.name` is stored without
+ * braces and rendered using the document's Merge Tag syntax (for example `{{name}}`).
  */
 export interface RichTextMergeTag {
   type: "mergeTag";
@@ -166,6 +169,7 @@ export interface RichTextMergeTag {
   marks?: RichTextMark[];
 }
 
+/** A single paragraph inside a Text or Heading Block. */
 export interface RichTextParagraph {
   type: "paragraph";
   content?: (RichTextText | RichTextHardBreak | RichTextMergeTag)[];
@@ -187,20 +191,111 @@ export interface RichTextList {
 }
 
 /**
- * Text is stored as limited ProseMirror JSON (ADR 0001), so it can be validated
- * like any other property without loading ProseMirror. A Heading's holds only
- * paragraphs.
+ * Limited ProseMirror JSON for a Text Block's rich text, validated without
+ * loading ProseMirror. A Heading Block uses `RichTextHeadingDocument`
+ * (paragraphs only).
  */
 export interface RichTextDocument {
   type: "doc";
   content: (RichTextParagraph | RichTextList)[];
 }
 
-/** A Heading's text, which holds paragraphs only. */
+/** A Heading Block's rich text, which holds paragraphs only (no lists). */
 export interface RichTextHeadingDocument {
   type: "doc";
   content: RichTextParagraph[];
 }
+
+const MERGE_TAG_GLOBAL = new RegExp(MERGE_TAG.source, "gu");
+
+const parseInlineRuns = (
+  text: string
+): (RichTextText | RichTextHardBreak | RichTextMergeTag)[] => {
+  if (text.length === 0) {
+    return [];
+  }
+  const nodes: (RichTextText | RichTextHardBreak | RichTextMergeTag)[] = [];
+  const lines = text.split(/\r?\n/u);
+  for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+    if (lineIndex > 0) {
+      nodes.push({ type: "hardBreak" });
+    }
+    const line = lines[lineIndex] ?? "";
+    let cursor = 0;
+    for (const match of line.matchAll(MERGE_TAG_GLOBAL)) {
+      const start = match.index;
+      if (start > cursor) {
+        nodes.push({ text: line.slice(cursor, start), type: "text" });
+      }
+      nodes.push({
+        attrs: { name: match[0].slice(2, -2) },
+        type: "mergeTag",
+      });
+      cursor = start + match[0].length;
+    }
+    if (cursor < line.length) {
+      nodes.push({ text: line.slice(cursor), type: "text" });
+    }
+  }
+  return nodes;
+};
+
+const toParagraph = (text: string): RichTextParagraph => {
+  const inline = parseInlineRuns(text);
+  return inline.length > 0
+    ? { content: inline, type: "paragraph" }
+    : { type: "paragraph" };
+};
+
+const toParagraphLines = (
+  input: string | readonly string[]
+): readonly string[] => {
+  if (!Array.isArray(input)) {
+    return (input as string).split(/\r?\n\r?\n/u);
+  }
+  return input.length > 0 ? input : [""];
+};
+
+/**
+ * Builds a validated `RichTextDocument` from plain text or an array of
+ * paragraphs, automatically converting `{{merge_tag}}` placeholders into
+ * atomic `mergeTag` nodes and single newlines into `hardBreak` nodes.
+ *
+ * When passed a single string, blank lines (`\n\n`) split into separate
+ * paragraphs.
+ *
+ * @param input - Plain text string (blank lines start new paragraphs) or array of paragraph strings.
+ * @returns A `RichTextDocument` ready for Text Block `props.content`.
+ * @example
+ * ```ts
+ * const content = richText("Hi {{first_name}},\n\nWelcome to Acme!");
+ * ```
+ */
+export const richText = (
+  input: string | readonly string[]
+): RichTextDocument => ({
+  content: toParagraphLines(input).map(toParagraph),
+  type: "doc",
+});
+
+/**
+ * Builds a validated `RichTextHeadingDocument` from plain text or paragraph
+ * lines, automatically converting `{{merge_tag}}` placeholders into atomic
+ * `mergeTag` nodes.
+ *
+ * @param input - Heading text string or array of paragraph strings.
+ * @returns A `RichTextHeadingDocument` ready for Heading Block `props.content`.
+ * @example
+ * ```ts
+ * const content = headingText("Welcome, {{first_name}}");
+ * ```
+ */
+export const headingText = (
+  input: string | readonly string[]
+): RichTextHeadingDocument => ({
+  content: toParagraphLines(input).map(toParagraph),
+  type: "doc",
+});
 
 // Typed as the types written out above, so hosts see them rather than the
 // library's, which are also too deep for TypeScript to compare.

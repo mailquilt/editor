@@ -1,5 +1,5 @@
 import {
-  createEmail,
+  DOCUMENT_VERSION,
   loadBlocksDocument,
   sanitizeEmailHtml,
 } from "@mailquilt/core";
@@ -30,6 +30,7 @@ import { isTag, isText } from "domhandler";
 import type { ChildNode, Element } from "domhandler";
 import { parseDocument } from "htmlparser2";
 
+import { ImportError } from "./types.js";
 import type {
   ImportFormat,
   ImportOptions,
@@ -155,7 +156,8 @@ export const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 export const parseJsonObjectInput = (
   input: unknown,
-  formatName: string
+  formatName: string,
+  format?: ImportFormat
 ): Record<string, unknown> => {
   if (typeof input === "string") {
     let parsed: unknown;
@@ -163,17 +165,27 @@ export const parseJsonObjectInput = (
       parsed = JSON.parse(input);
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      throw new Error(`Invalid ${formatName} JSON: ${reason}`, {
-        cause: error,
-      });
+      throw new ImportError(
+        "invalid-json",
+        `Invalid ${formatName} JSON: ${reason}`,
+        { cause: error, format }
+      );
     }
     if (!isRecord(parsed)) {
-      throw new Error(`${formatName} input must be a JSON object.`);
+      throw new ImportError(
+        "invalid-structure",
+        `${formatName} input must be a JSON object.`,
+        { format }
+      );
     }
     return parsed;
   }
   if (!isRecord(input)) {
-    throw new Error(`${formatName} input must be an object or JSON string.`);
+    throw new ImportError(
+      "invalid-input",
+      `${formatName} input must be an object or JSON string.`,
+      { format }
+    );
   }
   return input;
 };
@@ -1092,6 +1104,8 @@ export const serializeChildren = (nodes: readonly ChildNode[]): string =>
   nodes.map(serializeNode).join("");
 
 /** Builds either a sanitized `html` Block fallback or plain-text `text` Block depending on options. */
+const SCRIPT_TAG_PATTERN = /<script[\s/>]/iu;
+
 export const createFallbackBlock = (
   rawHtml: string,
   options: ImportOptions,
@@ -1099,6 +1113,13 @@ export const createFallbackBlock = (
   reason: string,
   path?: string
 ): Block | undefined => {
+  if (SCRIPT_TAG_PATTERN.test(rawHtml)) {
+    warnings.push({
+      code: "stripped-script",
+      message: "Removed <script> tags during HTML sanitization.",
+      ...(path === undefined ? {} : { path }),
+    });
+  }
   const sanitized = sanitizeEmailHtml(rawHtml);
   if (sanitized.trim() === "") {
     if (rawHtml.trim() !== "") {
@@ -1252,13 +1273,15 @@ export const finalizeImportedDocument = (
     kind: "blocks",
     rows,
     settings: normalizeEmailSettings(partialSettings, options),
-    version: createEmail().version,
+    version: DOCUMENT_VERSION,
   };
 
   const loaded = loadBlocksDocument(candidate);
   if (!loaded.ok) {
-    throw new Error(
-      `Imported ${format} document failed Mail Quilt validation: ${loaded.reason}`
+    throw new ImportError(
+      "validation-failed",
+      `Imported ${format} document failed Mail Quilt validation: ${loaded.reason}`,
+      { format }
     );
   }
   return {

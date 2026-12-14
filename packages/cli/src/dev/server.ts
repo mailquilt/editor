@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { watch } from "node:fs";
+import { existsSync, watch } from "node:fs";
 import type { Dirent, FSWatcher } from "node:fs";
 import { mkdir, readdir, readFile, realpath } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -10,7 +10,12 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import { createEditor, createEmail, loadBlocksDocument } from "@mailquilt/core";
+import {
+  createEditor,
+  createEmail,
+  loadBlocksDocument,
+  loadDocument,
+} from "@mailquilt/core";
 import type { BlocksDocument } from "@mailquilt/core";
 import {
   canonicalizeRoot,
@@ -34,11 +39,17 @@ export interface DevServerOptions {
   readonly cdnDir?: string | undefined;
 }
 
+/** Running local Mail Quilt dev server handle returned by {@link startDevServer}. */
 export interface DevServerHandle {
+  /** Canonicalized absolute path to the watched emails directory. */
   readonly dir: string;
+  /** Bound TCP port on `127.0.0.1`. */
   readonly port: number;
+  /** Localhost URL (`http://127.0.0.1:<port>`) serving the editor. */
   readonly url: string;
+  /** Initial list of relative `.json` email file paths found in `dir`. */
   readonly files: readonly string[];
+  /** Stops the HTTP server, file watcher, and all active SSE connections. */
   readonly close: () => Promise<void>;
 }
 
@@ -53,8 +64,22 @@ const HOST_HEADER_PATTERN =
 const require = createRequire(import.meta.url);
 
 const defaultEditorCdnDir = (): string => {
-  const pkgPath = require.resolve("@mailquilt/editor/package.json");
-  return path.join(path.dirname(pkgPath), "dist", "cdn");
+  let pkgPath: string;
+  try {
+    pkgPath = require.resolve("@mailquilt/editor/package.json");
+  } catch (error) {
+    throw new Error(
+      'Could not find @mailquilt/editor, which is required for "mailquilt dev". Install @mailquilt/editor (or reinstall without --omit=optional).',
+      { cause: error }
+    );
+  }
+  const cdnDir = path.join(path.dirname(pkgPath), "dist", "cdn");
+  if (!existsSync(path.join(cdnDir, "index.js"))) {
+    throw new Error(
+      `Expected @mailquilt/editor CDN bundle at "${cdnDir}/index.js". Rebuild or reinstall @mailquilt/editor.`
+    );
+  }
+  return cdnDir;
 };
 
 const sha256 = (text: string): string =>
@@ -462,7 +487,7 @@ export const startDevServer = async (
       return;
     }
 
-    const loaded = loadBlocksDocument(parsed);
+    const loaded = loadDocument(parsed);
     if (!loaded.ok) {
       sendJson(res, 400, {
         error: "Document refused",
@@ -526,7 +551,7 @@ export const startDevServer = async (
       return;
     }
 
-    const loaded = loadBlocksDocument(parsed);
+    const loaded = loadDocument(parsed);
     if (!loaded.ok) {
       sendJson(res, 400, {
         error: "Document refused",
@@ -608,7 +633,7 @@ export const startDevServer = async (
     }
 
     const candidateDoc = parsed.document ?? createEmail();
-    const loaded = loadBlocksDocument(candidateDoc);
+    const loaded = loadDocument(candidateDoc);
     if (!loaded.ok) {
       sendJson(res, 400, {
         error: "Document refused",
@@ -637,7 +662,7 @@ export const startDevServer = async (
       });
     } catch (error) {
       if (error instanceof WorkspacePathError) {
-        sendJson(res, 403, {
+        sendJson(res, error.code === "already_exists" ? 409 : 403, {
           code: error.code,
           error: error.message,
           ok: false,
@@ -645,7 +670,7 @@ export const startDevServer = async (
         return;
       }
       const message = error instanceof Error ? error.message : String(error);
-      sendJson(res, message.includes("already exists") ? 409 : 500, {
+      sendJson(res, 500, {
         error: message,
         ok: false,
       });

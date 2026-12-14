@@ -347,7 +347,7 @@ export const es: MailQuiltLocale = {
   "more.lastRow": "Es la última fila",
   "more.selectRow": "Seleccionar fila {row}",
 
-  // Saving a Row to the Host app's Saved Rows library (`onSaveRow`).
+  // Saving a Row to the Host app's Saved Rows library (`saveRow`).
   "saveRow.action": "Guardar fila",
   "saveRow.rowButton": "Guardar fila {position}",
   "saveRow.title": "Guardar en Filas guardadas",

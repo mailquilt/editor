@@ -406,7 +406,7 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
         id: "u-me",
         name: "Alex Rivera",
       };
-      editor.onCreateComment = ({ body, target }) => {
+      editor.createComment = ({ body, target }) => {
         if (state.failNextCreate) {
           state.failNextCreate = false;
           throw new Error("Offline — try again");
@@ -426,7 +426,7 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
         });
         sync();
       };
-      editor.onReplyComment = ({ body, threadId }) => {
+      editor.replyComment = ({ body, threadId }) => {
         state.threads = state.threads.map((thread) =>
           thread.id === threadId
             ? {
@@ -449,7 +449,7 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
         );
         sync();
       };
-      editor.onResolveComment = ({ resolved, threadId }) => {
+      editor.resolveComment = ({ resolved, threadId }) => {
         state.threads = state.threads.map((thread) =>
           thread.id === threadId
             ? {
@@ -463,7 +463,7 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
         );
         sync();
       };
-      editor.onDeleteComment = ({ messageId, threadId }) => {
+      editor.deleteComment = ({ messageId, threadId }) => {
         state.threads = messageId
           ? state.threads.map((thread) =>
               thread.id === threadId
@@ -527,9 +527,9 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
     // Failing resolve on an inactive thread still renders a visible role="alert" error.
     await canvas(page).evaluate((el) => {
       const editor = el as MailQuilt;
-      const orig = editor.onResolveComment;
-      editor.onResolveComment = (input) => {
-        editor.onResolveComment = orig;
+      const orig = editor.resolveComment;
+      editor.resolveComment = (input) => {
+        editor.resolveComment = orig;
         throw new Error(`Resolve blocked for ${input.threadId}`);
       };
     });
@@ -607,7 +607,7 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
             target: { blockId: b1Id, type: "block" },
           },
         ];
-        editor.onCreateComment = () => {};
+        editor.createComment = () => {};
       },
       { b1Id: block1Id, doc: email }
     );

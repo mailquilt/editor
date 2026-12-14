@@ -6,7 +6,7 @@ Part of the [Mail Quilt](https://editor.mailquilt.com/docs/packages) suite — f
 
 ## Prerequisites
 
-- **Node.js `>=22`** (or Chrome/Edge 110+, Firefox 115+, Safari 16+, or edge runtimes).
+- **Node.js `>=22`**, modern bundlers, or browsers supporting JSON import attributes (Chrome/Edge 123+, Safari 17.2+, Firefox 138+ when unbundled; Chrome/Edge 110+, Firefox 115+, Safari 16+ when bundled).
 - **ES modules only** (`"type": "module"`). No CommonJS `require()` build.
 - **Your own model endpoint or adapter:** Mail Quilt bundles no LLM SDKs and holds no API keys. Proxy requests through your own server route.
 
@@ -29,15 +29,17 @@ import { createEditor } from "@mailquilt/core";
 // Point at your own server route so provider API keys stay off the client.
 const adapter = createFetchAiAdapter("/api/ai", {
   credentials: "same-origin",
+  timeoutMs: 30_000,
 });
 const ai = createAiClient(adapter, { maxRetries: 1 });
 
-// 1. Draft a validated email from a prompt
+// 1. Draft a validated email from a prompt (supports optional streaming via onDelta)
 const generated = await ai.generateEmail({
   mergeTags: [
     { name: "first_name" },
     { name: "unsubscribe_url", unsubscribe: true },
   ],
+  onDelta: (chunk) => process.stdout.write(chunk),
   prompt: "Write a concise welcome email for new Acme Studio signups.",
 });
 
@@ -45,6 +47,7 @@ if (!generated.ok) {
   // generated.code is AiErrorCode ("aborted" | "adapter-error" | "invalid-json" | "validation-failed" | "merge-tags-lost" | "unsafe-url")
   throw new Error(`Draft failed (${generated.code}): ${generated.message}`);
 }
+// generated.model and generated.usage report model/token telemetry when returned by your endpoint
 
 const editor = createEditor({ document: generated.document });
 
@@ -79,7 +82,7 @@ Return JSON as `{ "text": "<model output>" }` (with optional `model` and `usage:
   - `extractEmailStyle()` — Extracts a validated `updateEmailStyle` Command and summary from CSS/HTML/brand notes.
   - `fixProblem()` — Targeted validated fixes for Check Problems (`missing-alt-text`, `vague-link-text`, `missing-preheader`, `missing-language`, `low-contrast`, and `@mailquilt/renderer` `ProblemCode` equivalents).
   - `translateEmail()` — Translates copy into a Format `v7` locale variant (`document.translations[locale]`), returning a validated `setTranslation` Command with automatic RTL direction detection.
-- **Adapters & diff helpers:** `createFetchAiAdapter()`, `computeDiffPlan()`, `applyAcceptedDiffs()`, `computeWordDiff()`, `extractJsonFromText()`, `getCoreSchemaSummary()`, and all `build*Prompt()` builders (`buildGenerateEmailPrompt`, `buildProposeEditsPrompt`, `buildRewriteTextPrompt`, `buildExtractEmailStylePrompt`, `buildFixProblemPrompt`, `buildTranslateEmailPrompt`).
+- **Adapters, errors & diff helpers:** `createFetchAiAdapter()`, `AiAdapterError`, `normalizeProblemCode()`, `computeDiffPlan()`, `applyAcceptedDiffs()`, `computeWordDiff()`, `extractJsonFromText()`, `getCoreSchemaSummary()`, and all `build*Prompt()` builders (`buildGenerateEmailPrompt`, `buildProposeEditsPrompt`, `buildRewriteTextPrompt`, `buildExtractEmailStylePrompt`, `buildFixProblemPrompt`, `buildTranslateEmailPrompt`).
 
 ## Important defaults and gotchas
 

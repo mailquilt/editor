@@ -2,7 +2,9 @@ import * as v from "valibot";
 
 import { alignSchema, lineHeightFor } from "./block-look.js";
 import type { BlockDefinition } from "./block-look.js";
+import type { BlockBoxProps, PaddingProps } from "./box-settings.js";
 import { blockBoxEntries } from "./box-settings.js";
+import type { ShowOn } from "./device-settings.js";
 import { deviceEntries } from "./device-settings.js";
 import { omitFromJsonSchema } from "./validation.js";
 import {
@@ -28,14 +30,20 @@ export const TABLE_LOOK = {
   striped: false,
 } as const;
 
-const tableCellSchema = v.strictObject({
+/** A single cell inside a Table Block row. */
+export interface TableCell {
+  /** Optional cell text alignment (`"left"`, `"center"`, or `"right"`). */
+  align?: "left" | "center" | "right";
+  /** Plain text content of the cell (may include Merge Tags). */
+  text: string;
+}
+
+const tableCellSchema: v.GenericSchema<unknown, TableCell> = v.strictObject({
   align: v.optional(alignSchema),
   text: v.string(),
 });
 
-export type TableCell = v.InferOutput<typeof tableCellSchema>;
-
-export const tableRowsSchema = v.pipe(
+export const tableRowsSchema: v.GenericSchema<unknown, TableCell[][]> = v.pipe(
   v.array(
     v.pipe(
       v.array(tableCellSchema),
@@ -53,21 +61,46 @@ export const tableRowsSchema = v.pipe(
   )
 );
 
-export const tableBlockSchema = v.strictObject({
-  ...blockBoxEntries,
-  ...deviceEntries({ fontSize: v.optional(fontSizeSchema) }),
-  borderColor: v.optional(colorSchema),
-  cellPadding: v.optional(nonNegativePixelSchema(MAX_TABLE_CELL_PADDING)),
-  color: v.optional(colorSchema),
-  fontSize: v.optional(fontSizeSchema),
-  headerBackgroundColor: v.optional(colorSchema),
-  headerRow: v.optional(v.boolean()),
-  headerTextColor: v.optional(colorSchema),
-  rows: tableRowsSchema,
-  striped: v.optional(v.boolean()),
-});
+/** Properties of a Table Block (`type: "table"`). */
+export interface TableBlockProps extends BlockBoxProps {
+  /** Cell border color (`#rgb`, `#rrggbb`, `rgb()`, or `rgba()`). */
+  borderColor?: string;
+  /** Inner cell padding in pixels (`0`–`32`). */
+  cellPadding?: number;
+  /** Body cell text color. */
+  color?: string;
+  /** Font size in pixels (`1`–`200`). */
+  fontSize?: number;
+  /** Background color for the first row when `headerRow` is `true`. */
+  headerBackgroundColor?: string;
+  /** Renders the first row as a bold header row when `true`. */
+  headerRow?: boolean;
+  /** Text color for the header row. */
+  headerTextColor?: string;
+  /** Optional Phone-only overrides (`padding*` and `fontSize`). */
+  phone?: PaddingProps & { fontSize?: number };
+  /** 2D rectangular grid of table rows (`1`–`50` rows, `1`–`8` columns). */
+  rows: TableCell[][];
+  /** Restricts the Block to `"desktop"` or `"phone"`. */
+  showOn?: ShowOn;
+  /** Applies alternating row striping when `true`. */
+  striped?: boolean;
+}
 
-export type TableBlockProps = v.InferOutput<typeof tableBlockSchema>;
+export const tableBlockSchema: v.GenericSchema<unknown, TableBlockProps> =
+  v.strictObject({
+    ...blockBoxEntries,
+    ...deviceEntries({ fontSize: v.optional(fontSizeSchema) }),
+    borderColor: v.optional(colorSchema),
+    cellPadding: v.optional(nonNegativePixelSchema(MAX_TABLE_CELL_PADDING)),
+    color: v.optional(colorSchema),
+    fontSize: v.optional(fontSizeSchema),
+    headerBackgroundColor: v.optional(colorSchema),
+    headerRow: v.optional(v.boolean()),
+    headerTextColor: v.optional(colorSchema),
+    rows: tableRowsSchema,
+    striped: v.optional(v.boolean()),
+  });
 
 export const tableBlock = {
   defaults: {

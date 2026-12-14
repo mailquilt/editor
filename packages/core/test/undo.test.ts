@@ -87,7 +87,7 @@ describe("the undo history", () => {
 
     const result = editor.apply({
       blockId,
-      props: { colour: "red" },
+      props: { colour: "red" } as never,
       type: "updateBlockProps",
     });
 
@@ -197,7 +197,7 @@ describe("merging Commands into one undo step", () => {
     const { blockId, document, editor, setText } = setup();
     setText("H", { mergeKey: "typing" });
     editor.apply(
-      { blockId, props: { colour: "red" }, type: "updateBlockProps" },
+      { blockId, props: { colour: "red" } as never, type: "updateBlockProps" },
       { mergeKey: "other" }
     );
     setText("Hi", { mergeKey: "typing" });
@@ -453,7 +453,7 @@ describe("subscribing to Operations", () => {
 
     editor.apply({
       blockId,
-      props: { colour: "red" },
+      props: { colour: "red" } as never,
       type: "updateBlockProps",
     });
     editor.undo();

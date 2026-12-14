@@ -1,0 +1,4 @@
+{
+  "main": "../dist/beefree.js",
+  "types": "../dist/beefree.d.ts"
+}

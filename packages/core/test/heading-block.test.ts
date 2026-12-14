@@ -43,15 +43,15 @@ describe("Heading Block", () => {
         {
           content: [
             {
-              marks: [{ attrs: { href: "{{url}}" }, type: "link" }],
+              marks: [{ attrs: { href: "{{url}}" }, type: "link" as const }],
               text: "Hello {{first_name}}",
-              type: "text",
+              type: "text" as const,
             },
           ],
-          type: "paragraph",
+          type: "paragraph" as const,
         },
       ],
-      type: "doc",
+      type: "doc" as const,
     };
 
     expect(
@@ -101,7 +101,7 @@ describe("Heading Block", () => {
 
     const result = editor.apply({
       blockId: "heading-1",
-      props,
+      props: props as never,
       type: "updateBlockProps",
     });
 
@@ -118,6 +118,7 @@ describe("Heading Block", () => {
     const props = { level: 1 } as BlockProps["heading"];
 
     expect(loadDocument(withHeading(props))).toStrictEqual({
+      code: "invalid-schema",
       ok: false,
       reason: expect.stringMatching(/blocks\.0\.props\.content: /u),
     });

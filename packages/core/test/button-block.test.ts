@@ -24,7 +24,7 @@ const setHref = (href: unknown) => {
   const { editor } = setup();
   const result = editor.apply({
     blockId: "button-1",
-    props: { href },
+    props: { href: href as string },
     type: "updateBlockProps",
   });
   return { document: editor.getDocument(), result };
@@ -42,7 +42,11 @@ describe("Button Block", () => {
     };
 
     expect(
-      editor.apply({ blockId: "button-1", props, type: "updateBlockProps" })
+      editor.apply({
+        blockId: "button-1",
+        props: props as never,
+        type: "updateBlockProps",
+      })
     ).toStrictEqual({ ok: true });
 
     expect(propsOf(editor.getDocument())).toStrictEqual(props);
@@ -73,7 +77,11 @@ describe("Button Block", () => {
     const { editor } = setup();
 
     expect(
-      editor.apply({ blockId: "button-1", props, type: "updateBlockProps" })
+      editor.apply({
+        blockId: "button-1",
+        props: props as never,
+        type: "updateBlockProps",
+      })
     ).toStrictEqual({
       code: "invalidProps",
       ok: false,

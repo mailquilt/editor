@@ -2,7 +2,6 @@
 import { parseArgs } from "node:util";
 
 import packageJson from "../package.json" with { type: "json" };
-import { startMcpStdioServer } from "./server.js";
 
 const HELP_TEXT = `Usage: mailquilt-mcp [options]
 
@@ -38,6 +37,14 @@ const run = async () => {
     return;
   }
 
+  if (values.root !== undefined && values.root.trim() === "") {
+    throw new Error("--root must be a non-empty directory path.");
+  }
+  if (values["dev-url"] !== undefined && values["dev-url"].trim() === "") {
+    throw new Error("--dev-url must be a non-empty http(s) URL.");
+  }
+
+  const { startMcpStdioServer } = await import("./server.js");
   await startMcpStdioServer({
     devUrl: values["dev-url"],
     root: values.root,

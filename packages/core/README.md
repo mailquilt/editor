@@ -22,7 +22,9 @@ npm install @mailquilt/core
 import {
   createEditor,
   createEmail,
+  headingText,
   loadBlocksDocument,
+  richText,
 } from "@mailquilt/core";
 
 // Validate untrusted JSON before opening it; never overwrite a refused document.
@@ -31,24 +33,21 @@ const loaded = savedJson
   : undefined;
 
 if (loaded && !loaded.ok) {
-  throw new Error(`Refused saved email: ${loaded.reason}`);
+  // loaded.code is LoadErrorCode ("unsupported-version" | "invalid-schema" | "wrong-document-kind" | ...)
+  throw new Error(`Refused saved email (${loaded.code}): ${loaded.reason}`);
 }
 
-const editor = createEditor({ document: loaded?.document ?? createEmail() });
+const editor = createEditor({
+  document:
+    loaded?.document ??
+    createEmail({ settings: { language: "en", preheader: "Welcome to Acme" } }),
+});
 
-// Every change goes through a validated Command and records one undo step.
+// Every change goes through a strongly typed, validated Command and records one undo step.
 const result = editor.apply({
   blockType: "heading",
   props: {
-    content: {
-      content: [
-        {
-          content: [{ text: "Welcome to Acme", type: "text" }],
-          type: "paragraph",
-        },
-      ],
-      type: "doc",
-    },
+    content: headingText("Welcome, {{first_name}}"),
     level: 1,
   },
   rowIndex: 0,
@@ -67,8 +66,9 @@ if (!result.ok) {
 
 ## Key exports
 
-- **Documents & validation:** `createEmail()`, `createHtmlEmail()`, `loadDocument()`, `loadBlocksDocument()`, `loadHtmlDocument()`, `isBlocksDocument()`, `isHtmlDocument()`, `toHtmlDocument()`, `toBlocksDocument()`, `isSameDocument()`, plus the published JSON Schema at `@mailquilt/core/schema.json`.
-- **Headless editors & undo:** `createEditor()` (for `BlocksDocument`) and `createHtmlEditor()` (for `HtmlDocument`), with `apply()`, `applyAll()`, `applyRemote()`, `undo()`, `redo()`, `canUndo()`, `canRedo()`, `subscribe()`, and `getDocument()`.
+- **Documents, builders & validation:** `createEmail()` (pass `{ empty: true }` for the Starter email picker), `createHtmlEmail()`, `richText()`, `headingText()`, `loadDocument()`, `loadBlocksDocument()`, `loadHtmlDocument()`, `MailQuiltError`, `DOCUMENT_VERSION`, `isBlocksDocument()`, `isHtmlDocument()`, `toHtmlDocument()`, `toBlocksDocument()`, `isSameDocument()`, plus the published JSON Schema at `@mailquilt/core/schema.json`.
+- **Headless editors & undo:** `createEditor()` (for `BlocksDocument`, with `apply()`, `applyAll()`, `applyRemote()`, `undo()`, `redo()`, `canUndo()`, `canRedo()`, `subscribe()`, and `getDocument()`) and `createHtmlEditor()` (for `HtmlDocument`).
+- **Strongly typed Blocks & Commands:** `Block`, `BlockOf<T>`, `BlockProps`, `NullablePatch<T>`, `Command`, `TextBlockProps`, `HeadingBlockProps`, `ButtonBlockProps`, `ImageBlockProps`, `DividerBlockProps`, `SpacerBlockProps`, `SocialBlockProps`, `MenuBlockProps`, `VideoBlockProps`, `TableBlockProps`, `HtmlBlockProps`, `CustomBlockProps`.
 - **Custom Blocks & HTML safety:** `defineCustomBlock()`, `countdownBlock`, `BUILTIN_CUSTOM_BLOCKS`, `BLOCK_TYPES`, `ROW_LAYOUTS`, and zero-DOM `sanitizeEmailHtml()`.
 - **Collaboration:** `loadOperations()`, `loadHtmlOperations()`, `validateOperation()`, and `applyRemote()` (applies peer batches without polluting local undo history; notifies `subscribe()` with `meta.origin === "remote"`).
 - **Dynamic emails, governance & translations:** `formatMergeTag()`, `evaluateCondition()`, `evaluateLoopItems()`, `resolvePathValue()`, `effectiveLock()`, `applySyncedRowUpdate()`, `resolveDocumentLocale()`, `countTranslationProgress()`, and `isRtlLanguage()`.

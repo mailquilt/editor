@@ -4,7 +4,8 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 
 import { startDevServer } from "../dev/server.js";
-import type { CliIo } from "./render.js";
+import { DEFAULT_CLI_IO } from "./io.js";
+import type { CliIo } from "./io.js";
 
 const DEV_HELP = `Usage: mailquilt dev [dir] [options]
 
@@ -63,7 +64,7 @@ const waitForTerminationSignal = async (): Promise<void> => {
 /** Runs `mailquilt dev`, starting the localhost-only (`127.0.0.1`) live editor server over a folder of JSON emails until interrupted (`SIGINT`/`SIGTERM`). */
 export const runDev = async (
   args: readonly string[],
-  io: CliIo
+  io: CliIo = DEFAULT_CLI_IO
 ): Promise<number> => {
   let parsed: ReturnType<typeof parseArgs>;
   try {

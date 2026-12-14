@@ -54,7 +54,12 @@ export { NEW_EMAIL_WIDTH } from "./create-email.js";
 export { rowLayoutOf } from "./row-layouts.js";
 export { findBlockPosition, findRowByColumn } from "./operations.js";
 export { CONTENT_PROP_KEYS } from "./dynamic.js";
-export { isAllowedLinkHref, isMergeTagName, MERGE_TAG } from "./rich-text.js";
+export {
+  isAllowedImageSrc,
+  isAllowedLinkHref,
+  isMergeTagName,
+  MERGE_TAG,
+} from "./rich-text.js";
 export { sanitizeEmailHtmlWithReport } from "./sanitize-html.js";
 export type { SanitizeEmailHtmlReport } from "./sanitize-html.js";
 export {

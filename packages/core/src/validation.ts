@@ -1,10 +1,19 @@
 import * as v from "valibot";
 
+const STRICT_UNKNOWN_KEY =
+  /^Invalid key: Expected never but received (?<key>.+)$/u;
+
+const formatIssueMessage = (message: string) => {
+  const match = STRICT_UNKNOWN_KEY.exec(message);
+  return match?.groups?.key ? `Unknown property ${match.groups.key}` : message;
+};
+
 export const describeIssues = (issues: readonly v.BaseIssue<unknown>[]) =>
   issues
     .map((issue) => {
       const path = v.getDotPath(issue);
-      return path ? `${path}: ${issue.message}` : issue.message;
+      const message = formatIssueMessage(issue.message);
+      return path ? `${path}: ${message}` : message;
     })
     .join("; ");
 

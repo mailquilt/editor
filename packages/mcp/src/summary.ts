@@ -144,7 +144,7 @@ const summarizeBlockPreview = (block: Block): string | undefined => {
   if (structured !== undefined) {
     return structured;
   }
-  const props = block.props as Record<string, unknown>;
+  const props: Record<string, unknown> = { ...block.props };
   if ("content" in props) {
     const snippet = truncate(extractRichTextSnippet(props.content));
     if (snippet !== "") {

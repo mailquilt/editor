@@ -215,7 +215,7 @@ export const buildBlockCatalog = (
   const settingsSchema =
     getNestedRecord(blocksSchema, ["properties", "settings"]) ?? null;
 
-  const customBlockEntries: CustomBlockCatalogEntry[] = [
+  const allCustomBlocks: CustomBlockCatalogEntry[] = [
     ...resolveCustomBlockMap(customBlocks, BUILTIN_CUSTOM_BLOCKS).values(),
   ].map((def) => ({
     ...(def.category === undefined ? {} : { category: def.category }),
@@ -225,6 +225,11 @@ export const buildBlockCatalog = (
     label: def.label,
     type: def.type,
   }));
+
+  const customBlockEntries =
+    filterBlockType === undefined
+      ? allCustomBlocks
+      : allCustomBlocks.filter(({ type }) => type === filterBlockType);
 
   return {
     blockTypes,

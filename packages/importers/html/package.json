@@ -1,0 +1,4 @@
+{
+  "main": "../dist/html.js",
+  "types": "../dist/html.d.ts"
+}

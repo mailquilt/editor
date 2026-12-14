@@ -3,7 +3,8 @@ import { parseArgs } from "node:util";
 
 import { startMcpStdioServer } from "@mailquilt/mcp";
 
-import type { CliIo } from "./render.js";
+import { DEFAULT_CLI_IO } from "./io.js";
+import type { CliIo } from "./io.js";
 
 const MCP_HELP = `Usage: mailquilt mcp [options]
 
@@ -21,7 +22,7 @@ const errorMessage = (error: unknown): string =>
 /** Runs `mailquilt mcp`, starting `@mailquilt/mcp` over stdio scoped to `--root` and returning `0` on clean exit or `1` on invalid flags/startup error. */
 export const runMcp = async (
   args: readonly string[],
-  io: CliIo
+  io: CliIo = DEFAULT_CLI_IO
 ): Promise<number> => {
   let parsed: ReturnType<typeof parseArgs>;
   try {
@@ -45,6 +46,25 @@ export const runMcp = async (
     return 0;
   }
 
+  if (
+    typeof parsed.values.root === "string" &&
+    parsed.values.root.trim() === ""
+  ) {
+    io.stderr.write(
+      "mailquilt mcp: --root must be a non-empty directory path.\n"
+    );
+    return 1;
+  }
+  if (
+    typeof parsed.values["dev-url"] === "string" &&
+    parsed.values["dev-url"].trim() === ""
+  ) {
+    io.stderr.write(
+      "mailquilt mcp: --dev-url must be a non-empty http(s) URL.\n"
+    );
+    return 1;
+  }
+
   const cwd = io.cwd ?? process.cwd();
   const root =
     typeof parsed.values.root === "string"
@@ -55,6 +75,11 @@ export const runMcp = async (
       ? parsed.values["dev-url"]
       : undefined;
 
-  await startMcpStdioServer({ devUrl, root });
+  try {
+    await startMcpStdioServer({ devUrl, root });
+  } catch (error) {
+    io.stderr.write(`mailquilt mcp: ${errorMessage(error)}\n`);
+    return 1;
+  }
   return 0;
 };

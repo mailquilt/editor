@@ -20,6 +20,7 @@ import type { NotOnDevice } from "./canvas.js";
 import { place, placeOf } from "./editor-places.js";
 import {
   hasCheckRulesChanged,
+  hasCustomBlocksChanged,
   hasHostListChanged,
   hasStringsChanged,
   HOST_APP_PROPERTIES,
@@ -252,6 +253,14 @@ const downloadFile = (name: string, type: string, text: string) => {
  * and exposes `exportHtml()`, `exportText()`, `apply()`, `applyRemote()`,
  * `select()`, `getSelection()`, `setPresence()`, `clearPresence()`, and
  * `subscribeOperations()`.
+ *
+ * @fires {MailQuiltChangeEvent} mq-change - Fired after each edit with `{ document }`.
+ * @fires {MailQuiltErrorEvent} mq-error - Fired when a document assigned to `value` is refused, with `{ reason }`.
+ * @fires {MailQuiltPresenceEvent} mq-presence - Fired when the local user's selection target, editing state, or mode changes.
+ *
+ * Slots: `header-start`, `header-end`.
+ * CSS parts: `frame`, `header`, `heading`, `status`, `actions`, `export`, `export-html`, `export-json`, `import-json`, `messages`, `message`.
+ * CSS custom properties: `--mq-accent`, `--mq-font-family`, `--mq-color-workspace`, `--mq-color-surface`, plus all `--mq-*` tokens in `custom-elements.json`.
  */
 export class MailQuiltShell extends LitElement implements HostAppProperties {
   static override properties = {
@@ -276,7 +285,10 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     checkRules: { attribute: false, hasChanged: hasCheckRulesChanged },
     comments: { attribute: false, hasChanged: hasHostListChanged },
     compatibility: { attribute: false, hasChanged: hasHostListChanged },
+    createComment: { attribute: false, noAccessor: true },
     currentUser: { attribute: false, hasChanged: hasHostListChanged },
+    customBlocks: { attribute: false, hasChanged: hasCustomBlocksChanged },
+    deleteComment: { attribute: false, noAccessor: true },
     fonts: { attribute: false, hasChanged: hasHostListChanged },
     importEmail: { attribute: false, noAccessor: true },
     importHtml: { attribute: false, noAccessor: true },
@@ -284,20 +296,18 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     mergeTags: { attribute: false, hasChanged: hasHostListChanged },
     mergeTagSyntax: { attribute: false, hasChanged: hasHostListChanged },
     modes: { attribute: false, hasChanged: hasHostListChanged },
-    onCreateComment: { attribute: false, noAccessor: true },
-    onDeleteComment: { attribute: false, noAccessor: true },
-    onReplyComment: { attribute: false, noAccessor: true },
-    onResolveComment: { attribute: false, noAccessor: true },
-    onSaveRow: { attribute: false, noAccessor: true },
-    onSyncedRowChange: { attribute: false, noAccessor: true },
     personas: { attribute: false, hasChanged: hasHostListChanged },
     pickImage: { attribute: false, noAccessor: true },
     presence: { attribute: false, hasChanged: hasHostListChanged },
+    replyComment: { attribute: false, noAccessor: true },
+    resolveComment: { attribute: false, noAccessor: true },
     richTextPlugins: { attribute: false, noAccessor: true },
     savedRows: { attribute: false, hasChanged: hasHostListChanged },
+    saveRow: { attribute: false, noAccessor: true },
     sendTest: { attribute: false, noAccessor: true },
     starterEmails: { attribute: false, hasChanged: hasHostListChanged },
     strings: { attribute: false, hasChanged: hasStringsChanged },
+    syncedRowChange: { attribute: false, noAccessor: true },
     uploadImage: { attribute: false, noAccessor: true },
   };
 
@@ -668,7 +678,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   declare saveKey: string | null | undefined;
   /** As on `<mail-quilt>`, for the Shell's own parts too. */
   declare theme: MailQuiltTheme | undefined;
-  /** As on `<mail-quilt>`. */
+  /** Optional BYO AI client forwarded to `<mail-quilt>`. */
   get ai(): HostAppProperties["ai"] {
     return this.#editor.ai;
   }
@@ -676,15 +686,21 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   set ai(value: HostAppProperties["ai"]) {
     this.#editor.ai = value;
   }
-  /** As on `<mail-quilt>`. */
+  /** Enables the opt-in sanitized HTML Block in the editor. Defaults to `false`. */
   declare allowHtmlBlock: HostAppProperties["allowHtmlBlock"];
+  /** Enables Full HTML Mode (`HtmlDocument` CodeMirror split view). Defaults to `false`. */
   declare allowHtmlMode: HostAppProperties["allowHtmlMode"];
+  /** Translation locales offered in the topbar Locale switcher. */
   declare availableLocales: HostAppProperties["availableLocales"];
+  /** Allowlist filtering and ordering Block types offered in the editor. */
   declare blocks: HostAppProperties["blocks"];
+  /** Brand Check guardrails run in Check Mode with 1-click fixes. */
   declare brand: HostAppProperties["brand"];
+  /** Shows the Protection (`Open | Design | All`) lock control in the Right Inspector. */
   declare canLock: HostAppProperties["canLock"];
+  /** Allows editing and unlocking locked Rows and Blocks (`bypassLocks: true`). */
   declare canUnlock: HostAppProperties["canUnlock"];
-  /** As on `<mail-quilt>`. */
+  /** Optional async broken-link checker invoked from Check Mode. */
   get checkLinks(): HostAppProperties["checkLinks"] {
     return this.#editor.checkLinks;
   }
@@ -692,10 +708,13 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   set checkLinks(value: HostAppProperties["checkLinks"]) {
     this.#editor.checkLinks = value;
   }
+  /** Optional sync or async custom host rules evaluated in Check Mode. */
   declare checkRules: HostAppProperties["checkRules"];
+  /** Controls offline Can I email advisories ("Client notes") in Check Mode. Defaults to `true`. */
   declare compatibility: HostAppProperties["compatibility"];
+  /** Host-registered Custom Block definitions merged over `BUILTIN_CUSTOM_BLOCKS`. */
   declare customBlocks: HostAppProperties["customBlocks"];
-  /** As on `<mail-quilt>`. */
+  /** Host web fonts offered under "Your fonts" in Style Mode. */
   declare fonts: HostAppProperties["fonts"];
   #importEmail: ImportEmailHandler | undefined;
   #importHtml: ImportHtmlHandler | undefined;
@@ -720,7 +739,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     }
   }
 
-  /** As on `<mail-quilt>`. */
+  /** Optional HTML → Blocks converter forwarded to `<mail-quilt>`. */
   get importHtml(): ImportHtmlHandler | undefined {
     return this.#importHtml;
   }
@@ -729,7 +748,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     this.#importHtml = value;
     this.#syncImportHtml();
   }
-  /** As on `<mail-quilt>`. */
+  /** Host Media Library provider powering the built-in asset picker modal. */
   get media(): HostAppProperties["media"] {
     return this.#editor.media;
   }
@@ -737,67 +756,67 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   set media(value: HostAppProperties["media"]) {
     this.#editor.media = value;
   }
-  /** As on `<mail-quilt>`. */
+  /** Host Merge Tags offered in the editor and checked in Check Mode. */
   declare mergeTags: HostAppProperties["mergeTags"];
-  /** As on `<mail-quilt>`. */
+  /** ESP Merge Tag syntax (`"handlebars"`, `"liquid"`, `"jinja"`, `"mailchimp"`, or `{ open, close }`). */
   declare mergeTagSyntax: HostAppProperties["mergeTagSyntax"];
-  /** As on `<mail-quilt>`. */
+  /** Allowlist of editor Modes shown in the top bar (`"edit"`, `"style"`, `"check"`). */
   declare modes: HostAppProperties["modes"];
-  /** As on `<mail-quilt>`. */
+  /** Host-owned threaded review comments anchored to Email, Row, or Block IDs. */
   declare comments: HostAppProperties["comments"];
-  /** As on `<mail-quilt>`. */
+  /** Current signed-in user for comment attribution, delete permissions, and presence self-filtering. */
   declare currentUser: HostAppProperties["currentUser"];
-  /** As on `<mail-quilt>`. */
-  get onCreateComment(): HostAppProperties["onCreateComment"] {
-    return this.#editor.onCreateComment;
+  /** Callback invoked when the user creates a new review comment thread. */
+  get createComment(): HostAppProperties["createComment"] {
+    return this.#editor.createComment;
   }
 
-  set onCreateComment(value: HostAppProperties["onCreateComment"]) {
-    this.#editor.onCreateComment = value;
+  set createComment(value: HostAppProperties["createComment"]) {
+    this.#editor.createComment = value;
   }
-  /** As on `<mail-quilt>`. */
-  get onDeleteComment(): HostAppProperties["onDeleteComment"] {
-    return this.#editor.onDeleteComment;
-  }
-
-  set onDeleteComment(value: HostAppProperties["onDeleteComment"]) {
-    this.#editor.onDeleteComment = value;
-  }
-  /** As on `<mail-quilt>`. */
-  get onReplyComment(): HostAppProperties["onReplyComment"] {
-    return this.#editor.onReplyComment;
+  /** Callback invoked when the user deletes a comment message or thread. */
+  get deleteComment(): HostAppProperties["deleteComment"] {
+    return this.#editor.deleteComment;
   }
 
-  set onReplyComment(value: HostAppProperties["onReplyComment"]) {
-    this.#editor.onReplyComment = value;
+  set deleteComment(value: HostAppProperties["deleteComment"]) {
+    this.#editor.deleteComment = value;
   }
-  /** As on `<mail-quilt>`. */
-  get onResolveComment(): HostAppProperties["onResolveComment"] {
-    return this.#editor.onResolveComment;
-  }
-
-  set onResolveComment(value: HostAppProperties["onResolveComment"]) {
-    this.#editor.onResolveComment = value;
-  }
-  /** As on `<mail-quilt>`. */
-  get onSaveRow(): HostAppProperties["onSaveRow"] {
-    return this.#editor.onSaveRow;
+  /** Callback invoked when the user replies to an existing review comment thread. */
+  get replyComment(): HostAppProperties["replyComment"] {
+    return this.#editor.replyComment;
   }
 
-  set onSaveRow(value: HostAppProperties["onSaveRow"]) {
-    this.#editor.onSaveRow = value;
+  set replyComment(value: HostAppProperties["replyComment"]) {
+    this.#editor.replyComment = value;
   }
-  /** As on `<mail-quilt>`. */
-  get onSyncedRowChange(): HostAppProperties["onSyncedRowChange"] {
-    return this.#editor.onSyncedRowChange;
+  /** Callback invoked when the user resolves or reopens a review comment thread. */
+  get resolveComment(): HostAppProperties["resolveComment"] {
+    return this.#editor.resolveComment;
   }
 
-  set onSyncedRowChange(value: HostAppProperties["onSyncedRowChange"]) {
-    this.#editor.onSyncedRowChange = value;
+  set resolveComment(value: HostAppProperties["resolveComment"]) {
+    this.#editor.resolveComment = value;
   }
-  /** As on `<mail-quilt>`. */
+  /** Callback invoked when the user saves a Row to the Host app's Saved Rows library. */
+  get saveRow(): HostAppProperties["saveRow"] {
+    return this.#editor.saveRow;
+  }
+
+  set saveRow(value: HostAppProperties["saveRow"]) {
+    this.#editor.saveRow = value;
+  }
+  /** Callback invoked when the user clicks "Update all" on a Synced Row instance. */
+  get syncedRowChange(): HostAppProperties["syncedRowChange"] {
+    return this.#editor.syncedRowChange;
+  }
+
+  set syncedRowChange(value: HostAppProperties["syncedRowChange"]) {
+    this.#editor.syncedRowChange = value;
+  }
+  /** Optional Test Personas offered in Check Studio. */
   declare personas: HostAppProperties["personas"];
-  /** As on `<mail-quilt>`. */
+  /** Custom host image picker overriding the built-in Media Library modal. */
   get pickImage(): HostAppProperties["pickImage"] {
     return this.#editor.pickImage;
   }
@@ -805,9 +824,9 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   set pickImage(value: HostAppProperties["pickImage"]) {
     this.#editor.pickImage = value;
   }
-  /** As on `<mail-quilt>`. */
+  /** Live remote collaborators currently viewing or editing this email. */
   declare presence: HostAppProperties["presence"];
-  /** As on `<mail-quilt>`. */
+  /** Optional ProseMirror plugin factory mounted on each Text and Heading Block view. */
   get richTextPlugins(): HostAppProperties["richTextPlugins"] {
     return this.#editor.richTextPlugins;
   }
@@ -815,13 +834,13 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   set richTextPlugins(value: HostAppProperties["richTextPlugins"]) {
     this.#editor.richTextPlugins = value;
   }
-  /** As on `<mail-quilt>`. */
+  /** Sender display name shown in Check Mode's inbox preview header. */
   declare sender: HostAppProperties["sender"];
-  /** As on `<mail-quilt>`. */
+  /** Ready-made Saved Rows offered in the Rows list `+` menu and Add panel. */
   declare savedRows: HostAppProperties["savedRows"];
-  /** As on `<mail-quilt>`. */
+  /** Ready-made Starter emails offered on the start screen when the email has zero Rows. */
   declare starterEmails: HostAppProperties["starterEmails"];
-  /** As on `<mail-quilt>`. */
+  /** Callback invoked by Check Mode's "Send a test" button with `{ html, text, subject }`. */
   get sendTest(): HostAppProperties["sendTest"] {
     return this.#editor.sendTest;
   }
@@ -829,11 +848,13 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   set sendTest(value: HostAppProperties["sendTest"]) {
     this.#editor.sendTest = value;
   }
+  /** Base URL serving Social Block PNG icons instead of the default jsDelivr CDN. */
   declare socialIconsUrl: HostAppProperties["socialIconsUrl"];
-  /** As on `<mail-quilt>`, and for the Shell's own words too. */
+  /** UI localization dictionary overriding default English `STRINGS` for both the Shell and `<mail-quilt>`. */
   declare strings: HostAppProperties["strings"];
+  /** Subject line shown in Check Mode's inbox preview header and passed to `sendTest`. */
   declare subject: HostAppProperties["subject"];
-  /** As on `<mail-quilt>`. */
+  /** Image upload callback returning `{ url }` for Image Blocks, dropped files, and Video thumbnails. */
   get uploadImage(): HostAppProperties["uploadImage"] {
     return this.#editor.uploadImage;
   }
@@ -844,7 +865,31 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
 
   /** The Shell's own words, in the Host app's where it gives them. */
   readonly #text = createText(() => this.strings);
-  readonly #editor: MailQuilt = document.createElement("mail-quilt");
+  #editorInstance: MailQuilt | undefined;
+  /** Lazily created so instantiating `MailQuiltShell` in SSR/Node does not touch `document`. */
+  get #editor(): MailQuilt {
+    if (this.#editorInstance === undefined) {
+      const editor = document.createElement("mail-quilt");
+      this.#editorInstance = editor;
+      // The Shell's top bar is the editor's, so `header` still styles it.
+      editor.setAttribute("exportparts", "top-bar: header");
+      onSuppressedChange(editor, (email) => this.#onSuppressedChange(email));
+      editor.addEventListener("mq-change", ({ detail }) => {
+        this.#keep(detail.document);
+      });
+      editor.addEventListener("mq-error", ({ detail }) => {
+        if (!hasRefusedValue(editor)) {
+          return;
+        }
+        this.#savedBeforeRefusal ||= this.#saved;
+        this.#saved = false;
+        this.#showNotice("refused", (text) =>
+          text("shell.cantOpen", { reason: detail.reason })
+        );
+      });
+    }
+    return this.#editorInstance;
+  }
   /**
    * How the editor shows what isn't on the device being viewed: as the
    * person chose, or as they chose before where the Shell keeps it.
@@ -977,24 +1022,6 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     this.addEventListener("dragover", refuseOutsideEditor);
     this.addEventListener("drop", refuseOutsideEditor);
     takeValueSetEarly(this);
-    // The Shell's top bar is the editor's, so `header` still styles it.
-    this.#editor.setAttribute("exportparts", "top-bar: header");
-    onSuppressedChange(this.#editor, (email) =>
-      this.#onSuppressedChange(email)
-    );
-    this.#editor.addEventListener("mq-change", ({ detail }) => {
-      this.#keep(detail.document);
-    });
-    this.#editor.addEventListener("mq-error", ({ detail }) => {
-      if (!hasRefusedValue(this.#editor)) {
-        return;
-      }
-      this.#savedBeforeRefusal ||= this.#saved;
-      this.#saved = false;
-      this.#showNotice("refused", (text) =>
-        text("shell.cantOpen", { reason: detail.reason })
-      );
-    });
   }
 
   get value(): EmailDocument | undefined {
@@ -2129,7 +2156,10 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   };
 }
 
-if (!customElements.get("mail-quilt-shell")) {
+if (
+  typeof customElements !== "undefined" &&
+  !customElements.get("mail-quilt-shell")
+) {
   customElements.define("mail-quilt-shell", MailQuiltShell);
 }
 

@@ -339,7 +339,7 @@ export const he: MailQuiltLocale = {
   "more.lastRow": "זו השורה האחרונה",
   "more.selectRow": "בחירת שורה {row}",
 
-  // Saving a Row to the Host app's Saved Rows library (`onSaveRow`).
+  // Saving a Row to the Host app's Saved Rows library (`saveRow`).
   "saveRow.action": "שמירת שורה",
   "saveRow.rowButton": "שמירת שורה {position}",
   "saveRow.title": "שמירה בשורות שמורות",

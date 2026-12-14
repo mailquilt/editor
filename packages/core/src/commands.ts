@@ -172,13 +172,13 @@ const checkBlockPropLocks = (
   if (lock.content && touchesContent) {
     return refused(
       "locked",
-      `Block "${blockId}" is locked against content edits`
+      `Block "${blockId}" is locked against content edits (pass { bypassLocks: true } to override)`
     );
   }
   if (lock.design && touchesDesign) {
     return refused(
       "locked",
-      `Block "${blockId}" is locked against design edits`
+      `Block "${blockId}" is locked against design edits (pass { bypassLocks: true } to override)`
     );
   }
   return undefined;
@@ -194,7 +194,10 @@ const checkRowDesignLock = (
   }
   const lock = effectiveLock(row.props.lock);
   if (lock.design || lock.content) {
-    return refused("locked", `Row "${row.id}" is locked against ${action}`);
+    return refused(
+      "locked",
+      `Row "${row.id}" is locked against ${action} (pass { bypassLocks: true } to override)`
+    );
   }
   return undefined;
 };
@@ -376,7 +379,11 @@ const newBlock = (
 ) => {
   const definition = blockDefinitions.get(blockType);
   if (!definition) {
-    return refused("unknownBlockType", `Unknown Block type "${blockType}"`);
+    const valid = [...blockDefinitions.keys()].join(", ");
+    return refused(
+      "unknownBlockType",
+      `Unknown Block type "${blockType}". Valid Block types: ${valid}`
+    );
   }
   let inputProps = props;
   if (blockType === "custom" && inputProps !== undefined) {

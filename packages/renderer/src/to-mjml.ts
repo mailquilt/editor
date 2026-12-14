@@ -1,6 +1,7 @@
 import {
   BUILTIN_CUSTOM_BLOCKS,
   loadBlocksDocument,
+  MailQuiltError,
   sanitizeEmailHtml,
 } from "@mailquilt/core";
 import type {
@@ -103,6 +104,12 @@ export interface RenderEmailOptions {
   mergeTagSyntax?: MergeTagSyntax | undefined;
   /** Optional Test Persona used to evaluate Conditions, expand Loops, and fill Merge Tags. */
   persona?: TestPersona | undefined;
+  /**
+   * Optional sample values for Merge Tags, keyed by tag name. Any `{{name}}`
+   * present in `sampleValues` is substituted (safely escaped) when `persona`
+   * is not set; unknown tags remain untouched.
+   */
+  sampleValues?: Readonly<Record<string, string>> | undefined;
 }
 
 /** What every Block is rendered with. */
@@ -119,6 +126,7 @@ interface BlockContext {
   isRtl: boolean;
   mergeTagSyntax: MergeTagSyntax;
   page: Rgba;
+  sampleValues: Readonly<Record<string, string>> | undefined;
   settings: EmailSettings;
   socialIconsUrl: string | undefined;
   style: EmailStyle;
@@ -586,6 +594,7 @@ const customBlockToMjml = (
   }
   const rendered = definition.renderHtml(block.props.data, {
     device: "desktop",
+    sampleValues: context.sampleValues,
     settings: context.settings,
     style: context.style,
   });
@@ -972,10 +981,15 @@ export const documentToMjml = (
     locale,
     mergeTagSyntax,
     persona,
+    sampleValues,
     socialIconsUrl,
   }: RenderEmailOptions = {}
 ) => {
-  const { document } = prepareDynamicDocument(rawDocument, { locale, persona });
+  const { document } = prepareDynamicDocument(rawDocument, {
+    locale,
+    persona,
+    sampleValues,
+  });
   const { rows, settings } = document;
   const style = settings.style ?? {};
   const isRtl = settings.direction === "rtl";
@@ -997,6 +1011,7 @@ export const documentToMjml = (
     mergeTagSyntax: effectiveSyntax,
     page,
     phoneRules: [],
+    sampleValues: persona === undefined ? sampleValues : undefined,
     settings,
     videoLines: [],
     fontFamily: settings.fontFamily,
@@ -1090,11 +1105,11 @@ export const documentToMjml = (
   };
 };
 
-/** Throws if the document can't be trusted, and renders migrated older ones. */
+/** Throws `MailQuiltError` if the document can't be trusted, and renders migrated older ones. */
 export const toMjml = (document: unknown, options: RenderEmailOptions = {}) => {
   const loaded = loadBlocksDocument(document);
   if (!loaded.ok) {
-    throw new Error(loaded.reason);
+    throw new MailQuiltError(loaded.code, loaded.reason);
   }
   return documentToMjml(loaded.document, options);
 };

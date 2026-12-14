@@ -1,5 +1,6 @@
 import * as v from "valibot";
 
+import type { DisplayCondition, LockConfig } from "./dynamic.js";
 import { displayConditionSchema, lockConfigSchema } from "./dynamic.js";
 import { colorField, pixelField } from "./settings-fields.js";
 import type { SettingsField } from "./settings-fields.js";
@@ -45,6 +46,43 @@ export const paddingEntries = {
 
 /** The border's styles, in the order a person picks from. */
 const BORDER_STYLES = ["solid", "dashed", "dotted"] as const;
+
+/** Line style for a Column or Block border. */
+export type BorderStyle = (typeof BORDER_STYLES)[number];
+
+/** Padding properties shared by Rows, Columns, and Blocks (pixels, `0`–`200`). */
+export interface PaddingProps {
+  /** Top padding in pixels (`0`–`200`). */
+  paddingTop?: number;
+  /** Right padding in pixels (`0`–`200`). */
+  paddingRight?: number;
+  /** Bottom padding in pixels (`0`–`200`). */
+  paddingBottom?: number;
+  /** Left padding in pixels (`0`–`200`). */
+  paddingLeft?: number;
+}
+
+/** Border properties shared by Columns and Block Boxes. */
+export interface BorderProps {
+  /** Border color (`#rgb`, `#rrggbb`, `rgb()`, or `rgba()`). */
+  borderColor?: string;
+  /** Border line style (`"solid"`, `"dashed"`, or `"dotted"`). */
+  borderStyle?: BorderStyle;
+  /** Border thickness in pixels (`1`–`20`). */
+  borderWidth?: number;
+}
+
+/** Box, padding, border, corner, condition, and lock settings shared by every Block type. */
+export interface BlockBoxProps extends PaddingProps, BorderProps {
+  /** Corner radius in pixels (`0`–`100`). */
+  borderRadius?: number;
+  /** Background color behind the Block's Box (`#rgb`, `#rrggbb`, `rgb()`, or `rgba()`). */
+  boxBackgroundColor?: string;
+  /** Optional display rule controlling when the Block is rendered for a recipient. */
+  condition?: DisplayCondition;
+  /** Optional content/design governance lock on the Block. */
+  lock?: LockConfig;
+}
 
 export const borderEntries = {
   borderColor: v.optional(colorSchema),

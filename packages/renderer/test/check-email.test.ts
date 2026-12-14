@@ -1032,9 +1032,10 @@ describe(checkEmail, () => {
       ],
     ])("is quiet about %s", async (_, block, rowColor) => {
       const email = ready(block);
-      (email.rows[0] as { props: Record<string, unknown> }).props = {
-        backgroundColor: rowColor,
-      };
+      const [firstRow] = email.rows;
+      if (firstRow) {
+        firstRow.props = { backgroundColor: rowColor };
+      }
       await expect(codes(email)).resolves.toStrictEqual([]);
     });
 
@@ -1158,18 +1159,16 @@ describe(checkEmail, () => {
         const email = ready(
           text(boxColor ? { boxBackgroundColor: boxColor } : {})
         );
-        if (columnColor) {
-          const column = email.rows[0]?.columns[0] as {
-            props: Record<string, unknown>;
-          };
-          column.props = { backgroundColor: columnColor };
+        const [firstRow] = email.rows;
+        if (columnColor && firstRow?.columns[0]) {
+          firstRow.columns[0].props = { backgroundColor: columnColor };
         }
         email.version = 4;
         email.settings.style = style;
         email.settings.backgroundColor = page ?? "#ffffff";
-        (email.rows[0] as { props: Record<string, unknown> }).props = rowColor
-          ? { backgroundColor: rowColor }
-          : {};
+        if (firstRow) {
+          firstRow.props = rowColor ? { backgroundColor: rowColor } : {};
+        }
         await expect(codes(email)).resolves.toStrictEqual([
           "low-text-contrast",
         ]);

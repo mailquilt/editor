@@ -1,0 +1,4 @@
+{
+  "main": "../dist/unlayer.js",
+  "types": "../dist/unlayer.d.ts"
+}

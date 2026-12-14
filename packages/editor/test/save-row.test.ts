@@ -79,7 +79,7 @@ const makeDeferred = () => {
   return { promise, resolve: () => done() };
 };
 
-const makeHost = (onSaveRow?: (savedRow: SavedRow) => Promise<void> | void) => {
+const makeHost = (saveRow?: (savedRow: SavedRow) => Promise<void> | void) => {
   const base = createEmail();
   const doc: BlocksDocument = {
     ...base,
@@ -98,7 +98,7 @@ const makeHost = (onSaveRow?: (savedRow: SavedRow) => Promise<void> | void) => {
       },
     },
     isPhone: () => false,
-    onSaveRow: () => onSaveRow,
+    saveRow: () => saveRow,
     requestUpdate: updates,
     text,
   });

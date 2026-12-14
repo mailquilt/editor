@@ -22,7 +22,7 @@ import type { Text } from "./text.js";
 
 /**
  * Save Row popover (desktop `>= 640px`) and bottom sheet (phone `< 640px`) for
- * saving a Row back to the Host app's Saved Rows library via `onSaveRow`.
+ * saving a Row back to the Host app's Saved Rows library via `saveRow`.
  * Follows Direction A — Quiet Studio Extensions.
  */
 
@@ -59,7 +59,7 @@ interface SaveRowHost {
   focus: Pick<EditorFocus, "focusWhenRendered">;
   isPhone: () => boolean;
   onBeforeOpen?: () => void;
-  onSaveRow: () => HostAppProperties["onSaveRow"];
+  saveRow: () => HostAppProperties["saveRow"];
   requestUpdate: () => void;
   text: Text;
 }
@@ -275,8 +275,8 @@ export const createSaveRow = ({
   focus,
   isPhone,
   onBeforeOpen,
-  onSaveRow,
   requestUpdate,
+  saveRow,
   text,
 }: SaveRowHost) => {
   let state: SaveRowState | undefined;
@@ -324,7 +324,7 @@ export const createSaveRow = ({
     source: SaveRowSource,
     fromKeyboard: boolean
   ) => {
-    if (!onSaveRow()) {
+    if (!saveRow()) {
       return;
     }
     if (state?.busy) {
@@ -377,7 +377,7 @@ export const createSaveRow = ({
     if (!state || state.busy) {
       return;
     }
-    const save = onSaveRow();
+    const save = saveRow();
     if (!save) {
       close(false);
       return;

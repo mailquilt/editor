@@ -1566,4 +1566,59 @@ export async function resolve(specifier, context, nextResolve) {
       ).toStrictEqual([]);
     }
   );
+
+  it("substitutes sampleValues safely (HTML-escaped, blocks unsafe URLs, preserves Block conditions) and rejects invalid documents with MailQuiltError", async () => {
+    const unsafeHref = ["javascript", "alert(1)"].join(":");
+    const email = emailWithText("Hi {{first_name}} from {{unknown_tag}}");
+    const firstCol = email.rows[0]?.columns[0];
+    if (firstCol?.blocks[0]) {
+      firstCol.blocks[0].props.condition = {
+        match: "all",
+        rules: [{ field: "plan", operator: "equals", value: "pro" }],
+      };
+      firstCol.blocks.push({
+        id: "btn-1",
+        props: { href: "{{cta_url}}", label: "Go" },
+        type: "button",
+      });
+    }
+
+    const [blocksHtml, rawHtmlDoc] = await Promise.all([
+      renderEmail(email, {
+        sampleValues: {
+          cta_url: unsafeHref,
+          first_name: "<Ada & Co>",
+        },
+      }),
+      renderEmail(
+        {
+          html: "<p>Hi {{first_name}}</p>",
+          kind: "html",
+          settings: {},
+          version: 7,
+        },
+        { sampleValues: { first_name: "<script>alert(1)</script>" } }
+      ),
+    ]);
+
+    expect({
+      blocksPreservesCondition: blocksHtml.includes("{{#if"),
+      blocksSafeText:
+        blocksHtml.includes("&lt;Ada &amp; Co&gt;") &&
+        blocksHtml.includes("{{unknown_tag}}") &&
+        !blocksHtml.includes(unsafeHref),
+      htmlDocEscaped:
+        rawHtmlDoc.includes("&lt;script&gt;alert(1)&lt;/script&gt;") &&
+        !rawHtmlDoc.includes("<script>"),
+    }).toStrictEqual({
+      blocksPreservesCondition: true,
+      blocksSafeText: true,
+      htmlDocEscaped: true,
+    });
+
+    await expect(renderEmail(null)).rejects.toMatchObject({
+      code: "not-an-object",
+      name: "MailQuiltError",
+    });
+  });
 });

@@ -65,34 +65,11 @@ const mergeTags = [
 />;
 ```
 
-A new array or object reference at each render is fine — the editor only redraws when its contents change. For `<mail-quilt-shell>`, pass `heading`, `actions` (space-separated, such as `actions="export-html"`), `save-key`, and `importEmail` the same way. Standard HTML props such as `className`, `style`, and `aria-label` pass through to the element, and children with `slot="header-start"` or `slot="header-end"` slot into the top bar.
-
-### Callback properties starting with `on`
-
-React 19 treats any custom-element JSX prop starting with `on` whose value is a function as a DOM event listener (`addEventListener`) instead of a property write. Because of that, assign the six `on*` callback properties (`onSaveRow`, `onSyncedRowChange`, `onCreateComment`, `onReplyComment`, `onResolveComment`, and `onDeleteComment`) through a `ref` instead of JSX:
-
-```tsx
-const editorRef = useRef<MailQuilt>(null);
-
-useLayoutEffect(() => {
-  const el = editorRef.current;
-  if (!el) return;
-  el.onSaveRow = handleSaveRow;
-  return () => {
-    el.onSaveRow = undefined;
-  };
-}, [handleSaveRow]);
-
-return <mail-quilt ref={editorRef} value={email} />;
-```
-
-`@mailquilt/editor/react` omits those six keys from JSX props so TypeScript catches accidental JSX usage at compile time.
+A new array or object reference at each render is fine — the editor only redraws when its contents change. All callback properties (`uploadImage`, `pickImage`, `sendTest`, `saveRow`, `syncedRowChange`, `createComment`, `replyComment`, `resolveComment`, `deleteComment`, `checkLinks`, `importHtml`, `importEmail`, `richTextPlugins`) avoid an `on*` prefix so React 19 binds them directly as JSX props without needing a `ref`. For `<mail-quilt-shell>`, pass `heading`, `actions` (space-separated, such as `actions="export-html"`), `save-key`, and `importEmail` the same way. Standard HTML props such as `className`, `style`, and `aria-label` pass through to the element, and children with `slot="header-start"` or `slot="header-end"` slot into the top bar.
 
 ## Server rendering (Next.js, React Router, TanStack Start, Astro)
 
-`@mailquilt/editor` registers custom elements in the browser and references `HTMLElement` when imported, so importing it at the top level of a server-rendered module fails on the server.
-
-In an SSR framework, import `@mailquilt/editor` inside a client-only component's `useEffect` and wait until the element is defined before passing object/function props (or mount the component client-only with your framework's helper, such as `next/dynamic(..., { ssr: false })` or Astro's `client:only="react"`):
+`@mailquilt/editor` registers custom elements in the browser (`customElements.define`), so in SSR frameworks import it inside a client-only component's `useEffect` and wait until the element is defined in the browser before passing object/function props (or mount the component client-only with your framework's helper, such as `next/dynamic(..., { ssr: false })` or Astro's `client:only="react"`):
 
 ```tsx
 "use client";
@@ -104,6 +81,7 @@ export function ClientEditor({ initial }: { initial: EmailDocument }) {
   const editor = useRef<MailQuilt>(null);
   const [ready, setReady] = useState(
     () =>
+      typeof window !== "undefined" &&
       typeof customElements !== "undefined" &&
       customElements.get("mail-quilt") !== undefined
   );

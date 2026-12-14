@@ -108,7 +108,9 @@ describe("updateEmailStyle", () => {
   ])("refuses %s", (_name, style, reason) => {
     const { editor } = setup();
 
-    expect(editor.apply({ style, type: "updateEmailStyle" })).toStrictEqual({
+    expect(
+      editor.apply({ style: style as never, type: "updateEmailStyle" })
+    ).toStrictEqual({
       code: "invalidProps",
       ok: false,
       reason: expect.stringMatching(reason),

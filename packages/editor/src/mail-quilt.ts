@@ -595,6 +595,14 @@ const isLocalTextCommitOp = (
  * `value`), and `mq-presence`. Use `exportHtml()`, `exportText()`, `apply()`,
  * `applyRemote()`, `select()`, `getSelection()`, `setPresence()`,
  * `clearPresence()`, and `subscribeOperations()` for imperative control.
+ *
+ * @fires {MailQuiltChangeEvent} mq-change - Fired after each local or programmatic edit with `{ document }`.
+ * @fires {MailQuiltErrorEvent} mq-error - Fired when a document assigned to `value` is refused, with `{ reason }`.
+ * @fires {MailQuiltPresenceEvent} mq-presence - Fired when the local user's selection target, editing state, or mode changes.
+ *
+ * Slots: `header-start`, `header-end`.
+ * CSS parts: `frame`, `top-bar`.
+ * CSS custom properties: `--mq-accent`, `--mq-sticky-top`, `--mq-font-family`, `--mq-color-workspace`, `--mq-color-surface`, `--mq-color-text`, plus all `--mq-*` tokens in `custom-elements.json`.
  */
 export class MailQuilt extends LitElement implements HostAppProperties {
   static override properties = {
@@ -644,33 +652,33 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     mergeTags: { attribute: false, hasChanged: hasHostListChanged },
     mergeTagSyntax: { attribute: false, hasChanged: hasHostListChanged },
     modes: { attribute: false, hasChanged: hasHostListChanged },
-    onCreateComment: {
+    createComment: {
       attribute: false,
       hasChanged: (next: unknown, previous: unknown) =>
         Boolean(next) !== Boolean(previous),
     },
-    onDeleteComment: {
+    deleteComment: {
       attribute: false,
       hasChanged: (next: unknown, previous: unknown) =>
         Boolean(next) !== Boolean(previous),
     },
-    onReplyComment: {
+    replyComment: {
       attribute: false,
       hasChanged: (next: unknown, previous: unknown) =>
         Boolean(next) !== Boolean(previous),
     },
-    onResolveComment: {
+    resolveComment: {
       attribute: false,
       hasChanged: (next: unknown, previous: unknown) =>
         Boolean(next) !== Boolean(previous),
     },
     // As uploadImage: only presence toggles the Save Row UI.
-    onSaveRow: {
+    saveRow: {
       attribute: false,
       hasChanged: (next: unknown, previous: unknown) =>
         Boolean(next) !== Boolean(previous),
     },
-    onSyncedRowChange: {
+    syncedRowChange: {
       attribute: false,
       hasChanged: (next: unknown, previous: unknown) =>
         Boolean(next) !== Boolean(previous),
@@ -755,51 +763,89 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   /** Lit's, which is this element's shadow root, as Lit attaches it. */
   declare readonly renderRoot: ShadowRoot;
 
+  /** Optional BYO AI client (for example from `@mailquilt/ai`) enabling AI Composer, visual diffs, inline Rewrite, and Check Auto-fix. */
   declare ai: HostAppProperties["ai"];
+  /** Enables the opt-in sanitized HTML Block in the Add panel, insert picker, and `/` slash menu. Defaults to `false`. */
   declare allowHtmlBlock: HostAppProperties["allowHtmlBlock"];
+  /** Enables Full HTML Mode (`HtmlDocument` CodeMirror split editor with live preview). Defaults to `false`. */
   declare allowHtmlMode: HostAppProperties["allowHtmlMode"];
+  /** Translation locales offered in the topbar Locale switcher. */
   declare availableLocales: HostAppProperties["availableLocales"];
+  /** Allowlist filtering and ordering the Block types offered in the left rail, Add panel, and insert picker. */
   declare blocks: HostAppProperties["blocks"];
+  /** Brand Check guardrails (approved colors, fonts, disallowed words, link domains, and HTML size budget) run in Check Mode. */
   declare brand: HostAppProperties["brand"];
+  /** Shows the Protection (`Open | Design | All`) lock control in the Right Inspector. Defaults to `false`. */
   declare canLock: HostAppProperties["canLock"];
+  /** Allows editing and unlocking locked Rows and Blocks (`bypassLocks: true`). Defaults to `false`. */
   declare canUnlock: HostAppProperties["canUnlock"];
+  /** Optional async broken-link checker invoked from Check Mode's "Check links" button. */
   declare checkLinks: HostAppProperties["checkLinks"];
+  /** Optional sync or async custom host rules evaluated in Check Mode with optional 1-click fixes. */
   declare checkRules: HostAppProperties["checkRules"];
+  /** Chrome framing style: `"floating"` cards (default) or `"docked"` flush rails. */
   declare chrome: MailQuiltChrome | undefined;
+  /** Host-owned threaded review comments anchored to Email, Row, or Block IDs (never serialized into document JSON). */
   declare comments: HostAppProperties["comments"];
+  /** Controls offline Can I email advisories ("Client notes") in Check Mode. Defaults to `true`. */
   declare compatibility: HostAppProperties["compatibility"];
+  /** Current signed-in user for comment attribution, delete permissions, and self-filtering in presence. */
   declare currentUser: HostAppProperties["currentUser"];
+  /** Host-registered Custom Block definitions merged over `BUILTIN_CUSTOM_BLOCKS` (such as `countdown`). */
   declare customBlocks: HostAppProperties["customBlocks"];
+  /** Host web fonts offered under "Your fonts" in Style Mode. */
   declare fonts: HostAppProperties["fonts"];
+  /** Optional HTML → Blocks converter (such as `importHtml` from `@mailquilt/importers`) for switching out of Full HTML Mode. */
   declare importHtml: HostAppProperties["importHtml"];
+  /** Host Media Library provider powering Mail Quilt's built-in asset picker modal (ignored when `pickImage` is set). */
   declare media: HostAppProperties["media"];
+  /** Host Merge Tags offered when typing `{{`, in settings fields, and checked in Check Mode. */
   declare mergeTags: HostAppProperties["mergeTags"];
+  /** ESP Merge Tag syntax (`"handlebars"`, `"liquid"`, `"jinja"`, `"mailchimp"`, or `{ open, close }`). */
   declare mergeTagSyntax: HostAppProperties["mergeTagSyntax"];
+  /** Allowlist of editor Modes shown in the top bar (`"edit"`, `"style"`, `"check"`). */
   declare modes: HostAppProperties["modes"];
-  declare onCreateComment: HostAppProperties["onCreateComment"];
-  declare onDeleteComment: HostAppProperties["onDeleteComment"];
-  declare onReplyComment: HostAppProperties["onReplyComment"];
-  declare onResolveComment: HostAppProperties["onResolveComment"];
-  declare onSaveRow: HostAppProperties["onSaveRow"];
-  declare onSyncedRowChange: HostAppProperties["onSyncedRowChange"];
+  /** Callback invoked when the user creates a new review comment thread. Enables the Comments panel and composer. */
+  declare createComment: HostAppProperties["createComment"];
+  /** Callback invoked when the user deletes a comment message or thread. */
+  declare deleteComment: HostAppProperties["deleteComment"];
+  /** Callback invoked when the user replies to an existing review comment thread. */
+  declare replyComment: HostAppProperties["replyComment"];
+  /** Callback invoked when the user resolves or reopens a review comment thread. */
+  declare resolveComment: HostAppProperties["resolveComment"];
+  /** Callback invoked when the user saves a Row to the Host app's Saved Rows library. Enables Save Row UI. */
+  declare saveRow: HostAppProperties["saveRow"];
+  /** Callback invoked when the user clicks "Update all" on a Synced Row instance. */
+  declare syncedRowChange: HostAppProperties["syncedRowChange"];
+  /** Optional Test Personas offered in Check Studio to preview Display Conditions, Loops, and Merge Tags. */
   declare personas: HostAppProperties["personas"];
+  /** Custom host image picker overriding the built-in Media Library modal. */
   declare pickImage: HostAppProperties["pickImage"];
+  /** Live remote collaborators currently viewing or editing this email (never serialized into document JSON). */
   declare presence: HostAppProperties["presence"];
-  /** Layout preset: full Studio (default) or distraction-free Simple writing mode. */
+  /** Layout preset: full Studio (`"studio"`, default) or distraction-free Simple writing mode (`"simple"`). */
   declare preset: MailQuiltPreset | undefined;
+  /** Optional ProseMirror plugin factory mounted on each Text and Heading Block view (e.g. `y-prosemirror`). */
   declare richTextPlugins: HostAppProperties["richTextPlugins"];
+  /** Ready-made Saved Rows offered in the Rows list `+` menu and Add panel. */
   declare savedRows: HostAppProperties["savedRows"];
+  /** Sender display name shown in Check Mode's inbox preview header. */
   declare sender: HostAppProperties["sender"];
+  /** Callback invoked by Check Mode's "Send a test" button with `{ html, text, subject }`. */
   declare sendTest: HostAppProperties["sendTest"];
+  /** Base URL serving Social Block PNG icons instead of the default jsDelivr CDN. */
   declare socialIconsUrl: HostAppProperties["socialIconsUrl"];
+  /** Ready-made Starter emails offered on the start screen when `value` has zero Rows. */
   declare starterEmails: HostAppProperties["starterEmails"];
+  /** UI localization dictionary overriding default English `STRINGS` (see `@mailquilt/editor/locales`). */
   declare strings: HostAppProperties["strings"];
+  /** Subject line shown in Check Mode's inbox preview header and passed to `sendTest`. */
   declare subject: HostAppProperties["subject"];
+  /** Image upload callback returning `{ url }` for Image Blocks, dropped files, and Video thumbnails. */
   declare uploadImage: HostAppProperties["uploadImage"];
   /**
-   * The editor's built-in theme: `light`, the default, `dark`, or `auto`,
-   * which follows the person's system. A theme token set on the element wins
-   * over either. The email keeps its own colors.
+   * The editor's built-in theme: `"light"` (default), `"dark"`, or `"auto"`,
+   * which follows the user's system preference. Host `--mq-*` tokens win over either.
    */
   declare theme: MailQuiltTheme | undefined;
   /**
@@ -1536,8 +1582,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     focus: this.#focus,
     isPhone: () => this.#phone,
     onBeforeOpen: () => this.#rowsList.closeAdd(false),
-    onSaveRow: () => this.onSaveRow,
     requestUpdate: () => this.requestUpdate(),
+    saveRow: () => this.saveRow,
     text: this.#text,
   });
   readonly #editing = createEditingActions({
@@ -2477,7 +2523,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     if (changed.has("savedRows")) {
       this.#savedRows = usableSavedRows(this.savedRows);
     }
-    if (changed.has("onSaveRow") && !this.onSaveRow) {
+    if (changed.has("saveRow") && !this.saveRow) {
       this.#saveRow.reset();
     }
     if (email?.rows.length) {
@@ -2798,7 +2844,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   }
 
   get #commentsEnabled(): boolean {
-    return this.comments !== undefined || this.onCreateComment !== undefined;
+    return this.comments !== undefined || this.createComment !== undefined;
   }
 
   #localPresenceTarget(): PresenceTarget {
@@ -3056,7 +3102,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   }
 
   async #submitNewComment() {
-    const handler = this.onCreateComment;
+    const handler = this.createComment;
     const body = this.#composerText.trim();
     if (!handler || body.length === 0 || this.#composerSubmitting) {
       return;
@@ -3080,7 +3126,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   }
 
   async #submitReplyComment(threadId: string) {
-    const handler = this.onReplyComment;
+    const handler = this.replyComment;
     const body = (this.#replyDrafts.get(threadId) ?? "").trim();
     if (!handler || body.length === 0 || this.#replySubmittingThreadId) {
       return;
@@ -3123,12 +3169,12 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     },
     onDeleteMessage: (threadId, messageId) => {
       void this.#runThreadAction(threadId, () =>
-        this.onDeleteComment?.({ messageId, threadId })
+        this.deleteComment?.({ messageId, threadId })
       );
     },
     onDeleteThread: (threadId) => {
       void this.#runThreadAction(threadId, () =>
-        this.onDeleteComment?.({ threadId })
+        this.deleteComment?.({ threadId })
       );
     },
     onFilterChange: (tab) => {
@@ -3155,7 +3201,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     },
     onResolveToggle: (threadId, resolved) => {
       void this.#runThreadAction(threadId, () =>
-        this.onResolveComment?.({ resolved, threadId })
+        this.resolveComment?.({ resolved, threadId })
       );
     },
   };
@@ -3166,10 +3212,10 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   ): CommentsPanelModel {
     return {
       activeThreadId: this.#activeThreadId,
-      canCreate: Boolean(this.onCreateComment),
-      canDelete: Boolean(this.onDeleteComment),
-      canReply: Boolean(this.onReplyComment),
-      canResolve: Boolean(this.onResolveComment),
+      canCreate: Boolean(this.createComment),
+      canDelete: Boolean(this.deleteComment),
+      canReply: Boolean(this.replyComment),
+      canResolve: Boolean(this.resolveComment),
       composerError: this.#composerError,
       composerSubmitting: this.#composerSubmitting,
       composerTarget: this.#currentComposerTarget(),
@@ -4464,7 +4510,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     return {
       canLock: Boolean(this.canLock),
       canUnlock: Boolean(this.canUnlock),
-      canUpdateSyncedRow: Boolean(this.onSyncedRowChange),
+      canUpdateSyncedRow: Boolean(this.syncedRowChange),
       detachSyncedRow: (rowId: string) => {
         this.#apply({ rowId, type: "detachSyncedRow" }, { refusable: true });
       },
@@ -4501,8 +4547,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       updateSyncedRow: (rowId: string) => {
         const currentDoc = this.#editor?.getDocument();
         const row = currentDoc?.rows.find((r) => r.id === rowId);
-        if (row?.props.syncedRowId && this.onSyncedRowChange) {
-          void this.onSyncedRowChange({
+        if (row?.props.syncedRowId && this.syncedRowChange) {
+          void this.syncedRowChange({
             row: structuredClone(row),
             syncedRowId: row.props.syncedRowId,
           });
@@ -4588,7 +4634,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       insertMergeTag: offersTags ? this.#insertMergeTag : undefined,
       linkField: this.#linkForm.state,
       rowsList: this.#rowsList.state,
-      saveRow: this.onSaveRow
+      saveRow: this.saveRow
         ? {
             open: this.#saveRow.open,
             state: this.#saveRow.state,
@@ -5345,7 +5391,10 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   }
 }
 
-if (!customElements.get("mail-quilt")) {
+if (
+  typeof customElements !== "undefined" &&
+  !customElements.get("mail-quilt")
+) {
   customElements.define("mail-quilt", MailQuilt);
 }
 

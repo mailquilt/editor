@@ -1,5 +1,33 @@
 export { BLOCK_TYPES } from "./blocks.js";
-export type { BlockType } from "./blocks.js";
+export type {
+  Align,
+  BlockProps,
+  BlockType,
+  ButtonBlockProps,
+  CustomBlockProps,
+  DividerBlockProps,
+  HeadingBlockProps,
+  HeadingLevel,
+  HtmlBlockProps,
+  ImageBlockProps,
+  MenuBlockProps,
+  MenuLink,
+  SocialBlockProps,
+  SocialIconSize,
+  SocialIconStyle,
+  SocialLink,
+  SocialNetwork,
+  SpacerBlockProps,
+  TextBlockProps,
+} from "./blocks.js";
+export type {
+  BlockBoxProps,
+  BorderProps,
+  BorderStyle,
+  PaddingProps,
+} from "./box-settings.js";
+export type { ShowOn } from "./device-settings.js";
+export type { VideoBlockProps, VideoPlayMode } from "./video-block.js";
 export { BUILTIN_CUSTOM_BLOCKS, countdownBlock } from "./countdown-block.js";
 export type { CountdownBlockProps, CountdownStyle } from "./countdown-block.js";
 export { defineCustomBlock } from "./custom-blocks.js";
@@ -12,7 +40,7 @@ export type {
   PublicSettingsListItemField,
   PublicSettingsSelectOption,
 } from "./custom-blocks.js";
-export type { TableCell } from "./table-block.js";
+export type { TableBlockProps, TableCell } from "./table-block.js";
 export type {
   BackgroundImage,
   BackgroundImagePosition,
@@ -20,10 +48,18 @@ export type {
   BackgroundImageSize,
 } from "./background-image.js";
 export { createEmail, createHtmlEmail } from "./create-email.js";
-export type { CreateHtmlEmailOptions } from "./create-email.js";
-export { isBlocksDocument, isHtmlDocument } from "./document.js";
+export type {
+  CreateEmailOptions,
+  CreateHtmlEmailOptions,
+} from "./create-email.js";
+export {
+  DOCUMENT_VERSION,
+  isBlocksDocument,
+  isHtmlDocument,
+} from "./document.js";
 export type {
   Block,
+  BlockOf,
   BlocksDocument,
   Column,
   EmailDocument,
@@ -34,8 +70,11 @@ export type {
   Row,
   WebFont,
 } from "./document.js";
-export type { ColumnProps } from "./column-settings.js";
+export { MailQuiltError } from "./errors.js";
+export type { LoadErrorCode } from "./errors.js";
+export type { ColumnProps, VerticalAlign } from "./column-settings.js";
 export type { RowProps } from "./row-settings.js";
+export { headingText, richText } from "./rich-text.js";
 export type {
   RichTextDocument,
   RichTextHardBreak,
@@ -47,7 +86,14 @@ export type {
   RichTextParagraph,
   RichTextText,
 } from "./rich-text.js";
-export type { Command, NewBlock, NewColumn } from "./command-schema.js";
+export type {
+  BlockPropsPatch,
+  Command,
+  NewBlock,
+  NewBlockProps,
+  NewColumn,
+  NullablePatch,
+} from "./command-schema.js";
 export type { RefusalCode } from "./commands.js";
 export type { RowLayout } from "./row-layouts.js";
 export { ROW_LAYOUTS } from "./row-layouts.js";

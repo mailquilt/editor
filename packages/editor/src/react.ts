@@ -1,6 +1,6 @@
 // React's JSX types `<mail-quilt>` and `<mail-quilt-shell>` from this, which
-// a React app adds with `/// <reference types="@mailquilt/editor/react" />`.
-// Only types, as `react` is the app's own.
+// a React app adds with `/// <reference types="@mailquilt/editor/react" />`
+// (or `import "@mailquilt/editor/react"`). Only types, as `react` is the app's own.
 import type { DetailedHTMLProps, HTMLAttributes } from "react";
 
 import type {
@@ -16,22 +16,10 @@ import type {
 } from "./mail-quilt.js";
 
 /**
- * React 19 turns any custom-element prop starting with `on` whose value is a
- * function into `addEventListener(name.slice(2), fn)` rather than a property
- * write, so these callback properties are set on the element via a `ref`.
- */
-type RefOnlyCallbackProp =
-  | "onCreateComment"
-  | "onDeleteComment"
-  | "onReplyComment"
-  | "onResolveComment"
-  | "onSaveRow"
-  | "onSyncedRowChange";
-
-/**
- * An element's props in React 19 JSX: HTML attributes, its non-`on*`
- * properties (which React 19 sets as properties once the element is defined),
- * and the custom events both elements dispatch.
+ * An element's props in React 19 JSX: HTML attributes, all custom-element
+ * properties (including callbacks such as `uploadImage`, `saveRow`,
+ * `syncedRowChange`, and comment handlers, which React 19 sets directly as
+ * properties), and the `mq-*` custom events both elements dispatch.
  */
 export type MailQuiltReactElementProps<
   Element extends HTMLElement,
@@ -40,7 +28,7 @@ export type MailQuiltReactElementProps<
   DetailedHTMLProps<HTMLAttributes<Element>, Element>,
   keyof Props | "onChange" | "onError"
 > &
-  Omit<Props, RefOnlyCallbackProp> & {
+  Props & {
     "onmq-change"?: ((event: MailQuiltChangeEvent) => void) | undefined;
     "onmq-error"?: ((event: MailQuiltErrorEvent) => void) | undefined;
     "onmq-presence"?: ((event: MailQuiltPresenceEvent) => void) | undefined;

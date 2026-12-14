@@ -35,7 +35,7 @@ editor.savedRows = SAVED_ROWS;
 editor.mergeTags = TEMPLATE_MERGE_TAGS;
 
 // Opening an email with zero Rows displays the Starter email picker
-editor.value = { ...createEmail(), rows: [] };
+editor.value = createEmail({ empty: true });
 ```
 
 ### Wire into React
@@ -49,7 +49,7 @@ import {
   TEMPLATE_MERGE_TAGS,
 } from "@mailquilt/templates";
 
-const emptyEmail = { ...createEmail(), rows: [] };
+const emptyEmail = createEmail({ empty: true });
 
 export function EmailStudio() {
   return (
@@ -66,19 +66,15 @@ export function EmailStudio() {
 }
 ```
 
-### Pick only what you need (tree-shakable)
+### Pick only what you need (tree-shakable & subpath exports)
 
-Every Starter email and Saved Row is exported individually so bundlers drop unused entries:
+Every Starter email and Saved Row is exported individually so bundlers drop unused entries. In Node.js or non-bundled ESM, use the subpath entrypoints (`@mailquilt/templates/starters`, `@mailquilt/templates/rows`, `@mailquilt/templates/merge-tags`) to load only what you need:
 
 ```ts
 import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
-import {
-  footerDark,
-  founderLetter,
-  headerWithNav,
-  saasWelcome,
-  TEMPLATE_MERGE_TAGS,
-} from "@mailquilt/templates";
+import { TEMPLATE_MERGE_TAGS } from "@mailquilt/templates/merge-tags";
+import { footerDark, headerWithNav } from "@mailquilt/templates/rows";
+import { founderLetter, saasWelcome } from "@mailquilt/templates/starters";
 
 const html = await renderEmail(saasWelcome.email);
 const text = renderText(saasWelcome.email);
@@ -135,8 +131,9 @@ const problems = await checkEmail(saasWelcome.email, {
 
 ## Important defaults and gotchas
 
-- **Why `{ ...createEmail(), rows: [] }`:** `createEmail()` creates one Row with an empty Text Block. The editor only shows the Starter email start screen when `rows` is empty (`rows.length === 0`).
-- **Format `v4` auto-migration and `--strict`:** Static fixtures in `@mailquilt/templates` are stored in Format `v4` and auto-migrate losslessly to Format `v7` inside `loadDocument()`, `renderEmail()`, and `<mail-quilt>`. Running `mailquilt check --strict` on an un-migrated template JSON written straight to disk will fail until it is saved through `loadDocument()` or the editor.
+- **Why `createEmail({ empty: true })`:** `createEmail()` creates one Row with an empty Text Block by default. The editor only shows the Starter email start screen when `rows` is empty (`rows.length === 0`).
+- **Native Format `v7`:** Every Starter email and Saved Row ships natively in Format `v7`, so writing a template straight to disk passes `mailquilt check --strict` without migration.
+- **Do not mutate exported singletons in place:** Starter emails and Saved Rows are shared module-level constants. Clone with `structuredClone()` before mutating them in your own code (passing them to `<mail-quilt>` or `createEditor()` clones automatically).
 - **Custom `mergeTags` lists:** If you replace `TEMPLATE_MERGE_TAGS` with your own list that omits tags referenced in a Starter email, `checkEmail()` will flag `unknown-merge-tag` until those tags are replaced or merged.
 
 ## Related packages

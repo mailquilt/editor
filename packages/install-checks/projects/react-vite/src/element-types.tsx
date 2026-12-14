@@ -19,6 +19,12 @@ export const ElementTypesCheck = () => {
       <mail-quilt value={null} />
       <mail-quilt value={emptyEmail} />
       <mail-quilt
+        createComment={(input) => {
+          void input.body;
+        }}
+        deleteComment={(input) => {
+          void input.threadId;
+        }}
         inert={undefined}
         mergeTags={[
           {
@@ -38,7 +44,19 @@ export const ElementTypesCheck = () => {
           void event.detail.mode;
         }}
         ref={editorRef}
+        replyComment={(input) => {
+          void input.threadId;
+        }}
+        resolveComment={(input) => {
+          void input.resolved;
+        }}
+        saveRow={(savedRow) => {
+          void savedRow.name;
+        }}
         strings={{ "topBar.undo": undefined }}
+        syncedRowChange={(detail) => {
+          void detail.syncedRowId;
+        }}
         theme={undefined}
         value={maybeEmail}
       />
@@ -62,8 +80,8 @@ export const ElementTypesCheck = () => {
       <mail-quilt-shell value={42} />
       {/* @ts-expect-error Use onmq-change instead of React's onChange. */}
       <mail-quilt onChange={() => null} />
-      {/* @ts-expect-error React 19 turns on* functions into addEventListener; set onSaveRow via ref. */}
-      <mail-quilt onSaveRow={() => null} />
+      {/* @ts-expect-error saveRow receives a SavedRow, not a number. */}
+      <mail-quilt saveRow={(bad: number) => bad} />
     </>
   );
 };

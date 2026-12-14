@@ -1,15 +1,16 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
 import { importEmail } from "@mailquilt/importers";
 import type { ImportFormat } from "@mailquilt/importers";
 
-import type { CliIo } from "./render.js";
+import { DEFAULT_CLI_IO, readInputText } from "./io.js";
+import type { CliIo } from "./io.js";
 
-const IMPORT_HELP = `Usage: mailquilt import <file> [options]
+const IMPORT_HELP = `Usage: mailquilt import <file|-> [options]
 
-Import HTML, MJML, Unlayer JSON, or Beefree JSON into a Mail Quilt Format v7 BlocksDocument JSON.
+Import HTML, MJML, Unlayer JSON, or Beefree JSON (or stdin via "-") into a Mail Quilt Format v7 BlocksDocument JSON.
 
 Options:
   --from <format>         Source format: auto (default), html, mjml, unlayer, or beefree
@@ -31,6 +32,19 @@ const VALID_FORMATS = new Set<string>([
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
+const emitImportFailure = (
+  io: CliIo,
+  asJson: boolean,
+  error: string
+): number => {
+  if (asJson) {
+    io.stdout.write(`${JSON.stringify({ error, ok: false }, null, 2)}\n`);
+  } else {
+    io.stderr.write(`mailquilt import: ${error}\n`);
+  }
+  return 1;
+};
+
 const writeImportOutput = async (
   io: CliIo,
   cwd: string,
@@ -45,10 +59,11 @@ const writeImportOutput = async (
       await mkdir(path.dirname(outPath), { recursive: true });
       await writeFile(outPath, documentJson, "utf-8");
     } catch (error) {
-      io.stderr.write(
-        `mailquilt import: failed to write "${outArg}": ${errorMessage(error)}\n`
+      return emitImportFailure(
+        io,
+        asJsonEnvelope,
+        `failed to write "${outArg}": ${errorMessage(error)}`
       );
-      return 1;
     }
     if (asJsonEnvelope) {
       io.stdout.write(
@@ -99,8 +114,9 @@ const writeImportOutput = async (
 /** Runs `mailquilt import`, converting Unlayer, Beefree, MJML, or raw HTML into Format `v7` JSON and returning `0` on success or `1` on error. */
 export const runImport = async (
   args: readonly string[],
-  io: CliIo
+  io: CliIo = DEFAULT_CLI_IO
 ): Promise<number> => {
+  const requestedJson = args.includes("--json");
   let parsed: ReturnType<typeof parseArgs>;
   try {
     parsed = parseArgs({
@@ -117,8 +133,7 @@ export const runImport = async (
       strict: true,
     });
   } catch (error) {
-    io.stderr.write(`mailquilt import: ${errorMessage(error)}\n`);
-    return 1;
+    return emitImportFailure(io, requestedJson, errorMessage(error));
   }
 
   if (parsed.values.help) {
@@ -126,35 +141,57 @@ export const runImport = async (
     return 0;
   }
 
+  const asJson = parsed.values.json === true;
   const [inputFile] = parsed.positionals;
   if (!inputFile || parsed.positionals.length > 1) {
-    io.stderr.write("mailquilt import: expected a single <file> argument.\n");
-    return 1;
+    return emitImportFailure(io, asJson, "expected a single <file> argument.");
+  }
+
+  if (
+    typeof parsed.values.out === "string" &&
+    parsed.values.out.trim() === ""
+  ) {
+    return emitImportFailure(
+      io,
+      asJson,
+      "--out must be a non-empty file path."
+    );
+  }
+  if (
+    typeof parsed.values.language === "string" &&
+    parsed.values.language.trim() === ""
+  ) {
+    return emitImportFailure(
+      io,
+      asJson,
+      "--language must be a non-empty language code."
+    );
   }
 
   const fromRaw =
     typeof parsed.values.from === "string" ? parsed.values.from : "auto";
   if (!VALID_FORMATS.has(fromRaw)) {
-    io.stderr.write(
-      `mailquilt import: unsupported --from format "${fromRaw}". Expected auto, html, mjml, unlayer, or beefree.\n`
+    return emitImportFailure(
+      io,
+      asJson,
+      `unsupported --from format "${fromRaw}". Expected auto, html, mjml, unlayer, or beefree.`
     );
-    return 1;
   }
 
   const cwd = io.cwd ?? process.cwd();
   let rawText: string;
   try {
-    rawText = await readFile(path.resolve(cwd, inputFile), "utf-8");
+    rawText = await readInputText(inputFile, cwd, io);
   } catch (error) {
-    io.stderr.write(
-      `mailquilt import: failed to read "${inputFile}": ${errorMessage(error)}\n`
+    return emitImportFailure(
+      io,
+      asJson,
+      `failed to read "${inputFile}": ${errorMessage(error)}`
     );
-    return 1;
   }
 
   const defaultLanguage =
-    typeof parsed.values.language === "string" &&
-    parsed.values.language.trim() !== ""
+    typeof parsed.values.language === "string"
       ? parsed.values.language.trim()
       : undefined;
 
@@ -166,15 +203,14 @@ export const runImport = async (
       from: fromRaw as "auto" | ImportFormat,
     });
   } catch (error) {
-    io.stderr.write(`mailquilt import: ${errorMessage(error)}\n`);
-    return 1;
+    return emitImportFailure(io, asJson, errorMessage(error));
   }
 
   return await writeImportOutput(
     io,
     cwd,
     typeof parsed.values.out === "string" ? parsed.values.out : undefined,
-    parsed.values.json === true,
+    asJson,
     imported
   );
 };

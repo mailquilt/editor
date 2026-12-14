@@ -397,7 +397,7 @@ export const validateBlockPropsForDocument = (
       BUILTIN_CUSTOM_BLOCKS
     );
     return validateCustomBlockPayload(
-      { ...block, props: parsedProps.output } as Block,
+      { ...block, props: parsedProps.output } as unknown as Block,
       customBlockMap
     );
   }

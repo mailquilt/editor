@@ -308,7 +308,7 @@ export interface OwnPanelsApi {
   rowsList: RowsListState;
   /**
    * Saving a Row back to the Host app's Saved Rows library. Unset when the
-   * Host app doesn't provide `onSaveRow`, so zero Save Row UI is rendered.
+   * Host app doesn't provide `saveRow`, so zero Save Row UI is rendered.
    */
   saveRow?: SaveRowPanelApi | undefined;
 

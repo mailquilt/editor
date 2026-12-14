@@ -1,0 +1,4 @@
+{
+  "main": "../dist/merge-tags.js",
+  "types": "../dist/merge-tags.d.ts"
+}

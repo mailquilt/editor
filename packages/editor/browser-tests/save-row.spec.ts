@@ -31,7 +31,7 @@ const attachRecordingSaveRow = (page: Page) =>
   canvas(page).evaluate((element) => {
     const saved: SavedRow[] = [];
     (window as unknown as { __savedRows: SavedRow[] }).__savedRows = saved;
-    (element as MailQuilt).onSaveRow = (savedRow: SavedRow) => {
+    (element as MailQuilt).saveRow = (savedRow: SavedRow) => {
       saved.push(savedRow);
     };
   });
@@ -41,8 +41,8 @@ const readSavedRows = (page: Page) =>
     () => (window as unknown as { __savedRows: SavedRow[] }).__savedRows
   );
 
-test.describe("Save Row (onSaveRow)", () => {
-  test("renders zero Save Row UI when onSaveRow is not provided", async ({
+test.describe("Save Row (saveRow)", () => {
+  test("renders zero Save Row UI when saveRow is not provided", async ({
     page,
   }) => {
     await openEmail(page, [[["Spring release"]], [["Acme footer"]]]);
@@ -203,7 +203,7 @@ test.describe("Save Row (onSaveRow)", () => {
         resolve: () => resolveCurrent?.(),
         saved,
       };
-      (element as MailQuilt).onSaveRow = (savedRow: SavedRow) => {
+      (element as MailQuilt).saveRow = (savedRow: SavedRow) => {
         calls += 1;
         // oxlint-disable-next-line promise/avoid-new -- Deferred promise for testing async busy and error states.
         return new Promise<void>((resolve, reject) => {
@@ -290,7 +290,7 @@ test.describe("Save Row (onSaveRow)", () => {
     await canvas(page).evaluate((element) => {
       const editor = element as MailQuilt;
       editor.theme = "dark";
-      editor.onSaveRow = () => {
+      editor.saveRow = () => {
         throw new Error("Storage quota exceeded.");
       };
     });
@@ -375,7 +375,7 @@ test.describe("Save Row (onSaveRow)", () => {
     expect(saved.map((item) => item.name)).toStrictEqual(["Mobile hero"]);
   });
 
-  test("phone viewport without onSaveRow hides Save Row in Rows sheet", async ({
+  test("phone viewport without saveRow hides Save Row in Rows sheet", async ({
     page,
   }) => {
     await page.setViewportSize(PHONE_VIEWPORT);
@@ -389,7 +389,7 @@ test.describe("Save Row (onSaveRow)", () => {
     ).toHaveCount(0);
   });
 
-  test("<mail-quilt-shell> forwards onSaveRow to <mail-quilt>", async ({
+  test("<mail-quilt-shell> forwards saveRow to <mail-quilt>", async ({
     page,
   }) => {
     await page.goto("/shell.html");
@@ -400,11 +400,11 @@ test.describe("Save Row (onSaveRow)", () => {
       const saved: SavedRow[] = [];
       (window as unknown as { __shellSaved: SavedRow[] }).__shellSaved = saved;
       const host = element as HTMLElement & {
-        onSaveRow?: (savedRow: SavedRow) => void;
+        saveRow?: (savedRow: SavedRow) => void;
         value?: unknown;
       };
       host.value = doc;
-      host.onSaveRow = (savedRow: SavedRow) => {
+      host.saveRow = (savedRow: SavedRow) => {
         saved.push(savedRow);
       };
     }, email);
@@ -483,7 +483,7 @@ test.describe("Save Row (onSaveRow)", () => {
       ).__staleSave = {
         resolve: () => resolvePending?.(),
       };
-      (element as MailQuilt).onSaveRow = async () => {
+      (element as MailQuilt).saveRow = async () => {
         // oxlint-disable-next-line promise/avoid-new
         await new Promise<undefined>((resolve) => {
           resolvePending = () => resolve(undefined);

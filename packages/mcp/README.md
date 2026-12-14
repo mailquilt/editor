@@ -59,10 +59,10 @@ MAILQUILT_DEV_URL = "http://127.0.0.1:4173"
 | `list_block_types` | Returns live `BLOCK_TYPES`, `ROW_LAYOUTS`, registered `customBlocks`, and Format `v7` JSON Schemas directly from `@mailquilt/core`. |
 | `create_email` | Creates a validated `BlocksDocument` (blank or with initial settings, style, and Rows) and writes it inside `--root` or returns JSON. |
 | `read_email` | Reads and validates an email JSON file via `loadDocument()`, returning the document and a structural summary of Row, Column, and Block IDs. |
-| `apply_commands` | Applies an array of Commands atomically via `createEditor()`, rolling back completely if any Command is refused (including lock violations) and returning `{ code, reason, index }`. Refuses `HtmlDocument` (`kind: "html"`). |
-| `render_html` | Renders a file or inline document via `renderEmail()` (accepting `locale`, `mergeTagSyntax`, `persona`, `socialIconsUrl`), returning HTML, UTF-8 byte size, and Gmail 102 KB clipping status. |
-| `render_text` | Renders a file or inline document to plain text via `renderText()` (accepting `locale`, `mergeTagSyntax`, `persona`). |
-| `check_email` | Runs `checkEmail()` (accepting `mergeTags`, `brand`, `compatibility`, `locale`, `mergeTagSyntax`, `persona`, `requireMergeTagFallbacks`), returning structured findings and pass/fail status. |
+| `apply_commands` | Applies an array of Commands atomically via `createEditor()`, rolling back completely if any Command is refused (including lock violations) and returning `{ code, error, reason, hint, index, rolledBack }`. Refuses `HtmlDocument` (`kind: "html"`). |
+| `render_html` | Renders a file or inline document (`BlocksDocument` or `HtmlDocument`) via `renderEmail()` (accepting `locale`, `mergeTagSyntax`, `persona` as full object or plain key/value map, `socialIconsUrl`), returning HTML, UTF-8 byte size, and Gmail 102 KB clipping status. |
+| `render_text` | Renders a file or inline document (`BlocksDocument` or `HtmlDocument`) to plain text via `renderText()` (accepting `locale`, `mergeTagSyntax`, `persona`). |
+| `check_email` | Runs `checkEmail()` (accepting `mergeTags` as strings or `{ name, unsubscribe? }` objects, `brand`, `compatibility`, `locale`, `mergeTagSyntax`, `persona`, `requireMergeTagFallbacks`), returning structured findings and pass/fail status. |
 | `import_email` | Imports Unlayer JSON, Beefree JSON, MJML, or raw HTML via `@mailquilt/importers` into a validated Format `v7` `BlocksDocument` with structured warnings, optionally writing inside `--root`. |
 | `get_preview_url` | Returns the active `mailquilt dev` preview URL when `MAILQUILT_DEV_URL` (or `--dev-url`) is set, or instructions to start it. |
 
@@ -83,7 +83,8 @@ await startMcpStdioServer({
 
 ## Important defaults and gotchas
 
-- **Workspace sandboxing:** Every file read and write is confined inside `--root` (defaulting to `process.cwd()`). Path traversal (`..`), absolute paths outside `--root`, and symlinks pointing outside `--root` are rejected with `WorkspacePathError`.
+- **Tool annotations:** All 9 tools advertise MCP behavior hints (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) so MCP clients can safely auto-approve read-only inspections and renders.
+- **Workspace sandboxing:** Every file read and write is confined inside `--root` (defaulting to `process.cwd()`). Path traversal (`..`), absolute paths outside `--root`, and symlinks pointing outside `--root` are rejected with `WorkspacePathError` (including `code: "already_exists"` on overwrite conflicts).
 - **Atomic, validated writes:** Every document is checked through `loadDocument()` (malformed JSON is refused, never silently repaired), and `apply_commands` writes atomically only after every Command in the batch succeeds.
 - **Full HTML documents (`kind: "html"`):** `read_email`, `render_html`, `render_text`, and `check_email` support `HtmlDocument`; `apply_commands` refuses `HtmlDocument` because Commands operate on `BlocksDocument` rows and blocks.
 

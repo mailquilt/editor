@@ -20,44 +20,43 @@ npm install @mailquilt/importers
 
 ### Auto-detect and import with error handling
 
-Every returned `document` is guaranteed to pass `loadBlocksDocument()` from `@mailquilt/core`:
+Every returned `document` is guaranteed to pass `loadBlocksDocument()` from `@mailquilt/core`. Use `safeImportEmail()` for a non-throwing discriminated result, or `importEmail()` (which throws a typed `ImportError` with `.code`):
 
 ```ts
-import { detectImportFormat, importEmail } from "@mailquilt/importers";
+import {
+  detectImportFormat,
+  ImportError,
+  importEmail,
+  safeImportEmail,
+} from "@mailquilt/importers";
 
-const detected = detectImportFormat(rawInput); // "unlayer" | "beefree" | "mjml" | "html" | null
-if (!detected) {
-  throw new Error("Unsupported or empty email input");
-}
+const result = safeImportEmail(rawInput, {
+  allowHtmlFallback: true,
+  defaultLanguage: "en",
+  from: "auto",
+});
 
-try {
-  const { document, format, warnings } = importEmail(rawInput, {
-    allowHtmlFallback: true,
-    defaultLanguage: "en",
-    from: "auto",
-  });
-
+if (!result.ok) {
+  // result.code is ImportErrorCode ("unknown-format" | "invalid-json" | "invalid-structure" | ...)
+  console.error(`Import failed (${result.code}): ${result.message}`);
+} else {
+  const { document, format, warnings } = result;
   console.log(`Imported ${format} (${document.rows.length} rows, ${warnings.length} warnings)`);
   for (const warning of warnings) {
     console.warn(`[${warning.code}] ${warning.message}`);
   }
-} catch (error) {
-  // Throws synchronously on empty input, malformed JSON, or unrecognized root structure
-  console.error("Import failed:", error);
 }
 ```
 
-### Use format-specific entrypoints (tree-shakable)
+### Use format-specific entrypoints (tree-shakable & subpath exports)
 
-Import a single parser so bundlers omit the formats you don't need:
+Import a single parser directly from its subpath (`@mailquilt/importers/html`, `/mjml`, `/unlayer`, `/beefree`) so bundlers and Node.js only load the format you need:
 
 ```ts
-import {
-  importBeefree,
-  importHtml,
-  importMjml,
-  importUnlayer,
-} from "@mailquilt/importers";
+import { importBeefree } from "@mailquilt/importers/beefree";
+import { importHtml } from "@mailquilt/importers/html";
+import { importMjml } from "@mailquilt/importers/mjml";
+import { importUnlayer } from "@mailquilt/importers/unlayer";
 
 const fromUnlayer = importUnlayer(unlayerJson);
 const fromBeefree = importBeefree(beefreeJson);
@@ -88,7 +87,7 @@ export function EmailStudio() {
 
 ## Return shape & warning codes
 
-Every importer returns `ImportResult`: `{ document: BlocksDocument, format: ImportFormat, warnings: ImportWarning[] }`. Each warning has a plain-English `message`, optional `source`, and a `code` (`ImportWarningCode`):
+Every importer returns `ImportResult`: `{ document: BlocksDocument, format: ImportFormat, warnings: ImportWarning[] }`. Each warning has a plain-English `message`, optional `path`, and a `code` (`ImportWarningCode`):
 
 - `dropped-attribute` — Unsupported CSS or HTML attribute omitted.
 - `dropped-element` — Unsupported markup tag omitted.
@@ -100,8 +99,8 @@ Every importer returns `ImportResult`: `{ document: BlocksDocument, format: Impo
 
 ## Important defaults and gotchas
 
-- **Synchronous throws on bad input:** `importEmail()`, `importHtml()`, `importMjml()`, `importUnlayer()`, and `importBeefree()` all throw `Error` / `TypeError` synchronously if input is empty, invalid JSON, or missing expected root fields. Wrap untrusted user uploads in `try/catch`.
-- **Sanitized HTML fallbacks:** When `allowHtmlFallback` is `true` (default), unrecognized fragments are wrapped in a sanitized HTML Block via `sanitizeEmailHtml()`. Set `allowHtmlFallback: false` to drop unrecognized fragments instead.
+- **Typed `ImportError` vs `safeImportEmail()`:** `importEmail()`, `importHtml()`, `importMjml()`, `importUnlayer()`, and `importBeefree()` all throw `ImportError` (with `.code` and optional `.format`) synchronously on invalid input. Use `safeImportEmail()` for untrusted user uploads when you prefer `{ ok: true | false }` without `try/catch`.
+- **Sanitized HTML fallbacks:** When `allowHtmlFallback` is `true` (default), unrecognized fragments are wrapped in a sanitized HTML Block via `sanitizeEmailHtml()`. Set `allowHtmlFallback: false` to downgrade unrecognized fragments to plain-text Text Blocks (dropping them only when no readable text remains).
 
 ## Related packages
 

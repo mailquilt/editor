@@ -143,8 +143,10 @@ export interface CustomBlockDefinition<Props extends object = object> {
  * Validates and freezes a 1-file declarative Custom Block definition with full
  * TypeScript inference for its `Props`.
  *
- * @throws {TypeError} If `def` is not a plain object.
- * @throws {Error} If `type`, `label`, `defaults`, `fields`, or `renderHtml` are invalid or collide with a built-in Block type.
+ * @param def - Declarative Custom Block definition (type, label, defaults, fields, and `renderHtml`).
+ * @returns A frozen `CustomBlockDefinition<Props>` ready to pass to `customBlocks`.
+ * @throws {TypeError} If `def` is not a plain object, `fields` is not an array, or `renderHtml` is not a function.
+ * @throws {Error} If `type`, `label`, or `defaults` are invalid or `type` collides with a built-in Block type.
  */
 export const defineCustomBlock = <Props extends object = object>(
   def: CustomBlockDefinition<Props>
@@ -157,7 +159,7 @@ export const defineCustomBlock = <Props extends object = object>(
     !CUSTOM_BLOCK_TYPE_PATTERN.test(def.type)
   ) {
     throw new Error(
-      `Invalid custom block type "${String(def.type)}": must match ${CUSTOM_BLOCK_TYPE_PATTERN.source}`
+      `Invalid custom block type "${String(def.type)}": must start with a lowercase letter and contain only lowercase letters, digits, ":", "_", or "-" (1–64 chars)`
     );
   }
   if (RESERVED_BLOCK_TYPES.has(def.type)) {
