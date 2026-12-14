@@ -1,0 +1,85 @@
+---
+title: Presets, chrome & slots
+description: Switch between Studio and Simple writing presets, dock the editor flush inside an existing panel, restrict allowed Blocks or Modes, and slot custom controls into the top bar.
+seo:
+  title: "Simple writing mode, docked chrome, block restrictions and header slots"
+---
+
+`<mail-quilt>` and `<mail-quilt-shell>` adapt to the kind of authoring experience your product offers — from a full multi-column campaign studio to a clean founder-letter composer inside a dashboard panel — using the exact same Format `v7` JSON document underneath.
+
+## Writing presets (`preset`)
+
+Set `preset` as an HTML attribute, DOM property, or React prop:
+
+- **`preset="studio"` (default):** the full email design workspace with the floating left rail, Rows drawer, Add panel, and docked Right Inspector.
+- **`preset="simple"`:** a distraction-free writing canvas where authors type naturally, type `/` at the start of a paragraph or after whitespace to insert allowed Blocks or Lists, see a contextual quick bar on non-text Blocks, and toggle the Right Inspector drawer on demand. Users can also switch between **Simple** and **Studio** in the top bar (or phone **More** menu).
+
+```html
+<mail-quilt preset="simple"></mail-quilt>
+```
+
+```tsx
+<MailQuilt preset="simple" value={email} onChange={setEmail} />
+```
+
+Because `preset` is an HTML attribute as well as a property, `@mailquilt/react` includes it in server-rendered HTML so there is no layout flash on hydration. Both presets read and write the exact same `EmailDocument`.
+
+## Floating vs docked chrome (`chrome`)
+
+Set `chrome` to control how the editor sits inside your page:
+
+- **`chrome="floating"` (default):** renders the rounded card frame and floating workspace chrome, suited to standalone pages and dedicated views.
+- **`chrome="docked"`:** removes outer margins and corner radii so the editor sits flush edge-to-edge inside an existing app panel, modal, or split pane.
+
+```tsx
+<MailQuiltShell
+  chrome="docked"
+  heading="Onboarding email"
+  value={email}
+  onChange={setEmail}
+/>
+```
+
+## Restricting Blocks (`blocks`) and Modes (`modes`)
+
+When your product only needs a focused subset of email building blocks — for example, transactional newsletters with text, headings, buttons, and images — restrict what appears in the Add panel, insert picker, and `/` slash menu via `blocks`:
+
+```ts
+editor.blocks = ["text", "heading", "image", "button", "divider"];
+```
+
+Restrict which Modes appear in the top bar via `modes` (`"edit" | "style" | "check"`):
+
+```ts
+// Hide Style Mode when your app locks brand styling externally
+editor.modes = ["edit", "check"];
+```
+
+Existing Blocks of other types inside an already-saved email still load, render, and export without data loss — `blocks` only governs which new Blocks authors can insert.
+
+## Custom header controls (`header-start` and `header-end` slots)
+
+Place your own buttons, status badges, or audience pickers inside the top bar using the `header-start` and `header-end` slots on `<mail-quilt>` or `<mail-quilt-shell>`:
+
+```html
+<mail-quilt-shell heading="Weekly digest">
+  <span slot="header-start" class="badge">Draft</span>
+  <button slot="header-end" type="button" id="send-btn">Send campaign</button>
+</mail-quilt-shell>
+```
+
+In React (`@mailquilt/react`), pass slotted elements as `children`:
+
+```tsx
+<MailQuiltShell heading="Weekly digest" value={email} onChange={setEmail}>
+  <button slot="header-end" type="button" onClick={handleSend}>
+    Send campaign
+  </button>
+</MailQuiltShell>
+```
+
+On screens narrower than {{editor-phone-width}}px, slotted controls move cleanly into the top bar's **More** menu so they stay reachable without crowding the phone header.
+
+## Combining presets with custom rules
+
+Because `preset`, `chrome`, `blocks`, `modes`, and slots are orthogonal, you can combine them cleanly — for example, a docked Simple composer with only Text, Heading, Image, and Button Blocks, no Style Mode, and a single **Send** button in `slot="header-end"`. For theming colors, fonts, and dark mode around the workspace, see [Theme the editor](./theme-the-editor).

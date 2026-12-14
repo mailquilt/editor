@@ -33,23 +33,26 @@ npx skills update mail-quilt
 ## Point an agent at the docs
 
 - **Every page has a Markdown copy.** Add `.md` to its address, such as [/docs/quick-start.md](/docs/quick-start.md).
-- **[/llms.txt](/llms.txt)** lists every page, with a line on what each is for.
+- **[/llms.txt](/llms.txt)** lists every page and site manifest with a one-line summary.
 - **[/llms-full.txt](/llms-full.txt)** has all the docs in one file.
+- **[/.well-known/agent-skills/index.json](/.well-known/agent-skills/index.json)** exposes the Agent Skills discovery manifest for automated clients.
 
 Give your agent the page for your setup, such as [React](./react) or [Next.js](./nextjs), and the [Editor API](./api).
 
 ## MCP server and local live editing
 
-If you want a coding agent to create, edit, check and render Git-tracked Mail Quilt JSON emails directly, use [`@mailquilt/mcp`](https://www.npmjs.com/package/@mailquilt/mcp) and [`@mailquilt/cli`](https://www.npmjs.com/package/@mailquilt/cli):
+If you want a coding agent to create, import, edit, check and render Git-tracked Mail Quilt JSON emails directly, use [`@mailquilt/mcp`](https://www.npmjs.com/package/@mailquilt/mcp) and [`@mailquilt/cli`](https://www.npmjs.com/package/@mailquilt/cli):
 
 ```bash
-npx @mailquilt/mcp                 # stdio MCP server with 9 tools (including import_email)
-npx @mailquilt/cli dev ./emails    # localhost live editor synced with Git-tracked JSON files
+npx @mailquilt/mcp --root ./emails          # stdio MCP server with 9 tools (including import_email)
+npx @mailquilt/cli dev ./emails --open      # localhost live editor synced with Git-tracked JSON files
 npx @mailquilt/cli import email.mjml -o email.json
 npx @mailquilt/cli check email.json --strict
 npx @mailquilt/cli render email.json --out email.html
 ```
 
+See [CLI & MCP server](./cli-and-mcp) for Claude Code (`.mcp.json`), Cursor (`.cursor/mcp.json`), and Codex (`config.toml`) configuration snippets and all 9 tool schemas.
+
 ## Add opt-in AI inside the editor
 
-If you want your own app's users to prompt, rewrite, match brand styles or auto-fix Check Problems inside `<mail-quilt>`, install [`@mailquilt/ai`](https://www.npmjs.com/package/@mailquilt/ai) and wire its `createAiClient({ adapter })` (or your own server proxy implementing `EditorAiClient`) into the editor's `ai` property. See [AI assistant](./api#ai-assistant).
+If you want your own app's users to prompt, rewrite, match brand styles, translate emails, or auto-fix Check Problems inside `<mail-quilt>`, install [`@mailquilt/ai`](https://www.npmjs.com/package/@mailquilt/ai) and wire `createAiClient(createFetchAiAdapter("/api/ai"))` into the editor's `ai` property so provider API keys stay on your server. See [AI assistant](./ai-assistant).

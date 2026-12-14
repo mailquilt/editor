@@ -14,16 +14,20 @@ It is **opt-in** (`allowHtmlMode` defaults to `false`). When unset, zero HTML-mo
 Set `allowHtmlMode` on `<mail-quilt>` or `<mail-quilt-shell>` (or pass `allowHtmlMode` in React). Pass `importHtml` (or `importEmail` on the Shell) if you also want users to convert edited HTML back into visual Blocks:
 
 ```tsx
+"use client";
+
 import { importEmail } from "@mailquilt/importers";
 import { MailQuiltShell } from "@mailquilt/react";
 
 export function EmailStudio() {
   return (
-    <MailQuiltShell
-      allowHtmlMode
-      importEmail={importEmail}
-      saveKey="my-app:email"
-    />
+    <div style={{ height: "100dvh" }}>
+      <MailQuiltShell
+        allowHtmlMode
+        importEmail={importEmail}
+        saveKey="my-app:email"
+      />
+    </div>
   );
 }
 ```

@@ -1,14 +1,27 @@
 # @mailquilt/templates
 
-Production-ready Starter emails and Saved Rows for the Mail Quilt email editor, written in format v4 with zero runtime dependencies. Every Starter email and Saved Row is verified against `loadDocument()`, `renderEmail()`, `renderText()`, and `checkEmail()` with zero Problems — including WCAG AA contrast, Merge Tags, link clarity, and Gmail clip size.
+16 production-ready Starter emails and 16 Saved Rows for the Mail Quilt email editor, with zero runtime dependencies and full tree-shaking. Every entry is verified against `loadDocument()`, `renderEmail()`, `renderText()`, and `checkEmail()` with zero blocking Problems — including WCAG AA contrast, Merge Tags, descriptive link text, and Gmail 102 KB size limits.
+
+Part of the [Mail Quilt](https://editor.mailquilt.com/docs/packages) suite — free, MIT-licensed packages for adding a drag-and-drop email editor to any web app. [Preview all 16 Starter emails and 16 Saved Rows live](https://editor.mailquilt.com/templates).
+
+## Prerequisites
+
+- **Node.js `>=22`** or any modern browser.
+- **ES modules only** (`"type": "module"`). No CommonJS `require()` build.
+- **Zero runtime dependencies.**
+
+## Install
 
 ```bash
 npm install @mailquilt/templates
 ```
 
-## Use with `<mail-quilt>`
+## Quick start
+
+### Wire into `<mail-quilt>` or `<mail-quilt-shell>`
 
 ```js
+import { createEmail } from "@mailquilt/core";
 import "@mailquilt/editor";
 import {
   SAVED_ROWS,
@@ -20,25 +33,12 @@ const editor = document.querySelector("mail-quilt");
 editor.starterEmails = STARTER_EMAILS;
 editor.savedRows = SAVED_ROWS;
 editor.mergeTags = TEMPLATE_MERGE_TAGS;
+
+// Opening an email with zero Rows displays the Starter email picker
+editor.value = { ...createEmail(), rows: [] };
 ```
 
-## Use with `<mail-quilt-shell>`
-
-```js
-import "@mailquilt/editor";
-import {
-  SAVED_ROWS,
-  STARTER_EMAILS,
-  TEMPLATE_MERGE_TAGS,
-} from "@mailquilt/templates";
-
-const shell = document.querySelector("mail-quilt-shell");
-shell.starterEmails = STARTER_EMAILS;
-shell.savedRows = SAVED_ROWS;
-shell.mergeTags = TEMPLATE_MERGE_TAGS;
-```
-
-## Use with React
+### Wire into React (`@mailquilt/react`)
 
 ```tsx
 "use client";
@@ -53,24 +53,27 @@ import {
 
 const emptyEmail = { ...createEmail(), rows: [] };
 
-export const EmailStudio = () => (
-  <div style={{ height: "100dvh" }}>
-    <MailQuiltShell
-      heading="Campaigns"
-      mergeTags={TEMPLATE_MERGE_TAGS}
-      savedRows={SAVED_ROWS}
-      starterEmails={STARTER_EMAILS}
-      value={emptyEmail}
-    />
-  </div>
-);
+export function EmailStudio() {
+  return (
+    <div style={{ height: "100dvh" }}>
+      <MailQuiltShell
+        heading="Campaigns"
+        mergeTags={TEMPLATE_MERGE_TAGS}
+        savedRows={SAVED_ROWS}
+        starterEmails={STARTER_EMAILS}
+        value={emptyEmail}
+      />
+    </div>
+  );
+}
 ```
 
-## Pick only what you need
+### Pick only what you need (tree-shakable)
 
-Every Starter email and Saved Row is exported individually so bundlers tree-shake unused entries:
+Every Starter email and Saved Row is exported individually so bundlers drop unused entries:
 
 ```ts
+import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
 import {
   footerDark,
   founderLetter,
@@ -78,7 +81,6 @@ import {
   saasWelcome,
   TEMPLATE_MERGE_TAGS,
 } from "@mailquilt/templates";
-import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
 
 const html = await renderEmail(saasWelcome.email);
 const text = renderText(saasWelcome.email);
@@ -86,6 +88,7 @@ const problems = await checkEmail(saasWelcome.email, {
   html,
   mergeTags: TEMPLATE_MERGE_TAGS,
 });
+// problems.length === 0
 ```
 
 ## Included Starter emails (16)
@@ -130,6 +133,19 @@ const problems = await checkEmail(saasWelcome.email, {
 | `footerLight` | Light footer | `footer` |
 | `footerDark` | Dark footer | `footer` |
 
-`STARTER_EMAIL_CATEGORIES` and `SAVED_ROW_CATEGORIES` provide display labels and descriptions for grouping items in your own UI, and `TEMPLATE_MERGE_TAGS` exports the shared Merge Tag list (including `unsubscribe: true` on `unsubscribe_url`).
+`STARTER_EMAIL_CATEGORIES` and `SAVED_ROW_CATEGORIES` provide display labels and descriptions for grouping items in your own UI, and `TEMPLATE_MERGE_TAGS` exports the 32 shared Merge Tags used across the templates (including `unsubscribe: true` on `unsubscribe_url`).
 
-[Docs](https://editor.mailquilt.com/docs) · [Playground](https://editor.mailquilt.com/playground) · [Source](https://github.com/mailquilt/editor) · MIT
+## Important defaults and gotchas
+
+- **Why `{ ...createEmail(), rows: [] }`:** `createEmail()` creates one Row with an empty Text Block. The editor only shows the Starter email start screen when `rows` is empty (`rows.length === 0`).
+- **Format `v4` auto-migration and `--strict`:** Static fixtures in `@mailquilt/templates` are stored in Format `v4` and auto-migrate losslessly to Format `v7` inside `loadDocument()`, `renderEmail()`, and `<mail-quilt>`. Running `mailquilt check --strict` on an un-migrated template JSON written straight to disk will fail until it is saved through `loadDocument()` or the editor.
+- **Custom `mergeTags` lists:** If you replace `TEMPLATE_MERGE_TAGS` with your own list that omits tags referenced in a Starter email, `checkEmail()` will flag `unknown-merge-tag` until those tags are replaced or merged.
+
+## Related packages
+
+- [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mail-quilt>` and `<mail-quilt-shell>` Web Components.
+- [`@mailquilt/react`](https://www.npmjs.com/package/@mailquilt/react) — React 18 & 19 components (`MailQuilt`, `MailQuiltShell`).
+- [`@mailquilt/core`](https://www.npmjs.com/package/@mailquilt/core) — `createEmail()`, `loadDocument()`, and Commands.
+- [`@mailquilt/renderer`](https://www.npmjs.com/package/@mailquilt/renderer) — Render templates to HTML/plain text and run `checkEmail()`.
+
+[Docs](https://editor.mailquilt.com/docs/templates) · [Playground](https://editor.mailquilt.com/playground) · [Source](https://github.com/mailquilt/editor) · MIT

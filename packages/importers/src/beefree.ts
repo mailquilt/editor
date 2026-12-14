@@ -480,7 +480,12 @@ const mapBeefreeRow = (
   };
 };
 
-/** Imports a Beefree template JSON object or JSON string into a validated Format v7 `BlocksDocument`. */
+/**
+ * Imports a Beefree template JSON object or JSON string into a validated Format
+ * `v7` `BlocksDocument`.
+ *
+ * @throws {Error} Synchronously if `input` is invalid JSON or lacks a `page.rows` array.
+ */
 export const importBeefree = (
   input: unknown,
   options: ImportOptions = {}

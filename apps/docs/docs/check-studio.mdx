@@ -1,8 +1,8 @@
 ---
-title: Check Studio & Translations
-description: Simulate email client dark modes, enforce brand guardrails with 1-click fixes, check broken links, run custom rules, and localize Mail Quilt into eight built-in languages.
+title: Check Studio
+description: Simulate email client dark modes, enforce brand guardrails with 1-click fixes, view Can I email client notes, check broken links, and run custom rules.
 seo:
-  title: "Pre-flight Check Studio, dark-mode preview & translations"
+  title: "Pre-flight Check Studio: dark-mode preview, Brand Check & custom rules"
 ---
 
 Mail Quilt's Check Mode is a pre-flight studio that runs inside the browser and on your server via `@mailquilt/renderer`, `@mailquilt/cli`, and `@mailquilt/mcp`. Every Check Studio feature is **opt-in**: leave `brand`, `checkLinks`, and `checkRules` unset and Check Mode renders zero extra controls.
@@ -12,7 +12,7 @@ Mail Quilt's Check Mode is a pre-flight studio that runs inside the browser and 
 Check's **Inbox** view includes a **Light | Darken | Invert** switcher that updates both the Desktop (`600px`) and Phone (`375px`) previews simultaneously:
 
 - **Light:** renders the email as authored (Apple Mail, iOS Mail, Gmail web, AOL).
-- **Darken:** simulates partial dark-mode clients (Outlook.com, New Outlook, Outlook Mac, Gmail Android, Yahoo) — light surfaces darken to neutral dark tones, dark text lifts to off-white, and already-dark hero sections and solid buttons stay intact.
+- **Darken:** simulates partial dark-mode clients (Outlook.com, New Outlook, Outlook Mac, Gmail Android, Yahoo) — light surfaces darken to neutral dark tones, dark text lifts to off-white, and already-dark hero Rows and solid buttons stay intact.
 - **Invert:** simulates full-inversion clients (Classic Outlook for Windows, Gmail iOS) — every surface and color flips while photos and media are counter-inverted.
 
 Dark-mode simulation wraps only the preview iframes' `srcdoc`. `exportHtml()`, Copy HTML, and the **HTML** tab always produce the unchanged rendered email.
@@ -38,7 +38,7 @@ editor.brand = {
 
 - **1-click undoable fixes:** off-brand colors (`brand-color`) and off-brand fonts (`brand-font`) compute the perceptually nearest approved color (enforcing solid colors on Outlook-safe buttons) or first approved font, showing a 1-click fix button with a color swatch pair (`actual → suggested`) and an inline **Undo** banner.
 - **Atomic undo:** every 1-click fix runs through `applyAll()` as a single undo step and single `mq-change`. Pressing Undo (in the banner or `Ctrl/⌘+Z`) reverts the whole fix at once.
-- **Style & Edit jumps:** clicking **Show in Edit** on any Email-level style issue (`backgroundColor`, `emailBackgroundColor`, `textColor`, `linkColor`, `buttonBackgroundColor`, `buttonBorderRadius`, `fontFamily`, `headingFontFamily`) opens Style Mode and focuses that exact setting.
+- **Style & Edit jumps:** clicking **Show in Edit** on any Email-level style Problem (`backgroundColor`, `emailBackgroundColor`, `textColor`, `linkColor`, `buttonBackgroundColor`, `buttonBorderRadius`, `fontFamily`, `headingFontFamily`) opens Style Mode and focuses that exact setting.
 
 ## Email client advisories (`compatibility`)
 
@@ -117,45 +117,9 @@ Both `@mailquilt/cli` and `@mailquilt/mcp` expose Brand Check and Can I email co
 
 ```bash
 # Check an email in CI against a JSON brand config and compatibility rules
-npx mailquilt check email.json --brand brand.json --compatibility --json
+npx @mailquilt/cli check email.json --brand brand.json --compatibility --json
 ```
 
-In `@mailquilt/mcp`, the `check_email` tool accepts optional `brand` and `compatibility` arguments and returns structured findings including `severity`, `brand`, `compatibility`, and executable `fix.commands`.
+In `@mailquilt/mcp`, the `check_email` tool accepts optional `brand` and `compatibility` arguments and returns structured findings including `severity`, `brand`, `compatibility`, and executable `fix.commands`. See [CLI & MCP server](./cli-and-mcp) for all check flags and exit codes.
 
-## Built-in translations (`@mailquilt/editor/locales`)
-
-Mail Quilt ships eight complete, tested translations alongside English:
-
-| Locale  | Language            | Subpath import                    |
-| ------- | ------------------- | --------------------------------- |
-| `en`    | English             | `@mailquilt/editor/locales/en`    |
-| `es`    | Spanish             | `@mailquilt/editor/locales/es`    |
-| `fr`    | French              | `@mailquilt/editor/locales/fr`    |
-| `de`    | German              | `@mailquilt/editor/locales/de`    |
-| `pt-BR` | Portuguese (Brazil) | `@mailquilt/editor/locales/pt-br` |
-| `ja`    | Japanese            | `@mailquilt/editor/locales/ja`    |
-| `ar`    | Arabic (RTL)        | `@mailquilt/editor/locales/ar`    |
-| `he`    | Hebrew (RTL)        | `@mailquilt/editor/locales/he`    |
-
-Import a single locale subpath so your bundler includes only the language you use (0 bytes added to the default editor bundle):
-
-```ts
-import "@mailquilt/editor";
-import { fr } from "@mailquilt/editor/locales/fr";
-
-editor.strings = fr;
-```
-
-Or resolve dynamically from a user's BCP 47 language tag (case-insensitive, with region fallback such as `fr-CA → fr` and `pt → pt-BR`):
-
-```ts
-import { getLocale, LOCALES } from "@mailquilt/editor/locales";
-
-editor.strings = {
-  ...getLocale(navigator.language),
-  // Override any individual string on top of a built-in locale
-  "shell.export": "Télécharger",
-};
-```
-
-Every `@mailquilt/editor/locales*` entry defines zero custom elements and has no DOM dependency, so it imports cleanly in Node and SSR frameworks like Next.js.
+To translate the editor interface (including Check Studio labels, Brand Check messages, and Client notes) into any of the eight built-in locales, see [Localization & UI strings](./localization).

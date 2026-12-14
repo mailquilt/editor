@@ -1,0 +1,168 @@
+---
+title: AI assistant
+description: Add opt-in BYO AI drafting, visual canvas diffs, inline text rewrite, brand style extraction, Check auto-fix, and multi-language translation with @mailquilt/ai.
+seo:
+  title: "BYO AI email assistant: prompt-to-email, visual diffs & translation"
+---
+
+`@mailquilt/ai` is an optional, provider-agnostic AI engine for Mail Quilt. It has zero vendor SDK dependencies, stores no API keys, is tree-shakeable (`sideEffects: false`), and runs in browsers, edge runtimes, and Node 22+ (ES modules only).
+
+Every AI response is validated through `@mailquilt/core` (`loadBlocksDocument()` and `createEditor().apply()`), preserves Merge Tags, refuses fabricated or unsafe image URLs, respects Row and Block locks, and groups proposed edits into reviewable canvas diffs that commit in a single undo step.
+
+```package-install
+npm install @mailquilt/ai
+```
+
+## Wire AI into `<mail-quilt>` or `<mail-quilt-shell>`
+
+Create a fetch adapter pointing to your own server route — so model provider API keys never enter browser code — and assign the client to the editor's `ai` property:
+
+```ts
+import { createAiClient, createFetchAiAdapter } from "@mailquilt/ai";
+import "@mailquilt/editor";
+
+const adapter = createFetchAiAdapter("/api/ai", {
+  credentials: "same-origin",
+});
+const ai = createAiClient(adapter, {
+  // Optional: pass the same customBlocks array you pass to <mail-quilt>
+  // customBlocks: [productCardBlock],
+  maxRetries: 1,
+});
+
+const editor = document.querySelector("mail-quilt");
+editor.ai = ai;
+```
+
+In React (`@mailquilt/react`), create the client once (outside render or in `useMemo`) and pass it as the `ai` prop on `<MailQuilt>` or `<MailQuiltShell>`.
+
+When `ai` is set, the editor unlocks:
+
+- **Floating AI command bar (`Ctrl/⌘ + J` or Ask AI):** drafts an email from a prompt when empty (`generateEmail`), proposes edits on an existing email (`proposeEdits`), and extracts an `EmailStyle` from pasted CSS, HTML, or brand notes (`extractEmailStyle`).
+- **Visual canvas diffs:** highlights Added, Modified (with inline word diffs), and Removed Blocks and Rows right on the canvas so users can accept or reject whole plans or individual changes in one undo step.
+- **Inline text Rewrite:** adds a **Rewrite** button to the text format bar (`shorten`, `expand`, `clearer`, `friendly`, `formal`, `fix-grammar`, `translate`, or `custom`) with a word-diff preview.
+- **1-click Check Auto-fix:** adds **Auto-fix** on fixable Check Problems (`image-without-alt`, `empty-preheader`, `low-text-contrast`, `low-button-contrast`, `low-link-contrast`, `vague-link-text`, `no-language`).
+
+When `ai` is omitted, the editor renders zero AI controls and loads no `@mailquilt/ai` code.
+
+## Implement the `/api/ai` server endpoint
+
+`createFetchAiAdapter(url, options?)` sends an HTTP `POST` with `Content-Type: application/json` containing an `AiCompletionRequest`:
+
+```ts
+interface AiCompletionRequest {
+  task:
+    | "generate-email"
+    | "propose-edits"
+    | "rewrite-text"
+    | "extract-email-style"
+    | "fix-problem"
+    | "translate-email";
+  systemPrompt: string;
+  userPrompt: string;
+  schemaName: string;
+  jsonSchema?: unknown;
+  context?: Record<string, unknown>;
+}
+```
+
+Your server route forwards `systemPrompt` and `userPrompt` to any model provider (OpenAI, Anthropic, Google Gemini, Ollama, or your own gateway) using your server-side API key, and returns JSON in any of these shapes:
+
+- `{ "text": "<model output string>" }` (recommended; optional `model` and `usage: { inputTokens, outputTokens }`)
+- `{ "json": <parsed JSON object> }` (if your model endpoint uses structured JSON output)
+- `{ "content": "..." }` or `{ "output": "..." }`
+- Or `Content-Type: text/event-stream` SSE events for streaming adapters.
+
+```ts
+// Example server route (Next.js App Router / Fetch-compatible handler)
+export async function POST(request: Request) {
+  const { systemPrompt, userPrompt } = await request.json();
+
+  // Call your chosen provider SDK on the server using process.env.* keys
+  const text = await callYourModelProvider({ systemPrompt, userPrompt });
+
+  return Response.json({ text });
+}
+```
+
+For custom transports (for example, calling a provider SDK directly in a Node script or worker), implement the two-method `AiAdapter` interface (`complete(request, { signal })` and optional `stream(request, { signal })`) and pass it to `createAiClient(adapter, options)`.
+
+## Use `@mailquilt/ai` programmatically
+
+Every method on `MailQuiltAiClient` returns a discriminated union (`{ ok: true, ... } | AiFailure`) instead of throwing on model or validation errors:
+
+```ts
+import {
+  applyAcceptedDiffs,
+  createAiClient,
+  createFetchAiAdapter,
+} from "@mailquilt/ai";
+import { createEditor } from "@mailquilt/core";
+
+const ai = createAiClient(createFetchAiAdapter("/api/ai"));
+
+const generated = await ai.generateEmail({
+  mergeTags: [
+    { name: "first_name" },
+    { name: "unsubscribe_url", unsubscribe: true },
+  ],
+  prompt: "Write a concise onboarding welcome email for Acme Studio.",
+});
+
+if (!generated.ok) {
+  // generated.code is one of AiErrorCode; generated.retryable says whether retrying makes sense
+  throw new Error(`AI draft failed (${generated.code}): ${generated.message}`);
+}
+
+const editor = createEditor({ document: generated.document });
+
+const edits = await ai.proposeEdits({
+  document: editor.getDocument(),
+  prompt: "Shorten the headline and add a secondary documentation link.",
+});
+
+if (edits.ok) {
+  const acceptedIds = edits.diffPlan.entries.map((entry) => entry.id);
+  applyAcceptedDiffs(editor, edits.diffPlan, acceptedIds);
+}
+```
+
+### All six client methods
+
+| Method | Purpose | Returns on `ok: true` |
+| --- | --- | --- |
+| `generateEmail(input)` | Prompt-to-email validated via `loadBlocksDocument()`. | `{ document, attempts }` |
+| `proposeEdits(input)` | Edit plan validated as `Command[]` with canvas diff plan. | `{ commands, diffPlan, summary?, attempts }` |
+| `rewriteText(input)` | Inline text rewrite with word-level diff and Merge Tag check. | `{ original, suggested, wordDiff, attempts }` |
+| `extractEmailStyle(input)` | Extract `EmailStyle` from CSS, HTML, or brand notes. | `{ style, command, settingsCommand?, summary, attempts }` |
+| `fixProblem(input)` | Generate a targeted fix for a Check `Problem`. | `{ summary, proposedValue, commands, diffPlan, attempts }` |
+| `translateEmail(input)` | Translate copy into a locale variant (`document.translations[locale]`). | `{ locale, translation, command, attempts }` |
+
+### Translating an email with `translateEmail()`
+
+`translateEmail()` produces a validated `setTranslation` Command that preserves Merge Tags and sets `direction: "rtl"` automatically for RTL locales:
+
+```ts
+const translated = await ai.translateEmail({
+  document: editor.getDocument(),
+  targetLanguage: "Arabic",
+  targetLocale: "ar",
+});
+
+if (translated.ok) {
+  editor.apply(translated.command);
+}
+```
+
+## Error codes, retries, and safety guardrails
+
+- **Automatic validation retries:** `createAiClient(adapter, { maxRetries })` defaults to `maxRetries: 1` (two total attempts). When a model returns invalid JSON or a refused Command, `@mailquilt/ai` feeds the exact validation diagnostic back to the model on retry.
+- **Image URL guardrail (`unsafe-url`):** Models cannot invent arbitrary image URLs. Any `https:`/`http:` image URL returned by the model must already appear in the prompt, the existing document, or `allowedImageUrls` (Merge Tag URLs such as `{{hero_image_url}}` are always allowed).
+- **Merge Tag preservation (`merge-tags-lost`):** `proposeEdits` (when `preserveMergeTags` is not `false`), `rewriteText`, and `translateEmail` fail with `merge-tags-lost` if the model drops existing Merge Tags unless the user's prompt explicitly asks to remove them.
+- **Structured `AiErrorCode` values:** `"aborted"`, `"adapter-error"`, `"invalid-json"`, `"validation-failed"`, `"merge-tags-lost"`, `"unsafe-url"`.
+
+## Custom Blocks & low-level prompt helpers
+
+Pass the same `customBlocks` array to `createAiClient(adapter, { customBlocks })` as you pass to `<mail-quilt>` and `renderEmail()`. `@mailquilt/ai` calls `getCoreSchemaSummary(customBlocks)` live at runtime so your Custom Blocks' `type`, `label`, `description`, `defaults`, and `fields` are included in prompts and Command validation automatically.
+
+If you build custom agent pipelines outside `createAiClient`, `@mailquilt/ai` also exports `buildGenerateEmailPrompt`, `buildProposeEditsPrompt`, `buildRewriteTextPrompt`, `buildExtractEmailStylePrompt`, `buildFixProblemPrompt`, `buildTranslateEmailPrompt`, `extractJsonFromText`, `computeDiffPlan`, `applyAcceptedDiffs`, and `computeWordDiff`.

@@ -65,11 +65,11 @@ export const renderLoadedDocument = (
 };
 
 /**
- * Renders a saved email as HTML for email clients. `document` can be any value,
- * such as JSON read from a database, because it's checked first: the promise
- * rejects with the reason if it isn't an email Mail Quilt accepts. Supports both
- * Blocks documents (compiled via MJML) and Full HTML documents (returned intact
- * with optional persona/syntax processing, without loading MJML).
+ * Renders a saved Mail Quilt email (`BlocksDocument` or `HtmlDocument`) into
+ * email-client HTML. Supports lazy MJML compilation for Blocks documents and
+ * zero-MJML passthrough for Full HTML documents.
+ *
+ * @throws {Error} Rejects if `document` fails `loadDocument()`.
  */
 export const renderEmail = async (
   document: unknown,

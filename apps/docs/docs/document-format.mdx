@@ -90,7 +90,7 @@ An email saved by a newer version can't be opened by a package that only knows a
 | `style` | Optional. The [Email style](#email-style). |
 | `fonts` | Optional. The [web fonts](#web-fonts) the email uses. |
 
-In the editor, `width`, `preheader` and `language` are in the Selection bar with nothing selected. `backgroundColor` and `fontFamily` are Page and Body in Style, beside the Email style.
+In the editor, `width`, `preheader` and `language` are in the Right Inspector with nothing selected. `backgroundColor` and `fontFamily` are Page and Body in Style, beside the Email style.
 
 ## Web fonts
 
@@ -145,18 +145,18 @@ In the editor, every field is in Style, where each can be set, or cleared back t
 
 ## Row
 
-| Field     | Value                                               |
-| --------- | --------------------------------------------------- |
-| `id`      | An [ID](#ids).                                      |
-| `props`   | The Row's settings, below. Each is optional.        |
-| `columns` | A list of 1 to 4 [Columns](#column), left to right. |
+| Field     | Value                                                          |
+| --------- | -------------------------------------------------------------- |
+| `id`      | An [ID](#ids).                                                 |
+| `props`   | The Row's optional settings (see the prop table that follows). |
+| `columns` | A list of 1 to 4 [Columns](#column), left to right.            |
 
 | Prop | Value |
 | --- | --- |
 | `backgroundColor` | Optional. A [color](#colors). |
 | `backgroundImage` | Optional. A [background image](#background-images) behind the Row's Columns, rendered with CSS and Outlook VML. Keep a solid `backgroundColor` as a fallback for clients with images turned off. |
 | `paddingTop`, `paddingRight`, `paddingBottom`, `paddingLeft` | Optional. The space inside the Row on that side, a whole number of pixels from 0 to 200. Defaults to `0`. The Row's Columns share the email's width less its left and right padding. |
-| `showOn`, `phone` | Optional. The devices the Row shows on, and its padding's [Phone values](#phone-values), as below. |
+| `showOn`, `phone` | Optional. The devices the Row shows on, and its padding's [Phone values](#phone-values). |
 | `stackOnPhone` | Optional. `false` keeps the Row's Columns side by side on phones, each at its share of the width. Defaults to `true`, which puts them one under another on screens under 480px wide. A Row with one Column looks the same either way, and its settings don't show it. |
 | `reverseOnPhone` | Optional. `true` reverses the Column stacking order on screens under 480px wide (for example, placing an image Column above text on phones while keeping text on the left on desktop). Applies when the Row has more than one Column and `stackOnPhone` is not `false`. Defaults to `false`. |
 | `condition` | Optional. A [`DisplayCondition`](./dynamic-emails#conditional-rows--blocks) (`{ match: "all" \| "any", rules: [{ field, operator, value? }] }`) controlling when the Row renders. |
@@ -169,8 +169,8 @@ In the editor, every field is in Style, where each can be set, or cleared back t
 | Field | Value |
 | --- | --- |
 | `id` | An [ID](#ids). |
-| `width` | A percentage of the Row, from 1 to 100, so a Column is at least 1% wide. The widths of a Row's Columns add up to 100. The editor's layouts use `100`, `50`/`50`, `33`/`67`, `67`/`33`, `33.33`/`33.33`/`33.34` and four Columns of `25`. Other widths load, but the Selection bar shows none of its layouts as chosen for that Row. |
-| `props` | The Column's settings, below. Each is optional. |
+| `width` | A percentage of the Row, from 1 to 100, so a Column is at least 1% wide. The widths of a Row's Columns add up to 100. The editor's layouts use `100`, `50`/`50`, `33`/`67`, `67`/`33`, `33.33`/`33.33`/`33.34` and four Columns of `25`. Other widths load, but the Row Inspector shows none of its preset layouts as chosen for that Row. |
+| `props` | The Column's optional settings (see the prop table that follows). |
 | `blocks` | A list of [Blocks](#blocks), top to bottom. It can be empty. |
 
 | Prop | Value |

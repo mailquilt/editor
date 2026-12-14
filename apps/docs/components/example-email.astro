@@ -1,27 +1,56 @@
 ---
 // One example email: what it is, its shape, size and Merge Tags, downloads of
 // its JSON and HTML, and a preview with sample values in place of the tags.
-import type { RenderedExample } from "../site/rendered-examples.ts";
+import type { BlocksDocument } from "@mailquilt/core";
+
 import { emailShape, htmlSize } from "../site/measure.ts";
 
+interface PreviewItem {
+  categoryLabel?: string;
+  code?: string;
+  document: BlocksDocument;
+  download: string;
+  html: string;
+  htmlDownload: string;
+  name: string;
+  preview: string;
+  slug: string;
+  tags: string[];
+  text: string;
+}
+
 interface Props {
-  example: RenderedExample;
+  example: PreviewItem;
   /** The example's own page, which the heading links to. Left out on that page. */
   href?: string;
+  /** Optional anchor ID on the section. */
+  id?: string;
   /** "h1" on the example's own page, "h2" where several are listed. */
-  level: "h1" | "h2";
+  level: "h1" | "h2" | "h3";
   /** The heading, the example's name when left out. */
   title?: string;
 }
 
-const { example, href, level, title } = Astro.props;
-const { document, download, html, htmlDownload, name, preview, slug, tags, text } =
-  example;
+const { example, href, id, level, title } = Astro.props;
+const {
+  categoryLabel,
+  code,
+  document,
+  download,
+  html,
+  htmlDownload,
+  name,
+  preview,
+  slug,
+  tags,
+  text,
+} = example;
 const Heading = level;
 ---
 
-<section class="site-section example">
+<section class="site-section example" id={id}>
   <div class="example-copy">
+    {categoryLabel && <p class="site-small site-muted">{categoryLabel}</p>}
     <Heading class={level === "h1" ? "site-h1" : "site-h2"}>
       {href ? (
         <a class="site-link" href={href}>
@@ -34,6 +63,16 @@ const Heading = level;
     <p>{text}</p>
 
     <dl class="site-facts details">
+      {
+        code && (
+          <div>
+            <dt>Import</dt>
+            <dd>
+              <code class="site-small">{code}</code>
+            </dd>
+          </div>
+        )
+      }
       <div>
         <dt>Its shape</dt>
         <dd>
@@ -54,14 +93,18 @@ const Heading = level;
         <dt>Its HTML</dt>
         <dd class="site-small site-muted">{htmlSize(html)}</dd>
       </div>
-      <div>
-        <dt>Merge Tags</dt>
-        <dd class="tags site-code">
-          {tags.map((tag) => (
-            <span class="t">{tag}</span>
-          ))}
-        </dd>
-      </div>
+      {
+        tags.length > 0 && (
+          <div>
+            <dt>Merge Tags</dt>
+            <dd class="tags site-code">
+              {tags.map((tag) => (
+                <span class="t">{tag}</span>
+              ))}
+            </dd>
+          </div>
+        )
+      }
     </dl>
 
     <div class="site-actions">

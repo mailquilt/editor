@@ -20,8 +20,9 @@ const widthsOf = (layout: string) => layout.split("/");
     <div class="site-split">
       <h2 class="site-h2">What people do in the editor</h2>
       <p class="site-lead">
-        They build an email from {COUNTS.blocks} Blocks: {BLOCK_NAMES}. Every
-        Block and Row has settings, and so does the email as a whole.
+        They build an email from {COUNTS.blocks} built-in Blocks ({BLOCK_NAMES})
+        plus your own 1-file Custom Blocks, in Studio mode, distraction-free
+        Simple mode, or opt-in Full HTML mode.
       </p>
     </div>
 
@@ -115,10 +116,11 @@ const widthsOf = (layout: string) => layout.split("/");
       </p>
       <h3 class="site-h3">A check of what will be sent</h3>
       <p class="site-small">
-        Check shows the exported HTML itself, in sandboxed frames, at a
-        desktop's width and a phone's, so nobody is guessing from the canvas.
-        Beside it is what to fix before export, each with a button that goes
-        to the setting. Every change can be undone and redone.
+        Check Studio shows the exported HTML itself, in sandboxed frames, at a
+        desktop's width and a phone's, with Light, Darken, and Invert dark-mode
+        simulation and Test Personas. Beside it is what to fix before export —
+        including Brand Check 1-click fixes and Can I email client notes. Every
+        change can be undone and redone.
       </p>
     </div>
   </div>

@@ -44,7 +44,7 @@ npm install @mailquilt/react
 
 <include meta='title="app/shell/page.tsx"'>./_shell/nextjs/page.tsx</include>
 
-The starter email is the one above, in TypeScript with its type:
+The starter email in TypeScript, typed as `BlocksDocument`:
 
 <include meta='title="app/starter-email.ts"'>
   ./_quick-start/starter-email.ts
@@ -69,7 +69,7 @@ Without `save-key`, the Shell stores nothing. Save the email yourself from `mq-c
 
 ## The Shell's API
 
-The Shell takes `value`, `heading`, `actions`, `importEmail` and `save-key`, and every editor property—including `allowHtmlMode`, `importHtml`, `presence`, `comments`, `currentUser`, `onCreateComment`, `onReplyComment`, `onResolveComment`, `onDeleteComment`, `richTextPlugins`, `uploadImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `sender`, `sendTest`, `socialIconsUrl`, `strings`, `subject`, `theme`, `chrome`, `preset`, `blocks` and `modes`—which it passes on, so people can edit in [Full HTML mode](./html-mode), [import emails](./importers#shell-import-dialog), [collaborate and review comments](./collaboration), [upload images](./upload-images), pick [your web fonts](./api#web-fonts), [Merge Tags](./api#merge-tags), [Starter emails](./api#starter-emails) and [Saved Rows](./api#saved-rows), and the [Social icons](./social-icons) load from your storage. It fires `mq-change`, `mq-error` and `mq-presence`, and exposes `exportHtml()`, `exportText()`, `apply()`, `applyRemote()`, `select()`, `getSelection()`, `setPresence()`, `clearPresence()` and `subscribeOperations()`. In React, the same properties are passed as props (with `onChange`, `onError`, `onPresenceChange`, `saveKey`, and `actions` as an array of names). The [editor's API](./api#the-shell) describes each one.
+The Shell takes `value`, `heading`, `actions`, `importEmail` and `save-key`, and forwards every `<mail-quilt>` property—including `ai`, `allowHtmlBlock`, `allowHtmlMode`, `availableLocales`, `blocks`, `brand`, `canLock`, `canUnlock`, `checkLinks`, `checkRules`, `chrome`, `comments`, `compatibility`, `currentUser`, `customBlocks`, `fonts`, `importHtml`, `media`, `mergeTags`, `mergeTagSyntax`, `modes`, `onCreateComment`, `onDeleteComment`, `onReplyComment`, `onResolveComment`, `onSaveRow`, `onSyncedRowChange`, `personas`, `pickImage`, `presence`, `preset`, `richTextPlugins`, `savedRows`, `sender`, `sendTest`, `socialIconsUrl`, `starterEmails`, `strings`, `subject`, `theme`, and `uploadImage`—to the editor inside. It fires `mq-change`, `mq-error` and `mq-presence`, and exposes `exportHtml()`, `exportText()`, `apply()`, `applyRemote()`, `select()`, `getSelection()`, `setPresence()`, `clearPresence()` and `subscribeOperations()`. In React, the same properties are passed as props (with `onChange`, `onError`, `onPresenceChange`, `saveKey`, and `actions` as an array of names). The [Editor API](./api#the-shell) describes each one.
 
 ## Customizing it
 

@@ -1091,7 +1091,13 @@ const extractRowsFromNodes = (
   return rows;
 };
 
-/** Best-effort importer turning arbitrary email HTML into a validated Format v7 `BlocksDocument`. */
+/**
+ * Best-effort importer turning arbitrary email HTML into a validated Format
+ * `v7` `BlocksDocument`, stripping `<script>` tags and optionally wrapping
+ * unrecognized fragments in sanitized HTML Blocks (`allowHtmlFallback`).
+ *
+ * @throws {Error} Synchronously if `html` is not a non-empty string.
+ */
 export const importHtml = (
   html: string,
   options: ImportOptions = {}

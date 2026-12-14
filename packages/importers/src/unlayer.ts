@@ -514,7 +514,12 @@ const mapUnlayerRow = (
   };
 };
 
-/** Imports an Unlayer design JSON object or JSON string into a validated Format v7 `BlocksDocument`. */
+/**
+ * Imports an Unlayer design JSON object or JSON string into a validated Format
+ * `v7` `BlocksDocument`.
+ *
+ * @throws {Error} Synchronously if `input` is invalid JSON or lacks a `body.rows` array.
+ */
 export const importUnlayer = (
   input: unknown,
   options: ImportOptions = {}

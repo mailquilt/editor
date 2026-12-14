@@ -1,22 +1,28 @@
 # Mail Quilt
 
-Free, MIT-licensed packages for adding a drag-and-drop email editor to any web app: the editor, a ready-made editor page around it, and the document model and renderer they're built on.
+Free, MIT-licensed ES-module packages for adding a drag-and-drop email editor to any web app: `<mail-quilt>` and `<mail-quilt-shell>`, React 18/19 components, a Format `v7` JSON document model and MJML renderer, multi-format importers, starter templates, BYO AI, MCP, and a CLI.
 
-[Docs](https://editor.mailquilt.com/docs) · [Playground](https://editor.mailquilt.com/playground) · [Examples](https://editor.mailquilt.com/examples) · [Compared with Unlayer, Beefree and GrapesJS](https://editor.mailquilt.com/compare)
+[Docs](https://editor.mailquilt.com/docs) · [Playground](https://editor.mailquilt.com/playground) · [Templates](https://editor.mailquilt.com/templates) · [Examples](https://editor.mailquilt.com/examples) · [Compared with Unlayer, Beefree and GrapesJS](https://editor.mailquilt.com/compare)
 
 [![Using the Mail Quilt editor in the Playground: opening the Add panel in Edit mode, reviewing Email style in Style mode, checking Desktop and Phone inbox previews and pre-export checks in Check mode, and switching to Phone view](apps/docs/public/editor-demo.gif)](https://editor.mailquilt.com/playground)
 
-- **Any framework, or none.** The editor is a Web Component, with React components too.
-- **HTML that holds up in email clients.** Checked in Gmail, Apple Mail, Yahoo Mail and Outlook, classic Outlook for Windows included. See [Tested email clients](https://editor.mailquilt.com/docs/email-clients).
-- **Your emails stay yours.** Emails are JSON your app saves, in a [documented format](https://editor.mailquilt.com/docs/document-format). There's no paid tier and no hosted service.
-- **Render on your server.** `@mailquilt/core` and `@mailquilt/renderer` run without a DOM, so you can change emails and turn them into HTML in Node.
-- **Keyboard and screen readers.** Anything a person can do by dragging, they can also do from the keyboard. See [Keyboard and screen readers](https://editor.mailquilt.com/docs/keyboard).
+- **Any framework, or none.** `<mail-quilt>` and `<mail-quilt-shell>` are Web Components (with typed Vue and Svelte bindings), plus SSR-safe React 18 & 19 components and a pinned CDN build.
+- **HTML that holds up in email clients.** Checked in Gmail, Apple Mail, Yahoo Mail, and Outlook (classic Outlook for Windows included), in light and dark mode. See [Tested email clients](https://editor.mailquilt.com/docs/email-clients).
+- **Your emails stay yours.** Emails save as Format `v7` JSON (`BlocksDocument` or `HtmlDocument`) with a [published JSON Schema](https://editor.mailquilt.com/schema/v7.json). No paid tier, no account, and no hosted service.
+- **Render and check without a DOM.** `@mailquilt/core`, `@mailquilt/renderer`, `@mailquilt/importers`, `@mailquilt/templates`, and `@mailquilt/ai` run in Node 22+ and modern browsers.
+- **Keyboard and screen readers.** Meets WCAG 2.2 AA (including 1.4.10 Reflow on phones): anything you can drag can be done from the keyboard. See [Keyboard and screen readers](https://editor.mailquilt.com/docs/keyboard).
+
+## Prerequisites
+
+- **All 9 packages ship as ES modules only** (`"type": "module"`, no CommonJS `require()` build).
+- **Node.js `>=22`** for server, CLI, and MCP packages (`core`, `renderer`, `importers`, `templates`, `ai`, `mcp`, `cli`).
+- **Browsers:** Chrome/Edge 111+, Firefox 121+, Safari 16.4+ for `@mailquilt/editor` and `@mailquilt/react`.
 
 ## Install
 
 ```sh
-npm install @mailquilt/editor   # the <mail-quilt> element, for any framework
-npm install @mailquilt/react    # or the React components
+npm install @mailquilt/editor   # <mail-quilt> and <mail-quilt-shell>, for any framework
+npm install @mailquilt/react    # or MailQuilt and MailQuiltShell for React 18 & 19
 ```
 
 ```html
@@ -24,39 +30,42 @@ npm install @mailquilt/react    # or the React components
 ```
 
 ```js
-import "@mailquilt/editor"; // registers <mail-quilt>, through your bundler
+import "@mailquilt/editor"; // registers <mail-quilt> and <mail-quilt-shell>
 ```
 
-The docs, with a quick start for a bundler, a CDN and React, are at [editor.mailquilt.com](https://editor.mailquilt.com/docs). Their source is in [`apps/docs/docs`](apps/docs/docs).
+The docs — with tested quick starts for plain HTML/CDN, Vite, React, Next.js, Vue, Angular, and Svelte — are at [editor.mailquilt.com](https://editor.mailquilt.com/docs). Their source lives in [`apps/docs/docs`](apps/docs/docs).
 
 ### With a coding agent
 
-Install the agent skill, and Claude Code, Cursor, Codex and other agents know which package to pick, the order of work and the mistakes to avoid:
+Install the agent skill so Claude Code, Cursor, Codex, and other coding agents know which package to pick, the setup order, and the mistakes to avoid:
 
 ```sh
 npx skills add mailquilt/editor --skill mail-quilt
 ```
 
-[AI coding agents](https://editor.mailquilt.com/docs/ai-agents) says what it adds, and how to point an agent at the Markdown docs.
+See [AI coding agents](https://editor.mailquilt.com/docs/ai-agents) and [CLI & MCP server](https://editor.mailquilt.com/docs/cli-and-mcp) for `/llms.txt`, `.md` doc copies, the 9-tool MCP server, and `mailquilt dev` live local editing.
 
 ## Packages
 
-| Package | What it is |
-| --- | --- |
-| `@mailquilt/core` | The email as JSON, the Commands that change it, and undo. Runs without a DOM. |
-| `@mailquilt/renderer` | Turns a document into email HTML and plain text with MJML, and checks it for Problems. Runs without a DOM. |
-| `@mailquilt/editor` | The `<mail-quilt>` editor and `<mail-quilt-shell>` editor page as Web Components (Studio and Simple modes, Custom/Table/HTML Blocks, Check Studio & Dark-Mode Simulator, 6 built-in translations, Media Library, Save Row, opt-in Visual AI Command Diffs). |
-| `@mailquilt/react` | The editor and the Shell as React 18 & 19 components. |
-| `@mailquilt/templates` | Optional MIT starter library of 16 Starter emails and 16 Saved Rows with zero runtime dependencies. |
-| `@mailquilt/ai` | Optional provider-agnostic BYO AI engine for prompt-to-email, validated Command diffs, inline rewrite, brand style extraction, and Check auto-fix. |
-| `@mailquilt/mcp` | Standalone stdio JSON-RPC 2.0 MCP server exposing `core` and `renderer` tools to coding agents. |
-| `@mailquilt/cli` | Command-line tool (`mailquilt`) for `render`, `check`, `mcp`, and localhost `mailquilt dev` live editing. |
+All 9 published packages share one lockstep version (`0.x` while the API settles):
 
-`apps/docs` is the website: the landing page, the docs and the Playground. `packages/install-checks` installs the built packages into fresh projects and tests them there.
+| Package | What it gives you | README |
+| --- | --- | --- |
+| [`@mailquilt/core`](https://www.npmjs.com/package/@mailquilt/core) | Format `v7` JSON document schemas (`BlocksDocument` & `HtmlDocument`), validated Commands, Operations, undo/redo, Custom Blocks, locks, translations, and collaboration primitives. Runs without a DOM. | [README](packages/core/README.md) |
+| [`@mailquilt/renderer`](https://www.npmjs.com/package/@mailquilt/renderer) | Turns an email into client-tested HTML (`renderEmail`) and plain text (`renderText`), and runs pre-flight checks (`checkEmail`) with Brand Check, Can I email advisories, and custom rules. Runs without a DOM. | [README](packages/renderer/README.md) |
+| [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) | `<mail-quilt>` and `<mail-quilt-shell>` Web Components: Studio & Simple presets, 12 built-in + Custom Blocks, Full HTML mode, Check Studio & Dark-Mode Simulator, Dynamic emails, Governance & RTL, opt-in Collaboration & Comments, Media Library, Save Row, 8 built-in UI locales (`@mailquilt/editor/locales`), Vue/Svelte types, and a CDN build. | [README](packages/editor/README.md) |
+| [`@mailquilt/react`](https://www.npmjs.com/package/@mailquilt/react) | SSR-safe `MailQuilt` and `MailQuiltShell` components for React 18 & 19 (installs `@mailquilt/editor` for you). | [README](packages/react/README.md) |
+| [`@mailquilt/importers`](https://www.npmjs.com/package/@mailquilt/importers) | Pure TypeScript importers for Unlayer JSON, Beefree JSON, MJML, and raw HTML into Format `v7` with structured warnings. Runs without a DOM. | [README](packages/importers/README.md) |
+| [`@mailquilt/templates`](https://www.npmjs.com/package/@mailquilt/templates) | 16 MIT Starter emails and 16 Saved Rows (`STARTER_EMAILS`, `SAVED_ROWS`, `TEMPLATE_MERGE_TAGS`) with zero runtime dependencies. | [README](packages/templates/README.md) |
+| [`@mailquilt/ai`](https://www.npmjs.com/package/@mailquilt/ai) | Provider-agnostic BYO AI engine (`createAiClient`) for prompt-to-email, validated Command diffs, inline rewrite, brand style extraction, Check auto-fix, and `translateEmail()`. | [README](packages/ai/README.md) |
+| [`@mailquilt/mcp`](https://www.npmjs.com/package/@mailquilt/mcp) | Standalone stdio JSON-RPC 2.0 MCP server (`mailquilt-mcp`) exposing 9 tools backed by `core`, `renderer`, and `importers`. | [README](packages/mcp/README.md) |
+| [`@mailquilt/cli`](https://www.npmjs.com/package/@mailquilt/cli) | Command-line tool (`mailquilt`) for `import`, `render`, `check`, `mcp`, and localhost `mailquilt dev` live editing. | [README](packages/cli/README.md) |
+
+`apps/docs` is the website: landing page, docs, and Playground. `packages/install-checks` packs and installs the built packages into fresh projects across 8 setups and tests them there.
 
 ## Working on it
 
-To work on the repo, you need pnpm, and Node 24.15 or a later 24, or Node 26 or later. The published `core` and `renderer` also run on Node 22, so CI tests them, and the install checks, on Node 22 too.
+Contributing requires pnpm and Node 24.15+ (or Node 26+). CI also tests all 7 Node-compatible packages (`core`, `renderer`, `importers`, `templates`, `ai`, `mcp`, `cli`) and `install-checks` on Node 22.
 
 ```sh
 pnpm install
@@ -66,14 +75,15 @@ pnpm check-types
 pnpm lint         # pnpm fix formats and fixes what it can
 ```
 
-Run one package's task with a filter, such as `pnpm --filter @mailquilt/core test`. The browser tests need Playwright's browsers: `pnpm --filter @mailquilt/editor exec playwright install`.
+Run one package's task with a filter, such as `pnpm --filter @mailquilt/core test`. Browser tests need Playwright's browsers: `pnpm --filter @mailquilt/editor exec playwright install`.
 
-- `PROJECT.md` explains what Mail Quilt is for, how it's designed, and where it's going.
-- `GLOSSARY.md` defines the words the code and docs use.
-- `docs/adr/` records the main design decisions.
-- `docs/agents/testing.md` says how tests are written here.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) explains how to contribute, open pull requests, and report bugs.
+- [`PROJECT.md`](PROJECT.md) explains what Mail Quilt is for and how it's designed.
+- [`GLOSSARY.md`](GLOSSARY.md) defines the canonical terms the code and docs use.
+- [`docs/adr/`](docs/adr) records the main architectural decisions.
+- [`docs/agents/testing.md`](docs/agents/testing.md) explains how tests are written here.
 
-Issues and plans are in [GitHub Issues](https://github.com/mailquilt/editor/issues).
+Questions and bug reports live in [GitHub Issues](https://github.com/mailquilt/editor/issues).
 
 Mail Quilt is built by [Vishal Lohar](https://x.com/yourcodebuddy).
 

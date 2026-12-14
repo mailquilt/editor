@@ -149,14 +149,14 @@ editor.starterEmails = [
 editor.value = { ...createEmail(), rows: [] };
 ```
 
-- The start screen shows only while the email has no Rows and the person hasn't started it. `createEmail()` from `@mailquilt/core` gives an email with one Row, so pass it with `rows: []`, as above. Once the email has had a Row, or the person picks Blank, it doesn't show again until you set a new `value`, even if they delete every Row or undo the pick.
+- The start screen shows only while the email has no Rows and the person hasn't started it. `createEmail()` from `@mailquilt/core` gives an email with one Row, so pass `{ ...createEmail(), rows: [] }` when you want the start screen. Once the email has had a Row, or the person picks Blank, it doesn't show again until you set a new `value`, even if they delete every Row or undo the pick.
 - Each card shows the email's top, drawn as the Canvas draws it, then `name`, and `description` under it if you give one. Blank comes first, for an empty email.
 - `email` is an email as `value` takes one, such as the JSON a Shell's Export JSON button gives you. It's checked as `value` is, and an email from an older version is brought up to date. One whose `language` isn't a language code, such as `en_US`, isn't offered, though `value` accepts it, as picking it would set a new language, and a new language has to be a code. Give it a code such as `en-US`.
 - Picking one makes the email a copy of it, settings and Rows, with new IDs, in one undo step, so Undo takes the email back to empty. The editor fires one `mq-change`, and a screen reader hears "Started from Product launch." A Row whose Column widths aren't one of the [layouts](./document-format) gets even Columns, as a pasted Row does, which only an email written outside the editor has.
 - A Starter email the editor can't open, with no `name`, or with a `description` that isn't text, isn't offered, and the editor says why on the console.
 - A new array at each render, as React gives, redraws nothing unless something in it changed.
 
-[Give customers somewhere to start](./let-customers-design-emails#give-customers-somewhere-to-start) says how to make them.
+For 16 ready-made MIT Starter emails, see [Starter emails & Saved Rows](./templates) (or browse the [live template gallery](/templates)); for building custom ones, see [Give customers somewhere to start](./let-customers-design-emails#give-customers-somewhere-to-start).
 
 ### Saved Rows
 
@@ -199,22 +199,17 @@ If `onSaveRow` rejects (or throws), the Save Row popover stays open with the err
 
 ### AI assistant
 
-Pass an `EditorAiClient` (such as `createAiClient({ adapter })` from `@mailquilt/ai`, or your own backend proxy implementing `generateEmail`, `proposeEdits`, `rewriteText`, `extractEmailStyle`, and `fixProblem`) to enable AI assistance inside `<mail-quilt>` and `<mail-quilt-shell>`:
+Pass an `EditorAiClient` (such as `createAiClient(adapter)` from [`@mailquilt/ai`](./ai-assistant), or your own backend proxy implementing `generateEmail`, `proposeEdits`, `rewriteText`, `extractEmailStyle`, and `fixProblem`) to enable the floating AI command bar (<kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>J</kbd>), paper-native Visual Canvas Diffs, Brand style matching, inline text Rewrite, and 1-click Check Auto-Fix inside `<mail-quilt>` and `<mail-quilt-shell>`:
 
 ```js
 editor.ai = aiClient;
 ```
 
-- **Floating AI command bar:** Clicking **Ask AI** in the top bar (or pressing <kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>J</kbd>) opens a floating command bar over the bottom of the canvas (or a modal bottom sheet on phones) without shifting the email or displacing the right Inspector. On an empty email, it drafts via `generateEmail`; on an existing email, it proposes validated edits via `proposeEdits`.
-- **Visual Canvas Diffs:** Proposed changes highlight Added, Modified (with inline word-level diffs in the Block's own typography and preserved Merge Tag pills), and Removed Blocks and Rows directly on the canvas, with outer-margin per-Block/Row **Accept** / **Reject** controls and a floating review bar (**Accept all** / **Discard**). Accepting commits atomically in a single undo step.
-- **Match brand style:** Click **Match brand style** inside the command bar to paste brand CSS, HTML, or notes, preview extracted color swatches, fonts, and button corners, and apply in one undo step.
-- **Inline Text Rewrite:** Selecting text inside a Text or Heading Block reveals a **Rewrite** button in the format bar with presets (**Shorten**, **Clearer**, **Friendly**, **Formal**, **Translate**) and custom instructions, showing a word diff preview (and noting when partial links or inline formatting would be cleared) before replacing in one undo step.
-- **1-Click Check Auto-Fix:** In Check mode, fixable Problems (`image-without-alt`, `empty-preheader`, `low-text-contrast`, `low-button-contrast`, `low-link-contrast`, `vague-link-text`, `no-language`) offer an **Auto-fix** button with an inline preview and one-click **Apply**.
-- **Zero UI when unset:** Leave `ai` undefined and the editor renders no AI controls, command bar, diff overlays, rewrite buttons, or Check auto-fix actions.
+When `ai` is omitted, zero AI controls render anywhere in the editor. See the [AI assistant guide](./ai-assistant) for the `/api/ai` proxy contract, `translateEmail()`, error codes, and guardrails.
 
 ### Custom Blocks
 
-Pass an array of definitions created with `defineCustomBlock()` to register domain-specific Blocks alongside Mail Quilt's built-in Blocks:
+Pass an array of definitions created with `defineCustomBlock()` to register domain-specific Blocks alongside Mail Quilt's built-in Blocks (built-in `countdownBlock` / `BUILTIN_CUSTOM_BLOCKS` works out of the box):
 
 ```js
 import { defineCustomBlock } from "@mailquilt/editor";
@@ -222,50 +217,36 @@ import { defineCustomBlock } from "@mailquilt/editor";
 editor.customBlocks = [productCardBlock];
 ```
 
-- Built-in Custom Blocks (`BUILTIN_CUSTOM_BLOCKS`, including `countdownBlock`) are available automatically without configuring `customBlocks`, and can be overridden by passing a definition with the same `type` (such as `"countdown"`).
-- Host Custom Blocks appear under a **Custom** heading in the Add panel, in the insert picker, and in Simple mode's `/` menu, and generate their Right Inspector controls from `fields`.
-- Canvas previews are sanitized through `sanitizeEmailHtml()` and isolated inside a nested Shadow DOM so custom markup cannot leak styles or navigate the host page.
-- Pass the same `customBlocks` array to [`renderEmail()`, `renderText()`, and `checkEmail()`](./render-on-a-server#custom-blocks) on your server. See the full [Custom Blocks guide](./custom-blocks).
+Canvas previews are sanitized through `sanitizeEmailHtml()` and isolated inside a nested Shadow DOM. Pass the same `customBlocks` array to `renderEmail()`, `renderText()`, `checkEmail()`, `createAiClient()`, and `createMcpServer()`. See the [Custom Blocks guide](./custom-blocks).
 
 ### HTML Block
 
-The HTML Block is off by default so end users only write raw HTML when your app explicitly opts in:
+The HTML Block is off by default so end users only write raw HTML when your app opts in:
 
 ```js
 editor.allowHtmlBlock = true;
 ```
 
-- With `allowHtmlBlock` set to `true`, **HTML** appears in the Add panel, insert picker, and Simple mode `/` menu, with an inline **Preview | Code** switcher on the canvas (and a modal code sheet on phones).
-- All HTML is sanitized through `sanitizeEmailHtml()` both on the canvas and during export (`<script>`, `<iframe>`, `<style>`, `<form>`, `on*` handlers, `javascript:` URLs, and unsafe CSS properties are stripped), and the live preview runs inside an isolated Shadow DOM with link navigation blocked.
-- With `allowHtmlBlock` unset or `false`, existing HTML Blocks in saved documents still load and display their sanitized preview read-only without losing their markup.
+All HTML is sanitized through `sanitizeEmailHtml()` on both canvas and export and previewed inside an isolated Shadow DOM with link navigation blocked. When `allowHtmlBlock` is unset or `false`, existing HTML Blocks in saved documents still load and display read-only without losing markup.
 
 ### Text in your words
 
-Every word the editor shows, or reads out to a screen reader, has an ID, and `strings` replaces any of them, such as to translate the editor. `STRINGS` lists every ID with its English, which is what shows for any you leave out:
+Every word the editor shows or announces to screen readers has an ID in `STRINGS` (`@mailquilt/editor/strings`), and `strings` overrides any subset of them (setting `language` to a valid BCP 47 tag for screen readers and `Intl.PluralRules` / `Intl.ListFormat`):
 
 ```js
-import { STRINGS } from "@mailquilt/editor/strings";
+import { fr } from "@mailquilt/editor/locales/fr";
 
 editor.strings = {
-  language: "fr",
-  "topBar.undo": "Annuler",
-  "said.blockMoved":
-    "Déplacé : ligne {row}, colonne {column}, place {position} sur {count}.",
+  ...fr,
+  "shell.export": "Télécharger",
 };
 ```
 
-- A word in braces, such as `{row}`, is filled in by the editor. Your text can put it anywhere, or leave it out. A Merge Tag in an example, such as `{{cta_url}}`, has two braces and is never filled in.
-- Counted texts (`PluralStringId`: `check.allPassed`, `check.tabCount`, `check.toFixMany`, `more.columns`, `said.itemAdded`, `said.itemMoved`, `said.savedRowAdded`) also accept optional CLDR plural override keys (`<id>.zero`, `.one`, `.two`, `.few`, `.many`, `.other`), chosen by `Intl.PluralRules` for `language` and falling back to the base ID.
-- `language` is the language your texts are in, `en` until you set it. The editor marks its own words with it, so a screen reader reads them in that language, and joins lists in it, such as the names of files it can't upload. It's a language tag, such as `fr` or `pt-BR`. One that isn't, such as `en_US`, is left out, so the words stay marked `en`, and the editor says so on the console.
-- Key names in tooltips and in what a screen reader is told to press have IDs too, such as `key.ctrl`, which a German keyboard calls `Strg`.
-- A message about a refused email, such as the Shell's `shell.cantOpen`, fills `{reason}` with the reason in English, which is for developers. Leave `{reason}` out to show only your words. `mq-error` always gives the English reason.
-- `@mailquilt/editor/strings` and `@mailquilt/editor/locales*` define no custom elements, so a server or SSR framework can import them safely.
-- Setting `strings` again redraws the editor's words. The email doesn't change, so it fires no `mq-change`.
-- Eight complete translations ship out of the box at `@mailquilt/editor/locales` (`en`, `es`, `fr`, `de`, `pt-BR`, `ja`, `ar`, `he`) and as tree-shakable per-locale subpaths (`@mailquilt/editor/locales/ar`, `@mailquilt/editor/locales/he`, `@mailquilt/editor/locales/fr`, `@mailquilt/editor/locales/es`, `@mailquilt/editor/locales/de`, `@mailquilt/editor/locales/pt-br`, `@mailquilt/editor/locales/ja`, `@mailquilt/editor/locales/en`), with `getLocale(tag)` for BCP 47 lookup and region fallback. Spread any locale object with your own overrides to customize individual words; the email's own content is never changed. [Built-in translations](./check-studio#built-in-translations-mailquilteditorlocales) shows examples.
+`@mailquilt/editor/locales` ships eight built-in locales (`en`, `es`, `fr`, `de`, `pt-BR`, `ja`, `ar`, `he`) as Node/SSR-safe tree-shakable subpaths plus `getLocale(tag)`. Reassigning `strings` redraws the UI immediately without firing `mq-change`. See [Localization & UI strings](./localization) for custom overrides, placeholders, and CLDR plural keys.
 
 ## The Shell
 
-`<mail-quilt-shell>` has the editor's properties, events and methods, and three attributes of its own:
+`<mail-quilt-shell>` forwards every `<mail-quilt>` property, event and method, and adds four controls of its own (`heading`, `actions`, `save-key`, and `importEmail`):
 
 | Name | What it does |
 | --- | --- |
@@ -335,8 +316,8 @@ editor.strings = {
 | `MailQuiltShell` | The same, plus `heading`, `actions`, `importEmail` and `saveKey`. `actions` is an array of names, such as `["export-html"]`. |
 
 - `value` is the email to open. `onChange` gets the new email after every change, and `onError` gets the reason when the editor refuses one, or when the editor's code can't load. `onError` is always listening in time.
-- `ai`, `allowHtmlBlock`, `brand`, `checkLinks`, `checkRules`, `compatibility`, `customBlocks`, `uploadImage`, `media`, `pickImage`, `fonts`, `mergeTags`, `starterEmails`, `savedRows`, `onSaveRow`, `sender`, `sendTest`, `socialIconsUrl`, `strings` and `subject` are the editor's properties, which the component sets on the element once the editor has loaded. A new `brand`, `checkRules`, `compatibility`, `fonts`, `mergeTags`, `starterEmails`, `savedRows` or `customBlocks` value or `strings` object at each render redraws nothing unless something in it changed.
-- `theme` is the element's attribute, so it's in the server's HTML too.
+- Every editor property on `HostAppProperties` — including `ai`, `allowHtmlBlock`, `allowHtmlMode`, `availableLocales`, `blocks`, `brand`, `canLock`, `canUnlock`, `checkLinks`, `checkRules`, `comments`, `compatibility`, `currentUser`, `customBlocks`, `fonts`, `importHtml`, `media`, `mergeTags`, `mergeTagSyntax`, `modes`, `onCreateComment`, `onDeleteComment`, `onReplyComment`, `onResolveComment`, `onSaveRow`, `onSyncedRowChange`, `personas`, `pickImage`, `presence`, `richTextPlugins`, `savedRows`, `sender`, `sendTest`, `socialIconsUrl`, `starterEmails`, `strings`, and `subject` — is set on the element once the editor loads. Passing a new object or array reference at each render redraws nothing unless its content changed.
+- `theme`, `chrome`, and `preset` are rendered as attributes on the element, so they are present in server-rendered HTML too.
 - `ref` gives you the element once the editor has loaded, so you can call `exportHtml()`, `exportText()`, `apply()`, `applyRemote()`, `select()`, `getSelection()`, `setPresence()`, `clearPresence()` and `subscribeOperations()`.
 - Other props go to the element: `aria-*` attributes, React's events such as `onKeyDown`, and `className`, `hidden`, `id`, `inert`, `lang`, `role`, `slot`, `style`, `suppressHydrationWarning` and `title`.
 - On the server, each component renders its empty element, and the editor loads in the browser.
@@ -362,9 +343,12 @@ editor.strings = {
 | `WebFont` | `@mailquilt/core` | One of an email's web fonts, as the [document format](./document-format) has it: `{ name, url }`. |
 | `NewBlock`, `NewColumn` | `@mailquilt/core` | A Block and a Column for the `columns` of an [`insertRow`](./change-emails-in-code#commands) Command, each with the `props` it starts with. |
 | `Operation` | `@mailquilt/core` | A record of one change, as [`subscribe()`](./change-emails-in-code#listening-for-changes) and `subscribeOperations()` give it to you. |
-| `Editor` | `@mailquilt/core` | What `createEditor()` returns. |
-| `ApplyOptions`, `ApplyResult`, `RefusalCode` | `@mailquilt/core` | What `apply()` takes as its second argument, what it returns, and the [`code`](./change-emails-in-code#commands) of a refusal. |
-| `LoadResult` | `@mailquilt/core` | What `loadDocument()` returns: the email, or the reason it was refused. |
+| `Editor`, `HtmlEditor` | `@mailquilt/core` | What `createEditor()` and `createHtmlEditor()` return. |
+| `ApplyOptions`, `ApplyResult`, `RefusalCode`, `HtmlCommand`, `HtmlOperation`, `HtmlApplyOptions`, `HtmlApplyResult`, `HtmlRefusalCode`, `CreateHtmlEditorOptions`, `ToHtmlDocumentOptions` | `@mailquilt/core` | Command, Operation, and option types for `Editor` and `HtmlEditor`. |
+| `LoadResult`, `LoadBlocksResult`, `LoadHtmlResult` | `@mailquilt/core` | What `loadDocument()`, `loadBlocksDocument()`, and `loadHtmlDocument()` return: the validated email, or the reason it was refused. |
+| `TranslationProgress`, `Contrast` | `@mailquilt/core` | Translation completion counts (`countTranslationProgress()`) and contrast helper types. |
+| `RenderEmailOptions`, `RenderTextOptions`, `CheckEmailOptions` | `@mailquilt/renderer` | Options accepted by `renderEmail()`, `renderText()`, and `checkEmail()`. |
+| `EditorAiClient`, `EditorAiDraftResult`, `EditorAiProposeResult`, `EditorAiRewriteResult`, `EditorAiStyleResult`, `EditorAiFixResult`, `EditorAiRewriteMode`, `EditorAiDiffPlan`, `EditorAiDiffEntry` | `@mailquilt/editor` and `@mailquilt/react` | Structural client contract for the editor's opt-in `ai` property (satisfied directly by `createAiClient()` from [`@mailquilt/ai`](./ai-assistant)). |
 | `MailQuilt`, `MailQuiltShell` | `@mailquilt/editor` | The classes of `<mail-quilt>` and `<mail-quilt-shell>`, for a type or `instanceof`. Importing the package registers them, and `querySelector("mail-quilt")` already returns a `MailQuilt`. |
 | `SelectionTarget` | `@mailquilt/editor` and `@mailquilt/react` | What `select()` takes and `getSelection()` returns: `{ blockId }`, `{ columnId }`, or `{ rowId }`. |
 | `MailQuiltChrome`, `MailQuiltPreset`, `Mode` | `@mailquilt/editor` and `@mailquilt/react` | The `chrome` (`"floating" \| "docked"`), `preset` (`"studio" \| "simple"`) and `modes` (`"edit" \| "style" \| "check"`) option types. |
@@ -377,7 +361,7 @@ editor.strings = {
 | `HostAppProperties` | `@mailquilt/editor` and `@mailquilt/react` | The properties through which your app gives the editor what it can't do itself, such as `uploadImage`. |
 | `MailQuiltStrings`, `StringId`, `PluralStringId`, `PluralOverrideId` | `@mailquilt/editor`, `@mailquilt/editor/strings` and `@mailquilt/react` | What `strings` takes, the ID of one of the editor's texts (`STRINGS`), the counted IDs that accept CLDR plural suffixes, and their `<id>.<category>` override keys. |
 | `LocaleCode`, `MailQuiltLocale` | `@mailquilt/editor/locales` | Types for the eight built-in translations (`en`, `es`, `fr`, `de`, `pt-BR`, `ja`, `ar`, `he`), exported alongside `LOCALE_CODES`, `LOCALES` and `getLocale()`. |
-| `BuiltinMergeTagSyntax`, `CustomMergeTagSyntax`, `MergeTagSyntax`, `ConditionOperator`, `ConditionRule`, `DisplayCondition`, `RowLoop`, `TestPersona`, `LockConfig`, `TextDirection`, `BlockTranslationOverride`, `TranslationVariant` | `@mailquilt/core`, `@mailquilt/editor` and `@mailquilt/react` | Format `v6` types for [Dynamic emails](./dynamic-emails) and [Governance, Synced Rows & RTL](./governance). |
+| `BuiltinMergeTagSyntax`, `CustomMergeTagSyntax`, `MergeTagSyntax`, `ConditionOperator`, `ConditionRule`, `DisplayCondition`, `RowLoop`, `TestPersona`, `LockConfig`, `TextDirection`, `BlockTranslationOverride`, `TranslationVariant` | `@mailquilt/core`, `@mailquilt/editor` and `@mailquilt/react` | Format `v7` types for [Dynamic emails](./dynamic-emails) and [Governance, Synced Rows & RTL](./governance). |
 | `AvailableLocale`, `SyncedRowChangeDetail` | `@mailquilt/editor` and `@mailquilt/react` | Option type for `availableLocales` and payload passed to `onSyncedRowChange`. |
 | `BrandCheckOptions`, `BrandColor`, `BrandFinding`, `BrokenLinkDetail`, `CheckAbortSignal`, `CheckEmailFix`, `CheckRule`, `CheckRuleContext`, `CompatibilityCheckOptions`, `CompatibilityDetail`, `CompatibilityFeature`, `CustomRuleFinding`, `LinkChecker`, `LinkCheckResult`, `Problem`, `ProblemCode`, `ProblemSeverity` | `@mailquilt/renderer`, `@mailquilt/editor` and `@mailquilt/react` | Types for [Check Studio](./check-studio): Brand Check guardrails, Can I email compatibility advisories, on-demand broken-link checking, custom rules, and atomic 1-click fixes. |
 | `HostFont` | `@mailquilt/editor` and `@mailquilt/react` | One of `fonts`: `{ name, url, fallback }`. |

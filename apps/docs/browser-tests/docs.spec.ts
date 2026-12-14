@@ -692,12 +692,12 @@ test("every page's links and assets resolve", async ({
       "/docs/document-format",
       "/docs/email-clients",
       "/playground",
+      "/templates",
       "/examples",
       "/examples/receipt",
       "/compare",
       "/compare/unlayer",
       "/why",
-      "/roadmap",
     ])
   );
 });
@@ -1068,4 +1068,62 @@ test("syncStarterEmails reports missing generated files as stale and recreates t
   } finally {
     await rm(dir, { force: true, recursive: true });
   }
+});
+
+test("templates Specimen Bench switches collections, filters, navigates by keyboard, and proofs widths", async ({
+  browserName,
+  page,
+}) => {
+  test.skip(browserName !== "chromium", PAGE_SCRIPT_ONLY);
+  await page.goto("/templates");
+
+  const visibleItems = page.locator("button[data-bench-item]:visible");
+  await expect(visibleItems).toHaveCount(16);
+  await expect(page.locator("[data-bench-status]")).toHaveText("16 / 16");
+  await expect(page.locator("[data-desk-counter]")).toHaveText("1 / 16");
+
+  // Keyboard ArrowDown steps straight to the second specimen with zero modal.
+  const firstTitle = await page.locator("[data-desk-title]").textContent();
+  await visibleItems.first().focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator("[data-desk-counter]")).toHaveText("2 / 16");
+  await expect(page.locator("[data-desk-title]")).not.toHaveText(
+    firstTitle ?? ""
+  );
+
+  // Filter Starter emails by search query, hit the dashed empty slot, then clear.
+  const search = page.getByRole("searchbox", { name: "Filter templates" });
+  await search.fill("receipt");
+  await expect(visibleItems).toHaveCount(1);
+  await search.fill("zzz-no-such-template");
+  await expect(visibleItems).toHaveCount(0);
+  await expect(page.getByText("No matching templates")).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(visibleItems).toHaveCount(16);
+  await expect(search).toBeFocused();
+
+  // Verify hydrated Structure schematic bars actually have non-zero rendered height.
+  const barHeight = await page
+    .locator("[data-desk-shape-diagram] > span > span")
+    .first()
+    .evaluate((el) => el.getBoundingClientRect().height);
+  expect(barHeight).toBeGreaterThan(0);
+
+  // Toggle Phone 375px proof width.
+  const phoneBtn = page.getByRole("button", { name: "Phone 375px" });
+  await phoneBtn.click();
+  await expect(phoneBtn).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-desk-slot]")).toHaveAttribute(
+    "data-width",
+    "phone"
+  );
+
+  // Switch collection to Saved Rows.
+  await page.getByRole("tab", { name: /Saved Rows/u }).click();
+  await expect(visibleItems).toHaveCount(16);
+  await expect(page.locator("[data-bench-status]")).toHaveText("16 / 16");
+  await expect(page.locator("[data-desk-frame]")).toHaveAttribute(
+    "src",
+    /\/template-assets\/rows\//u
+  );
 });

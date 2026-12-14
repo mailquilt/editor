@@ -388,13 +388,11 @@ const applySampleValues = (
   });
 
 /**
- * Writes a saved email as plain text, to send beside its HTML. `document` is
- * checked as `renderEmail` checks it, and this throws with the reason if it
- * isn't an email Mail Quilt accepts. It needs no MJML, so it returns at once.
- * When `settings.plainText` is set, that custom plain text is returned instead
- * of auto-generating from Blocks. Otherwise it follows the desktop version: a
- * Row or Block shown only on phones is left out, as its desktop twin has the
- * words, and Outlook on Windows never shows it either.
+ * Synchronously writes a saved email (`BlocksDocument` or `HtmlDocument`) as
+ * plain text without loading MJML. Returns `settings.plainText` verbatim when
+ * set; otherwise converts desktop-visible Blocks (or HTML) into clean text.
+ *
+ * @throws {Error} Synchronously if `document` fails `loadDocument()`.
  */
 export const renderText = (
   document: unknown,

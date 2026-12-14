@@ -1,0 +1,1332 @@
+---
+// The Specimen Bench: architectural master-detail proofing gallery for
+// @mailquilt/templates. Drawn directly on Mail Quilt's site grid with hairline
+// rails, miniature row-shape blueprints, a single orange active block marker,
+// and real rendered emails lifted out of a dashed --site-slot bed.
+import { withBase } from "blume/components/islands/base-path.ts";
+
+import PlaygroundNote from "../components/playground-note.astro";
+import SitePage from "../components/site-page.astro";
+import { getTemplateGalleryData } from "../site/rendered-templates.ts";
+import type { BenchItemData } from "../site/templates-bench.ts";
+
+const { rowCategories, rows, starterCategories, starters } =
+  await getTemplateGalleryData();
+
+const toBenchItem = (
+  item: (typeof starters)[number]
+): BenchItemData => ({
+  category: item.category,
+  categoryLabel: item.categoryLabel,
+  description: item.description,
+  exportName: item.exportName,
+  htmlUrl: withBase(item.htmlUrl),
+  id: `${item.kind}-${item.slug}`,
+  importCode: item.importCode,
+  jsonUrl: withBase(item.jsonUrl),
+  kind: item.kind,
+  name: item.name,
+  previewUrl: withBase(item.previewUrl),
+  rowWidths: item.rowWidths,
+  shape: item.shape,
+  size: item.size,
+  slug: item.slug,
+  tags: item.tags,
+});
+
+const benchStarters = starters.map(toBenchItem);
+const benchRows = rows.map(toBenchItem);
+
+const collections = [
+  {
+    categories: starterCategories,
+    id: "starter",
+    items: benchStarters,
+    label: "Starter emails",
+  },
+  {
+    categories: rowCategories,
+    id: "row",
+    items: benchRows,
+    label: "Saved Rows",
+  },
+];
+
+const groupedCollections = collections
+  .flatMap((col) =>
+    col.categories.map((cat) => ({
+      headingId: `bench-group-${col.id}-${cat.id}`,
+      id: cat.id,
+      items: col.items.filter((item) => item.category === cat.id),
+      kind: col.id,
+      label: cat.label,
+    }))
+  )
+  .filter((group) => group.items.length > 0);
+
+const allBenchItems: BenchItemData[] = groupedCollections.flatMap(
+  (group) => group.items
+);
+const [first] = allBenchItems;
+const [firstCollection] = collections;
+
+if (!first || !firstCollection) {
+  throw new Error("@mailquilt/templates exported no Starter emails.");
+}
+---
+
+<SitePage
+  description={`Proof ${starters.length} MIT Starter emails and ${rows.length} Saved Rows from @mailquilt/templates at true desktop and phone widths, inspect their Row structure and Merge Tags, and download JSON or HTML.`}
+  title={`MIT email templates & Saved Rows (${starters.length} Starter emails, ${rows.length} Saved Rows) - Mail Quilt`}
+>
+  <header class="site-intro bench-intro">
+    <div class="site-wrap bench-intro-grid">
+      <div>
+        <h1 class="site-h1">Templates</h1>
+        <p class="site-lead">
+          {starters.length} Starter emails and {rows.length} Saved Rows in{" "}
+          <code>@mailquilt/templates</code>. MIT-licensed, zero runtime
+          dependencies, and verified against <code>checkEmail()</code> with zero
+          blocking Problems.
+        </p>
+      </div>
+      <div class="bench-intro-aside">
+        <div class="site-command">
+          <code>npm install @mailquilt/templates</code>
+          <button data-copy="npm install @mailquilt/templates" type="button">
+            Copy
+          </button>
+          <span class="site-visually-hidden" role="status"></span>
+        </div>
+        <a class="site-link site-small" href={withBase("/docs/templates")}>
+          Install and usage guide
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <section
+    class="site-section bench-section"
+    data-bench-root
+    data-collection-count={collections.length}
+  >
+    <script
+      data-bench-catalog
+      is:inline
+      set:html={JSON.stringify(allBenchItems).replaceAll("<", "\\u003c")}
+      type="application/json"
+    />
+
+    <!-- Full-width architectural utility rail aligned to the Specimen Bench split -->
+    <div class="bench-rail">
+      <div
+        aria-label="Template collections"
+        class="bench-tabs"
+        role="tablist"
+      >
+        {
+          collections.map((col, idx) => (
+            <button
+              aria-controls="bench-panel"
+              aria-selected={idx === 0 ? "true" : "false"}
+              class="bench-tab"
+              data-bench-tab={col.id}
+              data-collection-label={col.label}
+              id={`bench-tab-${col.id}`}
+              role="tab"
+              tabindex={idx === 0 ? 0 : -1}
+              type="button"
+            >
+              {col.label}{" "}
+              <span class="bench-tab-count">{col.items.length}</span>
+            </button>
+          ))
+        }
+      </div>
+
+      <div class="bench-controls">
+        <label class="bench-search">
+          <span class="site-visually-hidden">Filter templates</span>
+          <input
+            autocomplete="off"
+            data-bench-search
+            placeholder="Filter by name or tag…"
+            type="search"
+          />
+          <button
+            aria-label="Clear search"
+            class="bench-search-clear"
+            data-bench-search-clear
+            hidden
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              fill="none"
+              height="14"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-width="1.75"
+              viewBox="0 0 16 16"
+              width="14"
+            >
+              <path d="M4 4l8 8M12 4l-8 8" />
+            </svg>
+          </button>
+        </label>
+
+        <label class="bench-select-wrap">
+          <span class="site-visually-hidden">Filter by category</span>
+          <select class="bench-select" data-bench-category>
+            <option value="all">All categories</option>
+            {
+              starterCategories.map(({ id, label }) => {
+                const count = benchStarters.filter(
+                  (item) => item.category === id
+                ).length;
+                return (
+                  <option value={id}>
+                    {label} ({count})
+                  </option>
+                );
+              })
+            }
+          </select>
+        </label>
+
+        <span
+          aria-live="polite"
+          class="bench-status site-mono"
+          data-bench-status
+        >
+          {starters.length} / {starters.length}
+        </span>
+      </div>
+    </div>
+
+    <div
+      aria-labelledby={`bench-tab-${firstCollection.id}`}
+      data-bench-panel
+      id="bench-panel"
+      role="tabpanel"
+    >
+      <!-- Empty dashed slot when filters return zero matches -->
+      <div class="bench-empty-wrap" data-bench-empty hidden>
+        <div class="bench-empty-slot">
+          <h2 class="site-h3">No matching templates</h2>
+          <p class="site-small site-muted" data-bench-empty-text>
+            No templates match your current filter.
+          </p>
+          <button
+            class="site-link bench-reset-link"
+            data-bench-reset
+            type="button"
+          >
+            Clear filters
+          </button>
+        </div>
+      </div>
+
+      <!-- Master-detail Specimen Bench -->
+      <div class="bench-split" data-bench-split>
+        <div
+          aria-label="Template catalog"
+          class="bench-index"
+          data-bench-list
+          role="listbox"
+        >
+          {
+            groupedCollections.map((group) => (
+              <div
+                aria-labelledby={group.headingId}
+                class="bench-group"
+                data-bench-group
+                data-group-kind={group.kind}
+                hidden={group.kind !== firstCollection.id}
+                role="group"
+              >
+                <div
+                  class="bench-group-head"
+                  id={group.headingId}
+                  role="presentation"
+                >
+                  <span>{group.label}</span>
+                  <span
+                    aria-hidden="true"
+                    class="site-mono"
+                    data-group-count
+                  >
+                    {group.items.length}
+                  </span>
+                </div>
+                {group.items.map((item) => {
+                  const isFirst = item.id === first.id;
+                  return (
+                    <button
+                      aria-selected={isFirst ? "true" : "false"}
+                      class="bench-row"
+                      data-bench-item={item.id}
+                      data-search={`${item.name} ${item.categoryLabel} ${item.description} ${item.exportName} ${item.tags.join(" ")}`.toLowerCase()}
+                      hidden={item.kind !== firstCollection.id}
+                      id={item.id}
+                      role="option"
+                      tabindex={isFirst ? 0 : -1}
+                      type="button"
+                    >
+                      <span aria-hidden="true" class="bench-shape">
+                        {item.rowWidths.map((cols) => (
+                          <span>
+                            {cols.map((width) => (
+                              <span style={`flex:${width}`} />
+                            ))}
+                          </span>
+                        ))}
+                      </span>
+                      <span class="bench-row-body">
+                        <span class="bench-row-title">{item.name}</span>
+                        <span class="bench-row-size site-mono">
+                          {item.size}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))
+          }
+        </div>
+
+        <!-- Right Proofing Desk -->
+        <div class="bench-desk" data-bench-desk>
+          <span class="site-visually-hidden" data-desk-live role="status"></span>
+          <div class="desk-head">
+            <div class="desk-heading">
+              <h2 class="site-h3 desk-title" data-desk-title>{first.name}</h2>
+              <p class="site-small site-muted desk-desc" data-desk-desc>
+                {first.description}
+              </p>
+            </div>
+
+            <div class="desk-toolbar">
+              <div aria-label="Step through templates" class="desk-stepper">
+                <button
+                  aria-label="Previous template"
+                  class="desk-step-btn"
+                  data-desk-prev
+                  disabled
+                  type="button"
+                >
+                  <svg
+                    aria-hidden="true"
+                    fill="none"
+                    height="16"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.75"
+                    viewBox="0 0 16 16"
+                    width="16"
+                  >
+                    <path d="M10 3.5L5.5 8l4.5 4.5" />
+                  </svg>
+                </button>
+                <span class="desk-counter site-mono" data-desk-counter>
+                  1 / {starters.length}
+                </span>
+                <button
+                  aria-label="Next template"
+                  class="desk-step-btn"
+                  data-desk-next
+                  type="button"
+                >
+                  <svg
+                    aria-hidden="true"
+                    fill="none"
+                    height="16"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="1.75"
+                    viewBox="0 0 16 16"
+                    width="16"
+                  >
+                    <path d="M6 3.5L10.5 8 6 12.5" />
+                  </svg>
+                </button>
+              </div>
+
+              <div aria-label="Preview width" class="desk-width" role="group">
+                <button
+                  aria-pressed="true"
+                  class="desk-width-btn"
+                  data-desk-width="desktop"
+                  type="button"
+                >
+                  Desktop 600px
+                </button>
+                <button
+                  aria-pressed="false"
+                  class="desk-width-btn"
+                  data-desk-width="phone"
+                  type="button"
+                >
+                  Phone 375px
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="desk-canvas">
+            <div class="proof-slot" data-desk-slot data-width="desktop">
+              <div class="proof-sheet">
+                <iframe
+                  data-desk-frame
+                  sandbox="allow-same-origin"
+                  src={first.previewUrl}
+                  title={`${first.name} email preview`}
+                />
+              </div>
+            </div>
+
+            <div class="desk-error" data-desk-error hidden role="alert">
+              <p class="site-small">
+                The live preview couldn't load here.{" "}
+                <a
+                  class="site-link"
+                  data-desk-error-link
+                  href={first.previewUrl}
+                  rel="noopener noreferrer"
+                  target="_blank"
+                >
+                  Open the rendered HTML directly
+                </a>
+              </p>
+            </div>
+
+            <p class="site-small site-muted desk-caption">
+              Rendered with <code>renderEmail()</code> and sample Merge Tag
+              values.
+              <span data-desk-playground-note>
+                {" "}
+                <PlaygroundNote />
+              </span>
+            </p>
+          </div>
+
+          <div class="desk-specs">
+            <dl class="site-facts desk-facts">
+              <div>
+                <dt>Import</dt>
+                <dd class="desk-import-cell">
+                  <code class="desk-import-code" data-desk-import-code>
+                    {first.importCode}
+                  </code>
+                  <button
+                    class="desk-copy-btn"
+                    data-desk-import-copy
+                    type="button"
+                  >
+                    Copy
+                  </button>
+                  <span class="site-visually-hidden" role="status"></span>
+                </dd>
+              </div>
+              <div>
+                <dt>Structure</dt>
+                <dd class="desk-structure">
+                  <span
+                    aria-hidden="true"
+                    class="bench-shape is-ink"
+                    data-desk-shape-diagram
+                  >
+                    {first.rowWidths.map((cols) => (
+                      <span>
+                        {cols.map((width) => (
+                          <span style={`flex:${width}`} />
+                        ))}
+                      </span>
+                    ))}
+                  </span>
+                  <span class="site-small" data-desk-shape-text>
+                    {first.shape}
+                  </span>
+                  <span class="site-small site-muted site-mono" data-desk-size>
+                    {first.size}
+                  </span>
+                </dd>
+              </div>
+              <div>
+                <dt>Merge Tags</dt>
+                <dd class="desk-tags site-code" data-desk-tags>
+                  {first.tags.length > 0 ? (
+                    first.tags.map((tag) => <span class="t">{tag}</span>)
+                  ) : (
+                    <span class="site-muted">None</span>
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>Files</dt>
+                <dd class="desk-files">
+                  <a
+                    class="site-link site-small"
+                    data-desk-json
+                    download={`${first.slug}.json`}
+                    href={first.jsonUrl}
+                  >
+                    Download the JSON
+                  </a>
+                  <a
+                    class="site-link site-small"
+                    data-desk-html
+                    download={`${first.slug}.html`}
+                    href={first.htmlUrl}
+                  >
+                    Download the HTML
+                  </a>
+                  <a
+                    class="site-link site-small"
+                    data-desk-open-html
+                    href={first.previewUrl}
+                    rel="noopener noreferrer"
+                    target="_blank"
+                  >
+                    Open standalone HTML
+                  </a>
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <noscript>
+      <div class="site-wrap bench-noscript">
+        <p class="site-small site-muted">
+          JavaScript switches specimens in place. Without it, open any
+          template's rendered preview or download its JSON directly:
+        </p>
+        <ul class="site-list">
+          {
+            allBenchItems.map((item) => (
+              <li>
+                <strong>{item.name}</strong> ({item.categoryLabel},{" "}
+                {item.size}) —{" "}
+                <a class="site-link" href={item.previewUrl}>
+                  Preview HTML
+                </a>
+                ,{" "}
+                <a
+                  class="site-link"
+                  download={`${item.slug}.json`}
+                  href={item.jsonUrl}
+                >
+                  JSON
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </noscript>
+  </section>
+</SitePage>
+
+<script>
+  import "../site/templates-bench.ts";
+</script>
+
+<style>
+  /* ---------- Intro aligned to the grid ---------- */
+
+  .site-intro.bench-intro {
+    padding-block: 3.25rem 2.5rem;
+  }
+
+  .bench-intro-grid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.5rem 2.5rem;
+  }
+
+  .bench-intro-aside {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+    max-width: 100%;
+  }
+
+  @media (max-width: 30rem) {
+    .bench-intro-aside .site-command {
+      font-size: 0.78125rem;
+      gap: 0.5rem;
+    }
+  }
+
+  @media (min-width: 60rem) {
+    .site-intro.bench-intro {
+      padding-block: 4rem 2.75rem;
+    }
+
+    .bench-intro-aside {
+      align-items: flex-end;
+    }
+  }
+
+  /* ---------- Full-bleed Specimen Bench section ---------- */
+
+  .site-section.bench-section {
+    --bench-index-w: clamp(16.5rem, 23vw, 21.5rem);
+    padding: 0;
+  }
+
+  /* ---------- Utility rail bar ---------- */
+
+  .bench-rail {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    border-bottom: 1px solid var(--blume-border);
+    background: var(--blume-background);
+  }
+
+  .bench-tabs {
+    display: flex;
+    flex: 1 0 100%;
+    align-items: stretch;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .bench-tab {
+    display: inline-flex;
+    flex: 1 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4375rem;
+    min-height: 3rem;
+    padding: 0 0.875rem;
+    border: 0;
+    border-inline-end: 1px solid var(--blume-border);
+    background: transparent;
+    color: var(--blume-muted-foreground);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+
+  .bench-tab:last-child {
+    border-inline-end: 0;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .bench-tab:hover {
+      background: var(--site-surface);
+      color: var(--blume-foreground);
+    }
+  }
+
+  .bench-tab[aria-selected="true"] {
+    background: var(--site-surface);
+    color: var(--blume-foreground);
+    font-weight: 600;
+    box-shadow: inset 0 -2px 0 var(--blume-foreground);
+  }
+
+  .bench-tab-count {
+    color: var(--blume-muted-foreground);
+    font-family: var(--blume-font-mono);
+    font-size: 0.8125rem;
+    font-weight: 400;
+  }
+
+  .bench-controls {
+    display: flex;
+    flex: 1 1 18rem;
+    flex-wrap: wrap;
+    align-items: stretch;
+    min-width: 0;
+    border-top: 1px solid var(--blume-border);
+  }
+
+  /* At 64rem+, align the tabs rail to the exact Catalog Index column width
+     when two collections are present so the vertical grid seam stays unbroken. */
+  @media (min-width: 64rem) {
+    .bench-rail {
+      flex-wrap: nowrap;
+    }
+
+    .bench-section[data-collection-count="2"] .bench-tabs {
+      flex: 0 0 var(--bench-index-w);
+    }
+
+    .bench-tabs {
+      flex: none;
+    }
+
+    .bench-tab:last-child {
+      border-inline-end: 1px solid var(--blume-border);
+    }
+
+    .bench-controls {
+      flex-wrap: nowrap;
+      border-top: 0;
+    }
+  }
+
+  .bench-search {
+    position: relative;
+    display: flex;
+    flex: 1 1 12rem;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .bench-search input {
+    width: 100%;
+    min-height: 3rem;
+    padding: 0 2.5rem 0 1rem;
+    border: 0;
+    background: transparent;
+    color: var(--blume-foreground);
+    /* 16px prevents iOS Safari from zooming on focus. */
+    font-size: 1rem;
+  }
+
+  /* Strip Chromium's off-brand blue native clear button in favor of ours. */
+  .bench-search input::-webkit-search-cancel-button {
+    appearance: none;
+  }
+
+  @media (min-width: 64rem) {
+    .bench-search input {
+      font-size: 0.9375rem;
+    }
+  }
+
+  .bench-search input::placeholder {
+    color: var(--blume-muted-foreground);
+  }
+
+  .bench-search input:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .bench-search-clear {
+    position: absolute;
+    inset-inline-end: 0.375rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0.375rem;
+    background: transparent;
+    color: var(--blume-muted-foreground);
+    cursor: pointer;
+    transition:
+      color 120ms ease,
+      scale 120ms var(--site-ease);
+  }
+
+  .bench-search-clear:active {
+    scale: 0.95;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .bench-search-clear:hover {
+      color: var(--blume-foreground);
+    }
+  }
+
+  .bench-select-wrap {
+    position: relative;
+    display: flex;
+    flex: 1 0 100%;
+    align-items: center;
+    border-top: 1px solid var(--blume-border);
+  }
+
+  @media (min-width: 30rem) {
+    .bench-select-wrap {
+      flex: none;
+      border-top: 0;
+      border-inline-start: 1px solid var(--blume-border);
+    }
+  }
+
+  .bench-select-wrap::after {
+    content: "";
+    position: absolute;
+    inset-inline-end: 0.875rem;
+    width: 0.4375rem;
+    height: 0.4375rem;
+    border-inline-end: 1.5px solid var(--blume-muted-foreground);
+    border-bottom: 1.5px solid var(--blume-muted-foreground);
+    transform: translateY(-25%) rotate(45deg);
+    pointer-events: none;
+  }
+
+  .bench-select {
+    appearance: none;
+    width: 100%;
+    min-height: 3rem;
+    padding: 0 2.25rem 0 0.875rem;
+    border: 0;
+    background: var(--blume-background);
+    color: var(--blume-foreground);
+    /* 16px on small screens prevents iOS Safari from zooming on focus. */
+    font-size: 1rem;
+    cursor: pointer;
+    transition: background-color 120ms ease;
+  }
+
+  @media (min-width: 64rem) {
+    .bench-select {
+      font-size: 0.9375rem;
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .bench-select:hover {
+      background: var(--site-surface);
+    }
+  }
+
+  .bench-select:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* Keep aria-live match count in the accessibility tree on narrow viewports. */
+  .bench-status {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+
+  @media (min-width: 48rem) {
+    .bench-status {
+      position: static;
+      display: inline-flex;
+      overflow: visible;
+      align-items: center;
+      width: auto;
+      height: auto;
+      padding: 0 1rem;
+      border-inline-start: 1px solid var(--blume-border);
+      color: var(--blume-muted-foreground);
+      font-size: 0.8125rem;
+      clip-path: none;
+    }
+  }
+
+  /* ---------- Empty dashed slot ---------- */
+
+  .bench-empty-wrap {
+    padding: 3rem var(--site-gutter);
+  }
+
+  .bench-empty-slot {
+    max-width: 32rem;
+    margin-inline: auto;
+    padding: 3rem 1.75rem;
+    border: var(--site-slot);
+    border-radius: 0.75rem;
+    text-align: center;
+  }
+
+  .bench-empty-slot p {
+    margin-top: 0.5rem;
+  }
+
+  .bench-reset-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.25rem;
+    margin-top: 1rem;
+    padding: 0.375rem 0.75rem;
+    border: 0;
+    background: none;
+    font-size: 0.9375rem;
+    cursor: pointer;
+    transition:
+      color 120ms ease,
+      scale 120ms var(--site-ease);
+  }
+
+  .bench-reset-link:active {
+    scale: 0.97;
+  }
+
+  /* ---------- Master-detail split ---------- */
+
+  .bench-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  @media (min-width: 64rem) {
+    .bench-split {
+      grid-template-columns: var(--bench-index-w) minmax(0, 1fr);
+    }
+  }
+
+  /* ---------- Left Catalog Index ---------- */
+
+  .bench-index {
+    max-height: 16.5rem;
+    overflow-y: auto;
+    scroll-padding-top: 2.75rem;
+    border-bottom: 1px solid var(--blume-border);
+    background: var(--blume-background);
+    scrollbar-width: thin;
+    scrollbar-color: var(--blume-border) transparent;
+  }
+
+  @media (min-width: 64rem) {
+    .bench-index {
+      position: sticky;
+      top: 4rem;
+      max-height: calc(100dvh - 4rem);
+      border-bottom: 0;
+      border-inline-end: 1px solid var(--blume-border);
+    }
+  }
+
+  .bench-group-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.625rem 1.125rem;
+    border-bottom: 1px solid var(--blume-border);
+    background: var(--blume-background);
+    color: var(--blume-muted-foreground);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  .bench-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.875rem;
+    width: 100%;
+    padding: 0.8125rem 1.125rem;
+    border: 0;
+    border-bottom: 1px solid var(--blume-border);
+    background: transparent;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .bench-row:focus-visible {
+    outline-offset: -2px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .bench-row:hover {
+      background: var(--site-surface);
+    }
+  }
+
+  .bench-row[aria-selected="true"] {
+    background: var(--site-surface);
+  }
+
+  .bench-row-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.1875rem;
+    min-width: 0;
+  }
+
+  .bench-row-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--blume-foreground);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1.3;
+  }
+
+  /* The logo's single orange dot marks the one active specimen. */
+  .bench-row[aria-selected="true"] .bench-row-title {
+    font-weight: 600;
+  }
+
+  .bench-row[aria-selected="true"] .bench-row-title::before {
+    content: "";
+    flex: none;
+    width: 0.5rem;
+    height: 0.375rem;
+    border-radius: 0.09375rem;
+    background: var(--site-accent);
+  }
+
+  .bench-row-size {
+    color: var(--blume-muted-foreground);
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+
+  /* Miniature Row/Column schematic. :global() ensures client-rebuilt spans in
+     the Structure spec row inherit the exact same blueprint geometry. */
+  .bench-shape {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 0.125rem;
+    width: 2.375rem;
+    padding-top: 0.1875rem;
+  }
+
+  .bench-shape > :global(span) {
+    display: flex;
+    gap: 0.125rem;
+    height: 0.25rem;
+  }
+
+  .bench-shape > :global(span) > :global(span) {
+    border-radius: 0.0625rem;
+    background: var(--site-dash);
+    opacity: 0.72;
+  }
+
+  .bench-row[aria-selected="true"] .bench-shape > :global(span) > :global(span),
+  .bench-shape.is-ink > :global(span) > :global(span) {
+    background: var(--blume-foreground);
+    opacity: 1;
+  }
+
+  /* ---------- Right Proofing Desk ---------- */
+
+  .bench-desk {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: var(--site-surface);
+  }
+
+  .desk-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem 1.5rem;
+    padding: 1.25rem var(--site-gutter);
+    border-bottom: 1px solid var(--blume-border);
+    background: var(--blume-background);
+  }
+
+  @media (min-width: 64rem) {
+    .desk-head {
+      padding-inline: 2rem;
+    }
+  }
+
+  .desk-heading {
+    flex: 1 1 16rem;
+    min-width: 0;
+  }
+
+  .desk-title {
+    margin: 0;
+  }
+
+  .desk-desc {
+    margin-top: 0.25rem;
+  }
+
+  .desk-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .desk-stepper {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--blume-border);
+    border-radius: 0.5rem;
+    background: var(--blume-background);
+  }
+
+  .desk-step-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0.375rem;
+    background: transparent;
+    color: var(--blume-foreground);
+    cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      scale 120ms var(--site-ease);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .desk-step-btn:hover:not(:disabled) {
+      background: var(--site-surface);
+    }
+  }
+
+  .desk-step-btn:active:not(:disabled) {
+    scale: 0.97;
+  }
+
+  .desk-step-btn:disabled {
+    color: var(--site-dash);
+    cursor: not-allowed;
+  }
+
+  .desk-counter {
+    padding: 0 0.5rem;
+    border-inline: 1px solid var(--blume-border);
+    color: var(--blume-muted-foreground);
+    font-size: 0.75rem;
+    line-height: 2rem;
+    white-space: nowrap;
+  }
+
+  /* Only shown where the viewport can genuinely render a 600px vs 375px difference. */
+  .desk-width {
+    display: none;
+    padding: 0.1875rem;
+    border: 1px solid var(--blume-border);
+    border-radius: 0.5rem;
+    background: var(--site-surface);
+  }
+
+  @media (min-width: 48rem) {
+    .desk-width {
+      display: inline-flex;
+    }
+  }
+
+  .desk-width-btn {
+    min-height: 1.75rem;
+    padding: 0.25rem 0.6875rem;
+    border: 0;
+    border-radius: 0.375rem;
+    background: transparent;
+    color: var(--blume-muted-foreground);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      background-color 140ms ease,
+      color 140ms ease,
+      scale 120ms var(--site-ease);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .desk-width-btn[aria-pressed="false"]:hover {
+      color: var(--blume-foreground);
+    }
+  }
+
+  .desk-width-btn:active {
+    scale: 0.97;
+  }
+
+  .desk-width-btn[aria-pressed="true"] {
+    background: var(--blume-foreground);
+    color: var(--blume-background);
+  }
+
+  /* ---------- Proofing Bed (lifted email over dashed --site-slot) ---------- */
+
+  .desk-canvas {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2rem var(--site-gutter) 1.75rem;
+  }
+
+  @media (min-width: 64rem) {
+    .desk-canvas {
+      padding: 2.75rem 2.25rem 2rem;
+    }
+  }
+
+  .proof-slot {
+    position: relative;
+    width: 100%;
+    max-width: 600px;
+  }
+
+  @media (min-width: 48rem) {
+    .proof-slot[data-width="phone"] {
+      max-width: 375px;
+    }
+  }
+
+  .proof-slot::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: var(--site-slot);
+    border-radius: 0.625rem;
+  }
+
+  .proof-sheet {
+    position: relative;
+    top: -0.4375rem;
+    left: 0.4375rem;
+    overflow: hidden;
+    border: 1px solid var(--blume-border);
+    border-radius: 0.625rem;
+    background: #ffffff;
+    transition: opacity 140ms ease;
+  }
+
+  /* Keep narrow mobile screens strictly inside the viewport without right-offset overflow. */
+  @media (max-width: 40rem) {
+    .proof-slot {
+      margin-inline-end: 0.375rem;
+    }
+
+    .proof-sheet {
+      top: -0.3125rem;
+      left: 0.3125rem;
+    }
+  }
+
+  .proof-slot[data-loading="true"] .proof-sheet {
+    opacity: 0.55;
+  }
+
+  .proof-sheet iframe {
+    display: block;
+    width: 100%;
+    height: 36rem;
+    border: 0;
+    background: #ffffff;
+  }
+
+  .desk-error {
+    max-width: 34rem;
+    margin-block: 1.5rem;
+    padding: 1.5rem 1.75rem;
+    border: var(--site-slot);
+    border-radius: 0.625rem;
+    text-align: center;
+  }
+
+  .desk-caption {
+    max-width: 37.5rem;
+    margin-top: 1.25rem;
+    text-align: center;
+  }
+
+  /* ---------- Specimen Specs & Export Bar ---------- */
+
+  .desk-specs {
+    padding: 0.5rem var(--site-gutter) 2rem;
+    border-top: 1px solid var(--blume-border);
+    background: var(--blume-background);
+  }
+
+  @media (min-width: 64rem) {
+    .desk-specs {
+      padding: 0.75rem 2rem 2.25rem;
+    }
+  }
+
+  .desk-facts > div:first-child {
+    border-top: 0;
+  }
+
+  .desk-import-cell {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.625rem;
+    min-width: 0;
+  }
+
+  .desk-import-code {
+    overflow-x: auto;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+  }
+
+  .desk-copy-btn {
+    flex: none;
+    min-width: 4.25rem;
+    min-height: 1.875rem;
+    padding: 0.25rem 0.6875rem;
+    border: 1px solid var(--blume-border);
+    border-radius: var(--blume-radius);
+    background: var(--blume-background);
+    color: var(--blume-foreground);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      border-color 120ms ease,
+      scale 120ms var(--site-ease);
+  }
+
+  .desk-copy-btn:active {
+    scale: 0.97;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .desk-copy-btn:hover {
+      border-color: var(--blume-foreground);
+    }
+  }
+
+  .desk-structure {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+  }
+
+  .desk-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    overflow: visible;
+    font-size: 0.75rem;
+    line-height: 1.6;
+    white-space: normal;
+  }
+
+  .desk-files {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.25rem;
+  }
+
+  .bench-noscript {
+    padding-block: 2.5rem;
+  }
+</style>

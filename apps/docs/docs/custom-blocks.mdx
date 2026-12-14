@@ -154,7 +154,7 @@ Every entry in `fields` renders a matching Studio control in the Right Inspector
 
 | `type` | Options | Control in the Inspector |
 | --- | --- | --- |
-| `"text"` | `placeholder?` | Single-line text field, with Merge Tag `{{` autocomplete when `mergeTags` is set. |
+| `"text"` | `placeholder?` | Single-line text field, with the Merge Tag picker (`{{`) when `mergeTags` is set. |
 | `"textarea"` | `placeholder?`, `rows?` | Multi-line text field. |
 | `"number"` | `min?`, `max?`, `unit?` | Numeric input with optional bounds and unit suffix (such as `"px"`). |
 | `"color"` | `solidOnly?` | Color swatch and hex/rgb input (`solidOnly: true` forbids `rgba()`). |
@@ -222,4 +222,4 @@ Mail Quilt includes `countdownBlock` (also exported in `BUILTIN_CUSTOM_BLOCKS`),
 
 ## AI and MCP discovery
 
-When you pass the same `customBlocks` array to `createAiClient({ adapter, customBlocks })` from `@mailquilt/ai` or `createMailQuiltMcpServer({ customBlocks })` from `@mailquilt/mcp`, both packages include your Custom Blocks' `type`, `label`, `description`, `defaults`, and `fields` in their schemas and prompts automatically — so AI drafting, visual canvas diffs, and coding agents can insert and edit your Custom Blocks without extra wiring.
+When you pass the same `customBlocks` array to `createAiClient(adapter, { customBlocks })` from `@mailquilt/ai` or `createMcpServer({ customBlocks })` from `@mailquilt/mcp`, both packages include your Custom Blocks' `type`, `label`, `description`, `defaults`, and `fields` in their schemas and prompts automatically — so AI drafting, visual canvas diffs, and coding agents can insert and edit your Custom Blocks without extra wiring. See [AI assistant](./ai-assistant) and [CLI & MCP server](./cli-and-mcp).

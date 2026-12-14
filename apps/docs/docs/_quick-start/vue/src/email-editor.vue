@@ -31,7 +31,11 @@ const save = (next: EmailDocument) => {
 };
 
 const exportHtml = async () => {
-  html.value = (await editor.value?.exportHtml()) ?? "";
+  try {
+    html.value = (await editor.value?.exportHtml()) ?? "";
+  } catch (error) {
+    loadError.value = error instanceof Error ? error.message : String(error);
+  }
 };
 </script>
 

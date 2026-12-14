@@ -31,10 +31,13 @@ export interface EmailStyle {
   buttonBorderRadius?: number;
   /** Headings. The body font is the settings' `fontFamily`. */
   headingFontFamily?: string;
+  /** Heading level 1 size in pixels (`1`–`200`). @defaultValue `32` */
   heading1FontSize?: number;
+  /** Heading level 2 size in pixels (`1`–`200`). @defaultValue `24` */
   heading2FontSize?: number;
+  /** Heading level 3 size in pixels (`1`–`200`). @defaultValue `20` */
   heading3FontSize?: number;
-  /** Text Blocks, Buttons, Menu links and a Video's line. */
+  /** Body size in pixels (`1`–`200`) for Text Blocks, Buttons, Menu links, and a Video's line. @defaultValue `16` */
   textFontSize?: number;
 }
 
@@ -51,6 +54,7 @@ export interface WebFont {
 }
 
 export interface EmailSettings {
+  /** Email content width in pixels (integer `1`–`1200`). */
   width: number;
   /** The page, around the email. */
   backgroundColor: string;

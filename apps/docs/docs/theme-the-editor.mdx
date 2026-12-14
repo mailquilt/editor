@@ -50,7 +50,7 @@ In the dark theme, text meets WCAG AA's 4.5:1 against what it sits on, and focus
 
 ### Your colors in the dark theme
 
-A token you set on the element wins over the dark theme, as it does over the light one. So a color you set for the light theme, such as the accent above, shows in the dark theme too. Give the dark theme its own by setting it for `[theme="dark"]`:
+A token you set on the element wins over the dark theme, as it does over the light one. So a color you set for the light theme — such as a custom `--mq-color-accent` — shows in the dark theme too. Give the dark theme its own by setting it for `[theme="dark"]`:
 
 ```css title="styles.css"
 mail-quilt[theme="dark"] {
@@ -68,7 +68,7 @@ A few tokens pair with each other, so change them together, and keep text at 4.5
 
 - `--mq-color-surface` is also the tag text on `--mq-color-text`, such as the selected Block's tag. Keep the two far apart, one dark and one light.
 - `--mq-color-on-accent` is the text on `--mq-color-accent`. With a light accent, as in the dark theme, it's dark.
-- `--mq-color-accent` also outlines the selected Block on the email, and in the dark theme a Block with keyboard focus. The email is usually white, so keep the accent at 3:1 against white too, as `#9575f6` above is, at 3.4:1.
+- `--mq-color-accent` also outlines the selected Block on the email, and in the dark theme a Block with keyboard focus. The email is usually white, so keep the accent at 3:1 against white too (for example, `#9575f6` is 3.4:1 against white).
 - `--mq-color-accent-strong` is the text, icons and edge of pressed buttons, such as Bold, on `--mq-color-accent-soft`. On a dark theme, make it lighter than the accent, not darker.
 - `--mq-color-on-tooltip` is the text on `--mq-color-tooltip`.
 

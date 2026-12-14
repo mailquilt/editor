@@ -27,6 +27,11 @@ editor.addEventListener("mq-error", (event) => {
 editor.value = savedEmail();
 
 document.querySelector("#export").addEventListener("click", async () => {
-  document.querySelector("#exported-html").textContent =
-    await editor.exportHtml();
+  try {
+    document.querySelector("#exported-html").textContent =
+      await editor.exportHtml();
+  } catch (error) {
+    document.querySelector("#load-error").textContent =
+      error instanceof Error ? error.message : String(error);
+  }
 });

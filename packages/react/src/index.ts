@@ -186,6 +186,7 @@ interface EditorProps<Host> extends HostAppProperties {
   chrome?: MailQuiltChrome | undefined;
   /** Full Studio layout (`"studio"`, default) or distraction-free Simple writing sheet (`"simple"`). */
   preset?: MailQuiltPreset | undefined;
+  /** Called after every edit (including undo, redo, and imports) with the updated Format `v7` `EmailDocument`. */
   onChange?: ((document: EmailDocument) => void) | undefined;
   /**
    * Why the editor refused a document, as `mq-error` says it, or why the
@@ -205,6 +206,12 @@ interface EditorProps<Host> extends HostAppProperties {
    * HTML too.
    */
   theme?: MailQuiltTheme | undefined;
+  /**
+   * The Format `v7` `EmailDocument` (`BlocksDocument | HtmlDocument`) to open.
+   * Passing back the exact document from `onChange` is ignored; passing a
+   * different document loads it and clears undo history. `null`/`undefined`
+   * empties the editor.
+   */
   value?: EmailDocument | null | undefined;
 }
 
@@ -233,8 +240,10 @@ type ElementAttributes = AriaAttributes & {
     | "title"
   >;
 
+/** Props accepted by the `<MailQuilt>` React component. */
 export type MailQuiltProps = EditorProps<MailQuiltElement> & ElementAttributes;
 
+/** Props accepted by the `<MailQuiltShell>` React component. */
 export interface MailQuiltShellProps
   extends EditorProps<MailQuiltShellElement>, ElementAttributes {
   /** The Shell's buttons to show. All of them when left out, none when empty. */
@@ -487,6 +496,11 @@ const Shell = (
   );
 };
 
+/**
+ * Embeddable Mail Quilt drag-and-drop email editor for React 18 and 19.
+ * Renders an empty `<mail-quilt>` element safely during SSR and upgrades
+ * automatically in the browser.
+ */
 export const MailQuilt = forwardRef(Editor);
 MailQuilt.displayName = "MailQuilt";
 

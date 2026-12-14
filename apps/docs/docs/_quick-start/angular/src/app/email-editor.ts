@@ -47,6 +47,12 @@ export class EmailEditor {
   }
 
   protected async exportHtml(editor: MailQuilt) {
-    this.html.set(await editor.exportHtml());
+    try {
+      this.html.set(await editor.exportHtml());
+    } catch (error) {
+      this.loadError.set(
+        error instanceof Error ? error.message : String(error)
+      );
+    }
   }
 }

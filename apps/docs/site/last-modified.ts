@@ -56,10 +56,13 @@ const PAGE_DEPENDENCIES: Record<string, readonly string[]> = {
     "site/rich-text.ts",
     "site/site-theme.ts",
   ],
-  "/roadmap": [
-    "site/core-facts.ts",
-    "site/package-facts.ts",
-    "site/project.ts",
+  "/templates": [
+    "components/playground-note.astro",
+    "site/example-art.ts",
+    "site/measure.ts",
+    "site/palette.ts",
+    "site/rendered-templates.ts",
+    "site/templates-bench.ts",
   ],
   "/why": ["site/core-facts.ts", "site/package-facts.ts", "site/project.ts"],
 };

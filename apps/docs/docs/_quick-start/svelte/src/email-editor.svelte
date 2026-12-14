@@ -30,7 +30,11 @@
   };
 
   const exportHtml = async () => {
-    html = await editor.exportHtml();
+    try {
+      html = await editor.exportHtml();
+    } catch (error) {
+      loadError = error instanceof Error ? error.message : String(error);
+    }
   };
 </script>
 

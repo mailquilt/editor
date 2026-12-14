@@ -34,11 +34,11 @@ Save the JSON from the editor's change event, keyed however your app keys a cust
 
 ## Give customers somewhere to start
 
-Mail Quilt has no template library, so the starter emails are yours to make, which also means they can match your app. Design each one in the [Playground](/playground), or in a [Shell](./shell) in your app, and keep what its Export JSON button gives you. When a customer creates an email, give the editor your starter emails as [`starterEmails`](./api#starter-emails) and an email with no Rows as its `value`, and a start screen lets them pick one or start blank. To skip the choice, pass one starter email as `value` instead.
+You can start with the optional [`@mailquilt/templates`](./templates) package — 16 MIT-licensed Starter emails and 16 Saved Rows with zero runtime dependencies — or build your own to match your product. To build your own, design each email in the [Playground](/playground) or a [Shell](./shell) and keep what Export JSON gives you. When a customer creates an email, pass your Starter emails as [`starterEmails`](./api#starter-emails) and an email with no Rows as `value` (`{ ...createEmail(), rows: [] }`), and a start screen lets them pick one or start blank. To skip the choice, pass one Starter email as `value` instead.
 
-The parts your customers reuse, such as your footer, can be [Saved Rows](./api#saved-rows): Rows from an email you designed the same way, which the editor offers wherever a Row is added.
+The parts your customers reuse, such as a branded footer, can be [Saved Rows](./api#saved-rows) — either from `@mailquilt/templates` or saved directly from the editor via `onSaveRow`.
 
-To make starter emails in code instead, such as one per customer with their name already in it, use [Commands](./change-emails-in-code) from the core package.
+To generate Starter emails in code instead, such as one per customer with their name already in it, use [Commands](./change-emails-in-code) from `@mailquilt/core`.
 
 ## Merge Tags
 
@@ -53,7 +53,7 @@ Give the editor your app's tags with [`mergeTags`](./api#merge-tags), and custom
 
 ## Images
 
-Customers add an image by its URL, which starts with `https:` or `http:`, or with a Merge Tag. To let them upload one instead, give the editor a function that sends the file to storage your app already has and returns its URL. [Upload images](./upload-images) shows one, with a pre-signed upload.
+Customers add an image by its URL (`https:`, `http:`, or a Merge Tag). To let them upload files directly to your storage, pass `uploadImage`; to offer a browsable library of previously uploaded assets, pass `media` (for Mail Quilt's built-in searchable Media Library modal) or `pickImage` (to open your app's own picker). See [Images & Media Library](./upload-images).
 
 ## Render at send time
 
@@ -64,4 +64,4 @@ Keep the JSON as the email, and make the HTML when you send, with `renderEmail()
 - **The editor has {{block-count}} Blocks:** {{block-names}}, in Rows of one to {{most-columns}} Columns.
 - **Mail Quilt is at version `0.x`,** so its API can still change between releases. Saved emails are brought up to date when they load.
 - **Classic Outlook for Windows shows the HTML with a few limits,** such as black-and-white emoji. [Tested email clients](./email-clients) lists every client it was checked in.
-- **One person builds Mail Quilt,** in the open. [Why it exists](/why) says what that means for the roadmap.
+- **One person builds Mail Quilt,** in the open. [Why it exists](/why) explains the project's scope and principles.

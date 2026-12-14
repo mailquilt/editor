@@ -699,7 +699,11 @@ const buildMjmlSettings = (
   };
 };
 
-/** Imports an MJML markup string into a validated Format v7 `BlocksDocument`. */
+/**
+ * Imports an MJML markup string into a validated Format `v7` `BlocksDocument`.
+ *
+ * @throws {Error} Synchronously if `mjml` is not a non-empty string or contains no `<mjml>` / `<mj-body>` root.
+ */
 export const importMjml = (
   mjml: string,
   options: ImportOptions = {}

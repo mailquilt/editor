@@ -180,19 +180,25 @@ export type TranslateEmailResult =
     }
   | AiFailure;
 
-/** Validated Mail Quilt AI client built over a Host app's `AiAdapter`. */
+/** Validated Mail Quilt AI client built over a Host app's `AiAdapter`. Every method resolves to `{ ok: true, ... } | AiFailure` instead of throwing on model or validation errors. */
 export interface MailQuiltAiClient {
+  /** Generates a validated Format `v7` `BlocksDocument` from a natural-language prompt, rejecting fabricated image URLs not in the prompt or `allowedImageUrls`. */
   readonly generateEmail: (
     input: GenerateEmailInput
   ) => Promise<GenerateEmailResult>;
+  /** Proposes lock-aware `Command[]` edits and a reviewable `AiDiffPlan` while preserving existing Merge Tags unless `preserveMergeTags` is `false`. */
   readonly proposeEdits: (
     input: ProposeEditsInput
   ) => Promise<ProposeEditsResult>;
+  /** Rewrites a text selection according to `action` (`shorten`, `expand`, `clearer`, `friendly`, `formal`, `fix-grammar`, `translate`, or `custom`) and returns a word-level diff. */
   readonly rewriteText: (input: RewriteTextInput) => Promise<RewriteTextResult>;
+  /** Extracts a validated `EmailStyle` and `updateEmailStyle` Command from brand CSS, HTML, or notes. */
   readonly extractEmailStyle: (
     input: ExtractEmailStyleInput
   ) => Promise<ExtractEmailStyleResult>;
+  /** Generates validated `Command[]` and an `AiDiffPlan` to auto-fix a supported Check `Problem`. */
   readonly fixProblem: (input: FixProblemInput) => Promise<FixProblemResult>;
+  /** Translates email copy into a Format `v7` locale variant (`document.translations[targetLocale]`), returning a validated `setTranslation` Command with inferred RTL direction. */
   readonly translateEmail: (
     input: TranslateEmailInput
   ) => Promise<TranslateEmailResult>;
