@@ -82,7 +82,7 @@ Importers ─────┘                                    └──> email
 HTML mode ─────────────────────> "html" document ───────────────────────> HTML & checker
 ```
 
-Drag and drop, the keyboard, the path from Commands to HTML, the email checker, AI, MCP, the CLI, Full HTML mode, and universal importers (`@mailquilt/importers`) are released. Real-time collaboration primitives are planned next. React Email export (`.tsx`) and sending-service adapters were intentionally dropped to keep Mail Quilt focused on email authoring, rendering, and importing.
+Drag and drop, the keyboard, the path from Commands to HTML, the email checker, AI, MCP, the CLI, Full HTML mode, universal importers (`@mailquilt/importers`), and real-time collaboration & review primitives are released. Stability & `1.0.0` API freeze come next. React Email export (`.tsx`) and sending-service adapters were intentionally dropped to keep Mail Quilt focused on email authoring, rendering, and importing.
 
 ### Design principles
 
@@ -293,6 +293,7 @@ Effect isn't used in the published packages, and may be reconsidered for the CLI
 ## 8. What's released
 
 - The packages `core`, `renderer`, `editor` (with a CDN build), `react` (supporting React 18 and 19), `importers` (Unlayer JSON, Beefree JSON, MJML, and raw HTML), `templates` (16 Starter emails and 16 Saved Rows), `mcp` (standalone stdio MCP server with 9 tools including `import_email`), `cli` (`import`, `render`, `check`, `mcp`, and localhost `mailquilt dev`) and `ai` (BYO model engine backed by `core` schemas), plus Vue, Angular and Svelte tested in `install-checks` with types for the element
+- Opt-in Multiplayer & Review primitives (staying cleanly on Format `v7` with zero bundled CRDT dependency): validated `applyRemote()` on `Editor`, `HtmlEditor`, `<mail-quilt>`, and `<mail-quilt-shell>` without touching local undo history or focus, `ChangeMeta.origin` on `subscribe()` / `subscribeOperations()`, `loadOperations()` / `loadHtmlOperations()` / `validateOperation()` for untrusted network payloads, live collaborator presence (`presence`, `setPresence()`, `clearPresence()`, `mq-presence` / `onPresenceChange`, top-bar avatar stack + Collaborators popover + WCAG-contrasted canvas peer pills), host-owned threaded review comments (`comments`, `currentUser`, `onCreateComment`, `onReplyComment`, `onResolveComment`, `onDeleteComment`, desktop margin pins, floating/docked Comments card, phone sheets), and `richTextPlugins` ProseMirror (`y-prosemirror`) seam
 - Format `v7` (`EmailDocument = BlocksDocument | HtmlDocument`, `/schema/v7.json` `oneOf` alongside frozen `v4`–`v6`), opt-in Full HTML Mode (`allowHtmlMode`, lazy-loaded CodeMirror 6 + live sandboxed split preview, Gmail 102 KB byte gauge, anchored `HTML settings`, Check Studio support, safe `Blocks ↔ HTML` switching with lossless `previousBlocks` restore or `importHtml` conversion), and opt-in Shell multi-format Import dialog (`importEmail` with File/Paste tabs, auto-detection, format override, warnings, and `allowHtmlFallback`)
 - 1-file declarative Custom Blocks API (`defineCustomBlock`, `customBlocks`, 10 plain-label `PublicSettingsField` variants, dynamic `renderCanvas`, SSR `renderHtml`/`renderText`/`check`, automatic `@mailquilt/ai` and `@mailquilt/mcp` schema discovery), plus the built-in `countdownBlock` (`BUILTIN_CUSTOM_BLOCKS`)
 - Table Block (inline cell editing, row/column controls, header/striped styles), opt-in sanitized HTML Block (`allowHtmlBlock`, `sanitizeEmailHtml`, nested Shadow DOM isolation), Row and Column background images (CSS + Outlook VML), reversing stacked Columns on phones (`reverseOnPhone`), expanded Phone values (`align`, Spacer `height`, Video & Table `fontSize`), and editable custom plain text (`settings.plainText`) in Check
@@ -337,15 +338,12 @@ There are no dates, and items can move. Each item is tracked in GitHub Issues. R
 
 **Next (in delivery order)**
 
-1. **Multiplayer & Review (`0.11.0`)**
-   - Real-time collaboration and comments primitives (`applyRemote`, presence hooks, threaded comment pins, `y-prosemirror` seam and Yjs/Liveblocks example)
-   - Vue and Svelte wrappers, only if the typed custom element isn't enough
-
-2. **Stability & `1.0.0`**
+1. **Stability & `1.0.0`**
    - Measure the editor's speed on a large email, and set a limit to keep to
    - Confirm that dragging works by touch on a tablet
    - Say how soon an issue gets a first reply
    - Freeze the document format and the API, with a written promise of what won't change
+   - Vue and Svelte wrappers, only if the typed custom element isn't enough
 
 _(Intentionally dropped: React Email `.tsx` export, sending-service adapters, and assembling a custom editor UI from standalone composable parts. Mail Quilt focuses on email authoring, MJML/HTML rendering, and importing existing templates; sending stays with your app or ESP, and hosts customize `<mail-quilt>` through presets, slots, providers, Custom Blocks and programmatic Commands.)_
 
@@ -497,11 +495,10 @@ What's built:
 - A pasted Block or Row is checked as an imported email is, and gets new IDs, so a crafted clipboard can't put in an email anything a saved email couldn't hold.
 - The renderer escapes what it writes in one place. Any `&`, `<` or `>` in a Merge Tag is escaped, and a `"` too in a link or image URL. The value a sending service fills a Merge Tag with is the service's to escape.
 - Preview runs in a sandboxed iframe, with no scripts.
-- Commands from code, AI (`@mailquilt/ai`), and MCP (`@mailquilt/mcp`) are validated through `@mailquilt/core` exactly like the editor's own.
+- Commands from code, AI (`@mailquilt/ai`), and MCP (`@mailquilt/mcp`), and remote Operations via `loadOperations()` / `loadHtmlOperations()` / `applyRemote()` are validated through `@mailquilt/core` exactly like the editor's own.
 
 Planned:
 
-- Commands from remote collaboration are validated exactly like the editor's own.
 - The Playground never stores or logs anyone's AI keys or prompts.
 
 ## 13. Risks and open questions

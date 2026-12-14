@@ -5,7 +5,10 @@
 -->
 <script setup lang="ts">
 import type {
+  CollaboratorPresence,
+  CommentThread,
   EmailDocument,
+  LocalPresenceState,
   MailQuilt,
   MailQuiltShell,
   SelectionTarget,
@@ -13,31 +16,56 @@ import type {
 
 const keep = (email: EmailDocument) => email;
 const show = (reason: string) => reason;
+const trackPresence = (state: LocalPresenceState) => state;
 const count = (value: number) => value;
 const uploadImage = (file: File) => Promise.resolve({ url: file.name });
+const peers: readonly CollaboratorPresence[] = [
+  { color: "#2563eb", name: "Maya Lin", userId: "u1" },
+];
+const threads: readonly CommentThread[] = [];
 const empty: EmailDocument | null = null;
 const maybeEmail: EmailDocument | undefined = undefined;
 const useProgrammatic = (editor: MailQuilt, shell: MailQuiltShell) => {
   const target: SelectionTarget | null = editor.getSelection();
   editor.select(target);
   shell.select({ blockId: "block-1" });
-  const stopEditor = editor.subscribeOperations((ops) => ops.length);
-  const stopShell = shell.subscribeOperations((ops) => ops.length);
+  const stopEditor = editor.subscribeOperations((ops, meta) =>
+    meta.origin === "remote" ? 0 : ops.length
+  );
+  const stopShell = shell.subscribeOperations((ops, meta) =>
+    meta.origin === "remote" ? 0 : ops.length
+  );
   const applied = editor.apply({ blockId: "block-1", type: "removeBlock" });
   const shellApplied = shell.apply({ rowId: "row-1", type: "removeRow" });
-  return { applied, shellApplied, stopEditor, stopShell };
+  const remoteApplied = editor.applyRemote([]);
+  const shellRemoteApplied = shell.applyRemote([]);
+  editor.setPresence("u1", { color: "#2563eb", name: "Maya" });
+  editor.clearPresence();
+  shell.setPresence("u1", null);
+  shell.clearPresence();
+  return {
+    applied,
+    remoteApplied,
+    shellApplied,
+    shellRemoteApplied,
+    stopEditor,
+    stopShell,
+  };
 };
 void useProgrammatic;
 </script>
 
 <template>
   <mail-quilt
+    :comments="threads"
     :merge-tags="[{ label: 'First name', name: 'first_name' }]"
+    :presence="peers"
     :upload-image="uploadImage"
     :value.prop="null"
     theme="dark"
     @mq-change="keep($event.detail.document)"
     @mq-error="show($event.detail.reason)"
+    @mq-presence="trackPresence($event.detail)"
   />
   <mail-quilt
     :merge-tags="[
@@ -53,6 +81,8 @@ void useProgrammatic;
   />
   <mail-quilt :value.prop="maybeEmail" />
   <mail-quilt-shell
+    :comments="threads"
+    :presence="peers"
     :value.prop="null"
     actions="export-html"
     heading="Newsletter"
@@ -60,6 +90,7 @@ void useProgrammatic;
     theme="auto"
     @mq-change="keep($event.detail.document)"
     @mq-error="show($event.detail.reason)"
+    @mq-presence="trackPresence($event.detail)"
   />
   <mail-quilt-shell :value.prop="empty" />
   <mail-quilt-shell :value.prop="maybeEmail" />

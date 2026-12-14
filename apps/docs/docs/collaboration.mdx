@@ -1,0 +1,450 @@
+---
+title: Collaboration & review
+description: Connect Mail Quilt to Yjs, Liveblocks, WebSockets, or your own backend with validated remote Operations, live collaborator presence, threaded review comments, and ProseMirror collaboration plugins.
+seo:
+  title: "Real-time collaboration and review comments in the email editor"
+---
+
+Mail Quilt never hosts a collaboration server or bundles a CRDT library. Instead, it gives your app four clean, transport-agnostic primitives so you can connect any realtime backend—Yjs, Liveblocks, PartyKit, Supabase Realtime, or plain WebSockets—while keeping your saved `EmailDocument` JSON unchanged (format `v7`):
+
+1. **Operation sync:** `subscribeOperations(operations, meta)` with `meta.origin` (`"local" | "undo" | "redo" | "remote"`), `loadOperations()` / `loadHtmlOperations()` for untrusted network validation, and `applyRemote()` to apply peer changes without polluting local undo history or stealing focus.
+2. **Live collaborator presence:** declarative `presence` (or imperative `setPresence()` / `clearPresence()`), `currentUser`, and `mq-presence` (`onPresenceChange` in React) showing active peers in the top bar and subtle outline + corner badges on the canvas.
+3. **Threaded review comments:** `comments`, `currentUser`, and CRUD callbacks (`onCreateComment`, `onReplyComment`, `onResolveComment`, `onDeleteComment`) rendering margin comment pins on desktop, a floating or docked **Comments** panel, and bottom sheets on phones.
+4. **Collaborative rich text:** a `richTextPlugins` factory mounted per Text and Heading Block so `y-prosemirror` or custom ProseMirror plugins can own character-level text CRDT sync.
+
+All four primitives are **opt-in**. When none are configured, Mail Quilt renders zero presence or comment chrome and ships zero CRDT dependencies. Presence and comments are host-owned metadata anchored to stable Row and Block IDs—they are never written into exported `EmailDocument` JSON or HTML.
+
+## Syncing Operations
+
+Every edit in `<mail-quilt>`, `<mail-quilt-shell>`, `createEditor()`, and `createHtmlEditor()` emits a batch of plain JSON Operations along with a `ChangeMeta` object telling you where the change came from:
+
+- `"local"`: a user edit in the editor or a programmatic `apply()` call.
+- `"undo"` / `"redo"`: the local user undid or redid a step.
+- `"remote"`: a batch applied through `applyRemote()`.
+
+Check `meta.origin !== "remote"` before broadcasting over your transport so remote edits are never echoed back into an infinite loop:
+
+```ts
+import { loadOperations } from "@mailquilt/core";
+import "@mailquilt/editor";
+
+const editor = document.querySelector("mail-quilt");
+
+// 1. Broadcast local edits, undos, and redos to peers
+const stop = editor.subscribeOperations((operations, meta) => {
+  if (meta.origin === "remote") {
+    return;
+  }
+  socket.send(JSON.stringify({ operations, type: "ops" }));
+});
+
+// 2. Validate and apply untrusted Operations arriving from the network
+socket.addEventListener("message", (event) => {
+  const payload = JSON.parse(event.data);
+  if (payload.type !== "ops") {
+    return;
+  }
+
+  const loaded = loadOperations(payload.operations);
+  if (!loaded.ok) {
+    console.warn("Ignored invalid remote operations:", loaded.reason);
+    return;
+  }
+
+  const result = editor.applyRemote(loaded.operations);
+  if (!result.ok) {
+    // e.g. result.code === "conflict" if a peer edited an already-deleted Block.
+    // Request a fresh document snapshot from your server or room authority.
+    console.warn("Remote conflict:", result.reason);
+  }
+});
+```
+
+### What `applyRemote()` guarantees
+
+- **Local undo isolation:** Remote Operations update the document and live canvas without pushing onto or clearing the local user's undo/redo stack. If a peer deletes a Block or Row that appears in an older local undo step, later local `undo()` / `redo()` gracefully skips missing targets rather than throwing.
+- **Focus & selection preservation:** Applying a remote edit to another Block or Row leaves the local user's selection, caret position, and active editing session intact. Selection only clears if the currently selected item itself was removed remotely.
+- **Validation at the boundary:** `applyRemote()` validates every Operation against `@mailquilt/core`'s schemas (including URL allowlists, color rules, and registered `customBlocks`) before mutating the document. If any Operation fails validation or targets a missing ID, the batch is refused atomically with `{ ok: false, code, reason }` (`"invalidOperation" | "conflict" | "invalidDocument"`).
+- **Full HTML mode:** When editing an `HtmlDocument`, `editor.applyRemote()` accepts validated `HtmlOperation[]` (validated standalone with `loadHtmlOperations()`).
+
+## Live collaborator presence
+
+Pass remote peers declaratively through `presence` (or imperatively via `setPresence(userId, state)` / `clearPresence()`), and listen to `mq-presence` (React: `onPresenceChange`) to publish where the local user is working.
+
+```ts
+const editor = document.querySelector("mail-quilt");
+
+editor.currentUser = {
+  color: "#2563eb",
+  id: "user-ada",
+  name: "Ada Lovelace",
+};
+
+// Publish local selection / editing / mode changes to your room
+editor.addEventListener("mq-presence", (event) => {
+  // event.detail: { target: PresenceTarget, editing: boolean, mode: "edit" | "style" | "check" }
+  room.updatePresence(event.detail);
+});
+
+// Render peers from your room
+room.onPeersChange((peers) => {
+  editor.presence = peers;
+});
+```
+
+You can also update or remove one peer imperatively without rebuilding the whole array:
+
+```ts
+editor.setPresence("user-maya", {
+  color: "#d97706",
+  editing: true,
+  mode: "edit",
+  name: "Maya Lin",
+  target: { blockId: "block-hero", type: "block" },
+});
+
+// Remove one peer when they disconnect:
+editor.setPresence("user-maya", null);
+
+// Or clear all imperative overrides:
+editor.clearPresence();
+```
+
+How presence renders in the editor:
+
+- **Top bar:** Shows up to three overlapping `24px` collaborator avatars plus a `+N` overflow badge (one avatar below 920 px to preserve top-bar room). Clicking the stack opens an anchored **Collaborators** popover (or a bottom sheet on phones) listing everyone in the email, what they are viewing or editing, and a **Jump to** button for peers focused on a Block or Row.
+- **Canvas:** Draws a `1.5px` outline in the peer's color around their active Row or Block with a flush corner pill (Row pills sit at top-start, Block pills at top-end, so nested selections never collide). Text color on pills and avatars is automatically chosen for WCAG AA contrast against the peer's color.
+- **Self-filtering:** Any entry whose `userId` matches `currentUser.id` is omitted from the peer stack and canvas badges automatically.
+
+## Threaded review comments
+
+Comments are stored by your app (in your database, Liveblocks Threads, Yjs `Y.Map`, etc.) and passed in via `comments`. Because threads anchor to stable IDs (`{ type: "block", blockId }`, `{ type: "row", rowId }`, or `{ type: "email" }`), they survive reordering and style changes without touching `EmailDocument` JSON.
+
+```tsx
+import { MailQuilt } from "@mailquilt/react";
+import type { CommentAuthor, CommentThread } from "@mailquilt/react";
+
+const currentUser: CommentAuthor = {
+  color: "#2563eb",
+  id: "user-ada",
+  name: "Ada Lovelace",
+};
+
+export function ReviewableEmailEditor({
+  comments,
+  document,
+  onChange,
+  onCreateComment,
+  onDeleteComment,
+  onReplyComment,
+  onResolveComment,
+}: {
+  comments: readonly CommentThread[];
+  document: EmailDocument;
+  onChange: (doc: EmailDocument) => void;
+  onCreateComment: (input: {
+    body: string;
+    target: CommentTarget;
+  }) => Promise<void>;
+  onReplyComment: (input: { body: string; threadId: string }) => Promise<void>;
+  onResolveComment: (input: {
+    resolved: boolean;
+    threadId: string;
+  }) => Promise<void>;
+  onDeleteComment: (input: {
+    messageId?: string;
+    threadId: string;
+  }) => Promise<void>;
+}) {
+  return (
+    <MailQuilt
+      comments={comments}
+      currentUser={currentUser}
+      onChange={onChange}
+      onCreateComment={onCreateComment}
+      onDeleteComment={onDeleteComment}
+      onReplyComment={onReplyComment}
+      onResolveComment={onResolveComment}
+      value={document}
+    />
+  );
+}
+```
+
+How review comments work in the editor:
+
+- **Top-bar Comments toggle:** Appears whenever `comments` is passed (even empty `[]`) or `onCreateComment` is provided, showing the open thread count badge.
+- **Canvas margin pins:** On desktop, Blocks and Rows with open threads display a `24px` numbered pin in the outer desk margin connected by an `8px` hairline tick so the email paper stays clean. Clicking a pin opens the **Comments** panel focused on that thread. On phones, a compact badge sits in the top-end corner of the Block.
+- **Comments panel & phone sheet:** Lists threads grouped under **Open** and **Resolved** tabs (with full arrow-key tablist navigation), shows a `2px` accent rail on the active thread, lets reviewers jump to the anchored Block or Row, and opens inline **Add comment** and **Reply** composers (`Mod+Enter` submits, `Escape` cancels, IME-safe).
+- **Error recovery:** If any callback (`onCreateComment`, `onReplyComment`, `onResolveComment`, or `onDeleteComment`) throws or rejects, the error message displays in an inline `role="alert"` notice and any typed draft stays intact so the reviewer can retry without retyping.
+- **Orphaned threads:** If the Block or Row a thread was anchored to has been deleted, the thread still appears in the panel labeled as detached so feedback is never silently lost.
+
+## Integrating with Yjs + `y-prosemirror`
+
+Use `richTextPlugins` to mount [`y-prosemirror`](https://github.com/yjs/y-prosemirror) onto every Text and Heading Block's ProseMirror instance while syncing structural Row/Block Operations through a `Y.Array` (or your WebSocket channel) and presence through Yjs `awareness`:
+
+```ts
+import { loadOperations } from "@mailquilt/core";
+import "@mailquilt/editor";
+import type {
+  CollaboratorPresence,
+  MailQuilt,
+  Operation,
+} from "@mailquilt/editor";
+import { yCursorPlugin, ySyncPlugin, yUndoPlugin } from "y-prosemirror";
+import { WebsocketProvider } from "y-websocket";
+import * as Y from "yjs";
+
+export function connectYjsCollaboration(
+  editor: MailQuilt,
+  roomName: string,
+  user: { color: string; id: string; name: string }
+) {
+  const ydoc = new Y.Doc();
+  const provider = new WebsocketProvider(
+    "wss://your-yjs-server.example",
+    roomName,
+    ydoc
+  );
+  const opsLog = ydoc.getArray<{ clientId: number; ops: readonly Operation[] }>(
+    "ops"
+  );
+
+  editor.currentUser = user;
+
+  // 1. Mount y-prosemirror per Text & Heading Block
+  editor.richTextPlugins = ({ blockId }) => {
+    const fragment = ydoc.getXmlFragment(`block:${blockId}`);
+    return {
+      // Tell Mail Quilt to let y-prosemirror handle remote text updates
+      // instead of calling setContent() on remote setProps Operations.
+      managesRemoteSync: true,
+      plugins: [
+        ySyncPlugin(fragment),
+        yCursorPlugin(provider.awareness),
+        yUndoPlugin(),
+      ],
+    };
+  };
+
+  // 2. Push local structural Operations to Yjs (skip text-only ops handled by y-prosemirror)
+  const stopOps = editor.subscribeOperations((operations, meta) => {
+    if (meta.origin === "remote") {
+      return;
+    }
+    const structural = operations.filter(
+      (op) =>
+        !(op.type === "setProps" && "blockId" in op && "content" in op.props)
+    );
+    if (structural.length > 0) {
+      ydoc.transact(() => {
+        opsLog.push([{ clientId: ydoc.clientID, ops: structural }]);
+      }, "local-editor");
+    }
+  });
+
+  // 3. Apply remote structural Operations appended by peers
+  const onOpsChange = (
+    event: Y.YArrayEvent<{ clientId: number; ops: readonly Operation[] }>
+  ) => {
+    if (event.transaction.origin === "local-editor") {
+      return;
+    }
+    for (const delta of event.changes.delta) {
+      const inserted = Array.isArray(delta.insert) ? delta.insert : [];
+      for (const entry of inserted) {
+        if (entry.clientId === ydoc.clientID) {
+          continue;
+        }
+        const loaded = loadOperations(entry.ops);
+        if (loaded.ok) {
+          editor.applyRemote(loaded.operations);
+        }
+      }
+    }
+  };
+  opsLog.observe(onOpsChange);
+
+  // 4. Bridge local presence <-> Yjs Awareness
+  provider.awareness.setLocalStateField("user", user);
+  const onLocalPresence = (event: HTMLElementEventMap["mq-presence"]) => {
+    provider.awareness.setLocalStateField("mailquilt", event.detail);
+  };
+  editor.addEventListener("mq-presence", onLocalPresence);
+
+  const syncAwareness = () => {
+    const peers: CollaboratorPresence[] = [];
+    for (const [clientId, state] of provider.awareness.getStates()) {
+      if (clientId === ydoc.clientID || !state.user) {
+        continue;
+      }
+      peers.push({
+        color: state.user.color,
+        editing: Boolean(state.mailquilt?.editing),
+        mode: state.mailquilt?.mode,
+        name: state.user.name,
+        target: state.mailquilt?.target,
+        userId: state.user.id,
+      });
+    }
+    editor.presence = peers;
+  };
+  provider.awareness.on("change", syncAwareness);
+
+  return () => {
+    stopOps();
+    opsLog.unobserve(onOpsChange);
+    editor.removeEventListener("mq-presence", onLocalPresence);
+    provider.awareness.off("change", syncAwareness);
+    provider.destroy();
+    ydoc.destroy();
+  };
+}
+```
+
+When a Text or Heading Block unmounts (for example, when deleted or when switching modes), Mail Quilt destroys its ProseMirror view and invokes `binding.destroy?.()` if your `richTextPlugins` factory returned one.
+
+## Integrating with Liveblocks
+
+In a React app using [Liveblocks](https://liveblocks.io), wire Room broadcasts for Operations, Liveblocks Presence for collaborator badges, and Liveblocks Threads for review comments:
+
+```tsx
+import {
+  useBroadcastEvent,
+  useCreateThread,
+  useEditComment,
+  useEventListener,
+  useOthers,
+  useThreads,
+  useUpdateMyPresence,
+} from "@liveblocks/react/suspense";
+import { loadOperations } from "@mailquilt/core";
+import { MailQuilt } from "@mailquilt/react";
+import type {
+  CollaboratorPresence,
+  CommentThread,
+  EmailDocument,
+  LocalPresenceState,
+  MailQuiltElement,
+} from "@mailquilt/react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
+
+export function CollaborativeEmailEditor({
+  currentUser,
+  document,
+  onChange,
+}: {
+  currentUser: { color: string; id: string; name: string };
+  document: EmailDocument;
+  onChange: (doc: EmailDocument) => void;
+}) {
+  const editorRef = useRef<MailQuiltElement>(null);
+  const broadcast = useBroadcastEvent();
+  const updateMyPresence = useUpdateMyPresence();
+  const others = useOthers();
+  const { threads } = useThreads();
+  const createThread = useCreateThread();
+
+  // 1. Broadcast local Operations to other users in the room
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor) {
+      return;
+    }
+    return editor.subscribeOperations((operations, meta) => {
+      if (meta.origin === "remote") {
+        return;
+      }
+      broadcast({ operations, type: "mq-ops" });
+    });
+  }, [broadcast]);
+
+  // 2. Validate and apply incoming Operations from peers
+  useEventListener(({ event }) => {
+    if (event.type !== "mq-ops") {
+      return;
+    }
+    const loaded = loadOperations(event.operations);
+    if (loaded.ok) {
+      editorRef.current?.applyRemote(loaded.operations);
+    }
+  });
+
+  // 3. Map Liveblocks presence -> Mail Quilt CollaboratorPresence[]
+  const presence = useMemo<CollaboratorPresence[]>(
+    () =>
+      others
+        .filter((other) => other.presence?.mailquilt)
+        .map((other) => ({
+          color: other.info?.color ?? "#2563eb",
+          editing: other.presence.mailquilt.editing,
+          mode: other.presence.mailquilt.mode,
+          name: other.info?.name ?? "Teammate",
+          target: other.presence.mailquilt.target,
+          userId: String(other.id),
+        })),
+    [others]
+  );
+
+  const handlePresenceChange = useCallback(
+    (state: LocalPresenceState) => {
+      updateMyPresence({ mailquilt: state });
+    },
+    [updateMyPresence]
+  );
+
+  // 4. Map Liveblocks threads -> Mail Quilt CommentThread[]
+  const comments = useMemo<CommentThread[]>(
+    () =>
+      threads.map((thread) => ({
+        id: thread.id,
+        messages: thread.comments
+          .filter((c) => c.body)
+          .map((c) => ({
+            author: { id: c.userId, name: c.userId },
+            body: typeof c.body === "string" ? c.body : "",
+            createdAt: c.createdAt.toISOString(),
+            id: c.id,
+          })),
+        resolved: Boolean(thread.resolved),
+        target: thread.metadata.blockId
+          ? { blockId: String(thread.metadata.blockId), type: "block" }
+          : thread.metadata.rowId
+            ? { rowId: String(thread.metadata.rowId), type: "row" }
+            : { type: "email" },
+      })),
+    [threads]
+  );
+
+  return (
+    <MailQuilt
+      comments={comments}
+      currentUser={currentUser}
+      onChange={onChange}
+      onCreateComment={async ({ body, target }) => {
+        createThread({
+          body: {
+            content: [{ children: [{ text: body }], type: "paragraph" }],
+            version: 1,
+          },
+          metadata:
+            target.type === "block"
+              ? { blockId: target.blockId }
+              : target.type === "row"
+                ? { rowId: target.rowId }
+                : {},
+        });
+      }}
+      onPresenceChange={handlePresenceChange}
+      presence={presence}
+      ref={editorRef}
+      value={document}
+    />
+  );
+}
+```
+
+## Security and CSP notes
+
+- **Validate every remote Operation:** Always treat network messages as untrusted. `loadOperations()`, `loadHtmlOperations()`, and `applyRemote()` enforce the same Valibot schemas, URL scheme allowlists, and HTML sanitization rules as local edits.
+- **Avatar URLs and colors:** Mail Quilt only renders collaborator `avatarUrl` values with `http:`, `https:`, or `data:image/*` schemes and validates collaborator `color` strings before applying them as CSS custom properties. If your page uses a strict [Content Security Policy](./api#content-security-policy), make sure `img-src` allows your avatar host.

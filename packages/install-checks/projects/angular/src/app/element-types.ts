@@ -6,6 +6,7 @@ import type {
   MailQuilt,
   MailQuiltChangeEvent,
   MailQuiltErrorEvent,
+  MailQuiltPresenceEvent,
   MailQuiltShell,
 } from "@mailquilt/editor";
 
@@ -38,6 +39,9 @@ const changeOnly = <Value>(event: Value & Typed<Value, MailQuiltChangeEvent>) =>
   event;
 const errorOnly = <Value>(event: Value & Typed<Value, MailQuiltErrorEvent>) =>
   event;
+const presenceOnly = <Value>(
+  event: Value & Typed<Value, MailQuiltPresenceEvent>
+) => event;
 
 @Component({
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -48,12 +52,14 @@ const errorOnly = <Value>(event: Value & Typed<Value, MailQuiltErrorEvent>) =>
       (click)="element(editor); clearEditor(editor, null)"
       (mq-change)="changed($event)"
       (mq-error)="refused($event)"
+      (mq-presence)="presence($event)"
     ></mail-quilt>
     <mail-quilt-shell
       #shell
       (click)="shellElement(shell); clearShell(shell, null)"
       (mq-change)="changed($event)"
       (mq-error)="refused($event)"
+      (mq-presence)="presence($event)"
     ></mail-quilt-shell>
   `,
 })
@@ -64,4 +70,5 @@ export class ElementTypes {
   protected readonly clearShell = setShellValue;
   protected readonly changed = changeOnly;
   protected readonly refused = errorOnly;
+  protected readonly presence = presenceOnly;
 }
