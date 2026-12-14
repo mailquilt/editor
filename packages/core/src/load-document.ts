@@ -52,7 +52,7 @@ const COLUMN_WIDTH_TOLERANCE = 1e-6;
 const idSchema = v.pipe(v.string(), v.nonEmpty());
 
 // Each type of Block's props are checked by its own schema, found by its type.
-const blockSchema = v.variant(
+export const blockSchema = v.variant(
   "type",
   [...blockDefinitions].map(([type, { schema }]) =>
     v.strictObject({
@@ -63,28 +63,24 @@ const blockSchema = v.variant(
   )
 );
 
+export const columnSchema = v.strictObject({
+  blocks: v.array(blockSchema),
+  id: idSchema,
+  props: v.pipe(v.unknown(), plainObject, columnPropsSchema),
+  width: v.pipe(v.number(), v.minValue(1), v.maxValue(100)),
+});
+
+export const rowSchema = v.strictObject({
+  columns: v.pipe(v.array(columnSchema), v.minLength(1), v.maxLength(4)),
+  id: idSchema,
+  props: v.pipe(v.unknown(), plainObject, rowPropsSchema),
+});
+
 // Strict at every level, so a field this version doesn't know is refused rather
 // than dropped, which would lose it at the host's next save.
 export const blocksDocumentSchema = v.strictObject({
   kind: v.literal("blocks"),
-  rows: v.array(
-    v.strictObject({
-      columns: v.pipe(
-        v.array(
-          v.strictObject({
-            blocks: v.array(blockSchema),
-            id: idSchema,
-            props: v.pipe(v.unknown(), plainObject, columnPropsSchema),
-            width: v.pipe(v.number(), v.minValue(1), v.maxValue(100)),
-          })
-        ),
-        v.minLength(1),
-        v.maxLength(4)
-      ),
-      id: idSchema,
-      props: v.pipe(v.unknown(), plainObject, rowPropsSchema),
-    })
-  ),
+  rows: v.array(rowSchema),
   settings: emailSettingsSchema,
   translations: v.optional(translationsMapSchema),
   version: v.pipe(v.number(), v.integer()),
@@ -157,7 +153,7 @@ const findProblem = (document: ParsedDocument, currentVersion: number) => {
  * other object, such as a Date that JSON couldn't have saved, or a function,
  * stays as it is, for the schema to refuse.
  */
-const copyData = (value: unknown): unknown => {
+export const copyData = (value: unknown): unknown => {
   if (Array.isArray(value)) {
     return value.map((item) => copyData(item));
   }

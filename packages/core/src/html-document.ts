@@ -1,5 +1,11 @@
 import * as v from "valibot";
 
+import { loadHtmlOperations } from "./collaboration.js";
+import type {
+  ApplyRemoteResult,
+  ChangeMeta,
+  ChangeOrigin,
+} from "./collaboration.js";
 import { createHtmlEmail } from "./create-email.js";
 import type {
   BlocksDocument,
@@ -44,12 +50,15 @@ export interface HtmlApplyOptions {
 
 export interface HtmlEditor {
   apply: (command: HtmlCommand, options?: HtmlApplyOptions) => HtmlApplyResult;
+  applyRemote: (operations: readonly HtmlOperation[]) => ApplyRemoteResult;
   undo: () => boolean;
   redo: () => boolean;
   canUndo: () => boolean;
   canRedo: () => boolean;
   getDocument: () => HtmlDocument;
-  subscribe: (listener: (operations: HtmlOperation[]) => void) => () => void;
+  subscribe: (
+    listener: (operations: HtmlOperation[], meta: ChangeMeta) => void
+  ) => () => void;
 }
 
 export interface CreateHtmlEditorOptions {
@@ -179,8 +188,10 @@ export const htmlEditorOfLoaded = ({
   const undoStack: HtmlOperation[][] = [];
   const redoStack: HtmlOperation[][] = [];
   let openMergeKey: string | undefined;
-  const listeners = new Set<(operations: HtmlOperation[]) => void>();
-  const unheard: HtmlOperation[][] = [];
+  const listeners = new Set<
+    (operations: HtmlOperation[], meta: ChangeMeta) => void
+  >();
+  const unheard: { meta: ChangeMeta; operations: HtmlOperation[] }[] = [];
   let notifying = false;
 
   const changeDocument = (operations: HtmlOperation[]) => {
@@ -191,8 +202,8 @@ export const htmlEditorOfLoaded = ({
     current = next;
   };
 
-  const notify = (operations: HtmlOperation[]) => {
-    unheard.push(operations);
+  const notify = (operations: HtmlOperation[], origin: ChangeOrigin) => {
+    unheard.push({ meta: { origin }, operations });
     if (notifying) {
       return;
     }
@@ -202,7 +213,7 @@ export const htmlEditorOfLoaded = ({
       const snapshot = [...listeners];
       for (const listener of snapshot) {
         try {
-          listener(structuredClone(next));
+          listener(structuredClone(next.operations), { ...next.meta });
         } catch (error) {
           failure ??= { error };
         }
@@ -251,8 +262,37 @@ export const htmlEditorOfLoaded = ({
         openMergeKey = mergeKey;
       }
       redoStack.length = 0;
-      notify([operation]);
+      notify([operation], "local");
       return { ok: true };
+    },
+    applyRemote: (rawOperations) => {
+      const loadedOps = loadHtmlOperations(rawOperations);
+      if (!loadedOps.ok) {
+        return {
+          code: "invalidOperation",
+          ok: false,
+          reason: loadedOps.reason,
+        };
+      }
+      if (loadedOps.operations.length === 0) {
+        return { appliedCount: 0, ok: true };
+      }
+      const working = structuredClone(current);
+      for (const op of loadedOps.operations) {
+        applyHtmlOperation(working, op);
+      }
+      const checked = loadHtmlDocument(working);
+      if (!checked.ok) {
+        return {
+          code: "invalidDocument",
+          ok: false,
+          reason: checked.reason,
+        };
+      }
+      current = checked.document;
+      openMergeKey = undefined;
+      notify(loadedOps.operations, "remote");
+      return { appliedCount: loadedOps.operations.length, ok: true };
     },
     canRedo: () => redoStack.length > 0,
     canUndo: () => undoStack.length > 0,
@@ -265,7 +305,7 @@ export const htmlEditorOfLoaded = ({
       changeDocument(step);
       undoStack.push(step);
       openMergeKey = undefined;
-      notify(step);
+      notify(step, "redo");
       return true;
     },
     subscribe: (listener) => {
@@ -283,7 +323,7 @@ export const htmlEditorOfLoaded = ({
       changeDocument(reversed);
       redoStack.push(step);
       openMergeKey = undefined;
-      notify(reversed);
+      notify(reversed, "undo");
       return true;
     },
   };
