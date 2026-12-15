@@ -65,7 +65,7 @@ const mergeTags = [
 />;
 ```
 
-A new array or object reference at each render is fine — the editor only redraws when its contents change. All callback properties (`uploadImage`, `pickImage`, `sendTest`, `saveRow`, `updateSyncedRow`, `createComment`, `replyToComment`, `resolveComment`, `deleteComment`, `checkLinks`, `importHtml`, `importEmail`, `richTextPlugins`) avoid an `on*` prefix so React 19 binds them directly as JSX props without needing a `ref`. For `<mail-quilt-shell>`, pass `heading`, `actions` (space-separated, such as `actions="export-html"`), `save-key`, and `importEmail` the same way. Standard HTML props such as `className`, `style`, and `aria-label` pass through to the element, and children with `slot="header-start"` or `slot="header-end"` slot into the top bar.
+A new array or object reference at each render is fine — the editor only redraws when its contents change. All callback properties (`uploadImage`, `pickImage`, `sendTest`, `saveRow`, `updateSyncedRow`, `createComment`, `replyToComment`, `resolveComment`, `deleteComment`, `checkLinks`, `importHtml`, `richTextPlugins`) avoid an `on*` prefix so React 19 binds them directly as JSX props without needing a `ref`. For `<mail-quilt-shell>`, pass `heading`, `actions` (space-separated, such as `actions="export-html"`), and `save-key` the same way. Standard HTML props such as `className`, `style`, and `aria-label` pass through to the element, and children with `slot="header-start"` or `slot="header-end"` slot into the top bar.
 
 ## Server rendering (Next.js, React Router, TanStack Start, Astro)
 

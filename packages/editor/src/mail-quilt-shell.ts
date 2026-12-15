@@ -25,29 +25,15 @@ import {
   hasStringsChanged,
   HOST_APP_PROPERTIES,
 } from "./host-app.js";
-import type {
-  HostAppProperties,
-  ImportEmailHandler,
-  ImportHtmlHandler,
-} from "./host-app.js";
+import type { HostAppProperties, ImportHtmlHandler } from "./host-app.js";
 import { ICONS } from "./icons.js";
-import {
-  createImportDialogController,
-  importDialogStyles,
-  renderImportDialog,
-} from "./import-dialog.js";
 import { claim, hasShellKeys, keyFor } from "./key-map.js";
 import type { Action } from "./key-map.js";
-import {
-  closeEditorTopMenu,
-  focusEditorTopMenuButton,
-  hasRefusedValue,
-  onSuppressedChange,
-} from "./mail-quilt.js";
+import { hasRefusedValue, onSuppressedChange } from "./mail-quilt.js";
 import type { MailQuilt } from "./mail-quilt.js";
 import { refuseFiles } from "./refuse-files.js";
 import type { SelectionTarget } from "./selection.js";
-import { openSheets, sheetStyles } from "./sheet.js";
+import { sheetStyles } from "./sheet.js";
 import type { MailQuiltStrings, StringId } from "./strings.js";
 import { createText } from "./text.js";
 import type { Text } from "./text.js";
@@ -246,7 +232,7 @@ const downloadFile = (name: string, type: string, text: string) => {
  * heading, Export/Import menus, optional `localStorage` persistence (`save-key`),
  * and an accessible message bar.
  *
- * Accepts `heading`, `actions`, `save-key` (`saveKey`), `importEmail`,
+ * Accepts `heading`, `actions`, `save-key` (`saveKey`),
  * `theme` (`"light" | "dark" | "auto"`), `chrome` (`"floating" | "docked"`),
  * `preset` (`"studio" | "simple"`), and forwards every `HostAppProperties`
  * property to `<mail-quilt>`. Emits `mq-change`, `mq-error`, and `mq-presence`,
@@ -290,7 +276,6 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     customBlocks: { attribute: false, hasChanged: hasCustomBlocksChanged },
     deleteComment: { attribute: false, noAccessor: true },
     fonts: { attribute: false, hasChanged: hasHostListChanged },
-    importEmail: { attribute: false, noAccessor: true },
     importHtml: { attribute: false, noAccessor: true },
     media: { attribute: false, noAccessor: true },
     mergeTags: { attribute: false, hasChanged: hasHostListChanged },
@@ -316,7 +301,6 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     uiStyles,
     inheritTokens,
     sheetStyles,
-    importDialogStyles,
     css`
       :host {
         display: block;
@@ -688,7 +672,7 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   }
   /** Enables the opt-in sanitized HTML Block in the editor. Defaults to `false`. */
   declare allowHtmlBlock: HostAppProperties["allowHtmlBlock"];
-  /** Enables Full HTML Mode (`HtmlDocument` CodeMirror split view). Defaults to `false`. */
+  /** Enables Full HTML Mode (`HtmlDocument` split code editor view). Defaults to `false`. */
   declare allowHtmlMode: HostAppProperties["allowHtmlMode"];
   /** Translation locales offered in the topbar Locale switcher. */
   declare availableLocales: HostAppProperties["availableLocales"];
@@ -716,37 +700,13 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   declare customBlocks: HostAppProperties["customBlocks"];
   /** Host web fonts offered under "Your fonts" in Style Mode. */
   declare fonts: HostAppProperties["fonts"];
-  #importEmail: ImportEmailHandler | undefined;
-  #importHtml: ImportHtmlHandler | undefined;
-
-  /**
-   * Optional multi-format email importer (e.g. `importEmail` from
-   * `@mailquilt/importers`). When set, the Shell's Import action opens the
-   * multi-format Import dialog accepting Mail Quilt JSON, Unlayer, Beefree,
-   * MJML, and HTML, and also powers `HTML → Blocks` conversion unless
-   * `importHtml` is explicitly overridden.
-   */
-  get importEmail(): ImportEmailHandler | undefined {
-    return this.#importEmail;
-  }
-
-  set importEmail(value: ImportEmailHandler | undefined) {
-    const previous = this.#importEmail;
-    this.#importEmail = value;
-    this.#syncImportHtml();
-    if (Boolean(previous) !== Boolean(value)) {
-      this.requestUpdate();
-    }
-  }
-
   /** Optional HTML → Blocks converter forwarded to `<mail-quilt>`. */
   get importHtml(): ImportHtmlHandler | undefined {
-    return this.#importHtml;
+    return this.#editor.importHtml;
   }
 
   set importHtml(value: ImportHtmlHandler | undefined) {
-    this.#importHtml = value;
-    this.#syncImportHtml();
+    this.#editor.importHtml = value;
   }
   /** Host Media Library provider powering the built-in asset picker modal. */
   get media(): HostAppProperties["media"] {
@@ -964,58 +924,12 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
    */
   readonly #notices = new Map<NoticeOf, Notice>();
   #noticeId = 0;
-  readonly #importDialog = createImportDialogController({
-    importEmail: () => this.#importEmail,
-    isPhone: () => this.clientWidth > 0 && this.clientWidth < 640,
-    onApplyImport: (doc) => this.#applyImportedDocument(doc),
-    onClosed: () => {
-      this.requestUpdate();
-      requestAnimationFrame(() => {
-        if (this.clientWidth > 0 && this.clientWidth < 640) {
-          focusEditorTopMenuButton(this.#editor);
-        } else {
-          this.shadowRoot?.querySelector<HTMLElement>("#more-button")?.focus();
-        }
-      });
-    },
-    requestUpdate: () => this.requestUpdate(),
-    text: this.#text,
-  });
-
-  #syncImportHtml() {
-    if (this.#importHtml) {
-      this.#editor.importHtml = this.#importHtml;
-      return;
-    }
-    const multi = this.#importEmail;
-    this.#editor.importHtml = multi
-      ? async (htmlInput, options) => {
-          const result = await multi(htmlInput, {
-            allowHtmlFallback: options?.allowHtmlFallback,
-            from: "html",
-          });
-          if (isHtmlDocument(result.document)) {
-            throw new Error(this.#text("htmlMode.convertFailed"));
-          }
-          return {
-            document: result.document,
-            warnings: result.warnings,
-          };
-        }
-      : undefined;
-  }
 
   constructor() {
     super();
     // Its header is outside <mail-quilt>, which takes or refuses the rest.
     const refuseOutsideEditor = (event: DragEvent) => {
-      const path = event.composedPath();
-      const inImportDialog = path.some(
-        (node) =>
-          node instanceof HTMLElement &&
-          node.dataset.place === place("importDialog")
-      );
-      if (!inImportDialog && !path.includes(this.#editor)) {
+      if (!event.composedPath().includes(this.#editor)) {
         refuseFiles(event);
       }
     };
@@ -1119,14 +1033,10 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
 
   protected override willUpdate(changed: PropertyValues<this>) {
     for (const name of HOST_APP_PROPERTIES) {
-      if (name === "importHtml") {
-        continue;
-      }
       if (changed.has(name)) {
         Object.assign(this.#editor, { [name]: this[name] });
       }
     }
-    this.#syncImportHtml();
     // The tokens reach the editor anyway, as it inherits them, but what it
     // draws from its own theme, such as a color swatch's edge, needs this.
     if (changed.has("theme")) {
@@ -1157,14 +1067,6 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
     if (first) {
       this.#editor.requestUpdate();
     }
-    if (this.isConnected && this.shadowRoot) {
-      openSheets(this.shadowRoot);
-      const modal =
-        this.shadowRoot.querySelector<HTMLDialogElement>("dialog.imp-modal");
-      if (modal && !modal.open) {
-        modal.showModal();
-      }
-    }
     const focus = this.#menuFocus;
     this.#menuFocus = undefined;
     if (focus) {
@@ -1183,17 +1085,11 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
   }
 
   protected override render() {
-    const phone = this.clientWidth > 0 && this.clientWidth < 640;
     return html`
       <div class="ui frame shell" part="frame" @keydown=${this.#onKeydown}>
         <div class="body thin-scrollbar" data-testid="body" ${ref(this.#body)}>
           ${this.#editor}
         </div>
-        ${renderImportDialog({
-          controller: this.#importDialog,
-          phone,
-          text: this.#text,
-        })}
       </div>
     `;
   }
@@ -1317,12 +1213,8 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
                       {
                         action: "import-json" as const,
                         icon: ICONS.import,
-                        label: text(
-                          this.#importEmail
-                            ? "shell.importEmail"
-                            : "shell.importJson"
-                        ),
-                        run: this.#openImport,
+                        label: text("shell.importJson"),
+                        run: this.#chooseFile,
                       },
                     ],
                   },
@@ -1503,15 +1395,9 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
                       class="sheet-item"
                       data-action="phone-import-json"
                       type="button"
-                      @click=${this.#openImport}
+                      @click=${this.#chooseFile}
                     >
-                      ${ICONS.import}<span
-                        >${text(
-                          this.#importEmail
-                            ? "shell.importEmail"
-                            : "shell.importJson"
-                        )}</span
-                      >
+                      ${ICONS.import}<span>${text("shell.importJson")}</span>
                     </button>`
                   : nothing
               }
@@ -2077,16 +1963,6 @@ export class MailQuiltShell extends LitElement implements HostAppProperties {
       JSON.stringify(email, null, 2)
     );
     this.#clearNotice("export");
-  };
-
-  readonly #openImport = () => {
-    if (this.#importEmail) {
-      this.#closeMenu();
-      closeEditorTopMenu(this.#editor);
-      this.#importDialog.open();
-      return;
-    }
-    this.#chooseFile();
   };
 
   readonly #chooseFile = () => {

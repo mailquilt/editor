@@ -12,6 +12,8 @@ import {
   headingDoc,
   linkText,
   p,
+  pad,
+  padX,
   row,
   singleColRow,
   tag,
@@ -63,10 +65,7 @@ export const receipt: TemplateStarterEmail =
                     {
                       color: "#111827",
                       fontSize: 17,
-                      paddingBottom: 8,
-                      paddingLeft: 0,
-                      paddingRight: 8,
-                      paddingTop: 8,
+                      ...pad(8, 8, 8, 0),
                     }
                   ),
                 ],
@@ -80,10 +79,7 @@ export const receipt: TemplateStarterEmail =
                     align: "right",
                     color: "#047857",
                     fontSize: 12,
-                    paddingBottom: 8,
-                    paddingLeft: 8,
-                    paddingRight: 0,
-                    paddingTop: 8,
+                    ...pad(8, 0, 8, 8),
                   }),
                 ],
                 { verticalAlign: "middle" }
@@ -91,11 +87,8 @@ export const receipt: TemplateStarterEmail =
             ],
             {
               backgroundColor: "#ffffff",
-              paddingBottom: 8,
-              paddingLeft: 32,
-              paddingRight: 32,
-              paddingTop: 24,
-              phone: { paddingLeft: 20, paddingRight: 20 },
+              ...pad(24, 32, 8),
+              phone: { ...padX(20) },
               stackOnPhone: false,
             }
           ),
@@ -105,10 +98,7 @@ export const receipt: TemplateStarterEmail =
             [
               dividerBlock("rc-top-rule", {
                 color: "#e5e7eb",
-                paddingBottom: 20,
-                paddingLeft: 0,
-                paddingRight: 0,
-                paddingTop: 0,
+                ...pad(0, 0, 20),
                 thickness: 1,
               }),
               headingBlock(
@@ -116,10 +106,7 @@ export const receipt: TemplateStarterEmail =
                 1,
                 headingDoc(p("Receipt for ", tag("amount_paid"))),
                 {
-                  paddingBottom: 8,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0, 0, 8),
                 }
               ),
               textBlock(
@@ -133,20 +120,14 @@ export const receipt: TemplateStarterEmail =
                 ),
                 {
                   color: "#4b5563",
-                  paddingBottom: 16,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0, 0, 16),
                 }
               ),
             ],
             {
               backgroundColor: "#ffffff",
-              paddingBottom: 4,
-              paddingLeft: 32,
-              paddingRight: 32,
-              paddingTop: 0,
-              phone: { paddingLeft: 20, paddingRight: 20 },
+              ...pad(0, 32, 4),
+              phone: { ...padX(20) },
             }
           ),
           row(
@@ -165,10 +146,7 @@ export const receipt: TemplateStarterEmail =
                     {
                       color: "#111827",
                       fontSize: 14,
-                      paddingBottom: 14,
-                      paddingLeft: 16,
-                      paddingRight: 16,
-                      paddingTop: 14,
+                      ...pad(14, 16),
                     }
                   ),
                 ],
@@ -192,10 +170,7 @@ export const receipt: TemplateStarterEmail =
                     {
                       color: "#111827",
                       fontSize: 14,
-                      paddingBottom: 14,
-                      paddingLeft: 16,
-                      paddingRight: 16,
-                      paddingTop: 14,
+                      ...pad(14, 16),
                     }
                   ),
                 ],
@@ -209,11 +184,8 @@ export const receipt: TemplateStarterEmail =
             ],
             {
               backgroundColor: "#ffffff",
-              paddingBottom: 18,
-              paddingLeft: 32,
-              paddingRight: 32,
-              paddingTop: 4,
-              phone: { paddingLeft: 20, paddingRight: 20 },
+              ...pad(4, 32, 18),
+              phone: { ...padX(20) },
             }
           ),
           row(
@@ -226,10 +198,7 @@ export const receipt: TemplateStarterEmail =
                   {
                     color: "#374151",
                     fontSize: 14,
-                    paddingBottom: 10,
-                    paddingLeft: 0,
-                    paddingRight: 8,
-                    paddingTop: 8,
+                    ...pad(8, 8, 10, 0),
                   }
                 ),
               ]),
@@ -241,21 +210,15 @@ export const receipt: TemplateStarterEmail =
                     align: "right",
                     color: "#111827",
                     fontSize: 14,
-                    paddingBottom: 10,
-                    paddingLeft: 8,
-                    paddingRight: 0,
-                    paddingTop: 8,
+                    ...pad(8, 0, 10, 8),
                   }
                 ),
               ]),
             ],
             {
               backgroundColor: "#ffffff",
-              paddingBottom: 4,
-              paddingLeft: 32,
-              paddingRight: 32,
-              paddingTop: 4,
-              phone: { paddingLeft: 20, paddingRight: 20 },
+              ...pad(4, 32),
+              phone: { ...padX(20) },
               stackOnPhone: false,
             }
           ),
@@ -265,20 +228,14 @@ export const receipt: TemplateStarterEmail =
             [
               dividerBlock("rc-total-rule", {
                 color: "#d1d5db",
-                paddingBottom: 0,
-                paddingLeft: 0,
-                paddingRight: 0,
-                paddingTop: 0,
+                ...pad(0),
                 thickness: 1,
               }),
             ],
             {
               backgroundColor: "#ffffff",
-              paddingBottom: 4,
-              paddingLeft: 32,
-              paddingRight: 32,
-              paddingTop: 4,
-              phone: { paddingLeft: 20, paddingRight: 20 },
+              ...pad(4, 32),
+              phone: { ...padX(20) },
             }
           ),
           row(
@@ -288,10 +245,7 @@ export const receipt: TemplateStarterEmail =
                 textBlock("rc-total-label", doc(p(bold("Total paid"))), {
                   color: "#111827",
                   fontSize: 15,
-                  paddingBottom: 12,
-                  paddingLeft: 0,
-                  paddingRight: 8,
-                  paddingTop: 8,
+                  ...pad(8, 8, 12, 0),
                 }),
               ]),
               col("rc-total-val-col", 33, [
@@ -302,21 +256,15 @@ export const receipt: TemplateStarterEmail =
                     align: "right",
                     color: "#111827",
                     fontSize: 15,
-                    paddingBottom: 12,
-                    paddingLeft: 8,
-                    paddingRight: 0,
-                    paddingTop: 8,
+                    ...pad(8, 0, 12, 8),
                   }
                 ),
               ]),
             ],
             {
               backgroundColor: "#ffffff",
-              paddingBottom: 8,
-              paddingLeft: 32,
-              paddingRight: 32,
-              paddingTop: 0,
-              phone: { paddingLeft: 20, paddingRight: 20 },
+              ...pad(0, 32, 8),
+              phone: { ...padX(20) },
               stackOnPhone: false,
             }
           ),
@@ -330,10 +278,7 @@ export const receipt: TemplateStarterEmail =
                 "{{invoice_url}}",
                 {
                   align: "left",
-                  paddingBottom: 16,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 8,
+                  ...pad(8, 0, 16),
                 }
               ),
               textBlock(
@@ -348,20 +293,14 @@ export const receipt: TemplateStarterEmail =
                 {
                   color: "#4b5563",
                   fontSize: 14,
-                  paddingBottom: 4,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0, 0, 4),
                 }
               ),
             ],
             {
               backgroundColor: "#ffffff",
-              paddingBottom: 28,
-              paddingLeft: 32,
-              paddingRight: 32,
-              paddingTop: 4,
-              phone: { paddingLeft: 20, paddingRight: 20 },
+              ...pad(4, 32, 28),
+              phone: { ...padX(20) },
             }
           ),
           singleColRow(
@@ -386,19 +325,13 @@ export const receipt: TemplateStarterEmail =
                   align: "center",
                   color: "#52525b",
                   fontSize: 13,
-                  paddingBottom: 0,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0),
                 }
               ),
             ],
             {
               backgroundColor: "#f4f4f5",
-              paddingBottom: 24,
-              paddingLeft: 24,
-              paddingRight: 24,
-              paddingTop: 20,
+              ...pad(20, 24, 24),
             }
           ),
         ]
@@ -449,28 +382,19 @@ export const passwordReset: TemplateStarterEmail =
                 {
                   color: "#475569",
                   fontSize: 13,
-                  paddingBottom: 14,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 4,
+                  ...pad(4, 0, 14),
                 }
               ),
               dividerBlock("pr-top-rule", {
                 color: "#e4e4e7",
-                paddingBottom: 0,
-                paddingLeft: 0,
-                paddingRight: 0,
-                paddingTop: 0,
+                ...pad(0),
                 thickness: 1,
               }),
             ],
             {
               backgroundColor: "#ffffff",
-              paddingBottom: 8,
-              paddingLeft: 32,
-              paddingRight: 32,
-              paddingTop: 24,
-              phone: { paddingLeft: 20, paddingRight: 20 },
+              ...pad(24, 32, 8),
+              phone: { ...padX(20) },
             }
           ),
           singleColRow(
@@ -482,10 +406,7 @@ export const passwordReset: TemplateStarterEmail =
                 1,
                 headingDoc(p("Reset your password")),
                 {
-                  paddingBottom: 12,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 12,
+                  ...pad(12, 0),
                 }
               ),
               textBlock(
@@ -500,18 +421,12 @@ export const passwordReset: TemplateStarterEmail =
                   )
                 ),
                 {
-                  paddingBottom: 20,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0, 0, 20),
                 }
               ),
               buttonBlock("pr-cta", "Choose a new password", "{{reset_url}}", {
                 align: "left",
-                paddingBottom: 22,
-                paddingLeft: 0,
-                paddingRight: 0,
-                paddingTop: 0,
+                ...pad(0, 0, 22),
               }),
               textBlock(
                 "pr-notice-box",
@@ -531,10 +446,7 @@ export const passwordReset: TemplateStarterEmail =
                   boxBackgroundColor: "#f8fafc",
                   color: "#1e293b",
                   fontSize: 14,
-                  paddingBottom: 16,
-                  paddingLeft: 18,
-                  paddingRight: 18,
-                  paddingTop: 16,
+                  ...pad(16, 18),
                 }
               ),
               textBlock(
@@ -551,20 +463,14 @@ export const passwordReset: TemplateStarterEmail =
                 {
                   color: "#475569",
                   fontSize: 14,
-                  paddingBottom: 4,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 18,
+                  ...pad(18, 0, 4),
                 }
               ),
             ],
             {
               backgroundColor: "#ffffff",
-              paddingBottom: 28,
-              paddingLeft: 32,
-              paddingRight: 32,
-              paddingTop: 4,
-              phone: { paddingLeft: 20, paddingRight: 20 },
+              ...pad(4, 32, 28),
+              phone: { ...padX(20) },
             }
           ),
           singleColRow(
@@ -589,19 +495,13 @@ export const passwordReset: TemplateStarterEmail =
                   align: "center",
                   color: "#52525b",
                   fontSize: 13,
-                  paddingBottom: 0,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0),
                 }
               ),
             ],
             {
               backgroundColor: "#f4f4f5",
-              paddingBottom: 24,
-              paddingLeft: 24,
-              paddingRight: 24,
-              paddingTop: 20,
+              ...pad(20, 24, 24),
             }
           ),
         ]

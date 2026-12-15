@@ -9,11 +9,10 @@ import {
 import nodePath from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { BLOCK_TYPES, createEditor } from "@mailquilt/core";
+import { BLOCK_TYPES, createEditor, createEmail } from "@mailquilt/core";
 import type { Block, BlocksDocument } from "@mailquilt/core";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { finishHtml } from "../src/finish-html.js";
 import { renderEmail } from "../src/index.js";
 import { emailWith, readable } from "./email-with.js";
 
@@ -599,13 +598,11 @@ describe(renderEmail, () => {
     expect(html).toContain("> &#160;&#160;Go&#160;&#160; </p>");
   });
 
-  // Without a line break in it, a run of whitespace was once read again from
-  // each of its characters.
-  it("keeps a long run of tabs and spaces in text while removing MJML's line breaks between tags", () => {
-    const longSpaces = `a${" \t".repeat(10_000)}b`;
-    const raw = `<div>\n  <p>${longSpaces}</p>\n</div>`;
+  it("keeps a long run of spaces in text without catastrophic backtracking", async () => {
+    const longSpaces = `a${" ".repeat(10_000)}b`;
+    const html = await renderEmail(emailWithText(longSpaces));
 
-    expect(finishHtml(raw, [])).toBe(`<div><p>${longSpaces}</p></div>`);
+    expect(html).toContain(`a ${"&nbsp;".repeat(9999)}b`);
   });
 
   it("loads no web fonts from anywhere, even for a font MJML would load", async () => {
@@ -1261,16 +1258,16 @@ describe(renderEmail, () => {
     );
   });
 
-  it("refuses a document before loading MJML", async () => {
+  it("refuses a document before loading the HTML compiler", async () => {
     vi.resetModules();
     onTestFinished(() => {
-      vi.doUnmock(import("mjml-browser"));
+      vi.doUnmock(import("../src/compile-html.js"));
       vi.resetModules();
     });
-    let loadedMjml = false;
-    vi.doMock(import("mjml-browser"), () => {
-      loadedMjml = true;
-      return { default: vi.fn<() => Promise<{ html: string }>>() };
+    let loadedCompiler = false;
+    vi.doMock(import("../src/compile-html.js"), () => {
+      loadedCompiler = true;
+      return { compileDocumentToHtml: vi.fn<() => string>() };
     });
     const fresh = await import("../src/index.js");
 
@@ -1278,7 +1275,7 @@ describe(renderEmail, () => {
       /Expected "rows"/u
     );
 
-    expect(loadedMjml).toBe(false);
+    expect(loadedCompiler).toBe(false);
   });
 
   // A type this package doesn't handle fails to compile, but its defaults still
@@ -1558,10 +1555,12 @@ export async function resolve(specifier, context, nextResolve) {
 
       expect(hasDom).toBe(false);
       expect(html).toContain("Hi {{first_name}}");
-      expect(loaded.some((url) => url.includes("/mjml-browser/"))).toBe(true);
+      expect(loaded.some((url) => url.includes("/compile-html-"))).toBe(true);
       expect(
         loaded.filter((url) =>
-          /prosemirror|\/node_modules\/lit|\/packages\/editor\//u.test(url)
+          /mjml-browser|cheerio|prosemirror|\/node_modules\/lit|\/packages\/editor\//u.test(
+            url
+          )
         )
       ).toStrictEqual([]);
     }
@@ -1619,6 +1618,86 @@ export async function resolve(specifier, context, nextResolve) {
     await expect(renderEmail(null)).rejects.toMatchObject({
       code: "not-an-object",
       name: "MailQuiltError",
+    });
+  });
+
+  it("keeps Outlook MSO conditionals intact when a phone-only Row precedes a normal Row", async () => {
+    const email = createEmail();
+    const [firstRow] = email.rows;
+    if (!firstRow) {
+      throw new Error("Expected starter email to have a first Row");
+    }
+    firstRow.props = { ...firstRow.props, showOn: "phone" };
+    const secondRow = structuredClone(firstRow);
+    secondRow.id = "row-normal";
+    secondRow.props = {};
+    if (secondRow.columns[0]) {
+      secondRow.columns[0].id = "col-normal";
+      if (secondRow.columns[0].blocks[0]) {
+        secondRow.columns[0].blocks[0].id = "blk-normal";
+      }
+    }
+    email.rows.push(secondRow);
+
+    const html = await renderEmail(email);
+
+    expect({
+      hasCleanBoundary: html.includes(
+        "</div><!--<![endif]--><!--[if mso | IE]><table"
+      ),
+      hasCorruptedComment: html.includes("</div><!--<table"),
+    }).toStrictEqual({
+      hasCleanBoundary: true,
+      hasCorruptedComment: false,
+    });
+  });
+
+  it("centers Outlook VML background-image section tables and marks RTL buttons with dir=rtl for Outlook 2016", async () => {
+    const vmlEmail = emailWith({
+      props: { href: "https://example.com", label: "Explore" },
+      type: "button",
+    });
+    const [vmlRow] = vmlEmail.rows;
+    if (vmlRow) {
+      vmlRow.props = {
+        backgroundImage: {
+          position: "center",
+          repeat: "no-repeat",
+          size: "cover",
+          url: "https://cdn.example/hero.png",
+        },
+        paddingLeft: 32,
+        paddingRight: 32,
+      };
+    }
+
+    const rtlEmail = emailWith({
+      props: { href: "https://example.com", label: "جرب المحرر الآن" },
+      type: "button",
+    });
+    rtlEmail.settings.direction = "rtl";
+    rtlEmail.settings.language = "ar";
+
+    const [vmlHtml, rtlHtml] = await Promise.all([
+      renderEmail(vmlEmail),
+      renderEmail(rtlEmail),
+    ]);
+
+    expect({
+      rtlButtonDir:
+        rtlHtml.includes('<table dir="rtl" border="0"') &&
+        rtlHtml.includes('<a dir="rtl" href="https://example.com"') &&
+        rtlHtml.includes("direction:rtl;"),
+      vmlCenteredMsoTable: vmlHtml.includes(
+        '<!--[if mso | IE]><table align="center" role="presentation"'
+      ),
+      vmlFullWidthTable: vmlHtml.includes(
+        'background="https://cdn.example/hero.png" border="0" cellpadding="0" cellspacing="0" role="presentation" width="100%"'
+      ),
+    }).toStrictEqual({
+      rtlButtonDir: true,
+      vmlCenteredMsoTable: true,
+      vmlFullWidthTable: true,
     });
   });
 });

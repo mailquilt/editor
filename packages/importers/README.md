@@ -64,20 +64,20 @@ const fromMjml = importMjml(mjmlSource);
 const fromHtml = importHtml(htmlSource, { allowHtmlFallback: true });
 ```
 
-### Wire into `<mail-quilt-shell>` and React
+### Wire into `<mail-quilt>` / `<mail-quilt-shell>`
 
-Pass `importEmail` to upgrade the Shell's **Import** action into a multi-format File/Paste dialog and enable **Convert HTML to Blocks** when leaving Full HTML Mode:
+Call `importEmail()` in your host app's template picker or migration flow and pass the returned `document` as `value`. Pass `importHtml` to enable **Convert HTML to Blocks** when leaving Full HTML Mode:
 
 ```tsx
 import "@mailquilt/editor";
-import { importEmail } from "@mailquilt/importers";
+import { importHtml } from "@mailquilt/importers";
 
 export function EmailStudio() {
   return (
     <div style={{ height: "100dvh" }}>
       <mail-quilt-shell
         allowHtmlMode
-        importEmail={importEmail}
+        importHtml={importHtml}
         save-key="my-app:email"
       />
     </div>
@@ -106,7 +106,7 @@ Every importer returns `ImportResult`: `{ document: BlocksDocument, format: Impo
 
 - [`@mailquilt/core`](https://www.npmjs.com/package/@mailquilt/core) — Format `v7` document schemas and validation.
 - [`@mailquilt/renderer`](https://www.npmjs.com/package/@mailquilt/renderer) — Render imported documents to HTML and plain text.
-- [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mail-quilt>` and `<mail-quilt-shell>` (Full HTML mode & Import dialog).
+- [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mail-quilt>` and `<mail-quilt-shell>` (visual editor & Full HTML mode).
 - [`@mailquilt/cli`](https://www.npmjs.com/package/@mailquilt/cli) — `mailquilt import` terminal command.
 - [`@mailquilt/mcp`](https://www.npmjs.com/package/@mailquilt/mcp) — `import_email` MCP tool for coding agents.
 

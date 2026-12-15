@@ -220,8 +220,7 @@ describe("MCP stdio protocol", () => {
       );
 
     expect(exitCode).toBe(0);
-    // Node 26 emits an ExperimentalWarning when mjml-browser probes localStorage;
-    // the server binary itself must not emit errors to stderr.
+    // The server binary itself must not emit errors to stderr.
     expect(stderrChunks.join("")).not.toContain("mailquilt-mcp:");
     expect(responses).toHaveLength(10);
     expect(

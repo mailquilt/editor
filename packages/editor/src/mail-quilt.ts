@@ -46,7 +46,7 @@ import type { InternalEditor } from "@mailquilt/core/internal";
 import type { Problem } from "@mailquilt/renderer";
 import { renderEmail, renderText } from "@mailquilt/renderer";
 import { css, html, LitElement, nothing, unsafeCSS } from "lit";
-import type { PropertyValues } from "lit";
+import type { CSSResult, PropertyValues } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 
 import {
@@ -55,17 +55,8 @@ import {
   createInsertHover,
   renderAddPanel,
 } from "./adding.js";
-import { aiCheckFixStyles } from "./ai-check-fix.js";
-import { createAiController } from "./ai-controller.js";
-import { aiDiffStyles } from "./ai-diff-canvas.js";
-import { indexAiDiffPlan } from "./ai-diff-plan.js";
+import type { AiController } from "./ai-controller.js";
 import type { IndexedAiDiff } from "./ai-diff-plan.js";
-import {
-  aiDrawerStyles,
-  renderAiFloatingBar,
-  renderAiPhoneSheet,
-} from "./ai-drawer.js";
-import { aiRewriteStyles } from "./ai-rewrite.js";
 import { createAnnouncements } from "./announcements.js";
 import {
   backgroundImageStyles,
@@ -89,29 +80,8 @@ import {
   renderRows,
 } from "./canvas.js";
 import type { CanvasEvents, CanvasState, NotOnDevice } from "./canvas.js";
-import { createCheckFix } from "./check-fix.js";
-import {
-  CHECK_PANEL_WIDTH_PX,
-  CHECK_STAGE_PADDING_PX,
-  checkFitsSideBySide,
-  checkPhoneZoom,
-  checkStyles,
-  checkZoom,
-  createCheck,
-  createFixNote,
-  renderCheck,
-} from "./check-mode.js";
-import {
-  collaborationStyles,
-  indexCanvasCollaboration,
-  renderCommentsPanel,
-  renderPhoneCommentsButton,
-  renderPhoneCommentsSheet,
-  renderPhonePresenceMenuItem,
-  renderPhonePresenceSheet,
-  renderTopBarCommentsToggle,
-  renderTopBarPresence,
-} from "./collaboration-ui.js";
+import type { createCheckFix } from "./check-fix.js";
+import type { createCheck, createFixNote } from "./check-mode.js";
 import type {
   CommentFilterTab,
   CommentsPanelEvents,
@@ -159,12 +129,7 @@ import {
   htmlBlockStyles,
   renderHtmlPhoneSheet,
 } from "./html-block-view.js";
-import {
-  createHtmlModeController,
-  htmlModeStyles,
-  renderHtmlSwitchDialog,
-  renderHtmlWorkspace,
-} from "./html-mode.js";
+import type { HtmlModeController } from "./html-mode.js";
 import {
   createImageUploads,
   UPLOADABLE_TYPES,
@@ -182,7 +147,7 @@ import {
   renderPhoneLocaleSection,
   rewriteCommandForLocale,
 } from "./locale-switcher.js";
-import { createMediaLibrary, mediaLibraryStyles } from "./media-library.js";
+import type { createMediaLibrary } from "./media-library.js";
 import {
   mergeTagPickerStyles,
   showHighlightedTag,
@@ -282,6 +247,18 @@ const NO_MARKS: ReadonlyMap<string, StyleMark> = new Map();
 
 /** Typing after a gap this long starts a new undo step. */
 const TYPING_PAUSE_MS = 1000;
+
+type LazyCheckMod = typeof import("./lazy-check.js");
+type LazyHtmlModeMod = typeof import("./html-mode.js");
+type LazyMediaMod = typeof import("./media-library.js");
+type LazyAiMod = typeof import("./lazy-ai.js");
+type LazyCollabMod = typeof import("./collaboration-ui.js");
+
+let cachedCheckMod: LazyCheckMod | undefined;
+let cachedHtmlModeMod: LazyHtmlModeMod | undefined;
+let cachedMediaMod: LazyMediaMod | undefined;
+let cachedAiMod: LazyAiMod | undefined;
+let cachedCollabMod: LazyCollabMod | undefined;
 
 /**
  * The keys for an action, for the Block key help, which a screen reader reads,
@@ -531,27 +508,6 @@ const suppressedChangeListeners = new WeakMap<
   (document: EmailDocument) => void
 >();
 
-const topMenuHooks = new WeakMap<
-  MailQuilt,
-  { close: () => void; focusButton: () => void }
->();
-
-/**
- * Package-private: closes the phone top-bar menu sheet on `editor` before
- * `<mail-quilt-shell>` opens its own modal sheet.
- */
-export const closeEditorTopMenu = (editor: MailQuilt) => {
-  topMenuHooks.get(editor)?.close();
-};
-
-/**
- * Package-private: restores focus to the phone top-bar menu trigger on
- * `editor` after `<mail-quilt-shell>` closes its modal sheet.
- */
-export const focusEditorTopMenuButton = (editor: MailQuilt) => {
-  topMenuHooks.get(editor)?.focusButton();
-};
-
 /**
  * Package-private: whether `editor` is withholding `mq-change` after a refused
  * host `value`.
@@ -738,23 +694,15 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     blockTypeStyles,
     tableBlockStyles,
     htmlBlockStyles,
-    htmlModeStyles,
     customBlockStyles,
     backgroundImageStyles,
     formatBarStyles,
     mergeTagPickerStyles,
     slashMenuStyles,
     simpleQuickBarStyles,
-    checkStyles,
     topBarStyles,
     localeSwitcherStyles,
     sheetStyles,
-    mediaLibraryStyles,
-    aiDrawerStyles,
-    aiDiffStyles,
-    aiRewriteStyles,
-    aiCheckFixStyles,
-    collaborationStyles,
     elementStyles,
     canvasStyles,
     textBlockStyles,
@@ -767,7 +715,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   declare ai: HostAppProperties["ai"];
   /** Enables the opt-in sanitized HTML Block in the Add panel, insert picker, and `/` slash menu. Defaults to `false`. */
   declare allowHtmlBlock: HostAppProperties["allowHtmlBlock"];
-  /** Enables Full HTML Mode (`HtmlDocument` CodeMirror split editor with live preview). Defaults to `false`. */
+  /** Enables Full HTML Mode (`HtmlDocument` split code editor with live preview). Defaults to `false`. */
   declare allowHtmlMode: HostAppProperties["allowHtmlMode"];
   /** Translation locales offered in the topbar Locale switcher. */
   declare availableLocales: HostAppProperties["availableLocales"];
@@ -935,7 +883,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     hasDocumentFocus: () => this.ownerDocument.hasFocus(),
     onSelect: () => {
       this.#linkForm.close();
-      this.#ai.closeRewrite(false);
+      this.#ai?.closeRewrite(false);
       this.#composerWholeEmail = false;
       if (this.#saveRow.state?.source === "inspector") {
         this.#saveRow.close(false);
@@ -1027,26 +975,484 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   #localeMenuOpen = false;
   #mergeTagFallback = "";
 
-  readonly #check = createCheck({
-    activeLocale: () => this.#activeLocale,
-    brand: () => this.brand,
-    checkLinks: () => this.checkLinks,
-    checkRules: () => this.checkRules,
-    compatibility: () => this.compatibility,
-    customBlocks: () => this.customBlocks,
-    email: () => this.#htmlEditor?.getDocument() ?? this.#editor?.getDocument(),
-    exportHtml: (options) => this.exportHtml(options),
-    exportText: (options) => this.exportText(options),
-    isShown: () => this.#mode === "check",
-    mergeTags: () => this.#mergeTags,
-    mergeTagSyntax: () => this.mergeTagSyntax,
-    personas: () => this.personas,
-    requestUpdate: () => this.requestUpdate(),
-    say: (words) => this.#announcements.say(words),
-    sendTest: () => this.sendTest,
-    subject: () => this.subject,
-    text: this.#text,
-  });
+  readonly #adoptedLazySheets = new Set<CSSStyleSheet>();
+  readonly #pendingLazyStyles = new Set<CSSResult>();
+  readonly #failedLazyLoads = new Set<string>();
+
+  #checkMod: LazyCheckMod | undefined;
+  #checkLoading: Promise<void> | undefined;
+  #check: ReturnType<typeof createCheck> | undefined;
+  #fixNote: ReturnType<typeof createFixNote> | undefined;
+  #checkFix: ReturnType<typeof createCheckFix> | undefined;
+
+  #htmlMod: LazyHtmlModeMod | undefined;
+  #htmlModeLoading: Promise<void> | undefined;
+  #htmlMode: HtmlModeController | undefined;
+  #pendingHtmlAction: ((ctrl: HtmlModeController) => void) | undefined;
+
+  #mediaLoading: Promise<void> | undefined;
+  #mediaLibrary: ReturnType<typeof createMediaLibrary> | undefined;
+  #pendingMediaAction:
+    | ((ctrl: ReturnType<typeof createMediaLibrary>) => void)
+    | undefined;
+
+  #aiMod: LazyAiMod | undefined;
+  #aiLoading: Promise<void> | undefined;
+  #ai: AiController | undefined;
+  #pendingAiAction: ((ctrl: AiController) => void) | undefined;
+
+  #collabMod: LazyCollabMod | undefined;
+  #collabLoading: Promise<void> | undefined;
+
+  #adoptLazyStyles(results: readonly CSSResult[]) {
+    for (const result of results) {
+      this.#pendingLazyStyles.add(result);
+    }
+    this.#flushLazyStyles();
+  }
+
+  #flushLazyStyles() {
+    if (this.#pendingLazyStyles.size === 0) {
+      return;
+    }
+    const root = this.shadowRoot;
+    if (!root || !("adoptedStyleSheets" in root)) {
+      return;
+    }
+    const toAdd: CSSStyleSheet[] = [];
+    for (const result of this.#pendingLazyStyles) {
+      const sheet = result.styleSheet;
+      if (sheet && !this.#adoptedLazySheets.has(sheet)) {
+        this.#adoptedLazySheets.add(sheet);
+        toAdd.push(sheet);
+      }
+    }
+    this.#pendingLazyStyles.clear();
+    if (toAdd.length > 0) {
+      root.adoptedStyleSheets = [...root.adoptedStyleSheets, ...toAdd];
+    }
+  }
+
+  #initCheck(mod: LazyCheckMod) {
+    if (this.#checkMod) {
+      return;
+    }
+    this.#checkMod = mod;
+    this.#adoptLazyStyles([mod.checkStyles, mod.aiCheckFixStyles]);
+    this.#fixNote = mod.createFixNote({
+      requestUpdate: () => this.requestUpdate(),
+      root: () => this.shadowRoot,
+    });
+    this.#check = mod.createCheck({
+      activeLocale: () => this.#activeLocale,
+      brand: () => this.brand,
+      checkLinks: () => this.checkLinks,
+      checkRules: () => this.checkRules,
+      compatibility: () => this.compatibility,
+      customBlocks: () => this.customBlocks,
+      email: () =>
+        this.#htmlEditor?.getDocument() ?? this.#editor?.getDocument(),
+      exportHtml: (options) => this.exportHtml(options),
+      exportText: (options) => this.exportText(options),
+      isShown: () => this.#mode === "check",
+      mergeTags: () => this.#mergeTags,
+      mergeTagSyntax: () => this.mergeTagSyntax,
+      personas: () => this.personas,
+      requestUpdate: () => this.requestUpdate(),
+      say: (words) => this.#announcements.say(words),
+      sendTest: () => this.sendTest,
+      subject: () => this.subject,
+      text: this.#text,
+    });
+    this.#checkFix = mod.createCheckFix({
+      barPanels: this.#barPanels,
+      device: () => this.#device,
+      email: () => this.#editor?.getDocument(),
+      fixNote: this.#fixNote,
+      focus: this.#focus,
+      notOnDevice: () => this.#notOnDevice,
+      openPlainTextFix: () => {
+        this.#mode = "check";
+        this.#check?.selectView("text");
+        if (this.#check?.showSamples) {
+          this.#check.toggleSamples(false);
+        }
+        const doc = this.#editor?.getDocument();
+        if (doc && doc.settings.plainText === undefined) {
+          this.#apply({
+            settings: { plainText: this.exportText() },
+            type: "updateEmailSettings",
+          });
+        }
+        this.requestUpdate();
+        void (async () => {
+          await this.updateComplete;
+          const area = this.shadowRoot?.querySelector<HTMLTextAreaElement>(
+            '[data-testid="plain-text-textarea"]'
+          );
+          area?.focus();
+        })();
+      },
+      overlaysMore: () =>
+        this.#phone || this.#simple || !this.#layout.docksMore(this.#width),
+      phone: () => this.#phone,
+      say: (words) => this.#announcements.say(words),
+      selection: this.#selection,
+      text: this.#text,
+      toEdit: () => this.#topBarEvents.selectMode("edit"),
+      toStyle: (field?: string) => {
+        if (this.#allowedModes.includes("style")) {
+          this.#topBarEvents.selectMode("style");
+          if (field) {
+            this.#stylePanel.showSetting(field);
+          }
+        } else {
+          this.#topBarEvents.selectMode("edit");
+        }
+      },
+    });
+  }
+
+  #ensureCheckLoaded() {
+    if (this.#check) {
+      return;
+    }
+    if (cachedCheckMod) {
+      this.#initCheck(cachedCheckMod);
+      return;
+    }
+    if (this.#checkLoading || this.#failedLazyLoads.has("check")) {
+      return;
+    }
+    this.#checkLoading = (async () => {
+      try {
+        const mod = await import("./lazy-check.js");
+        cachedCheckMod = mod;
+        if (!this.isConnected) {
+          return;
+        }
+        this.#initCheck(mod);
+        if (this.#mode === "check") {
+          this.#check?.ensure();
+        }
+        this.requestUpdate();
+      } catch (error) {
+        this.#failedLazyLoads.add("check");
+        console.error("<mail-quilt> couldn't load Check mode", error);
+        if (this.isConnected) {
+          this.#announcements.say(this.#text("check.cantCheck"));
+          this.requestUpdate();
+        }
+      } finally {
+        this.#checkLoading = undefined;
+      }
+    })();
+  }
+
+  #initHtmlMode(mod: LazyHtmlModeMod) {
+    if (this.#htmlMode) {
+      return this.#htmlMode;
+    }
+    this.#htmlMod = mod;
+    this.#adoptLazyStyles([mod.htmlModeStyles]);
+    this.#htmlMode = mod.createHtmlModeController({
+      allowHtmlMode: () => Boolean(this.allowHtmlMode),
+      currentDocument: () =>
+        this.#htmlEditor?.getDocument() ?? this.#editor?.getDocument(),
+      exportBlocksHtml: async (doc) =>
+        await renderEmail(doc, {
+          customBlocks: this.customBlocks,
+          ...(this.#activeLocale === undefined
+            ? {}
+            : { locale: this.#activeLocale }),
+          ...(this.mergeTagSyntax === undefined
+            ? {}
+            : { mergeTagSyntax: this.mergeTagSyntax }),
+          socialIconsUrl: this.socialIconsUrl,
+        }),
+      importHtml: () => this.importHtml,
+      isPhone: () => this.#phone,
+      mergeTagSyntax: () => this.mergeTagSyntax,
+      onReplaceDocument: (next, announcement) => {
+        const loaded = loadDocument(next);
+        if (!loaded.ok) {
+          return;
+        }
+        this.#mode = "edit";
+        this.#show(loaded);
+        const activeDoc = this.value;
+        if (activeDoc) {
+          this.#emitChange(activeDoc);
+        }
+        if (announcement) {
+          this.#announcements.say(announcement);
+        }
+      },
+      onStepHistory: (step) => this.#stepHistory(step),
+      onUpdateHtml: (nextHtml) => this.#applyHtmlEdit(nextHtml),
+      onUpdateSettings: (settings) => this.#applyHtmlSettings(settings),
+      requestUpdate: () => this.requestUpdate(),
+      root: () => this.renderRoot,
+      say: (words) => this.#announcements.say(words),
+      text: this.#text,
+    });
+    if (this.#renderedHtml) {
+      this.#htmlMode.onDocumentChanged(this.#renderedHtml, true);
+    }
+    return this.#htmlMode;
+  }
+
+  #ensureHtmlModeLoaded(after?: (ctrl: HtmlModeController) => void) {
+    if (this.#htmlMode) {
+      after?.(this.#htmlMode);
+      return;
+    }
+    if (cachedHtmlModeMod) {
+      const ctrl = this.#initHtmlMode(cachedHtmlModeMod);
+      after?.(ctrl);
+      return;
+    }
+    if (after) {
+      this.#failedLazyLoads.delete("html");
+      this.#pendingHtmlAction = after;
+    }
+    if (this.#htmlModeLoading || this.#failedLazyLoads.has("html")) {
+      return;
+    }
+    this.#htmlModeLoading = (async () => {
+      try {
+        const mod = await import("./html-mode.js");
+        cachedHtmlModeMod = mod;
+        if (!this.isConnected) {
+          return;
+        }
+        const ctrl = this.#initHtmlMode(mod);
+        const pending = this.#pendingHtmlAction;
+        this.#pendingHtmlAction = undefined;
+        pending?.(ctrl);
+        this.requestUpdate();
+      } catch (error) {
+        this.#failedLazyLoads.add("html");
+        console.error("<mail-quilt> couldn't load HTML mode", error);
+        if (this.isConnected) {
+          const message = this.#text("htmlMode.switchFailed");
+          this.#announcements.say(message);
+          this.#showRefusal({ message });
+          this.requestUpdate();
+        }
+      } finally {
+        this.#pendingHtmlAction = undefined;
+        this.#htmlModeLoading = undefined;
+      }
+    })();
+  }
+
+  #initMediaLibrary(mod: LazyMediaMod) {
+    if (this.#mediaLibrary) {
+      return this.#mediaLibrary;
+    }
+    this.#adoptLazyStyles([mod.mediaLibraryStyles]);
+    this.#mediaLibrary = mod.createMediaLibrary({
+      announcements: this.#announcements,
+      email: () => this.#editor?.getDocument(),
+      focus: this.#focus,
+      media: () => this.media,
+      onRefusal: (blockId, message) => {
+        const inspectorVisible =
+          !this.#phone && !this.#simple
+            ? this.#layout.docksMore(this.#width) ||
+              this.#barPanels.state.moreOpen
+            : this.#barPanels.state.moreOpen;
+        if (!(inspectorVisible && this.#selection.blockId === blockId)) {
+          this.#showRefusal({ message });
+        }
+      },
+      phone: () => this.#phone,
+      pickImage: () => this.pickImage,
+      requestUpdate: () => this.requestUpdate(),
+      selectBlock: (blockId) => this.#selection.select({ blockId }),
+      setImage: (blockId, url, options) =>
+        this.#setImage(blockId, url, options),
+      text: this.#text,
+      uploadImage: () => this.uploadImage,
+    });
+    return this.#mediaLibrary;
+  }
+
+  #ensureMediaLoaded(
+    after?: (ctrl: ReturnType<typeof createMediaLibrary>) => void
+  ) {
+    if (this.#mediaLibrary) {
+      after?.(this.#mediaLibrary);
+      return;
+    }
+    if (cachedMediaMod) {
+      const ctrl = this.#initMediaLibrary(cachedMediaMod);
+      after?.(ctrl);
+      return;
+    }
+    if (after) {
+      this.#failedLazyLoads.delete("media");
+      this.#pendingMediaAction = after;
+    }
+    if (this.#mediaLoading || this.#failedLazyLoads.has("media")) {
+      return;
+    }
+    this.#mediaLoading = (async () => {
+      try {
+        const mod = await import("./media-library.js");
+        cachedMediaMod = mod;
+        if (!this.isConnected) {
+          return;
+        }
+        const ctrl = this.#initMediaLibrary(mod);
+        const pending = this.#pendingMediaAction;
+        this.#pendingMediaAction = undefined;
+        pending?.(ctrl);
+        this.requestUpdate();
+      } catch (error) {
+        this.#failedLazyLoads.add("media");
+        console.error("<mail-quilt> couldn't load Media Library", error);
+      } finally {
+        this.#pendingMediaAction = undefined;
+        this.#mediaLoading = undefined;
+      }
+    })();
+  }
+
+  #initAi(mod: LazyAiMod) {
+    if (this.#ai) {
+      return this.#ai;
+    }
+    this.#aiMod = mod;
+    this.#adoptLazyStyles([
+      mod.aiDrawerStyles,
+      mod.aiDiffStyles,
+      mod.aiRewriteStyles,
+    ]);
+    this.#ai = mod.createAiController({
+      ai: () => this.ai,
+      announcements: this.#announcements,
+      applyBatch: (commands) => this.#applyBatch(commands),
+      canEditMode: () => this.#allowedModes.includes("edit"),
+      email: () => this.#editor?.getDocument(),
+      ensureEditMode: () => {
+        if (this.#mode !== "edit" && this.#allowedModes.includes("edit")) {
+          this.#topBarEvents.selectMode("edit");
+        }
+      },
+      focus: this.#focus,
+      isPhone: () => this.#phone,
+      mergeTags: () =>
+        this.#mergeTags?.map(({ label, name, sample, unsubscribe }) => ({
+          ...(label === undefined ? {} : { label }),
+          name,
+          ...(sample === undefined ? {} : { sample }),
+          ...(unsubscribe === undefined ? {} : { unsubscribe }),
+        })),
+      onBeforeOpenDrawer: () => {
+        this.#saveRow.close(false);
+        this.#adding.closePicker(false);
+        this.#rowsList.closeAdd(false);
+        if (this.#moreOverlaysCanvas()) {
+          this.#barPanels.closeMore(false);
+        }
+      },
+      onBeforeOpenRewrite: () => {
+        this.#linkForm.close();
+      },
+      onMarkStarted: () => {
+        this.#started = true;
+      },
+      replaceRewriteRange: (blockId, from, to, suggested, isWholeBlock) =>
+        this.#views
+          .get(blockId)
+          ?.replaceRange(from, to, suggested, isWholeBlock) ?? false,
+      requestUpdate: () => this.requestUpdate(),
+      rewriteTarget: () => {
+        const { blockId } = this.#selection;
+        const range = blockId
+          ? this.#views.get(blockId)?.rewriteRange()
+          : undefined;
+        return blockId && range ? { blockId, ...range } : undefined;
+      },
+      selection: () => this.getSelection() ?? undefined,
+      text: this.#text,
+    });
+    return this.#ai;
+  }
+
+  #ensureAiLoaded(after?: (ctrl: AiController) => void) {
+    if (this.#ai) {
+      after?.(this.#ai);
+      return;
+    }
+    if (cachedAiMod) {
+      const ctrl = this.#initAi(cachedAiMod);
+      after?.(ctrl);
+      return;
+    }
+    if (after) {
+      this.#failedLazyLoads.delete("ai");
+      this.#pendingAiAction = after;
+    }
+    if (this.#aiLoading || this.#failedLazyLoads.has("ai")) {
+      return;
+    }
+    this.#aiLoading = (async () => {
+      try {
+        const mod = await import("./lazy-ai.js");
+        cachedAiMod = mod;
+        if (!this.isConnected) {
+          return;
+        }
+        const ctrl = this.#initAi(mod);
+        const pending = this.#pendingAiAction;
+        this.#pendingAiAction = undefined;
+        if (this.ai && this.#mode !== "check") {
+          pending?.(ctrl);
+        }
+        this.requestUpdate();
+      } catch (error) {
+        this.#failedLazyLoads.add("ai");
+        console.error("<mail-quilt> couldn't load AI assistant", error);
+      } finally {
+        this.#pendingAiAction = undefined;
+        this.#aiLoading = undefined;
+      }
+    })();
+  }
+
+  #ensureCollabLoaded() {
+    if (this.#collabMod) {
+      return;
+    }
+    if (cachedCollabMod) {
+      this.#collabMod = cachedCollabMod;
+      this.#adoptLazyStyles([cachedCollabMod.collaborationStyles]);
+      return;
+    }
+    if (this.#collabLoading || this.#failedLazyLoads.has("collab")) {
+      return;
+    }
+    this.#collabLoading = (async () => {
+      try {
+        const mod = await import("./collaboration-ui.js");
+        cachedCollabMod = mod;
+        if (!this.isConnected) {
+          return;
+        }
+        this.#collabMod = mod;
+        this.#adoptLazyStyles([mod.collaborationStyles]);
+        this.requestUpdate();
+      } catch (error) {
+        this.#failedLazyLoads.add("collab");
+        console.error("<mail-quilt> couldn't load collaboration UI", error);
+      } finally {
+        this.#collabLoading = undefined;
+      }
+    })();
+  }
   readonly #table = createTableController({
     apply: (command) => this.#apply(command, { refusable: true }),
     focusBlock: (blockId) =>
@@ -1151,10 +1557,6 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     say: (words) => this.#announcements.say(words),
     text: this.#text,
   });
-  readonly #fixNote = createFixNote({
-    requestUpdate: () => this.requestUpdate(),
-    root: () => this.shadowRoot,
-  });
   /** Set while the element is connected. */
   #dragging: Dragging | undefined;
   /** Set while the element is connected. */
@@ -1234,56 +1636,16 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     };
   }
 
-  readonly #htmlMode = createHtmlModeController({
-    allowHtmlMode: () => Boolean(this.allowHtmlMode),
-    currentDocument: () =>
-      this.#htmlEditor?.getDocument() ?? this.#editor?.getDocument(),
-    exportBlocksHtml: async (doc) =>
-      await renderEmail(doc, {
-        customBlocks: this.customBlocks,
-        ...(this.#activeLocale === undefined
-          ? {}
-          : { locale: this.#activeLocale }),
-        ...(this.mergeTagSyntax === undefined
-          ? {}
-          : { mergeTagSyntax: this.mergeTagSyntax }),
-        socialIconsUrl: this.socialIconsUrl,
-      }),
-    importHtml: () => this.importHtml,
-    isPhone: () => this.#phone,
-    mergeTagSyntax: () => this.mergeTagSyntax,
-    onReplaceDocument: (next, announcement) => {
-      const loaded = loadDocument(next);
-      if (!loaded.ok) {
-        return;
-      }
-      this.#mode = "edit";
-      this.#show(loaded);
-      const activeDoc = this.value;
-      if (activeDoc) {
-        this.#emitChange(activeDoc);
-      }
-      if (announcement) {
-        this.#announcements.say(announcement);
-      }
-    },
-    onStepHistory: (step) => this.#stepHistory(step),
-    onUpdateHtml: (nextHtml) => this.#applyHtmlEdit(nextHtml),
-    onUpdateSettings: (settings) => this.#applyHtmlSettings(settings),
-    requestUpdate: () => this.requestUpdate(),
-    root: () => this.renderRoot,
-    say: (words) => this.#announcements.say(words),
-    text: this.#text,
-  });
-
   readonly #topBarEvents: TopBarEvents = {
     doneTyping: () => this.#focus.focus({ on: "block" }),
     openHtmlSwitch: () => {
-      if (this.#htmlEditor) {
-        this.#htmlMode.openSwitchToBlocks();
-      } else {
-        this.#htmlMode.openSwitchToHtml();
-      }
+      this.#ensureHtmlModeLoaded((ctrl) => {
+        if (this.#htmlEditor) {
+          ctrl.openSwitchToBlocks();
+        } else {
+          ctrl.openSwitchToHtml();
+        }
+      });
     },
     selectDevice: (device) => {
       if (device !== this.#device) {
@@ -1293,19 +1655,23 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.requestUpdate();
     },
     selectHtmlPhoneTab: (tab) => {
-      this.#htmlMode.setPhoneTab(tab);
+      this.#ensureHtmlModeLoaded((ctrl) => {
+        ctrl.setPhoneTab(tab);
+      });
     },
     selectMode: (mode) => {
       if (mode !== this.#mode) {
         if (this.#mode === "check") {
-          this.#check.leave();
-          this.#ai.abortCheckFixes();
+          this.#check?.leave();
+          this.#ai?.abortCheckFixes();
         }
         this.#clearRefusal();
         this.#saveRow.close(false);
         if (mode === "check") {
-          this.#ai.closeDrawer(false);
-          this.#ai.closeRewrite(false);
+          this.#failedLazyLoads.delete("check");
+          this.#pendingAiAction = undefined;
+          this.#ai?.closeDrawer(false);
+          this.#ai?.closeRewrite(false);
         }
         this.#mode = mode;
         this.#styleOpen = true;
@@ -1332,11 +1698,13 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     stepHistory: (step) => this.#stepHistory(step),
     toggleAi: (fromKeyboard) => {
       if (this.ai && this.#mode !== "check") {
-        this.#ai.toggleDrawer(fromKeyboard);
+        this.#ensureAiLoaded((ctrl) => {
+          ctrl.toggleDrawer(fromKeyboard);
+        });
       }
     },
     toggleInspector: () => {
-      this.#ai.closeDrawer(false);
+      this.#ai?.closeDrawer(false);
       this.#commentsOpen = false;
       this.#barPanels.toggleMore(true);
     },
@@ -1373,7 +1741,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   #pickingPicker = false;
 
   #onAiRewriteFocusout(event: FocusEvent) {
-    if (!this.#ai.rewrite || this.#phone) {
+    if (!this.#ai?.rewrite || this.#phone) {
       return;
     }
     const from = event.target;
@@ -1390,7 +1758,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   }
 
   #onAiRewritePointerdown(event: PointerEvent) {
-    if (!this.#ai.rewrite || this.#phone) {
+    if (!this.#ai?.rewrite || this.#phone) {
       return;
     }
     const { target } = event;
@@ -1411,7 +1779,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#rowsList.closeAdd(false);
     if (scope === "outside") {
       this.#saveRow.close(false);
-      this.#ai.closeRewrite(false);
+      this.#ai?.closeRewrite(false);
       const typing = this.shadowRoot?.activeElement;
       if (
         typing instanceof HTMLInputElement &&
@@ -1427,7 +1795,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.#composerError = undefined;
       this.#replyErrors.clear();
       this.#saveRow.reset();
-      this.#mediaLibrary.close(false);
+      this.#mediaLibrary?.close(false);
       this.#barPanels.closeMore(false);
       this.#barPanels.prunePaddingBySide(new Set());
       this.#adding.closePanel(false);
@@ -1435,7 +1803,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         this.#phoneSheet.forget();
       }
       this.#fieldMergeTags.clear();
-      this.#ai.reset();
+      this.#ai?.reset();
     }
   }
 
@@ -1502,7 +1870,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     }
     const [firstTarget] = path;
     if (firstTarget instanceof Node) {
-      this.#htmlMode.onPointerDownOutside(firstTarget);
+      this.#htmlMode?.onPointerDownOutside(firstTarget);
     }
     if (!this.#phone && !path.includes(this)) {
       this.#closeOverlays("outside");
@@ -1544,7 +1912,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     }
     const [firstTarget] = path;
     if (firstTarget instanceof Node) {
-      this.#htmlMode.onPointerDownOutside(firstTarget);
+      this.#htmlMode?.onPointerDownOutside(firstTarget);
     }
     if (!this.#phone && !path.includes(this)) {
       this.#closeOverlays("outside");
@@ -1619,29 +1987,6 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     text: this.#text,
     uploadImage: () => this.uploadImage,
   });
-  readonly #mediaLibrary = createMediaLibrary({
-    announcements: this.#announcements,
-    email: () => this.#editor?.getDocument(),
-    focus: this.#focus,
-    media: () => this.media,
-    onRefusal: (blockId, message) => {
-      const inspectorVisible =
-        !this.#phone && !this.#simple
-          ? this.#layout.docksMore(this.#width) ||
-            this.#barPanels.state.moreOpen
-          : this.#barPanels.state.moreOpen;
-      if (!(inspectorVisible && this.#selection.blockId === blockId)) {
-        this.#showRefusal({ message });
-      }
-    },
-    phone: () => this.#phone,
-    pickImage: () => this.pickImage,
-    requestUpdate: () => this.requestUpdate(),
-    selectBlock: (blockId) => this.#selection.select({ blockId }),
-    setImage: (blockId, url, options) => this.#setImage(blockId, url, options),
-    text: this.#text,
-    uploadImage: () => this.uploadImage,
-  });
   readonly #videos = createVideos({
     announcements: this.#announcements,
     apply: (blockId, props) =>
@@ -1661,69 +2006,22 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     requestUpdate: () => this.requestUpdate(),
     tags: this.#mergeTagsGiven,
   });
-  readonly #ai = createAiController({
-    ai: () => this.ai,
-    announcements: this.#announcements,
-    applyBatch: (commands) => this.#applyBatch(commands),
-    canEditMode: () => this.#allowedModes.includes("edit"),
-    email: () => this.#editor?.getDocument(),
-    ensureEditMode: () => {
-      if (this.#mode !== "edit" && this.#allowedModes.includes("edit")) {
-        this.#topBarEvents.selectMode("edit");
-      }
-    },
-    focus: this.#focus,
-    isPhone: () => this.#phone,
-    mergeTags: () =>
-      this.#mergeTags?.map(({ label, name, sample, unsubscribe }) => ({
-        ...(label === undefined ? {} : { label }),
-        name,
-        ...(sample === undefined ? {} : { sample }),
-        ...(unsubscribe === undefined ? {} : { unsubscribe }),
-      })),
-    onBeforeOpenDrawer: () => {
-      this.#saveRow.close(false);
-      this.#adding.closePicker(false);
-      this.#rowsList.closeAdd(false);
-      if (this.#moreOverlaysCanvas()) {
-        this.#barPanels.closeMore(false);
-      }
-    },
-    onBeforeOpenRewrite: () => {
-      this.#linkForm.close();
-    },
-    onMarkStarted: () => {
-      this.#started = true;
-    },
-    replaceRewriteRange: (blockId, from, to, suggested, isWholeBlock) =>
-      this.#views
-        .get(blockId)
-        ?.replaceRange(from, to, suggested, isWholeBlock) ?? false,
-    requestUpdate: () => this.requestUpdate(),
-    rewriteTarget: () => {
-      const { blockId } = this.#selection;
-      const range = blockId
-        ? this.#views.get(blockId)?.rewriteRange()
-        : undefined;
-      return blockId && range ? { blockId, ...range } : undefined;
-    },
-    selection: () => this.getSelection() ?? undefined,
-    text: this.#text,
-  });
   readonly #keys = createKeyDispatch({
     adding: this.#adding,
     ai: {
       closeDrawer: (returnFocus, fromKeyboard) =>
-        this.#ai.closeDrawer(returnFocus, fromKeyboard),
-      closeRewrite: (returnFocus) => this.#ai.closeRewrite(returnFocus),
+        this.#ai?.closeDrawer(returnFocus, fromKeyboard),
+      closeRewrite: (returnFocus) => this.#ai?.closeRewrite(returnFocus),
       dismissDiff: (returnFocus, fromKeyboard) =>
-        this.#ai.rejectAllDiffs(returnFocus, fromKeyboard),
+        this.#ai?.rejectAllDiffs(returnFocus, fromKeyboard),
       hasAi: () => Boolean(this.ai && this.#mode !== "check"),
-      hasDiff: () => Boolean(this.ai && this.#ai.diff),
-      hasOpenDrawer: () => Boolean(this.ai && this.#ai.drawer.open),
+      hasDiff: () => Boolean(this.ai && this.#ai?.diff),
+      hasOpenDrawer: () => Boolean(this.ai && this.#ai?.drawer.open),
       toggleDrawer: (fromKeyboard) => {
         if (this.ai && this.#mode !== "check") {
-          this.#ai.toggleDrawer(fromKeyboard);
+          this.#ensureAiLoaded((ctrl) => {
+            ctrl.toggleDrawer(fromKeyboard);
+          });
         }
       },
     },
@@ -1784,7 +2082,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     hasRefusal: () =>
       this.#phoneSheet.open === undefined &&
       (this.#mode === "check"
-        ? this.#check.copyFailed !== undefined
+        ? this.#check?.copyFailed !== undefined
         : this.#mode === "edit" && this.#refusal !== undefined),
     isDragging: () => this.#dragging?.isDragging() ?? false,
     linkForm: this.#linkForm,
@@ -1881,7 +2179,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     openAddPanel: (fromKeyboard) =>
       this.#adding.openPanel(fromKeyboard, fromKeyboard || !this.#phone),
     openInspectorField: (draftKey, fromKeyboard) => {
-      this.#ai.closeDrawer(false);
+      this.#ai?.closeDrawer(false);
       this.#commentsOpen = false;
       if (!this.#barPanels.state.moreOpen) {
         this.#barPanels.toggleMore(false);
@@ -1892,7 +2190,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       );
     },
     openLinkField: () => {
-      this.#ai.closeRewrite(false);
+      this.#ai?.closeRewrite(false);
       this.#linkForm.open();
     },
     closeAddPicker: (returnFocus) => this.#adding.closePicker(returnFocus),
@@ -1957,7 +2255,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       );
     },
     toggleMore: (fromKeyboard) => {
-      this.#ai.closeDrawer(false);
+      this.#ai?.closeDrawer(false);
       if (
         this.#barPanels.state.moreOpen &&
         this.#saveRow.state?.source === "inspector"
@@ -2055,17 +2353,6 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       { capture: true }
     );
     takeValueSetEarly(this);
-    topMenuHooks.set(this, {
-      close: () => {
-        if (this.#phoneSheet.open !== undefined) {
-          this.#phoneSheet.forget();
-          this.requestUpdate();
-        }
-      },
-      focusButton: () => {
-        findPlace(this.renderRoot, "topMenuButton")?.focus();
-      },
-    });
   }
 
   get value(): EmailDocument | undefined {
@@ -2105,7 +2392,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     }
   }
 
-  /** Returns the final HTML. MJML loads the first time this is called. */
+  /** Returns the final HTML. The email compiler loads the first time this is called. */
   async exportHtml(options?: {
     locale?: string | undefined;
     mergeTagSyntax?: MergeTagSyntax | undefined;
@@ -2128,7 +2415,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
 
   /**
    * Returns the email as plain text, to send beside its HTML, for email apps
-   * that show only text. It needs no MJML, so it returns at once.
+   * that show only text. It needs no HTML compilation, so it returns at once.
    */
   exportText(options?: {
     locale?: string | undefined;
@@ -2234,7 +2521,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       );
       if (result.ok && result.appliedCount > 0) {
         const doc = htmlEditor.getDocument();
-        this.#htmlMode.onDocumentChanged(doc, true);
+        this.#htmlMode?.onDocumentChanged(doc, true);
         this.requestUpdate();
         this.#emitChange(doc);
       }
@@ -2480,19 +2767,23 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#tooltips?.tooltips.destroy();
     this.#tooltips = undefined;
     this.#uploads.clear();
-    this.#mediaLibrary.clear();
+    this.#mediaLibrary?.clear();
     // A play button still waiting to be drawn isn't, for an email no one sees.
     this.#videos.clear();
     this.#stylePanel.forget();
     this.#saveRow.destroy();
-    this.#ai.destroy();
+    this.#ai?.destroy();
     this.#table.clear();
     this.#html.clear();
-    this.#htmlMode.destroy();
+    this.#htmlMode?.destroy();
     this.#customBlock.clear();
     this.#backgroundImage.clear();
     this.#selection.clear();
-    this.#check.destroy();
+    this.#check?.destroy();
+    this.#pendingHtmlAction = undefined;
+    this.#pendingMediaAction = undefined;
+    this.#pendingAiAction = undefined;
+    this.#failedLazyLoads.clear();
     this.#reset();
   }
 
@@ -2589,7 +2880,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   #syncChangedHostProps(changed: PropertyValues<this>) {
     if (changed.has("customBlocks")) {
       this.#syncCustomBlocks();
-      this.#check.forget();
+      this.#check?.forget();
     }
     if (changed.has("allowHtmlBlock") && !this.allowHtmlBlock) {
       this.#html.clear();
@@ -2624,7 +2915,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       changed.has("checkRules") ||
       changed.has("compatibility")
     ) {
-      this.#check.forget();
+      this.#check?.forget();
     }
   }
 
@@ -2634,12 +2925,53 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.#rendered = undefined;
       this.#renderedHtml = currentValue;
       if (changed.has("allowHtmlMode")) {
-        this.#htmlMode.onDocumentChanged(currentValue, true);
+        this.#htmlMode?.onDocumentChanged(currentValue, true);
       }
       return;
     }
     this.#rendered = currentValue;
     this.#renderedHtml = undefined;
+  }
+
+  #loadActiveLazyModules() {
+    this.#flushLazyStyles();
+    if (this.#mode === "check") {
+      this.#ensureCheckLoaded();
+      this.#check?.ensure();
+    }
+    if (this.#renderedHtml) {
+      this.#ensureHtmlModeLoaded();
+    }
+    if (this.ai) {
+      this.#ensureAiLoaded();
+    }
+    if (this.#collaborators.length > 0 || this.#commentsEnabled) {
+      this.#ensureCollabLoaded();
+    }
+  }
+
+  async #waitForLazyLoads(
+    result: boolean,
+    remainingPasses: number
+  ): Promise<boolean> {
+    const pending = [
+      this.#checkLoading,
+      this.#htmlModeLoading,
+      this.#mediaLoading,
+      this.#aiLoading,
+      this.#collabLoading,
+    ].filter((load): load is Promise<void> => load !== undefined);
+    if (pending.length === 0 || remainingPasses <= 0) {
+      return result;
+    }
+    await Promise.allSettled(pending);
+    const next = await super.getUpdateComplete();
+    return this.#waitForLazyLoads(next, remainingPasses - 1);
+  }
+
+  protected override async getUpdateComplete(): Promise<boolean> {
+    const result = await super.getUpdateComplete();
+    return this.#waitForLazyLoads(result, 4);
   }
 
   protected override willUpdate(changed: PropertyValues<this>) {
@@ -2649,8 +2981,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#reconcileMode();
     this.#phoneSheet.openFor(this.#rendered);
     this.#pruneRefusal();
-    if (this.#mode === "check" && this.isConnected) {
-      this.#check.ensure();
+    if (this.isConnected) {
+      this.#loadActiveLazyModules();
     }
     const email = this.isConnected ? this.#rendered : undefined;
     this.#takeFonts(changed, email);
@@ -2748,7 +3080,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
             onFocus: () => {
               // As on the Block: focus back in the text closes the link field.
               this.#linkForm.close();
-              this.#ai.closeRewrite(false);
+              this.#ai?.closeRewrite(false);
               this.#selection.onTextFocus(block.id);
             },
             onKeyAnswered: (event) => this.#keys.onTextKeyAnswered(event),
@@ -2821,13 +3153,14 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       }
     }
     this.#focus.afterUpdate();
-    this.#fixNote.sync();
+    this.#fixNote?.sync();
     if (this.isConnected && this.shadowRoot) {
+      this.#flushLazyStyles();
       this.#stylePanel.sync(this.shadowRoot);
       this.#syncTooltips(this.shadowRoot);
       showHighlightedTag(this.shadowRoot);
       showHighlightedSlashItem(this.shadowRoot);
-      this.#htmlMode.syncAfterUpdate(
+      this.#htmlMode?.syncAfterUpdate(
         this.#renderedHtml ?? this.#rendered,
         this.#mode === "check"
       );
@@ -3000,7 +3333,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     if (this.#commentsOpen) {
       this.#presencePopoverOpen = false;
       this.#localeMenuOpen = false;
-      this.#ai.closeDrawer(false);
+      this.#ai?.closeDrawer(false);
       if (!this.#layout.docksMore(this.#width) || this.#simple) {
         this.#barPanels.closeMore(false);
       }
@@ -3239,18 +3572,19 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     phone: boolean,
     text: Text
   ) {
-    if (!phone) {
+    const collabMod = this.#collabMod;
+    if (!phone || !collabMod) {
       return nothing;
     }
     if (this.#commentsOpen && this.#commentsEnabled) {
-      return renderPhoneCommentsSheet(
+      return collabMod.renderPhoneCommentsSheet(
         this.#commentsPanelModel(email, false),
         this.#commentsPanelEvents
       );
     }
     const collaborators = this.#collaborators;
     if (this.#presencePopoverOpen && collaborators.length > 0) {
-      return renderPhonePresenceSheet({
+      return collabMod.renderPhonePresenceSheet({
         collaborators,
         email,
         onClose: () => this.#closePresencePopover(true),
@@ -3319,7 +3653,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     }
     if (nextLocale !== this.#activeLocale) {
       this.#activeLocale = nextLocale;
-      this.#check.forget();
+      this.#check?.forget();
       const doc = this.#editor?.getDocument();
       if (doc) {
         this.#syncTextViewsForActiveLocale(doc);
@@ -3345,20 +3679,29 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     compact: boolean,
     collaborators: readonly CollaboratorPresence[]
   ) {
+    const collabMod = this.#collabMod;
+    if (!collabMod) {
+      return {
+        commentsControl: undefined,
+        phoneCommentsControl: undefined,
+        phonePresenceItem: undefined,
+        presenceControl: undefined,
+      };
+    }
     const openCount = (this.comments ?? []).filter(
       (thread) => !thread.resolved
     ).length;
     if (phone) {
       return {
         commentsControl: undefined,
-        phoneCommentsControl: renderPhoneCommentsButton({
+        phoneCommentsControl: collabMod.renderPhoneCommentsButton({
           enabled: this.#commentsEnabled,
           onToggle: (fromKeyboard) => this.#toggleCommentsPanel(fromKeyboard),
           open: this.#commentsOpen,
           openCount,
           text: this.#text,
         }),
-        phonePresenceItem: renderPhonePresenceMenuItem({
+        phonePresenceItem: collabMod.renderPhonePresenceMenuItem({
           collaborators,
           onOpen: () => {
             this.#phoneSheet.forget();
@@ -3371,7 +3714,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       };
     }
     return {
-      commentsControl: renderTopBarCommentsToggle({
+      commentsControl: collabMod.renderTopBarCommentsToggle({
         enabled: this.#commentsEnabled,
         onToggle: (fromKeyboard) => this.#toggleCommentsPanel(fromKeyboard),
         open: this.#commentsOpen,
@@ -3380,7 +3723,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       }),
       phoneCommentsControl: undefined,
       phonePresenceItem: undefined,
-      presenceControl: renderTopBarPresence({
+      presenceControl: collabMod.renderTopBarPresence({
         collaborators,
         compact,
         email,
@@ -3392,6 +3735,25 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         open: this.#presencePopoverOpen,
         text: this.#text,
       }),
+    };
+  }
+
+  #topBarOptionalState(htmlDoc: HtmlDocument | undefined) {
+    return {
+      ai: this.ai
+        ? {
+            open: this.#ai?.drawer.open ?? false,
+            pendingCount: this.#ai?.diff?.entries.length ?? 0,
+          }
+        : undefined,
+      htmlMode:
+        htmlDoc || this.allowHtmlMode
+          ? {
+              active: htmlDoc !== undefined,
+              canSwitch: Boolean(this.allowHtmlMode),
+              phoneTab: this.#htmlMode?.phoneTab ?? "code",
+            }
+          : undefined,
     };
   }
 
@@ -3415,25 +3777,12 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.#width > 0 &&
       this.#width < (hasCollabControls ? 1120 : 920);
     return {
-      ai: this.ai
-        ? {
-            open: this.#ai.drawer.open,
-            pendingCount: this.#ai.diff?.entries.length ?? 0,
-          }
-        : undefined,
+      ...this.#topBarOptionalState(htmlDoc),
       ...this.#historyFlags(),
-      checkCount: this.#check.count,
+      checkCount: this.#check?.count,
       ...this.#topBarCollabControls(email, phone, compact, collaborators),
       compact,
       device: this.#device,
-      htmlMode:
-        htmlDoc || this.allowHtmlMode
-          ? {
-              active: htmlDoc !== undefined,
-              canSwitch: Boolean(this.allowHtmlMode),
-              phoneTab: this.#htmlMode.phoneTab,
-            }
-          : undefined,
       inspectorOpen: this.#barPanels.state.moreOpen,
       isEmpty,
       localeControl: renderLocaleSwitcher({
@@ -3472,7 +3821,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     mode: Mode,
     phone: boolean
   ) {
+    const collabMod = this.#collabMod;
     if (
+      !collabMod ||
       phone ||
       !this.#commentsOpen ||
       !this.#commentsEnabled ||
@@ -3480,7 +3831,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     ) {
       return nothing;
     }
-    return renderCommentsPanel(
+    return collabMod.renderCommentsPanel(
       this.#commentsPanelModel(email, false),
       this.#commentsPanelEvents
     );
@@ -3492,15 +3843,94 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     mode: Mode,
     text: Text
   ) {
+    const aiMod = this.#aiMod;
+    const ai = this.#ai;
     if (
-      !(phone && email && this.ai && this.#ai.drawer.open && mode !== "check")
+      !(
+        aiMod &&
+        ai &&
+        phone &&
+        email &&
+        this.ai &&
+        ai.drawer.open &&
+        mode !== "check"
+      )
     ) {
       return nothing;
     }
-    return renderAiPhoneSheet({
-      controller: this.#ai,
+    return aiMod.renderAiPhoneSheet({
+      controller: ai,
       isEmpty: !email.rows.length,
       scopeLabel: this.#aiScopeLabel(email),
+      text,
+    });
+  }
+
+  #renderHtmlDocPanels(
+    htmlDoc: HtmlDocument,
+    mode: Mode,
+    phone: boolean,
+    text: Text
+  ) {
+    if (mode === "check") {
+      return html`
+        <div
+          aria-labelledby=${modeTabId("check")}
+          class="mode-panel"
+          id=${modePanelId("check")}
+          role="tabpanel"
+        >
+          ${this.#renderCheck(htmlDoc)}
+        </div>
+      `;
+    }
+    const labelledBy =
+      phone &&
+      this.allowHtmlMode &&
+      (this.#htmlMode?.phoneTab ?? "code") === "preview"
+        ? "mode-tab-html-preview"
+        : modeTabId("edit");
+    let workspaceContent: unknown = nothing;
+    if (this.#htmlMod && this.#htmlMode) {
+      workspaceContent = this.#htmlMod.renderHtmlWorkspace({
+        allowHtmlMode: Boolean(this.allowHtmlMode),
+        controller: this.#htmlMode,
+        doc: htmlDoc,
+        onUpdateHtml: (next) => this.#applyHtmlEdit(next),
+        onUpdateSettings: (settings) => this.#applyHtmlSettings(settings),
+        phone,
+        text,
+      });
+    } else if (this.#failedLazyLoads.has("html")) {
+      workspaceContent = html`<p class="ui" role="alert">
+        ${text("htmlMode.switchFailed")}
+      </p>`;
+    }
+    return html`
+      <div
+        aria-labelledby=${labelledBy}
+        class="mode-panel"
+        id=${modePanelId("edit")}
+        role="tabpanel"
+      >
+        ${workspaceContent}
+      </div>
+    `;
+  }
+
+  #renderHtmlSwitchModal(
+    activeDoc: EmailDocument | undefined,
+    phone: boolean,
+    text: Text
+  ) {
+    if (!(this.#htmlMod && this.#htmlMode)) {
+      return nothing;
+    }
+    return this.#htmlMod.renderHtmlSwitchDialog({
+      controller: this.#htmlMode,
+      doc: activeDoc,
+      hasImportHtml: Boolean(this.importHtml),
+      phone,
       text,
     });
   }
@@ -3539,7 +3969,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         activeDoc
           ? html`
               ${this.#announcements.render(!sheetOpen)}
-              ${fixNoteInSheet ? nothing : this.#fixNote.render()}
+              ${fixNoteInSheet ? nothing : (this.#fixNote?.render() ?? nothing)}
               <p hidden id="block-keys" lang=${language}>
                 ${text("canvas.blockKeys", keys)}
               </p>
@@ -3561,46 +3991,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         <slot name="messages"></slot>
         ${
           htmlDoc
-            ? html`
-                ${
-                  mode === "check"
-                    ? html`
-                        <div
-                          aria-labelledby=${modeTabId("check")}
-                          class="mode-panel"
-                          id=${modePanelId("check")}
-                          role="tabpanel"
-                        >
-                          ${this.#renderCheck(htmlDoc)}
-                        </div>
-                      `
-                    : html`
-                        <div
-                          aria-labelledby=${
-                            phone &&
-                            this.allowHtmlMode &&
-                            this.#htmlMode.phoneTab === "preview"
-                              ? "mode-tab-html-preview"
-                              : modeTabId("edit")
-                          }
-                          class="mode-panel"
-                          id=${modePanelId("edit")}
-                          role="tabpanel"
-                        >
-                          ${renderHtmlWorkspace({
-                            allowHtmlMode: Boolean(this.allowHtmlMode),
-                            controller: this.#htmlMode,
-                            doc: htmlDoc,
-                            onUpdateHtml: (next) => this.#applyHtmlEdit(next),
-                            onUpdateSettings: (settings) =>
-                              this.#applyHtmlSettings(settings),
-                            phone,
-                            text,
-                          })}
-                        </div>
-                      `
-                }
-              `
+            ? this.#renderHtmlDocPanels(htmlDoc, mode, phone, text)
             : html`
                 ${email ? this.#renderEdit(email) : nothing}
                 ${(["edit", "style", "check"] as const)
@@ -3639,14 +4030,8 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         ${this.#renderPhoneCollaborationSheets(email, phone, text)}
         ${this.#renderDesktopOverlayComments(email, htmlDoc, mode, phone)}
         ${this.#renderHtmlPhoneSheet(email, phone, text)}
-        ${email ? this.#mediaLibrary.render() : nothing}
-        ${renderHtmlSwitchDialog({
-          controller: this.#htmlMode,
-          doc: activeDoc,
-          hasImportHtml: Boolean(this.importHtml),
-          phone,
-          text,
-        })}
+        ${email ? (this.#mediaLibrary?.render() ?? nothing) : nothing}
+        ${this.#renderHtmlSwitchModal(activeDoc, phone, text)}
         <div
           class="ui tooltip"
           data-place=${place("tooltip")}
@@ -3830,13 +4215,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     // The Phone view's email is a phone's width. Its Rows stack and hide as on
     // a phone once the Canvas draws Phone values.
     const width = this.#layout.canvasWidths()?.email ?? settings.width;
-    const indexedDiff =
-      !styling && this.ai && this.#ai.diff
-        ? indexAiDiffPlan(email, this.#ai.diff, {
-            device: api.device,
-            notOnDevice: api.notOnDevice,
-          })
-        : undefined;
+    const indexedDiff = this.#indexedAiDiff(email, api, styling);
     return html`
       <div
         aria-label=${hasModeTabs ? nothing : this.#text(`topBar.${canvasMode}`)}
@@ -3900,22 +4279,43 @@ export class MailQuilt extends LitElement implements HostAppProperties {
                 </div>`
               : nothing
           }
-          ${
-            this.ai
-              ? renderAiFloatingBar({
-                  controller: this.#ai,
-                  indexedDiff,
-                  isEmpty: !email.rows.length,
-                  phone,
-                  scopeLabel: this.#aiScopeLabel(email),
-                  text: this.#text,
-                })
-              : nothing
-          }
+          ${this.#renderAiBar(email, indexedDiff, phone)}
         </div>
         ${this.#renderRightPanel(email, api, styling, styleDocked, phone)}
       </div>
     `;
+  }
+
+  #indexedAiDiff(
+    email: BlocksDocument,
+    api: PanelApi,
+    styling: boolean
+  ): IndexedAiDiff | undefined {
+    if (styling || !this.ai || !this.#aiMod || !this.#ai?.diff) {
+      return undefined;
+    }
+    return this.#aiMod.indexAiDiffPlan(email, this.#ai.diff, {
+      device: api.device,
+      notOnDevice: api.notOnDevice,
+    });
+  }
+
+  #renderAiBar(
+    email: BlocksDocument,
+    indexedDiff: IndexedAiDiff | undefined,
+    phone: boolean
+  ) {
+    if (!(this.ai && this.#aiMod && this.#ai)) {
+      return nothing;
+    }
+    return this.#aiMod.renderAiFloatingBar({
+      controller: this.#ai,
+      indexedDiff,
+      isEmpty: !email.rows.length,
+      phone,
+      scopeLabel: this.#aiScopeLabel(email),
+      text: this.#text,
+    });
   }
 
   #aiScopeLabel(email: BlocksDocument): string {
@@ -3939,8 +4339,13 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     _styleDocked: boolean,
     phone: boolean
   ) {
-    if (!phone && this.#commentsOpen && this.#commentsEnabled) {
-      return renderCommentsPanel(
+    if (
+      !phone &&
+      this.#commentsOpen &&
+      this.#commentsEnabled &&
+      this.#collabMod
+    ) {
+      return this.#collabMod.renderCommentsPanel(
         this.#commentsPanelModel(email, !styling && api.bar.docked),
         this.#commentsPanelEvents
       );
@@ -3979,6 +4384,16 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   }
 
   #renderCheck(email: EmailDocument) {
+    const checkMod = this.#checkMod;
+    const check = this.#check;
+    if (!(checkMod && check)) {
+      if (this.#failedLazyLoads.has("check")) {
+        return html`<p class="ui" role="alert">
+          ${this.#text("check.cantCheck")}
+        </p>`;
+      }
+      return nothing;
+    }
     const checkDoc =
       !isHtmlDocument(email) && this.#activeLocale
         ? resolveDocumentLocale(email, this.#activeLocale)
@@ -3987,13 +4402,13 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     const floatGap = this.chrome === "docked" ? 0 : 12;
     const room =
       this.#width -
-      CHECK_PANEL_WIDTH_PX -
+      checkMod.CHECK_PANEL_WIDTH_PX -
       floatGap -
-      2 * CHECK_STAGE_PADDING_PX;
-    return renderCheck({
+      2 * checkMod.CHECK_STAGE_PADDING_PX;
+    return checkMod.renderCheck({
       ai: this.ai && !isHtmlDocument(checkDoc) ? this.#ai : undefined,
       canEdit: !isHtmlDocument(checkDoc) && this.#allowedModes.includes("edit"),
-      check: this.#check,
+      check,
       checksLinks: Boolean(this.checkLinks),
       email: checkDoc,
       events: this.#checkEvents,
@@ -4001,63 +4416,17 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       mergeTagSyntax: this.mergeTagSyntax,
       personas: isHtmlDocument(checkDoc) ? undefined : this.personas,
       phone: this.#phone,
-      phoneZoom: this.#phone ? 1 : checkPhoneZoom(room),
+      phoneZoom: this.#phone ? 1 : checkMod.checkPhoneZoom(room),
       sender: this.sender,
       sendsTests: Boolean(this.sendTest),
-      sideBySide: this.#phone ? false : checkFitsSideBySide(room, docWidth),
+      sideBySide: this.#phone
+        ? false
+        : checkMod.checkFitsSideBySide(room, docWidth),
       subject: this.subject,
       text: this.#text,
-      zoom: this.#phone ? 1 : checkZoom(room, docWidth),
+      zoom: this.#phone ? 1 : checkMod.checkZoom(room, docWidth),
     });
   }
-
-  readonly #checkFix = createCheckFix({
-    barPanels: this.#barPanels,
-    device: () => this.#device,
-    email: () => this.#editor?.getDocument(),
-    fixNote: this.#fixNote,
-    focus: this.#focus,
-    notOnDevice: () => this.#notOnDevice,
-    openPlainTextFix: () => {
-      this.#mode = "check";
-      this.#check.selectView("text");
-      if (this.#check.showSamples) {
-        this.#check.toggleSamples(false);
-      }
-      const doc = this.#editor?.getDocument();
-      if (doc && doc.settings.plainText === undefined) {
-        this.#apply({
-          settings: { plainText: this.exportText() },
-          type: "updateEmailSettings",
-        });
-      }
-      this.requestUpdate();
-      void (async () => {
-        await this.updateComplete;
-        const area = this.shadowRoot?.querySelector<HTMLTextAreaElement>(
-          '[data-testid="plain-text-textarea"]'
-        );
-        area?.focus();
-      })();
-    },
-    overlaysMore: () =>
-      this.#phone || this.#simple || !this.#layout.docksMore(this.#width),
-    phone: () => this.#phone,
-    say: (words) => this.#announcements.say(words),
-    selection: this.#selection,
-    text: this.#text,
-    toEdit: () => this.#topBarEvents.selectMode("edit"),
-    toStyle: (field?: string) => {
-      if (this.#allowedModes.includes("style")) {
-        this.#topBarEvents.selectMode("style");
-        if (field) {
-          this.#stylePanel.showSetting(field);
-        }
-      } else {
-        this.#topBarEvents.selectMode("edit");
-      }
-    },
-  });
 
   readonly #checkEvents = {
     onApplyFix: (
@@ -4072,7 +4441,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       if (!result.ok) {
         return;
       }
-      this.#check.setAppliedFix(feedback);
+      this.#check?.setAppliedFix(feedback);
       void (async () => {
         await this.updateComplete;
         const root = this.shadowRoot;
@@ -4093,10 +4462,10 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       this.#dismissCheckCopyFailed(fromKeyboard),
     onFix: (...args: Parameters<ReturnType<typeof createCheckFix>["fix"]>) => {
       this.#commentsOpen = false;
-      this.#checkFix.fix(...args);
+      this.#checkFix?.fix(...args);
     },
     onUndoFix: () => {
-      if (!this.#check.lastAppliedFix) {
+      if (!this.#check?.lastAppliedFix) {
         return;
       }
       this.#check.setAppliedFix(undefined);
@@ -4131,7 +4500,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         { mergeKey: `check-plain-text:${this.#plainTextSession}` }
       );
     },
-    onSamples: (on: boolean) => this.#check.toggleSamples(on),
+    onSamples: (on: boolean) => this.#check?.toggleSamples(on),
   };
 
   /** Docked beside the email where both fit, and otherwise over the Canvas's edge. */
@@ -4263,7 +4632,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     if (
       this.ai &&
       this.#mode !== "check" &&
-      (this.#ai.drawer.open || this.#ai.rewrite !== undefined)
+      (this.#ai?.drawer.open || this.#ai?.rewrite !== undefined)
     ) {
       return true;
     }
@@ -4298,7 +4667,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   }
 
   #showRefusal(reason: RefusalReason) {
-    this.#fixNote.close();
+    this.#fixNote?.close();
     this.#refusalSeq += 1;
     const inMore = this.#moreOverlaysCanvas();
     this.#refusal = {
@@ -4364,7 +4733,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   }
 
   #dismissCheckCopyFailed(fromKeyboard: boolean) {
-    if (this.#check.copyFailed === undefined) {
+    if (this.#check?.copyFailed === undefined) {
       return;
     }
     const focused = this.#focus.focused();
@@ -4557,14 +4926,49 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     };
   }
 
+  #mediaPanelHooks() {
+    const hasPicker = Boolean(this.pickImage || this.media);
+    return {
+      mediaErrorOf: (blockId: string) => this.#mediaLibrary?.errorOf(blockId),
+      mediaPickerMode: this.#mediaPickerMode,
+      openMedia: hasPicker
+        ? (
+            blockId: string,
+            kind: "image" | "video-thumbnail",
+            opener?: HTMLElement,
+            fromKeyboard?: boolean
+          ) => {
+            this.#ensureMediaLoaded((ctrl) => {
+              ctrl.open(blockId, kind, opener, fromKeyboard);
+            });
+          }
+        : undefined,
+      pickImageAsset: hasPicker
+        ? (options: {
+            currentSrc?: string | undefined;
+            fromKeyboard: boolean;
+            onPicked: (url: string) => void;
+            opener?: HTMLElement | undefined;
+            targetId: string;
+          }) => {
+            this.#ensureMediaLoaded((ctrl) => {
+              ctrl.openForCallback(options);
+            });
+          }
+        : undefined,
+    };
+  }
+
   /** What the Add panel, the Selection bar and More show, and what they do. */
   #panelApi(email: BlocksDocument): PanelApi {
     // Only with a tag the picker can offer.
     const offersTags = (this.#mergeTags?.length ?? 0) > 0;
     return {
       ...this.#panelActions,
+      ...this.#mediaPanelHooks(),
       adding: this.#adding.state,
       ai: this.ai ? this.#ai : undefined,
+      renderAiRewrite: this.#aiMod?.renderAiRewrite,
       allowHtmlBlock: Boolean(this.allowHtmlBlock),
       allowedBlocks: this.#allowedBlocks,
       backgroundImage: this.#backgroundImage,
@@ -4573,13 +4977,11 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       device: this.#device,
       dynamic: this.#dynamicPanelApi(),
       fixNote:
-        this.#phone && this.#mode === "edit" ? this.#fixNote.render() : nothing,
+        this.#phone && this.#mode === "edit"
+          ? (this.#fixNote?.render() ?? nothing)
+          : nothing,
       htmlBlock: this.#html,
       offersBuiltinCustomBlocks: this.#offersBuiltinCustomBlocks,
-      pickImageAsset:
-        this.pickImage || this.media
-          ? (options) => this.#mediaLibrary.openForCallback(options)
-          : undefined,
       refusalNotice:
         this.#refusal?.inMore && this.#moreOverlaysCanvas()
           ? this.#renderRefusalNotice("inline")
@@ -4662,10 +5064,6 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       simple: this.#simple,
       slashMenu: this.#slashMenu,
       text: this.#text,
-      mediaErrorOf: this.#mediaLibrary.errorOf,
-      mediaPickerMode: this.#mediaPickerMode,
-      openMedia:
-        this.pickImage || this.media ? this.#mediaLibrary.open : undefined,
       uploadErrorOf: this.#uploads.errorOf,
       uploadImage: this.uploadImage ? this.#uploadImage : undefined,
       videos: this.#videos,
@@ -4676,11 +5074,27 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     const email = this.#rendered;
     const collaborators = this.#collaborators;
     const hasComments = (this.comments?.length ?? 0) > 0;
+    const collabMod = this.#collabMod;
+    const aiMod = this.#aiMod;
     return {
       aiDiff,
+      aiRender: aiMod
+        ? {
+            renderAddedBlockDiff: aiMod.renderAddedBlockDiff,
+            renderAddedRowDiff: aiMod.renderAddedRowDiff,
+            renderBlockDiffHeader: aiMod.renderBlockDiffHeader,
+            renderRowDiffHeader: aiMod.renderRowDiffHeader,
+          }
+        : undefined,
+      collabRender: collabMod
+        ? {
+            renderMarginCommentPin: collabMod.renderMarginCommentPin,
+            renderPeerPill: collabMod.renderPeerPill,
+          }
+        : undefined,
       collaboration:
-        collaborators.length > 0 || hasComments
-          ? indexCanvasCollaboration({
+        collabMod && (collaborators.length > 0 || hasComments)
+          ? collabMod.indexCanvasCollaboration({
               activeThreadId: this.#activeThreadId,
               collaborators,
               comments: this.comments,
@@ -4858,18 +5272,18 @@ export class MailQuilt extends LitElement implements HostAppProperties {
 
   #syncMediaProviders(changed: PropertyValues<this>) {
     if (changed.has("media") || changed.has("pickImage")) {
-      this.#mediaLibrary.onProvidersChanged();
+      this.#mediaLibrary?.onProvidersChanged();
     }
     if (changed.has("ai") && !this.ai) {
-      this.#ai.reset();
+      this.#ai?.reset();
     }
   }
 
   #hasOpenDialog(email: BlocksDocument | undefined) {
     return (
       this.#hasOpenPhoneSheet(email) ||
-      this.#mediaLibrary.isOpen ||
-      this.#htmlMode.hasOpenDialog
+      Boolean(this.#mediaLibrary?.isOpen) ||
+      Boolean(this.#htmlMode?.hasOpenDialog)
     );
   }
 
@@ -5157,9 +5571,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
 
     this.#editing.onOperations(operations);
     this.#uploads.onChange();
-    this.#mediaLibrary.onChange();
+    this.#mediaLibrary?.onChange();
     this.#videos.onChange();
-    this.#ai.onDocumentMutated();
+    this.#ai?.onDocumentMutated();
 
     if (this.#operationListeners.size === 0) {
       return;
@@ -5208,7 +5622,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       return;
     }
     const doc = htmlEditor.getDocument();
-    this.#htmlMode.onDocumentChanged(doc);
+    this.#htmlMode?.onDocumentChanged(doc);
     this.requestUpdate();
     this.#emitChange(doc);
   }
@@ -5227,7 +5641,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       return;
     }
     const doc = htmlEditor.getDocument();
-    this.#htmlMode.onDocumentChanged(doc, true);
+    this.#htmlMode?.onDocumentChanged(doc, true);
     this.requestUpdate();
     this.#emitChange(doc);
   }
@@ -5240,7 +5654,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       }
       this.#htmlEditSession += 1;
       const doc = htmlEditor.getDocument();
-      this.#htmlMode.onDocumentChanged(doc, true);
+      this.#htmlMode?.onDocumentChanged(doc, true);
       this.requestUpdate();
       this.#emitChange(doc);
       return true;
@@ -5268,7 +5682,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#drafts.clear();
     this.#stylePanel.clearRefused();
     this.#editing.historyStepped(step);
-    this.#ai.onDocumentMutated();
+    this.#ai?.onDocumentMutated();
     // Undo and redo can add, remove or move Blocks, Columns and Rows.
     this.requestUpdate();
     this.#emitChange(editor.getDocument());
@@ -5281,7 +5695,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   /** Opens an email that `loadDocument` accepted, or none. */
   #show(loaded: Extract<LoadResult, { ok: true }> | undefined) {
     const hadFocus = Boolean(this.shadowRoot?.activeElement);
-    this.#check.forget({ clearPrevious: true });
+    this.#check?.forget({ clearPrevious: true });
     this.#announcements.clear();
     this.#drafts.clear();
     // A URL that failed before may load now, as its image may have been
@@ -5289,11 +5703,11 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#failedImages.clear();
     // Their Blocks are gone with the email they were in.
     this.#uploads.clear();
-    this.#mediaLibrary.clear();
+    this.#mediaLibrary?.clear();
     this.#videos.clear();
     this.#rowsList.forget();
     this.#stylePanel.forget();
-    this.#ai.reset();
+    this.#ai?.reset();
     this.#table.clear();
     this.#html.clear();
     this.#customBlock.clear();
@@ -5313,10 +5727,10 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         ok: true,
       });
       this.#htmlEditSession += 1;
-      this.#htmlMode.onDocumentChanged(loaded.document, true);
+      this.#htmlMode?.onDocumentChanged(loaded.document, true);
     } else {
       this.#htmlEditor = undefined;
-      this.#htmlMode.onDocumentChanged(undefined);
+      this.#htmlMode?.onDocumentChanged(undefined);
       this.#editor =
         loaded && !isHtmlDocument(loaded.document)
           ? editorOfLoaded(
@@ -5336,9 +5750,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
 
   /** With a copy of the email, which the host owns and may change. */
   #emitChange(email: EmailDocument) {
-    const hadCheckCount = this.#check.count !== undefined;
-    this.#check.forget();
-    this.#fixNote.close();
+    const hadCheckCount = this.#check?.count !== undefined;
+    this.#check?.forget();
+    this.#fixNote?.close();
     if (hadCheckCount) {
       this.requestUpdate();
     }
@@ -5386,7 +5800,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     this.#views.clear();
     // The toolbar's state describes those views and their selections.
     this.#selection.select(undefined);
-    this.#fixNote.close();
+    this.#fixNote?.close();
     this.#refusal = undefined;
   }
 }

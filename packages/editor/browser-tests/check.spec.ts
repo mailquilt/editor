@@ -16,7 +16,7 @@ import {
   exportHtml,
   field,
   focusStartOfTextBlock,
-  holdMjml,
+  holdRenderer,
   hostEvents,
   inboxEmail,
   inboxFrame,
@@ -76,11 +76,11 @@ test.beforeEach(async ({ page }) => {
   await openTestPage(page);
 });
 
-test("a slow MJML says it's checking, then shows the email at both widths and announces the count", async ({
+test("a slow HTML compiler says it's checking, then shows the email at both widths and announces the count", async ({
   page,
 }) => {
   await page.setViewportSize({ height: 900, width: 1440 });
-  const release = await holdMjml(page);
+  const release = await holdRenderer(page);
   await stopClock(page);
 
   await openCheck(page);
@@ -117,11 +117,11 @@ test("an email with no Problems says so, and that it's ready", async ({
   await expect(checkTab(page)).toHaveAccessibleName("Check");
 });
 
-test("MJML failing to load shows the reason, Edit keeps working, and coming back to Check retries", async ({
+test("HTML compiler failing to load shows the reason, Edit keeps working, and coming back to Check retries", async ({
   page,
 }) => {
   await page.setViewportSize({ height: 900, width: 1440 });
-  await page.route("**/*mjml-browser*", (route) => route.abort());
+  await page.route("**/*compile-html*", (route) => route.abort());
 
   await openCheck(page);
 
@@ -142,7 +142,7 @@ test("MJML failing to load shows the reason, Edit keeps working, and coming back
   await editTab(page).click();
 
   // With no change to the email since, as the Preview tried again.
-  await page.unroute("**/*mjml-browser*");
+  await page.unroute("**/*compile-html*");
   await openCheck(page);
 
   await expect(inboxEmail(page)).toContainText("aHello");
@@ -195,7 +195,7 @@ test.describe("reflecting the latest edits", () => {
   test("leaving during a render, editing and coming back shows the edit", async ({
     page,
   }) => {
-    const release = await holdMjml(page);
+    const release = await holdRenderer(page);
     await openCheck(page);
     await editTab(page).click();
 
@@ -984,7 +984,7 @@ test.describe("Send a test", () => {
   test("it's off until the check ends, then sends the export, the plain text and the subject, and says it's sent", async ({
     page,
   }) => {
-    const release = await holdMjml(page);
+    const release = await holdRenderer(page);
     await giveSendTest(page);
     await giveHost(page, { subject: "Spring roast" });
     await openCheck(page);

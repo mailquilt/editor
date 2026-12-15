@@ -16,7 +16,7 @@ The editor is the `<mail-quilt>` element, and the [Shell](./shell) is `<mail-qui
 | `value` | The email (`EmailDocument` — `BlocksDocument \| HtmlDocument`) the editor shows. Set it to open an email, or to `undefined` or `null` to empty the editor. |
 | `ai` | Optional `EditorAiClient` powering opt-in AI features: a floating bottom AI command bar (drafting empty emails, iterative edits with visual per-Block/Row canvas diffs, and matching brand styles), inline text Rewrite in the format bar, and 1-click Auto-fix on fixable Check Problems. Structurally compatible with `createAiClient` from `@mailquilt/ai` with zero runtime dependency when unset. When omitted, no AI controls render anywhere in the editor. [AI assistant](#ai-assistant) says more. |
 | `allowHtmlBlock` | Opt-in boolean (defaults to `false`) that enables inserting and editing the [HTML Block](./document-format#html) in the Add panel, insert picker, and Simple mode `/` menu. When `false`, existing HTML Blocks in loaded emails still render their sanitized preview read-only with a calm notice. [HTML Block](#html-block) says more. |
-| `allowHtmlMode` | Opt-in boolean (defaults to `false`) that enables [Full HTML mode](./html-mode): switching between Blocks and `HtmlDocument`s with a lazy-loaded CodeMirror 6 editor and live sandboxed split preview. When `false`, zero HTML-mode controls appear and zero CodeMirror code is downloaded; loaded `HtmlDocument`s still open read-only with Preview and Check. |
+| `allowHtmlMode` | Opt-in boolean (defaults to `false`) that enables [Full HTML mode](./html-mode): switching between Blocks and `HtmlDocument`s with a lazy-loaded HTML code editor and live sandboxed split preview. When `false`, zero HTML-mode controls appear and zero HTML code editor code is downloaded; loaded `HtmlDocument`s still open read-only with Preview and Check. |
 | `importHtml` | Optional `ImportHtmlHandler` (such as `importHtml` from [`@mailquilt/importers`](./importers)) enabling **Convert HTML to Blocks** when returning from Full HTML mode to visual Blocks. |
 | `brand` | Optional `BrandCheckOptions` (`colors`, `fonts`, `disallowedWords`, `allowedLinkDomains`, `maxHtmlKilobytes`) enforced in Check Mode with nearest-color/font 1-click undoable fixes. Omit to render zero Brand UI. [Check Studio & Translations](./check-studio#brand-check-guardrails) says more. |
 | `checkLinks` | Optional async `LinkChecker` callback (`(urls, { signal }?) => Promise<readonly LinkCheckResult[]>`) powering the on-demand **Check links** button in Check Mode with `AbortController` cancellation and retry. Omit to render zero link-check UI. [Check Studio & Translations](./check-studio#on-demand-broken-link-checking-checklinks) says more. |
@@ -68,7 +68,7 @@ The editor is the `<mail-quilt>` element, and the [Shell](./shell) is `<mail-qui
 | `clearPresence()` | Clears all imperative collaborator presence overrides set via `setPresence()`. |
 | `subscribeOperations(listener)` | Calls `listener(operations, meta)` with each batch of [Operations](./change-emails-in-code#listening-for-changes) and its `ChangeMeta` (`{ origin: "local" \| "undo" \| "redo" \| "remote" }`) from UI edits, `apply()`, `applyRemote()`, undo and redo. Survives new `value` loads and returns a function that unsubscribes. |
 
-Some of the [document format](./document-format#colors) checks behind `mq-error` are stricter than CSS. A color is checked as MJML checks it, so every email the editor opens can also be exported: at most one space after each comma, an alpha written as `0.5` and not `.5`, and no named colors such as `red`. A font list goes into the email's CSS, so it holds only nonempty comma-separated font names—letters A to Z, digits, spaces, hyphens, underscores, and matching quotes—with no empty entries, blank quoted names, unquoted names starting with a digit, `-` and a digit, or a bare `-`, or CSS keywords such as `inherit`, `initial`, `unset`, `revert`, `revert-layer` or `default`. The [document format](./document-format#email-settings) page has every rule.
+Some of the [document format](./document-format#colors) checks behind `mq-error` are stricter than CSS. A color is validated against email-safe CSS color syntax (`#rgb`, `#rrggbb`, `rgb()`, or `rgba()`), so every email the editor opens can also be exported cleanly: at most one space after each comma, an alpha written as `0.5` and not `.5`, and no named colors such as `red`. A font list goes into the email's CSS, so it holds only nonempty comma-separated font names—letters A to Z, digits, spaces, hyphens, underscores, and matching quotes—with no empty entries, blank quoted names, unquoted names starting with a digit, `-` and a digit, or a bare `-`, or CSS keywords such as `inherit`, `initial`, `unset`, `revert`, `revert-layer` or `default`. The [document format](./document-format#email-settings) page has every rule.
 
 Opening a different email clears undo history. Setting `value` to the email the editor last sent you changes nothing, even if you copied it or its keys come back in another order. That's why you can save each change and pass it straight back.
 
@@ -246,7 +246,7 @@ editor.strings = {
 
 ## The Shell
 
-`<mail-quilt-shell>` forwards every `<mail-quilt>` property, event and method, and adds four controls of its own (`heading`, `actions`, `save-key`, and `importEmail`):
+`<mail-quilt-shell>` forwards every `<mail-quilt>` property, event and method, and adds three controls of its own (`heading`, `actions`, and `save-key`):
 
 | Name | What it does |
 | --- | --- |
@@ -254,8 +254,7 @@ editor.strings = {
 | `ai` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `allowHtmlBlock` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `allowHtmlMode` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `importHtml` | As on `<mail-quilt>`. The Shell passes it to the editor inside (or derives it from `importEmail` when `importHtml` is unset). |
-| `importEmail` | Optional `ImportEmailHandler` (such as `importEmail` from [`@mailquilt/importers`](./importers)) upgrading **More → Import** into a multi-format File/Paste import dialog supporting Mail Quilt JSON, Unlayer JSON, Beefree JSON, MJML, and HTML with warnings and an `allowHtmlFallback` switch. See [Import emails](./importers#shell-import-dialog). |
+| `importHtml` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `brand` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `checkLinks` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
 | `checkRules` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
@@ -311,7 +310,7 @@ editor.strings = {
 | Type | From | What it is |
 | --- | --- | --- |
 | `EmailDocument`, `BlocksDocument`, `HtmlDocument`, `HtmlEmailSettings` | `@mailquilt/core` and `@mailquilt/editor` | An email (`EmailDocument = BlocksDocument \| HtmlDocument`), as the [document format](./document-format) describes it. |
-| `ImportEmailFormat`, `ImportEmailHandler`, `ImportEmailResult`, `ImportHtmlHandler`, `ImportHtmlResult`, `ImportWarningLike` | `@mailquilt/editor` | Structural callback types for `importHtml` and Shell `importEmail`, directly compatible with [`@mailquilt/importers`](./importers). |
+| `ImportHtmlHandler`, `ImportHtmlResult`, `ImportWarningLike` | `@mailquilt/editor` | Structural callback types for `importHtml`, directly compatible with [`@mailquilt/importers`](./importers). |
 | `Block`, `Row`, `Column`, `RowProps`, `ColumnProps`, `EmailSettings`, `EmailStyle` | `@mailquilt/core` | The parts of an email, as the [document format](./document-format) describes them. A `Block`'s, `Row`'s and `Column`'s `props` match their schemas (including `plainText`, `backgroundImage`, and `reverseOnPhone`). |
 | `BackgroundImage`, `BackgroundImageSize`, `BackgroundImagePosition`, `BackgroundImageRepeat` | `@mailquilt/core` and `@mailquilt/editor` | Background image settings on a Row or Column. |
 | `TableCell` | `@mailquilt/core` and `@mailquilt/editor` | One cell (`{ text, align? }`) in a [Table Block](./document-format#table). |

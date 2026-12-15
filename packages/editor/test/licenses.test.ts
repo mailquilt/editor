@@ -6,13 +6,9 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import {
   collectThirdPartyLicenses,
+  formatThirdPartyLicenses,
   licenseOf,
-  verifyBundledLicenses,
 } from "../licenses.ts";
-import {
-  declaredDependenciesOf,
-  importsOf,
-} from "../scripts/mjml-browser-licenses.ts";
 
 const tempRoots: string[] = [];
 
@@ -213,95 +209,6 @@ describe(licenseOf, () => {
   });
 });
 
-describe(verifyBundledLicenses, () => {
-  it("passes when every bundled marker in the chunks has a matching notice heading", () => {
-    expect(() =>
-      verifyBundledLicenses(
-        "var x='clean-css';var y='EventEmitter';",
-        "clean-css@5.3.3 (MIT)\n\n...\nevents@3.3.0 (MIT)\n\n...",
-        [
-          ["clean-css", "clean-css"],
-          ["events", "EventEmitter"],
-          ["relateurl", "removeDirectoryIndexes"],
-        ]
-      )
-    ).not.toThrow();
-  });
-
-  it("throws naming missing packages when a marker appears without a notice", () => {
-    expect(() =>
-      verifyBundledLicenses(
-        "var x='clean-css';var y='EventEmitter';",
-        "events@3.3.0 (MIT)\n\n...",
-        [
-          ["clean-css", "clean-css"],
-          ["events", "EventEmitter"],
-        ]
-      )
-    ).toThrow("clean-css");
-  });
-
-  it("does not mistake an email address at the start of a license line for a package heading", () => {
-    expect(() =>
-      verifyBundledLicenses(
-        "var y='EventEmitter';",
-        "other-pkg@1.0.0 (MIT)\n\nContact:\nevents@example.com\n",
-        [["events", "EventEmitter"]]
-      )
-    ).toThrow("events");
-  });
-});
-
-describe(importsOf, () => {
-  afterEach(cleanupTempRoots);
-
-  it("detects compact ESM, re-exports, side-effect imports, dynamic imports, and CommonJS requires while ignoring unrelated specifiers", () => {
-    const root = makePackageDir(
-      { name: "scan-pkg", version: "1.0.0" },
-      {
-        "dist/index.mjs": `
-          import{a}from"dep-a";
-          export{b}from"dep-b/sub";
-          export*from"dep-c";
-          import"dep-d";
-          import*as e from"@scope/dep-e/path";
-          import("./local-file.js");
-          const f=import("dep-f");
-          const g=require("dep-g");
-          const h=require.resolve("dep-h");
-          const ignored=perform"dep-i";
-          import"not-in-dependencies";
-        `,
-        "node_modules/ignored-nested/index.js": `import "dep-j";`,
-      }
-    );
-
-    const found = importsOf(root, [
-      "dep-a",
-      "dep-b",
-      "dep-c",
-      "dep-d",
-      "@scope/dep-e",
-      "dep-f",
-      "dep-g",
-      "dep-h",
-      "dep-i",
-      "dep-j",
-    ]);
-
-    expect([...found].toSorted()).toStrictEqual([
-      "@scope/dep-e",
-      "dep-a",
-      "dep-b",
-      "dep-c",
-      "dep-d",
-      "dep-f",
-      "dep-g",
-      "dep-h",
-    ]);
-  });
-});
-
 describe(collectThirdPartyLicenses, () => {
   afterEach(cleanupTempRoots);
 
@@ -336,15 +243,12 @@ describe(collectThirdPartyLicenses, () => {
       "Alpha ISC"
     );
 
-    const notices = collectThirdPartyLicenses(
-      [
-        `\0${path.join(base, "virtual/node_modules/ghost-pkg/index.js")}`,
-        path.join(pkgZ, "index.js"),
-        path.join(pkgA2, "dist/index.js"),
-        path.join(pkgA1, "index.js"),
-      ],
-      () => "Bundled"
-    );
+    const notices = collectThirdPartyLicenses([
+      `\0${path.join(base, "virtual/node_modules/ghost-pkg/index.js")}`,
+      path.join(pkgZ, "index.js"),
+      path.join(pkgA2, "dist/index.js"),
+      path.join(pkgA1, "index.js"),
+    ]);
 
     expect(notices).toStrictEqual([
       "alpha-pkg@2.0.0 (ISC)\n\nAlpha ISC",
@@ -353,15 +257,61 @@ describe(collectThirdPartyLicenses, () => {
   });
 });
 
-describe(declaredDependenciesOf, () => {
-  it("includes optionalDependencies and peerDependencies alongside required dependencies", () => {
-    const { all, required } = declaredDependenciesOf({
-      dependencies: { "dep-a": "^1.0.0" },
-      optionalDependencies: { "opt-b": "^2.0.0" },
-      peerDependencies: { "dep-a": "^1.0.0", "peer-c": "^3.0.0" },
-    });
+describe(formatThirdPartyLicenses, () => {
+  it("deduplicates repeated license bodies into a numbered appendix while keeping every package heading, copyright line, and unique license inline", () => {
+    const sharedBody =
+      "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software.";
+    const uniqueBody =
+      "Custom one-off permissive license text that is long enough to exceed two hundred characters so it stays inline instead of being hoisted into the shared appendix at the bottom of the third-party notices file.";
 
-    expect(all.toSorted()).toStrictEqual(["dep-a", "opt-b", "peer-c"]);
-    expect([...required]).toStrictEqual(["dep-a"]);
+    const output = formatThirdPartyLicenses([
+      `pkg-a@1.0.0 (MIT)\n\nCopyright (c) Alice\n\n${sharedBody}`,
+      `pkg-b@2.0.0 (MIT)\n\nCopyright (c) Bob\n\n${sharedBody}`,
+      `pkg-c@3.0.0 (Custom)\n\nCopyright (c) Carol\n\n${uniqueBody}`,
+    ]);
+
+    expect({
+      hasAppendix: output.includes(`License Appendix [1]\n\n${sharedBody}`),
+      hasPkgA: output.includes("pkg-a@1.0.0 (MIT)\n\nCopyright (c) Alice"),
+      hasPkgB: output.includes("pkg-b@2.0.0 (MIT)\n\nCopyright (c) Bob"),
+      hasPointer: output.includes(
+        "See full license text in License Appendix [1] below."
+      ),
+      hasUniqueInline: output.includes(
+        `pkg-c@3.0.0 (Custom)\n\nCopyright (c) Carol\n\n${uniqueBody}`
+      ),
+      sharedOccurrences: output.split(sharedBody).length - 1,
+    }).toStrictEqual({
+      hasAppendix: true,
+      hasPkgA: true,
+      hasPkgB: true,
+      hasPointer: true,
+      hasUniqueInline: true,
+      sharedOccurrences: 1,
+    });
+  });
+
+  it("preserves hyphenated package headers and does not split a license containing a 72-hyphen divider", () => {
+    const sharedBody =
+      "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software.";
+    const divider = "-".repeat(72);
+
+    const output = formatThirdPartyLicenses([
+      `wrapper-pkg@1.0.0 (MIT)\n\nBundled in wrapper-pkg:\nlit-html@3.3.3 (MIT)\nCopyright (c) Google\n\n${sharedBody}`,
+      `other-pkg@2.0.0 (MIT)\n\nCopyright (c) Bob\n\n${sharedBody}`,
+      `divided-pkg@1.0.0 (Custom)\n\nSection 1\n${divider}\nSection 2`,
+    ]);
+
+    expect({
+      hasHyphenatedHeader: output.includes("lit-html@3.3.3 (MIT)"),
+      hasIntactDividerNotice: output.includes(
+        `divided-pkg@1.0.0 (Custom)\n\nSection 1\n${divider}\nSection 2`
+      ),
+      sharedOccurrences: output.split(sharedBody).length - 1,
+    }).toStrictEqual({
+      hasHyphenatedHeader: true,
+      hasIntactDividerNotice: true,
+      sharedOccurrences: 1,
+    });
   });
 });

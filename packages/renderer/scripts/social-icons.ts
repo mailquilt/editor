@@ -150,7 +150,7 @@ const makeIcons = async ([network, source]: [Network, Source]) => {
         white
       );
       const png = await sharp(Buffer.from(svg))
-        .png({ compressionLevel: 9 })
+        .png({ colours: 16, compressionLevel: 9, effort: 10, palette: true })
         .toBuffer();
       writeFileSync(path.join(iconsDir, `${network}-${style}.png`), png);
     })

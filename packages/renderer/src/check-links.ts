@@ -1,5 +1,9 @@
-import { sanitizeEmailHtml } from "@mailquilt/core";
-import type { Block, BlocksDocument } from "@mailquilt/core";
+import {
+  isHtmlDocument,
+  loadDocument,
+  sanitizeEmailHtml,
+} from "@mailquilt/core";
+import type { Block, BlocksDocument, RichTextParagraph } from "@mailquilt/core";
 import {
   isHiddenOn,
   menuLinks,
@@ -9,6 +13,7 @@ import {
 
 import type { ExtractedLinkLocation } from "./check-brand.js";
 import type { Problem } from "./check-email.js";
+import { drawnPieces } from "./text-to-html.js";
 
 /** Result returned by a host-supplied `checkLinks` callback for a single URL. */
 export interface LinkCheckResult {
@@ -314,4 +319,63 @@ export const collectBrokenLinkProblems = async (
     problems.push(buildBrokenLinkProblem(location, failed));
   }
   return problems;
+};
+
+type RichInline = NonNullable<RichTextParagraph["content"]>[number];
+
+const isRichParagraph = (value: object): value is RichTextParagraph =>
+  "type" in value && value.type === "paragraph";
+
+const paragraphsInValue = (value: unknown): RichTextParagraph[] => {
+  if (typeof value !== "object" || value === null) {
+    return [];
+  }
+  return isRichParagraph(value)
+    ? [value]
+    : Object.values(value).flatMap(paragraphsInValue);
+};
+
+const linkHrefOf = (inline: RichInline) =>
+  inline.marks?.find((mark) => mark.type === "link")?.attrs.href;
+
+/** Each link's URL in a value, such as a Block's prop. */
+export const linksIn = (value: unknown): string[] => {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    ("type" in value && value.type === "hardBreak")
+  ) {
+    return [];
+  }
+  return Object.entries(value).flatMap(([key, inner]) =>
+    (key === "href" || key === "url") && typeof inner === "string"
+      ? [inner]
+      : linksIn(inner)
+  );
+};
+
+/** The URL of each address a Text Block or Heading writes, as the renderer links it. */
+export const writtenLinksIn = (block: Block): string[] =>
+  block.type === "text" || block.type === "heading"
+    ? paragraphsInValue(block.props.content).flatMap(({ content }) =>
+        drawnPieces(content).flatMap((piece) =>
+          piece.type === "text" ? (linkHrefOf(piece) ?? []) : []
+        )
+      )
+    : [];
+
+/**
+ * Returns the deduplicated external `http:`/`https:` URLs in a loaded document
+ * that `checkLinks` would inspect.
+ * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ */
+export const checkableLinkUrls = (document: unknown): readonly string[] => {
+  const loaded = loadDocument(document);
+  if (!loaded.ok) {
+    return [];
+  }
+  const locations = isHtmlDocument(loaded.document)
+    ? collectHtmlCheckableLinks(loaded.document.html)
+    : collectCheckableLinks(loaded.document, writtenLinksIn, linksIn);
+  return [...new Set(locations.map(({ url }) => url))];
 };

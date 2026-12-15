@@ -1,4 +1,3 @@
-import selectorParser from "postcss-selector-parser";
 import { DOMParser } from "prosemirror-model";
 import type { ParseOptions, Schema } from "prosemirror-model";
 
@@ -231,93 +230,287 @@ const maxSpecificity = (a: Specificity, b: Specificity): Specificity => {
   return a[2] >= b[2] ? a : b;
 };
 
-const maxSpecificityOfList = (
-  nodeLists: selectorParser.Node[][]
-): Specificity => {
+const skipCssQuote = (text: string, start: number): number => {
+  const quote = text[start] as string;
+  let i = start + 1;
+  while (i < text.length) {
+    const ch = text[i] as string;
+    i += 1;
+    if (ch === "\\" && i < text.length) {
+      i += 1;
+    } else if (ch === quote) {
+      break;
+    }
+  }
+  return i;
+};
+
+const skipCssComment = (text: string, start: number): number => {
+  const end = text.indexOf("*/", start + 2);
+  return end === -1 ? text.length : end + 2;
+};
+
+const readBalancedEnd = (
+  text: string,
+  openIndex: number,
+  openChar: "(" | "[",
+  closeChar: ")" | "]"
+): number => {
+  let depth = 0;
+  let i = openIndex;
+  while (i < text.length) {
+    const ch = text[i] as string;
+    if (ch === "\\" && i + 1 < text.length) {
+      i += 2;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      i = skipCssQuote(text, i);
+      continue;
+    }
+    if (ch === "/" && text[i + 1] === "*") {
+      i = skipCssComment(text, i);
+      continue;
+    }
+    if (ch === openChar) {
+      depth += 1;
+    } else if (ch === closeChar) {
+      depth -= 1;
+      if (depth === 0) {
+        return i + 1;
+      }
+    }
+    i += 1;
+  }
+  return text.length;
+};
+
+const isIdentChar = (ch: string): boolean => {
+  const code = ch.codePointAt(0);
+  if (code === undefined) {
+    return false;
+  }
+  return (
+    code >= 128 ||
+    (code >= 65 && code <= 90) ||
+    (code >= 97 && code <= 122) ||
+    (code >= 48 && code <= 57) ||
+    ch === "-" ||
+    ch === "_"
+  );
+};
+
+const readCssIdent = (text: string, start: number): number => {
+  let i = start;
+  while (i < text.length) {
+    const ch = text[i] as string;
+    if (ch === "\\" && i + 1 < text.length) {
+      i += 2;
+      continue;
+    }
+    if (!isIdentChar(ch)) {
+      break;
+    }
+    i += 1;
+  }
+  return i;
+};
+
+const splitSelectorList = (selectorText: string): string[] => {
+  const parts: string[] = [];
+  let start = 0;
+  let parenDepth = 0;
+  let bracketDepth = 0;
+  let i = 0;
+
+  while (i < selectorText.length) {
+    const ch = selectorText[i] as string;
+    if (ch === "\\" && i + 1 < selectorText.length) {
+      i += 2;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      i = skipCssQuote(selectorText, i);
+      continue;
+    }
+    if (ch === "/" && selectorText[i + 1] === "*") {
+      i = skipCssComment(selectorText, i);
+      continue;
+    }
+    if (ch === "(") {
+      parenDepth += 1;
+    } else if (ch === ")" && parenDepth > 0) {
+      parenDepth -= 1;
+    } else if (ch === "[") {
+      bracketDepth += 1;
+    } else if (ch === "]" && bracketDepth > 0) {
+      bracketDepth -= 1;
+    } else if (ch === "," && parenDepth === 0 && bracketDepth === 0) {
+      const part = selectorText.slice(start, i).trim();
+      if (part) {
+        parts.push(part);
+      }
+      start = i + 1;
+    }
+    i += 1;
+  }
+
+  const tail = selectorText.slice(start).trim();
+  if (tail) {
+    parts.push(tail);
+  }
+  return parts;
+};
+
+const maxSpecificityOfSelectorList = (selectorList: string): Specificity => {
   let best: Specificity = [0, 0, 0];
-  for (const list of nodeLists) {
-    best = maxSpecificity(best, specificityOfNodes(list));
+  for (const part of splitSelectorList(selectorList)) {
+    best = maxSpecificity(best, specificityOfSelector(part));
   }
   return best;
 };
 
-const nthOfSpecificity = (node: selectorParser.Pseudo): Specificity => {
-  if (node.nodes.length === 0) {
-    return [0, 1, 0];
+const findTopLevelOfKeyword = (args: string): number => {
+  let parenDepth = 0;
+  let bracketDepth = 0;
+  let i = 0;
+  while (i < args.length) {
+    const ch = args[i] as string;
+    if (ch === '"' || ch === "'") {
+      i = skipCssQuote(args, i);
+      continue;
+    }
+    if (ch === "(") {
+      parenDepth += 1;
+    } else if (ch === ")" && parenDepth > 0) {
+      parenDepth -= 1;
+    } else if (ch === "[") {
+      bracketDepth += 1;
+    } else if (ch === "]" && bracketDepth > 0) {
+      bracketDepth -= 1;
+    } else if (
+      parenDepth === 0 &&
+      bracketDepth === 0 &&
+      asciiLowerCase(args.slice(i, i + 2)) === "of" &&
+      (i === 0 || isSpace(args.charAt(i - 1))) &&
+      isSpace(args.charAt(i + 2))
+    ) {
+      return i + 2;
+    }
+    i += 1;
   }
-  const [first, ...rest] = node.nodes;
-  const ofIndex =
-    first?.nodes.findIndex(
-      (child) => child.type === "tag" && child.value.toLowerCase() === "of"
-    ) ?? -1;
-  if (!first || ofIndex === -1) {
-    return [0, 1, 0];
-  }
-  const [ids, attrs, tags] = maxSpecificityOfList([
-    first.nodes.slice(ofIndex + 1),
-    ...rest.map((inner) => inner.nodes),
-  ]);
-  return [ids, attrs + 1, tags];
+  return -1;
 };
 
-const pseudoSpecificity = (node: selectorParser.Pseudo): Specificity => {
-  const lower = node.value.toLowerCase();
-  if (lower === ":where") {
-    return [0, 0, 0];
-  }
-  if (
-    (lower === ":is" || lower === ":not" || lower === ":has") &&
-    node.nodes.length > 0
-  ) {
-    return maxSpecificityOfList(node.nodes.map((inner) => inner.nodes));
-  }
-  if (node.value.startsWith("::") || PSEUDO_ELEMENTS.has(lower)) {
+const pseudoSpecificityFrom = (
+  lowerName: string,
+  isDoubleColon: boolean,
+  args: string | undefined
+): Specificity => {
+  if (isDoubleColon) {
     return [0, 0, 1];
   }
-  if (lower === ":nth-child" || lower === ":nth-last-child") {
-    return nthOfSpecificity(node);
+  if (args !== undefined) {
+    if (lowerName === ":where") {
+      return [0, 0, 0];
+    }
+    if (lowerName === ":is" || lowerName === ":not" || lowerName === ":has") {
+      return maxSpecificityOfSelectorList(args);
+    }
+    if (lowerName === ":nth-child" || lowerName === ":nth-last-child") {
+      const ofEnd = findTopLevelOfKeyword(args);
+      if (ofEnd === -1) {
+        return [0, 1, 0];
+      }
+      const [ids, attrs, tags] = maxSpecificityOfSelectorList(
+        args.slice(ofEnd)
+      );
+      return [ids, attrs + 1, tags];
+    }
+    return [0, 1, 0];
   }
-  return [0, 1, 0];
+  return PSEUDO_ELEMENTS.has(lowerName) ? [0, 0, 1] : [0, 1, 0];
 };
 
-const specificityOfNodes = (nodes: selectorParser.Node[]): Specificity => {
+const readPseudoToken = (
+  selector: string,
+  start: number
+): { end: number; specificity: Specificity } => {
+  const isDoubleColon = selector[start + 1] === ":";
+  const nameStart = isDoubleColon ? start + 2 : start + 1;
+  const nameEnd = readCssIdent(selector, nameStart);
+  const lowerName = `:${asciiLowerCase(selector.slice(nameStart, nameEnd))}`;
+  let end = nameEnd;
+  let args: string | undefined;
+  if (selector[end] === "(") {
+    const closeEnd = readBalancedEnd(selector, end, "(", ")");
+    args = selector.slice(end + 1, closeEnd - 1);
+    end = closeEnd;
+  }
+  return {
+    end,
+    specificity: pseudoSpecificityFrom(lowerName, isDoubleColon, args),
+  };
+};
+
+const specificityOfSelector = (selector: string): Specificity => {
   let ids = 0;
   let attrs = 0;
   let tags = 0;
-  for (const node of nodes) {
-    switch (node.type) {
-      case "id": {
-        ids += 1;
-        break;
-      }
-      case "class":
-      case "attribute": {
-        attrs += 1;
-        break;
-      }
-      case "tag": {
-        if (node.value !== "*") {
-          tags += 1;
-        }
-        break;
-      }
-      case "pseudo": {
-        const [pIds, pAttrs, pTags] = pseudoSpecificity(node);
-        ids += pIds;
-        attrs += pAttrs;
-        tags += pTags;
-        break;
-      }
-      default: {
-        break;
-      }
+  let i = 0;
+
+  while (i < selector.length) {
+    const ch = selector[i] as string;
+    if (isSpace(ch) || ch === ">" || ch === "+" || ch === "~" || ch === "|") {
+      i += 1;
+      continue;
     }
+    if (ch === "/" && selector[i + 1] === "*") {
+      i = skipCssComment(selector, i);
+      continue;
+    }
+    if (ch === "#") {
+      ids += 1;
+      i = readCssIdent(selector, i + 1);
+      continue;
+    }
+    if (ch === ".") {
+      attrs += 1;
+      i = readCssIdent(selector, i + 1);
+      continue;
+    }
+    if (ch === "[") {
+      attrs += 1;
+      i = readBalancedEnd(selector, i, "[", "]");
+      continue;
+    }
+    if (ch === ":") {
+      const pseudo = readPseudoToken(selector, i);
+      ids += pseudo.specificity[0];
+      attrs += pseudo.specificity[1];
+      tags += pseudo.specificity[2];
+      i = pseudo.end;
+      continue;
+    }
+    if (ch === "*") {
+      i += 1;
+      continue;
+    }
+    const identEnd = readCssIdent(selector, i);
+    if (identEnd > i) {
+      if (selector[identEnd] === "|") {
+        i = identEnd + 1;
+      } else {
+        tags += 1;
+        i = identEnd;
+      }
+      continue;
+    }
+    i += 1;
   }
+
   return [ids, attrs, tags];
 };
-
-const specificityOf = (selector: selectorParser.Selector): Specificity =>
-  specificityOfNodes(selector.nodes);
 
 const winsOver = (
   candidate: CascadedDeclaration,
@@ -336,18 +529,11 @@ const winsOver = (
   return diff >= 0;
 };
 
-const selectorEntriesOf = (selectorText: string) => {
-  try {
-    return selectorParser()
-      .astSync(selectorText)
-      .nodes.flatMap((node) => {
-        const selector = String(node).trim();
-        return selector ? [{ selector, specificity: specificityOf(node) }] : [];
-      });
-  } catch {
-    return [{ selector: selectorText, specificity: [0, 0, 0] as Specificity }];
-  }
-};
+export const selectorEntriesOf = (selectorText: string) =>
+  splitSelectorList(selectorText).map((selector) => ({
+    selector,
+    specificity: specificityOfSelector(selector),
+  }));
 
 /**
  * Gives `withoutStyles`' styles back via the CSSOM, honoring `!important`,

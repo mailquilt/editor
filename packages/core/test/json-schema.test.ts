@@ -6,7 +6,11 @@ import { pathToFileURL } from "node:url";
 import * as v from "valibot";
 import { describe, expect, it, onTestFinished } from "vitest";
 
-import { convertToJsonSchema, writeJsonSchema } from "../json-schema.ts";
+import {
+  convertToJsonSchema,
+  deduplicateJsonSchema,
+  writeJsonSchema,
+} from "../json-schema.ts";
 import { documentSchema, isOmittedFromJsonSchema } from "../src/internal.js";
 import { omitFromJsonSchema } from "../src/validation.js";
 
@@ -96,9 +100,13 @@ export const isOmittedFromJsonSchema = () => false;
 
     writeFileSync(internalPath, moduleFor(4));
     await writeJsonSchema(outDir);
-    const first = JSON.parse(
-      readFileSync(path.join(dir, "schema.json"), "utf-8")
-    ) as { properties: { version: { const: number } } };
+    const rawFirst = readFileSync(path.join(dir, "schema.json"), "utf-8");
+    const first = JSON.parse(rawFirst) as {
+      $defs?: unknown;
+      properties: { version: { const: number } };
+    };
+    expect(rawFirst.trim()).not.toContain("\n");
+    expect(first.$defs).toBeUndefined();
     expect(first.properties.version.const).toBe(4);
 
     writeFileSync(internalPath, moduleFor(5));
@@ -107,5 +115,65 @@ export const isOmittedFromJsonSchema = () => false;
       readFileSync(path.join(dir, "schema.json"), "utf-8")
     ) as { properties: { version: { const: number } } };
     expect(second.properties.version.const).toBe(5);
+  });
+});
+
+describe(deduplicateJsonSchema, () => {
+  it("replaces an identical previousBlocks branch with $ref and hoists repeated sub-schemas while keeping structural paths inline", () => {
+    const raw = convert(documentSchema) as Record<string, unknown>;
+    const deduped = deduplicateJsonSchema(raw) as {
+      $defs?: Record<string, unknown>;
+      oneOf: [
+        {
+          properties: {
+            rows: {
+              items: {
+                properties: {
+                  columns: {
+                    items: {
+                      properties: {
+                        blocks: {
+                          items: {
+                            oneOf: {
+                              properties: {
+                                props: { properties: Record<string, unknown> };
+                                type: { const: string };
+                              };
+                            }[];
+                          };
+                        };
+                      };
+                    };
+                  };
+                };
+              };
+            };
+            settings: {
+              properties: { style: { properties: Record<string, unknown> } };
+            };
+          };
+        },
+        { properties: { previousBlocks: { $ref?: string } } },
+      ];
+    };
+
+    expect(deduped.oneOf[1].properties.previousBlocks).toStrictEqual({
+      $ref: "#/oneOf/0",
+    });
+    expect(Object.keys(deduped.$defs ?? {}).length).toBeGreaterThan(0);
+
+    const blocks =
+      deduped.oneOf[0].properties.rows.items.properties.columns.items.properties
+        .blocks.items.oneOf;
+    const button = blocks.find(
+      (item) => item.properties.type.const === "button"
+    );
+    expect(button?.properties.props.properties).toHaveProperty("href");
+    expect(
+      deduped.oneOf[0].properties.settings.properties.style.properties
+    ).toHaveProperty("buttonBackgroundColor");
+    expect(JSON.stringify(deduped).length).toBeLessThan(
+      JSON.stringify(raw).length / 3
+    );
   });
 });

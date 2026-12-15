@@ -92,7 +92,7 @@ test("mq-change reaches listeners outside the element", async ({ page }) => {
   await expectChanges(1);
 });
 
-test("exportHtml returns the final HTML, loading MJML only when called", async ({
+test("exportHtml returns the final HTML, loading the HTML compiler only when called", async ({
   page,
 }) => {
   const requests: string[] = [];
@@ -100,11 +100,11 @@ test("exportHtml returns the final HTML, loading MJML only when called", async (
   await page.reload();
   await focusStartOfTextBlock(page);
   await page.keyboard.type("Hi ");
-  expect(requests.filter((url) => url.includes("mjml-browser"))).toEqual([]);
+  expect(requests.filter((url) => url.includes("compile-html"))).toEqual([]);
 
   const html = await exportHtml(page);
 
-  expect(requests.filter((url) => url.includes("mjml-browser"))).toHaveLength(
+  expect(requests.filter((url) => url.includes("compile-html"))).toHaveLength(
     1
   );
   expect(html).toMatch(/^<!doctype html>/iu);

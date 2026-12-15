@@ -128,9 +128,6 @@ import type {
   HostAppProperties,
   ImagePickerContext,
   ImagePickerResult,
-  ImportEmailFormat,
-  ImportEmailHandler,
-  ImportEmailResult,
   ImportHtmlHandler,
   ImportHtmlResult,
   ImportWarningLike,
@@ -952,15 +949,6 @@ const v7ImportHtml: ImportHtmlHandler = (raw, options): ImportHtmlResult => ({
   ],
 });
 
-const v7ImportEmail: ImportEmailHandler = (
-  raw,
-  options
-): ImportEmailResult => ({
-  document: createEmail(),
-  format: options?.from && options.from !== "auto" ? options.from : "html",
-  warnings: [{ code: "html-fallback", message: raw.slice(0, 12) }],
-});
-
 export const v7HtmlModeAndImporters = (
   editor: MailQuilt,
   shell: MailQuiltShell
@@ -992,7 +980,6 @@ export const v7HtmlModeAndImporters = (
   editor.importHtml = v7ImportHtml;
   editor.value = unionDoc;
   shell.allowHtmlMode = true;
-  shell.importEmail = v7ImportEmail;
   shell.importHtml = v7ImportHtml;
   shell.value = switched;
 
@@ -1008,8 +995,6 @@ export const v7HtmlModeAndImporters = (
 };
 
 export const badV7Types = [
-  // @ts-expect-error ImportEmailFormat excludes unknown formats.
-  "docx" satisfies ImportEmailFormat,
   // @ts-expect-error allowHtmlMode must be a boolean.
   { allowHtmlMode: "yes" } satisfies HostAppProperties,
 ];

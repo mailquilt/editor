@@ -13,11 +13,11 @@ export default defineConfig({
         path.join(import.meta.dirname, "shell.html"),
       ],
       output: {
-        // Named so the tests can tell when MJML loads. If MJML ever joins the
-        // main bundle, this chunk disappears and those tests fail.
+        // Named so the tests can tell when the lazy HTML compiler loads. If it
+        // ever joins the main bundle, this chunk disappears and those tests fail.
         chunkFileNames: ({ facadeModuleId }) =>
-          facadeModuleId?.includes("mjml-browser")
-            ? "assets/mjml-browser-[hash].js"
+          facadeModuleId?.includes("compile-html")
+            ? "assets/compile-html-[hash].js"
             : "assets/[name]-[hash].js",
       },
     },

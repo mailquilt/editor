@@ -92,8 +92,8 @@ Drag and drop, the keyboard, the path from Commands to HTML, the email checker, 
 - **There's one undo history.** Typing in a Block merges into one undo step until the user pauses or leaves it.
 - **`core` and `renderer` need no browser.** They run on a server without a DOM or a UI framework, and a server can render an email without loading any editor code.
 - **The interface is written once.** The editor is a Web Component, and each framework wrapper stays thin.
-- **MJML stays inside `renderer`.** It uses `mjml-browser` on servers and in browsers alike. In a browser, MJML is several times the size of the rest of the editor, so the editor loads it only for Preview and export.
-- **The canvas doesn't run MJML.** It's a fast Lit view, while Preview shows the real exported HTML in a sandboxed iframe. Both get each Block's styles from one shared function.
+- **Email HTML compilation stays inside `renderer`.** A zero-dependency direct compiler (`compile-html.ts`) emits the table, Outlook MSO/VML, and responsive CSS markup on servers and in browsers alike, loaded lazily only for Check and export.
+- **The canvas doesn't run the email HTML compiler.** It's a fast Lit view, while Check shows the real exported HTML in a sandboxed iframe. Both get each Block's styles from one shared function.
 - **Documents are versioned.** Every saved format has a version, and older versions are migrated as they load.
 - **Layouts are constrained.** Rows, Columns and Blocks only allow layouts that email clients can render.
 
@@ -306,7 +306,7 @@ Ultracite's framework rules are set per package, because the rules of different 
 
 - The packages `core`, `renderer`, `editor` (with a CDN build and typed React, Vue, and Svelte bindings), `importers` (Unlayer JSON, Beefree JSON, MJML, and raw HTML), `templates` (16 Starter emails and 16 Saved Rows), `mcp` (standalone stdio MCP server with 9 tools including `import_email`), `cli` (`import`, `render`, `check`, `mcp`, and localhost `mailquilt dev`) and `ai` (BYO model engine backed by `core` schemas), plus React, Vue, Angular and Svelte tested in `install-checks` with types for the element
 - Opt-in Multiplayer & Review primitives (staying cleanly on Format `v7` with zero bundled CRDT dependency): validated `applyRemote()` on `Editor`, `HtmlEditor`, `<mail-quilt>`, and `<mail-quilt-shell>` without touching local undo history or focus, `ChangeMeta.origin` on `subscribe()` / `subscribeOperations()`, `loadOperations()` / `loadHtmlOperations()` / `validateOperation()` for untrusted network payloads, live collaborator presence (`presence`, `setPresence()`, `clearPresence()`, `mq-presence` / `onPresenceChange`, top-bar avatar stack + Collaborators popover + WCAG-contrasted canvas peer pills), host-owned threaded review comments (`comments`, `currentUser`, `onCreateComment`, `onReplyComment`, `onResolveComment`, `onDeleteComment`, desktop margin pins, floating/docked Comments card, phone sheets), and `richTextPlugins` ProseMirror (`y-prosemirror`) seam
-- Format `v7` (`EmailDocument = BlocksDocument | HtmlDocument`, `/schema/v7.json` `oneOf` alongside frozen `v4`–`v6`), opt-in Full HTML Mode (`allowHtmlMode`, lazy-loaded CodeMirror 6 + live sandboxed split preview, Gmail 102 KB byte gauge, anchored `HTML settings`, Check Studio support, safe `Blocks ↔ HTML` switching with lossless `previousBlocks` restore or `importHtml` conversion), and opt-in Shell multi-format Import dialog (`importEmail` with File/Paste tabs, auto-detection, format override, warnings, and `allowHtmlFallback`)
+- Format `v7` (`EmailDocument = BlocksDocument | HtmlDocument`, `/schema/v7.json` `oneOf` alongside frozen `v4`–`v6`) and opt-in Full HTML Mode (`allowHtmlMode`, lazy-loaded HTML code editor + live sandboxed split preview, Gmail 102 KB byte gauge, anchored `HTML settings`, Check Studio support, safe `Blocks ↔ HTML` switching with lossless `previousBlocks` restore or `importHtml` conversion)
 - 1-file declarative Custom Blocks API (`defineCustomBlock`, `customBlocks`, 10 plain-label `PublicSettingsField` variants, dynamic `renderCanvas`, SSR `renderHtml`/`renderText`/`check`, automatic `@mailquilt/ai` and `@mailquilt/mcp` schema discovery), plus the built-in `countdownBlock` (`BUILTIN_CUSTOM_BLOCKS`)
 - Table Block (inline cell editing, row/column controls, header/striped styles), opt-in sanitized HTML Block (`allowHtmlBlock`, `sanitizeEmailHtml`, nested Shadow DOM isolation), Row and Column background images (CSS + Outlook VML), reversing stacked Columns on phones (`reverseOnPhone`), expanded Phone values (`align`, Spacer `height`, Video & Table `fontSize`), and editable custom plain text (`settings.plainText`) in Check
 - Opt-in Visual AI Command Diffs (`ai` property): floating bottom AI command bar (drafting empty emails, iterative edits, and matching brand styles), paper-native per-Block/Row visual diffs with 1-undo-step commits, inline text Rewrite in the format bar, and 1-click Auto-fix on fixable Check Problems (zero UI or runtime dependency when unset)
@@ -352,7 +352,7 @@ Three levels of HTML access are shipped:
 
 1. **View code:** read-only generated HTML in Check Mode.
 2. **HTML Block (`allowHtmlBlock`):** opt-in sanitized custom HTML inside a `BlocksDocument`, isolated in nested Shadow DOM.
-3. **Full HTML mode (`allowHtmlMode`):** Format `v7` `HtmlDocument` edited in a lazy-loaded CodeMirror 6 split view with live sandboxed preview, Gmail 102 KB gauge, and Check Studio.
+3. **Full HTML mode (`allowHtmlMode`):** Format `v7` `HtmlDocument` edited in a lazy-loaded HTML code editor split view with live sandboxed preview, Gmail 102 KB gauge, and Check Studio.
 
 Switching from Blocks to HTML keeps `previousBlocks` so users can revert losslessly; switching from HTML to Blocks converts via `importHtml` (`@mailquilt/importers`) on a best-effort basis without keeping the two in continuous sync.
 
@@ -395,7 +395,7 @@ Includes validated `applyRemote()` (leaves local undo/focus intact), live `prese
 
 ### Extension points
 
-1-file `defineCustomBlock()`, custom `checkRules`, `media` / `pickImage` / `uploadImage`, BYO `ai` client, `importEmail` / `importHtml`, 8 built-in UI locales (`@mailquilt/editor/locales`) + `STRINGS`, `preset`, `chrome`, `blocks`, `modes`, `header-start`/`header-end` slots, and full `--mq-*` theme tokens with zero required Mail Quilt branding.
+1-file `defineCustomBlock()`, custom `checkRules`, `media` / `pickImage` / `uploadImage`, BYO `ai` client, `importHtml`, 8 built-in UI locales (`@mailquilt/editor/locales`) + `STRINGS`, `preset`, `chrome`, `blocks`, `modes`, `header-start`/`header-end` slots, and full `--mq-*` theme tokens with zero required Mail Quilt branding.
 
 ## 10. Quality and testing
 

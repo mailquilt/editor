@@ -15,17 +15,17 @@ const pageUrl = `http://localhost:${freshProjects.cdn.port}/`;
 const cdnBuildUrl = `http://localhost:${cdnPort}/dist/cdn/`;
 const repoRoot = path.join(import.meta.dirname, "../../..");
 
-/** Only MJML itself has this. The renderer's own output never uses it. */
-const mjmlOnly = "mj-accordion";
+/** Only the lazy email HTML compiler chunk contains this Outlook XML header. */
+const compilerOnly = "o:OfficeDocumentSettings";
 
-const urlsWithMjml = async (responses: Response[]) => {
+const urlsWithCompiler = async (responses: Response[]) => {
   const checked = await Promise.all(
     responses.map(async (each) => {
       const body = await each.text();
-      return { hasMjml: body.includes(mjmlOnly), url: each.url() };
+      return { hasCompiler: body.includes(compilerOnly), url: each.url() };
     })
   );
-  return checked.filter(({ hasMjml }) => hasMjml).map(({ url }) => url);
+  return checked.filter(({ hasCompiler }) => hasCompiler).map(({ url }) => url);
 };
 
 test("a page with no bundler loads, saves and exports an email", async ({
@@ -48,7 +48,7 @@ test("the CDN build registers the Shell too", async ({ page }) => {
     .toBe(true);
 });
 
-test("MJML loads from beside the CDN build, only for export", async ({
+test("the HTML compiler loads from beside the CDN build, only for export", async ({
   page,
 }) => {
   const fetched: Response[] = [];
@@ -58,14 +58,16 @@ test("MJML loads from beside the CDN build, only for export", async ({
     "Hello"
   );
   const fetchedBeforehand = [...fetched];
-  expect(await urlsWithMjml(fetchedBeforehand)).toStrictEqual([]);
+  expect(await urlsWithCompiler(fetchedBeforehand)).toStrictEqual([]);
 
   await page.getByRole("button", { name: "Export HTML" }).click();
   await expect(page.getByTestId("exported-html")).toContainText("Hello");
 
-  const mjml = await urlsWithMjml(fetched.slice(fetchedBeforehand.length));
-  expect(mjml).toHaveLength(1);
-  expect(mjml[0]).toContain(cdnBuildUrl);
+  const compiler = await urlsWithCompiler(
+    fetched.slice(fetchedBeforehand.length)
+  );
+  expect(compiler).toHaveLength(1);
+  expect(compiler[0]).toContain(cdnBuildUrl);
 });
 
 test("the CDN build lists the license of each package it bundles", async ({
@@ -85,44 +87,23 @@ test("the CDN build lists the license of each package it bundles", async ({
   expect(response.ok()).toBe(true);
   const licenses = await response.text();
 
-  // lodash, juice, html-minifier-terser, and the webpack polyfills are inside
-  // mjml-browser's own file.
   for (const name of [
-    "cheerio",
-    "clean-css",
-    "core-util-is",
-    "events",
-    "html-minifier-terser",
-    "inherits",
-    "isarray",
-    "juice",
     "lit",
-    "lodash",
-    "mjml-browser",
-    "process-nextick-args",
+    "prosemirror-model",
+    "prosemirror-state",
     "prosemirror-view",
-    "readable-stream",
-    "relateurl",
-    "safe-buffer",
-    "setimmediate",
-    "stream-browserify",
-    "string_decoder",
-    "timers-browserify",
-    "util-deprecate",
+    "valibot",
   ]) {
     expect(licenses).toMatch(new RegExp(`^${name}@`, "mu"));
   }
+  expect(licenses).not.toMatch(
+    /^(?:mjml-browser|cheerio|@codemirror\/view|@lezer\/html)@/mu
+  );
   // Each entry is its package's name, then its license. A copyright line
-  // alone isn't the license. The packages inside mjml-browser's own file
-  // follow a line that says so.
+  // alone isn't the license.
   const withoutText = licenses
     .split(`\n${"-".repeat(72)}\n`)
-    .map((entry) =>
-      entry
-        .trim()
-        .replace(/^Bundled in .*\n+/u, "")
-        .split("\n")
-    )
+    .map((entry) => entry.trim().split("\n"))
     .filter(([, ...text]) =>
       text.every((line) => line.trim() === "" || /^copyright/iu.test(line))
     )

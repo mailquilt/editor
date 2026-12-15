@@ -19,9 +19,7 @@ npm install @mailquilt/renderer
 
 The HTML is ready to send. Merge Tags such as `{{first_name}}` are in it as they were typed, so the service that sends your email can fill them in. An `&`, `<` or `>` inside a tag is escaped, and a `"` too in a link or image URL or alt text, as [Merge Tags](./document-format#merge-tags) explains, so keep tags to names.
 
-[MJML](https://mjml.io), the library that writes the HTML, loads the first time you call `renderEmail()`. A server that never renders an email never loads it.
-
-In Node 26, and any version with Web Storage on by default, that first call prints a warning once: `ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.` MJML looks for a setting in `localStorage` as it loads, and stores nothing, so the warning is harmless. If your server doesn't use `localStorage` itself, you can hide it by starting Node with `--no-webstorage`, such as with `NODE_OPTIONS=--no-webstorage`.
+The built-in email HTML compiler loads lazily the first time you call `renderEmail()` on a `BlocksDocument`. A server that never renders an email never loads it.
 
 ## Plain text
 
@@ -34,13 +32,13 @@ const html = await renderEmail(email);
 const text = renderText(email);
 ```
 
-It needs no MJML, so it returns the text rather than a promise. When `settings.plainText` is set on the email (such as from Check's **Custom** plain-text editor), `renderText()` returns that text directly instead of generating from Blocks. Otherwise each Block is a paragraph of its own: a Heading in capitals, a Text Block's lines and Lists, a link as its text with its URL after it in brackets, a Button as its label and URL, an Image as its alt text in square brackets, a Social Block's links as the network's name and URL, a Menu's links as each label and URL, a Video with its alt text in square brackets when it has any followed by its line's words and link (or its link in brackets after the alt text, or the link alone without alt text), a Table's rows and cells separated cleanly, an HTML Block's stripped text, and each Custom Block via its `renderText()` (or stripped `renderHtml()`). Merge Tags stay as written, as in the HTML (unless `sampleValues` is passed). Auto-generated text follows the desktop version: a Row or Block set to show only on phones is left out, as the email holds its desktop twin's words too, and a client that shows only text has no phone to show it on. It refuses the same emails `renderEmail()` does, by throwing with the reason.
+It doesn't need to compile HTML, so it returns the text synchronously rather than a promise. When `settings.plainText` is set on the email (such as from Check's **Custom** plain-text editor), `renderText()` returns that text directly instead of generating from Blocks. Otherwise each Block is a paragraph of its own: a Heading in capitals, a Text Block's lines and Lists, a link as its text with its URL after it in brackets, a Button as its label and URL, an Image as its alt text in square brackets, a Social Block's links as the network's name and URL, a Menu's links as each label and URL, a Video with its alt text in square brackets when it has any followed by its line's words and link (or its link in brackets after the alt text, or the link alone without alt text), a Table's rows and cells separated cleanly, an HTML Block's stripped text, and each Custom Block via its `renderText()` (or stripped `renderHtml()`). Merge Tags stay as written, as in the HTML (unless `sampleValues` is passed). Auto-generated text follows the desktop version: a Row or Block set to show only on phones is left out, as the email holds its desktop twin's words too, and a client that shows only text has no phone to show it on. It refuses the same emails `renderEmail()` does, by throwing with the reason.
 
 ## Rendering `HtmlDocument` (Full HTML mode)
 
-Format `v7` emails with `kind: "html"` ([Full HTML mode](./html-mode)) work with the same three functions—`renderEmail()`, `renderText()`, and `checkEmail()`—without running MJML:
+Format `v7` emails with `kind: "html"` ([Full HTML mode](./html-mode)) work with the same three functions—`renderEmail()`, `renderText()`, and `checkEmail()`—without loading the block HTML compiler:
 
-- `renderEmail(htmlDoc)` returns `document.html` intact without loading MJML, applying optional `mergeTagSyntax` rewriting or `persona` substitution when requested.
+- `renderEmail(htmlDoc)` returns `document.html` intact without loading the block HTML compiler, applying optional `mergeTagSyntax` rewriting or `persona` substitution when requested.
 - `renderText(htmlDoc)` strips the HTML into clean plain text (or returns `settings.plainText` when set) while preserving Merge Tags.
 - `checkEmail(htmlDoc)` runs preheader, language, RTL direction, alt-text, link, Merge Tag, Gmail 102 KB size, brand, compatibility, broken-link, and custom rules.
 

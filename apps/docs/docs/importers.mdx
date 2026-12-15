@@ -1,6 +1,6 @@
 ---
 title: Import emails
-description: Convert Unlayer JSON, Beefree JSON, MJML, and raw HTML emails into validated Mail Quilt Format v7 BlocksDocuments via @mailquilt/importers, the Shell Import dialog, CLI, and MCP.
+description: Convert Unlayer JSON, Beefree JSON, MJML, and raw HTML emails into validated Mail Quilt Format v7 BlocksDocuments via @mailquilt/importers, CLI, and MCP.
 seo:
   title: "Import Unlayer, Beefree, MJML and HTML emails into Mail Quilt"
 ---
@@ -74,31 +74,26 @@ Every importer returns a `warnings: readonly ImportWarning[]` array (`{ code, me
 
 Set `allowHtmlFallback: false` when you want strictly native Blocks without `html` Blocks: unrecognized HTML widgets are downgraded to plain text instead, and every fallback is reported in `warnings`.
 
-## Shell Import dialog
+## Wiring into your app
 
-Pass `importEmail` to `<mail-quilt-shell>` to upgrade the Shell's **More → Import** action from a JSON-only file picker into a multi-format **Import email** dialog (and bottom sheet on phones):
+Call `importEmail()` in your host app's template-creation or migration flow (or on your server) and pass the returned `document` to `<mail-quilt value={document}>` or `<mail-quilt-shell value={document}>`. For Full HTML mode's **Convert HTML to Blocks** transition, pass `importHtml` directly:
 
 ```tsx
 import "@mailquilt/editor";
-import { importEmail } from "@mailquilt/importers";
+import { importHtml } from "@mailquilt/importers";
 
 export function EditorPage() {
   return (
     <div style={{ height: "100dvh" }}>
       <mail-quilt-shell
         allowHtmlMode
-        importEmail={importEmail}
+        importHtml={importHtml}
         save-key="my-app:email"
       />
     </div>
   );
 }
 ```
-
-- **File and Paste tabs:** Users can drop a `.json`, `.mjml`, or `.html` file, browse from disk, or paste markup directly.
-- **Native Mail Quilt JSON included:** Mail Quilt JSON documents are detected and validated natively via `loadDocument()` before falling back to your `importEmail` handler.
-- **Format override and fallback toggle:** Users see the detected format badge, row and block counts, any `warnings`, a format override selector, and a **Keep unrecognized HTML as HTML Blocks** switch controlling `allowHtmlFallback`.
-- **Automatic HTML → Blocks conversion:** When `allowHtmlMode` is also enabled, the Shell reuses `importEmail` (`from: "html"`) for **Return to Blocks → Convert HTML to Blocks** unless you pass a separate `importHtml` handler.
 
 ## CLI (`mailquilt import`)
 

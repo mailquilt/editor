@@ -25,8 +25,7 @@
     "mailquilt": "./dist/bin.js"
   },
   "files": [
-    "dist",
-    "src"
+    "dist"
   ],
   "type": "module",
   "sideEffects": false,

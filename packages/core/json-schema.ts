@@ -50,6 +50,164 @@ export const convertToJsonSchema = (
     typeMode: "output",
   });
 
+/**
+ * Paths kept inline so tooling that inspects the schema statically (such as
+ * `@mailquilt/mcp` and `@mailquilt/ai`) finds `oneOf` branches, `rows`,
+ * `columns`, `blocks`, `settings`, `style`, and per-block `props` directly
+ * without needing a `$ref` resolver.
+ */
+const PROTECTED_SCHEMA_PATHS = new Set([
+  "",
+  ".oneOf[0]",
+  ".oneOf[1]",
+  ".oneOf[0].properties.rows",
+  ".oneOf[0].properties.rows.items",
+  ".oneOf[0].properties.rows.items.properties.props",
+  ".oneOf[0].properties.rows.items.properties.columns",
+  ".oneOf[0].properties.rows.items.properties.columns.items",
+  ".oneOf[0].properties.rows.items.properties.columns.items.properties.props",
+  ".oneOf[0].properties.rows.items.properties.columns.items.properties.blocks",
+  ".oneOf[0].properties.rows.items.properties.columns.items.properties.blocks.items",
+  ".oneOf[0].properties.settings",
+  ".oneOf[0].properties.settings.properties.style",
+]);
+
+const PROTECTED_BLOCK_VARIANT_PATH =
+  /^\.oneOf\[0\]\.properties\.rows\.items\.properties\.columns\.items\.properties\.blocks\.items\.oneOf\[\d+\](?:\.properties\.props)?$/u;
+
+const isSchemaRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isProtectedSchemaPath = (schemaPath: string): boolean =>
+  PROTECTED_SCHEMA_PATHS.has(schemaPath) ||
+  PROTECTED_BLOCK_VARIANT_PATH.test(schemaPath);
+
+const isExtractableSchema = (node: Record<string, unknown>): boolean =>
+  "type" in node || "oneOf" in node || "anyOf" in node || "enum" in node;
+
+/**
+ * Deduplicates repeated sub-schemas into `$defs` (and replaces an identical
+ * `HtmlDocument.previousBlocks` with `{ $ref: "#/oneOf/0" }`) while keeping
+ * top-level structural paths inline for direct consumers.
+ */
+export const deduplicateJsonSchema = <T extends Record<string, unknown>>(
+  schema: T
+): T => {
+  const result = structuredClone(schema) as Record<string, unknown>;
+
+  if (Array.isArray(result.oneOf) && result.oneOf.length >= 2) {
+    const [blocksBranch, htmlBranch] = result.oneOf;
+    if (
+      isSchemaRecord(blocksBranch) &&
+      isSchemaRecord(htmlBranch) &&
+      isSchemaRecord(htmlBranch.properties) &&
+      "previousBlocks" in htmlBranch.properties &&
+      JSON.stringify(htmlBranch.properties.previousBlocks) ===
+        JSON.stringify(blocksBranch)
+    ) {
+      htmlBranch.properties.previousBlocks = { $ref: "#/oneOf/0" };
+    }
+  }
+
+  const defs: Record<string, unknown> = isSchemaRecord(result.$defs)
+    ? { ...result.$defs }
+    : {};
+  let nextDefIndex = 0;
+
+  // Greedily extract the highest-saving repeated sub-schema per pass until no
+  // extraction saves bytes over its `$ref` overhead.
+  const MAX_PASSES = 200;
+  for (let pass = 0; pass < MAX_PASSES; pass += 1) {
+    const counts = new Map<string, number>();
+    const samples = new Map<string, Record<string, unknown>>();
+
+    const scan = (node: unknown, currentPath: string) => {
+      if (Array.isArray(node)) {
+        for (const [index, item] of node.entries()) {
+          scan(item, `${currentPath}[${index}]`);
+        }
+        return;
+      }
+      if (!isSchemaRecord(node) || "$ref" in node) {
+        return;
+      }
+      for (const [key, value] of Object.entries(node)) {
+        if (currentPath === "" && key === "$defs") {
+          continue;
+        }
+        scan(value, `${currentPath}.${key}`);
+      }
+      if (!isProtectedSchemaPath(currentPath) && isExtractableSchema(node)) {
+        const serialized = JSON.stringify(node);
+        if (serialized.length >= 35) {
+          counts.set(serialized, (counts.get(serialized) ?? 0) + 1);
+          samples.set(serialized, node);
+        }
+      }
+    };
+
+    scan(result, "");
+
+    let bestSerialized: string | undefined;
+    let bestSavings = 0;
+    for (const [serialized, count] of counts) {
+      if (count < 2) {
+        continue;
+      }
+      const savings = (serialized.length - 22) * (count - 1) - 12;
+      if (savings > bestSavings) {
+        bestSavings = savings;
+        bestSerialized = serialized;
+      }
+    }
+
+    if (bestSerialized === undefined) {
+      break;
+    }
+
+    let defName = `_${nextDefIndex}`;
+    while (defName in defs) {
+      nextDefIndex += 1;
+      defName = `_${nextDefIndex}`;
+    }
+    nextDefIndex += 1;
+    defs[defName] = samples.get(bestSerialized);
+    const ref = { $ref: `#/$defs/${defName}` };
+
+    const replace = (node: unknown, currentPath: string): unknown => {
+      if (Array.isArray(node)) {
+        return node.map((item, index) =>
+          replace(item, `${currentPath}[${index}]`)
+        );
+      }
+      if (!isSchemaRecord(node) || "$ref" in node) {
+        return node;
+      }
+      if (
+        !isProtectedSchemaPath(currentPath) &&
+        JSON.stringify(node) === bestSerialized
+      ) {
+        return ref;
+      }
+      for (const [key, value] of Object.entries(node)) {
+        if (currentPath === "" && key === "$defs") {
+          continue;
+        }
+        node[key] = replace(value, `${currentPath}.${key}`);
+      }
+      return node;
+    };
+
+    replace(result, "");
+  }
+
+  if (Object.keys(defs).length > 0) {
+    result.$defs = defs;
+  }
+
+  return result as T;
+};
+
 let importCount = 0;
 
 /** Writes the schema into `outDir`, from core's build there. */
@@ -102,33 +260,35 @@ export const writeJsonSchema = async (outDir: URL) => {
   }
   const variants = rawVariants?.map((branch) => pinVersion(branch));
 
-  const published = variants
-    ? {
-        $id: `${packageJson.homepage}/schema/v${DOCUMENT_VERSION}.json`,
-        $schema,
-        description: `An email as Mail Quilt saves it. A few rules that compare one value with another, such as every ID being different, are checked by loadDocument in @mailquilt/core: ${packageJson.homepage}/docs/document-format#json-schema`,
-        oneOf: variants,
-        properties: {
-          // Older versions load too, once upgraded, but this schema is for this one.
-          version: { const: DOCUMENT_VERSION },
-        },
-        title: `Mail Quilt email, format version ${DOCUMENT_VERSION}`,
-        type: "object",
-      }
-    : {
-        $id: `${packageJson.homepage}/schema/v${DOCUMENT_VERSION}.json`,
-        $schema,
-        description: `An email as Mail Quilt saves it. A few rules that compare one value with another, such as every ID being different, are checked by loadDocument in @mailquilt/core: ${packageJson.homepage}/docs/document-format#json-schema`,
-        title: `Mail Quilt email, format version ${DOCUMENT_VERSION}`,
-        ...schema,
-        properties: {
-          ...schema.properties,
-          // Older versions load too, once upgraded, but this schema is for this one.
-          version: { const: DOCUMENT_VERSION },
-        },
-      };
+  const published = deduplicateJsonSchema(
+    variants
+      ? {
+          $id: `${packageJson.homepage}/schema/v${DOCUMENT_VERSION}.json`,
+          $schema,
+          description: `An email as Mail Quilt saves it. A few rules that compare one value with another, such as every ID being different, are checked by loadDocument in @mailquilt/core: ${packageJson.homepage}/docs/document-format#json-schema`,
+          oneOf: variants,
+          properties: {
+            // Older versions load too, once upgraded, but this schema is for this one.
+            version: { const: DOCUMENT_VERSION },
+          },
+          title: `Mail Quilt email, format version ${DOCUMENT_VERSION}`,
+          type: "object",
+        }
+      : {
+          $id: `${packageJson.homepage}/schema/v${DOCUMENT_VERSION}.json`,
+          $schema,
+          description: `An email as Mail Quilt saves it. A few rules that compare one value with another, such as every ID being different, are checked by loadDocument in @mailquilt/core: ${packageJson.homepage}/docs/document-format#json-schema`,
+          title: `Mail Quilt email, format version ${DOCUMENT_VERSION}`,
+          ...schema,
+          properties: {
+            ...schema.properties,
+            // Older versions load too, once upgraded, but this schema is for this one.
+            version: { const: DOCUMENT_VERSION },
+          },
+        }
+  );
   writeFileSync(
     new URL("schema.json", outDir),
-    `${JSON.stringify(published, null, 2)}\n`
+    `${JSON.stringify(published)}\n`
   );
 };

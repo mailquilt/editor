@@ -55,6 +55,7 @@ describe("@mailquilt/mcp tools", () => {
       ),
       blockTypes: payload.blockTypes.map(({ type }) => type),
       documentVersion: payload.documentVersion,
+      hasDanglingRefs: JSON.stringify(payload).includes('"$ref"'),
       hasSharedSchemas:
         payload.rowPropsSchema !== null &&
         payload.columnPropsSchema !== null &&
@@ -64,6 +65,7 @@ describe("@mailquilt/mcp tools", () => {
       allHaveSchemas: true,
       blockTypes: BLOCK_TYPES.map(({ type }) => type),
       documentVersion: 7,
+      hasDanglingRefs: false,
       hasSharedSchemas: true,
       rowLayouts: [...ROW_LAYOUTS],
     });

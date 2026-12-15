@@ -25,4 +25,4 @@ The exported HTML doesn't change, apart from the fixes made with the split: a Bu
 ## Consequences
 
 - A new rule about text goes in `text-to-html.ts`, and its pattern in `text-patterns.ts`.
-- A change MJML can't make while it renders goes in `finish-html.ts`. It may depend on MJML's exact output, which is why `mjml-browser` is pinned to one version.
+- Later update: `to-mjml.ts`, `finish-html.ts`, `mjml-browser`, and `cheerio` were replaced by the direct single-pass compiler in `compile-html.ts`, preserving the exact client-tested HTML output while eliminating the 1.3 MB browser bundle and post-patching regex passes. `render-email.ts` still loads `compile-html.ts` lazily on first `BlocksDocument` render.

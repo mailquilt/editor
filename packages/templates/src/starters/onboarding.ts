@@ -15,6 +15,8 @@ import {
   menuBlock,
   ol,
   p,
+  pad,
+  padX,
   row,
   singleColRow,
   socialBlock,
@@ -75,10 +77,7 @@ export const saasWelcome: TemplateStarterEmail =
                     {
                       color: "#0f172a",
                       fontSize: 18,
-                      paddingBottom: 8,
-                      paddingLeft: 0,
-                      paddingRight: 8,
-                      paddingTop: 8,
+                      ...pad(8, 8, 8, 0),
                     }
                   ),
                 ],
@@ -100,10 +99,7 @@ export const saasWelcome: TemplateStarterEmail =
                       color: "#334155",
                       fontSize: 14,
                       gap: 18,
-                      paddingBottom: 8,
-                      paddingLeft: 8,
-                      paddingRight: 0,
-                      paddingTop: 8,
+                      ...pad(8, 0, 8, 8),
                     }
                   ),
                 ],
@@ -112,11 +108,8 @@ export const saasWelcome: TemplateStarterEmail =
             ],
             {
               backgroundColor: "#ffffff",
-              paddingBottom: 12,
-              paddingLeft: 28,
-              paddingRight: 28,
-              paddingTop: 20,
-              phone: { paddingLeft: 20, paddingRight: 20 },
+              ...pad(20, 28, 12),
+              phone: { ...padX(20) },
             }
           ),
           singleColRow(
@@ -126,10 +119,7 @@ export const saasWelcome: TemplateStarterEmail =
               textBlock("sw-eyebrow", doc(p(bold("WELCOME ABOARD"))), {
                 color: "#3730a3",
                 fontSize: 12,
-                paddingBottom: 8,
-                paddingLeft: 0,
-                paddingRight: 0,
-                paddingTop: 0,
+                ...pad(0, 0, 8),
               }),
               headingBlock(
                 "sw-title",
@@ -139,10 +129,7 @@ export const saasWelcome: TemplateStarterEmail =
                 ),
                 {
                   color: "#1e1b4b",
-                  paddingBottom: 12,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0, 0, 12),
                   phone: { fontSize: 25 },
                 }
               ),
@@ -155,31 +142,19 @@ export const saasWelcome: TemplateStarterEmail =
                 ),
                 {
                   color: "#312e81",
-                  paddingBottom: 20,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0, 0, 20),
                 }
               ),
               buttonBlock("sw-hero-btn", "Open your workspace", "{{app_url}}", {
                 align: "left",
-                paddingBottom: 0,
-                paddingLeft: 0,
-                paddingRight: 0,
-                paddingTop: 0,
+                ...pad(0),
               }),
             ],
             {
               backgroundColor: "#eef2ff",
-              paddingBottom: 32,
-              paddingLeft: 32,
-              paddingRight: 32,
-              paddingTop: 32,
+              ...pad(32),
               phone: {
-                paddingBottom: 24,
-                paddingLeft: 20,
-                paddingRight: 20,
-                paddingTop: 24,
+                ...pad(24, 20),
               },
             }
           ),
@@ -192,10 +167,7 @@ export const saasWelcome: TemplateStarterEmail =
                 2,
                 headingDoc(p("Three steps to get live in five minutes")),
                 {
-                  paddingBottom: 12,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 4,
+                  ...pad(4, 0, 12),
                 }
               ),
               textBlock(
@@ -217,20 +189,14 @@ export const saasWelcome: TemplateStarterEmail =
                   )
                 ),
                 {
-                  paddingBottom: 8,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0, 0, 8),
                 }
               ),
             ],
             {
               backgroundColor: "#ffffff",
-              paddingBottom: 16,
-              paddingLeft: 32,
-              paddingRight: 32,
-              paddingTop: 28,
-              phone: { paddingLeft: 20, paddingRight: 20 },
+              ...pad(28, 32, 16),
+              phone: { ...padX(20) },
             }
           ),
           row(
@@ -245,10 +211,7 @@ export const saasWelcome: TemplateStarterEmail =
                     3,
                     headingDoc(p("Setup guide")),
                     {
-                      paddingBottom: 6,
-                      paddingLeft: 16,
-                      paddingRight: 16,
-                      paddingTop: 16,
+                      ...pad(16, 16, 6),
                     }
                   ),
                   textBlock(
@@ -262,10 +225,7 @@ export const saasWelcome: TemplateStarterEmail =
                     {
                       color: "#334155",
                       fontSize: 14,
-                      paddingBottom: 16,
-                      paddingLeft: 16,
-                      paddingRight: 16,
-                      paddingTop: 0,
+                      ...pad(0, 16, 16),
                     }
                   ),
                 ],
@@ -285,10 +245,7 @@ export const saasWelcome: TemplateStarterEmail =
                     3,
                     headingDoc(p("Live office hours")),
                     {
-                      paddingBottom: 6,
-                      paddingLeft: 16,
-                      paddingRight: 16,
-                      paddingTop: 16,
+                      ...pad(16, 16, 6),
                     }
                   ),
                   textBlock(
@@ -302,10 +259,7 @@ export const saasWelcome: TemplateStarterEmail =
                     {
                       color: "#334155",
                       fontSize: 14,
-                      paddingBottom: 16,
-                      paddingLeft: 16,
-                      paddingRight: 16,
-                      paddingTop: 0,
+                      ...pad(0, 16, 16),
                     }
                   ),
                 ],
@@ -319,11 +273,8 @@ export const saasWelcome: TemplateStarterEmail =
             ],
             {
               backgroundColor: "#ffffff",
-              paddingBottom: 28,
-              paddingLeft: 32,
-              paddingRight: 32,
-              paddingTop: 8,
-              phone: { paddingLeft: 20, paddingRight: 20 },
+              ...pad(8, 32, 28),
+              phone: { ...padX(20) },
             }
           ),
           singleColRow(
@@ -344,10 +295,7 @@ export const saasWelcome: TemplateStarterEmail =
                   align: "center",
                   iconSize: 32,
                   iconStyle: "color",
-                  paddingBottom: 12,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 4,
+                  ...pad(4, 0, 12),
                 }
               ),
               textBlock(
@@ -367,20 +315,14 @@ export const saasWelcome: TemplateStarterEmail =
                   align: "center",
                   color: "#475569",
                   fontSize: 13,
-                  paddingBottom: 0,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0),
                 }
               ),
             ],
             {
               backgroundColor: "#f8fafc",
-              paddingBottom: 28,
-              paddingLeft: 28,
-              paddingRight: 28,
-              paddingTop: 18,
-              phone: { paddingLeft: 20, paddingRight: 20 },
+              ...pad(18, 28, 28),
+              phone: { ...padX(20) },
             }
           ),
         ]
@@ -428,28 +370,19 @@ export const onboardingTip: TemplateStarterEmail =
                 {
                   color: "#0f766e",
                   fontSize: 12,
-                  paddingBottom: 12,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 4,
+                  ...pad(4, 0, 12),
                 }
               ),
               dividerBlock("ot-top-rule", {
                 color: "#e4e4e7",
-                paddingBottom: 0,
-                paddingLeft: 0,
-                paddingRight: 0,
-                paddingTop: 0,
+                ...pad(0),
                 thickness: 1,
               }),
             ],
             {
               backgroundColor: "#ffffff",
-              paddingBottom: 8,
-              paddingLeft: 32,
-              paddingRight: 32,
-              paddingTop: 24,
-              phone: { paddingLeft: 20, paddingRight: 20 },
+              ...pad(24, 32, 8),
+              phone: { ...padX(20) },
             }
           ),
           singleColRow(
@@ -461,10 +394,7 @@ export const onboardingTip: TemplateStarterEmail =
                 1,
                 headingDoc(p("Save two hours a week with reusable saved rows")),
                 {
-                  paddingBottom: 14,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 12,
+                  ...pad(12, 0, 14),
                   phone: { fontSize: 24 },
                 }
               ),
@@ -477,10 +407,7 @@ export const onboardingTip: TemplateStarterEmail =
                   )
                 ),
                 {
-                  paddingBottom: 16,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0, 0, 16),
                 }
               ),
               textBlock(
@@ -507,10 +434,7 @@ export const onboardingTip: TemplateStarterEmail =
                   boxBackgroundColor: "#f0fdfa",
                   color: "#134e4a",
                   fontSize: 15,
-                  paddingBottom: 18,
-                  paddingLeft: 20,
-                  paddingRight: 20,
-                  paddingTop: 18,
+                  ...pad(18, 20),
                 }
               ),
               buttonBlock(
@@ -519,10 +443,7 @@ export const onboardingTip: TemplateStarterEmail =
                 "{{app_url}}",
                 {
                   align: "left",
-                  paddingBottom: 18,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 22,
+                  ...pad(22, 0, 18),
                 }
               ),
               textBlock(
@@ -541,20 +462,14 @@ export const onboardingTip: TemplateStarterEmail =
                   )
                 ),
                 {
-                  paddingBottom: 8,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0, 0, 8),
                 }
               ),
             ],
             {
               backgroundColor: "#ffffff",
-              paddingBottom: 24,
-              paddingLeft: 32,
-              paddingRight: 32,
-              paddingTop: 4,
-              phone: { paddingLeft: 20, paddingRight: 20 },
+              ...pad(4, 32, 24),
+              phone: { ...padX(20) },
             }
           ),
           singleColRow(
@@ -581,19 +496,13 @@ export const onboardingTip: TemplateStarterEmail =
                   align: "center",
                   color: "#52525b",
                   fontSize: 13,
-                  paddingBottom: 0,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0),
                 }
               ),
             ],
             {
               backgroundColor: "#f4f4f5",
-              paddingBottom: 24,
-              paddingLeft: 24,
-              paddingRight: 24,
-              paddingTop: 20,
+              ...pad(20, 24, 24),
             }
           ),
         ]
@@ -651,19 +560,13 @@ export const trialEnding: TemplateStarterEmail =
                   align: "center",
                   color: "#92400e",
                   fontSize: 14,
-                  paddingBottom: 10,
-                  paddingLeft: 12,
-                  paddingRight: 12,
-                  paddingTop: 10,
+                  ...pad(10, 12),
                 }
               ),
             ],
             {
               backgroundColor: "#fffbeb",
-              paddingBottom: 4,
-              paddingLeft: 16,
-              paddingRight: 16,
-              paddingTop: 4,
+              ...pad(4, 16),
             }
           ),
           singleColRow(
@@ -676,10 +579,7 @@ export const trialEnding: TemplateStarterEmail =
                 {
                   color: "#0f172a",
                   fontSize: 16,
-                  paddingBottom: 14,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 8,
+                  ...pad(8, 0, 14),
                 }
               ),
               headingBlock(
@@ -689,10 +589,7 @@ export const trialEnding: TemplateStarterEmail =
                   p("Keep your workspace running without interruption")
                 ),
                 {
-                  paddingBottom: 12,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0, 0, 12),
                   phone: { fontSize: 24 },
                 }
               ),
@@ -709,10 +606,7 @@ export const trialEnding: TemplateStarterEmail =
                   )
                 ),
                 {
-                  paddingBottom: 18,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0, 0, 18),
                 }
               ),
               textBlock(
@@ -737,10 +631,7 @@ export const trialEnding: TemplateStarterEmail =
                   boxBackgroundColor: "#f8fafc",
                   color: "#1e293b",
                   fontSize: 15,
-                  paddingBottom: 18,
-                  paddingLeft: 20,
-                  paddingRight: 20,
-                  paddingTop: 18,
+                  ...pad(18, 20),
                 }
               ),
               buttonBlock(
@@ -749,10 +640,7 @@ export const trialEnding: TemplateStarterEmail =
                 "{{upgrade_url}}",
                 {
                   align: "center",
-                  paddingBottom: 16,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 22,
+                  ...pad(22, 0, 16),
                 }
               ),
               textBlock(
@@ -768,20 +656,14 @@ export const trialEnding: TemplateStarterEmail =
                   align: "center",
                   color: "#475569",
                   fontSize: 14,
-                  paddingBottom: 4,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0, 0, 4),
                 }
               ),
             ],
             {
               backgroundColor: "#ffffff",
-              paddingBottom: 28,
-              paddingLeft: 32,
-              paddingRight: 32,
-              paddingTop: 20,
-              phone: { paddingLeft: 20, paddingRight: 20 },
+              ...pad(20, 32, 28),
+              phone: { ...padX(20) },
             }
           ),
           singleColRow(
@@ -808,19 +690,13 @@ export const trialEnding: TemplateStarterEmail =
                   align: "center",
                   color: "#475569",
                   fontSize: 13,
-                  paddingBottom: 0,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0),
                 }
               ),
             ],
             {
               backgroundColor: "#f3f4f6",
-              paddingBottom: 24,
-              paddingLeft: 24,
-              paddingRight: 24,
-              paddingTop: 20,
+              ...pad(20, 24, 24),
             }
           ),
         ]

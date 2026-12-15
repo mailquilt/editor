@@ -54,6 +54,8 @@ import {
   collectBrokenLinkProblems,
   collectCheckableLinks,
   collectHtmlCheckableLinks,
+  linksIn,
+  writtenLinksIn,
 } from "./check-links.js";
 import type {
   BrokenLinkDetail,
@@ -62,12 +64,12 @@ import type {
 } from "./check-links.js";
 import { hexOf, over, parseColor, sameColor, WHITE } from "./color.js";
 import type { Rgba } from "./color.js";
+import type { RenderEmailOptions } from "./compile-html.js";
 import { prepareDynamicDocument } from "./dynamic-render.js";
 import { GMAIL_CLIP_BYTES } from "./gmail-size.js";
 import { renderLoadedDocument } from "./render-email.js";
 import { renderText } from "./render-text.js";
 import { drawnPieces } from "./text-to-html.js";
-import type { RenderEmailOptions } from "./to-mjml.js";
 
 export type { BrandCheckOptions, BrandColor } from "./check-brand.js";
 export type {
@@ -75,6 +77,7 @@ export type {
   CompatibilityDetail,
   CompatibilityFeature,
 } from "./check-compatibility.js";
+export { checkableLinkUrls } from "./check-links.js";
 export type {
   BrokenLinkDetail,
   CheckAbortSignal,
@@ -338,23 +341,6 @@ const textsIn = (value: unknown): string[] => {
     ...(isParagraph(value) ? paragraphLines(value) : []),
     ...texts.flatMap(textsIn),
   ];
-};
-
-/** Each link's URL in a value, such as a Block's prop. */
-const linksIn = (value: unknown): string[] => {
-  // A line break keeps a link open across it, but opens none of its own.
-  if (
-    typeof value !== "object" ||
-    value === null ||
-    ("type" in value && value.type === "hardBreak")
-  ) {
-    return [];
-  }
-  return Object.entries(value).flatMap(([key, inner]) =>
-    (key === "href" || key === "url") && typeof inner === "string"
-      ? [inner]
-      : linksIn(inner)
-  );
 };
 
 /**
@@ -665,17 +651,6 @@ const isVague = (text: string) =>
 
 const hrefOf = (inline: Inline) =>
   inline.marks?.find((mark) => mark.type === "link")?.attrs.href;
-
-/** The URL of each address a Text Block or Heading writes, as the renderer links it. */
-const writtenLinksIn = (block: Block) =>
-  block.type === "text" || block.type === "heading"
-    ? paragraphsIn(block.props.content).flatMap(({ content }) =>
-        // A line break keeps a link open across it, but opens none of its own.
-        drawnPieces(content).flatMap((piece) =>
-          piece.type === "text" ? (hrefOf(piece) ?? []) : []
-        )
-      )
-    : [];
 
 /** The text of each link in a paragraph, a run of text with the same URL. */
 const linkTexts = ({ content = [] }: RichTextParagraph) => {
@@ -1144,22 +1119,6 @@ const mapCustomRuleFinding = (finding: CustomRuleFinding): Problem => {
   };
 };
 
-/**
- * Returns the deduplicated external `http:`/`https:` URLs in a loaded document
- * that `checkLinks` would inspect.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
- */
-export const checkableLinkUrls = (document: unknown): readonly string[] => {
-  const loaded = loadDocument(document);
-  if (!loaded.ok) {
-    return [];
-  }
-  const locations = isHtmlDocument(loaded.document)
-    ? collectHtmlCheckableLinks(loaded.document.html)
-    : collectCheckableLinks(loaded.document, writtenLinksIn, linksIn);
-  return [...new Set(locations.map(({ url }) => url))];
-};
-
 const throwIfAborted = (signal: CheckAbortSignal | undefined) => {
   if (!signal?.aborted) {
     return;
@@ -1589,7 +1548,7 @@ const checkHtmlDocument = async (
  * `HtmlDocument`), returning accessibility, size, Merge Tag, Brand Check,
  * broken-link, custom-rule, and optional Can I email compatibility findings.
  *
- * Pass a pre-rendered `html` string to avoid compiling MJML twice. When
+ * Pass a pre-rendered `html` string to avoid compiling the email twice. When
  * `compatibility` is enabled, client advisories carry `severity: "advisory"`;
  * filter on `p.severity !== "advisory"` when gating a send or CI check.
  *

@@ -714,6 +714,11 @@ const collapse = (text: string) =>
     .replaceAll(/\s+/gu, " ")
     .replaceAll("( ", "(")
     .replaceAll(" )", ")")
+    .replaceAll(/\s*,\s*/gu, ", ")
+    .replaceAll(
+      /#(?<r>[\da-f])(?<g>[\da-f])(?<b>[\da-f])\b/giu,
+      "#$<r>$<r>$<g>$<g>$<b>$<b>"
+    )
     .trim();
 
 test("the theme tokens page lists every token, with its default and its dark value", async ({

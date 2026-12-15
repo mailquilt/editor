@@ -119,7 +119,7 @@ export const PLACES = {
   inspectorToggle: {},
   /** Top bar button switching between Blocks and Full HTML Mode. */
   htmlModeSwitch: {},
-  /** Full HTML Mode CodeMirror / fallback code editor surface. */
+  /** Full HTML Mode code / fallback editor surface. */
   htmlModeEditor: {},
   /** Anchored HTML email settings popover (or phone sheet). */
   htmlSettingsPopover: {},
@@ -127,8 +127,6 @@ export const PLACES = {
   htmlSettingsTrigger: {},
   /** Confirmation modal or phone sheet when switching Blocks ↔ HTML. */
   htmlSwitchDialog: {},
-  /** Multi-format Import modal or phone sheet in the Shell. */
-  importDialog: {},
   /** Undo and Redo, in the top bar. Each has its `data-action`. */
   history: { press: "keepsFocus" },
   /** The Modes, Edit, Style and Check, in the top bar. */

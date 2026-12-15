@@ -29,7 +29,6 @@
     "dist",
     "html",
     "mjml",
-    "src",
     "unlayer"
   ],
   "type": "module",

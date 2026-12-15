@@ -10,6 +10,8 @@ import {
   italic,
   linkText,
   p,
+  pad,
+  padX,
   row,
   singleColRow,
   tag,
@@ -37,10 +39,7 @@ export const featureGridTwoCol: TemplateSavedRow =
               {
                 color: "#0f172a",
                 fontSize: 18,
-                paddingBottom: 6,
-                paddingLeft: 16,
-                paddingRight: 16,
-                paddingTop: 18,
+                ...pad(18, 16, 6),
               }
             ),
             textBlock(
@@ -54,10 +53,7 @@ export const featureGridTwoCol: TemplateSavedRow =
               {
                 color: "#334155",
                 fontSize: 14,
-                paddingBottom: 18,
-                paddingLeft: 16,
-                paddingRight: 16,
-                paddingTop: 0,
+                ...pad(0, 16, 18),
               }
             ),
           ],
@@ -79,10 +75,7 @@ export const featureGridTwoCol: TemplateSavedRow =
               {
                 color: "#0f172a",
                 fontSize: 18,
-                paddingBottom: 6,
-                paddingLeft: 16,
-                paddingRight: 16,
-                paddingTop: 18,
+                ...pad(18, 16, 6),
               }
             ),
             textBlock(
@@ -96,10 +89,7 @@ export const featureGridTwoCol: TemplateSavedRow =
               {
                 color: "#334155",
                 fontSize: 14,
-                paddingBottom: 18,
-                paddingLeft: 16,
-                paddingRight: 16,
-                paddingTop: 0,
+                ...pad(0, 16, 18),
               }
             ),
           ],
@@ -113,11 +103,8 @@ export const featureGridTwoCol: TemplateSavedRow =
       ],
       {
         backgroundColor: "#ffffff",
-        paddingBottom: 24,
-        paddingLeft: 24,
-        paddingRight: 24,
-        paddingTop: 24,
-        phone: { paddingLeft: 16, paddingRight: 16 },
+        ...pad(24),
+        phone: { ...padX(16) },
       }
     )
   );
@@ -133,18 +120,12 @@ export const featureGridThreeCol: TemplateSavedRow =
           textBlock("sr-feat3-num-1", doc(p(bold("01"))), {
             color: "#1d4ed8",
             fontSize: 12,
-            paddingBottom: 4,
-            paddingLeft: 10,
-            paddingRight: 10,
-            paddingTop: 8,
+            ...pad(8, 10, 4),
           }),
           headingBlock("sr-feat3-head-1", 3, headingDoc(p("Fast setup")), {
             color: "#0f172a",
             fontSize: 16,
-            paddingBottom: 6,
-            paddingLeft: 10,
-            paddingRight: 10,
-            paddingTop: 0,
+            ...pad(0, 10, 6),
           }),
           textBlock(
             "sr-feat3-text-1",
@@ -156,10 +137,7 @@ export const featureGridThreeCol: TemplateSavedRow =
             {
               color: "#475569",
               fontSize: 14,
-              paddingBottom: 8,
-              paddingLeft: 10,
-              paddingRight: 10,
-              paddingTop: 0,
+              ...pad(0, 10, 8),
             }
           ),
         ]),
@@ -167,18 +145,12 @@ export const featureGridThreeCol: TemplateSavedRow =
           textBlock("sr-feat3-num-2", doc(p(bold("02"))), {
             color: "#1d4ed8",
             fontSize: 12,
-            paddingBottom: 4,
-            paddingLeft: 10,
-            paddingRight: 10,
-            paddingTop: 8,
+            ...pad(8, 10, 4),
           }),
           headingBlock("sr-feat3-head-2", 3, headingDoc(p("Clean HTML")), {
             color: "#0f172a",
             fontSize: 16,
-            paddingBottom: 6,
-            paddingLeft: 10,
-            paddingRight: 10,
-            paddingTop: 0,
+            ...pad(0, 10, 6),
           }),
           textBlock(
             "sr-feat3-text-2",
@@ -190,10 +162,7 @@ export const featureGridThreeCol: TemplateSavedRow =
             {
               color: "#475569",
               fontSize: 14,
-              paddingBottom: 8,
-              paddingLeft: 10,
-              paddingRight: 10,
-              paddingTop: 0,
+              ...pad(0, 10, 8),
             }
           ),
         ]),
@@ -201,18 +170,12 @@ export const featureGridThreeCol: TemplateSavedRow =
           textBlock("sr-feat3-num-3", doc(p(bold("03"))), {
             color: "#1d4ed8",
             fontSize: 12,
-            paddingBottom: 4,
-            paddingLeft: 10,
-            paddingRight: 10,
-            paddingTop: 8,
+            ...pad(8, 10, 4),
           }),
           headingBlock("sr-feat3-head-3", 3, headingDoc(p("Full ownership")), {
             color: "#0f172a",
             fontSize: 16,
-            paddingBottom: 6,
-            paddingLeft: 10,
-            paddingRight: 10,
-            paddingTop: 0,
+            ...pad(0, 10, 6),
           }),
           textBlock(
             "sr-feat3-text-3",
@@ -224,21 +187,15 @@ export const featureGridThreeCol: TemplateSavedRow =
             {
               color: "#475569",
               fontSize: 14,
-              paddingBottom: 8,
-              paddingLeft: 10,
-              paddingRight: 10,
-              paddingTop: 0,
+              ...pad(0, 10, 8),
             }
           ),
         ]),
       ],
       {
         backgroundColor: "#ffffff",
-        paddingBottom: 24,
-        paddingLeft: 18,
-        paddingRight: 18,
-        paddingTop: 24,
-        phone: { paddingLeft: 12, paddingRight: 12 },
+        ...pad(24, 18),
+        phone: { ...padX(12) },
       }
     )
   );
@@ -255,19 +212,13 @@ export const statStrip: TemplateSavedRow =
             align: "center",
             color: "#0f172a",
             fontSize: 26,
-            paddingBottom: 2,
-            paddingLeft: 8,
-            paddingRight: 8,
-            paddingTop: 8,
+            ...pad(8, 8, 2),
           }),
           textBlock("sr-stats-lbl-1", doc(p("Delivery uptime")), {
             align: "center",
             color: "#475569",
             fontSize: 13,
-            paddingBottom: 8,
-            paddingLeft: 8,
-            paddingRight: 8,
-            paddingTop: 0,
+            ...pad(0, 8, 8),
           }),
         ]),
         col("sr-stats-col-2", 33.33, [
@@ -275,19 +226,13 @@ export const statStrip: TemplateSavedRow =
             align: "center",
             color: "#0f172a",
             fontSize: 26,
-            paddingBottom: 2,
-            paddingLeft: 8,
-            paddingRight: 8,
-            paddingTop: 8,
+            ...pad(8, 8, 2),
           }),
           textBlock("sr-stats-lbl-2", doc(p("Median render time")), {
             align: "center",
             color: "#475569",
             fontSize: 13,
-            paddingBottom: 8,
-            paddingLeft: 8,
-            paddingRight: 8,
-            paddingTop: 0,
+            ...pad(0, 8, 8),
           }),
         ]),
         col("sr-stats-col-3", 33.34, [
@@ -295,28 +240,19 @@ export const statStrip: TemplateSavedRow =
             align: "center",
             color: "#0f172a",
             fontSize: 26,
-            paddingBottom: 2,
-            paddingLeft: 8,
-            paddingRight: 8,
-            paddingTop: 8,
+            ...pad(8, 8, 2),
           }),
           textBlock("sr-stats-lbl-3", doc(p("Customer rating")), {
             align: "center",
             color: "#475569",
             fontSize: 13,
-            paddingBottom: 8,
-            paddingLeft: 8,
-            paddingRight: 8,
-            paddingTop: 0,
+            ...pad(0, 8, 8),
           }),
         ]),
       ],
       {
         backgroundColor: "#f8fafc",
-        paddingBottom: 20,
-        paddingLeft: 16,
-        paddingRight: 16,
-        paddingTop: 20,
+        ...pad(20, 16),
       }
     )
   );
@@ -347,21 +283,15 @@ export const testimonialQuote: TemplateSavedRow =
             boxBackgroundColor: "#f8fafc",
             color: "#1e293b",
             fontSize: 15,
-            paddingBottom: 22,
-            paddingLeft: 24,
-            paddingRight: 24,
-            paddingTop: 22,
-            phone: { paddingLeft: 18, paddingRight: 18 },
+            ...pad(22, 24),
+            phone: { ...padX(18) },
           }
         ),
       ],
       {
         backgroundColor: "#ffffff",
-        paddingBottom: 24,
-        paddingLeft: 28,
-        paddingRight: 28,
-        paddingTop: 24,
-        phone: { paddingLeft: 16, paddingRight: 16 },
+        ...pad(24, 28),
+        phone: { ...padX(16) },
       }
     )
   );
@@ -380,19 +310,13 @@ export const pricingHighlight: TemplateSavedRow =
           {
             color: "#1d4ed8",
             fontSize: 13,
-            paddingBottom: 4,
-            paddingLeft: 0,
-            paddingRight: 0,
-            paddingTop: 0,
+            ...pad(0, 0, 4),
           }
         ),
         headingBlock("sr-price-amount", 2, headingDoc(p("$49 per month")), {
           color: "#0f172a",
           fontSize: 28,
-          paddingBottom: 8,
-          paddingLeft: 0,
-          paddingRight: 0,
-          paddingTop: 0,
+          ...pad(0, 0, 8),
         }),
         textBlock(
           "sr-price-desc",
@@ -409,10 +333,7 @@ export const pricingHighlight: TemplateSavedRow =
           {
             color: "#334155",
             fontSize: 15,
-            paddingBottom: 18,
-            paddingLeft: 0,
-            paddingRight: 0,
-            paddingTop: 0,
+            ...pad(0, 0, 18),
           }
         ),
         buttonBlock(
@@ -424,31 +345,22 @@ export const pricingHighlight: TemplateSavedRow =
             backgroundColor: "#1d4ed8",
             borderRadius: 6,
             color: "#ffffff",
-            paddingBottom: 0,
-            paddingLeft: 0,
-            paddingRight: 0,
-            paddingTop: 0,
+            ...pad(0),
           }
         ),
       ],
       {
         backgroundColor: "#ffffff",
-        paddingBottom: 24,
-        paddingLeft: 28,
-        paddingRight: 28,
-        paddingTop: 24,
-        phone: { paddingLeft: 16, paddingRight: 16 },
+        ...pad(24, 28),
+        phone: { ...padX(16) },
       },
       {
         backgroundColor: "#f8fafc",
         borderColor: "#cbd5e1",
         borderStyle: "solid",
         borderWidth: 1,
-        paddingBottom: 24,
-        paddingLeft: 24,
-        paddingRight: 24,
-        paddingTop: 24,
-        phone: { paddingLeft: 18, paddingRight: 18 },
+        ...pad(24),
+        phone: { ...padX(18) },
       }
     )
   );
@@ -468,10 +380,7 @@ export const videoCard: TemplateSavedRow =
           {
             color: "#0f172a",
             fontSize: 22,
-            paddingBottom: 8,
-            paddingLeft: 0,
-            paddingRight: 0,
-            paddingTop: 0,
+            ...pad(0, 0, 8),
           }
         ),
         textBlock(
@@ -484,20 +393,14 @@ export const videoCard: TemplateSavedRow =
           {
             color: "#475569",
             fontSize: 15,
-            paddingBottom: 16,
-            paddingLeft: 0,
-            paddingRight: 0,
-            paddingTop: 0,
+            ...pad(0, 0, 16),
           }
         ),
         videoBlock("sr-video-block", {
           alt: "Three-minute walkthrough of building a release email and checking mobile previews",
           color: "#1d4ed8",
           label: "Watch the 3-minute walkthrough",
-          paddingBottom: 0,
-          paddingLeft: 0,
-          paddingRight: 0,
-          paddingTop: 0,
+          ...pad(0),
           play: "below",
           thumbnail: "{{video_thumbnail_url}}",
           url: "{{video_url}}",
@@ -505,11 +408,8 @@ export const videoCard: TemplateSavedRow =
       ],
       {
         backgroundColor: "#ffffff",
-        paddingBottom: 28,
-        paddingLeft: 28,
-        paddingRight: 28,
-        paddingTop: 28,
-        phone: { paddingLeft: 20, paddingRight: 20 },
+        ...pad(28),
+        phone: { ...padX(20) },
       }
     )
   );
@@ -539,20 +439,14 @@ export const founderSignOff: TemplateSavedRow =
           {
             color: "#27272a",
             fontSize: 15,
-            paddingBottom: 8,
-            paddingLeft: 0,
-            paddingRight: 0,
-            paddingTop: 8,
+            ...pad(8, 0),
           }
         ),
       ],
       {
         backgroundColor: "#ffffff",
-        paddingBottom: 24,
-        paddingLeft: 32,
-        paddingRight: 32,
-        paddingTop: 12,
-        phone: { paddingLeft: 20, paddingRight: 20 },
+        ...pad(12, 32, 24),
+        phone: { ...padX(20) },
       }
     )
   );

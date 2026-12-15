@@ -5,6 +5,8 @@ import {
   doc,
   menuBlock,
   p,
+  pad,
+  padX,
   row,
   singleColRow,
   tagLink,
@@ -28,28 +30,19 @@ export const headerMinimal: TemplateSavedRow =
           {
             color: "#0f172a",
             fontSize: 18,
-            paddingBottom: 14,
-            paddingLeft: 0,
-            paddingRight: 0,
-            paddingTop: 4,
+            ...pad(4, 0, 14),
           }
         ),
         dividerBlock("sr-header-min-rule", {
           color: "#e2e8f0",
-          paddingBottom: 0,
-          paddingLeft: 0,
-          paddingRight: 0,
-          paddingTop: 0,
+          ...pad(0),
           thickness: 1,
         }),
       ],
       {
         backgroundColor: "#ffffff",
-        paddingBottom: 8,
-        paddingLeft: 32,
-        paddingRight: 32,
-        paddingTop: 24,
-        phone: { paddingLeft: 20, paddingRight: 20, paddingTop: 20 },
+        ...pad(24, 32, 8),
+        phone: { ...padX(20), paddingTop: 20 },
       }
     )
   );
@@ -75,10 +68,7 @@ export const headerWithNav: TemplateSavedRow =
               {
                 color: "#0f172a",
                 fontSize: 18,
-                paddingBottom: 8,
-                paddingLeft: 0,
-                paddingRight: 8,
-                paddingTop: 8,
+                ...pad(8, 8, 8, 0),
               }
             ),
           ],
@@ -100,10 +90,7 @@ export const headerWithNav: TemplateSavedRow =
                 color: "#334155",
                 fontSize: 14,
                 gap: 20,
-                paddingBottom: 8,
-                paddingLeft: 8,
-                paddingRight: 0,
-                paddingTop: 8,
+                ...pad(8, 0, 8, 8),
               }
             ),
           ],
@@ -112,11 +99,8 @@ export const headerWithNav: TemplateSavedRow =
       ],
       {
         backgroundColor: "#ffffff",
-        paddingBottom: 16,
-        paddingLeft: 28,
-        paddingRight: 28,
-        paddingTop: 20,
-        phone: { paddingLeft: 20, paddingRight: 20 },
+        ...pad(20, 28, 16),
+        phone: { ...padX(20) },
       }
     )
   );
