@@ -47,7 +47,9 @@ export type MailquiltReactElementProps<
 /** JSX props accepted by `<mailquilt-editor>` in React 19. */
 export type MailquiltJsxProps = MailquiltReactElementProps<
   MailquiltEditor,
-  MailquiltTemplateProps
+  MailquiltTemplateProps & {
+    "not-on-device"?: MailquiltEditor["notOnDevice"] | undefined;
+  }
 >;
 
 /** JSX props accepted by `<mailquilt-shell>` in React 19. */

@@ -857,6 +857,52 @@ const SHARED_METHODS: readonly CemMethod[] = [
   },
   {
     description:
+      "Opens the Add panel (or phone Add sheet) when in Edit Mode and not readOnly.",
+    kind: "method",
+    name: "openAddPanel",
+    return: { type: { text: "void" } },
+  },
+  {
+    description: "Closes the Add panel (or phone Add sheet) if open.",
+    kind: "method",
+    name: "closeAddPanel",
+    return: { type: { text: "void" } },
+  },
+  {
+    description:
+      "Opens the floating AI command bar when ai is configured, not in Check Mode, and not readOnly.",
+    kind: "method",
+    name: "openAi",
+    return: { type: { text: "void" } },
+  },
+  {
+    description: "Closes the floating AI command bar if open.",
+    kind: "method",
+    name: "closeAi",
+    return: { type: { text: "void" } },
+  },
+  {
+    description:
+      "Opens the threaded review Comments panel when Comments are enabled.",
+    kind: "method",
+    name: "openComments",
+    return: { type: { text: "void" } },
+  },
+  {
+    description: "Closes the review Comments panel if open.",
+    kind: "method",
+    name: "closeComments",
+    return: { type: { text: "void" } },
+  },
+  {
+    description:
+      "Opens the Blocks / Full HTML switch dialog when allowHtmlMode is enabled and not readOnly.",
+    kind: "method",
+    name: "openHtmlSwitch",
+    return: { type: { text: "void" } },
+  },
+  {
+    description:
       "Exits inline text editing in the selected Text or Heading Block.",
     kind: "method",
     name: "exitTextEditing",
@@ -1010,8 +1056,37 @@ const toHtmlAttributes = (attrs: readonly CemAttribute[]) =>
         values: [{ name: "studio" }, { name: "simple" }],
       };
     }
+    if (attr.name === "not-on-device") {
+      return {
+        ...base,
+        values: [{ name: "fold" }, { name: "fade" }, { name: "hide" }],
+      };
+    }
     return base;
   });
+
+const EDITOR_ONLY_ATTRIBUTES: readonly CemAttribute[] = [
+  {
+    default: '"fold"',
+    description:
+      'How Rows and Blocks hidden on the active preview device display on the Canvas: "fold" (default), "fade", or "hide".',
+    fieldName: "notOnDevice",
+    name: "not-on-device",
+    type: { text: '"fold" | "fade" | "hide"' },
+  },
+];
+
+const EDITOR_ONLY_FIELDS: readonly CemField[] = [
+  {
+    attribute: "not-on-device",
+    default: '"fold"',
+    description:
+      'How Rows and Blocks hidden on the active preview device display on the Canvas: "fold" (default), "fade", or "hide".',
+    kind: "field",
+    name: "notOnDevice",
+    type: { text: "NotOnDevice | undefined" },
+  },
+];
 
 /** Builds the CEM v2.1.0, VS Code HTML Custom Data, and VS Code CSS Custom Data payloads. */
 export const buildEditorManifests = (themeSource: string) => {
@@ -1022,7 +1097,7 @@ export const buildEditorManifests = (themeSource: string) => {
       {
         declarations: [
           {
-            attributes: EDITOR_ATTRIBUTES,
+            attributes: [...EDITOR_ATTRIBUTES, ...EDITOR_ONLY_ATTRIBUTES],
             cssParts: EDITOR_CSS_PARTS,
             cssProperties,
             customElement: true,
@@ -1030,7 +1105,11 @@ export const buildEditorManifests = (themeSource: string) => {
               "Embeddable drag-and-drop email editor Web Component. Works in plain HTML, React, Vue, Svelte, and Angular.",
             events: SHARED_EVENTS,
             kind: "class",
-            members: [...SHARED_FIELDS, ...SHARED_METHODS],
+            members: [
+              ...SHARED_FIELDS,
+              ...EDITOR_ONLY_FIELDS,
+              ...SHARED_METHODS,
+            ],
             name: "MailquiltEditor",
             slots: SHARED_SLOTS,
             superclass: { name: "LitElement", package: "lit" },
@@ -1089,7 +1168,10 @@ export const buildEditorManifests = (themeSource: string) => {
   const htmlCustomData = {
     tags: [
       {
-        attributes: toHtmlAttributes(EDITOR_ATTRIBUTES),
+        attributes: toHtmlAttributes([
+          ...EDITOR_ATTRIBUTES,
+          ...EDITOR_ONLY_ATTRIBUTES,
+        ]),
         description:
           "Embeddable Mailquilt drag-and-drop email editor Web Component.",
         name: "mailquilt-editor",

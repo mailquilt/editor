@@ -318,4 +318,78 @@ test.describe("1.0.0 extensibility, imperative controls, readOnly, hideTopBar, s
     expect(exportParts).toContain("inspector");
     expect(exportParts).not.toContain("frame");
   });
+
+  test("imperative panel methods (openAddPanel/closeAddPanel/openComments/closeComments/openHtmlSwitch), notOnDevice, and stable richTextPlugins work cleanly", async ({
+    page,
+  }) => {
+    await openTestPage(page);
+
+    // openAddPanel / closeAddPanel
+    await canvas(page).evaluate(async (el) => {
+      const editor = el as MailquiltEditor;
+      editor.openAddPanel();
+      await editor.updateComplete;
+    });
+    await expect(page.getByTestId("add-panel")).toBeVisible();
+    await canvas(page).evaluate(async (el) => {
+      const editor = el as MailquiltEditor;
+      editor.closeAddPanel();
+      await editor.updateComplete;
+    });
+    await expect(page.getByTestId("add-panel")).toHaveCount(0);
+
+    // openComments / closeComments
+    await canvas(page).evaluate(async (el) => {
+      const editor = el as MailquiltEditor;
+      editor.createComment = () => {};
+      editor.openComments();
+      await editor.updateComplete;
+    });
+    await expect(page.getByTestId("comments-panel")).toBeVisible();
+    await canvas(page).evaluate(async (el) => {
+      const editor = el as MailquiltEditor;
+      editor.closeComments();
+      await editor.updateComplete;
+    });
+    await expect(page.getByTestId("comments-panel")).toHaveCount(0);
+
+    // openHtmlSwitch opens the HTML mode confirmation dialog when allowHtmlMode is true
+    await canvas(page).evaluate(async (el) => {
+      const editor = el as MailquiltEditor;
+      editor.allowHtmlMode = true;
+      editor.openHtmlSwitch();
+      await editor.updateComplete;
+    });
+    await expect(page.getByTestId("html-switch-dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // Inline richTextPlugins function replacement does not destroy/remount ProseMirror views
+    const mountCount = await canvas(page).evaluate(async (el) => {
+      const editor = el as MailquiltEditor;
+      let mounts = 0;
+      editor.richTextPlugins = () => {
+        mounts += 1;
+        return [];
+      };
+      await editor.updateComplete;
+      // Passing a fresh inline function reference should NOT remount existing views
+      editor.richTextPlugins = () => {
+        mounts += 1;
+        return [];
+      };
+      await editor.updateComplete;
+      return mounts;
+    });
+    expect(mountCount).toBe(1);
+
+    // notOnDevice attribute/property accepts "hide"
+    await canvas(page).evaluate(async (el) => {
+      const editor = el as MailquiltEditor;
+      editor.notOnDevice = "hide";
+      await editor.updateComplete;
+    });
+    expect(
+      await canvas(page).evaluate((el) => (el as MailquiltEditor).notOnDevice)
+    ).toBe("hide");
+  });
 });

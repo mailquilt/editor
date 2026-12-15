@@ -66,6 +66,7 @@ export type {
   PluralStringId,
   StringId,
 } from "./strings.js";
+export type { NotOnDevice } from "./canvas.js";
 export type { ShellAction } from "./mailquilt-shell.js";
 export type {
   MailquiltChrome,

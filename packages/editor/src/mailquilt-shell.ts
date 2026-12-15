@@ -1142,6 +1142,45 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
     this.#editor.openInspector();
   }
 
+  /** As on `<mailquilt-editor>`: opens the Add panel or phone Add sheet. */
+  openAddPanel(): void {
+    this.#ensureOpened();
+    this.#editor.openAddPanel();
+  }
+
+  /** As on `<mailquilt-editor>`: closes the Add panel if open. */
+  closeAddPanel(): void {
+    this.#editor.closeAddPanel();
+  }
+
+  /** As on `<mailquilt-editor>`: opens the AI command bar when configured. */
+  openAi(): void {
+    this.#ensureOpened();
+    this.#editor.openAi();
+  }
+
+  /** As on `<mailquilt-editor>`: closes the AI command bar if open. */
+  closeAi(): void {
+    this.#editor.closeAi();
+  }
+
+  /** As on `<mailquilt-editor>`: opens the review Comments panel when enabled. */
+  openComments(): void {
+    this.#ensureOpened();
+    this.#editor.openComments();
+  }
+
+  /** As on `<mailquilt-editor>`: closes the review Comments panel if open. */
+  closeComments(): void {
+    this.#editor.closeComments();
+  }
+
+  /** As on `<mailquilt-editor>`: opens the Blocks ↔ Full HTML switch dialog. */
+  openHtmlSwitch(): void {
+    this.#ensureOpened();
+    this.#editor.openHtmlSwitch();
+  }
+
   /** As on `<mailquilt-editor>`: exits inline text editing. */
   exitTextEditing(): void {
     this.#editor.exitTextEditing();
