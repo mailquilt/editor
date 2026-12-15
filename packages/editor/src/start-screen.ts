@@ -204,6 +204,7 @@ export const startScreenStyles = css`
   .starter-picture {
     aspect-ratio: 3 / 4;
     border-radius: var(--mq-radius-small);
+    direction: ltr;
     display: block;
     overflow: hidden;
     position: relative;

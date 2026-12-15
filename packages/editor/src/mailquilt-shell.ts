@@ -1,4 +1,9 @@
-import { isHtmlDocument, isSameDocument, loadDocument } from "@mailquilt/core";
+import {
+  isHtmlDocument,
+  isRtlLanguage,
+  isSameDocument,
+  loadDocument,
+} from "@mailquilt/core";
 import type {
   ApplyOptions,
   ApplyRemoteResult,
@@ -546,7 +551,7 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
         min-width: 240px;
         padding: var(--mq-space-1);
         position: absolute;
-        transform-origin: top right;
+        transform-origin: top var(--_mq-origin-end, right);
         transition:
           opacity 150ms var(--_mq-ease-out),
           transform 150ms var(--_mq-ease-out);
@@ -1309,8 +1314,16 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
   }
 
   protected override render() {
+    const language = this.#text("language");
+    const uiDir = isRtlLanguage(language) ? "rtl" : "ltr";
     return html`
-      <div class="ui frame shell" part="frame" @keydown=${this.#onKeydown}>
+      <div
+        class="ui frame shell"
+        dir=${uiDir}
+        lang=${language}
+        part="frame"
+        @keydown=${this.#onKeydown}
+      >
         <div class="body thin-scrollbar" data-testid="body" ${ref(this.#body)}>
           ${this.#editor}
         </div>

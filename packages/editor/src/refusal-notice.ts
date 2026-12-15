@@ -80,7 +80,8 @@ export const refusalNoticeStyles = css`
     bottom: var(--mq-space-4);
     box-shadow: var(--mq-shadow);
     max-width: min(460px, 100%);
-    padding: 10px 10px 10px 14px;
+    padding-block: 10px;
+    padding-inline: 14px 10px;
     pointer-events: auto;
     position: sticky;
     width: max-content;
@@ -100,16 +101,16 @@ export const refusalNoticeStyles = css`
     border-block-end: 1px solid var(--_mq-danger-border);
     flex: none;
     font-size: var(--mq-font-size-small);
-    padding: var(--mq-space-2) var(--mq-space-2) var(--mq-space-2)
-      var(--mq-space-4);
+    padding-block: var(--mq-space-2);
+    padding-inline: var(--mq-space-4) var(--mq-space-2);
   }
 
   :is(dialog.sheet, .more-panel) > .refusal-notice.inline {
     border: 1px solid var(--_mq-danger-border);
     border-radius: var(--mq-radius-small);
     margin: 0 var(--mq-space-4) var(--mq-space-3);
-    padding: var(--mq-space-2) var(--mq-space-2) var(--mq-space-2)
-      var(--mq-space-3);
+    padding-block: var(--mq-space-2);
+    padding-inline: var(--mq-space-3) var(--mq-space-2);
   }
 
   :is(dialog.sheet, .more-panel)
@@ -140,7 +141,8 @@ export const refusalNoticeStyles = css`
   }
 
   .refusal-close {
-    margin: -3px -2px -3px 0;
+    margin-block: -3px;
+    margin-inline: 0 -2px;
     transition:
       background-color 140ms ease,
       color 140ms ease,

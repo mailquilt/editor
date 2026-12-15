@@ -1,7 +1,9 @@
+import { AxeBuilder } from "@axe-core/playwright";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import type { MailquiltEditor } from "../src/index.js";
+import { ar } from "../src/locales/ar.js";
 import {
   addPanel,
   openAddPanel,
@@ -176,6 +178,106 @@ test("on a right-to-left host page, the editor and the email stay left to right,
   expect(rail.x).toBeLessThan(workspace.x);
   expect(workspace.x).toBeLessThan(inspector.x);
   expect(panel.x).toBeLessThan(workspace.x + workspace.width / 2);
+});
+
+test("with an RTL UI locale (Arabic), editor chrome mirrors to RTL while an LTR email canvas stays LTR and passes WCAG 2.2 AA", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await chooseLayout(page, 1, "50/50");
+  await canvas(page).evaluate(async (element, arabicStrings) => {
+    const editor = element as MailquiltEditor;
+    editor.strings = arabicStrings;
+    await editor.updateComplete;
+  }, ar);
+
+  const app = canvas(page).locator(".app");
+  await expect(app).toHaveAttribute("dir", "rtl");
+  await expect(app).toHaveCSS("direction", "rtl");
+
+  // Email canvas keeps its own LTR direction when the email itself is LTR
+  const email = canvas(page).getByTestId("email");
+  await expect(email).toHaveAttribute("dir", "ltr");
+  const columns = canvas(page).getByTestId("column");
+  const first = await boxOf(columns.nth(0));
+  const second = await boxOf(columns.nth(1));
+  expect(first.x).toBeLessThan(second.x);
+
+  // Chrome mirrors: rail on the right, workspace in the middle, inspector on the left,
+  // with outer float gaps preserved on both outer edges and between rail and Add panel
+  await openAddPanel(page);
+  const appBox = await boxOf(app);
+  const rail = await boxOf(canvas(page).locator(".left-rails"));
+  const workspace = await boxOf(canvas(page).getByTestId("workspace"));
+  const inspector = await boxOf(canvas(page).getByTestId("more-panel"));
+  const panel = await boxOf(addPanel(page));
+  expect(rail.x).toBeGreaterThan(workspace.x);
+  expect(inspector.x).toBeLessThan(workspace.x);
+  expect(panel.x).toBeGreaterThan(workspace.x + workspace.width / 2);
+  expect(inspector.x - appBox.x).toBeGreaterThanOrEqual(8);
+  expect(
+    appBox.x + appBox.width - (rail.x + rail.width)
+  ).toBeGreaterThanOrEqual(8);
+  expect(rail.x - (panel.x + panel.width)).toBeGreaterThanOrEqual(4);
+
+  // Horizontal arrow keys follow visual direction in RTL mode tabs:
+  // Edit is on the right, Style in the middle, Check on the left.
+  const modeTabs = canvas(page).locator('.modes [role="tab"]');
+  const editTab = modeTabs.nth(0);
+  const styleTab = modeTabs.nth(1);
+  const checkTab = modeTabs.nth(2);
+  const editTabBox = await boxOf(editTab);
+  const styleTabBox = await boxOf(styleTab);
+  const checkTabBox = await boxOf(checkTab);
+  expect(editTabBox.x).toBeGreaterThan(styleTabBox.x);
+  expect(styleTabBox.x).toBeGreaterThan(checkTabBox.x);
+  await editTab.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(styleTab).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(checkTab).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(styleTab).toBeFocused();
+
+  // WCAG 2.2 AA check in RTL light and dark themes
+  const lightA11y = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(lightA11y.violations).toStrictEqual([]);
+
+  await canvas(page).evaluate(async (element) => {
+    element.setAttribute("theme", "dark");
+    await (element as MailquiltEditor).updateComplete;
+  });
+  const darkA11y = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(darkA11y.violations).toStrictEqual([]);
+
+  // HTML Mode split seam follows visual left/right direction in RTL
+  await canvas(page).evaluate(async (element) => {
+    const editor = element as MailquiltEditor;
+    editor.allowHtmlMode = true;
+    editor.setMode("edit");
+    editor.value = {
+      html: "<!doctype html><html><body><p>Hello</p></body></html>",
+      kind: "html",
+      settings: {},
+      version: 7,
+    };
+    await editor.updateComplete;
+  });
+  const seam = canvas(page).locator(".html-split-seam");
+  await expect(seam).toBeVisible();
+  const initialSeam = await boxOf(seam);
+  await seam.focus();
+  await page.keyboard.press("ArrowLeft");
+  const leftSeam = await boxOf(seam);
+  expect(leftSeam.x).toBeLessThan(initialSeam.x);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  const rightSeam = await boxOf(seam);
+  expect(rightSeam.x).toBeGreaterThan(initialSeam.x);
 });
 
 test("moving the element keeps the email editable", async ({ page }) => {

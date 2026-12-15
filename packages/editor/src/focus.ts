@@ -232,15 +232,19 @@ const focusBarControl = (
   from: HTMLElement,
   step: ToolbarStep
 ) => {
+  const barRtl = getComputedStyle(bar).direction === "rtl";
   if (
     from instanceof HTMLInputElement &&
     from.selectionStart !== null &&
     (step === "previous" || step === "next")
   ) {
     const { selectionEnd, selectionStart, value } = from;
+    const inputRtl = getComputedStyle(from).direction === "rtl";
+    const towardStart =
+      inputRtl === barRtl ? step === "previous" : step === "next";
     const atEdge =
       selectionStart === selectionEnd &&
-      selectionStart === (step === "previous" ? 0 : value.length);
+      selectionStart === (towardStart ? 0 : value.length);
     if (!atEdge) {
       return;
     }
@@ -265,7 +269,11 @@ const focusBarControl = (
   if (to.selectionStart === null) {
     to.select();
   } else {
-    const at = step === "previous" || step === "last" ? to.value.length : 0;
+    const toRtl = getComputedStyle(to).direction === "rtl";
+    const fromEnd =
+      step === "last" ||
+      (toRtl === barRtl ? step === "previous" : step === "next");
+    const at = fromEnd ? to.value.length : 0;
     to.setSelectionRange(at, at);
   }
 };

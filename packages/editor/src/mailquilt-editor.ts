@@ -251,6 +251,9 @@ const NO_MARKS: ReadonlyMap<string, StyleMark> = new Map();
 /** Typing after a gap this long starts a new undo step. */
 const TYPING_PAUSE_MS = 1000;
 
+const uiDirectionOf = (language: string): "ltr" | "rtl" =>
+  isRtlLanguage(language) ? "rtl" : "ltr";
+
 type LazyCheckMod = typeof import("./lazy-check.js");
 type LazyHtmlModeMod = typeof import("./html-mode.js");
 type LazyMediaMod = typeof import("./media-library.js");
@@ -4358,6 +4361,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         this.#barPanels.state.moreOpen);
 
     const sheetOpen = this.#hasOpenDialog(email);
+    const uiDir = uiDirectionOf(language);
 
     return html`
       ${
@@ -4377,6 +4381,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       <div
         class="ui frame app"
         data-place=${place("editor")}
+        dir=${uiDir}
         lang=${language}
         part="frame"
         tabindex="-1"
@@ -4644,7 +4649,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
             class="email"
             data-place=${place("email")}
             data-testid="email"
-            dir=${emailDir === "rtl" ? "rtl" : nothing}
+            dir=${emailDir === "rtl" ? "rtl" : "ltr"}
             part="canvas"
             ?inert=${styling}
             @beforeinput=${this.#keys.onBeforeInput}

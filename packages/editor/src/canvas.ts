@@ -598,7 +598,7 @@ export const canvasStyles = css`
   }
 
   .app[data-phone] .block[aria-current="true"]::after {
-    border-radius: 0 0 5px 0;
+    border-end-end-radius: 5px;
     bottom: auto;
     font-size: 10px;
     inset-block-start: 0;

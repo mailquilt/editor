@@ -11,7 +11,7 @@ For authoring right-to-left (RTL) emails or storing multi-language translations 
 
 ## Eight built-in locales (`@mailquilt/editor/locales`)
 
-`@mailquilt/editor` ships eight complete, tested UI locales (English plus seven translations), including Arabic (6-category CLDR plurals) and Hebrew. Note that UI translations keep the editor's own chrome left-to-right; right-to-left (RTL) layout applies to the authored email content via `settings.direction`:
+`@mailquilt/editor` ships eight complete, tested UI locales (English plus seven translations), including Arabic (6-category CLDR plurals) and Hebrew. When `strings.language` is a right-to-left language (such as `ar` or `he`), `<mailquilt-editor>` and `<mailquilt-shell>` automatically mirror their chrome (`dir="rtl"`): the Add rail moves to the right, the Inspector moves to the left, and switches, menus, popovers, and tooltips follow RTL flow. The authored email canvas keeps its own independent reading direction from `settings.direction` (so an English LTR email stays LTR inside Arabic chrome, and an Arabic RTL email stays RTL inside English chrome), while geometric controls (HSV color picker, HTML code views) stay LTR:
 
 | Locale | Language | Tree-shakable subpath import |
 | --- | --- | --- |
