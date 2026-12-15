@@ -56,8 +56,10 @@ try {
 ## Key exports
 
 - **`renderEmail(document, options?)`** — Async. Compiles `BlocksDocument` directly into client-tested email HTML (table layout, Outlook MSO/VML, responsive CSS), or passes `HtmlDocument` through without loading the block compiler. Supports `customBlocks`, `locale`, `mergeTagSyntax`, `persona`, `sampleValues`, and `socialIconsUrl`.
+- **`renderPreview(document, options?)` & `createRenderer()`** — Canvas-ready preview HTML with `data-mq-row-id`/`data-mq-column-id`/`data-mq-block-id` anchors, clickable empty placeholders, and `renderCanvas()` support (`createRenderer()` warms the compiler once for synchronous `renderEmail`/`renderPreview`/`renderText`).
 - **`renderText(document, options?)`** — Synchronous. Returns `settings.plainText` when set, or converts Blocks/HTML into clean plain text while keeping link URLs and Merge Tags intact. Supports `customBlocks`, `locale`, `mergeTagSyntax`, `persona`, and `sampleValues`.
 - **`checkEmail(document, options?)`** — Async. Returns `Problem[]` covering Gmail 102 KB clipping, accessibility (alt text, contrast, language, RTL direction, vague link text), Merge Tags (unknown or missing fallback), Brand Check guardrails (`brand`), offline Can I email advisories (`compatibility`), async broken-link checks (`checkLinks` with `signal`), `customBlocks`, and custom host `rules`.
+- **Rich text & icon helpers:** `richTextToHtml()`, `headingToHtml()`, and `socialIconUrl()`.
 
 ## Important defaults and gotchas
 

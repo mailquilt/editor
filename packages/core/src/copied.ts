@@ -9,7 +9,8 @@ import { isPlainObject } from "./value-schemas.js";
  * format version (ADR 0018). A paste checks it as untrusted, as any email from
  * outside is.
  */
-type Copied = { block: Block } | { row: Row };
+/** A single copied Block or Row carried on the clipboard. */
+export type CopiedItem = { block: Block } | { row: Row };
 
 /**
  * Why a paste is refused, for the editor to say in its own words: it isn't a
@@ -18,8 +19,9 @@ type Copied = { block: Block } | { row: Row };
  */
 export type PasteRefusalCode = "notCopied" | "newerVersion" | "invalid";
 
-type PastedResult =
-  | ({ ok: true } & Copied)
+/** Result returned by `parseClipboard()`. */
+export type ParsedClipboardResult =
+  | ({ ok: true } & CopiedItem)
   | { ok: false; code: PasteRefusalCode; reason: string };
 
 const notCopied = (reason: string) => ({
@@ -40,16 +42,20 @@ const CLIPBOARD_SETTINGS: Readonly<EmailSettings> = {
   width: NEW_EMAIL_WIDTH,
 };
 
-/** The JSON that a copy of a Block or Row carries. */
-export const copiedJson = (copied: Copied) =>
-  JSON.stringify({ ...copied, version: DOCUMENT_VERSION });
+/**
+ * Serializes a single Block or Row into Mailquilt's versioned clipboard JSON
+ * format, compatible with `<mailquilt-editor>` copy/paste.
+ */
+export const serializeClipboard = (item: CopiedItem): string =>
+  JSON.stringify({ ...item, version: DOCUMENT_VERSION });
 
 /**
- * Reads what a copy carried, checked as a saved email is: an older version is
- * migrated, and a newer one is refused with the reason `loadDocument` gives.
- * The IDs are the copy's, so the Commands that insert it make new ones.
+ * Validates and migrates a Mailquilt clipboard JSON string produced by
+ * `serializeClipboard()` or `<mailquilt-editor>`. Older format versions are
+ * migrated forward; malformed payloads or newer format versions are refused
+ * without throwing. The IDs are the copy's, so insertion Commands generate fresh ones.
  */
-export const loadCopied = (json: string): PastedResult => {
+export const parseClipboard = (json: string): ParsedClipboardResult => {
   let input: unknown;
   try {
     input = JSON.parse(json);

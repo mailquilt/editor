@@ -1077,6 +1077,7 @@ export const renderAddPanel = (api: PanelApi, docked: boolean) => {
         class="ui add-panel"
         data-place=${place("addPanel")}
         data-testid="add-panel"
+        part="add-panel"
       >
         <div class="add-head">
           <h2 class="add-title">${text("add.panel")}</h2>

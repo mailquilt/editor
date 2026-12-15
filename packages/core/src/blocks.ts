@@ -20,8 +20,12 @@ import type { BlockDefinition } from "./block-look.js";
 import type { BlockBoxProps, PaddingProps } from "./box-settings.js";
 import { blockBoxEntries } from "./box-settings.js";
 import { columnPropsSchema } from "./column-settings.js";
-import { countdownBlock } from "./countdown-block.js";
-import { CUSTOM_BLOCK_TYPE_PATTERN } from "./custom-blocks.js";
+import { BUILTIN_CUSTOM_BLOCKS, countdownBlock } from "./countdown-block.js";
+import {
+  CUSTOM_BLOCK_TYPE_PATTERN,
+  resolveCustomBlockMap,
+} from "./custom-blocks.js";
+import type { CustomBlockDefinition } from "./custom-blocks.js";
 import type { ShowOn } from "./device-settings.js";
 import { deviceEntries } from "./device-settings.js";
 import type { Block, EmailStyle } from "./document.js";
@@ -941,3 +945,29 @@ export const blockSettingsFields = (
   { props, type }: Pick<Block, "props" | "type">,
   style: EmailStyle = {}
 ) => blockDefinitions.get(type)?.fields(props, style) ?? [];
+
+/**
+ * Returns a fresh cloned copy of the default `props` for any built-in Block
+ * type, or for a specific Custom Block when `type === "custom"` and
+ * `options.customType` is provided.
+ */
+export const getBlockDefaults = <Type extends BlockType>(
+  type: Type,
+  options?: {
+    readonly customBlocks?: readonly CustomBlockDefinition[] | undefined;
+    readonly customType?: string | undefined;
+  }
+): BlockProps[Type] => {
+  if (type === "custom" && options?.customType !== undefined) {
+    const map = resolveCustomBlockMap(
+      options.customBlocks,
+      BUILTIN_CUSTOM_BLOCKS
+    );
+    const def = map.get(options.customType);
+    return {
+      customType: options.customType,
+      data: def ? structuredClone(def.defaults) : {},
+    } as BlockProps[Type];
+  }
+  return structuredClone(definitionOf(type).defaults) as BlockProps[Type];
+};

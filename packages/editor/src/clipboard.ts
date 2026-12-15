@@ -1,14 +1,18 @@
-import type { Block, NewBlock, Row } from "@mailquilt/core";
+import { parseClipboard, serializeClipboard } from "@mailquilt/core";
+import type {
+  Block,
+  BlockProps,
+  NewBlock,
+  PasteRefusalCode,
+  Row,
+} from "@mailquilt/core";
 import {
-  copiedJson,
-  loadCopied,
   menuLinks,
   SOCIAL_NETWORKS,
   videoAlt,
   videoLabel,
   videoShown,
 } from "@mailquilt/core/internal";
-import type { BlockProps, PasteRefusalCode } from "@mailquilt/core/internal";
 import { DOMSerializer } from "prosemirror-model";
 
 import { BLOCK_VIEWS, hasRichText } from "./block-types.js";
@@ -160,7 +164,7 @@ export const writeCopy = (
   // A document of its own, where an Image's URL doesn't load.
   const doc = document.implementation.createHTMLDocument("");
   const wrapper = doc.createElement("div");
-  wrapper.setAttribute(COPIED, copiedJson(copied));
+  wrapper.setAttribute(COPIED, serializeClipboard(copied));
   // A Row's Columns each in an element of its own.
   const columns =
     "block" in copied
@@ -212,7 +216,7 @@ export const readPasted = (data: DataTransfer): Pasted => {
   const text = data.getData("text/plain");
   const copied = html ? copiedIn(html) : undefined;
   if (copied !== undefined) {
-    const loaded = loadCopied(copied);
+    const loaded = parseClipboard(copied);
     if (!loaded.ok) {
       return { refused: loaded.code };
     }

@@ -21,6 +21,41 @@ The HTML is ready to send. Merge Tags such as `{{first_name}}` are in it as they
 
 The built-in email HTML compiler loads lazily the first time you call `renderEmail()` on a `BlocksDocument`. A server that never renders an email never loads it.
 
+## Synchronous renderer & canvas preview (`createRenderer()`, `renderPreview()`)
+
+When building a custom editor canvas or running tight render loops without `await` per keystroke, warm the compiler once with `createRenderer()` to get a synchronous `SyncRenderer` (`{ renderEmail, renderPreview, renderText }`):
+
+```ts
+import { createRenderer, renderPreview } from "@mailquilt/renderer";
+
+// Async one-shot preview render
+const oneShot = await renderPreview(email, { device: "desktop" });
+
+// Or warm once for synchronous rendering on every state change
+const renderer = await createRenderer();
+const previewHtml = renderer.renderPreview(email, {
+  customBlocks,
+  device: "desktop",
+});
+const exportHtml = renderer.renderEmail(email, { customBlocks });
+const text = renderer.renderText(email, { customBlocks });
+```
+
+`renderPreview()` leaves `renderEmail()` export output untouched and tailors HTML specifically for interactive editor canvases:
+
+- Emits `data-mq-row-id`, `data-mq-column-id`, `data-mq-block-id`, `data-mq-block-type`, `data-mq-custom-type`, and `data-mq-show-on` attributes on rendered nodes so click selection and drag-and-drop hit-testing work directly in an iframe or Shadow DOM.
+- Renders clickable placeholders for empty Columns and unconfigured Image, Social, Video, Menu, and unregistered Custom Blocks.
+- Calls `definition.renderCanvas(props, ctx)` for Custom Blocks when defined (falling back to `renderHtml()`), passing `options.device` (`"desktop"` or `"phone"`).
+- Responsive column stacking and `phone` prop overrides use `@media (max-width: 479px)` rules, so mount the preview inside an `<iframe>` sized below `480px` for phone layout and style `[data-mq-show-on="phone"]` / `[data-mq-show-on="desktop"]` as needed.
+- Omits Outlook MSO/VML comments by default (`includeOutlookVml: false`) and disables raw ESP wrapper directives (`emitDynamic: false`) so previews render cleanly in browsers.
+
+## Rich text & social icon helpers
+
+`@mailquilt/renderer` also exports lower-level helpers for custom editors and previews:
+
+- `richTextToHtml(doc, options?)` and `headingToHtml(doc, options?)` convert `RichTextDocument` / `RichTextHeadingDocument` directly into email-safe inline HTML (`color`, `direction`, `fontFamily`, `fontSize`, `linkColor`, `mergeTagSyntax`, plus `level` and `align` on `headingToHtml()`).
+- `socialIconUrl(network, style, socialIconsUrl?)` returns the PNG icon URL for any Social Block network and icon style.
+
 ## Plain text
 
 `renderText()` writes the email as plain text, to send beside the HTML for email apps that show only text. Most sending services take both, and some build a worse one themselves when you send only HTML:

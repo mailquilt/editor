@@ -344,7 +344,7 @@ export interface TextHtmlOptions {
  * font on its tag, as a heading does, because some clients, such as Libero,
  * give a paragraph a font of their own.
  */
-export const richTextToHtml = (
+export const compileRichTextHtml = (
   { content }: RichTextDocument,
   fontFamily: string,
   { "font-size": fontSize, "line-height": lineHeight }: TextCss,
@@ -397,7 +397,7 @@ const hasText = ({ content }: RichTextHeadingDocument) =>
  * because email clients give a heading their own. With no text it's only an empty
  * line, as a screen reader would announce an empty heading.
  */
-export const headingToHtml = (
+export const compileHeadingHtml = (
   { content, level }: BlockProps["heading"],
   fontFamily: string,
   { "line-height": lineHeight, ...blockCss }: TextCss,
@@ -425,4 +425,93 @@ export const headingToHtml = (
     .map(([name, value]) => `${name}:${escapeAttribute(value)}`)
     .join(";");
   return `<${tag}${dirAttr} style="${TEXT_STYLE};${styles}">${lines}${lastLine}</${tag}>`;
+};
+
+const DEFAULT_FONT_FAMILY = "Arial, Helvetica, sans-serif";
+const DEFAULT_TEXT_COLOR = "#000000";
+const DEFAULT_TEXT_FONT_SIZE = 16;
+const HEADING_DEFAULT_FONT_SIZES = { 1: 32, 2: 24, 3: 20 } as const;
+
+const safeFontSizePx = (size: number | undefined, fallback: number): number =>
+  typeof size === "number" && Number.isFinite(size) && size > 0
+    ? Math.round(size)
+    : fallback;
+
+/** Options for the public `richTextToHtml()` helper. */
+export interface RichTextHtmlOptions {
+  readonly color?: string | undefined;
+  readonly direction?: TextDirection | undefined;
+  readonly fontFamily?: string | undefined;
+  readonly fontSize?: number | undefined;
+  readonly linkColor?: string | undefined;
+  readonly mergeTagSyntax?: MergeTagSyntax | undefined;
+}
+
+/** Options for the public `headingToHtml()` helper. */
+export interface HeadingHtmlOptions extends RichTextHtmlOptions {
+  readonly align?: "left" | "center" | "right" | undefined;
+  readonly level?: 1 | 2 | 3 | undefined;
+}
+
+/**
+ * Converts a Format `v7` `RichTextDocument` into email-safe inline HTML
+ * (`<p>`, `<ul>`, `<ol>`, `<strong>`, `<em>`, `<u>`, `<a>`, `<br />`).
+ */
+export const richTextToHtml = (
+  doc: RichTextDocument,
+  options: RichTextHtmlOptions = {}
+): string => {
+  const fontSize = safeFontSizePx(options.fontSize, DEFAULT_TEXT_FONT_SIZE);
+  const color = options.color ?? DEFAULT_TEXT_COLOR;
+  const linkColor = options.linkColor ?? color;
+  const css: TextCss = {
+    color,
+    "font-size": `${fontSize}px`,
+    "line-height": `${Math.ceil(fontSize * 1.5)}px`,
+  };
+  return compileRichTextHtml(
+    doc,
+    options.fontFamily ?? DEFAULT_FONT_FAMILY,
+    css,
+    linkColor,
+    {
+      direction: options.direction,
+      mergeTagSyntax: options.mergeTagSyntax,
+    }
+  );
+};
+
+/**
+ * Converts a Format `v7` `RichTextHeadingDocument` into a single email-safe
+ * heading (`<h1>`–`<h3>`, or `<p>` when empty).
+ */
+export const headingToHtml = (
+  doc: RichTextHeadingDocument,
+  options: HeadingHtmlOptions = {}
+): string => {
+  const level = options.level ?? 1;
+  const fontSize = safeFontSizePx(
+    options.fontSize,
+    HEADING_DEFAULT_FONT_SIZES[level]
+  );
+  const color = options.color ?? DEFAULT_TEXT_COLOR;
+  const linkColor = options.linkColor ?? color;
+  const align =
+    options.align ?? (options.direction === "rtl" ? "right" : "left");
+  const css: TextCss = {
+    color,
+    "font-size": `${fontSize}px`,
+    "line-height": `${Math.ceil(fontSize * 1.5)}px`,
+    "text-align": align,
+  };
+  return compileHeadingHtml(
+    { content: doc, level },
+    options.fontFamily ?? DEFAULT_FONT_FAMILY,
+    css,
+    linkColor,
+    {
+      direction: options.direction,
+      mergeTagSyntax: options.mergeTagSyntax,
+    }
+  );
 };

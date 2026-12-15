@@ -1361,6 +1361,7 @@ export const renderRowsList = (
         class=${expanded ? "ui rows-list" : "ui rows-list collapsed"}
         data-place=${place("rowsList")}
         data-testid="rows-list"
+        part="rows-list"
         ?data-adding=${open}
       >
         ${

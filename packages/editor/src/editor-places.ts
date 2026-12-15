@@ -287,9 +287,23 @@ const selectorOf = (places: readonly Place[]) =>
 
 const ANY_PLACE = `[data-place]${NOT_GHOST}`;
 
-/** The innermost of `places` that `element` is in, or is. */
-export const closestPlace = (element: Element, ...places: Place[]) =>
-  element.closest<HTMLElement>(selectorOf(places));
+/**
+ * The innermost of `places` that `element` is in, or is. Traverses through
+ * `assignedSlot` boundaries so light-DOM controls slotted into the editor's
+ * Inspector, Left Rail, or Canvas still resolve to their containing Place.
+ */
+export const closestPlace = (element: Element, ...places: Place[]) => {
+  const selector = selectorOf(places);
+  let node: Element | null = element;
+  while (node) {
+    const found = node.closest<HTMLElement>(selector);
+    if (found) {
+      return found;
+    }
+    node = node.assignedSlot ?? node.parentElement;
+  }
+  return null;
+};
 
 /** Whether `element` is in a place that belongs to the text being edited. */
 export const isOfText = (element: Element) =>

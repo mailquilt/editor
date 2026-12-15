@@ -1,0 +1,4 @@
+{
+  "main": "../dist/prosemirror.js",
+  "types": "../dist/prosemirror.d.ts"
+}

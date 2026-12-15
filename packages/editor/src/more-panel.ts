@@ -882,8 +882,11 @@ const renderMoreBody = (
   section: SettingsSection,
   api: PanelApi
 ) => html`
+  <slot name="inspector-start"></slot>
   ${
-    api.phone && (target.kind === "block" || target.kind === "row")
+    !api.readOnly &&
+    api.phone &&
+    (target.kind === "block" || target.kind === "row")
       ? renderActionTiles(target, api)
       : nothing
   }
@@ -938,7 +941,8 @@ const renderMoreBody = (
       : nothing
   }
   ${renderDynamicInspectorSections(target, api)}
-  ${target.kind === "email" ? nothing : renderMoreActions(target, api)}
+  ${target.kind === "email" || api.readOnly ? nothing : renderMoreActions(target, api)}
+  <slot name="inspector-end"></slot>
 `;
 
 /**
@@ -980,7 +984,7 @@ export const renderMore = (api: PanelApi) => {
     });
   }
   const quickActions =
-    target.kind === "block" || target.kind === "row"
+    !api.readOnly && (target.kind === "block" || target.kind === "row")
       ? actionsOf(target, api).filter(
           ({ action }) => action === "duplicate" || action === "delete"
         )
@@ -1006,6 +1010,7 @@ export const renderMore = (api: PanelApi) => {
       class=${api.bar.docked ? "ui more-panel docked" : "ui more-panel floating"}
       data-place=${place("morePanel")}
       data-testid="more-panel"
+      part="inspector"
     >
       ${
         description
@@ -1014,7 +1019,7 @@ export const renderMore = (api: PanelApi) => {
             >`
           : nothing
       }
-      <div class="more-head">
+      <div class="more-head" part="inspector-head">
         ${renderBreadcrumbs(target, api)}
         <div class="ins-title-row">
           <h2 class="ins-head-title">${title}</h2>
@@ -1057,7 +1062,7 @@ export const renderMore = (api: PanelApi) => {
           ? api.refusalNotice
           : nothing
       }
-      <div class="more-body thin-scrollbar">${body}</div>
+      <div class="more-body thin-scrollbar" part="inspector-body">${body}</div>
     </section>
   `;
   return api.bar.docked ? panel : html`<div class="more-float">${panel}</div>`;

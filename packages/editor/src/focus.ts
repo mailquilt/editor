@@ -674,7 +674,7 @@ export const createFocus = ({
               focus: (options) =>
                 toolbar.focus({ ...options, preventScroll: true }),
             }
-          : undefined)
+          : findPlace(root(), "editor"))
       );
     }
     // Without scrolling the page to it: in a Shell whose bottom is below the
@@ -1180,9 +1180,22 @@ export const createFocus = ({
       revealAfterUpdate = undefined;
       const found = named && find(named.target);
       const element = focused();
+      // Leave focus untouched when the user is interacting with a host-slotted
+      // light-DOM control inside the editor (e.g. `slot="inspector-end"`).
+      const { host } = root();
+      const docActive = host.ownerDocument.activeElement;
+      const inLightDomSlot =
+        !element &&
+        docActive instanceof Element &&
+        docActive !== host &&
+        host.contains(docActive);
       if (found) {
         found.focus(named.options);
-      } else if (target && (!element || element.matches(":disabled"))) {
+      } else if (
+        target &&
+        !inLightDomSlot &&
+        (!element || element.matches(":disabled"))
+      ) {
         restoreFocus(target, savedPickerSelection);
       }
       if (shown) {

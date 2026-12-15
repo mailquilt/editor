@@ -2,7 +2,9 @@ import type { BlockType } from "@mailquilt/core";
 import { css, html, nothing } from "lit";
 
 import { BLOCK_VIEWS } from "./block-types.js";
+import { customBlockIcon } from "./custom-block-view.js";
 import { place } from "./editor-places.js";
+import type { AllowedBlockEntry } from "./host-app.js";
 import { ICONS } from "./icons.js";
 import { keyLabel, withKeys } from "./key-map.js";
 import type { PanelApi } from "./panel-api.js";
@@ -137,18 +139,25 @@ export const renderLeftRail = (
     rowsExpanded,
   }: {
     addOpen: boolean;
-    blocks: readonly BlockType[];
+    blocks: readonly AllowedBlockEntry[];
     rowsExpanded: boolean;
   }
 ) => {
   const { text } = api;
   const openAddKey = keyLabel("workspace", "openAddPanel");
+  const railEntries = blocks.filter((entry) => {
+    if (entry.startsWith("custom:")) {
+      return Boolean(api.customBlocks?.has(entry.slice("custom:".length)));
+    }
+    return true;
+  });
   return html`
     <aside
       aria-label=${text("add.panel")}
       class="ui left-rail-dock"
       data-place=${place("leftRail")}
       data-testid="left-rail"
+      part="left-rail"
     >
       <div class="left-rails">
         <div class="rail-capsule" role="group" aria-label=${text("rows.list")}>
@@ -198,14 +207,39 @@ export const renderLeftRail = (
         </div>
 
         ${
-          blocks.length > 0
+          railEntries.length > 0
             ? html`<div
                 class="rail-capsule"
                 data-place=${place("leftRailBlocks")}
                 role="toolbar"
                 aria-label=${text("add.blocks")}
               >
-                ${blocks.map((type, index) => {
+                ${railEntries.map((entry, index) => {
+                  if (entry.startsWith("custom:")) {
+                    const customType = entry.slice("custom:".length);
+                    const def = api.customBlocks?.get(customType);
+                    if (!def) {
+                      return nothing;
+                    }
+                    const label = text("add.addBlock", { type: def.label });
+                    return html`
+                      <button
+                        aria-label=${label}
+                        class="rail-btn"
+                        data-block-type="custom"
+                        data-custom-type=${customType}
+                        data-place=${place("paletteItem")}
+                        data-tooltip=${label}
+                        data-tooltip-side="end"
+                        tabindex=${index === 0 ? "0" : "-1"}
+                        type="button"
+                        @click=${() => api.addCustomBlock?.(customType)}
+                      >
+                        ${customBlockIcon(def.icon)}
+                      </button>
+                    `;
+                  }
+                  const type = entry as BlockType;
                   const name = blockTypeName(type, text);
                   const label = text("add.addBlock", { type: name });
                   return html`
@@ -227,6 +261,7 @@ export const renderLeftRail = (
               </div>`
             : nothing
         }
+        <slot name="left-rail-end"></slot>
       </div>
     </aside>
   `;

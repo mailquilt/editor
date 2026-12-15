@@ -1,19 +1,34 @@
 import { isHtmlDocument, loadDocument, MailquiltError } from "@mailquilt/core";
 import type { EmailDocument, HtmlDocument } from "@mailquilt/core";
 
-import type { RenderEmailOptions } from "./compile-html.js";
+import type {
+  RenderEmailOptions,
+  RenderPreviewOptions,
+} from "./compile-html.js";
 import {
   rewriteMergeTagsInString,
   substituteSampleString,
   substituteString,
 } from "./dynamic-render.js";
+import { renderText } from "./render-text.js";
+import type { RenderTextOptions } from "./render-text.js";
+
+const loadCompiler = () => import("./compile-html.js");
 
 const compileBlocksDocument = async (
   document: Extract<EmailDocument, { kind: "blocks" }>,
   options: RenderEmailOptions
 ) => {
-  const { compileDocumentToHtml } = await import("./compile-html.js");
+  const { compileDocumentToHtml } = await loadCompiler();
   return compileDocumentToHtml(document, options);
+};
+
+const compileBlocksPreview = async (
+  document: Extract<EmailDocument, { kind: "blocks" }>,
+  options: RenderPreviewOptions
+) => {
+  const { compileDocumentToPreviewHtml } = await loadCompiler();
+  return compileDocumentToPreviewHtml(document, options);
 };
 
 const renderHtmlDocument = (
@@ -56,13 +71,6 @@ export const renderLoadedDocument = (
  * @param options - Optional locale, Merge Tag syntax, persona, sample values, Custom Blocks, and Social icon URL.
  * @returns The compiled email-client HTML string.
  * @throws {MailquiltError} Rejects with a typed `MailquiltError` if `document` fails `loadDocument()`.
- * @example
- * ```ts
- * const html = await renderEmail(savedEmail, {
- *   locale: "en",
- *   mergeTagSyntax: "handlebars",
- * });
- * ```
  */
 export const renderEmail = async (
   document: unknown,
@@ -74,4 +82,74 @@ export const renderEmail = async (
     throw new MailquiltError(loaded.code, loaded.reason);
   }
   return await renderLoadedDocument(loaded.document, options);
+};
+
+/**
+ * Renders a Mailquilt email into interactive browser-preview HTML for custom
+ * editors, with optional `data-mq-row-id`, `data-mq-column-id`,
+ * `data-mq-block-id`, and `data-mq-block-type` attributes and clickable
+ * placeholders for empty Columns and Blocks. Never mutates `renderEmail()`
+ * export output.
+ */
+export const renderPreview = async (
+  document: unknown,
+  options: RenderPreviewOptions = {}
+): Promise<string> => {
+  const loaded = loadDocument(document);
+  if (!loaded.ok) {
+    throw new MailquiltError(loaded.code, loaded.reason);
+  }
+  if (isHtmlDocument(loaded.document)) {
+    return renderHtmlDocument(loaded.document, options);
+  }
+  return await compileBlocksPreview(loaded.document, options);
+};
+
+/** Synchronous renderer handle returned by `createRenderer()` after preloading the compiler. */
+export interface SyncRenderer {
+  readonly renderEmail: (
+    document: unknown,
+    options?: RenderEmailOptions
+  ) => string;
+  readonly renderPreview: (
+    document: unknown,
+    options?: RenderPreviewOptions
+  ) => string;
+  readonly renderText: (
+    document: unknown,
+    options?: RenderTextOptions
+  ) => string;
+}
+
+/**
+ * Preloads the email HTML compiler once and returns a synchronous renderer
+ * (`renderEmail`, `renderPreview`, `renderText`) for high-throughput servers
+ * and flicker-free custom editor previews.
+ */
+export const createRenderer = async (): Promise<SyncRenderer> => {
+  const { compileDocumentToHtml, compileDocumentToPreviewHtml } =
+    await loadCompiler();
+  return {
+    renderEmail: (document, options = {}) => {
+      const loaded = loadDocument(document);
+      if (!loaded.ok) {
+        throw new MailquiltError(loaded.code, loaded.reason);
+      }
+      if (isHtmlDocument(loaded.document)) {
+        return renderHtmlDocument(loaded.document, options);
+      }
+      return compileDocumentToHtml(loaded.document, options);
+    },
+    renderPreview: (document, options = {}) => {
+      const loaded = loadDocument(document);
+      if (!loaded.ok) {
+        throw new MailquiltError(loaded.code, loaded.reason);
+      }
+      if (isHtmlDocument(loaded.document)) {
+        return renderHtmlDocument(loaded.document, options);
+      }
+      return compileDocumentToPreviewHtml(loaded.document, options);
+    },
+    renderText,
+  };
 };

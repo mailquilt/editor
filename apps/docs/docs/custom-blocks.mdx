@@ -150,7 +150,7 @@ In plain JavaScript or other frameworks:
 editor.customBlocks = [productCardBlock];
 ```
 
-Host-registered Custom Blocks appear in their own **Custom** section of the Add panel (and in the insert picker and `/` slash menu). The document saves them as `"type": "custom"` with `customType: "product-card"` and their props inside `data`, alongside the standard [Box](./document-format#box), `showOn`, and `phone` props.
+Host-registered Custom Blocks appear in their own **Custom** section of the Add panel (and in the insert picker and `/` slash menu). To also promote a Custom Block directly into the floating Left Rail, include `"custom:<type>"` in [`editor.blocks`](./presets-and-chrome#restricting-blocks-blocks-and-modes-modes) (for example `["text", "heading", "custom:product-card"]`). The document saves them as `"type": "custom"` with `customType: "product-card"` and their props inside `data`, alongside the standard [Box](./document-format#box), `showOn`, and `phone` props.
 
 ## Field types
 
@@ -169,7 +169,63 @@ Every entry in `fields` renders a matching Studio control in the Right Inspector
 | `"datetime"` | — | ISO 8601 date/time picker (also accepts a Merge Tag such as `{{sale_ends_at}}`). |
 | `"list"` | `itemLabel`, `addLabel?`, `itemFields` (`{ key, label, type, placeholder? }[]`) | Repeatable list of items with add, reorder and remove controls. Each item field supports `"text"`, `"url"`, `"number"`, or `"color"`. |
 
-Every field also accepts `description?`, `default?`, and `required?`.
+Every field also accepts `description?`, `default?`, `required?`, `group?`, and `when?`:
+
+- **`group?: string`** — groups consecutive fields under a clean section heading in the Right Inspector (for example `"Content"`, `"Button"`, `"Style"`).
+- **`when?: (props: Props) => boolean`** — conditionally shows or hides a field based on the Block's live props (useful for showing fields only when a toggle or select option is active).
+
+### Block-level async actions (`actions`)
+
+When a Custom Block needs to pull structured data from your app — such as picking a product from your catalog modal, fetching a live Shopify item, or resetting fields — add `actions` to `defineCustomBlock()`. Each action renders a button in the Right Inspector, handles busy/error states automatically, and commits the returned partial props atomically as one undo step:
+
+```ts
+export const productCardBlock = defineCustomBlock<ProductCardProps>({
+  type: "product-card",
+  label: "Product card",
+  defaults: {/* ... */},
+  fields: [
+    {
+      key: "title",
+      label: "Product name",
+      type: "text",
+      group: "Content",
+      required: true,
+    },
+    { key: "showBadge", label: "Show badge", type: "toggle", group: "Badge" },
+    {
+      key: "badge",
+      label: "Badge text",
+      type: "text",
+      group: "Badge",
+      when: (props) => Boolean(props.showBadge),
+    },
+  ],
+  actions: [
+    {
+      id: "pick-product",
+      label: "Choose product…",
+      async run(props, { blockId }) {
+        const product = await openProductPickerModal({
+          blockId,
+          current: props.title,
+        });
+        if (!product) return null; // user cancelled — make no change
+        return {
+          title: product.name,
+          price: product.formattedPrice,
+          imageUrl: product.imageUrl,
+          ctaUrl: product.url,
+        };
+      },
+    },
+  ],
+  renderHtml(props, ctx) {
+    /* ... */
+  },
+});
+```
+
+Returning `null` or `undefined` from `run()` cancels cleanly without creating an undo entry; throwing an `Error` displays its message inline under the action button. Actions are hidden automatically when `editor.readOnly` is `true`.
 
 To enforce cross-field rules or narrow types beyond what the field controls check, add an optional `validate(props)` hook returning `{ ok: true, value }` or `{ ok: false, reason }`. When you pass `customBlocks` to [`createEditor()`](./change-emails-in-code), Commands that insert or update that Custom Block run `validate()` too and refuse invalid values with `invalidProps`.
 

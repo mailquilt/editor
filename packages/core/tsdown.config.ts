@@ -4,7 +4,7 @@ import { writeJsonSchema } from "./json-schema.ts";
 
 export default defineConfig({
   dts: { sourcemap: false },
-  entry: ["src/index.ts", "src/internal.ts"],
+  entry: ["src/index.ts", "src/controller.ts", "src/internal.ts"],
   hooks: {
     "build:done": () => writeJsonSchema(new URL("dist/", import.meta.url)),
   },

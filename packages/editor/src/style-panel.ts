@@ -2779,6 +2779,7 @@ export const createStylePanel = ({
             .join(" ")}
           data-place=${place("stylePanel")}
           data-testid="style-panel"
+          part="style-panel"
           @keydown=${(event: KeyboardEvent) => {
             if (
               !event.defaultPrevented &&

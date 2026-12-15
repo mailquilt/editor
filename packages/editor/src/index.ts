@@ -3,6 +3,8 @@ export type {
   MailquiltChangeEvent,
   MailquiltErrorEvent,
   MailquiltPresenceEvent,
+  MailquiltSelectionChangeEvent,
+  MailquiltViewChangeEvent,
 } from "./mailquilt-editor.js";
 export type {
   CreateCommentInput,
@@ -41,6 +43,7 @@ export type {
   EditorAiTextDiffSegment,
 } from "./ai-types.js";
 export type {
+  AllowedBlockEntry,
   AvailableLocale,
   HostAppProperties,
   ImportHtmlHandler,
@@ -69,7 +72,7 @@ export type {
   MailquiltPreset,
   MailquiltTheme,
 } from "./theme.js";
-export type { Mode } from "./top-bar.js";
+export type { Device, Mode } from "./top-bar.js";
 export type { HostFont } from "./web-fonts.js";
 export type { SavedRow } from "./saved-rows.js";
 export type { SelectionTarget } from "./selection.js";
@@ -77,7 +80,16 @@ export type { StarterEmail } from "./starter-emails.js";
 export {
   BUILTIN_CUSTOM_BLOCKS,
   countdownBlock,
+  createEmail,
+  createHtmlEmail,
   defineCustomBlock,
+  headingText,
+  isBlocksDocument,
+  isHtmlDocument,
+  loadBlocksDocument,
+  loadDocument,
+  loadHtmlDocument,
+  richText,
 } from "@mailquilt/core";
 export type {
   BrandCheckOptions,
@@ -119,6 +131,8 @@ export type {
   ConditionRule,
   CountdownBlockProps,
   CountdownStyle,
+  CustomBlockAction,
+  CustomBlockActionContext,
   CustomBlockCheckProblem,
   CustomBlockDefinition,
   CustomBlockRenderContext,

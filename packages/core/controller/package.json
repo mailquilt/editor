@@ -1,0 +1,4 @@
+{
+  "main": "../dist/controller.js",
+  "types": "../dist/controller.d.ts"
+}

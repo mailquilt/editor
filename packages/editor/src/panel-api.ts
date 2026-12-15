@@ -194,6 +194,8 @@ interface EmailPanelApi {
  * changes it. A host's own panel would keep its own.
  */
 export interface OwnPanelsApi {
+  /** When `true`, the editor is in host-enforced read-only mode (UI mutations disabled). */
+  readOnly?: boolean | undefined;
   /** Whether `allowHtmlBlock` host opt-in is enabled (default: `false`). */
   allowHtmlBlock?: boolean | undefined;
   /** Allowed Block types in the left rail, Add panel and picker (default: all). */

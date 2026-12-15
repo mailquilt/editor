@@ -272,7 +272,7 @@ export const buildBlockCatalog = (
     ...(def.category === undefined ? {} : { category: def.category }),
     defaults: structuredClone(def.defaults) as Record<string, unknown>,
     ...(def.description === undefined ? {} : { description: def.description }),
-    fields: def.fields,
+    fields: def.fields.map(({ when: _when, ...field }) => field),
     label: def.label,
     type: def.type,
   }));

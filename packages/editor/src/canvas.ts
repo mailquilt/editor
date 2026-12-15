@@ -1656,34 +1656,36 @@ export const rowLook = (row: Row, style: EmailStyle) => {
 const renderStartRow = (api: PanelApi) => {
   const { text } = api;
   return html`
-    <div class="ui start-row" data-testid="start-row">
-      <div class="start-slot">
-        <p class="start-title">${text("canvas.startTitle")}</p>
-        <p class="start-text">${text("canvas.startText")}</p>
-        <div
-          aria-label=${text("canvas.startTitle")}
-          class="start-layouts"
-          data-place=${place("startLayouts")}
-          role="group"
-        >
-          ${ROW_LAYOUTS.map(
-            (layout, index) => html`
-              <button
-                aria-label=${text("add.addLayout", { layout })}
-                class="add-tile"
-                data-tooltip=${text("add.addLayout", { layout })}
-                tabindex=${index === 0 ? "0" : "-1"}
-                type="button"
-                @click=${({ detail }: MouseEvent) =>
-                  api.addRow(layout, detail === 0)}
-              >
-                ${renderThumbnail(layout)}
-              </button>
-            `
-          )}
+    <slot name="canvas-empty">
+      <div class="ui start-row" data-testid="start-row">
+        <div class="start-slot">
+          <p class="start-title">${text("canvas.startTitle")}</p>
+          <p class="start-text">${text("canvas.startText")}</p>
+          <div
+            aria-label=${text("canvas.startTitle")}
+            class="start-layouts"
+            data-place=${place("startLayouts")}
+            role="group"
+          >
+            ${ROW_LAYOUTS.map(
+              (layout, index) => html`
+                <button
+                  aria-label=${text("add.addLayout", { layout })}
+                  class="add-tile"
+                  data-tooltip=${text("add.addLayout", { layout })}
+                  tabindex=${index === 0 ? "0" : "-1"}
+                  type="button"
+                  @click=${({ detail }: MouseEvent) =>
+                    api.addRow(layout, detail === 0)}
+                >
+                  ${renderThumbnail(layout)}
+                </button>
+              `
+            )}
+          </div>
         </div>
       </div>
-    </div>
+    </slot>
   `;
 };
 

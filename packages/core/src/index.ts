@@ -1,4 +1,4 @@
-export { BLOCK_TYPES } from "./blocks.js";
+export { BLOCK_TYPES, getBlockDefaults, phoneValueKeys } from "./blocks.js";
 export type {
   Align,
   BlockProps,
@@ -12,6 +12,7 @@ export type {
   ImageBlockProps,
   MenuBlockProps,
   MenuLink,
+  PhoneValueTarget,
   SocialBlockProps,
   SocialIconSize,
   SocialIconStyle,
@@ -26,12 +27,29 @@ export type {
   BorderStyle,
   PaddingProps,
 } from "./box-settings.js";
+export {
+  contrastRatio,
+  isSolidColor,
+  parseColor,
+  relativeLuminance,
+  sameColor,
+} from "./color.js";
+export type { Rgba } from "./color.js";
+export { parseClipboard, serializeClipboard } from "./copied.js";
+export type {
+  CopiedItem,
+  ParsedClipboardResult,
+  PasteRefusalCode,
+} from "./copied.js";
+export { isHiddenOn, onPhone } from "./device-settings.js";
 export type { ShowOn } from "./device-settings.js";
 export type { VideoBlockProps, VideoPlayMode } from "./video-block.js";
 export { BUILTIN_CUSTOM_BLOCKS, countdownBlock } from "./countdown-block.js";
 export type { CountdownBlockProps, CountdownStyle } from "./countdown-block.js";
 export { defineCustomBlock } from "./custom-blocks.js";
 export type {
+  CustomBlockAction,
+  CustomBlockActionContext,
   CustomBlockCheckProblem,
   CustomBlockDefinition,
   CustomBlockRenderContext,
@@ -74,7 +92,15 @@ export { MailquiltError } from "./errors.js";
 export type { LoadErrorCode } from "./errors.js";
 export type { ColumnProps, VerticalAlign } from "./column-settings.js";
 export type { RowProps } from "./row-settings.js";
-export { headingText, richText } from "./rich-text.js";
+export { isFontFamily, isWebFont } from "./email-settings.js";
+export {
+  headingText,
+  isAllowedImageSrc,
+  isAllowedLinkHref,
+  isMergeTagName,
+  richText,
+  richTextToPlainText,
+} from "./rich-text.js";
 export type {
   RichTextDocument,
   RichTextHardBreak,
@@ -96,7 +122,7 @@ export type {
 } from "./command-schema.js";
 export type { RefusalCode } from "./commands.js";
 export type { RowLayout } from "./row-layouts.js";
-export { ROW_LAYOUTS } from "./row-layouts.js";
+export { ROW_LAYOUTS, rowLayoutOf } from "./row-layouts.js";
 export type {
   ApplyOptions,
   ApplyResult,
@@ -150,6 +176,14 @@ export type {
   RemoteRefusalCode,
   ValidateOperationsOptions,
 } from "./collaboration.js";
+export {
+  findBlock,
+  findBlockPosition,
+  findColumn,
+  findRow,
+  findRowByColumn,
+  findRowIndex,
+} from "./operations.js";
 export type { Operation } from "./operations.js";
 export { sanitizeEmailHtml } from "./sanitize-html.js";
 export type { SanitizeEmailHtmlOptions } from "./sanitize-html.js";

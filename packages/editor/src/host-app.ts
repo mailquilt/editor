@@ -33,8 +33,12 @@ import type {
 import type { SavedRow } from "./saved-rows.js";
 import type { StarterEmail } from "./starter-emails.js";
 import type { MailquiltStrings } from "./strings.js";
+import type { MailquiltPreset } from "./theme.js";
 import type { Mode } from "./top-bar.js";
 import type { HostFont } from "./web-fonts.js";
+
+/** Entry accepted by `blocks`: any built-in `BlockType` or `"custom:<customType>"`. */
+export type AllowedBlockEntry = BlockType | `custom:${string}`;
 
 /** One translation locale offered by the Host app's locale switcher. */
 export interface AvailableLocale {
@@ -105,11 +109,13 @@ export interface HostAppProperties {
    */
   availableLocales?: readonly AvailableLocale[] | undefined;
   /**
-   * Block types offered in the left rail, Add panel and insert picker. Without
-   * it, all built-in Block types (except `html` unless `allowHtmlBlock` is
-   * true) are offered.
+   * Block types offered in the left rail, Add panel and insert picker. Accepts
+   * built-in `BlockType` names as well as `"custom:<type>"` entries to promote
+   * registered Custom Blocks directly into the left rail and control ordering.
+   * Without it, all built-in Block types (except `html` unless `allowHtmlBlock`
+   * is true) are offered.
    */
-  blocks?: readonly BlockType[] | undefined;
+  blocks?: readonly AllowedBlockEntry[] | undefined;
   /**
    * Optional Brand Check guardrails (approved colors, approved fonts,
    * disallowed words, allowed link domains, and optional HTML size cap) run in
@@ -173,6 +179,12 @@ export interface HostAppProperties {
    * hold only system fonts.
    */
   fonts?: readonly HostFont[] | undefined;
+  /**
+   * Hides the built-in top bar when `true` so the Host app can render its own
+   * app header driven by imperative methods (`undo`, `redo`, `setMode`,
+   * `setDevice`, `setLocale`, `openRows`, `exitTextEditing`) and `mq-view-change`.
+   */
+  hideTopBar?: boolean | undefined;
   /**
    * Optional HTML → Blocks converter (such as `importHtml` from
    * `@mailquilt/importers`) enabling "Convert HTML to Blocks" inside the
@@ -278,6 +290,19 @@ export interface HostAppProperties {
    */
   presence?: readonly CollaboratorPresence[] | undefined;
   /**
+   * Presets offered in the top bar and phone menu (`"studio"`, `"simple"`).
+   * Without it, both presets are offered. Pass a single preset (such as
+   * `["simple"]`) to lock the layout and hide the preset switcher.
+   */
+  presets?: readonly MailquiltPreset[] | undefined;
+  /**
+   * When `true`, disables all UI mutations (typing, dragging, Add, Style,
+   * Inspector edits, mutating keyboard shortcuts, file drops, and Shell Import)
+   * without mutating the document. Selection, Check, comments, export, and
+   * imperative `apply()` / `applyRemote()` continue to work.
+   */
+  readOnly?: boolean | undefined;
+  /**
    * Optional ProseMirror plugin factory mounted on each Heading and Text Block
    * view so hosts can connect `y-prosemirror` or custom collaborative text
    * plugins with zero bundled CRDT dependency.
@@ -379,6 +404,7 @@ export const HOST_APP_PROPERTIES = Object.keys({
   customBlocks: true,
   deleteComment: true,
   fonts: true,
+  hideTopBar: true,
   importHtml: true,
   media: true,
   mergeTags: true,
@@ -387,6 +413,8 @@ export const HOST_APP_PROPERTIES = Object.keys({
   personas: true,
   pickImage: true,
   presence: true,
+  presets: true,
+  readOnly: true,
   replyToComment: true,
   resolveComment: true,
   richTextPlugins: true,
@@ -448,6 +476,68 @@ export const hasStringsChanged = (
   previous: MailquiltStrings | undefined
 ) => hasHostListChanged(next ?? {}, previous ?? {});
 
+const hasCustomBlockActionsChanged = (
+  a: CustomBlockDefinition["actions"],
+  b: CustomBlockDefinition["actions"]
+): boolean => {
+  if ((a?.length ?? 0) !== (b?.length ?? 0)) {
+    return true;
+  }
+  return (a ?? []).some((action, index) => {
+    const other = b?.[index];
+    return (
+      !other ||
+      action.id !== other.id ||
+      action.label !== other.label ||
+      action.description !== other.description ||
+      action.when !== other.when ||
+      action.run !== other.run
+    );
+  });
+};
+
+const hasCustomBlockMetadataChanged = (
+  a: CustomBlockDefinition,
+  b: CustomBlockDefinition
+): boolean =>
+  a.type !== b.type ||
+  a.label !== b.label ||
+  a.description !== b.description ||
+  a.icon !== b.icon ||
+  a.category !== b.category;
+
+const hasCustomBlockHooksChanged = (
+  a: CustomBlockDefinition,
+  b: CustomBlockDefinition
+): boolean =>
+  a.renderHtml !== b.renderHtml ||
+  a.renderCanvas !== b.renderCanvas ||
+  a.renderText !== b.renderText ||
+  a.validate !== b.validate ||
+  a.check !== b.check;
+
+const hasCustomBlockDefinitionChanged = (
+  a: CustomBlockDefinition,
+  b: CustomBlockDefinition | undefined
+): boolean => {
+  if (a === b) {
+    return false;
+  }
+  if (
+    !b ||
+    hasCustomBlockMetadataChanged(a, b) ||
+    hasCustomBlockHooksChanged(a, b)
+  ) {
+    return true;
+  }
+  return (
+    hasHostListChanged(a.defaults, b.defaults) ||
+    hasHostListChanged(a.fields, b.fields) ||
+    a.fields.some((field, index) => field.when !== b.fields[index]?.when) ||
+    hasCustomBlockActionsChanged(a.actions, b.actions)
+  );
+};
+
 /**
  * Whether the Host app's `customBlocks` changed. Custom Block definitions
  * include functions (`renderHtml`, `renderCanvas`, `validate`, `check`), which
@@ -465,28 +555,7 @@ export const hasCustomBlocksChanged = (
   if (nextList.length !== prevList.length) {
     return true;
   }
-  for (const [index, a] of nextList.entries()) {
-    const b = prevList[index];
-    if (a === b) {
-      continue;
-    }
-    if (
-      !b ||
-      a.type !== b.type ||
-      a.label !== b.label ||
-      a.description !== b.description ||
-      a.icon !== b.icon ||
-      a.category !== b.category ||
-      a.renderHtml !== b.renderHtml ||
-      a.renderCanvas !== b.renderCanvas ||
-      a.renderText !== b.renderText ||
-      a.validate !== b.validate ||
-      a.check !== b.check ||
-      hasHostListChanged(a.defaults, b.defaults) ||
-      hasHostListChanged(a.fields, b.fields)
-    ) {
-      return true;
-    }
-  }
-  return false;
+  return nextList.some((a, index) =>
+    hasCustomBlockDefinitionChanged(a, prevList[index])
+  );
 };

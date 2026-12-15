@@ -7,6 +7,9 @@ import type {
   CollaboratorPresence,
   Command,
   EmailDocument,
+  HtmlApplyOptions,
+  HtmlApplyResult,
+  HtmlCommand,
   HtmlOperation,
   LoadResult,
   Operation,
@@ -43,7 +46,30 @@ import type {
   MailquiltPreset,
   MailquiltTheme,
 } from "./theme.js";
-import { takeValueSetEarly } from "./value-set-early.js";
+import type { Device, Mode } from "./top-bar.js";
+import { capturePropertiesSetEarly } from "./value-set-early.js";
+
+/** Manual getter/setter properties on `<mailquilt-shell>` rescued lazily on upgrade (SSR-safe). */
+const SHELL_EARLY_PROPERTIES = [
+  "value",
+  "ai",
+  "checkLinks",
+  "createComment",
+  "deleteComment",
+  "importHtml",
+  "media",
+  "pickImage",
+  "replyToComment",
+  "resolveComment",
+  "richTextPlugins",
+  "saveRow",
+  "sendTest",
+  "updateSyncedRow",
+  "uploadImage",
+] as const;
+
+const SHELL_EXPORTPARTS =
+  "top-bar: header, workspace, canvas, left-rail, inspector, inspector-head, inspector-body, add-panel, rows-list, style-panel, check-panel, start-screen";
 
 /** The Shell's own buttons. */
 export type ShellAction = "export-html" | "export-json" | "import-json";
@@ -244,8 +270,11 @@ const downloadFile = (name: string, type: string, text: string) => {
  * @fires {MailquiltErrorEvent} mq-error - Fired when a document assigned to `value` is refused, with `{ reason }`.
  * @fires {MailquiltPresenceEvent} mq-presence - Fired when the local user's selection target, editing state, or mode changes.
  *
- * Slots: `header-start`, `header-end`.
- * CSS parts: `frame`, `header`, `heading`, `status`, `actions`, `export`, `export-html`, `export-json`, `import-json`, `messages`, `message`.
+ * @fires {MailquiltSelectionChangeEvent} mq-selection-change - Fired when the selected Block, Column, or Row changes.
+ * @fires {MailquiltViewChangeEvent} mq-view-change - Fired when Mode, device, preset, locale, or undo/redo availability changes.
+ *
+ * Slots: `header-start`, `header-end`, `inspector-start`, `inspector-end`, `left-rail-end`, `canvas-empty`.
+ * CSS parts: `frame`, `header`, `heading`, `status`, `actions`, `export`, `export-html`, `export-json`, `import-json`, `messages`, `message`, plus forwarded editor parts (`workspace`, `canvas`, `left-rail`, `inspector`, `inspector-head`, `inspector-body`, `add-panel`, `rows-list`, `style-panel`, `check-panel`, `start-screen`).
  * CSS custom properties: `--mq-accent`, `--mq-font-family`, `--mq-color-workspace`, `--mq-color-surface`, plus all `--mq-*` tokens in `custom-elements.json`.
  */
 export class MailquiltShell extends LitElement implements HostAppProperties {
@@ -276,6 +305,7 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
     customBlocks: { attribute: false, hasChanged: hasCustomBlocksChanged },
     deleteComment: { attribute: false, noAccessor: true },
     fonts: { attribute: false, hasChanged: hasHostListChanged },
+    hideTopBar: { attribute: "hide-top-bar", reflect: true, type: Boolean },
     importHtml: { attribute: false, noAccessor: true },
     media: { attribute: false, noAccessor: true },
     mergeTags: { attribute: false, hasChanged: hasHostListChanged },
@@ -284,6 +314,8 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
     personas: { attribute: false, hasChanged: hasHostListChanged },
     pickImage: { attribute: false, noAccessor: true },
     presence: { attribute: false, hasChanged: hasHostListChanged },
+    presets: { attribute: false, hasChanged: hasHostListChanged },
+    readOnly: { attribute: "read-only", reflect: true, type: Boolean },
     replyToComment: { attribute: false, noAccessor: true },
     resolveComment: { attribute: false, noAccessor: true },
     richTextPlugins: { attribute: false, noAccessor: true },
@@ -700,6 +732,8 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
   declare customBlocks: HostAppProperties["customBlocks"];
   /** Host web fonts offered under "Your fonts" in Style Mode. */
   declare fonts: HostAppProperties["fonts"];
+  /** Hides the built-in top bar when `true`. */
+  declare hideTopBar: HostAppProperties["hideTopBar"];
   /** Optional HTML → Blocks converter forwarded to `<mailquilt-editor>`. */
   get importHtml(): ImportHtmlHandler | undefined {
     return this.#editor.importHtml;
@@ -786,6 +820,10 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
   }
   /** Live remote collaborators currently viewing or editing this email. */
   declare presence: HostAppProperties["presence"];
+  /** Allowed editor layout presets (`"studio"`, `"simple"`). */
+  declare presets: HostAppProperties["presets"];
+  /** When `true`, disables all UI mutations without modifying the document. */
+  declare readOnly: HostAppProperties["readOnly"];
   /** Optional ProseMirror plugin factory mounted on each Text and Heading Block view. */
   get richTextPlugins(): HostAppProperties["richTextPlugins"] {
     return this.#editor.richTextPlugins;
@@ -825,14 +863,16 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
 
   /** The Shell's own words, in the Host app's where it gives them. */
   readonly #text = createText(() => this.strings);
+  /** Properties assigned onto `<mailquilt-shell>` before upgrade, flushed lazily once `#editor` exists. */
+  #earlyProps: Map<string, unknown> | undefined;
   #editorInstance: MailquiltEditor | undefined;
   /** Lazily created so instantiating `MailquiltShell` in SSR/Node does not touch `document`. */
   get #editor(): MailquiltEditor {
     if (this.#editorInstance === undefined) {
       const editor = document.createElement("mailquilt-editor");
       this.#editorInstance = editor;
-      // The Shell's top bar is the editor's, so `header` still styles it.
-      editor.setAttribute("exportparts", "top-bar: header");
+      // Forward editor CSS parts (excluding `frame`, which Shell owns).
+      editor.setAttribute("exportparts", SHELL_EXPORTPARTS);
       onSuppressedChange(editor, (email) => this.#onSuppressedChange(email));
       editor.addEventListener("mq-change", ({ detail }) => {
         this.#keep(detail.document);
@@ -847,8 +887,25 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
           text("shell.cantOpen", { reason: detail.reason })
         );
       });
+      this.#flushEarlyProps();
     }
     return this.#editorInstance;
+  }
+
+  #flushEarlyProps() {
+    const captured = this.#earlyProps;
+    if (!captured || captured.size === 0) {
+      return;
+    }
+    this.#earlyProps = undefined;
+    const record = this as unknown as Record<string, unknown>;
+    for (const [name, value] of captured) {
+      if (name === "value") {
+        this.#hostSets(value);
+      } else {
+        record[name] = value;
+      }
+    }
   }
   /**
    * How the editor shows what isn't on the device being viewed: as the
@@ -895,6 +952,8 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
    * panel. Made at the first render, as that's when there's a body to observe.
    */
   #bodyObserver: ResizeObserver | undefined;
+  /** Watches direct host children so dynamic `slot="canvas-empty"` mounts re-render. */
+  #slotObserver: MutationObserver | undefined;
   /** Set while the browser can't save the email. */
   #cantSave = false;
   /**
@@ -935,7 +994,8 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
     };
     this.addEventListener("dragover", refuseOutsideEditor);
     this.addEventListener("drop", refuseOutsideEditor);
-    takeValueSetEarly(this);
+    // Capture without instantiating `#editor` so SSR/Node constructors never touch `document`.
+    this.#earlyProps = capturePropertiesSetEarly(this, SHELL_EARLY_PROPERTIES);
   }
 
   get value(): EmailDocument | undefined {
@@ -959,7 +1019,9 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
   /** As on `<mailquilt-editor>`, and also straight after `value` is set. */
   async exportHtml(options?: Parameters<MailquiltEditor["exportHtml"]>[0]) {
     this.#requireDocument();
-    // As the first update would pass it on, which can be yet to come too.
+    // Forward export-affecting properties if called before the first update.
+    this.#editor.customBlocks = this.customBlocks;
+    this.#editor.mergeTagSyntax = this.mergeTagSyntax;
     this.#editor.socialIconsUrl = this.socialIconsUrl;
     return await this.#editor.exportHtml(options);
   }
@@ -967,6 +1029,8 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
   /** As on `<mailquilt-editor>`, and also straight after `value` is set. */
   exportText(options?: Parameters<MailquiltEditor["exportText"]>[0]) {
     this.#requireDocument();
+    this.#editor.customBlocks = this.customBlocks;
+    this.#editor.mergeTagSyntax = this.mergeTagSyntax;
     return this.#editor.exportText(options);
   }
 
@@ -977,6 +1041,110 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
       throw new Error("<mailquilt-shell> has no document");
     }
     return this.#editor.apply(command, options);
+  }
+
+  /** As on `<mailquilt-editor>`: validates and executes multiple Commands atomically as one undo step. */
+  applyAll(
+    commands: readonly Command[],
+    options?: Pick<ApplyOptions, "bypassLocks">
+  ): ApplyResult {
+    this.#ensureOpened();
+    if (!this.#editor.value) {
+      throw new Error("<mailquilt-shell> has no document");
+    }
+    return this.#editor.applyAll(commands, options);
+  }
+
+  /** As on `<mailquilt-editor>`: applies an `HtmlCommand` when a Full HTML Mode document is open. */
+  applyHtml(command: HtmlCommand, options?: HtmlApplyOptions): HtmlApplyResult {
+    this.#ensureOpened();
+    return this.#editor.applyHtml(command, options);
+  }
+
+  /** As on `<mailquilt-editor>`: whether a local step can be undone. */
+  get canUndo(): boolean {
+    this.#ensureOpened();
+    return this.#editor.canUndo;
+  }
+
+  /** As on `<mailquilt-editor>`: whether an undone step can be redone. */
+  get canRedo(): boolean {
+    this.#ensureOpened();
+    return this.#editor.canRedo;
+  }
+
+  /** As on `<mailquilt-editor>`: undoes the last local edit step. */
+  undo(): boolean {
+    this.#ensureOpened();
+    return this.#editor.undo();
+  }
+
+  /** As on `<mailquilt-editor>`: redoes the last undone edit step. */
+  redo(): boolean {
+    this.#ensureOpened();
+    return this.#editor.redo();
+  }
+
+  /** As on `<mailquilt-editor>`: returns the active Mode. */
+  getMode(): Mode {
+    return this.#editor.getMode();
+  }
+
+  /** As on `<mailquilt-editor>`: switches the active Mode. */
+  setMode(mode: Mode): void {
+    this.#ensureOpened();
+    this.#editor.setMode(mode);
+  }
+
+  /** As on `<mailquilt-editor>`: returns the active Canvas preview device. */
+  getDevice(): Device {
+    return this.#editor.getDevice();
+  }
+
+  /** As on `<mailquilt-editor>`: sets the Canvas preview device. */
+  setDevice(device: Device): void {
+    this.#editor.setDevice(device);
+  }
+
+  /** As on `<mailquilt-editor>`: returns the active translation locale code. */
+  getLocale(): string | undefined {
+    return this.#editor.getLocale();
+  }
+
+  /** As on `<mailquilt-editor>`: sets the active translation locale code. */
+  setLocale(locale: string | undefined): void {
+    this.#ensureOpened();
+    this.#editor.setLocale(locale);
+  }
+
+  /** As on `<mailquilt-editor>`: returns the active layout preset. */
+  getPreset(): MailquiltPreset {
+    return this.#editor.getPreset();
+  }
+
+  /** As on `<mailquilt-editor>`: switches the active layout preset. */
+  setPreset(preset: MailquiltPreset): void {
+    this.#editor.setPreset(preset);
+  }
+
+  /** As on `<mailquilt-editor>`: opens the Rows drawer or phone Rows sheet. */
+  openRows(): void {
+    this.#editor.openRows();
+  }
+
+  /** As on `<mailquilt-editor>`: closes the Rows drawer or phone sheet. */
+  closeRows(): void {
+    this.#editor.closeRows();
+  }
+
+  /** As on `<mailquilt-editor>`: opens the Inspector drawer or phone More sheet. */
+  openInspector(): void {
+    this.#editor.openInspector();
+  }
+
+  /** As on `<mailquilt-editor>`: exits inline text editing. */
+  exitTextEditing(): void {
+    this.#editor.exitTextEditing();
   }
 
   /** As on `<mailquilt-editor>`: applies remote Operations without touching local undo history. */
@@ -1019,15 +1187,32 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
     return this.#editor.subscribeOperations(listener);
   }
 
+  /** As on `<mailquilt-editor>`. Streams `HtmlOperation`s in Full HTML Mode. */
+  subscribeHtmlOperations(
+    listener: (operations: readonly HtmlOperation[], meta: ChangeMeta) => void
+  ): () => void {
+    return this.#editor.subscribeHtmlOperations(listener);
+  }
+
   override connectedCallback() {
     super.connectedCallback();
+    // Flush early-set callbacks/value once attached to a browser document.
+    void this.#editor;
     this.#observeBody();
+    if (typeof MutationObserver !== "undefined" && !this.#slotObserver) {
+      this.#slotObserver = new MutationObserver(() => {
+        this.requestUpdate();
+      });
+      this.#slotObserver.observe(this, { childList: true });
+    }
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback();
     this.#documentGeneration += 1;
     this.#bodyObserver?.disconnect();
+    this.#slotObserver?.disconnect();
+    this.#slotObserver = undefined;
     this.#closeMenu();
   }
 
@@ -1124,7 +1309,10 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
   /** The email's name and save status, Export and ⋯, and the messages. */
   #renderSlotted() {
     const named = this.actions?.split(/\s+/u);
-    const shows = (action: ShellAction) => named?.includes(action) ?? true;
+    const shows = (action: ShellAction) =>
+      action === "import-json" && this.readOnly
+        ? false
+        : (named?.includes(action) ?? true);
     const text = this.#text;
     const language = text("language");
     const isEmpty = isDocumentEmpty(this.#editor.value);
@@ -1161,9 +1349,19 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
     }
 
     const heading = this.#heading();
+    const hasCustomEmpty =
+      this.querySelector(':scope > [slot="canvas-empty"]') !== null;
     return html`
       <slot name="header-start" slot="header-start"></slot>
       <slot name="header-end" slot="header-end"></slot>
+      <slot name="inspector-start" slot="inspector-start"></slot>
+      <slot name="inspector-end" slot="inspector-end"></slot>
+      <slot name="left-rail-end" slot="left-rail-end"></slot>
+      ${
+        hasCustomEmpty
+          ? html`<slot name="canvas-empty" slot="canvas-empty"></slot>`
+          : nothing
+      }
       <div class="ui bar-start" slot="top-bar-start">
         <!--
           A heading the host sets is in the host page's language, and takes
@@ -1702,6 +1900,7 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
 
   /** Starts the Shell early if a caller reads or exports before the first update. */
   #ensureOpened() {
+    void this.#editor;
     if (this.#opening.state === "waiting") {
       this.#openSaved();
     }
