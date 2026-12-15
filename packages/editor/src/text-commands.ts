@@ -500,13 +500,11 @@ export const createTextCommands = (
     const { $from, empty } = state.selection;
     const inLastItem =
       isInItem($from) && $from.indexAfter(1) === $from.node(1).childCount;
-    if (
-      !(
-        empty &&
-        $from.parentOffset === $from.parent.content.size &&
-        (inLastItem || $from.depth === 1)
-      )
-    ) {
+    if (!(
+      empty &&
+      $from.parentOffset === $from.parent.content.size &&
+      (inLastItem || $from.depth === 1)
+    )) {
       return false;
     }
     const nextStart = $from.after(1);

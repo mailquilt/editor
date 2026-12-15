@@ -888,8 +888,8 @@ const targetSchema = (target: PhoneValueTarget) => {
 export const phoneValueKeys = (target: PhoneValueTarget): readonly string[] => {
   const schema = targetSchema(target);
   const phone = schema && entriesOf(schema).phone;
-  return phone
-    ? Object.keys(entriesOf((phone as { wrapped: v.GenericSchema }).wrapped))
+  return phone && "wrapped" in phone
+    ? Object.keys(entriesOf(phone.wrapped as v.GenericSchema))
     : [];
 };
 
