@@ -115,15 +115,22 @@ export interface RenderPreviewOptions extends RenderEmailOptions {
   device?: "desktop" | "phone" | undefined;
   /** Emits `data-mq-row-id`, `data-mq-column-id`, `data-mq-block-id`, and `data-mq-block-type` attributes. Defaults to `true`. */
   editorIds?: boolean | undefined;
+  /**
+   * Returns a scoped `<style>...<div data-mq-preview-root="true">...</div>`
+   * fragment (without `<!doctype html>`, `<html>`, `<head>`, or `<body>`) for
+   * direct Shadow DOM or container mounting without an `<iframe>`. Defaults to `false`.
+   */
+  fragment?: boolean | undefined;
   /** Includes Outlook MSO conditional markup and VML backgrounds. Defaults to `false` in preview mode for cleaner browser DOM. */
   includeOutlookVml?: boolean | undefined;
-  /** Renders clickable placeholders for empty Columns, empty Image/Social/Video/Menu Blocks, and unregistered Custom Blocks. Defaults to `true`. */
+  /** Renders clickable placeholders for empty canvas, empty Columns, empty Image/Social/Video/Menu Blocks, and unregistered Custom Blocks. Defaults to `true`. */
   placeholders?: boolean | undefined;
 }
 
 interface PreviewConfig {
   readonly device: "desktop" | "phone";
   readonly editorIds: boolean;
+  readonly fragment: boolean;
   readonly includeOutlookVml: boolean;
   readonly placeholders: boolean;
 }
@@ -1642,6 +1649,20 @@ const renderColumnMediaQueries = (widths: ReadonlySet<string>) => {
 const RESET_STYLES =
   '<style type="text/css"> #outlook a { padding:0; } body { margin:0;padding:0;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%; } table, td { border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt; } img { border:0;height:auto;line-height:100%; outline:none;text-decoration:none;-ms-interpolation-mode:bicubic; } p { display:block;margin:13px 0; } </style>';
 
+const FRAGMENT_RESET_STYLES =
+  '<style type="text/css"> [data-mq-preview-root="true"] table, [data-mq-preview-root="true"] td { border-collapse:collapse; } [data-mq-preview-root="true"] img { border:0;height:auto;line-height:100%;outline:none;text-decoration:none; } [data-mq-preview-root="true"] p { display:block;margin:13px 0; } </style>';
+
+const renderEmptyCanvasPlaceholder = (width: number) =>
+  `<div data-mq-empty-canvas="true" style="margin:0 auto;max-width:${width}px;padding:32px 16px;text-align:center;font-family:system-ui,sans-serif;font-size:13px;color:#64748b;background-color:#f8fafc;border:1px dashed #cbd5e1;box-sizing:border-box;">Empty email — add a row or block</div>`;
+
+const renderFragmentFontTags = (urls: readonly string[]) =>
+  urls
+    .map(
+      (url) =>
+        `<link href="${escapeAttribute(url)}" rel="stylesheet" type="text/css">`
+    )
+    .join("");
+
 const MSO_HEAD_XML =
   '<!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:AllowPNG/><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><![endif]--><!--[if lte mso 11]><style type="text/css"> .mj-outlook-group-fix { width:100% !important; } </style><![endif]-->';
 
@@ -1686,7 +1707,11 @@ const buildPhoneStyleTag = (rows: readonly Row[], context: CompileContext) => {
     : "";
 };
 
-const buildFontTags = (settings: EmailSettings, context: CompileContext) => {
+const buildFontTags = (
+  settings: EmailSettings,
+  context: CompileContext,
+  fragment = false
+) => {
   const drawnIn = [
     settings.fontFamily,
     ...(context.hasHeading ? [context.headingFontFamily] : []),
@@ -1700,7 +1725,40 @@ const buildFontTags = (settings: EmailSettings, context: CompileContext) => {
         .map(({ url }) => url)
     ),
   ];
-  return fontUrls.length > 0 ? renderFontTags(fontUrls) : "";
+  if (fontUrls.length === 0) {
+    return "";
+  }
+  return fragment ? renderFragmentFontTags(fontUrls) : renderFontTags(fontUrls);
+};
+
+const renderDocumentBody = (
+  rows: readonly Row[],
+  settings: EmailSettings,
+  context: CompileContext
+) =>
+  rows.length === 0 && context.preview?.placeholders
+    ? renderEmptyCanvasPlaceholder(settings.width)
+    : joinRowSections(rows.map((row) => renderRow(row, context)));
+
+const renderFragmentPreview = (
+  rows: readonly Row[],
+  settings: EmailSettings,
+  context: CompileContext,
+  {
+    bodyHtml,
+    dir,
+    escapedBg,
+    lang,
+  }: { bodyHtml: string; dir: string; escapedBg: string; lang: string }
+) => {
+  const fragmentHead = [
+    FRAGMENT_RESET_STYLES,
+    renderColumnMediaQueries(context.columnWidths),
+    context.hasImage ? IMAGE_MOBILE_STYLE : "",
+    buildPhoneStyleTag(rows, context),
+    buildFontTags(settings, context, true),
+  ].join("");
+  return `${fragmentHead}<div data-mq-preview-root="true" aria-roledescription="email" role="article" lang="${lang}" dir="${dir}" style="word-spacing:normal;background-color:${escapedBg};">${bodyHtml}</div>`;
 };
 
 const compileDocument = (
@@ -1757,10 +1815,21 @@ const compileDocument = (
     style,
   };
 
-  const bodyHtml = joinRowSections(rows.map((row) => renderRow(row, context)));
+  const bodyHtml = renderDocumentBody(rows, settings, context);
   const lang = settings.language ? escapeAttribute(settings.language) : "und";
   const dir = isRtl ? "rtl" : "auto";
   const bodyDirAttr = isRtl ? ' dir="rtl"' : "";
+  const escapedBg = escapeAttribute(pageBackground);
+
+  if (preview?.fragment) {
+    return renderFragmentPreview(rows, settings, context, {
+      bodyHtml,
+      dir,
+      escapedBg,
+      lang,
+    });
+  }
+
   const preheaderText = settings.preheader
     ? rewriteMergeTagsInString(settings.preheader, effectiveSyntax)
     : undefined;
@@ -1781,7 +1850,6 @@ const compileDocument = (
     buildFontTags(settings, context),
   ].join("");
 
-  const escapedBg = escapeAttribute(pageBackground);
   return `<!doctype html><html lang="${lang}" dir="${dir}" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"><head>${head}</head><body${bodyDirAttr}  style="word-spacing:normal;background-color:${escapedBg};">${preheaderHtml}<div aria-roledescription="email" role="article" lang="${lang}" dir="${dir}" style="word-spacing:normal;background-color:${escapedBg};" >${bodyHtml}</div></body></html> `;
 };
 
@@ -1794,7 +1862,7 @@ export const compileDocumentToHtml = (
 /**
  * Compiles a validated `BlocksDocument` into browser-ready preview HTML for
  * custom editors (never emits raw ESP tags inside tables, optionally adds
- * `data-mq-*` IDs and clickable placeholders for empty Columns/Blocks).
+ * `data-mq-*` IDs and clickable placeholders for empty canvas/Columns/Blocks).
  */
 export const compileDocumentToPreviewHtml = (
   rawDocument: BlocksDocument,
@@ -1803,6 +1871,7 @@ export const compileDocumentToPreviewHtml = (
   compileDocument(rawDocument, options, {
     device: options.device ?? "desktop",
     editorIds: options.editorIds ?? true,
+    fragment: options.fragment ?? false,
     includeOutlookVml: options.includeOutlookVml ?? false,
     placeholders: options.placeholders ?? true,
   });

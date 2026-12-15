@@ -365,4 +365,88 @@ describe(createEditorController, () => {
     const undone = ctrl.getDocument();
     expect(undone.kind === "html" ? undone.html : "").toBe("<p>Hi</p>");
   });
+
+  it("routes translatable edits into document.translations when locale is active and resolves translated reads", () => {
+    const ctrl = createEditorController({
+      document: createEmail({ empty: true }),
+    });
+    const inserted = ctrl.insertBlock("button", {
+      href: "https://example.com/en",
+      label: "Shop now",
+    });
+    const blockId = inserted.ok ? (inserted.createdId ?? "") : "";
+
+    ctrl.setLocale("fr");
+    expect(ctrl.getLocale()).toBe("fr");
+    expect(ctrl.getSnapshot().locale).toBe("fr");
+
+    expect(ctrl.setFieldValue({ blockId }, "label", "Acheter").ok).toBe(true);
+    expect(ctrl.getFieldValue({ blockId }, "label").effectiveValue).toBe(
+      "Acheter"
+    );
+
+    // Base English document stays untouched while resolved document shows French
+    ctrl.setLocale(undefined);
+    expect(ctrl.getFieldValue({ blockId }, "label").effectiveValue).toBe(
+      "Shop now"
+    );
+  });
+
+  it("batches multiple translated edits inside applyAll without clobbering earlier ones", () => {
+    const ctrl = createEditorController({
+      document: createEmail({ empty: true }),
+    });
+    const first = ctrl.insertBlock("button", { label: "One" });
+    const second = ctrl.insertBlock("button", { label: "Two" });
+    const firstId = first.ok ? (first.createdId ?? "") : "";
+    const secondId = second.ok ? (second.createdId ?? "") : "";
+
+    ctrl.setLocale("es");
+    const res = ctrl.applyAll([
+      { blockId: firstId, props: { label: "Uno" }, type: "updateBlockProps" },
+      { blockId: secondId, props: { label: "Dos" }, type: "updateBlockProps" },
+    ]);
+    expect(res.ok).toBe(true);
+    expect(ctrl.getFieldValue({ blockId: firstId }, "label").value).toBe("Uno");
+    expect(ctrl.getFieldValue({ blockId: secondId }, "label").value).toBe(
+      "Dos"
+    );
+    const resolved = ctrl.getResolvedDocument();
+    expect(resolved.kind === "blocks" ? resolved.settings.language : "").toBe(
+      "es"
+    );
+  });
+
+  it("reads and updates Custom Block props.data.* via getCustomFieldValue, setCustomFieldValue, and updateCustomData", () => {
+    const card = defineCustomBlock({
+      defaults: { badge: "New", title: "Coffee" },
+      fields: [
+        { key: "title", label: "Title", type: "text" },
+        { key: "badge", label: "Badge", type: "text" },
+      ],
+      label: "Card",
+      renderHtml: (p) => `<div>${p.title}</div>`,
+      type: "promo-card",
+    });
+    const ctrl = createEditorController({
+      customBlocks: [card],
+      document: createEmail({ empty: true }),
+    });
+    const inserted = ctrl.insertCustomBlock("promo-card");
+    const blockId = inserted.ok ? (inserted.createdId ?? "") : "";
+
+    expect(ctrl.getCustomFieldValue(blockId, "title")).toBe("Coffee");
+    expect(ctrl.setCustomFieldValue(blockId, "title", "Espresso").ok).toBe(
+      true
+    );
+    expect(ctrl.getCustomFieldValue(blockId, "title")).toBe("Espresso");
+
+    expect(
+      ctrl.updateCustomData(blockId, { badge: "Sale", title: "Kenya AA" }).ok
+    ).toBe(true);
+    expect([
+      ctrl.getCustomFieldValue(blockId, "title"),
+      ctrl.getCustomFieldValue(blockId, "badge"),
+    ]).toStrictEqual(["Kenya AA", "Sale"]);
+  });
 });

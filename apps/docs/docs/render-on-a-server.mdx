@@ -44,7 +44,8 @@ const text = renderer.renderText(email, { customBlocks });
 `renderPreview()` leaves `renderEmail()` export output untouched and tailors HTML specifically for interactive editor canvases:
 
 - Emits `data-mq-row-id`, `data-mq-column-id`, `data-mq-block-id`, `data-mq-block-type`, `data-mq-custom-type`, and `data-mq-show-on` attributes on rendered nodes so click selection and drag-and-drop hit-testing work directly in an iframe or Shadow DOM.
-- Renders clickable placeholders for empty Columns and unconfigured Image, Social, Video, Menu, and unregistered Custom Blocks.
+- Renders clickable placeholders for an empty email canvas (`data-mq-empty-canvas="true"`), empty Columns (`data-mq-empty-column="true"`), and unconfigured Image, Social, Video, Menu, and unregistered Custom Blocks (disable with `placeholders: false`).
+- Pass `fragment: true` to return a scoped `<style>...<div data-mq-preview-root="true">...</div>` fragment (without `<!doctype html>`, `<html>`, `<head>`, or `<body>`) for direct Shadow DOM mounting without an `<iframe>`.
 - Calls `definition.renderCanvas(props, ctx)` for Custom Blocks when defined (falling back to `renderHtml()`), passing `options.device` (`"desktop"` or `"phone"`).
 - Responsive column stacking and `phone` prop overrides use `@media (max-width: 479px)` rules, so mount the preview inside an `<iframe>` sized below `480px` for phone layout and style `[data-mq-show-on="phone"]` / `[data-mq-show-on="desktop"]` as needed.
 - Omits Outlook MSO/VML comments by default (`includeOutlookVml: false`) and disables raw ESP wrapper directives (`emitDynamic: false`) so previews render cleanly in browsers.

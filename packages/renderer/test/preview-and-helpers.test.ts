@@ -152,4 +152,28 @@ describe("renderer preview, sync renderer, and public helpers", () => {
     );
     expect(icon).toBe("https://cdn.example/icons/linkedin-color.png");
   });
+
+  it("emits an empty-canvas placeholder in renderPreview when rows are empty unless placeholders is false", async () => {
+    const empty = createEmail({ empty: true });
+    const withPlaceholder = await renderPreview(empty);
+    const withoutPlaceholder = await renderPreview(empty, {
+      placeholders: false,
+    });
+    const exported = await renderEmail(empty);
+
+    expect(withPlaceholder).toContain('data-mq-empty-canvas="true"');
+    expect(withoutPlaceholder).not.toContain("data-mq-empty-canvas");
+    expect(exported).not.toContain("data-mq-empty-canvas");
+  });
+
+  it("supports fragment: true in renderPreview for Shadow DOM mounting without doctype or html wrapper", async () => {
+    const { doc, row } = buildTwoColumnDoc();
+    const fragment = await renderPreview(doc, { fragment: true });
+
+    expect(fragment).toContain('data-mq-preview-root="true"');
+    expect(fragment).toContain(`data-mq-row-id="${row.id}"`);
+    expect(fragment).not.toContain("<!doctype html>");
+    expect(fragment).not.toContain("<html");
+    expect(fragment).not.toContain("<body");
+  });
 });

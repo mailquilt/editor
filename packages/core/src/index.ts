@@ -212,6 +212,7 @@ export {
   countTranslationProgress,
   isRtlLanguage,
   resolveDocumentLocale,
+  rewriteCommandForLocale,
   TEXT_DIRECTIONS,
 } from "./translations.js";
 export type {
@@ -220,3 +221,29 @@ export type {
   TranslationProgress,
   TranslationVariant,
 } from "./translations.js";
+export {
+  getBlockFieldSpecs,
+  getColumnFieldSpecs,
+  getEmailFieldSpecs,
+  getEmailStyleFieldSpecs,
+  getRowFieldSpecs,
+} from "./inspector-specs.js";
+export type {
+  FieldSpec,
+  FieldSpecListItemField,
+  FieldSpecOption,
+  FieldSpecSection,
+} from "./inspector-specs.js";
+export {
+  resolveBlockStyle,
+  resolveColumnStyle,
+  resolveRowStyle,
+} from "./resolved-styles.js";
+export type {
+  ResolvedBlockStyle,
+  ResolvedBorder,
+  ResolvedColumnStyle,
+  ResolvedPadding,
+  ResolvedRowStyle,
+  ResolveStyleOptions,
+} from "./resolved-styles.js";

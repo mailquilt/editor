@@ -10,8 +10,13 @@ import {
   alignField,
   alignSchema,
   ALT_TEXT_FIELD,
+  BUTTON_LOOK,
+  DEFAULT_SPACER_HEIGHT,
+  DIVIDER_LOOK,
   fontSizeField,
   hasAltText,
+  HEADING_FONT_SIZES,
+  HEADING_LOOK,
   lineHeightFor,
   LINK_FIELD,
   TEXT_LOOK,
@@ -139,11 +144,6 @@ export const textBlock = {
   },
 } satisfies BlockDefinition<TextBlockProps>;
 
-/** What a Heading looks like until a person changes it. */
-const HEADING_LOOK = { align: "left", color: "#000000" } as const;
-
-const HEADING_FONT_SIZES = { 1: 32, 2: 24, 3: 20 } as const;
-
 /** The level dropdown, whose values are all the schema accepts. */
 const LEVEL_OPTIONS = [
   { labelId: "level.1", value: 1 },
@@ -223,13 +223,6 @@ const headingBlock = {
     };
   },
 } satisfies BlockDefinition<HeadingBlockProps>;
-
-/** What a Button looks like until a person changes it. */
-const BUTTON_LOOK = {
-  align: "left",
-  backgroundColor: "#2563eb",
-  color: "#ffffff",
-} as const;
 
 /** Properties of a Button Block (`type: "button"`). */
 export interface ButtonBlockProps extends BlockBoxProps {
@@ -435,9 +428,6 @@ const imageBlock = {
   }),
 } satisfies BlockDefinition<ImageBlockProps>;
 
-/** What a Divider looks like until a person changes it. */
-const DIVIDER_LOOK = { color: "#d4d4d8", thickness: 1 } as const;
-
 const MAX_DIVIDER_THICKNESS = 100;
 
 /** Properties of a Divider Block (`type: "divider"`). */
@@ -481,8 +471,6 @@ const dividerBlock = {
     "border-width": `${thickness}px`,
   }),
 } satisfies BlockDefinition<DividerBlockProps>;
-
-const DEFAULT_SPACER_HEIGHT = 24;
 
 const MAX_SPACER_HEIGHT = 1000;
 
