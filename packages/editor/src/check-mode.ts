@@ -3233,6 +3233,7 @@ const renderPanel = (view: CheckView) => {
         aria-labelledby="check-title"
         class="check-panel thin-scrollbar"
         data-place=${place("checkPanel")}
+        part="check-panel"
         role="region"
         tabindex="-1"
       >
@@ -3551,7 +3552,9 @@ const renderPlainTextCode = (view: CheckView, samples: boolean) => {
     run,
     samples
   );
-  const modeSwitch = events.onPlainTextChange
+  const canEditPlainText =
+    view.canEdit !== false && Boolean(events.onPlainTextChange);
+  const modeSwitch = canEditPlainText
     ? html`<div
         aria-label=${text("check.plainTextMode")}
         class="segments check-text-mode"
@@ -3587,7 +3590,7 @@ const renderPlainTextCode = (view: CheckView, samples: boolean) => {
       </div>`
     : nothing;
 
-  const editable = isCustom && !samples && Boolean(events.onPlainTextChange);
+  const editable = isCustom && !samples && canEditPlainText;
   const body = editable
     ? html`<textarea
         aria-label=${text("check.plainTextLabel")}
@@ -3613,7 +3616,7 @@ const renderPlainTextCode = (view: CheckView, samples: boolean) => {
     ? html`<div class="check-code-foot" data-testid="plain-text-foot">
         <p>${samples ? text("check.plainTextSamplesReadOnly") : customNote}</p>
         ${
-          events.onPlainTextChange
+          canEditPlainText
             ? html`<button
                 class="text-button check-reset-auto"
                 data-action="plain-text-reset"

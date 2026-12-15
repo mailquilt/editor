@@ -5,6 +5,7 @@ import type {
   BlocksDocument,
   Command,
   CountdownBlockProps,
+  CustomBlockAction,
   CustomBlockDefinition,
   EmailSettings,
   EmailStyle,
@@ -147,6 +148,24 @@ export interface CustomBlockControllerHost {
   text: Text;
 }
 
+const actionKeyFor = (blockId: string, actionId: string) =>
+  `${blockId}:action:${actionId}`;
+
+const mergeActionPatch = (
+  base: Record<string, unknown>,
+  patch: Record<string, unknown>
+): Record<string, unknown> => {
+  const entries = new Map<string, unknown>(Object.entries(base));
+  for (const [propKey, propValue] of Object.entries(patch)) {
+    if (propValue === undefined) {
+      entries.delete(propKey);
+    } else {
+      entries.set(propKey, propValue);
+    }
+  }
+  return Object.fromEntries(entries);
+};
+
 export const createCustomBlockController = ({
   apply,
   email,
@@ -155,6 +174,47 @@ export const createCustomBlockController = ({
   text,
 }: CustomBlockControllerHost) => {
   const drafts = new Map<string, CustomFieldDraft>();
+  const actionRunning = new Set<string>();
+  const actionErrors = new Map<string, string>();
+
+  const commitActionPatch = (
+    blockId: string,
+    definition: CustomBlockDefinition,
+    action: CustomBlockAction,
+    patch: Record<string, unknown>
+  ) => {
+    const key = actionKeyFor(blockId, action.id);
+    const liveDoc = email?.();
+    const found = liveDoc ? locate(liveDoc, blockId)?.block : undefined;
+    if (
+      !found ||
+      found.type !== "custom" ||
+      found.props.customType !== definition.type
+    ) {
+      return;
+    }
+    const nextData = mergeActionPatch(found.props.data, patch);
+    if (definition.validate) {
+      const check = definition.validate(nextData);
+      if (!check.ok) {
+        actionErrors.set(key, check.reason);
+        return;
+      }
+    }
+    const result = apply({
+      blockId: found.id,
+      props: { data: nextData },
+      type: "updateBlockProps",
+    });
+    if (result?.ok || result?.code === "unchanged") {
+      for (const propKey of Object.keys(patch)) {
+        drafts.delete(draftKeyFor(found.id, propKey));
+      }
+      say(action.label);
+    } else {
+      actionErrors.set(key, result?.reason ?? text("custom.invalidNumber"));
+    }
+  };
 
   const commitData = (
     block: CustomBlock,
@@ -197,6 +257,57 @@ export const createCustomBlockController = ({
     clear() {
       if (drafts.size > 0) {
         drafts.clear();
+      }
+      actionRunning.clear();
+      actionErrors.clear();
+    },
+
+    actionState(blockId: string, actionId: string) {
+      const key = actionKeyFor(blockId, actionId);
+      return {
+        error: actionErrors.get(key),
+        running: actionRunning.has(key),
+      };
+    },
+
+    async runAction(
+      block: CustomBlock,
+      definition: CustomBlockDefinition,
+      action: CustomBlockAction
+    ) {
+      const key = actionKeyFor(block.id, action.id);
+      if (actionRunning.has(key)) {
+        return;
+      }
+      const doc = email?.();
+      if (!doc) {
+        return;
+      }
+      actionRunning.add(key);
+      actionErrors.delete(key);
+      requestUpdate();
+      try {
+        const patch = await action.run(structuredClone(block.props.data), {
+          blockId: block.id,
+          settings: doc.settings,
+          style: doc.settings.style ?? {},
+        });
+        if (patch && typeof patch === "object") {
+          commitActionPatch(
+            block.id,
+            definition,
+            action,
+            patch as Record<string, unknown>
+          );
+        }
+      } catch (error) {
+        actionErrors.set(
+          key,
+          error instanceof Error ? error.message : String(error)
+        );
+      } finally {
+        actionRunning.delete(key);
+        requestUpdate();
       }
     },
 
@@ -421,6 +532,38 @@ export const customBlockStyles = css`
     gap: 6px;
     line-height: 1.45;
     padding: 10px 12px;
+  }
+
+  .custom-group-heading {
+    border-block-start: 1px solid var(--_mq-hairline);
+    color: var(--mq-color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    margin: 12px 0 4px;
+    padding-block-start: 10px;
+    text-transform: uppercase;
+  }
+
+  .custom-group-heading:first-of-type {
+    border-block-start: 0;
+    margin-block-start: 0;
+    padding-block-start: 0;
+  }
+
+  .custom-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-block-end: 10px;
+  }
+
+  .custom-action-btn {
+    align-items: center;
+    display: inline-flex;
+    gap: 6px;
+    justify-content: center;
+    width: 100%;
   }
 
   .custom-unregistered-ins code {
@@ -1624,12 +1767,40 @@ const renderPublicField = (
   }
 };
 
+const isFieldVisible = (
+  field: PublicSettingsField,
+  data: Record<string, unknown>
+): boolean => {
+  if (!field.when) {
+    return true;
+  }
+  try {
+    return Boolean(field.when(data));
+  } catch {
+    return true;
+  }
+};
+
+const isActionVisible = (
+  action: CustomBlockAction,
+  data: Record<string, unknown>
+): boolean => {
+  if (!action.when) {
+    return true;
+  }
+  try {
+    return Boolean(action.when(data));
+  } catch {
+    return true;
+  }
+};
+
 /** Renders the auto-generated Studio v2 Inspector for a Custom Block. */
 export const renderCustomBlockInspector = (
   block: CustomBlock,
   api: PanelApi
 ) => {
-  const { customBlocks, text } = api;
+  const { customBlock: controller, customBlocks, text } = api;
   const definition = customBlocks?.get(block.props.customType);
   if (!definition) {
     return html`
@@ -1641,6 +1812,33 @@ export const renderCustomBlockInspector = (
       </div>
     `;
   }
+  const visibleFields = definition.fields.filter((field) =>
+    isFieldVisible(field, block.props.data)
+  );
+  const visibleActions = api.readOnly
+    ? []
+    : (definition.actions ?? []).filter((action) =>
+        isActionVisible(action, block.props.data)
+      );
+
+  // Preserve declaration order while emitting a section heading whenever `group` changes.
+  let activeGroup: string | undefined;
+  const fieldTemplates = visibleFields.map((field) => {
+    const showHeading =
+      field.group !== undefined && field.group !== activeGroup;
+    if (field.group !== undefined) {
+      activeGroup = field.group;
+    }
+    return html`
+      ${
+        showHeading
+          ? html`<h3 class="custom-group-heading">${field.group}</h3>`
+          : nothing
+      }
+      ${renderPublicField(block, definition, field, api)}
+    `;
+  });
+
   return html`
     <div
       class="settings"
@@ -1648,11 +1846,51 @@ export const renderCustomBlockInspector = (
       data-testid="custom-block-inspector"
     >
       <div class="section">
+        ${
+          visibleActions.length > 0 && controller
+            ? html`<div
+                class="custom-actions"
+                data-testid="custom-block-actions"
+              >
+                ${visibleActions.map((action) => {
+                  const state = controller.actionState(block.id, action.id);
+                  return html`
+                    <div class="field">
+                      <button
+                        class="text-button custom-action-btn"
+                        data-action=${`custom-action-${action.id}`}
+                        ?disabled=${state.running}
+                        type="button"
+                        @click=${() => {
+                          void controller.runAction(block, definition, action);
+                        }}
+                      >
+                        ${state.running ? html`<span class="spinner" aria-hidden="true"></span>` : nothing}
+                        <span>${action.label}</span>
+                      </button>
+                      ${
+                        action.description
+                          ? html`<p class="description">
+                              ${action.description}
+                            </p>`
+                          : nothing
+                      }
+                      ${
+                        state.error
+                          ? html`<p class="error" role="alert">
+                              ${state.error}
+                            </p>`
+                          : nothing
+                      }
+                    </div>
+                  `;
+                })}
+              </div>`
+            : nothing
+        }
         <fieldset>
           <legend class="visually-hidden">${definition.label}</legend>
-          ${definition.fields.map((field) =>
-            renderPublicField(block, definition, field, api)
-          )}
+          ${fieldTemplates}
         </fieldset>
       </div>
     </div>

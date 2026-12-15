@@ -64,6 +64,17 @@ const fromMjml = importMjml(mjmlSource);
 const fromHtml = importHtml(htmlSource, { allowHtmlFallback: true });
 ```
 
+### Convert inline HTML to rich text (`htmlToRichText`, `htmlToHeadingText`)
+
+Convert inline HTML fragments into validated Format `v7` `RichTextDocument` or `RichTextHeadingDocument` values (preserving links, marks, lists, and `{{merge_tag}}` tokens) when building custom editors:
+
+```ts
+import { htmlToHeadingText, htmlToRichText } from "@mailquilt/importers";
+
+const body = htmlToRichText("<p>Hello <strong>{{first_name}}</strong>!</p>");
+const heading = htmlToHeadingText("Spring <em>release</em>");
+```
+
 ### Wire into `<mailquilt-editor>` / `<mailquilt-shell>`
 
 Call `importEmail()` in your host app's template picker or migration flow and pass the returned `document` as `value`. Pass `importHtml` to enable **Convert HTML to Blocks** when leaving Full HTML Mode:

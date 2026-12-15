@@ -1,6 +1,6 @@
 ---
 title: Presets, chrome & slots
-description: Switch between Studio and Simple writing presets, dock the editor flush inside an existing panel, restrict allowed Blocks or Modes, and slot custom controls into the top bar.
+description: Switch or lock Studio and Simple presets, hide the top bar, enable read-only review mode, restrict Blocks or Modes, promote Custom Blocks to the left rail, and customize slots and CSS parts.
 seo:
   title: "Simple writing mode, docked chrome, block restrictions and header slots"
 ---
@@ -28,6 +28,32 @@ Set `preset` as an HTML attribute or DOM property:
 
 Because `preset` is an HTML attribute as well as a property, server-rendered `<mailquilt-editor preset="simple">` keeps the preset before the element upgrades, avoiding layout flash. Both presets read and write the exact same `EmailDocument`.
 
+### Locking the preset (`presets`)
+
+To keep authors in a single preset and hide the top-bar **Simple | Studio** switcher, pass `presets`:
+
+```ts
+editor.presets = ["simple"]; // locks the editor to Simple mode and hides the switcher
+```
+
+## Hide the built-in top bar (`hideTopBar`)
+
+Set `hide-top-bar` (attribute) or `hideTopBar = true` (property) to build your own host toolbar while keeping the Mailquilt canvas, rails, and Inspector intact:
+
+```html
+<mailquilt-editor chrome="docked" hide-top-bar></mailquilt-editor>
+```
+
+Pair `hideTopBar` with the [programmatic API](./programmatic-api) (`undo()`, `redo()`, `setMode()`, `setDevice()`, `setLocale()`, `mq-view-change`) so your app's own header drives Undo/Redo, Mode tabs, Desktop/Phone switching, and export cleanly.
+
+## Read-only / review mode (`readOnly`)
+
+Set `read-only` (attribute) or `readOnly = true` (property) to disable all end-user editing UI (typing, dragging, inserting, Inspector mutations, Check auto-fixes, and Shell JSON import) while keeping selection, device preview, Check inspection, review comments, and programmatic API calls (`apply()`, `applyAll()`, `applyRemote()`, `undo()`, `redo()`) active:
+
+```html
+<mailquilt-editor read-only></mailquilt-editor>
+```
+
 ## Floating vs docked chrome (`chrome`)
 
 Set `chrome` to control how the editor sits inside your page:
@@ -52,6 +78,12 @@ When your product only needs a focused subset of email building blocks — for e
 editor.blocks = ["text", "heading", "image", "button", "divider"];
 ```
 
+You can also promote any registered [Custom Block](./custom-blocks) directly into the floating Left Rail and `/` menu by prefixing its `type` with `"custom:"`:
+
+```ts
+editor.blocks = ["text", "heading", "image", "button", "custom:product-card"];
+```
+
 Restrict which Modes appear in the top bar via `modes` (`"edit" | "style" | "check"`):
 
 ```ts
@@ -61,33 +93,44 @@ editor.modes = ["edit", "check"];
 
 Existing Blocks of other types inside an already-saved email still load, render, and export without data loss — `blocks` only governs which new Blocks authors can insert.
 
-## Custom header controls (`header-start` and `header-end` slots)
+## Custom slots
 
-Place your own buttons, status badges, or audience pickers inside the top bar using the `header-start` and `header-end` slots on `<mailquilt-editor>` or `<mailquilt-shell>`:
+In addition to `header-start` and `header-end` in the top bar, `<mailquilt-editor>` and `<mailquilt-shell>` expose four extra slots for host UI:
+
+| Slot | Where it renders |
+| --- | --- |
+| `header-start` | Start of the top bar (moves to the phone **More** menu on narrow viewports). |
+| `header-end` | End of the top bar (moves to the phone **More** menu on narrow viewports). |
+| `inspector-start` | Top of the Right Inspector body (great for campaign metadata, lock banners, or block-specific host panels reacting to `mq-selection-change`). |
+| `inspector-end` | Bottom of the Right Inspector body. |
+| `left-rail-end` | Bottom of the floating Left Rail (Studio preset) for quick-action icon buttons. |
+| `canvas-empty` | Replaces the default empty-canvas dropzone when an email has no Rows and no `starterEmails` are shown. |
 
 ```html
 <mailquilt-shell heading="Weekly digest">
   <span slot="header-start" class="badge">Draft</span>
   <button slot="header-end" type="button" id="send-btn">Send campaign</button>
+  <div slot="inspector-start" id="crm-panel"></div>
+  <button slot="left-rail-end" type="button" title="Assets">Assets</button>
 </mailquilt-shell>
 ```
 
-In React, pass slotted elements as `children`:
+## Styling regions with CSS `::part(...)`
 
-```tsx
-<mailquilt-shell
-  heading="Weekly digest"
-  onmq-change={(event) => setEmail(event.detail.document)}
-  value={email}
->
-  <button slot="header-end" type="button" onClick={handleSend}>
-    Send campaign
-  </button>
-</mailquilt-shell>
+Style specific workspace surfaces from your stylesheet using standard CSS Shadow Parts (also forwarded via `exportparts` on `<mailquilt-shell>`):
+
+`frame`, `top-bar`, `workspace`, `canvas`, `left-rail`, `inspector`, `inspector-head`, `inspector-body`, `add-panel`, `rows-list`, `style-panel`, `check-panel`, `start-screen`.
+
+```css
+mailquilt-editor::part(canvas) {
+  padding-inline: 24px;
+}
+
+mailquilt-editor::part(inspector) {
+  border-left: 1px solid var(--mq-color-border);
+}
 ```
-
-On screens narrower than {{editor-phone-width}}px, slotted controls move cleanly into the top bar's **More** menu so they stay reachable without crowding the phone header.
 
 ## Combining presets with custom rules
 
-Because `preset`, `chrome`, `blocks`, `modes`, and slots are orthogonal, you can combine them cleanly — for example, a docked Simple composer with only Text, Heading, Image, and Button Blocks, no Style Mode, and a single **Send** button in `slot="header-end"`. For theming colors, fonts, and dark mode around the workspace, see [Theme the editor](./theme-the-editor).
+Because `preset`, `presets`, `chrome`, `hideTopBar`, `readOnly`, `blocks`, `modes`, slots, and CSS parts are orthogonal, you can combine them cleanly — for example, a docked, top-bar-less Simple composer with custom host controls driven via `mq-view-change`. For theming colors, fonts, and dark mode around the workspace, see [Theme the editor](./theme-the-editor).

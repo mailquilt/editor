@@ -103,6 +103,8 @@ To restyle the Shell beyond the tokens, its frame and each piece of the header a
 | `messages`    | The message bar, below the top bar.                         |
 | `message`     | Each message in the bar.                                    |
 
+`<mailquilt-shell>` also forwards the inner editor's workspace and panel parts via `exportparts`: `workspace`, `canvas`, `left-rail`, `inspector`, `inspector-head`, `inspector-body`, `add-panel`, `rows-list`, `style-panel`, `check-panel`, and `start-screen`.
+
 ```css title="styles.css"
 mailquilt-shell::part(header) {
   background: #f8fafc;
@@ -113,7 +115,7 @@ mailquilt-shell::part(heading) {
 }
 ```
 
-To add your own buttons or badges to the Shell's top bar, place elements in the `header-start` or `header-end` slots (on phones below 640px, they appear inside the top bar's More menu so they stay reachable):
+To add your own buttons, banners, or custom panels, `<mailquilt-shell>` forwards all six editor slots — `header-start`, `header-end` (moved into the phone More menu below 640px), `inspector-start`, `inspector-end`, `left-rail-end`, and `canvas-empty` (see [Presets, chrome & slots](./presets-and-chrome#custom-slots)):
 
 ```html
 <mailquilt-shell heading="Welcome email">

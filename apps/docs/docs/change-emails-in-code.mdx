@@ -239,6 +239,51 @@ When you expect only a Blocks email or only a Full HTML email, call `loadBlocksD
 
 `isSameDocument(first, second)` tells you whether two emails are the same, whatever order their keys are in. The editor uses it to tell an email you pass back from one that's new.
 
-## Before you rely on it
+## Document, layout, clipboard & validation helpers
 
-Mailquilt is at version `0.x`, so Commands may gain fields or change names between releases. Saved emails are different: each has a `version`, and a newer Mailquilt brings an older email up to date when it loads it.
+`@mailquilt/core` exports pure helpers so custom tooling and custom editors don't have to re-implement document traversal, phone override merging, clipboard serialization, or schema validators:
+
+- **Tree lookup & layout:** `findBlock(doc, blockId)`, `findBlockPosition(doc, blockId)`, `findColumn(doc, columnId)`, `findRow(doc, rowId)`, `findRowIndex(doc, rowId)`, `findRowByColumn(doc, columnId)`, `rowLayoutOf(row)`, `getBlockDefaults(type, { customType?, customBlocks? })`.
+- **Phone overrides & visibility:** `isHiddenOn(item, device)`, `onPhone(item)` (merges `item.props.phone` onto `item.props`), `phoneValueKeys(target)`.
+- **Clipboard & plain text:** `serializeClipboard(item)` / `parseClipboard(json)` for validated copy/paste payloads, and `richTextToPlainText(doc)` for extracting plain text from `RichTextDocument` or `RichTextHeadingDocument`.
+- **Validators & color math:** `isAllowedLinkHref()`, `isAllowedImageSrc()`, `isMergeTagName()`, `isFontFamily()`, `isWebFont()`, `isSolidColor()`, `parseColor()`, `contrastRatio()`, `relativeLuminance()`, `sameColor()`.
+
+## Build a custom editor (`@mailquilt/core/controller`)
+
+If you want to build your own UI in React, Vue, Svelte, or plain DOM on top of Mailquilt's document engine instead of embedding `<mailquilt-editor>`, import `createEditorController()` from `@mailquilt/core/controller` (zero DOM, `useSyncExternalStore`-compatible):
+
+```ts
+import { createEmail } from "@mailquilt/core";
+import { createEditorController } from "@mailquilt/core/controller";
+import { createRenderer } from "@mailquilt/renderer";
+
+const controller = createEditorController({
+  document: createEmail(),
+});
+
+// React: const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
+const renderer = await createRenderer();
+
+controller.insertBlock("button", {
+  href: "https://example.com",
+  label: "Shop now",
+});
+controller.setDevice("phone");
+
+// Synchronous editor preview HTML with data-mq-row-id / data-mq-column-id / data-mq-block-id anchors
+const previewHtml = renderer.renderPreview(controller.getDocument(), {
+  device: controller.getSnapshot().device,
+});
+```
+
+`createEditorController()` manages `BlocksDocument` and `HtmlDocument` state, selection reconciliation across deletes/undo/remote ops, high-level helpers (`insertBlock`, `insertCustomBlock`, `insertRow`, `duplicateSelected`, `deleteSelected`, `moveSelected`, `copySelected`, `pasteAfterSelection`, `apply`, `applyAll`, `applyHtml`), device-aware phone-override routing (`getFieldValue`, `setFieldValue`, `clearPhoneOverride`), and per-field settings draft buffers (`setDraft`, `commitDraft`, `revertDraft`).
+
+For rich-text editing inside your custom editor, combine it with:
+
+- [`@mailquilt/renderer`](./render-on-a-server#synchronous-renderer--canvas-preview-createrenderer-renderpreview) (`createRenderer()`, `renderPreview()`, `richTextToHtml()`, `headingToHtml()`, `socialIconUrl()`)
+- [`@mailquilt/importers`](./importers#html-to-rich-text-helpers) (`htmlToRichText()`, `htmlToHeadingText()`)
+- `@mailquilt/editor/prosemirror` (`createTextSchema()`, `cleanRichTextJson()`, `createRichTextCommands()`, `mergeTagsFromText()`, `LIST_FORMATTING`) for Mailquilt's exact ProseMirror schema and commands without loading `<mailquilt-editor>`.
+
+## Stability & Format versioning
+
+Format `v7` emails carry a `version` number, and newer Mailquilt releases automatically migrate older documents (`v1`–`v6`) forward when loaded with `loadDocument()`.

@@ -21,6 +21,9 @@ import type {
   CustomBlockDefinition,
   DisplayCondition,
   EmailDocument,
+  HtmlApplyOptions,
+  HtmlApplyResult,
+  HtmlCommand,
   HtmlDocument,
   HtmlEditor,
   HtmlEmailSettings,
@@ -123,7 +126,7 @@ import {
   hasHostListChanged,
   hasStringsChanged,
 } from "./host-app.js";
-import type { HostAppProperties } from "./host-app.js";
+import type { AllowedBlockEntry, HostAppProperties } from "./host-app.js";
 import {
   createHtmlController,
   htmlBlockStyles,
@@ -316,6 +319,24 @@ const elementStyles = css`
 
   :host([hidden]) {
     display: none;
+  }
+
+  /* Static rule so the CDN CSS-var mangler rewrites --_mq-top-bar-height cleanly. */
+  :host([hide-top-bar]) {
+    --_mq-top-bar-height: 0px;
+  }
+
+  :host([read-only]) .drag-handle,
+  :host([read-only]) .insert-point,
+  :host([read-only]) .margin-actions,
+  :host([read-only]) .left-rail-dock,
+  :host([read-only]) .phone-dock-add,
+  :host([read-only]) .empty-col-btn,
+  :host([read-only]) .start-row,
+  :host([read-only]) .ins-media-actions,
+  :host([read-only]) .row-add-wrap,
+  :host([read-only]) .ai-bar {
+    display: none !important;
   }
 
   /*
@@ -556,8 +577,11 @@ const isLocalTextCommitOp = (
  * @fires {MailquiltErrorEvent} mq-error - Fired when a document assigned to `value` is refused, with `{ reason }`.
  * @fires {MailquiltPresenceEvent} mq-presence - Fired when the local user's selection target, editing state, or mode changes.
  *
- * Slots: `header-start`, `header-end`.
- * CSS parts: `frame`, `top-bar`.
+ * @fires {MailquiltSelectionChangeEvent} mq-selection-change - Fired when the selected Block, Column, or Row changes.
+ * @fires {MailquiltViewChangeEvent} mq-view-change - Fired when Mode, device, preset, locale, or undo/redo availability changes.
+ *
+ * Slots: `header-start`, `header-end`, `inspector-start`, `inspector-end`, `left-rail-end`, `canvas-empty`.
+ * CSS parts: `frame`, `top-bar`, `workspace`, `canvas`, `left-rail`, `inspector`, `inspector-head`, `inspector-body`, `add-panel`, `rows-list`, `style-panel`, `check-panel`, `start-screen`.
  * CSS custom properties: `--mq-accent`, `--mq-sticky-top`, `--mq-font-family`, `--mq-color-workspace`, `--mq-color-surface`, `--mq-color-text`, plus all `--mq-*` tokens in `custom-elements.json`.
  */
 export class MailquiltEditor extends LitElement implements HostAppProperties {
@@ -590,6 +614,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     customBlocks: { attribute: false, hasChanged: hasCustomBlocksChanged },
     // As mergeTags.
     fonts: { attribute: false, hasChanged: hasHostListChanged },
+    hideTopBar: { attribute: "hide-top-bar", reflect: true, type: Boolean },
     importHtml: {
       attribute: false,
       hasChanged: (next: unknown, previous: unknown) =>
@@ -649,6 +674,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     presence: { attribute: false, hasChanged: hasHostListChanged },
     // Reflected, so hosts can read or style against the configured preset.
     preset: { reflect: true },
+    presets: { attribute: false, hasChanged: hasHostListChanged },
+    readOnly: { attribute: "read-only", reflect: true, type: Boolean },
     richTextPlugins: {
       attribute: false,
       hasChanged: (next: unknown, previous: unknown) => next !== previous,
@@ -743,6 +770,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   declare customBlocks: HostAppProperties["customBlocks"];
   /** Host web fonts offered under "Your fonts" in Style Mode. */
   declare fonts: HostAppProperties["fonts"];
+  /** Hides the built-in top bar when `true` so the Host app can render its own header. */
+  declare hideTopBar: HostAppProperties["hideTopBar"];
   /** Optional HTML → Blocks converter (such as `importHtml` from `@mailquilt/importers`) for switching out of Full HTML Mode. */
   declare importHtml: HostAppProperties["importHtml"];
   /** Host Media Library provider powering Mailquilt's built-in asset picker modal (ignored when `pickImage` is set). */
@@ -773,6 +802,10 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   declare presence: HostAppProperties["presence"];
   /** Layout preset: full Studio (`"studio"`, default) or distraction-free Simple writing mode (`"simple"`). */
   declare preset: MailquiltPreset | undefined;
+  /** Allowed editor presets (`"studio"`, `"simple"`). Pass a single preset to hide the preset switcher. */
+  declare presets: HostAppProperties["presets"];
+  /** When `true`, disables all UI mutations without modifying the document. */
+  declare readOnly: HostAppProperties["readOnly"];
   /** Optional ProseMirror plugin factory mounted on each Text and Heading Block view (e.g. `y-prosemirror`). */
   declare richTextPlugins: HostAppProperties["richTextPlugins"];
   /** Ready-made Saved Rows offered in the Rows list `+` menu and Add panel. */
@@ -834,9 +867,23 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   readonly #operationListeners = new Set<
     (operations: readonly Operation[], meta: ChangeMeta) => void
   >();
+  readonly #htmlOperationListeners = new Set<
+    (operations: readonly HtmlOperation[], meta: ChangeMeta) => void
+  >();
   /** Imperative remote collaborator presence overrides set via `setPresence()`. */
   readonly #imperativePresence = new Map<string, CollaboratorPresence | null>();
   #lastLocalPresence: LocalPresenceState | undefined;
+  #lastViewState:
+    | {
+        canRedo: boolean;
+        canUndo: boolean;
+        device: Device;
+        locale: string | undefined;
+        mode: Mode;
+        preset: MailquiltPreset;
+      }
+    | undefined;
+  #lastSelectionKey: string | undefined;
   #presencePopoverOpen = false;
   #commentsOpen = false;
   #commentsFilter: CommentFilterTab = "open";
@@ -1156,7 +1203,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     this.#htmlMod = mod;
     this.#adoptLazyStyles([mod.htmlModeStyles]);
     this.#htmlMode = mod.createHtmlModeController({
-      allowHtmlMode: () => Boolean(this.allowHtmlMode),
+      allowHtmlMode: () => Boolean(this.allowHtmlMode && !this.readOnly),
       currentDocument: () =>
         this.#htmlEditor?.getDocument() ?? this.#editor?.getDocument(),
       exportBlocksHtml: async (doc) =>
@@ -1188,7 +1235,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
           this.#announcements.say(announcement);
         }
       },
-      onStepHistory: (step) => this.#stepHistory(step),
+      onStepHistory: (step) =>
+        this.readOnly ? false : this.#stepHistory(step),
       onUpdateHtml: (nextHtml) => this.#applyHtmlEdit(nextHtml),
       onUpdateSettings: (settings) => this.#applyHtmlSettings(settings),
       requestUpdate: () => this.requestUpdate(),
@@ -1615,11 +1663,12 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     return this.#chosenDevice ?? (this.#phone ? "phone" : "desktop");
   }
 
-  /** Active layout preset: user toggle wins until the host changes `preset`. */
+  /** Active layout preset: user toggle wins until the host changes `preset` or `presets`. */
   get #preset(): MailquiltPreset {
-    return (
-      this.#chosenPreset ?? (this.preset === "simple" ? "simple" : "studio")
-    );
+    const allowed = this.#allowedPresets;
+    const preferred =
+      this.#chosenPreset ?? (this.preset === "simple" ? "simple" : "studio");
+    return allowed.includes(preferred) ? preferred : (allowed[0] ?? "studio");
   }
 
   get #simple(): boolean {
@@ -1698,7 +1747,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       }
       this.requestUpdate();
     },
-    stepHistory: (step) => this.#stepHistory(step),
+    stepHistory: (step) => (this.readOnly ? false : this.#stepHistory(step)),
     toggleAi: (fromKeyboard) => {
       if (this.ai && this.#mode !== "check") {
         this.#ensureAiLoaded((ctrl) => {
@@ -1968,6 +2017,9 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     onPasteRefused: (reason) => this.#showRefusal(reason),
     onPasteStart: () => this.#clearRefusal(),
     pasteFiles: (files, position) => {
+      if (this.readOnly) {
+        return;
+      }
       if (this.uploadImage) {
         return this.#uploads.drop(files, position);
       }
@@ -2017,11 +2069,11 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       closeRewrite: (returnFocus) => this.#ai?.closeRewrite(returnFocus),
       dismissDiff: (returnFocus, fromKeyboard) =>
         this.#ai?.rejectAllDiffs(returnFocus, fromKeyboard),
-      hasAi: () => Boolean(this.ai && this.#mode !== "check"),
+      hasAi: () => Boolean(!this.readOnly && this.ai && this.#mode !== "check"),
       hasDiff: () => Boolean(this.ai && this.#ai?.diff),
       hasOpenDrawer: () => Boolean(this.ai && this.#ai?.drawer.open),
       toggleDrawer: (fromKeyboard) => {
-        if (this.ai && this.#mode !== "check") {
+        if (!this.readOnly && this.ai && this.#mode !== "check") {
           this.#ensureAiLoaded((ctrl) => {
             ctrl.toggleDrawer(fromKeyboard);
           });
@@ -2029,10 +2081,14 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       },
     },
     bar: this.#barPanels,
-    canStep: (step) =>
-      step === "undo"
+    canStep: (step) => {
+      if (this.readOnly) {
+        return false;
+      }
+      return step === "undo"
         ? (this.#htmlEditor?.canUndo() ?? this.#editor?.canUndo() ?? false)
-        : (this.#htmlEditor?.canRedo() ?? this.#editor?.canRedo() ?? false),
+        : (this.#htmlEditor?.canRedo() ?? this.#editor?.canRedo() ?? false);
+    },
     closeRefusal: () => {
       if (this.#mode === "check") {
         this.#dismissCheckCopyFailed(true);
@@ -2042,6 +2098,9 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     },
     drafts: this.#drafts,
     editSelectedBlock: () => {
+      if (this.readOnly) {
+        return false;
+      }
       const { blockId } = this.#selection;
       const drawn = this.#drawnEmail();
       const found =
@@ -2099,7 +2158,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       move: (step) => this.#selection.selectedText?.moveInSlashMenu(step),
       pick: () => this.#executeSlashItem(),
     },
-    stepHistory: (step) => this.#stepHistory(step),
+    stepHistory: (step) => (this.readOnly ? false : this.#stepHistory(step)),
     style: this.#stylePanel,
   });
 
@@ -2439,11 +2498,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     });
   }
 
-  /**
-   * Applies a Command to the open email through the same pipeline as UI edits,
-   * firing `mq-change` and notifying operation subscribers when accepted.
-   * Throws if the editor has no document.
-   */
+  /** Applies a Command to the open email through the same pipeline as UI edits. */
   apply(command: Command, options?: ApplyOptions): ApplyResult {
     if (!this.#editor) {
       throw new Error("<mailquilt-editor> has no document");
@@ -2451,12 +2506,209 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     const result = this.#apply(command, {
       bypassLocks: options?.bypassLocks,
       mergeKey: options?.mergeKey,
+      programmatic: true,
       refusable: true,
     });
     if (!result) {
       throw new Error("<mailquilt-editor> has no document");
     }
     return result;
+  }
+
+  /**
+   * Validates and executes multiple Commands atomically as a single undo step,
+   * preserving cursor focus and firing `mq-change` when accepted.
+   */
+  applyAll(
+    commands: readonly Command[],
+    options?: Pick<ApplyOptions, "bypassLocks">
+  ): ApplyResult {
+    const editor = this.#editor;
+    if (!editor) {
+      throw new Error("<mailquilt-editor> has no document");
+    }
+    const effectiveCommands = commands.map(
+      (command) =>
+        rewriteCommandForLocale(
+          editor.getDocument(),
+          this.#activeLocale,
+          command
+        ) ?? command
+    );
+    let result: ApplyResult | undefined;
+    let listenerError: { error: unknown } | undefined;
+    try {
+      result = editor.applyAll(effectiveCommands, {
+        bypassLocks: options?.bypassLocks ?? Boolean(this.canUnlock),
+      });
+    } catch (error) {
+      listenerError = { error };
+    }
+    if (!listenerError && result && !result.ok) {
+      this.#reportApplyFailure(result, true);
+      return result;
+    }
+    this.#refusal = undefined;
+    this.requestUpdate();
+    this.#emitChange(editor.getDocument());
+    if (listenerError) {
+      throw listenerError.error;
+    }
+    return result ?? { ok: true };
+  }
+
+  /**
+   * Applies an `HtmlCommand` when a Full HTML Mode document (`kind: "html"`)
+   * is open, pushing onto its undo stack and firing `mq-change`.
+   */
+  applyHtml(command: HtmlCommand, options?: HtmlApplyOptions): HtmlApplyResult {
+    const htmlEditor = this.#htmlEditor;
+    if (!htmlEditor) {
+      throw new Error("<mailquilt-editor> has no HtmlDocument open");
+    }
+    let result: HtmlApplyResult | undefined;
+    let listenerError: { error: unknown } | undefined;
+    try {
+      result = htmlEditor.apply(command, options);
+    } catch (error) {
+      listenerError = { error };
+    }
+    if (!listenerError && result && !result.ok) {
+      return result;
+    }
+    const doc = htmlEditor.getDocument();
+    this.#htmlMode?.onDocumentChanged(doc, true);
+    this.requestUpdate();
+    this.#emitChange(doc);
+    if (listenerError) {
+      throw listenerError.error;
+    }
+    return result ?? { ok: true };
+  }
+
+  /** Whether there is a local edit step available to undo. */
+  get canUndo(): boolean {
+    return this.#htmlEditor?.canUndo() ?? this.#editor?.canUndo() ?? false;
+  }
+
+  /** Whether there is an undone edit step available to redo. */
+  get canRedo(): boolean {
+    return this.#htmlEditor?.canRedo() ?? this.#editor?.canRedo() ?? false;
+  }
+
+  /** Undoes the last local edit step. Returns `false` when nothing can be undone. */
+  undo(): boolean {
+    return this.#stepHistory("undo");
+  }
+
+  /** Redoes the last undone edit step. Returns `false` when nothing can be redone. */
+  redo(): boolean {
+    return this.#stepHistory("redo");
+  }
+
+  /** Returns the active editor Mode (`"edit"`, `"style"`, or `"check"`). */
+  getMode(): Mode {
+    return this.#mode;
+  }
+
+  /** Switches the active Mode if allowed by `modes` and valid for the open document. */
+  setMode(mode: Mode): void {
+    const allowed = this.#allowedModes;
+    if (!allowed.includes(mode)) {
+      return;
+    }
+    if (this.#htmlEditor) {
+      if (mode === "style") {
+        return;
+      }
+      if (
+        mode === "check" &&
+        this.#htmlEditor.getDocument().html.trim().length === 0
+      ) {
+        return;
+      }
+    } else if (
+      mode !== "edit" &&
+      !(this.#editor?.getDocument().rows.length ?? 0)
+    ) {
+      return;
+    }
+    this.#topBarEvents.selectMode(mode);
+  }
+
+  /** Returns the active Canvas preview device (`"desktop"` or `"phone"`). */
+  getDevice(): Device {
+    return this.#device;
+  }
+
+  /** Sets the Canvas preview device (`"desktop"` or `"phone"`). */
+  setDevice(device: Device): void {
+    if (device !== "desktop" && device !== "phone") {
+      return;
+    }
+    this.#topBarEvents.selectDevice(device);
+  }
+
+  /** Returns the active translation locale code, or `undefined` for the primary email. */
+  getLocale(): string | undefined {
+    return this.#activeLocale;
+  }
+
+  /** Switches the active translation locale (or `undefined` for the primary email). */
+  setLocale(locale: string | undefined): void {
+    this.#selectLocale(locale);
+  }
+
+  /** Returns the active layout preset (`"studio"` or `"simple"`). */
+  getPreset(): MailquiltPreset {
+    return this.#preset;
+  }
+
+  /** Switches the active layout preset if allowed by `presets`. */
+  setPreset(preset: MailquiltPreset): void {
+    if (!this.#allowedPresets.includes(preset)) {
+      return;
+    }
+    this.#topBarEvents.selectPreset(preset);
+  }
+
+  /** Opens the Rows drawer on desktop or the Rows sheet on phones. */
+  openRows(): void {
+    if (this.#phone) {
+      this.#phoneSheet.openRows();
+    } else if (!this.#rowsList.state.expanded) {
+      this.#rowsList.toggleExpanded(false, false);
+    }
+  }
+
+  /** Closes the Rows drawer on desktop or active phone sheet. */
+  closeRows(): void {
+    if (this.#phone) {
+      if (this.#phoneSheet.open) {
+        this.#phoneSheet.forget();
+        this.requestUpdate();
+      }
+    } else if (this.#rowsList.state.expanded) {
+      this.#rowsList.toggleExpanded(false, false);
+    }
+  }
+
+  /** Opens the Inspector panel (on-demand drawer in Simple mode, or More sheet on phones). */
+  openInspector(): void {
+    if (this.#phone || this.#preset === "simple") {
+      this.#ai?.closeDrawer(false);
+      this.#commentsOpen = false;
+      if (!this.#barPanels.state.moreOpen) {
+        this.#barPanels.toggleMore(false);
+      }
+    }
+  }
+
+  /** Exits inline text editing in the selected Text or Heading Block. */
+  exitTextEditing(): void {
+    if (this.#selection.editingText) {
+      this.#focus.focus({ on: "block" });
+    }
   }
 
   /**
@@ -2588,6 +2840,19 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     };
   }
 
+  /**
+   * Calls `listener` with the `HtmlOperation`s of every change when a Full HTML
+   * Mode document (`kind: "html"`) is open. Survives new `value` loads.
+   */
+  subscribeHtmlOperations(
+    listener: (operations: readonly HtmlOperation[], meta: ChangeMeta) => void
+  ): () => void {
+    this.#htmlOperationListeners.add(listener);
+    return () => {
+      this.#htmlOperationListeners.delete(listener);
+    };
+  }
+
   override connectedCallback() {
     super.connectedCallback();
     // Laid out for its width from the first frame, rather than as on a laptop
@@ -2660,12 +2925,13 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     viewport?.addEventListener("resize", this.#onViewport);
     viewport?.addEventListener("scroll", this.#onViewport);
     for (const type of CLIPBOARD_EVENTS) {
-      this.ownerDocument.addEventListener(type, this.#keys.onClipboard, {
+      this.ownerDocument.addEventListener(type, this.#onDocumentClipboard, {
         capture: true,
       });
     }
     this.#dragging = createDragging({
-      acceptsFiles: () => this.#mode === "edit" && Boolean(this.uploadImage),
+      acceptsFiles: () =>
+        !this.readOnly && this.#mode === "edit" && Boolean(this.uploadImage),
       itemIds: (columnId) => {
         const email = this.#rendered;
         if (!email) {
@@ -2680,6 +2946,9 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         return email.rows.map(({ id }) => id);
       },
       onDrop: (source, position) => {
+        if (this.readOnly) {
+          return;
+        }
         if (!("savedRow" in source)) {
           if (
             "blockType" in source &&
@@ -2753,7 +3022,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     viewport?.removeEventListener("resize", this.#onViewport);
     viewport?.removeEventListener("scroll", this.#onViewport);
     for (const type of CLIPBOARD_EVENTS) {
-      this.ownerDocument.removeEventListener(type, this.#keys.onClipboard, {
+      this.ownerDocument.removeEventListener(type, this.#onDocumentClipboard, {
         capture: true,
       });
     }
@@ -3105,6 +3374,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
             onTypingBreak: () => {
               this.#typingSession += 1;
             },
+            readOnly: Boolean(this.readOnly),
             schema,
           })
         );
@@ -3112,12 +3382,14 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     }
     this.#removeViewsExcept(blockIds);
     const typeOf = new Map(blocks.map(({ id, type }) => [id, type]));
+    const isReadOnly = Boolean(this.readOnly);
     for (const [blockId, view] of this.#views) {
       const type = typeOf.get(blockId);
       if (type) {
         view.setLabel(this.#textLabel(type));
       }
       view.setLang(this.#emailLang);
+      view.setReadOnly(isReadOnly);
       view.setTabStop(blockId === this.#selection.blockId);
     }
     this.#syncSlashPlaceholders(blocks);
@@ -3168,6 +3440,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         this.#mode === "check"
       );
       this.#emitLocalPresenceIfChanged();
+      this.#emitViewAndSelectionIfChanged();
     }
   }
 
@@ -3220,6 +3493,59 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         detail: next,
       })
     );
+  }
+
+  #emitViewAndSelectionIfChanged() {
+    if (!(this.#editor || this.#htmlEditor)) {
+      return;
+    }
+    const selection = this.getSelection();
+    const selKey = MailquiltEditor.#selectionKeyOf(selection);
+    if (
+      this.#lastSelectionKey !== undefined &&
+      selKey !== this.#lastSelectionKey
+    ) {
+      this.#lastSelectionKey = selKey;
+      this.dispatchEvent(
+        new CustomEvent("mq-selection-change", {
+          bubbles: true,
+          composed: true,
+          detail: { selection },
+        })
+      );
+    } else if (this.#lastSelectionKey === undefined) {
+      this.#lastSelectionKey = selKey;
+    }
+
+    const nextView = {
+      canRedo: this.canRedo,
+      canUndo: this.canUndo,
+      device: this.#device,
+      locale: this.#activeLocale,
+      mode: this.#mode,
+      preset: this.#preset,
+    };
+    const prev = this.#lastViewState;
+    if (
+      prev !== undefined &&
+      (prev.mode !== nextView.mode ||
+        prev.device !== nextView.device ||
+        prev.preset !== nextView.preset ||
+        prev.locale !== nextView.locale ||
+        prev.canUndo !== nextView.canUndo ||
+        prev.canRedo !== nextView.canRedo)
+    ) {
+      this.#lastViewState = nextView;
+      this.dispatchEvent(
+        new CustomEvent("mq-view-change", {
+          bubbles: true,
+          composed: true,
+          detail: nextView,
+        })
+      );
+    } else if (prev === undefined) {
+      this.#lastViewState = nextView;
+    }
   }
 
   async #focusPresenceTrigger() {
@@ -3814,6 +4140,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
           })
         : undefined,
       preset: this.#preset,
+      presets: this.#allowedPresets,
+      readOnly: Boolean(this.readOnly),
       text: this.#text,
     };
   }
@@ -3945,13 +4273,18 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     const email = this.#rendered;
     const htmlDoc = this.#renderedHtml;
     const activeDoc = htmlDoc ?? email;
-    if (!(activeDoc || this.querySelector(":scope > [slot]"))) {
+    const hasTopBarSlot = Boolean(
+      this.querySelector(
+        ':scope > [slot="header-start"], :scope > [slot="header-end"], :scope > [slot="top-bar-start"], :scope > [slot="top-bar-end"], :scope > [slot="messages"]'
+      )
+    );
+    if (!(activeDoc || hasTopBarSlot)) {
       return nothing;
     }
     const text = this.#text;
     const language = text("language");
     const allowedModes = this.#allowedModes;
-    const hasModeTabs = allowedModes.length > 1;
+    const hasModeTabs = !this.hideTopBar && allowedModes.length > 1;
     const mode = this.#mode;
     const phone = this.#phone;
     const keys = blockKeys(text);
@@ -3985,10 +4318,12 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         data-place=${place("editor")}
         lang=${language}
         part="frame"
+        tabindex="-1"
         ?data-phone=${phone}
+        ?data-readonly=${Boolean(this.readOnly)}
         ?data-simple=${this.#simple && !htmlDoc}
       >
-        ${renderTopBar(topBar, this.#topBarEvents)}
+        ${this.hideTopBar ? nothing : renderTopBar(topBar, this.#topBarEvents)}
         <slot name="messages"></slot>
         ${
           htmlDoc
@@ -4079,7 +4414,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
 
   #renderStartScreen() {
     return renderStartScreen({
-      hasModeTabs: this.#allowedModes.length > 1,
+      hasModeTabs: !this.hideTopBar && this.#allowedModes.length > 1,
       onBlank: (fromKeyboard) => {
         this.#started = true;
         this.requestUpdate();
@@ -4158,7 +4493,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
           ? nothing
           : renderLeftRail(api, {
               addOpen: Boolean(api.adding.panel),
-              blocks: this.#allowedBlocks,
+              blocks: this.#allowedRailBlocks,
               rowsExpanded: rowsShape.expanded,
             })
       }
@@ -4209,7 +4544,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     const api = this.#panelApi(email);
     const phone = this.#phone;
     const canvasMode = this.#canvasMode;
-    const hasModeTabs = this.#allowedModes.length > 1;
+    const hasModeTabs = !this.hideTopBar && this.#allowedModes.length > 1;
     const styling = canvasMode === "style";
     const styleDocked =
       styling && !phone && this.#layout.docksStyle(this.#width);
@@ -4238,6 +4573,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
           class="canvas-area"
           data-place=${place("workspace")}
           data-testid="workspace"
+          part="workspace"
           tabindex="-1"
           @click=${styling ? this.#selectToStyle : this.#presses.onWorkspaceClick}
           @pointerdown=${this.#presses.onWorkspacePointerdown}
@@ -4248,6 +4584,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
             data-place=${place("email")}
             data-testid="email"
             dir=${emailDir === "rtl" ? "rtl" : nothing}
+            part="canvas"
             ?inert=${styling}
             @beforeinput=${this.#keys.onBeforeInput}
             style=${styleProperties({
@@ -4407,8 +4744,14 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       floatGap -
       2 * checkMod.CHECK_STAGE_PADDING_PX;
     return checkMod.renderCheck({
-      ai: this.ai && !isHtmlDocument(checkDoc) ? this.#ai : undefined,
-      canEdit: !isHtmlDocument(checkDoc) && this.#allowedModes.includes("edit"),
+      ai:
+        !this.readOnly && this.ai && !isHtmlDocument(checkDoc)
+          ? this.#ai
+          : undefined,
+      canEdit:
+        !this.readOnly &&
+        !isHtmlDocument(checkDoc) &&
+        this.#allowedModes.includes("edit"),
       check,
       checksLinks: Boolean(this.checkLinks),
       email: checkDoc,
@@ -4831,7 +5174,14 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     if (!Array.isArray(this.blocks)) {
       return true;
     }
-    return this.blocks.includes("custom");
+    return (
+      this.blocks.includes("custom") ||
+      this.blocks.some(
+        (entry) =>
+          entry.startsWith("custom:") &&
+          BUILTIN_CUSTOM_TYPE_SET.has(entry.slice("custom:".length))
+      )
+    );
   }
 
   get #allowedBlocks(): readonly BlockType[] {
@@ -4845,18 +5195,66 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     const known = new Set<string>(all);
     const seen = new Set<BlockType>();
     const filtered: BlockType[] = [];
-    for (const type of this.blocks) {
+    for (const entry of this.blocks) {
       if (
-        type !== "custom" &&
-        known.has(type) &&
-        !seen.has(type) &&
-        (type !== "html" || allowHtml)
+        entry !== "custom" &&
+        !entry.startsWith("custom:") &&
+        known.has(entry) &&
+        !seen.has(entry as BlockType) &&
+        (entry !== "html" || allowHtml)
       ) {
-        seen.add(type);
-        filtered.push(type);
+        const blockType = entry as BlockType;
+        seen.add(blockType);
+        filtered.push(blockType);
       }
     }
     return filtered;
+  }
+
+  get #allowedRailBlocks(): readonly AllowedBlockEntry[] {
+    if (!Array.isArray(this.blocks)) {
+      return this.#allowedBlocks;
+    }
+    const all = new Set<string>(BLOCK_TYPES.map(({ type }) => type));
+    const allowHtml = Boolean(this.allowHtmlBlock);
+    const seen = new Set<string>();
+    const filtered: AllowedBlockEntry[] = [];
+    for (const entry of this.blocks) {
+      if (seen.has(entry)) {
+        continue;
+      }
+      if (entry.startsWith("custom:")) {
+        const customType = entry.slice("custom:".length);
+        if (this.#customBlockMap.has(customType)) {
+          seen.add(entry);
+          filtered.push(entry);
+        }
+      } else if (
+        entry !== "custom" &&
+        all.has(entry) &&
+        (entry !== "html" || allowHtml)
+      ) {
+        seen.add(entry);
+        filtered.push(entry);
+      }
+    }
+    return filtered;
+  }
+
+  get #allowedPresets(): readonly MailquiltPreset[] {
+    const all: readonly MailquiltPreset[] = ["studio", "simple"];
+    if (!Array.isArray(this.presets)) {
+      return all;
+    }
+    const seen = new Set<MailquiltPreset>();
+    const filtered: MailquiltPreset[] = [];
+    for (const preset of this.presets) {
+      if ((preset === "studio" || preset === "simple") && !seen.has(preset)) {
+        seen.add(preset);
+        filtered.push(preset);
+      }
+    }
+    return filtered.length > 0 ? filtered : all;
   }
 
   get #allowedModes(): readonly Mode[] {
@@ -4968,10 +5366,11 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       ...this.#panelActions,
       ...this.#mediaPanelHooks(),
       adding: this.#adding.state,
-      ai: this.ai ? this.#ai : undefined,
-      renderAiRewrite: this.#aiMod?.renderAiRewrite,
+      ai: this.ai && !this.readOnly ? this.#ai : undefined,
+      renderAiRewrite: this.readOnly ? undefined : this.#aiMod?.renderAiRewrite,
       allowHtmlBlock: Boolean(this.allowHtmlBlock),
       allowedBlocks: this.#allowedBlocks,
+      readOnly: Boolean(this.readOnly),
       backgroundImage: this.#backgroundImage,
       customBlock: this.#customBlock,
       customBlocks: this.#customBlockMap,
@@ -5359,8 +5758,22 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     this.requestUpdate();
   }
 
+  readonly #onDocumentClipboard = (event: Event) => {
+    if (this.readOnly && (event.type === "cut" || event.type === "paste")) {
+      return;
+    }
+    this.#keys.onClipboard(event);
+  };
+
   /** Applies a batch of AI Commands atomically in ONE undo step. */
   #applyBatch(commands: readonly Command[]): ApplyResult {
+    if (this.readOnly) {
+      return {
+        code: "locked",
+        ok: false,
+        reason: "Editor is read-only",
+      };
+    }
     const editor = this.#editor;
     if (!editor) {
       return {
@@ -5406,6 +5819,38 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     }
   }
 
+  static #selectionKeyOf(selection: SelectionTarget | null): string {
+    if (!selection) {
+      return "";
+    }
+    if ("blockId" in selection) {
+      return `b:${selection.blockId}`;
+    }
+    if ("columnId" in selection) {
+      return `c:${selection.columnId}`;
+    }
+    return `r:${selection.rowId}`;
+  }
+
+  #executeCommand(
+    editor: InternalEditor,
+    command: Command,
+    { bypassLocks, mergeKey }: { bypassLocks?: boolean; mergeKey?: string }
+  ): {
+    listenerError?: { error: unknown };
+    result?: ApplyResult;
+  } {
+    try {
+      const result = editor.apply(command, {
+        bypassLocks: bypassLocks ?? Boolean(this.canUnlock),
+        mergeKey,
+      });
+      return { result };
+    } catch (error) {
+      return { listenerError: { error } };
+    }
+  }
+
   /**
    * Applies a Command and reports a change with `mq-change`. A rejection is a bug
    * here unless it's `refusable`, as what a person typed is. Text on the canvas
@@ -5417,16 +5862,25 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       bypassLocks,
       keepRefusal = false,
       mergeKey,
+      programmatic = false,
       refusable = false,
       render = true,
     }: {
       bypassLocks?: boolean;
       keepRefusal?: boolean;
       mergeKey?: string;
+      programmatic?: boolean;
       refusable?: boolean;
       render?: boolean;
     } = {}
   ) {
+    if (this.readOnly && !programmatic) {
+      return {
+        code: "locked" as const,
+        ok: false as const,
+        reason: "Editor is read-only",
+      };
+    }
     const editor = this.#editor;
     if (!editor) {
       return;
@@ -5438,16 +5892,11 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         command
       ) ?? command;
     const could = { redo: editor.canRedo(), undo: editor.canUndo() };
-    let result: ApplyResult | undefined;
-    let listenerError: { error: unknown } | undefined;
-    try {
-      result = editor.apply(effectiveCommand, {
-        bypassLocks: bypassLocks ?? Boolean(this.canUnlock),
-        mergeKey,
-      });
-    } catch (error) {
-      listenerError = { error };
-    }
+    const { listenerError, result } = this.#executeCommand(
+      editor,
+      effectiveCommand,
+      { bypassLocks, mergeKey }
+    );
     if (!listenerError && result && !result.ok) {
       this.#reportApplyFailure(result, refusable);
       return result;
@@ -5599,6 +6048,27 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     }
   };
 
+  readonly #onHtmlOperations = (
+    operations: HtmlOperation[],
+    meta: ChangeMeta
+  ) => {
+    if (this.#htmlOperationListeners.size === 0) {
+      return;
+    }
+    let failure: { error: unknown } | undefined;
+    const snapshot = [...this.#htmlOperationListeners];
+    for (const listener of snapshot) {
+      try {
+        listener(structuredClone(operations), meta);
+      } catch (error) {
+        failure ??= { error };
+      }
+    }
+    if (failure) {
+      throw failure.error;
+    }
+  };
+
   /** A new render can replace the tooltip, along with everything else. */
   #syncTooltips(root: ShadowRoot) {
     const element = findPlace(root, "tooltip");
@@ -5613,7 +6083,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
 
   #applyHtmlEdit(nextHtml: string) {
     const htmlEditor = this.#htmlEditor;
-    if (!htmlEditor || !this.allowHtmlMode) {
+    if (!htmlEditor || !this.allowHtmlMode || this.readOnly) {
       return;
     }
     const now = Date.now();
@@ -5636,7 +6106,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
 
   #applyHtmlSettings(settings: Partial<HtmlEmailSettings>) {
     const htmlEditor = this.#htmlEditor;
-    if (!htmlEditor || !this.allowHtmlMode) {
+    if (!htmlEditor || !this.allowHtmlMode || this.readOnly) {
       return;
     }
     this.#htmlEditSession += 1;
@@ -5733,6 +6203,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         document: loaded.document,
         ok: true,
       });
+      this.#htmlEditor.subscribe(this.#onHtmlOperations);
       this.#htmlEditSession += 1;
       this.#htmlMode?.onDocumentChanged(loaded.document, true);
     } else {
@@ -5823,6 +6294,19 @@ if (
 export type MailquiltChangeEvent = CustomEvent<{ document: EmailDocument }>;
 /** Fired when a document set as `value` is refused, with why. */
 export type MailquiltErrorEvent = CustomEvent<{ reason: string }>;
+/** Fired when the selected Block, Column, or Row changes. */
+export type MailquiltSelectionChangeEvent = CustomEvent<{
+  selection: SelectionTarget | null;
+}>;
+/** Fired when editor view state (mode, device, preset, locale, or undo/redo availability) changes. */
+export type MailquiltViewChangeEvent = CustomEvent<{
+  canRedo: boolean;
+  canUndo: boolean;
+  device: Device;
+  locale: string | undefined;
+  mode: Mode;
+  preset: MailquiltPreset;
+}>;
 export type { MailquiltPresenceEvent } from "./collaboration.js";
 
 declare global {
@@ -5830,6 +6314,8 @@ declare global {
     "mq-change": MailquiltChangeEvent;
     "mq-error": MailquiltErrorEvent;
     "mq-presence": MailquiltPresenceEvent;
+    "mq-selection-change": MailquiltSelectionChangeEvent;
+    "mq-view-change": MailquiltViewChangeEvent;
   }
 
   interface HTMLElementTagNameMap {

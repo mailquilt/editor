@@ -15,10 +15,12 @@ import type {
   MailquiltTemplateProps,
 } from "./element-props.js";
 import type {
-  MailquiltEditor,
   MailquiltChangeEvent,
+  MailquiltEditor,
   MailquiltErrorEvent,
   MailquiltPresenceEvent,
+  MailquiltSelectionChangeEvent,
+  MailquiltViewChangeEvent,
 } from "./mailquilt-editor.js";
 import type { MailquiltShell } from "./mailquilt-shell.js";
 
@@ -36,7 +38,12 @@ type VueElement<Element, Props> = new () => Element & {
   /** @deprecated Not on the element. Vue's templates read its events from here. */
   $emit: ((name: "mq-change", event: MailquiltChangeEvent) => void) &
     ((name: "mq-error", event: MailquiltErrorEvent) => void) &
-    ((name: "mq-presence", event: MailquiltPresenceEvent) => void);
+    ((name: "mq-presence", event: MailquiltPresenceEvent) => void) &
+    ((
+      name: "mq-selection-change",
+      event: MailquiltSelectionChangeEvent
+    ) => void) &
+    ((name: "mq-view-change", event: MailquiltViewChangeEvent) => void);
 };
 
 declare module "vue" {

@@ -1,0 +1,321 @@
+import { AxeBuilder } from "@axe-core/playwright";
+import { createHtmlEmail, richText } from "@mailquilt/core";
+import { expect } from "@playwright/test";
+
+import type {
+  MailquiltEditor,
+  MailquiltSelectionChangeEvent,
+  MailquiltShell,
+  MailquiltViewChangeEvent,
+} from "../src/index.js";
+import {
+  canvas,
+  currentValue,
+  openTestPage,
+  setValue,
+  test,
+  textBlock,
+} from "./helpers.js";
+
+test.describe("1.0.0 extensibility, imperative controls, readOnly, hideTopBar, slots & Custom Blocks v2", () => {
+  test("imperative undo/redo/applyAll/mode/device + mq-selection-change & mq-view-change work on <mailquilt-editor>", async ({
+    page,
+  }) => {
+    await openTestPage(page);
+
+    const events = await canvas(page).evaluate(async (el) => {
+      const editor = el as MailquiltEditor;
+      const selections: unknown[] = [];
+      const views: unknown[] = [];
+      editor.addEventListener("mq-selection-change", (e) => {
+        selections.push((e as MailquiltSelectionChangeEvent).detail.selection);
+      });
+      editor.addEventListener("mq-view-change", (e) => {
+        views.push((e as MailquiltViewChangeEvent).detail);
+      });
+
+      const doc = editor.value;
+      if (!doc || doc.kind !== "blocks") {
+        throw new Error("Expected blocks doc");
+      }
+      const colId = doc.rows[0]?.columns[0]?.id ?? "";
+      const firstId = doc.rows[0]?.columns[0]?.blocks[0]?.id ?? "";
+
+      // applyAll collapses two Commands into one undo step
+      const batch = editor.applyAll([
+        {
+          blockId: firstId,
+          props: { color: "#112233" },
+          type: "updateBlockProps",
+        },
+        {
+          blockType: "divider",
+          columnId: colId,
+          index: 1,
+          type: "insertBlock",
+        },
+      ]);
+      await editor.updateComplete;
+
+      const afterBatchUndo = editor.canUndo;
+      editor.select({ blockId: firstId });
+      await editor.updateComplete;
+
+      editor.setDevice("phone");
+      await editor.updateComplete;
+      const device = editor.getDevice();
+
+      editor.setMode("style");
+      await editor.updateComplete;
+      const mode = editor.getMode();
+
+      editor.setMode("edit");
+      await editor.updateComplete;
+
+      const didUndo = editor.undo();
+      await editor.updateComplete;
+      const canRedoAfterUndo = editor.canRedo;
+      const didRedo = editor.redo();
+      await editor.updateComplete;
+
+      return {
+        afterBatchUndo,
+        batchOk: batch.ok,
+        canRedoAfterUndo,
+        device,
+        didRedo,
+        didUndo,
+        mode,
+        selections,
+        views,
+      };
+    });
+
+    expect(events.batchOk).toBe(true);
+    expect(events.afterBatchUndo).toBe(true);
+    expect(events.device).toBe("phone");
+    expect(events.mode).toBe("style");
+    expect(events.didUndo).toBe(true);
+    expect(events.canRedoAfterUndo).toBe(true);
+    expect(events.didRedo).toBe(true);
+    expect(events.selections.length).toBeGreaterThanOrEqual(1);
+    expect(events.views.length).toBeGreaterThanOrEqual(2);
+  });
+
+  test("applyHtml() and subscribeHtmlOperations() stream Full HTML Mode edits", async ({
+    page,
+  }) => {
+    await openTestPage(page);
+    await canvas(page).evaluate((el) => {
+      (el as MailquiltEditor).allowHtmlMode = true;
+    });
+    await setValue(page, createHtmlEmail({ html: "<p>Initial</p>" }));
+
+    const result = await canvas(page).evaluate((el) => {
+      const editor = el as MailquiltEditor;
+      const streamed: number[] = [];
+      const stop = editor.subscribeHtmlOperations((ops) => {
+        streamed.push(ops.length);
+      });
+      const res = editor.applyHtml({ html: "<p>Updated</p>", type: "setHtml" });
+      const undone = editor.undo();
+      stop();
+      return {
+        html: editor.value?.kind === "html" ? editor.value.html : "",
+        ok: res.ok,
+        streamed,
+        undone,
+      };
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.undone).toBe(true);
+    expect(result.html).toBe("<p>Initial</p>");
+    expect(result.streamed).toEqual([1, 1]);
+  });
+
+  test("presets locks preset switcher, hideTopBar hides top bar cleanly with zero axe violations, and readOnly gates UI edits while allowing apply()", async ({
+    page,
+  }) => {
+    await openTestPage(page);
+
+    await canvas(page).evaluate(async (el) => {
+      const editor = el as MailquiltEditor;
+      editor.presets = ["simple"];
+      editor.preset = "simple";
+      await editor.updateComplete;
+    });
+    await expect(page.getByTestId("preset-switch")).toHaveCount(0);
+
+    // Enable hideTopBar and check WCAG / no dangling aria-labelledby
+    await canvas(page).evaluate(async (el) => {
+      const editor = el as MailquiltEditor;
+      editor.hideTopBar = true;
+      await editor.updateComplete;
+    });
+    await expect(canvas(page).locator('[part="top-bar"]')).toHaveCount(0);
+    const axe = await new AxeBuilder({ page })
+      .include("mailquilt-editor")
+      .analyze();
+    expect(axe.violations).toEqual([]);
+
+    // Enable readOnly: ProseMirror is non-editable, left rail is hidden, programmatic apply() still works
+    await canvas(page).evaluate(async (el) => {
+      const editor = el as MailquiltEditor;
+      editor.hideTopBar = false;
+      editor.presets = ["studio", "simple"];
+      editor.preset = "studio";
+      editor.readOnly = true;
+      await editor.updateComplete;
+    });
+    await expect(page.getByTestId("left-rail")).toBeHidden();
+    const editable = await textBlock(page)
+      .first()
+      .evaluate((el) => el.getAttribute("contenteditable"));
+    expect(editable).toBe("false");
+
+    const doc = await currentValue(page);
+    const firstId = doc.rows[0]?.columns[0]?.blocks[0]?.id ?? "";
+    const nextContent = richText("Updated programmatically");
+    const applied = await canvas(page).evaluate(
+      (el, { content, id }) =>
+        (el as MailquiltEditor).apply({
+          blockId: id,
+          props: { content },
+          type: "updateBlockProps",
+        }),
+      { content: nextContent, id: firstId }
+    );
+    expect(applied.ok).toBe(true);
+    await expect(textBlock(page).first()).toHaveText(
+      "Updated programmatically"
+    );
+  });
+
+  test("Custom Blocks v2 supports group, when, async actions, and custom:<type> in left rail", async ({
+    page,
+  }) => {
+    await openTestPage(page);
+
+    await canvas(page).evaluate(async (el) => {
+      const editor = el as MailquiltEditor;
+      editor.customBlocks = [
+        {
+          actions: [
+            {
+              id: "pick-catalog",
+              label: "Pick from catalog",
+              run: () =>
+                Promise.resolve({
+                  badge: "Bestseller",
+                  showBadge: true,
+                  title: "Kenya AA",
+                }),
+            },
+          ],
+          defaults: { badge: "", showBadge: false, title: "Default Roast" },
+          fields: [
+            { group: "Content", key: "title", label: "Title", type: "text" },
+            {
+              group: "Badge",
+              key: "showBadge",
+              label: "Show badge",
+              type: "toggle",
+            },
+            {
+              group: "Badge",
+              key: "badge",
+              label: "Badge text",
+              type: "text",
+              when: (props: Record<string, unknown>) =>
+                Boolean(props.showBadge),
+            },
+          ],
+          label: "Product card",
+          renderHtml: (props: Record<string, unknown>) =>
+            `<div><strong>${String(props.title ?? "")}</strong>${props.showBadge ? `<span>${String(props.badge ?? "")}</span>` : ""}</div>`,
+          type: "product-card",
+        },
+      ];
+      editor.blocks = ["text", "custom:product-card"];
+      await editor.updateComplete;
+    });
+
+    // Custom block appears directly in left rail
+    const railButton = page.locator('[data-custom-type="product-card"]');
+    await expect(railButton).toBeVisible();
+    await railButton.click();
+
+    // Group headings render; conditional "Badge text" is hidden while showBadge is false
+    const inspector = page.getByTestId("custom-block-inspector");
+    await expect(inspector).toBeVisible();
+    await expect(inspector.getByText("Content")).toBeVisible();
+    await expect(inspector.getByLabel("Badge text")).toHaveCount(0);
+
+    // Running the async action updates props atomically in 1 undo step and reveals "Badge text"
+    await inspector.getByRole("button", { name: "Pick from catalog" }).click();
+    await expect(inspector.getByLabel("Badge text")).toHaveValue("Bestseller");
+    await expect(inspector.getByLabel("Title")).toHaveValue("Kenya AA");
+
+    const undone = await canvas(page).evaluate((el) =>
+      (el as MailquiltEditor).undo()
+    );
+    expect(undone).toBe(true);
+    await expect(inspector.getByLabel("Title")).toHaveValue("Default Roast");
+    await expect(inspector.getByLabel("Badge text")).toHaveCount(0);
+  });
+
+  test("inspector-start, inspector-end, left-rail-end, and canvas-empty slots render cleanly and <mailquilt-shell> forwards parts and slots", async ({
+    page,
+  }) => {
+    await openTestPage(page);
+    await canvas(page).evaluate(async (el) => {
+      const start = document.createElement("div");
+      start.slot = "inspector-start";
+      start.textContent = "Host Inspector Start";
+      const end = document.createElement("div");
+      end.slot = "inspector-end";
+      end.textContent = "Host Inspector End";
+      el.append(start, end);
+      await (el as MailquiltEditor).updateComplete;
+    });
+
+    await expect(page.getByText("Host Inspector Start")).toBeVisible();
+    await expect(page.getByText("Host Inspector End")).toBeVisible();
+
+    // Check parts exist on editor
+    for (const part of ["workspace", "canvas", "left-rail", "inspector"]) {
+      await expect(canvas(page).locator(`[part="${part}"]`)).toBeVisible();
+    }
+
+    // Check <mailquilt-shell> forwards undo/redo/parts and preserves default empty-canvas fallback
+    await page.setContent(`
+      <div style="height: 700px">
+        <mailquilt-shell id="sh"></mailquilt-shell>
+      </div>
+    `);
+    await page.evaluate(async () => {
+      const sh = document.querySelector("#sh") as MailquiltShell;
+      sh.value = {
+        kind: "blocks",
+        rows: [],
+        settings: {
+          backgroundColor: "#ffffff",
+          fontFamily: "Arial, sans-serif",
+          width: 600,
+        },
+        version: 7,
+      };
+      await sh.updateComplete;
+    });
+    await expect(page.getByTestId("start-row")).toBeVisible();
+    const exportParts = await page.evaluate(() => {
+      const sh = document.querySelector("#sh") as MailquiltShell;
+      return sh.shadowRoot
+        ?.querySelector("mailquilt-editor")
+        ?.getAttribute("exportparts");
+    });
+    expect(exportParts).toContain("inspector");
+    expect(exportParts).not.toContain("frame");
+  });
+});

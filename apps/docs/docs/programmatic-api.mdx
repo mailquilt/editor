@@ -1,6 +1,6 @@
 ---
 title: Programmatic editor API
-description: Apply Commands, control selection, and subscribe to Operations directly on a live <mailquilt-editor> or <mailquilt-shell> instance without resetting focus or undo history.
+description: Apply Commands, control undo/redo, selection, and view state, and subscribe to Operations and view events on a live <mailquilt-editor> or <mailquilt-shell> instance.
 seo:
   title: "Programmatic email editor API: apply Commands, selection & Operations"
 ---
@@ -55,6 +55,56 @@ editor.apply(
 
 To apply privileged admin edits against locked Rows or Blocks, pass `{ bypassLocks: true }` alongside or instead of `mergeKey`. See [Governance, Synced Rows & RTL](./governance#template-locks--permissions).
 
+### Atomic batches (`applyAll()`) and Full HTML mode (`applyHtml()`)
+
+Use `editor.applyAll(commands, options?)` to run a list of Commands as a single atomic, all-or-nothing undo step (if any Command fails, the document is rolled back unchanged):
+
+```ts
+const result = editor.applyAll([
+  { type: "updateEmailSettings", settings: { preheader: "Spring notes" } },
+  { type: "updateEmailStyle", style: { buttonBackgroundColor: "#111827" } },
+]);
+```
+
+When a Full HTML document (`kind: "html"`) is open, use `editor.applyHtml(command, options?)` to apply an `HtmlCommand` (`"setHtml"` or `"updateHtmlSettings"`) cleanly through undo history.
+
+## Undo and redo (`canUndo`, `canRedo`, `undo()`, `redo()`)
+
+Drive your own toolbar's Undo and Redo buttons (for example alongside [`hideTopBar`](./presets-and-chrome#hide-the-built-in-top-bar-hidetopbar)):
+
+```ts
+undoButton.disabled = !editor.canUndo;
+redoButton.disabled = !editor.canRedo;
+
+undoButton.addEventListener("click", () => editor.undo());
+redoButton.addEventListener("click", () => editor.redo());
+```
+
+## Control view state and panels
+
+Read and control Mode, Device preview, active translation Locale, the Rows panel, and active rich-text editing imperatively:
+
+```ts
+editor.getMode(); // "edit" | "style" | "check"
+editor.setMode("check"); // switches Mode (ignored if disallowed by `modes`)
+
+editor.getDevice(); // "desktop" | "phone"
+editor.setDevice("phone");
+
+editor.getLocale(); // active locale code or undefined for the base language
+editor.setLocale("fr"); // pass undefined to return to the base language
+
+editor.getPreset(); // "studio" | "simple"
+editor.setPreset("simple"); // switches preset (ignored if disallowed by `presets`)
+
+editor.openRows(); // opens the Rows drawer (or phone Rows sheet)
+editor.closeRows(); // closes the Rows drawer (or active phone sheet)
+editor.openInspector(); // opens the Inspector drawer in Simple mode (or phone sheet)
+editor.exitTextEditing(); // commits and blurs any active rich-text caret
+```
+
+Imperative methods (`apply`, `applyAll`, `applyHtml`, `applyRemote`, `undo`, `redo`) keep working even when `readOnly` is `true` — `readOnly` only disables end-user UI edits.
+
 ## Control and read selection (`select()`, `getSelection()`)
 
 Programmatically focus any Block, Column, or Row — or clear selection to show email-level settings in the Right Inspector:
@@ -72,6 +122,23 @@ editor.select(null); // Clear selection
 
 Calling `select()` updates the canvas and Inspector without modifying the document or firing `mq-change`.
 
+## Observe selection and view state (`mq-selection-change`, `mq-view-change`)
+
+Listen for `mq-selection-change` and `mq-view-change` to sync custom host toolbars, sidebars, or [`inspector-start`/`inspector-end` slots](./presets-and-chrome#custom-slots) without polling:
+
+```ts
+editor.addEventListener("mq-selection-change", (event) => {
+  // event.detail: { selection: SelectionTarget | null }
+  console.log("Selected:", event.detail.selection);
+});
+
+editor.addEventListener("mq-view-change", (event) => {
+  // event.detail: { mode, device, preset, locale, canUndo, canRedo }
+  undoButton.disabled = !event.detail.canUndo;
+  redoButton.disabled = !event.detail.canRedo;
+});
+```
+
 ## Subscribe to Operations (`subscribeOperations()`)
 
 `editor.subscribeOperations(listener)` streams every validated Operation batch produced by user edits, `apply()`, undo, redo, or `applyRemote()` along with its `ChangeMeta` (`{ origin: "local" | "undo" | "redo" | "remote" }`). Unlike subscribing to an individual headless `createEditor()` instance, `subscribeOperations()` survives new `value` loads and Shell JSON imports automatically:
@@ -85,6 +152,8 @@ const unsubscribe = editor.subscribeOperations((operations, meta) => {
 // Clean up when unmounting
 unsubscribe();
 ```
+
+For Full HTML documents (`kind: "html"`), use `editor.subscribeHtmlOperations((operations, meta) => { ... })` to stream validated `HtmlOperation[]` batches in the same way.
 
 For applying remote peer Operations without touching local undo history (`applyRemote()`, `setPresence()`, `clearPresence()`), see [Collaboration & review](./collaboration).
 

@@ -8,10 +8,12 @@ import type {
   MailquiltTemplateProps,
 } from "./element-props.js";
 import type {
-  MailquiltEditor,
   MailquiltChangeEvent,
+  MailquiltEditor,
   MailquiltErrorEvent,
   MailquiltPresenceEvent,
+  MailquiltSelectionChangeEvent,
+  MailquiltViewChangeEvent,
 } from "./mailquilt-editor.js";
 import type { MailquiltShell } from "./mailquilt-shell.js";
 
@@ -29,9 +31,17 @@ export type MailquiltReactElementProps<
   keyof Props | "onChange" | "onError"
 > &
   Props & {
+    "hide-top-bar"?: boolean | undefined;
     "onmq-change"?: ((event: MailquiltChangeEvent) => void) | undefined;
     "onmq-error"?: ((event: MailquiltErrorEvent) => void) | undefined;
     "onmq-presence"?: ((event: MailquiltPresenceEvent) => void) | undefined;
+    "onmq-selection-change"?:
+      | ((event: MailquiltSelectionChangeEvent) => void)
+      | undefined;
+    "onmq-view-change"?:
+      | ((event: MailquiltViewChangeEvent) => void)
+      | undefined;
+    "read-only"?: boolean | undefined;
   };
 
 /** JSX props accepted by `<mailquilt-editor>` in React 19. */

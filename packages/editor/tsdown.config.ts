@@ -51,6 +51,7 @@ export default defineConfig([
       "locales/index": "src/locales/index.ts",
       "locales/ja": "src/locales/ja.ts",
       "locales/pt-br": "src/locales/pt-br.ts",
+      prosemirror: "src/prosemirror.ts",
       react: "src/react.ts",
       strings: "src/strings.ts",
       svelte: "src/svelte.ts",

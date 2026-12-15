@@ -1,4 +1,4 @@
-import type { BlockProps } from "@mailquilt/core/internal";
+import type { BlockProps } from "@mailquilt/core";
 
 import packageJson from "../package.json" with { type: "json" };
 

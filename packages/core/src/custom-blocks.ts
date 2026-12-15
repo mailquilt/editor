@@ -20,12 +20,20 @@ const RESERVED_BLOCK_TYPES = new Set([
   "video",
 ]);
 
-interface PublicSettingsFieldBase {
+interface PublicSettingsFieldBase<Props extends object = object> {
   readonly key: string;
   readonly label: string;
   readonly description?: string | undefined;
+  /** Optional collapsible/visual section heading grouping related fields in the Inspector. */
+  readonly group?: string | undefined;
   readonly default?: unknown;
   readonly required?: boolean | undefined;
+  /**
+   * Optional predicate controlling whether this field is shown in the editor
+   * Inspector for the Block's current `data` props. Ignored on the server and
+   * in AI/MCP schema catalogs.
+   */
+  readonly when?: BivariantFn<[props: Props], boolean> | undefined;
 }
 
 export interface PublicSettingsSelectOption {
@@ -45,36 +53,37 @@ export interface PublicSettingsListItemField {
  * Plain-label declarative settings field for Host app Custom Blocks.
  * Requires no internal `labelId` keys.
  */
-export type PublicSettingsField = PublicSettingsFieldBase &
-  (
-    | { readonly type: "text"; readonly placeholder?: string | undefined }
-    | {
-        readonly type: "textarea";
-        readonly placeholder?: string | undefined;
-        readonly rows?: number | undefined;
-      }
-    | {
-        readonly type: "number";
-        readonly min?: number | undefined;
-        readonly max?: number | undefined;
-        readonly unit?: string | undefined;
-      }
-    | { readonly type: "color"; readonly solidOnly?: boolean | undefined }
-    | {
-        readonly type: "select";
-        readonly options: readonly PublicSettingsSelectOption[];
-      }
-    | { readonly type: "toggle" }
-    | { readonly type: "url"; readonly placeholder?: string | undefined }
-    | { readonly type: "image" }
-    | { readonly type: "datetime" }
-    | {
-        readonly type: "list";
-        readonly itemLabel: string;
-        readonly addLabel?: string | undefined;
-        readonly itemFields: readonly PublicSettingsListItemField[];
-      }
-  );
+export type PublicSettingsField<Props extends object = object> =
+  PublicSettingsFieldBase<Props> &
+    (
+      | { readonly type: "text"; readonly placeholder?: string | undefined }
+      | {
+          readonly type: "textarea";
+          readonly placeholder?: string | undefined;
+          readonly rows?: number | undefined;
+        }
+      | {
+          readonly type: "number";
+          readonly min?: number | undefined;
+          readonly max?: number | undefined;
+          readonly unit?: string | undefined;
+        }
+      | { readonly type: "color"; readonly solidOnly?: boolean | undefined }
+      | {
+          readonly type: "select";
+          readonly options: readonly PublicSettingsSelectOption[];
+        }
+      | { readonly type: "toggle" }
+      | { readonly type: "url"; readonly placeholder?: string | undefined }
+      | { readonly type: "image" }
+      | { readonly type: "datetime" }
+      | {
+          readonly type: "list";
+          readonly itemLabel: string;
+          readonly addLabel?: string | undefined;
+          readonly itemFields: readonly PublicSettingsListItemField[];
+        }
+    );
 
 /** Context passed to a Custom Block's `renderHtml`, `renderText`, and `renderCanvas`. */
 export interface CustomBlockRenderContext {
@@ -101,6 +110,32 @@ type BivariantFn<Args extends readonly unknown[], Return> = {
   call(...args: Args): Return;
 }["call"];
 
+/** Context passed to a Custom Block's interactive `action.run()` callback in the editor. */
+export interface CustomBlockActionContext {
+  readonly blockId: string;
+  readonly style: EmailStyle;
+  readonly settings: EmailSettings;
+}
+
+/**
+ * Interactive Inspector action for a Custom Block (for example, opening the
+ * Host app's own product picker modal and returning updated props to commit
+ * atomically as one undo step). Ignored by server renderers, AI, and MCP.
+ */
+export interface CustomBlockAction<Props extends object = object> {
+  readonly id: string;
+  readonly label: string;
+  readonly description?: string | undefined;
+  readonly when?: BivariantFn<[props: Props], boolean> | undefined;
+  readonly run: BivariantFn<
+    [props: Props, ctx: CustomBlockActionContext],
+    | Partial<Props>
+    | null
+    | undefined
+    | Promise<Partial<Props> | null | undefined>
+  >;
+}
+
 /**
  * 1-file declarative definition of a Host app Custom Block.
  * Output from `renderHtml` and `renderCanvas` is always sanitized through
@@ -114,7 +149,9 @@ export interface CustomBlockDefinition<Props extends object = object> {
   readonly icon?: string | undefined;
   readonly category?: string | undefined;
   readonly defaults: Props;
-  readonly fields: readonly PublicSettingsField[];
+  readonly fields: readonly PublicSettingsField<Props>[];
+  /** Optional interactive Inspector actions (e.g. host catalog/entity pickers). */
+  readonly actions?: readonly CustomBlockAction<Props>[] | undefined;
   readonly validate?: (
     props: Record<string, unknown>
   ) => CustomBlockValidationResult<Props>;
@@ -138,6 +175,37 @@ export interface CustomBlockDefinition<Props extends object = object> {
     readonly CustomBlockCheckProblem[]
   >;
 }
+
+const validateCustomBlockActions = <Props extends object>(
+  type: string,
+  actions: readonly CustomBlockAction<Props>[]
+): readonly CustomBlockAction<Props>[] => {
+  if (!Array.isArray(actions)) {
+    throw new TypeError(`Custom block "${type}" actions must be an array`);
+  }
+  const seenActionIds = new Set<string>();
+  for (const action of actions) {
+    if (
+      !isPlainObject(action) ||
+      typeof action.id !== "string" ||
+      action.id.trim() === "" ||
+      typeof action.label !== "string" ||
+      action.label.trim() === "" ||
+      typeof action.run !== "function"
+    ) {
+      throw new TypeError(
+        `Custom block "${type}" action must define non-empty id, label, and run function`
+      );
+    }
+    if (seenActionIds.has(action.id)) {
+      throw new Error(
+        `Custom block "${type}" defines duplicate action id "${action.id}"`
+      );
+    }
+    seenActionIds.add(action.id);
+  }
+  return Object.freeze([...actions]);
+};
 
 /**
  * Validates and freezes a 1-file declarative Custom Block definition with full
@@ -187,9 +255,14 @@ export const defineCustomBlock = <Props extends object = object>(
       `Custom block "${def.type}" must provide a renderHtml function`
     );
   }
+  const frozenActions =
+    def.actions === undefined
+      ? undefined
+      : validateCustomBlockActions(def.type, def.actions);
 
   return Object.freeze({
     ...def,
+    ...(frozenActions === undefined ? {} : { actions: frozenActions }),
     defaults: Object.freeze(structuredClone(def.defaults)),
     fields: Object.freeze([...def.fields]),
   });

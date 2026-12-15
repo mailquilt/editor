@@ -9,7 +9,7 @@ The editor is the `<mailquilt-editor>` element, and the [Shell](./shell) is `<ma
 
 ## The editor
 
-`<mailquilt-editor>` has forty-two properties, three events and nine methods:
+`<mailquilt-editor>` has forty-five properties, five events and twenty-four methods:
 
 | Name | What it does |
 | --- | --- |
@@ -45,7 +45,10 @@ The editor is the `<mailquilt-editor>` element, and the [Shell](./shell) is `<ma
 | `theme` | The editor's built-in theme: `light`, the default, `dark`, or `auto`, which follows the person's system. An attribute too, such as `theme="dark"`. A [theme token](./theme-tokens) you set wins over either theme, and the email keeps its own colors. [A dark theme](./theme-the-editor#a-dark-theme) says more. |
 | `chrome` | Surface chrome style: `floating` (the default floating studio cards over a dot-grid desk) or `docked` (flush vertical rails with a flat workspace). An attribute too, such as `chrome="docked"`. |
 | `preset` | Layout preset: `studio` (the default full Studio layout) or `simple` (a distraction-free writing sheet with an inline `/` slash command menu, contextual quick bar for non-text Blocks, and an on-demand Inspector drawer). An attribute too, such as `preset="simple"`. People can also switch between Simple and Studio from the top bar (or the phone `⋯` menu) without losing the document, selection or undo history. |
-| `blocks` | Optional allowlist of Block types (`readonly BlockType[]`) shown in the left rail, Add panel and insert picker in the order given, and in Simple mode's inline `/` menu (where allowed non-Text Blocks keep their order, Lists follow Heading, and Text is placed at the end when Text is allowed). Leave unset to offer every built-in Block type (except `html` unless `allowHtmlBlock` is `true`, and excluding raw `custom` in favor of `customBlocks` entries). |
+| `presets` | Optional allowlist of layout presets (`readonly MailquiltPreset[]`, e.g. `["simple"]`). When one preset is listed, the top-bar Simple/Studio switcher hides automatically. |
+| `hideTopBar` | Optional boolean (attribute `hide-top-bar`, defaults to `false`) hiding the built-in top bar so your host app can render its own toolbar using `undo()`, `redo()`, `setMode()`, `setDevice()`, `setLocale()`, and `mq-view-change`. |
+| `readOnly` | Optional boolean (attribute `read-only`, defaults to `false`) disabling all end-user UI mutations while keeping inspection, selection, Check previews, review comments, and programmatic methods (`apply`, `applyAll`, `applyHtml`, `applyRemote`, `undo`, `redo`) active. |
+| `blocks` | Optional allowlist of Block types (`readonly AllowedBlockEntry[]` — built-in `BlockType` values and `"custom:<type>"` Custom Block entries) shown in the left rail, Add panel and insert picker in the order given, and in Simple mode's inline `/` menu. Leave unset to offer every built-in Block type (except `html` unless `allowHtmlBlock` is `true`, and excluding raw `custom` in favor of `customBlocks` entries). |
 | `modes` | Optional allowlist of Modes (`readonly Mode[]`, from `"edit"`, `"style"`, `"check"`). When only one Mode is enabled, the top-bar Mode switcher hides automatically. |
 | `presence` | Optional array of remote `CollaboratorPresence` entries currently viewing or editing the email. Renders an overlapping avatar stack + Collaborators popover in the top bar and subtle color outlines + flush corner pills on the canvas. Host-owned metadata, never written into `EmailDocument` JSON. Omit (with no imperative `setPresence()` entries) to render zero presence UI. See [Collaboration & review](./collaboration). |
 | `comments` | Optional array of host-owned `CommentThread` objects anchored to stable Email, Row, or Block IDs (never written into `EmailDocument` JSON). Renders the top-bar Comments toggle, desktop margin pins, and the floating/docked Comments panel (or phone sheet). See [Collaboration & review](./collaboration#threaded-review-comments). |
@@ -58,15 +61,28 @@ The editor is the `<mailquilt-editor>` element, and the [Shell](./shell) is `<ma
 | `mq-change` | An event fired after every change. The new email is in `event.detail.document`. |
 | `mq-error` | An event fired when the editor refuses an email, which then keeps the email it had. Until you set a `value` it takes, it sends no `mq-change`, even as the person edits, so your app can't save the email still open over the one you set. The reason is in `event.detail.reason`. The [document format](./document-format) page lists what the editor accepts. |
 | `mq-presence` | An event fired whenever the local user's selection target, editing state, or active Mode changes. `event.detail` is a `LocalPresenceState` (`{ target, editing, mode }`) ready to broadcast to collaborators. |
+| `mq-selection-change` | An event fired whenever selection changes. `event.detail` is `{ selection }`. |
+| `mq-view-change` | An event fired whenever Mode, device, preset, locale, or undo/redo availability changes. `event.detail` is `{ mode, device, preset, locale, canUndo, canRedo }`. |
+| `canUndo`, `canRedo` | Read-only boolean getters reporting whether `undo()` or `redo()` can step the current document's history. |
 | `exportHtml(options?)` | Returns a promise of the email's HTML, ready to send. Accepts optional `{ locale?, mergeTagSyntax?, persona? }` (defaulting to the active locale and configured `mergeTagSyntax`). Rejects if the editor has no email. |
 | `exportText(options?)` | Returns the email as plain text, accepting optional `{ locale?, mergeTagSyntax?, persona? }`, as `renderText()` writes it on a [server](./render-on-a-server#plain-text). Throws if the editor has no email. |
-| `apply(command, options)` | Applies a [Command](./change-emails-in-code#commands) to the open email through the same pipeline as edits in the editor, updating the canvas (including mounted Text and Heading Blocks), firing `mq-change`, and notifying `subscribeOperations` listeners when accepted. Returns its `ApplyResult`, and takes optional `{ mergeKey }` to group undo steps. Throws if the editor has no email. |
+| `apply(command, options)` | Applies a [Command](./change-emails-in-code#commands) to the open email through the same pipeline as edits in the editor, updating the canvas (including mounted Text and Heading Blocks), firing `mq-change`, and notifying `subscribeOperations` listeners when accepted. Returns its `ApplyResult`, and takes optional `{ mergeKey, bypassLocks }`. Throws if the editor has no email. |
+| `applyAll(commands, options)` | Applies an array of Commands atomically as one undo step (rolling back if any Command is refused). Returns `ApplyResult`. |
+| `applyHtml(command, options)` | Applies an `HtmlCommand` when a Full HTML document (`kind: "html"`) is open. Returns `HtmlApplyResult`. |
 | `applyRemote(operations)` | Applies validated remote `Operation[]` (or `HtmlOperation[]` in Full HTML mode) without modifying local undo/redo history or moving local focus/selection (unless the selected item was deleted remotely). Notifies `subscribeOperations` with `{ origin: "remote" }`, updates the canvas, fires `mq-change`, and returns `ApplyRemoteResult`. |
+| `undo()`, `redo()` | Steps the active document's undo/redo history programmatically and returns `true` if a step was applied. Works even when `readOnly` is `true`. |
+| `getMode()`, `setMode(mode)` | Reads or switches the active Mode (`"edit" \| "style" \| "check"`). `setMode()` ignores modes disallowed by `modes`. |
+| `getDevice()`, `setDevice(device)` | Reads or switches the canvas preview device (`"desktop" \| "phone"`). |
+| `getLocale()`, `setLocale(locale)` | Reads or switches the active translation locale code (`string \| undefined`). |
+| `getPreset()`, `setPreset(preset)` | Reads or switches the active layout preset (`"studio" \| "simple"`). |
+| `openRows()`, `closeRows()`, `openInspector()` | Opens or closes the Rows panel and opens the Inspector drawer (Simple mode / phone sheet). |
+| `exitTextEditing()` | Commits and exits any active ProseMirror rich-text editing session on the canvas. |
 | `select(target)` | Selects a Block (`{ blockId }`), Column (`{ columnId }`), or Row (`{ rowId }`), or clears the selection with `null`, without moving DOM focus. Unknown IDs and calls with no email are ignored without changing the current selection. |
 | `getSelection()` | Returns the currently selected `SelectionTarget` (`{ blockId }`, `{ columnId }`, or `{ rowId }`), or `null` when nothing is selected. |
 | `setPresence(userId, state)` | Imperatively sets or updates one remote collaborator's live presence entry (merged over `presence`). Pass `null` as `state` to remove that peer. |
 | `clearPresence()` | Clears all imperative collaborator presence overrides set via `setPresence()`. |
-| `subscribeOperations(listener)` | Calls `listener(operations, meta)` with each batch of [Operations](./change-emails-in-code#listening-for-changes) and its `ChangeMeta` (`{ origin: "local" \| "undo" \| "redo" \| "remote" }`) from UI edits, `apply()`, `applyRemote()`, undo and redo. Survives new `value` loads and returns a function that unsubscribes. |
+| `subscribeOperations(listener)` | Calls `listener(operations, meta)` with each batch of [Operations](./change-emails-in-code#listening-for-changes) and its `ChangeMeta` (`{ origin: "local" \| "undo" \| "redo" \| "remote" }`) from UI edits, `apply()`, `applyAll()`, `applyRemote()`, undo and redo. Survives new `value` loads and returns a function that unsubscribes. |
+| `subscribeHtmlOperations(listener)` | Calls `listener(operations, meta)` with each batch of `HtmlOperation[]` when editing a Full HTML document. Survives new `value` loads and returns a function that unsubscribes. |
 
 Some of the [document format](./document-format#colors) checks behind `mq-error` are stricter than CSS. A color is validated against email-safe CSS color syntax (`#rgb`, `#rrggbb`, `rgb()`, or `rgba()`), so every email the editor opens can also be exported cleanly: at most one space after each comma, an alpha written as `0.5` and not `.5`, and no named colors such as `red`. A font list goes into the email's CSS, so it holds only nonempty comma-separated font names—letters A to Z, digits, spaces, hyphens, underscores, and matching quotes—with no empty entries, blank quoted names, unquoted names starting with a digit, `-` and a digit, or a bare `-`, or CSS keywords such as `inherit`, `initial`, `unset`, `revert`, `revert-layer` or `default`. The [document format](./document-format#email-settings) page has every rule.
 
@@ -282,6 +298,9 @@ editor.strings = {
 | `theme` | As on `<mailquilt-editor>`, for the Shell's own header and messages too. The Shell passes it to the editor inside. |
 | `chrome` | As on `<mailquilt-editor>` (`"floating"` or `"docked"`). The Shell passes it to the editor inside. |
 | `preset` | As on `<mailquilt-editor>` (`"studio"` or `"simple"`). The Shell passes it to the editor inside. |
+| `presets` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `hideTopBar` | As on `<mailquilt-editor>` (attribute `hide-top-bar`). The Shell passes it to the editor inside. |
+| `readOnly` | As on `<mailquilt-editor>` (attribute `read-only`). Also hides the Shell's `import-json` action. |
 | `blocks` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
 | `modes` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
 | `presence` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
@@ -295,15 +314,18 @@ editor.strings = {
 | `mq-change` | Fired after every change, including an import. The new email is in `event.detail.document`. |
 | `mq-error` | Fired when the editor refuses an email you set as `value`. The reason is in `event.detail.reason`, and the message bar shows it too. As on `<mailquilt-editor>`, no `mq-change` is sent, and nothing is saved under `save-key`, until you set a `value` the editor takes. |
 | `mq-presence` | Fired when the local user's selection, editing state, or active Mode changes, as on `<mailquilt-editor>`. |
+| `mq-selection-change`, `mq-view-change` | Fired on selection and view/history changes, as on `<mailquilt-editor>`. |
+| `canUndo`, `canRedo` | Read-only undo/redo availability getters forwarded from the inner editor. |
 | `exportHtml(options?)` | Returns a promise of the email's HTML, forwarding optional `{ locale?, mergeTagSyntax?, persona? }`, as on `<mailquilt-editor>`. |
 | `exportText(options?)` | Returns the email as plain text, forwarding optional `{ locale?, mergeTagSyntax?, persona? }`, as on `<mailquilt-editor>`. |
-| `apply(command, options)` | Applies a Command to the open email, as on `<mailquilt-editor>`, saving under `save-key` and firing `mq-change` when accepted. |
+| `apply(command, options)`, `applyAll(commands, options)`, `applyHtml(command, options)` | Applies Commands or Full HTML Commands to the open email, saving under `save-key` and firing `mq-change` when accepted. |
 | `applyRemote(operations)` | Applies validated remote Operations without touching local undo history, as on `<mailquilt-editor>`. |
+| `undo()`, `redo()`, `getMode()`, `setMode()`, `getDevice()`, `setDevice()`, `getLocale()`, `setLocale()`, `getPreset()`, `setPreset()`, `openRows()`, `closeRows()`, `openInspector()`, `exitTextEditing()` | Imperative history, view, and panel controls forwarded to the inner editor. |
 | `select(target)` | Selects a Block, Column, or Row, or clears selection with `null`, as on `<mailquilt-editor>`. |
 | `getSelection()` | Returns the current `SelectionTarget`, or `null`, as on `<mailquilt-editor>`. |
 | `setPresence(userId, state)` | Imperatively sets or removes one remote collaborator's presence entry, as on `<mailquilt-editor>`. |
 | `clearPresence()` | Clears all imperative collaborator presence entries, as on `<mailquilt-editor>`. |
-| `subscribeOperations(listener)` | Subscribes to every `(operations, meta)` batch, surviving new `value` loads and JSON imports, as on `<mailquilt-editor>`. |
+| `subscribeOperations(listener)`, `subscribeHtmlOperations(listener)` | Subscribes to every `(operations, meta)` or `(htmlOperations, meta)` batch, surviving new `value` loads and JSON imports. |
 
 ## TypeScript
 
@@ -332,8 +354,8 @@ editor.strings = {
 | `EditorAiClient`, `EditorAiGenerateEmailResult`, `EditorAiProposeEditsResult`, `EditorAiRewriteTextResult`, `EditorAiExtractEmailStyleResult`, `EditorAiFixProblemResult`, `EditorAiRewriteAction`, `EditorAiDiffPlan`, `EditorAiDiffEntry` | `@mailquilt/editor` | Structural client contract for the editor's opt-in `ai` property (satisfied directly by `createAiClient()` from [`@mailquilt/ai`](./ai-assistant)). |
 | `MailquiltEditor`, `MailquiltShell` | `@mailquilt/editor` | The classes of `<mailquilt-editor>` and `<mailquilt-shell>`, for a type or `instanceof`. Importing the package registers them, and `querySelector("mailquilt-editor")` already returns a `MailquiltEditor`. |
 | `SelectionTarget` | `@mailquilt/editor` | What `select()` takes and `getSelection()` returns: `{ blockId }`, `{ columnId }`, or `{ rowId }`. |
-| `MailquiltChrome`, `MailquiltPreset`, `Mode` | `@mailquilt/editor` | The `chrome` (`"floating" \| "docked"`), `preset` (`"studio" \| "simple"`) and `modes` (`"edit" \| "style" \| "check"`) option types. |
-| `MailquiltChangeEvent`, `MailquiltErrorEvent`, `MailquiltPresenceEvent` | `@mailquilt/editor` | The `mq-change`, `mq-error`, and `mq-presence` events. |
+| `MailquiltChrome`, `MailquiltPreset`, `Mode`, `Device`, `AllowedBlockEntry` | `@mailquilt/editor` | The `chrome` (`"floating" \| "docked"`), `preset` (`"studio" \| "simple"`), `modes` (`"edit" \| "style" \| "check"`), `device` (`"desktop" \| "phone"`), and `blocks` (`BlockType \| \`custom:${string}\``) option types. |
+| `MailquiltChangeEvent`, `MailquiltErrorEvent`, `MailquiltPresenceEvent`, `MailquiltSelectionChangeEvent`, `MailquiltViewChangeEvent` | `@mailquilt/editor` | The `mq-change`, `mq-error`, `mq-presence`, `mq-selection-change`, and `mq-view-change` events. |
 | `ChangeOrigin`, `ChangeMeta`, `RemoteRefusalCode`, `ApplyRemoteResult`, `LoadOperationsResult`, `LoadHtmlOperationsResult`, `PresenceTarget`, `CollaboratorPresence`, `CommentTarget`, `CommentAuthor`, `CommentMessage`, `CommentThread` | `@mailquilt/core` and `@mailquilt/editor` | Real-time [collaboration and review](./collaboration) types for remote Operations, live presence, and threaded review comments. |
 | `LocalPresenceState`, `CreateCommentInput`, `ReplyCommentInput`, `ResolveCommentInput`, `DeleteCommentInput`, `RichTextPluginContext`, `RichTextCollaborationBinding`, `RichTextPluginProvider` | `@mailquilt/editor` | Editor callback, local presence, and ProseMirror `richTextPlugins` collaboration types. |
 | `ShellAction` | `@mailquilt/editor` | One of the Shell's button names. |
@@ -354,7 +376,7 @@ editor.strings = {
 
 ## CSS parts
 
-The frame around the editor, with its corners and its 1px ring, is the `frame` part. Style it with `mailquilt-editor::part(frame)`, such as `border-radius: 0` for an editor that fills a panel edge to edge. The top bar inside it, with Undo, Redo, the Modes and the Desktop and Phone views, is the `top-bar` part, and takes the frame's top corners. When the editor is narrower than {{editor-phone-width}} pixels, it's laid out for a phone inside the same frame, so what you give the frame, such as a height or corners, applies there too. Its sheets open from the bottom of the window, over your page, as modal dialogs do. In the Shell, the frame is the Shell's own, the `frame` part of `<mailquilt-shell>`, and the editor inside draws none. Style it with `mailquilt-shell::part(frame)`, and the top bar with `mailquilt-shell::part(header)`. The Shell's own pieces of the top bar and its message bar are parts too, which [Customizing it](./shell#customizing-it) lists.
+The frame around the editor, with its corners and its 1px ring, is the `frame` part. Style it with `mailquilt-editor::part(frame)`, such as `border-radius: 0` for an editor that fills a panel edge to edge. The top bar inside it is the `top-bar` part, and the main workspace regions expose `workspace`, `canvas`, `left-rail`, `inspector`, `inspector-head`, `inspector-body`, `add-panel`, `rows-list`, `style-panel`, `check-panel`, and `start-screen`. In `<mailquilt-shell>`, `frame` is the Shell's own frame, `header` is its top bar, and all workspace/panel parts are forwarded via `exportparts` (see [Customizing it](./shell#customizing-it)).
 
 Colors, spacing, corners and the font are [theme tokens](./theme-tokens), not parts.
 

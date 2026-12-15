@@ -148,6 +148,12 @@ export const createPhoneSheet = ({
       return open === "rows" && email ? renderRows(email) : nothing;
     },
 
+    /** Opens the Rows sheet directly on a phone (used by `editor.openRows()`). */
+    openRows: () => {
+      open = "rows";
+      requestUpdate();
+    },
+
     /** Opens the menu, or closes what's open. */
     toggle: (fromKeyboard: boolean) => {
       if (open) {

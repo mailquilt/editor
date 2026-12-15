@@ -47,10 +47,10 @@ import type { DynamicWrapperPair } from "./dynamic-render.js";
 import { escapeAttribute, escapeText } from "./escape.js";
 import { socialIconUrl } from "./social-icons.js";
 import {
-  headingToHtml,
+  compileHeadingHtml,
+  compileRichTextHtml,
   listIndent,
   plainTextToHtml,
-  richTextToHtml,
 } from "./text-to-html.js";
 import type { TextCss } from "./text-to-html.js";
 
@@ -109,6 +109,25 @@ export interface RenderEmailOptions {
   sampleValues?: Readonly<Record<string, string>> | undefined;
 }
 
+/** Options for interactive editor preview rendering via `renderPreview()`. */
+export interface RenderPreviewOptions extends RenderEmailOptions {
+  /** Target preview device passed to Custom Block `renderCanvas()`. Defaults to `"desktop"`. */
+  device?: "desktop" | "phone" | undefined;
+  /** Emits `data-mq-row-id`, `data-mq-column-id`, `data-mq-block-id`, and `data-mq-block-type` attributes. Defaults to `true`. */
+  editorIds?: boolean | undefined;
+  /** Includes Outlook MSO conditional markup and VML backgrounds. Defaults to `false` in preview mode for cleaner browser DOM. */
+  includeOutlookVml?: boolean | undefined;
+  /** Renders clickable placeholders for empty Columns, empty Image/Social/Video/Menu Blocks, and unregistered Custom Blocks. Defaults to `true`. */
+  placeholders?: boolean | undefined;
+}
+
+interface PreviewConfig {
+  readonly device: "desktop" | "phone";
+  readonly editorIds: boolean;
+  readonly includeOutlookVml: boolean;
+  readonly placeholders: boolean;
+}
+
 interface CompileContext {
   columnWidths: Set<string>;
   customBlocks: ReadonlyMap<string, CustomBlockDefinition>;
@@ -124,6 +143,7 @@ interface CompileContext {
   mergeTagSyntax: MergeTagSyntax;
   page: Rgba;
   phoneRules: string[];
+  preview?: PreviewConfig | undefined;
   sampleValues: Readonly<Record<string, string>> | undefined;
   sectionDefaultBg: string | undefined;
   settings: EmailSettings;
@@ -436,12 +456,13 @@ const blockCellMeta = (
 const renderBlockRow = (
   cell: string,
   isPhoneOnly: boolean,
-  inOutlook: boolean
+  inOutlook: boolean,
+  blockAttrs = ""
 ) => {
   if (!isPhoneOnly) {
-    return `<tr>${cell}</tr>`;
+    return `<tr${blockAttrs}>${cell}</tr>`;
   }
-  const row = `<tr class="${SHOWN_ON_PHONES_BLOCK}" style="display:none;">${cell}</tr>`;
+  const row = `<tr${blockAttrs} class="${SHOWN_ON_PHONES_BLOCK}" style="display:none;">${cell}</tr>`;
   return inOutlook ? `<!--[if !mso]><!-->${row}<!--<![endif]-->` : row;
 };
 
@@ -745,7 +766,7 @@ const renderTextBlockCell = (
   const meta = blockCellMeta(block, context, rowHiddenOnPhone);
   return renderTextCell(
     meta,
-    richTextToHtml(
+    compileRichTextHtml(
       block.props.content,
       fontFamily,
       textCss,
@@ -779,7 +800,7 @@ const renderHeadingBlockCell = (
   const meta = blockCellMeta(block, context, rowHiddenOnPhone);
   return renderTextCell(
     meta,
-    headingToHtml(
+    compileHeadingHtml(
       block.props,
       headingFontFamily,
       textCss,
@@ -882,8 +903,12 @@ const renderCustomBlockCell = (
   if (!definition) {
     return "";
   }
-  const rendered = definition.renderHtml(block.props.data, {
-    device: "desktop",
+  const renderFn =
+    context.preview && definition.renderCanvas
+      ? definition.renderCanvas
+      : definition.renderHtml;
+  const rendered = renderFn(block.props.data, {
+    device: context.preview?.device ?? "desktop",
     sampleValues: context.sampleValues,
     settings: context.settings,
     style: context.style,
@@ -984,6 +1009,29 @@ const renderBlockCell = (
   }
 };
 
+const renderPreviewPlaceholderCell = (block: Block) => {
+  const label =
+    block.type === "custom"
+      ? `Custom block: ${escapeText(block.props.customType)}`
+      : `Empty ${escapeText(block.type)} block`;
+  return `<td data-mq-placeholder="true" style="padding:16px;text-align:center;font-family:system-ui,sans-serif;font-size:12px;color:#64748b;background-color:#f8fafc;border:1px dashed #cbd5e1;">${label}</td>`;
+};
+
+const previewBlockAttrs = (block: Block, context: CompileContext): string => {
+  if (!context.preview?.editorIds) {
+    return "";
+  }
+  const { showOn } = block.props as { showOn?: string };
+  const customAttr =
+    block.type === "custom"
+      ? ` data-mq-custom-type="${escapeAttribute(block.props.customType)}"`
+      : "";
+  const showOnAttr = showOn
+    ? ` data-mq-show-on="${escapeAttribute(showOn)}"`
+    : "";
+  return ` data-mq-block-id="${escapeAttribute(block.id)}" data-mq-block-type="${escapeAttribute(block.type)}"${customAttr}${showOnAttr}`;
+};
+
 const renderBlock = (
   block: Block,
   context: CompileContext,
@@ -991,17 +1039,27 @@ const renderBlock = (
 ) => {
   const isPhoneOnly = block.props.showOn === "phone";
   const innerOutlook = isPhoneOnly ? false : renderCtx.inOutlook;
-  const cell = renderBlockCell(block, context, {
+  let cell = renderBlockCell(block, context, {
     ...renderCtx,
     inOutlook: innerOutlook,
   });
   if (!cell) {
-    return "";
+    if (context.preview?.placeholders) {
+      cell = renderPreviewPlaceholderCell(block);
+    } else {
+      return "";
+    }
   }
   if (isPhoneOnly && !renderCtx.rowHiddenOnPhone) {
     context.hasPhoneOnlyBlock = true;
   }
-  let output = renderBlockRow(cell, isPhoneOnly, renderCtx.inOutlook);
+  const hideAsPhoneOnly = isPhoneOnly && context.preview?.placeholders !== true;
+  let output = renderBlockRow(
+    cell,
+    hideAsPhoneOnly,
+    renderCtx.inOutlook,
+    previewBlockAttrs(block, context)
+  );
   if (context.emitDynamic && block.props.condition) {
     output = wrapDynamic(
       output,
@@ -1185,6 +1243,25 @@ const renderColumnInner = (options: {
   };
 };
 
+const EMPTY_COLUMN_PLACEHOLDER =
+  '<tr><td data-mq-empty-column="true" style="padding:16px;text-align:center;font-family:system-ui,sans-serif;font-size:12px;color:#64748b;border:1px dashed #cbd5e1;">Empty column</td></tr>';
+
+const columnEditorIdAttr = (
+  columnId: string,
+  context: CompileContext
+): string =>
+  context.preview?.editorIds
+    ? ` data-mq-column-id="${escapeAttribute(columnId)}"`
+    : "";
+
+const joinColumnBlocksHtml = (
+  renderedBlocks: readonly string[],
+  context: CompileContext
+): string =>
+  renderedBlocks.length === 0 && context.preview?.placeholders
+    ? EMPTY_COLUMN_PLACEHOLDER
+    : renderedBlocks.join("");
+
 const renderColumn = (
   column: Column,
   context: CompileContext,
@@ -1261,11 +1338,13 @@ const renderColumn = (
     ? `max-width:${Math.floor(rowInnerWidth * width) / 100}px;`
     : "";
 
+  const blocksHtml = joinColumnBlocksHtml(renderedBlocks, context);
+
   const { innerTable, vmlClose, vmlOpen } = renderColumnInner({
     backgroundColor,
     backgroundImage,
     behindColumn,
-    blocksHtml: renderedBlocks.join(""),
+    blocksHtml,
     hasExplicitPadding,
     hasGutter,
     inOutlook,
@@ -1276,7 +1355,8 @@ const renderColumn = (
     width,
   });
 
-  const divHtml = `${vmlOpen}<div${dirAttr} class="${divClasses}" style="font-size:0px;text-align:${divAlign};direction:${divDir};display:inline-block;vertical-align:${vAlign};width:${divWidth};${maxWidthDecl}" >${innerTable}</div>${vmlClose}`;
+  const colIdAttr = columnEditorIdAttr(column.id, context);
+  const divHtml = `${vmlOpen}<div${dirAttr}${colIdAttr} class="${divClasses}" style="font-size:0px;text-align:${divAlign};direction:${divDir};display:inline-block;vertical-align:${vAlign};width:${divWidth};${maxWidthDecl}" >${innerTable}</div>${vmlClose}`;
 
   const msoWidth = Math.round(colOuterWidth);
   const msoDirAttr = msoCellDir === undefined ? "" : ` dir="${msoCellDir}"`;
@@ -1410,6 +1490,7 @@ const renderSectionBox = (options: {
   emailWidth: number;
   inOutlook: boolean;
   outlookClass: string;
+  rowAttrs?: string | undefined;
   solidRowColor: string | undefined;
   tdInner: string;
 }) => {
@@ -1419,6 +1500,7 @@ const renderSectionBox = (options: {
     emailWidth,
     inOutlook,
     outlookClass,
+    rowAttrs = "",
     solidRowColor,
     tdInner,
   } = options;
@@ -1431,7 +1513,7 @@ const renderSectionBox = (options: {
       solidRowColor === undefined
         ? ""
         : `background:${escapeAttribute(solidRowColor)};background-color:${escapeAttribute(solidRowColor)};`;
-    const inner = `<div ${classAttr} style="${bgStyle}margin:0px auto;max-width:${emailWidth}px;"><table align="center" border="0" cellpadding="0" cellspacing="0" role="presentation" style="${bgStyle}width:100%;" ><tbody><tr>${tdInner}</tr></tbody></table></div>`;
+    const inner = `<div ${classAttr}${rowAttrs} style="${bgStyle}margin:0px auto;max-width:${emailWidth}px;"><table align="center" border="0" cellpadding="0" cellspacing="0" role="presentation" style="${bgStyle}width:100%;" ><tbody><tr>${tdInner}</tr></tbody></table></div>`;
     return inOutlook
       ? `<!--[if mso | IE]><table align="center" border="0" cellpadding="0" cellspacing="0" class="${outlookClass}" role="presentation" style="width:${emailWidth}px;" width="${emailWidth}"${bgcolorAttr} ><tr><td style="line-height:0px;font-size:0px;mso-line-height-rule:exactly;"><![endif]-->${inner}<!--[if mso | IE]></td></tr></table><![endif]-->`
       : inner;
@@ -1442,10 +1524,20 @@ const renderSectionBox = (options: {
   const colorPrefix =
     solidRowColor === undefined ? "" : `${escapeAttribute(solidRowColor)} `;
   const bgCss = `background:${colorPrefix}url('${cssUrl}') ${vml.bgPosCss} / ${vml.size} ${vml.repeat};background-position:${vml.bgPosCss};background-repeat:${vml.repeat};background-size:${vml.size};`;
-  const inner = `<div ${classAttr} style="${bgCss}margin:0px auto;max-width:${emailWidth}px;"><div  style="line-height:0;font-size:0;"><table align="center" background="${escapedUrl}" border="0" cellpadding="0" cellspacing="0" role="presentation" width="100%" style="${bgCss}width:100%;" ><tbody><tr>${tdInner}</tr></tbody></table></div></div>`;
+  const inner = `<div ${classAttr}${rowAttrs} style="${bgCss}margin:0px auto;max-width:${emailWidth}px;"><div  style="line-height:0;font-size:0;"><table align="center" background="${escapedUrl}" border="0" cellpadding="0" cellspacing="0" role="presentation" width="100%" style="${bgCss}width:100%;" ><tbody><tr>${tdInner}</tr></tbody></table></div></div>`;
   return inOutlook
     ? `<!--[if mso | IE]><table align="center" border="0" cellpadding="0" cellspacing="0" class="${outlookClass}" role="presentation" style="width:${emailWidth}px;" width="${emailWidth}"${bgcolorAttr} ><tr><td style="line-height:0px;font-size:0px;mso-line-height-rule:exactly;">${vml.vmlOpen}<![endif]-->${inner}<!--[if mso | IE]>${vml.vmlClose}</td></tr></table><![endif]-->`
     : inner;
+};
+
+const rowEditorAttrs = (row: Row, context: CompileContext): string => {
+  if (!context.preview?.editorIds) {
+    return "";
+  }
+  const showOnAttr = row.props.showOn
+    ? ` data-mq-show-on="${escapeAttribute(row.props.showOn)}"`
+    : "";
+  return ` data-mq-row-id="${escapeAttribute(row.id)}"${showOnAttr}`;
 };
 
 const renderRow = (row: Row, context: CompileContext) => {
@@ -1483,7 +1575,8 @@ const renderRow = (row: Row, context: CompileContext) => {
     rowClasses.length > 0 ? ` class="${rowClasses.join(" ")}"` : "";
 
   const emailWidth = context.settings.width;
-  const inOutlook = !isPhoneOnly;
+  const inOutlook =
+    !isPhoneOnly && (context.preview?.includeOutlookVml ?? true);
   const columnsHtml = renderRowColumns(row, context, {
     behindColumns,
     hasBackgroundImage: backgroundImage !== undefined,
@@ -1498,17 +1591,20 @@ const renderRow = (row: Row, context: CompileContext) => {
   const rowPadDecls = serializePaddings(rawStyles, ROW_PADDING_ORDER);
   const sectionDir = rtlSection ? "rtl" : "ltr";
   const tdInner = `<td style="direction:${sectionDir};font-size:0px;padding:0;${rowPadDecls}text-align:center;" >${columnsHtml}</td>`;
+  const rowAttrs = rowEditorAttrs(row, context);
   const sectionHtml = renderSectionBox({
     backgroundImage,
     classAttr,
     emailWidth,
     inOutlook,
     outlookClass: outlookClasses(rowClasses),
+    rowAttrs,
     solidRowColor,
     tdInner,
   });
 
-  const baseOutput = isPhoneOnly
+  const hideAsPhoneOnly = isPhoneOnly && context.preview?.placeholders !== true;
+  const baseOutput = hideAsPhoneOnly
     ? `<!--[if !mso]><!--><div class="${SHOWN_ON_PHONES}" style="display:none;max-height:0;overflow:hidden;">${sectionHtml}</div><!--<![endif]-->`
     : sectionHtml;
   return wrapRowDynamic(baseOutput, row, context);
@@ -1607,18 +1703,19 @@ const buildFontTags = (settings: EmailSettings, context: CompileContext) => {
   return fontUrls.length > 0 ? renderFontTags(fontUrls) : "";
 };
 
-/** Compiles a validated `BlocksDocument` directly into email-client HTML. */
-export const compileDocumentToHtml = (
+const compileDocument = (
   rawDocument: BlocksDocument,
-  {
+  options: RenderEmailOptions,
+  preview?: PreviewConfig
+): string => {
+  const {
     customBlocks,
     locale,
     mergeTagSyntax,
     persona,
     sampleValues,
     socialIconsUrl,
-  }: RenderEmailOptions = {}
-): string => {
+  } = options;
   const { document } = prepareDynamicDocument(rawDocument, {
     locale,
     persona,
@@ -1640,7 +1737,7 @@ export const compileDocumentToHtml = (
   const context: CompileContext = {
     columnWidths: new Set(),
     customBlocks: resolveCustomBlockMap(customBlocks, BUILTIN_CUSTOM_BLOCKS),
-    emitDynamic: persona === undefined,
+    emitDynamic: preview === undefined && persona === undefined,
     fontFamily: settings.fontFamily,
     hasHeading: false,
     hasHiddenOnPhone: false,
@@ -1652,6 +1749,7 @@ export const compileDocumentToHtml = (
     mergeTagSyntax: effectiveSyntax,
     page,
     phoneRules: [],
+    preview,
     sampleValues: persona === undefined ? sampleValues : undefined,
     sectionDefaultBg,
     settings,
@@ -1676,7 +1774,7 @@ export const compileDocumentToHtml = (
     '<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     RESET_STYLES,
-    MSO_HEAD_XML,
+    preview && !preview.includeOutlookVml ? "" : MSO_HEAD_XML,
     renderColumnMediaQueries(context.columnWidths),
     context.hasImage ? IMAGE_MOBILE_STYLE : "",
     buildPhoneStyleTag(rows, context),
@@ -1686,3 +1784,25 @@ export const compileDocumentToHtml = (
   const escapedBg = escapeAttribute(pageBackground);
   return `<!doctype html><html lang="${lang}" dir="${dir}" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"><head>${head}</head><body${bodyDirAttr}  style="word-spacing:normal;background-color:${escapedBg};">${preheaderHtml}<div aria-roledescription="email" role="article" lang="${lang}" dir="${dir}" style="word-spacing:normal;background-color:${escapedBg};" >${bodyHtml}</div></body></html> `;
 };
+
+/** Compiles a validated `BlocksDocument` directly into email-client HTML. */
+export const compileDocumentToHtml = (
+  rawDocument: BlocksDocument,
+  options: RenderEmailOptions = {}
+): string => compileDocument(rawDocument, options);
+
+/**
+ * Compiles a validated `BlocksDocument` into browser-ready preview HTML for
+ * custom editors (never emits raw ESP tags inside tables, optionally adds
+ * `data-mq-*` IDs and clickable placeholders for empty Columns/Blocks).
+ */
+export const compileDocumentToPreviewHtml = (
+  rawDocument: BlocksDocument,
+  options: RenderPreviewOptions = {}
+): string =>
+  compileDocument(rawDocument, options, {
+    device: options.device ?? "desktop",
+    editorIds: options.editorIds ?? true,
+    includeOutlookVml: options.includeOutlookVml ?? false,
+    placeholders: options.placeholders ?? true,
+  });

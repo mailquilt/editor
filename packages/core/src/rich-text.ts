@@ -297,6 +297,47 @@ export const headingText = (
   type: "doc",
 });
 
+const inlineNodeToPlainText = (
+  node: RichTextText | RichTextHardBreak | RichTextMergeTag
+): string => {
+  switch (node.type) {
+    case "text": {
+      return node.text;
+    }
+    case "hardBreak": {
+      return "\n";
+    }
+    case "mergeTag": {
+      return `{{${node.attrs.name}}}`;
+    }
+    default: {
+      return "";
+    }
+  }
+};
+
+const paragraphToPlainText = (paragraph: RichTextParagraph): string =>
+  (paragraph.content ?? []).map(inlineNodeToPlainText).join("");
+
+/**
+ * Extracts plain text from a `RichTextDocument` or `RichTextHeadingDocument`,
+ * preserving line breaks (`\n`), paragraph breaks (`\n\n`), list items (`\n`),
+ * and `{{merge_tag}}` placeholders. Round-trips plain-text documents created
+ * with `richText()` and `headingText()`.
+ */
+export const richTextToPlainText = (
+  doc: RichTextDocument | RichTextHeadingDocument
+): string =>
+  doc.content
+    .map((block) =>
+      block.type === "paragraph"
+        ? paragraphToPlainText(block)
+        : block.content
+            .map((item) => paragraphToPlainText(item.content[0]))
+            .join("\n")
+    )
+    .join("\n\n");
+
 // Typed as the types written out above, so hosts see them rather than the
 // library's, which are also too deep for TypeScript to compare.
 export const richTextSchema: v.GenericSchema<unknown, RichTextDocument> =

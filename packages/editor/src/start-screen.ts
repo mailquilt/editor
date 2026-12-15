@@ -71,6 +71,7 @@ export const renderStartScreen = ({
     class="ui start-screen"
     data-testid="start-screen"
     id=${modePanelId("edit")}
+    part="start-screen"
     role=${hasModeTabs ? "tabpanel" : "region"}
   >
     <div class="start-inner">

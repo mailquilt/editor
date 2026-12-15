@@ -173,6 +173,8 @@ export interface TextBlockView {
   setLang: (lang: string) => void;
   /** What a screen reader calls the text box, as the Host app's texts change. */
   setLabel: (label: string) => void;
+  /** Switches the ProseMirror view between editable and read-only without remounting. */
+  setReadOnly: (readOnly: boolean) => void;
   /** Whether Tab stops in the text, which it does only in the selected Block's. */
   setTabStop: (isTabStop: boolean) => void;
   focus: () => void;
@@ -481,6 +483,8 @@ interface TextBlockViewHost {
   onStateChange: () => void;
   /** Called when the next change shouldn't merge with the last as typing. */
   onTypingBreak: () => void;
+  /** When `true`, mounts the view read-only (`editable: () => false`). */
+  readOnly?: boolean;
   /** What the Block's type of text can hold. */
   schema: TextSchema;
   /** Inline `/` slash menu and empty-paragraph placeholder configuration (Text Blocks only). */
@@ -612,6 +616,7 @@ export const createTextBlockView = ({
   onSlashKey,
   onStateChange,
   onTypingBreak,
+  readOnly = false,
   schema,
   slashMenu: slashConfig,
 }: TextBlockViewHost): TextBlockView => {
@@ -619,6 +624,7 @@ export const createTextBlockView = ({
   element.className = "text-block";
   // Unknown until set, as in the export of an email with no language.
   let lang = "";
+  let isReadOnly = readOnly;
   const commands = createTextCommands(schema, { canBold });
   const textKeys = proseMirrorKeys();
   const answerTextKey = keydownHandler(
@@ -657,6 +663,13 @@ export const createTextBlockView = ({
       if (this.isDestroyed) {
         return;
       }
+      if (
+        isReadOnly &&
+        transaction.docChanged &&
+        !transaction.getMeta(FROM_SET_CONTENT)
+      ) {
+        return;
+      }
       const before = this.state;
       // With what plugins add to it.
       const { state: after } = before.applyTransaction(transaction);
@@ -690,6 +703,7 @@ export const createTextBlockView = ({
         onTypingBreak();
       }
     },
+    editable: () => !isReadOnly,
     handleDOMEvents: {
       blur: ({ dispatch, state }) => {
         dispatch(state.tr.setMeta(FOCUSED, false));
@@ -909,6 +923,12 @@ export const createTextBlockView = ({
       }
     },
     setLink: (href) => run(commands.setLink(href)),
+    setReadOnly: (next) => {
+      if (next !== isReadOnly) {
+        isReadOnly = next;
+        view.setProps({ editable: () => !isReadOnly });
+      }
+    },
     // Not one of the view's attributes, which it would set back on its next
     // update, as nothing updates it when another Block is selected.
     setTabStop: (isTabStop) => {

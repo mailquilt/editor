@@ -8,10 +8,12 @@ import type {
   MailquiltTemplateProps,
 } from "./element-props.js";
 import type {
-  MailquiltEditor,
   MailquiltChangeEvent,
+  MailquiltEditor,
   MailquiltErrorEvent,
   MailquiltPresenceEvent,
+  MailquiltSelectionChangeEvent,
+  MailquiltViewChangeEvent,
 } from "./mailquilt-editor.js";
 import type { MailquiltShell } from "./mailquilt-shell.js";
 
@@ -24,12 +26,22 @@ type SvelteElement<Element extends EventTarget, Props> = Omit<
   keyof Props
 > &
   Props & {
+    "hide-top-bar"?: boolean | null | undefined;
     "onmq-change"?: ((event: MailquiltChangeEvent) => void) | null | undefined;
     "onmq-error"?: ((event: MailquiltErrorEvent) => void) | null | undefined;
     "onmq-presence"?:
       | ((event: MailquiltPresenceEvent) => void)
       | null
       | undefined;
+    "onmq-selection-change"?:
+      | ((event: MailquiltSelectionChangeEvent) => void)
+      | null
+      | undefined;
+    "onmq-view-change"?:
+      | ((event: MailquiltViewChangeEvent) => void)
+      | null
+      | undefined;
+    "read-only"?: boolean | null | undefined;
   };
 
 declare module "svelte/elements" {

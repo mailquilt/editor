@@ -49,6 +49,17 @@ const fromMjml = importMjml(mjmlSource);
 const fromHtml = importHtml(htmlSource, { allowHtmlFallback: true });
 ```
 
+## HTML to rich text helpers
+
+When building a custom editor (for example wrapping TipTap, Lexical, or a custom contenteditable field), use `htmlToRichText()` and `htmlToHeadingText()` to convert inline HTML fragments directly into validated Format `v7` `RichTextDocument` and `RichTextHeadingDocument` values (preserving bold, italic, underline, links, lists, and `{{merge_tag}}` tokens):
+
+```ts
+import { htmlToHeadingText, htmlToRichText } from "@mailquilt/importers";
+
+const body = htmlToRichText("<p>Hello <strong>{{first_name}}</strong>!</p>");
+const title = htmlToHeadingText("Spring <em>release</em>");
+```
+
 ## Supported formats
 
 | Format | `from` value | What maps natively |

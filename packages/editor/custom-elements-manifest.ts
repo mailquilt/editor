@@ -172,6 +172,18 @@ const SHARED_EVENTS: readonly CemEvent[] = [
     name: "mq-presence",
     type: { text: "MailquiltPresenceEvent" },
   },
+  {
+    description:
+      "Fired whenever the selected Block, Column, or Row changes. `event.detail.selection` is `SelectionTarget | null`.",
+    name: "mq-selection-change",
+    type: { text: "MailquiltSelectionChangeEvent" },
+  },
+  {
+    description:
+      "Fired whenever editor view state (`mode`, `device`, `preset`, `locale`, `canUndo`, `canRedo`) changes.",
+    name: "mq-view-change",
+    type: { text: "MailquiltViewChangeEvent" },
+  },
 ];
 
 const SHARED_SLOTS: readonly CemSlot[] = [
@@ -185,6 +197,26 @@ const SHARED_SLOTS: readonly CemSlot[] = [
       "Trailing host controls placed in the desktop top bar (and inside the phone top-bar menu).",
     name: "header-end",
   },
+  {
+    description:
+      "Host controls rendered at the top of the Right Inspector (and phone Inspector sheet).",
+    name: "inspector-start",
+  },
+  {
+    description:
+      "Host controls rendered at the bottom of the Right Inspector (and phone Inspector sheet).",
+    name: "inspector-end",
+  },
+  {
+    description:
+      "Extra host controls placed at the bottom of the floating left rail.",
+    name: "left-rail-end",
+  },
+  {
+    description:
+      'Custom empty-canvas onboarding content replacing the default "Start with a Row" layouts.',
+    name: "canvas-empty",
+  },
 ];
 
 const EDITOR_ATTRIBUTES: readonly CemAttribute[] = [
@@ -197,12 +229,28 @@ const EDITOR_ATTRIBUTES: readonly CemAttribute[] = [
     type: { text: '"floating" | "docked"' },
   },
   {
+    default: "false",
+    description:
+      "Hides the built-in top bar so the Host app can render its own header driven by imperative methods and mq-view-change.",
+    fieldName: "hideTopBar",
+    name: "hide-top-bar",
+    type: { text: "boolean" },
+  },
+  {
     default: '"studio"',
     description:
       'Layout preset: "studio" (full Studio layout) or "simple" (distraction-free writing sheet with inline slash commands).',
     fieldName: "preset",
     name: "preset",
     type: { text: '"studio" | "simple"' },
+  },
+  {
+    default: "false",
+    description:
+      "Disables all UI mutations (typing, drag-and-drop, Inspector edits, file drops, Shell Import) without modifying the document.",
+    fieldName: "readOnly",
+    name: "read-only",
+    type: { text: "boolean" },
   },
   {
     default: '"light"',
@@ -268,10 +316,48 @@ const SHARED_FIELDS: readonly CemField[] = [
   },
   {
     description:
-      "Optional allowlist and ordering of Block types available in the Add panel and left rail.",
+      'Optional allowlist and ordering of Block types (including `"custom:<type>"`) available in the Add panel and left rail.',
     kind: "field",
     name: "blocks",
-    type: { text: "readonly BlockType[] | undefined" },
+    type: { text: "readonly AllowedBlockEntry[] | undefined" },
+  },
+  {
+    description: "Whether a local edit step is available to undo.",
+    kind: "field",
+    name: "canUndo",
+    readonly: true,
+    type: { text: "boolean" },
+  },
+  {
+    description: "Whether an undone edit step is available to redo.",
+    kind: "field",
+    name: "canRedo",
+    readonly: true,
+    type: { text: "boolean" },
+  },
+  {
+    attribute: "hide-top-bar",
+    default: "false",
+    description:
+      "Hides the built-in top bar so the Host app can render its own header.",
+    kind: "field",
+    name: "hideTopBar",
+    type: { text: "boolean | undefined" },
+  },
+  {
+    description:
+      'Allowed editor presets (`"studio"`, `"simple"`). Pass a single preset to hide the preset switcher.',
+    kind: "field",
+    name: "presets",
+    type: { text: "readonly MailquiltPreset[] | undefined" },
+  },
+  {
+    attribute: "read-only",
+    default: "false",
+    description: "Disables all UI mutations without modifying the document.",
+    kind: "field",
+    name: "readOnly",
+    type: { text: "boolean | undefined" },
   },
   {
     description:
@@ -661,6 +747,123 @@ const SHARED_METHODS: readonly CemMethod[] = [
   },
   {
     description:
+      "Validates and executes multiple Commands atomically as one undo step.",
+    kind: "method",
+    name: "applyAll",
+    parameters: [
+      { name: "commands", type: { text: "readonly Command[]" } },
+      {
+        name: "options",
+        optional: true,
+        type: { text: 'Pick<ApplyOptions, "bypassLocks">' },
+      },
+    ],
+    return: { type: { text: "ApplyResult" } },
+  },
+  {
+    description:
+      "Applies an HtmlCommand when a Full HTML Mode document is open.",
+    kind: "method",
+    name: "applyHtml",
+    parameters: [
+      { name: "command", type: { text: "HtmlCommand" } },
+      { name: "options", optional: true, type: { text: "HtmlApplyOptions" } },
+    ],
+    return: { type: { text: "HtmlApplyResult" } },
+  },
+  {
+    description: "Undoes the last local edit step.",
+    kind: "method",
+    name: "undo",
+    return: { type: { text: "boolean" } },
+  },
+  {
+    description: "Redoes the last undone edit step.",
+    kind: "method",
+    name: "redo",
+    return: { type: { text: "boolean" } },
+  },
+  {
+    description: "Returns the active editor Mode.",
+    kind: "method",
+    name: "getMode",
+    return: { type: { text: "Mode" } },
+  },
+  {
+    description: "Switches the active editor Mode if allowed.",
+    kind: "method",
+    name: "setMode",
+    parameters: [{ name: "mode", type: { text: "Mode" } }],
+    return: { type: { text: "void" } },
+  },
+  {
+    description: "Returns the active Canvas preview device.",
+    kind: "method",
+    name: "getDevice",
+    return: { type: { text: "Device" } },
+  },
+  {
+    description: "Sets the Canvas preview device.",
+    kind: "method",
+    name: "setDevice",
+    parameters: [{ name: "device", type: { text: "Device" } }],
+    return: { type: { text: "void" } },
+  },
+  {
+    description: "Returns the active translation locale code, or undefined.",
+    kind: "method",
+    name: "getLocale",
+    return: { type: { text: "string | undefined" } },
+  },
+  {
+    description: "Switches the active translation locale.",
+    kind: "method",
+    name: "setLocale",
+    parameters: [{ name: "locale", type: { text: "string | undefined" } }],
+    return: { type: { text: "void" } },
+  },
+  {
+    description: "Returns the active layout preset ('studio' or 'simple').",
+    kind: "method",
+    name: "getPreset",
+    return: { type: { text: "MailquiltPreset" } },
+  },
+  {
+    description: "Switches the active layout preset if allowed by presets.",
+    kind: "method",
+    name: "setPreset",
+    parameters: [{ name: "preset", type: { text: "MailquiltPreset" } }],
+    return: { type: { text: "void" } },
+  },
+  {
+    description:
+      "Opens the Rows drawer on desktop or the Rows sheet on phones.",
+    kind: "method",
+    name: "openRows",
+    return: { type: { text: "void" } },
+  },
+  {
+    description: "Closes the Rows drawer on desktop or active phone sheet.",
+    kind: "method",
+    name: "closeRows",
+    return: { type: { text: "void" } },
+  },
+  {
+    description:
+      "Opens the Inspector panel (on-demand drawer in Simple mode, or More sheet on phones).",
+    kind: "method",
+    name: "openInspector",
+    return: { type: { text: "void" } },
+  },
+  {
+    description:
+      "Exits inline text editing in the selected Text or Heading Block.",
+    kind: "method",
+    name: "exitTextEditing",
+    return: { type: { text: "void" } },
+  },
+  {
+    description:
       "Subscribes to batches of Blocks Operations emitted by local edits, undo/redo, or remote sync. Returns an unsubscribe function.",
     kind: "method",
     name: "subscribeOperations",
@@ -674,6 +877,51 @@ const SHARED_METHODS: readonly CemMethod[] = [
     ],
     return: { type: { text: "() => void" } },
   },
+  {
+    description:
+      "Subscribes to batches of HtmlOperations emitted in Full HTML Mode. Returns an unsubscribe function.",
+    kind: "method",
+    name: "subscribeHtmlOperations",
+    parameters: [
+      {
+        name: "listener",
+        type: {
+          text: "(operations: readonly HtmlOperation[], meta: ChangeMeta) => void",
+        },
+      },
+    ],
+    return: { type: { text: "() => void" } },
+  },
+];
+
+const SHARED_CANVAS_CSS_PARTS: readonly CemCssPart[] = [
+  {
+    description: "Scrollable workspace desk around the email paper.",
+    name: "workspace",
+  },
+  { description: "The email paper canvas container.", name: "canvas" },
+  { description: "Floating or docked left quick-add rail.", name: "left-rail" },
+  { description: "Right Inspector panel card.", name: "inspector" },
+  {
+    description: "Right Inspector header containing breadcrumbs and title.",
+    name: "inspector-head",
+  },
+  {
+    description: "Scrollable body of the Right Inspector.",
+    name: "inspector-body",
+  },
+  { description: "Add Blocks / Rows / Saved Rows panel.", name: "add-panel" },
+  { description: "Rows outline drawer.", name: "rows-list" },
+  { description: "Email style panel in Style mode.", name: "style-panel" },
+  {
+    description: "Problems & pre-flight checklist panel in Check mode.",
+    name: "check-panel",
+  },
+  {
+    description:
+      "Starter email picker screen when starting from an empty email.",
+    name: "start-screen",
+  },
 ];
 
 const EDITOR_CSS_PARTS: readonly CemCssPart[] = [
@@ -686,6 +934,7 @@ const EDITOR_CSS_PARTS: readonly CemCssPart[] = [
       "Sticky editor top bar containing mode switchers, undo/redo, and header slots.",
     name: "top-bar",
   },
+  ...SHARED_CANVAS_CSS_PARTS,
 ];
 
 const SHELL_CSS_PARTS: readonly CemCssPart[] = [
@@ -697,6 +946,7 @@ const SHELL_CSS_PARTS: readonly CemCssPart[] = [
     description: "Exported top-bar header surface of the inner editor.",
     name: "header",
   },
+  ...SHARED_CANVAS_CSS_PARTS,
   {
     description: "Shell email heading element.",
     name: "heading",

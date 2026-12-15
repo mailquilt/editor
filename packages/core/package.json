@@ -22,6 +22,7 @@
     "directory": "packages/core"
   },
   "files": [
+    "controller",
     "dist",
     "internal"
   ],
@@ -33,6 +34,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./controller": {
+      "types": "./dist/controller.d.ts",
+      "default": "./dist/controller.js"
     },
     "./internal": {
       "types": "./dist/internal.d.ts",

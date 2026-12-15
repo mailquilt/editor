@@ -1002,6 +1002,21 @@ export const htmlFragmentToHeadingText = (
   };
 };
 
+/**
+ * Converts an HTML fragment into a validated Format `v7` `RichTextDocument`
+ * (paragraphs, 1-level lists, bold/italic/underline/link marks, line breaks,
+ * and atomic Merge Tags). Runs without a DOM.
+ */
+export const htmlToRichText = (html: string): RichTextDocument =>
+  htmlFragmentToRichText(html, []);
+
+/**
+ * Converts an HTML fragment into a validated Format `v7`
+ * `RichTextHeadingDocument` (paragraphs only, no lists). Runs without a DOM.
+ */
+export const htmlToHeadingText = (html: string): RichTextHeadingDocument =>
+  htmlFragmentToHeadingText(html, []);
+
 export const plainTextToRichText = (text: string): RichTextDocument => {
   const lines = text
     .replaceAll("\r\n", "\n")

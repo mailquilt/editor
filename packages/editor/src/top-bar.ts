@@ -495,6 +495,10 @@ export interface TopBarState {
   phone: { menuOpen: boolean; typing: boolean } | undefined;
   /** Active editor layout preset ("simple" or "studio"). */
   preset: MailquiltPreset;
+  /** Allowed editor layout presets (hides switcher when only one is allowed). */
+  presets?: readonly MailquiltPreset[] | undefined;
+  /** When `true`, disables/hides UI mutation controls in the top bar. */
+  readOnly?: boolean | undefined;
   text: Text;
 }
 
@@ -724,37 +728,49 @@ const canEdit = (modes: readonly Mode[] | undefined) =>
   modes === undefined || modes.includes("edit");
 
 const renderPresetSwitch = (
-  { preset: current, text }: TopBarState,
+  { preset: current, presets, text }: TopBarState,
   { selectPreset }: TopBarEvents
-) => html`
-  <div
-    aria-label=${text("topBar.preset")}
-    class="segments preset-switch"
-    data-place=${place("controls")}
-    data-testid="preset-switch"
-    role="group"
-  >
-    ${PRESETS.map(
-      ({ label, preset }) => html`
-        <button
-          aria-pressed=${preset === current ? "true" : "false"}
-          class="segment"
-          data-preset=${preset}
-          type="button"
-          @click=${() => selectPreset(preset)}
-        >
-          ${text(label)}
-        </button>
-      `
-    )}
-  </div>
-`;
+) => {
+  if (presets !== undefined && presets.length <= 1) {
+    return nothing;
+  }
+  const offered =
+    presets === undefined
+      ? PRESETS
+      : PRESETS.filter(({ preset }) => presets.includes(preset));
+  if (offered.length <= 1) {
+    return nothing;
+  }
+  return html`
+    <div
+      aria-label=${text("topBar.preset")}
+      class="segments preset-switch"
+      data-place=${place("controls")}
+      data-testid="preset-switch"
+      role="group"
+    >
+      ${offered.map(
+        ({ label, preset }) => html`
+          <button
+            aria-pressed=${preset === current ? "true" : "false"}
+            class="segment"
+            data-preset=${preset}
+            type="button"
+            @click=${() => selectPreset(preset)}
+          >
+            ${text(label)}
+          </button>
+        `
+      )}
+    </div>
+  `;
+};
 
 const renderAiToggle = (
-  { ai, mode, text }: TopBarState,
+  { ai, mode, readOnly, text }: TopBarState,
   { toggleAi }: TopBarEvents
 ) => {
-  if (!ai || mode === "check" || !toggleAi) {
+  if (!ai || readOnly || mode === "check" || !toggleAi) {
     return nothing;
   }
   const label = text("ai.askAi");
@@ -828,40 +844,43 @@ const renderDevices = (
 
 /** Undo, and Redo but on a phone, where it's in the menu. */
 const renderHistory = (
-  { canRedo, canUndo, phone, text }: TopBarState,
+  { canRedo, canUndo, phone, readOnly, text }: TopBarState,
   events: TopBarEvents
-) => html`
-  <div class="top-bar-start" data-place=${place("history")}>
-    <button
-      aria-keyshortcuts=${UNDO.shortcuts}
-      aria-label=${text("topBar.undo")}
-      class="icon-button"
-      data-action="undo"
-      data-tooltip=${withKeys(text("topBar.undo"), UNDO.keys, text)}
-      ?disabled=${!canUndo}
-      type="button"
-      @click=${() => events.stepHistory("undo")}
-    >
-      ${ICONS.undo}
-    </button>
-    ${
-      phone
-        ? nothing
-        : html`<button
-            aria-keyshortcuts=${REDO.shortcuts}
-            aria-label=${text("topBar.redo")}
+) =>
+  readOnly
+    ? nothing
+    : html`
+        <div class="top-bar-start" data-place=${place("history")}>
+          <button
+            aria-keyshortcuts=${UNDO.shortcuts}
+            aria-label=${text("topBar.undo")}
             class="icon-button"
-            data-action="redo"
-            data-tooltip=${withKeys(text("topBar.redo"), REDO.keys, text)}
-            ?disabled=${!canRedo}
+            data-action="undo"
+            data-tooltip=${withKeys(text("topBar.undo"), UNDO.keys, text)}
+            ?disabled=${!canUndo}
             type="button"
-            @click=${() => events.stepHistory("redo")}
+            @click=${() => events.stepHistory("undo")}
           >
-            ${ICONS.redo}
-          </button>`
-    }
-  </div>
-`;
+            ${ICONS.undo}
+          </button>
+          ${
+            phone
+              ? nothing
+              : html`<button
+                  aria-keyshortcuts=${REDO.shortcuts}
+                  aria-label=${text("topBar.redo")}
+                  class="icon-button"
+                  data-action="redo"
+                  data-tooltip=${withKeys(text("topBar.redo"), REDO.keys, text)}
+                  ?disabled=${!canRedo}
+                  type="button"
+                  @click=${() => events.stepHistory("redo")}
+                >
+                  ${ICONS.redo}
+                </button>`
+          }
+        </div>
+      `;
 
 /**
  * On a phone, as frame p08 draws it: Undo, the Modes and ⋯, and while
@@ -935,10 +954,10 @@ const renderPhoneTopBar = (
  * the menu instead.
  */
 const renderHtmlModeSwitch = (
-  { htmlMode, mode, text }: TopBarState,
+  { htmlMode, mode, readOnly, text }: TopBarState,
   { openHtmlSwitch }: TopBarEvents
 ) => {
-  if (!htmlMode?.canSwitch || !openHtmlSwitch) {
+  if (!htmlMode?.canSwitch || readOnly || !openHtmlSwitch) {
     return nothing;
   }
   if (!htmlMode.active && mode === "check") {
@@ -1018,6 +1037,52 @@ export const renderTopBar = (state: TopBarState, events: TopBarEvents) => {
   `;
 };
 
+const renderPhonePresetSection = (
+  state: TopBarState,
+  events: Pick<TopBarEvents, "selectPreset">
+) => {
+  const { modes, preset: activePreset, presets, text } = state;
+  if (
+    !canEdit(modes) ||
+    state.htmlMode?.active ||
+    (presets !== undefined && presets.length <= 1)
+  ) {
+    return nothing;
+  }
+  const visiblePresets =
+    presets === undefined
+      ? PRESETS
+      : PRESETS.filter(({ preset }) => presets.includes(preset));
+  return html`
+    <p class="top-menu-heading" id="top-menu-preset">
+      ${text("topBar.preset")}
+    </p>
+    <div
+      aria-labelledby="top-menu-preset"
+      class="segments sheet-choices"
+      data-place=${place("controls")}
+      data-testid="phone-preset-switch"
+      role="group"
+    >
+      ${visiblePresets.map(
+        ({ label, preset }) => html`
+          <button
+            aria-pressed=${preset === activePreset ? "true" : "false"}
+            class="segment"
+            data-action=${`preset-${preset}`}
+            data-preset=${preset}
+            type="button"
+            @click=${() => events.selectPreset(preset)}
+          >
+            ${text(label)}
+          </button>
+        `
+      )}
+    </div>
+    <hr />
+  `;
+};
+
 /**
  * On a phone, the top bar's menu, as frame p09 draws it: the Shell's name and
  * save status, the View with what the Phone view changes, the Shell's choice
@@ -1028,15 +1093,7 @@ export const renderTopMenu = (
   state: TopBarState & { rowCount: number | undefined },
   events: TopBarEvents & { close: () => void; openRows: () => void }
 ) => {
-  const {
-    canRedo,
-    device: current,
-    mode,
-    modes,
-    preset: activePreset,
-    rowCount,
-    text,
-  } = state;
+  const { canRedo, device: current, mode, rowCount, text } = state;
   const titleId = "top-menu-title";
   return renderSheet({
     body: html`
@@ -1074,42 +1131,11 @@ export const renderTopMenu = (
               <hr />
             `
       }
-      ${
-        canEdit(modes) && !state.htmlMode?.active
-          ? html`
-              <p class="top-menu-heading" id="top-menu-preset">
-                ${text("topBar.preset")}
-              </p>
-              <div
-                aria-labelledby="top-menu-preset"
-                class="segments sheet-choices"
-                data-place=${place("controls")}
-                data-testid="phone-preset-switch"
-                role="group"
-              >
-                ${PRESETS.map(
-                  ({ label, preset }) => html`
-                    <button
-                      aria-pressed=${preset === activePreset ? "true" : "false"}
-                      class="segment"
-                      data-action=${`preset-${preset}`}
-                      data-preset=${preset}
-                      type="button"
-                      @click=${() => events.selectPreset(preset)}
-                    >
-                      ${text(label)}
-                    </button>
-                  `
-                )}
-              </div>
-              <hr />
-            `
-          : nothing
-      }
+      ${renderPhonePresetSection(state, events)}
       ${state.htmlMode?.active ? nothing : (state.phoneLocaleSection ?? nothing)}
       ${state.phonePresenceItem ?? nothing}
       ${
-        state.htmlMode?.canSwitch && events.openHtmlSwitch
+        state.htmlMode?.canSwitch && !state.readOnly && events.openHtmlSwitch
           ? html`
               <button
                 class="sheet-item"
@@ -1132,15 +1158,19 @@ export const renderTopMenu = (
             `
           : nothing
       }
-      <button
-        class="sheet-item"
-        data-action="redo"
-        ?disabled=${!canRedo}
-        type="button"
-        @click=${() => events.stepHistory("redo")}
-      >
-        ${ICONS.redo}<span>${text("topBar.redo")}</span>
-      </button>
+      ${
+        state.readOnly
+          ? nothing
+          : html`<button
+              class="sheet-item"
+              data-action="redo"
+              ?disabled=${!canRedo}
+              type="button"
+              @click=${() => events.stepHistory("redo")}
+            >
+              ${ICONS.redo}<span>${text("topBar.redo")}</span>
+            </button>`
+      }
       ${
         state.htmlMode?.active
           ? nothing
