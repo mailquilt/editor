@@ -40,6 +40,10 @@ import type { Operation } from "./operations.js";
 import { rowLayoutOf } from "./row-layouts.js";
 import type { RowLayout } from "./row-layouts.js";
 import type { RowProps } from "./row-settings.js";
+import {
+  resolveDocumentLocale,
+  rewriteCommandForLocale,
+} from "./translations.js";
 
 /** Selected target inside a `BlocksDocument`: a Block, a Column, or a Row. */
 export type SelectionTarget =
@@ -64,6 +68,7 @@ export interface EditorControllerSnapshot {
   readonly document: EmailDocument;
   readonly drafts: Readonly<Record<string, DraftEntry>>;
   readonly kind: "blocks" | "html";
+  readonly locale: string | undefined;
   readonly selection: SelectionTarget | null;
 }
 
@@ -87,6 +92,8 @@ export interface CreateEditorControllerOptions {
   readonly device?: EditorDevice | undefined;
   /** Initial Format `v7` document (or older `v1`–`v6` JSON). Defaults to a blank email. */
   readonly document?: unknown;
+  /** Initial active translation locale code (for example `"fr"` or `"ar"`). Omit for the default language. */
+  readonly locale?: string | undefined;
 }
 
 /** Insertion placement override for `insertBlock()` / `insertCustomBlock()`. */
@@ -150,6 +157,7 @@ export interface EditorController {
   readonly copySelected: () => string | null;
   readonly deleteSelected: (options?: ApplyOptions) => ApplyResult;
   readonly duplicateSelected: (options?: ApplyOptions) => ApplyResult;
+  readonly getCustomFieldValue: (blockId: string, key: string) => unknown;
   readonly getDevice: () => EditorDevice;
   readonly getDocument: () => EmailDocument;
   readonly getDraft: (draftKey: string) => DraftEntry | undefined;
@@ -157,6 +165,8 @@ export interface EditorController {
     target: SelectionTarget | "email" | "emailStyle",
     key: string
   ) => FieldValueState;
+  readonly getLocale: () => string | undefined;
+  readonly getResolvedDocument: () => EmailDocument;
   readonly getSelection: () => SelectionTarget | null;
   readonly getSnapshot: () => EditorControllerSnapshot;
   readonly insertBlock: <Type extends BlockType>(
@@ -185,6 +195,12 @@ export interface EditorController {
   readonly redo: () => boolean;
   readonly revertDraft: (draftKey: string) => void;
   readonly select: (target: SelectionTarget | null) => void;
+  readonly setCustomFieldValue: (
+    blockId: string,
+    key: string,
+    value: unknown,
+    options?: ApplyOptions
+  ) => ApplyResult;
   readonly setDevice: (device: EditorDevice) => void;
   readonly setDraft: (draftKey: string, text: string) => void;
   readonly setFieldValue: (
@@ -193,6 +209,7 @@ export interface EditorController {
     value: unknown,
     options?: ApplyOptions
   ) => ApplyResult;
+  readonly setLocale: (locale: string | undefined) => void;
   readonly subscribe: (listener: () => void) => () => void;
   readonly subscribeHtmlOperations: (
     listener: (operations: readonly HtmlOperation[], meta: ChangeMeta) => void
@@ -201,6 +218,11 @@ export interface EditorController {
     listener: (operations: readonly Operation[], meta: ChangeMeta) => void
   ) => () => void;
   readonly undo: () => boolean;
+  readonly updateCustomData: (
+    blockId: string,
+    patch: Readonly<Record<string, unknown>>,
+    options?: ApplyOptions
+  ) => ApplyResult;
 }
 
 const equalLayoutFor = (columnCount: number): RowLayout => {
@@ -376,6 +398,7 @@ export const createEditorController = (
   let unsubEditor: (() => void) | undefined;
   let selection: SelectionTarget | null = null;
   let device: EditorDevice = options.device ?? "desktop";
+  let locale: string | undefined = options.locale?.trim() || undefined;
   let drafts: Record<string, DraftEntry> = {};
 
   const listeners = new Set<() => void>();
@@ -404,6 +427,7 @@ export const createEditorController = (
       document: doc,
       drafts: Object.freeze({ ...drafts }),
       kind: doc.kind,
+      locale,
       selection,
     });
   };
@@ -429,10 +453,16 @@ export const createEditorController = (
     }
   };
 
-  const attachLoaded = (loaded: Extract<LoadResult, { ok: true }>) => {
+  const attachLoaded = (
+    loaded: Extract<LoadResult, { ok: true }>,
+    resetLocale = true
+  ) => {
     unsubEditor?.();
     selection = null;
     drafts = {};
+    if (resetLocale || isHtmlDocument(loaded.document)) {
+      locale = undefined;
+    }
     if (isHtmlDocument(loaded.document)) {
       blocksEditor = undefined;
       htmlEditor = htmlEditorOfLoaded({
@@ -461,9 +491,35 @@ export const createEditorController = (
     snapshot = makeSnapshot();
   };
 
-  attachLoaded(initialLoaded);
+  attachLoaded(initialLoaded, false);
 
   const requireBlocks = (): Editor | null => blocksEditor ?? null;
+
+  const rewriteBatchForLocale = (
+    doc: BlocksDocument,
+    commands: readonly Command[]
+  ): readonly Command[] => {
+    if (!locale) {
+      return commands;
+    }
+    let workingDoc = doc;
+    return commands.map((cmd) => {
+      const rewritten = rewriteCommandForLocale(workingDoc, locale, cmd);
+      if (!rewritten) {
+        return cmd;
+      }
+      if (rewritten.type === "setTranslation") {
+        workingDoc = {
+          ...workingDoc,
+          translations: {
+            ...workingDoc.translations,
+            [rewritten.locale]: rewritten.variant,
+          },
+        };
+      }
+      return rewritten;
+    });
+  };
 
   const resolveInsertPlacement = (
     doc: BlocksDocument,
@@ -631,7 +687,55 @@ export const createEditorController = (
         type: "updateRowProps",
       };
     }
-    const result = editor.apply(command, applyOptions);
+    const effective =
+      rewriteCommandForLocale(editor.getDocument(), locale, command) ?? command;
+    const result = editor.apply(effective, applyOptions);
+    if (result.ok) {
+      reconcileSelection();
+      notify();
+    }
+    return result;
+  };
+
+  const updateCustomDataImpl = (
+    blockId: string,
+    patch: Readonly<Record<string, unknown>>,
+    applyOptions?: ApplyOptions
+  ): ApplyResult => {
+    const editor = requireBlocks();
+    if (!editor) {
+      return refusal(
+        "invalidCommand",
+        "Cannot update Custom Block data on an HtmlDocument"
+      );
+    }
+    const block = findBlock(editor.getDocument(), blockId);
+    if (!block) {
+      return refusal("noSuchBlock", "Target Block was not found");
+    }
+    if (block.type !== "custom") {
+      return refusal(
+        "invalidCommand",
+        `Block "${blockId}" is a "${block.type}" Block, not a Custom Block`
+      );
+    }
+    const nextMap = new Map<string, unknown>(Object.entries(block.props.data));
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === undefined) {
+        nextMap.delete(k);
+      } else {
+        nextMap.set(k, v);
+      }
+    }
+    const nextData = Object.fromEntries(nextMap);
+    const result = editor.apply(
+      {
+        blockId,
+        props: { data: nextData },
+        type: "updateBlockProps",
+      },
+      applyOptions
+    );
     if (result.ok) {
       reconcileSelection();
       notify();
@@ -648,7 +752,10 @@ export const createEditorController = (
           "Cannot apply a Blocks Command to an HtmlDocument"
         );
       }
-      const result = editor.apply(command, applyOptions);
+      const effective =
+        rewriteCommandForLocale(editor.getDocument(), locale, command) ??
+        command;
+      const result = editor.apply(effective, applyOptions);
       if (result.ok) {
         reconcileSelection();
         notify();
@@ -664,7 +771,8 @@ export const createEditorController = (
           "Cannot apply Blocks Commands to an HtmlDocument"
         );
       }
-      const result = editor.applyAll(commands, applyOptions);
+      const effective = rewriteBatchForLocale(editor.getDocument(), commands);
+      const result = editor.applyAll(effective, applyOptions);
       if (result.ok) {
         reconcileSelection();
         notify();
@@ -881,6 +989,18 @@ export const createEditorController = (
       return refusal("invalidCommand", "Columns cannot be duplicated directly");
     },
 
+    getCustomFieldValue: (blockId, key) => {
+      const editor = requireBlocks();
+      if (!editor) {
+        return;
+      }
+      const block = findBlock(editor.getDocument(), blockId);
+      if (!block || block.type !== "custom") {
+        return;
+      }
+      return block.props.data[key];
+    },
+
     getDevice: () => device,
 
     getDocument: currentDocument,
@@ -892,7 +1012,9 @@ export const createEditorController = (
       if (!editor) {
         return EMPTY_FIELD_STATE;
       }
-      const resolved = targetPropsRecord(editor.getDocument(), target);
+      const baseDoc = editor.getDocument();
+      const doc = locale ? resolveDocumentLocale(baseDoc, locale) : baseDoc;
+      const resolved = targetPropsRecord(doc, target);
       if (!resolved) {
         return EMPTY_FIELD_STATE;
       }
@@ -910,6 +1032,16 @@ export const createEditorController = (
         supportsPhone,
         value,
       };
+    },
+
+    getLocale: () => locale,
+
+    getResolvedDocument: () => {
+      const doc = currentDocument();
+      if (isHtmlDocument(doc) || !locale) {
+        return doc;
+      }
+      return resolveDocumentLocale(doc, locale);
     },
 
     getSelection: () => selection,
@@ -1072,6 +1204,9 @@ export const createEditorController = (
       notify();
     },
 
+    setCustomFieldValue: (blockId, key, value, applyOptions) =>
+      updateCustomDataImpl(blockId, { [key]: value }, applyOptions),
+
     setDevice: (nextDevice) => {
       if (nextDevice === device) {
         return;
@@ -1130,6 +1265,19 @@ export const createEditorController = (
       );
     },
 
+    setLocale: (nextLocale) => {
+      if (!blocksEditor) {
+        return;
+      }
+      const normalized = nextLocale?.trim() || undefined;
+      if (normalized === locale) {
+        return;
+      }
+      locale = normalized;
+      drafts = {};
+      notify();
+    },
+
     subscribe: (listener) => {
       listeners.add(listener);
       return () => {
@@ -1162,6 +1310,8 @@ export const createEditorController = (
       }
       return stepped;
     },
+
+    updateCustomData: updateCustomDataImpl,
   };
 
   return controller;

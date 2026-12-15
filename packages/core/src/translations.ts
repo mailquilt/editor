@@ -1,5 +1,6 @@
 import * as v from "valibot";
 
+import type { Command } from "./command-schema.js";
 import type { Block, BlocksDocument } from "./document.js";
 import {
   headingTextSchema,
@@ -318,4 +319,105 @@ export const countTranslationProgress = (
   }
 
   return { missingBlockIds, missingPreheader, total, translated };
+};
+
+const TRANSLATABLE_BLOCK_KEYS = new Set([
+  "alt",
+  "content",
+  "href",
+  "label",
+  "rows",
+]);
+
+const rewriteSettingsForLocale = (
+  existing: TranslationVariant,
+  locale: string,
+  settings: Record<string, unknown>
+): Command | undefined => {
+  const { direction, plainText, preheader, ...rest } = settings;
+  const hasTranslatable =
+    direction !== undefined ||
+    plainText !== undefined ||
+    preheader !== undefined;
+  if (!hasTranslatable || Object.keys(rest).length > 0) {
+    return undefined;
+  }
+  const next: TranslationVariant = { ...existing };
+  if (typeof direction === "string") {
+    next.direction = direction as TextDirection;
+  }
+  if (typeof plainText === "string") {
+    next.plainText = plainText;
+  }
+  if (typeof preheader === "string") {
+    next.preheader = preheader;
+  }
+  return { locale, type: "setTranslation", variant: next };
+};
+
+const rewriteBlockForLocale = (
+  existing: TranslationVariant,
+  locale: string,
+  blockId: string,
+  props: Record<string, unknown>
+): Command | undefined => {
+  const entries = Object.entries(props);
+  if (
+    entries.length === 0 ||
+    !entries.every(([key]) => TRANSLATABLE_BLOCK_KEYS.has(key))
+  ) {
+    return undefined;
+  }
+  const currentEntries = Object.entries(existing.blocks?.[blockId] ?? {});
+  const nextMap = new Map<string, unknown>(currentEntries);
+  for (const [key, value] of entries) {
+    if (value === null) {
+      nextMap.delete(key);
+    } else {
+      nextMap.set(key, value);
+    }
+  }
+  const nextBlock = Object.fromEntries(nextMap) as BlockTranslationOverride;
+  return {
+    locale,
+    type: "setTranslation",
+    variant: {
+      ...existing,
+      blocks: {
+        ...existing.blocks,
+        [blockId]: nextBlock,
+      },
+    },
+  };
+};
+
+/**
+ * Rewrites a copy/direction edit `Command` into a `setTranslation` `Command`
+ * when editing a non-default translation `locale`. Returns `undefined` when
+ * the command should run against the base document instead.
+ */
+export const rewriteCommandForLocale = (
+  document: BlocksDocument,
+  locale: string | undefined,
+  command: Command
+): Command | undefined => {
+  if (!locale) {
+    return undefined;
+  }
+  const existing: TranslationVariant = document.translations?.[locale] ?? {
+    blocks: {},
+    direction: isRtlLanguage(locale) ? "rtl" : "ltr",
+  };
+  if (command.type === "updateEmailSettings") {
+    return rewriteSettingsForLocale(existing, locale, command.settings);
+  }
+  if (command.type === "updateBlockProps") {
+    return rewriteBlockForLocale(
+      existing,
+      locale,
+      command.blockId,
+      command.props
+    );
+  }
+  return undefined;
 };

@@ -5,6 +5,7 @@ import {
   lineHeightFor,
   linkColor,
   TEXT_LOOK,
+  VIDEO_LOOK,
 } from "./block-look.js";
 import type { BlockDefinition } from "./block-look.js";
 import type { BlockBoxProps, PaddingProps } from "./box-settings.js";
@@ -17,9 +18,6 @@ import { imageSrcSchema, linkHrefSchema } from "./rich-text.js";
 import { colorField } from "./settings-fields.js";
 import type { SettingsField } from "./settings-fields.js";
 import { colorSchema, fontSizeSchema } from "./value-schemas.js";
-
-/** What a Video's line under its picture looks like until a person changes it. */
-const VIDEO_LOOK = { color: "#000000", label: "Watch the video" } as const;
 
 /** The play button's choices, each with what it means, as the bar shows them. */
 const PLAY_OPTIONS = [

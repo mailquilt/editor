@@ -74,17 +74,48 @@ export interface BlockDefinition<Props extends object = object> {
 const LINE_HEIGHT = 1.5;
 
 /**
- * A text's line height in pixels, rounded up. Classic Outlook draws a thin line
- * under text whose line height is 1.5, and squeezes its lines (#95).
+ * A text's line height in whole pixels, rounded up. Classic Outlook draws a
+ * thin line under text whose line height is 1.5, and squeezes its lines (#95).
+ */
+export const lineHeightPixels = (fontSize: number) =>
+  Math.ceil(fontSize * LINE_HEIGHT);
+
+/**
+ * A text's line height in pixels as a CSS length.
  */
 export const lineHeightFor = (fontSize: number) =>
-  `${Math.ceil(fontSize * LINE_HEIGHT)}px`;
+  `${lineHeightPixels(fontSize)}px`;
 
 /** What a Text Block looks like until a person changes it. */
 export const TEXT_LOOK = {
   align: "left",
   color: "#000000",
   fontSize: 16,
+} as const;
+
+/** What a Heading looks like until a person changes it. */
+export const HEADING_LOOK = { align: "left", color: "#000000" } as const;
+
+/** Default Heading font sizes in px per outline level. */
+export const HEADING_FONT_SIZES = { 1: 32, 2: 24, 3: 20 } as const;
+
+/** What a Button looks like until a person changes it. */
+export const BUTTON_LOOK = {
+  align: "left",
+  backgroundColor: "#2563eb",
+  color: "#ffffff",
+} as const;
+
+/** What a Divider looks like until a person changes it. */
+export const DIVIDER_LOOK = { color: "#d4d4d8", thickness: 1 } as const;
+
+/** Default Spacer height in px. */
+export const DEFAULT_SPACER_HEIGHT = 24;
+
+/** What a Video's line under its picture looks like until a person changes it. */
+export const VIDEO_LOOK = {
+  color: "#000000",
+  label: "Watch the video",
 } as const;
 
 /** The space around a Block's content, in px, on each side it doesn't set. */
