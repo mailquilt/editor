@@ -283,7 +283,7 @@ For rich-text editing inside your custom editor, combine it with:
 
 - [`@mailquilt/renderer`](./render-on-a-server#synchronous-renderer--canvas-preview-createrenderer-renderpreview) (`createRenderer()`, `renderPreview()`, `richTextToHtml()`, `headingToHtml()`, `socialIconUrl()`)
 - [`@mailquilt/importers`](./importers#html-to-rich-text-helpers) (`htmlToRichText()`, `htmlToHeadingText()`)
-- `@mailquilt/editor/prosemirror` (`createTextSchema()`, `cleanRichTextJson()`, `createRichTextCommands()`, `mergeTagsFromText()`, `LIST_FORMATTING`) for Mailquilt's exact ProseMirror schema and commands without loading `<mailquilt-editor>`.
+- `@mailquilt/editor/prosemirror` (`createRichTextSession()`, `createTextSchema()`, `cleanRichTextJson()`, `createRichTextCommands()`, `mergeTagsFromText()`, `mergeTagPicker()`, `pickerOf()`, `pickMergeTag()`, `pastedContent()`, `reconcileTextContent()`, `LIST_FORMATTING`) for a turnkey, zero-Lit Format `v7` ProseMirror editing session (typing-pause `mergeKey` batching, cursor-preserving `setContent()`, CSP-safe paste, and Merge Tag autocomplete) without loading `<mailquilt-editor>`.
 
 ## Stability & Format versioning
 
