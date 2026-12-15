@@ -678,7 +678,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     readOnly: { attribute: "read-only", reflect: true, type: Boolean },
     richTextPlugins: {
       attribute: false,
-      hasChanged: (next: unknown, previous: unknown) => next !== previous,
+      hasChanged: (next: unknown, previous: unknown) =>
+        Boolean(next) !== Boolean(previous),
     },
     savedRows: { attribute: false, hasChanged: hasHostListChanged },
     sender: { attribute: false },
@@ -702,7 +703,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     },
     // Reflected, as the theme is drawn from the attribute.
     theme: { reflect: true },
-    notOnDevice: { attribute: false },
+    notOnDevice: { attribute: "not-on-device" },
   };
 
   static override styles = [
@@ -833,6 +834,11 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
    * How the Canvas shows what isn't on the device being viewed, which the
    * Shell's menu sets. Folded until it's set. The Shell's own, and not yet a
    * promise to hosts.
+   */
+  /**
+   * How Rows and Blocks hidden on the active preview device (`showOn`) display
+   * on the Canvas: `"fold"` (default collapsed strip), `"fade"` (dimmed), or
+   * `"hide"` (omitted from the Canvas).
    */
   declare notOnDevice: NotOnDevice | undefined;
 
@@ -2702,6 +2708,61 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         this.#barPanels.toggleMore(false);
       }
     }
+  }
+
+  /** Opens the Add panel (or phone Add sheet) when in Edit Mode and not `readOnly`. */
+  openAddPanel(): void {
+    if (this.readOnly || this.#htmlEditor || this.#mode !== "edit") {
+      return;
+    }
+    this.#adding.openPanel(false, !this.#phone);
+  }
+
+  /** Closes the Add panel (or phone Add sheet) if open. */
+  closeAddPanel(): void {
+    this.#adding.closePanel(false);
+  }
+
+  /** Opens the floating AI command bar when `ai` is configured, not in Check Mode, and not `readOnly`. */
+  openAi(): void {
+    if (this.readOnly || !this.ai || this.#mode === "check") {
+      return;
+    }
+    this.#ensureAiLoaded((ctrl) => {
+      if (!ctrl.drawer.open) {
+        ctrl.toggleDrawer(false);
+      }
+    });
+  }
+
+  /** Closes the floating AI command bar if open. */
+  closeAi(): void {
+    this.#ai?.closeDrawer(false);
+  }
+
+  /** Opens the threaded review Comments panel when Comments are enabled. */
+  openComments(): void {
+    if (!this.#commentsEnabled || this.#commentsOpen) {
+      return;
+    }
+    this.#toggleCommentsPanel(false);
+  }
+
+  /** Closes the review Comments panel if open. */
+  closeComments(): void {
+    this.#closeCommentsPanel(false);
+  }
+
+  /** Opens the Blocks ↔ Full HTML switch dialog when `allowHtmlMode` is enabled and not `readOnly`. */
+  openHtmlSwitch(): void {
+    if (
+      this.readOnly ||
+      !this.allowHtmlMode ||
+      !(this.#editor || this.#htmlEditor)
+    ) {
+      return;
+    }
+    this.#topBarEvents.openHtmlSwitch?.();
   }
 
   /** Exits inline text editing in the selected Text or Heading Block. */

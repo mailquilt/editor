@@ -46,7 +46,12 @@ type SvelteElement<Element extends EventTarget, Props> = Omit<
 
 declare module "svelte/elements" {
   interface SvelteHTMLElements {
-    "mailquilt-editor": SvelteElement<MailquiltEditor, MailquiltTemplateProps>;
+    "mailquilt-editor": SvelteElement<
+      MailquiltEditor,
+      MailquiltTemplateProps & {
+        "not-on-device"?: MailquiltEditor["notOnDevice"] | undefined;
+      }
+    >;
     "mailquilt-shell": SvelteElement<
       MailquiltShell,
       MailquiltShellTemplateProps & {

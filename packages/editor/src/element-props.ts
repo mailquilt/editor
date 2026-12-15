@@ -18,7 +18,7 @@ type TemplateProps<Element, Props extends keyof Element> = {
 /** Public properties of `<mailquilt-editor>` for framework template types. */
 export type MailquiltTemplateProps = TemplateProps<
   MailquiltEditor,
-  "chrome" | "preset" | "theme" | keyof HostAppProperties
+  "chrome" | "notOnDevice" | "preset" | "theme" | keyof HostAppProperties
 >;
 
 /** Public properties of `<mailquilt-shell>` for framework template types. */

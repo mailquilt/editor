@@ -100,6 +100,13 @@ editor.setPreset("simple"); // switches preset (ignored if disallowed by `preset
 editor.openRows(); // opens the Rows drawer (or phone Rows sheet)
 editor.closeRows(); // closes the Rows drawer (or active phone sheet)
 editor.openInspector(); // opens the Inspector drawer in Simple mode (or phone sheet)
+editor.openAddPanel(); // opens the Add panel (or phone Add sheet)
+editor.closeAddPanel(); // closes the Add panel
+editor.openAi(); // opens the floating AI command bar (when `ai` is set)
+editor.closeAi(); // closes the AI command bar
+editor.openComments(); // opens the review Comments panel (when enabled)
+editor.closeComments(); // closes the Comments panel
+editor.openHtmlSwitch(); // opens the Blocks ↔ Full HTML switch dialog (when `allowHtmlMode` is set)
 editor.exitTextEditing(); // commits and blurs any active rich-text caret
 ```
 
