@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { refusalMessage, renderRefusalNotice } from "../src/refusal-notice.js";
 import type { PasteRefusal } from "../src/refusal-notice.js";
 import { STRINGS } from "../src/strings.js";
-import type { MailQuiltStrings } from "../src/strings.js";
+import type { MailquiltStrings } from "../src/strings.js";
 import { createText } from "../src/text.js";
 
 const NOOP = () => {};
@@ -69,7 +69,7 @@ describe(refusalMessage, () => {
       "a.svg and b.pdf: Use a PNG, JPEG or GIF image."
     );
 
-    const frStrings: MailQuiltStrings = {
+    const frStrings: MailquiltStrings = {
       language: "fr",
       "upload.ofFiles": "{files} — {message}",
       "upload.wrongType": "Format refusé.",

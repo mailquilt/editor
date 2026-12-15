@@ -6,7 +6,7 @@ const escapeHtml = (value: string): string =>
     .replaceAll('"', "&quot;");
 
 /**
- * Renders the local `mailquilt dev` host page embedding `<mail-quilt-shell>`
+ * Renders the local `mailquilt dev` host page embedding `<mailquilt-shell>`
  * from the locally served `@mailquilt/editor` CDN bundle with a file switcher
  * sidebar and SSE live reload.
  */
@@ -19,7 +19,7 @@ export const renderDevHtml = (rootLabel: string, originUrl: string): string => {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Mail Quilt Dev</title>
+    <title>Mailquilt Dev</title>
     <style>
       :root {
         color-scheme: light dark;
@@ -262,7 +262,7 @@ export const renderDevHtml = (rootLabel: string, originUrl: string): string => {
         display: block;
       }
 
-      mail-quilt-shell {
+      mailquilt-shell {
         flex: 1;
         min-height: 0;
       }
@@ -285,7 +285,7 @@ export const renderDevHtml = (rootLabel: string, originUrl: string): string => {
       <aside class="sidebar" aria-label="Email files">
         <div class="sidebar-head">
           <div class="brand">
-            <span>Mail Quilt</span>
+            <span>Mailquilt</span>
             <span class="badge">dev</span>
           </div>
           <button id="new-email-toggle" class="new-btn" type="button">+ New</button>
@@ -325,7 +325,7 @@ export const renderDevHtml = (rootLabel: string, originUrl: string): string => {
 
       <main class="main">
         <div id="error-banner" class="banner" role="alert"></div>
-        <mail-quilt-shell id="editor-shell" theme="auto"></mail-quilt-shell>
+        <mailquilt-shell id="editor-shell" theme="auto"></mailquilt-shell>
       </main>
     </div>
 

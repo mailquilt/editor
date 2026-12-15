@@ -50,7 +50,7 @@ import type {
   RewriteAction,
 } from "./prompts.js";
 
-/** Structured error codes returned by `MailQuiltAiClient`. */
+/** Structured error codes returned by `MailquiltAiClient`. */
 export type AiErrorCode =
   | "aborted"
   | "adapter-error"
@@ -59,7 +59,7 @@ export type AiErrorCode =
   | "merge-tags-lost"
   | "unsafe-url";
 
-/** Structured failure result returned by every `MailQuiltAiClient` method. */
+/** Structured failure result returned by every `MailquiltAiClient` method. */
 export interface AiFailure {
   readonly ok: false;
   readonly code: AiErrorCode;
@@ -76,7 +76,7 @@ export interface AiClientOptions {
   readonly customBlocks?: readonly CustomBlockDefinition[];
 }
 
-/** Shared optional telemetry returned on every successful `MailQuiltAiClient` call. */
+/** Shared optional telemetry returned on every successful `MailquiltAiClient` call. */
 export interface AiResponseMeta {
   /** Number of model attempts required (1 = succeeded on first try). */
   readonly attempts: number;
@@ -86,7 +86,7 @@ export interface AiResponseMeta {
   readonly usage?: AiUsage;
 }
 
-/** Input options for `MailQuiltAiClient.generateEmail()`. */
+/** Input options for `MailquiltAiClient.generateEmail()`. */
 export interface GenerateEmailInput {
   /** Natural-language brief describing the email to draft. */
   readonly prompt: string;
@@ -102,7 +102,7 @@ export interface GenerateEmailInput {
   readonly signal?: AbortSignal;
 }
 
-/** Discriminated result returned by `MailQuiltAiClient.generateEmail()`. */
+/** Discriminated result returned by `MailquiltAiClient.generateEmail()`. */
 export type GenerateEmailResult =
   | ({
       readonly ok: true;
@@ -110,7 +110,7 @@ export type GenerateEmailResult =
     } & AiResponseMeta)
   | AiFailure;
 
-/** Input options for `MailQuiltAiClient.proposeEdits()`. */
+/** Input options for `MailquiltAiClient.proposeEdits()`. */
 export interface ProposeEditsInput {
   /** Current Format `v7` `BlocksDocument` to edit. */
   readonly document: BlocksDocument;
@@ -130,7 +130,7 @@ export interface ProposeEditsInput {
   readonly signal?: AbortSignal;
 }
 
-/** Discriminated result returned by `MailQuiltAiClient.proposeEdits()`. */
+/** Discriminated result returned by `MailquiltAiClient.proposeEdits()`. */
 export type ProposeEditsResult =
   | ({
       readonly ok: true;
@@ -140,7 +140,7 @@ export type ProposeEditsResult =
     } & AiResponseMeta)
   | AiFailure;
 
-/** Input options for `MailQuiltAiClient.rewriteText()`. */
+/** Input options for `MailquiltAiClient.rewriteText()`. */
 export interface RewriteTextInput {
   /** Original selected text to rewrite. */
   readonly text: string;
@@ -158,7 +158,7 @@ export interface RewriteTextInput {
   readonly signal?: AbortSignal;
 }
 
-/** Discriminated result returned by `MailQuiltAiClient.rewriteText()`. */
+/** Discriminated result returned by `MailquiltAiClient.rewriteText()`. */
 export type RewriteTextResult =
   | ({
       readonly ok: true;
@@ -168,7 +168,7 @@ export type RewriteTextResult =
     } & AiResponseMeta)
   | AiFailure;
 
-/** Input options for `MailQuiltAiClient.extractEmailStyle()`. */
+/** Input options for `MailquiltAiClient.extractEmailStyle()`. */
 export interface ExtractEmailStyleInput {
   /** Brand CSS, HTML snippet, design tokens, or plain-English style notes. */
   readonly source: string;
@@ -180,7 +180,7 @@ export interface ExtractEmailStyleInput {
   readonly signal?: AbortSignal;
 }
 
-/** Discriminated result returned by `MailQuiltAiClient.extractEmailStyle()`. */
+/** Discriminated result returned by `MailquiltAiClient.extractEmailStyle()`. */
 export type ExtractEmailStyleResult =
   | ({
       readonly ok: true;
@@ -194,7 +194,7 @@ export type ExtractEmailStyleResult =
     } & AiResponseMeta)
   | AiFailure;
 
-/** Input options for `MailQuiltAiClient.fixProblem()`. */
+/** Input options for `MailquiltAiClient.fixProblem()`. */
 export interface FixProblemInput {
   /** Current Format `v7` `BlocksDocument`. */
   readonly document: BlocksDocument;
@@ -208,7 +208,7 @@ export interface FixProblemInput {
   readonly signal?: AbortSignal;
 }
 
-/** Discriminated result returned by `MailQuiltAiClient.fixProblem()`. */
+/** Discriminated result returned by `MailquiltAiClient.fixProblem()`. */
 export type FixProblemResult =
   | ({
       readonly ok: true;
@@ -219,7 +219,7 @@ export type FixProblemResult =
     } & AiResponseMeta)
   | AiFailure;
 
-/** Input options for `MailQuiltAiClient.translateEmail()`. */
+/** Input options for `MailquiltAiClient.translateEmail()`. */
 export interface TranslateEmailInput {
   /** Base Format `v7` `BlocksDocument` to translate. */
   readonly document: BlocksDocument;
@@ -237,7 +237,7 @@ export interface TranslateEmailInput {
   readonly signal?: AbortSignal;
 }
 
-/** Discriminated result returned by `MailQuiltAiClient.translateEmail()`. */
+/** Discriminated result returned by `MailquiltAiClient.translateEmail()`. */
 export type TranslateEmailResult =
   | ({
       readonly ok: true;
@@ -247,8 +247,8 @@ export type TranslateEmailResult =
     } & AiResponseMeta)
   | AiFailure;
 
-/** Validated Mail Quilt AI client built over a Host app's `AiAdapter`. Every method resolves to `{ ok: true, ... } | AiFailure` instead of throwing on model or validation errors. */
-export interface MailQuiltAiClient {
+/** Validated Mailquilt AI client built over a Host app's `AiAdapter`. Every method resolves to `{ ok: true, ... } | AiFailure` instead of throwing on model or validation errors. */
+export interface MailquiltAiClient {
   /** Generates a validated Format `v7` `BlocksDocument` from a natural-language prompt, rejecting fabricated image URLs not in the prompt or `allowedImageUrls`. */
   readonly generateEmail: (
     input: GenerateEmailInput
@@ -935,7 +935,7 @@ const mergeUsage = (
 };
 
 /**
- * Creates a validated Mail Quilt AI client over a Host app's `AiAdapter`.
+ * Creates a validated Mailquilt AI client over a Host app's `AiAdapter`.
  * Automatically validates every model output against `@mailquilt/core`,
  * accumulates `model`/`usage` telemetry across attempts, supports streaming
  * via `onDelta` when `adapter.stream` is implemented, and retries with
@@ -943,12 +943,12 @@ const mergeUsage = (
  *
  * @param adapter - Host app's `AiAdapter` (for example from `createFetchAiAdapter()`).
  * @param options - Optional retry count (`maxRetries`) and registered `customBlocks`.
- * @returns A validated `MailQuiltAiClient`.
+ * @returns A validated `MailquiltAiClient`.
  */
 export const createAiClient = (
   adapter: AiAdapter,
   options: AiClientOptions = {}
-): MailQuiltAiClient => {
+): MailquiltAiClient => {
   const maxRetries = Math.max(0, Math.floor(options.maxRetries ?? 1));
   const { customBlocks } = options;
 

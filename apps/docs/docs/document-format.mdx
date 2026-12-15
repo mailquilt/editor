@@ -1,11 +1,11 @@
 ---
 title: Document format
-description: "The JSON format Mail Quilt saves emails in: Rows, Columns and Blocks, every Block's props, and which colors, links and sizes the editor accepts."
+description: "The JSON format Mailquilt saves emails in: Rows, Columns and Blocks, every Block's props, and which colors, links and sizes the editor accepts."
 seo:
   title: "Document format: the JSON an email is saved as"
 ---
 
-Mail Quilt saves an email as a JSON document (`EmailDocument`): either a visual `BlocksDocument` (`kind: "blocks"`, where Rows hold Columns and Columns hold Blocks) or a raw `HtmlDocument` (`kind: "html"`, used by [Full HTML mode](./html-mode)). This is the document `mq-change` gives you and `value` takes, so you can store it anywhere JSON goes. In TypeScript, `EmailDocument`, `BlocksDocument`, and `HtmlDocument` are exported by `@mailquilt/core` and `@mailquilt/editor`.
+Mailquilt saves an email as a JSON document (`EmailDocument`): either a visual `BlocksDocument` (`kind: "blocks"`, where Rows hold Columns and Columns hold Blocks) or a raw `HtmlDocument` (`kind: "html"`, used by [Full HTML mode](./html-mode)). This is the document `mq-change` gives you and `value` takes, so you can store it anywhere JSON goes. In TypeScript, `EmailDocument`, `BlocksDocument`, and `HtmlDocument` are exported by `@mailquilt/core` and `@mailquilt/editor`.
 
 The editor never repairs a document. If one doesn't match this format, the editor refuses it, keeps the email it had, and fires `mq-error` with the reason. Until you set a `value` it takes, it sends no `mq-change`, so your app can't save the email still open over the one you set. A field the editor doesn't know is refused too, rather than dropped, so your next save can't lose it.
 
@@ -65,13 +65,13 @@ Each version of the format, and how a document saved in the one before is upgrad
 
 | Version | Saved by | What it added |
 | --- | --- | --- |
-| `1` | Mail Quilt 0.1.0 | The first version. |
-| `2` | Mail Quilt 0.2.0 | Stricter colors and URLs. A version 1 email gets a plain space in a color where it has another space after a comma, such as a tab, and `https:` in place of `httpſ:` at the start of a link or image URL. |
-| `3` | Mail Quilt 0.3.0 | The [`mergeTag`](#merge-tags-in-text) node in rich text. Each Merge Tag that sits whole in one piece of text becomes a node, with that text's marks. A tag split across pieces with different marks, such as `{{first` in bold and `_name}}` not, stays text. Bulleted and numbered [Lists](#lists) in a Text Block, a Row's [padding and phone settings](#row), and the [Social](#social) Block, which no older email has. |
-| `4` | Mail Quilt 0.4.0 | The [Email style](#email-style), every Block's [Box](#box), a [Column](#column)'s settings, [showing on a device](#showing-on-a-device), [Phone values](#phone-values), [web fonts](#web-fonts), and the [Menu](#menu) and [Video](#video) Blocks, which no older email has. A Row's `hideOnPhone` is gone: a version 3 Row with `hideOnPhone: true` loads with `showOn: "desktop"`, and one with `false` without either. A version 3 `fontFamily` that 0.3.0 accepted outside the stricter CSS syntax is rewritten into a valid font list. Nothing else changes but the version. |
-| `5` | Mail Quilt 0.7.0 | The [HTML](#html), [Table](#table) and [Custom](#custom) Blocks (including the built-in Countdown Block), [background images](#background-images) on Rows and Columns, `reverseOnPhone` on Rows, expanded [Phone values](#phone-values) (`align`, Spacer `height`, and Video and Table `fontSize`), `align` on Images, and optional custom `settings.plainText`. Upgrading a version 4 email changes only `version` from `4` to `5`; every existing setting, Row, Column and Block stays lossless and exports identically. |
-| `6` | Mail Quilt 0.9.0 | [Dynamic emails](./dynamic-emails) (`settings.mergeTagSyntax`, `mergeTag` `attrs.fallback`, Row & Block `condition`, Row `loop`), [Governance & Synced Rows](./governance) (Row & Block `lock: { content?, design? }`, Row `syncedRowId` and `syncedRowName`), [RTL & Translations](./governance#right-to-left-rtl-emails) (`settings.direction`, top-level `translations`). Upgrading a version 5 email changes only `version` from `5` to `6`; every existing setting, Row, Column and Block stays lossless and exports identically. |
-| `7` | Mail Quilt 0.10.0 | First-class [`HtmlDocument`](#html-document-format-v7) (`kind: "html"`) alongside `BlocksDocument` in a unified `EmailDocument` union and `/schema/v7.json` (`oneOf`). Upgrading a version 6 `BlocksDocument` changes only `version` from `6` to `7`; every existing setting, Row, Column, Block, and translation stays lossless and exports identically. |
+| `1` | Mailquilt 0.1.0 | The first version. |
+| `2` | Mailquilt 0.2.0 | Stricter colors and URLs. A version 1 email gets a plain space in a color where it has another space after a comma, such as a tab, and `https:` in place of `httpſ:` at the start of a link or image URL. |
+| `3` | Mailquilt 0.3.0 | The [`mergeTag`](#merge-tags-in-text) node in rich text. Each Merge Tag that sits whole in one piece of text becomes a node, with that text's marks. A tag split across pieces with different marks, such as `{{first` in bold and `_name}}` not, stays text. Bulleted and numbered [Lists](#lists) in a Text Block, a Row's [padding and phone settings](#row), and the [Social](#social) Block, which no older email has. |
+| `4` | Mailquilt 0.4.0 | The [Email style](#email-style), every Block's [Box](#box), a [Column](#column)'s settings, [showing on a device](#showing-on-a-device), [Phone values](#phone-values), [web fonts](#web-fonts), and the [Menu](#menu) and [Video](#video) Blocks, which no older email has. A Row's `hideOnPhone` is gone: a version 3 Row with `hideOnPhone: true` loads with `showOn: "desktop"`, and one with `false` without either. A version 3 `fontFamily` that 0.3.0 accepted outside the stricter CSS syntax is rewritten into a valid font list. Nothing else changes but the version. |
+| `5` | Mailquilt 0.7.0 | The [HTML](#html), [Table](#table) and [Custom](#custom) Blocks (including the built-in Countdown Block), [background images](#background-images) on Rows and Columns, `reverseOnPhone` on Rows, expanded [Phone values](#phone-values) (`align`, Spacer `height`, and Video and Table `fontSize`), `align` on Images, and optional custom `settings.plainText`. Upgrading a version 4 email changes only `version` from `4` to `5`; every existing setting, Row, Column and Block stays lossless and exports identically. |
+| `6` | Mailquilt 0.9.0 | [Dynamic emails](./dynamic-emails) (`settings.mergeTagSyntax`, `mergeTag` `attrs.fallback`, Row & Block `condition`, Row `loop`), [Governance & Synced Rows](./governance) (Row & Block `lock: { content?, design? }`, Row `syncedRowId` and `syncedRowName`), [RTL & Translations](./governance#right-to-left-rtl-emails) (`settings.direction`, top-level `translations`). Upgrading a version 5 email changes only `version` from `5` to `6`; every existing setting, Row, Column and Block stays lossless and exports identically. |
+| `7` | Mailquilt 0.10.0 | First-class [`HtmlDocument`](#html-document-format-v7) (`kind: "html"`) alongside `BlocksDocument` in a unified `EmailDocument` union and `/schema/v7.json` (`oneOf`). Upgrading a version 6 `BlocksDocument` changes only `version` from `6` to `7`; every existing setting, Row, Column, Block, and translation stays lossless and exports identically. |
 
 An email saved by a newer version can't be opened by a package that only knows an older one.
 
@@ -452,7 +452,7 @@ Raw email-safe HTML for bespoke snippets, badges, or third-party embed markup. I
 
 `"type": "custom"`
 
-A Host-registered or built-in Custom Block defined with [`defineCustomBlock()`](./custom-blocks), such as Mail Quilt's built-in `countdown` Block or your own `product-card` Block.
+A Host-registered or built-in Custom Block defined with [`defineCustomBlock()`](./custom-blocks), such as Mailquilt's built-in `countdown` Block or your own `product-card` Block.
 
 | Prop | Value |
 | --- | --- |
@@ -573,6 +573,6 @@ A border is drawn once it has a `borderWidth`, a whole number of pixels from 1 t
 
 ### Merge Tags
 
-A Merge Tag such as `{{first_name}}` can go anywhere in text, as a [node](#merge-tags-in-text), and in every setting that holds text or a URL, such as a Button's label, an Image's alt text, a Social link's URL and the email's preheader. In a link or image URL it can go at the start or after it, as in `https://example.com/u/{{user_id}}`, and the language can be one Merge Tag as its whole value. Mail Quilt keeps it as written in the exported HTML, so your sending tool can fill it in. In a URL that starts with a Merge Tag, no colon can come between the tag and the first `/`, `?` or `#`, so `{{base}}/path` is a link but `{{x}}javascript:` isn't. That means a tag followed by a scheme is refused too, so a tag can't wrap a whole URL, as in `{{#if vip}}https://example.com{{/if}}`.
+A Merge Tag such as `{{first_name}}` can go anywhere in text, as a [node](#merge-tags-in-text), and in every setting that holds text or a URL, such as a Button's label, an Image's alt text, a Social link's URL and the email's preheader. In a link or image URL it can go at the start or after it, as in `https://example.com/u/{{user_id}}`, and the language can be one Merge Tag as its whole value. Mailquilt keeps it as written in the exported HTML, so your sending tool can fill it in. In a URL that starts with a Merge Tag, no colon can come between the tag and the first `/`, `?` or `#`, so `{{base}}/path` is a link but `{{x}}javascript:` isn't. That means a tag followed by a scheme is refused too, so a tag can't wrap a whole URL, as in `{{#if vip}}https://example.com{{/if}}`.
 
-Mail Quilt escapes any `&`, `<` or `>` in a Merge Tag, and any `"` too in a link or image URL or an Image's alt text, such as `&` to `&amp;`. Your sending tool sees the escaped tag, so keep tags to names, such as `{{cta_url}}`.
+Mailquilt escapes any `&`, `<` or `>` in a Merge Tag, and any `"` too in a link or image URL or an Image's alt text, such as `&` to `&amp;`. Your sending tool sees the escaped tag, so keep tags to names, such as `{{cta_url}}`.

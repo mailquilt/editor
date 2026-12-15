@@ -1,20 +1,20 @@
 ---
 title: Programmatic editor API
-description: Apply Commands, control selection, and subscribe to Operations directly on a live <mail-quilt> or <mail-quilt-shell> instance without resetting focus or undo history.
+description: Apply Commands, control selection, and subscribe to Operations directly on a live <mailquilt-editor> or <mailquilt-shell> instance without resetting focus or undo history.
 seo:
   title: "Programmatic email editor API: apply Commands, selection & Operations"
 ---
 
-Replacing `editor.value` with a modified document treats it as a new email load, which clears local undo history and moves focus. When your app needs to drive changes into a **live** `<mail-quilt>` or `<mail-quilt-shell>` — for example from a custom sidebar, a toolbar button, an AI workflow, or a keyboard shortcut — use the imperative methods directly on the element (or React `ref`).
+Replacing `editor.value` with a modified document treats it as a new email load, which clears local undo history and moves focus. When your app needs to drive changes into a **live** `<mailquilt-editor>` or `<mailquilt-shell>` — for example from a custom sidebar, a toolbar button, an AI workflow, or a keyboard shortcut — use the imperative methods directly on the element (or React `ref`).
 
 ## Apply Commands live (`apply()`)
 
 `editor.apply(command, options?)` validates and executes any `@mailquilt/core` [Command](./change-emails-in-code#commands) on the active email, preserving cursor focus, pushing onto the editor's undo stack, and firing `mq-change`:
 
 ```ts
-import type { ApplyResult, MailQuilt } from "@mailquilt/editor";
+import type { ApplyResult, MailquiltEditor } from "@mailquilt/editor";
 
-const editor = document.querySelector<MailQuilt>("mail-quilt")!;
+const editor = document.querySelector<MailquiltEditor>("mailquilt-editor")!;
 
 const result: ApplyResult = editor.apply({
   blockType: "button",
@@ -90,11 +90,11 @@ For applying remote peer Operations without touching local undo history (`applyR
 
 ## Using the programmatic API in React
 
-Attach a `ref` typed as `MailQuilt` (or `MailQuiltShell`) to call any imperative method from React event handlers or effects:
+Attach a `ref` typed as `MailquiltEditor` (or `MailquiltShell`) to call any imperative method from React event handlers or effects:
 
 ```tsx
 import "@mailquilt/editor";
-import type { EmailDocument, MailQuilt } from "@mailquilt/editor";
+import type { EmailDocument, MailquiltEditor } from "@mailquilt/editor";
 import { useEffect, useRef } from "react";
 
 export function ControlledStudio({
@@ -104,7 +104,7 @@ export function ControlledStudio({
   email: EmailDocument;
   onChange: (doc: EmailDocument) => void;
 }) {
-  const editorRef = useRef<MailQuilt>(null);
+  const editorRef = useRef<MailquiltEditor>(null);
 
   useEffect(() => {
     const el = editorRef.current;
@@ -132,7 +132,7 @@ export function ControlledStudio({
       <button type="button" onClick={insertDivider}>
         Add divider
       </button>
-      <mail-quilt
+      <mailquilt-editor
         onmq-change={(event) => onChange(event.detail.document)}
         ref={editorRef}
         value={email}
@@ -147,6 +147,6 @@ export function ControlledStudio({
 | Scenario | Use | Why |
 | --- | --- | --- |
 | Opening a different email or switching drafts | `editor.value = doc` | Resets undo history cleanly for the new document. |
-| Echoing back the exact document from `mq-change` | `editor.value = doc` | Safe — Mail Quilt detects identical content via `isSameDocument()` and ignores it. |
+| Echoing back the exact document from `mq-change` | `editor.value = doc` | Safe — Mailquilt detects identical content via `isSameDocument()` and ignores it. |
 | Mutating the currently open email from your app's UI | `editor.apply(cmd)` | Keeps cursor focus intact and records a clean undo step. |
 | Applying remote multiplayer edits from another user | `editor.applyRemote(ops)` | Applies atomically without polluting local undo or moving focus. |

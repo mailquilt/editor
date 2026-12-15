@@ -2,7 +2,7 @@ import { DOCUMENT_VERSION } from "@mailquilt/core/internal";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import type { MailQuilt, SavedRow } from "../src/index.js";
+import type { MailquiltEditor, SavedRow } from "../src/index.js";
 import {
   announcement,
   blockWith,
@@ -216,7 +216,7 @@ test.describe("the Rows list", () => {
     await expect(layouts).toContainText("Adds below Row 1");
     await layouts.getByRole("button", { name: "Add 50/50 Row" }).click();
     const columns = await canvas(page).evaluate((element) => {
-      const { value } = element as MailQuilt;
+      const { value } = element as MailquiltEditor;
       return value && value.kind !== "html"
         ? value.rows[1]?.columns.length
         : undefined;
@@ -426,7 +426,7 @@ test.describe("the Rows list", () => {
       version: DOCUMENT_VERSION,
     }));
     await canvas(page).evaluate((element, given) => {
-      (element as MailQuilt).savedRows = given;
+      (element as MailquiltEditor).savedRows = given;
       element.style.transform = "scale(0.8, 0.5)";
       element.style.transformOrigin = "0 0";
     }, savedRows);
@@ -519,7 +519,7 @@ test.describe("automated accessibility checks of the Rows list", () => {
     }) => {
       await open(page, [[["A"]], [["B"], ["C"]]]);
       await canvas(page).evaluate((element, chosen) => {
-        (element as MailQuilt).theme = chosen;
+        (element as MailquiltEditor).theme = chosen;
       }, theme);
       await selectRow(page, 2);
       expect(await violations(page)).toEqual([]);

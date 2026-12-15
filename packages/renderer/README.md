@@ -1,8 +1,8 @@
 # @mailquilt/renderer
 
-Turns a Mail Quilt Format `v7` email (`BlocksDocument` or `HtmlDocument`) into email-client HTML and plain text, and runs pre-flight checks (`checkEmail()`). Runs without a DOM in Node and browsers.
+Turns a Mailquilt Format `v7` email (`BlocksDocument` or `HtmlDocument`) into email-client HTML and plain text, and runs pre-flight checks (`checkEmail()`). Runs without a DOM in Node and browsers.
 
-Part of the [Mail Quilt](https://editor.mailquilt.com/docs/packages) suite — free, MIT-licensed packages for adding a drag-and-drop email editor to any web app.
+Part of the [Mailquilt](https://editor.mailquilt.com/docs/packages) suite — free, MIT-licensed packages for adding a drag-and-drop email editor to any web app.
 
 ## Prerequisites
 
@@ -48,7 +48,7 @@ try {
     console.error("Blocked send:", blocking.map((p) => `${p.code}: ${p.message}`));
   }
 } catch (error) {
-  // renderEmail, renderText, and checkEmail fail with MailQuiltError if the document is invalid
+  // renderEmail, renderText, and checkEmail fail with MailquiltError if the document is invalid
   console.error("Invalid email document:", error);
 }
 ```
@@ -61,7 +61,7 @@ try {
 
 ## Important defaults and gotchas
 
-- **Sync throw vs async rejection:** `renderText()` **throws synchronously** with a typed `MailQuiltError` (also re-exported from `@mailquilt/renderer`) if `document` fails `loadDocument()`, whereas `renderEmail()` and `checkEmail()` reject with `MailQuiltError`.
+- **Sync throw vs async rejection:** `renderText()` **throws synchronously** with a typed `MailquiltError` (also re-exported from `@mailquilt/renderer`) if `document` fails `loadDocument()`, whereas `renderEmail()` and `checkEmail()` reject with `MailquiltError`.
 - **Advisory vs blocking findings:** When `compatibility: true` is passed to `checkEmail()`, Can I email advisories carry `severity: "advisory"`. Filter on `problem.severity !== "advisory"` if you use `checkEmail()` as a send or CI gate.
 - **`HtmlDocument` skips the block HTML compiler:** Calling `renderEmail()` on a Full HTML mode document (`kind: "html"`) never loads the block compiler; it returns `document.html` with optional `mergeTagSyntax` rewriting, `persona` evaluation, or HTML-escaped `sampleValues` substitution.
 - **Social Block icons default to jsDelivr:** Icons are PNGs in this package's `icons/` folder (`icons/NOTICE.md` credits trademarks) and load from jsDelivr at this package's exact version unless you host a copy and pass `socialIconsUrl`.
@@ -69,8 +69,8 @@ try {
 ## Related packages
 
 - [`@mailquilt/core`](https://www.npmjs.com/package/@mailquilt/core) — Document schemas, Commands, Operations, and Custom Blocks.
-- [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mail-quilt>` and `<mail-quilt-shell>` Web Components.
+- [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mailquilt-editor>` and `<mailquilt-shell>` Web Components.
 - [`@mailquilt/cli`](https://www.npmjs.com/package/@mailquilt/cli) — Terminal `render`, `check`, `import`, `mcp`, and `dev` commands.
-- [`@mailquilt/importers`](https://www.npmjs.com/package/@mailquilt/importers) — Convert Unlayer, Beefree, MJML, and raw HTML into Mail Quilt JSON.
+- [`@mailquilt/importers`](https://www.npmjs.com/package/@mailquilt/importers) — Convert Unlayer, Beefree, MJML, and raw HTML into Mailquilt JSON.
 
 [Docs](https://editor.mailquilt.com/docs/render-on-a-server) · [Tested email clients](https://editor.mailquilt.com/docs/email-clients) · [Playground](https://editor.mailquilt.com/playground) · [Source](https://github.com/mailquilt/editor) · MIT

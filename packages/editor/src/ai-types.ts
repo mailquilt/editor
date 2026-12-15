@@ -6,10 +6,10 @@ import type {
 } from "@mailquilt/core";
 
 /**
- * Structural AI client and diff types accepted by `<mail-quilt>`,
- * `<mail-quilt-shell>`.
+ * Structural AI client and diff types accepted by `<mailquilt-editor>`,
+ * `<mailquilt-shell>`.
  *
- * These interfaces mirror `@mailquilt/ai`'s `MailQuiltAiClient` 100%
+ * These interfaces mirror `@mailquilt/ai`'s `MailquiltAiClient` 100%
  * structurally without adding a runtime dependency on `@mailquilt/ai`, so AI
  * remains opt-in with zero bundle overhead when unused.
  */
@@ -204,8 +204,8 @@ export type EditorAiFixProblemResult =
   | EditorAiFailure;
 
 /**
- * Validated AI client passed to `<mail-quilt>`'s `ai` property.
- * Structurally compatible with `MailQuiltAiClient` from `@mailquilt/ai`.
+ * Validated AI client passed to `<mailquilt-editor>`'s `ai` property.
+ * Structurally compatible with `MailquiltAiClient` from `@mailquilt/ai`.
  */
 export interface EditorAiClient {
   readonly generateEmail: (

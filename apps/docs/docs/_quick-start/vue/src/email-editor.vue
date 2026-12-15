@@ -41,7 +41,7 @@ const exportHtml = async () => {
 
 <template>
   <main>
-    <mail-quilt
+    <mailquilt-editor
       ref="editor"
       :value.prop="email"
       @mq-change="save($event.detail.document)"

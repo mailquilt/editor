@@ -40,7 +40,7 @@ export const deviceEntries = <
 /**
  * A Block, Row or Column as a phone shows it: each Phone value in place of
  * its setting. Its props must be valid, as in a loaded document.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const onPhone = <Item extends { props: object }>(item: Item): Item => {
   const { phone, ...props } = item.props as { phone?: object };
@@ -51,7 +51,7 @@ export const onPhone = <Item extends { props: object }>(item: Item): Item => {
 
 /**
  * Whether a Block or Row is left out on `device`.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const isHiddenOn = ({ props }: { props: object }, device: ShowOn) => {
   const { showOn } = props as { showOn?: ShowOn };

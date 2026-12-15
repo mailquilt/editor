@@ -94,7 +94,7 @@ import {
 } from "./collaboration.js";
 import type {
   LocalPresenceState,
-  MailQuiltPresenceEvent,
+  MailquiltPresenceEvent,
 } from "./collaboration.js";
 import {
   BUILTIN_CUSTOM_TYPE_SET,
@@ -216,9 +216,9 @@ import { blockTypeName, createText } from "./text.js";
 import type { Text } from "./text.js";
 import { themeTokens, uiStyles } from "./theme.js";
 import type {
-  MailQuiltChrome,
-  MailQuiltPreset,
-  MailQuiltTheme,
+  MailquiltChrome,
+  MailquiltPreset,
+  MailquiltTheme,
 } from "./theme.js";
 import { createToolFitting } from "./tool-fitting.js";
 import type { ToolFitting } from "./tool-fitting.js";
@@ -501,10 +501,10 @@ const elementStyles = css`
  * Editors whose last host `value` was refused, so `mq-change` is withheld
  * until the host sets a value the editor takes.
  */
-const refusedEditors = new WeakSet<MailQuilt>();
+const refusedEditors = new WeakSet<MailquiltEditor>();
 
 const suppressedChangeListeners = new WeakMap<
-  MailQuilt,
+  MailquiltEditor,
   (document: EmailDocument) => void
 >();
 
@@ -512,15 +512,15 @@ const suppressedChangeListeners = new WeakMap<
  * Package-private: whether `editor` is withholding `mq-change` after a refused
  * host `value`.
  */
-export const hasRefusedValue = (editor: MailQuilt) =>
+export const hasRefusedValue = (editor: MailquiltEditor) =>
   refusedEditors.has(editor);
 
 /**
- * Package-private: notifies `<mail-quilt-shell>` of local edits whose public
+ * Package-private: notifies `<mailquilt-shell>` of local edits whose public
  * `mq-change` was withheld after a refused host `value`.
  */
 export const onSuppressedChange = (
-  editor: MailQuilt,
+  editor: MailquiltEditor,
   listener: (document: EmailDocument) => void
 ) => {
   suppressedChangeListeners.set(editor, listener);
@@ -544,7 +544,7 @@ const isLocalTextCommitOp = (
 };
 
 /**
- * The `<mail-quilt>` drag-and-drop email editor Web Component.
+ * The `<mailquilt-editor>` drag-and-drop email editor Web Component.
  *
  * Set `value` to open a Format `v7` `EmailDocument` (`BlocksDocument` or
  * `HtmlDocument`) and listen for `mq-change`, `mq-error` (attach before setting
@@ -552,15 +552,15 @@ const isLocalTextCommitOp = (
  * `applyRemote()`, `select()`, `getSelection()`, `setPresence()`,
  * `clearPresence()`, and `subscribeOperations()` for imperative control.
  *
- * @fires {MailQuiltChangeEvent} mq-change - Fired after each local or programmatic edit with `{ document }`.
- * @fires {MailQuiltErrorEvent} mq-error - Fired when a document assigned to `value` is refused, with `{ reason }`.
- * @fires {MailQuiltPresenceEvent} mq-presence - Fired when the local user's selection target, editing state, or mode changes.
+ * @fires {MailquiltChangeEvent} mq-change - Fired after each local or programmatic edit with `{ document }`.
+ * @fires {MailquiltErrorEvent} mq-error - Fired when a document assigned to `value` is refused, with `{ reason }`.
+ * @fires {MailquiltPresenceEvent} mq-presence - Fired when the local user's selection target, editing state, or mode changes.
  *
  * Slots: `header-start`, `header-end`.
  * CSS parts: `frame`, `top-bar`.
  * CSS custom properties: `--mq-accent`, `--mq-sticky-top`, `--mq-font-family`, `--mq-color-workspace`, `--mq-color-surface`, `--mq-color-text`, plus all `--mq-*` tokens in `custom-elements.json`.
  */
-export class MailQuilt extends LitElement implements HostAppProperties {
+export class MailquiltEditor extends LitElement implements HostAppProperties {
   static override properties = {
     // As uploadImage: only presence toggles AI UI, and a React host may pass a
     // new client wrapper on every render.
@@ -732,7 +732,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   /** Optional sync or async custom host rules evaluated in Check Mode with optional 1-click fixes. */
   declare checkRules: HostAppProperties["checkRules"];
   /** Chrome framing style: `"floating"` cards (default) or `"docked"` flush rails. */
-  declare chrome: MailQuiltChrome | undefined;
+  declare chrome: MailquiltChrome | undefined;
   /** Host-owned threaded review comments anchored to Email, Row, or Block IDs (never serialized into document JSON). */
   declare comments: HostAppProperties["comments"];
   /** Controls offline Can I email advisories ("Client notes") in Check Mode. Defaults to `true`. */
@@ -745,7 +745,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   declare fonts: HostAppProperties["fonts"];
   /** Optional HTML → Blocks converter (such as `importHtml` from `@mailquilt/importers`) for switching out of Full HTML Mode. */
   declare importHtml: HostAppProperties["importHtml"];
-  /** Host Media Library provider powering Mail Quilt's built-in asset picker modal (ignored when `pickImage` is set). */
+  /** Host Media Library provider powering Mailquilt's built-in asset picker modal (ignored when `pickImage` is set). */
   declare media: HostAppProperties["media"];
   /** Host Merge Tags offered when typing `{{`, in settings fields, and checked in Check Mode. */
   declare mergeTags: HostAppProperties["mergeTags"];
@@ -772,7 +772,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   /** Live remote collaborators currently viewing or editing this email (never serialized into document JSON). */
   declare presence: HostAppProperties["presence"];
   /** Layout preset: full Studio (`"studio"`, default) or distraction-free Simple writing mode (`"simple"`). */
-  declare preset: MailQuiltPreset | undefined;
+  declare preset: MailquiltPreset | undefined;
   /** Optional ProseMirror plugin factory mounted on each Text and Heading Block view (e.g. `y-prosemirror`). */
   declare richTextPlugins: HostAppProperties["richTextPlugins"];
   /** Ready-made Saved Rows offered in the Rows list `+` menu and Add panel. */
@@ -795,7 +795,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
    * The editor's built-in theme: `"light"` (default), `"dark"`, or `"auto"`,
    * which follows the user's system preference. Host `--mq-*` tokens win over either.
    */
-  declare theme: MailQuiltTheme | undefined;
+  declare theme: MailquiltTheme | undefined;
   /**
    * How the Canvas shows what isn't on the device being viewed, which the
    * Shell's menu sets. Folded until it's set. The Shell's own, and not yet a
@@ -1138,7 +1138,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         this.requestUpdate();
       } catch (error) {
         this.#failedLazyLoads.add("check");
-        console.error("<mail-quilt> couldn't load Check mode", error);
+        console.error("<mailquilt-editor> couldn't load Check mode", error);
         if (this.isConnected) {
           this.#announcements.say(this.#text("check.cantCheck"));
           this.requestUpdate();
@@ -1233,7 +1233,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         this.requestUpdate();
       } catch (error) {
         this.#failedLazyLoads.add("html");
-        console.error("<mail-quilt> couldn't load HTML mode", error);
+        console.error("<mailquilt-editor> couldn't load HTML mode", error);
         if (this.isConnected) {
           const message = this.#text("htmlMode.switchFailed");
           this.#announcements.say(message);
@@ -1312,7 +1312,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         this.requestUpdate();
       } catch (error) {
         this.#failedLazyLoads.add("media");
-        console.error("<mail-quilt> couldn't load Media Library", error);
+        console.error("<mailquilt-editor> couldn't load Media Library", error);
       } finally {
         this.#pendingMediaAction = undefined;
         this.#mediaLoading = undefined;
@@ -1415,7 +1415,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         this.requestUpdate();
       } catch (error) {
         this.#failedLazyLoads.add("ai");
-        console.error("<mail-quilt> couldn't load AI assistant", error);
+        console.error("<mailquilt-editor> couldn't load AI assistant", error);
       } finally {
         this.#pendingAiAction = undefined;
         this.#aiLoading = undefined;
@@ -1447,7 +1447,10 @@ export class MailQuilt extends LitElement implements HostAppProperties {
         this.requestUpdate();
       } catch (error) {
         this.#failedLazyLoads.add("collab");
-        console.error("<mail-quilt> couldn't load collaboration UI", error);
+        console.error(
+          "<mailquilt-editor> couldn't load collaboration UI",
+          error
+        );
       } finally {
         this.#collabLoading = undefined;
       }
@@ -1605,7 +1608,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   /** The view the person picked, if they have. */
   #chosenDevice: Device | undefined;
   /** The preset the person picked from the top bar or phone menu, until the host changes `preset`. */
-  #chosenPreset: MailQuiltPreset | undefined;
+  #chosenPreset: MailquiltPreset | undefined;
 
   /** What the Canvas shows, which on a phone is the Phone view until another is picked. */
   get #device(): Device {
@@ -1613,7 +1616,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   }
 
   /** Active layout preset: user toggle wins until the host changes `preset`. */
-  get #preset(): MailQuiltPreset {
+  get #preset(): MailquiltPreset {
     return (
       this.#chosenPreset ?? (this.preset === "simple" ? "simple" : "studio")
     );
@@ -2400,7 +2403,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   }) {
     const doc = this.value;
     if (!doc) {
-      throw new Error("<mail-quilt> has no document to export");
+      throw new Error("<mailquilt-editor> has no document to export");
     }
     const locale = options?.locale ?? this.#activeLocale;
     const mergeTagSyntax = options?.mergeTagSyntax ?? this.mergeTagSyntax;
@@ -2424,7 +2427,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   }) {
     const doc = this.value;
     if (!doc) {
-      throw new Error("<mail-quilt> has no document to export");
+      throw new Error("<mailquilt-editor> has no document to export");
     }
     const locale = options?.locale ?? this.#activeLocale;
     const mergeTagSyntax = options?.mergeTagSyntax ?? this.mergeTagSyntax;
@@ -2443,7 +2446,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
    */
   apply(command: Command, options?: ApplyOptions): ApplyResult {
     if (!this.#editor) {
-      throw new Error("<mail-quilt> has no document");
+      throw new Error("<mailquilt-editor> has no document");
     }
     const result = this.#apply(command, {
       bypassLocks: options?.bypassLocks,
@@ -2451,7 +2454,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       refusable: true,
     });
     if (!result) {
-      throw new Error("<mail-quilt> has no document");
+      throw new Error("<mailquilt-editor> has no document");
     }
     return result;
   }
@@ -2532,7 +2535,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
       return {
         code: "invalidDocument",
         ok: false,
-        reason: "<mail-quilt> has no document",
+        reason: "<mailquilt-editor> has no document",
       };
     }
     const result = editor.applyRemote(operations as readonly Operation[]);
@@ -4112,7 +4115,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     if (!listenerError && result && !result.ok) {
       // The Starter emails offered are those a pick works for.
       console.error(
-        `<mail-quilt> couldn't start from a Starter email: ${result.reason}`
+        `<mailquilt-editor> couldn't start from a Starter email: ${result.reason}`
       );
       return;
     }
@@ -5218,7 +5221,9 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     });
     const result = editor.applyAll(plan.commands);
     if (!result.ok) {
-      console.error(`<mail-quilt> rejected slash insert: ${result.reason}`);
+      console.error(
+        `<mailquilt-editor> rejected slash insert: ${result.reason}`
+      );
       return false;
     }
     this.#typingSession += 1;
@@ -5315,7 +5320,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     const block = email && locate(email, blockId)?.block;
     const isVideo = block?.type === "video";
     const key = isVideo ? "thumbnail" : "src";
-    const carriedAlt = MailQuilt.#carriedAltFor(block, alt);
+    const carriedAlt = MailquiltEditor.#carriedAltFor(block, alt);
     const nextProps: Record<string, unknown> = carriedAlt
       ? { alt: carriedAlt, [key]: src }
       : { [key]: src };
@@ -5397,7 +5402,7 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     }
     if (!(result.code === "unchanged" || refusable)) {
       // The controls only offer what's allowed, so this is a bug here.
-      console.error(`<mail-quilt> rejected a Command: ${result.reason}`);
+      console.error(`<mailquilt-editor> rejected a Command: ${result.reason}`);
     }
   }
 
@@ -5809,25 +5814,25 @@ export class MailQuilt extends LitElement implements HostAppProperties {
 
 if (
   typeof customElements !== "undefined" &&
-  !customElements.get("mail-quilt")
+  !customElements.get("mailquilt-editor")
 ) {
-  customElements.define("mail-quilt", MailQuilt);
+  customElements.define("mailquilt-editor", MailquiltEditor);
 }
 
 /** Fired with the new document after each change. */
-export type MailQuiltChangeEvent = CustomEvent<{ document: EmailDocument }>;
+export type MailquiltChangeEvent = CustomEvent<{ document: EmailDocument }>;
 /** Fired when a document set as `value` is refused, with why. */
-export type MailQuiltErrorEvent = CustomEvent<{ reason: string }>;
-export type { MailQuiltPresenceEvent } from "./collaboration.js";
+export type MailquiltErrorEvent = CustomEvent<{ reason: string }>;
+export type { MailquiltPresenceEvent } from "./collaboration.js";
 
 declare global {
   interface HTMLElementEventMap {
-    "mq-change": MailQuiltChangeEvent;
-    "mq-error": MailQuiltErrorEvent;
-    "mq-presence": MailQuiltPresenceEvent;
+    "mq-change": MailquiltChangeEvent;
+    "mq-error": MailquiltErrorEvent;
+    "mq-presence": MailquiltPresenceEvent;
   }
 
   interface HTMLElementTagNameMap {
-    "mail-quilt": MailQuilt;
+    "mailquilt-editor": MailquiltEditor;
   }
 }

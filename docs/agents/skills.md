@@ -10,13 +10,13 @@ UI work on the editor or the site uses `frontend-design` for visual direction an
 
 Earlier build phases planned separate third-party skills for MCP (`mcp-builder`), React Email export (since dropped), and Yjs collaboration (`yjs-best-practices`); all shipped features now live in the repo without requiring extra external skills.
 
-## Mail Quilt's own skills
+## Mailquilt's own skills
 
 `.claude/skills/editor-screens/` makes the screenshots, filmstrips and load recordings that `docs/agents/design.md` asks for before UI work is done. It's the project's own, not copied from anywhere, so it's in `.claude/skills/` and not linked from `.agents/skills/`.
 
-### The `mail-quilt` skill
+### The `mailquilt` skill
 
-`skills/mail-quilt/` is the skill people install to use Mail Quilt in their own apps: `npx skills add mailquilt/editor --skill mail-quilt`. The docs site publishes it too, through `agents.skills` in `apps/docs/blume.config.ts`, at `/skill.md` and `/.well-known/agent-skills/`.
+`skills/mailquilt/` is the skill people install to use Mailquilt in their own apps: `npx skills add mailquilt/editor --skill mailquilt`. The docs site publishes it too, through `agents.skills` in `apps/docs/blume.config.ts`, at `/skill.md` and `/.well-known/agent-skills/`.
 
 It holds what the docs don't: which package to pick, the order of work and the mistakes to avoid. Facts stay in the docs, and the skill links to them. Update it in the same PR when a change:
 

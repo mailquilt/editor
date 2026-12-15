@@ -5,7 +5,7 @@ seo:
   title: "Template locks, synced rows, RTL emails & multi-language translations"
 ---
 
-Mail Quilt includes template governance and global authoring primitives directly in Format `v7`, enforced in `@mailquilt/core` and exposed through opt-in controls in `<mail-quilt>` and `<mail-quilt-shell>`.
+Mailquilt includes template governance and global authoring primitives directly in Format `v7`, enforced in `@mailquilt/core` and exposed through opt-in controls in `<mailquilt-editor>` and `<mailquilt-shell>`.
 
 ## Template locks & permissions
 
@@ -16,7 +16,7 @@ Any Row or Block accepts an optional `lock` object (`LockConfig`: `{ content?: b
 - **All locked** (`{ content: true, design: true }`): completely read-only — copy, design, moves, and removals are all blocked.
 - **Inheritance:** A Row's lock automatically applies to every Column and Block inside it via `effectiveLock(row.props.lock, block.props.lock)`.
 
-Configure role permissions on `<mail-quilt>` or `<mail-quilt-shell>`:
+Configure role permissions on `<mailquilt-editor>` or `<mailquilt-shell>`:
 
 ```ts
 // Template admin: can lock and unlock any Row or Block, and edit locked items
@@ -65,9 +65,9 @@ editor.updateSyncedRow = async ({ syncedRowId, row }) => {
 
 ## Right-to-left (RTL) emails
 
-Mail Quilt supports full RTL authoring and email rendering for Arabic, Hebrew, Persian, Urdu, and other RTL languages:
+Mailquilt supports full RTL authoring and email rendering for Arabic, Hebrew, Persian, Urdu, and other RTL languages:
 
-- **Explicit or inferred direction:** Set `settings.direction` to `"ltr"` or `"rtl"` (or toggle **Direction: LTR | RTL** in Style Mode). When `settings.direction` is omitted, Mail Quilt infers `"rtl"` automatically from RTL language codes (`ar`, `he`, `iw`, `fa`, `ur`, `ps`, `sd`, `ug`, `yi`, `ckb`, `dv`, `ku-Arab`) via `isRtlLanguage()`.
+- **Explicit or inferred direction:** Set `settings.direction` to `"ltr"` or `"rtl"` (or toggle **Direction: LTR | RTL** in Style Mode). When `settings.direction` is omitted, Mailquilt infers `"rtl"` automatically from RTL language codes (`ar`, `he`, `iw`, `fa`, `ur`, `ps`, `sd`, `ug`, `yi`, `ckb`, `dv`, `ku-Arab`) via `isRtlLanguage()`.
 - **Canvas & HTML export:** RTL emails render with `dir="rtl"` on `<html>`, `<body>`, and the canvas paper, default unset Text/Heading alignment to `"right"`, flip list indentation to the right margin (on desktop and phones), and mirror multi-column stacking naturally.
 - **Direction check:** `checkEmail()` reports `rtl-direction-mismatch` with a 1-click **Set direction to RTL** fix whenever `settings.language` is an RTL language but `settings.direction` is explicitly `"ltr"`.
 

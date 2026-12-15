@@ -1,6 +1,6 @@
 import { Component, CUSTOM_ELEMENTS_SCHEMA, signal } from "@angular/core";
 import "@mailquilt/editor";
-import type { EmailDocument, MailQuilt } from "@mailquilt/editor";
+import type { EmailDocument, MailquiltEditor } from "@mailquilt/editor";
 
 import { starterEmail } from "./starter-email";
 
@@ -20,12 +20,12 @@ const savedEmail = (): EmailDocument => {
   selector: "app-email-editor",
   template: `
     <main>
-      <mail-quilt
+      <mailquilt-editor
         #editor
         [value]="email()"
         (mq-change)="save($event.detail.document)"
         (mq-error)="loadError.set($event.detail.reason)"
-      ></mail-quilt>
+      ></mailquilt-editor>
       <button (click)="exportHtml(editor)" type="button">Export HTML</button>
       <output id="exported-html">{{ html() }}</output>
       <output id="load-error">{{ loadError() }}</output>
@@ -46,7 +46,7 @@ export class EmailEditor {
     }
   }
 
-  protected async exportHtml(editor: MailQuilt) {
+  protected async exportHtml(editor: MailquiltEditor) {
     try {
       this.html.set(await editor.exportHtml());
     } catch (error) {

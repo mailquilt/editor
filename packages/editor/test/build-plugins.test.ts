@@ -166,16 +166,16 @@ describe(collectEditorExternals, () => {
         .get("@mailquilt/renderer")
         ?.includes("checkEmail"),
       hasLitElement: externals.get("lit")?.includes("LitElement"),
-      hasMailQuilt: publicExports.includes("MailQuilt"),
+      hasMailquiltEditor: publicExports.includes("MailquiltEditor"),
       hasRenderer: bundlerCode.includes('from"@mailquilt/renderer"'),
-      hasShell: publicExports.includes("MailQuiltShell"),
+      hasShell: publicExports.includes("MailquiltShell"),
       hasStringsExport: publicExports.includes("STRINGS"),
       hasStringsImport: bundlerCode.includes('from"./strings.js"'),
     }).toStrictEqual({
       hasBootImport: true,
       hasCheckEmail: true,
       hasLitElement: true,
-      hasMailQuilt: true,
+      hasMailquiltEditor: true,
       hasRenderer: true,
       hasShell: true,
       hasStringsExport: true,
@@ -188,11 +188,11 @@ describe(wrapEditorBootChunk, () => {
   it("wraps top-level chunk code inside __boot without shadowing colliding export names", () => {
     const wrapped = wrapEditorBootChunk(
       "/*! notice */\nconst t=1,n=2;export{t as a,n as t};",
-      { MailQuilt: "a" }
+      { MailquiltEditor: "a" }
     );
 
     expect(wrapped).toBe(
-      "/*! notice */\nconst __MQ_BOOT_DEPS__={};let _mqBooted;export let a,t;export function __boot(_d){if(_mqBooted)return _mqBooted;Object.assign(__MQ_BOOT_DEPS__,_d);[a,t]=((()=>{const t=1,n=2;;return[t,n]})());return _mqBooted={MailQuilt:a};}\n"
+      "/*! notice */\nconst __MQ_BOOT_DEPS__={};let _mqBooted;export let a,t;export function __boot(_d){if(_mqBooted)return _mqBooted;Object.assign(__MQ_BOOT_DEPS__,_d);[a,t]=((()=>{const t=1,n=2;;return[t,n]})());return _mqBooted={MailquiltEditor:a};}\n"
     );
   });
 });

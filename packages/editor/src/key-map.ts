@@ -1097,11 +1097,11 @@ const SHELL_SCOPES = new Set<string>([
   "shellMenuButtonOpen",
 ]);
 
-/** Whether a place has keys of its own in `<mail-quilt-shell>`. */
+/** Whether a place has keys of its own in `<mailquilt-shell>`. */
 export const hasShellKeys = (place: string): place is ShellKeyScope =>
   SHELL_SCOPES.has(place);
 
-/** Whether a place has keys of its own in `<mail-quilt>`. */
+/** Whether a place has keys of its own in `<mailquilt-editor>`. */
 export const hasEditorKeys = (
   place: string
 ): place is Exclude<Extract<KeyScope, Place>, ShellKeyScope> =>

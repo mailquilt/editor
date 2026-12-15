@@ -33,7 +33,7 @@ export interface CheckAbortSignal {
 }
 
 /**
- * Host-supplied async broken-link validator. Mail Quilt never makes network
+ * Host-supplied async broken-link validator. Mailquilt never makes network
  * requests on its own; hosts provide this callback (e.g. via a backend proxy)
  * to check external `http:`/`https:` URLs.
  */
@@ -367,7 +367,7 @@ export const writtenLinksIn = (block: Block): string[] =>
 /**
  * Returns the deduplicated external `http:`/`https:` URLs in a loaded document
  * that `checkLinks` would inspect.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const checkableLinkUrls = (document: unknown): readonly string[] => {
   const loaded = loadDocument(document);

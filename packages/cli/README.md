@@ -1,8 +1,8 @@
 # @mailquilt/cli
 
-Command-line interface for Mail Quilt (`mailquilt`): render email HTML and plain text, check emails in CI, import Unlayer/Beefree/MJML/HTML templates, launch the MCP server, and edit a local folder of Git-tracked email JSON files live in your browser.
+Command-line interface for Mailquilt (`mailquilt`): render email HTML and plain text, check emails in CI, import Unlayer/Beefree/MJML/HTML templates, launch the MCP server, and edit a local folder of Git-tracked email JSON files live in your browser.
 
-Part of the [Mail Quilt](https://editor.mailquilt.com/docs/packages) suite — free, MIT-licensed packages for adding a drag-and-drop email editor to any web app.
+Part of the [Mailquilt](https://editor.mailquilt.com/docs/packages) suite — free, MIT-licensed packages for adding a drag-and-drop email editor to any web app.
 
 ## Prerequisites
 
@@ -44,7 +44,7 @@ npx @mailquilt/cli dev ./emails --port 4173 --open
 
 ### `mailquilt render`
 
-Render a validated Mail Quilt JSON email (`BlocksDocument` or `HtmlDocument`) to email-client HTML or plain text.
+Render a validated Mailquilt JSON email (`BlocksDocument` or `HtmlDocument`) to email-client HTML or plain text.
 
 ```bash
 mailquilt render emails/welcome.json --out dist/welcome.html
@@ -159,7 +159,7 @@ Run the local editor in one terminal (`mailquilt dev ./emails --port 4173 --open
 }
 ```
 
-When the agent edits an email via `apply_commands`, `mailquilt dev` broadcasts an SSE update so `<mail-quilt-shell>` reloads live in your browser; visual edits in the browser save atomically back to disk.
+When the agent edits an email via `apply_commands`, `mailquilt dev` broadcasts an SSE update so `<mailquilt-shell>` reloads live in your browser; visual edits in the browser save atomically back to disk.
 
 ## Programmatic exports
 
@@ -176,6 +176,6 @@ When the agent edits an email via `apply_commands`, `mailquilt dev` broadcasts a
 - [`@mailquilt/core`](https://www.npmjs.com/package/@mailquilt/core) — Format `v7` schemas, Commands, and Operations.
 - [`@mailquilt/renderer`](https://www.npmjs.com/package/@mailquilt/renderer) — HTML/plain-text rendering and `checkEmail()`.
 - [`@mailquilt/importers`](https://www.npmjs.com/package/@mailquilt/importers) — Unlayer, Beefree, MJML, and raw HTML importers.
-- [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mail-quilt>` and `<mail-quilt-shell>` Web Components.
+- [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mailquilt-editor>` and `<mailquilt-shell>` Web Components.
 
 [Docs](https://editor.mailquilt.com/docs/cli-and-mcp) · [Playground](https://editor.mailquilt.com/playground) · [Source](https://github.com/mailquilt/editor) · MIT

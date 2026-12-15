@@ -856,7 +856,7 @@ const entriesOf = (schema: v.GenericSchema): v.ObjectEntries => {
 
 /**
  * What `phoneValueKeys` asks for Phone-only settings of.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export type PhoneValueTarget =
   | { kind: "row" }
@@ -883,7 +883,7 @@ const targetSchema = (target: PhoneValueTarget) => {
 /**
  * The settings of a Row, Column, or Block type that can have a Phone value,
  * from its schema.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const phoneValueKeys = (target: PhoneValueTarget): readonly string[] => {
   const schema = targetSchema(target);
@@ -925,7 +925,7 @@ export const validateProps = (
  * A Block's CSS, for both the canvas and the email output, from its own props,
  * then the email's Email style, then the built-in look. Its props must be
  * valid, as in a loaded document, because they're not checked again here.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const blockStyles = (
   { props, type }: Pick<Block, "props" | "type">,
@@ -935,7 +935,7 @@ export const blockStyles = (
 /**
  * The settings panel's fields for a Block, with defaults reflecting `style`
  * when given.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const blockSettingsFields = (
   { props, type }: Pick<Block, "props" | "type">,

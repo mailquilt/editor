@@ -1,16 +1,16 @@
 ---
-// One other editor beside Mail Quilt, row by row, with when to choose each.
+// One other editor beside Mailquilt, row by row, with when to choose each.
 // The page that uses it holds the other editor's facts, and the date they were
-// read on. Mail Quilt's own come from MAIL_QUILT in site/project.ts.
-import { MAIL_QUILT } from "../site/project.ts";
+// read on. Mailquilt's own come from MAILQUILT in site/project.ts.
+import { MAILQUILT } from "../site/project.ts";
 import type { CompareRow } from "../site/project.ts";
-import ChooseMailQuilt from "./choose-mail-quilt.astro";
+import ChooseMailquilt from "./choose-mailquilt.astro";
 import CompareTable from "./compare-table.astro";
 
 interface Props {
   /** The day each line about the other editor was read from its own pages. */
   checked: string;
-  /** Reasons to choose Mail Quilt instead. */
+  /** Reasons to choose Mailquilt instead. */
   ours: string[];
   /** One fact per row, for both editors. */
   rows: CompareRow[];
@@ -36,7 +36,7 @@ const { checked, ours, rows, sources, theirs, them } = Astro.props;
     <thead>
       <tr>
         <td></td>
-        <th scope="col">Mail Quilt</th>
+        <th scope="col">Mailquilt</th>
         <th scope="col">{them}</th>
       </tr>
     </thead>
@@ -45,7 +45,7 @@ const { checked, ours, rows, sources, theirs, them } = Astro.props;
         rows.map((row) => (
           <tr>
             <th scope="row">{row.label}</th>
-            <td>{MAIL_QUILT[row.ours]}</td>
+            <td>{MAILQUILT[row.ours]}</td>
             <td>{row.theirs}</td>
           </tr>
         ))
@@ -65,7 +65,7 @@ const { checked, ours, rows, sources, theirs, them } = Astro.props;
   </div>
 </section>
 
-<ChooseMailQuilt
+<ChooseMailquilt
   next={{ href: "/compare", label: "Compare it with others" }}
   reasons={ours}
 />

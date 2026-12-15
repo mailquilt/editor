@@ -2,7 +2,7 @@ import type { BlockType } from "@mailquilt/core";
 
 import { STRINGS } from "./strings.js";
 import type {
-  MailQuiltStrings,
+  MailquiltStrings,
   PluralOverrideId,
   PluralStringId,
   StringId,
@@ -47,7 +47,7 @@ const isLanguageTag = (language: string) => {
     if (refusedLanguage !== language) {
       refusedLanguage = language;
       console.error(
-        `<mail-quilt> left out strings.language, as it isn't a language tag such as en or pt-BR: ${JSON.stringify(language)}`
+        `<mailquilt-editor> left out strings.language, as it isn't a language tag such as en or pt-BR: ${JSON.stringify(language)}`
       );
     }
     return false;
@@ -84,7 +84,7 @@ const pluralCategory = (language: string, count: number) => {
  * language tag keeps English.
  */
 export const createText =
-  (strings: () => MailQuiltStrings | undefined): Text =>
+  (strings: () => MailquiltStrings | undefined): Text =>
   (id, values) => {
     const given = strings();
     const pluralBase = PLURAL_BASE[id];

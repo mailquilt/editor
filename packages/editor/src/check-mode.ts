@@ -2043,7 +2043,7 @@ export const createCheck = ({
       });
       previous = run.result;
     } catch (error) {
-      console.error("<mail-quilt> couldn't check the email", error);
+      console.error("<mailquilt-editor> couldn't check the email", error);
       previous = undefined;
       run.result = {
         failure: error instanceof Error ? error.message : String(error),

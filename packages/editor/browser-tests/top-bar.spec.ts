@@ -217,7 +217,9 @@ test("meets WCAG 2.2 AA in each Mode", async ({ page }) => {
     await mode(page, name).click();
     // Check shows the email in sandboxed iframes, left out here as check.spec.ts does.
     expect(
-      await violations(page, "mail-quilt", { excludeIframe: name === "Check" })
+      await violations(page, "mailquilt-editor", {
+        excludeIframe: name === "Check",
+      })
     ).toEqual([]);
   }
 });

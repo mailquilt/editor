@@ -1,6 +1,6 @@
 # Contributing
 
-Mail Quilt is run by one maintainer, so changes start as a conversation.
+Mailquilt is run by one maintainer, so changes start as a conversation.
 
 ## Issues first
 
@@ -24,4 +24,4 @@ The README's [Working on it](README.md#working-on-it) section has the setup and 
 
 ## License
 
-By contributing, you agree that your work is released under the [MIT license](LICENSE), like the rest of Mail Quilt.
+By contributing, you agree that your work is released under the [MIT license](LICENSE), like the rest of Mailquilt.

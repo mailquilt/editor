@@ -24,7 +24,7 @@ const leftOut = (
   name: unknown,
   reason: string
 ) =>
-  `<mail-quilt> left out ${item} in ${property}, "${describeName(name)}": ${reason}`;
+  `<mailquilt-editor> left out ${item} in ${property}, "${describeName(name)}": ${reason}`;
 
 /**
  * Validates a Host app list property (`fonts`, `mergeTags`, `savedRows`,
@@ -57,7 +57,7 @@ export const usableHostList = <Given extends { name?: unknown }, Offered>(
     typeof given !== "object" ||
     typeof (given as Partial<Iterable<unknown>>)[Symbol.iterator] !== "function"
   ) {
-    console.error(`<mail-quilt> left out ${property}: expected a list`);
+    console.error(`<mailquilt-editor> left out ${property}: expected a list`);
     return [];
   }
   const usable: Offered[] = [];

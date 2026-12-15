@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import type { MailQuilt } from "../src/index.js";
+import type { MailquiltEditor } from "../src/index.js";
 import {
   addPanel,
   announcement,
@@ -534,7 +534,7 @@ test.describe("the selected Block's tools", () => {
   }) => {
     await openEmail(page, [[[..."ABCDEFGHI"]], FOUR_COLUMNS]);
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).mergeTags = [
+      (element as MailquiltEditor).mergeTags = [
         { label: "First name", name: "first_name" },
         { label: "Last name", name: "last_name" },
         { label: "Company", name: "company" },

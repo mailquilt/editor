@@ -1,22 +1,22 @@
 ---
 title: Collaboration & review
-description: Connect Mail Quilt to Yjs, Liveblocks, WebSockets, or your own backend with validated remote Operations, live collaborator presence, threaded review comments, and ProseMirror collaboration plugins.
+description: Connect Mailquilt to Yjs, Liveblocks, WebSockets, or your own backend with validated remote Operations, live collaborator presence, threaded review comments, and ProseMirror collaboration plugins.
 seo:
   title: "Real-time collaboration and review comments in the email editor"
 ---
 
-Mail Quilt never hosts a collaboration server or bundles a CRDT library. Instead, it gives your app four clean, transport-agnostic primitives so you can connect any realtime backend—Yjs, Liveblocks, PartyKit, Supabase Realtime, or plain WebSockets—while keeping your saved `EmailDocument` JSON unchanged (format `v7`):
+Mailquilt never hosts a collaboration server or bundles a CRDT library. Instead, it gives your app four clean, transport-agnostic primitives so you can connect any realtime backend—Yjs, Liveblocks, PartyKit, Supabase Realtime, or plain WebSockets—while keeping your saved `EmailDocument` JSON unchanged (format `v7`):
 
 1. **Operation sync:** `subscribeOperations(operations, meta)` with `meta.origin` (`"local" | "undo" | "redo" | "remote"`), `loadOperations()` / `loadHtmlOperations()` for untrusted network validation, and `applyRemote()` to apply peer changes without polluting local undo history or stealing focus.
 2. **Live collaborator presence:** declarative `presence` (or imperative `setPresence()` / `clearPresence()`), `currentUser`, and `mq-presence` (`onmq-presence` in React) showing active peers in the top bar and subtle outline + corner badges on the canvas.
 3. **Threaded review comments:** `comments`, `currentUser`, and CRUD callbacks (`createComment`, `replyToComment`, `resolveComment`, `deleteComment`) rendering margin comment pins on desktop, a floating or docked **Comments** panel, and bottom sheets on phones.
 4. **Collaborative rich text:** a `richTextPlugins` factory mounted per Text and Heading Block so `y-prosemirror` or custom ProseMirror plugins can own character-level text CRDT sync.
 
-All four primitives are **opt-in**. When none are configured, Mail Quilt renders zero presence or comment chrome and ships zero CRDT dependencies. Presence and comments are host-owned metadata anchored to stable Row and Block IDs—they are never written into exported `EmailDocument` JSON or HTML.
+All four primitives are **opt-in**. When none are configured, Mailquilt renders zero presence or comment chrome and ships zero CRDT dependencies. Presence and comments are host-owned metadata anchored to stable Row and Block IDs—they are never written into exported `EmailDocument` JSON or HTML.
 
 ## Syncing Operations
 
-Every edit in `<mail-quilt>`, `<mail-quilt-shell>`, `createEditor()`, and `createHtmlEditor()` emits a batch of plain JSON Operations along with a `ChangeMeta` object telling you where the change came from:
+Every edit in `<mailquilt-editor>`, `<mailquilt-shell>`, `createEditor()`, and `createHtmlEditor()` emits a batch of plain JSON Operations along with a `ChangeMeta` object telling you where the change came from:
 
 - `"local"`: a user edit in the editor or a programmatic `apply()` call.
 - `"undo"` / `"redo"`: the local user undid or redid a step.
@@ -28,7 +28,7 @@ Check `meta.origin !== "remote"` before broadcasting over your transport so remo
 import { loadOperations } from "@mailquilt/core";
 import "@mailquilt/editor";
 
-const editor = document.querySelector("mail-quilt");
+const editor = document.querySelector("mailquilt-editor");
 
 // 1. Broadcast local edits, undos, and redos to peers
 const stop = editor.subscribeOperations((operations, meta) => {
@@ -72,7 +72,7 @@ socket.addEventListener("message", (event) => {
 Pass remote peers declaratively through `presence` (or imperatively via `setPresence(userId, state)` / `clearPresence()`), and listen to `mq-presence` (`onmq-presence` in React) to publish where the local user is working.
 
 ```ts
-const editor = document.querySelector("mail-quilt");
+const editor = document.querySelector("mailquilt-editor");
 
 editor.currentUser = {
   color: "#2563eb",
@@ -162,7 +162,7 @@ export function ReviewableEmailEditor({
   }) => Promise<void>;
 }) {
   return (
-    <mail-quilt
+    <mailquilt-editor
       comments={comments}
       createComment={createComment}
       currentUser={currentUser}
@@ -193,7 +193,7 @@ import { loadOperations } from "@mailquilt/core";
 import "@mailquilt/editor";
 import type {
   CollaboratorPresence,
-  MailQuilt,
+  MailquiltEditor,
   Operation,
 } from "@mailquilt/editor";
 import { yCursorPlugin, ySyncPlugin, yUndoPlugin } from "y-prosemirror";
@@ -201,7 +201,7 @@ import { WebsocketProvider } from "y-websocket";
 import * as Y from "yjs";
 
 export function connectYjsCollaboration(
-  editor: MailQuilt,
+  editor: MailquiltEditor,
   roomName: string,
   user: { color: string; id: string; name: string }
 ) {
@@ -221,7 +221,7 @@ export function connectYjsCollaboration(
   editor.richTextPlugins = ({ blockId }) => {
     const fragment = ydoc.getXmlFragment(`block:${blockId}`);
     return {
-      // Tell Mail Quilt to let y-prosemirror handle remote text updates
+      // Tell Mailquilt to let y-prosemirror handle remote text updates
       // instead of calling setContent() on remote setProps Operations.
       managesRemoteSync: true,
       plugins: [
@@ -307,7 +307,7 @@ export function connectYjsCollaboration(
 }
 ```
 
-When a Text or Heading Block unmounts (for example, when deleted or when switching modes), Mail Quilt destroys its ProseMirror view and invokes `binding.destroy?.()` if your `richTextPlugins` factory returned one.
+When a Text or Heading Block unmounts (for example, when deleted or when switching modes), Mailquilt destroys its ProseMirror view and invokes `binding.destroy?.()` if your `richTextPlugins` factory returned one.
 
 ## Integrating with Liveblocks
 
@@ -329,7 +329,7 @@ import type {
   CommentThread,
   EmailDocument,
   LocalPresenceState,
-  MailQuilt,
+  MailquiltEditor,
 } from "@mailquilt/editor";
 import {
   useCallback,
@@ -348,7 +348,7 @@ export function CollaborativeEmailEditor({
   document: EmailDocument;
   onChange: (doc: EmailDocument) => void;
 }) {
-  const editorRef = useRef<MailQuilt>(null);
+  const editorRef = useRef<MailquiltEditor>(null);
   const broadcast = useBroadcastEvent();
   const updateMyPresence = useUpdateMyPresence();
   const others = useOthers();
@@ -380,7 +380,7 @@ export function CollaborativeEmailEditor({
     }
   });
 
-  // 3. Map Liveblocks presence -> Mail Quilt CollaboratorPresence[]
+  // 3. Map Liveblocks presence -> Mailquilt CollaboratorPresence[]
   const presence = useMemo<CollaboratorPresence[]>(
     () =>
       others
@@ -403,7 +403,7 @@ export function CollaborativeEmailEditor({
     [updateMyPresence]
   );
 
-  // 4. Map Liveblocks threads -> Mail Quilt CommentThread[]
+  // 4. Map Liveblocks threads -> Mailquilt CommentThread[]
   const comments = useMemo<CommentThread[]>(
     () =>
       threads.map((thread) => ({
@@ -446,7 +446,7 @@ export function CollaborativeEmailEditor({
   }, [createThread]);
 
   return (
-    <mail-quilt
+    <mailquilt-editor
       comments={comments}
       currentUser={currentUser}
       onmq-change={(event) => onChange(event.detail.document)}
@@ -462,4 +462,4 @@ export function CollaborativeEmailEditor({
 ## Security and CSP notes
 
 - **Validate every remote Operation:** Always treat network messages as untrusted. `loadOperations()`, `loadHtmlOperations()`, and `applyRemote()` enforce the same Valibot schemas, URL scheme allowlists, and HTML sanitization rules as local edits.
-- **Avatar URLs and colors:** Mail Quilt only renders collaborator `avatarUrl` values with `http:`, `https:`, or `data:image/*` schemes and validates collaborator `color` strings before applying them as CSS custom properties. If your page uses a strict [Content Security Policy](./api#content-security-policy), make sure `img-src` allows your avatar host.
+- **Avatar URLs and colors:** Mailquilt only renders collaborator `avatarUrl` values with `http:`, `https:`, or `data:image/*` schemes and validates collaborator `color` strings before applying them as CSS custom properties. If your page uses a strict [Content Security Policy](./api#content-security-policy), make sure `img-src` allows your avatar host.

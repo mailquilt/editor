@@ -6,7 +6,7 @@ import { fr } from "./fr.js";
 import { he } from "./he.js";
 import { ja } from "./ja.js";
 import { ptBR } from "./pt-br.js";
-import type { LocaleCode, MailQuiltLocale } from "./types.js";
+import type { LocaleCode, MailquiltLocale } from "./types.js";
 
 export { ar } from "./ar.js";
 export { de } from "./de.js";
@@ -16,7 +16,7 @@ export { fr } from "./fr.js";
 export { he } from "./he.js";
 export { ja } from "./ja.js";
 export { ptBR } from "./pt-br.js";
-export type { LocaleCode, MailQuiltLocale } from "./types.js";
+export type { LocaleCode, MailquiltLocale } from "./types.js";
 
 /** All built-in locale codes shipped in `@mailquilt/editor/locales`. */
 export const LOCALE_CODES: readonly LocaleCode[] = [
@@ -31,7 +31,7 @@ export const LOCALE_CODES: readonly LocaleCode[] = [
 ] as const;
 
 /** Map of every shipped locale by its canonical BCP 47 code. */
-export const LOCALES: Readonly<Record<LocaleCode, MailQuiltLocale>> = {
+export const LOCALES: Readonly<Record<LocaleCode, MailquiltLocale>> = {
   ar,
   de,
   en,
@@ -42,7 +42,7 @@ export const LOCALES: Readonly<Record<LocaleCode, MailQuiltLocale>> = {
   "pt-BR": ptBR,
 };
 
-const BY_LOWER: Readonly<Record<string, MailQuiltLocale>> = {
+const BY_LOWER: Readonly<Record<string, MailquiltLocale>> = {
   ar,
   de,
   en,
@@ -60,7 +60,7 @@ const BY_LOWER: Readonly<Record<string, MailQuiltLocale>> = {
  * language fallback such as `"es-MX"` → `es` and `"pt-br"` → `ptBR`). Returns
  * `undefined` when no shipped locale matches.
  */
-export const getLocale = (code: string): MailQuiltLocale | undefined => {
+export const getLocale = (code: string): MailquiltLocale | undefined => {
   const normalized = code.trim().replaceAll("_", "-").toLowerCase();
   if (normalized === "") {
     return undefined;

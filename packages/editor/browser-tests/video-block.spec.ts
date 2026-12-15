@@ -2,7 +2,7 @@ import type { BlockProps } from "@mailquilt/core/internal";
 import { expect } from "@playwright/test";
 import type { BrowserContext, Page } from "@playwright/test";
 
-import type { MailQuilt } from "../src/index.js";
+import type { MailquiltEditor } from "../src/index.js";
 import {
   addBlock,
   blockGroup,
@@ -102,7 +102,7 @@ const openVideo = async (
   if (uploads) {
     await canvas(page).evaluate((element) => {
       window.videoUploads = [];
-      (element as MailQuilt).uploadImage = (file) =>
+      (element as MailquiltEditor).uploadImage = (file) =>
         // oxlint-disable-next-line promise/avoid-new -- The test settles each upload.
         new Promise((resolve) => {
           window.videoUploads.push({ resolve, type: file.type });
@@ -520,7 +520,7 @@ test("synchronous mq-change value replacement skips post-apply play-button bakin
     host.addEventListener(
       "mq-change",
       () => {
-        (host as MailQuilt).value = nextEmail;
+        (host as MailquiltEditor).value = nextEmail;
       },
       { once: true }
     );

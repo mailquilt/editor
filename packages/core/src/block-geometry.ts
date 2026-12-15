@@ -17,7 +17,7 @@ import type { SettingsField } from "./settings-fields.js";
  * The networks a Social Block has an icon for, in the order a person picks
  * from, each with its name. Each icon's file is named for its network, and its
  * name is its alt text.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const SOCIAL_NETWORKS = {
   bluesky: "Bluesky",
@@ -72,7 +72,7 @@ const blockPadding = (props: PaddedProps, type: string) =>
  * icons are as far from its edges as a Block's content is. Each icon keeps
  * half the gap on every side, so a padding less than that leaves the icons
  * that far in, never further out.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const socialIcons = (
   props: PaddedProps & {
@@ -100,7 +100,7 @@ export const socialIcons = (
  * the same place, whatever the alignment. The Block's padding on its left and
  * right is that much less, so the links are as far from its edges as a
  * Block's content is, and never further out.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const menuLinks = (
   props: PaddedProps & {
@@ -129,7 +129,7 @@ export const menuLinks = (
 /**
  * A Block's padding on every side as one CSS value, its own or the built-in,
  * for the canvas, which draws every side.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const blockPaddingCss = ({
   props,
@@ -142,7 +142,7 @@ export const blockPaddingCss = ({
 /**
  * The fields of a Block's Box: its padding, background, border and
  * corners. A Block's own fields are `blockSettingsFields`'.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const blockBoxFields = (
   type: string,
@@ -167,7 +167,7 @@ export const blockBoxFields = (
  * of each side it sets, which is otherwise the built-in, and its background,
  * border and corners. A Button's corners are its own shape's, in
  * `blockStyles`, so they aren't the Box's.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const blockBoxStyles = ({
   props,

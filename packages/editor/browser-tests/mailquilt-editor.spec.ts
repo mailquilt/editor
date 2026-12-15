@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import type { MailQuilt } from "../src/index.js";
+import type { MailquiltEditor } from "../src/index.js";
 import {
   addPanel,
   openAddPanel,
@@ -47,7 +47,7 @@ const savedText = async (page: Page) => {
   return inline?.[0]?.text;
 };
 
-/** The text of the first Block, read synchronously from `mail-quilt.value`. */
+/** The text of the first Block, read synchronously from `mailquilt-editor.value`. */
 const currentText = async (page: Page) =>
   inlineIn(await currentValue(page))?.[0]?.text;
 
@@ -70,11 +70,15 @@ test("a value set before the element is defined still opens", async ({
 }) => {
   const html = await page.evaluate(
     async (email) => {
-      const late = document.createElement("mail-quilt-late") as MailQuilt;
+      const late = document.createElement(
+        "mailquilt-editor-late"
+      ) as MailquiltEditor;
       late.value = email;
       document.body.append(late);
-      const defined = customElements.get("mail-quilt") as typeof MailQuilt;
-      customElements.define("mail-quilt-late", class extends defined {});
+      const defined = customElements.get(
+        "mailquilt-editor"
+      ) as typeof MailquiltEditor;
+      customElements.define("mailquilt-editor-late", class extends defined {});
       return await late.exportHtml();
     },
     emailWith([[["Early"]]])
@@ -195,19 +199,19 @@ test("a detached element creates no text editors until it's attached again", asy
   page,
 }) => {
   const editorsWhileDetached = await canvas(page).evaluate(async (element) => {
-    const mailQuilt = element as MailQuilt;
+    const mailquilt = element as MailquiltEditor;
     // A different document, so the element has an update waiting when it leaves.
-    const different = mailQuilt.value;
+    const different = mailquilt.value;
     if (different && different.kind !== "html") {
       different.settings.width = 500;
     }
-    mailQuilt.value = different;
-    const parent = mailQuilt.parentElement;
-    mailQuilt.remove();
-    await mailQuilt.updateComplete;
+    mailquilt.value = different;
+    const parent = mailquilt.parentElement;
+    mailquilt.remove();
+    await mailquilt.updateComplete;
     const count =
-      mailQuilt.shadowRoot?.querySelectorAll("[contenteditable]").length;
-    parent?.append(mailQuilt);
+      mailquilt.shadowRoot?.querySelectorAll("[contenteditable]").length;
+    parent?.append(mailquilt);
     return count;
   });
 
@@ -557,15 +561,15 @@ const withText = (email: unknown, text: string) => {
 /** Sets `value` and returns the reasons from any `mq-error` that follows. */
 const setValueAndCollectErrors = (page: Page, email: unknown) =>
   canvas(page).evaluate(async (element, value) => {
-    const mailQuilt = element as MailQuilt;
+    const mailquilt = element as MailquiltEditor;
     const reasons: string[] = [];
     const onError = (event: HTMLElementEventMap["mq-error"]) => {
       reasons.push(event.detail.reason);
     };
-    mailQuilt.addEventListener("mq-error", onError);
-    mailQuilt.value = value as MailQuilt["value"];
-    await mailQuilt.updateComplete;
-    mailQuilt.removeEventListener("mq-error", onError);
+    mailquilt.addEventListener("mq-error", onError);
+    mailquilt.value = value as MailquiltEditor["value"];
+    await mailquilt.updateComplete;
+    mailquilt.removeEventListener("mq-error", onError);
     return reasons;
   }, email);
 
@@ -648,8 +652,8 @@ test.describe("setting value", () => {
     page,
   }) => {
     await canvas(page).evaluate((element) => {
-      const mailQuilt = element as MailQuilt;
-      mailQuilt.addEventListener(
+      const mailquilt = element as MailquiltEditor;
+      mailquilt.addEventListener(
         "mq-change",
         ({ detail: { document: email } }) => {
           const block =
@@ -667,7 +671,7 @@ test.describe("setting value", () => {
               type: "doc",
             };
           }
-          mailQuilt.value = email;
+          mailquilt.value = email;
         }
       );
     });
@@ -777,8 +781,10 @@ test.describe("refusing a document", () => {
       () =>
         // oxlint-disable-next-line promise/avoid-new -- Events have no promise form.
         new Promise((resolve) => {
-          const element = document.createElement("mail-quilt");
-          element.value = { version: 999 } as unknown as MailQuilt["value"];
+          const element = document.createElement("mailquilt-editor");
+          element.value = {
+            version: 999,
+          } as unknown as MailquiltEditor["value"];
           // Outside the element, as a host's page-level handler would be.
           document.addEventListener("mq-error", (event) => {
             resolve((event as HTMLElementEventMap["mq-error"]).detail.reason);
@@ -794,8 +800,8 @@ test.describe("refusing a document", () => {
     page,
   }) => {
     const result = await page.evaluate(async () => {
-      const element = document.createElement("mail-quilt");
-      element.value = { version: 999 } as unknown as MailQuilt["value"];
+      const element = document.createElement("mailquilt-editor");
+      element.value = { version: 999 } as unknown as MailquiltEditor["value"];
       document.body.append(element);
       await element.updateComplete;
       return {
@@ -808,7 +814,7 @@ test.describe("refusing a document", () => {
 
     expect(result).toStrictEqual({
       editors: 0,
-      exported: "Error: <mail-quilt> has no document to export",
+      exported: "Error: <mailquilt-editor> has no document to export",
       value: null,
     });
   });
@@ -821,7 +827,7 @@ test("a Host app's strings replace the editor's English, on screen and when anno
 }) => {
   await setEmail(page, [[["A", "B"]]]);
   await canvas(page).evaluate((element) => {
-    (element as MailQuilt).strings = {
+    (element as MailquiltEditor).strings = {
       "canvas.moveBlockDown": "Descendre le bloc",
       language: "fr",
       "said.blockMoved": "Déplacé : ligne {row}, place {position} sur {count}.",
@@ -879,7 +885,7 @@ test("hiding the editor with an open desktop panel never opens a modal sheet or 
       button.dataset.clicked = "yes";
     });
     document.body.prepend(button);
-    const el = document.querySelector("mail-quilt") as HTMLElement;
+    const el = document.querySelector("mailquilt-editor") as HTMLElement;
     el.hidden = true;
   });
   await settle(page);
@@ -900,7 +906,9 @@ test("replacing value closes open overlays and field Merge Tag pickers", async (
   page,
 }) => {
   await canvas(page).evaluate((el) => {
-    (el as MailQuilt).mergeTags = [{ label: "First name", name: "first_name" }];
+    (el as MailquiltEditor).mergeTags = [
+      { label: "First name", name: "first_name" },
+    ];
   });
   await openAddPanel(page);
   await expect(addPanel(page)).toBeVisible();
@@ -945,7 +953,7 @@ test("a Starter email with a Merge Tag language omits the invalid lang attribute
   const starter = emailWith([[["Bonjour"]]]);
   starter.settings = { ...starter.settings, language: "{{locale}}" };
   await canvas(page).evaluate((el, email) => {
-    (el as MailQuilt).starterEmails = [
+    (el as MailquiltEditor).starterEmails = [
       { description: "Localized", email, name: "Localized" },
     ];
   }, starter);

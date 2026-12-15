@@ -3,7 +3,7 @@ import {
   formatMergeTag,
   isHtmlDocument,
   loadDocument,
-  MailQuiltError,
+  MailquiltError,
   sanitizeEmailHtml,
 } from "@mailquilt/core";
 import type {
@@ -393,10 +393,10 @@ const applySampleValues = (
  * plain text without loading the HTML email compiler. Returns `settings.plainText` verbatim when
  * set; otherwise converts desktop-visible Blocks (or HTML) into clean text.
  *
- * @param document - Mail Quilt email document (`BlocksDocument`, `HtmlDocument`, or older `v1`–`v6` JSON).
+ * @param document - Mailquilt email document (`BlocksDocument`, `HtmlDocument`, or older `v1`–`v6` JSON).
  * @param options - Optional locale, Merge Tag syntax, persona, sample values, and Custom Blocks.
  * @returns Plain-text representation of the email.
- * @throws {MailQuiltError} Synchronously if `document` fails `loadDocument()`.
+ * @throws {MailquiltError} Synchronously if `document` fails `loadDocument()`.
  * @example
  * ```ts
  * const text = renderText(savedEmail, { sampleValues: { first_name: "Ada" } });
@@ -408,7 +408,7 @@ export const renderText = (
 ): string => {
   const loaded = loadDocument(document);
   if (!loaded.ok) {
-    throw new MailQuiltError(loaded.code, loaded.reason);
+    throw new MailquiltError(loaded.code, loaded.reason);
   }
   if (isHtmlDocument(loaded.document)) {
     const { html, settings } = loaded.document;

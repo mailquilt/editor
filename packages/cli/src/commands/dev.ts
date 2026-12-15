@@ -9,7 +9,7 @@ import type { CliIo } from "./io.js";
 
 const DEV_HELP = `Usage: mailquilt dev [dir] [options]
 
-Start the localhost-only Mail Quilt live editor & preview server over a folder
+Start the localhost-only Mailquilt live editor & preview server over a folder
 of email JSON files (default: ./emails).
 
 Options:
@@ -121,7 +121,7 @@ export const runDev = async (
 
   const count = handle.files.length;
   const noun = count === 1 ? "email" : "emails";
-  io.stdout.write(`Mail Quilt dev server running at ${handle.url}\n`);
+  io.stdout.write(`Mailquilt dev server running at ${handle.url}\n`);
   io.stdout.write(`Watching: ${handle.dir} (${count} ${noun})\n`);
   io.stdout.write(`MCP preview URL: MAILQUILT_DEV_URL=${handle.url}\n`);
 

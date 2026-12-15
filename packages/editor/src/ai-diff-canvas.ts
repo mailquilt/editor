@@ -73,7 +73,7 @@ export const aiDiffStyles = css`
 
   /*
    * Per-entry Accept / Reject capsule floating outside the right edge of the
-   * email paper — native to Mail Quilt's .margin-actions grammar.
+   * email paper — native to Mailquilt's .margin-actions grammar.
    */
   .ai-diff-margin {
     background: var(--_mq-surface-card-head);

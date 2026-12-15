@@ -1,11 +1,11 @@
 ---
 title: Images & Media Library
-description: Let people upload images to your storage, browse a searchable Media Library modal, or open your app's own image picker inside the Mail Quilt editor.
+description: Let people upload images to your storage, browse a searchable Media Library modal, or open your app's own image picker inside the Mailquilt editor.
 seo:
-  title: "Image uploads, Media Library and custom image pickers for Mail Quilt"
+  title: "Image uploads, Media Library and custom image pickers for Mailquilt"
 ---
 
-Without an upload, a person adds an image by its URL, so the image has to be online already. Give the editor an `uploadImage` function, and the Image settings get an Upload image button beside the Image URL, and people can drop image files on the email. Your function sends the file to your own storage and returns the image's URL, which the Image Block takes. Mail Quilt stores nothing itself.
+Without an upload, a person adds an image by its URL, so the image has to be online already. Give the editor an `uploadImage` function, and the Image settings get an Upload image button beside the Image URL, and people can drop image files on the email. Your function sends the file to your own storage and returns the image's URL, which the Image Block takes. Mailquilt stores nothing itself.
 
 ```ts
 uploadImage?: (
@@ -18,17 +18,17 @@ It returns an object rather than the URL alone, so that later releases can ask f
 
 ## Give the editor your function
 
-Set it as a property of `<mail-quilt>`:
+Set it as a property of `<mailquilt-editor>`:
 
 ```js
-const editor = document.querySelector("mail-quilt");
+const editor = document.querySelector("mailquilt-editor");
 editor.uploadImage = uploadImage;
 ```
 
-`<mail-quilt-shell>` takes the same property, and passes it to the editor inside. In React, pass it straight to `<mail-quilt>` or `<mail-quilt-shell>`:
+`<mailquilt-shell>` takes the same property, and passes it to the editor inside. In React, pass it straight to `<mailquilt-editor>` or `<mailquilt-shell>`:
 
 ```tsx
-<mail-quilt
+<mailquilt-editor
   onmq-change={(event) => setEmail(event.detail.document)}
   uploadImage={uploadImage}
   value={email}
@@ -160,7 +160,7 @@ An image file pasted on a Block or in the Right Inspector outside its fields, su
 
 ## Media Library
 
-If your app stores a library of brand assets, logos, or previously uploaded images, pass a `media` provider to open Mail Quilt's built-in Media Library picker modal (a bottom sheet on phones under 640px):
+If your app stores a library of brand assets, logos, or previously uploaded images, pass a `media` provider to open Mailquilt's built-in Media Library picker modal (a bottom sheet on phones under 640px):
 
 ```ts
 import type { MediaLibraryProvider } from "@mailquilt/editor";
@@ -183,10 +183,10 @@ const media: MediaLibraryProvider = {
 
 Each `MediaItem` holds `{ id, url, name }` and optional `alt`, `width`, `height`, `folder`, `thumbnailUrl`, `mimeType`, and `sizeBytes`. Returning `folders?: readonly string[]` displays a horizontal folder pill filter strip (`All images` plus each folder), and returning a `nextCursor` string enables pagination via `Load more`.
 
-Set `media` on `<mail-quilt>` or `<mail-quilt-shell>`:
+Set `media` on `<mailquilt-editor>` or `<mailquilt-shell>`:
 
 ```tsx
-<mail-quilt
+<mailquilt-editor
   media={media}
   onmq-change={(event) => setEmail(event.detail.document)}
   uploadImage={uploadImage}
@@ -217,7 +217,7 @@ const pickImage = (
   });
 ```
 
-- Clicking `Choose image` (in the Image or Video Inspector, empty Canvas placeholder, or Simple quick bar) calls `pickImage(context)` directly instead of opening Mail Quilt's modal.
+- Clicking `Choose image` (in the Image or Video Inspector, empty Canvas placeholder, or Simple quick bar) calls `pickImage(context)` directly instead of opening Mailquilt's modal.
 - Resolving to `null` or `undefined` cancels with no change. Resolving to `{ url, alt? }` validates `url` through the same allowlist and carries over `alt` when the target Block's alt text is empty and not decorative.
 - Any in-flight `pickImage` call is aborted via `context.signal` if replaced by another pick for that Block, if the Block is deleted, or if a new email `value` loads.
 - When neither `media` nor `pickImage` is provided, no Media Library UI is rendered and existing URL + `uploadImage` behavior is unchanged.

@@ -41,7 +41,7 @@ reviews:
         Security first: escaping and link and URL allowlists must hold for every value, Merge Tags included (& < > escaped, and " in attributes). The exported email must render in Outlook, Gmail and Apple Mail and load only the email's configured https: web fonts that are drawn in the email, with escaped attributes, per docs/agents/decisions.md. Flag any change to output that the saved expected-HTML files don't reflect.
     - path: "packages/editor/src/**"
       instructions: >-
-        A Lit Web Component in Shadow DOM (ADR 0002), styled only through its theme tokens in theme.ts; any other property of its own is named --_mq-…. Preserve <mail-quilt>'s public contract (value, mq-change, mq-error, exportHtml()). Check keyboard, focus, position, text-boundary, and Selection bar paths against the ADRs (0004, 0007, 0008, 0011, 0012, 0014, 0015, 0016, 0020, 0021, 0023), WCAG 2.2 AA, and docs/agents/design.md.
+        A Lit Web Component in Shadow DOM (ADR 0002), styled only through its theme tokens in theme.ts; any other property of its own is named --_mq-…. Preserve <mailquilt-editor>'s public contract (value, mq-change, mq-error, exportHtml()). Check keyboard, focus, position, text-boundary, and Selection bar paths against the ADRs (0004, 0007, 0008, 0011, 0012, 0014, 0015, 0016, 0020, 0021, 0023), WCAG 2.2 AA, and docs/agents/design.md.
     - path: "**/test/**/*.test.ts"
       instructions: >-
         Follow docs/agents/testing.md: test each rule once at the lowest layer that can see it, one representative type for shared paths, each table row a different branch. Always keep security, public contract and accessibility cases.

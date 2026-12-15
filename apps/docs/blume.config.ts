@@ -130,7 +130,7 @@ export default defineConfig({
     // Blume lists only the docs pages, so the site's own pages and schemas are named here.
     llmsTxt: {
       details: [
-        "Mail Quilt ships 8 MIT-licensed ES-module packages (Format v7 JSON, 12 built-in Blocks + Custom Blocks, 8 UI locales, Node 22+).",
+        "Mailquilt ships 8 MIT-licensed ES-module packages (Format v7 JSON, 12 built-in Blocks + Custom Blocks, 8 UI locales, Node 22+).",
         "",
         "Beyond the docs, the site publishes these pages and machine-readable artifacts:",
         "",
@@ -139,12 +139,12 @@ export default defineConfig({
         `- [Playground](${SITE_URL}/playground): the Shell, to try the editor with nothing to install.`,
         `- [Templates](${SITE_URL}/templates): live visual previews of all 16 MIT Starter emails and 16 Saved Rows from @mailquilt/templates.`,
         `- [Examples](${SITE_URL}/examples): example emails, with their JSON and HTML to download.`,
-        `- [Compare](${SITE_URL}/compare): Mail Quilt beside [Unlayer](${SITE_URL}/compare/unlayer), [Beefree](${SITE_URL}/compare/beefree), [GrapesJS](${SITE_URL}/compare/grapesjs), and [Easy Email](${SITE_URL}/compare/easy-email).`,
-        `- [Why Mail Quilt](${SITE_URL}/why): why it exists, and what the editor will never do.`,
+        `- [Compare](${SITE_URL}/compare): Mailquilt beside [Unlayer](${SITE_URL}/compare/unlayer), [Beefree](${SITE_URL}/compare/beefree), [GrapesJS](${SITE_URL}/compare/grapesjs), and [Easy Email](${SITE_URL}/compare/easy-email).`,
+        `- [Why Mailquilt](${SITE_URL}/why): why it exists, and what the editor will never do.`,
       ].join("\n"),
     },
     // The hand-written skill, at the repo root so `npx skills add` finds it
-    // too. Named mail-quilt, it replaces the one Blume would generate.
+    // too. Named mailquilt, it replaces the one Blume would generate.
     skills: "../../skills",
   },
   content: {
@@ -167,7 +167,7 @@ export default defineConfig({
   lastModified: "git",
   // The wordmark is part of the image, so there is no text beside it.
   logo: {
-    image: { alt: "Mail Quilt", dark: "/logo-dark.svg", light: "/logo.svg" },
+    image: { alt: "Mailquilt", dark: "/logo-dark.svg", light: "/logo.svg" },
     text: "",
   },
   markdown: {
@@ -258,7 +258,7 @@ export default defineConfig({
       { label: "Templates", path: "/templates" },
       { label: "Examples", path: "/examples" },
       { label: "Compare", path: "/compare" },
-      { label: "Why Mail Quilt", path: "/why" },
+      { label: "Why Mailquilt", path: "/why" },
     ],
   },
   seo: {
@@ -268,7 +268,7 @@ export default defineConfig({
       logo: "/logo.svg",
       sameAs: ["https://github.com/mailquilt"],
     },
-    // What Mail Quilt is, on the home page: a free, MIT-licensed library.
+    // What Mailquilt is, on the home page: a free, MIT-licensed library.
     software: {
       license: `${REPO}/blob/main/LICENSE`,
       price: 0,
@@ -284,7 +284,7 @@ export default defineConfig({
     fonts: { body: "dm-sans", display: "space-grotesk", mono: "geist-mono" },
     radius: "md",
   },
-  title: "Mail Quilt",
+  title: "Mailquilt",
   // Counts and sizes the docs pages state, as {{name}}, from the packages.
   variables: {
     "block-count": COUNTS.blocks,

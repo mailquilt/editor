@@ -13,19 +13,19 @@ export type LoadErrorCode =
   | "no-previous-blocks";
 
 /**
- * Error thrown by throwing Mail Quilt APIs such as `createEditor()`,
+ * Error thrown by throwing Mailquilt APIs such as `createEditor()`,
  * `createHtmlEditor()`, `toHtmlDocument()`, `renderEmail()`, `renderText()`,
  * and `checkEmail()` when a document fails validation.
  *
  * Inspect `error.code` to branch programmatically without matching message text.
  */
-export class MailQuiltError extends Error {
+export class MailquiltError extends Error {
   /** Machine-readable reason code describing why the operation failed. */
   readonly code: LoadErrorCode;
 
   constructor(code: LoadErrorCode, message: string, options?: ErrorOptions) {
     super(message, options);
-    this.name = "MailQuiltError";
+    this.name = "MailquiltError";
     this.code = code;
   }
 }

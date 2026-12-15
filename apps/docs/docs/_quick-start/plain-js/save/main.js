@@ -6,7 +6,7 @@ const url = "/api/emails/welcome";
 /** How long to wait after the last change before saving. */
 const SAVE_AFTER_MS = 1000;
 
-const editor = document.querySelector("mail-quilt");
+const editor = document.querySelector("mailquilt-editor");
 const status = document.querySelector("#save-status");
 
 /** The newest email that isn't saved yet, if there is one. */

@@ -5,7 +5,7 @@ seo:
   title: "Pre-flight Check Studio: dark-mode preview, Brand Check & custom rules"
 ---
 
-Mail Quilt's Check Mode is a pre-flight studio that runs inside the browser and on your server via `@mailquilt/renderer`, `@mailquilt/cli`, and `@mailquilt/mcp`. Every Check Studio feature is **opt-in**: leave `brand`, `checkLinks`, and `checkRules` unset and Check Mode renders zero extra controls.
+Mailquilt's Check Mode is a pre-flight studio that runs inside the browser and on your server via `@mailquilt/renderer`, `@mailquilt/cli`, and `@mailquilt/mcp`. Every Check Studio feature is **opt-in**: leave `brand`, `checkLinks`, and `checkRules` unset and Check Mode renders zero extra controls.
 
 ## Dark-mode inbox simulator
 
@@ -19,7 +19,7 @@ Dark-mode simulation wraps only the preview iframes' `srcdoc`. `exportHtml()`, C
 
 ## Brand Check guardrails
 
-Pass a `brand` config (`BrandCheckOptions`) to `<mail-quilt>`, `<mail-quilt-shell>`, or `checkEmail()` to catch off-brand colors, fonts, restricted phrases, unapproved link domains, and custom HTML size caps:
+Pass a `brand` config (`BrandCheckOptions`) to `<mailquilt-editor>`, `<mailquilt-shell>`, or `checkEmail()` to catch off-brand colors, fonts, restricted phrases, unapproved link domains, and custom HTML size caps:
 
 ```ts
 editor.brand = {
@@ -42,7 +42,7 @@ editor.brand = {
 
 ## Email client advisories (`compatibility`)
 
-Mail Quilt includes an offline Can I email ruleset for common client quirks:
+Mailquilt includes an offline Can I email ruleset for common client quirks:
 
 | Feature | What it flags |
 | --- | --- |
@@ -55,12 +55,12 @@ Mail Quilt includes an offline Can I email ruleset for common client quirks:
 
 Advisories carry `severity: "advisory"` and code `client-compatibility`. In the editor they appear in a collapsible **Client notes** section so they never block **Ready to export** or inflate the **To fix** badge.
 
-- In `<mail-quilt>` and `<mail-quilt-shell>`, `compatibility` defaults to `true`. Set `compatibility = false` to hide Client notes, or pass `{ clients: ["Classic Outlook"], features: ["rgba-background", "background-image-fallback"] }` to filter advisories to specific clients or features.
+- In `<mailquilt-editor>` and `<mailquilt-shell>`, `compatibility` defaults to `true`. Set `compatibility = false` to hide Client notes, or pass `{ clients: ["Classic Outlook"], features: ["rgba-background", "background-image-fallback"] }` to filter advisories to specific clients or features.
 - In `checkEmail()`, `compatibility` is off by default for backwards compatibility — pass `compatibility: true` (or `{ clients?, features? }`) to include advisories on the server.
 
 ## On-demand broken-link checking (`checkLinks`)
 
-Browsers cannot `HEAD` arbitrary external URLs because of CORS, and servers should validate outbound targets against SSRF. Instead of making requests itself, Mail Quilt accepts a host `checkLinks` callback:
+Browsers cannot `HEAD` arbitrary external URLs because of CORS, and servers should validate outbound targets against SSRF. Instead of making requests itself, Mailquilt accepts a host `checkLinks` callback:
 
 ```ts
 editor.checkLinks = async (urls, { signal } = {}) => {

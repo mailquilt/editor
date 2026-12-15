@@ -1,8 +1,8 @@
-import type { MailQuiltLocale } from "./types.js";
+import type { MailquiltLocale } from "./types.js";
 
 /** Modern Hebrew (`he`) UI strings for `@mailquilt/editor`. */
 // oxlint-disable-next-line sort-keys -- Matches STRINGS grouping.
-export const he: MailQuiltLocale = {
+export const he: MailquiltLocale = {
   /** The language of these words, for screen readers and lists such as "א, ב או ג". */
   language: "he",
 
@@ -940,7 +940,7 @@ export const he: MailQuiltLocale = {
   "shell.exportHtml": "קובץ HTML",
   "shell.exportHtmlHelp": "האימייל, מוכן לשליחה",
   "shell.exportJson": "קובץ JSON",
-  "shell.exportJsonHelp": "לפתיחה חוזרת ב-Mail Quilt",
+  "shell.exportJsonHelp": "לפתיחה חוזרת ב-Mailquilt",
   "shell.exportFile": "ייצוא {file}",
   "shell.more": "עוד",
   "shell.importJson": "ייבוא JSON…",

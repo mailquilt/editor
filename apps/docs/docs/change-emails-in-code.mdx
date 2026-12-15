@@ -1,11 +1,11 @@
 ---
 title: Change emails in code
-description: Create, check and change Mail Quilt emails without the editor, using the core package's Commands, undo history and document loader.
+description: Create, check and change Mailquilt emails without the editor, using the core package's Commands, undo history and document loader.
 seo:
   title: "Create and change emails in code"
 ---
 
-`@mailquilt/core` is the part of Mail Quilt that knows what an email is. The editor is built on it: every drag, key press and setting in the editor becomes one of the Commands on this page. Your code can send the same Commands, in a browser or in Node.
+`@mailquilt/core` is the part of Mailquilt that knows what an email is. The editor is built on it: every drag, key press and setting in the editor becomes one of the Commands on this page. Your code can send the same Commands, in a browser or in Node.
 
 ```package-install
 npm install @mailquilt/core
@@ -13,7 +13,7 @@ npm install @mailquilt/core
 
 ## Build an email
 
-`createEmail()` makes a new email. `createEditor()` wraps an email so you can change it with Commands and undo what you did. What it returns has no screen: it's the email and its history, which is what `<mail-quilt>` keeps inside it.
+`createEmail()` makes a new email. `createEditor()` wraps an email so you can change it with Commands and undo what you did. What it returns has no screen: it's the email and its history, which is what `<mailquilt-editor>` keeps inside it.
 
 <include meta='title="build-an-email.js"'>./_code/build-an-email.js</include>
 
@@ -23,7 +23,7 @@ The last Command sets a color that isn't one, so it's refused. `refused.ok` is `
 Invalid props for Block "8f5b928cfc0fd74ae8": color: Must be a color written as #rgb, #rrggbb, rgb(255, 0, 0) or rgba(255, 0, 0, 0.5), with at most one space after each comma
 ```
 
-`getDocument()` returns the email as it stands. Save it, pass it to `<mail-quilt>` as `value`, or [render it](./render-on-a-server).
+`getDocument()` returns the email as it stands. Save it, pass it to `<mailquilt-editor>` as `value`, or [render it](./render-on-a-server).
 
 ## Commands
 
@@ -241,4 +241,4 @@ When you expect only a Blocks email or only a Full HTML email, call `loadBlocksD
 
 ## Before you rely on it
 
-Mail Quilt is at version `0.x`, so Commands may gain fields or change names between releases. Saved emails are different: each has a `version`, and a newer Mail Quilt brings an older email up to date when it loads it.
+Mailquilt is at version `0.x`, so Commands may gain fields or change names between releases. Saved emails are different: each has a `version`, and a newer Mailquilt brings an older email up to date when it loads it.

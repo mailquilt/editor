@@ -148,7 +148,7 @@ export const extractCssProperties = (
     .map(([name, defaultValue]) => ({
       default: defaultValue,
       description:
-        TOKEN_DESCRIPTIONS[name] ?? `Mail Quilt editor theme token ${name}.`,
+        TOKEN_DESCRIPTIONS[name] ?? `Mailquilt editor theme token ${name}.`,
       name,
     }));
 };
@@ -158,19 +158,19 @@ const SHARED_EVENTS: readonly CemEvent[] = [
     description:
       "Fired after every accepted edit, undo, redo, remote operation, or import. `event.detail.document` holds the latest EmailDocument.",
     name: "mq-change",
-    type: { text: "MailQuiltChangeEvent" },
+    type: { text: "MailquiltChangeEvent" },
   },
   {
     description:
       "Fired when an assigned `value` is refused during validation. `event.detail.reason` describes why.",
     name: "mq-error",
-    type: { text: "MailQuiltErrorEvent" },
+    type: { text: "MailquiltErrorEvent" },
   },
   {
     description:
       "Fired whenever the local user's selection target, editing state, or active Mode changes. `event.detail` is a LocalPresenceState.",
     name: "mq-presence",
-    type: { text: "MailQuiltPresenceEvent" },
+    type: { text: "MailquiltPresenceEvent" },
   },
 ];
 
@@ -314,7 +314,7 @@ const SHARED_FIELDS: readonly CemField[] = [
     description: 'Surface chrome style: "floating" or "docked".',
     kind: "field",
     name: "chrome",
-    type: { text: "MailQuiltChrome | undefined" },
+    type: { text: "MailquiltChrome | undefined" },
   },
   {
     description:
@@ -428,7 +428,7 @@ const SHARED_FIELDS: readonly CemField[] = [
     description: 'Layout preset: "studio" or "simple".',
     kind: "field",
     name: "preset",
-    type: { text: "MailQuiltPreset | undefined" },
+    type: { text: "MailquiltPreset | undefined" },
   },
   {
     description:
@@ -501,7 +501,7 @@ const SHARED_FIELDS: readonly CemField[] = [
     description: "Partial or full UI string overrides / locale dictionary.",
     kind: "field",
     name: "strings",
-    type: { text: "MailQuiltStrings | undefined" },
+    type: { text: "MailquiltStrings | undefined" },
   },
   {
     description: "Email subject line displayed in Check mode's inbox preview.",
@@ -515,7 +515,7 @@ const SHARED_FIELDS: readonly CemField[] = [
     description: 'Editor UI theme: "light", "dark", or "auto".',
     kind: "field",
     name: "theme",
-    type: { text: "MailQuiltTheme | undefined" },
+    type: { text: "MailquiltTheme | undefined" },
   },
   {
     description:
@@ -781,10 +781,10 @@ export const buildEditorManifests = (themeSource: string) => {
             events: SHARED_EVENTS,
             kind: "class",
             members: [...SHARED_FIELDS, ...SHARED_METHODS],
-            name: "MailQuilt",
+            name: "MailquiltEditor",
             slots: SHARED_SLOTS,
             superclass: { name: "LitElement", package: "lit" },
-            tagName: "mail-quilt",
+            tagName: "mailquilt-editor",
           },
           {
             attributes: [...EDITOR_ATTRIBUTES, ...SHELL_ONLY_ATTRIBUTES],
@@ -792,7 +792,7 @@ export const buildEditorManifests = (themeSource: string) => {
             cssProperties,
             customElement: true,
             description:
-              "Ready-made full email editor page wrapping <mail-quilt> with Export, Import, status banners, and optional browser saving.",
+              "Ready-made full email editor page wrapping <mailquilt-editor> with Export, Import, status banners, and optional browser saving.",
             events: SHARED_EVENTS,
             kind: "class",
             members: [
@@ -800,32 +800,32 @@ export const buildEditorManifests = (themeSource: string) => {
               ...SHELL_ONLY_FIELDS,
               ...SHARED_METHODS,
             ],
-            name: "MailQuiltShell",
+            name: "MailquiltShell",
             slots: SHARED_SLOTS,
             superclass: { name: "LitElement", package: "lit" },
-            tagName: "mail-quilt-shell",
+            tagName: "mailquilt-shell",
           },
         ],
         exports: [
           {
-            declaration: { module: "dist/index.js", name: "MailQuilt" },
+            declaration: { module: "dist/index.js", name: "MailquiltEditor" },
             kind: "js",
-            name: "MailQuilt",
+            name: "MailquiltEditor",
           },
           {
-            declaration: { module: "dist/index.js", name: "MailQuilt" },
+            declaration: { module: "dist/index.js", name: "MailquiltEditor" },
             kind: "custom-element-definition",
-            name: "mail-quilt",
+            name: "mailquilt-editor",
           },
           {
-            declaration: { module: "dist/index.js", name: "MailQuiltShell" },
+            declaration: { module: "dist/index.js", name: "MailquiltShell" },
             kind: "js",
-            name: "MailQuiltShell",
+            name: "MailquiltShell",
           },
           {
-            declaration: { module: "dist/index.js", name: "MailQuiltShell" },
+            declaration: { module: "dist/index.js", name: "MailquiltShell" },
             kind: "custom-element-definition",
-            name: "mail-quilt-shell",
+            name: "mailquilt-shell",
           },
         ],
         kind: "javascript-module",
@@ -841,11 +841,11 @@ export const buildEditorManifests = (themeSource: string) => {
       {
         attributes: toHtmlAttributes(EDITOR_ATTRIBUTES),
         description:
-          "Embeddable Mail Quilt drag-and-drop email editor Web Component.",
-        name: "mail-quilt",
+          "Embeddable Mailquilt drag-and-drop email editor Web Component.",
+        name: "mailquilt-editor",
         references: [
           {
-            name: "Mail Quilt Editor API",
+            name: "Mailquilt Editor API",
             url: "https://editor.mailquilt.com/docs/api",
           },
         ],
@@ -856,11 +856,11 @@ export const buildEditorManifests = (themeSource: string) => {
           ...SHELL_ONLY_ATTRIBUTES,
         ]),
         description:
-          "Full-page Mail Quilt email editor Shell with Export, Import, messages, and browser saving.",
-        name: "mail-quilt-shell",
+          "Full-page Mailquilt email editor Shell with Export, Import, messages, and browser saving.",
+        name: "mailquilt-shell",
         references: [
           {
-            name: "Mail Quilt Shell Docs",
+            name: "Mailquilt Shell Docs",
             url: "https://editor.mailquilt.com/docs/shell",
           },
         ],
@@ -882,7 +882,7 @@ export const buildEditorManifests = (themeSource: string) => {
       name: prop.name,
       references: [
         {
-          name: "Mail Quilt Theme Tokens",
+          name: "Mailquilt Theme Tokens",
           url: "https://editor.mailquilt.com/docs/theme-tokens",
         },
       ],

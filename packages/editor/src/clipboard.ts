@@ -18,12 +18,12 @@ import { pastedContent } from "./pasted-text.js";
 /**
  * What a copy puts on the clipboard, and what a paste reads from it (ADR 0018).
  * A copy is plain text and simple HTML, made without MJML, whose wrapper holds
- * the Block or Row as JSON, so a paste into a Mail Quilt editor is exact and a
+ * the Block or Row as JSON, so a paste into a Mailquilt editor is exact and a
  * paste anywhere else is readable.
  */
 
 /** The wrapper's attribute that holds what was copied, as JSON. */
-const COPIED = "data-mail-quilt";
+const COPIED = "data-mailquilt";
 
 /** A Social Block's links that have a URL, as the export has them, each with its network's name. */
 const linkedNetworks = (links: BlockProps["social"]["links"]) =>
@@ -195,14 +195,14 @@ export type Pasted =
   | { files: File[] }
   | { refused: PasteRefusalCode | "nothing" };
 
-/** The JSON a copy from a Mail Quilt editor holds, if the HTML is one. */
+/** The JSON a copy from a Mailquilt editor holds, if the HTML is one. */
 const copiedIn = (html: string) => {
   const holder = inertBody(html);
   return holder.querySelector(`[${COPIED}]`)?.getAttribute(COPIED) ?? undefined;
 };
 
 /**
- * What the clipboard brings outside any text: what a Mail Quilt editor copied,
+ * What the clipboard brings outside any text: what a Mailquilt editor copied,
  * checked by core, else image files, else text or HTML from outside as a Text
  * Block. Files come only without text, as an app such as Word puts a picture
  * of the text beside it. Refused as "nothing" when none of it can be pasted.

@@ -25,13 +25,13 @@ Commands:
       Check an email for Problems (exits non-zero when blocking Problems exist).
 
   import <file|-> [--from auto|html|mjml|unlayer|beefree] [-o|--out <path>] [--no-html-fallback] [--language <code>] [--json]
-      Import HTML, MJML, Unlayer, or Beefree into a Mail Quilt Format v7 Blocks JSON file.
+      Import HTML, MJML, Unlayer, or Beefree into a Mailquilt Format v7 Blocks JSON file.
 
   mcp [--root <dir>] [--dev-url <url>]
       Start the @mailquilt/mcp server over stdio.
 
   dev [dir] [--port <port>] [--open]
-      Start the local live Mail Quilt editor over a folder of JSON emails.
+      Start the local live Mailquilt editor over a folder of JSON emails.
 
   help [command]
       Show general help or help for a specific command.
@@ -87,7 +87,7 @@ const writeUnknownCommand = (name: string, io: CliIo): 1 => {
   return 1;
 };
 
-/** Executes the Mail Quilt CLI for `argv` and returns the exit code. */
+/** Executes the Mailquilt CLI for `argv` and returns the exit code. */
 export const runCli = async (
   argv: readonly string[],
   io: CliIo = DEFAULT_CLI_IO

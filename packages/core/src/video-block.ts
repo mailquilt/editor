@@ -134,7 +134,7 @@ const videoFields = (
 /**
  * Which picture a Video shows, and whether the line shows under it, whether
  * or not it has a link yet, as the canvas draws it.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const videoLook = ({
   play,
@@ -195,7 +195,7 @@ export const videoBlock = {
  * which it does too while the play button is meant to be on the picture but
  * no copy is drawn. Nothing for a Video without a link or a thumbnail, which
  * the email leaves out.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const videoShown = (props: VideoBlockProps) => {
   const { url } = props;
@@ -218,7 +218,7 @@ const composite = (
 /**
  * The color of the ▶ on a Video's line, white or black, whichever has more
  * contrast with the circle it's on, which is the line's color.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const playMarkColor = (lineColor: string, backdrop = "#ffffff") => {
   const base = composite(parseColor(backdrop) ?? [1, 1, 1, 1], [1, 1, 1]);
@@ -234,7 +234,7 @@ export const playMarkColor = (lineColor: string, backdrop = "#ffffff") => {
 
 /**
  * The words of a Video's line.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const videoLabel = ({ label = VIDEO_LOOK.label }: VideoBlockProps) =>
   label;
@@ -243,7 +243,7 @@ export const videoLabel = ({ label = VIDEO_LOOK.label }: VideoBlockProps) =>
  * Accessible name for a Video's linked thumbnail: explicit non-blank alt,
  * falling back to the Video's label (or the built-in default) so the link
  * around the picture is never unnamed.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const videoAlt = (props: VideoBlockProps) =>
   props.alt?.trim() ? props.alt : videoLabel(props);

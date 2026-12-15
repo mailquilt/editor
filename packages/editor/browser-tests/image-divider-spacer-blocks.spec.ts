@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import type { MailQuilt } from "../src/index.js";
+import type { MailquiltEditor } from "../src/index.js";
 import {
   addBlock,
   addRow,
@@ -295,7 +295,7 @@ test.describe("an Image", () => {
     await expect(page.getByTestId("latest-document")).toContainText(PHOTO);
     await context.unroute(missing);
     await canvas(page).evaluate((element, src) => {
-      const editor = element as MailQuilt;
+      const editor = element as MailquiltEditor;
       const email = editor.value;
       if (!email || email.kind === "html") {
         return;
@@ -757,7 +757,8 @@ test.describe("accessibility", () => {
       "video",
     ]);
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).socialIconsUrl = "https://icons.example/mail/";
+      (element as MailquiltEditor).socialIconsUrl =
+        "https://icons.example/mail/";
     });
     const email = await currentValue(page);
     const social = email.rows[0]?.columns[0]?.blocks.find(

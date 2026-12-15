@@ -39,7 +39,7 @@ export interface DevServerOptions {
   readonly cdnDir?: string | undefined;
 }
 
-/** Running local Mail Quilt dev server handle returned by {@link startDevServer}. */
+/** Running local Mailquilt dev server handle returned by {@link startDevServer}. */
 export interface DevServerHandle {
   /** Canonicalized absolute path to the watched emails directory. */
   readonly dir: string;
@@ -118,7 +118,7 @@ const createStarterEmail = (): BlocksDocument => {
       content: {
         content: [
           {
-            content: [{ text: "Welcome to Mail Quilt", type: "text" }],
+            content: [{ text: "Welcome to Mailquilt", type: "text" }],
             type: "paragraph",
           },
         ],
@@ -353,7 +353,7 @@ const contentTypeForAsset = (assetPath: string): string | null => {
 };
 
 /**
- * Starts the localhost-only (`127.0.0.1`) Mail Quilt dev server watching `dir`
+ * Starts the localhost-only (`127.0.0.1`) Mailquilt dev server watching `dir`
  * for `.json` email files with live SSE reload and `loadDocument()` validation.
  */
 export const startDevServer = async (

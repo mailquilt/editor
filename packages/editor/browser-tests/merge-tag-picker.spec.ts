@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import type { MailQuilt } from "../src/index.js";
+import type { MailquiltEditor } from "../src/index.js";
 import {
   blockGroup,
   blockProps,
@@ -34,9 +34,9 @@ const TAGS = [
   { name: "company" },
 ];
 
-const giveMergeTags = (page: Page, tags: MailQuilt["mergeTags"]) =>
+const giveMergeTags = (page: Page, tags: MailquiltEditor["mergeTags"]) =>
   canvas(page).evaluate((element, given) => {
-    (element as MailQuilt).mergeTags = given;
+    (element as MailquiltEditor).mergeTags = given;
   }, tags);
 
 const picker = (page: Page) =>
@@ -398,7 +398,7 @@ test.describe("in a field", () => {
     await setBlocks(page, ["button"]);
     await giveMergeTags(page, TAGS);
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).strings = { "mergeTags.hint": "" };
+      (element as MailquiltEditor).strings = { "mergeTags.hint": "" };
     });
     await blockGroup(page, "Button").focus();
     const label = await setting(page, "Label");
@@ -707,7 +707,7 @@ test("clearing value while a field Merge Tag picker is open does not leave a sta
   ).toBeVisible();
 
   await canvas(page).evaluate((el) => {
-    (el as MailQuilt).value = undefined;
+    (el as MailquiltEditor).value = undefined;
   });
   await settle(page);
 

@@ -3,7 +3,7 @@ import { DOCUMENT_VERSION } from "@mailquilt/core/internal";
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import type { MailQuilt } from "../src/index.js";
+import type { MailquiltEditor } from "../src/index.js";
 import {
   announcement,
   barButton,
@@ -74,14 +74,14 @@ const pasteAt = async (target: Locator, formats: Record<string, string>) => {
   await fireClipboard(target, "paste", { formats });
 };
 
-/** The JSON in a copy's HTML, as a Mail Quilt editor reads it. */
+/** The JSON in a copy's HTML, as a Mailquilt editor reads it. */
 const copiedJson = (page: Page, html: string) =>
   page.evaluate((copied) => {
     const holder = document.createElement("template");
     holder.innerHTML = copied;
     return JSON.parse(
-      holder.content.querySelector<HTMLElement>("[data-mail-quilt]")?.dataset
-        .mailQuilt ?? "null"
+      holder.content.querySelector<HTMLElement>("[data-mailquilt]")?.dataset
+        .mailquilt ?? "null"
     ) as unknown;
   }, html);
 
@@ -95,15 +95,15 @@ test.describe("through the system's clipboard", () => {
   }) => {
     await openBlocks(page, ["button"]);
     await canvas(page).evaluate((element, props) => {
-      const mailQuilt = element as MailQuilt;
-      const email = structuredClone(mailQuilt.value);
+      const mailquilt = element as MailquiltEditor;
+      const email = structuredClone(mailquilt.value);
       const block =
         email && email.kind !== "html"
           ? email.rows[0]?.columns[0]?.blocks[0]
           : undefined;
       if (email && block) {
         block.props = props;
-        mailQuilt.value = email;
+        mailquilt.value = email;
       }
     }, BUTTON);
     const other = await context.newPage();
@@ -262,15 +262,15 @@ test.describe("copying", () => {
   }) => {
     await openBlocks(page, ["image"]);
     await canvas(page).evaluate((element) => {
-      const mailQuilt = element as MailQuilt;
-      const email = structuredClone(mailQuilt.value);
+      const mailquilt = element as MailquiltEditor;
+      const email = structuredClone(mailquilt.value);
       const block =
         email && email.kind !== "html"
           ? email.rows[0]?.columns[0]?.blocks[0]
           : undefined;
       if (email && block) {
         block.props = { alt: "Logo", src: "{{logo_url}}" };
-        mailQuilt.value = email;
+        mailquilt.value = email;
       }
     });
     await settle(page);
@@ -495,7 +495,7 @@ test.describe("pasting from outside", () => {
   }) => {
     await openEmail(page, [[["A"]]]);
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).uploadImage = () =>
+      (element as MailquiltEditor).uploadImage = () =>
         Promise.resolve({ url: "https://cdn.example/uploaded.png" });
     });
 
@@ -510,7 +510,7 @@ test.describe("pasting from outside", () => {
       .toStrictEqual({ src: "https://cdn.example/uploaded.png" });
 
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).uploadImage = undefined;
+      (element as MailquiltEditor).uploadImage = undefined;
     });
     await blockWith(page, "A").focus();
     await fireClipboard(blockWith(page, "A"), "paste", {
@@ -531,7 +531,7 @@ test.describe("pasting from outside", () => {
     await openEmail(page, [[["A"]]]);
     await canvas(page).evaluate((element) => {
       // Keep the upload pending so completion does not overwrite the refusal announcement.
-      (element as MailQuilt).uploadImage = () =>
+      (element as MailquiltEditor).uploadImage = () =>
         // oxlint-disable-next-line promise/avoid-new -- Intentionally pending upload.
         new Promise(() => {});
     });
@@ -586,7 +586,7 @@ test.describe("pasting from outside", () => {
     }).replaceAll('"', "&quot;");
 
     await pasteAt(blockWith(page, "A"), {
-      "text/html": `<div data-mail-quilt="${json}"><p>Buy</p></div>`,
+      "text/html": `<div data-mailquilt="${json}"><p>Buy</p></div>`,
       "text/plain": "Buy",
     });
 
@@ -616,7 +616,7 @@ test.describe("pasting from outside", () => {
     await openEmail(page, [[["A"]]]);
     // Unparseable JSON gives `paste.notCopied`; valid JSON with invalid block props gives `paste.invalid`.
     await pasteAt(blockWith(page, "A"), {
-      "text/html": '<div data-mail-quilt="{bad"><p>Bad</p></div>',
+      "text/html": '<div data-mailquilt="{bad"><p>Bad</p></div>',
       "text/plain": "Bad",
     });
 
@@ -630,7 +630,7 @@ test.describe("pasting from outside", () => {
       version: DOCUMENT_VERSION,
     }).replaceAll('"', "&quot;");
     await pasteAt(blockWith(page, "A"), {
-      "text/html": `<div data-mail-quilt="${invalid}"><p>Bad</p></div>`,
+      "text/html": `<div data-mailquilt="${invalid}"><p>Bad</p></div>`,
       "text/plain": "Bad",
     });
     await expect(notice).toContainText(
@@ -647,13 +647,13 @@ test.describe("pasting from outside", () => {
 
     // Updates live when host strings changes.
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).strings = {
+      (element as MailquiltEditor).strings = {
         "paste.invalid": "Collage invalide.",
       };
     });
     await expect(notice).toContainText("Collage invalide.");
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).strings = undefined;
+      (element as MailquiltEditor).strings = undefined;
     });
 
     // Forced colors keeps the card edge visible.

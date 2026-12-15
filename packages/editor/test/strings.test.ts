@@ -11,7 +11,7 @@ import type { SettingsField } from "@mailquilt/core/internal";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { STRINGS } from "../src/strings.js";
-import type { MailQuiltStrings } from "../src/strings.js";
+import type { MailquiltStrings } from "../src/strings.js";
 import { createText, fill } from "../src/text.js";
 
 describe(fill, () => {
@@ -65,7 +65,7 @@ describe(createText, () => {
 
   // `strings` is plain data from the host, and isn't type-checked there.
   it("keeps the English for a text that isn't a string", () => {
-    const strings = { "topBar.undo": 1 } as unknown as MailQuiltStrings;
+    const strings = { "topBar.undo": 1 } as unknown as MailquiltStrings;
 
     expect(createText(() => strings)("topBar.undo")).toBe("Undo");
   });
@@ -83,7 +83,7 @@ describe(createText, () => {
   });
 
   it("reads the Host app's texts afresh each time", () => {
-    const host: { strings?: MailQuiltStrings } = {};
+    const host: { strings?: MailquiltStrings } = {};
     const text = createText(() => host.strings);
     host.strings = { "topBar.undo": "Annuler" };
 
@@ -91,7 +91,7 @@ describe(createText, () => {
   });
 
   it("picks CLDR plural category overrides by count and falls back to base keys", () => {
-    const strings: MailQuiltStrings = {
+    const strings: MailquiltStrings = {
       "check.allPassed.few": "{count} testy OK.",
       "check.tabCount.many": "{count} do poprawy",
       "check.toFixMany.few": "{count} rzeczy.",

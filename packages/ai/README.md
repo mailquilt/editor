@@ -1,14 +1,14 @@
 # @mailquilt/ai
 
-Provider-agnostic BYO AI engine for Mail Quilt: prompt-to-email drafting, lock-aware validated Command diffs, inline text rewrite, Email style extraction, 1-click Check Problem auto-fix, and multi-language email translation (`translateEmail()`). Zero vendor SDK dependencies, zero API keys in the browser, tree-shakeable (`sideEffects: false`), and platform-neutral.
+Provider-agnostic BYO AI engine for Mailquilt: prompt-to-email drafting, lock-aware validated Command diffs, inline text rewrite, Email style extraction, 1-click Check Problem auto-fix, and multi-language email translation (`translateEmail()`). Zero vendor SDK dependencies, zero API keys in the browser, tree-shakeable (`sideEffects: false`), and platform-neutral.
 
-Part of the [Mail Quilt](https://editor.mailquilt.com/docs/packages) suite — free, MIT-licensed packages for adding a drag-and-drop email editor to any web app.
+Part of the [Mailquilt](https://editor.mailquilt.com/docs/packages) suite — free, MIT-licensed packages for adding a drag-and-drop email editor to any web app.
 
 ## Prerequisites
 
 - **Node.js `>=22`**, modern bundlers, or browsers supporting JSON import attributes (Chrome/Edge 123+, Safari 17.2+, Firefox 138+ when unbundled; Chrome/Edge 110+, Firefox 115+, Safari 16+ when bundled).
 - **ES modules only** (`"type": "module"`). No CommonJS `require()` build.
-- **Your own model endpoint or adapter:** Mail Quilt bundles no LLM SDKs and holds no API keys. Proxy requests through your own server route.
+- **Your own model endpoint or adapter:** Mailquilt bundles no LLM SDKs and holds no API keys. Proxy requests through your own server route.
 
 ## Install
 
@@ -65,7 +65,7 @@ if (edits.ok) {
 }
 ```
 
-Pass the same `ai` client straight to `<mail-quilt>` (`editor.ai = ai`, or `<mail-quilt ai={ai} />` in React) to enable the floating bottom AI command bar, visual canvas diffs, inline text Rewrite, and 1-click Check Auto-fix.
+Pass the same `ai` client straight to `<mailquilt-editor>` (`editor.ai = ai`, or `<mailquilt-editor ai={ai} />` in React) to enable the floating bottom AI command bar, visual canvas diffs, inline text Rewrite, and 1-click Check Auto-fix.
 
 ## Your `/api/ai` endpoint contract
 
@@ -93,7 +93,7 @@ Return JSON as `{ "text": "<model output>" }` (with optional `model` and `usage:
 ## Related packages
 
 - [`@mailquilt/core`](https://www.npmjs.com/package/@mailquilt/core) — Document schemas, Commands, and `createEditor()`.
-- [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mail-quilt>` and `<mail-quilt-shell>` (wire `ai` into the editor UI).
+- [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mailquilt-editor>` and `<mailquilt-shell>` (wire `ai` into the editor UI).
 - [`@mailquilt/mcp`](https://www.npmjs.com/package/@mailquilt/mcp) — Standalone stdio MCP server for coding agents.
 
 [Docs](https://editor.mailquilt.com/docs/ai-assistant) · [AI coding agents](https://editor.mailquilt.com/docs/ai-agents) · [Playground](https://editor.mailquilt.com/playground) · [Source](https://github.com/mailquilt/editor) · MIT

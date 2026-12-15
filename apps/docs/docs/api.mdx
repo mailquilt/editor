@@ -1,15 +1,15 @@
 ---
 title: Editor API
-description: Every property, event, method, type and CSS part of the Mail Quilt editor and Shell Web Components, and the CSP they need.
+description: Every property, event, method, type and CSS part of the Mailquilt editor and Shell Web Components, and the CSP they need.
 seo:
   title: "Email editor API: properties, events and React props"
 ---
 
-The editor is the `<mail-quilt>` element, and the [Shell](./shell) is `<mail-quilt-shell>`, the editor with the email's name, Export, Import and messages added. `@mailquilt/editor` registers both, and ships type-only JSX/template declarations for React (`@mailquilt/editor/react`), Vue (`@mailquilt/editor/vue`), and Svelte (`@mailquilt/editor/svelte`).
+The editor is the `<mailquilt-editor>` element, and the [Shell](./shell) is `<mailquilt-shell>`, the editor with the email's name, Export, Import and messages added. `@mailquilt/editor` registers both, and ships type-only JSX/template declarations for React (`@mailquilt/editor/react`), Vue (`@mailquilt/editor/vue`), and Svelte (`@mailquilt/editor/svelte`).
 
 ## The editor
 
-`<mail-quilt>` has forty-two properties, three events and nine methods:
+`<mailquilt-editor>` has forty-two properties, three events and nine methods:
 
 | Name | What it does |
 | --- | --- |
@@ -21,11 +21,11 @@ The editor is the `<mail-quilt>` element, and the [Shell](./shell) is `<mail-qui
 | `brand` | Optional `BrandCheckOptions` (`colors`, `fonts`, `disallowedWords`, `allowedLinkDomains`, `maxHtmlKilobytes`) enforced in Check Mode with nearest-color/font 1-click undoable fixes. Omit to render zero Brand UI. [Check Studio & Translations](./check-studio#brand-check-guardrails) says more. |
 | `checkLinks` | Optional async `LinkChecker` callback (`(urls, { signal }?) => Promise<readonly LinkCheckResult[]>`) powering the on-demand **Check links** button in Check Mode with `AbortController` cancellation and retry. Omit to render zero link-check UI. [Check Studio & Translations](./check-studio#on-demand-broken-link-checking-checklinks) says more. |
 | `checkRules` | Optional array of sync or async `CheckRule` functions returning custom findings with optional atomic 1-click `fix.commands`. Omit to run only built-in rules. [Check Studio & Translations](./check-studio#custom-check-rules-checkrules) says more. |
-| `compatibility` | Controls offline Can I email advisories in Check Mode's collapsible **Client notes** section (`boolean \| CompatibilityCheckOptions`). Defaults to `true` in `<mail-quilt>`. Set `false` to hide Client notes or `{ clients?, features? }` to filter advisories. [Check Studio & Translations](./check-studio#email-client-advisories-compatibility) says more. |
+| `compatibility` | Controls offline Can I email advisories in Check Mode's collapsible **Client notes** section (`boolean \| CompatibilityCheckOptions`). Defaults to `true` in `<mailquilt-editor>`. Set `false` to hide Client notes or `{ clients?, features? }` to filter advisories. [Check Studio & Translations](./check-studio#email-client-advisories-compatibility) says more. |
 | `customBlocks` | Optional array of `CustomBlockDefinition` objects created with [`defineCustomBlock()`](./custom-blocks), merged over `BUILTIN_CUSTOM_BLOCKS` (so `countdown` works out of the box and can also be overridden). Host definitions appear in a **Custom** section of the Add panel and generate their own Inspector controls automatically. [Custom Blocks](#custom-blocks) says more. |
 | `uploadImage` | A function that uploads an image to your storage and returns a promise of `{ url }`. With it, the Image settings have an Upload / Replace button, and image files can be dropped or pasted on the email. [Upload images](./upload-images) shows one, and what the editor does with it. |
-| `media` | A `MediaLibraryProvider` (`{ list(query) }`) powering Mail Quilt's built-in Media Library picker modal (and bottom sheet on phones) for Image Blocks, Video thumbnails, empty Image placeholders, and Simple mode's quick bar. Supports debounced search, folder pills, pagination (`nextCursor`), upload from the modal when `uploadImage` is also set, and empty `alt` text carry-over. Ignored when `pickImage` is set. [Upload images](./upload-images#media-library) shows how to connect one. |
-| `pickImage` | A function `(context: ImagePickerContext) => Promise<ImagePickerResult \| null \| undefined>` that replaces Mail Quilt's built-in Media Library modal with your app's own image picker. Takes precedence over `media`. Receives `{ blockId, currentSrc, kind, signal }` (`kind` is `"image"` or `"video-thumbnail"`), validates the returned URL through the same allowlist, and carries over `alt` when the Block's alt text is empty and not decorative. [Upload images](./upload-images#bring-your-own-picker) shows how to use it. |
+| `media` | A `MediaLibraryProvider` (`{ list(query) }`) powering Mailquilt's built-in Media Library picker modal (and bottom sheet on phones) for Image Blocks, Video thumbnails, empty Image placeholders, and Simple mode's quick bar. Supports debounced search, folder pills, pagination (`nextCursor`), upload from the modal when `uploadImage` is also set, and empty `alt` text carry-over. Ignored when `pickImage` is set. [Upload images](./upload-images#media-library) shows how to connect one. |
+| `pickImage` | A function `(context: ImagePickerContext) => Promise<ImagePickerResult \| null \| undefined>` that replaces Mailquilt's built-in Media Library modal with your app's own image picker. Takes precedence over `media`. Receives `{ blockId, currentSrc, kind, signal }` (`kind` is `"image"` or `"video-thumbnail"`), validates the returned URL through the same allowlist, and carries over `alt` when the Block's alt text is empty and not decorative. [Upload images](./upload-images#bring-your-own-picker) shows how to use it. |
 | `availableLocales` | Optional list of [`AvailableLocale`](./governance#translated-emails-multi-language-variants) (`{ code, label, direction? }`) enabling the top-bar (and phone menu) Locale Switcher for editing multi-language translations in one document. Omit to render zero locale-switcher UI unless the document already contains `translations`. |
 | `canLock` | Optional boolean (`false` by default) allowing the user to apply Design or All locks to unlocked Rows and Blocks from the Right Inspector. See [Governance](./governance#template-locks--permissions). |
 | `canUnlock` | Optional boolean (`false` by default) allowing the user to unlock and edit locked Rows and Blocks (passing `bypassLocks: true` on Commands). |
@@ -199,7 +199,7 @@ If `saveRow` rejects (or throws), the Save Row popover stays open with the error
 
 ### AI assistant
 
-Pass an `EditorAiClient` (such as `createAiClient(adapter)` from [`@mailquilt/ai`](./ai-assistant), or your own backend proxy implementing `generateEmail`, `proposeEdits`, `rewriteText`, `extractEmailStyle`, and `fixProblem`) to enable the floating AI command bar (<kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>J</kbd>), paper-native Visual Canvas Diffs, Brand style matching, inline text Rewrite, and 1-click Check Auto-Fix inside `<mail-quilt>` and `<mail-quilt-shell>`:
+Pass an `EditorAiClient` (such as `createAiClient(adapter)` from [`@mailquilt/ai`](./ai-assistant), or your own backend proxy implementing `generateEmail`, `proposeEdits`, `rewriteText`, `extractEmailStyle`, and `fixProblem`) to enable the floating AI command bar (<kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>J</kbd>), paper-native Visual Canvas Diffs, Brand style matching, inline text Rewrite, and 1-click Check Auto-Fix inside `<mailquilt-editor>` and `<mailquilt-shell>`:
 
 ```js
 editor.ai = aiClient;
@@ -209,7 +209,7 @@ When `ai` is omitted, zero AI controls render anywhere in the editor. See the [A
 
 ### Custom Blocks
 
-Pass an array of definitions created with `defineCustomBlock()` to register domain-specific Blocks alongside Mail Quilt's built-in Blocks (built-in `countdownBlock` / `BUILTIN_CUSTOM_BLOCKS` works out of the box):
+Pass an array of definitions created with `defineCustomBlock()` to register domain-specific Blocks alongside Mailquilt's built-in Blocks (built-in `countdownBlock` / `BUILTIN_CUSTOM_BLOCKS` works out of the box):
 
 ```js
 import { defineCustomBlock } from "@mailquilt/editor";
@@ -246,64 +246,64 @@ editor.strings = {
 
 ## The Shell
 
-`<mail-quilt-shell>` forwards every `<mail-quilt>` property, event and method, and adds three controls of its own (`heading`, `actions`, and `save-key`):
+`<mailquilt-shell>` forwards every `<mailquilt-editor>` property, event and method, and adds three controls of its own (`heading`, `actions`, and `save-key`):
 
 | Name | What it does |
 | --- | --- |
-| `value` | The email the Shell shows, as on `<mail-quilt>`. With `save-key`, a saved email opens instead of the first one you set. With no `value` and nothing saved, the editor is empty and Export is off. |
-| `ai` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `allowHtmlBlock` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `allowHtmlMode` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `importHtml` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `brand` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `checkLinks` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `checkRules` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `compatibility` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `customBlocks` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `uploadImage` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `media` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `pickImage` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `fonts` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `availableLocales` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `canLock` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `canUnlock` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `mergeTags` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `mergeTagSyntax` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `updateSyncedRow` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `personas` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `starterEmails` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `savedRows` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `saveRow` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `sender` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `sendTest` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `socialIconsUrl` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `strings` | As on `<mail-quilt>`. The Shell passes it to the editor inside, and its own words have IDs starting `shell.`. |
-| `subject` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `theme` | As on `<mail-quilt>`, for the Shell's own header and messages too. The Shell passes it to the editor inside. |
-| `chrome` | As on `<mail-quilt>` (`"floating"` or `"docked"`). The Shell passes it to the editor inside. |
-| `preset` | As on `<mail-quilt>` (`"studio"` or `"simple"`). The Shell passes it to the editor inside. |
-| `blocks` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `modes` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `presence` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `comments` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `currentUser` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
-| `createComment`, `replyToComment`, `resolveComment`, `deleteComment` | As on `<mail-quilt>`. The Shell passes them to the editor inside. |
-| `richTextPlugins` | As on `<mail-quilt>`. The Shell passes it to the editor inside. |
+| `value` | The email the Shell shows, as on `<mailquilt-editor>`. With `save-key`, a saved email opens instead of the first one you set. With no `value` and nothing saved, the editor is empty and Export is off. |
+| `ai` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `allowHtmlBlock` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `allowHtmlMode` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `importHtml` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `brand` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `checkLinks` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `checkRules` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `compatibility` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `customBlocks` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `uploadImage` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `media` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `pickImage` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `fonts` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `availableLocales` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `canLock` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `canUnlock` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `mergeTags` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `mergeTagSyntax` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `updateSyncedRow` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `personas` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `starterEmails` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `savedRows` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `saveRow` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `sender` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `sendTest` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `socialIconsUrl` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `strings` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside, and its own words have IDs starting `shell.`. |
+| `subject` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `theme` | As on `<mailquilt-editor>`, for the Shell's own header and messages too. The Shell passes it to the editor inside. |
+| `chrome` | As on `<mailquilt-editor>` (`"floating"` or `"docked"`). The Shell passes it to the editor inside. |
+| `preset` | As on `<mailquilt-editor>` (`"studio"` or `"simple"`). The Shell passes it to the editor inside. |
+| `blocks` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `modes` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `presence` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `comments` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `currentUser` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `createComment`, `replyToComment`, `resolveComment`, `deleteComment` | As on `<mailquilt-editor>`. The Shell passes them to the editor inside. |
+| `richTextPlugins` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
 | `heading` | The email's name, at the left of the top bar. It's "Email" when unset, or your `shell.email`. |
 | `actions` | What the Shell offers, by name and separated by spaces: `export-html` and `export-json` in the Export menu, and `import-json` in the More menu. Leave it out to offer all three. |
 | `save-key` | Where the email is kept in the browser, as the `saveKey` property. Use one for each email and each person. Leave it out to store nothing. [Saving](./shell#saving) says how it works. |
 | `mq-change` | Fired after every change, including an import. The new email is in `event.detail.document`. |
-| `mq-error` | Fired when the editor refuses an email you set as `value`. The reason is in `event.detail.reason`, and the message bar shows it too. As on `<mail-quilt>`, no `mq-change` is sent, and nothing is saved under `save-key`, until you set a `value` the editor takes. |
-| `mq-presence` | Fired when the local user's selection, editing state, or active Mode changes, as on `<mail-quilt>`. |
-| `exportHtml(options?)` | Returns a promise of the email's HTML, forwarding optional `{ locale?, mergeTagSyntax?, persona? }`, as on `<mail-quilt>`. |
-| `exportText(options?)` | Returns the email as plain text, forwarding optional `{ locale?, mergeTagSyntax?, persona? }`, as on `<mail-quilt>`. |
-| `apply(command, options)` | Applies a Command to the open email, as on `<mail-quilt>`, saving under `save-key` and firing `mq-change` when accepted. |
-| `applyRemote(operations)` | Applies validated remote Operations without touching local undo history, as on `<mail-quilt>`. |
-| `select(target)` | Selects a Block, Column, or Row, or clears selection with `null`, as on `<mail-quilt>`. |
-| `getSelection()` | Returns the current `SelectionTarget`, or `null`, as on `<mail-quilt>`. |
-| `setPresence(userId, state)` | Imperatively sets or removes one remote collaborator's presence entry, as on `<mail-quilt>`. |
-| `clearPresence()` | Clears all imperative collaborator presence entries, as on `<mail-quilt>`. |
-| `subscribeOperations(listener)` | Subscribes to every `(operations, meta)` batch, surviving new `value` loads and JSON imports, as on `<mail-quilt>`. |
+| `mq-error` | Fired when the editor refuses an email you set as `value`. The reason is in `event.detail.reason`, and the message bar shows it too. As on `<mailquilt-editor>`, no `mq-change` is sent, and nothing is saved under `save-key`, until you set a `value` the editor takes. |
+| `mq-presence` | Fired when the local user's selection, editing state, or active Mode changes, as on `<mailquilt-editor>`. |
+| `exportHtml(options?)` | Returns a promise of the email's HTML, forwarding optional `{ locale?, mergeTagSyntax?, persona? }`, as on `<mailquilt-editor>`. |
+| `exportText(options?)` | Returns the email as plain text, forwarding optional `{ locale?, mergeTagSyntax?, persona? }`, as on `<mailquilt-editor>`. |
+| `apply(command, options)` | Applies a Command to the open email, as on `<mailquilt-editor>`, saving under `save-key` and firing `mq-change` when accepted. |
+| `applyRemote(operations)` | Applies validated remote Operations without touching local undo history, as on `<mailquilt-editor>`. |
+| `select(target)` | Selects a Block, Column, or Row, or clears selection with `null`, as on `<mailquilt-editor>`. |
+| `getSelection()` | Returns the current `SelectionTarget`, or `null`, as on `<mailquilt-editor>`. |
+| `setPresence(userId, state)` | Imperatively sets or removes one remote collaborator's presence entry, as on `<mailquilt-editor>`. |
+| `clearPresence()` | Clears all imperative collaborator presence entries, as on `<mailquilt-editor>`. |
+| `subscribeOperations(listener)` | Subscribes to every `(operations, meta)` batch, surviving new `value` loads and JSON imports, as on `<mailquilt-editor>`. |
 
 ## TypeScript
 
@@ -330,16 +330,16 @@ editor.strings = {
 | `TranslationProgress`, `Contrast` | `@mailquilt/core` | Translation completion counts (`countTranslationProgress()`) and contrast helper types. |
 | `RenderEmailOptions`, `RenderTextOptions`, `CheckEmailOptions` | `@mailquilt/renderer` | Options accepted by `renderEmail()`, `renderText()`, and `checkEmail()`. |
 | `EditorAiClient`, `EditorAiGenerateEmailResult`, `EditorAiProposeEditsResult`, `EditorAiRewriteTextResult`, `EditorAiExtractEmailStyleResult`, `EditorAiFixProblemResult`, `EditorAiRewriteAction`, `EditorAiDiffPlan`, `EditorAiDiffEntry` | `@mailquilt/editor` | Structural client contract for the editor's opt-in `ai` property (satisfied directly by `createAiClient()` from [`@mailquilt/ai`](./ai-assistant)). |
-| `MailQuilt`, `MailQuiltShell` | `@mailquilt/editor` | The classes of `<mail-quilt>` and `<mail-quilt-shell>`, for a type or `instanceof`. Importing the package registers them, and `querySelector("mail-quilt")` already returns a `MailQuilt`. |
+| `MailquiltEditor`, `MailquiltShell` | `@mailquilt/editor` | The classes of `<mailquilt-editor>` and `<mailquilt-shell>`, for a type or `instanceof`. Importing the package registers them, and `querySelector("mailquilt-editor")` already returns a `MailquiltEditor`. |
 | `SelectionTarget` | `@mailquilt/editor` | What `select()` takes and `getSelection()` returns: `{ blockId }`, `{ columnId }`, or `{ rowId }`. |
-| `MailQuiltChrome`, `MailQuiltPreset`, `Mode` | `@mailquilt/editor` | The `chrome` (`"floating" \| "docked"`), `preset` (`"studio" \| "simple"`) and `modes` (`"edit" \| "style" \| "check"`) option types. |
-| `MailQuiltChangeEvent`, `MailQuiltErrorEvent`, `MailQuiltPresenceEvent` | `@mailquilt/editor` | The `mq-change`, `mq-error`, and `mq-presence` events. |
+| `MailquiltChrome`, `MailquiltPreset`, `Mode` | `@mailquilt/editor` | The `chrome` (`"floating" \| "docked"`), `preset` (`"studio" \| "simple"`) and `modes` (`"edit" \| "style" \| "check"`) option types. |
+| `MailquiltChangeEvent`, `MailquiltErrorEvent`, `MailquiltPresenceEvent` | `@mailquilt/editor` | The `mq-change`, `mq-error`, and `mq-presence` events. |
 | `ChangeOrigin`, `ChangeMeta`, `RemoteRefusalCode`, `ApplyRemoteResult`, `LoadOperationsResult`, `LoadHtmlOperationsResult`, `PresenceTarget`, `CollaboratorPresence`, `CommentTarget`, `CommentAuthor`, `CommentMessage`, `CommentThread` | `@mailquilt/core` and `@mailquilt/editor` | Real-time [collaboration and review](./collaboration) types for remote Operations, live presence, and threaded review comments. |
 | `LocalPresenceState`, `CreateCommentInput`, `ReplyCommentInput`, `ResolveCommentInput`, `DeleteCommentInput`, `RichTextPluginContext`, `RichTextCollaborationBinding`, `RichTextPluginProvider` | `@mailquilt/editor` | Editor callback, local presence, and ProseMirror `richTextPlugins` collaboration types. |
 | `ShellAction` | `@mailquilt/editor` | One of the Shell's button names. |
 | `HostAppProperties` | `@mailquilt/editor` | The properties through which your app gives the editor what it can't do itself, such as `uploadImage`. |
-| `MailQuiltStrings`, `StringId`, `PluralStringId`, `PluralOverrideId` | `@mailquilt/editor` and `@mailquilt/editor/strings` | What `strings` takes, the ID of one of the editor's texts (`STRINGS`), the counted IDs that accept CLDR plural suffixes, and their `<id>.<category>` override keys. |
-| `LocaleCode`, `MailQuiltLocale` | `@mailquilt/editor/locales` | Types for the eight built-in translations (`en`, `es`, `fr`, `de`, `pt-BR`, `ja`, `ar`, `he`), exported alongside `LOCALE_CODES`, `LOCALES` and `getLocale()`. |
+| `MailquiltStrings`, `StringId`, `PluralStringId`, `PluralOverrideId` | `@mailquilt/editor` and `@mailquilt/editor/strings` | What `strings` takes, the ID of one of the editor's texts (`STRINGS`), the counted IDs that accept CLDR plural suffixes, and their `<id>.<category>` override keys. |
+| `LocaleCode`, `MailquiltLocale` | `@mailquilt/editor/locales` | Types for the eight built-in translations (`en`, `es`, `fr`, `de`, `pt-BR`, `ja`, `ar`, `he`), exported alongside `LOCALE_CODES`, `LOCALES` and `getLocale()`. |
 | `BuiltinMergeTagSyntax`, `CustomMergeTagSyntax`, `MergeTagSyntax`, `ConditionOperator`, `ConditionRule`, `DisplayCondition`, `RowLoop`, `TestPersona`, `LockConfig`, `TextDirection`, `BlockTranslationOverride`, `TranslationVariant` | `@mailquilt/core` and `@mailquilt/editor` | Format `v7` types for [Dynamic emails](./dynamic-emails) and [Governance, Synced Rows & RTL](./governance). |
 | `AvailableLocale`, `SyncedRowChangeDetail` | `@mailquilt/editor` | Option type for `availableLocales` and payload passed to `updateSyncedRow`. |
 | `BrandCheckOptions`, `BrandColor`, `BrandFinding`, `BrokenLinkDetail`, `CheckAbortSignal`, `CheckEmailFix`, `CheckRule`, `CheckRuleContext`, `CompatibilityCheckOptions`, `CompatibilityDetail`, `CompatibilityFeature`, `CustomRuleFinding`, `LinkChecker`, `LinkCheckResult`, `Problem`, `ProblemCode`, `ProblemSeverity` | `@mailquilt/renderer` and `@mailquilt/editor` | Types for [Check Studio](./check-studio): Brand Check guardrails, Can I email compatibility advisories, on-demand broken-link checking, custom rules, and atomic 1-click fixes. |
@@ -348,13 +348,13 @@ editor.strings = {
 | `ImagePickerContext`, `ImagePickerResult` | `@mailquilt/editor` | Context and return type for the `pickImage` host override. |
 | `StarterEmail` | `@mailquilt/editor` | One of `starterEmails`: `{ name, description, email }`. |
 | `SavedRow` | `@mailquilt/editor` | One of `savedRows`: `{ name, row, version }`. |
-| `MailQuiltTheme` | `@mailquilt/editor` | What `theme` takes: `"light"`, `"dark"` or `"auto"`. |
+| `MailquiltTheme` | `@mailquilt/editor` | What `theme` takes: `"light"`, `"dark"` or `"auto"`. |
 
 `addEventListener` on the elements knows `mq-change`, `mq-error` and `mq-presence` by name, so their events are typed without a cast. Angular's templates type them the same way. For React, Vue and Svelte templates, `@mailquilt/editor/react`, `@mailquilt/editor/vue` and `@mailquilt/editor/svelte` type both elements' properties and events, as [React](./react) and [Vue, Angular and Svelte](./other-frameworks) show.
 
 ## CSS parts
 
-The frame around the editor, with its corners and its 1px ring, is the `frame` part. Style it with `mail-quilt::part(frame)`, such as `border-radius: 0` for an editor that fills a panel edge to edge. The top bar inside it, with Undo, Redo, the Modes and the Desktop and Phone views, is the `top-bar` part, and takes the frame's top corners. When the editor is narrower than {{editor-phone-width}} pixels, it's laid out for a phone inside the same frame, so what you give the frame, such as a height or corners, applies there too. Its sheets open from the bottom of the window, over your page, as modal dialogs do. In the Shell, the frame is the Shell's own, the `frame` part of `<mail-quilt-shell>`, and the editor inside draws none. Style it with `mail-quilt-shell::part(frame)`, and the top bar with `mail-quilt-shell::part(header)`. The Shell's own pieces of the top bar and its message bar are parts too, which [Customizing it](./shell#customizing-it) lists.
+The frame around the editor, with its corners and its 1px ring, is the `frame` part. Style it with `mailquilt-editor::part(frame)`, such as `border-radius: 0` for an editor that fills a panel edge to edge. The top bar inside it, with Undo, Redo, the Modes and the Desktop and Phone views, is the `top-bar` part, and takes the frame's top corners. When the editor is narrower than {{editor-phone-width}} pixels, it's laid out for a phone inside the same frame, so what you give the frame, such as a height or corners, applies there too. Its sheets open from the bottom of the window, over your page, as modal dialogs do. In the Shell, the frame is the Shell's own, the `frame` part of `<mailquilt-shell>`, and the editor inside draws none. Style it with `mailquilt-shell::part(frame)`, and the top bar with `mailquilt-shell::part(header)`. The Shell's own pieces of the top bar and its message bar are parts too, which [Customizing it](./shell#customizing-it) lists.
 
 Colors, spacing, corners and the font are [theme tokens](./theme-tokens), not parts.
 

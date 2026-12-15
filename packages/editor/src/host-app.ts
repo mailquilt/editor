@@ -32,7 +32,7 @@ import type {
 } from "./media-library.js";
 import type { SavedRow } from "./saved-rows.js";
 import type { StarterEmail } from "./starter-emails.js";
-import type { MailQuiltStrings } from "./strings.js";
+import type { MailquiltStrings } from "./strings.js";
 import type { Mode } from "./top-bar.js";
 import type { HostFont } from "./web-fonts.js";
 
@@ -75,7 +75,7 @@ export type ImportHtmlHandler = (
 
 /**
  * What the Host app gives the editor, which it can't do itself, such as storing
- * images. Each is a property of `<mail-quilt>`, which `<mail-quilt-shell>`
+ * images. Each is a property of `<mailquilt-editor>`, which `<mailquilt-shell>`
  * forwards directly.
  */
 export interface HostAppProperties {
@@ -128,7 +128,7 @@ export interface HostAppProperties {
   canUnlock?: boolean | undefined;
   /**
    * Optional async broken-link validator run on demand from Check Mode's
-   * "Check links" button. Mail Quilt never makes network requests on its own.
+   * "Check links" button. Mailquilt never makes network requests on its own.
    * Renders zero link-check UI when unset.
    */
   checkLinks?: LinkChecker | undefined;
@@ -180,7 +180,7 @@ export interface HostAppProperties {
    */
   importHtml?: ImportHtmlHandler | undefined;
   /**
-   * Host-supplied Media Library provider powering Mail Quilt's built-in Media
+   * Host-supplied Media Library provider powering Mailquilt's built-in Media
    * Library modal (or bottom sheet on phones). Ignored when `pickImage` is set.
    */
   media?: MediaLibraryProvider | undefined;
@@ -262,7 +262,7 @@ export interface HostAppProperties {
    */
   personas?: readonly TestPersona[] | undefined;
   /**
-   * Host override that replaces Mail Quilt's built-in Media Library modal with
+   * Host override that replaces Mailquilt's built-in Media Library modal with
    * the Host app's own asset picker. Takes precedence over `media`. Resolves to
    * `{ url, alt? }`, or `null` / `undefined` when cancelled.
    */
@@ -341,7 +341,7 @@ export interface HostAppProperties {
    * `pt-BR`. One that isn't is left out, so it stays `en`, and said on the
    * console.
    */
-  strings?: MailQuiltStrings | undefined;
+  strings?: MailquiltStrings | undefined;
   /**
    * Uploads an image to the Host app's own storage and returns its URL, used
    * for an Image Block, a Video Block's thumbnail, or a copy with a play
@@ -444,8 +444,8 @@ export const hasCheckRulesChanged = (
 
 /** Whether the Host app's `strings` changed, treating unset as empty. */
 export const hasStringsChanged = (
-  next: MailQuiltStrings | undefined,
-  previous: MailQuiltStrings | undefined
+  next: MailquiltStrings | undefined,
+  previous: MailquiltStrings | undefined
 ) => hasHostListChanged(next ?? {}, previous ?? {});
 
 /**

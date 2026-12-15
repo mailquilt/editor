@@ -5,7 +5,7 @@ import {
   createEmail,
   headingText,
   loadBlocksDocument,
-  MailQuiltError,
+  MailquiltError,
   richText,
 } from "../src/index.js";
 import type { Operation, RichTextDocument } from "../src/index.js";
@@ -99,14 +99,14 @@ describe(createEmail, () => {
     ).toMatchObject({ ok: true });
   });
 
-  it("throws MailQuiltError with a typed code when createEditor receives an invalid document", () => {
+  it("throws MailquiltError with a typed code when createEditor receives an invalid document", () => {
     let caught: unknown;
     try {
       createEditor({ document: null as never });
     } catch (error) {
       caught = error;
     }
-    expect(caught).toBeInstanceOf(MailQuiltError);
+    expect(caught).toBeInstanceOf(MailquiltError);
     expect(caught).toMatchObject({ code: "not-an-object" });
   });
 });

@@ -1,19 +1,19 @@
 ---
 title: AI coding agents
-description: Help a coding agent such as Claude Code, Cursor or Codex add Mail Quilt to your app, with Mail Quilt's agent skill and Markdown copies of these docs.
+description: Help a coding agent such as Claude Code, Cursor or Codex add Mailquilt to your app, with Mailquilt's agent skill and Markdown copies of these docs.
 seo:
   title: "Add the email editor with an AI coding agent: skill and Markdown docs"
 ---
 
-Mail Quilt publishes an agent skill and Markdown copies of these docs, so a coding agent such as Claude Code, Cursor or Codex can add the editor to your app from what's true today, rather than from what it remembers. That matters while the API is at `0.x` and can still change.
+Mailquilt publishes an agent skill and Markdown copies of these docs, so a coding agent such as Claude Code, Cursor or Codex can add the editor to your app from what's true today, rather than from what it remembers. That matters while the API is at `0.x` and can still change.
 
 ## Install the skill
 
 ```bash
-npx skills add mailquilt/editor --skill mail-quilt
+npx skills add mailquilt/editor --skill mailquilt
 ```
 
-The command adds the skill to your project, in `.agents/skills/mail-quilt`, for the agents it supports, with a link for Claude Code in `.claude/skills`. Your agent then uses it whenever a task involves Mail Quilt.
+The command adds the skill to your project, in `.agents/skills/mailquilt`, for the agents it supports, with a link for Claude Code in `.claude/skills`. Your agent then uses it whenever a task involves Mailquilt.
 
 The skill holds what these docs don't:
 
@@ -24,10 +24,10 @@ The skill holds what these docs don't:
 
 For facts, it links to the page on this site, rather than repeating them. You can read it at [/skill.md](/skill.md).
 
-After you upgrade Mail Quilt, update the skill too:
+After you upgrade Mailquilt, update the skill too:
 
 ```bash
-npx skills update mail-quilt
+npx skills update mailquilt
 ```
 
 ## Point an agent at the docs
@@ -41,7 +41,7 @@ Give your agent the page for your setup, such as [React](./react) or [Vue, Angul
 
 ## MCP server and local live editing
 
-If you want a coding agent to create, import, edit, check and render Git-tracked Mail Quilt JSON emails directly, use [`@mailquilt/mcp`](https://www.npmjs.com/package/@mailquilt/mcp) and [`@mailquilt/cli`](https://www.npmjs.com/package/@mailquilt/cli):
+If you want a coding agent to create, import, edit, check and render Git-tracked Mailquilt JSON emails directly, use [`@mailquilt/mcp`](https://www.npmjs.com/package/@mailquilt/mcp) and [`@mailquilt/cli`](https://www.npmjs.com/package/@mailquilt/cli):
 
 ```bash
 npx @mailquilt/mcp --root ./emails          # stdio MCP server with 9 tools (including import_email)
@@ -55,4 +55,4 @@ See [CLI & MCP server](./cli-and-mcp) for Claude Code (`.mcp.json`), Cursor (`.c
 
 ## Add opt-in AI inside the editor
 
-If you want your own app's users to prompt, rewrite, match brand styles, translate emails, or auto-fix Check Problems inside `<mail-quilt>`, install [`@mailquilt/ai`](https://www.npmjs.com/package/@mailquilt/ai) and wire `createAiClient(createFetchAiAdapter("/api/ai"))` into the editor's `ai` property so provider API keys stay on your server. See [AI assistant](./ai-assistant).
+If you want your own app's users to prompt, rewrite, match brand styles, translate emails, or auto-fix Check Problems inside `<mailquilt-editor>`, install [`@mailquilt/ai`](https://www.npmjs.com/package/@mailquilt/ai) and wire `createAiClient(createFetchAiAdapter("/api/ai"))` into the editor's `ai` property so provider API keys stay on your server. See [AI assistant](./ai-assistant).

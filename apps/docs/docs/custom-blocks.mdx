@@ -5,7 +5,7 @@ seo:
   title: "Custom Blocks: build your own email blocks in one file"
 ---
 
-Mail Quilt ships with built-in Blocks for text, headings, images, buttons, tables and more, plus a built-in Countdown Block. When your app needs a Block of its own — such as a product card, an order summary, or a booking receipt — define it once with `defineCustomBlock()` and pass it to the editor and the renderer.
+Mailquilt ships with built-in Blocks for text, headings, images, buttons, tables and more, plus a built-in Countdown Block. When your app needs a Block of its own — such as a product card, an order summary, or a booking receipt — define it once with `defineCustomBlock()` and pass it to the editor and the renderer.
 
 One definition gives you:
 
@@ -121,11 +121,11 @@ export const productCardBlock = defineCustomBlock<ProductCardProps>({
 
 - `type` must start with a lowercase letter and use only lowercase letters, digits, `:`, `_` or `-` (up to 64 characters), and cannot reuse a built-in Block type name such as `"text"`, `"table"`, `"html"` or `"custom"`.
 - `label`, `defaults` (a plain object), `fields` (an array) and `renderHtml` (a function) are required.
-- Always escape user-entered values before interpolating them into HTML. Mail Quilt also runs every `renderHtml()` and `renderCanvas()` result through `sanitizeEmailHtml()`, stripping `<script>`, event handlers, `javascript:` URLs, `<style>`, forms and unsafe CSS.
+- Always escape user-entered values before interpolating them into HTML. Mailquilt also runs every `renderHtml()` and `renderCanvas()` result through `sanitizeEmailHtml()`, stripping `<script>`, event handlers, `javascript:` URLs, `<style>`, forms and unsafe CSS.
 
 ## Register it in the editor
 
-Pass your array of definitions to `customBlocks` on `<mail-quilt>` or `<mail-quilt-shell>`:
+Pass your array of definitions to `customBlocks` on `<mailquilt-editor>` or `<mailquilt-shell>`:
 
 ```tsx
 import "@mailquilt/editor";
@@ -135,7 +135,7 @@ const customBlocks = [productCardBlock];
 
 export function Editor({ email, onChange }) {
   return (
-    <mail-quilt
+    <mailquilt-editor
       customBlocks={customBlocks}
       onmq-change={(event) => onChange(event.detail.document)}
       value={email}
@@ -217,7 +217,7 @@ const problems = await checkEmail(email, { customBlocks, mergeTags });
 
 ## Built-in Countdown Block
 
-Mail Quilt includes `countdownBlock` (also exported in `BUILTIN_CUSTOM_BLOCKS`), built with `defineCustomBlock()` itself.
+Mailquilt includes `countdownBlock` (also exported in `BUILTIN_CUSTOM_BLOCKS`), built with `defineCustomBlock()` itself.
 
 - **Works out of the box:** `countdown` is registered automatically in the editor (shown directly in the Built-in Blocks grid), `renderEmail()`, `renderText()`, and `checkEmail()`, with no setup needed.
 - **Static email-safe HTML by default:** Renders a live ticking preview on the canvas and exports an email-safe table in `"boxed"`, `"minimal"`, or `"pill"` style (showing `expiredMessage` once `targetDate` has passed).

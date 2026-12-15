@@ -1,6 +1,6 @@
 ---
 title: Send an email
-description: Fill a Mail Quilt email's Merge Tags on your server and send it with Resend, Amazon SES, Postmark, SendGrid, Mailgun or Nodemailer, or let a service's templates fill them.
+description: Fill a Mailquilt email's Merge Tags on your server and send it with Resend, Amazon SES, Postmark, SendGrid, Mailgun or Nodemailer, or let a service's templates fill them.
 seo:
   title: "Send an email with Resend, Amazon SES, Postmark, SendGrid, Mailgun or Nodemailer"
 ---
@@ -9,7 +9,7 @@ seo:
 
 ## Fill Merge Tags yourself
 
-These functions fill each tag in the HTML, subject and plain text with a value. Mail Quilt's tests run them in Node on a rendered email, and check what they do.
+These functions fill each tag in the HTML, subject and plain text with a value. Mailquilt's tests run them in Node on a rendered email, and check what they do.
 
 <include meta='title="fill-merge-tags.js"'>./_code/fill-merge-tags.js</include>
 
@@ -48,11 +48,11 @@ const text = fillTextMergeTags(renderText(email), values);
 
 - **It doesn't check a URL.** Escaping HTML attributes prevents a value from breaking out of `href="..."`, but it does not validate the URL: a value such as `javascript:alert(1)` would still become the link. Make link values on your server, rather than taking them from what someone typed.
 - **It doesn't know triple braces.** It fills the two braces inside them and leaves the outer ones, so `{{{first_name}}}` becomes `{Ada}`. Tell customers to use two braces, as a service that knows triple braces wouldn't escape the value either.
-- **It only knows names.** A tag such as `{{#if vip}}` has no value, so the function throws. For conditional Rows, Blocks, or repeating Loops, author structured rules in Mail Quilt and export with `mergeTagSyntax` (`"handlebars"`, `"liquid"`, `"jinja"`, `"mailchimp"`) — or evaluate a `persona` on your server with `renderEmail(email, { persona })`. See [Dynamic emails](./dynamic-emails).
+- **It only knows names.** A tag such as `{{#if vip}}` has no value, so the function throws. For conditional Rows, Blocks, or repeating Loops, author structured rules in Mailquilt and export with `mergeTagSyntax` (`"handlebars"`, `"liquid"`, `"jinja"`, `"mailchimp"`) — or evaluate a `persona` on your server with `renderEmail(email, { persona })`. See [Dynamic emails](./dynamic-emails).
 
 ## Sending services
 
-Each section below sends one email with `from`, `to`, a filled subject, HTML and plain text through that service's official Node SDK. The table summarizes whether each service's own stored templates fill Mail Quilt's `{{name}}` tags and escape each value.
+Each section below sends one email with `from`, `to`, a filled subject, HTML and plain text through that service's official Node SDK. The table summarizes whether each service's own stored templates fill Mailquilt's `{{name}}` tags and escape each value.
 
 | Service | Own templates fill `{{name}}` | Escapes each value |
 | --- | --- | --- |
@@ -65,9 +65,9 @@ Each section below sends one email with `from`, `to`, a filled subject, HTML and
 
 If you let a service's templates fill tags instead of filling them yourself:
 
-- **Triple braces in text aren't escaped.** Mail Quilt keeps `{{{first_name}}}` in text as typed, and Postmark and SendGrid fill it without escaping. If your values come from people, such as names, tell customers to use two braces.
+- **Triple braces in text aren't escaped.** Mailquilt keeps `{{{first_name}}}` in text as typed, and Postmark and SendGrid fill it without escaping. If your values come from people, such as names, tell customers to use two braces.
 - **A link's URL is always escaped** with Postmark and SendGrid, since a link or image URL can't start with three braces. An escaped URL is the same URL to HTML, but send yourself a test with an `&` in a link before you rely on it.
-- **Keep tags to names.** A service's templates can do more than fill a name, but Mail Quilt escapes any `&`, `<` or `>` inside a tag, as [Merge Tags](./document-format#merge-tags) explains, so a tag with more than a name may not reach the service as typed.
+- **Keep tags to names.** A service's templates can do more than fill a name, but Mailquilt escapes any `&`, `<` or `>` inside a tag, as [Merge Tags](./document-format#merge-tags) explains, so a tag with more than a name may not reach the service as typed.
 
 ## Resend
 
@@ -77,7 +77,7 @@ npm install resend
 
 <include meta='title="send-resend.js"'>./_code/send-resend.js</include>
 
-**Resend templates:** [Resend templates](https://resend.com/docs/dashboard/templates/introduction) use triple braces, `{{{NAME}}}`, rather than Mail Quilt's default `{{name}}`. Either fill the tags on your server with `fillMergeTags()` and `fillTextMergeTags()`, or pass `mergeTagSyntax: { open: "{{{", close: "}}}" }` to `renderEmail()` (remembering that triple braces in Resend skip HTML escaping unless your values are already safe).
+**Resend templates:** [Resend templates](https://resend.com/docs/dashboard/templates/introduction) use triple braces, `{{{NAME}}}`, rather than Mailquilt's default `{{name}}`. Either fill the tags on your server with `fillMergeTags()` and `fillTextMergeTags()`, or pass `mergeTagSyntax: { open: "{{{", close: "}}}" }` to `renderEmail()` (remembering that triple braces in Resend skip HTML escaping unless your values are already safe).
 
 ## Amazon SES
 

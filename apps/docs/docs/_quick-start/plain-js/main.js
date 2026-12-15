@@ -1,7 +1,7 @@
 import "@mailquilt/editor";
 import { starterEmail } from "./starter-email.js";
 
-const editor = document.querySelector("mail-quilt");
+const editor = document.querySelector("mailquilt-editor");
 
 /** The saved email, or the starter email if none can be read. */
 const savedEmail = () => {

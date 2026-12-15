@@ -390,7 +390,7 @@ const mapBeefreeModule = (
   if (!handler) {
     warnings.push({
       code: "unknown-block",
-      message: `Beefree module type "${rawType || "unknown"}" is not natively supported in Mail Quilt.`,
+      message: `Beefree module type "${rawType || "unknown"}" is not natively supported in Mailquilt.`,
       path,
     });
     return undefined;

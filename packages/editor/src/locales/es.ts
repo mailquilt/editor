@@ -1,8 +1,8 @@
-import type { MailQuiltLocale } from "./types.js";
+import type { MailquiltLocale } from "./types.js";
 
 /** Spanish (`es`) UI strings for `@mailquilt/editor`. */
 // oxlint-disable-next-line sort-keys -- Matches STRINGS grouping.
-export const es: MailQuiltLocale = {
+export const es: MailquiltLocale = {
   language: "es",
 
   // Kinds of Block, as a person calls them.
@@ -973,7 +973,7 @@ export const es: MailQuiltLocale = {
   "shell.exportHtml": "Archivo HTML",
   "shell.exportHtmlHelp": "El correo, listo para enviar",
   "shell.exportJson": "Archivo JSON",
-  "shell.exportJsonHelp": "Para abrirlo de nuevo en Mail Quilt",
+  "shell.exportJsonHelp": "Para abrirlo de nuevo en Mailquilt",
   "shell.exportFile": "Exportar {file}",
   "shell.more": "Más",
   "shell.importJson": "Importar JSON…",

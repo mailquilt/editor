@@ -1,8 +1,8 @@
 # @mailquilt/mcp
 
-Model Context Protocol (MCP) server for Mail Quilt (`mailquilt-mcp`). Exposes Mail Quilt's deterministic document engine (`@mailquilt/core`), renderer and checker (`@mailquilt/renderer`), and multi-format importers (`@mailquilt/importers`) over stdio JSON-RPC 2.0 so coding agents can create, import, edit, check, and render Format `v7` email JSON files safely without a DOM.
+Model Context Protocol (MCP) server for Mailquilt (`mailquilt-mcp`). Exposes Mailquilt's deterministic document engine (`@mailquilt/core`), renderer and checker (`@mailquilt/renderer`), and multi-format importers (`@mailquilt/importers`) over stdio JSON-RPC 2.0 so coding agents can create, import, edit, check, and render Format `v7` email JSON files safely without a DOM.
 
-Part of the [Mail Quilt](https://editor.mailquilt.com/docs/packages) suite — free, MIT-licensed packages for adding a drag-and-drop email editor to any web app.
+Part of the [Mailquilt](https://editor.mailquilt.com/docs/packages) suite — free, MIT-licensed packages for adding a drag-and-drop email editor to any web app.
 
 ## Prerequisites
 

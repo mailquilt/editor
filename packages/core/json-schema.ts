@@ -265,20 +265,20 @@ export const writeJsonSchema = async (outDir: URL) => {
       ? {
           $id: `${packageJson.homepage}/schema/v${DOCUMENT_VERSION}.json`,
           $schema,
-          description: `An email as Mail Quilt saves it. A few rules that compare one value with another, such as every ID being different, are checked by loadDocument in @mailquilt/core: ${packageJson.homepage}/docs/document-format#json-schema`,
+          description: `An email as Mailquilt saves it. A few rules that compare one value with another, such as every ID being different, are checked by loadDocument in @mailquilt/core: ${packageJson.homepage}/docs/document-format#json-schema`,
           oneOf: variants,
           properties: {
             // Older versions load too, once upgraded, but this schema is for this one.
             version: { const: DOCUMENT_VERSION },
           },
-          title: `Mail Quilt email, format version ${DOCUMENT_VERSION}`,
+          title: `Mailquilt email, format version ${DOCUMENT_VERSION}`,
           type: "object",
         }
       : {
           $id: `${packageJson.homepage}/schema/v${DOCUMENT_VERSION}.json`,
           $schema,
-          description: `An email as Mail Quilt saves it. A few rules that compare one value with another, such as every ID being different, are checked by loadDocument in @mailquilt/core: ${packageJson.homepage}/docs/document-format#json-schema`,
-          title: `Mail Quilt email, format version ${DOCUMENT_VERSION}`,
+          description: `An email as Mailquilt saves it. A few rules that compare one value with another, such as every ID being different, are checked by loadDocument in @mailquilt/core: ${packageJson.homepage}/docs/document-format#json-schema`,
+          title: `Mailquilt email, format version ${DOCUMENT_VERSION}`,
           ...schema,
           properties: {
             ...schema.properties,

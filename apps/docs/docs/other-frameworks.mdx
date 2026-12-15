@@ -1,11 +1,11 @@
 ---
 title: Vue, Angular and Svelte
-description: Use the Mail Quilt email editor, a Web Component, in Vue, Angular or Svelte. Let the framework know the element, pass the email in, listen for its events, and get its types.
+description: Use the Mailquilt email editor, a Web Component, in Vue, Angular or Svelte. Let the framework know the element, pass the email in, listen for its events, and get its types.
 seo:
   title: "Use the drag-and-drop email editor in Vue, Angular and Svelte"
 ---
 
-There's no Mail Quilt component for these frameworks. The editor is a Web Component, so each of them uses the `<mail-quilt>` element directly, as the [quick start](./quick-start) does. Mail Quilt's tests build the code on this page in a Vue 3.5, an Angular 22 and a Svelte 5 app, type-check it, and run it in a browser, so it works as written.
+There's no Mailquilt component for these frameworks. The editor is a Web Component, so each of them uses the `<mailquilt-editor>` element directly, as the [quick start](./quick-start) does. Mailquilt's tests build the code on this page in a Vue 3.5, an Angular 22 and a Svelte 5 app, type-check it, and run it in a browser, so it works as written.
 
 ```package-install
 npm install @mailquilt/editor
@@ -13,7 +13,7 @@ npm install @mailquilt/editor
 
 Four things change from framework to framework:
 
-- **Telling the framework** that `<mail-quilt>` is an element, not one of its own components.
+- **Telling the framework** that `<mailquilt-editor>` is an element, not one of its own components.
 - **Passing the email as a property.** An attribute can only be a string, and `value` is an object.
 - **Listening for `mq-change` and `mq-error`,** the editor's events.
 - **Typing the element,** so its properties, its events and `exportHtml()` are checked.
@@ -28,7 +28,7 @@ Each one opens `starterEmail`, the email to open when nothing is saved yet, from
 
 ## Vue
 
-Tell Vue's compiler that tags starting with `mail-quilt` are custom elements, in your Vite config:
+Tell Vue's compiler that tags starting with `mailquilt-` are custom elements, in your Vite config:
 
 <include meta='title="vite.config.js"'>
   ./_quick-start/vue/vite.config.js
@@ -46,17 +46,17 @@ Then use the element in a component:
 
 For types, add this file to your `src` folder:
 
-<include meta='title="src/mail-quilt.d.ts"'>
-  ./_quick-start/vue/src/mail-quilt.d.ts
+<include meta='title="src/mailquilt.d.ts"'>
+  ./_quick-start/vue/src/mailquilt.d.ts
 </include>
 
-`@mailquilt/editor/vue` tells Vue's templates about `<mail-quilt>` and `<mail-quilt-shell>`: their properties as props, `$event` in `@mq-change` and `@mq-error`, and the element `useTemplateRef` gives you. Without it, `vue-tsc` doesn't check any of them.
+`@mailquilt/editor/vue` tells Vue's templates about `<mailquilt-editor>` and `<mailquilt-shell>`: their properties as props, `$event` in `@mq-change` and `@mq-error`, and the element `useTemplateRef` gives you. Without it, `vue-tsc` doesn't check any of them.
 
 [Vue and Web Components](https://vuejs.org/guide/extras/web-components.html) has the details.
 
 ## Angular
 
-Add `CUSTOM_ELEMENTS_SCHEMA` to the component that uses the element, so Angular doesn't treat `<mail-quilt>` as an unknown element:
+Add `CUSTOM_ELEMENTS_SCHEMA` to the component that uses the element, so Angular doesn't treat `<mailquilt-editor>` as an unknown element:
 
 <include meta='title="src/app/email-editor.ts"'>
   ./_quick-start/angular/src/app/email-editor.ts
@@ -72,7 +72,7 @@ Angular's [advanced component configuration](https://angular.dev/guide/component
 
 ## Svelte
 
-Svelte knows `<mail-quilt>` is a custom element from the dash in its name, so there's nothing to set up. Use the element in a component:
+Svelte knows `<mailquilt-editor>` is a custom element from the dash in its name, so there's nothing to set up. Use the element in a component:
 
 <include meta='title="src/email-editor.svelte"'>
   ./_quick-start/svelte/src/email-editor.svelte
@@ -84,16 +84,16 @@ Svelte knows `<mail-quilt>` is a custom element from the dash in its name, so th
 
 For types, add this file to your `src` folder:
 
-<include meta='title="src/mail-quilt.d.ts"'>
-  ./_quick-start/svelte/src/mail-quilt.d.ts
+<include meta='title="src/mailquilt.d.ts"'>
+  ./_quick-start/svelte/src/mailquilt.d.ts
 </include>
 
-`@mailquilt/editor/svelte` tells Svelte about the attributes of `<mail-quilt>` and `<mail-quilt-shell>`: their properties, and the events `onmq-change` and `onmq-error` get. Without it, the events have no types, which strict TypeScript refuses, and the properties aren't checked.
+`@mailquilt/editor/svelte` tells Svelte about the attributes of `<mailquilt-editor>` and `<mailquilt-shell>`: their properties, and the events `onmq-change` and `onmq-error` get. Without it, the events have no types, which strict TypeScript refuses, and the properties aren't checked.
 
 ## The Shell
 
-`<mail-quilt-shell>`, a whole editor page with the email's name, Export and Import, and saving in the browser, works the same way, and `@mailquilt/editor/vue` and `@mailquilt/editor/svelte` type `<mail-quilt-shell>` too. [The Shell](./shell) says what it takes.
+`<mailquilt-shell>`, a whole editor page with the email's name, Export and Import, and saving in the browser, works the same way, and `@mailquilt/editor/vue` and `@mailquilt/editor/svelte` type `<mailquilt-shell>` too. [The Shell](./shell) says what it takes.
 
 ## With server rendering
 
-In Nuxt, Angular with server rendering or SvelteKit, the server sends an empty `<mail-quilt>`, and the editor imports and starts in the browser (never import `@mailquilt/editor` at the top level of a module evaluated on the server, since it references `HTMLElement`). See [Server rendering in React](./react#server-rendering-nextjs-react-router-tanstack-start-astro) for the client-only loading pattern.
+In Nuxt, Angular with server rendering or SvelteKit, the server sends an empty `<mailquilt-editor>`, and the editor imports and starts in the browser (never import `@mailquilt/editor` at the top level of a module evaluated on the server, since it references `HTMLElement`). See [Server rendering in React](./react#server-rendering-nextjs-react-router-tanstack-start-astro) for the client-only loading pattern.

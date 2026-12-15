@@ -12,7 +12,7 @@ import { planCommand } from "./commands.js";
 import type { RefusalCode } from "./commands.js";
 import type { CustomBlockDefinition } from "./custom-blocks.js";
 import type { BlocksDocument } from "./document.js";
-import { MailQuiltError } from "./errors.js";
+import { MailquiltError } from "./errors.js";
 import { isSameDocument } from "./is-same-document.js";
 import { loadBlocksDocument } from "./load-document.js";
 import type { LoadBlocksResult } from "./load-document.js";
@@ -101,7 +101,7 @@ export interface Editor {
   ) => () => void;
 }
 
-/** Alias retained for internal Mail Quilt packages (`applyAll` is now public on `Editor`). */
+/** Alias retained for internal Mailquilt packages (`applyAll` is now public on `Editor`). */
 export type InternalEditor = Editor;
 
 /** Joins two setProps Operations if they change the same target. */
@@ -406,7 +406,7 @@ export interface CreateEditorOptions {
  *
  * @param options - Initial `BlocksDocument` and optional Custom Block definitions.
  * @returns A headless `Editor` instance.
- * @throws {MailQuiltError} If `options.document` fails `loadBlocksDocument()` (including when passed an `HtmlDocument`).
+ * @throws {MailquiltError} If `options.document` fails `loadBlocksDocument()` (including when passed an `HtmlDocument`).
  * @example
  * ```ts
  * const editor = createEditor({ document: createEmail() });
@@ -421,7 +421,7 @@ export interface CreateEditorOptions {
 export const createEditor = (options: CreateEditorOptions): Editor => {
   const loaded = loadBlocksDocument(options.document);
   if (!loaded.ok) {
-    throw new MailQuiltError(loaded.code, loaded.reason);
+    throw new MailquiltError(loaded.code, loaded.reason);
   }
   return editorOfLoaded(loaded, { customBlocks: options.customBlocks });
 };

@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import type { MailQuilt, MailQuiltShell } from "../src/index.js";
+import type { MailquiltEditor, MailquiltShell } from "../src/index.js";
 import {
   announcement,
   barButton,
@@ -258,7 +258,7 @@ test.describe("on a phone", () => {
       [["Bottom"]],
     ]);
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).mergeTags = [
+      (element as MailquiltEditor).mergeTags = [
         { label: "First name", name: "first_name" },
         { label: "Last name", name: "last_name" },
         { name: "company" },
@@ -355,11 +355,11 @@ test.describe("on a phone", () => {
     ).toBe(1);
     expect(await violations(page)).toStrictEqual([]);
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).theme = "dark";
+      (element as MailquiltEditor).theme = "dark";
     });
     expect(await violations(page)).toStrictEqual([]);
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).theme = "light";
+      (element as MailquiltEditor).theme = "light";
     });
     // Escape directly from Paste below dismisses the notice first while keeping More open.
     await paste.focus();
@@ -419,7 +419,7 @@ test.describe("on a phone", () => {
     await serveImages(context);
     await openEmail(page, [[["A"]]]);
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).uploadImage = () =>
+      (element as MailquiltEditor).uploadImage = () =>
         // oxlint-disable-next-line promise/avoid-new -- Defer completion so the initial paste announcement stays readable.
         new Promise((resolve) => {
           Object.assign(window, { finishPasteUpload: resolve });
@@ -494,12 +494,12 @@ test.describe("on a phone", () => {
     expect(noticeBox.x).toBeGreaterThanOrEqual(0);
     expect(noticeBox.x + noticeBox.width).toBeLessThanOrEqual(390);
     for (const theme of ["light", "dark"]) {
-      await page.locator("mail-quilt-shell").evaluate((element, chosen) => {
+      await page.locator("mailquilt-shell").evaluate((element, chosen) => {
         element.setAttribute("theme", chosen);
       }, theme);
-      expect(await violations(page, "mail-quilt-shell")).toStrictEqual([]);
+      expect(await violations(page, "mailquilt-shell")).toStrictEqual([]);
     }
-    await page.locator("mail-quilt-shell").evaluate((element) => {
+    await page.locator("mailquilt-shell").evaluate((element) => {
       element.setAttribute("theme", "light");
     });
 
@@ -537,8 +537,8 @@ test.describe("on a phone", () => {
   }) => {
     await page.setViewportSize({ height: 800, width: 320 });
     await openFullWidth(page);
-    await page.locator("mail-quilt-shell").evaluate((element) => {
-      const shell = element as MailQuiltShell;
+    await page.locator("mailquilt-shell").evaluate((element) => {
+      const shell = element as MailquiltShell;
       shell.strings = {
         "canvas.tapBlock": "Tap a Block in the email to change what it holds",
       };
@@ -563,7 +563,7 @@ test.describe("on a phone", () => {
         return noticeBox.y + noticeBox.height <= latestBarBox.y;
       })
       .toBe(true);
-    expect(await violations(page, "mail-quilt-shell")).toStrictEqual([]);
+    expect(await violations(page, "mailquilt-shell")).toStrictEqual([]);
   });
 
   for (const width of [390, 320]) {
@@ -993,7 +993,7 @@ test.describe("on a phone", () => {
 
     expect(await violations(page)).toStrictEqual([]);
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).theme = "dark";
+      (element as MailquiltEditor).theme = "dark";
     });
     expect(await violations(page)).toStrictEqual([]);
   });
@@ -1114,8 +1114,8 @@ test.describe("on a phone", () => {
       });
       email.settings.style = { buttonBorderRadius: 12 };
       await openFullWidth(page);
-      await page.locator("mail-quilt-shell").evaluate((element, value) => {
-        (element as MailQuiltShell).value = value;
+      await page.locator("mailquilt-shell").evaluate((element, value) => {
+        (element as MailquiltShell).value = value;
       }, email);
       await canvas(page)
         .getByRole("tab", { exact: true, name: "Style" })
@@ -1137,10 +1137,10 @@ test.describe("on a phone", () => {
           )
       ).toBe(true);
       for (const theme of ["light", "dark"]) {
-        await page.locator("mail-quilt-shell").evaluate((element, chosen) => {
+        await page.locator("mailquilt-shell").evaluate((element, chosen) => {
           element.setAttribute("theme", chosen);
         }, theme);
-        expect(await violations(page, "mail-quilt-shell")).toStrictEqual([]);
+        expect(await violations(page, "mailquilt-shell")).toStrictEqual([]);
       }
     });
   }
@@ -1154,11 +1154,14 @@ test.describe("on a phone", () => {
     );
     await openEmail(page, [[["A"]]]);
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).fonts = Array.from({ length: 30 }, (_, index) => ({
-        fallback: "serif",
-        name: `Font ${index}`,
-        url: `https://fonts.example.com/${index}.css`,
-      }));
+      (element as MailquiltEditor).fonts = Array.from(
+        { length: 30 },
+        (_, index) => ({
+          fallback: "serif",
+          name: `Font ${index}`,
+          url: `https://fonts.example.com/${index}.css`,
+        })
+      );
     });
     await canvas(page).getByRole("tab", { exact: true, name: "Style" }).click();
     // On a phone, the fonts are in the Text section.
@@ -1277,7 +1280,7 @@ test.describe("on a phone", () => {
     await expect(note).toBeVisible();
     await expect(note).toBeInViewport();
     await expect(note).toContainText("No preheader");
-    expect(await violations(page, "mail-quilt")).toEqual([]);
+    expect(await violations(page, "mailquilt-editor")).toEqual([]);
 
     await page.keyboard.press("Escape");
     await expect(more).toBeHidden();
@@ -1373,10 +1376,10 @@ test.describe("on a phone", () => {
     await expect(topMenu).toBeHidden();
     await expect(notice).toBeVisible();
     for (const theme of ["light", "dark"]) {
-      await page.locator("mail-quilt-shell").evaluate((element, chosen) => {
+      await page.locator("mailquilt-shell").evaluate((element, chosen) => {
         element.setAttribute("theme", chosen);
       }, theme);
-      expect(await violations(page, "mail-quilt-shell")).toStrictEqual([]);
+      expect(await violations(page, "mailquilt-shell")).toStrictEqual([]);
     }
   });
 
@@ -1493,7 +1496,7 @@ test.describe("on a phone", () => {
     // to the width there is.
     await page.addStyleTag({
       content:
-        "mail-quilt { align-self: flex-start !important; max-width: 100% !important }",
+        "mailquilt-editor { align-self: flex-start !important; max-width: 100% !important }",
     });
     await expect(textBlock(page)).toHaveText("Hello");
     const { width: narrowWidth } = await boxOf(canvas(page));
@@ -1644,7 +1647,7 @@ test.describe("on a phone", () => {
     const empty = { ...emailWith([]), rows: [] };
     await canvas(page).evaluate(
       (el, { emptyDoc, starterDoc }) => {
-        const editor = el as MailQuilt;
+        const editor = el as MailquiltEditor;
         editor.starterEmails = [
           {
             description: "Simple newsletter",
@@ -1705,7 +1708,7 @@ test.describe("on a phone", () => {
 
     // Failed image upload error is visible inside the Image Inspector sheet.
     await canvas(page).evaluate((el) => {
-      (el as MailQuilt).uploadImage = () =>
+      (el as MailquiltEditor).uploadImage = () =>
         Promise.reject(new Error("Upload failed"));
     });
     await canvas(page).locator('[data-block-id="img-1"]').click();
@@ -1901,7 +1904,7 @@ test.describe("the Shell on a phone", () => {
     });
     await page.goto("/shell.html?narrow&refused-first");
     await expect(
-      page.locator("mail-quilt-shell").getByRole("alert")
+      page.locator("mailquilt-shell").getByRole("alert")
     ).toContainText("newer");
 
     await topMenuButton(page).click();
@@ -1919,9 +1922,9 @@ test.describe("the Shell on a phone", () => {
     await settle(page);
     expect(downloads).toBe(0);
 
-    await page.locator("mail-quilt-shell").evaluate(
+    await page.locator("mailquilt-shell").evaluate(
       (element, email) => {
-        (element as MailQuiltShell).value = email;
+        (element as MailquiltShell).value = email;
       },
       emailWith([[["Filled"]]])
     );
@@ -1947,7 +1950,7 @@ test.describe("the Shell on a phone", () => {
     await page.evaluate(() => {
       document.documentElement.setAttribute("lang", "de");
     });
-    await page.locator("mail-quilt-shell").evaluate((element) => {
+    await page.locator("mailquilt-shell").evaluate((element) => {
       element.setAttribute("heading", "בריכה");
     });
 
@@ -1961,7 +1964,7 @@ test.describe("the Shell on a phone", () => {
     await expect(hebrewHeading).toHaveAttribute("dir", "auto");
     await expect(hebrewHeading).toHaveCSS("direction", "rtl");
 
-    await page.locator("mail-quilt-shell").evaluate((element) => {
+    await page.locator("mailquilt-shell").evaluate((element) => {
       element.setAttribute("heading", "Welcome email");
     });
     const englishHeading = title.getByText("Welcome email", { exact: true });
@@ -1970,7 +1973,7 @@ test.describe("the Shell on a phone", () => {
     await expect(englishHeading).toHaveCSS("direction", "ltr");
 
     await menu.getByRole("button", { exact: true, name: "Done" }).click();
-    await page.locator("mail-quilt-shell").evaluate((element) => {
+    await page.locator("mailquilt-shell").evaluate((element) => {
       element.removeAttribute("heading");
     });
     await focusStartOfTextBlock(page);
@@ -2002,7 +2005,7 @@ test.describe("the Shell on a phone", () => {
     await topMenuButton(page).click();
     const menuSheet = sheet(page, /^Email/u);
     await expect(menuSheet).toBeVisible();
-    expect(await violations(page, "mail-quilt-shell")).toEqual([]);
+    expect(await violations(page, "mailquilt-shell")).toEqual([]);
 
     const menu = canvas(page);
     for (const name of ["Fade", "Export HTML file", "Import JSON…"]) {

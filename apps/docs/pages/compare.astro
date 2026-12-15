@@ -1,22 +1,22 @@
 ---
-// Mail Quilt beside the other ways to get an email editor into an app.
+// Mailquilt beside the other ways to get an email editor into an app.
 // Every line about another project was read from its own site or repository
 // on COMPARED. Check them again before changing that date.
 import { withBase } from "blume/components/islands/base-path.ts";
 
-import ChooseMailQuilt from "../components/choose-mail-quilt.astro";
+import ChooseMailquilt from "../components/choose-mailquilt.astro";
 import CompareTable from "../components/compare-table.astro";
 import SitePage from "../components/site-page.astro";
 import { COUNTS } from "../site/package-facts.ts";
-import { COMPARED, MAIL_QUILT, REASONS } from "../site/project.ts";
+import { COMPARED, MAILQUILT, REASONS } from "../site/project.ts";
 
 const tools = [
   {
-    cost: MAIL_QUILT.cost,
-    kind: MAIL_QUILT.what,
-    name: "Mail Quilt",
-    runs: MAIL_QUILT.source,
-    works: MAIL_QUILT.frameworks,
+    cost: MAILQUILT.cost,
+    kind: MAILQUILT.what,
+    name: "Mailquilt",
+    runs: MAILQUILT.source,
+    works: MAILQUILT.frameworks,
   },
   {
     cost: "Commercial. A free plan, then paid plans from $250 a month.",
@@ -94,15 +94,15 @@ const tools = [
 
 const elsewhere = [
   {
-    text: "Unlayer, Beefree and Topol are companies with support teams, and you can sign a contract with them. Mail Quilt is one person and a public issue tracker.",
+    text: "Unlayer, Beefree and Topol are companies with support teams, and you can sign a contract with them. Mailquilt is one person and a public issue tracker.",
     title: "You need someone to call",
   },
   {
-    text: "Mail Quilt's emails work in classic Outlook for Windows, with limits: emoji are black and white, and dark mode inverts the colors. Unlayer's docs say its exports include markup for classic Outlook, Topol says it tests its output in old Outlook, and Beefree says its output works in Outlook. If your emails must look exactly as designed in classic Outlook, compare their output with Mail Quilt's.",
+    text: "Mailquilt's emails work in classic Outlook for Windows, with limits: emoji are black and white, and dark mode inverts the colors. Unlayer's docs say its exports include markup for classic Outlook, Topol says it tests its output in old Outlook, and Beefree says its output works in Outlook. If your emails must look exactly as designed in classic Outlook, compare their output with Mailquilt's.",
     title: "Your emails must look exactly right in classic Outlook",
   },
   {
-    text: `Mail Quilt includes ${COUNTS.blocks} built-in Blocks, 1-file Custom Blocks, and 16 optional MIT Starter emails (@mailquilt/templates). If you want hundreds of pre-built commercial templates out of the box, commercial editors offer larger template catalogs.`,
+    text: `Mailquilt includes ${COUNTS.blocks} built-in Blocks, 1-file Custom Blocks, and 16 optional MIT Starter emails (@mailquilt/templates). If you want hundreds of pre-built commercial templates out of the box, commercial editors offer larger template catalogs.`,
     title: "You want a large commercial template catalog",
   },
   {
@@ -110,11 +110,11 @@ const elsewhere = [
     title: "Your emails are written in code",
   },
   {
-    text: "Mail Quilt only makes emails. GrapesJS, Unlayer and Beefree also build web pages.",
+    text: "Mailquilt only makes emails. GrapesJS, Unlayer and Beefree also build web pages.",
     title: "You're building pages as well",
   },
   {
-    text: "Mail Quilt offers a distraction-free Simple preset (preset=\"simple\") with / slash commands, while Maily and React Email's editor are built specifically around a single-document Tiptap writing model for mostly-text emails.",
+    text: "Mailquilt offers a distraction-free Simple preset (preset=\"simple\") with / slash commands, while Maily and React Email's editor are built specifically around a single-document Tiptap writing model for mostly-text emails.",
     title: "You only want a Tiptap document writer",
   },
 ];
@@ -129,12 +129,12 @@ const reasons = [
 ---
 
 <SitePage
-  description="How Mail Quilt compares with Unlayer, Beefree, Topol, GrapesJS, Easy Email, Templatical, Maily, React Email and EmailBuilder.js, and when to choose them."
-  title="Mail Quilt compared with Unlayer, Beefree, GrapesJS and others"
+  description="How Mailquilt compares with Unlayer, Beefree, Topol, GrapesJS, Easy Email, Templatical, Maily, React Email and EmailBuilder.js, and when to choose them."
+  title="Mailquilt compared with Unlayer, Beefree, GrapesJS and others"
 >
   <header class="site-intro">
     <div class="site-wrap">
-      <h1 class="site-h1">Mail Quilt and the alternatives</h1>
+      <h1 class="site-h1">Mailquilt and the alternatives</h1>
       <p class="site-lead">
         There are good email editors you can embed, and some will suit you better
         than this one. This page says which, and when.
@@ -183,16 +183,16 @@ const reasons = [
     <p class="site-measure row-by-row" slot="after">
       Row by row:{" "}
       <a class="site-link" href={withBase("/compare/unlayer")}
-        >Mail Quilt and Unlayer</a
+        >Mailquilt and Unlayer</a
       >,{" "}
       <a class="site-link" href={withBase("/compare/beefree")}
-        >Mail Quilt and Beefree SDK</a
+        >Mailquilt and Beefree SDK</a
       >,{" "}
       <a class="site-link" href={withBase("/compare/grapesjs")}
-        >Mail Quilt and GrapesJS</a
+        >Mailquilt and GrapesJS</a
       >, and{" "}
       <a class="site-link" href={withBase("/compare/easy-email")}
-        >Mail Quilt and Easy Email</a
+        >Mailquilt and Easy Email</a
       >.
     </p>
   </CompareTable>
@@ -213,7 +213,7 @@ const reasons = [
     </div>
   </section>
 
-  <ChooseMailQuilt
+  <ChooseMailquilt
     next={{ href: "/why", label: "Read why it exists" }}
     reasons={reasons}
   />

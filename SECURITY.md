@@ -8,4 +8,4 @@ Say which package and version it affects, and how to reproduce it. You'll get a 
 
 ## Supported versions
 
-Fixes go into the latest release of the `@mailquilt` packages. Mail Quilt is before `1.0`, so an older minor version doesn't get them.
+Fixes go into the latest release of the `@mailquilt` packages. Mailquilt is before `1.0`, so an older minor version doesn't get them.

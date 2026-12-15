@@ -24,7 +24,7 @@ export const LAYOUT_WIDTHS: Record<RowLayout, readonly number[]> = {
 
 /**
  * The preset a Row uses. A saved email may have other widths, so none.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const rowLayoutOf = ({ columns }: Row) =>
   ROW_LAYOUTS.find((layout) => {

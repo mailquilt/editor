@@ -4,7 +4,7 @@ import {
   isHtmlDocument,
   isRtlLanguage,
   loadDocument,
-  MailQuiltError,
+  MailquiltError,
   sanitizeEmailHtml,
 } from "@mailquilt/core";
 import type {
@@ -246,7 +246,7 @@ export interface CheckEmailOptions extends RenderEmailOptions {
    */
   brand?: BrandCheckOptions | undefined;
   /**
-   * Optional async broken-link callback supplied by the Host app. Mail Quilt
+   * Optional async broken-link callback supplied by the Host app. Mailquilt
    * never performs network requests on its own.
    */
   checkLinks?: LinkChecker | undefined;
@@ -918,7 +918,7 @@ const settingsProblems = (
 
 /**
  * Gmail shows only the start of an email whose HTML is larger, in bytes.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export { GMAIL_CLIP_BYTES } from "./gmail-size.js";
 
@@ -1313,7 +1313,7 @@ const collectV6GovernanceProblems = (
  * order, then the email as a whole, followed by optional Brand Check,
  * Can I email compatibility advisories, broken-link checks, and custom rules.
  * `document` is checked as `renderEmail` checks it, and the promise rejects
- * with the reason if it isn't an email Mail Quilt accepts. It renders the email
+ * with the reason if it isn't an email Mailquilt accepts. It renders the email
  * to measure its HTML, unless `html` is given.
  */
 const HTML_LANG_ATTR =
@@ -1552,10 +1552,10 @@ const checkHtmlDocument = async (
  * `compatibility` is enabled, client advisories carry `severity: "advisory"`;
  * filter on `p.severity !== "advisory"` when gating a send or CI check.
  *
- * @param document - Mail Quilt email document (`BlocksDocument`, `HtmlDocument`, or older `v1`–`v6` JSON).
+ * @param document - Mailquilt email document (`BlocksDocument`, `HtmlDocument`, or older `v1`–`v6` JSON).
  * @param options - Optional pre-rendered `html`, `mergeTags`, `brand`, `compatibility`, `checkLinks`, `rules`, `signal`, and rendering options.
  * @returns Array of structured `Problem` findings.
- * @throws {MailQuiltError} Rejects with a typed `MailQuiltError` if `document` fails `loadDocument()`.
+ * @throws {MailquiltError} Rejects with a typed `MailquiltError` if `document` fails `loadDocument()`.
  * @example
  * ```ts
  * const html = await renderEmail(savedEmail);
@@ -1580,7 +1580,7 @@ export const checkEmail = async (
   } = options;
   const loaded = loadDocument(document);
   if (!loaded.ok) {
-    throw new MailQuiltError(loaded.code, loaded.reason);
+    throw new MailquiltError(loaded.code, loaded.reason);
   }
   if (isHtmlDocument(loaded.document)) {
     return await checkHtmlDocument(loaded.document, {

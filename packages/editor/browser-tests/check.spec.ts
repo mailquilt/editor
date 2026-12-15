@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import type { MailQuilt } from "../src/index.js";
+import type { MailquiltEditor } from "../src/index.js";
 import {
   announcement,
   blockGroup,
@@ -37,10 +37,10 @@ import {
 /** Counts the times `exportHtml` runs, which is what Check renders with. */
 const countExports = (page: Page) =>
   canvas(page).evaluate((element) => {
-    const mailQuilt = element as MailQuilt;
-    const original = mailQuilt.exportHtml.bind(mailQuilt);
+    const mailquilt = element as MailquiltEditor;
+    const original = mailquilt.exportHtml.bind(mailquilt);
     window.document.documentElement.dataset.exports = "0";
-    mailQuilt.exportHtml = () => {
+    mailquilt.exportHtml = () => {
       const { dataset } = window.document.documentElement;
       dataset.exports = String(Number(dataset.exports) + 1);
       return original();
@@ -51,7 +51,7 @@ const exportCount = (page: Page) =>
   page.evaluate(() => window.document.documentElement.dataset.exports);
 
 /** Gives the element what a Host app would, as properties. */
-const giveHost = (page: Page, properties: Partial<MailQuilt>) =>
+const giveHost = (page: Page, properties: Partial<MailquiltEditor>) =>
   canvas(page).evaluate((element, given) => {
     Object.assign(element, given);
   }, properties);
@@ -349,9 +349,9 @@ test("a fix button opens Edit with focus in the field to fix, and the Problem un
   await setBlocks(page, ["image"]);
   await openCheck(page);
   await expect(checkPanel(page)).toContainText("3 things to fix.");
-  expect(await violations(page, "mail-quilt", { excludeIframe: true })).toEqual(
-    []
-  );
+  expect(
+    await violations(page, "mailquilt-editor", { excludeIframe: true })
+  ).toEqual([]);
   const problem = checkPanel(page).getByRole("listitem").filter({
     hasText: "Image has no alt text",
   });
@@ -713,7 +713,7 @@ test.describe("the Plain text and HTML tabs", () => {
 
     await expect(shown(page, "Plain text")).toHaveText("Hi Ana");
     expect(
-      await violations(page, "mail-quilt", { excludeIframe: true })
+      await violations(page, "mailquilt-editor", { excludeIframe: true })
     ).toEqual([]);
 
     // As it's sent, so a sample never goes to every reader.
@@ -731,7 +731,7 @@ test.describe("the Plain text and HTML tabs", () => {
       .click();
     await expect(shown(page, "Plain text")).toHaveText(
       await canvas(page).evaluate((element) =>
-        (element as MailQuilt).exportText()
+        (element as MailquiltEditor).exportText()
       )
     );
     await expect(shown(page, "Plain text")).toHaveText("Hi {{first_name}}");
@@ -792,7 +792,7 @@ test.describe("the Plain text and HTML tabs", () => {
           element.setAttribute("theme", chosen);
         }, theme);
         expect(
-          await violations(page, "mail-quilt", { excludeIframe: true })
+          await violations(page, "mailquilt-editor", { excludeIframe: true })
         ).toStrictEqual([]);
       }
       await canvas(page).evaluate((element) => {
@@ -866,7 +866,7 @@ test.describe("the Plain text and HTML tabs", () => {
       canvas(page).getByRole("switch", { name: "Show sample values" })
     ).toHaveCount(0);
     expect(
-      await violations(page, "mail-quilt", { excludeIframe: true })
+      await violations(page, "mailquilt-editor", { excludeIframe: true })
     ).toEqual([]);
 
     await keepNextCopy(page);
@@ -948,7 +948,7 @@ const giveSendTest = (page: Page) =>
       settleTest: (rejection?: unknown) => void;
     };
     held.sent = [];
-    (element as MailQuilt).sendTest = (email) => {
+    (element as MailquiltEditor).sendTest = (email) => {
       held.sent.push(email);
       // oxlint-disable-next-line promise/avoid-new -- The test settles each send.
       return new Promise((resolve, reject) => {
@@ -1036,7 +1036,7 @@ test.describe("Send a test", () => {
     await expect(announcement(page)).toHaveText("Test sent.");
     await expect(sendTestButton(page)).toBeFocused();
     const text = await canvas(page).evaluate((element) =>
-      (element as MailQuilt).exportText()
+      (element as MailquiltEditor).exportText()
     );
     expect(
       await page.evaluate(() => (window as unknown as { sent: unknown[] }).sent)

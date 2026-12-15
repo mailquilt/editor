@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import type { MailQuilt } from "../src/index.js";
+import type { MailquiltEditor } from "../src/index.js";
 import {
   addPanel,
   barButton,
@@ -122,7 +122,7 @@ test.describe("a tooltip", () => {
       // Wide enough for the desktop layout rather than the phone layout.
       dialog.style.width = "90vw";
       document.body.append(dialog);
-      dialog.append(document.querySelector("mail-quilt") as HTMLElement);
+      dialog.append(document.querySelector("mailquilt-editor") as HTMLElement);
       dialog.showModal();
     });
     await page.mouse.move(0, 0);
@@ -152,7 +152,7 @@ test.describe("a tooltip", () => {
   }) => {
     await openEmail(page, [[["A"]]]);
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).strings = {
+      (element as MailquiltEditor).strings = {
         "topBar.modeKeys":
           "{mode} (← → zum Wechseln zwischen den Modi und noch ein längerer Text)",
       };
@@ -281,7 +281,7 @@ test.describe("theme tokens", () => {
 
     // As a property, which the attribute follows, as the theme is drawn from it.
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).theme = "dark";
+      (element as MailquiltEditor).theme = "dark";
     });
 
     await expect(canvas(page)).toHaveAttribute("theme", "dark");
@@ -511,7 +511,8 @@ test("a host restyles the editor's frame through its part", async ({
   const frame = canvas(page).locator('[part="frame"]');
 
   await page.addStyleTag({
-    content: "mail-quilt::part(frame) { border-radius: 0; box-shadow: none; }",
+    content:
+      "mailquilt-editor::part(frame) { border-radius: 0; box-shadow: none; }",
   });
 
   await expect(frame).toHaveCSS("border-radius", "0px");
@@ -524,7 +525,7 @@ test("a selected Block's tag stays readable with dark theme tokens", async ({
   await openBlocks(page, ["text"]);
   await page.addStyleTag({
     content:
-      "mail-quilt { --mq-color-surface: #16181d; --mq-color-text: #f7f7f8; }",
+      "mailquilt-editor { --mq-color-surface: #16181d; --mq-color-text: #f7f7f8; }",
   });
 
   await blockGroup(page, "Text").focus();

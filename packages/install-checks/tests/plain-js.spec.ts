@@ -554,7 +554,7 @@ test("editing and exporting still work when localStorage.setItem throws", async 
   await page.keyboard.type("Still works ");
 
   const immediateValue = await page
-    .locator("mail-quilt")
+    .locator("mailquilt-editor")
     .evaluate((element) =>
       JSON.stringify((element as { value?: unknown }).value)
     );
@@ -1160,7 +1160,7 @@ test("0.11.0 packed tarballs support validated remote Operations, ChangeMeta ori
   });
 });
 
-test("0.11.0 packed <mail-quilt> supports applyRemote, setPresence, mq-presence, and comments in the browser", async ({
+test("0.11.0 packed <mailquilt-editor> supports applyRemote, setPresence, mq-presence, and comments in the browser", async ({
   browserName,
   page,
 }) => {
@@ -1169,12 +1169,12 @@ test("0.11.0 packed <mail-quilt> supports applyRemote, setPresence, mq-presence,
     "Browser-specific rendering is covered across all 3 engines in packages/editor/browser-tests/collaboration.spec.ts."
   );
   await page.goto(url);
-  await expect(page.locator("mail-quilt")).toBeVisible();
+  await expect(page.locator("mailquilt-editor")).toBeVisible();
 
   const summary = await page.evaluate(async () => {
-    const editor = document.querySelector("mail-quilt");
+    const editor = document.querySelector("mailquilt-editor");
     if (!editor || editor.value?.kind !== "blocks") {
-      throw new Error("Expected <mail-quilt> with a blocks document");
+      throw new Error("Expected <mailquilt-editor> with a blocks document");
     }
 
     const presenceEvents: unknown[] = [];

@@ -39,7 +39,7 @@ import type { Videos } from "./videos.js";
 /**
  * How the Add panel and picker, the Rows list, the Selection bar and its More
  * panel, and the format bar reach the editor. They touch nothing else of
- * `<mail-quilt>` or the Canvas. A new copy for each update.
+ * `<mailquilt-editor>` or the Canvas. A new copy for each update.
  *
  * An action that does more from the keyboard, such as moving focus or showing
  * its ring, takes `fromKeyboard`, which a button's click gives as

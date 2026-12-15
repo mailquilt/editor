@@ -1,5 +1,5 @@
 import "@mailquilt/editor";
-import type { EmailDocument, MailQuilt } from "@mailquilt/editor";
+import type { EmailDocument, MailquiltEditor } from "@mailquilt/editor";
 import { useRef, useState } from "react";
 
 import { starterEmail } from "./starter-email";
@@ -16,14 +16,14 @@ const savedEmail = (): EmailDocument => {
 };
 
 export const Editor = () => {
-  const editor = useRef<MailQuilt>(null);
+  const editor = useRef<MailquiltEditor>(null);
   const [email, setEmail] = useState(savedEmail);
   const [html, setHtml] = useState("");
   const [loadError, setLoadError] = useState("");
 
   return (
     <main>
-      <mail-quilt
+      <mailquilt-editor
         onmq-change={(event) => {
           const next = event.detail.document;
           setEmail(next);

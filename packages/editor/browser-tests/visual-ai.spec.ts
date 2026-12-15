@@ -6,8 +6,8 @@ import type {
   EditorAiClient,
   EditorAiDiffPlan,
   EditorAiProposeEditsResult,
-  MailQuilt,
-  MailQuiltShell,
+  MailquiltEditor,
+  MailquiltShell,
 } from "../src/index.js";
 import {
   boxOf,
@@ -178,10 +178,10 @@ interface MockAiOptions {
   holdProposeEdits?: boolean;
 }
 
-/** Attaches a deterministic in-page `EditorAiClient` stub onto `<mail-quilt>`. */
+/** Attaches a deterministic in-page `EditorAiClient` stub onto `<mailquilt-editor>`. */
 const attachMockAi = async (page: Page, options: MockAiOptions = {}) => {
   await canvas(page).evaluate((element, opts) => {
-    const mailQuilt = element as MailQuilt;
+    const mailquilt = element as MailquiltEditor;
     let shouldFailOnce = Boolean(opts.failOnce);
     let abortedCalls = 0;
 
@@ -361,7 +361,7 @@ const attachMockAi = async (page: Page, options: MockAiOptions = {}) => {
         if (problem.code === "image-without-alt" && problem.blockId) {
           const cmd: Command = {
             blockId: problem.blockId,
-            props: { alt: "Hero banner showcasing Mail Quilt spring launch" },
+            props: { alt: "Hero banner showcasing Mailquilt spring launch" },
             type: "updateBlockProps",
           };
           return await Promise.resolve({
@@ -384,7 +384,7 @@ const attachMockAi = async (page: Page, options: MockAiOptions = {}) => {
               previewDocument: document,
             },
             ok: true as const,
-            proposedValue: "Hero banner showcasing Mail Quilt spring launch",
+            proposedValue: "Hero banner showcasing Mailquilt spring launch",
             summary: "Add descriptive alt text to hero image",
           });
         }
@@ -432,7 +432,7 @@ const attachMockAi = async (page: Page, options: MockAiOptions = {}) => {
                         props: {
                           align: "left",
                           color: "#111827",
-                          content: makeRich("Introducing Mail Quilt 0.6"),
+                          content: makeRich("Introducing Mailquilt 0.6"),
                           fontSize: 28,
                           level: 1,
                         },
@@ -519,7 +519,7 @@ const attachMockAi = async (page: Page, options: MockAiOptions = {}) => {
       },
     };
 
-    mailQuilt.ai = client;
+    mailquilt.ai = client;
   }, options);
 };
 
@@ -538,13 +538,13 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
 
     // Simple mode has zero AI UI
     await canvas(page).evaluate((el) => {
-      (el as MailQuilt).preset = "simple";
+      (el as MailquiltEditor).preset = "simple";
     });
     await expect(aiToggle(page)).toHaveCount(0);
 
     // Check mode has zero Fix with AI buttons
     await canvas(page).evaluate((el) => {
-      (el as MailQuilt).preset = "studio";
+      (el as MailquiltEditor).preset = "studio";
     });
     await setValue(page, emailWithCheckProblems());
     await openCheck(page);
@@ -612,7 +612,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     await expect(canvas(page).getByTestId("ai-diff-added-row")).toHaveCount(1);
     // Document is still untouched until Accept
     const rowsBeforeAccept = await canvas(page).evaluate((el) => {
-      const val = (el as MailQuilt).value;
+      const val = (el as MailquiltEditor).value;
       return val && val.kind !== "html" ? val.rows.length : 0;
     });
     expect(rowsBeforeAccept).toBe(0);
@@ -620,7 +620,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     await canvas(page).getByTestId("ai-accept-all").click();
     await expect(aiRibbon(page)).toHaveCount(0);
     const rowsAfterAccept = await canvas(page).evaluate((el) => {
-      const val = (el as MailQuilt).value;
+      const val = (el as MailquiltEditor).value;
       return val && val.kind !== "html" ? val.rows.length : 0;
     });
     expect(rowsAfterAccept).toBe(1);
@@ -628,7 +628,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     // 1 undo step reverts back to empty email
     await undoButton(page).click();
     const rowsAfterUndo = await canvas(page).evaluate((el) => {
-      const val = (el as MailQuilt).value;
+      const val = (el as MailquiltEditor).value;
       return val && val.kind !== "html" ? val.rows.length : 0;
     });
     expect(rowsAfterUndo).toBe(0);
@@ -640,7 +640,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     await openTestPage(page);
     await setValue(page, sampleEmail());
     await canvas(page).evaluate((el) => {
-      (el as MailQuilt).mergeTags = [
+      (el as MailquiltEditor).mergeTags = [
         { label: "First name", name: "first_name" },
       ];
     });
@@ -677,7 +677,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     await expect(aiRibbon(page)).toHaveCount(0);
 
     const afterBatchCount = await canvas(page).evaluate((el) => {
-      const val = (el as MailQuilt).value;
+      const val = (el as MailquiltEditor).value;
       return val && val.kind !== "html"
         ? (val.rows[0]?.columns[0]?.blocks.length ?? 0)
         : 0;
@@ -688,7 +688,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     // Single Undo reverts BOTH modified text and added button!
     await undoButton(page).click();
     const afterUndo = await canvas(page).evaluate((el) => {
-      const val = (el as MailQuilt).value;
+      const val = (el as MailquiltEditor).value;
       const blocks =
         val && val.kind !== "html"
           ? (val.rows[0]?.columns[0]?.blocks ?? [])
@@ -709,7 +709,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     await attachMockAi(page);
 
     const beforeDoc = await canvas(page).evaluate((el) =>
-      structuredClone((el as MailQuilt).value)
+      structuredClone((el as MailquiltEditor).value)
     );
     await aiToggle(page).click();
     await aiPrompt(page).fill("Add button");
@@ -720,7 +720,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     await expect(aiRibbon(page)).toHaveCount(0);
 
     const afterDoc = await canvas(page).evaluate((el) =>
-      structuredClone((el as MailQuilt).value)
+      structuredClone((el as MailquiltEditor).value)
     );
     expect(afterDoc).toStrictEqual(beforeDoc);
     await expect(undoButton(page)).toBeDisabled();
@@ -746,7 +746,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
 
     await preview.getByRole("button", { name: "Apply Email style" }).click();
     const appliedStyle = await canvas(page).evaluate((el) => {
-      const val = (el as MailQuilt).value;
+      const val = (el as MailquiltEditor).value;
       if (!val || val.kind === "html") {
         return { bg: undefined, btnBg: undefined };
       }
@@ -760,7 +760,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     // Single Undo reverts both settings and Email style
     await undoButton(page).click();
     const revertedStyle = await canvas(page).evaluate((el) => {
-      const val = (el as MailQuilt).value;
+      const val = (el as MailquiltEditor).value;
       if (!val || val.kind === "html") {
         return { bg: undefined, btnBg: undefined };
       }
@@ -876,7 +876,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
 
     // Verify document has both alt text and preheader populated
     const fixed = await canvas(page).evaluate((el) => {
-      const doc = (el as MailQuilt).value;
+      const doc = (el as MailquiltEditor).value;
       const img =
         doc && doc.kind !== "html"
           ? doc.rows[0]?.columns[0]?.blocks[0]
@@ -890,19 +890,19 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     expect(fixed.preheader).toContain("spring showcase");
   });
 
-  test("10. <mail-quilt-shell> forwards ai property to inner <mail-quilt>", async ({
+  test("10. <mailquilt-shell> forwards ai property to inner <mailquilt-editor>", async ({
     page,
   }) => {
     await page.goto("/shell.html");
     await expect(textBlock(page)).toHaveText("Hello");
 
-    const shellEl = page.locator("mail-quilt-shell");
+    const shellEl = page.locator("mailquilt-shell");
     await expect(
-      shellEl.locator("mail-quilt").getByTestId("ai-toggle")
+      shellEl.locator("mailquilt-editor").getByTestId("ai-toggle")
     ).toHaveCount(0);
 
     await shellEl.evaluate((element) => {
-      const shell = element as MailQuiltShell;
+      const shell = element as MailquiltShell;
       // oxlint-disable-next-line unicorn/consistent-function-scoping -- Serialized inside page.evaluate().
       const noopFail = async () =>
         await Promise.resolve({
@@ -921,7 +921,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     });
 
     await expect(
-      shellEl.locator("mail-quilt").getByTestId("ai-toggle")
+      shellEl.locator("mailquilt-editor").getByTestId("ai-toggle")
     ).toBeVisible();
   });
 
@@ -978,7 +978,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     await openTestPage(page);
     await setValue(page, sampleEmail());
     await canvas(page).evaluate((el) => {
-      (el as MailQuilt).mergeTags = [
+      (el as MailquiltEditor).mergeTags = [
         { label: "First name", name: "first_name" },
       ];
     });
@@ -993,7 +993,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
 
     // Desktop Dark — AI Drawer + Active Diff
     await canvas(page).evaluate((el) => {
-      (el as MailQuilt).theme = "dark";
+      (el as MailquiltEditor).theme = "dark";
     });
     expect(await violations(page)).toStrictEqual([]);
 
@@ -1012,7 +1012,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
 
     // Desktop Light — Check Mode Auto-Fix
     await canvas(page).evaluate((el) => {
-      (el as MailQuilt).theme = "light";
+      (el as MailquiltEditor).theme = "light";
     });
     await setValue(page, emailWithCheckProblems());
     await openCheck(page);
@@ -1027,7 +1027,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     await canvas(page).getByRole("tab", { name: "Edit" }).click();
     await setValue(page, sampleEmail());
     await canvas(page).evaluate((el) => {
-      (el as MailQuilt).theme = "dark";
+      (el as MailquiltEditor).theme = "dark";
     });
     await aiToggle(page).click();
     await expect(sheet(page, "Ask AI")).toBeVisible();
@@ -1135,7 +1135,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
         key: "j",
         metaKey: keyMod === "Meta",
       });
-      document.querySelector("mail-quilt")?.dispatchEvent(event);
+      document.querySelector("mailquilt-editor")?.dispatchEvent(event);
       return event.defaultPrevented;
     }, mod);
     expect(prevented).toBe(false);

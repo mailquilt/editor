@@ -30,7 +30,7 @@ const packages = [
     install: true,
     label: "core",
     link: "Read how to change emails in code",
-    needs: "Needs no DOM, and nothing else from Mail Quilt.",
+    needs: "Needs no DOM, and nothing else from Mailquilt.",
     when: "You create, check or change emails in code.",
   },
   {
@@ -45,7 +45,7 @@ const packages = [
 ];
 const FIRST_PACKAGE = "editor";
 
-/** How much of Mail Quilt an app can take, from all of it to the least. */
+/** How much of Mailquilt an app can take, from all of it to the least. */
 const levels = [
   {
     build: "You build nothing.",
@@ -90,7 +90,7 @@ const levels = [
     <div class="home-packages">
       <!-- The logo's own 2x2 grid: three core packages and the five optional add-ons. -->
       <div
-        aria-label="The Mail Quilt packages"
+        aria-label="The Mailquilt packages"
         class="home-pieces"
         data-home-packages
         role="tablist"
@@ -142,8 +142,8 @@ const levels = [
               )}
               {id === "editor" && (
                 <p>
-                  The <code>&lt;mail-quilt&gt;</code> element, and{" "}
-                  <code>&lt;mail-quilt-shell&gt;</code>, an editor page
+                  The <code>&lt;mailquilt-editor&gt;</code> element, and{" "}
+                  <code>&lt;mailquilt-shell&gt;</code>, an editor page
                   ready-made. Works in React, Vue, Angular, Svelte, or from a
                   CDN on a page with no build step.
                 </p>

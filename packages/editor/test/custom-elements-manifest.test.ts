@@ -11,7 +11,7 @@ const themeSource = readFileSync(
 );
 
 describe(buildEditorManifests, () => {
-  it("lists every HostAppProperties field on both MailQuilt and MailQuiltShell", () => {
+  it("lists every HostAppProperties field on both MailquiltEditor and MailquiltShell", () => {
     const { customElementsManifest } = buildEditorManifests(themeSource);
     const declarations = customElementsManifest.modules[0]?.declarations ?? [];
     const expectedShared = [
@@ -22,7 +22,7 @@ describe(buildEditorManifests, () => {
       "value",
     ].toSorted();
 
-    for (const name of ["MailQuilt", "MailQuiltShell"]) {
+    for (const name of ["MailquiltEditor", "MailquiltShell"]) {
       const decl = declarations.find((entry) => entry.name === name);
       expect(decl).toBeDefined();
       const fieldNames = (decl?.members ?? [])

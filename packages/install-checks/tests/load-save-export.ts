@@ -71,7 +71,7 @@ export const checkRefusedDocument = async (page: Page, url: string) => {
   await expect(text).toHaveText("Hello");
 
   await page.evaluate(() => {
-    const editor = document.querySelector("mail-quilt") as unknown as {
+    const editor = document.querySelector("mailquilt-editor") as unknown as {
       value: unknown;
     };
     editor.value = { kind: "blocks", rows: [], version: 999 };
@@ -111,7 +111,7 @@ export const checkRefusedSavedEmail = async (page: Page, url: string) => {
  */
 export const checkShell = async (page: Page, url: string) => {
   const problems = collectProblems(page);
-  const shell = page.locator("mail-quilt-shell");
+  const shell = page.locator("mailquilt-shell");
   const text = page.getByRole("textbox", { name: "Text Block" });
 
   await page.goto(url);

@@ -27,7 +27,7 @@ type TextField = FieldBase & { type: "text" };
 /**
  * One control in the settings panel. Fields are data, so that one panel can show
  * every Block, Row and email setting.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export type SettingsField = FieldBase &
   (

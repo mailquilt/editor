@@ -1,27 +1,27 @@
 ---
 title: Let customers design emails
-description: How the Mail Quilt packages fit an app whose customers design its emails, from where the editor goes to Merge Tags, starter emails and rendering at send time.
+description: How the Mailquilt packages fit an app whose customers design its emails, from where the editor goes to Merge Tags, starter emails and rendering at send time.
 seo:
   title: "Let your customers design emails in your SaaS app"
 ---
 
-If your app sends email for its customers, such as receipts, reminders or newsletters, sooner or later they'll want to design those emails themselves. This page shows how Mail Quilt fits that: where the editor goes, where each email is kept, how Merge Tags reach the service that sends, and what to tell customers the editor can't do yet.
+If your app sends email for its customers, such as receipts, reminders or newsletters, sooner or later they'll want to design those emails themselves. This page shows how Mailquilt fits that: where the editor goes, where each email is kept, how Merge Tags reach the service that sends, and what to tell customers the editor can't do yet.
 
 ## How the pieces fit
 
 1. **A customer designs the email** in the editor, on a page of your app.
-2. **Your app keeps it.** After every change, the editor hands your app the email as a JSON document. Save it with the rest of the customer's data. Mail Quilt stores nothing and runs no server.
+2. **Your app keeps it.** After every change, the editor hands your app the email as a JSON document. Save it with the rest of the customer's data. Mailquilt stores nothing and runs no server.
 3. **Your server makes the HTML** from the JSON when it's time to send, with the [renderer](./render-on-a-server).
 4. **Your sending service fills in the Merge Tags** and sends it.
 
-Mail Quilt adds no service to that path. There's no account or API key to set up, and the packages run in your app and on your server.
+Mailquilt adds no service to that path. There's no account or API key to set up, and the packages run in your app and on your server.
 
 ## Put the editor in your app
 
-Choose the [Shell](./shell) for a whole editor page, with Export and Import buttons and messages, or put the `<mail-quilt>` editor in a page of your own. [Fit the editor into your page](./design-your-editor-page#shell-or-your-own-page) helps you choose.
+Choose the [Shell](./shell) for a whole editor page, with Export and Import buttons and messages, or put the `<mailquilt-editor>` editor in a page of your own. [Fit the editor into your page](./design-your-editor-page#shell-or-your-own-page) helps you choose.
 
 - **Make it look like your app.** The editor's colors, font, spacing and corners are [theme tokens](./theme-the-editor), so customers see your brand around the email. The email itself keeps the colors and font the customer chose for it.
-- **It's white-label as it comes.** The editor shows no Mail Quilt name or logo, and neither does the HTML it exports.
+- **It's white-label as it comes.** The editor shows no Mailquilt name or logo, and neither does the HTML it exports.
 - **Give it room.** The editor works best at a laptop's width or more. Below {{editor-phone-width}} pixels, as on a phone, it's laid out for one, with the bottom dock and its panels as sheets, so customers can fix a typo or a link away from their desk. The [width](./design-your-editor-page#width) section has the details.
 - **It works from the keyboard.** Anything a customer can do by dragging, they can also do from the keyboard. [Keyboard and screen readers](./keyboard) lists the keys and what a screen reader announces.
 
@@ -29,7 +29,7 @@ Choose the [Shell](./shell) for a whole editor page, with Export and Import butt
 
 Save the JSON from the editor's change event, keyed however your app keys a customer's emails. [Save emails to your server](./save-emails) shows the code, and the [document format](./document-format) page describes the JSON.
 
-- **Upgrading doesn't strand saved emails.** Each email records the version that saved it, and a newer Mail Quilt brings an older email up to date when it loads it.
+- **Upgrading doesn't strand saved emails.** Each email records the version that saved it, and a newer Mailquilt brings an older email up to date when it loads it.
 - **The editor refuses what it can't trust.** Given an email it can't read, it changes nothing and tells your app why, so an auto-save can't replace a customer's email with a guess.
 
 ## Give customers somewhere to start
@@ -42,18 +42,18 @@ To generate Starter emails in code instead, such as one per customer with their 
 
 ## Merge Tags
 
-Customers type Merge Tags such as `{{first_name}}` anywhere in text, and in any setting that holds text or a URL, such as a link to `{{unsubscribe_url}}`. Mail Quilt keeps them in the HTML, so the service that sends your email can fill them in.
+Customers type Merge Tags such as `{{first_name}}` anywhere in text, and in any setting that holds text or a URL, such as a link to `{{unsubscribe_url}}`. Mailquilt keeps them in the HTML, so the service that sends your email can fill them in.
 
 Give the editor your app's tags with [`mergeTags`](./api#merge-tags), and customers pick one from a list when they type `{{` in text or a setting, with the labels you give, such as "First name".
 
-- **Give the editor your tags so Check can catch typos.** While the editor lets customers type any tag name, when you pass `mergeTags` (including an empty array), Check and [`checkEmail()`](./render-on-a-server#check-an-email-before-you-send) warn about any tag in the email that isn't in your list (`unknown-merge-tag`). Mail Quilt never calls your sending service itself, and an unknown tag never stops an export.
+- **Give the editor your tags so Check can catch typos.** While the editor lets customers type any tag name, when you pass `mergeTags` (including an empty array), Check and [`checkEmail()`](./render-on-a-server#check-an-email-before-you-send) warn about any tag in the email that isn't in your list (`unknown-merge-tag`). Mailquilt never calls your sending service itself, and an unknown tag never stops an export.
 - **Keep tags to names.** An `&`, `<` or `>` inside a tag is escaped, and a `"` too in a link or image URL or alt text, as [Merge Tags](./document-format#merge-tags) explains, so your sending service would see the escaped text.
 
 [Send an email](./send-email) shows how to fill tags on your server instead, and which services escape the values they fill.
 
 ## Images
 
-Customers add an image by its URL (`https:`, `http:`, or a Merge Tag). To let them upload files directly to your storage, pass `uploadImage`; to offer a browsable library of previously uploaded assets, pass `media` (for Mail Quilt's built-in searchable Media Library modal) or `pickImage` (to open your app's own picker). See [Images & Media Library](./upload-images).
+Customers add an image by its URL (`https:`, `http:`, or a Merge Tag). To let them upload files directly to your storage, pass `uploadImage`; to offer a browsable library of previously uploaded assets, pass `media` (for Mailquilt's built-in searchable Media Library modal) or `pickImage` (to open your app's own picker). See [Images & Media Library](./upload-images).
 
 ## Render at send time
 
@@ -62,6 +62,6 @@ Keep the JSON as the email, and make the HTML when you send, with `renderEmail()
 ## Before you offer it to customers
 
 - **The editor has {{block-count}} Blocks:** {{block-names}}, in Rows of one to {{most-columns}} Columns.
-- **Mail Quilt is at version `0.x`,** so its API can still change between releases. Saved emails are brought up to date when they load.
+- **Mailquilt is at version `0.x`,** so its API can still change between releases. Saved emails are brought up to date when they load.
 - **Classic Outlook for Windows shows the HTML with a few limits,** such as black-and-white emoji. [Tested email clients](./email-clients) lists every client it was checked in.
-- **One person builds Mail Quilt,** in the open. [Why it exists](/why) explains the project's scope and principles.
+- **One person builds Mailquilt,** in the open. [Why it exists](/why) explains the project's scope and principles.

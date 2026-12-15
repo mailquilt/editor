@@ -148,7 +148,7 @@ const fieldStep = (step: ToolbarStep) => (event: KeyboardEvent) => {
 
 /**
  * The editor instance currently running a synchronous button-triggered copy,
- * so another `<mail-quilt>` on the same page doesn't intercept its event.
+ * so another `<mailquilt-editor>` on the same page doesn't intercept its event.
  */
 let pendingClipboardOwner: symbol | undefined;
 
@@ -182,7 +182,7 @@ export const createKeyDispatch = ({
   stepHistory,
   style,
 }: KeyDispatchHost) => {
-  const clipboardOwner = Symbol("mail-quilt-clipboard");
+  const clipboardOwner = Symbol("mailquilt-clipboard");
   /** The last key pressed, and where, before it was held down. */
   let lastPress: { key: string; target: EventTarget | undefined } | undefined;
   /** The keys a Block's text answered. */

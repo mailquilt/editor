@@ -1,25 +1,25 @@
 ---
 title: Introduction
-description: What Mail Quilt is, how it works, and what to know before you rely on it.
+description: What Mailquilt is, how it works, and what to know before you rely on it.
 seo:
-  title: "Mail Quilt docs: an open-source email editor to embed in your app"
+  title: "Mailquilt docs: an open-source email editor to embed in your app"
 ---
 
-Mail Quilt is {{package-count}} core npm packages (plus optional packages for importers, starter templates, BYO AI, MCP and the CLI) for adding a drag-and-drop email editor to a web app. They're free and MIT-licensed, and they run in your app, with no service to sign up for.
+Mailquilt is {{package-count}} core npm packages (plus optional packages for importers, starter templates, BYO AI, MCP and the CLI) for adding a drag-and-drop email editor to a web app. They're free and MIT-licensed, and they run in your app, with no service to sign up for.
 
 ## What it is
 
 There are three ways in, from the most done for you to the least:
 
 - **The Shell** is a whole editor page, ready-made. You build nothing. The [Playground](/playground) is one.
-- **The editor** is the `<mail-quilt>` element: the canvas, the floating left rail, the Rows list, the Right Inspector and the Add panel. You build your own page around it.
+- **The editor** is the `<mailquilt-editor>` element: the canvas, the floating left rail, the Rows list, the Right Inspector and the Add panel. You build your own page around it.
 - **The core and the renderer** are the email as data, the Commands that change it, and the HTML. The editor is built on them, and you can [build on them too](./change-emails-in-code).
 
 Most of these docs are about the editor, because that's where most apps start. [Packages](./packages) says what each one is for.
 
 ## What people can do in the editor
 
-Add `<mail-quilt>` to a page, and the people using your app can design emails without writing HTML:
+Add `<mailquilt-editor>` to a page, and the people using your app can design emails without writing HTML:
 
 - Build an email from {{block-names}} Blocks.
 - Lay it out in Rows of one to {{most-columns}} Columns.
@@ -41,13 +41,13 @@ The editor doesn't send email, store emails for you, or run a server. Its packag
 
 ## Add it to your app
 
-- **Any framework, or none:** `@mailquilt/editor` registers the `<mail-quilt>` and `<mail-quilt-shell>` elements, with TypeScript template types for React (`@mailquilt/editor/react`), Vue (`@mailquilt/editor/vue`), and Svelte (`@mailquilt/editor/svelte`). Load it from a CDN on a page with no build step, as [HTML, no build step](./html) shows, or through your bundler, as the [quick start](./quick-start), [React](./react), and [Vue, Angular and Svelte](./other-frameworks) guides show.
+- **Any framework, or none:** `@mailquilt/editor` registers the `<mailquilt-editor>` and `<mailquilt-shell>` elements, with TypeScript template types for React (`@mailquilt/editor/react`), Vue (`@mailquilt/editor/vue`), and Svelte (`@mailquilt/editor/svelte`). Load it from a CDN on a page with no build step, as [HTML, no build step](./html) shows, or through your bundler, as the [quick start](./quick-start), [React](./react), and [Vue, Angular and Svelte](./other-frameworks) guides show.
 
 [Packages](./packages) says what every core and optional package is for. To match the editor to your app's colors and font, set its [theme tokens](./theme-tokens).
 
 ## Before you rely on it
 
-- Mail Quilt is at version `0.x`, so its API can still change between releases.
+- Mailquilt is at version `0.x`, so its API can still change between releases.
 - Classic Outlook for Windows shows the exported HTML with a few limits. The [tested email clients](./email-clients) page lists them, and every client it was checked in.
 
 ## Where to go next

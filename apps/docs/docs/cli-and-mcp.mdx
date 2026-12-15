@@ -1,11 +1,11 @@
 ---
 title: CLI & MCP server
-description: Render, check, and import Mail Quilt emails from the terminal or CI with @mailquilt/cli, edit Git-tracked JSON emails locally with mailquilt dev, and connect coding agents via @mailquilt/mcp.
+description: Render, check, and import Mailquilt emails from the terminal or CI with @mailquilt/cli, edit Git-tracked JSON emails locally with mailquilt dev, and connect coding agents via @mailquilt/mcp.
 seo:
-  title: "Mail Quilt CLI and MCP server: CI checks, live local editor & agent tools"
+  title: "Mailquilt CLI and MCP server: CI checks, live local editor & agent tools"
 ---
 
-`@mailquilt/cli` and `@mailquilt/mcp` bring Mail Quilt's deterministic document engine, renderer, checker, and importers into your terminal, CI pipeline, and AI coding tools — with no account or hosted service. Both packages require **Node 22 or later** and ship as **ES modules only**.
+`@mailquilt/cli` and `@mailquilt/mcp` bring Mailquilt's deterministic document engine, renderer, checker, and importers into your terminal, CI pipeline, and AI coding tools — with no account or hosted service. Both packages require **Node 22 or later** and ship as **ES modules only**.
 
 ```package-install
 npm install -D @mailquilt/cli @mailquilt/mcp
@@ -19,7 +19,7 @@ Global flags: `-h, --help` and `-v, --version`.
 
 ### `mailquilt render`
 
-Render a validated Mail Quilt JSON email (`BlocksDocument` or `HtmlDocument`) to HTML or plain text:
+Render a validated Mailquilt JSON email (`BlocksDocument` or `HtmlDocument`) to HTML or plain text:
 
 ```bash
 npx @mailquilt/cli render emails/welcome.json --out dist/welcome.html
@@ -90,7 +90,7 @@ npx @mailquilt/cli dev ./emails --port 4173 --open
 ```
 
 - **Binds strictly to `127.0.0.1`:** validates `Host`, `Origin`, and `Sec-Fetch-Site` headers, blocks path traversal (`..`) and symlinks escaping the watched folder, and validates every save through `loadDocument()` before writing atomically.
-- **Two-way live sync:** edits made visually in the browser write back to disk, and edits written to disk by a coding agent via MCP push an SSE reload straight to `<mail-quilt-shell>`.
+- **Two-way live sync:** edits made visually in the browser write back to disk, and edits written to disk by a coding agent via MCP push an SSE reload straight to `<mailquilt-shell>`.
 
 ### `mailquilt mcp`
 

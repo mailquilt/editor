@@ -1,5 +1,5 @@
 name: Bug
-description: Something in Mail Quilt doesn't work as the docs say.
+description: Something in Mailquilt doesn't work as the docs say.
 type: Bug
 labels: [bug, needs-triage]
 body:

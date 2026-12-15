@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import type { MailQuilt, SavedRow } from "../src/index.js";
+import type { MailquiltEditor, SavedRow } from "../src/index.js";
 import {
   announcement,
   boxOf,
@@ -31,7 +31,7 @@ const attachRecordingSaveRow = (page: Page) =>
   canvas(page).evaluate((element) => {
     const saved: SavedRow[] = [];
     (window as unknown as { __savedRows: SavedRow[] }).__savedRows = saved;
-    (element as MailQuilt).saveRow = (savedRow: SavedRow) => {
+    (element as MailquiltEditor).saveRow = (savedRow: SavedRow) => {
       saved.push(savedRow);
     };
   });
@@ -203,7 +203,7 @@ test.describe("Save Row (saveRow)", () => {
         resolve: () => resolveCurrent?.(),
         saved,
       };
-      (element as MailQuilt).saveRow = (savedRow: SavedRow) => {
+      (element as MailquiltEditor).saveRow = (savedRow: SavedRow) => {
         calls += 1;
         // oxlint-disable-next-line promise/avoid-new -- Deferred promise for testing async busy and error states.
         return new Promise<void>((resolve, reject) => {
@@ -288,7 +288,7 @@ test.describe("Save Row (saveRow)", () => {
   }) => {
     await openEmail(page, [[["Dark theme footer"]]]);
     await canvas(page).evaluate((element) => {
-      const editor = element as MailQuilt;
+      const editor = element as MailquiltEditor;
       editor.theme = "dark";
       editor.saveRow = () => {
         throw new Error("Storage quota exceeded.");
@@ -389,11 +389,11 @@ test.describe("Save Row (saveRow)", () => {
     ).toHaveCount(0);
   });
 
-  test("<mail-quilt-shell> forwards saveRow to <mail-quilt>", async ({
+  test("<mailquilt-shell> forwards saveRow to <mailquilt-editor>", async ({
     page,
   }) => {
     await page.goto("/shell.html");
-    const shell = page.locator("mail-quilt-shell");
+    const shell = page.locator("mailquilt-shell");
     await expect(shell).toBeVisible();
     const email = emailWith([[["Shell row"]]]);
     await shell.evaluate((element, doc) => {
@@ -409,7 +409,7 @@ test.describe("Save Row (saveRow)", () => {
       };
     }, email);
 
-    const inner = shell.locator("mail-quilt");
+    const inner = shell.locator("mailquilt-editor");
     await inner.locator('[data-action="rail-rows"]').click();
     await inner
       .getByTestId("rows-list")
@@ -483,7 +483,7 @@ test.describe("Save Row (saveRow)", () => {
       ).__staleSave = {
         resolve: () => resolvePending?.(),
       };
-      (element as MailQuilt).saveRow = async () => {
+      (element as MailquiltEditor).saveRow = async () => {
         // oxlint-disable-next-line promise/avoid-new
         await new Promise<undefined>((resolve) => {
           resolvePending = () => resolve(undefined);
@@ -501,7 +501,7 @@ test.describe("Save Row (saveRow)", () => {
     // Load a brand-new email while the save promise is still pending.
     await canvas(page).evaluate(
       (element, doc) => {
-        (element as MailQuilt).value = doc;
+        (element as MailquiltEditor).value = doc;
       },
       emailWith([[["Replacement email"]]])
     );

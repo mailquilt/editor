@@ -4,8 +4,8 @@ import type { Page } from "@playwright/test";
 import type {
   ImagePickerContext,
   ImagePickerResult,
-  MailQuilt,
-  MailQuiltShell,
+  MailquiltEditor,
+  MailquiltShell,
   MediaItem,
   MediaListQuery,
   MediaListResult,
@@ -118,7 +118,7 @@ test.beforeEach(({ context, page }) => {
 
 test.use({ viewport: TALL_VIEWPORT });
 
-/** Configures a deterministic in-memory `media` provider on `<mail-quilt>`. */
+/** Configures a deterministic in-memory `media` provider on `<mailquilt-editor>`. */
 const giveMediaProvider = (
   page: Page,
   options: {
@@ -137,7 +137,7 @@ const giveMediaProvider = (
     const pageTwo = config.pageTwo ?? [];
     const folders = config.folders ?? [];
 
-    (element as MailQuilt).media = {
+    (element as MailquiltEditor).media = {
       list: (query: MediaListQuery) => {
         const entry: NonNullable<Window["mediaCalls"]>[number] = {
           aborted: false,
@@ -194,12 +194,12 @@ const giveMediaProvider = (
     };
   }, options);
 
-/** Configures a test-controlled `pickImage` override on `<mail-quilt>`. */
+/** Configures a test-controlled `pickImage` override on `<mailquilt-editor>`. */
 const givePickImage = (page: Page) =>
   canvas(page).evaluate((element) => {
     const calls: NonNullable<Window["pickCalls"]> = [];
     window.pickCalls = calls;
-    (element as MailQuilt).pickImage = (context: ImagePickerContext) =>
+    (element as MailquiltEditor).pickImage = (context: ImagePickerContext) =>
       // oxlint-disable-next-line promise/avoid-new -- Settled by the test.
       new Promise((resolve, reject) => {
         const entry: NonNullable<Window["pickCalls"]>[number] = {
@@ -248,7 +248,7 @@ test.describe("Media Library picker modal", () => {
       items: SAMPLE_ITEMS,
     });
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).uploadImage = () =>
+      (element as MailquiltEditor).uploadImage = () =>
         Promise.resolve({ url: "https://cdn.example/uploaded.png" });
     });
 
@@ -308,7 +308,7 @@ test.describe("Media Library picker modal", () => {
 
     // Dark theme accessibility audit with selected tile.
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).theme = "dark";
+      (element as MailquiltEditor).theme = "dark";
     });
     await settle(page);
     expect(await violations(page)).toStrictEqual([]);
@@ -483,7 +483,7 @@ test.describe("Media Library picker modal", () => {
     // 1) Error state + Try again recovers into empty library state.
     await giveMediaProvider(page, { failTimes: 1, items: [] });
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).uploadImage = (file) =>
+      (element as MailquiltEditor).uploadImage = (file) =>
         Promise.resolve({ url: `https://cdn.example/${file.name}` });
     });
 
@@ -638,7 +638,7 @@ test.describe("Media Library picker modal", () => {
 
     // 2) Simple writing mode quick bar "Library" trigger.
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).preset = "simple";
+      (element as MailquiltEditor).preset = "simple";
     });
     await blockGroup(page, "Image").click();
     const quickBar = canvas(page).getByTestId("simple-quick-bar");
@@ -656,7 +656,7 @@ test.describe("Media Library picker modal", () => {
 
     // 3) Video Block thumbnail Inspector.
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).preset = "studio";
+      (element as MailquiltEditor).preset = "studio";
     });
     await openBlocks(page, ["video"]);
     await blockGroup(page, "Video").focus();
@@ -861,15 +861,15 @@ test.describe("Media Library picker modal", () => {
     await expect(dialog.getByTestId("media-tile").nth(0)).toBeFocused();
   });
 
-  test("forwards media and pickImage through <mail-quilt-shell>", async ({
+  test("forwards media and pickImage through <mailquilt-shell>", async ({
     page,
   }) => {
     await page.goto("/shell.html");
-    const shell = page.locator("mail-quilt-shell");
+    const shell = page.locator("mailquilt-shell");
     await expect(shell).toBeVisible();
 
     await shell.evaluate((element, items) => {
-      (element as MailQuiltShell).media = {
+      (element as MailquiltShell).media = {
         list: () => Promise.resolve({ items }),
       };
     }, SAMPLE_ITEMS);

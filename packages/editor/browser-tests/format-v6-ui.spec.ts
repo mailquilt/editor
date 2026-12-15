@@ -2,7 +2,7 @@ import type { BlocksDocument, TestPersona } from "@mailquilt/core";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import type { MailQuilt } from "../src/mail-quilt.js";
+import type { MailquiltEditor } from "../src/mailquilt-editor.js";
 import {
   canvas,
   currentValue,
@@ -22,7 +22,7 @@ const checkAxe = async (page: Page) => {
 const setTheme = async (page: Page, theme: "dark" | "light") => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await canvas(page).evaluate((el, next) => {
-    (el as MailQuilt).theme = next;
+    (el as MailquiltEditor).theme = next;
   }, theme);
   await settle(page);
 };
@@ -281,7 +281,7 @@ test.describe("Format v6 UI — Dynamic Emails, Governance & Global", () => {
     await openTestPage(page);
     await setValue(page, dynamicDocument());
     await canvas(page).evaluate((el, personas) => {
-      const mq = el as MailQuilt;
+      const mq = el as MailquiltEditor;
       mq.personas = personas;
       mq.canLock = true;
       mq.canUnlock = true;
@@ -291,7 +291,7 @@ test.describe("Format v6 UI — Dynamic Emails, Governance & Global", () => {
 
     // Select the conditional + looping row — single flush tab, no competing Row tag
     await canvas(page).evaluate((el) =>
-      (el as MailQuilt).select({ rowId: "r-items" })
+      (el as MailquiltEditor).select({ rowId: "r-items" })
     );
     await expect(canvas(page).getByTestId("dyn-tab")).toHaveText(
       "plan = pro | order.items"
@@ -314,7 +314,7 @@ test.describe("Format v6 UI — Dynamic Emails, Governance & Global", () => {
 
     // Select locked + synced footer row and detach copy
     await canvas(page).evaluate((el) =>
-      (el as MailQuilt).select({ rowId: "r-footer" })
+      (el as MailquiltEditor).select({ rowId: "r-footer" })
     );
     await expect(canvas(page).getByTestId("dyn-meta")).toContainText("Synced");
     await expect(
@@ -336,7 +336,7 @@ test.describe("Format v6 UI — Dynamic Emails, Governance & Global", () => {
     await openTestPage(page);
     await setValue(page, dynamicDocument());
     await canvas(page).evaluate((el, personas) => {
-      const mq = el as MailQuilt;
+      const mq = el as MailquiltEditor;
       mq.personas = personas;
       mq.mergeTagSyntax = "liquid";
       mq.availableLocales = [{ code: "ar", direction: "rtl", label: "Arabic" }];
@@ -402,7 +402,7 @@ test.describe("Format v6 UI — Dynamic Emails, Governance & Global", () => {
   }) => {
     await openTestPage(page);
     await canvas(page).evaluate((el) => {
-      (el as MailQuilt).mergeTags = [
+      (el as MailquiltEditor).mergeTags = [
         {
           fallback: "there",
           group: "Subscriber",
@@ -437,7 +437,7 @@ test.describe("Format v6 UI — Dynamic Emails, Governance & Global", () => {
     await openTestPage(page);
     await setValue(page, dynamicDocument());
     await canvas(page).evaluate((el) => {
-      const mq = el as MailQuilt;
+      const mq = el as MailquiltEditor;
       mq.canLock = true;
       mq.canUnlock = false;
     });
@@ -456,7 +456,7 @@ test.describe("Format v6 UI — Dynamic Emails, Governance & Global", () => {
     await openTestPage(page);
     await setValue(page, dynamicDocument());
     await canvas(page).evaluate((el, personas) => {
-      const mq = el as MailQuilt;
+      const mq = el as MailquiltEditor;
       mq.personas = personas;
       mq.canLock = true;
       mq.canUnlock = true;
@@ -464,7 +464,7 @@ test.describe("Format v6 UI — Dynamic Emails, Governance & Global", () => {
       mq.availableLocales = [{ code: "ar", direction: "rtl", label: "Arabic" }];
     }, PERSONAS);
     await canvas(page).evaluate((el) =>
-      (el as MailQuilt).select({ rowId: "r-items" })
+      (el as MailquiltEditor).select({ rowId: "r-items" })
     );
     await canvas(page).locator('[data-action="more"]').click();
     await expect(

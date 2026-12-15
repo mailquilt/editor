@@ -7,7 +7,7 @@ export type Rgba = readonly [number, number, number, number];
 
 /**
  * A color the schema accepts, with its alpha if it's `rgba()`.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const parseColor = (color: string): Rgba | undefined => {
   const hex = hexColor(color);
@@ -26,7 +26,7 @@ export const parseColor = (color: string): Rgba | undefined => {
 /**
  * Whether two accepted colors draw the same RGBA channels, or undefined if
  * either isn't a color the schema accepts.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const sameColor = (first: string, second: string) => {
   const a = parseColor(first);
@@ -39,7 +39,7 @@ export const sameColor = (first: string, second: string) => {
 
 /**
  * Whether a color is solid (not `rgba()`), as two-layer button colors require.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const isSolidColor = (color: string) => v.is(solidColorSchema, color);
 
@@ -49,14 +49,14 @@ const linear = (channel: number) =>
 
 /**
  * WCAG 2.2 relative luminance from sRGB channels normalized to [0, 1].
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const relativeLuminance = (red: number, green: number, blue: number) =>
   0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
 
 /**
  * WCAG 2.2 contrast ratio between two relative luminances in [0, 1].
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const contrastRatio = (first: number, second: number) =>
   (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);

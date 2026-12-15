@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import type { MailQuilt, SavedRow } from "../src/index.js";
+import type { MailquiltEditor, SavedRow } from "../src/index.js";
 import {
   addPanel,
   announcement,
@@ -43,7 +43,7 @@ const FOOTER = {
 
 const giveSavedRows = (page: Page, savedRows: unknown[] | undefined) =>
   canvas(page).evaluate((element, given) => {
-    (element as MailQuilt).savedRows = given as SavedRow[];
+    (element as MailquiltEditor).savedRows = given as SavedRow[];
   }, savedRows);
 
 const rowsAdd = (page: Page) => canvas(page).getByTestId("rows-add");
@@ -217,7 +217,7 @@ test("a non-iterable savedRows value logs a console error without breaking, and 
   const errors = consoleErrors(page);
   await openEmail(page, [[["A"]]]);
   await canvas(page).evaluate((element, single) => {
-    (element as MailQuilt).savedRows = single as never;
+    (element as MailquiltEditor).savedRows = single as never;
   }, FOOTER);
 
   await openRowsAdd(page);

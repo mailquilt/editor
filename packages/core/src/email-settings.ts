@@ -43,7 +43,7 @@ export const emailStyleSchema = v.strictObject({
 
 /**
  * Font names are case-insensitive in CSS.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const sameFontName = (one: string, other: string) =>
   one.toLowerCase() === other.toLowerCase();
@@ -56,14 +56,14 @@ const webFontSchema = v.strictObject({
 /**
  * Whether a font's name and URL are ones the email can store, as the editor
  * checks the Host app's fonts before offering them.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const isWebFont = (font: { name: unknown; url: unknown }) =>
   v.is(webFontSchema, { name: font.name, url: font.url });
 
 /**
  * Whether a font family is one the email's settings take.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const isFontFamily = (value: unknown) => v.is(fontFamilySchema, value);
 
@@ -152,7 +152,7 @@ export const newHtmlLanguageSettingsSchema = v.strictObject({
 
 /**
  * The settings panel's fields for the email.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const EMAIL_SETTINGS_FIELDS: readonly SettingsField[] = [
   pixelField("width", "field.width", { max: MAX_EMAIL_WIDTH }),

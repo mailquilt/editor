@@ -1,4 +1,4 @@
-import type { MailQuiltShell } from "@mailquilt/editor";
+import type { MailquiltShell } from "@mailquilt/editor";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -50,12 +50,10 @@ test("offers web fonts in Style that update the email", async ({
   expect(chosenName.length).toBeGreaterThan(0);
   await firstWebFont.click();
 
-  const settings = await page
-    .locator("mail-quilt-shell")
-    .evaluate((element) => {
-      const { value } = element as MailQuiltShell;
-      return value && value.kind !== "html" ? value.settings : undefined;
-    });
+  const settings = await page.locator("mailquilt-shell").evaluate((element) => {
+    const { value } = element as MailquiltShell;
+    return value && value.kind !== "html" ? value.settings : undefined;
+  });
   expect(settings?.fontFamily).toContain(chosenName);
   expect(settings?.fonts?.some((font) => font.name === chosenName)).toBe(true);
 });
@@ -63,7 +61,7 @@ test("offers web fonts in Style that update the email", async ({
 test("runs on the Shell, below the page's title", async ({ page }) => {
   await page.goto(PLAYGROUND);
   await expect(textBlock(page)).toBeVisible();
-  const shell = page.locator("mail-quilt-shell");
+  const shell = page.locator("mailquilt-shell");
   await expect(
     shell.getByRole("button", { exact: true, name: "Export" })
   ).toBeVisible();
@@ -89,7 +87,7 @@ test("follows the site's light and dark theme", async ({
   test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto(PLAYGROUND);
-  const shell = page.locator("mail-quilt-shell");
+  const shell = page.locator("mailquilt-shell");
   await expect(textBlock(page)).toBeVisible();
   await expect(shell).toHaveAttribute("theme", "light");
 
@@ -113,8 +111,8 @@ test("the Shell scrolls the rich starter email inside its viewport frame", async
 
   // What the Shell scrolls the editor in.
   const { clientHeight, scrollHeight } = await page
-    .locator("mail-quilt-shell")
-    .locator("mail-quilt")
+    .locator("mailquilt-shell")
+    .locator("mailquilt-editor")
     .evaluate((editor) => ({
       clientHeight: editor.parentElement?.clientHeight,
       scrollHeight: editor.parentElement?.scrollHeight,
@@ -130,7 +128,7 @@ test("on a phone, the Shell fits the window too, with the Selection bar at its b
 }) => {
   await page.setViewportSize({ height: 900, width: 420 });
   await page.goto(PLAYGROUND);
-  const shell = page.locator("mail-quilt-shell");
+  const shell = page.locator("mailquilt-shell");
   const bar = shell.getByTestId("selection-bar");
   await expect(bar).toContainText("Email");
   await expect(bar).toContainText("Edit");
@@ -181,7 +179,7 @@ test("says so when the editor's code doesn't load", async ({
   await page.route("**/_astro/*.js", async (route) => {
     const response = await route.fetch();
     const body = await response.text();
-    await (/customElements\.define\(.mail-quilt-shell/u.test(body)
+    await (/customElements\.define\(.mailquilt-shell/u.test(body)
       ? route.abort()
       : route.fulfill({ body, response }));
   });

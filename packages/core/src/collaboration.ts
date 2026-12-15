@@ -290,7 +290,7 @@ const validateInsertedBlocks = (
 };
 
 /**
- * Validates one untrusted remote `Operation` against Mail Quilt's strict
+ * Validates one untrusted remote `Operation` against Mailquilt's strict
  * schemas, returning a deep-copied `Operation` on success.
  */
 export const validateOperation = (
@@ -317,7 +317,7 @@ export const validateOperation = (
 };
 
 /**
- * Validates an untrusted array of remote `Operation`s against Mail Quilt's
+ * Validates an untrusted array of remote `Operation`s against Mailquilt's
  * strict document schemas before applying them to an `Editor`.
  */
 export const loadOperations = (

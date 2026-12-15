@@ -131,7 +131,7 @@ const renderCountdownDigits = (
 
 /**
  * Self-contained live-ticking Countdown preview element (`<mq-countdown-preview>`).
- * Ticks only its own digits every second without re-rendering `<mail-quilt>`,
+ * Ticks only its own digits every second without re-rendering `<mailquilt-editor>`,
  * pauses when hidden or under `prefers-reduced-motion`, and always reads fresh
  * `Date.now()` on every render so expired countdowns are never stale.
  */
