@@ -327,8 +327,8 @@ editor.strings = {
 | `Editor`, `HtmlEditor` | `@mailquilt/core` | What `createEditor()` and `createHtmlEditor()` return. |
 | `ApplyOptions`, `ApplyResult`, `RefusalCode`, `HtmlCommand`, `HtmlOperation`, `HtmlApplyOptions`, `HtmlApplyResult`, `HtmlRefusalCode`, `CreateHtmlEditorOptions`, `ToHtmlDocumentOptions` | `@mailquilt/core` | Command, Operation, and option types for `Editor` and `HtmlEditor`. |
 | `LoadResult`, `LoadBlocksResult`, `LoadHtmlResult` | `@mailquilt/core` | What `loadDocument()`, `loadBlocksDocument()`, and `loadHtmlDocument()` return: the validated email, or the reason it was refused. |
-| `TranslationProgress`, `Contrast` | `@mailquilt/core` | Translation completion counts (`countTranslationProgress()`) and contrast helper types. |
-| `RenderEmailOptions`, `RenderTextOptions`, `CheckEmailOptions` | `@mailquilt/renderer` | Options accepted by `renderEmail()`, `renderText()`, and `checkEmail()`. |
+| `TranslationProgress` | `@mailquilt/core` and `@mailquilt/editor` | Translation completion counts returned by `countTranslationProgress()`. |
+| `RenderEmailOptions`, `RenderTextOptions`, `CheckEmailOptions`, `Contrast` | `@mailquilt/renderer` | Options accepted by `renderEmail()`, `renderText()`, and `checkEmail()`, and contrast details (`{ color, background, ratio, required }`) on low-contrast Check Problems. |
 | `EditorAiClient`, `EditorAiGenerateEmailResult`, `EditorAiProposeEditsResult`, `EditorAiRewriteTextResult`, `EditorAiExtractEmailStyleResult`, `EditorAiFixProblemResult`, `EditorAiRewriteAction`, `EditorAiDiffPlan`, `EditorAiDiffEntry` | `@mailquilt/editor` | Structural client contract for the editor's opt-in `ai` property (satisfied directly by `createAiClient()` from [`@mailquilt/ai`](./ai-assistant)). |
 | `MailquiltEditor`, `MailquiltShell` | `@mailquilt/editor` | The classes of `<mailquilt-editor>` and `<mailquilt-shell>`, for a type or `instanceof`. Importing the package registers them, and `querySelector("mailquilt-editor")` already returns a `MailquiltEditor`. |
 | `SelectionTarget` | `@mailquilt/editor` | What `select()` takes and `getSelection()` returns: `{ blockId }`, `{ columnId }`, or `{ rowId }`. |
