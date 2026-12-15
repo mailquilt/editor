@@ -1,6 +1,5 @@
 import { css, html, nothing } from "lit";
 
-import { renderAiRewrite } from "./ai-rewrite.js";
 import { place } from "./editor-places.js";
 import { renderLinkSaves, renderRefusalAlert } from "./field-controls.js";
 import { ICONS } from "./icons.js";
@@ -545,7 +544,11 @@ export const renderFormatBar = (api: PanelApi) => {
           : nothing
       }
       ${linkField ? renderLinkForm(linkField, formats?.linkHref, api) : nothing}
-      ${api.ai ? renderAiRewrite(api.ai, text, api.phone) : nothing}
+      ${
+        api.ai && api.renderAiRewrite
+          ? api.renderAiRewrite(api.ai, text, api.phone)
+          : nothing
+      }
     </div>
   `;
 };

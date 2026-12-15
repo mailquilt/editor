@@ -33,6 +33,32 @@ export const FONT_SANS = "Arial, Helvetica, sans-serif";
 export const FONT_SERIF = "Georgia, 'Times New Roman', serif";
 export const FONT_TAHOMA = "Tahoma, Verdana, sans-serif";
 
+/** CSS-shorthand padding helper (`pad(all)`, `pad(y, x)`, `pad(t, x, b)`, `pad(t, r, b, l)`). */
+export const pad = (
+  top: number,
+  right = top,
+  bottom = top,
+  left = right
+): {
+  paddingBottom: number;
+  paddingLeft: number;
+  paddingRight: number;
+  paddingTop: number;
+} => ({
+  paddingBottom: bottom,
+  paddingLeft: left,
+  paddingRight: right,
+  paddingTop: top,
+});
+
+/** Symmetric horizontal padding helper (`paddingLeft` and `paddingRight`). */
+export const padX = (
+  x: number
+): { paddingLeft: number; paddingRight: number } => ({
+  paddingLeft: x,
+  paddingRight: x,
+});
+
 type InlineInput = string | TemplateRichTextInline;
 
 const toInline = (item: InlineInput): TemplateRichTextInline =>

@@ -131,6 +131,48 @@ const stringArray = (value: unknown): string[] =>
     ? value.filter((item): item is string => typeof item === "string")
     : [];
 
+const DEFS_REF_PREFIX = "#/$defs/";
+
+const resolveSchemaRefs = (
+  value: unknown,
+  defs: Record<string, unknown> | undefined,
+  seen: ReadonlySet<string> = new Set()
+): unknown => {
+  if (!defs) {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => resolveSchemaRefs(item, defs, seen));
+  }
+  if (!isRecord(value)) {
+    return value;
+  }
+  const ref = value.$ref;
+  if (typeof ref === "string" && ref.startsWith(DEFS_REF_PREFIX)) {
+    const defName = ref.slice(DEFS_REF_PREFIX.length);
+    if (!seen.has(defName) && Object.hasOwn(defs, defName)) {
+      const nextSeen = new Set([...seen, defName]);
+      return resolveSchemaRefs(defs[defName], defs, nextSeen);
+    }
+  }
+  const out: Record<string, unknown> = {};
+  for (const [key, child] of Object.entries(value)) {
+    out[key] = resolveSchemaRefs(child, defs, seen);
+  }
+  return out;
+};
+
+const dereferenceRecord = (
+  node: JsonSchemaObject | null | undefined,
+  defs: Record<string, unknown> | undefined
+): JsonSchemaObject | null => {
+  if (!node) {
+    return null;
+  }
+  const resolved = resolveSchemaRefs(node, defs);
+  return isRecord(resolved) ? resolved : node;
+};
+
 /**
  * Builds the live Block, Row layout, Custom Block, and JSON Schema catalog
  * directly from `@mailquilt/core` (`BLOCK_TYPES`, `ROW_LAYOUTS`,
@@ -141,6 +183,7 @@ export const buildBlockCatalog = (
   customBlocks?: readonly CustomBlockDefinition[]
 ): BlockCatalog => {
   const schema = loadCoreJsonSchema();
+  const defs = isRecord(schema.$defs) ? schema.$defs : undefined;
   const blocksSchema = blocksBranchOf(schema);
   const blockSchemas = extractBlockSchemas(schema);
 
@@ -151,7 +194,7 @@ export const buildBlockCatalog = (
 
   const allEntries: BlockTypeCatalogEntry[] = BLOCK_TYPES.map(
     ({ label, type }) => {
-      const propsSchema = blockSchemas.get(type) ?? null;
+      const propsSchema = dereferenceRecord(blockSchemas.get(type), defs);
       const propProperties =
         propsSchema && isRecord(propsSchema.properties)
           ? Object.keys(propsSchema.properties)
@@ -172,18 +215,20 @@ export const buildBlockCatalog = (
   // Also surface any extra block types present in schema.json even if not yet
   // reflected in BLOCK_TYPES.
   const knownTypes = new Set<string>(allEntries.map(({ type }) => type));
-  for (const [type, propsSchema] of blockSchemas.entries()) {
+  for (const [type, rawPropsSchema] of blockSchemas.entries()) {
     if (knownTypes.has(type)) {
       continue;
     }
-    const propProperties = isRecord(propsSchema.properties)
-      ? Object.keys(propsSchema.properties)
-      : [];
+    const propsSchema = dereferenceRecord(rawPropsSchema, defs);
+    const propProperties =
+      propsSchema && isRecord(propsSchema.properties)
+        ? Object.keys(propsSchema.properties)
+        : [];
     allEntries.push({
       label: type,
       propNames: propProperties,
       propsSchema,
-      requiredProps: stringArray(propsSchema.required),
+      requiredProps: propsSchema ? stringArray(propsSchema.required) : [],
       type,
     });
   }
@@ -193,15 +238,17 @@ export const buildBlockCatalog = (
       ? allEntries
       : allEntries.filter(({ type }) => type === filterBlockType);
 
-  const rowPropsSchema =
+  const rowPropsSchema = dereferenceRecord(
     getNestedRecord(blocksSchema, [
       "properties",
       "rows",
       "items",
       "properties",
       "props",
-    ]) ?? null;
-  const columnPropsSchema =
+    ]),
+    defs
+  );
+  const columnPropsSchema = dereferenceRecord(
     getNestedRecord(blocksSchema, [
       "properties",
       "rows",
@@ -211,9 +258,13 @@ export const buildBlockCatalog = (
       "items",
       "properties",
       "props",
-    ]) ?? null;
-  const settingsSchema =
-    getNestedRecord(blocksSchema, ["properties", "settings"]) ?? null;
+    ]),
+    defs
+  );
+  const settingsSchema = dereferenceRecord(
+    getNestedRecord(blocksSchema, ["properties", "settings"]),
+    defs
+  );
 
   const allCustomBlocks: CustomBlockCatalogEntry[] = [
     ...resolveCustomBlockMap(customBlocks, BUILTIN_CUSTOM_BLOCKS).values(),

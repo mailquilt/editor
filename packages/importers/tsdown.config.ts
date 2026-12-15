@@ -1,7 +1,7 @@
 import { defineConfig } from "tsdown";
 
 export default defineConfig({
-  dts: true,
+  dts: { sourcemap: false },
   entry: {
     beefree: "src/beefree.ts",
     html: "src/html.ts",
@@ -9,6 +9,8 @@ export default defineConfig({
     mjml: "src/mjml.ts",
     unlayer: "src/unlayer.ts",
   },
+  minify: true,
   platform: "neutral",
+  sourcemap: false,
   target: "es2023",
 });

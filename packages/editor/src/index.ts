@@ -43,9 +43,6 @@ export type {
 export type {
   AvailableLocale,
   HostAppProperties,
-  ImportEmailFormat,
-  ImportEmailHandler,
-  ImportEmailResult,
   ImportHtmlHandler,
   ImportHtmlResult,
   ImportWarningLike,

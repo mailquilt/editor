@@ -390,7 +390,7 @@ const applySampleValues = (
 
 /**
  * Synchronously writes a saved email (`BlocksDocument` or `HtmlDocument`) as
- * plain text without loading MJML. Returns `settings.plainText` verbatim when
+ * plain text without loading the HTML email compiler. Returns `settings.plainText` verbatim when
  * set; otherwise converts desktop-visible Blocks (or HTML) into clean text.
  *
  * @param document - Mail Quilt email document (`BlocksDocument`, `HtmlDocument`, or older `v1`–`v6` JSON).

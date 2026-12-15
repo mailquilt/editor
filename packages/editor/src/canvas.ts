@@ -21,7 +21,7 @@ import { css, html, nothing, unsafeCSS } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 
 import { renderAddPicker, renderInsertPoint } from "./adding.js";
-import {
+import type {
   renderAddedBlockDiff,
   renderAddedRowDiff,
   renderBlockDiffHeader,
@@ -34,8 +34,11 @@ import {
   renderBlockContent,
   textBlockLook,
 } from "./block-types.js";
-import { renderMarginCommentPin, renderPeerPill } from "./collaboration-ui.js";
-import type { CanvasCollaborationIndex } from "./collaboration-ui.js";
+import type {
+  CanvasCollaborationIndex,
+  renderMarginCommentPin,
+  renderPeerPill,
+} from "./collaboration-ui.js";
 import { safeCollaboratorColor } from "./collaboration.js";
 import { place } from "./editor-places.js";
 import { renderFormatBar } from "./format-bar.js";
@@ -948,6 +951,18 @@ export const drawableEmail = (
   notOnDevice: NotOnDevice
 ): BlocksDocument => filterEmailForDevice(email, device, notOnDevice, false);
 
+export interface CanvasAiRenderers {
+  readonly renderAddedBlockDiff: typeof renderAddedBlockDiff;
+  readonly renderAddedRowDiff: typeof renderAddedRowDiff;
+  readonly renderBlockDiffHeader: typeof renderBlockDiffHeader;
+  readonly renderRowDiffHeader: typeof renderRowDiffHeader;
+}
+
+export interface CanvasCollabRenderers {
+  readonly renderMarginCommentPin: typeof renderMarginCommentPin;
+  readonly renderPeerPill: typeof renderPeerPill;
+}
+
 /**
  * What the Canvas shows of its own, besides what the panel API gives it. Its
  * format bar uses only the panel API.
@@ -955,6 +970,10 @@ export const drawableEmail = (
 export interface CanvasState {
   /** Indexed Visual Canvas Diffs when an AI diff plan is awaiting review. */
   aiDiff?: IndexedAiDiff | undefined;
+  /** Lazy-loaded AI diff renderers (set when AI module is ready). */
+  aiRender?: CanvasAiRenderers | undefined;
+  /** Lazy-loaded collaboration renderers (set when collaboration module is ready). */
+  collabRender?: CanvasCollabRenderers | undefined;
   /** On each Block's content. With none set, it's unknown, as in the export. */
   emailLang: string;
   /** Image URLs that didn't load, which the canvas stops trying to show. */
@@ -1129,8 +1148,8 @@ const blockDiffMeta = (blockId: string, state: CanvasState, api: PanelApi) => {
   return {
     hasWordDiff: entry?.kind === "modified" && Boolean(entry.textDiff?.length),
     header:
-      entry && api.ai
-        ? renderBlockDiffHeader(entry, api.ai, api.text)
+      entry && api.ai && state.aiRender
+        ? state.aiRender.renderBlockDiffHeader(entry, api.ai, api.text)
         : nothing,
     kind: entry?.kind ?? nothing,
   };
@@ -1188,13 +1207,14 @@ const blockCollabChrome = (
   const pinActive = Boolean(
     collab?.commentsOpen && threads?.some((t) => t.id === collab.activeThreadId)
   );
+  const { collabRender } = state;
   return {
     hasPeers: Boolean(peers?.length),
     peerColor: peers?.[0] ? safeCollaboratorColor(peers[0].color) : undefined,
-    peerPill: renderPeerPill(peers),
+    peerPill: collabRender ? collabRender.renderPeerPill(peers) : nothing,
     pin:
-      threads?.length && collab
-        ? renderMarginCommentPin({
+      threads?.length && collab && collabRender
+        ? collabRender.renderMarginCommentPin({
             active: pinActive,
             count: threads.length,
             onClick: () =>
@@ -1221,6 +1241,7 @@ const rowCollabChrome = (
   const pinActive = Boolean(
     collab?.commentsOpen && threads?.some((t) => t.id === collab.activeThreadId)
   );
+  const { collabRender } = state;
   return {
     frameStyle: peers?.[0]
       ? styleProperties({
@@ -1228,10 +1249,10 @@ const rowCollabChrome = (
         })
       : nothing,
     hasPeers: Boolean(peers?.length),
-    peerPill: renderPeerPill(peers),
+    peerPill: collabRender ? collabRender.renderPeerPill(peers) : nothing,
     pin:
-      threads?.length && collab
-        ? renderMarginCommentPin({
+      threads?.length && collab && collabRender
+        ? collabRender.renderMarginCommentPin({
             active: pinActive,
             count: threads.length,
             onClick: () => collab.onOpenTargetComments({ rowId, type: "row" }),
@@ -1477,12 +1498,13 @@ const renderColumn = (
     text: api.text,
   };
   const { ai } = api;
+  const { aiRender } = state;
   const addedAt = (index: number) =>
-    ai
+    ai && aiRender
       ? addedInColumn
           .filter((item) => item.index === index)
           .map((item) =>
-            renderAddedBlockDiff(
+            aiRender.renderAddedBlockDiff(
               item.entry,
               item.previewBlock,
               ai,
@@ -1491,19 +1513,20 @@ const renderColumn = (
             )
           )
       : nothing;
-  const trailingAdded = ai
-    ? addedInColumn
-        .filter((item) => item.index >= blocks.length)
-        .map((item) =>
-          renderAddedBlockDiff(
-            item.entry,
-            item.previewBlock,
-            ai,
-            previewCtx,
-            blockLook
+  const trailingAdded =
+    ai && aiRender
+      ? addedInColumn
+          .filter((item) => item.index >= blocks.length)
+          .map((item) =>
+            aiRender.renderAddedBlockDiff(
+              item.entry,
+              item.previewBlock,
+              ai,
+              previewCtx,
+              blockLook
+            )
           )
-        )
-    : nothing;
+      : nothing;
   /** A press that starts and ends on the Column's own space, not on a Block inside it, selects it. */
   const onClick = (event: MouseEvent) => {
     const startedOnSelf =
@@ -1688,11 +1711,18 @@ export const renderRows = (
     text: api.text,
   };
   const { ai } = api;
+  const { aiRender } = state;
   const looks = { blockLook, columnBoxLook, columnFrameLook, rowLook };
   if (rows.length === 0) {
-    if (addedRows.length > 0 && ai) {
+    if (addedRows.length > 0 && ai && aiRender) {
       return html`${addedRows.map((item) =>
-        renderAddedRowDiff(item.entry, item.previewRow, ai, previewCtx, looks)
+        aiRender.renderAddedRowDiff(
+          item.entry,
+          item.previewRow,
+          ai,
+          previewCtx,
+          looks
+        )
       )}`;
     }
     return renderStartRow(api);
@@ -1708,11 +1738,11 @@ export const renderRows = (
     tabStop = selected;
   }
   const addedRowsAt = (index: number) =>
-    ai
+    ai && aiRender
       ? addedRows
           .filter((item) => item.index === index)
           .map((item) =>
-            renderAddedRowDiff(
+            aiRender.renderAddedRowDiff(
               item.entry,
               item.previewRow,
               ai,
@@ -1721,13 +1751,20 @@ export const renderRows = (
             )
           )
       : nothing;
-  const trailingRows = ai
-    ? addedRows
-        .filter((item) => item.index >= rows.length)
-        .map((item) =>
-          renderAddedRowDiff(item.entry, item.previewRow, ai, previewCtx, looks)
-        )
-    : nothing;
+  const trailingRows =
+    ai && aiRender
+      ? addedRows
+          .filter((item) => item.index >= rows.length)
+          .map((item) =>
+            aiRender.renderAddedRowDiff(
+              item.entry,
+              item.previewRow,
+              ai,
+              previewCtx,
+              looks
+            )
+          )
+      : nothing;
   return html`
     ${repeat(
       rows,
@@ -1795,7 +1832,9 @@ const rowDiffMeta = (rowId: string, state: CanvasState, api: PanelApi) => {
   const entry = state.aiDiff?.rowEntries.get(rowId);
   return {
     header:
-      entry && api.ai ? renderRowDiffHeader(entry, api.ai, api.text) : nothing,
+      entry && api.ai && state.aiRender
+        ? state.aiRender.renderRowDiffHeader(entry, api.ai, api.text)
+        : nothing,
     kind: entry?.kind ?? nothing,
   };
 };

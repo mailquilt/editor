@@ -1109,11 +1109,11 @@ const PIXEL = Buffer.from(
   "base64"
 );
 
-/** Stops MJML loading until the returned function is called. */
-export const holdMjml = async (page: Page) => {
+/** Stops the lazy HTML compiler chunk loading until the returned function is called. */
+export const holdRenderer = async (page: Page) => {
   const held: Route[] = [];
   let released = false;
-  await page.route("**/*mjml-browser*", async (route) => {
+  await page.route("**/*compile-html*", async (route) => {
     // The request can arrive after the page shows its loading message.
     if (released) {
       await route.continue();

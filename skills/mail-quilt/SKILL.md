@@ -44,7 +44,7 @@ Check the app's framework and needs before installing anything:
 | Image upload, Media Library, custom picker | `uploadImage`, `media` (`MediaLibraryProvider`), `pickImage` (takes precedence over `media`) | [upload-images.md](https://editor.mailquilt.com/docs/upload-images.md) |
 | 1-file Custom Blocks & Countdown | `defineCustomBlock()`, `customBlocks`, `countdownBlock`, `BUILTIN_CUSTOM_BLOCKS` | [custom-blocks.md](https://editor.mailquilt.com/docs/custom-blocks.md) |
 | Full HTML mode & `Blocks ↔ HTML` | `allowHtmlMode`, `importHtml`, `toHtmlDocument()`, `toBlocksDocument()` | [html-mode.md](https://editor.mailquilt.com/docs/html-mode.md) |
-| Unlayer, Beefree, MJML, HTML import | `importEmail()`, `detectImportFormat()`, Shell `importEmail` | [importers.md](https://editor.mailquilt.com/docs/importers.md) |
+| Unlayer, Beefree, MJML, HTML import | `importEmail()`, `detectImportFormat()`, `importHtml` | [importers.md](https://editor.mailquilt.com/docs/importers.md) |
 | Dark-Mode Sim, Brand Check, links, rules | `brand`, `compatibility`, `checkLinks`, `checkRules` | [check-studio.md](https://editor.mailquilt.com/docs/check-studio.md) |
 | Multi-ESP Merge Tags, Conditions, Loops, Personas | `mergeTags`, `mergeTagSyntax`, `condition`, `loop`, `personas` | [dynamic-emails.md](https://editor.mailquilt.com/docs/dynamic-emails.md) |
 | Locks, Synced Rows, RTL, translated emails | `lock`, `canLock`, `canUnlock`, `updateSyncedRow`, `applySyncedRowUpdate()`, `availableLocales` | [governance.md](https://editor.mailquilt.com/docs/governance.md) |
@@ -68,7 +68,6 @@ Check the app's framework and needs before installing anything:
 - **Sharing one `save-key` across emails or users:** scope it per app, user, and email (for example `my-app:${userId}:${emailId}`) before the Shell opens.
 - **Clipping `<mail-quilt>` in a small box:** `<mail-quilt>` is at least 600 px tall and grows with the email; below 640 px wide it switches to its phone layout with the bottom dock. Use `<mail-quilt-shell>` for fixed-height panels.
 - **Forgetting CSP rules:** Check Mode needs `style-src 'unsafe-inline'`; `img-src` must allow email image hosts, `https://cdn.jsdelivr.net` (unless `socialIconsUrl` is set), and any presence/comment `avatarUrl` host; CDN builds need `script-src` allowing the trailing-slash `dist/cdn/` folder: [Content Security Policy](https://editor.mailquilt.com/docs/api.md#content-security-policy).
-- **Yarn Plug'n'Play or pnpm `hoist=false`:** add `cheerio: ^1.2.0` as a `packageExtensions` dependency of `mjml-browser@5`: [Packages](https://editor.mailquilt.com/docs/packages.md).
 
 ## Restyle the editor
 

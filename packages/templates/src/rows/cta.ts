@@ -5,6 +5,8 @@ import {
   headingBlock,
   headingDoc,
   p,
+  pad,
+  padX,
   singleColRow,
   textBlock,
 } from "../builders.js";
@@ -26,10 +28,7 @@ export const ctaBannerDark: TemplateSavedRow =
             align: "center",
             color: "#ffffff",
             fontSize: 24,
-            paddingBottom: 10,
-            paddingLeft: 0,
-            paddingRight: 0,
-            paddingTop: 0,
+            ...pad(0, 0, 10),
             phone: { fontSize: 22 },
           }
         ),
@@ -44,11 +43,8 @@ export const ctaBannerDark: TemplateSavedRow =
             align: "center",
             color: "#cbd5e1",
             fontSize: 15,
-            paddingBottom: 20,
-            paddingLeft: 12,
-            paddingRight: 12,
-            paddingTop: 0,
-            phone: { paddingLeft: 0, paddingRight: 0 },
+            ...pad(0, 12, 20),
+            phone: { ...padX(0) },
           }
         ),
         buttonBlock(
@@ -60,24 +56,15 @@ export const ctaBannerDark: TemplateSavedRow =
             backgroundColor: "#ffffff",
             borderRadius: 8,
             color: "#0f172a",
-            paddingBottom: 0,
-            paddingLeft: 0,
-            paddingRight: 0,
-            paddingTop: 0,
+            ...pad(0),
           }
         ),
       ],
       {
         backgroundColor: "#0f172a",
-        paddingBottom: 36,
-        paddingLeft: 32,
-        paddingRight: 32,
-        paddingTop: 36,
+        ...pad(36, 32),
         phone: {
-          paddingBottom: 28,
-          paddingLeft: 20,
-          paddingRight: 20,
-          paddingTop: 28,
+          ...pad(28, 20),
         },
       }
     )
@@ -99,10 +86,7 @@ export const ctaBannerSoft: TemplateSavedRow =
             align: "center",
             color: "#1e1b4b",
             fontSize: 22,
-            paddingBottom: 8,
-            paddingLeft: 0,
-            paddingRight: 0,
-            paddingTop: 0,
+            ...pad(0, 0, 8),
           }
         ),
         textBlock(
@@ -116,11 +100,8 @@ export const ctaBannerSoft: TemplateSavedRow =
             align: "center",
             color: "#312e81",
             fontSize: 15,
-            paddingBottom: 18,
-            paddingLeft: 12,
-            paddingRight: 12,
-            paddingTop: 0,
-            phone: { paddingLeft: 0, paddingRight: 0 },
+            ...pad(0, 12, 18),
+            phone: { ...padX(0) },
           }
         ),
         buttonBlock("sr-cta-soft-btn", "Open your workspace", "{{app_url}}", {
@@ -128,23 +109,14 @@ export const ctaBannerSoft: TemplateSavedRow =
           backgroundColor: "#4338ca",
           borderRadius: 8,
           color: "#ffffff",
-          paddingBottom: 0,
-          paddingLeft: 0,
-          paddingRight: 0,
-          paddingTop: 0,
+          ...pad(0),
         }),
       ],
       {
         backgroundColor: "#eef2ff",
-        paddingBottom: 32,
-        paddingLeft: 28,
-        paddingRight: 28,
-        paddingTop: 32,
+        ...pad(32, 28),
         phone: {
-          paddingBottom: 24,
-          paddingLeft: 20,
-          paddingRight: 20,
-          paddingTop: 24,
+          ...pad(24, 20),
         },
       }
     )

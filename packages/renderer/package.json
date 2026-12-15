@@ -1,7 +1,7 @@
 {
   "name": "@mailquilt/renderer",
   "version": "0.11.0",
-  "description": "Turns a Mail Quilt email into HTML for Gmail, Outlook, Apple Mail and other email clients, with MJML. Runs without a DOM.",
+  "description": "Turns a Mail Quilt email into HTML for Gmail, Outlook, Apple Mail and other email clients. Runs without a DOM.",
   "keywords": [
     "email",
     "email-builder",
@@ -24,8 +24,7 @@
   "files": [
     "dist",
     "icons",
-    "internal",
-    "src"
+    "internal"
   ],
   "type": "module",
   "sideEffects": false,
@@ -51,9 +50,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@mailquilt/core": "workspace:*",
-    "cheerio": "^1.2.0",
-    "mjml-browser": "5.4.1"
+    "@mailquilt/core": "workspace:*"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",

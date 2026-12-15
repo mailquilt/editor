@@ -39,8 +39,6 @@ export interface DynamicWrapperPair {
   readonly open: string;
 }
 
-export const DYNAMIC_MARKER_PREFIX = "mq-dyn-";
-
 const escapeLiteral = (value: string) =>
   value.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
 
@@ -731,32 +729,4 @@ export const prepareDynamicDocument = (
       hiddenRows,
     },
   };
-};
-
-const DYNAMIC_OPEN_MARKER = new RegExp(
-  String.raw`<!--${DYNAMIC_MARKER_PREFIX}open:(\d+)-->`,
-  "gu"
-);
-const DYNAMIC_CLOSE_MARKER = new RegExp(
-  String.raw`<!--${DYNAMIC_MARKER_PREFIX}close:(\d+)-->`,
-  "gu"
-);
-
-/** Replaces dynamic markers in compiled HTML with their ESP template directives. */
-export const applyDynamicWrappers = (
-  html: string,
-  wrappers: readonly DynamicWrapperPair[]
-): string => {
-  if (wrappers.length === 0) {
-    return html;
-  }
-  return html
-    .replaceAll(DYNAMIC_OPEN_MARKER, (_match, rawIndex: string) => {
-      const entry = wrappers[Number(rawIndex)];
-      return entry ? entry.open : "";
-    })
-    .replaceAll(DYNAMIC_CLOSE_MARKER, (_match, rawIndex: string) => {
-      const entry = wrappers[Number(rawIndex)];
-      return entry ? entry.close : "";
-    });
 };

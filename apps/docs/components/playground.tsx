@@ -1,5 +1,5 @@
 import { createEditor, createEmail } from "@mailquilt/core";
-import { importEmail } from "@mailquilt/importers";
+import { importHtml } from "@mailquilt/importers";
 import {
   SAVED_ROWS,
   STARTER_EMAILS,
@@ -247,7 +247,7 @@ const Playground = () => {
             allowHtmlMode
             fonts={PLAYGROUND_FONTS}
             heading="Your email"
-            importEmail={importEmail}
+            importHtml={importHtml}
             mergeTags={TEMPLATE_MERGE_TAGS}
             savedRows={SAVED_ROWS}
             save-key={SAVED_EMAIL_KEY}

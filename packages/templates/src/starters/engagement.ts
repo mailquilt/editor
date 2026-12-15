@@ -14,6 +14,8 @@ import {
   linkText,
   menuBlock,
   p,
+  pad,
+  padX,
   row,
   singleColRow,
   socialBlock,
@@ -65,10 +67,7 @@ export const eventInvite: TemplateStarterEmail =
                 {
                   color: "#ccfbf1",
                   fontSize: 12,
-                  paddingBottom: 10,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0, 0, 10),
                 }
               ),
               headingBlock(
@@ -79,10 +78,7 @@ export const eventInvite: TemplateStarterEmail =
                 ),
                 {
                   color: "#ffffff",
-                  paddingBottom: 12,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0, 0, 12),
                   phone: { fontSize: 24 },
                 }
               ),
@@ -97,24 +93,15 @@ export const eventInvite: TemplateStarterEmail =
                 {
                   color: "#f0fdfa",
                   fontSize: 15,
-                  paddingBottom: 0,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0),
                 }
               ),
             ],
             {
               backgroundColor: "#115e59",
-              paddingBottom: 34,
-              paddingLeft: 32,
-              paddingRight: 32,
-              paddingTop: 34,
+              ...pad(34, 32),
               phone: {
-                paddingBottom: 26,
-                paddingLeft: 20,
-                paddingRight: 20,
-                paddingTop: 26,
+                ...pad(26, 20),
               },
             }
           ),
@@ -131,28 +118,19 @@ export const eventInvite: TemplateStarterEmail =
                   )
                 ),
                 {
-                  paddingBottom: 18,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 8,
+                  ...pad(8, 0, 18),
                 }
               ),
               buttonBlock("ei-rsvp-btn", "Reserve your seat", "{{rsvp_url}}", {
                 align: "left",
-                paddingBottom: 22,
-                paddingLeft: 0,
-                paddingRight: 0,
-                paddingTop: 0,
+                ...pad(0, 0, 22),
               }),
               headingBlock(
                 "ei-agenda-title",
                 2,
                 headingDoc(p("What we will cover")),
                 {
-                  paddingBottom: 10,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0, 0, 10),
                 }
               ),
               textBlock(
@@ -176,20 +154,14 @@ export const eventInvite: TemplateStarterEmail =
                 {
                   color: "#334155",
                   fontSize: 15,
-                  paddingBottom: 8,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0, 0, 8),
                 }
               ),
             ],
             {
               backgroundColor: "#ffffff",
-              paddingBottom: 16,
-              paddingLeft: 32,
-              paddingRight: 32,
-              paddingTop: 20,
-              phone: { paddingLeft: 20, paddingRight: 20 },
+              ...pad(20, 32, 16),
+              phone: { ...padX(20) },
             }
           ),
           row(
@@ -207,10 +179,7 @@ export const eventInvite: TemplateStarterEmail =
                     {
                       color: "#1e293b",
                       fontSize: 14,
-                      paddingBottom: 14,
-                      paddingLeft: 16,
-                      paddingRight: 16,
-                      paddingTop: 14,
+                      ...pad(14, 16),
                     }
                   ),
                 ],
@@ -231,10 +200,7 @@ export const eventInvite: TemplateStarterEmail =
                     {
                       color: "#1e293b",
                       fontSize: 14,
-                      paddingBottom: 14,
-                      paddingLeft: 16,
-                      paddingRight: 16,
-                      paddingTop: 14,
+                      ...pad(14, 16),
                     }
                   ),
                 ],
@@ -248,11 +214,8 @@ export const eventInvite: TemplateStarterEmail =
             ],
             {
               backgroundColor: "#ffffff",
-              paddingBottom: 28,
-              paddingLeft: 32,
-              paddingRight: 32,
-              paddingTop: 8,
-              phone: { paddingLeft: 20, paddingRight: 20 },
+              ...pad(8, 32, 28),
+              phone: { ...padX(20) },
             }
           ),
           singleColRow(
@@ -273,10 +236,7 @@ export const eventInvite: TemplateStarterEmail =
                   align: "center",
                   iconSize: 32,
                   iconStyle: "color",
-                  paddingBottom: 12,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 4,
+                  ...pad(4, 0, 12),
                 }
               ),
               textBlock(
@@ -299,20 +259,14 @@ export const eventInvite: TemplateStarterEmail =
                   align: "center",
                   color: "#475569",
                   fontSize: 13,
-                  paddingBottom: 0,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0),
                 }
               ),
             ],
             {
               backgroundColor: "#f8fafc",
-              paddingBottom: 24,
-              paddingLeft: 28,
-              paddingRight: 28,
-              paddingTop: 18,
-              phone: { paddingLeft: 20, paddingRight: 20 },
+              ...pad(18, 28, 24),
+              phone: { ...padX(20) },
             }
           ),
         ]
@@ -360,28 +314,19 @@ export const reengagement: TemplateStarterEmail =
                 {
                   color: "#1c1917",
                   fontSize: 17,
-                  paddingBottom: 14,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 4,
+                  ...pad(4, 0, 14),
                 }
               ),
               dividerBlock("re-top-rule", {
                 color: "#e7e5e4",
-                paddingBottom: 0,
-                paddingLeft: 0,
-                paddingRight: 0,
-                paddingTop: 0,
+                ...pad(0),
                 thickness: 1,
               }),
             ],
             {
               backgroundColor: "#ffffff",
-              paddingBottom: 8,
-              paddingLeft: 32,
-              paddingRight: 32,
-              paddingTop: 24,
-              phone: { paddingLeft: 20, paddingRight: 20 },
+              ...pad(24, 32, 8),
+              phone: { ...padX(20) },
             }
           ),
           singleColRow(
@@ -393,10 +338,7 @@ export const reengagement: TemplateStarterEmail =
                 1,
                 headingDoc(p("It has been a while, ", tag("first_name"))),
                 {
-                  paddingBottom: 12,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 12,
+                  ...pad(12, 0),
                   phone: { fontSize: 24 },
                 }
               ),
@@ -410,10 +352,7 @@ export const reengagement: TemplateStarterEmail =
                   )
                 ),
                 {
-                  paddingBottom: 16,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0, 0, 16),
                 }
               ),
               textBlock(
@@ -443,18 +382,12 @@ export const reengagement: TemplateStarterEmail =
                   boxBackgroundColor: "#f5f5f4",
                   color: "#1c1917",
                   fontSize: 15,
-                  paddingBottom: 18,
-                  paddingLeft: 20,
-                  paddingRight: 20,
-                  paddingTop: 18,
+                  ...pad(18, 20),
                 }
               ),
               buttonBlock("re-cta", "Return to your workspace", "{{app_url}}", {
                 align: "left",
-                paddingBottom: 18,
-                paddingLeft: 0,
-                paddingRight: 0,
-                paddingTop: 22,
+                ...pad(22, 0, 18),
               }),
               textBlock(
                 "re-choice",
@@ -469,20 +402,14 @@ export const reengagement: TemplateStarterEmail =
                 {
                   color: "#44403c",
                   fontSize: 15,
-                  paddingBottom: 8,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0, 0, 8),
                 }
               ),
             ],
             {
               backgroundColor: "#ffffff",
-              paddingBottom: 24,
-              paddingLeft: 32,
-              paddingRight: 32,
-              paddingTop: 4,
-              phone: { paddingLeft: 20, paddingRight: 20 },
+              ...pad(4, 32, 24),
+              phone: { ...padX(20) },
             }
           ),
           singleColRow(
@@ -506,19 +433,13 @@ export const reengagement: TemplateStarterEmail =
                   align: "center",
                   color: "#57534e",
                   fontSize: 13,
-                  paddingBottom: 0,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0),
                 }
               ),
             ],
             {
               backgroundColor: "#f5f5f4",
-              paddingBottom: 24,
-              paddingLeft: 24,
-              paddingRight: 24,
-              paddingTop: 20,
+              ...pad(20, 24, 24),
             }
           ),
         ]
@@ -568,10 +489,7 @@ export const promoOffer: TemplateStarterEmail =
                   align: "center",
                   color: "#18181b",
                   fontSize: 20,
-                  paddingBottom: 8,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 4,
+                  ...pad(4, 0, 8),
                 }
               ),
               menuBlock(
@@ -586,19 +504,13 @@ export const promoOffer: TemplateStarterEmail =
                   color: "#3f3f46",
                   fontSize: 13,
                   gap: 24,
-                  paddingBottom: 4,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0, 0, 4),
                 }
               ),
             ],
             {
               backgroundColor: "#ffffff",
-              paddingBottom: 16,
-              paddingLeft: 24,
-              paddingRight: 24,
-              paddingTop: 20,
+              ...pad(20, 24, 16),
             }
           ),
           singleColRow(
@@ -609,10 +521,7 @@ export const promoOffer: TemplateStarterEmail =
                 align: "center",
                 color: "#fde68a",
                 fontSize: 12,
-                paddingBottom: 10,
-                paddingLeft: 0,
-                paddingRight: 0,
-                paddingTop: 0,
+                ...pad(0, 0, 10),
               }),
               headingBlock(
                 "po-title",
@@ -621,10 +530,7 @@ export const promoOffer: TemplateStarterEmail =
                 {
                   align: "center",
                   color: "#ffffff",
-                  paddingBottom: 12,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0, 0, 12),
                   phone: { fontSize: 26 },
                 }
               ),
@@ -643,11 +549,8 @@ export const promoOffer: TemplateStarterEmail =
                   align: "center",
                   color: "#e4e4e7",
                   fontSize: 16,
-                  paddingBottom: 24,
-                  paddingLeft: 12,
-                  paddingRight: 12,
-                  paddingTop: 0,
-                  phone: { paddingLeft: 0, paddingRight: 0 },
+                  ...pad(0, 12, 24),
+                  phone: { ...padX(0) },
                 }
               ),
               buttonBlock(
@@ -659,24 +562,15 @@ export const promoOffer: TemplateStarterEmail =
                   backgroundColor: "#ffffff",
                   borderRadius: 0,
                   color: "#18181b",
-                  paddingBottom: 0,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0),
                 }
               ),
             ],
             {
               backgroundColor: "#18181b",
-              paddingBottom: 40,
-              paddingLeft: 32,
-              paddingRight: 32,
-              paddingTop: 40,
+              ...pad(40, 32),
               phone: {
-                paddingBottom: 30,
-                paddingLeft: 20,
-                paddingRight: 20,
-                paddingTop: 30,
+                ...pad(30, 20),
               },
             }
           ),
@@ -703,20 +597,14 @@ export const promoOffer: TemplateStarterEmail =
                   boxBackgroundColor: "#fafaf9",
                   color: "#18181b",
                   fontSize: 15,
-                  paddingBottom: 16,
-                  paddingLeft: 20,
-                  paddingRight: 20,
-                  paddingTop: 16,
+                  ...pad(16, 20),
                 }
               ),
             ],
             {
               backgroundColor: "#ffffff",
-              paddingBottom: 12,
-              paddingLeft: 32,
-              paddingRight: 32,
-              paddingTop: 24,
-              phone: { paddingLeft: 20, paddingRight: 20 },
+              ...pad(24, 32, 12),
+              phone: { ...padX(20) },
             }
           ),
           row(
@@ -731,10 +619,7 @@ export const promoOffer: TemplateStarterEmail =
                     3,
                     headingDoc(p("Everyday starter bundle")),
                     {
-                      paddingBottom: 6,
-                      paddingLeft: 16,
-                      paddingRight: 16,
-                      paddingTop: 16,
+                      ...pad(16, 16, 6),
                     }
                   ),
                   textBlock(
@@ -748,10 +633,7 @@ export const promoOffer: TemplateStarterEmail =
                     {
                       color: "#3f3f46",
                       fontSize: 14,
-                      paddingBottom: 16,
-                      paddingLeft: 16,
-                      paddingRight: 16,
-                      paddingTop: 0,
+                      ...pad(0, 16, 16),
                     }
                   ),
                 ],
@@ -771,10 +653,7 @@ export const promoOffer: TemplateStarterEmail =
                     3,
                     headingDoc(p("Flexible refill cadence")),
                     {
-                      paddingBottom: 6,
-                      paddingLeft: 16,
-                      paddingRight: 16,
-                      paddingTop: 16,
+                      ...pad(16, 16, 6),
                     }
                   ),
                   textBlock(
@@ -788,10 +667,7 @@ export const promoOffer: TemplateStarterEmail =
                     {
                       color: "#3f3f46",
                       fontSize: 14,
-                      paddingBottom: 16,
-                      paddingLeft: 16,
-                      paddingRight: 16,
-                      paddingTop: 0,
+                      ...pad(0, 16, 16),
                     }
                   ),
                 ],
@@ -805,11 +681,8 @@ export const promoOffer: TemplateStarterEmail =
             ],
             {
               backgroundColor: "#ffffff",
-              paddingBottom: 28,
-              paddingLeft: 32,
-              paddingRight: 32,
-              paddingTop: 12,
-              phone: { paddingLeft: 20, paddingRight: 20 },
+              ...pad(12, 32, 28),
+              phone: { ...padX(20) },
             }
           ),
           singleColRow(
@@ -833,10 +706,7 @@ export const promoOffer: TemplateStarterEmail =
                   align: "center",
                   iconSize: 32,
                   iconStyle: "color",
-                  paddingBottom: 12,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 4,
+                  ...pad(4, 0, 12),
                 }
               ),
               textBlock(
@@ -856,19 +726,13 @@ export const promoOffer: TemplateStarterEmail =
                   align: "center",
                   color: "#57534e",
                   fontSize: 13,
-                  paddingBottom: 0,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0),
                 }
               ),
             ],
             {
               backgroundColor: "#f5f5f4",
-              paddingBottom: 24,
-              paddingLeft: 24,
-              paddingRight: 24,
-              paddingTop: 18,
+              ...pad(18, 24, 24),
             }
           ),
         ]
@@ -914,28 +778,19 @@ export const feedbackRequest: TemplateStarterEmail =
                 {
                   color: "#0f172a",
                   fontSize: 17,
-                  paddingBottom: 14,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 4,
+                  ...pad(4, 0, 14),
                 }
               ),
               dividerBlock("fr-top-rule", {
                 color: "#e2e8f0",
-                paddingBottom: 0,
-                paddingLeft: 0,
-                paddingRight: 0,
-                paddingTop: 0,
+                ...pad(0),
                 thickness: 1,
               }),
             ],
             {
               backgroundColor: "#ffffff",
-              paddingBottom: 8,
-              paddingLeft: 32,
-              paddingRight: 32,
-              paddingTop: 24,
-              phone: { paddingLeft: 20, paddingRight: 20 },
+              ...pad(24, 32, 8),
+              phone: { ...padX(20) },
             }
           ),
           singleColRow(
@@ -955,10 +810,7 @@ export const feedbackRequest: TemplateStarterEmail =
                   )
                 ),
                 {
-                  paddingBottom: 12,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 12,
+                  ...pad(12, 0),
                   phone: { fontSize: 23 },
                 }
               ),
@@ -971,20 +823,14 @@ export const feedbackRequest: TemplateStarterEmail =
                 ),
                 {
                   color: "#334155",
-                  paddingBottom: 8,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0, 0, 8),
                 }
               ),
             ],
             {
               backgroundColor: "#ffffff",
-              paddingBottom: 4,
-              paddingLeft: 32,
-              paddingRight: 32,
-              paddingTop: 4,
-              phone: { paddingLeft: 20, paddingRight: 20 },
+              ...pad(4, 32),
+              phone: { ...padX(20) },
             }
           ),
           row(
@@ -1000,10 +846,7 @@ export const feedbackRequest: TemplateStarterEmail =
                     backgroundColor: "#e2e8f0",
                     borderRadius: 8,
                     color: "#0f172a",
-                    paddingBottom: 8,
-                    paddingLeft: 6,
-                    paddingRight: 6,
-                    paddingTop: 8,
+                    ...pad(8, 6),
                   }
                 ),
               ]),
@@ -1017,10 +860,7 @@ export const feedbackRequest: TemplateStarterEmail =
                     backgroundColor: "#e0e7ff",
                     borderRadius: 8,
                     color: "#312e81",
-                    paddingBottom: 8,
-                    paddingLeft: 6,
-                    paddingRight: 6,
-                    paddingTop: 8,
+                    ...pad(8, 6),
                   }
                 ),
               ]),
@@ -1034,21 +874,15 @@ export const feedbackRequest: TemplateStarterEmail =
                     backgroundColor: "#4338ca",
                     borderRadius: 8,
                     color: "#ffffff",
-                    paddingBottom: 8,
-                    paddingLeft: 6,
-                    paddingRight: 6,
-                    paddingTop: 8,
+                    ...pad(8, 6),
                   }
                 ),
               ]),
             ],
             {
               backgroundColor: "#ffffff",
-              paddingBottom: 12,
-              paddingLeft: 24,
-              paddingRight: 24,
-              paddingTop: 8,
-              phone: { paddingLeft: 16, paddingRight: 16 },
+              ...pad(8, 24, 12),
+              phone: { ...padX(16) },
             }
           ),
           singleColRow(
@@ -1077,20 +911,14 @@ export const feedbackRequest: TemplateStarterEmail =
                 {
                   color: "#334155",
                   fontSize: 15,
-                  paddingBottom: 8,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 8,
+                  ...pad(8, 0),
                 }
               ),
             ],
             {
               backgroundColor: "#ffffff",
-              paddingBottom: 24,
-              paddingLeft: 32,
-              paddingRight: 32,
-              paddingTop: 4,
-              phone: { paddingLeft: 20, paddingRight: 20 },
+              ...pad(4, 32, 24),
+              phone: { ...padX(20) },
             }
           ),
           singleColRow(
@@ -1117,19 +945,13 @@ export const feedbackRequest: TemplateStarterEmail =
                   align: "center",
                   color: "#475569",
                   fontSize: 13,
-                  paddingBottom: 0,
-                  paddingLeft: 0,
-                  paddingRight: 0,
-                  paddingTop: 0,
+                  ...pad(0),
                 }
               ),
             ],
             {
               backgroundColor: "#f8fafc",
-              paddingBottom: 24,
-              paddingLeft: 24,
-              paddingRight: 24,
-              paddingTop: 20,
+              ...pad(20, 24, 24),
             }
           ),
         ]

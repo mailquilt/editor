@@ -19,7 +19,7 @@ npm install @mailquilt/editor
   ./_quick-start/starter-email.js
 </include>
 
-Importing `@mailquilt/editor` registers the `<mail-quilt>` element. MJML, the library that turns an email into HTML, is large, so it only loads the first time someone opens Check or you call `exportHtml()`.
+Importing `@mailquilt/editor` registers the `<mail-quilt>` element. The built-in email HTML compiler loads lazily the first time someone opens Check or you call `exportHtml()`.
 
 The page opens an email, attempts to save every change in the browser (if `localStorage` is blocked or full, failed writes leave edits unsaved so a reload may lose them, while editing and export keep working), shows the reason if the editor refuses an email, and exports the email as HTML. When you open the page, you should see the starter email on the canvas with Undo/Redo and Edit/Style/Check in the top bar; editing any text persists across reloads, and clicking **Export HTML** writes complete email-client HTML into the output box.
 

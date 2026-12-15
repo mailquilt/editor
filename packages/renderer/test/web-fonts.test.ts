@@ -1,4 +1,3 @@
-import { load } from "cheerio";
 import { describe, expect, it } from "vitest";
 
 import { renderEmail } from "../src/index.js";
@@ -108,11 +107,10 @@ describe("an email with web fonts", () => {
     ];
 
     const html = await renderEmail(email);
-    const links = load(html)('link[rel="stylesheet"]');
+    const links = [...html.matchAll(/<link\s+[^>]*rel="stylesheet"[^>]*>/gu)];
 
     expect(links).toHaveLength(1);
-    expect(links.attr("href")).toBe(sharedUrl);
-    expect(html).toContain(
+    expect(links[0]?.[0]).toBe(
       '<link href="https://fonts.example.com/css?family=Inter&amp;copy=1&amp;family=Fraunces" rel="stylesheet" type="text/css">'
     );
     expect(html.match(/@import url\([^)]+\);/gu)).toStrictEqual([

@@ -5,7 +5,6 @@ import type {
   CommentAuthor,
   CommentThread,
   CustomBlockDefinition,
-  EmailDocument,
   MergeTagSyntax,
   Row,
   TestPersona,
@@ -53,20 +52,12 @@ export interface SyncedRowChangeDetail {
   readonly row: Row;
 }
 
-/** One non-fatal warning produced while importing an external email format. */
+/** One non-fatal warning produced while converting HTML into Blocks. */
 export interface ImportWarningLike {
   readonly code: string;
   readonly message: string;
   readonly path?: string | undefined;
 }
-
-/** External format names passed to `<mail-quilt-shell>`'s `importEmail` handler. */
-export type ImportEmailFormat =
-  | "auto"
-  | "beefree"
-  | "html"
-  | "mjml"
-  | "unlayer";
 
 /** Result returned by `importHtml` when converting an `HtmlDocument` into Blocks. */
 export type ImportHtmlResult =
@@ -81,26 +72,6 @@ export type ImportHtmlHandler = (
   html: string,
   options?: { readonly allowHtmlFallback?: boolean | undefined }
 ) => ImportHtmlResult | Promise<ImportHtmlResult>;
-
-/** Result returned by `<mail-quilt-shell>`'s opt-in `importEmail` handler. */
-export interface ImportEmailResult {
-  readonly document: EmailDocument;
-  readonly format?: Exclude<ImportEmailFormat, "auto"> | undefined;
-  readonly warnings?: readonly ImportWarningLike[] | undefined;
-}
-
-/**
- * Host-supplied multi-format importer for `<mail-quilt-shell>` (for example,
- * `importEmail` from `@mailquilt/importers`).
- */
-export type ImportEmailHandler = (
-  input: string,
-  options?: {
-    readonly allowHtmlFallback?: boolean | undefined;
-    readonly from?: ImportEmailFormat | undefined;
-    readonly language?: string | undefined;
-  }
-) => ImportEmailResult | Promise<ImportEmailResult>;
 
 /**
  * What the Host app gives the editor, which it can't do itself, such as storing
@@ -122,9 +93,9 @@ export interface HostAppProperties {
    */
   allowHtmlBlock?: boolean | undefined;
   /**
-   * Enables Full HTML Mode (`HtmlDocument` editing with lazy-loaded CodeMirror
-   * 6 + live sandboxed preview and safe `Blocks ↔ HTML` switching). Defaults to
-   * `false` (zero extra chrome and zero CodeMirror bundle weight).
+   * Enables Full HTML Mode (`HtmlDocument` editing with a lazy-loaded HTML code
+   * editor + live sandboxed preview and safe `Blocks ↔ HTML` switching). Defaults
+   * to `false` (zero extra chrome and zero code-editor bundle weight).
    */
   allowHtmlMode?: boolean | undefined;
   /**

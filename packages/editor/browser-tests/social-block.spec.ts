@@ -18,7 +18,7 @@ import {
   emailWith,
   exportHtml,
   setting,
-  holdMjml,
+  holdRenderer,
   inboxEmail,
   openCheck,
   openMore,
@@ -340,7 +340,7 @@ test("a check rendered with the old folder isn't kept once the folder changes du
   page,
 }) => {
   await openSocial(page, [{ network: "x", url: "https://x.com/shop" }]);
-  const release = await holdMjml(page);
+  const release = await holdRenderer(page);
   await openCheck(page);
   await canvas(page).evaluate((element) => {
     (element as MailQuilt).socialIconsUrl = "https://icons.example/other/";

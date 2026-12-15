@@ -26,7 +26,6 @@
     "dist",
     "merge-tags",
     "rows",
-    "src",
     "starters"
   ],
   "type": "module",

@@ -1,4 +1,4 @@
-import { createHtmlEmail } from "@mailquilt/core";
+import { createEmail, createHtmlEmail } from "@mailquilt/core";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -31,7 +31,7 @@ const setEditorTheme = async (page: Page, theme: "dark" | "light") => {
 };
 
 test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
-  test("renders zero HTML Mode UI and loads zero CodeMirror chunks by default", async ({
+  test("renders zero HTML Mode UI and loads zero HTML code editor chunks by default", async ({
     page,
   }) => {
     const requestedUrls: string[] = [];
@@ -47,10 +47,12 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
     await expect(canvas(page).getByTestId("html-mode-workspace")).toHaveCount(
       0
     );
-    expect(requestedUrls.some((url) => url.includes("codemirror"))).toBe(false);
+    expect(requestedUrls.some((url) => url.includes("html-code-editor"))).toBe(
+      false
+    );
   });
 
-  test("switches Blocks → HTML, edits in lazy-loaded CodeMirror 6 with live preview, Undo/Redo, Settings popover, Check Studio, and lossless Restore", async ({
+  test("switches Blocks → HTML, edits in lazy-loaded HTML code editor with live preview, Undo/Redo, Settings popover, Check Studio, and lossless Restore", async ({
     page,
   }) => {
     await page.setViewportSize(DESKTOP);
@@ -199,17 +201,22 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
     page,
   }) => {
     await page.setViewportSize(DESKTOP);
-    await page.goto("/shell.html?allow-html-mode=1&importers=1");
+    await page.goto("/shell.html?allow-html-mode=1");
     await expect(shell(page)).toBeVisible();
 
     const htmlDoc = createHtmlEmail({
       html: "<!doctype html><html><body><h1>Imported title</h1><p>Imported paragraph.</p></body></html>",
     });
-    await shell(page).evaluate((el, doc) => {
-      const s = el as MailQuiltShell;
-      s.theme = "dark";
-      s.value = doc;
-    }, htmlDoc);
+    const convertedBlocks = createEmail();
+    await shell(page).evaluate(
+      (el, { blocks, doc }) => {
+        const s = el as MailQuiltShell;
+        s.theme = "dark";
+        s.importHtml = () => ({ document: blocks });
+        s.value = doc;
+      },
+      { blocks: convertedBlocks, doc: htmlDoc }
+    );
 
     const editor = shell(page).locator("mail-quilt");
     await expect(editor.getByTestId("html-code-editor")).toBeVisible();
@@ -231,67 +238,6 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
         return doc?.kind;
       })
       .toBe("blocks");
-  });
-
-  test("Shell multi-format Import dialog auto-detects MJML, surfaces warnings, toggles allowHtmlFallback, and imports into editor", async ({
-    page,
-  }) => {
-    await page.setViewportSize(DESKTOP);
-    await page.goto("/shell.html?allow-html-mode=1&importers=1");
-    await expect(shell(page)).toBeVisible();
-
-    // Wait for dynamic importer wiring on shell test host
-    await expect
-      .poll(() =>
-        shell(page).evaluate((el) =>
-          Boolean((el as MailQuiltShell).importEmail)
-        )
-      )
-      .toBe(true);
-
-    await shell(page)
-      .getByRole("button", { exact: true, name: "More" })
-      .click();
-    await shell(page).getByRole("menuitem", { name: "Import email…" }).click();
-
-    const dialog = shell(page).getByTestId("import-dialog");
-    await expect(dialog).toBeVisible();
-
-    await dialog.locator('[data-action="import-tab-paste"]').click();
-    await dialog.getByTestId("import-paste-input").fill(
-      `<mjml>
-        <mj-head><mj-style>.x { color: red; }</mj-style></mj-head>
-        <mj-body>
-          <mj-section><mj-column>
-            <mj-text>Welcome from MJML</mj-text>
-            <mj-raw><table><tr><td>Raw HTML</td></tr></table></mj-raw>
-          </mj-column></mj-section>
-        </mj-body>
-      </mjml>`
-    );
-
-    await expect(dialog.getByTestId("import-detected-format")).toHaveText(
-      "MJML"
-    );
-    await expect(dialog.getByTestId("import-warnings")).toBeVisible();
-    await checkAxe(page, "mail-quilt-shell");
-
-    // Toggle allowHtmlFallback switch off and back on
-    const fallbackSwitch = dialog.getByTestId("import-fallback-switch");
-    await expect(fallbackSwitch).toBeChecked();
-    await fallbackSwitch.click();
-    await expect(fallbackSwitch).not.toBeChecked();
-    await fallbackSwitch.click();
-    await expect(fallbackSwitch).toBeChecked();
-
-    await dialog.locator('[data-action="import-confirm"]').click();
-    await expect(dialog).toHaveCount(0);
-
-    const imported = await shell(page).evaluate(
-      (el) => (el as MailQuiltShell).value
-    );
-    expect(imported?.kind).toBe("blocks");
-    expect(JSON.stringify(imported)).toContain("Welcome from MJML");
   });
 
   test("Phone 390px: Code / Preview / Check tabs, tactile sheets, 16px inputs, and zero axe violations in Light & Dark", async ({
@@ -443,94 +389,5 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
       0
     );
     await checkAxe(page);
-  });
-
-  test("Shell Import dialog: ArrowRight switches tabs, drag-and-drop file works, and Escape restores focus", async ({
-    page,
-  }) => {
-    await page.setViewportSize(DESKTOP);
-    await page.goto("/shell.html?allow-html-mode=1&importers=1");
-    await expect
-      .poll(() =>
-        shell(page).evaluate((el) =>
-          Boolean((el as MailQuiltShell).importEmail)
-        )
-      )
-      .toBe(true);
-
-    const moreButton = shell(page).getByRole("button", {
-      exact: true,
-      name: "More",
-    });
-    await moreButton.click();
-    await shell(page).getByRole("menuitem", { name: "Import email…" }).click();
-
-    const dialog = shell(page).getByTestId("import-dialog");
-    await expect(dialog).toBeVisible();
-
-    // Drag-and-drop a file onto the dropzone stops before Shell's refuseOutsideEditor
-    const dragResult = await dialog
-      .getByTestId("import-dropzone")
-      .evaluate((dropzone) => {
-        const host = dropzone.getRootNode() as ShadowRoot;
-        let reachedShell = false;
-        const spy = () => {
-          reachedShell = true;
-        };
-        host.host.addEventListener("dragover", spy);
-        try {
-          const dt = new DataTransfer();
-          dt.items.add(
-            new File(
-              [
-                "<mjml><mj-body><mj-section><mj-column><mj-text>Dropped MJML</mj-text></mj-column></mj-section></mj-body></mjml>",
-              ],
-              "dropped.mjml",
-              { type: "text/plain" }
-            )
-          );
-          const dragOver = new DragEvent("dragover", {
-            bubbles: true,
-            cancelable: true,
-            composed: true,
-            dataTransfer: dt,
-          });
-          dropzone.dispatchEvent(dragOver);
-          const drop = new DragEvent("drop", {
-            bubbles: true,
-            cancelable: true,
-            composed: true,
-            dataTransfer: dt,
-          });
-          dropzone.dispatchEvent(drop);
-          return {
-            defaultPrevented: dragOver.defaultPrevented,
-            reachedShell,
-          };
-        } finally {
-          host.host.removeEventListener("dragover", spy);
-        }
-      });
-    expect(dragResult).toEqual({
-      defaultPrevented: true,
-      reachedShell: false,
-    });
-
-    await expect(dialog.getByTestId("import-detected-format")).toHaveText(
-      "MJML"
-    );
-
-    // ArrowRight switches File -> Paste tab with roving tabindex
-    const fileTab = dialog.locator('[data-action="import-tab-file"]');
-    const pasteTab = dialog.locator('[data-action="import-tab-paste"]');
-    await fileTab.focus();
-    await page.keyboard.press("ArrowRight");
-    await expect(pasteTab).toHaveAttribute("aria-selected", "true");
-    await expect(pasteTab).toBeFocused();
-
-    // Escape closes the dialog and restores focus to #more-button
-    await page.keyboard.press("Escape");
-    await expect(dialog).toHaveCount(0);
-    await expect(moreButton).toBeFocused();
   });
 });

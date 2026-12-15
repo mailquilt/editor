@@ -73,8 +73,8 @@ describe("a Video Block", () => {
     expect(html).not.toContain('alt=""');
   });
 
-  // `toMjml` selects web fonts from the email's font lists before finishing
-  // HTML with the Video's line, so a Video's line alone must still load its font.
+  // The compiler selects web fonts from the email's font lists across all Blocks,
+  // so a Video's line alone must still load its font.
   it("loads the web font its line is drawn in, when no other Block uses it", async () => {
     const email = emailWith(video(LINKED));
     email.version = 4;

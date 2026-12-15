@@ -1,6 +1,16 @@
+import type { checkEmail as CheckEmailFn } from "./check-email.js";
+
 export { MailQuiltError } from "@mailquilt/core";
 export type { LoadErrorCode } from "@mailquilt/core";
-export { checkEmail } from "./check-email.js";
+
+/**
+ * Checks an email for problems before sending. Loads the checker rules lazily
+ * so callers that only render HTML or plain text do not load the checker.
+ */
+export const checkEmail: typeof CheckEmailFn = async (...args) => {
+  const { checkEmail: run } = await import("./check-email.js");
+  return run(...args);
+};
 export type {
   BrandCheckOptions,
   BrandColor,
@@ -28,4 +38,4 @@ export { GMAIL_CLIP_BYTES, gmailKilobytes } from "./gmail-size.js";
 export { renderEmail } from "./render-email.js";
 export { renderText } from "./render-text.js";
 export type { RenderTextOptions } from "./render-text.js";
-export type { RenderEmailOptions } from "./to-mjml.js";
+export type { RenderEmailOptions } from "./compile-html.js";

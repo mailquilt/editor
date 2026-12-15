@@ -252,6 +252,14 @@ export interface OwnPanelsApi {
     | undefined;
   /** Optional AI controller when the Host app provides `ai`. Unset renders zero AI UI. */
   ai?: AiController | undefined;
+  /** Lazy-loaded AI Rewrite renderer for the format bar (set when AI module is ready). */
+  renderAiRewrite?:
+    | ((
+        controller: AiController,
+        text: Text,
+        phone: boolean
+      ) => TemplateResult | typeof nothing)
+    | undefined;
   /** The Add panel and the picker, while they're open. */
   adding: AddingState;
   /**

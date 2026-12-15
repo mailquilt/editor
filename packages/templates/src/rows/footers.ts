@@ -5,6 +5,8 @@ import {
   doc,
   linkText,
   p,
+  pad,
+  padX,
   singleColRow,
   socialBlock,
   tag,
@@ -35,19 +37,13 @@ export const socialBar: TemplateSavedRow =
             align: "center",
             iconSize: 32,
             iconStyle: "color",
-            paddingBottom: 8,
-            paddingLeft: 0,
-            paddingRight: 0,
-            paddingTop: 8,
+            ...pad(8, 0),
           }
         ),
       ],
       {
         backgroundColor: "#ffffff",
-        paddingBottom: 16,
-        paddingLeft: 24,
-        paddingRight: 24,
-        paddingTop: 16,
+        ...pad(16, 24),
       }
     )
   );
@@ -62,10 +58,7 @@ export const footerLight: TemplateSavedRow =
       [
         dividerBlock("sr-footer-light-rule", {
           color: "#d4d4d8",
-          paddingBottom: 18,
-          paddingLeft: 0,
-          paddingRight: 0,
-          paddingTop: 0,
+          ...pad(0, 0, 18),
           thickness: 1,
         }),
         textBlock(
@@ -85,20 +78,14 @@ export const footerLight: TemplateSavedRow =
             align: "center",
             color: "#52525b",
             fontSize: 13,
-            paddingBottom: 0,
-            paddingLeft: 0,
-            paddingRight: 0,
-            paddingTop: 0,
+            ...pad(0),
           }
         ),
       ],
       {
         backgroundColor: "#f4f4f5",
-        paddingBottom: 28,
-        paddingLeft: 28,
-        paddingRight: 28,
-        paddingTop: 20,
-        phone: { paddingLeft: 20, paddingRight: 20 },
+        ...pad(20, 28, 28),
+        phone: { ...padX(20) },
       }
     )
   );
@@ -125,18 +112,12 @@ export const footerDark: TemplateSavedRow =
             align: "center",
             iconSize: 32,
             iconStyle: "white",
-            paddingBottom: 16,
-            paddingLeft: 0,
-            paddingRight: 0,
-            paddingTop: 0,
+            ...pad(0, 0, 16),
           }
         ),
         dividerBlock("sr-footer-dark-rule", {
           color: "#3f3f46",
-          paddingBottom: 16,
-          paddingLeft: 0,
-          paddingRight: 0,
-          paddingTop: 0,
+          ...pad(0, 0, 16),
           thickness: 1,
         }),
         textBlock(
@@ -156,20 +137,14 @@ export const footerDark: TemplateSavedRow =
             align: "center",
             color: "#d4d4d8",
             fontSize: 13,
-            paddingBottom: 0,
-            paddingLeft: 0,
-            paddingRight: 0,
-            paddingTop: 0,
+            ...pad(0),
           }
         ),
       ],
       {
         backgroundColor: "#18181b",
-        paddingBottom: 32,
-        paddingLeft: 28,
-        paddingRight: 28,
-        paddingTop: 28,
-        phone: { paddingLeft: 20, paddingRight: 20 },
+        ...pad(28, 28, 32),
+        phone: { ...padX(20) },
       }
     )
   );

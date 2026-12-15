@@ -8,6 +8,8 @@ import {
   headingDoc,
   imageBlock,
   p,
+  pad,
+  padX,
   row,
   singleColRow,
   textBlock,
@@ -26,10 +28,7 @@ export const heroCentered: TemplateSavedRow =
           align: "center",
           color: "#1d4ed8",
           fontSize: 12,
-          paddingBottom: 8,
-          paddingLeft: 0,
-          paddingRight: 0,
-          paddingTop: 0,
+          ...pad(0, 0, 8),
         }),
         headingBlock(
           "sr-hero-center-title",
@@ -39,10 +38,7 @@ export const heroCentered: TemplateSavedRow =
             align: "center",
             color: "#0f172a",
             fontSize: 32,
-            paddingBottom: 12,
-            paddingLeft: 0,
-            paddingRight: 0,
-            paddingTop: 0,
+            ...pad(0, 0, 12),
             phone: { fontSize: 26 },
           }
         ),
@@ -57,11 +53,8 @@ export const heroCentered: TemplateSavedRow =
             align: "center",
             color: "#475569",
             fontSize: 16,
-            paddingBottom: 20,
-            paddingLeft: 12,
-            paddingRight: 12,
-            paddingTop: 0,
-            phone: { paddingLeft: 0, paddingRight: 0 },
+            ...pad(0, 12, 20),
+            phone: { ...padX(0) },
           }
         ),
         buttonBlock(
@@ -73,24 +66,15 @@ export const heroCentered: TemplateSavedRow =
             backgroundColor: "#1d4ed8",
             borderRadius: 8,
             color: "#ffffff",
-            paddingBottom: 0,
-            paddingLeft: 0,
-            paddingRight: 0,
-            paddingTop: 4,
+            ...pad(4, 0, 0),
           }
         ),
       ],
       {
         backgroundColor: "#ffffff",
-        paddingBottom: 40,
-        paddingLeft: 32,
-        paddingRight: 32,
-        paddingTop: 40,
+        ...pad(40, 32),
         phone: {
-          paddingBottom: 28,
-          paddingLeft: 20,
-          paddingRight: 20,
-          paddingTop: 28,
+          ...pad(28, 20),
         },
       }
     )
@@ -114,10 +98,7 @@ export const heroSplit: TemplateSavedRow =
               {
                 color: "#0f172a",
                 fontSize: 24,
-                paddingBottom: 10,
-                paddingLeft: 0,
-                paddingRight: 12,
-                paddingTop: 0,
+                ...pad(0, 12, 10, 0),
                 phone: { paddingRight: 0 },
               }
             ),
@@ -131,10 +112,7 @@ export const heroSplit: TemplateSavedRow =
               {
                 color: "#475569",
                 fontSize: 15,
-                paddingBottom: 18,
-                paddingLeft: 0,
-                paddingRight: 12,
-                paddingTop: 0,
+                ...pad(0, 12, 18, 0),
                 phone: { paddingRight: 0 },
               }
             ),
@@ -147,10 +125,7 @@ export const heroSplit: TemplateSavedRow =
                 backgroundColor: "#0f172a",
                 borderRadius: 6,
                 color: "#ffffff",
-                paddingBottom: 0,
-                paddingLeft: 0,
-                paddingRight: 0,
-                paddingTop: 0,
+                ...pad(0),
               }
             ),
           ],
@@ -167,10 +142,7 @@ export const heroSplit: TemplateSavedRow =
             imageBlock("sr-hero-split-img", {
               alt: "Overview of the campaign workspace and live preview",
               borderRadius: 8,
-              paddingBottom: 0,
-              paddingLeft: 8,
-              paddingRight: 0,
-              paddingTop: 0,
+              ...pad(0, 0, 0, 8),
               phone: { paddingLeft: 0, paddingTop: 16 },
               src: "{{hero_image_url}}",
             }),
@@ -180,15 +152,9 @@ export const heroSplit: TemplateSavedRow =
       ],
       {
         backgroundColor: "#ffffff",
-        paddingBottom: 32,
-        paddingLeft: 28,
-        paddingRight: 28,
-        paddingTop: 32,
+        ...pad(32, 28),
         phone: {
-          paddingBottom: 24,
-          paddingLeft: 20,
-          paddingRight: 20,
-          paddingTop: 24,
+          ...pad(24, 20),
         },
       }
     )

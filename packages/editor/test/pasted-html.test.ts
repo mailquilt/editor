@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { withoutStyles } from "../src/pasted-html.js";
+import { selectorEntriesOf, withoutStyles } from "../src/pasted-html.js";
 
 describe("pasted HTML without styles", () => {
   it.each([
@@ -66,5 +66,28 @@ describe("pasted HTML without styles", () => {
     expect(withoutStyles(`<p>x</p><style>b { color: red }`)).toBe(
       `<p>x</p><template data-mailquilt-style-sheet="b { color: red }"></template>`
     );
+  });
+});
+
+describe(selectorEntriesOf, () => {
+  it("splits comma-separated selectors and computes CSS specificity for IDs, classes, attributes, tags, pseudo-classes, and Level 4 functional pseudos", () => {
+    expect(
+      selectorEntriesOf(
+        'p, div > span.a[data-x="1,2"]#main:hover::before, :where(#ignored), :is(.card, #hero) > li:nth-child(2n+1 of .row, #first), a:after, *|em'
+      )
+    ).toStrictEqual([
+      { selector: "p", specificity: [0, 0, 1] },
+      {
+        selector: 'div > span.a[data-x="1,2"]#main:hover::before',
+        specificity: [1, 3, 3],
+      },
+      { selector: ":where(#ignored)", specificity: [0, 0, 0] },
+      {
+        selector: ":is(.card, #hero) > li:nth-child(2n+1 of .row, #first)",
+        specificity: [2, 1, 1],
+      },
+      { selector: "a:after", specificity: [0, 0, 2] },
+      { selector: "*|em", specificity: [0, 0, 1] },
+    ]);
   });
 });

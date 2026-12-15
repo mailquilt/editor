@@ -20,9 +20,9 @@ import { live } from "lit/directives/live.js";
 
 import { simulateDarkModeHtml } from "./check-dark-sim.js";
 import type { DarkSimMode } from "./check-dark-sim.js";
-import type { HtmlCodeEditorHandle } from "./codemirror-html.js";
 import { findPlace, place } from "./editor-places.js";
 import type { ImportHtmlHandler } from "./host-app.js";
+import type { HtmlCodeEditorHandle } from "./html-code-editor.js";
 import { ICONS } from "./icons.js";
 import { isOutside, renderSheet, renderSheetHead } from "./sheet.js";
 import type { StringId } from "./strings.js";
@@ -110,7 +110,7 @@ export const createHtmlModeController = (host: HtmlModeHost) => {
   let codeMirror: HtmlCodeEditorHandle | undefined;
   let cmHostEl: HTMLElement | undefined;
   let cmLoadPromise: Promise<void> | undefined;
-  let cmModule: typeof import("./codemirror-html.js") | undefined;
+  let cmModule: typeof import("./html-code-editor.js") | undefined;
   let loadingCodeMirror = false;
   let loadError: string | undefined;
 
@@ -203,7 +203,7 @@ export const createHtmlModeController = (host: HtmlModeHost) => {
 
   const loadCodeMirrorModule = async () => {
     try {
-      const mod = await import("./codemirror-html.js");
+      const mod = await import("./html-code-editor.js");
       cmModule = mod;
       loadingCodeMirror = false;
       host.requestUpdate();

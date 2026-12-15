@@ -561,13 +561,6 @@ const SHELL_ONLY_FIELDS: readonly CemField[] = [
     type: { text: "string | null | undefined" },
   },
   {
-    description:
-      "External file importer callback (Unlayer, Beefree, MJML, HTML) for the Shell.",
-    kind: "field",
-    name: "importEmail",
-    type: { text: "ImportEmailHandler | undefined" },
-  },
-  {
     attribute: "save-key",
     description: "Browser localStorage key for auto-saving the email.",
     kind: "field",
@@ -915,14 +908,14 @@ export const writeEditorManifests = (outDir: URL) => {
 
   writeFileSync(
     new URL("custom-elements.json", outDir),
-    `${JSON.stringify(customElementsManifest, null, 2)}\n`
+    `${JSON.stringify(customElementsManifest)}\n`
   );
   writeFileSync(
     new URL("html-custom-data.json", outDir),
-    `${JSON.stringify(htmlCustomData, null, 2)}\n`
+    `${JSON.stringify(htmlCustomData)}\n`
   );
   writeFileSync(
     new URL("css-custom-data.json", outDir),
-    `${JSON.stringify(cssCustomData, null, 2)}\n`
+    `${JSON.stringify(cssCustomData)}\n`
   );
 };

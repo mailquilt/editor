@@ -33,34 +33,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.`,
 };
 
-/**
- * Distinctive code markers for packages prebundled inside mjml-browser that
- * survive Rolldown minification in the CDN chunks.
- */
-export const BUNDLED_MJML_MARKERS: readonly (readonly [
-  pkg: string,
-  marker: string,
-])[] = [
-  ["buffer", "TYPED_ARRAY_SUPPORT"],
-  ["clean-css", "clean-css"],
-  ["core-util-is", "isPrimitive"],
-  ["events", "EventEmitter"],
-  ["html-minifier-terser", "collapseBooleanAttributes"],
-  ["inherits", "super_"],
-  ["isarray", "Array.isArray||function"],
-  ["os-browserify", "endianness"],
-  ["path-browserify", "posix"],
-  ["process", "process.binding is not supported"],
-  ["process-nextick-args", '"callback" argument must be a function'],
-  ["readable-stream", "ReadableState"],
-  ["relateurl", "removeDirectoryIndexes"],
-  ["safe-buffer", "Argument must be a number"],
-  ["setimmediate", "setImmediate$"],
-  ["string_decoder", "StringDecoder"],
-  ["timers-browserify", "unenroll"],
-  ["util-deprecate", "noDeprecation"],
-];
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -146,44 +118,102 @@ const PACKAGE_ROOT = /^.*[/\\]node_modules[/\\](?:@[^/\\]+[/\\])?[^/\\]+/u;
  * Collects deduplicated, deterministically sorted license notices from bundle
  * module IDs, skipping virtual module IDs prefixed with `\0`.
  */
-export const collectThirdPartyLicenses = (
-  moduleIds: readonly string[],
-  bundledInMjml: (root: string) => string
-) => {
+export const collectThirdPartyLicenses = (moduleIds: readonly string[]) => {
   const roots = moduleIds.flatMap((id) =>
     id.startsWith("\0") ? [] : (PACKAGE_ROOT.exec(id)?.[0] ?? [])
   );
-  const notices = [...new Set(roots)].flatMap((root) =>
-    /[/\\]mjml-browser$/u.test(root)
-      ? [licenseOf(root), bundledInMjml(root)]
-      : [licenseOf(root)]
-  );
+  const notices = [...new Set(roots)].map((root) => licenseOf(root));
   return [...new Set(notices)].toSorted();
 };
 
-/**
- * Verifies every package whose marker appears in the built CDN chunks has a
- * matching notice heading in `THIRD-PARTY-LICENSES.txt`.
- */
-export const verifyBundledLicenses = (
-  chunksCode: string,
-  licensesText: string,
-  markers: readonly (readonly [
-    pkg: string,
-    marker: string,
-  ])[] = BUNDLED_MJML_MARKERS
-) => {
-  const listed = new Set(
-    [...licensesText.matchAll(/^(?<pkg>(?:@[^/\s@]+\/)?[^@\s]+)@\S+\s+\(/gmu)]
-      .map((match) => match.groups?.pkg)
-      .filter((pkg): pkg is string => pkg !== undefined)
-  );
-  const missing = markers
-    .filter(([pkg, marker]) => chunksCode.includes(marker) && !listed.has(pkg))
-    .map(([pkg]) => pkg);
-  if (missing.length > 0) {
-    throw new Error(
-      `THIRD-PARTY-LICENSES.txt is missing notices for bundled packages: ${missing.join(", ")}. Run: node scripts/mjml-browser-licenses.ts`
-    );
+const SEPARATOR = `\n\n${"-".repeat(72)}\n\n`;
+const COPYRIGHT_OR_TITLE =
+  /^(?:copyright\b|\(c\)|©|the\s+mit\s+license|mit\s+license|isc\s+license|bsd\b|apache\b|blue\s*oak\b|0bsd\b|license\b|=+$|-+$)/iu;
+
+const normalizeBody = (body: string): string =>
+  body.replaceAll(/\s+/gu, " ").trim();
+
+const splitLicenseEntry = (
+  entry: string
+): { body: string; prefix: string } | undefined => {
+  const lines = entry.trim().split("\n");
+  if (lines.length < 3) {
+    return undefined;
   }
+  // Keep header line (`pkg@ver (License)`), any `Bundled in ...` prefix, and
+  // leading copyright/title lines; everything after is the license body.
+  let bodyStart = 1;
+  while (bodyStart < lines.length) {
+    const trimmed = (lines[bodyStart] ?? "").trim();
+    if (
+      trimmed === "" ||
+      /^bundled in /iu.test(trimmed) ||
+      /^@?[^\s@]+@\d[^\n]*\(/u.test(trimmed) ||
+      COPYRIGHT_OR_TITLE.test(trimmed)
+    ) {
+      bodyStart += 1;
+    } else {
+      break;
+    }
+  }
+  const body = lines.slice(bodyStart).join("\n").trim();
+  if (body.length < 200) {
+    return undefined;
+  }
+  const prefix = lines.slice(0, bodyStart).join("\n").trimEnd();
+  return { body, prefix };
+};
+
+/**
+ * Formats collected third-party license notices into a single text file,
+ * hoisting identical standard license bodies (such as repeated MIT/ISC texts)
+ * into a numbered appendix at the end while keeping every package header and
+ * copyright notice intact.
+ */
+export const formatThirdPartyLicenses = (
+  notices: readonly string[]
+): string => {
+  const rawEntries = notices.map((entry) => entry.trim()).filter(Boolean);
+
+  const parsed = rawEntries.map((entry) => ({
+    entry,
+    parts: splitLicenseEntry(entry),
+  }));
+
+  const bodyCounts = new Map<string, { canonical: string; count: number }>();
+  for (const item of parsed) {
+    if (!item.parts) {
+      continue;
+    }
+    const key = normalizeBody(item.parts.body);
+    const existing = bodyCounts.get(key);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      bodyCounts.set(key, { canonical: item.parts.body, count: 1 });
+    }
+  }
+
+  const appendixIds = new Map<string, number>();
+  const appendixTexts: string[] = [];
+  for (const [key, info] of bodyCounts) {
+    if (info.count >= 2) {
+      const id = appendixTexts.length + 1;
+      appendixIds.set(key, id);
+      appendixTexts.push(`License Appendix [${id}]\n\n${info.canonical}`);
+    }
+  }
+
+  const compactEntries = parsed.map(({ entry, parts }) => {
+    if (!parts) {
+      return entry;
+    }
+    const id = appendixIds.get(normalizeBody(parts.body));
+    if (id === undefined) {
+      return entry;
+    }
+    return `${parts.prefix}\n\nSee full license text in License Appendix [${id}] below.`;
+  });
+
+  return `${[...compactEntries, ...appendixTexts].join(SEPARATOR)}\n`;
 };

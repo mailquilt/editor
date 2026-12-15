@@ -27,7 +27,6 @@ export type MailQuiltShellTemplateProps = TemplateProps<
   | "actions"
   | "chrome"
   | "heading"
-  | "importEmail"
   | "preset"
   | "saveKey"
   | "theme"
