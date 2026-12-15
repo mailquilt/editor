@@ -99,13 +99,11 @@ export const createPresses = ({ focus, selection }: PressesHost) => {
      */
     onWheel({ target }: WheelEvent) {
       const element = focus.focused();
-      if (
-        !(
-          element === target &&
-          element instanceof HTMLInputElement &&
-          element.type === "number"
-        )
-      ) {
+      if (!(
+        element === target &&
+        element instanceof HTMLInputElement &&
+        element.type === "number"
+      )) {
         return;
       }
       const container =

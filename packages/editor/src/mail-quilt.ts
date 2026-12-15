@@ -3845,17 +3845,15 @@ export class MailQuilt extends LitElement implements HostAppProperties {
   ) {
     const aiMod = this.#aiMod;
     const ai = this.#ai;
-    if (
-      !(
-        aiMod &&
-        ai &&
-        phone &&
-        email &&
-        this.ai &&
-        ai.drawer.open &&
-        mode !== "check"
-      )
-    ) {
+    if (!(
+      aiMod &&
+      ai &&
+      phone &&
+      email &&
+      this.ai &&
+      ai.drawer.open &&
+      mode !== "check"
+    )) {
       return nothing;
     }
     return aiMod.renderAiPhoneSheet({
@@ -5175,9 +5173,13 @@ export class MailQuilt extends LitElement implements HostAppProperties {
     const view = this.#selection.selectedText;
     const menu = view?.slashMenu();
     const position = email && this.#editing.selectedBlock(email);
-    if (
-      !(editor && view && menu && position && position.block.type === "text")
-    ) {
+    if (!(
+      editor &&
+      view &&
+      menu &&
+      position &&
+      position.block.type === "text"
+    )) {
       return false;
     }
     const item = menu.options[index ?? menu.highlighted];
