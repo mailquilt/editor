@@ -261,7 +261,8 @@ export const aiDiffStyles = css`
     display: flex;
     gap: 10px;
     justify-content: space-between;
-    padding: 6px 8px 6px 12px;
+    padding-block: 6px;
+    padding-inline: 12px 8px;
   }
 
   .ai-diff-top-row + .ai-diff-top-row {

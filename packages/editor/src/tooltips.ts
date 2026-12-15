@@ -76,13 +76,14 @@ export const createTooltips = ({ root, tooltip }: TooltipsHost): Tooltips => {
   const moveBeside = (trigger: HTMLElement) => {
     const box = trigger.getBoundingClientRect();
     const { height, width } = tooltip.getBoundingClientRect();
-    // After its control, where that's asked for and there's room, as in a
-    // list, where above it would cover the item before.
-    const after = box.right + OFFSET_PX;
-    if (
-      trigger.dataset.tooltipSide === "end" &&
-      after + width <= document.documentElement.clientWidth - EDGE_PX
-    ) {
+    // After its control in inline-end direction (right in LTR, left in RTL),
+    // where that's asked for and there's room, as in a list or vertical rail.
+    const isRtl = getComputedStyle(trigger).direction === "rtl";
+    const after = isRtl ? box.left - OFFSET_PX - width : box.right + OFFSET_PX;
+    const fitsAfter = isRtl
+      ? after >= EDGE_PX
+      : after + width <= document.documentElement.clientWidth - EDGE_PX;
+    if (trigger.dataset.tooltipSide === "end" && fitsAfter) {
       const middle = box.top + box.height / 2 - height / 2;
       const lowest = document.documentElement.clientHeight - height - EDGE_PX;
       tooltip.style.left = `${after}px`;

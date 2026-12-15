@@ -41,7 +41,7 @@ export const aiRewriteStyles = css`
     margin-block-start: 4px;
     max-width: min(328px, calc(100vw - 32px));
     padding: 8px 2px 2px;
-    transform-origin: top right;
+    transform-origin: top var(--_mq-origin-end, right);
     width: 320px;
   }
 
@@ -65,7 +65,8 @@ export const aiRewriteStyles = css`
     border-radius: var(--mq-radius-small);
     display: flex;
     gap: 4px;
-    padding: 2px 3px 2px 9px;
+    padding-block: 2px;
+    padding-inline: 9px 3px;
     transition:
       background-color 140ms ease,
       border-color 140ms ease;

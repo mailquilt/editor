@@ -2,10 +2,10 @@ import { html, svg } from "lit";
 import type { SVGTemplateResult } from "lit";
 
 /** A 16px line icon in the current text color, hidden from assistive technology. */
-export const icon = (content: SVGTemplateResult) => html`
+export const icon = (content: SVGTemplateResult, directional = false) => html`
   <svg
     aria-hidden="true"
-    class="icon"
+    class=${directional ? "icon icon-dir" : "icon"}
     fill="none"
     focusable="false"
     stroke="currentColor"
@@ -40,8 +40,8 @@ export const ICONS = {
   ),
   /** A dropdown's arrow. */
   chevronDown: icon(svg`<path d="m7 10 5 5 5-5" />`),
-  chevronLeft: icon(svg`<path d="m15 18-6-6 6-6" />`),
-  chevronRight: icon(svg`<path d="m9 18 6-6-6-6" />`),
+  chevronLeft: icon(svg`<path d="m15 18-6-6 6-6" />`, true),
+  chevronRight: icon(svg`<path d="m9 18 6-6-6-6" />`, true),
   delete: icon(
     svg`<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />`
   ),
@@ -148,7 +148,10 @@ export const ICONS = {
   column: icon(
     svg`<rect height="18" rx="2" width="18" x="3" y="3" /><path d="M12 3v18" />`
   ),
-  redo: icon(svg`<path d="m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />`),
+  redo: icon(
+    svg`<path d="m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />`,
+    true
+  ),
   right: icon(svg`<path d="M5 12h14M13 6l6 6-6 6" />`),
   rows: icon(
     svg`<rect height="6" rx="1.5" width="18" x="3" y="4" /><rect height="6" rx="1.5" width="18" x="3" y="14" />`
@@ -164,7 +167,10 @@ export const ICONS = {
     svg`<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" /><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" />`
   ),
   underline: icon(svg`<path d="M7 4v7a5 5 0 0 0 10 0V4M5 20h14" />`),
-  undo: icon(svg`<path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />`),
+  undo: icon(
+    svg`<path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />`,
+    true
+  ),
   up: icon(svg`<path d="M12 19V5M6 11l6-6 6 6" />`),
   /** Border line styles for the inline Border control. */
   borderDashed: icon(

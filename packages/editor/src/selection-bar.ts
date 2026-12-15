@@ -166,7 +166,7 @@ const barStyles = css`
   @keyframes simple-drawer-in {
     from {
       opacity: 0;
-      transform: translateX(12px);
+      transform: translateX(calc(12px * var(--_mq-dir-sign, 1)));
     }
   }
 `;

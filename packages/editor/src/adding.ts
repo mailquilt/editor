@@ -226,7 +226,8 @@ export const addingStyles = css`
   .add-dock {
     flex: 0 0 var(--_mq-add-width);
     min-width: 0;
-    padding: var(--_mq-float-gap) 0 var(--_mq-float-gap) var(--mq-space-2);
+    padding-block: var(--_mq-float-gap);
+    padding-inline: var(--mq-space-2) 0;
     position: relative;
   }
 
@@ -291,7 +292,8 @@ export const addingStyles = css`
     flex: none;
     justify-content: space-between;
     min-height: 44px;
-    padding: 8px 10px 8px 14px;
+    padding-block: 8px;
+    padding-inline: 14px 10px;
   }
 
   .add-title {
@@ -318,7 +320,8 @@ export const addingStyles = css`
     display: flex;
     gap: var(--mq-space-2);
     height: 32px;
-    padding: 0 var(--mq-space-2) 0 var(--mq-space-3);
+    padding-block: 0;
+    padding-inline: var(--mq-space-3) var(--mq-space-2);
   }
 
   .add-search:focus-within {
@@ -498,6 +501,7 @@ export const addingStyles = css`
   .saved-row-picture {
     aspect-ratio: 16 / 9;
     border-radius: var(--mq-radius-small);
+    direction: ltr;
     display: block;
     overflow: hidden;
     position: relative;
@@ -543,7 +547,7 @@ export const addingStyles = css`
     flex-direction: column;
     font: var(--mq-font-size) / 1.4 var(--mq-font-family);
     gap: var(--mq-space-2);
-    inset-inline-start: 50%;
+    left: 50%;
     padding: var(--mq-space-2);
     position: absolute;
     top: 18px;

@@ -58,7 +58,8 @@ export const topBarStyles = css`
     gap: var(--mq-space-2);
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     min-height: var(--_mq-top-bar-height);
-    padding: 0 var(--mq-space-3) 0 var(--mq-space-4);
+    padding-block: 0;
+    padding-inline: var(--mq-space-4) var(--mq-space-3);
     position: sticky;
     top: var(--_mq-sticky-top);
     z-index: var(--_mq-layer-top-bar);
