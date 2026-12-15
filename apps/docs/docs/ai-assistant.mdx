@@ -5,7 +5,7 @@ seo:
   title: "BYO AI email assistant: prompt-to-email, visual diffs & translation"
 ---
 
-`@mailquilt/ai` is an optional, provider-agnostic AI engine for Mail Quilt. It has zero vendor SDK dependencies, stores no API keys, is tree-shakeable (`sideEffects: false`), and runs in browsers, edge runtimes, and Node 22+ (ES modules only).
+`@mailquilt/ai` is an optional, provider-agnostic AI engine for Mailquilt. It has zero vendor SDK dependencies, stores no API keys, is tree-shakeable (`sideEffects: false`), and runs in browsers, edge runtimes, and Node 22+ (ES modules only).
 
 Every AI response is validated through `@mailquilt/core` (`loadBlocksDocument()` and `createEditor().apply()`), preserves Merge Tags, refuses fabricated or unsafe image URLs, respects Row and Block locks, and groups proposed edits into reviewable canvas diffs that commit in a single undo step.
 
@@ -13,7 +13,7 @@ Every AI response is validated through `@mailquilt/core` (`loadBlocksDocument()`
 npm install @mailquilt/ai
 ```
 
-## Wire AI into `<mail-quilt>` or `<mail-quilt-shell>`
+## Wire AI into `<mailquilt-editor>` or `<mailquilt-shell>`
 
 Create a fetch adapter pointing to your own server route — so model provider API keys never enter browser code — and assign the client to the editor's `ai` property:
 
@@ -25,16 +25,16 @@ const adapter = createFetchAiAdapter("/api/ai", {
   credentials: "same-origin",
 });
 const ai = createAiClient(adapter, {
-  // Optional: pass the same customBlocks array you pass to <mail-quilt>
+  // Optional: pass the same customBlocks array you pass to <mailquilt-editor>
   // customBlocks: [productCardBlock],
   maxRetries: 1,
 });
 
-const editor = document.querySelector("mail-quilt");
+const editor = document.querySelector("mailquilt-editor");
 editor.ai = ai;
 ```
 
-In React, create the client once (outside render or in `useMemo`) and pass it as the `ai` prop on `<mail-quilt>` or `<mail-quilt-shell>`.
+In React, create the client once (outside render or in `useMemo`) and pass it as the `ai` prop on `<mailquilt-editor>` or `<mailquilt-shell>`.
 
 When `ai` is set, the editor unlocks:
 
@@ -89,7 +89,7 @@ For custom transports (for example, calling a provider SDK directly in a Node sc
 
 ## Use `@mailquilt/ai` programmatically
 
-Every method on `MailQuiltAiClient` returns a discriminated union (`{ ok: true, ... } | AiFailure`) instead of throwing on model or validation errors:
+Every method on `MailquiltAiClient` returns a discriminated union (`{ ok: true, ... } | AiFailure`) instead of throwing on model or validation errors:
 
 ```ts
 import {
@@ -163,6 +163,6 @@ if (translated.ok) {
 
 ## Custom Blocks & low-level prompt helpers
 
-Pass the same `customBlocks` array to `createAiClient(adapter, { customBlocks })` as you pass to `<mail-quilt>` and `renderEmail()`. `@mailquilt/ai` calls `getCoreSchemaSummary(customBlocks)` live at runtime so your Custom Blocks' `type`, `label`, `description`, `defaults`, and `fields` are included in prompts and Command validation automatically.
+Pass the same `customBlocks` array to `createAiClient(adapter, { customBlocks })` as you pass to `<mailquilt-editor>` and `renderEmail()`. `@mailquilt/ai` calls `getCoreSchemaSummary(customBlocks)` live at runtime so your Custom Blocks' `type`, `label`, `description`, `defaults`, and `fields` are included in prompts and Command validation automatically.
 
 If you build custom agent pipelines outside `createAiClient`, `@mailquilt/ai` also exports `buildGenerateEmailPrompt`, `buildProposeEditsPrompt`, `buildRewriteTextPrompt`, `buildExtractEmailStylePrompt`, `buildFixProblemPrompt`, `buildTranslateEmailPrompt`, `extractJsonFromText`, `computeDiffPlan`, `applyAcceptedDiffs`, and `computeWordDiff`.

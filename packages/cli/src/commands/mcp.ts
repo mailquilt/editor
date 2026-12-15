@@ -8,7 +8,7 @@ import type { CliIo } from "./io.js";
 
 const MCP_HELP = `Usage: mailquilt mcp [options]
 
-Start the Mail Quilt MCP server over stdio.
+Start the Mailquilt MCP server over stdio.
 
 Options:
   --root <dir>      Workspace root directory (default: current working directory)

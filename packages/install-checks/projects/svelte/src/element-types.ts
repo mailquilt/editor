@@ -5,8 +5,8 @@
 import type {
   EmailDocument,
   LocalPresenceState,
-  MailQuilt,
-  MailQuiltShell,
+  MailquiltEditor,
+  MailquiltShell,
   SelectionTarget,
 } from "@mailquilt/editor";
 import type { SvelteHTMLElements } from "svelte/elements";
@@ -15,7 +15,7 @@ const keep = (email: EmailDocument) => email;
 const show = (reason: string) => reason;
 const trackPresence = (state: LocalPresenceState) => state;
 
-export const editor: SvelteHTMLElements["mail-quilt"] = {
+export const editor: SvelteHTMLElements["mailquilt-editor"] = {
   comments: [],
   mergeTags: [{ label: "First name", name: "first_name" }],
   "onmq-change": (event) => keep(event.detail.document),
@@ -26,7 +26,7 @@ export const editor: SvelteHTMLElements["mail-quilt"] = {
   uploadImage: (file) => Promise.resolve({ url: file.name }),
 };
 
-export const shell: SvelteHTMLElements["mail-quilt-shell"] = {
+export const shell: SvelteHTMLElements["mailquilt-shell"] = {
   actions: "export-html",
   comments: [],
   heading: "Newsletter",
@@ -38,12 +38,12 @@ export const shell: SvelteHTMLElements["mail-quilt-shell"] = {
   theme: "auto",
 };
 
-export const shellWithSaveKeyAttribute: SvelteHTMLElements["mail-quilt-shell"] =
+export const shellWithSaveKeyAttribute: SvelteHTMLElements["mailquilt-shell"] =
   {
     "save-key": "my-app:email",
   };
 
-export const emptyEditor: SvelteHTMLElements["mail-quilt"] = {
+export const emptyEditor: SvelteHTMLElements["mailquilt-editor"] = {
   mergeTags: [
     {
       label: undefined,
@@ -56,30 +56,32 @@ export const emptyEditor: SvelteHTMLElements["mail-quilt"] = {
   value: null,
 };
 
-export const undefinedEditor: SvelteHTMLElements["mail-quilt"] = {
+export const undefinedEditor: SvelteHTMLElements["mailquilt-editor"] = {
   value: undefined,
 };
 
-export const emptyShell: SvelteHTMLElements["mail-quilt-shell"] = {
+export const emptyShell: SvelteHTMLElements["mailquilt-shell"] = {
   value: null,
 };
 
-export const undefinedShell: SvelteHTMLElements["mail-quilt-shell"] = {
+export const undefinedShell: SvelteHTMLElements["mailquilt-shell"] = {
   value: undefined,
 };
 
-// @ts-expect-error The theme is light, dark or auto.
-export const unknownTheme: SvelteHTMLElements["mail-quilt"] = { theme: "blue" };
+export const unknownTheme: SvelteHTMLElements["mailquilt-editor"] = {
+  // @ts-expect-error The theme is light, dark or auto.
+  theme: "blue",
+};
 
 // @ts-expect-error An email isn't a number.
-export const notAnEmail: SvelteHTMLElements["mail-quilt"] = { value: 42 };
+export const notAnEmail: SvelteHTMLElements["mailquilt-editor"] = { value: 42 };
 
-export const notAShellEmail: SvelteHTMLElements["mail-quilt-shell"] = {
+export const notAShellEmail: SvelteHTMLElements["mailquilt-shell"] = {
   // @ts-expect-error An email isn't a number.
   value: 42,
 };
 
-export const notANumber: SvelteHTMLElements["mail-quilt-shell"] = {
+export const notANumber: SvelteHTMLElements["mailquilt-shell"] = {
   "onmq-change": (event) => {
     // @ts-expect-error The email is an object, not a number.
     const count: number = event.detail.document;
@@ -87,12 +89,15 @@ export const notANumber: SvelteHTMLElements["mail-quilt-shell"] = {
   },
 };
 
-export const unnamedTag: SvelteHTMLElements["mail-quilt-shell"] = {
+export const unnamedTag: SvelteHTMLElements["mailquilt-shell"] = {
   // @ts-expect-error A tag needs the name that goes between its braces.
   mergeTags: [{ label: "First name" }],
 };
 
-export const programmatic = (editorEl: MailQuilt, shellEl: MailQuiltShell) => {
+export const programmatic = (
+  editorEl: MailquiltEditor,
+  shellEl: MailquiltShell
+) => {
   const selection: SelectionTarget | null = editorEl.getSelection();
   editorEl.select(selection);
   shellEl.select({ rowId: "row-1" });

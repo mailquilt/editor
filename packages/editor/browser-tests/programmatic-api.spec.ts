@@ -8,8 +8,8 @@ import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import type {
-  MailQuilt,
-  MailQuiltShell,
+  MailquiltEditor,
+  MailquiltShell,
   SelectionTarget,
 } from "../src/index.js";
 import {
@@ -42,21 +42,23 @@ const docWith = (text: string): RichTextDocument => ({
 
 const applyCommand = (page: Page, command: Command, options?: ApplyOptions) =>
   canvas(page).evaluate(
-    (element, { cmd, opts }) => (element as MailQuilt).apply(cmd, opts),
+    (element, { cmd, opts }) => (element as MailquiltEditor).apply(cmd, opts),
     { cmd: command, opts: options }
   );
 
 const selectTarget = (page: Page, target: SelectionTarget | null) =>
   canvas(page).evaluate((element, next) => {
-    (element as MailQuilt).select(next);
+    (element as MailquiltEditor).select(next);
   }, target);
 
 const getSelection = (page: Page) =>
-  canvas(page).evaluate((element) => (element as MailQuilt).getSelection());
+  canvas(page).evaluate((element) =>
+    (element as MailquiltEditor).getSelection()
+  );
 
-const shell = (page: Page) => page.locator("mail-quilt-shell");
+const shell = (page: Page) => page.locator("mailquilt-shell");
 
-test.describe("programmatic API on <mail-quilt>", () => {
+test.describe("programmatic API on <mailquilt-editor>", () => {
   test.beforeEach(async ({ page }) => {
     await openTestPage(page);
   });
@@ -138,7 +140,7 @@ test.describe("programmatic API on <mail-quilt>", () => {
     await setValue(page, null);
     const errorMessage = await canvas(page).evaluate((element) => {
       try {
-        (element as MailQuilt).apply({
+        (element as MailquiltEditor).apply({
           index: 0,
           layout: "100",
           type: "insertRow",
@@ -148,7 +150,7 @@ test.describe("programmatic API on <mail-quilt>", () => {
         return error instanceof Error ? error.message : String(error);
       }
     });
-    expect(errorMessage).toBe("<mail-quilt> has no document");
+    expect(errorMessage).toBe("<mailquilt-editor> has no document");
   });
 
   test("external updateBlockProps on a focused Text Block updates ProseMirror immediately without dropping focus or throwing on clamped cursor", async ({
@@ -332,7 +334,7 @@ test.describe("programmatic API on <mail-quilt>", () => {
     // Removing the selected Block clears getSelection() synchronously.
     await selectTarget(page, { blockId });
     const selectionAfterRemove = await canvas(page).evaluate((element, id) => {
-      const editor = element as MailQuilt;
+      const editor = element as MailquiltEditor;
       editor.apply({ blockId: id, type: "removeBlock" });
       return editor.getSelection();
     }, blockId);
@@ -352,7 +354,7 @@ test.describe("programmatic API on <mail-quilt>", () => {
     const blockId = email.rows[0]?.columns[0]?.blocks[0]?.id ?? "";
 
     await canvas(page).evaluate((element) => {
-      const editor = element as MailQuilt;
+      const editor = element as MailquiltEditor;
       const recorded: Operation[][] = [];
       const stop = editor.subscribeOperations((operations) => {
         recorded.push([...operations]);
@@ -429,7 +431,7 @@ test.describe("programmatic API on <mail-quilt>", () => {
     // 6. Re-entrant apply() inside a subscriber reconciles mounted TextBlockView
     await canvas(page).evaluate(
       (element, { id, nextContent }) => {
-        const editor = element as MailQuilt;
+        const editor = element as MailquiltEditor;
         let ran = false;
         const stop = editor.subscribeOperations(() => {
           if (ran) {
@@ -466,7 +468,7 @@ test.describe("programmatic API on <mail-quilt>", () => {
     // 7. A throwing listener does not block other listeners or prevent mq-change
     const outcome = await canvas(page).evaluate(
       (element, { id, nextContent }) => {
-        const editor = element as MailQuilt;
+        const editor = element as MailquiltEditor;
         let secondSaw = 0;
         let changeFired = false;
         const onChange = () => {
@@ -506,7 +508,7 @@ test.describe("programmatic API on <mail-quilt>", () => {
   });
 });
 
-test.describe("programmatic API on <mail-quilt-shell>", () => {
+test.describe("programmatic API on <mailquilt-shell>", () => {
   test("forwards apply(), select(), getSelection(), and subscribeOperations(), saves under save-key, and survives value reloads", async ({
     page,
   }) => {
@@ -515,7 +517,7 @@ test.describe("programmatic API on <mail-quilt-shell>", () => {
 
     const result = await shell(page).evaluate(
       (element, { nextContent, secondEmail }) => {
-        const host = element as MailQuiltShell;
+        const host = element as MailquiltShell;
         const email = host.value;
         if (!email || email.kind === "html") {
           throw new Error("Expected initial email");
@@ -575,8 +577,8 @@ test.describe("programmatic API on <mail-quilt-shell>", () => {
     const outcome = await page.evaluate(
       ({ initial, nextContent }) => {
         const fresh = document.createElement(
-          "mail-quilt-shell"
-        ) as MailQuiltShell;
+          "mailquilt-shell"
+        ) as MailquiltShell;
         let emptyError = "";
         try {
           fresh.apply({ index: 0, layout: "100", type: "insertRow" });
@@ -585,8 +587,8 @@ test.describe("programmatic API on <mail-quilt-shell>", () => {
         }
 
         const early = document.createElement(
-          "mail-quilt-shell"
-        ) as MailQuiltShell;
+          "mailquilt-shell"
+        ) as MailquiltShell;
         const seen: string[][] = [];
         const stop = early.subscribeOperations((ops) => {
           seen.push(ops.map((op) => op.type));
@@ -617,7 +619,7 @@ test.describe("programmatic API on <mail-quilt-shell>", () => {
 
     expect(outcome).toStrictEqual({
       applied: { ok: true },
-      emptyError: "<mail-quilt-shell> has no document",
+      emptyError: "<mailquilt-shell> has no document",
       seen: [["setProps"]],
       selected: { blockId: expect.any(String) },
       text: "Updated early",

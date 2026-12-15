@@ -1,4 +1,4 @@
-import type { MailQuiltLocale } from "./types.js";
+import type { MailquiltLocale } from "./types.js";
 
 /**
  * French (`fr`) UI translations for `@mailquilt/editor`.
@@ -7,7 +7,7 @@ import type { MailQuiltLocale } from "./types.js";
  * French singular (`0` or `1`) differs from plural.
  */
 // oxlint-disable-next-line sort-keys -- Matches STRINGS grouping.
-export const fr: MailQuiltLocale = {
+export const fr: MailquiltLocale = {
   /** The language of these words, for screen readers and lists such as "A, B or C". */
   language: "fr",
 
@@ -1043,7 +1043,7 @@ export const fr: MailQuiltLocale = {
   "shell.exportHtml": "Fichier HTML",
   "shell.exportHtmlHelp": "L'e-mail, prêt à être envoyé",
   "shell.exportJson": "Fichier JSON",
-  "shell.exportJsonHelp": "Pour le rouvrir dans Mail Quilt",
+  "shell.exportJsonHelp": "Pour le rouvrir dans Mailquilt",
   /** On a phone, an Export menu item on its own: "Export HTML file". */
   "shell.exportFile": "Exporter ({file})",
   "shell.more": "Plus",

@@ -6,7 +6,7 @@ const params = new URLSearchParams(window.location.search);
 /** A newer version than this editor can read, so it's refused. */
 const refusedEmail = { ...emailWith([[["Refused"]]]), version: 999 };
 
-const shell = document.createElement("mail-quilt-shell");
+const shell = document.createElement("mailquilt-shell");
 const actions = params.get("actions");
 if (actions !== null) {
   shell.setAttribute("actions", actions);

@@ -339,7 +339,7 @@ export interface PaddingProps {
   paddingLeft?: number;
 }
 
-/** Parses 1–4 value CSS `padding` shorthand into Mail Quilt's flat padding props. */
+/** Parses 1–4 value CSS `padding` shorthand into Mailquilt's flat padding props. */
 export const parsePaddingShorthand = (raw: unknown): PaddingProps => {
   if (typeof raw !== "string") {
     return {};
@@ -498,7 +498,7 @@ export const parseInlineStyle = (
   return styles;
 };
 
-/** Cleans a CSS font-family list so it passes Mail Quilt's `fontFamilySchema`. */
+/** Cleans a CSS font-family list so it passes Mailquilt's `fontFamilySchema`. */
 export const sanitizeFontFamily = (raw: unknown): string | undefined => {
   if (typeof raw !== "string") {
     return undefined;
@@ -534,7 +534,7 @@ export const sanitizeFontFamily = (raw: unknown): string | undefined => {
   return candidate && isFontFamily(candidate) ? candidate : undefined;
 };
 
-/** Validates a link URL against Mail Quilt's scheme allowlist, recording a warning if dropped. */
+/** Validates a link URL against Mailquilt's scheme allowlist, recording a warning if dropped. */
 export const sanitizeLinkUrl = (
   raw: unknown,
   warnings: ImportWarning[],
@@ -558,7 +558,7 @@ export const sanitizeLinkUrl = (
   return undefined;
 };
 
-/** Validates an image URL against Mail Quilt's scheme allowlist, recording a warning if dropped. */
+/** Validates an image URL against Mailquilt's scheme allowlist, recording a warning if dropped. */
 export const sanitizeImageUrl = (
   raw: unknown,
   warnings: ImportWarning[],
@@ -597,7 +597,7 @@ export const normalizeSocialNetwork = (
   return SOCIAL_ALIASES[cleaned];
 };
 
-/** Normalizes 1–4 positive weights into Mail Quilt column widths summing to 100. */
+/** Normalizes 1–4 positive weights into Mailquilt column widths summing to 100. */
 export const normalizeColumnWidths = (weights: readonly number[]): number[] => {
   if (weights.length <= 1) {
     return [100];
@@ -617,7 +617,7 @@ export const normalizeColumnWidths = (weights: readonly number[]): number[] => {
   return scaled;
 };
 
-/** Clamps columns to at most 4 (Mail Quilt's maximum), merging excess blocks into the 4th column. */
+/** Clamps columns to at most 4 (Mailquilt's maximum), merging excess blocks into the 4th column. */
 export const clampRowColumns = (
   columns: Column[],
   warnings: ImportWarning[],
@@ -635,7 +635,7 @@ export const clampRowColumns = (
   }
   warnings.push({
     code: "lossy-layout",
-    message: `Row had ${columns.length} columns; merged columns 5..${columns.length} into column 4 (Mail Quilt supports up to 4 columns per Row).`,
+    message: `Row had ${columns.length} columns; merged columns 5..${columns.length} into column 4 (Mailquilt supports up to 4 columns per Row).`,
     ...(path === undefined ? {} : { path }),
   });
   const kept = columns.slice(0, 4);
@@ -874,7 +874,7 @@ const extractListBlock = (
     : undefined;
 };
 
-/** Converts an HTML fragment into Mail Quilt ProseMirror `RichTextDocument`. */
+/** Converts an HTML fragment into Mailquilt ProseMirror `RichTextDocument`. */
 export const htmlFragmentToRichText = (
   html: string,
   warnings: ImportWarning[],
@@ -979,7 +979,7 @@ export const htmlFragmentToRichText = (
   return { content: blocks, type: "doc" };
 };
 
-/** Converts an HTML fragment into Mail Quilt `RichTextHeadingDocument` (paragraphs only). */
+/** Converts an HTML fragment into Mailquilt `RichTextHeadingDocument` (paragraphs only). */
 export const htmlFragmentToHeadingText = (
   html: string,
   warnings: ImportWarning[],
@@ -1186,7 +1186,7 @@ export const createImageBlock = (
     warnings.push({
       code: "dropped-attribute",
       message:
-        "Dropped link on an image without alt text (Mail Quilt requires alt text on linked images).",
+        "Dropped link on an image without alt text (Mailquilt requires alt text on linked images).",
       ...(path === undefined ? {} : { path }),
     });
     href = undefined;
@@ -1280,7 +1280,7 @@ export const finalizeImportedDocument = (
   if (!loaded.ok) {
     throw new ImportError(
       "validation-failed",
-      `Imported ${format} document failed Mail Quilt validation: ${loaded.reason}`,
+      `Imported ${format} document failed Mailquilt validation: ${loaded.reason}`,
       { format }
     );
   }

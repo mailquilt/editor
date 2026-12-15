@@ -313,7 +313,7 @@ export interface CategoryInfo<Id extends string = string> {
 }
 
 /**
- * A Starter email entry ready for `<mail-quilt>`'s `starterEmails` property,
+ * A Starter email entry ready for `<mailquilt-editor>`'s `starterEmails` property,
  * directly assignable to `StarterEmail` from `@mailquilt/editor`.
  */
 export interface TemplateStarterEmail {
@@ -324,7 +324,7 @@ export interface TemplateStarterEmail {
 }
 
 /**
- * A Saved Row entry ready for `<mail-quilt>`'s `savedRows` property,
+ * A Saved Row entry ready for `<mailquilt-editor>`'s `savedRows` property,
  * directly assignable to `SavedRow` from `@mailquilt/editor`.
  */
 export interface TemplateSavedRow {
@@ -335,7 +335,7 @@ export interface TemplateSavedRow {
 }
 
 /**
- * A Merge Tag entry ready for `<mail-quilt>`'s `mergeTags` property and
+ * A Merge Tag entry ready for `<mailquilt-editor>`'s `mergeTags` property and
  * `@mailquilt/renderer`'s `checkEmail()`.
  */
 export interface TemplateMergeTag {

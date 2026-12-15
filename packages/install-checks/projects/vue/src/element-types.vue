@@ -9,8 +9,8 @@ import type {
   CommentThread,
   EmailDocument,
   LocalPresenceState,
-  MailQuilt,
-  MailQuiltShell,
+  MailquiltEditor,
+  MailquiltShell,
   SelectionTarget,
 } from "@mailquilt/editor";
 
@@ -25,7 +25,7 @@ const peers: readonly CollaboratorPresence[] = [
 const threads: readonly CommentThread[] = [];
 const empty: EmailDocument | null = null;
 const maybeEmail: EmailDocument | undefined = undefined;
-const useProgrammatic = (editor: MailQuilt, shell: MailQuiltShell) => {
+const useProgrammatic = (editor: MailquiltEditor, shell: MailquiltShell) => {
   const target: SelectionTarget | null = editor.getSelection();
   editor.select(target);
   shell.select({ blockId: "block-1" });
@@ -56,7 +56,7 @@ void useProgrammatic;
 </script>
 
 <template>
-  <mail-quilt
+  <mailquilt-editor
     :comments="threads"
     :mergeTags="[{ label: 'First name', name: 'first_name' }]"
     :presence="peers"
@@ -68,7 +68,7 @@ void useProgrammatic;
     @mq-error="show($event.detail.reason)"
     @mq-presence="trackPresence($event.detail)"
   />
-  <mail-quilt
+  <mailquilt-editor
     :mergeTags="[
       {
         label: undefined,
@@ -80,8 +80,8 @@ void useProgrammatic;
     :strings="{ 'topBar.undo': undefined }"
     :value.prop="empty"
   />
-  <mail-quilt :value.prop="maybeEmail" />
-  <mail-quilt-shell
+  <mailquilt-editor :value.prop="maybeEmail" />
+  <mailquilt-shell
     :comments="threads"
     :presence="peers"
     :value.prop="null"
@@ -93,19 +93,19 @@ void useProgrammatic;
     @mq-error="show($event.detail.reason)"
     @mq-presence="trackPresence($event.detail)"
   />
-  <mail-quilt-shell :value.prop="empty" />
-  <mail-quilt-shell :value.prop="maybeEmail" />
+  <mailquilt-shell :value.prop="empty" />
+  <mailquilt-shell :value.prop="maybeEmail" />
 
   <!-- @vue-expect-error The theme is light, dark or auto. -->
-  <mail-quilt theme="blue" />
+  <mailquilt-editor theme="blue" />
   <!-- @vue-expect-error An email isn't a number. -->
-  <mail-quilt :value.prop="42" />
+  <mailquilt-editor :value.prop="42" />
   <!-- @vue-expect-error An email isn't a number. -->
-  <mail-quilt-shell :value.prop="42" />
+  <mailquilt-shell :value.prop="42" />
   <!-- @vue-expect-error The email is an object, not a number. -->
-  <mail-quilt @mq-change="count($event.detail.document)" />
+  <mailquilt-editor @mq-change="count($event.detail.document)" />
   <!-- @vue-expect-error A reason is text. -->
-  <mail-quilt-shell @mq-error="count($event.detail.reason)" />
+  <mailquilt-shell @mq-error="count($event.detail.reason)" />
   <!-- @vue-expect-error A tag needs the name that goes between its braces. -->
-  <mail-quilt-shell :mergeTags="[{ label: 'First name' }]" />
+  <mailquilt-shell :mergeTags="[{ label: 'First name' }]" />
 </template>

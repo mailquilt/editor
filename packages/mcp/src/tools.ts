@@ -528,7 +528,7 @@ const handleApplyCommands = async (
   args: Record<string, unknown>
 ): Promise<McpToolResult> => {
   if (!Array.isArray(args.commands)) {
-    return errorResult('"commands" must be an array of Mail Quilt Commands.');
+    return errorResult('"commands" must be an array of Mailquilt Commands.');
   }
 
   const target = await loadTargetDocument(context, args);
@@ -1234,7 +1234,7 @@ export const getToolDefinitions = (
     {
       annotations: READ_ONLY_ANNOTATIONS,
       description:
-        "Return the live catalog of Mail Quilt Block types, Row layouts, and JSON Schemas derived directly from @mailquilt/core.",
+        "Return the live catalog of Mailquilt Block types, Row layouts, and JSON Schemas derived directly from @mailquilt/core.",
       inputSchema: {
         additionalProperties: false,
         properties: {
@@ -1252,7 +1252,7 @@ export const getToolDefinitions = (
     {
       annotations: CREATE_ANNOTATIONS,
       description:
-        "Create a new validated Mail Quilt email (BlocksDocument), optionally applying initial settings, Email style, and Rows, and either write it inside the workspace root or return the JSON.",
+        "Create a new validated Mailquilt email (BlocksDocument), optionally applying initial settings, Email style, and Rows, and either write it inside the workspace root or return the JSON.",
       inputSchema: {
         additionalProperties: false,
         properties: {
@@ -1312,12 +1312,12 @@ export const getToolDefinitions = (
     {
       annotations: MUTATE_ANNOTATIONS,
       description:
-        "Atomically apply an array of Mail Quilt Commands (insertRow, removeRow, moveRow, setRowLayout, updateRowProps, updateColumnProps, insertBlock, insertBlockInNewRow, removeBlock, moveBlock, moveBlockToNewRow, updateBlockProps, updateEmailSettings, updateEmailStyle, detachSyncedRow, syncRowFromInstance, setTranslation, removeTranslation) to an email file or inline document via createEditor(). Rolls back completely if any Command is refused (including locked Rows or Blocks).",
+        "Atomically apply an array of Mailquilt Commands (insertRow, removeRow, moveRow, setRowLayout, updateRowProps, updateColumnProps, insertBlock, insertBlockInNewRow, removeBlock, moveBlock, moveBlockToNewRow, updateBlockProps, updateEmailSettings, updateEmailStyle, detachSyncedRow, syncRowFromInstance, setTranslation, removeTranslation) to an email file or inline document via createEditor(). Rolls back completely if any Command is refused (including locked Rows or Blocks).",
       inputSchema: {
         additionalProperties: false,
         properties: {
           commands: {
-            description: `Ordered list of Mail Quilt Commands to apply atomically. Supported Row layouts: ${ROW_LAYOUTS.join(", ")}. Call list_block_types for live Block types and prop schemas.`,
+            description: `Ordered list of Mailquilt Commands to apply atomically. Supported Row layouts: ${ROW_LAYOUTS.join(", ")}. Call list_block_types for live Block types and prop schemas.`,
             items: { type: "object" },
             type: "array",
           },
@@ -1340,7 +1340,7 @@ export const getToolDefinitions = (
     {
       annotations: READ_ONLY_ANNOTATIONS,
       description:
-        "Render a Mail Quilt email file or inline document to email-client HTML via renderEmail(), returning HTML, UTF-8 byte size, and Gmail 102 KB clipping status.",
+        "Render a Mailquilt email file or inline document to email-client HTML via renderEmail(), returning HTML, UTF-8 byte size, and Gmail 102 KB clipping status.",
       inputSchema: {
         additionalProperties: false,
         properties: {
@@ -1393,7 +1393,7 @@ export const getToolDefinitions = (
     {
       annotations: READ_ONLY_ANNOTATIONS,
       description:
-        "Render a Mail Quilt email file or inline document to plain text via renderText().",
+        "Render a Mailquilt email file or inline document to plain text via renderText().",
       inputSchema: {
         additionalProperties: false,
         properties: {
@@ -1441,7 +1441,7 @@ export const getToolDefinitions = (
     {
       annotations: READ_ONLY_ANNOTATIONS,
       description:
-        "Run Mail Quilt's checkEmail() on a file or inline document, returning structured Problems and pass/fail status.",
+        "Run Mailquilt's checkEmail() on a file or inline document, returning structured Problems and pass/fail status.",
       inputSchema: {
         additionalProperties: false,
         properties: {
@@ -1575,7 +1575,7 @@ export const getToolDefinitions = (
     {
       annotations: CREATE_ANNOTATIONS,
       description:
-        "Import HTML, MJML, Unlayer JSON, or Beefree JSON into a validated Mail Quilt Format v7 BlocksDocument, optionally saving it to the workspace.",
+        "Import HTML, MJML, Unlayer JSON, or Beefree JSON into a validated Mailquilt Format v7 BlocksDocument, optionally saving it to the workspace.",
       inputSchema: {
         additionalProperties: false,
         properties: {

@@ -1,13 +1,13 @@
 import { css } from "lit";
 
 /** What `theme` takes. Without it, or with any other value, the theme is light. */
-export type MailQuiltTheme = "light" | "dark" | "auto";
+export type MailquiltTheme = "light" | "dark" | "auto";
 
 /** What `chrome` takes: floating Studio cards (default) or flush docked rails. */
-export type MailQuiltChrome = "docked" | "floating";
+export type MailquiltChrome = "docked" | "floating";
 
 /** What `preset` takes: full Studio layout (default) or distraction-free Simple writing sheet. */
-export type MailQuiltPreset = "simple" | "studio";
+export type MailquiltPreset = "simple" | "studio";
 
 /**
  * The built-in dark theme: the color tokens, and the shadows, which a light

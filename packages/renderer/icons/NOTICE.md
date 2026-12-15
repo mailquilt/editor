@@ -4,7 +4,7 @@ These PNGs are the icons of the Social Block. Sent emails load them from jsDeliv
 
 ## Trademarks
 
-The logos are trademarks of their owners. Mail Quilt isn't affiliated with, endorsed by or sponsored by any of them. The person sending an email follows each brand's own guidelines for its logo.
+The logos are trademarks of their owners. Mailquilt isn't affiliated with, endorsed by or sponsored by any of them. The person sending an email follows each brand's own guidelines for its logo.
 
 When a brand's owner asks, its icon is removed from the next release. That changes the emails rendered after it. Emails already sent keep loading the icon from the version they name.
 

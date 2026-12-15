@@ -9,7 +9,7 @@ import type {
 
 /**
  * How wide a new email is, in pixels.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const NEW_EMAIL_WIDTH = 600;
 
@@ -29,7 +29,7 @@ const DEFAULT_HTML_EMAIL = `<!doctype html>
 /** Options for `createEmail()`. */
 export interface CreateEmailOptions {
   /**
-   * When `true`, creates an email with zero Rows (`rows: []`) so `<mail-quilt>`
+   * When `true`, creates an email with zero Rows (`rows: []`) so `<mailquilt-editor>`
    * displays the Starter email start screen when `starterEmails` are provided.
    * Defaults to `false` (starts with one Row containing an empty Text Block).
    */
@@ -43,7 +43,7 @@ export interface CreateEmailOptions {
  *
  * By default, creates one Row, one Column, and one empty Text Block. Pass
  * `{ empty: true }` for an empty email with zero Rows (for example to trigger
- * the Starter email picker in `<mail-quilt>`).
+ * the Starter email picker in `<mailquilt-editor>`).
  *
  * @param options - Optional initial layout and settings overrides.
  * @returns A fresh Format `v7` `BlocksDocument`.

@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import type { MailQuilt } from "../src/index.js";
+import type { MailquiltEditor } from "../src/index.js";
 import {
   addBlock,
   announcement,
@@ -70,7 +70,7 @@ const giveUploadImage = (page: Page) =>
   canvas(page).evaluate((element) => {
     const uploads: NonNullable<Window["uploads"]> = [];
     window.uploads = uploads;
-    (element as MailQuilt).uploadImage = (file, { signal }) =>
+    (element as MailquiltEditor).uploadImage = (file, { signal }) =>
       // oxlint-disable-next-line promise/avoid-new -- The test settles each upload.
       new Promise((resolve, reject) => {
         uploads.push({
@@ -153,7 +153,7 @@ test.describe("uploading an image from the Image settings", () => {
   }) => {
     await openImage(page);
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).uploadImage = () =>
+      (element as MailquiltEditor).uploadImage = () =>
         Promise.resolve({ url: "https://cdn.example/old.png" });
     });
     await expect(uploadButton(page)).toBeVisible();
@@ -195,7 +195,7 @@ test.describe("uploading an image from the Image settings", () => {
       .toBe("Use a PNG, JPEG or GIF image.");
 
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).strings = {
+      (element as MailquiltEditor).strings = {
         "upload.wrongType": "Utilisez une image PNG, JPEG ou GIF.",
       };
     });
@@ -605,13 +605,13 @@ test.describe("dropping image files", () => {
       "logo.svg: Use a PNG, JPEG or GIF image."
     );
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).strings = {
+      (element as MailquiltEditor).strings = {
         "upload.wrongType": "Not an image.",
       };
     });
     await expect(notice).toContainText("logo.svg: Not an image.");
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).strings = undefined;
+      (element as MailquiltEditor).strings = undefined;
     });
     // Subsequent accepted edit (undo) clears the drop refusal notice.
     await undo(page);
@@ -696,7 +696,7 @@ test.describe("dropping image files", () => {
     const point = await bottomOf(blockWith(page, "One"));
 
     const stats = await page.evaluate((pt) => {
-      const host = document.querySelector<HTMLElement>("mail-quilt");
+      const host = document.querySelector<HTMLElement>("mailquilt-editor");
       if (!host?.shadowRoot) {
         throw new Error("No host");
       }

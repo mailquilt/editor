@@ -109,7 +109,7 @@ const openUnderStrictPolicy = async (page: Page) => {
     document.addEventListener(
       "securitypolicyviolation",
       ({ effectiveDirective, target }) => {
-        // In the editor, the target is <mail-quilt>, from outside its shadow root.
+        // In the editor, the target is <mailquilt-editor>, from outside its shadow root.
         blocked.push(
           `${effectiveDirective} in <${(target as Element).localName}>`
         );

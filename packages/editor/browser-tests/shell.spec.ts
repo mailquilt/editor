@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import type { MailQuilt, MailQuiltShell } from "../src/index.js";
+import type { MailquiltEditor, MailquiltShell } from "../src/index.js";
 import {
   palette,
   addPanel,
@@ -33,7 +33,7 @@ import {
   watchPrevented,
 } from "./helpers.js";
 
-const shell = (page: Page) => page.locator("mail-quilt-shell");
+const shell = (page: Page) => page.locator("mailquilt-shell");
 
 /** The Shell's Export button in the top bar. */
 const exportButton = (page: Page) =>
@@ -103,7 +103,7 @@ test.beforeEach(({ page }) => {
 
 /** The editor's top bar, which the Shell adds its own to. */
 const header = (page: Page) =>
-  shell(page).locator("mail-quilt").locator('[part="top-bar"]');
+  shell(page).locator("mailquilt-editor").locator('[part="top-bar"]');
 
 /** The Shell's own buttons, in the top bar. */
 const actions = (page: Page) =>
@@ -117,7 +117,7 @@ const boxWithEdges = async (target: Locator) => {
 
 const setShellValue = (page: Page, email: unknown) =>
   shell(page).evaluate((element, next) => {
-    (element as MailQuiltShell).value = next as MailQuiltShell["value"];
+    (element as MailquiltShell).value = next as MailquiltShell["value"];
   }, email);
 
 const openShell = async (page: Page, query = "") => {
@@ -241,7 +241,7 @@ test.describe("moving an email with JSON", () => {
     await expect(textBlock(page)).toHaveText("Later Exported Hello");
     const expectChanges = await changesSince(page);
     await shell(page).evaluate((element) => {
-      (element as MailQuiltShell).addEventListener(
+      (element as MailquiltShell).addEventListener(
         "mq-change",
         ({ detail }) => {
           (window as unknown as { changed: unknown }).changed = detail.document;
@@ -361,7 +361,7 @@ test.describe("moving an email with JSON", () => {
         ).__pendingImports[0]?.resolve(staleJson);
         await Promise.resolve();
         await Promise.resolve();
-        return JSON.stringify((element as MailQuiltShell).value);
+        return JSON.stringify((element as MailquiltShell).value);
       },
       JSON.stringify(emailWith([[["Stale detached"]]]))
     );
@@ -478,12 +478,12 @@ test.describe("moving an email with JSON", () => {
     await expect(shell(page).getByRole("menu")).toHaveCount(0);
     await expect(
       shell(page).evaluate((element) =>
-        (element as MailQuiltShell).exportHtml()
+        (element as MailquiltShell).exportHtml()
       )
-    ).rejects.toThrow("<mail-quilt-shell> has no document to export");
+    ).rejects.toThrow("<mailquilt-shell> has no document to export");
 
     await shell(page).evaluate((element) => {
-      (element as MailQuiltShell).strings = {
+      (element as MailquiltShell).strings = {
         "topBar.emptyEmail": "Fill the email first",
       };
     });
@@ -491,7 +491,7 @@ test.describe("moving an email with JSON", () => {
       "Fill the email first"
     );
     await shell(page).evaluate((element) => {
-      (element as MailQuiltShell).strings = {
+      (element as MailquiltShell).strings = {
         "shell.emptyEmail": "Shell custom empty",
         "topBar.emptyEmail": "Fill the email first",
       };
@@ -739,7 +739,7 @@ test.describe("the menus", () => {
 });
 
 test.describe("the editor's API", () => {
-  test("value, mq-change, exportHtml() and exportText() behave as on <mail-quilt>", async ({
+  test("value, mq-change, exportHtml() and exportText() behave as on <mailquilt-editor>", async ({
     page,
   }) => {
     await openShell(page);
@@ -750,7 +750,7 @@ test.describe("the editor's API", () => {
     await expect(changeCount(page)).toHaveText("3");
     const { html, plainText, value } = await shell(page).evaluate(
       async (element) => {
-        const host = element as MailQuiltShell;
+        const host = element as MailquiltShell;
         return {
           html: await host.exportHtml(),
           plainText: host.exportText(),
@@ -775,7 +775,7 @@ test.describe("the editor's API", () => {
       );
     await openShell(page);
     await shell(page).evaluate((element, url) => {
-      (element as MailQuiltShell).uploadImage = () => Promise.resolve({ url });
+      (element as MailquiltShell).uploadImage = () => Promise.resolve({ url });
     }, uploaded);
     await addBlock(page, "Image");
 
@@ -794,7 +794,7 @@ test.describe("the editor's API", () => {
     await expect(await setting(page, "Image URL")).toHaveValue(uploaded);
 
     await shell(page).evaluate((element) => {
-      (element as MailQuiltShell).uploadImage = undefined;
+      (element as MailquiltShell).uploadImage = undefined;
     });
 
     await expect(
@@ -807,7 +807,7 @@ test.describe("the editor's API", () => {
   }) => {
     await openShell(page);
     await shell(page).evaluate((element) => {
-      (element as MailQuiltShell).mergeTags = [{ name: "first_name" }];
+      (element as MailquiltShell).mergeTags = [{ name: "first_name" }];
     });
     await textBlock(page).click();
     await page.keyboard.press("ControlOrMeta+a");
@@ -817,7 +817,7 @@ test.describe("the editor's API", () => {
     await expect(picker.getByRole("option")).toHaveText(["first_name"]);
 
     await shell(page).evaluate((element) => {
-      (element as MailQuiltShell).mergeTags = undefined;
+      (element as MailquiltShell).mergeTags = undefined;
     });
 
     await expect(picker).toHaveCount(0);
@@ -841,7 +841,7 @@ test.describe("the editor's API", () => {
     await openShell(page);
     await shell(page).evaluate(
       (element, given) => {
-        Object.assign(element as MailQuiltShell, {
+        Object.assign(element as MailquiltShell, {
           fonts: given.fonts,
           mergeTags: [{ name: "first_name", sample: "Ana" }],
           sender: "Northbound",
@@ -854,7 +854,7 @@ test.describe("the editor's API", () => {
       { fonts, savedRows, starterEmails }
     );
 
-    const editor = shell(page).locator("mail-quilt");
+    const editor = shell(page).locator("mailquilt-editor");
     await expect
       .poll(() =>
         editor.evaluate((element) => {
@@ -866,7 +866,7 @@ test.describe("the editor's API", () => {
             savedRows: saved,
             starterEmails: starters,
             subject,
-          } = element as MailQuilt;
+          } = element as MailquiltEditor;
           return [
             given,
             mergeTags,
@@ -894,7 +894,7 @@ test.describe("the editor's API", () => {
   }) => {
     await openShell(page);
     await shell(page).evaluate((element) => {
-      (element as MailQuiltShell).strings = {
+      (element as MailquiltShell).strings = {
         "topBar.undo": "Annuler",
         "shell.exportHtml": "Fichier HTML",
       };
@@ -919,7 +919,7 @@ test.describe("the editor's API", () => {
     await expect(message).toBeVisible();
 
     await shell(page).evaluate((element) => {
-      (element as MailQuiltShell).strings = {
+      (element as MailquiltShell).strings = {
         "shell.cantOpen": "Cet e-mail n'a pas pu être ouvert : {reason}",
       };
     });
@@ -939,8 +939,8 @@ test.describe("the editor's API", () => {
     const html = await page.evaluate(
       async (email) => {
         const added = document.createElement(
-          "mail-quilt-shell"
-        ) as MailQuiltShell;
+          "mailquilt-shell"
+        ) as MailquiltShell;
         added.value = email;
         document.body.append(added);
         return await added.exportHtml();
@@ -958,15 +958,15 @@ test.describe("the editor's API", () => {
     const result = await page.evaluate(
       async (email) => {
         const withValue = document.createElement(
-          "mail-quilt-shell"
-        ) as MailQuiltShell;
+          "mailquilt-shell"
+        ) as MailquiltShell;
         withValue.value = email;
         document.body.append(withValue);
         const text = withValue.exportText();
 
         const empty = document.createElement(
-          "mail-quilt-shell"
-        ) as MailQuiltShell;
+          "mailquilt-shell"
+        ) as MailquiltShell;
         document.body.append(empty);
         let textError = "";
         try {
@@ -987,10 +987,10 @@ test.describe("the editor's API", () => {
 
     expect(result.text).toContain("Straight away");
     expect(result.textError).toBe(
-      "<mail-quilt-shell> has no document to export"
+      "<mailquilt-shell> has no document to export"
     );
     expect(result.htmlError).toBe(
-      "<mail-quilt-shell> has no document to export"
+      "<mailquilt-shell> has no document to export"
     );
   });
 
@@ -1005,9 +1005,7 @@ test.describe("the editor's API", () => {
       type: "social",
     });
     const html = await page.evaluate(async (value) => {
-      const added = document.createElement(
-        "mail-quilt-shell"
-      ) as MailQuiltShell;
+      const added = document.createElement("mailquilt-shell") as MailquiltShell;
       added.socialIconsUrl = "https://icons.example/mail/";
       added.value = value;
       document.body.append(added);
@@ -1030,8 +1028,8 @@ test.describe("the editor's API", () => {
     const read = await page.evaluate((first) => {
       const unstarted = (saveKey?: string) => {
         const created = document.createElement(
-          "mail-quilt-shell"
-        ) as MailQuiltShell;
+          "mailquilt-shell"
+        ) as MailquiltShell;
         if (saveKey) {
           created.setAttribute("save-key", saveKey);
         }
@@ -1052,17 +1050,14 @@ test.describe("the editor's API", () => {
     const html = await page.evaluate(
       async (email) => {
         const late = document.createElement(
-          "mail-quilt-shell-late"
-        ) as MailQuiltShell;
+          "mailquilt-shell-late"
+        ) as MailquiltShell;
         late.value = email;
         document.body.append(late);
         const defined = customElements.get(
-          "mail-quilt-shell"
-        ) as typeof MailQuiltShell;
-        customElements.define(
-          "mail-quilt-shell-late",
-          class extends defined {}
-        );
+          "mailquilt-shell"
+        ) as typeof MailquiltShell;
+        customElements.define("mailquilt-shell-late", class extends defined {});
         await late.updateComplete;
         return await late.exportHtml();
       },
@@ -1116,7 +1111,7 @@ test.describe("the editor's API", () => {
     await openShell(page);
     await shell(page).evaluate(
       (element, { bad, good }) => {
-        const host = element as MailQuiltShell;
+        const host = element as MailquiltShell;
         host.value = bad;
         host.value = good;
       },
@@ -1147,7 +1142,7 @@ test.describe("the editor's API", () => {
       (
         window as unknown as { __pendingExports: typeof pending }
       ).__pendingExports = pending;
-      (element as MailQuiltShell).exportHtml = () =>
+      (element as MailquiltShell).exportHtml = () =>
         // oxlint-disable-next-line promise/avoid-new -- The test settles each export.
         new Promise<string>((resolve, reject) => {
           pending.push({ reject, resolve });
@@ -1218,7 +1213,7 @@ test.describe("saving in the browser", () => {
     await setShellValue(page, emailWith([[["Hello"]]]));
 
     await expect(textBlock(page)).toHaveText("Typed Hello");
-    // A different email still opens, as on <mail-quilt>.
+    // A different email still opens, as on <mailquilt-editor>.
     await setShellValue(page, emailWith([[["Other"]]]));
     await expect(textBlock(page)).toHaveText("Other");
   });
@@ -1415,7 +1410,7 @@ test.describe("saving in the browser", () => {
     await expect(status).toHaveText("Saved");
     // A controlled host sets the email it already shows, which changes nothing.
     await shell(page).evaluate((element) => {
-      const shellElement = element as MailQuiltShell;
+      const shellElement = element as MailquiltShell;
       shellElement.value = structuredClone(shellElement.value);
     });
     await expect(status).toHaveText("Saved");
@@ -1486,7 +1481,7 @@ test.describe("saving in the browser", () => {
 
     // Accepting the current edited document clears Not saved without calling it Saved yet.
     await shell(page).evaluate((element) => {
-      const shellElement = element as MailQuiltShell;
+      const shellElement = element as MailquiltShell;
       shellElement.value = structuredClone(shellElement.value);
     });
     await expect(status).toHaveCount(0);
@@ -1503,7 +1498,7 @@ test.describe("saving in the browser", () => {
     await openShell(page, `?save-key=${key}`);
     const status = shell(page).locator('[part="status"]');
     const currentJson = await shell(page).evaluate((element) =>
-      JSON.stringify((element as MailQuiltShell).value)
+      JSON.stringify((element as MailquiltShell).value)
     );
     await setShellValue(page, { ...emailWith([[["Newer"]]]), version: 999 });
     await expect(shell(page).getByRole("alert")).toContainText("newer");
@@ -1538,7 +1533,7 @@ test.describe("saving in the browser", () => {
 
     // No edits occurred, so setting the saved email again restores Saved.
     await shell(page).evaluate((element) => {
-      const host = element as MailQuiltShell;
+      const host = element as MailquiltShell;
       host.value = structuredClone(host.value);
     });
     await expect(status).toHaveText("Saved");
@@ -1712,7 +1707,7 @@ test.describe("a saved email standing in for the host's", () => {
 
     await shell(page).evaluate(async (element) => {
       element.removeAttribute("save-key");
-      await (element as MailQuiltShell).updateComplete;
+      await (element as MailquiltShell).updateComplete;
     });
     await setShellValue(page, emailWith([[["Hello"]]]));
 
@@ -1727,8 +1722,8 @@ test.describe("a saved email standing in for the host's", () => {
     const opened = await page.evaluate(
       async ({ each, first, other }) => {
         const added = document.createElement(
-          "mail-quilt-shell"
-        ) as MailQuiltShell;
+          "mailquilt-shell"
+        ) as MailquiltShell;
         added.setAttribute("save-key", each);
         added.value = first;
         document.body.append(added);
@@ -1756,8 +1751,8 @@ test.describe("a saved email standing in for the host's", () => {
     const opened = await page.evaluate(
       async ({ each, first }) => {
         const added = document.createElement(
-          "mail-quilt-shell"
-        ) as MailQuiltShell;
+          "mailquilt-shell"
+        ) as MailquiltShell;
         added.value = first;
         document.body.append(added);
         const exporting = added.exportHtml();
@@ -1866,18 +1861,18 @@ test("a new save-key opens the email saved under it, or keeps the current one", 
 test.describe("look", () => {
   // On this page, as the editor's own test page loads Tailwind, whose reset
   // hides anything hidden whatever its own styles say.
-  test("hidden hides it, and <mail-quilt> too", async ({ page }) => {
+  test("hidden hides it, and <mailquilt-editor> too", async ({ page }) => {
     await openShell(page);
 
     await page.evaluate(
       (email) => {
-        const editor = document.createElement("mail-quilt");
+        const editor = document.createElement("mailquilt-editor");
         editor.dataset.testid = "alone";
         editor.value = email;
         document.body.append(editor);
         for (const element of [
           editor,
-          document.querySelector("mail-quilt-shell"),
+          document.querySelector("mailquilt-shell"),
         ]) {
           element?.setAttribute("hidden", "");
         }
@@ -1894,7 +1889,7 @@ test.describe("look", () => {
   }) => {
     await openShell(page);
 
-    const editor = shell(page).locator("mail-quilt");
+    const editor = shell(page).locator("mailquilt-editor");
     const boxes = {
       editor: await boxWithEdges(editor),
       frame: await boxWithEdges(page.getByTestId("frame")),
@@ -1917,7 +1912,7 @@ test.describe("look", () => {
     // The 700px Shell's bottom, with the floating toolbar, is below the window.
     await page.setViewportSize({ height: 500, width: 1280 });
     await openShell(page);
-    const editor = shell(page).locator("mail-quilt");
+    const editor = shell(page).locator("mailquilt-editor");
     const pageScroll = () => page.evaluate(() => window.scrollY);
 
     // A Block added from the Add panel, which focus goes into.
@@ -1949,7 +1944,7 @@ test.describe("look", () => {
     await page.evaluate(() =>
       window.scrollTo({ behavior: "instant", top: document.body.scrollHeight })
     );
-    const editor = shell(page).locator("mail-quilt");
+    const editor = shell(page).locator("mailquilt-editor");
     const panelTop = async () => {
       const { y } = await boxOf(editor.getByTestId("more-panel"));
       return y;
@@ -2059,7 +2054,7 @@ test.describe("look", () => {
     page,
   }) => {
     await openShell(page);
-    const editor = shell(page).locator("mail-quilt");
+    const editor = shell(page).locator("mailquilt-editor");
 
     await shell(page).evaluate((element) => {
       element.setAttribute("theme", "dark");
@@ -2099,7 +2094,7 @@ test("a file dropped on the Shell's name doesn't open in the page, and one on th
 }) => {
   await openShell(page);
   await shell(page).evaluate((element) => {
-    (element as MailQuiltShell).uploadImage = () =>
+    (element as MailquiltShell).uploadImage = () =>
       Promise.resolve({ url: "https://cdn.example/uploaded.png" });
   });
 
@@ -2127,7 +2122,7 @@ for (const theme of ["light", "dark"] as const) {
       await setTheme(page, theme);
       await expect(shell(page).getByRole("alert")).toBeVisible();
 
-      expect(await violations(page, "mail-quilt-shell")).toStrictEqual([]);
+      expect(await violations(page, "mailquilt-shell")).toStrictEqual([]);
     });
 
     test("meets WCAG 2.2 AA with the Export menu open and its save status", async ({
@@ -2144,7 +2139,7 @@ for (const theme of ["light", "dark"] as const) {
       // Once it has grown in, as text that's fading in has less contrast.
       await expect(menu).toHaveCSS("opacity", "1");
 
-      expect(await violations(page, "mail-quilt-shell")).toStrictEqual([]);
+      expect(await violations(page, "mailquilt-shell")).toStrictEqual([]);
     });
   });
 }
@@ -2211,7 +2206,7 @@ test.describe("what isn't on the device being viewed", () => {
     const email = emailWith([[["Hello"]], [["Phones"]]]);
     await shell(page).evaluate(
       (element, value) => {
-        (element as MailQuiltShell).value = value;
+        (element as MailquiltShell).value = value;
       },
       {
         ...email,
@@ -2250,13 +2245,13 @@ test.describe("what isn't on the device being viewed", () => {
     page,
   }) => {
     await page.addInitScript(() =>
-      localStorage.setItem("mail-quilt:not-on-device", "hide")
+      localStorage.setItem("mailquilt:not-on-device", "hide")
     );
     await openShell(page);
     const email = emailWith([[["Hello"]], [["Phones"]]]);
     await shell(page).evaluate(
       (element, value) => {
-        (element as MailQuiltShell).value = value;
+        (element as MailquiltShell).value = value;
       },
       {
         ...email,
@@ -2288,11 +2283,11 @@ test.describe("what isn't on the device being viewed", () => {
 test("choosing what isn't on the device never replaces an email saved under the same key", async ({
   page,
 }) => {
-  await openShell(page, "?save-key=mail-quilt:not-on-device");
+  await openShell(page, "?save-key=mailquilt:not-on-device");
   await focusStartOfTextBlock(page);
   await page.keyboard.type("Kept ");
   const savedEmail = () =>
-    page.evaluate(() => localStorage.getItem("mail-quilt:not-on-device"));
+    page.evaluate(() => localStorage.getItem("mailquilt:not-on-device"));
   await expect.poll(savedEmail).toContain("Kept Hello");
 
   const menu = await openMenu(page, "More");
@@ -2327,7 +2322,7 @@ test.describe("parts", () => {
     ]);
     // The top bar is the editor's, and still the Shell's header part.
     await page.addStyleTag({
-      content: "mail-quilt-shell::part(header) { background: rgb(1, 2, 3) }",
+      content: "mailquilt-shell::part(header) { background: rgb(1, 2, 3) }",
     });
     await expect(header(page)).toHaveCSS("background-color", "rgb(1, 2, 3)");
   });

@@ -485,7 +485,7 @@ const mapMjmlBlock = (
     default: {
       warnings.push({
         code: "unknown-block",
-        message: `MJML element <${tag}> is not natively supported in Mail Quilt.`,
+        message: `MJML element <${tag}> is not natively supported in Mailquilt.`,
         path,
       });
       return createFallbackBlock(

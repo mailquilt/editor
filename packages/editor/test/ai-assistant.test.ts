@@ -57,9 +57,7 @@ const makeSampleEmail = (): BlocksDocument => {
                 props: {
                   align: "left",
                   color: "#333333",
-                  content: richText(
-                    "Hi {{first_name}}, welcome to Mail Quilt."
-                  ),
+                  content: richText("Hi {{first_name}}, welcome to Mailquilt."),
                   fontSize: 16,
                 },
                 type: "text",
@@ -201,7 +199,7 @@ const makeStubClient = (
             { kind: "removed", text: "Hi " },
             { kind: "added", text: "Hey " },
             { kind: "equal", text: "{{first_name}}, " },
-            { kind: "removed", text: "welcome to Mail Quilt." },
+            { kind: "removed", text: "welcome to Mailquilt." },
             { kind: "added", text: "glad you're here!" },
           ],
         },
@@ -233,10 +231,10 @@ const makeStubClient = (
         attempts: 1,
         ok: true as const,
         original,
-        suggested: "Welcome to Mail Quilt, {{first_name}}!",
+        suggested: "Welcome to Mailquilt, {{first_name}}!",
         wordDiff: [
           { kind: "removed", text: original },
-          { kind: "added", text: "Welcome to Mail Quilt, {{first_name}}!" },
+          { kind: "added", text: "Welcome to Mailquilt, {{first_name}}!" },
         ],
       })
   ),
@@ -698,7 +696,7 @@ describe(createAiController, () => {
         blockId: "b-body",
         from: 1,
         isWholeBlock: true,
-        text: "Hi {{first_name}}, welcome to Mail Quilt.",
+        text: "Hi {{first_name}}, welcome to Mailquilt.",
         to: 35,
       },
     });
@@ -718,7 +716,7 @@ describe(createAiController, () => {
         blockId: "b-body",
         from: 1,
         isWholeBlock: true,
-        suggested: "Welcome to Mail Quilt, {{first_name}}!",
+        suggested: "Welcome to Mailquilt, {{first_name}}!",
         to: 35,
       },
     ]);
@@ -811,7 +809,7 @@ describe(createAiController, () => {
         from: 1,
         hasPartialMarks: true,
         isWholeBlock: true,
-        text: "Hi {{first_name}}, welcome to Mail Quilt.",
+        text: "Hi {{first_name}}, welcome to Mailquilt.",
         to: 35,
       },
     });

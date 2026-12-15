@@ -1,8 +1,8 @@
 # @mailquilt/templates
 
-16 production-ready Starter emails and 16 Saved Rows for the Mail Quilt email editor, with zero runtime dependencies and full tree-shaking. Every entry is verified against `loadDocument()`, `renderEmail()`, `renderText()`, and `checkEmail()` with zero blocking Problems — including WCAG AA contrast, Merge Tags, descriptive link text, and Gmail 102 KB size limits.
+16 production-ready Starter emails and 16 Saved Rows for the Mailquilt email editor, with zero runtime dependencies and full tree-shaking. Every entry is verified against `loadDocument()`, `renderEmail()`, `renderText()`, and `checkEmail()` with zero blocking Problems — including WCAG AA contrast, Merge Tags, descriptive link text, and Gmail 102 KB size limits.
 
-Part of the [Mail Quilt](https://editor.mailquilt.com/docs/packages) suite — free, MIT-licensed packages for adding a drag-and-drop email editor to any web app. [Preview all 16 Starter emails and 16 Saved Rows live](https://editor.mailquilt.com/templates).
+Part of the [Mailquilt](https://editor.mailquilt.com/docs/packages) suite — free, MIT-licensed packages for adding a drag-and-drop email editor to any web app. [Preview all 16 Starter emails and 16 Saved Rows live](https://editor.mailquilt.com/templates).
 
 ## Prerequisites
 
@@ -18,7 +18,7 @@ npm install @mailquilt/templates
 
 ## Quick start
 
-### Wire into `<mail-quilt>` or `<mail-quilt-shell>`
+### Wire into `<mailquilt-editor>` or `<mailquilt-shell>`
 
 ```js
 import { createEmail } from "@mailquilt/core";
@@ -29,7 +29,7 @@ import {
   TEMPLATE_MERGE_TAGS,
 } from "@mailquilt/templates";
 
-const editor = document.querySelector("mail-quilt");
+const editor = document.querySelector("mailquilt-editor");
 editor.starterEmails = STARTER_EMAILS;
 editor.savedRows = SAVED_ROWS;
 editor.mergeTags = TEMPLATE_MERGE_TAGS;
@@ -54,7 +54,7 @@ const emptyEmail = createEmail({ empty: true });
 export function EmailStudio() {
   return (
     <div style={{ height: "100dvh" }}>
-      <mail-quilt-shell
+      <mailquilt-shell
         heading="Campaigns"
         mergeTags={TEMPLATE_MERGE_TAGS}
         savedRows={SAVED_ROWS}
@@ -133,12 +133,12 @@ const problems = await checkEmail(saasWelcome.email, {
 
 - **Why `createEmail({ empty: true })`:** `createEmail()` creates one Row with an empty Text Block by default. The editor only shows the Starter email start screen when `rows` is empty (`rows.length === 0`).
 - **Native Format `v7`:** Every Starter email and Saved Row ships natively in Format `v7`, so writing a template straight to disk passes `mailquilt check --strict` without migration.
-- **Do not mutate exported singletons in place:** Starter emails and Saved Rows are shared module-level constants. Clone with `structuredClone()` before mutating them in your own code (passing them to `<mail-quilt>` or `createEditor()` clones automatically).
+- **Do not mutate exported singletons in place:** Starter emails and Saved Rows are shared module-level constants. Clone with `structuredClone()` before mutating them in your own code (passing them to `<mailquilt-editor>` or `createEditor()` clones automatically).
 - **Custom `mergeTags` lists:** If you replace `TEMPLATE_MERGE_TAGS` with your own list that omits tags referenced in a Starter email, `checkEmail()` will flag `unknown-merge-tag` until those tags are replaced or merged.
 
 ## Related packages
 
-- [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mail-quilt>` and `<mail-quilt-shell>` Web Components.
+- [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mailquilt-editor>` and `<mailquilt-shell>` Web Components.
 - [`@mailquilt/core`](https://www.npmjs.com/package/@mailquilt/core) — `createEmail()`, `loadDocument()`, and Commands.
 - [`@mailquilt/renderer`](https://www.npmjs.com/package/@mailquilt/renderer) — Render templates to HTML/plain text and run `checkEmail()`.
 

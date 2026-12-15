@@ -237,7 +237,7 @@ export const createRowPictures = (root: ShadowRoot) => {
     }
     if (frame === 0 && pending.size > 0) {
       // Deferred a frame so growing a card never triggers a ResizeObserver loop
-      // error on the shallower `<mail-quilt>` host observer (notably in WebKit).
+      // error on the shallower `<mailquilt-editor>` host observer (notably in WebKit).
       frame = requestAnimationFrame(() => {
         frame = 0;
         for (const target of pending) {

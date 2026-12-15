@@ -3,13 +3,13 @@
 // one against the editor itself.
 
 /**
- * Narrower than this, `<mail-quilt>` is laid out for a phone: the Selection
+ * Narrower than this, `<mailquilt-editor>` is laid out for a phone: the Selection
  * bar at the bottom, and its panels as sheets.
  */
 export const EDITOR_PHONE_WIDTH = 640;
 
 /**
- * The least height `<mail-quilt>` takes, however short the email, with its top
+ * The least height `<mailquilt-editor>` takes, however short the email, with its top
  * bar, which is also the Shell's header.
  */
 export const EDITOR_MIN_HEIGHT = 600;

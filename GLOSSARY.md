@@ -1,4 +1,4 @@
-# Mail Quilt
+# Mailquilt
 
 A set of packages for building email design into a web app. Developers use the Shell, build their own page around the editor, or build on the document model underneath, and their users design emails with what they built.
 
@@ -114,7 +114,7 @@ _Avoid_: Place
 ### Product
 
 **Host app**:
-The web app that embeds Mail Quilt and supplies what the editor can't, such as storage for images and the list of Merge Tags.
+The web app that embeds Mailquilt and supplies what the editor can't, such as storage for images and the list of Merge Tags.
 _Avoid_: Client, integrator, consumer
 
 **Playground**:

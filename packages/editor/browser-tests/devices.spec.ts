@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Browser, Locator, Page } from "@playwright/test";
 
-import type { MailQuilt } from "../src/index.js";
+import type { MailquiltEditor } from "../src/index.js";
 import { PHONE_WIDTH } from "../src/top-bar.js";
 import {
   addBlock,
@@ -381,7 +381,7 @@ test.describe("showing on a device", () => {
     const more = await openMore(page);
     await more.getByRole("button", { name: "Phones only" }).click();
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).notOnDevice = "hide";
+      (element as MailquiltEditor).notOnDevice = "hide";
     });
     await selectRow(page, 1);
     await canvas(page)
@@ -404,7 +404,7 @@ test.describe("showing on a device", () => {
     await more.getByRole("button", { name: "Phones only" }).click();
 
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).notOnDevice = "fade";
+      (element as MailquiltEditor).notOnDevice = "fade";
     });
     await expect(textOf(page, "Two")).toBeVisible();
     await expect(canvas(page).getByTestId("away-tag")).toHaveText(
@@ -412,7 +412,7 @@ test.describe("showing on a device", () => {
     );
 
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).notOnDevice = "hide";
+      (element as MailquiltEditor).notOnDevice = "hide";
     });
     await expect(blockWith(page, "Two")).toHaveCount(0);
     await blockWith(page, "One").focus();
@@ -435,7 +435,7 @@ test.describe("showing on a device", () => {
     }
     await page.goto("/");
     await canvas(page).evaluate((element) => {
-      const editor = element as MailQuilt;
+      const editor = element as MailquiltEditor;
       editor.notOnDevice = "fade";
       editor.mergeTags = [{ name: "first_name" }];
     });
@@ -488,7 +488,7 @@ test.describe("showing on a device", () => {
     }
     await page.goto("/");
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).notOnDevice = "hide";
+      (element as MailquiltEditor).notOnDevice = "hide";
     });
     await setValue(page, email);
 
@@ -518,7 +518,7 @@ test.describe("showing on a device", () => {
     }
     await page.goto("/");
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).notOnDevice = "hide";
+      (element as MailquiltEditor).notOnDevice = "hide";
     });
     await setValue(page, email);
 
@@ -544,7 +544,7 @@ test.describe("showing on a device", () => {
     }
     await page.goto("/");
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).notOnDevice = "hide";
+      (element as MailquiltEditor).notOnDevice = "hide";
     });
     await setValue(page, blockEmail);
 
@@ -633,7 +633,7 @@ test.describe("showing on a device", () => {
     }
     await page.goto("/");
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).notOnDevice = "fold";
+      (element as MailquiltEditor).notOnDevice = "fold";
     });
     await setValue(page, mixed);
     await viewButton(page, "Phone").click();
@@ -685,7 +685,7 @@ test.describe("showing on a device", () => {
       }
       await page.goto("/");
       await canvas(page).evaluate((element, chosen) => {
-        (element as MailQuilt).notOnDevice = chosen;
+        (element as MailquiltEditor).notOnDevice = chosen;
       }, mode);
       await setValue(page, email);
       await viewButton(page, "Phone").click();

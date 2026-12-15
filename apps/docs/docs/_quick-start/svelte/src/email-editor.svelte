@@ -1,6 +1,6 @@
 <script lang="ts">
   import "@mailquilt/editor";
-  import type { EmailDocument, MailQuilt } from "@mailquilt/editor";
+  import type { EmailDocument, MailquiltEditor } from "@mailquilt/editor";
 
   import { starterEmail } from "./starter-email";
 
@@ -15,7 +15,7 @@
     }
   };
 
-  let editor: MailQuilt;
+  let editor: MailquiltEditor;
   let email = $state.raw(savedEmail());
   let html = $state("");
   let loadError = $state("");
@@ -39,12 +39,12 @@
 </script>
 
 <main>
-  <mail-quilt
+  <mailquilt-editor
     bind:this={editor}
     value={email}
     onmq-change={(event) => save(event.detail.document)}
     onmq-error={(event) => (loadError = event.detail.reason)}
-  ></mail-quilt>
+  ></mailquilt-editor>
   <button onclick={exportHtml} type="button">Export HTML</button>
   <output id="exported-html">{html}</output>
   <output id="load-error">{loadError}</output>

@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import type { MailQuilt } from "../src/index.js";
+import type { MailquiltEditor } from "../src/index.js";
 import {
   announcement,
   canvas,
@@ -18,7 +18,7 @@ import {
   violations,
 } from "./helpers.js";
 
-const giveHost = (page: Page, properties: Partial<MailQuilt>) =>
+const giveHost = (page: Page, properties: Partial<MailquiltEditor>) =>
   canvas(page).evaluate((element, given) => {
     Object.assign(element, given);
   }, properties);
@@ -204,9 +204,9 @@ test("opt-in checkLinks runs on demand, handles errors and broken links, and ren
 
   // Wire a checkLinks callback that fails once, then returns a 404, then passes.
   await canvas(page).evaluate((element) => {
-    const mailQuilt = element as MailQuilt;
+    const mailquilt = element as MailquiltEditor;
     let attempt = 0;
-    mailQuilt.checkLinks = (urls) => {
+    mailquilt.checkLinks = (urls) => {
       attempt += 1;
       if (attempt === 1) {
         return Promise.reject(new Error("503 Service Unavailable"));
@@ -257,8 +257,8 @@ test("multi-command 1-click fixes undo atomically in one step, cancel aborts in-
 
   // 1. Multi-command 1-click fix applies atomically and one Undo reverts both commands.
   await canvas(page).evaluate((element) => {
-    const mailQuilt = element as MailQuilt;
-    mailQuilt.checkRules = [
+    const mailquilt = element as MailquiltEditor;
+    mailquilt.checkRules = [
       () => [
         {
           code: "multi-fix",
@@ -302,10 +302,10 @@ test("multi-command 1-click fixes undo atomically in one step, cancel aborts in-
 
   // 2. Cancelling an in-flight link check aborts its signal and announces cancellation.
   await canvas(page).evaluate((element) => {
-    const mailQuilt = element as MailQuilt;
+    const mailquilt = element as MailquiltEditor;
     (window as unknown as { __aborted?: boolean }).__aborted = false;
-    mailQuilt.checkRules = undefined;
-    mailQuilt.checkLinks = (_urls, options) => {
+    mailquilt.checkRules = undefined;
+    mailquilt.checkLinks = (_urls, options) => {
       const abortSignal = options?.signal as AbortSignal | undefined;
       // oxlint-disable-next-line promise/avoid-new
       return new Promise((resolve) => {
@@ -330,21 +330,21 @@ test("multi-command 1-click fixes undo atomically in one step, cancel aborts in-
 
   // 3. Non-English locale translates Brand fix buttons and Client notes with zero English leakage.
   await canvas(page).evaluate(async (element) => {
-    const mailQuilt = element as MailQuilt;
-    mailQuilt.checkLinks = undefined;
-    mailQuilt.strings = {
+    const mailquilt = element as MailquiltEditor;
+    mailquilt.checkLinks = undefined;
+    mailquilt.strings = {
       "check.fixUseColor": "{color} を使用",
       "problem.compatBorderRadiusWhy":
         "Windows 版クラシック Outlook は border-radius に対応していません。",
     };
-    mailQuilt.brand = {
+    mailquilt.brand = {
       colors: [
         { name: "Paper", value: "#ffffff" },
         { name: "Ink", value: "#000000" },
         { name: "Brand Blue", value: "#2f54eb" },
       ],
     };
-    await mailQuilt.updateComplete;
+    await mailquilt.updateComplete;
   });
   await expect(
     checkPanel(page).getByRole("button", { name: /Brand Blue を使用/u })
@@ -360,9 +360,9 @@ test("custom checkRules display findings and apply 1-click fixes on phone 390px 
   await page.setViewportSize({ height: 844, width: 390 });
   await setValue(page, cleanEmailWithButton());
   await canvas(page).evaluate((element) => {
-    const mailQuilt = element as MailQuilt;
-    mailQuilt.setAttribute("theme", "dark");
-    mailQuilt.checkRules = [
+    const mailquilt = element as MailquiltEditor;
+    mailquilt.setAttribute("theme", "dark");
+    mailquilt.checkRules = [
       () => [
         {
           code: "require-utm",

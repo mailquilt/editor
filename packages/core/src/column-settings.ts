@@ -56,7 +56,7 @@ export const columnPropsSchema: v.GenericSchema<unknown, ColumnProps> =
 
 /**
  * The settings fields for a Column.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const COLUMN_SETTINGS_FIELDS: readonly SettingsField[] = [
   BACKGROUND_COLOR_FIELD,
@@ -76,7 +76,7 @@ export const COLUMN_SETTINGS_FIELDS: readonly SettingsField[] = [
  * A Column's CSS, for both the canvas and the email output, apart from its
  * alignment, which each draws its own way. Its props must be valid, as in a
  * loaded document, because they're not checked again here.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const columnStyles = ({
   props,

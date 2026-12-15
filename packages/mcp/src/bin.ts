@@ -5,7 +5,7 @@ import packageJson from "../package.json" with { type: "json" };
 
 const HELP_TEXT = `Usage: mailquilt-mcp [options]
 
-Start the Mail Quilt Model Context Protocol (MCP) server over stdio.
+Start the Mailquilt Model Context Protocol (MCP) server over stdio.
 
 Options:
   --root <dir>      Workspace root directory (default: current working directory)

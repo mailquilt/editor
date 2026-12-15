@@ -25,7 +25,7 @@ export type {
   FixProblemResult,
   GenerateEmailInput,
   GenerateEmailResult,
-  MailQuiltAiClient,
+  MailquiltAiClient,
   NormalizedProblemKind,
   ProposeEditsInput,
   ProposeEditsResult,

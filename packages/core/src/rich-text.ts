@@ -4,7 +4,7 @@ import { omitFromJsonSchema } from "./validation.js";
 
 /**
  * A Merge Tag, such as `{{first_name}}`.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const MERGE_TAG = /\{\{[^{}]+\}\}/u;
 
@@ -12,7 +12,7 @@ const MERGE_TAG_NAME = /^[^{}]+$/u;
 
 /**
  * A Merge Tag's name: any text without braces.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const isMergeTagName = (name: unknown): name is string =>
   typeof name === "string" && MERGE_TAG_NAME.test(name);
@@ -42,7 +42,7 @@ const LINK_HREF = new RegExp(
   "u"
 );
 
-/** For Mail Quilt's own packages: not documented, and not yet a promise to hosts. */
+/** For Mailquilt's own packages: not documented, and not yet a promise to hosts. */
 export const isAllowedLinkHref = (href: string) => LINK_HREF.test(href);
 
 export const linkHrefSchema = v.pipe(
@@ -55,7 +55,7 @@ export const linkHrefSchema = v.pipe(
 
 const IMAGE_SRC = new RegExp(`^(?:${HTTP}|${MERGE_TAG_URL})`, "u");
 
-/** For Mail Quilt's own packages: not documented, and not yet a promise to hosts. */
+/** For Mailquilt's own packages: not documented, and not yet a promise to hosts. */
 export const isAllowedImageSrc = (src: string) => IMAGE_SRC.test(src);
 
 /** Its own allowlist, so that a scheme added for links doesn't reach images. */

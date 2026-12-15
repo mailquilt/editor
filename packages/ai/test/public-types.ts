@@ -5,7 +5,7 @@ import type {
   AiCheckProblem,
   AiDiffPlan,
   AiErrorCode,
-  MailQuiltAiClient,
+  MailquiltAiClient,
 } from "../src/index.js";
 import {
   applyAcceptedDiffs,
@@ -55,7 +55,7 @@ const checkPublicSurface = (
   problem: RendererProblemMirror
 ) => {
   const adapter: AiAdapter = createFetchAiAdapter("/api/ai");
-  const client: MailQuiltAiClient = createAiClient(adapter);
+  const client: MailquiltAiClient = createAiClient(adapter);
   const diffResult = computeDiffPlan(document, []);
   if (diffResult.ok) {
     const plan: AiDiffPlan = diffResult.plan;

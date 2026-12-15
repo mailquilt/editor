@@ -3,11 +3,11 @@
 import { Component, CUSTOM_ELEMENTS_SCHEMA } from "@angular/core";
 import type {
   BlocksDocument,
-  MailQuilt,
-  MailQuiltChangeEvent,
-  MailQuiltErrorEvent,
-  MailQuiltPresenceEvent,
-  MailQuiltShell,
+  MailquiltEditor,
+  MailquiltChangeEvent,
+  MailquiltErrorEvent,
+  MailquiltPresenceEvent,
+  MailquiltShell,
 } from "@mailquilt/editor";
 
 /**
@@ -21,46 +21,47 @@ type Typed<Value, Expected> = 0 extends 1 & Value
     ? Value
     : never;
 
-const editorOnly = <Value>(editor: Value & Typed<Value, MailQuilt>) => editor;
-const shellOnly = <Value>(shell: Value & Typed<Value, MailQuiltShell>) => shell;
+const editorOnly = <Value>(editor: Value & Typed<Value, MailquiltEditor>) =>
+  editor;
+const shellOnly = <Value>(shell: Value & Typed<Value, MailquiltShell>) => shell;
 const setEditorValue = <Value>(
-  editor: Value & Typed<Value, MailQuilt>,
+  editor: Value & Typed<Value, MailquiltEditor>,
   value: BlocksDocument | null
 ) => {
   editor.value = value;
 };
 const setShellValue = <Value>(
-  shell: Value & Typed<Value, MailQuiltShell>,
+  shell: Value & Typed<Value, MailquiltShell>,
   value: BlocksDocument | null
 ) => {
   shell.value = value;
 };
-const changeOnly = <Value>(event: Value & Typed<Value, MailQuiltChangeEvent>) =>
+const changeOnly = <Value>(event: Value & Typed<Value, MailquiltChangeEvent>) =>
   event;
-const errorOnly = <Value>(event: Value & Typed<Value, MailQuiltErrorEvent>) =>
+const errorOnly = <Value>(event: Value & Typed<Value, MailquiltErrorEvent>) =>
   event;
 const presenceOnly = <Value>(
-  event: Value & Typed<Value, MailQuiltPresenceEvent>
+  event: Value & Typed<Value, MailquiltPresenceEvent>
 ) => event;
 
 @Component({
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   selector: "app-element-types",
   template: `
-    <mail-quilt
+    <mailquilt-editor
       #editor
       (click)="element(editor); clearEditor(editor, null)"
       (mq-change)="changed($event)"
       (mq-error)="refused($event)"
       (mq-presence)="presence($event)"
-    ></mail-quilt>
-    <mail-quilt-shell
+    ></mailquilt-editor>
+    <mailquilt-shell
       #shell
       (click)="shellElement(shell); clearShell(shell, null)"
       (mq-change)="changed($event)"
       (mq-error)="refused($event)"
       (mq-presence)="presence($event)"
-    ></mail-quilt-shell>
+    ></mailquilt-shell>
   `,
 })
 export class ElementTypes {

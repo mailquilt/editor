@@ -51,7 +51,7 @@ export const omitFromJsonSchema = <
 
 /**
  * Whether a `v.check` action's requirement was marked with `omitFromJsonSchema`.
- * For Mail Quilt's own build: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own build: not documented, and not yet a promise to hosts.
  */
 export const isOmittedFromJsonSchema = (requirement: unknown) =>
   typeof requirement === "function" && jsonSchemaOmittedChecks.has(requirement);

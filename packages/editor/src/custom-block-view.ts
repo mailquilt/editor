@@ -38,7 +38,7 @@ export { computeCountdownParts } from "./countdown-preview.js";
  * - Live ticking tabular-numeral Countdown preview on the email paper (paused when
  *   document is hidden, reduced motion is requested, or target date has passed).
  * - Sanitized live canvas preview for any registered Custom Block.
- * - Calm dashed Mail Quilt slot for unregistered Custom Blocks in saved emails.
+ * - Calm dashed Mailquilt slot for unregistered Custom Blocks in saved emails.
  * - Auto-generated Studio v2 Right Inspector supporting all 10 `PublicSettingsField` types.
  */
 
@@ -315,7 +315,7 @@ export type CustomBlockController = ReturnType<
 >;
 
 export const customBlockStyles = css`
-  /* Calm dashed Mail Quilt slot for unregistered, empty, or errored Custom Blocks */
+  /* Calm dashed Mailquilt slot for unregistered, empty, or errored Custom Blocks */
   .custom-unregistered-slot {
     align-items: center;
     background: var(--mq-color-surface-muted);
@@ -552,7 +552,7 @@ export const renderCustomCanvas = ({
       `;
     } catch (error) {
       console.error(
-        `<mail-quilt> failed rendering Custom Block "${customType}"`,
+        `<mailquilt-editor> failed rendering Custom Block "${customType}"`,
         error
       );
       return html`

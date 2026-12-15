@@ -40,7 +40,7 @@ export interface BackgroundImage {
 /**
  * Defaults applied when a background image omits `size`, `position`, or
  * `repeat`, shared by the canvas styles and email renderer.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const BACKGROUND_IMAGE_DEFAULTS = {
   position: "center",
@@ -71,7 +71,7 @@ const cssBackgroundUrl = (url: string) =>
 
 /**
  * CSS declarations for a Row's or Column's background image.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const backgroundImageStyles = (
   backgroundImage: BackgroundImage | undefined

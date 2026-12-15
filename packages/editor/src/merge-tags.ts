@@ -302,7 +302,7 @@ export const usableMergeTags = (
     typeof given !== "object" ||
     typeof (given as Partial<Iterable<unknown>>)[Symbol.iterator] !== "function"
   ) {
-    console.error("<mail-quilt> left out mergeTags: expected a list");
+    console.error("<mailquilt-editor> left out mergeTags: expected a list");
     return undefined;
   }
   return usableHostList(given, {

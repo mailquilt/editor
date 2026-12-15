@@ -164,7 +164,7 @@ export const defineCustomBlock = <Props extends object = object>(
   }
   if (RESERVED_BLOCK_TYPES.has(def.type)) {
     throw new Error(
-      `Custom block type "${def.type}" collides with a built-in Mail Quilt Block type`
+      `Custom block type "${def.type}" collides with a built-in Mailquilt Block type`
     );
   }
   if (typeof def.label !== "string" || def.label.trim() === "") {

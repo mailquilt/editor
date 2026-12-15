@@ -12,8 +12,8 @@ import type { Page } from "@playwright/test";
 
 import type {
   LocalPresenceState,
-  MailQuilt,
-  MailQuiltShell,
+  MailquiltEditor,
+  MailquiltShell,
 } from "../src/index.js";
 import {
   canvas,
@@ -38,7 +38,7 @@ const docWith = (text: string): RichTextDocument => ({
   type: "doc",
 });
 
-const checkAxe = async (page: Page, selector = "mail-quilt") => {
+const checkAxe = async (page: Page, selector = "mailquilt-editor") => {
   await settle(page);
   expect(await violations(page, selector)).toStrictEqual([]);
 };
@@ -46,7 +46,7 @@ const checkAxe = async (page: Page, selector = "mail-quilt") => {
 const setTheme = async (page: Page, theme: "dark" | "light") => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await canvas(page).evaluate((el, next) => {
-    (el as MailQuilt).theme = next;
+    (el as MailquiltEditor).theme = next;
   }, theme);
   await settle(page);
 };
@@ -66,7 +66,7 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
     await expect(canvas(page).getByTestId("comments-panel")).toHaveCount(0);
   });
 
-  test("syncs two live <mail-quilt> editors via subscribeOperations(ops, meta) + applyRemote() with undo isolation and focus preservation", async ({
+  test("syncs two live <mailquilt-editor> editors via subscribeOperations(ops, meta) + applyRemote() with undo isolation and focus preservation", async ({
     page,
   }) => {
     await page.setViewportSize(DESKTOP);
@@ -77,10 +77,10 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
     const block1Id = initial.rows[0]?.columns[0]?.blocks[0]?.id ?? "";
     const block2Id = initial.rows[0]?.columns[0]?.blocks[1]?.id ?? "";
 
-    // Mount a second <mail-quilt> peer on the page and bridge them with ChangeMeta.
+    // Mount a second <mailquilt-editor> peer on the page and bridge them with ChangeMeta.
     await page.evaluate((doc) => {
-      const a = document.querySelector("mail-quilt") as MailQuilt;
-      const b = document.createElement("mail-quilt") as MailQuilt;
+      const a = document.querySelector("mailquilt-editor") as MailquiltEditor;
+      const b = document.createElement("mailquilt-editor") as MailquiltEditor;
       b.id = "peer-b";
       b.value = structuredClone(doc);
       document.body.append(b);
@@ -115,7 +115,7 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
     // Editor B edits Block 2 -> syncs remotely to Editor A without stealing focus from Block 1.
     await page.evaluate(
       ({ b2Id, content }) => {
-        const b = document.querySelector("#peer-b") as MailQuilt;
+        const b = document.querySelector("#peer-b") as MailquiltEditor;
         b.apply({
           blockId: b2Id,
           props: { content },
@@ -131,7 +131,7 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
     // Editor A edits Block 1 locally, then presses Undo: only A's edit reverts, B's remote edit stays!
     await page.evaluate(
       ({ b1Id, content }) => {
-        const a = document.querySelector("mail-quilt") as MailQuilt;
+        const a = document.querySelector("mailquilt-editor") as MailquiltEditor;
         a.apply({
           blockId: b1Id,
           props: { content },
@@ -168,7 +168,7 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
     const htmlDoc = createHtmlEmail({ html: "<p>Initial HTML</p>" });
     await setValue(page, htmlDoc);
     const htmlRemoteResult = await canvas(page).evaluate((el) =>
-      (el as MailQuilt).applyRemote([
+      (el as MailquiltEditor).applyRemote([
         {
           html: "<p>Synced remote HTML</p>",
           previousHtml: "<p>Initial HTML</p>",
@@ -178,7 +178,7 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
     );
     expect(htmlRemoteResult).toStrictEqual({ appliedCount: 1, ok: true });
     const updatedHtml = await canvas(page).evaluate(
-      (el) => (el as MailQuilt).value
+      (el) => (el as MailquiltEditor).value
     );
     expect(updatedHtml?.kind === "html" ? updatedHtml.html : "").toBe(
       "<p>Synced remote HTML</p>"
@@ -269,7 +269,7 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
 
     await canvas(page).evaluate(
       (el, { list }) => {
-        const editor = el as MailQuilt;
+        const editor = el as MailquiltEditor;
         editor.currentUser = { id: "u-self", name: "Local Me" };
         editor.presence = list;
       },
@@ -298,7 +298,7 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
     // Clear Block selection so Email is active, verify full editor passes axe-core
     // with presence stack, canvas peer pills, and open Collaborators popover.
     await canvas(page).evaluate((el) => {
-      (el as MailQuilt).select(null);
+      (el as MailquiltEditor).select(null);
     });
     await checkAxe(page);
 
@@ -310,13 +310,13 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
     await popover.getByRole("button", { name: /Maya Lin/u }).click();
     await expect(popover).toHaveCount(0);
     const sel = await canvas(page).evaluate((el) =>
-      (el as MailQuilt).getSelection()
+      (el as MailquiltEditor).getSelection()
     );
     expect(sel).toStrictEqual({ blockId: block2Id });
 
     // Imperative setPresence() adds a peer and clearPresence() removes it.
     await canvas(page).evaluate((el) => {
-      (el as MailQuilt).setPresence("u-imp", {
+      (el as MailquiltEditor).setPresence("u-imp", {
         color: "#0f766e",
         name: "Imperative Peer",
       });
@@ -324,7 +324,7 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
     await expect(stack).toContainText("+2");
 
     await canvas(page).evaluate((el) => {
-      (el as MailQuilt).clearPresence();
+      (el as MailquiltEditor).clearPresence();
     });
     await expect(stack).toContainText("+1");
 
@@ -391,7 +391,7 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
     ];
 
     await canvas(page).evaluate((el, threads) => {
-      const editor = el as MailQuilt;
+      const editor = el as MailquiltEditor;
       const state = {
         failNextCreate: true,
         threads: structuredClone(threads),
@@ -526,7 +526,7 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
 
     // Failing resolve on an inactive thread still renders a visible role="alert" error.
     await canvas(page).evaluate((el) => {
-      const editor = el as MailQuilt;
+      const editor = el as MailquiltEditor;
       const orig = editor.resolveComment;
       editor.resolveComment = (input) => {
         editor.resolveComment = orig;
@@ -576,13 +576,13 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
         frame.style.height = "100vh";
       }
     });
-    const shellEl = page.locator("mail-quilt-shell");
+    const shellEl = page.locator("mailquilt-shell");
     const email = emailWith([[["Phone review email"]]]);
     const block1Id = email.rows[0]?.columns[0]?.blocks[0]?.id ?? "";
 
     await shellEl.evaluate(
       (el, { b1Id, doc }) => {
-        const editor = el as MailQuiltShell;
+        const editor = el as MailquiltShell;
         editor.value = doc;
         editor.presence = [
           {
@@ -631,14 +631,14 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
         Number(getComputedStyle(el).fontSize.replace("px", ""))
       );
     expect(fontSize).toBeGreaterThanOrEqual(16);
-    await checkAxe(page, "mail-quilt-shell");
+    await checkAxe(page, "mailquilt-shell");
 
     await shellEl.evaluate((el) => {
-      (el as MailQuiltShell).theme = "dark";
+      (el as MailquiltShell).theme = "dark";
     });
-    await checkAxe(page, "mail-quilt-shell");
+    await checkAxe(page, "mailquilt-shell");
     await shellEl.evaluate((el) => {
-      (el as MailQuiltShell).theme = "light";
+      (el as MailquiltShell).theme = "light";
     });
 
     // Closing Comments sheet returns focus to the top-bar Comments button.
@@ -651,7 +651,7 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
     await shellEl.getByTestId("phone-collaborators-item").click();
     const presenceSheet = shellEl.getByTestId("presence-sheet");
     await expect(presenceSheet).toBeVisible();
-    await checkAxe(page, "mail-quilt-shell");
+    await checkAxe(page, "mailquilt-shell");
 
     await presenceSheet.getByRole("button", { name: "Done" }).click();
     await expect(presenceSheet).toHaveCount(0);
@@ -697,7 +697,7 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
         DecorationSet: typeof import("prosemirror-view").DecorationSet;
         Plugin: typeof import("prosemirror-state").Plugin;
       };
-      const editor = el as MailQuilt;
+      const editor = el as MailquiltEditor;
       const calls: {
         blockId: string;
         blockType: string;
@@ -742,7 +742,7 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
     // Because managesRemoteSync is true, applyRemote() updates document JSON without clobbering the ProseMirror DOM.
     await canvas(page).evaluate(
       (el, { bId, next }) => {
-        const editor = el as MailQuilt;
+        const editor = el as MailquiltEditor;
         const current = editor.value as BlocksDocument;
         const prev = current.rows[0]?.columns[0]?.blocks[0];
         if (prev && prev.type === "text") {
@@ -762,7 +762,7 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
 
     // Clearing richTextPlugins destroys the plugin binding cleanly.
     const destroyed = await canvas(page).evaluate(async (el) => {
-      const editor = el as MailQuilt;
+      const editor = el as MailquiltEditor;
       editor.richTextPlugins = undefined;
       await editor.updateComplete;
       return (
@@ -774,16 +774,16 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
     expect(destroyed).toBe(true);
   });
 
-  test("forwards collaboration APIs and presence events on <mail-quilt-shell>", async ({
+  test("forwards collaboration APIs and presence events on <mailquilt-shell>", async ({
     page,
   }) => {
     await page.setViewportSize(DESKTOP);
     await page.goto("/shell.html");
-    const shell = page.locator("mail-quilt-shell");
+    const shell = page.locator("mailquilt-shell");
     const email = emailWith([[["Shell collab"]]]);
 
     const result = await shell.evaluate(async (el, doc) => {
-      const s = el as MailQuiltShell;
+      const s = el as MailquiltShell;
       let sawPresence = false;
       const origins: string[] = [];
       s.addEventListener("mq-presence", () => {
@@ -799,8 +799,8 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
         s.select({ blockId: block.id });
       }
       await s.updateComplete;
-      const inner = s.shadowRoot?.querySelector("mail-quilt") as
-        | MailQuilt
+      const inner = s.shadowRoot?.querySelector("mailquilt-editor") as
+        | MailquiltEditor
         | undefined;
       await inner?.updateComplete;
       const remote =

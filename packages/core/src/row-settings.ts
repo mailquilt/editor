@@ -87,7 +87,7 @@ const ROW_FIELDS_WITH_COLUMNS: readonly SettingsField[] = [
 
 /**
  * The settings panel's fields for a Row.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const rowSettingsFields = ({ columns }: Pick<Row, "columns">) =>
   columns.length > 1 ? ROW_FIELDS_WITH_COLUMNS : ROW_FIELDS;
@@ -95,7 +95,7 @@ export const rowSettingsFields = ({ columns }: Pick<Row, "columns">) =>
 /**
  * A Row's background color in the email: its own color, or else the Email
  * style's background color behind the Rows.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const rowBackground = (
   { props }: Pick<Row, "props">,
@@ -105,7 +105,7 @@ export const rowBackground = (
 /**
  * A Row's CSS, for both the canvas and the email output. Its props must be
  * valid, as in a loaded document, because they're not checked again here.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const rowStyles = ({
   props,

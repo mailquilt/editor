@@ -20,7 +20,7 @@ import type {
 import {
   createEmail,
   headingText,
-  MailQuiltError,
+  MailquiltError,
   richText,
 } from "../src/index.js";
 
@@ -140,7 +140,7 @@ export const emptyStarter = createEmail({
   settings: { language: "en" },
 });
 
-export const typedError = new MailQuiltError(
+export const typedError = new MailquiltError(
   "unsupported-version" satisfies LoadErrorCode,
   "Too new"
 );

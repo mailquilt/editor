@@ -2,7 +2,7 @@ import type { BlocksDocument } from "@mailquilt/core";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import type { MailQuilt } from "../src/index.js";
+import type { MailquiltEditor } from "../src/index.js";
 import {
   addPanel,
   canvas,
@@ -297,7 +297,7 @@ test.describe("Format v5 UI — Table Block (Direction A)", () => {
     await page.setViewportSize(DESKTOP_VIEWPORT);
     await openTestPage(page);
     await canvas(page).evaluate((el) => {
-      (el as MailQuilt).preset = "simple";
+      (el as MailquiltEditor).preset = "simple";
     });
     await textBlock(page).click();
     await page.keyboard.press("End");
@@ -351,7 +351,7 @@ test.describe("Format v5 UI — HTML Block (Direction A & Security Gate)", () =>
     await openTestPage(page);
 
     await canvas(page).evaluate((el) => {
-      const editor = el as MailQuilt;
+      const editor = el as MailquiltEditor;
       editor.customBlocks = [
         {
           defaults: {},
@@ -486,7 +486,7 @@ test.describe("Format v5 UI — HTML Block (Direction A & Security Gate)", () =>
     await page.setViewportSize(DESKTOP_VIEWPORT);
     await openTestPage(page);
     await canvas(page).evaluate((el) => {
-      (el as MailQuilt).allowHtmlBlock = true;
+      (el as MailquiltEditor).allowHtmlBlock = true;
     });
 
     // Add HTML block from Add panel -> starts as quiet empty slot
@@ -557,7 +557,7 @@ test.describe("Format v5 UI — Custom Blocks & Built-in Countdown", () => {
 
     // Register a host Custom Block exercising all 10 field types + validation
     await canvas(page).evaluate((el) => {
-      const editor = el as MailQuilt;
+      const editor = el as MailquiltEditor;
       editor.customBlocks = [
         {
           defaults: {
@@ -690,7 +690,7 @@ test.describe("Format v5 UI — Custom Blocks & Built-in Countdown", () => {
 
     // Async upload preserves concurrent edits to another field (no stale closure clobber)
     await canvas(page).evaluate((el) => {
-      const editor = el as MailQuilt;
+      const editor = el as MailquiltEditor;
       editor.uploadImage = () =>
         // oxlint-disable-next-line promise/avoid-new -- The test settles the upload after a concurrent edit.
         new Promise<{ url: string }>((resolve) => {
@@ -783,7 +783,7 @@ test.describe("Format v5 UI — Row & Column Background Images", () => {
 
     // Select Row 1 via rows/selection API
     await canvas(page).evaluate((el) => {
-      const editor = el as MailQuilt;
+      const editor = el as MailquiltEditor;
       const val = editor.value;
       const rowId = val && val.kind !== "html" ? val.rows[0]?.id : undefined;
       if (rowId) {
@@ -918,7 +918,7 @@ test.describe("Format v5 UI — Expanded Phone Values & reverseOnPhone", () => {
 
     // 1. Select two-column row and toggle Reverse columns on phone
     await canvas(page).evaluate((el) => {
-      (el as MailQuilt).select({ rowId: "row-two-col" });
+      (el as MailquiltEditor).select({ rowId: "row-two-col" });
     });
     const ins = morePanel(page);
     const reverseSwitch = ins.getByRole("switch", {
@@ -979,7 +979,7 @@ test.describe("Format v5 UI — Check Mode Editable Plain Text", () => {
     await page.setViewportSize(DESKTOP_VIEWPORT);
     await openTestPage(page);
     await canvas(page).evaluate((el) => {
-      (el as MailQuilt).mergeTags = [
+      (el as MailquiltEditor).mergeTags = [
         { label: "First name", name: "first_name", sample: "Ana" },
       ];
     });
@@ -1070,7 +1070,7 @@ test.describe("Format v5 UI — WCAG 2.2 AA & Responsive Checks", () => {
     await page.setViewportSize(DESKTOP_VIEWPORT);
     await openTestPage(page);
     await canvas(page).evaluate((el) => {
-      (el as MailQuilt).allowHtmlBlock = true;
+      (el as MailquiltEditor).allowHtmlBlock = true;
     });
     await setValue(page, tableDoc());
     await canvas(page).locator('[data-block-id="table-1"]').click();

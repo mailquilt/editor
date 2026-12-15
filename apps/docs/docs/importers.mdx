@@ -1,11 +1,11 @@
 ---
 title: Import emails
-description: Convert Unlayer JSON, Beefree JSON, MJML, and raw HTML emails into validated Mail Quilt Format v7 BlocksDocuments via @mailquilt/importers, CLI, and MCP.
+description: Convert Unlayer JSON, Beefree JSON, MJML, and raw HTML emails into validated Mailquilt Format v7 BlocksDocuments via @mailquilt/importers, CLI, and MCP.
 seo:
-  title: "Import Unlayer, Beefree, MJML and HTML emails into Mail Quilt"
+  title: "Import Unlayer, Beefree, MJML and HTML emails into Mailquilt"
 ---
 
-[`@mailquilt/importers`](https://www.npmjs.com/package/@mailquilt/importers) converts existing email templates from **Unlayer JSON**, **Beefree JSON**, **MJML**, and **raw HTML** into validated Mail Quilt Format `v7` `BlocksDocument`s—with plain-English warnings for any feature that cannot map 1:1.
+[`@mailquilt/importers`](https://www.npmjs.com/package/@mailquilt/importers) converts existing email templates from **Unlayer JSON**, **Beefree JSON**, **MJML**, and **raw HTML** into validated Mailquilt Format `v7` `BlocksDocument`s—with plain-English warnings for any feature that cannot map 1:1.
 
 It needs no DOM and runs in both **Node 22+** and **modern browsers**.
 
@@ -67,16 +67,16 @@ Every importer returns a `warnings: readonly ImportWarning[]` array (`{ code, me
 | `html-fallback` | An unsupported widget or complex markup block was preserved inside a sanitized `html` Block (when `allowHtmlFallback: true`). |
 | `dropped-element` | An element had no safe email equivalent and was removed. |
 | `dropped-attribute` | An unsupported attribute or style property was ignored. |
-| `lossy-layout` | A layout exceeded Mail Quilt's column limits (e.g., more than 4 columns) or nested tables were flattened. |
+| `lossy-layout` | A layout exceeded Mailquilt's column limits (e.g., more than 4 columns) or nested tables were flattened. |
 | `stripped-script` | Active content such as `<script>`, event handlers, or disallowed URL schemes was stripped for safety. |
 | `unknown-block` | A vendor-specific block type was not recognized. |
-| `unsupported-feature` | A format-specific feature (such as `<mj-carousel>` or `<mj-accordion>`) is not natively modeled as a Mail Quilt Block. |
+| `unsupported-feature` | A format-specific feature (such as `<mj-carousel>` or `<mj-accordion>`) is not natively modeled as a Mailquilt Block. |
 
 Set `allowHtmlFallback: false` when you want strictly native Blocks without `html` Blocks: unrecognized HTML widgets are downgraded to plain text instead, and every fallback is reported in `warnings`.
 
 ## Wiring into your app
 
-Call `importEmail()` in your host app's template-creation or migration flow (or on your server) and pass the returned `document` to `<mail-quilt value={document}>` or `<mail-quilt-shell value={document}>`. For Full HTML mode's **Convert HTML to Blocks** transition, pass `importHtml` directly:
+Call `importEmail()` in your host app's template-creation or migration flow (or on your server) and pass the returned `document` to `<mailquilt-editor value={document}>` or `<mailquilt-shell value={document}>`. For Full HTML mode's **Convert HTML to Blocks** transition, pass `importHtml` directly:
 
 ```tsx
 import "@mailquilt/editor";
@@ -85,7 +85,7 @@ import { importHtml } from "@mailquilt/importers";
 export function EditorPage() {
   return (
     <div style={{ height: "100dvh" }}>
-      <mail-quilt-shell
+      <mailquilt-shell
         allowHtmlMode
         importHtml={importHtml}
         save-key="my-app:email"
@@ -117,7 +117,7 @@ Warnings are printed to `stderr` so `stdout` stays valid JSON when piping.
 
 ## MCP (`import_email`)
 
-[`@mailquilt/mcp`](./cli-and-mcp#all-9-mcp-tools) exposes the `import_email` tool so coding agents can migrate existing HTML, MJML, Unlayer, or Beefree templates into validated Mail Quilt JSON files inside your workspace:
+[`@mailquilt/mcp`](./cli-and-mcp#all-9-mcp-tools) exposes the `import_email` tool so coding agents can migrate existing HTML, MJML, Unlayer, or Beefree templates into validated Mailquilt JSON files inside your workspace:
 
 - `content` or `sourcePath`: inline markup/JSON or a file path inside the workspace root (mutually exclusive).
 - `from`: `"auto"` (default), `"html"`, `"mjml"`, `"unlayer"`, or `"beefree"`.

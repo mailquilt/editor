@@ -1,4 +1,4 @@
-import { isHtmlDocument, loadDocument, MailQuiltError } from "@mailquilt/core";
+import { isHtmlDocument, loadDocument, MailquiltError } from "@mailquilt/core";
 import type { EmailDocument, HtmlDocument } from "@mailquilt/core";
 
 import type { RenderEmailOptions } from "./compile-html.js";
@@ -47,15 +47,15 @@ export const renderLoadedDocument = (
 };
 
 /**
- * Renders a saved Mail Quilt email (`BlocksDocument` or `HtmlDocument`) into
+ * Renders a saved Mailquilt email (`BlocksDocument` or `HtmlDocument`) into
  * client-tested HTML. Compiles `BlocksDocument` with the built-in email HTML
  * compiler (loaded lazily on first call) and passes `HtmlDocument` through
  * without loading the compiler.
  *
- * @param document - Mail Quilt email document (`BlocksDocument`, `HtmlDocument`, or older `v1`–`v6` JSON).
+ * @param document - Mailquilt email document (`BlocksDocument`, `HtmlDocument`, or older `v1`–`v6` JSON).
  * @param options - Optional locale, Merge Tag syntax, persona, sample values, Custom Blocks, and Social icon URL.
  * @returns The compiled email-client HTML string.
- * @throws {MailQuiltError} Rejects with a typed `MailQuiltError` if `document` fails `loadDocument()`.
+ * @throws {MailquiltError} Rejects with a typed `MailquiltError` if `document` fails `loadDocument()`.
  * @example
  * ```ts
  * const html = await renderEmail(savedEmail, {
@@ -71,7 +71,7 @@ export const renderEmail = async (
   // First, so that a refused document never loads the HTML compiler.
   const loaded = loadDocument(document);
   if (!loaded.ok) {
-    throw new MailQuiltError(loaded.code, loaded.reason);
+    throw new MailquiltError(loaded.code, loaded.reason);
   }
   return await renderLoadedDocument(loaded.document, options);
 };

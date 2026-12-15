@@ -11,7 +11,7 @@ export const REPO = "https://github.com/mailquilt/editor";
 
 export const ISSUES = `${REPO}/issues`;
 
-/** Who builds Mail Quilt, and the page their name links to. */
+/** Who builds Mailquilt, and the page their name links to. */
 export const AUTHOR = {
   name: "Vishal Lohar",
   url: "https://x.com/yourcodebuddy",
@@ -24,17 +24,17 @@ export const COMPARED = "16 November 2026";
 
 /** The logo kit's card, for links shared on social sites. */
 export const SOCIAL_IMAGE = {
-  alt: "Mail Quilt. Open-source packages for building an email editor into your app.",
+  alt: "Mailquilt. Open-source packages for building an email editor into your app.",
   path: "/social-preview.png",
   size: { height: 640, width: 1280 },
 };
 
 /**
- * Mail Quilt's side of the compare pages: its column in each table, and the
- * reasons to choose it that more than one page gives. A fact about Mail Quilt
+ * Mailquilt's side of the compare pages: its column in each table, and the
+ * reasons to choose it that more than one page gives. A fact about Mailquilt
  * changes here, once, for every page.
  */
-export const MAIL_QUILT = {
+export const MAILQUILT = {
   account: "None.",
   blocks: `${capitalized(COUNTS.blocks)} built-in Blocks plus 1-file Custom Blocks, 16 optional MIT Starter emails and 16 Saved Rows (@mailquilt/templates), pluggable Media Library, and opt-in collaboration and review primitives.`,
   browsers: "Its tests run in Chromium, Firefox and WebKit, Safari's engine.",
@@ -52,10 +52,10 @@ export const MAIL_QUILT = {
   what: "Packages for building an email editor into your app: a drag-and-drop editor, a ready-made editor page, and the document model and renderer under them. It makes emails only.",
 };
 
-/** A row of a compare page's table: which of Mail Quilt's facts, and the other editor's. */
+/** A row of a compare page's table: which of Mailquilt's facts, and the other editor's. */
 export interface CompareRow {
   label: string;
-  ours: keyof typeof MAIL_QUILT;
+  ours: keyof typeof MAILQUILT;
   theirs: string;
 }
 

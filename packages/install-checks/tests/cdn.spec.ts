@@ -43,7 +43,7 @@ test("the CDN build registers the Shell too", async ({ page }) => {
 
   await expect
     .poll(() =>
-      page.evaluate(() => customElements.get("mail-quilt-shell") !== undefined)
+      page.evaluate(() => customElements.get("mailquilt-shell") !== undefined)
     )
     .toBe(true);
 });
@@ -186,7 +186,7 @@ test("active docs pages avoid retired 0.3 promises and duplicate HostFont rows",
 
   const staleFraming: string[] = [];
   const retiredMainOrZeroThree =
-    /(?:on `main`|Meets on `main`|Version 0\.3 of the editor|covers `<mail-quilt>` and `<mail-quilt-shell>`, version 0\.3|doesn't meet in 0\.3)/iu;
+    /(?:on `main`|Meets on `main`|Version 0\.3 of the editor|covers `<mailquilt-editor>` and `<mailquilt-shell>`, version 0\.3|doesn't meet in 0\.3)/iu;
   for (const each of mdxFiles) {
     const file = path.join(each.parentPath, each.name);
     const lines = readFileSync(file, "utf-8").split("\n");

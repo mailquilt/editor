@@ -1,18 +1,18 @@
 ---
 title: Theme the editor
-description: Match the Mail Quilt editor to your app with its theme tokens, from the font and accent to its built-in dark theme, whose text and focus rings meet WCAG AA contrast.
+description: Match the Mailquilt editor to your app with its theme tokens, from the font and accent to its built-in dark theme, whose text and focus rings meet WCAG AA contrast.
 seo:
   title: "Theme the email editor: match your app, and a dark theme"
 ---
 
-The editor doesn't take its colors or font from your page. It looks the same on any page until you set its [theme tokens](./theme-tokens), and then it uses yours. Set them on the `<mail-quilt>` element, or on `<mail-quilt-shell>` for a Shell.
+The editor doesn't take its colors or font from your page. It looks the same on any page until you set its [theme tokens](./theme-tokens), and then it uses yours. Set them on the `<mailquilt-editor>` element, or on `<mailquilt-shell>` for a Shell.
 
 ## Your font and accent
 
 Start with the font and the accent, which is enough for most apps:
 
 ```css title="styles.css"
-mail-quilt {
+mailquilt-editor {
   --mq-font-family: "Inter", system-ui, sans-serif;
   --mq-color-accent: #7c3aed;
   --mq-color-accent-strong: #6d28d9;
@@ -24,27 +24,27 @@ mail-quilt {
 To change the frame beyond the tokens, such as for an editor that fills a panel edge to edge, style the `frame` part:
 
 ```css title="styles.css"
-mail-quilt::part(frame) {
+mailquilt-editor::part(frame) {
   border-radius: 0;
   box-shadow: none;
 }
 ```
 
-On a [Shell](./shell), the frame is the Shell's, so style `mail-quilt-shell::part(frame)` instead.
+On a [Shell](./shell), the frame is the Shell's, so style `mailquilt-shell::part(frame)` instead.
 
 ## A dark theme
 
 The editor has a dark theme of its own. Turn it on with `theme`:
 
 ```html title="index.html"
-<mail-quilt theme="dark"></mail-quilt>
+<mailquilt-editor theme="dark"></mailquilt-editor>
 ```
 
 - `light` is the default, and what the editor shows without `theme`.
 - `dark` is the dark theme.
 - `auto` follows the person's system, and changes when it does, such as when a laptop turns dark in the evening.
 
-`theme` is an attribute and a property of `<mail-quilt>` and `<mail-quilt-shell>`, which passes it to the editor inside.
+`theme` is an attribute and a property of `<mailquilt-editor>` and `<mailquilt-shell>`, which passes it to the editor inside.
 
 In the dark theme, text meets WCAG AA's 4.5:1 against what it sits on, and focus rings and a field's edge meet 3:1. A field's edge is `--mq-color-border-strong`, 3.7:1 against `--mq-color-surface`. `--mq-color-border` is quieter, at 1.2:1, as it only separates areas such as toolbars and tiles, which don't need to stand out to be used. What the browser draws itself, such as the open list of a dropdown and the color picker, is dark too. Every value is in the Dark column of [theme tokens](./theme-tokens).
 
@@ -53,7 +53,7 @@ In the dark theme, text meets WCAG AA's 4.5:1 against what it sits on, and focus
 A token you set on the element wins over the dark theme, as it does over the light one. So a color you set for the light theme — such as a custom `--mq-color-accent` — shows in the dark theme too. Give the dark theme its own by setting it for `[theme="dark"]`:
 
 ```css title="styles.css"
-mail-quilt[theme="dark"] {
+mailquilt-editor[theme="dark"] {
   --mq-color-accent: #9575f6;
   --mq-color-accent-strong: #c4b5fd;
   --mq-color-accent-soft: rgb(149 117 246 / 16%);
@@ -62,7 +62,7 @@ mail-quilt[theme="dark"] {
 }
 ```
 
-With `auto`, set them for `mail-quilt[theme="auto"]` inside `@media (prefers-color-scheme: dark)`. On a Shell, use `mail-quilt-shell` in place of `mail-quilt`. Set both accents in a stylesheet, as here: a token in the element's `style` attribute wins over any stylesheet, so a rule for `[theme="dark"]` can't replace it. The dark theme changes only colors and shadows, so the font, spacing and corners you set apply in both.
+With `auto`, set them for `mailquilt-editor[theme="auto"]` inside `@media (prefers-color-scheme: dark)`. On a Shell, use `mailquilt-shell` in place of `mailquilt-editor`. Set both accents in a stylesheet, as here: a token in the element's `style` attribute wins over any stylesheet, so a rule for `[theme="dark"]` can't replace it. The dark theme changes only colors and shadows, so the font, spacing and corners you set apply in both.
 
 A few tokens pair with each other, so change them together, and keep text at 4.5:1 and a field's edge at 3:1:
 

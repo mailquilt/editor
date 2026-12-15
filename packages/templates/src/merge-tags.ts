@@ -4,7 +4,7 @@ export type { TemplateMergeTag } from "./types.js";
 
 /**
  * Shared Merge Tags used across the Starter emails and Saved Rows in
- * `@mailquilt/templates`. Pass directly to `<mail-quilt>`'s `mergeTags`
+ * `@mailquilt/templates`. Pass directly to `<mailquilt-editor>`'s `mergeTags`
  * property or `@mailquilt/renderer`'s `checkEmail()`.
  */
 export const TEMPLATE_MERGE_TAGS: readonly TemplateMergeTag[] = [

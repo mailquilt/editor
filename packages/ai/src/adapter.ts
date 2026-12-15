@@ -49,7 +49,7 @@ export interface AiAdapterCallOptions {
 }
 
 /**
- * Provider-agnostic BYO AI adapter supplied by the Host app. Mail Quilt stores
+ * Provider-agnostic BYO AI adapter supplied by the Host app. Mailquilt stores
  * no API keys and depends on no vendor SDKs; the Host app proxies requests
  * through its own backend or local model runner.
  */

@@ -8,7 +8,7 @@ import type { PluralOverrideId, StringId } from "../strings.js";
  * Kept free of custom-element definitions so servers and SSR frameworks can
  * import locales safely.
  */
-export type MailQuiltLocale = Readonly<
+export type MailquiltLocale = Readonly<
   Record<StringId, string> & Partial<Record<PluralOverrideId, string>>
 >;
 

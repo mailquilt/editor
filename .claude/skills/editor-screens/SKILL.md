@@ -1,6 +1,6 @@
 ---
 name: editor-screens
-description: Screenshots and load recordings of the Mail Quilt editor and site, as the evidence docs/agents/design.md requires before UI work is done. Use whenever you change or review anything visible in packages/editor or apps/docs, or are asked for screenshots, the screenshot matrix, phone or dark mode screenshots, the editor's dark theme, a drag in progress, a load recording, a filmstrip, or to check a screen for flashing, layout shift or where focus goes.
+description: Screenshots and load recordings of the Mailquilt editor and site, as the evidence docs/agents/design.md requires before UI work is done. Use whenever you change or review anything visible in packages/editor or apps/docs, or are asked for screenshots, the screenshot matrix, phone or dark mode screenshots, the editor's dark theme, a drag in progress, a load recording, a filmstrip, or to check a screen for flashing, layout shift or where focus goes.
 ---
 
 # Editor screens

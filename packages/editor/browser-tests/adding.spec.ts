@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import type { MailQuilt } from "../src/index.js";
+import type { MailquiltEditor } from "../src/index.js";
 import {
   addPanel,
   announcement,
@@ -142,7 +142,7 @@ test.describe("the Add panel", () => {
   }) => {
     await openBlocks(page, ["text"]);
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).strings = {
+      (element as MailquiltEditor).strings = {
         "add.noBlock": "Partial noBlock",
         "add.noBlockSaid": "Localized picker empty: {query}!",
         "add.nothing": "Partial nothing",

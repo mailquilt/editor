@@ -51,7 +51,7 @@ export interface McpServerOptions {
   readonly customBlocks?: readonly CustomBlockDefinition[] | undefined;
 }
 
-/** Running Mail Quilt MCP server instance scoped to a canonicalized workspace root. */
+/** Running Mailquilt MCP server instance scoped to a canonicalized workspace root. */
 export interface McpServer {
   /** Canonicalized absolute workspace root directory; all file access is confined inside it. */
   readonly root: string;
@@ -126,7 +126,7 @@ const handleMethod = async (
           tools: { listChanged: false },
         },
         instructions:
-          "Use list_block_types to inspect live Mail Quilt Block types, Row layouts, and JSON Schemas. All file operations are restricted to the configured workspace root and validated through loadDocument().",
+          "Use list_block_types to inspect live Mailquilt Block types, Row layouts, and JSON Schemas. All file operations are restricted to the configured workspace root and validated through loadDocument().",
         protocolVersion: negotiateProtocolVersion(requestedVersion),
         serverInfo: {
           name: packageJson.name,
@@ -193,7 +193,7 @@ const runSequentialBatch = async (
 };
 
 /**
- * Creates a Mail Quilt MCP server scoped to `options.root` (default `process.cwd()`).
+ * Creates a Mailquilt MCP server scoped to `options.root` (default `process.cwd()`).
  */
 export const createMcpServer = (options: McpServerOptions = {}): McpServer => {
   const root = canonicalizeRoot(options.root ?? process.cwd());
@@ -306,7 +306,7 @@ export const createMcpServer = (options: McpServerOptions = {}): McpServer => {
   };
 };
 
-/** Starts the Mail Quilt MCP stdio server and resolves once stdin closes. */
+/** Starts the Mailquilt MCP stdio server and resolves once stdin closes. */
 export const startMcpStdioServer = async (
   options: McpServerOptions & {
     readonly input?: Readable | undefined;

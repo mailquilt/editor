@@ -1,10 +1,10 @@
-// No page shows this. TypeScript compiles it to check <mail-quilt> and
-// <mail-quilt-shell> JSX props via `@mailquilt/editor/react` under strict +
+// No page shows this. TypeScript compiles it to check <mailquilt-editor> and
+// <mailquilt-shell> JSX props via `@mailquilt/editor/react` under strict +
 // exactOptionalPropertyTypes.
 import type {
   BlocksDocument,
-  MailQuilt,
-  MailQuiltShell,
+  MailquiltEditor,
+  MailquiltShell,
 } from "@mailquilt/editor";
 import { useRef } from "react";
 
@@ -12,13 +12,13 @@ const emptyEmail: BlocksDocument | null = null;
 const maybeEmail: BlocksDocument | undefined = undefined;
 
 export const ElementTypesCheck = () => {
-  const editorRef = useRef<MailQuilt>(null);
-  const shellRef = useRef<MailQuiltShell>(null);
+  const editorRef = useRef<MailquiltEditor>(null);
+  const shellRef = useRef<MailquiltShell>(null);
   return (
     <>
-      <mail-quilt value={null} />
-      <mail-quilt value={emptyEmail} />
-      <mail-quilt
+      <mailquilt-editor value={null} />
+      <mailquilt-editor value={emptyEmail} />
+      <mailquilt-editor
         createComment={(input) => {
           void input.body;
         }}
@@ -60,9 +60,9 @@ export const ElementTypesCheck = () => {
         }}
         value={maybeEmail}
       />
-      <mail-quilt-shell value={null} />
-      <mail-quilt-shell value={emptyEmail} />
-      <mail-quilt-shell
+      <mailquilt-shell value={null} />
+      <mailquilt-shell value={emptyEmail} />
+      <mailquilt-shell
         actions={undefined}
         heading={undefined}
         inert={undefined}
@@ -75,13 +75,13 @@ export const ElementTypesCheck = () => {
         value={maybeEmail}
       />
       {/* @ts-expect-error An email isn't a number. */}
-      <mail-quilt value={42} />
+      <mailquilt-editor value={42} />
       {/* @ts-expect-error An email isn't a number. */}
-      <mail-quilt-shell value={42} />
+      <mailquilt-shell value={42} />
       {/* @ts-expect-error Use onmq-change instead of React's onChange. */}
-      <mail-quilt onChange={() => null} />
+      <mailquilt-editor onChange={() => null} />
       {/* @ts-expect-error saveRow receives a SavedRow, not a number. */}
-      <mail-quilt saveRow={(bad: number) => bad} />
+      <mailquilt-editor saveRow={(bad: number) => bad} />
     </>
   );
 };

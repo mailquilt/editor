@@ -2,7 +2,7 @@ import type { BlocksDocument } from "@mailquilt/core";
 import { expect } from "@playwright/test";
 import type { Page, Route } from "@playwright/test";
 
-import type { HostFont, MailQuilt } from "../src/index.js";
+import type { HostFont, MailquiltEditor } from "../src/index.js";
 import {
   canvas,
   currentValue,
@@ -91,7 +91,7 @@ const openWithFonts = async (
   const finishSlow = await serveFonts(page);
   await page.goto("/");
   await canvas(page).evaluate((element, given) => {
-    (element as MailQuilt).fonts = given;
+    (element as MailquiltEditor).fonts = given;
   }, fonts);
   await setValue(page, email);
   if (style) {
@@ -292,7 +292,7 @@ test.describe("web fonts", () => {
     const redraw = (theme: string) =>
       canvas(page).evaluate(async (element, chosen) => {
         element.setAttribute("theme", chosen);
-        await (element as MailQuilt).updateComplete;
+        await (element as MailquiltEditor).updateComplete;
       }, theme);
 
     // The list fetches it to draw its option, and the pick may again once

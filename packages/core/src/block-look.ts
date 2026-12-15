@@ -97,7 +97,7 @@ export const BUTTON_CORNERS = 3;
  * What every Block shares, on the canvas and in the email output: the space
  * around its content, and the color, size and height of its text unless it sets
  * its own.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const EMAIL_LOOK = {
   blockPadding: `${BLOCK_PADDING}px`,
@@ -111,7 +111,7 @@ export const EMAIL_LOOK = {
  * and of a Video's line. A Block that sets its own text color keeps its links
  * in it, as that color was chosen for the Block's own background. Otherwise
  * links are in the Email style's link color, or else the text's.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const linkColor = (
   { color }: { color?: string | undefined },

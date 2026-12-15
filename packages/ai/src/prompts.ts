@@ -17,7 +17,7 @@ import coreDocumentSchema from "@mailquilt/core/schema.json" with { type: "json"
 
 import { extractRichTextPlain, isRecord } from "./inspect.js";
 
-/** Merge Tag metadata passed to AI prompts (compatible with `<mail-quilt>`'s `mergeTags`). */
+/** Merge Tag metadata passed to AI prompts (compatible with `<mailquilt-editor>`'s `mergeTags`). */
 export interface AiMergeTagInput {
   readonly name: string;
   readonly label?: string;
@@ -25,7 +25,7 @@ export interface AiMergeTagInput {
   readonly unsubscribe?: boolean;
 }
 
-/** Selected canvas target passed to `proposeEdits` (compatible with `<mail-quilt>`'s `SelectionTarget`). */
+/** Selected canvas target passed to `proposeEdits` (compatible with `<mailquilt-editor>`'s `SelectionTarget`). */
 export type AiSelectionTarget =
   | { readonly blockId: string }
   | { readonly columnId: string }
@@ -83,7 +83,7 @@ export interface CustomBlockSummary {
   readonly fields: readonly PublicSettingsField[];
 }
 
-/** Live summary of Mail Quilt's document format derived dynamically at runtime. */
+/** Live summary of Mailquilt's document format derived dynamically at runtime. */
 export interface CoreSchemaSummary {
   readonly documentVersion: number;
   readonly schemaId: string | null;
@@ -324,7 +324,7 @@ const formatCustomBlockCatalog = (summary: CoreSchemaSummary): string => {
 
 const sharedFormatRules = (summary: CoreSchemaSummary): string =>
   [
-    `Mail Quilt document format version ${summary.documentVersion} (kind: "blocks", version: ${summary.documentVersion}).`,
+    `Mailquilt document format version ${summary.documentVersion} (kind: "blocks", version: ${summary.documentVersion}).`,
     `Available Row layouts: ${summary.rowLayouts.join(", ")}. Every Row's Column widths must sum to 100.`,
     `Row props: [${summary.rowProps.join(", ")}] (including optional \`backgroundImage\`, \`reverseOnPhone\`, \`showOn\`, \`phone\`, \`condition\`, \`loop\`, \`lock\`, \`syncedRowId\`, and \`syncedRowName\`).`,
     `Column props: [${summary.columnProps.join(", ")}] (including optional \`backgroundImage: { url, size?, position?, repeat? }\`, \`verticalAlign\`, and \`phone\` overrides).`,
@@ -346,7 +346,7 @@ const sharedFormatRules = (summary: CoreSchemaSummary): string =>
   ].join("\n\n");
 
 const COMMANDS_SPEC = [
-  "Valid Mail Quilt Commands:",
+  "Valid Mailquilt Commands:",
   '- `{ "type": "updateBlockProps", "blockId": string, "props": object }`',
   '- `{ "type": "updateRowProps", "rowId": string, "props": object }`',
   '- `{ "type": "updateColumnProps", "columnId": string, "props": object }`',
@@ -455,7 +455,7 @@ export const buildGenerateEmailPrompt = (options: {
 }): BuiltAiPrompt => {
   const summary = getCoreSchemaSummary(options.customBlocks);
   const systemPrompt = [
-    "You are Mail Quilt's email generation engine. Generate a complete, valid Mail Quilt BlocksDocument JSON matching the schema below.",
+    "You are Mailquilt's email generation engine. Generate a complete, valid Mailquilt BlocksDocument JSON matching the schema below.",
     sharedFormatRules(summary),
     "Every Row, Column, and Block must have a unique non-empty string `id`. Include sensible `settings` (width: 600, backgroundColor, fontFamily, preheader, language).",
     "Return the BlocksDocument JSON object directly.",
@@ -471,7 +471,7 @@ export const buildGenerateEmailPrompt = (options: {
 
   return {
     jsonSchema: summary.documentSchema,
-    schemaName: "MailQuiltBlocksDocument",
+    schemaName: "MailquiltBlocksDocument",
     systemPrompt,
     userPrompt: parts.join("\n\n"),
   };
@@ -488,7 +488,7 @@ export const buildProposeEditsPrompt = (options: {
 }): BuiltAiPrompt => {
   const summary = getCoreSchemaSummary(options.customBlocks);
   const systemPrompt = [
-    "You are Mail Quilt's email editing engine. Return minimal, targeted Mail Quilt Commands that fulfill the user's edit request against the current email document.",
+    "You are Mailquilt's email editing engine. Return minimal, targeted Mailquilt Commands that fulfill the user's edit request against the current email document.",
     sharedFormatRules(summary),
     COMMANDS_SPEC,
     'Return JSON with shape: `{ "commands": Command[], "summary": "Short description of the proposed edits" }`. Only target IDs that exist in the provided document.',
@@ -508,7 +508,7 @@ export const buildProposeEditsPrompt = (options: {
 
   return {
     jsonSchema: COMMAND_JSON_SCHEMA,
-    schemaName: "MailQuiltProposedCommands",
+    schemaName: "MailquiltProposedCommands",
     systemPrompt,
     userPrompt: parts.join("\n\n"),
   };
@@ -546,7 +546,7 @@ export const buildRewriteTextPrompt = (options: {
   readonly mergeTags?: readonly AiMergeTagInput[];
 }): BuiltAiPrompt => {
   const systemPrompt = [
-    "You are Mail Quilt's inline copy editor.",
+    "You are Mailquilt's inline copy editor.",
     "Rules:",
     "1. Preserve every `{{merge_tag}}` token verbatim — do not rename, translate, split, or drop any Merge Tag.",
     "2. Never emit `javascript:`, `vbscript:`, or `data:text/html` URLs.",
@@ -569,7 +569,7 @@ export const buildRewriteTextPrompt = (options: {
 
   return {
     jsonSchema: REWRITE_JSON_SCHEMA,
-    schemaName: "MailQuiltRewriteText",
+    schemaName: "MailquiltRewriteText",
     systemPrompt,
     userPrompt: parts.join("\n\n"),
   };
@@ -615,7 +615,7 @@ export const buildExtractEmailStylePrompt = (options: {
 }): BuiltAiPrompt => {
   const summary = getCoreSchemaSummary();
   const systemPrompt = [
-    "You are Mail Quilt's brand style extractor. Extract an EmailStyle from the provided CSS, HTML, or brand description.",
+    "You are Mailquilt's brand style extractor. Extract an EmailStyle from the provided CSS, HTML, or brand description.",
     `Allowed EmailStyle fields: ${summary.emailStyleProps.join(", ")}.`,
     "Rules:",
     "1. Use `#rrggbb` hex colors (solid colors only for `buttonBackgroundColor`; no `rgba()`).",
@@ -633,7 +633,7 @@ export const buildExtractEmailStylePrompt = (options: {
 
   return {
     jsonSchema: EXTRACT_STYLE_JSON_SCHEMA,
-    schemaName: "MailQuiltExtractedEmailStyle",
+    schemaName: "MailquiltExtractedEmailStyle",
     systemPrompt,
     userPrompt: parts.join("\n\n"),
   };
@@ -680,7 +680,7 @@ export const buildFixProblemPrompt = (options: {
   };
 
   const systemPrompt = [
-    "You are Mail Quilt's Check auto-fix engine. Produce the smallest valid Command(s) to resolve the reported Check Problem.",
+    "You are Mailquilt's Check auto-fix engine. Produce the smallest valid Command(s) to resolve the reported Check Problem.",
     sharedFormatRules(summary),
     COMMANDS_SPEC,
     `Fix instructions: ${guidanceByKind[options.normalizedProblemKind]}`,
@@ -697,7 +697,7 @@ export const buildFixProblemPrompt = (options: {
 
   return {
     jsonSchema: FIX_PROBLEM_JSON_SCHEMA,
-    schemaName: "MailQuiltCheckProblemFix",
+    schemaName: "MailquiltCheckProblemFix",
     systemPrompt,
     userPrompt: parts.join("\n\n"),
   };
@@ -764,7 +764,7 @@ export const buildTranslateEmailPrompt = (options: {
 }): BuiltAiPrompt => {
   const summary = getCoreSchemaSummary(options.customBlocks);
   const systemPrompt = [
-    "You are Mail Quilt's email localization engine. Translate all human-readable copy in the provided email into a Mail Quilt DocumentTranslation JSON object.",
+    "You are Mailquilt's email localization engine. Translate all human-readable copy in the provided email into a Mailquilt DocumentTranslation JSON object.",
     sharedFormatRules(summary),
     [
       "Translation rules:",
@@ -784,7 +784,7 @@ export const buildTranslateEmailPrompt = (options: {
 
   return {
     jsonSchema: TRANSLATE_EMAIL_JSON_SCHEMA,
-    schemaName: "MailQuiltDocumentTranslation",
+    schemaName: "MailquiltDocumentTranslation",
     systemPrompt,
     userPrompt: parts.join("\n\n"),
   };

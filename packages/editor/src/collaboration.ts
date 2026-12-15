@@ -16,7 +16,7 @@ export interface LocalPresenceState {
 }
 
 /** Fired when the local user's selection target, editing state, or mode changes. */
-export type MailQuiltPresenceEvent = CustomEvent<LocalPresenceState>;
+export type MailquiltPresenceEvent = CustomEvent<LocalPresenceState>;
 
 /** Payload passed to `createComment` when the user submits a new review thread. */
 export interface CreateCommentInput {
@@ -56,7 +56,7 @@ export interface RichTextPluginContext {
 export interface RichTextCollaborationBinding {
   readonly destroy?: (() => void) | undefined;
   /**
-   * When `true`, Mail Quilt leaves remote rich-text reconciliation for this
+   * When `true`, Mailquilt leaves remote rich-text reconciliation for this
    * Block to the plugin instead of reconciling via `setContent()` on remote
    * `Operation` batches.
    */
@@ -67,7 +67,7 @@ export interface RichTextCollaborationBinding {
 /**
  * Optional ProseMirror plugin factory mounted per rich-text Block (`heading` /
  * `text`) so hosts can plug in `y-prosemirror` or custom ProseMirror plugins
- * without bundling any CRDT library inside Mail Quilt.
+ * without bundling any CRDT library inside Mailquilt.
  */
 export type RichTextPluginProvider = (
   context: RichTextPluginContext

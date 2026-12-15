@@ -15,7 +15,7 @@ import { onboardingTip, saasWelcome, trialEnding } from "./onboarding.js";
 import { changelog, productLaunch, videoSpotlight } from "./product.js";
 import { passwordReset, receipt } from "./transactional.js";
 
-/** All 16 Starter emails in catalog order, ready for `<mail-quilt>`'s `starterEmails` property. */
+/** All 16 Starter emails in catalog order, ready for `<mailquilt-editor>`'s `starterEmails` property. */
 export const STARTER_EMAILS: readonly TemplateStarterEmail[] = [
   founderLetter,
   saasWelcome,

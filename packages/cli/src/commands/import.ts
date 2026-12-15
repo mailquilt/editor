@@ -10,7 +10,7 @@ import type { CliIo } from "./io.js";
 
 const IMPORT_HELP = `Usage: mailquilt import <file|-> [options]
 
-Import HTML, MJML, Unlayer JSON, or Beefree JSON (or stdin via "-") into a Mail Quilt Format v7 BlocksDocument JSON.
+Import HTML, MJML, Unlayer JSON, or Beefree JSON (or stdin via "-") into a Mailquilt Format v7 BlocksDocument JSON.
 
 Options:
   --from <format>         Source format: auto (default), html, mjml, unlayer, or beefree

@@ -18,7 +18,7 @@ import type { CliIo } from "./io.js";
 
 const CHECK_HELP = `Usage: mailquilt check <file.json|-> [options]
 
-Check a Mail Quilt email JSON file (or stdin via "-") for Problems (CI gate).
+Check a Mailquilt email JSON file (or stdin via "-") for Problems (CI gate).
 Exits non-zero when blocking Problems exist or the document is refused.
 
 Options:

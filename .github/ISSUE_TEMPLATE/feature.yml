@@ -1,5 +1,5 @@
 name: Idea
-description: Something Mail Quilt can't do yet.
+description: Something Mailquilt can't do yet.
 type: Feature
 labels: [enhancement, needs-triage]
 body:
@@ -16,7 +16,7 @@ body:
   - type: textarea
     id: gap
     attributes:
-      label: Why Mail Quilt can't do it today
+      label: Why Mailquilt can't do it today
     validations:
       required: true
   - type: textarea

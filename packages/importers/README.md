@@ -1,8 +1,8 @@
 # @mailquilt/importers
 
-Import **Unlayer JSON**, **Beefree JSON**, **MJML**, and **raw HTML** emails into validated Mail Quilt Format `v7` `BlocksDocument`s, with structured plain-English warnings for anything that cannot map 1:1. Runs without a DOM in Node and browsers.
+Import **Unlayer JSON**, **Beefree JSON**, **MJML**, and **raw HTML** emails into validated Mailquilt Format `v7` `BlocksDocument`s, with structured plain-English warnings for anything that cannot map 1:1. Runs without a DOM in Node and browsers.
 
-Part of the [Mail Quilt](https://editor.mailquilt.com/docs/packages) suite — free, MIT-licensed packages for adding a drag-and-drop email editor to any web app.
+Part of the [Mailquilt](https://editor.mailquilt.com/docs/packages) suite — free, MIT-licensed packages for adding a drag-and-drop email editor to any web app.
 
 ## Prerequisites
 
@@ -64,7 +64,7 @@ const fromMjml = importMjml(mjmlSource);
 const fromHtml = importHtml(htmlSource, { allowHtmlFallback: true });
 ```
 
-### Wire into `<mail-quilt>` / `<mail-quilt-shell>`
+### Wire into `<mailquilt-editor>` / `<mailquilt-shell>`
 
 Call `importEmail()` in your host app's template picker or migration flow and pass the returned `document` as `value`. Pass `importHtml` to enable **Convert HTML to Blocks** when leaving Full HTML Mode:
 
@@ -75,7 +75,7 @@ import { importHtml } from "@mailquilt/importers";
 export function EmailStudio() {
   return (
     <div style={{ height: "100dvh" }}>
-      <mail-quilt-shell
+      <mailquilt-shell
         allowHtmlMode
         importHtml={importHtml}
         save-key="my-app:email"
@@ -92,10 +92,10 @@ Every importer returns `ImportResult`: `{ document: BlocksDocument, format: Impo
 - `dropped-attribute` — Unsupported CSS or HTML attribute omitted.
 - `dropped-element` — Unsupported markup tag omitted.
 - `html-fallback` — Unmappable fragment preserved inside a sanitized HTML Block (when `allowHtmlFallback` is `true`).
-- `lossy-layout` — Nested or non-preset table geometry approximated onto Mail Quilt's 1–4 Column grid.
+- `lossy-layout` — Nested or non-preset table geometry approximated onto Mailquilt's 1–4 Column grid.
 - `stripped-script` — `<script>` or unsafe executable markup removed.
 - `unknown-block` — Unrecognized Unlayer/Beefree block type skipped or converted.
-- `unsupported-feature` — Feature outside Mail Quilt's Format `v7` model (such as AMP or forms).
+- `unsupported-feature` — Feature outside Mailquilt's Format `v7` model (such as AMP or forms).
 
 ## Important defaults and gotchas
 
@@ -106,7 +106,7 @@ Every importer returns `ImportResult`: `{ document: BlocksDocument, format: Impo
 
 - [`@mailquilt/core`](https://www.npmjs.com/package/@mailquilt/core) — Format `v7` document schemas and validation.
 - [`@mailquilt/renderer`](https://www.npmjs.com/package/@mailquilt/renderer) — Render imported documents to HTML and plain text.
-- [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mail-quilt>` and `<mail-quilt-shell>` (visual editor & Full HTML mode).
+- [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mailquilt-editor>` and `<mailquilt-shell>` (visual editor & Full HTML mode).
 - [`@mailquilt/cli`](https://www.npmjs.com/package/@mailquilt/cli) — `mailquilt import` terminal command.
 - [`@mailquilt/mcp`](https://www.npmjs.com/package/@mailquilt/mcp) — `import_email` MCP tool for coding agents.
 

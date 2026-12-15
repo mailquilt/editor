@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import type { MailQuilt } from "../src/index.js";
+import type { MailquiltEditor } from "../src/index.js";
 import {
   addBlock,
   addRow,
@@ -999,7 +999,7 @@ test.describe("automated accessibility checks", () => {
     expect(await violations(page)).toEqual([]);
 
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).mergeTags = [
+      (element as MailquiltEditor).mergeTags = [
         { label: "First name", name: "first_name" },
         { name: "company" },
       ];
@@ -1047,7 +1047,7 @@ test.describe("automated accessibility checks", () => {
     await openCheck(page);
     await expect(checkPanel(page)).toContainText("2 things to fix.");
     expect(
-      await violations(page, "mail-quilt", { excludeIframe: true })
+      await violations(page, "mailquilt-editor", { excludeIframe: true })
     ).toEqual([]);
     await canvas(page).getByRole("tab", { exact: true, name: "Edit" }).click();
 
@@ -1060,7 +1060,7 @@ test.describe("automated accessibility checks", () => {
   test("pass in Check with nothing to fix", async ({ page }) => {
     await openEmail(page, [[["A"]]]);
     await canvas(page).evaluate((element) => {
-      const quilt = element as MailQuilt;
+      const quilt = element as MailquiltEditor;
       const email = structuredClone(quilt.value);
       if (email) {
         email.settings = { ...email.settings, language: "en", preheader: "Hi" };
@@ -1071,7 +1071,7 @@ test.describe("automated accessibility checks", () => {
     await expect(checkPanel(page)).toContainText("Ready to export");
 
     expect(
-      await violations(page, "mail-quilt", { excludeIframe: true })
+      await violations(page, "mailquilt-editor", { excludeIframe: true })
     ).toEqual([]);
   });
 });

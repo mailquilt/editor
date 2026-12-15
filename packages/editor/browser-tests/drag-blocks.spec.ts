@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import type { MailQuilt } from "../src/index.js";
+import type { MailquiltEditor } from "../src/index.js";
 import {
   addBlock,
   announcement,
@@ -385,7 +385,7 @@ test.describe("moving a Block by its handle", () => {
   }) => {
     await openEmail(page, [[["One"], ["Two"]]]);
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).mergeTags = [
+      (element as MailquiltEditor).mergeTags = [
         { label: "First name", name: "first_name" },
       ];
     });
@@ -1418,7 +1418,7 @@ test.describe("auto-scrolling", () => {
   }) => {
     await openEmail(page, [[manyBlocks]]);
     await page.evaluate(() => {
-      const editor = document.querySelector("mail-quilt");
+      const editor = document.querySelector("mailquilt-editor");
       window.scrollTo(0, (editor?.getBoundingClientRect().top ?? 0) + 40);
     });
     const handle = handleOf(page, "Block 1");
@@ -1434,7 +1434,7 @@ test.describe("auto-scrolling", () => {
       (start) =>
         (document.scrollingElement?.scrollTop ?? 0) > start + 300 && {
           top: document
-            .querySelector("mail-quilt")
+            .querySelector("mailquilt-editor")
             ?.shadowRoot?.querySelector('[data-testid="drop-indicator"]')
             ?.getBoundingClientRect().top,
         },

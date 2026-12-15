@@ -1,10 +1,10 @@
-import type { MailQuiltLocale } from "./types.js";
+import type { MailquiltLocale } from "./types.js";
 
 /**
  * Brazilian Portuguese (`pt-BR`) UI translations for `@mailquilt/editor`.
  */
 // oxlint-disable-next-line sort-keys -- Matches STRINGS grouping.
-export const ptBR: MailQuiltLocale = {
+export const ptBR: MailquiltLocale = {
   language: "pt-BR",
 
   // Tipos de bloco.
@@ -970,7 +970,7 @@ export const ptBR: MailQuiltLocale = {
   "shell.exportHtml": "Arquivo HTML",
   "shell.exportHtmlHelp": "O e-mail, pronto para enviar",
   "shell.exportJson": "Arquivo JSON",
-  "shell.exportJsonHelp": "Para abrir novamente no Mail Quilt",
+  "shell.exportJsonHelp": "Para abrir novamente no Mailquilt",
   "shell.exportFile": "Exportar {file}",
   "shell.more": "Mais",
   "shell.importJson": "Importar JSON…",

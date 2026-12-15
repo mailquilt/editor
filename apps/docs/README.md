@@ -1,4 +1,4 @@
-# The Mail Quilt site
+# The Mailquilt site
 
 The landing page, the docs and the Playground, built with [Blume](https://github.com/haydenbleasel/blume).
 

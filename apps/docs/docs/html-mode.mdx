@@ -5,13 +5,13 @@ seo:
   title: "Full HTML mode: HTML code editor and live email preview"
 ---
 
-Full HTML mode lets technical teams author or edit raw HTML emails directly inside `<mail-quilt>` and `<mail-quilt-shell>` while keeping live sandboxed previews, dark-mode simulation, Check Studio, and versioned JSON storage (`HtmlDocument`, format `v7`).
+Full HTML mode lets technical teams author or edit raw HTML emails directly inside `<mailquilt-editor>` and `<mailquilt-shell>` while keeping live sandboxed previews, dark-mode simulation, Check Studio, and versioned JSON storage (`HtmlDocument`, format `v7`).
 
 It is **opt-in** (`allowHtmlMode` defaults to `false`). When unset, zero HTML-mode controls appear in the editor and zero HTML code editor code is downloaded.
 
 ## Turn it on
 
-Set `allowHtmlMode` on `<mail-quilt>` or `<mail-quilt-shell>`. Pass `importHtml` if you also want users to convert edited HTML back into visual Blocks:
+Set `allowHtmlMode` on `<mailquilt-editor>` or `<mailquilt-shell>`. Pass `importHtml` if you also want users to convert edited HTML back into visual Blocks:
 
 ```tsx
 import "@mailquilt/editor";
@@ -20,7 +20,7 @@ import { importHtml } from "@mailquilt/importers";
 export function EmailStudio() {
   return (
     <div style={{ height: "100dvh" }}>
-      <mail-quilt-shell
+      <mailquilt-shell
         allowHtmlMode
         importHtml={importHtml}
         save-key="my-app:email"
@@ -30,20 +30,20 @@ export function EmailStudio() {
 }
 ```
 
-With `<mail-quilt>` directly:
+With `<mailquilt-editor>` directly:
 
 ```js
 import "@mailquilt/editor";
 import { importHtml } from "@mailquilt/importers";
 
-const editor = document.querySelector("mail-quilt");
+const editor = document.querySelector("mailquilt-editor");
 editor.allowHtmlMode = true;
 editor.importHtml = importHtml;
 ```
 
 ## Code editor and split preview
 
-When a user opens an `HtmlDocument` or switches from Blocks to HTML mode, Mail Quilt lazy-loads the built-in HTML code editor in a separate bundle chunk and renders a two-pane workspace:
+When a user opens an `HtmlDocument` or switches from Blocks to HTML mode, Mailquilt lazy-loads the built-in HTML code editor in a separate bundle chunk and renders a two-pane workspace:
 
 - **Code card (left):** HTML syntax highlighting tuned for both the light and built-in dark themes, Merge Tag highlighting (`{{tag}}` and `*|TAG|*`), a live **Gmail 102 KB** byte gauge, **Wrap** toggle, and an anchored **Settings** popover for preheader, language, text direction (`LTR` / `RTL`), and default Merge Tag syntax.
 - **Live preview (right):** A debounced sandboxed iframe (`sandbox="allow-same-origin"`, scripts blocked) with **Desktop** (600 px) and **Phone** (375 px) frame widths and **Light | Darken | Invert** dark-mode simulation matching [Check Studio](./check-studio#dark-mode-inbox-simulator).
@@ -53,7 +53,7 @@ When a user opens an `HtmlDocument` or switches from Blocks to HTML mode, Mail Q
 
 ## Switching between Blocks and HTML
 
-Mail Quilt never tries to keep raw HTML and visual Blocks in continuous two-way sync. Instead, transitions are explicit and reversible:
+Mailquilt never tries to keep raw HTML and visual Blocks in continuous two-way sync. Instead, transitions are explicit and reversible:
 
 1. **Blocks → HTML (`Switch to HTML mode?`):** Compiles the current `BlocksDocument` to HTML, wraps it in a format `v7` `HtmlDocument`, and stores the original `BlocksDocument` inside `previousBlocks`.
 2. **HTML → Blocks (`Return to Blocks`):** Offers two explicit choices:
@@ -66,7 +66,7 @@ If your app loads a saved `HtmlDocument` (`kind: "html"`) while `allowHtmlMode` 
 
 ## `HtmlDocument` in code
 
-Format `v7` introduces `EmailDocument = BlocksDocument | HtmlDocument`. Both kinds are accepted by `loadDocument()`, `<mail-quilt>`, `<mail-quilt-shell>`, `renderEmail()`, `renderText()`, and `checkEmail()`:
+Format `v7` introduces `EmailDocument = BlocksDocument | HtmlDocument`. Both kinds are accepted by `loadDocument()`, `<mailquilt-editor>`, `<mailquilt-shell>`, `renderEmail()`, `renderText()`, and `checkEmail()`:
 
 ```ts
 import {

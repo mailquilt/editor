@@ -35,7 +35,7 @@ describe(usableHostList, () => {
 
       expect(usableHostList(given as never, options)).toStrictEqual([]);
       expect(error).toHaveBeenCalledExactlyOnceWith(
-        "<mail-quilt> left out entries: expected a list"
+        "<mailquilt-editor> left out entries: expected a list"
       );
     }
   );
@@ -62,7 +62,7 @@ describe(usableHostList, () => {
 
     expect(usableHostList(given, options)).toStrictEqual([]);
     expect(error).toHaveBeenCalledExactlyOnceWith(
-      '<mail-quilt> left out an entry in entries, " ": it has no name'
+      '<mailquilt-editor> left out an entry in entries, " ": it has no name'
     );
 
     error.mockClear();

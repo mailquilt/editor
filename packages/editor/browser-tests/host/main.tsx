@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 import "../../src/index.js";
-import type { MailQuilt } from "../../src/index.js";
+import type { MailquiltEditor } from "../../src/index.js";
 import { emailWith } from "./email.js";
 
 (window as unknown as Record<string, unknown>).__prosemirrorTest = {
@@ -18,8 +18,8 @@ declare module "react" {
   // oxlint-disable-next-line typescript/no-namespace -- React declares JSX as a namespace, so only a namespace can extend it.
   namespace JSX {
     interface IntrinsicElements {
-      "mail-quilt": {
-        ref?: React.Ref<MailQuilt>;
+      "mailquilt-editor": {
+        ref?: React.Ref<MailquiltEditor>;
         value?: EmailDocument;
       };
     }
@@ -30,7 +30,7 @@ const initialDocument = emailWith([[["Hello"]]]);
 
 /** A controlled host: every `mq-change` goes into state and back into `value`. */
 const Host = () => {
-  const canvas = useRef<MailQuilt>(null);
+  const canvas = useRef<MailquiltEditor>(null);
   const [document, setDocument] = useState<EmailDocument>(initialDocument);
   const [changeCount, setChangeCount] = useState(0);
 
@@ -51,7 +51,7 @@ const Host = () => {
       <button type="button">Host button</button>
       <output data-testid="change-count">{changeCount}</output>
       <output data-testid="latest-document">{JSON.stringify(document)}</output>
-      <mail-quilt ref={canvas} value={document} />
+      <mailquilt-editor ref={canvas} value={document} />
     </main>
   );
 };

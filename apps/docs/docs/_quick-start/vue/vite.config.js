@@ -6,7 +6,7 @@ export default defineConfig({
     vue({
       template: {
         compilerOptions: {
-          isCustomElement: (tag) => tag.startsWith("mail-quilt"),
+          isCustomElement: (tag) => tag.startsWith("mailquilt-"),
         },
       },
     }),

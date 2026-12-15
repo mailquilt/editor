@@ -1005,7 +1005,7 @@ export const STRINGS = {
   "shell.exportHtml": "HTML file",
   "shell.exportHtmlHelp": "The email, ready to send",
   "shell.exportJson": "JSON file",
-  "shell.exportJsonHelp": "To open in Mail Quilt again",
+  "shell.exportJsonHelp": "To open in Mailquilt again",
   /** On a phone, an Export menu item on its own: "Export HTML file". */
   "shell.exportFile": "Export {file}",
   "shell.more": "More",
@@ -1299,7 +1299,7 @@ export type StringId = keyof typeof STRINGS;
 
 /**
  * Counted texts that accept optional CLDR plural category suffixes (`.zero`,
- * `.one`, `.two`, `.few`, `.many`, `.other`) in `MailQuiltStrings` for
+ * `.one`, `.two`, `.few`, `.many`, `.other`) in `MailquiltStrings` for
  * languages whose plurals go beyond singular/plural.
  */
 export type PluralStringId =
@@ -1318,6 +1318,6 @@ export type PluralOverrideId = `${PluralStringId}.${Intl.LDMLPluralRule}`;
  * plus optional CLDR plural overrides (`<id>.one`, `.few`, `.many`, ...). Any
  * left out keep their English or fall back to the base ID.
  */
-export type MailQuiltStrings = Readonly<
+export type MailquiltStrings = Readonly<
   Partial<Record<PluralOverrideId | StringId, string | undefined>>
 >;

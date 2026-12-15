@@ -196,7 +196,7 @@ const Playground = () => {
   const [ready, setReady] = useState(
     () =>
       typeof customElements !== "undefined" &&
-      customElements.get("mail-quilt-shell") !== undefined
+      customElements.get("mailquilt-shell") !== undefined
   );
   const [failed, setFailed] = useState<string>();
   const theme = useSyncExternalStore(
@@ -243,7 +243,7 @@ const Playground = () => {
     <div className="playground">
       <div className="playground-shell">
         {ready ? (
-          <mail-quilt-shell
+          <mailquilt-shell
             allowHtmlMode
             fonts={PLAYGROUND_FONTS}
             heading="Your email"
@@ -257,7 +257,7 @@ const Playground = () => {
             value={STARTER_EMAIL}
           />
         ) : (
-          <mail-quilt-shell
+          <mailquilt-shell
             heading="Your email"
             save-key={SAVED_EMAIL_KEY}
             style={SITE_ACCENT}

@@ -1,6 +1,6 @@
 ---
 title: Fit the editor into your page
-description: "Fit the Mail Quilt editor into a page of your app: how it takes its width and height, what it does in a narrow space, and what to check before you ship."
+description: "Fit the Mailquilt editor into a page of your app: how it takes its width and height, what it does in a narrow space, and what to check before you ship."
 seo:
   title: "Fit the email editor into your page: width, height and layout"
 ---
@@ -11,11 +11,11 @@ The [quick start](./quick-start) gets the editor working. This page is about the
 
 Use the Shell when the editor is the whole page, and its top bar can hold the page's controls. It fills the space you give it, scrolls the email inside itself and shows every message.
 
-Put `<mail-quilt>` in a page of your own when the editor sits among other things, such as below a form for the email's subject and recipients, or when you want your own buttons around it. The rest of this page is for that case. The [Shell page](./shell#shell-or-mail-quilt) compares the two.
+Put `<mailquilt-editor>` in a page of your own when the editor sits among other things, such as below a form for the email's subject and recipients, or when you want your own buttons around it. The rest of this page is for that case. The [Shell page](./shell#shell-or-mailquilt-editor) compares the two.
 
 ## Width
 
-`<mail-quilt>` takes the width of the space you give it. Inside, the email sits on a workspace, with a floating left rail beside it and the Right Inspector at its end.
+`<mailquilt-editor>` takes the width of the space you give it. Inside, the email sits on a workspace, with a floating left rail beside it and the Right Inspector at its end.
 
 - **The floating left rail sits before the email** (56px including its margin), holding the Rows drawer button, the Add panel button, and quick-add Block icons.
 - **The Right Inspector (312px wide, including its margin) docks beside the email** while the editor is at least the email's width plus 440px — 1040px for the usual {{email-width}}px email. Any narrower, and it floats over the workspace's end behind a toggle pill rather than squeeze the email.
@@ -33,7 +33,7 @@ The editor is at least {{editor-min-height}}px tall, and grows with the email. I
 
 That means:
 
-- **Let the page scroll.** Put `<mail-quilt>` in the page's normal flow, with no fixed height, and nothing that clips it.
+- **Let the page scroll.** Put `<mailquilt-editor>` in the page's normal flow, with no fixed height, and nothing that clips it.
 - **For a box of a fixed height**, such as a panel in a dashboard, use the Shell instead. It scrolls the email inside itself and keeps the Add panel in view.
 
 Here's the editor below a form of the app's own:
@@ -49,7 +49,7 @@ Here's the editor below a form of the app's own:
       </select></label
     >
   </form>
-  <mail-quilt></mail-quilt>
+  <mailquilt-editor></mailquilt-editor>
 </main>
 ```
 

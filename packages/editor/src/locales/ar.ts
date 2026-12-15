@@ -1,8 +1,8 @@
-import type { MailQuiltLocale } from "./types.js";
+import type { MailquiltLocale } from "./types.js";
 
 /** Arabic (`ar`) UI strings for `@mailquilt/editor`. */
 // oxlint-disable-next-line sort-keys -- Matches STRINGS grouping.
-export const ar: MailQuiltLocale = {
+export const ar: MailquiltLocale = {
   /** The language of these words, for screen readers and lists such as "A, B or C". */
   language: "ar",
 
@@ -957,7 +957,7 @@ export const ar: MailQuiltLocale = {
   "shell.exportHtml": "ملف HTML",
   "shell.exportHtmlHelp": "البريد الإلكتروني جاهز للإرسال",
   "shell.exportJson": "ملف JSON",
-  "shell.exportJsonHelp": "لإعادة فتحه في Mail Quilt لاحقًا",
+  "shell.exportJsonHelp": "لإعادة فتحه في Mailquilt لاحقًا",
   "shell.exportFile": "تصدير {file}",
   "shell.more": "المزيد",
   "shell.importJson": "استيراد JSON…",

@@ -1,11 +1,11 @@
 ---
-name: mail-quilt
-description: "Add Mail Quilt's MIT drag-and-drop email editor (<mail-quilt> and <mail-quilt-shell>) to any web app (React, Vue, Angular, Svelte, or plain HTML), save and render Format v7 JSON (BlocksDocument or HtmlDocument), wire opt-in collaboration & comments (applyRemote, presence, comments, richTextPlugins), Full HTML mode, Unlayer/Beefree/MJML/HTML importers (@mailquilt/importers), Custom Blocks (defineCustomBlock), Dynamic emails (multi-ESP Merge Tags, Conditions, Loops, Personas), Governance/Locks/Synced Rows/RTL/Translations, Check Studio, 8 UI locales, Media Library, Starter emails (@mailquilt/templates), BYO AI (@mailquilt/ai), CLI/MCP (@mailquilt/cli, @mailquilt/mcp), or theme/restyle the editor. Use whenever a task involves Mail Quilt or any @mailquilt/* package."
+name: mailquilt
+description: "Add Mailquilt's MIT drag-and-drop email editor (<mailquilt-editor> and <mailquilt-shell>) to any web app (React, Vue, Angular, Svelte, or plain HTML), save and render Format v7 JSON (BlocksDocument or HtmlDocument), wire opt-in collaboration & comments (applyRemote, presence, comments, richTextPlugins), Full HTML mode, Unlayer/Beefree/MJML/HTML importers (@mailquilt/importers), Custom Blocks (defineCustomBlock), Dynamic emails (multi-ESP Merge Tags, Conditions, Loops, Personas), Governance/Locks/Synced Rows/RTL/Translations, Check Studio, 8 UI locales, Media Library, Starter emails (@mailquilt/templates), BYO AI (@mailquilt/ai), CLI/MCP (@mailquilt/cli, @mailquilt/mcp), or theme/restyle the editor. Use whenever a task involves Mailquilt or any @mailquilt/* package."
 ---
 
-# Mail Quilt
+# Mailquilt
 
-Mail Quilt is a suite of 8 free, MIT-licensed, ES-module packages (Node 22+, Format `v7`) for adding a drag-and-drop email editor to any web app. The docs at `https://editor.mailquilt.com` are the source of truth: fetch the `.md` copy of the relevant page before writing code rather than relying on memory (`0.x` APIs can still change). This skill gives you the package chooser, routing table, setup order, and mistakes to avoid.
+Mailquilt is a suite of 8 free, MIT-licensed, ES-module packages (Node 22+, Format `v7`) for adding a drag-and-drop email editor to any web app. The docs at `https://editor.mailquilt.com` are the source of truth: fetch the `.md` copy of the relevant page before writing code rather than relying on memory (`0.x` APIs can still change). This skill gives you the package chooser, routing table, setup order, and mistakes to avoid.
 
 ## Pick the package
 
@@ -13,11 +13,11 @@ Check the app's framework and needs before installing anything:
 
 | The app needs | Use | Install |
 | --- | --- | --- |
-| Whole editor page with Export, Import, messages, optional `save-key` | `<mail-quilt-shell>` | `@mailquilt/editor` |
-| Embeddable editor inside your own page layout | `<mail-quilt>` | `@mailquilt/editor` |
+| Whole editor page with Export, Import, messages, optional `save-key` | `<mailquilt-shell>` | `@mailquilt/editor` |
+| Embeddable editor inside your own page layout | `<mailquilt-editor>` | `@mailquilt/editor` |
 | Plain HTML / Rails / Laravel with no build step | Pinned CDN build (`dist/cdn/index.js`) | Nothing (`<script type="module">`) |
 | Server-side HTML, plain text, or `checkEmail()` without a DOM | `renderEmail()`, `renderText()`, `checkEmail()` | `@mailquilt/renderer` |
-| Create, validate, migrate, or mutate emails in code | `createEmail()`, `richText()`, `headingText()`, `createHtmlEmail()`, `loadDocument()`, `loadBlocksDocument()`, `createEditor()`, `MailQuiltError`, Commands | `@mailquilt/core` |
+| Create, validate, migrate, or mutate emails in code | `createEmail()`, `richText()`, `headingText()`, `createHtmlEmail()`, `loadDocument()`, `loadBlocksDocument()`, `createEditor()`, `MailquiltError`, Commands | `@mailquilt/core` |
 | Import Unlayer JSON, Beefree JSON, MJML, or raw HTML | `importEmail()`, `safeImportEmail()`, `detectImportFormat()`, `ImportError`, subpath exports (`./html`, `./mjml`, `./unlayer`, `./beefree`) | `@mailquilt/importers` |
 | 16 MIT Starter emails & 16 Saved Rows (zero deps, Format `v7`) | `STARTER_EMAILS`, `SAVED_ROWS`, `TEMPLATE_MERGE_TAGS`, subpath exports (`./starters`, `./rows`, `./merge-tags`) | `@mailquilt/templates` |
 | Opt-in BYO AI inside the editor or `translateEmail()` | `createAiClient(adapter, options)` + `createFetchAiAdapter("/api/ai")` | `@mailquilt/ai` |
@@ -37,7 +37,7 @@ Check the app's framework and needs before installing anything:
 
 | Task | Key APIs / props | Read first |
 | --- | --- | --- |
-| Full properties, events, types, CSP | `<mail-quilt>`, `<mail-quilt-shell>`, `HostAppProperties` | [api.md](https://editor.mailquilt.com/docs/api.md) |
+| Full properties, events, types, CSP | `<mailquilt-editor>`, `<mailquilt-shell>`, `HostAppProperties` | [api.md](https://editor.mailquilt.com/docs/api.md) |
 | Format `v7` schema & Block props | `BlocksDocument`, `HtmlDocument`, `/schema/v7.json` | [document-format.md](https://editor.mailquilt.com/docs/document-format.md) |
 | Simple mode, docked chrome, slots, restrictions | `preset="simple"`, `chrome="docked"`, `blocks`, `modes`, `header-start`/`header-end` | [presets-and-chrome.md](https://editor.mailquilt.com/docs/presets-and-chrome.md) |
 | Live imperative edits & selection | `apply()`, `select()`, `getSelection()`, `subscribeOperations()`, `mergeKey` | [programmatic-api.md](https://editor.mailquilt.com/docs/programmatic-api.md) |
@@ -60,23 +60,23 @@ Check the app's framework and needs before installing anything:
 
 - **Passing `{ adapter }` to `createAiClient`:** `createAiClient(adapter, options)` takes `adapter` as its **first positional argument**, not an object property. Keep LLM provider keys on your server proxy (`/api/ai`), never in browser code.
 - **Passing `loadDocument().document` straight to `createEditor()` or typing React state as `BlocksDocument`:** Format `v7` uses `EmailDocument = BlocksDocument | HtmlDocument`. Narrow with `isBlocksDocument()` (or use `loadBlocksDocument()`) before `createEditor()`, and type React state as `EmailDocument`.
-- **Listening for `mq-error` too late:** attach the listener before setting `value` (not in a later `useEffect`), or initial refusals are missed. In React 19, `onmq-error` on `<mail-quilt>` attaches in the same commit as `value`.
+- **Listening for `mq-error` too late:** attach the listener before setting `value` (not in a later `useEffect`), or initial refusals are missed. In React 19, `onmq-error` on `<mailquilt-editor>` attaches in the same commit as `value`.
 - **Setting `value` from stale server save responses:** echoing back the exact `mq-change` document is safe, but an older server response reloads the email and wipes undo. Use `editor.apply()` for live programmatic edits and `editor.applyRemote()` for peer collaboration edits.
 - **Treating `checkEmail()` advisories as blocking errors:** when `compatibility: true` is passed, Can I email advisories have `severity: "advisory"`. Filter on `p.severity !== "advisory"` before blocking a send. Also remember `renderText()` throws synchronously while `renderEmail()` / `checkEmail()` reject Promises.
 - **Using a short or unpinned CDN URL:** always pin the full path `https://cdn.jsdelivr.net/npm/@mailquilt/editor@<version>/dist/cdn/index.js`.
-- **Importing `@mailquilt/editor` during SSR:** In SSR frameworks (Next.js, React Router, TanStack Start, Astro), load `@mailquilt/editor` inside `useEffect` and check `typeof window !== "undefined" && typeof customElements !== "undefined" && customElements.get("mail-quilt") !== undefined` before passing object/function props. All host callback props (`saveRow`, `updateSyncedRow`, `createComment`, `replyToComment`, `resolveComment`, `deleteComment`, `uploadImage`, etc.) avoid the `on*` prefix and bind directly in React 19 JSX, Vue 3, and Svelte 5 templates.
+- **Importing `@mailquilt/editor` during SSR:** In SSR frameworks (Next.js, React Router, TanStack Start, Astro), load `@mailquilt/editor` inside `useEffect` and check `typeof window !== "undefined" && typeof customElements !== "undefined" && customElements.get("mailquilt-editor") !== undefined` before passing object/function props. All host callback props (`saveRow`, `updateSyncedRow`, `createComment`, `replyToComment`, `resolveComment`, `deleteComment`, `uploadImage`, etc.) avoid the `on*` prefix and bind directly in React 19 JSX, Vue 3, and Svelte 5 templates.
 - **Sharing one `save-key` across emails or users:** scope it per app, user, and email (for example `my-app:${userId}:${emailId}`) before the Shell opens.
-- **Clipping `<mail-quilt>` in a small box:** `<mail-quilt>` is at least 600 px tall and grows with the email; below 640 px wide it switches to its phone layout with the bottom dock. Use `<mail-quilt-shell>` for fixed-height panels.
+- **Clipping `<mailquilt-editor>` in a small box:** `<mailquilt-editor>` is at least 600 px tall and grows with the email; below 640 px wide it switches to its phone layout with the bottom dock. Use `<mailquilt-shell>` for fixed-height panels.
 - **Forgetting CSP rules:** Check Mode needs `style-src 'unsafe-inline'`; `img-src` must allow email image hosts, `https://cdn.jsdelivr.net` (unless `socialIconsUrl` is set), and any presence/comment `avatarUrl` host; CDN builds need `script-src` allowing the trailing-slash `dist/cdn/` folder: [Content Security Policy](https://editor.mailquilt.com/docs/api.md#content-security-policy).
 
 ## Restyle the editor
 
 Work in this order and stop as soon as it matches the app:
 
-1. **Layout:** give `<mail-quilt>` full content width in normal page flow, or use `chrome="docked"` inside an existing panel: [Fit the editor into your page](https://editor.mailquilt.com/docs/design-your-editor-page.md).
-2. **Font and accent:** set `--mq-font-family` and `--mq-accent` (auto-derives the four accent tokens in light and dark themes) on `<mail-quilt>` or `<mail-quilt-shell>`: [Theme the editor](https://editor.mailquilt.com/docs/theme-the-editor.md), [Theme tokens](https://editor.mailquilt.com/docs/theme-tokens.md).
-3. **Dark theme:** set `theme="dark"` or `theme="auto"` (page `color-scheme` doesn't pierce Shadow DOM). Override dark accents via `mail-quilt[theme="dark"]` (or `@media (prefers-color-scheme: dark)` for `theme="auto"`) in a stylesheet — never inline `style`, which overrides dark tokens. Keep 4.5:1 contrast on `--mq-color-surface`/`--mq-color-text`, `--mq-color-on-accent`/`--mq-color-accent`, `--mq-color-accent-strong`/`--mq-color-accent-soft`, and `--mq-color-on-tooltip`/`--mq-color-tooltip`.
-4. **Frame & Shell parts:** only if tokens aren't enough, style `::part(frame)`, `mail-quilt-shell::part(header)`, or slot controls into `header-start`/`header-end`: [Shell](https://editor.mailquilt.com/docs/shell.md).
+1. **Layout:** give `<mailquilt-editor>` full content width in normal page flow, or use `chrome="docked"` inside an existing panel: [Fit the editor into your page](https://editor.mailquilt.com/docs/design-your-editor-page.md).
+2. **Font and accent:** set `--mq-font-family` and `--mq-accent` (auto-derives the four accent tokens in light and dark themes) on `<mailquilt-editor>` or `<mailquilt-shell>`: [Theme the editor](https://editor.mailquilt.com/docs/theme-the-editor.md), [Theme tokens](https://editor.mailquilt.com/docs/theme-tokens.md).
+3. **Dark theme:** set `theme="dark"` or `theme="auto"` (page `color-scheme` doesn't pierce Shadow DOM). Override dark accents via `mailquilt-editor[theme="dark"]` (or `@media (prefers-color-scheme: dark)` for `theme="auto"`) in a stylesheet — never inline `style`, which overrides dark tokens. Keep 4.5:1 contrast on `--mq-color-surface`/`--mq-color-text`, `--mq-color-on-accent`/`--mq-color-accent`, `--mq-color-accent-strong`/`--mq-color-accent-soft`, and `--mq-color-on-tooltip`/`--mq-color-tooltip`.
+4. **Frame & Shell parts:** only if tokens aren't enough, style `::part(frame)`, `mailquilt-shell::part(header)`, or slot controls into `header-start`/`header-end`: [Shell](https://editor.mailquilt.com/docs/shell.md).
 
 **Don't:** theme the email itself (Style Mode owns email appearance), reach into Shadow DOM internals, or rebuild internal panels.
 

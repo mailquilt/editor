@@ -1,11 +1,11 @@
 ---
 title: Starter emails & Saved Rows
-description: Drop 16 MIT-licensed Starter emails and 16 Saved Rows from @mailquilt/templates into Mail Quilt, with zero runtime dependencies and full tree-shaking.
+description: Drop 16 MIT-licensed Starter emails and 16 Saved Rows from @mailquilt/templates into Mailquilt, with zero runtime dependencies and full tree-shaking.
 seo:
-  title: "Starter emails and Saved Rows: 16 MIT email templates for Mail Quilt"
+  title: "Starter emails and Saved Rows: 16 MIT email templates for Mailquilt"
 ---
 
-`@mailquilt/templates` is an optional MIT-licensed library of 16 Starter emails and 16 Saved Rows built for Mail Quilt. It has zero runtime dependencies, tree-shakes down to the individual items you import, and runs in Node 22+ and modern browsers (ES modules only).
+`@mailquilt/templates` is an optional MIT-licensed library of 16 Starter emails and 16 Saved Rows built for Mailquilt. It has zero runtime dependencies, tree-shakes down to the individual items you import, and runs in Node 22+ and modern browsers (ES modules only).
 
 Every Starter email and Saved Row in the package is verified against `loadDocument()`, `renderEmail()`, `renderText()`, and `checkEmail()` with zero blocking Problems — including WCAG AA contrast, Merge Tags, descriptive link text, and Gmail 102 KB size limits.
 
@@ -15,9 +15,9 @@ Every Starter email and Saved Row in the package is verified against `loadDocume
 npm install @mailquilt/templates
 ```
 
-## Wire the full library into `<mail-quilt>` or `<mail-quilt-shell>`
+## Wire the full library into `<mailquilt-editor>` or `<mailquilt-shell>`
 
-Pass `STARTER_EMAILS`, `SAVED_ROWS`, and `TEMPLATE_MERGE_TAGS` to the editor or the Shell. When a user opens an email with no Rows (`{ ...createEmail(), rows: [] }`), Mail Quilt displays the start screen so they can pick a Starter email or start blank.
+Pass `STARTER_EMAILS`, `SAVED_ROWS`, and `TEMPLATE_MERGE_TAGS` to the editor or the Shell. When a user opens an email with no Rows (`{ ...createEmail(), rows: [] }`), Mailquilt displays the start screen so they can pick a Starter email or start blank.
 
 ```js
 import { createEmail } from "@mailquilt/core";
@@ -28,7 +28,7 @@ import {
   TEMPLATE_MERGE_TAGS,
 } from "@mailquilt/templates";
 
-const editor = document.querySelector("mail-quilt");
+const editor = document.querySelector("mailquilt-editor");
 editor.starterEmails = STARTER_EMAILS;
 editor.savedRows = SAVED_ROWS;
 editor.mergeTags = TEMPLATE_MERGE_TAGS;
@@ -53,7 +53,7 @@ const emptyEmail = { ...createEmail(), rows: [] };
 export function EmailStudio() {
   return (
     <div style={{ height: "100dvh" }}>
-      <mail-quilt-shell
+      <mailquilt-shell
         heading="Campaigns"
         mergeTags={TEMPLATE_MERGE_TAGS}
         savedRows={SAVED_ROWS}
@@ -137,4 +137,4 @@ You can also group templates in your own UI using `STARTER_EMAIL_CATEGORIES` (5 
 - **Start screen only opens on zero Rows:** `createEmail()` creates one empty Text Block in one Row, so passing `createEmail()` directly opens the canvas immediately. Pass `createEmail({ empty: true })` when you want the start screen to appear.
 - **Format `v7` native:** `@mailquilt/templates` exports all 16 Starter emails and 16 Saved Rows directly in Format `v7` (`DOCUMENT_VERSION`), passing `npx @mailquilt/cli check --strict` without auto-migration.
 - **Merge Tags in templates:** The 16 Starter emails and 16 Saved Rows reference the 32 tags exported in `TEMPLATE_MERGE_TAGS` (including `unsubscribe_url` with `unsubscribe: true`). If you pass your own `mergeTags` list without those names, `checkEmail()` flags `unknown-merge-tag` until your users replace them or you merge `TEMPLATE_MERGE_TAGS`.
-- **Let users save their own Rows:** Wire `saveRow` on `<mail-quilt>` or `<mail-quilt-shell>` to let authors save any Row back into your app's library. See [Saved Rows in the Editor API](./api#saved-rows).
+- **Let users save their own Rows:** Wire `saveRow` on `<mailquilt-editor>` or `<mailquilt-shell>` to let authors save any Row back into your app's library. See [Saved Rows in the Editor API](./api#saved-rows).

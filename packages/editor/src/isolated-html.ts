@@ -78,7 +78,7 @@ const blockShadowLinkNavigation = (event: Event) => {
  * Lightweight isolated preview host (`<mq-isolated-html>`) that renders
  * sanitized HTML inside its own nested ShadowRoot:
  * - Editor CSS (`.tooltip`, `.format-bar`, etc.) cannot style user HTML.
- * - Duplicate `id`s cannot collide with `<mail-quilt>`'s ShadowRoot.
+ * - Duplicate `id`s cannot collide with `<mailquilt-editor>`'s ShadowRoot.
  * - `contain: layout paint; overflow: clip` traps any positioning or overflow
  *   strictly within the Block's bounding box.
  * - `click` and `auxclick` on `<a>` elements call `preventDefault()` without

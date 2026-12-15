@@ -131,7 +131,7 @@ describe("mailquilt dev server", () => {
       pageStatus: 200,
       url: `http://127.0.0.1:${server.port}`,
     });
-    expect(html).toContain("<mail-quilt-shell");
+    expect(html).toContain("<mailquilt-shell");
     expect(html).toContain("/_mailquilt/cdn/index.js");
   });
 

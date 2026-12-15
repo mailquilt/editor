@@ -4,7 +4,7 @@ import { createFetchAiAdapter } from "../src/adapter.js";
 import type { AiCompletionRequest, AiStreamEvent } from "../src/adapter.js";
 
 const sampleRequest: AiCompletionRequest = {
-  schemaName: "MailQuiltRewriteText",
+  schemaName: "MailquiltRewriteText",
   systemPrompt: "Return JSON only.",
   task: "rewrite-text",
   userPrompt: "Shorten this sentence.",

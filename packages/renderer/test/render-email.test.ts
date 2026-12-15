@@ -1566,7 +1566,7 @@ export async function resolve(specifier, context, nextResolve) {
     }
   );
 
-  it("substitutes sampleValues safely (HTML-escaped, blocks unsafe URLs, preserves Block conditions) and rejects invalid documents with MailQuiltError", async () => {
+  it("substitutes sampleValues safely (HTML-escaped, blocks unsafe URLs, preserves Block conditions) and rejects invalid documents with MailquiltError", async () => {
     const unsafeHref = ["javascript", "alert(1)"].join(":");
     const email = emailWithText("Hi {{first_name}} from {{unknown_tag}}");
     const firstCol = email.rows[0]?.columns[0];
@@ -1617,7 +1617,7 @@ export async function resolve(specifier, context, nextResolve) {
 
     await expect(renderEmail(null)).rejects.toMatchObject({
       code: "not-an-object",
-      name: "MailQuiltError",
+      name: "MailquiltError",
     });
   });
 

@@ -13,7 +13,7 @@ const SITE_IN_REPO = "apps/docs";
 const PAGE_DEPENDENCIES: Record<string, readonly string[]> = {
   "/404": ["components/finale.astro"],
   "/compare": [
-    "components/choose-mail-quilt.astro",
+    "components/choose-mailquilt.astro",
     "components/compare-table.astro",
     "site/core-facts.ts",
     "site/package-facts.ts",
@@ -70,7 +70,7 @@ const PAGE_DEPENDENCIES: Record<string, readonly string[]> = {
 const dependenciesFor = (name: string): readonly string[] => {
   if (name.startsWith("/compare/")) {
     return [
-      "components/choose-mail-quilt.astro",
+      "components/choose-mailquilt.astro",
       "components/compare-table.astro",
       "components/versus.astro",
       "site/core-facts.ts",

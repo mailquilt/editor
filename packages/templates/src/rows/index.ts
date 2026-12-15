@@ -13,7 +13,7 @@ import { footerDark, footerLight, socialBar } from "./footers.js";
 import { headerMinimal, headerWithNav } from "./headers.js";
 import { heroCentered, heroSplit } from "./heroes.js";
 
-/** All 16 Saved Rows in catalog order, ready for `<mail-quilt>`'s `savedRows` property. */
+/** All 16 Saved Rows in catalog order, ready for `<mailquilt-editor>`'s `savedRows` property. */
 export const SAVED_ROWS: readonly TemplateSavedRow[] = [
   headerMinimal,
   headerWithNav,

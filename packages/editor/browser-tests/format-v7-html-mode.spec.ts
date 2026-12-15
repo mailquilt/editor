@@ -2,7 +2,7 @@ import { createEmail, createHtmlEmail } from "@mailquilt/core";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import type { MailQuilt, MailQuiltShell } from "../src/index.js";
+import type { MailquiltEditor, MailquiltShell } from "../src/index.js";
 import {
   canvas,
   openTestPage,
@@ -15,17 +15,17 @@ import {
 const DESKTOP = { height: 900, width: 1440 };
 const PHONE = { height: 844, width: 390 };
 
-const checkAxe = async (page: Page, selector = "mail-quilt") => {
+const checkAxe = async (page: Page, selector = "mailquilt-editor") => {
   await settle(page);
   expect(await violations(page, selector)).toStrictEqual([]);
 };
 
-const shell = (page: Page) => page.locator("mail-quilt-shell");
+const shell = (page: Page) => page.locator("mailquilt-shell");
 
 const setEditorTheme = async (page: Page, theme: "dark" | "light") => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await canvas(page).evaluate((el, next) => {
-    (el as MailQuilt).theme = next;
+    (el as MailquiltEditor).theme = next;
   }, theme);
   await settle(page);
 };
@@ -58,7 +58,7 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
     await page.setViewportSize(DESKTOP);
     await openTestPage(page);
     await canvas(page).evaluate((el) => {
-      (el as MailQuilt).allowHtmlMode = true;
+      (el as MailquiltEditor).allowHtmlMode = true;
     });
 
     const switchBtn = canvas(page).getByTestId("switch-to-html");
@@ -86,7 +86,7 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
 
     // Verify document is Format v7 HtmlDocument with previousBlocks snapshot
     const switchedDoc = await canvas(page).evaluate(
-      (el) => (el as MailQuilt).value
+      (el) => (el as MailquiltEditor).value
     );
     expect(switchedDoc?.kind).toBe("html");
     expect(
@@ -102,7 +102,7 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
     await expect
       .poll(async () => {
         const doc = await canvas(page).evaluate(
-          (el) => (el as MailQuilt).value
+          (el) => (el as MailquiltEditor).value
         );
         return doc?.kind === "html" ? doc.html : "";
       })
@@ -120,7 +120,7 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
     await expect
       .poll(async () => {
         const doc = await canvas(page).evaluate(
-          (el) => (el as MailQuilt).value
+          (el) => (el as MailquiltEditor).value
         );
         return doc?.kind === "html" ? doc.html : "";
       })
@@ -130,7 +130,7 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
     await expect
       .poll(async () => {
         const doc = await canvas(page).evaluate(
-          (el) => (el as MailQuilt).value
+          (el) => (el as MailquiltEditor).value
         );
         return doc?.kind === "html" ? doc.html : "";
       })
@@ -164,7 +164,7 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
     await popover.getByTestId("html-syntax-select").selectOption("liquid");
 
     const updatedSettings = await canvas(page).evaluate((el) => {
-      const doc = (el as MailQuilt).value;
+      const doc = (el as MailquiltEditor).value;
       return doc?.kind === "html" ? doc.settings : undefined;
     });
     expect(updatedSettings?.preheader).toBe("Fresh roast");
@@ -192,7 +192,7 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
     await toBlocksDialog.locator('[data-action="html-switch-confirm"]').click();
     await expect(toBlocksDialog).toHaveCount(0);
     const restoredDoc = await canvas(page).evaluate(
-      (el) => (el as MailQuilt).value
+      (el) => (el as MailquiltEditor).value
     );
     expect(restoredDoc?.kind).toBe("blocks");
   });
@@ -210,7 +210,7 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
     const convertedBlocks = createEmail();
     await shell(page).evaluate(
       (el, { blocks, doc }) => {
-        const s = el as MailQuiltShell;
+        const s = el as MailquiltShell;
         s.theme = "dark";
         s.importHtml = () => ({ document: blocks });
         s.value = doc;
@@ -218,9 +218,9 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
       { blocks: convertedBlocks, doc: htmlDoc }
     );
 
-    const editor = shell(page).locator("mail-quilt");
+    const editor = shell(page).locator("mailquilt-editor");
     await expect(editor.getByTestId("html-code-editor")).toBeVisible();
-    await checkAxe(page, "mail-quilt-shell");
+    await checkAxe(page, "mailquilt-shell");
 
     await editor.getByTestId("switch-to-blocks").click();
     const dialog = editor.getByTestId("html-switch-dialog");
@@ -233,7 +233,7 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
     await expect
       .poll(async () => {
         const doc = await shell(page).evaluate(
-          (el) => (el as MailQuiltShell).value
+          (el) => (el as MailquiltShell).value
         );
         return doc?.kind;
       })
@@ -246,7 +246,7 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
     await page.setViewportSize(PHONE);
     await openTestPage(page);
     await canvas(page).evaluate((el) => {
-      const mq = el as MailQuilt;
+      const mq = el as MailquiltEditor;
       mq.allowHtmlMode = true;
     });
     await setValue(
@@ -285,7 +285,7 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
     await page.setViewportSize(DESKTOP);
     await openTestPage(page);
     await canvas(page).evaluate((el) => {
-      const mq = el as MailQuilt;
+      const mq = el as MailquiltEditor;
       mq.allowHtmlMode = true;
     });
     const baseDoc = createHtmlEmail({
@@ -341,7 +341,7 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
     await expect
       .poll(async () => {
         const doc = await canvas(page).evaluate(
-          (el) => (el as MailQuilt).value
+          (el) => (el as MailquiltEditor).value
         );
         return doc?.kind === "html" ? doc.html : "";
       })
@@ -352,7 +352,7 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
     await expect
       .poll(async () => {
         const doc = await canvas(page).evaluate(
-          (el) => (el as MailQuilt).value
+          (el) => (el as MailquiltEditor).value
         );
         return doc?.kind === "html"
           ? { html: doc.html, preheader: doc.settings.preheader }

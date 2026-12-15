@@ -13,7 +13,7 @@ export type { CliIo } from "./io.js";
 
 const RENDER_HELP = `Usage: mailquilt render <file.json|-> [options]
 
-Render a Mail Quilt email JSON file (or stdin via "-") to HTML (default) or plain text.
+Render a Mailquilt email JSON file (or stdin via "-") to HTML (default) or plain text.
 
 Options:
   -o, --out <path>            Write output to a file instead of stdout

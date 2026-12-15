@@ -565,7 +565,7 @@ test.describe("More", () => {
     await copyButton.click();
     const copiedButton = await copied(page);
     const copiedButtonHtml = copiedButton["text/html"] ?? "";
-    expect(copiedButtonHtml).toContain("data-mail-quilt");
+    expect(copiedButtonHtml).toContain("data-mailquilt");
 
     await blockGroup(page, "Text").focus();
     await clipboardHolds(page, copiedButtonHtml);

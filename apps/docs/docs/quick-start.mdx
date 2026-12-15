@@ -1,11 +1,11 @@
 ---
 title: Quick start
-description: Add the Mail Quilt email editor to an app with a bundler, save and export emails, and find the page for your setup, from a plain HTML page to React, Vue, Angular and Svelte.
+description: Add the Mailquilt email editor to an app with a bundler, save and export emails, and find the page for your setup, from a plain HTML page to React, Vue, Angular and Svelte.
 seo:
   title: "Quick start: add a drag-and-drop email editor to your app"
 ---
 
-The editor is a Web Component, so it works in any framework, or none. In an app with a bundler, install it and import it, and `<mail-quilt>` works like any other HTML element. Mail Quilt's tests build this code with Vite and run it in a browser, so it works as written.
+The editor is a Web Component, so it works in any framework, or none. In an app with a bundler, install it and import it, and `<mailquilt-editor>` works like any other HTML element. Mailquilt's tests build this code with Vite and run it in a browser, so it works as written.
 
 ```package-install
 npm install @mailquilt/editor
@@ -19,7 +19,7 @@ npm install @mailquilt/editor
   ./_quick-start/starter-email.js
 </include>
 
-Importing `@mailquilt/editor` registers the `<mail-quilt>` element. The built-in email HTML compiler loads lazily the first time someone opens Check or you call `exportHtml()`.
+Importing `@mailquilt/editor` registers the `<mailquilt-editor>` element. The built-in email HTML compiler loads lazily the first time someone opens Check or you call `exportHtml()`.
 
 The page opens an email, attempts to save every change in the browser (if `localStorage` is blocked or full, failed writes leave edits unsaved so a reload may lose them, while editing and export keep working), shows the reason if the editor refuses an email, and exports the email as HTML. When you open the page, you should see the starter email on the canvas with Undo/Redo and Edit/Style/Check in the top bar; editing any text persists across reloads, and clicking **Export HTML** writes complete email-client HTML into the output box.
 
@@ -35,7 +35,7 @@ If the editor will be a page of its own, the [Shell](./shell) gives you that pag
     build.
   </Card>
   <Card title="React" href="/docs/react">
-    Use `<mail-quilt>` and `<mail-quilt-shell>` directly in React, with typed
+    Use `<mailquilt-editor>` and `<mailquilt-shell>` directly in React, with typed
     JSX and SSR guidance.
   </Card>
   <Card title="Vue, Angular and Svelte" href="/docs/other-frameworks">

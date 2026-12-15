@@ -135,14 +135,14 @@ import type {
   LinkCheckResult as EditorLinkCheckResult,
   LocalPresenceState,
   LockConfig as EditorLockConfig,
-  MailQuilt,
-  MailQuiltChangeEvent,
-  MailQuiltChrome,
-  MailQuiltErrorEvent,
-  MailQuiltPresenceEvent,
-  MailQuiltPreset,
-  MailQuiltShell,
-  MailQuiltTheme,
+  MailquiltEditor,
+  MailquiltChangeEvent,
+  MailquiltChrome,
+  MailquiltErrorEvent,
+  MailquiltPresenceEvent,
+  MailquiltPreset,
+  MailquiltShell,
+  MailquiltTheme,
   MediaItem,
   MediaLibraryProvider,
   MediaListQuery,
@@ -181,7 +181,7 @@ import {
   LOCALES,
   ptBR,
 } from "@mailquilt/editor/locales";
-import type { LocaleCode, MailQuiltLocale } from "@mailquilt/editor/locales";
+import type { LocaleCode, MailquiltLocale } from "@mailquilt/editor/locales";
 import { ar as arSubpath } from "@mailquilt/editor/locales/ar";
 import { fr as frSubpath } from "@mailquilt/editor/locales/fr";
 import { he as heSubpath } from "@mailquilt/editor/locales/he";
@@ -242,24 +242,24 @@ export const readOperationSettings = (operation: Operation) => {
   }
 };
 
-export const changedRows = ({ detail }: MailQuiltChangeEvent) =>
+export const changedRows = ({ detail }: MailquiltChangeEvent) =>
   detail.document.kind === "html" ? 0 : detail.document.rows.length;
 
-export const reason = ({ detail }: MailQuiltErrorEvent) => detail.reason;
+export const reason = ({ detail }: MailquiltErrorEvent) => detail.reason;
 
 // A type that fell back to `any` would make this line pass, and the build fail.
 // @ts-expect-error An email isn't a number.
-export const notANumber: number = ({} as MailQuiltChangeEvent).detail.document;
+export const notANumber: number = ({} as MailquiltChangeEvent).detail.document;
 
 // The same for core's second entry, which the editor and renderer import from.
 // @ts-expect-error A link check gives a boolean, not text.
 export const notText: string = isAllowedLinkHref("https://example.com");
 
-export const themes: readonly MailQuiltTheme[] = ["auto", "dark", "light"];
+export const themes: readonly MailquiltTheme[] = ["auto", "dark", "light"];
 
 export const chromeAndModes: [
-  MailQuiltChrome,
-  MailQuiltPreset,
+  MailquiltChrome,
+  MailquiltPreset,
   readonly Mode[],
   HostAppProperties,
 ] = [
@@ -270,10 +270,10 @@ export const chromeAndModes: [
 ];
 
 // @ts-expect-error The preset is simple or studio.
-export const unknownPreset: MailQuiltPreset = "minimal";
+export const unknownPreset: MailquiltPreset = "minimal";
 
 // @ts-expect-error The theme is light, dark or auto.
-export const unknownTheme: MailQuiltTheme = "blue";
+export const unknownTheme: MailquiltTheme = "blue";
 
 /** A Host app's upload, which both elements take. */
 const uploadImage = async (file: File, { signal }: { signal: AbortSignal }) => {
@@ -285,7 +285,10 @@ const uploadImage = async (file: File, { signal }: { signal: AbortSignal }) => {
   return { url: response.url };
 };
 
-export const giveUploadImage = (editor: MailQuilt, shell: MailQuiltShell) => {
+export const giveUploadImage = (
+  editor: MailquiltEditor,
+  shell: MailquiltShell
+) => {
   editor.uploadImage = uploadImage;
   shell.uploadImage = uploadImage;
 };
@@ -333,8 +336,8 @@ const pickImage = async (
 };
 
 export const giveMediaAndPickImage = (
-  editor: MailQuilt,
-  shell: MailQuiltShell
+  editor: MailquiltEditor,
+  shell: MailquiltShell
 ) => {
   editor.media = media;
   shell.media = media;
@@ -395,7 +398,7 @@ export const aiTypesCheck = (
   segment: EditorAiTextDiffSegment
 ) => ({ action, entry, plan, segment });
 
-export const giveAi = (editor: MailQuilt, shell: MailQuiltShell) => {
+export const giveAi = (editor: MailquiltEditor, shell: MailquiltShell) => {
   editor.ai = aiClient;
   shell.ai = aiClient;
 };
@@ -430,7 +433,7 @@ const saveRow = async (savedRow: SavedRow) => {
   });
 };
 
-export const giveSaveRow = (editor: MailQuilt, shell: MailQuiltShell) => {
+export const giveSaveRow = (editor: MailquiltEditor, shell: MailquiltShell) => {
   editor.saveRow = saveRow;
   shell.saveRow = saveRow;
 };
@@ -446,7 +449,10 @@ const mergeTags = [
   { name: "company" },
 ] as const;
 
-export const giveMergeTags = (editor: MailQuilt, shell: MailQuiltShell) => {
+export const giveMergeTags = (
+  editor: MailquiltEditor,
+  shell: MailquiltShell
+) => {
   editor.mergeTags = mergeTags;
   shell.mergeTags = mergeTags;
 };
@@ -471,7 +477,10 @@ export const emptyAndOptionalHostApp: HostAppProperties = {
   strings: { "topBar.undo": undefined },
 };
 
-export const giveNullValue = (editor: MailQuilt, shell: MailQuiltShell) => {
+export const giveNullValue = (
+  editor: MailquiltEditor,
+  shell: MailquiltShell
+) => {
   editor.value = null;
   shell.value = null;
 };
@@ -520,8 +529,8 @@ export const defaultUndoLabel: string = STRINGS["topBar.undo"];
 export const missingStringId: string = STRINGS["not.a.string"];
 
 export const programmaticApi = (
-  editor: MailQuilt,
-  shell: MailQuiltShell,
+  editor: MailquiltEditor,
+  shell: MailquiltShell,
   options: ApplyOptions
 ) => {
   const results: ApplyResult[] = [
@@ -553,13 +562,13 @@ export const programmaticApi = (
 // @ts-expect-error A SelectionTarget names blockId, columnId, or rowId.
 export const badSelectionTarget: SelectionTarget = { id: "block-1" };
 
-export const badSelectionReturn = (editor: MailQuilt) => {
+export const badSelectionReturn = (editor: MailquiltEditor) => {
   // @ts-expect-error getSelection returns SelectionTarget | null, not a string.
   const wrong: string = editor.getSelection();
   return wrong;
 };
 
-export const badOperationMutation = (editor: MailQuilt) =>
+export const badOperationMutation = (editor: MailquiltEditor) =>
   editor.subscribeOperations((operations) => {
     // @ts-expect-error subscribeOperations delivers readonly Operation[].
     operations.pop();
@@ -662,8 +671,8 @@ export const v5Sanitize = (
 ): string => sanitizeEmailHtml(rawHtml, options);
 
 export const v5EditorAndRenderer = (
-  editor: MailQuilt,
-  shell: MailQuiltShell
+  editor: MailquiltEditor,
+  shell: MailquiltShell
 ) => {
   editor.customBlocks = v5CustomBlocks;
   shell.customBlocks = v5CustomBlocks;
@@ -767,8 +776,8 @@ const customRule: CheckRule & EditorCheckRule = (
       ];
 
 export const checkStudioTypes = (
-  editor: MailQuilt,
-  shell: MailQuiltShell,
+  editor: MailquiltEditor,
+  shell: MailquiltShell,
   finding: BrandFinding & EditorBrandFinding,
   compat: CompatibilityDetail & EditorCompatibilityDetail,
   broken: BrokenLinkDetail & EditorBrokenLinkDetail,
@@ -797,11 +806,11 @@ export const checkStudioTypes = (
 
 export const builtInLocales = {
   all: { ar, arSubpath, de, en, es, fr, frSubpath, he, heSubpath, ja, ptBR },
-  arabic: LOCALES.ar satisfies MailQuiltLocale,
+  arabic: LOCALES.ar satisfies MailquiltLocale,
   code: "pt-BR" satisfies LocaleCode,
   codes: LOCALE_CODES,
-  french: LOCALES.fr satisfies MailQuiltLocale,
-  hebrew: LOCALES.he satisfies MailQuiltLocale,
+  french: LOCALES.fr satisfies MailquiltLocale,
+  hebrew: LOCALES.he satisfies MailquiltLocale,
   resolved: getLocale("fr-CA"),
 };
 
@@ -861,8 +870,8 @@ const v6SyncedRowHandler = (detail: SyncedRowChangeDetail): void => {
 };
 
 export const v6EditorAndRenderer = (
-  editor: MailQuilt,
-  shell: MailQuiltShell
+  editor: MailquiltEditor,
+  shell: MailquiltShell
 ) => {
   editor.availableLocales = [v6Locale];
   editor.canLock = true;
@@ -950,8 +959,8 @@ const v7ImportHtml: ImportHtmlHandler = (raw, options): ImportHtmlResult => ({
 });
 
 export const v7HtmlModeAndImporters = (
-  editor: MailQuilt,
-  shell: MailQuiltShell
+  editor: MailquiltEditor,
+  shell: MailquiltShell
 ) => {
   const htmlSettings: HtmlEmailSettings = {
     direction: "ltr",
@@ -1047,7 +1056,10 @@ const collabRichTextProvider: RichTextPluginProvider = (
   plugins: [],
 });
 
-export const v11Collaboration = (editor: MailQuilt, shell: MailQuiltShell) => {
+export const v11Collaboration = (
+  editor: MailquiltEditor,
+  shell: MailquiltShell
+) => {
   const coreEditor = createEditor({ document: createEmail() });
   const opsOptions: ValidateOperationsOptions = {
     customBlocks: BUILTIN_CUSTOM_BLOCKS,
@@ -1101,7 +1113,7 @@ export const v11Collaboration = (editor: MailQuilt, shell: MailQuiltShell) => {
   });
   editor.setPresence("user-sam", null);
   editor.clearPresence();
-  editor.addEventListener("mq-presence", (event: MailQuiltPresenceEvent) => {
+  editor.addEventListener("mq-presence", (event: MailquiltPresenceEvent) => {
     const state: LocalPresenceState = event.detail;
     void state.mode;
   });

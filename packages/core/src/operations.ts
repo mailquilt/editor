@@ -89,7 +89,7 @@ const columnsIn = (document: BlocksDocument) =>
 
 /**
  * A Block and where it is, or undefined if it isn't in the document.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const findBlockPosition = (
   document: BlocksDocument,

@@ -225,7 +225,7 @@ test.describe("Studio v2 workspace, inline controls, and Host-App DX", () => {
     // Shell header slots render custom host controls on desktop and inside phone menu.
     await page.goto("/shell.html");
     await page.evaluate(() => {
-      const shell = document.querySelector("mail-quilt-shell");
+      const shell = document.querySelector("mailquilt-shell");
       if (!shell) {
         return;
       }
@@ -243,7 +243,7 @@ test.describe("Studio v2 workspace, inline controls, and Host-App DX", () => {
 
     await page.setViewportSize({ height: 800, width: 390 });
     await page
-      .locator("mail-quilt-shell")
+      .locator("mailquilt-shell")
       .getByRole("button", { name: "Menu" })
       .click();
     await expect(page.getByRole("button", { name: "Publish" })).toBeVisible();

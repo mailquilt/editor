@@ -7,7 +7,7 @@ import { keyLabel, withKeys } from "./key-map.js";
 import { renderSheet, renderSheetHead } from "./sheet.js";
 import type { StringId } from "./strings.js";
 import type { Text } from "./text.js";
-import type { MailQuiltPreset } from "./theme.js";
+import type { MailquiltPreset } from "./theme.js";
 
 /** What the editor is for at the moment: changing the email, its look, or checking it. */
 export type Mode = "check" | "edit" | "style";
@@ -494,7 +494,7 @@ export interface TopBarState {
    */
   phone: { menuOpen: boolean; typing: boolean } | undefined;
   /** Active editor layout preset ("simple" or "studio"). */
-  preset: MailQuiltPreset;
+  preset: MailquiltPreset;
   text: Text;
 }
 
@@ -503,7 +503,7 @@ export interface TopBarEvents {
   selectDevice: (device: Device) => void;
   selectHtmlPhoneTab?: ((tab: "code" | "preview") => void) | undefined;
   selectMode: (mode: Mode) => void;
-  selectPreset: (preset: MailQuiltPreset) => void;
+  selectPreset: (preset: MailquiltPreset) => void;
   stepHistory: (step: "redo" | "undo") => void;
   /** In Simple Edit mode: opens or closes the on-demand Right Inspector drawer. */
   toggleInspector: (fromKeyboard: boolean) => void;

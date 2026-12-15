@@ -1,4 +1,4 @@
-// Helpers for Mail Quilt's own packages, as `@mailquilt/core/internal`. They're
+// Helpers for Mailquilt's own packages, as `@mailquilt/core/internal`. They're
 // not documented, and not yet a promise to hosts, so they can change in any
 // release.
 export {

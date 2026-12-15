@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import type { MailQuilt } from "../src/index.js";
+import type { MailquiltEditor } from "../src/index.js";
 import {
   announcement,
   barButton,
@@ -177,7 +177,7 @@ test.describe("Delete and Backspace", () => {
     }
     await page.goto("/");
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).notOnDevice = "hide";
+      (element as MailquiltEditor).notOnDevice = "hide";
     });
     await setValue(page, email);
     await viewButton(page, "Phone").click();

@@ -1,8 +1,8 @@
-import type { MailQuiltLocale } from "./types.js";
+import type { MailquiltLocale } from "./types.js";
 
 /** German (`de`) UI strings for `@mailquilt/editor`. */
 // oxlint-disable-next-line sort-keys -- Matches STRINGS grouping.
-export const de: MailQuiltLocale = {
+export const de: MailquiltLocale = {
   /** The language of these words, for screen readers and lists such as "A, B oder C". */
   language: "de",
 
@@ -992,7 +992,7 @@ export const de: MailQuiltLocale = {
   "shell.exportHtml": "HTML-Datei",
   "shell.exportHtmlHelp": "Die versandfertige E-Mail",
   "shell.exportJson": "JSON-Datei",
-  "shell.exportJsonHelp": "Zum erneuten Öffnen in Mail Quilt",
+  "shell.exportJsonHelp": "Zum erneuten Öffnen in Mailquilt",
   "shell.exportFile": "{file} exportieren",
   "shell.more": "Mehr",
   "shell.importJson": "JSON importieren…",

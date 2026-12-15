@@ -1,8 +1,8 @@
 # @mailquilt/core
 
-The Mail Quilt email as data: Format `v7` document schemas (`BlocksDocument` and `HtmlDocument`), validated Commands, Operations, undo/redo, migrations, Custom Blocks, and collaboration primitives. Runs without a DOM in Node and browsers.
+The Mailquilt email as data: Format `v7` document schemas (`BlocksDocument` and `HtmlDocument`), validated Commands, Operations, undo/redo, migrations, Custom Blocks, and collaboration primitives. Runs without a DOM in Node and browsers.
 
-Part of the [Mail Quilt](https://editor.mailquilt.com/docs/packages) suite — free, MIT-licensed packages for adding a drag-and-drop email editor to any web app.
+Part of the [Mailquilt](https://editor.mailquilt.com/docs/packages) suite — free, MIT-licensed packages for adding a drag-and-drop email editor to any web app.
 
 ## Prerequisites
 
@@ -66,7 +66,7 @@ if (!result.ok) {
 
 ## Key exports
 
-- **Documents, builders & validation:** `createEmail()` (pass `{ empty: true }` for the Starter email picker), `createHtmlEmail()`, `richText()`, `headingText()`, `loadDocument()`, `loadBlocksDocument()`, `loadHtmlDocument()`, `MailQuiltError`, `DOCUMENT_VERSION`, `isBlocksDocument()`, `isHtmlDocument()`, `toHtmlDocument()`, `toBlocksDocument()`, `isSameDocument()`, plus the published JSON Schema at `@mailquilt/core/schema.json`.
+- **Documents, builders & validation:** `createEmail()` (pass `{ empty: true }` for the Starter email picker), `createHtmlEmail()`, `richText()`, `headingText()`, `loadDocument()`, `loadBlocksDocument()`, `loadHtmlDocument()`, `MailquiltError`, `DOCUMENT_VERSION`, `isBlocksDocument()`, `isHtmlDocument()`, `toHtmlDocument()`, `toBlocksDocument()`, `isSameDocument()`, plus the published JSON Schema at `@mailquilt/core/schema.json`.
 - **Headless editors & undo:** `createEditor()` (for `BlocksDocument`, with `apply()`, `applyAll()`, `applyRemote()`, `undo()`, `redo()`, `canUndo()`, `canRedo()`, `subscribe()`, and `getDocument()`) and `createHtmlEditor()` (for `HtmlDocument`).
 - **Strongly typed Blocks & Commands:** `Block`, `BlockOf<T>`, `BlockProps`, `NullablePatch<T>`, `Command`, `TextBlockProps`, `HeadingBlockProps`, `ButtonBlockProps`, `ImageBlockProps`, `DividerBlockProps`, `SpacerBlockProps`, `SocialBlockProps`, `MenuBlockProps`, `VideoBlockProps`, `TableBlockProps`, `HtmlBlockProps`, `CustomBlockProps`.
 - **Custom Blocks & HTML safety:** `defineCustomBlock()`, `countdownBlock`, `BUILTIN_CUSTOM_BLOCKS`, `BLOCK_TYPES`, `ROW_LAYOUTS`, and zero-DOM `sanitizeEmailHtml()`.
@@ -83,7 +83,7 @@ if (!result.ok) {
 ## Related packages
 
 - [`@mailquilt/renderer`](https://www.npmjs.com/package/@mailquilt/renderer) — Render a document to email-client HTML and plain text, and run `checkEmail()`.
-- [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mail-quilt>` and `<mail-quilt-shell>` Web Components for any framework.
+- [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mailquilt-editor>` and `<mailquilt-shell>` Web Components for any framework.
 - [`@mailquilt/importers`](https://www.npmjs.com/package/@mailquilt/importers) — Import Unlayer, Beefree, MJML, and raw HTML into Format `v7`.
 
 [Docs](https://editor.mailquilt.com/docs/change-emails-in-code) · [Document format](https://editor.mailquilt.com/docs/document-format) · [Playground](https://editor.mailquilt.com/playground) · [Source](https://github.com/mailquilt/editor) · MIT

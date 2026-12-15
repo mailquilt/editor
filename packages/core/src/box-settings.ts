@@ -21,7 +21,7 @@ const MAX_BORDER_WIDTH = 20;
 
 /**
  * Past half a Block's height, more rounds it no further.
- * For Mail Quilt's own packages: not documented, and not yet a promise to hosts.
+ * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const MAX_CORNERS = 100;
 

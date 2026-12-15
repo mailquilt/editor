@@ -1,4 +1,4 @@
-// Keeps embedded Mail Quilt editors in step with the docs site's light and dark
+// Keeps embedded Mailquilt editors in step with the docs site's light and dark
 // theme, whether chosen through Blume's toggle (`data-theme`) or the system.
 
 export type SiteTheme = "dark" | "light";

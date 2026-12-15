@@ -45,7 +45,7 @@ describe("prompt builders", () => {
       prompt: "Create a product launch email.",
     });
 
-    expect(built.schemaName).toBe("MailQuiltBlocksDocument");
+    expect(built.schemaName).toBe("MailquiltBlocksDocument");
     expect(built.systemPrompt).toMatch(
       /version: 7[\s\S]*mailto:[\s\S]*tel:[\s\S]*src: ""/u
     );
@@ -64,7 +64,7 @@ describe("prompt builders", () => {
       selection: { blockId: firstBlockId },
     });
 
-    expect(built.schemaName).toBe("MailQuiltProposedCommands");
+    expect(built.schemaName).toBe("MailquiltProposedCommands");
     expect(built.systemPrompt).toContain("updateBlockProps");
     expect(built.systemPrompt).toContain("insertRow");
     expect(built.userPrompt).toContain(firstBlockId);

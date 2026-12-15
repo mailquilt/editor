@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import type { MailQuilt } from "../src/index.js";
+import type { MailquiltEditor } from "../src/index.js";
 import {
   addPanel,
   announcement,
@@ -28,7 +28,7 @@ import {
 
 const setPreset = (page: Page, preset: "simple" | "studio" | undefined) =>
   canvas(page).evaluate((element, value) => {
-    (element as MailQuilt).preset = value;
+    (element as MailquiltEditor).preset = value;
   }, preset);
 
 const setTheme = (page: Page, theme: "dark" | "light") =>
@@ -333,7 +333,7 @@ test.describe("Inline `/` slash command menu", () => {
     await openSimpleEmail(page, emptyTextEmail());
 
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).blocks = ["heading", "text", "button"];
+      (element as MailquiltEditor).blocks = ["heading", "text", "button"];
     });
 
     await textBlock(page).click();

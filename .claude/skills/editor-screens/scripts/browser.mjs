@@ -124,7 +124,7 @@ const darkenEditors = () => {
   };
   const sweep = () => {
     for (const element of document.querySelectorAll(
-      "mail-quilt, mail-quilt-shell"
+      "mailquilt-editor, mailquilt-shell"
     )) {
       darken(element);
     }

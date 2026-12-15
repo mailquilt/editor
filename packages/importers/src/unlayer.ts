@@ -428,7 +428,7 @@ const mapUnlayerContent = (
     default: {
       warnings.push({
         code: "unknown-block",
-        message: `Unlayer block type "${type || "unknown"}" is not natively supported in Mail Quilt.`,
+        message: `Unlayer block type "${type || "unknown"}" is not natively supported in Mailquilt.`,
         path,
       });
       if (typeof values.html === "string" && values.html.trim() !== "") {

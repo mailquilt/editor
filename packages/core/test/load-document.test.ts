@@ -718,7 +718,7 @@ describe("a fontFamily saved with version 3", () => {
   });
 });
 
-// `version-1.json` was saved with Mail Quilt 0.1.0.
+// `version-1.json` was saved with Mailquilt 0.1.0.
 describe("opening an email saved with 0.1.0", () => {
   it("writes only color, backgroundColor, href and src as the current checks take them", () => {
     const email = upgraded("version-3-migrated-from-2");

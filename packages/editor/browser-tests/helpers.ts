@@ -5,7 +5,7 @@ import type { BlockProps } from "@mailquilt/core/internal";
 import { expect, test as base } from "@playwright/test";
 import type { BrowserContext, Locator, Page, Route } from "@playwright/test";
 
-import type { MailQuilt } from "../src/index.js";
+import type { MailquiltEditor } from "../src/index.js";
 import { emailWith, emailWithInline } from "./host/email.js";
 
 /**
@@ -24,7 +24,7 @@ export const test = base.extend<{ uncaughtErrors: undefined }>({
   ],
 });
 
-export const canvas = (page: Page) => page.locator("mail-quilt");
+export const canvas = (page: Page) => page.locator("mailquilt-editor");
 
 export const textBlock = (page: Page) =>
   page.getByRole("textbox", { name: "Text Block" });
@@ -125,7 +125,9 @@ export const emailWithLink = (text: string, href: string) =>
   });
 
 export const currentValue = (page: Page) =>
-  canvas(page).evaluate((element) => (element as MailQuilt).value as Document);
+  canvas(page).evaluate(
+    (element) => (element as MailquiltEditor).value as Document
+  );
 
 /** Each Row's Columns, as the text of each Column's Blocks. */
 export const structure = async (page: Page) => {
@@ -146,11 +148,11 @@ export const structure = async (page: Page) => {
 };
 
 export const exportHtml = (page: Page) =>
-  canvas(page).evaluate((element) => (element as MailQuilt).exportHtml());
+  canvas(page).evaluate((element) => (element as MailquiltEditor).exportHtml());
 
 export const setValue = (page: Page, email: unknown) =>
   canvas(page).evaluate((element, value) => {
-    (element as MailQuilt).value = value as MailQuilt["value"];
+    (element as MailquiltEditor).value = value as MailquiltEditor["value"];
   }, email);
 
 /** On macOS, Home and End scroll the page and leave the cursor where it is. */
@@ -478,7 +480,7 @@ export const consoleErrors = (page: Page) => {
 /** Sets the editor's width on the test page, with no padding around it. */
 export const editorOf = async (page: Page, width: number) => {
   await page.addStyleTag({
-    content: `main { padding: 0 !important } mail-quilt { width: ${width}px !important }`,
+    content: `main { padding: 0 !important } mailquilt-editor { width: ${width}px !important }`,
   });
 };
 
@@ -803,15 +805,15 @@ export const redoByKey = (page: Page) =>
 /** A copy of the first Block, after it in its Column. */
 export const addSecondTextBlock = (page: Page) =>
   canvas(page).evaluate((element) => {
-    const mailQuilt = element as MailQuilt;
-    const email = mailQuilt.value;
+    const mailquilt = element as MailquiltEditor;
+    const email = mailquilt.value;
     const column =
       email && email.kind !== "html" ? email.rows[0]?.columns[0] : undefined;
     const block = column?.blocks[0];
     if (block) {
       column?.blocks.push({ ...structuredClone(block), id: "block-2" });
     }
-    mailQuilt.value = email;
+    mailquilt.value = email;
   });
 
 export const blocks = async (page: Page, rowIndex = 0, columnIndex = 0) => {
@@ -1143,7 +1145,7 @@ export const serveImages = (context: BrowserContext) =>
  */
 export const violations = async (
   page: Page,
-  element = "mail-quilt",
+  element = "mailquilt-editor",
   {
     excludeIframe = false,
     skipRules = [],
@@ -1487,7 +1489,7 @@ export const readCanvasRowStyles = (
   canvas(page).evaluate((element, index) => {
     const root = element.shadowRoot;
     if (!root) {
-      throw new Error("Missing mail-quilt shadowRoot");
+      throw new Error("Missing mailquilt-editor shadowRoot");
     }
     const row = root.querySelectorAll('[data-testid="row"]')[index];
     if (!row) {

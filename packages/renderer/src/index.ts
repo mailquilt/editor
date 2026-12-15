@@ -1,6 +1,6 @@
 import type { checkEmail as CheckEmailFn } from "./check-email.js";
 
-export { MailQuiltError } from "@mailquilt/core";
+export { MailquiltError } from "@mailquilt/core";
 export type { LoadErrorCode } from "@mailquilt/core";
 
 /**

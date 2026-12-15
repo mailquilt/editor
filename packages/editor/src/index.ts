@@ -1,9 +1,9 @@
-export { MailQuilt } from "./mail-quilt.js";
+export { MailquiltEditor } from "./mailquilt-editor.js";
 export type {
-  MailQuiltChangeEvent,
-  MailQuiltErrorEvent,
-  MailQuiltPresenceEvent,
-} from "./mail-quilt.js";
+  MailquiltChangeEvent,
+  MailquiltErrorEvent,
+  MailquiltPresenceEvent,
+} from "./mailquilt-editor.js";
 export type {
   CreateCommentInput,
   DeleteCommentInput,
@@ -14,7 +14,7 @@ export type {
   RichTextPluginContext,
   RichTextPluginProvider,
 } from "./collaboration.js";
-export { MailQuiltShell } from "./mail-quilt-shell.js";
+export { MailquiltShell } from "./mailquilt-shell.js";
 export type {
   EditorAiCheckContrast,
   EditorAiCheckProblem,
@@ -58,16 +58,16 @@ export type {
 } from "./media-library.js";
 export { STRINGS } from "./strings.js";
 export type {
-  MailQuiltStrings,
+  MailquiltStrings,
   PluralOverrideId,
   PluralStringId,
   StringId,
 } from "./strings.js";
-export type { ShellAction } from "./mail-quilt-shell.js";
+export type { ShellAction } from "./mailquilt-shell.js";
 export type {
-  MailQuiltChrome,
-  MailQuiltPreset,
-  MailQuiltTheme,
+  MailquiltChrome,
+  MailquiltPreset,
+  MailquiltTheme,
 } from "./theme.js";
 export type { Mode } from "./top-bar.js";
 export type { HostFont } from "./web-fonts.js";

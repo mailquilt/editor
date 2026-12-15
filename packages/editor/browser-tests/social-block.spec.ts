@@ -5,7 +5,7 @@ import type { BlockProps } from "@mailquilt/core/internal";
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import type { MailQuilt } from "../src/index.js";
+import type { MailquiltEditor } from "../src/index.js";
 import {
   addBlock,
   announcement,
@@ -63,7 +63,7 @@ const openSocial = async (page: Page, links: BlockProps["social"]["links"]) => {
   });
   await page.goto("/");
   await canvas(page).evaluate((element, url) => {
-    (element as MailQuilt).socialIconsUrl = url;
+    (element as MailquiltEditor).socialIconsUrl = url;
   }, ICONS);
   await setValue(page, email);
   await expect(blockGroup(page, "Social")).toBeVisible();
@@ -142,7 +142,7 @@ test("draws a failed-load stand-in when socialIconsUrl fails, and recovers when 
   });
   await page.goto("/");
   await canvas(page).evaluate((element, url) => {
-    (element as MailQuilt).socialIconsUrl = url;
+    (element as MailquiltEditor).socialIconsUrl = url;
   }, broken);
   await setValue(page, email);
 
@@ -152,7 +152,7 @@ test("draws a failed-load stand-in when socialIconsUrl fails, and recovers when 
   await expect(icons(page)).toHaveCount(0);
 
   await canvas(page).evaluate((element, url) => {
-    (element as MailQuilt).socialIconsUrl = url;
+    (element as MailquiltEditor).socialIconsUrl = url;
   }, ICONS);
   await expect(icons(page)).toHaveCount(1);
   await expect(icons(page)).toHaveJSProperty("complete", true);
@@ -175,7 +175,7 @@ test("sets the email's language on linked Social icons and leaves unlinked ones 
   });
   await page.goto("/");
   await canvas(page).evaluate((element, url) => {
-    (element as MailQuilt).socialIconsUrl = url;
+    (element as MailquiltEditor).socialIconsUrl = url;
   }, ICONS);
   await setValue(page, email);
 
@@ -327,7 +327,8 @@ test("Check loads the icons from the folder the Host app gives now, not the one 
   );
 
   await canvas(page).evaluate((element) => {
-    (element as MailQuilt).socialIconsUrl = "https://icons.example/other/";
+    (element as MailquiltEditor).socialIconsUrl =
+      "https://icons.example/other/";
   });
 
   await expect(inboxEmail(page).getByRole("img")).toHaveAttribute(
@@ -343,7 +344,8 @@ test("a check rendered with the old folder isn't kept once the folder changes du
   const release = await holdRenderer(page);
   await openCheck(page);
   await canvas(page).evaluate((element) => {
-    (element as MailQuilt).socialIconsUrl = "https://icons.example/other/";
+    (element as MailquiltEditor).socialIconsUrl =
+      "https://icons.example/other/";
   });
 
   await release();
@@ -440,7 +442,7 @@ test.describe("the links in the Links popover", () => {
   }) => {
     await openSocial(page, [FACEBOOK]);
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).strings = {
+      (element as MailquiltEditor).strings = {
         "settings.listItem": "{label} de {name}",
       };
     });
@@ -501,7 +503,7 @@ test.describe("the links in the Links popover", () => {
   test("a URL opens the Merge Tag list on {{", async ({ page }) => {
     await openSocial(page, [{ network: "x" }]);
     await canvas(page).evaluate((element) => {
-      (element as MailQuilt).mergeTags = [{ name: "x_url" }];
+      (element as MailquiltEditor).mergeTags = [{ name: "x_url" }];
     });
     await selectSocial(page);
     const url = await setting(page, "X URL");

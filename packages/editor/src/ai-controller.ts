@@ -23,7 +23,7 @@ import type { EditorFocus } from "./focus.js";
 import type { Text } from "./text.js";
 
 /**
- * State controller for Mail Quilt 0.6.0 AI features:
+ * State controller for Mailquilt 0.6.0 AI features:
  * - AI Composer Drawer (empty email generation, iterative edits, style extraction)
  * - Visual Canvas Diffs (per-entry & batch accept/reject, 1-undo-step commits)
  * - Inline Text Rewrite (format bar popover / phone sheet)

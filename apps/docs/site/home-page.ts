@@ -1,7 +1,7 @@
 // What the landing page does in the browser: starts the real editor, and keeps
 // the page around it in step with the email being edited.
 
-import type { MailQuilt } from "@mailquilt/editor";
+import type { MailquiltEditor } from "@mailquilt/editor";
 
 import { EDITOR_PHONE_WIDTH } from "./editor-facts";
 import { homeEmail } from "./home-email";
@@ -145,7 +145,7 @@ const showFirstMergeTag = (output: HTMLElement) => {
   }
 };
 
-const wireThemes = (editor: MailQuilt) => {
+const wireThemes = (editor: MailquiltEditor) => {
   const token = find("[data-home-token]");
   const buttons = findAll<HTMLButtonElement>("[data-home-themes] button");
   const apply = (button: HTMLButtonElement) => {
@@ -177,7 +177,7 @@ const startEditor = async (stage: HTMLElement) => {
   if (!stage.isConnected || stage !== activeStage) {
     return;
   }
-  const editor = document.createElement("mail-quilt") as MailQuilt;
+  const editor = document.createElement("mailquilt-editor") as MailquiltEditor;
   const json = find("[data-home-json]");
   const jsonMeta = find("[data-home-json-meta]");
   const html = find("[data-home-html]");

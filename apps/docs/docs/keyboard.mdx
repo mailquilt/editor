@@ -1,6 +1,6 @@
 ---
 title: Keyboard and screen readers
-description: Every key the Mail Quilt editor answers to, what a screen reader announces, and how the editor's accessibility is tested.
+description: Every key the Mailquilt editor answers to, what a screen reader announces, and how the editor's accessibility is tested.
 seo:
   title: "Keyboard and screen reader support in the email editor"
 ---
@@ -131,12 +131,12 @@ The browser's Edit menu does the same, and so do More's Copy, Cut and Paste belo
 
 | What's pasted | With a Block selected | With a Row selected | With nothing selected |
 | --- | --- | --- | --- |
-| A Block copied in a Mail Quilt editor | After it, in its Column | In a new Row after it | In a new Row at the end |
-| A Row copied in a Mail Quilt editor | After the Block's Row | After it | At the end |
+| A Block copied in a Mailquilt editor | After it, in its Column | In a new Row after it | In a new Row at the end |
+| A Row copied in a Mailquilt editor | After the Block's Row | After it | At the end |
 | Text or HTML from another app | A new Text Block after it | A new Text Block in a new Row after it | A new Text Block in a new Row at the end |
 | An image file | A new Image Block after it | A new Image Block in a new Row after it | A new Image Block in a new Row at the end |
 
-A Block or Row pasted from a Mail Quilt editor, in this email, another one, or another tab, keeps every setting, and gets new IDs. Pasted anywhere else, such as in a document, it's text and simple HTML: text keeps its formatting and Lists, an Image is an image, and a Button is a link. Text or HTML from another app keeps only what a Text Block can hold, as when it's pasted into text, and each `{{name}}` in it becomes a Merge Tag. An image file uploads as a dropped one does, as [Upload images](./upload-images#pasting-an-image) says. Without `uploadImage` it's refused, with a dismissible notice and an announcement that the editor can't upload images. A copy from a newer version of the editor is refused the same way, as is a copy where nothing can go in the email, such as only spaces. Press <kbd>Escape</kbd> or its Close button to dismiss the notice.
+A Block or Row pasted from a Mailquilt editor, in this email, another one, or another tab, keeps every setting, and gets new IDs. Pasted anywhere else, such as in a document, it's text and simple HTML: text keeps its formatting and Lists, an Image is an image, and a Button is a link. Text or HTML from another app keeps only what a Text Block can hold, as when it's pasted into text, and each `{{name}}` in it becomes a Merge Tag. An image file uploads as a dropped one does, as [Upload images](./upload-images#pasting-an-image) says. Without `uploadImage` it's refused, with a dismissible notice and an announcement that the editor can't upload images. A copy from a newer version of the editor is refused the same way, as is a copy where nothing can go in the email, such as only spaces. Press <kbd>Escape</kbd> or its Close button to dismiss the notice.
 
 In a Block's text or a settings field, these keys copy, cut and paste text as usual. A Block pasted into text gives its text.
 
@@ -298,11 +298,11 @@ They work in every Mode, as the Undo and Redo buttons in the top bar do, anywher
 
 The keys the editor acts on stop in the editor, so your page doesn't act on them too. Every other key goes on to your page, including what's typed in a Block's text or a settings field, as from any field on a page. The link field is the one exception: it keeps every key to itself.
 
-The editor is inside a shadow root, so your page sees a key pressed in it as coming from the `<mail-quilt>` element, or from `<mail-quilt-shell>` in the Shell. A shortcut of your page's own, such as a letter that opens search, can skip those keys:
+The editor is inside a shadow root, so your page sees a key pressed in it as coming from the `<mailquilt-editor>` element, or from `<mailquilt-shell>` in the Shell. A shortcut of your page's own, such as a letter that opens search, can skip those keys:
 
 ```js
 document.addEventListener("keydown", (event) => {
-  if (event.target.closest("mail-quilt, mail-quilt-shell")) {
+  if (event.target.closest("mailquilt-editor, mailquilt-shell")) {
     return;
   }
   // Your page's own shortcuts.

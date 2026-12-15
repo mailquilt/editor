@@ -1,11 +1,11 @@
 ---
 title: Localization & UI strings
-description: Translate the Mail Quilt editor interface into eight built-in locales with tree-shakable imports, resolve BCP 47 browser tags, and customize individual labels or CLDR plurals.
+description: Translate the Mailquilt editor interface into eight built-in locales with tree-shakable imports, resolve BCP 47 browser tags, and customize individual labels or CLDR plurals.
 seo:
   title: "Localize the email editor: 8 built-in UI locales and custom strings"
 ---
 
-Every label, tooltip, refusal notice, and screen-reader announcement in `<mail-quilt>` and `<mail-quilt-shell>` comes from the `strings` property. Changing `strings` translates only the editor's own interface — never the email content your users author.
+Every label, tooltip, refusal notice, and screen-reader announcement in `<mailquilt-editor>` and `<mailquilt-shell>` comes from the `strings` property. Changing `strings` translates only the editor's own interface — never the email content your users author.
 
 For authoring right-to-left (RTL) emails or storing multi-language translations of an email's own content, see [Governance, Synced Rows & RTL](./governance#translated-emails-multi-language-variants).
 
@@ -30,7 +30,7 @@ Import a single locale subpath so your bundler includes only that language (zero
 import "@mailquilt/editor";
 import { fr } from "@mailquilt/editor/locales/fr";
 
-const editor = document.querySelector("mail-quilt");
+const editor = document.querySelector("mailquilt-editor");
 editor.strings = fr;
 ```
 
@@ -42,7 +42,7 @@ import { fr } from "@mailquilt/editor/locales/fr";
 
 export function FrenchEditor({ email, onChange }) {
   return (
-    <mail-quilt
+    <mailquilt-editor
       onmq-change={(event) => onChange(event.detail.document)}
       strings={fr}
       value={email}
@@ -73,9 +73,9 @@ Every `@mailquilt/editor/locales*` and `@mailquilt/editor/strings` entrypoint de
 
 ```ts
 import { STRINGS } from "@mailquilt/editor/strings";
-import type { MailQuiltStrings } from "@mailquilt/editor/strings";
+import type { MailquiltStrings } from "@mailquilt/editor/strings";
 
-const dutch: MailQuiltStrings = {
+const dutch: MailquiltStrings = {
   language: "nl",
   "topBar.undo": "Ongedaan maken",
   "topBar.redo": "Opnieuw",

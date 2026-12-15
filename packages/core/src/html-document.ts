@@ -14,7 +14,7 @@ import type {
   HtmlEmailSettings,
 } from "./document.js";
 import { newHtmlLanguageSettingsSchema } from "./email-settings.js";
-import { MailQuiltError } from "./errors.js";
+import { MailquiltError } from "./errors.js";
 import { isSameDocument } from "./is-same-document.js";
 import { loadBlocksDocument, loadHtmlDocument } from "./load-document.js";
 import type { LoadBlocksResult, LoadHtmlResult } from "./load-document.js";
@@ -354,14 +354,14 @@ export const htmlEditorOfLoaded = ({
  *
  * @param options - Options containing the initial `HtmlDocument`.
  * @returns A headless `HtmlEditor` instance.
- * @throws {MailQuiltError} If `options.document` fails `loadHtmlDocument()`.
+ * @throws {MailquiltError} If `options.document` fails `loadHtmlDocument()`.
  */
 export const createHtmlEditor = (
   options: CreateHtmlEditorOptions
 ): HtmlEditor => {
   const loaded = loadHtmlDocument(options.document);
   if (!loaded.ok) {
-    throw new MailQuiltError(loaded.code, loaded.reason);
+    throw new MailquiltError(loaded.code, loaded.reason);
   }
   return htmlEditorOfLoaded(loaded);
 };
@@ -385,7 +385,7 @@ export interface ToHtmlDocumentOptions {
  * @param html - Rendered or custom HTML body for the resulting `HtmlDocument`.
  * @param options - Optional conversion settings.
  * @returns A validated Format `v7` `HtmlDocument`.
- * @throws {MailQuiltError} If `blocksDocument` fails `loadBlocksDocument()`.
+ * @throws {MailquiltError} If `blocksDocument` fails `loadBlocksDocument()`.
  */
 export const toHtmlDocument = (
   blocksDocument: BlocksDocument,
@@ -394,7 +394,7 @@ export const toHtmlDocument = (
 ): HtmlDocument => {
   const loaded = loadBlocksDocument(blocksDocument);
   if (!loaded.ok) {
-    throw new MailQuiltError(loaded.code, loaded.reason);
+    throw new MailquiltError(loaded.code, loaded.reason);
   }
   const { direction, language, mergeTagSyntax, plainText, preheader } =
     loaded.document.settings;

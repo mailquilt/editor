@@ -70,7 +70,7 @@ export type {
   Row,
   WebFont,
 } from "./document.js";
-export { MailQuiltError } from "./errors.js";
+export { MailquiltError } from "./errors.js";
 export type { LoadErrorCode } from "./errors.js";
 export type { ColumnProps, VerticalAlign } from "./column-settings.js";
 export type { RowProps } from "./row-settings.js";

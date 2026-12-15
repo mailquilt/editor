@@ -5,7 +5,7 @@ seo:
   title: "Simple writing mode, docked chrome, block restrictions and header slots"
 ---
 
-`<mail-quilt>` and `<mail-quilt-shell>` adapt to the kind of authoring experience your product offers — from a full multi-column campaign studio to a clean founder-letter composer inside a dashboard panel — using the exact same Format `v7` JSON document underneath.
+`<mailquilt-editor>` and `<mailquilt-shell>` adapt to the kind of authoring experience your product offers — from a full multi-column campaign studio to a clean founder-letter composer inside a dashboard panel — using the exact same Format `v7` JSON document underneath.
 
 ## Writing presets (`preset`)
 
@@ -15,18 +15,18 @@ Set `preset` as an HTML attribute or DOM property:
 - **`preset="simple"`:** a distraction-free writing canvas where authors type naturally, type `/` at the start of a paragraph or after whitespace to insert allowed Blocks or Lists, see a contextual quick bar on non-text Blocks, and toggle the Right Inspector drawer on demand. Users can also switch between **Simple** and **Studio** in the top bar (or phone **More** menu).
 
 ```html
-<mail-quilt preset="simple"></mail-quilt>
+<mailquilt-editor preset="simple"></mailquilt-editor>
 ```
 
 ```tsx
-<mail-quilt
+<mailquilt-editor
   onmq-change={(event) => setEmail(event.detail.document)}
   preset="simple"
   value={email}
 />
 ```
 
-Because `preset` is an HTML attribute as well as a property, server-rendered `<mail-quilt preset="simple">` keeps the preset before the element upgrades, avoiding layout flash. Both presets read and write the exact same `EmailDocument`.
+Because `preset` is an HTML attribute as well as a property, server-rendered `<mailquilt-editor preset="simple">` keeps the preset before the element upgrades, avoiding layout flash. Both presets read and write the exact same `EmailDocument`.
 
 ## Floating vs docked chrome (`chrome`)
 
@@ -36,7 +36,7 @@ Set `chrome` to control how the editor sits inside your page:
 - **`chrome="docked"`:** removes outer margins and corner radii so the editor sits flush edge-to-edge inside an existing app panel, modal, or split pane.
 
 ```tsx
-<mail-quilt-shell
+<mailquilt-shell
   chrome="docked"
   heading="Onboarding email"
   onmq-change={(event) => setEmail(event.detail.document)}
@@ -63,19 +63,19 @@ Existing Blocks of other types inside an already-saved email still load, render,
 
 ## Custom header controls (`header-start` and `header-end` slots)
 
-Place your own buttons, status badges, or audience pickers inside the top bar using the `header-start` and `header-end` slots on `<mail-quilt>` or `<mail-quilt-shell>`:
+Place your own buttons, status badges, or audience pickers inside the top bar using the `header-start` and `header-end` slots on `<mailquilt-editor>` or `<mailquilt-shell>`:
 
 ```html
-<mail-quilt-shell heading="Weekly digest">
+<mailquilt-shell heading="Weekly digest">
   <span slot="header-start" class="badge">Draft</span>
   <button slot="header-end" type="button" id="send-btn">Send campaign</button>
-</mail-quilt-shell>
+</mailquilt-shell>
 ```
 
 In React, pass slotted elements as `children`:
 
 ```tsx
-<mail-quilt-shell
+<mailquilt-shell
   heading="Weekly digest"
   onmq-change={(event) => setEmail(event.detail.document)}
   value={email}
@@ -83,7 +83,7 @@ In React, pass slotted elements as `children`:
   <button slot="header-end" type="button" onClick={handleSend}>
     Send campaign
   </button>
-</mail-quilt-shell>
+</mailquilt-shell>
 ```
 
 On screens narrower than {{editor-phone-width}}px, slotted controls move cleanly into the top bar's **More** menu so they stay reachable without crowding the phone header.

@@ -114,7 +114,7 @@ export interface Row {
   columns: Column[];
 }
 
-/** A structured Format `v7` Mail Quilt email composed of Rows, Columns, and Blocks. */
+/** A structured Format `v7` Mailquilt email composed of Rows, Columns, and Blocks. */
 export interface BlocksDocument {
   /** Discriminant identifying structured Blocks documents. */
   kind: "blocks";
@@ -122,7 +122,7 @@ export interface BlocksDocument {
   version: number;
   /** Email-wide settings (width, background, fonts, preheader, language, style). */
   settings: EmailSettings;
-  /** Ordered Rows in the email. An empty array shows the Starter email picker in `<mail-quilt>`. */
+  /** Ordered Rows in the email. An empty array shows the Starter email picker in `<mailquilt-editor>`. */
   rows: Row[];
   /** Optional multi-language copy variants sharing this document's layout. */
   translations?: Record<string, TranslationVariant>;
@@ -154,7 +154,7 @@ export interface HtmlDocument {
   previousBlocks?: BlocksDocument;
 }
 
-/** Any saved Mail Quilt email: either structured Blocks or raw Full HTML. */
+/** Any saved Mailquilt email: either structured Blocks or raw Full HTML. */
 export type EmailDocument = BlocksDocument | HtmlDocument;
 
 /** Type guard narrowing an `EmailDocument` to `HtmlDocument`. */

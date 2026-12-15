@@ -1,9 +1,9 @@
 # Designing and building UI
 
-Mail Quilt has two kinds of UI, and they're designed differently:
+Mailquilt has two kinds of UI, and they're designed differently:
 
-- **The editor** (`<mail-quilt>`, `<mail-quilt-shell>`, the panels, toolbars, format bar and Check, in `packages/editor`) runs inside other people's apps. It's a Lit Web Component in Shadow DOM (ADR 0002), styled only through its theme tokens (`packages/editor/src/theme.ts`, documented in `apps/docs/docs/theme-tokens.mdx`). Its default theme is neutral, not Mail Quilt's brand, so it sits well in any host app, and a host restyles it by setting tokens.
-- **The site** (`apps/docs`: the landing page, the docs, Examples, Compare and the Playground) is Mail Quilt's own face, built with Blume and styled in `theme.css` and `styles/` from the logo's language.
+- **The editor** (`<mailquilt-editor>`, `<mailquilt-shell>`, the panels, toolbars, format bar and Check, in `packages/editor`) runs inside other people's apps. It's a Lit Web Component in Shadow DOM (ADR 0002), styled only through its theme tokens (`packages/editor/src/theme.ts`, documented in `apps/docs/docs/theme-tokens.mdx`). Its default theme is neutral, not Mailquilt's brand, so it sits well in any host app, and a host restyles it by setting tokens.
+- **The site** (`apps/docs`: the landing page, the docs, Examples, Compare and the Playground) is Mailquilt's own face, built with Blume and styled in `theme.css` and `styles/` from the logo's language.
 
 This page sets the bar, the process and the checklist every UI change passes before it's called done, on either.
 
@@ -47,7 +47,7 @@ The official logo kit is in `docs/brand/` (see its README). The site's copies ar
 - **Colours:** ink `#111113`, accent `#D4380F`, quilt grey `#71717A`. The site's light and dark values live in `apps/docs/theme.css`.
 - **Type:** Space Grotesk for display headings.
 - **The accent is used sparingly:** for brand moments and the one thing being picked up or placed, never for ordinary actions.
-- **The editor isn't branded.** Its default accent is a neutral blue so it fits a host app, and hosts can white-label it. Mail Quilt's brand belongs on the site.
+- **The editor isn't branded.** Its default accent is a neutral blue so it fits a host app, and hosts can white-label it. Mailquilt's brand belongs on the site.
 - **Quilting stays in the pictures; the words stay plain.** No sewing puns in the copy.
 
 ## Review checklist

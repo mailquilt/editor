@@ -1,11 +1,11 @@
 ---
 title: Save emails to your server
-description: Save each Mail Quilt email to your server as people edit it. Wait for a pause, send saves in order, keep a failed one, and warn before changes are lost.
+description: Save each Mailquilt email to your server as people edit it. Wait for a pause, send saves in order, keep a failed one, and warn before changes are lost.
 seo:
   title: "Autosave an email editor to your server"
 ---
 
-The editor fires `mq-change` after every change, and while someone types, that's every key. Sending each one to your server would be a request per keystroke. The code on this page saves a moment after people stop, one save at a time, and says when a save fails. Mail Quilt's tests run it in a browser against a stand-in server and check each of those.
+The editor fires `mq-change` after every change, and while someone types, that's every key. Sending each one to your server would be a request per keystroke. The code on this page saves a moment after people stop, one save at a time, and says when a save fails. Mailquilt's tests run it in a browser against a stand-in server and check each of those.
 
 <include meta='title="index.html"'>
   ./_quick-start/plain-js/save/index.html
@@ -31,5 +31,5 @@ In React, `onmq-change` delivers the same `event.detail.document`, so the same s
 
 - **Answer 404 when there's no email yet,** and only then.
 - **Store the JSON as it's sent.** It's the whole email, in the [document format](./document-format).
-- **Check JSON you didn't get from your own editor.** `loadDocument()` from `@mailquilt/core` says whether an email is one Mail Quilt accepts, as [Change emails in code](./change-emails-in-code#checking-an-email) shows.
+- **Check JSON you didn't get from your own editor.** `loadDocument()` from `@mailquilt/core` says whether an email is one Mailquilt accepts, as [Change emails in code](./change-emails-in-code#checking-an-email) shows.
 - **Make the HTML when you send,** from the stored JSON, with the [renderer](./render-on-a-server).

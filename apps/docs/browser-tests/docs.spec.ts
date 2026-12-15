@@ -134,16 +134,16 @@ test("the landing page's editor stays inside its frame as the email grows", asyn
   page,
 }) => {
   await page.goto("/");
-  const editor = page.locator("mail-quilt");
+  const editor = page.locator("mailquilt-editor");
   const frame = page.locator("[data-home-editor]");
   await expect(editor.getByRole("textbox").first()).toBeVisible();
 
   // Enough empty Rows to make the email taller than the editor starts out.
   await editor.evaluate((element) => {
-    const mailQuilt = element as HTMLElement & {
+    const mailquilt = element as HTMLElement & {
       value: { rows: unknown[] } | undefined;
     };
-    const email = mailQuilt.value;
+    const email = mailquilt.value;
     if (email) {
       for (let added = 0; added < 4; added += 1) {
         email.rows.push({
@@ -154,7 +154,7 @@ test("the landing page's editor stays inside its frame as the email grows", asyn
           props: {},
         });
       }
-      mailQuilt.value = { ...email };
+      mailquilt.value = { ...email };
     }
   });
 
@@ -174,7 +174,7 @@ test("the landing page recolors its editor with the swatch chosen", async ({
 }) => {
   test.skip(browserName !== "chromium", PAGE_SCRIPT_ONLY);
   await page.goto("/");
-  const editor = page.locator("mail-quilt");
+  const editor = page.locator("mailquilt-editor");
   await expect(editor.getByRole("textbox").first()).toBeVisible();
   const swatch = (name: string) =>
     page
@@ -235,7 +235,7 @@ test("the landing page's editor starts when arriving from another page", async (
   // The logo links home, and Blume swaps the page in without a reload.
   await page
     .getByRole("banner")
-    .getByRole("link", { exact: true, name: "Mail Quilt" })
+    .getByRole("link", { exact: true, name: "Mailquilt" })
     .click();
 
   await expect(
@@ -258,9 +258,9 @@ test("in a narrow window, the landing page shows a picture of the editor", async
   );
 
   await expect(
-    page.getByRole("img", { name: /Mail Quilt editor/u })
+    page.getByRole("img", { name: /Mailquilt editor/u })
   ).toBeVisible();
-  await expect(page.locator("mail-quilt")).toHaveCount(0);
+  await expect(page.locator("mailquilt-editor")).toHaveCount(0);
   await expect(
     page.getByText(/^This is the editor, one of the \w+ packages/u)
   ).toBeHidden();
@@ -283,14 +283,14 @@ test("widening a narrow landing page starts the live editor", async ({
     "data-started",
     "true"
   );
-  await expect(page.locator("mail-quilt")).toHaveCount(0);
+  await expect(page.locator("mailquilt-editor")).toHaveCount(0);
 
   await page.setViewportSize({ height: 800, width: 1280 });
   await expect(page.locator("[data-home-editor]")).toHaveAttribute(
     "data-live",
     "true"
   );
-  await expect(page.locator("mail-quilt")).toBeVisible();
+  await expect(page.locator("mailquilt-editor")).toBeVisible();
 });
 
 test("the landing page's editor follows the site's light and dark theme", async ({
@@ -300,7 +300,7 @@ test("the landing page's editor follows the site's light and dark theme", async 
   test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
-  const editor = page.locator("mail-quilt");
+  const editor = page.locator("mailquilt-editor");
   await expect(editor).toBeVisible();
   await expect(editor).toHaveAttribute("theme", "light");
 
@@ -332,7 +332,7 @@ test("narrowing a live landing editor keeps its edits and hides the picture note
   );
 
   await page.setViewportSize({ height: 800, width: 390 });
-  await expect(page.locator("mail-quilt")).toBeVisible();
+  await expect(page.locator("mailquilt-editor")).toBeVisible();
   await expect(page.getByTestId("home-phone-note")).toBeHidden();
   await expect(
     page.getByText("which starts here once the page has loaded", {
@@ -734,7 +734,7 @@ test("the theme tokens page lists every token, with its default and its dark val
    * The editor's own tokens, from its stylesheet: name, then default, then the
    * dark theme's value if it has one.
    */
-  const tokens = await page.locator("mail-quilt").evaluate((host) => {
+  const tokens = await page.locator("mailquilt-editor").evaluate((host) => {
     const root = host.shadowRoot as ShadowRoot;
     const sheets = [
       ...root.adoptedStyleSheets,
@@ -959,7 +959,7 @@ test("in the dark theme, the footer shows the logo drawn for it", async ({
   test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/why");
-  const home = page.getByRole("link", { name: "Mail Quilt home" });
+  const home = page.getByRole("link", { name: "Mailquilt home" });
 
   await expect(home.getByTestId("logo-dark")).toBeVisible();
   await expect(home.getByTestId("logo-light")).toBeHidden();
@@ -971,15 +971,15 @@ test("the sizes and accent the site states are the editor's own", async ({
 }) => {
   test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
   await page.goto("/playground");
-  const shell = page.locator("mail-quilt-shell");
+  const shell = page.locator("mailquilt-shell");
   await expect(
     shell.getByRole("textbox", { name: "Text Block" }).first()
   ).toBeVisible();
   // An editor of its own, without the Playground's theme, given its email.
   await page.evaluate(() => {
-    const bare = document.createElement("mail-quilt");
+    const bare = document.createElement("mailquilt-editor");
     bare.dataset.testid = "bare-editor";
-    const full = document.querySelector("mail-quilt-shell")?.value;
+    const full = document.querySelector("mailquilt-shell")?.value;
     if (full && full.kind !== "html") {
       bare.value = { ...full, rows: full.rows.slice(1, 2) };
     }

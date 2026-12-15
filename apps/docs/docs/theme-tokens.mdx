@@ -1,14 +1,14 @@
 ---
 title: Theme tokens
-description: Match the editor to your app by changing its colors, spacing, corners and font with CSS custom properties on the mail-quilt element.
+description: Match the editor to your app by changing its colors, spacing, corners and font with CSS custom properties on the mailquilt-editor element.
 seo:
   title: "Theme tokens: style the email editor with CSS"
 ---
 
-The editor draws everything it owns from tokens: the workspace around the email, the floating left rail, the Rows drawer, the Right Inspector, the Add panel and the picker, the canvas handles and action capsules, Check's panel and the tooltips. Each token is a CSS custom property whose name starts with `--mq-`. Set one on the `<mail-quilt>` element, and the editor uses your value instead of its default.
+The editor draws everything it owns from tokens: the workspace around the email, the floating left rail, the Rows drawer, the Right Inspector, the Add panel and the picker, the canvas handles and action capsules, Check's panel and the tooltips. Each token is a CSS custom property whose name starts with `--mq-`. Set one on the `<mailquilt-editor>` element, and the editor uses your value instead of its default.
 
 ```css title="styles.css"
-mail-quilt {
+mailquilt-editor {
   --mq-accent: #0f766e;
   --mq-radius: 12px;
 }
@@ -18,9 +18,9 @@ Setting `--mq-accent` is a 1-line shorthand that automatically derives `--mq-col
 
 The tables below list every token declared on the element. [Theme the editor](./theme-the-editor) says which to set first, which ones pair with each other, and how to turn on the built-in dark theme.
 
-On a [Shell](./shell), set them on `<mail-quilt-shell>` instead. Its header and messages use them, and so does the editor inside it.
+On a [Shell](./shell), set them on `<mailquilt-shell>` instead. Its header and messages use them, and so does the editor inside it.
 
-The frame around the editor, with its corners and its 1px ring, is the `frame` part. To change it beyond the tokens, style `mail-quilt::part(frame)`, such as `border-radius: 0` for an editor that fills a panel edge to edge. On a Shell, the frame is the Shell's, so style `mail-quilt-shell::part(frame)`.
+The frame around the editor, with its corners and its 1px ring, is the `frame` part. To change it beyond the tokens, style `mailquilt-editor::part(frame)`, such as `border-radius: 0` for an editor that fills a panel edge to edge. On a Shell, the frame is the Shell's, so style `mailquilt-shell::part(frame)`.
 
 The editor doesn't take its color, font or background from your page, so it looks the same on a light page and a dark one until you change a token or its `theme`. The defaults below are its light theme. With `theme="dark"`, or `theme="auto"` on a system set to dark, the color tokens and shadows take the values in the Dark column instead, and a token you set still wins over either.
 
@@ -71,7 +71,7 @@ The email itself never uses these tokens. The card in the middle of the canvas s
 | `--mq-space-3` | `12px` | The padding at the Add panel's, the Rows drawer's and the Right Inspector's heads, beside the Rows drawer's pictures, inside tiles and buttons with words, between settings side by side, and in Check, above the emails, between the inbox's sender and its lines, between one Problem and the next, and inside the note under a field a fix button focused. |
 | `--mq-space-4` | `16px` | The padding of each group of settings, around the canvas, in the Shell's header, around Check's message while its email loads, and beside the phone's Inbox link. |
 | `--mq-space-5` | `24px` | The space in Check between Show sample values and the emails, and between the two emails where they wrap. |
-| `--mq-sticky-top` | `0px` | Top offset for the editor's sticky top bar and floating panels when `<mail-quilt>` is embedded on a scrolling page that has its own sticky header (for example, `64px`). `<mail-quilt-shell>` manages its own scroll container and keeps this at `0px` internally. |
+| `--mq-sticky-top` | `0px` | Top offset for the editor's sticky top bar and floating panels when `<mailquilt-editor>` is embedded on a scrolling page that has its own sticky header (for example, `64px`). `<mailquilt-shell>` manages its own scroll container and keeps this at `0px` internally. |
 
 ## Corners and shadows
 

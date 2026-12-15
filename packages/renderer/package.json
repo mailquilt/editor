@@ -1,7 +1,7 @@
 {
   "name": "@mailquilt/renderer",
   "version": "0.11.0",
-  "description": "Turns a Mail Quilt email into HTML for Gmail, Outlook, Apple Mail and other email clients. Runs without a DOM.",
+  "description": "Turns a Mailquilt email into HTML for Gmail, Outlook, Apple Mail and other email clients. Runs without a DOM.",
   "keywords": [
     "email",
     "email-builder",

@@ -7,14 +7,14 @@ seo:
   title: "Shell: a ready-made email editor page"
 ---
 
-`<mail-quilt>` is only the editor. Around it, your app still needs somewhere to export the email, somewhere to show why an email was refused, and a way to keep the person's work. `<mail-quilt-shell>` is all of that in one element: the editor, with the Shell's own controls in the editor's top bar, and a message bar below it. The page has one header.
+`<mailquilt-editor>` is only the editor. Around it, your app still needs somewhere to export the email, somewhere to show why an email was refused, and a way to keep the person's work. `<mailquilt-shell>` is all of that in one element: the editor, with the Shell's own controls in the editor's top bar, and a message bar below it. The page has one header.
 
 ## What it has
 
 On the left of the top bar, before Undo and Redo, are the heading, which names the email, and with `save-key`, whether it's saved: "Saved" once the email showing is the one saved, or "Not saved" when the browser can't save it or the person edits while the editor is keeping an email it refused from `value`. An email you open isn't saved until the person's next change, so until then neither shows. On the right, after the Desktop and Phone views, are More and Export:
 
 - **Export** opens a menu of two files. **HTML file** downloads the email as `email.html`, ready to send. **JSON file** downloads it as `email.json`, the [document format](./document-format) the editor saves. With nothing in the email, Export is off, and its tooltip says to add something first.
-- **More** opens a menu with **Not on this device**, how the email shows a Block or Row that isn't on the device being viewed: **Fold**, a thin strip that can still be selected, the default; **Fade**, full size and faded, with a tag; or **Hide**, not drawn, while the Rows list still marks it. With `save-key`, the browser keeps the choice for every Shell on the site. Then comes **Import JSON…**, which opens a saved Mail Quilt JSON email in place of the current one, which undo can't bring back, and with `save-key` it's saved straight away. If the editor refuses it, the message bar says why and the current email stays.
+- **More** opens a menu with **Not on this device**, how the email shows a Block or Row that isn't on the device being viewed: **Fold**, a thin strip that can still be selected, the default; **Fade**, full size and faded, with a tag; or **Hide**, not drawn, while the Rows list still marks it. With `save-key`, the browser keeps the choice for every Shell on the site. Then comes **Import JSON…**, which opens a saved Mailquilt JSON email in place of the current one, which undo can't bring back, and with `save-key` it's saved straight away. If the editor refuses it, the message bar says why and the current email stays.
 
 The message bar shows emails the editor refuses, exports that fail and saves that fail. When the browser can't save, its message has an Export JSON button, while JSON file is in the Export menu. Screen readers announce each message. Ordinary notices (about a refused `value`, an import or an export) clear on the person's next edit—including edits made while a refused `value` holds back `mq-change`, which mark the email "Not saved" instead—or on an import that changes the email; setting an accepted `value` resumes `mq-change` and clears "Not saved", while a notice already in the bar clears on the next edit or working import. A message about an import also goes once an import works, one about an export once either export works, and one that the browser can't save stays until a change saves or `save-key` changes. The [Playground](/playground) is a Shell.
 
@@ -32,7 +32,7 @@ npm install @mailquilt/editor
   ./_quick-start/starter-email.js
 </include>
 
-Importing `@mailquilt/editor` registers both `<mail-quilt>` and `<mail-quilt-shell>`. On a page with no build step, load the CDN build as [HTML, no build step](./html) shows. It registers both too.
+Importing `@mailquilt/editor` registers both `<mailquilt-editor>` and `<mailquilt-shell>`. On a page with no build step, load the CDN build as [HTML, no build step](./html) shows. It registers both too.
 
 The Shell fills the width and height of the space you give it. If the email is longer than that, the editor scrolls inside the Shell, below its top bar, which stays in view.
 
@@ -59,8 +59,8 @@ Add `/// <reference types="@mailquilt/editor/react" />` in your project for type
 With `save-key`, the Shell keeps the email in the browser's `localStorage` under that key:
 
 - When the Shell opens, an email saved under the key opens instead of `value`. `value` is the email to start from when nothing is saved yet.
-- Setting the starter email again doesn't replace the open email, so the person's work stays, on their first visit as on later ones. While a saved email is open and the Shell opened without a starter email, setting nothing doesn't replace it either, and nor does setting an email for the first time, which then becomes the starter email. So a React component that renders again, or gets its starter email late, can't replace the person's work. Any other `value` works as on `<mail-quilt>`: a different email opens, and setting it to nothing empties the editor. A different email you open over a saved one is saved with the person's next change, so if they reload before changing it, the saved email opens again. An import that changes the email is saved straight away.
-- If the saved email can't be opened, such as one saved by a newer version of Mail Quilt, the message bar says why and `value` opens instead. The person's next change is saved over it, so its text is first copied to `<save-key>:unopened`, where nothing saves, and your app can still read it. If that already holds a different email, it goes to `<save-key>:unopened:2`, then `:3` and on, so no copy is lost. The same email opened again isn't copied twice. If the browser can't copy it there, such as when storage is full, no change is saved over it, and the message bar says the browser can't save.
+- Setting the starter email again doesn't replace the open email, so the person's work stays, on their first visit as on later ones. While a saved email is open and the Shell opened without a starter email, setting nothing doesn't replace it either, and nor does setting an email for the first time, which then becomes the starter email. So a React component that renders again, or gets its starter email late, can't replace the person's work. Any other `value` works as on `<mailquilt-editor>`: a different email opens, and setting it to nothing empties the editor. A different email you open over a saved one is saved with the person's next change, so if they reload before changing it, the saved email opens again. An import that changes the email is saved straight away.
+- If the saved email can't be opened, such as one saved by a newer version of Mailquilt, the message bar says why and `value` opens instead. The person's next change is saved over it, so its text is first copied to `<save-key>:unopened`, where nothing saves, and your app can still read it. If that already holds a different email, it goes to `<save-key>:unopened:2`, then `:3` and on, so no copy is lost. The same email opened again isn't copied twice. If the browser can't copy it there, such as when storage is full, no change is saved over it, and the message bar says the browser can't save.
 - Each change is saved under the key. With the Shell open in two tabs, each saves over the other, so the last change wins. If the browser can't save, because storage is blocked or full, the message bar says so, and suggests Export JSON while that button shows.
 
 Use a key of its own for each email and each person. Two emails under one key open as one, and on a shared browser one person's email opens for the next. Start the key with your app's name, so no other app on the same origin uses it, and add the IDs your app already has, such as `my-app:${userId}:${emailId}`. The examples above have one email and one key. Set the key before the Shell opens, as the examples do. If you change it later, the email saved under the new key opens. With nothing saved there, the current email stays and is saved under the new key from its next change. A message that the browser can't save, or that the saved email couldn't be opened, goes when the key changes, until the new key fails too. Removing the key stops the saving, and setting the starter email again still leaves the open email.
@@ -71,7 +71,7 @@ Without `save-key`, the Shell stores nothing. Save the email yourself from `mq-c
 
 ## The Shell's API
 
-The Shell takes `value`, `heading`, `actions` and `save-key`, and forwards every `<mail-quilt>` property—including `ai`, `allowHtmlBlock`, `allowHtmlMode`, `availableLocales`, `blocks`, `brand`, `canLock`, `canUnlock`, `checkLinks`, `checkRules`, `chrome`, `comments`, `compatibility`, `createComment`, `currentUser`, `customBlocks`, `deleteComment`, `fonts`, `importHtml`, `media`, `mergeTags`, `mergeTagSyntax`, `modes`, `personas`, `pickImage`, `presence`, `preset`, `replyToComment`, `resolveComment`, `richTextPlugins`, `savedRows`, `saveRow`, `sender`, `sendTest`, `socialIconsUrl`, `starterEmails`, `strings`, `subject`, `theme`, `updateSyncedRow`, and `uploadImage`—to the editor inside. It fires `mq-change`, `mq-error` and `mq-presence`, and exposes `exportHtml()`, `exportText()`, `apply()`, `applyRemote()`, `select()`, `getSelection()`, `setPresence()`, `clearPresence()` and `subscribeOperations()`. The [Editor API](./api#the-shell) describes each one.
+The Shell takes `value`, `heading`, `actions` and `save-key`, and forwards every `<mailquilt-editor>` property—including `ai`, `allowHtmlBlock`, `allowHtmlMode`, `availableLocales`, `blocks`, `brand`, `canLock`, `canUnlock`, `checkLinks`, `checkRules`, `chrome`, `comments`, `compatibility`, `createComment`, `currentUser`, `customBlocks`, `deleteComment`, `fonts`, `importHtml`, `media`, `mergeTags`, `mergeTagSyntax`, `modes`, `personas`, `pickImage`, `presence`, `preset`, `replyToComment`, `resolveComment`, `richTextPlugins`, `savedRows`, `saveRow`, `sender`, `sendTest`, `socialIconsUrl`, `starterEmails`, `strings`, `subject`, `theme`, `updateSyncedRow`, and `uploadImage`—to the editor inside. It fires `mq-change`, `mq-error` and `mq-presence`, and exposes `exportHtml()`, `exportText()`, `apply()`, `applyRemote()`, `select()`, `getSelection()`, `setPresence()`, `clearPresence()` and `subscribeOperations()`. The [Editor API](./api#the-shell) describes each one.
 
 ## Customizing it
 
@@ -80,12 +80,12 @@ Set `heading` to name what's being edited, such as `heading="Welcome email"`.
 Choose what the Shell offers with `actions`. An app that keeps emails on its own server may want only the HTML file, so people don't move emails around as files:
 
 ```html
-<mail-quilt-shell actions="export-html"></mail-quilt-shell>
+<mailquilt-shell actions="export-html"></mailquilt-shell>
 ```
 
 `export-html` and `export-json` are the Export menu's items, and `import-json` is More's. They keep their own order, whatever order you name them in. Export shows while it has an item. More always shows, as it has Not on this device too, so `actions=""` shows only More. Without `export-json`, a failed save says the browser can't save without suggesting it. If you leave out `export-html`, call `exportHtml()` from a control of your own, so people can still get the HTML.
 
-The Shell draws its controls and messages from the same [theme tokens](./theme-tokens) as the editor. Set them on `<mail-quilt-shell>`, and the editor inside uses them too. So does `theme`: `<mail-quilt-shell theme="dark">` gives the Shell and its editor the [dark theme](./theme-the-editor#a-dark-theme).
+The Shell draws its controls and messages from the same [theme tokens](./theme-tokens) as the editor. Set them on `<mailquilt-shell>`, and the editor inside uses them too. So does `theme`: `<mailquilt-shell theme="dark">` gives the Shell and its editor the [dark theme](./theme-the-editor#a-dark-theme).
 
 To restyle the Shell beyond the tokens, its frame and each piece of the header and the message bar are CSS parts. Style them from your own stylesheet with `::part()`:
 
@@ -104,11 +104,11 @@ To restyle the Shell beyond the tokens, its frame and each piece of the header a
 | `message`     | Each message in the bar.                                    |
 
 ```css title="styles.css"
-mail-quilt-shell::part(header) {
+mailquilt-shell::part(header) {
   background: #f8fafc;
 }
 
-mail-quilt-shell::part(heading) {
+mailquilt-shell::part(heading) {
   font-size: 16px;
 }
 ```
@@ -116,13 +116,13 @@ mail-quilt-shell::part(heading) {
 To add your own buttons or badges to the Shell's top bar, place elements in the `header-start` or `header-end` slots (on phones below 640px, they appear inside the top bar's More menu so they stay reachable):
 
 ```html
-<mail-quilt-shell heading="Welcome email">
+<mailquilt-shell heading="Welcome email">
   <button slot="header-end" type="button">Send</button>
-</mail-quilt-shell>
+</mailquilt-shell>
 ```
 
-## Shell or `<mail-quilt>`?
+## Shell or `<mailquilt-editor>`?
 
 Use the Shell when the editor is a page of its own and its top bar can hold the page's controls, including custom buttons in `slot="header-start"` and `slot="header-end"`. It gets an editor page working with a few lines, and a refused email or a failed save always reaches the person.
 
-Use `<mail-quilt>` on its own when the editor sits inside a page your app already lays out, such as beside a form with the email's subject and recipients, or when you want to build the entire header yourself.
+Use `<mailquilt-editor>` on its own when the editor sits inside a page your app already lays out, such as beside a form with the email's subject and recipients, or when you want to build the entire header yourself.

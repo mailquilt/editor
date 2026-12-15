@@ -1,11 +1,11 @@
 ---
 title: HTML, no build step
-description: Add the Mail Quilt email editor to a plain HTML page, or a Rails, Laravel or Django template, with its CDN build in a script tag and nothing to install.
+description: Add the Mailquilt email editor to a plain HTML page, or a Rails, Laravel or Django template, with its CDN build in a script tag and nothing to install.
 seo:
   title: "Add a drag-and-drop email editor to an HTML page, with no build step"
 ---
 
-For a page with no build step, such as plain HTML or a template in Rails, Laravel or Django, load the editor's CDN build in a `<script type="module">`. There's nothing to install. Mail Quilt's tests load this page against the CDN build and run it in a browser, so the code works as written.
+For a page with no build step, such as plain HTML or a template in Rails, Laravel or Django, load the editor's CDN build in a `<script type="module">`. There's nothing to install. Mailquilt's tests load this page against the CDN build and run it in a browser, so the code works as written.
 
 <include meta='title="index.html"'>./_quick-start/cdn/index.html</include>
 
@@ -21,7 +21,7 @@ The page opens an email, saves every change in the browser, shows the reason if 
 
 ## A whole editor page
 
-The CDN build registers `<mail-quilt-shell>` too, the [Shell](./shell): the editor with the email's name, Export and Import, messages and saving in the browser. Put it on the page instead of `<mail-quilt>` when the editor is a page of its own.
+The CDN build registers `<mailquilt-shell>` too, the [Shell](./shell): the editor with the email's name, Export and Import, messages and saving in the browser. Put it on the page instead of `<mailquilt-editor>` when the editor is a page of its own.
 
 ## Content Security Policy
 

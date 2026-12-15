@@ -1,7 +1,7 @@
-import type { MailQuiltLocale } from "./types.js";
+import type { MailquiltLocale } from "./types.js";
 
 // oxlint-disable-next-line sort-keys -- Matches STRINGS grouping.
-export const ja: MailQuiltLocale = {
+export const ja: MailquiltLocale = {
   language: "ja",
 
   // ブロックの種類
@@ -966,7 +966,7 @@ export const ja: MailQuiltLocale = {
   "shell.exportHtml": "HTMLファイル",
   "shell.exportHtmlHelp": "そのまま送信できるメール形式",
   "shell.exportJson": "JSONファイル",
-  "shell.exportJsonHelp": "Mail Quiltで再度開くための形式",
+  "shell.exportJsonHelp": "Mailquiltで再度開くための形式",
   "shell.exportFile": "{file}をエクスポート",
   "shell.more": "その他",
   "shell.importJson": "JSONをインポート…",

@@ -226,11 +226,11 @@ export const PLACES = {
    * the failed-save Export JSON button, and the Shell's controls in the phone menu.
    */
   shellControls: {},
-  /** An open menu in `<mail-quilt-shell>` (More or Export). */
+  /** An open menu in `<mailquilt-shell>` (More or Export). */
   shellMenu: {},
-  /** An enabled menu button in `<mail-quilt-shell>` while its menu is closed. */
+  /** An enabled menu button in `<mailquilt-shell>` while its menu is closed. */
   shellMenuButton: {},
-  /** A menu button in `<mail-quilt-shell>` while its menu is open. */
+  /** A menu button in `<mailquilt-shell>` while its menu is open. */
   shellMenuButtonOpen: {},
   /** The editor's one tooltip. */
   tooltip: {},

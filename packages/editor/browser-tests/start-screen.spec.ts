@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import type { MailQuilt, StarterEmail } from "../src/index.js";
+import type { MailquiltEditor, StarterEmail } from "../src/index.js";
 import {
   announcement,
   canvas,
@@ -36,7 +36,7 @@ const card = (page: Page, name: string) =>
 const openEmpty = async (page: Page, starters?: StarterEmail[]) => {
   await page.goto("/");
   await canvas(page).evaluate((element, given) => {
-    (element as MailQuilt).starterEmails = given;
+    (element as MailquiltEditor).starterEmails = given;
   }, starters);
   await setValue(page, emailWith([]));
 };
@@ -99,7 +99,7 @@ test("there's no start screen without Starter emails, or once the email has a Ro
   await setValue(page, emailWith([[["Hello"]]]));
   await canvas(page).evaluate(
     (element, given) => {
-      (element as MailQuilt).starterEmails = given;
+      (element as MailquiltEditor).starterEmails = given;
     },
     [LETTER]
   );
@@ -148,7 +148,7 @@ test("a Starter email JSON can't hold, such as one with a BigInt, is left out, a
 }) => {
   await page.goto("/");
   await canvas(page).evaluate((element, letter) => {
-    (element as MailQuilt).starterEmails = [
+    (element as MailquiltEditor).starterEmails = [
       { email: { version: 10n }, name: "BigInt" },
       letter,
     ];
@@ -182,7 +182,7 @@ test("a non-iterable starterEmails value logs a console error without breaking, 
   const errors = consoleErrors(page);
   await page.goto("/");
   await canvas(page).evaluate((element, single) => {
-    (element as MailQuilt).starterEmails = single as never;
+    (element as MailquiltEditor).starterEmails = single as never;
   }, LETTER);
   await setValue(page, emailWith([]));
 
@@ -193,7 +193,7 @@ test("a non-iterable starterEmails value logs a console error without breaking, 
 
   await canvas(page).evaluate(
     (element, list) => {
-      (element as MailQuilt).starterEmails = list;
+      (element as MailquiltEditor).starterEmails = list;
     },
     [LETTER]
   );
