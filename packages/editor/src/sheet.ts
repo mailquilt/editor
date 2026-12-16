@@ -242,6 +242,20 @@ const CLOSE_DRAG_PX = 80;
 const MIN_FLICK_PX = 20;
 /** Downward velocity (px/ms) that dismisses a sheet even before CLOSE_DRAG_PX. */
 const FLICK_VELOCITY_PX_PER_MS = 0.11;
+/** Window (ms) over which release velocity is sampled so a pause-then-flick dismisses cleanly. */
+const VELOCITY_WINDOW_MS = 80;
+/** Tracks active snap-back WAAPI animations so re-grabbing a sheet mid-return is interruptible. */
+const activeSnapAnimations = new WeakMap<HTMLElement, Animation>();
+
+const currentTranslateY = (sheet: HTMLElement): number => {
+  const value = getComputedStyle(sheet).translate;
+  if (!value || value === "none") {
+    return 0;
+  }
+  const [, rawY = "0"] = value.trim().split(/\s+/u);
+  const y = Number(rawY.replace(/px$/u, ""));
+  return Number.isFinite(y) ? Math.max(0, y) : 0;
+};
 
 /**
  * Moves the sheet with a drag down from its grab, and closes it past
@@ -257,17 +271,42 @@ const dragToClose = (event: PointerEvent, onClose: () => void) => {
   if (!sheet) {
     return;
   }
+  // Interrupt an in-flight snap-back seamlessly from its current visual offset.
+  const runningSnap = activeSnapAnimations.get(sheet);
+  let initialOffset = 0;
+  if (runningSnap) {
+    initialOffset = currentTranslateY(sheet);
+    runningSnap.cancel();
+    activeSnapAnimations.delete(sheet);
+    if (initialOffset > 0) {
+      sheet.style.translate = `0 ${Math.round(initialOffset)}px`;
+    }
+  }
   const activePointerId = event.pointerId;
   const from = event.clientY;
-  const startedAt = performance.now();
-  let down = 0;
+  const samples: { t: number; y: number }[] = [
+    { t: performance.now(), y: initialOffset },
+  ];
+  const trimSamples = (now: number) => {
+    while (samples.length > 2) {
+      const [head] = samples;
+      if (!head || now - head.t <= VELOCITY_WINDOW_MS) {
+        break;
+      }
+      samples.shift();
+    }
+  };
+  let down = initialOffset;
   grab.setPointerCapture(activePointerId);
   const move = (moveEvent: PointerEvent) => {
     if (moveEvent.pointerId !== activePointerId) {
       return;
     }
-    down = Math.max(0, moveEvent.clientY - from);
+    const now = performance.now();
+    down = Math.max(0, initialOffset + moveEvent.clientY - from);
     sheet.style.translate = `0 ${Math.round(down)}px`;
+    samples.push({ t: now, y: down });
+    trimSamples(now);
   };
   const finish = (cancelled: boolean, endEvent: PointerEvent) => {
     if (!cancelled && endEvent.pointerId !== activePointerId) {
@@ -276,12 +315,27 @@ const dragToClose = (event: PointerEvent, onClose: () => void) => {
     grab.removeEventListener("pointermove", move);
     grab.removeEventListener("pointerup", onUp);
     grab.removeEventListener("pointercancel", onCancel);
-    const elapsed = Math.max(1, performance.now() - startedAt);
+    const now = performance.now();
+    trimSamples(now);
+    const [oldest] = samples;
+    const latest = samples.at(-1);
+    const isRecent =
+      latest !== undefined && now - latest.t <= VELOCITY_WINDOW_MS;
+    const recentDelta = oldest ? down - oldest.y : down;
+    const recentElapsed = Math.max(1, oldest ? now - oldest.t : 1);
+    const velocity = recentDelta / recentElapsed;
     const flicked =
-      down >= MIN_FLICK_PX && down / elapsed > FLICK_VELOCITY_PX_PER_MS;
+      isRecent &&
+      down >= MIN_FLICK_PX &&
+      recentDelta > 0 &&
+      velocity > FLICK_VELOCITY_PX_PER_MS;
     if (!cancelled && (down > CLOSE_DRAG_PX || flicked)) {
-      sheet.style.removeProperty("translate");
       onClose();
+      queueMicrotask(() => {
+        if (sheet.isConnected && sheet.open) {
+          sheet.style.removeProperty("translate");
+        }
+      });
       return;
     }
     sheet.style.removeProperty("translate");
@@ -289,10 +343,21 @@ const dragToClose = (event: PointerEvent, onClose: () => void) => {
       "(prefers-reduced-motion: reduce)"
     ).matches;
     if (down > 0 && !reduced && typeof sheet.animate === "function") {
-      sheet.animate([{ translate: `0 ${down}px` }, { translate: "0 0px" }], {
-        duration: 220,
-        easing: "cubic-bezier(0.32, 0.72, 0, 1)",
-      });
+      const anim = sheet.animate(
+        [{ translate: `0 ${down}px` }, { translate: "0 0px" }],
+        {
+          duration: 220,
+          easing: "cubic-bezier(0.32, 0.72, 0, 1)",
+        }
+      );
+      activeSnapAnimations.set(sheet, anim);
+      const clear = () => {
+        if (activeSnapAnimations.get(sheet) === anim) {
+          activeSnapAnimations.delete(sheet);
+        }
+      };
+      anim.addEventListener("finish", clear, { once: true });
+      anim.addEventListener("cancel", clear, { once: true });
     }
   };
   const onUp = (endEvent: PointerEvent) => finish(false, endEvent);
@@ -412,6 +477,7 @@ export const openSheets = (root: ParentNode) => {
     // Not one in a Mode that's hidden, such as More left open in Edit while
     // Check shows, which would make the page inert with nothing to see.
     if (sheet.isConnected && !sheet.parentElement?.closest("[hidden]")) {
+      sheet.style.removeProperty("translate");
       sheet.showModal();
       // Rather than its first control, as the browser would.
       sheet.focus({ preventScroll: true });

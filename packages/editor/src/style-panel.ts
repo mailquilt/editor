@@ -739,7 +739,6 @@ export const stylePanelStyles = css`
     top: calc(
       var(--_mq-sticky-top) + var(--_mq-top-bar-height) + var(--_mq-float-gap)
     );
-    transform-origin: top var(--_mq-origin-end, right);
     width: 100%;
   }
 

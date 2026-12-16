@@ -49,23 +49,8 @@ export const simpleQuickBarStyles = css`
     padding: 4px 5px;
     position: absolute;
     transform: translateX(-50%);
-    transform-origin: bottom center;
-    transition:
-      opacity var(--_mq-dur-pop) var(--_mq-ease-out),
-      transform var(--_mq-dur-pop) var(--_mq-ease-out);
     width: max-content;
     z-index: var(--_mq-layer-block-tools);
-  }
-
-  .simple-quick-bar[data-flipped="true"] {
-    transform-origin: top center;
-  }
-
-  @starting-style {
-    .simple-quick-bar {
-      opacity: 0;
-      transform: translateX(-50%) scale(var(--_mq-pop-scale));
-    }
   }
 
   .styling .simple-quick-bar,
@@ -147,7 +132,12 @@ export const simpleQuickBarStyles = css`
     cursor: pointer;
     height: 24px;
     padding: 0;
+    transition: transform var(--_mq-dur-press) var(--_mq-ease-out);
     width: 24px;
+  }
+
+  .sqb-swatch .sqb-swatch-btn:active {
+    transform: scale(var(--_mq-press-scale));
   }
 
   .sqb-swatch .sqb-swatch-btn:focus-visible {

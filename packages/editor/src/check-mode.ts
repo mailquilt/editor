@@ -1219,13 +1219,21 @@ export const checkStyles = css`
     padding: var(--mq-space-2) var(--mq-space-3);
     pointer-events: none;
     position: fixed;
-    transition: opacity var(--_mq-dur-pop) var(--_mq-ease-out);
+    transform-origin: top center;
+    transition:
+      opacity var(--_mq-dur-pop) var(--_mq-ease-out),
+      transform var(--_mq-dur-pop) var(--_mq-ease-out);
     z-index: var(--_mq-layer-tooltip);
+  }
+
+  .fix-note[data-above] {
+    transform-origin: bottom center;
   }
 
   @starting-style {
     .fix-note {
       opacity: 0;
+      transform: scale(var(--_mq-pop-scale));
     }
   }
 
@@ -1249,6 +1257,7 @@ export const checkStyles = css`
     margin: 0 var(--mq-space-4) var(--mq-space-3);
     max-width: none;
     position: static;
+    transition: none;
   }
 
   /*
@@ -3975,13 +3984,16 @@ export const createFixNote = ({
     const above = box.top - noteGap - height;
     const maxTop = Math.max(edgeGap, view.innerHeight - height - edgeGap);
     let top: number;
+    let placedAbove = false;
     if (below + height + edgeGap <= view.innerHeight) {
       top = Math.max(edgeGap, below);
     } else if (above >= edgeGap) {
       top = Math.min(Math.max(edgeGap, above), maxTop);
+      placedAbove = true;
     } else {
       top = Math.min(Math.max(edgeGap, below), maxTop);
     }
+    shown.toggleAttribute("data-above", placedAbove);
     shown.style.translate = `${Math.round(left)}px ${Math.round(top)}px`;
   };
 

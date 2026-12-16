@@ -23,8 +23,8 @@ export const rowThumbnailStyles = css`
     border-radius: 3px;
     flex-basis: 0;
     transition:
-      background-color 120ms,
-      border-color 120ms;
+      background-color 120ms ease,
+      border-color 120ms ease;
   }
 `;
 

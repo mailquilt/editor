@@ -88,7 +88,6 @@ export const collaborationStyles = css`
     letter-spacing: -0.01em;
     overflow: hidden;
     position: relative;
-    transition: transform var(--_mq-dur-press) var(--_mq-ease-out);
     width: 24px;
   }
 
@@ -108,12 +107,6 @@ export const collaborationStyles = css`
     color: var(--mq-color-text-muted);
     font-size: 10px;
     font-variant-numeric: tabular-nums;
-  }
-
-  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-    .collab-stack-btn:hover .collab-avatar {
-      transform: translateY(-1px);
-    }
   }
 
   .collab-popover {
@@ -239,6 +232,10 @@ export const collaborationStyles = css`
       color 140ms ease,
       transform var(--_mq-dur-press) var(--_mq-ease-out);
     white-space: nowrap;
+  }
+
+  .top-bar .comments-toggle:active {
+    transform: scale(var(--_mq-press-scale));
   }
 
   .top-bar .comments-toggle .icon {
@@ -387,7 +384,7 @@ export const collaborationStyles = css`
       background-color 140ms ease,
       border-color 140ms ease,
       color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
     z-index: var(--_mq-layer-tags);
   }
 
@@ -966,16 +963,6 @@ export const collaborationStyles = css`
 
   .comments-sheet .comment-msg-delete {
     opacity: 1;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .collab-stack-btn,
-    .collab-avatar,
-    .margin-comment-pin,
-    .comment-icon-btn,
-    .comment-submit {
-      transition: none;
-    }
   }
 
   @media (forced-colors: active) {

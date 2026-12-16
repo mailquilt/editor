@@ -41,7 +41,6 @@ export const aiRewriteStyles = css`
     margin-block-start: 4px;
     max-width: min(328px, calc(100vw - 32px));
     padding: 8px 2px 2px;
-    transform-origin: top var(--_mq-origin-end, right);
     transition: opacity var(--_mq-dur-pop) var(--_mq-ease-out);
     width: 320px;
   }

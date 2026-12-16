@@ -468,8 +468,13 @@ export const inspectorControlStyles = css`
     transition:
       background-color 140ms ease,
       border-color 140ms ease,
-      color 140ms ease;
+      color 140ms ease,
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
     width: 100%;
+  }
+
+  .ins-add-ghost:active {
+    transform: scale(var(--_mq-press-scale));
   }
 
   @media (hover: hover) and (pointer: fine) {

@@ -168,7 +168,6 @@ const barStyles = css`
 
   .more-panel.floating {
     background: var(--_mq-surface-raised);
-    transform-origin: top right;
     transition:
       opacity var(--_mq-dur-pop) var(--_mq-ease-out),
       transform var(--_mq-dur-pop) var(--_mq-ease-out);

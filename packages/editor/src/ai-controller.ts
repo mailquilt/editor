@@ -62,6 +62,7 @@ export interface AiDrawerState {
     | undefined;
   readonly extractSource: string;
   readonly extractUrl: string;
+  readonly fromKeyboard?: boolean;
   readonly loadingKind: "edits" | "extractStyle" | "generate" | undefined;
   readonly messages: readonly AiChatMessage[];
   readonly mode: AiDrawerMode;
@@ -231,6 +232,7 @@ export const createAiController = (host: AiControllerHost) => {
     const forceStyleOnly = host.canEditMode ? !host.canEditMode() : false;
     drawer = {
       ...drawer,
+      fromKeyboard,
       mode: forceStyleOnly ? "extractStyle" : drawer.mode,
       open: true,
     };

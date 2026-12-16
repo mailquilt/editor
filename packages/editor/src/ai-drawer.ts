@@ -81,6 +81,10 @@ export const aiDrawerStyles = css`
     }
   }
 
+  .ai-bar-card[data-instant] {
+    transition-duration: 0ms;
+  }
+
   /* Command prompt row */
   .ai-cmd-form {
     align-items: center;
@@ -138,7 +142,7 @@ export const aiDrawerStyles = css`
     padding: 0;
     transition:
       opacity 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
     width: 30px;
   }
 
@@ -222,7 +226,7 @@ export const aiDrawerStyles = css`
     transition:
       background-color 120ms ease,
       color 120ms ease,
-      transform 120ms var(--_mq-ease-out);
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
     white-space: nowrap;
   }
 
@@ -264,7 +268,7 @@ export const aiDrawerStyles = css`
     padding: 0 12px;
     transition:
       background-color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
     white-space: nowrap;
   }
 
@@ -1144,6 +1148,7 @@ export const renderAiFloatingBar = (options: AiFloatingBarOptions) => {
       <section
         aria-label=${text("ai.askAi")}
         class="ai-bar-card"
+        ?data-instant=${Boolean(controller.drawer.fromKeyboard)}
         data-place=${place("aiDrawer")}
         data-testid="ai-drawer"
       >

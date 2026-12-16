@@ -47,7 +47,7 @@ export interface AddingState {
   /** The Add panel while it's open, with what's typed in its search. */
   panel: { query: string } | undefined;
   /** The picker while it's open, where it adds, and what's typed in its search. */
-  picker: { at: AddPlace; query: string } | undefined;
+  picker: { at: AddPlace; fromKeyboard?: boolean; query: string } | undefined;
 }
 
 interface AddingHost {
@@ -155,7 +155,7 @@ export const createAdding = ({
     /** Opens the picker at a place, with focus in it. */
     openPicker(at: AddPlace, fromKeyboard: boolean) {
       pickerOpenedFrom = focus.current();
-      picker = { at, query: "" };
+      picker = { at, fromKeyboard, query: "" };
       focus.focusWhenRendered(
         { in: "addPicker", on: "adding" },
         { focusVisible: fromKeyboard }
@@ -600,6 +600,10 @@ export const addingStyles = css`
 
   .add-picker[data-flipped="true"] {
     transform-origin: bottom center;
+  }
+
+  .add-picker[data-instant] {
+    transition-duration: 0ms;
   }
 
   .add-picker .add-tile {
@@ -1181,6 +1185,7 @@ export const renderAddPicker = (api: PanelApi, inColumn: boolean) => {
     <div
       aria-label=${text("add.here")}
       class=${inColumn ? "ui add-picker in-column" : "ui add-picker"}
+      ?data-instant=${Boolean(picker.fromKeyboard)}
       data-place=${place("addPicker")}
       data-testid="add-picker"
       role="dialog"

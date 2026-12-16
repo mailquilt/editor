@@ -179,7 +179,9 @@ export const startScreenStyles = css`
     height: 100%;
     padding: var(--mq-space-2);
     text-align: start;
-    transition: transform var(--_mq-dur-press) var(--_mq-ease-out);
+    transition:
+      background-color 140ms ease,
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
     width: 100%;
   }
 
@@ -191,14 +193,9 @@ export const startScreenStyles = css`
     }
   }
 
-  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-    .starter:hover {
-      transform: translateY(-2px);
-    }
-  }
-
   .starter:active {
     background-color: var(--mq-color-surface-hover);
+    transform: scale(var(--_mq-press-scale));
   }
 
   .starter:focus-visible {
