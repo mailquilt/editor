@@ -2,6 +2,7 @@ import * as v from "valibot";
 
 import type { Command } from "./command-schema.js";
 import type { Block, BlocksDocument } from "./document.js";
+import { findBlock } from "./operations.js";
 import {
   headingTextSchema,
   linkHrefSchema,
@@ -10,6 +11,7 @@ import {
 import type { RichTextDocument, RichTextHeadingDocument } from "./rich-text.js";
 import type { TableCell } from "./table-block.js";
 import { tableRowsSchema } from "./table-block.js";
+import { plainObject, safeObjectKeys } from "./value-schemas.js";
 
 /** Reading direction of an email or translation variant. */
 export const TEXT_DIRECTIONS = ["ltr", "rtl"] as const;
@@ -51,6 +53,7 @@ export interface BlockTranslationOverride {
   content?: RichTextDocument | RichTextHeadingDocument;
   label?: string;
   alt?: string;
+  /** @deprecated Unused; retained for v6/v7 document backwards compatibility. */
   title?: string;
   href?: string;
   rows?: TableCell[][];
@@ -77,31 +80,130 @@ export const localeKeySchema = v.pipe(
 const blockTranslationOverrideSchema: v.GenericSchema<
   unknown,
   BlockTranslationOverride
-> = v.strictObject({
-  alt: v.optional(v.string()),
-  content: v.optional(v.union([richTextSchema, headingTextSchema])),
-  href: v.optional(linkHrefSchema),
-  label: v.optional(v.string()),
-  rows: v.optional(tableRowsSchema),
-  title: v.optional(v.string()),
-});
+> = v.pipe(
+  v.unknown(),
+  plainObject,
+  v.strictObject({
+    alt: v.optional(v.string()),
+    content: v.optional(v.union([richTextSchema, headingTextSchema])),
+    href: v.optional(linkHrefSchema),
+    label: v.optional(v.string()),
+    rows: v.optional(tableRowsSchema),
+    title: v.optional(v.string()),
+  })
+);
 
 export const translationVariantSchema: v.GenericSchema<
   unknown,
   TranslationVariant
-> = v.strictObject({
-  blocks: v.optional(
-    v.record(v.pipe(v.string(), v.nonEmpty()), blockTranslationOverrideSchema)
-  ),
-  direction: v.optional(textDirectionSchema),
-  plainText: v.optional(v.string()),
-  preheader: v.optional(v.string()),
-});
+> = v.pipe(
+  v.unknown(),
+  plainObject,
+  v.strictObject({
+    blocks: v.optional(
+      v.pipe(
+        v.unknown(),
+        plainObject,
+        safeObjectKeys,
+        v.record(
+          v.pipe(v.string(), v.nonEmpty()),
+          blockTranslationOverrideSchema
+        )
+      )
+    ),
+    direction: v.optional(textDirectionSchema),
+    plainText: v.optional(v.string()),
+    preheader: v.optional(v.string()),
+  })
+);
 
 export const translationsMapSchema: v.GenericSchema<
   unknown,
   Record<string, TranslationVariant>
-> = v.record(localeKeySchema, translationVariantSchema);
+> = v.pipe(
+  v.unknown(),
+  plainObject,
+  safeObjectKeys,
+  v.record(localeKeySchema, translationVariantSchema)
+);
+
+/**
+ * Overlays `override` onto `block.props` without silently discarding invalid
+ * fields, so `planSetTranslation` can validate the merged props against the
+ * Block's own schema.
+ */
+export const overlayBlockTranslationProps = (
+  block: Block,
+  override: BlockTranslationOverride
+): Record<string, unknown> => {
+  switch (block.type) {
+    case "text":
+    case "heading": {
+      return override.content === undefined
+        ? { ...block.props }
+        : { ...block.props, content: override.content };
+    }
+    case "button": {
+      return {
+        ...block.props,
+        ...(override.label === undefined ? {} : { label: override.label }),
+        ...(override.href === undefined ? {} : { href: override.href }),
+      };
+    }
+    case "image": {
+      return {
+        ...block.props,
+        ...(override.alt === undefined ? {} : { alt: override.alt }),
+        ...(override.href === undefined ? {} : { href: override.href }),
+      };
+    }
+    case "video": {
+      return {
+        ...block.props,
+        ...(override.label === undefined ? {} : { label: override.label }),
+        ...(override.alt === undefined ? {} : { alt: override.alt }),
+      };
+    }
+    case "table": {
+      return override.rows === undefined
+        ? { ...block.props }
+        : { ...block.props, rows: override.rows };
+    }
+    default: {
+      return { ...block.props };
+    }
+  }
+};
+
+const nonBlankOrUndefined = (value: string | undefined): string | undefined =>
+  value !== undefined && value.trim().length > 0 ? value : undefined;
+
+const applyImageTranslation = (
+  block: Extract<Block, { type: "image" }>,
+  override: BlockTranslationOverride
+): Block => {
+  if (block.props.decorative) {
+    return block;
+  }
+  const hasBaseLink = block.props.href !== undefined;
+  const safeAlt =
+    override.alt !== undefined &&
+    (!hasBaseLink || override.alt.trim().length > 0)
+      ? override.alt
+      : undefined;
+  const effectiveAlt = safeAlt ?? block.props.alt;
+  const canLink = Boolean(effectiveAlt && effectiveAlt.trim().length > 0);
+  return {
+    ...block,
+    props: {
+      ...block.props,
+      ...(safeAlt === undefined ? {} : { alt: safeAlt }),
+      ...(override.href !== undefined && canLink
+        ? { href: override.href }
+        : {}),
+    },
+  };
+};
 
 const applyBlockTranslation = (
   block: Block,
@@ -127,31 +229,26 @@ const applyBlockTranslation = (
         : block;
     }
     case "button": {
+      const nextLabel = nonBlankOrUndefined(override.label);
       return {
         ...block,
         props: {
           ...block.props,
-          ...(override.label === undefined ? {} : { label: override.label }),
+          ...(nextLabel === undefined ? {} : { label: nextLabel }),
           ...(override.href === undefined ? {} : { href: override.href }),
         },
       };
     }
     case "image": {
-      return {
-        ...block,
-        props: {
-          ...block.props,
-          ...(override.alt === undefined ? {} : { alt: override.alt }),
-          ...(override.href === undefined ? {} : { href: override.href }),
-        },
-      };
+      return applyImageTranslation(block, override);
     }
     case "video": {
+      const nextLabel = nonBlankOrUndefined(override.label);
       return {
         ...block,
         props: {
           ...block.props,
-          ...(override.label === undefined ? {} : { label: override.label }),
+          ...(nextLabel === undefined ? {} : { label: nextLabel }),
           ...(override.alt === undefined ? {} : { alt: override.alt }),
         },
       };
@@ -321,74 +418,196 @@ export const countTranslationProgress = (
   return { missingBlockIds, missingPreheader, total, translated };
 };
 
-const TRANSLATABLE_BLOCK_KEYS = new Set([
-  "alt",
-  "content",
-  "href",
-  "label",
-  "rows",
+const TRANSLATABLE_SETTINGS_KEYS = new Set([
+  "direction",
+  "plainText",
+  "preheader",
 ]);
 
-const rewriteSettingsForLocale = (
+const TRANSLATABLE_KEYS_BY_BLOCK_TYPE: Partial<
+  Record<Block["type"], ReadonlySet<string>>
+> = {
+  button: new Set(["href", "label"]),
+  heading: new Set(["content"]),
+  image: new Set(["alt", "href"]),
+  table: new Set(["rows"]),
+  text: new Set(["content"]),
+  video: new Set(["alt", "label"]),
+};
+
+const splitSettingsForLocale = (
   existing: TranslationVariant,
   locale: string,
   settings: Record<string, unknown>
-): Command | undefined => {
-  const { direction, plainText, preheader, ...rest } = settings;
-  const hasTranslatable =
-    direction !== undefined ||
-    plainText !== undefined ||
-    preheader !== undefined;
-  if (!hasTranslatable || Object.keys(rest).length > 0) {
-    return undefined;
+): readonly Command[] => {
+  const translatedEntries: [string, unknown][] = [];
+  const baseEntries: [string, unknown][] = [];
+  for (const [key, value] of Object.entries(settings)) {
+    if (value === undefined) {
+      continue;
+    }
+    if (TRANSLATABLE_SETTINGS_KEYS.has(key)) {
+      translatedEntries.push([key, value]);
+    } else {
+      baseEntries.push([key, value]);
+    }
   }
-  const next: TranslationVariant = { ...existing };
-  if (typeof direction === "string") {
-    next.direction = direction as TextDirection;
+  if (translatedEntries.length === 0) {
+    return [{ settings, type: "updateEmailSettings" }];
   }
-  if (typeof plainText === "string") {
-    next.plainText = plainText;
+  const nextEntries = new Map<string, unknown>(Object.entries(existing));
+  for (const [key, value] of translatedEntries) {
+    if (value === null) {
+      nextEntries.delete(key);
+    } else {
+      nextEntries.set(key, value);
+    }
   }
-  if (typeof preheader === "string") {
-    next.preheader = preheader;
+  const translationCommand: Command = {
+    locale,
+    type: "setTranslation",
+    variant: Object.fromEntries(nextEntries) as TranslationVariant,
+  };
+  if (baseEntries.length === 0) {
+    return [translationCommand];
   }
-  return { locale, type: "setTranslation", variant: next };
+  return [
+    {
+      settings: Object.fromEntries(baseEntries),
+      type: "updateEmailSettings",
+    },
+    translationCommand,
+  ];
 };
 
-const rewriteBlockForLocale = (
+const splitBlockForLocale = (
+  document: BlocksDocument,
   existing: TranslationVariant,
   locale: string,
   blockId: string,
   props: Record<string, unknown>
-): Command | undefined => {
-  const entries = Object.entries(props);
-  if (
-    entries.length === 0 ||
-    !entries.every(([key]) => TRANSLATABLE_BLOCK_KEYS.has(key))
-  ) {
-    return undefined;
+): readonly Command[] => {
+  const block = findBlock(document, blockId);
+  if (!block) {
+    return [{ blockId, props, type: "updateBlockProps" } as Command];
   }
-  const currentEntries = Object.entries(existing.blocks?.[blockId] ?? {});
-  const nextMap = new Map<string, unknown>(currentEntries);
-  for (const [key, value] of entries) {
+  const allowedKeys = TRANSLATABLE_KEYS_BY_BLOCK_TYPE[block.type];
+  if (!allowedKeys) {
+    return [{ blockId, props, type: "updateBlockProps" } as Command];
+  }
+  const translatedEntries: [string, unknown][] = [];
+  const baseEntries: [string, unknown][] = [];
+  for (const [key, value] of Object.entries(props)) {
+    if (value === undefined) {
+      continue;
+    }
+    if (allowedKeys.has(key)) {
+      translatedEntries.push([key, value]);
+    } else {
+      baseEntries.push([key, value]);
+    }
+  }
+  if (translatedEntries.length === 0) {
+    return [{ blockId, props, type: "updateBlockProps" } as Command];
+  }
+  const currentBlockOverride =
+    existing.blocks && Object.hasOwn(existing.blocks, blockId)
+      ? existing.blocks[blockId]
+      : undefined;
+  const nextMap = new Map<string, unknown>(
+    Object.entries(currentBlockOverride ?? {})
+  );
+  for (const [key, value] of translatedEntries) {
     if (value === null) {
       nextMap.delete(key);
     } else {
       nextMap.set(key, value);
     }
   }
-  const nextBlock = Object.fromEntries(nextMap) as BlockTranslationOverride;
-  return {
+  const nextBlocksMap = new Map<string, BlockTranslationOverride>(
+    Object.entries(existing.blocks ?? {})
+  );
+  if (nextMap.size === 0) {
+    nextBlocksMap.delete(blockId);
+  } else {
+    nextBlocksMap.set(
+      blockId,
+      Object.fromEntries(nextMap) as BlockTranslationOverride
+    );
+  }
+  const translationCommand: Command = {
     locale,
     type: "setTranslation",
     variant: {
       ...existing,
-      blocks: {
-        ...existing.blocks,
-        [blockId]: nextBlock,
-      },
+      blocks: Object.fromEntries(nextBlocksMap),
     },
   };
+  if (baseEntries.length === 0) {
+    return [translationCommand];
+  }
+  return [
+    {
+      blockId,
+      props: Object.fromEntries(baseEntries),
+      type: "updateBlockProps",
+    } as Command,
+    translationCommand,
+  ];
+};
+
+/**
+ * Rewrites a batch of `Command`s for a non-default translation `locale`,
+ * splitting mixed copy+style edits so shared styles apply to the base document
+ * while translated copy writes to `document.translations[locale]`, and
+ * accumulating sequential `setTranslation` edits across the batch.
+ */
+export const rewriteCommandsForLocale = (
+  document: BlocksDocument,
+  locale: string | undefined,
+  commands: readonly Command[]
+): readonly Command[] => {
+  if (!locale) {
+    return commands;
+  }
+  const workingTranslations = new Map<string, TranslationVariant>(
+    Object.entries(document.translations ?? {})
+  );
+  const currentVariant = (): TranslationVariant =>
+    workingTranslations.get(locale) ?? {
+      blocks: {},
+      direction: isRtlLanguage(locale) ? "rtl" : "ltr",
+    };
+  const result: Command[] = [];
+  for (const command of commands) {
+    let expanded: readonly Command[];
+    if (command.type === "updateEmailSettings") {
+      expanded = splitSettingsForLocale(
+        currentVariant(),
+        locale,
+        command.settings
+      );
+    } else if (command.type === "updateBlockProps") {
+      expanded = splitBlockForLocale(
+        document,
+        currentVariant(),
+        locale,
+        command.blockId,
+        command.props
+      );
+    } else {
+      expanded = [command];
+    }
+    for (const step of expanded) {
+      if (step.type === "setTranslation") {
+        workingTranslations.set(step.locale, step.variant);
+      } else if (step.type === "removeTranslation") {
+        workingTranslations.delete(step.locale);
+      }
+      result.push(step);
+    }
+  }
+  return result;
 };
 
 /**
@@ -404,20 +623,9 @@ export const rewriteCommandForLocale = (
   if (!locale) {
     return undefined;
   }
-  const existing: TranslationVariant = document.translations?.[locale] ?? {
-    blocks: {},
-    direction: isRtlLanguage(locale) ? "rtl" : "ltr",
-  };
-  if (command.type === "updateEmailSettings") {
-    return rewriteSettingsForLocale(existing, locale, command.settings);
-  }
-  if (command.type === "updateBlockProps") {
-    return rewriteBlockForLocale(
-      existing,
-      locale,
-      command.blockId,
-      command.props
-    );
+  const rewritten = rewriteCommandsForLocale(document, locale, [command]);
+  if (rewritten.length === 1 && rewritten[0]?.type === "setTranslation") {
+    return rewritten[0];
   }
   return undefined;
 };

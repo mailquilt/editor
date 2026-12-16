@@ -9,10 +9,13 @@ import {
   getEmailFieldSpecs,
   getEmailStyleFieldSpecs,
   getRowFieldSpecs,
+  headingText,
+  isWebFont,
   resolveBlockStyle,
   resolveColumnStyle,
   resolveRowStyle,
   rewriteCommandForLocale,
+  rewriteCommandsForLocale,
   richText,
 } from "../src/index.js";
 import type { Block, FieldSpec } from "../src/index.js";
@@ -67,6 +70,8 @@ describe("public Inspector FieldSpec helpers", () => {
       });
       assertPlainEnglishSpecs(specs);
       expect(specs.some((spec) => spec.section === "box")).toBe(true);
+      const keys = specs.map((spec) => spec.key);
+      expect(new Set(keys).size).toBe(keys.length);
     }
   });
 
@@ -195,7 +200,7 @@ describe("cascading style resolvers", () => {
     });
 
     const heading = resolveBlockStyle(
-      { props: { content: richText("Title"), level: 1 }, type: "heading" },
+      { props: { content: headingText("Title"), level: 1 }, type: "heading" },
       { settings }
     );
     expect(heading).toMatchObject({
@@ -280,5 +285,107 @@ describe(rewriteCommandForLocale, () => {
       type: "updateBlockProps",
     });
     expect(layoutOnly).toBeUndefined();
+
+    // Missing block ID falls through to updateBlockProps instead of writing orphan translation
+    expect(
+      rewriteCommandForLocale(doc, "ar", {
+        blockId: "missing-id",
+        props: { content: richText("x") },
+        type: "updateBlockProps",
+      })
+    ).toBeUndefined();
+
+    // Clearing preheader with null deletes preheader in variant
+    const withAr = {
+      ...doc,
+      translations: {
+        ar: { blocks: {}, direction: "rtl" as const, preheader: "مرحبا" },
+      },
+    };
+    expect(
+      rewriteCommandForLocale(withAr, "ar", {
+        settings: { preheader: null },
+        type: "updateEmailSettings",
+      })
+    ).toStrictEqual({
+      locale: "ar",
+      type: "setTranslation",
+      variant: { blocks: {}, direction: "rtl" },
+    });
+
+    // Prototype locale keys don't hit Object.prototype
+    expect(
+      rewriteCommandForLocale(doc, "toString", {
+        blockId,
+        props: { content: richText("x") },
+        type: "updateBlockProps",
+      })
+    ).toMatchObject({
+      locale: "toString",
+      type: "setTranslation",
+      variant: { direction: "ltr" },
+    });
+  });
+
+  it("accumulates sequential translations and splits mixed patches in rewriteCommandsForLocale", () => {
+    const doc = createEmail();
+    const blockId = doc.rows[0]?.columns[0]?.blocks[0]?.id ?? "";
+    const batch = rewriteCommandsForLocale(doc, "fr", [
+      {
+        blockId,
+        props: { content: richText("Bonjour"), paddingTop: 24 },
+        type: "updateBlockProps",
+      },
+      {
+        settings: { preheader: "Salut", width: 640 },
+        type: "updateEmailSettings",
+      },
+    ]);
+    expect(batch).toMatchObject([
+      { blockId, props: { paddingTop: 24 }, type: "updateBlockProps" },
+      {
+        locale: "fr",
+        type: "setTranslation",
+        variant: { blocks: { [blockId]: { content: richText("Bonjour") } } },
+      },
+      { settings: { width: 640 }, type: "updateEmailSettings" },
+      {
+        locale: "fr",
+        type: "setTranslation",
+        variant: {
+          blocks: { [blockId]: { content: richText("Bonjour") } },
+          preheader: "Salut",
+        },
+      },
+    ]);
+
+    // removeTranslation clears accumulated state in the same batch instead of resurrecting deleted blocks
+    const withFr = {
+      ...doc,
+      translations: {
+        fr: {
+          blocks: { [blockId]: { content: richText("Ancien") } },
+          preheader: "Ancien",
+        },
+      },
+    };
+    const afterRemove = rewriteCommandsForLocale(withFr, "fr", [
+      { locale: "fr", type: "removeTranslation" },
+      { settings: { preheader: "Nouveau" }, type: "updateEmailSettings" },
+    ]);
+    expect(afterRemove[1]).toStrictEqual({
+      locale: "fr",
+      type: "setTranslation",
+      variant: { blocks: {}, direction: "ltr", preheader: "Nouveau" },
+    });
+  });
+
+  it("isWebFont safely narrows unknown inputs", () => {
+    expect(isWebFont(null as never)).toBe(false);
+    expect(isWebFont(undefined as never)).toBe(false);
+    expect(isWebFont("Inter" as never)).toBe(false);
+    expect(
+      isWebFont({ name: "Inter", url: "https://fonts.example/inter.css" })
+    ).toBe(true);
   });
 });

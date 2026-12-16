@@ -22,6 +22,71 @@ export const plainObject = v.check(
   "Expected an object, not a list or another kind of object"
 );
 
+/** Whether a plain object has no own prototype-polluting keys. */
+export const hasSafeObjectKeys = (value: unknown): boolean =>
+  !isPlainObject(value) ||
+  !(
+    Object.hasOwn(value, "__proto__") ||
+    Object.hasOwn(value, "constructor") ||
+    Object.hasOwn(value, "prototype")
+  );
+
+/** Refuses plain objects with own `__proto__`, `constructor`, or `prototype` keys. */
+export const safeObjectKeys = omitFromJsonSchema(
+  v.check(
+    hasSafeObjectKeys,
+    "Object keys cannot be __proto__, constructor, or prototype"
+  )
+);
+
+const checkJsonValue = (value: unknown, seen: Set<object>): boolean => {
+  if (
+    value === null ||
+    value === undefined ||
+    typeof value === "string" ||
+    typeof value === "boolean"
+  ) {
+    return true;
+  }
+  if (typeof value === "number") {
+    return Number.isFinite(value);
+  }
+  if (typeof value !== "object" || seen.has(value)) {
+    return false;
+  }
+  if (Array.isArray(value)) {
+    seen.add(value);
+    const ok = value.every(
+      (item) => item !== undefined && checkJsonValue(item, seen)
+    );
+    seen.delete(value);
+    return ok;
+  }
+  if (!isPlainObject(value) || !hasSafeObjectKeys(value)) {
+    return false;
+  }
+  seen.add(value);
+  for (const item of Object.values(value)) {
+    if (!checkJsonValue(item, seen)) {
+      seen.delete(value);
+      return false;
+    }
+  }
+  seen.delete(value);
+  return true;
+};
+
+/** Refuses non-JSON values (functions, Dates, Maps, NaN/Infinity, circular refs, or prototype keys). */
+export const jsonObject = omitFromJsonSchema(
+  v.check(
+    (input: unknown) =>
+      typeof input !== "object" ||
+      input === null ||
+      (isPlainObject(input) && checkJsonValue(input, new Set())),
+    "Expected a JSON-serializable plain object without prototype keys"
+  )
+);
+
 const caseInsensitive = (word: string) =>
   [...word]
     .map((character) =>

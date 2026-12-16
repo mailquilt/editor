@@ -7,7 +7,7 @@ import type {
   CustomBlockDefinition,
   PublicSettingsField,
 } from "./custom-blocks.js";
-import { imageSrcSchema, MERGE_TAG } from "./rich-text.js";
+import { imageSrcSchema, isAllowedImageSrc, MERGE_TAG } from "./rich-text.js";
 import { describeIssues } from "./validation.js";
 import { colorSchema } from "./value-schemas.js";
 
@@ -222,21 +222,35 @@ const renderPillCountdown = (
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto;"><tbody><tr><td align="center" style="background-color:${escapeHtml(bg)};color:${escapeHtml(digitColor)};border-radius:999px;padding:10px 20px;font-family:${escapeHtml(fontFamily)};font-size:18px;font-weight:700;line-height:24px;letter-spacing:0.04em;">${escapeHtml(summary)}</td></tr></tbody></table>`;
 };
 
+const asString = (value: unknown): string | undefined =>
+  typeof value === "string" ? value : undefined;
+
+const safeStyle = (value: unknown): CountdownStyle =>
+  value === "boxed" || value === "minimal" || value === "pill"
+    ? value
+    : COUNTDOWN_DEFAULTS.style;
+
+const safeColor = (value: unknown, fallback: string): string =>
+  typeof value === "string" && v.is(colorSchema, value) ? value : fallback;
+
 const checkCountdownDigits = (
   props: CountdownBlockProps,
   visualStyle: CountdownStyle,
   surfaceBg: readonly [number, number, number, number],
   defaultTextColor: string
 ): CustomBlockCheckProblem | undefined => {
-  if (props.imageUrl !== undefined) {
+  const imageUrl = asString(props.imageUrl)?.trim();
+  if (imageUrl) {
     return undefined;
   }
   const bg =
     visualStyle === "minimal"
       ? surfaceBg
-      : parseColor(props.backgroundColor ?? COUNTDOWN_DEFAULTS.backgroundColor);
+      : parseColor(
+          asString(props.backgroundColor) ?? COUNTDOWN_DEFAULTS.backgroundColor
+        );
   const fg = parseColor(
-    props.digitColor ??
+    asString(props.digitColor) ??
       (visualStyle === "minimal"
         ? defaultTextColor
         : COUNTDOWN_DEFAULTS.digitColor)
@@ -264,10 +278,15 @@ const checkCountdownLabel = (
   props: CountdownBlockProps,
   surfaceBg: readonly [number, number, number, number]
 ): CustomBlockCheckProblem | undefined => {
-  if ((props.label ?? COUNTDOWN_DEFAULTS.label).trim() === "") {
+  const label =
+    asString(props.label) ??
+    (props.label === undefined ? COUNTDOWN_DEFAULTS.label : "");
+  if (label.trim() === "") {
     return undefined;
   }
-  const labelFg = parseColor(props.labelColor ?? COUNTDOWN_DEFAULTS.labelColor);
+  const labelFg = parseColor(
+    asString(props.labelColor) ?? COUNTDOWN_DEFAULTS.labelColor
+  );
   if (!labelFg) {
     return undefined;
   }
@@ -306,7 +325,7 @@ export const countdownBlock: CustomBlockDefinition<CountdownBlockProps> =
             "Countdown targetDate must be a valid ISO 8601 date/time string or Merge Tag.",
         });
       }
-      const visualStyle = props.style ?? COUNTDOWN_DEFAULTS.style;
+      const visualStyle = safeStyle(props.style);
       const surfaceBg =
         parseColor(
           ctx.style.emailBackgroundColor ?? ctx.settings.backgroundColor
@@ -339,29 +358,39 @@ export const countdownBlock: CustomBlockDefinition<CountdownBlockProps> =
     label: "Countdown",
     renderHtml(props, ctx) {
       const { fontFamily } = ctx.settings;
-      const visualStyle = props.style ?? COUNTDOWN_DEFAULTS.style;
-      const bg = props.backgroundColor ?? COUNTDOWN_DEFAULTS.backgroundColor;
-      const labelColor = props.labelColor ?? COUNTDOWN_DEFAULTS.labelColor;
-      const digitColor =
-        props.digitColor ??
-        (visualStyle === "minimal"
+      const visualStyle = safeStyle(props.style);
+      const bg = safeColor(
+        props.backgroundColor,
+        COUNTDOWN_DEFAULTS.backgroundColor
+      );
+      const labelColor = safeColor(
+        props.labelColor,
+        COUNTDOWN_DEFAULTS.labelColor
+      );
+      const digitColor = safeColor(
+        props.digitColor,
+        visualStyle === "minimal"
           ? (ctx.style.textColor ?? "#14161a")
-          : COUNTDOWN_DEFAULTS.digitColor);
+          : COUNTDOWN_DEFAULTS.digitColor
+      );
+      const label = asString(props.label);
+      const targetDate = asString(props.targetDate) ?? "";
+      const imageUrl = asString(props.imageUrl)?.trim();
 
-      if (props.imageUrl !== undefined && props.imageUrl.trim() !== "") {
+      if (imageUrl && isAllowedImageSrc(imageUrl)) {
         return renderImageCountdown(
-          props.imageUrl,
-          props.label,
-          props.targetDate,
+          imageUrl,
+          label,
+          targetDate,
           labelColor,
           fontFamily
         );
       }
 
-      const { expired, parts } = computeRemaining(props.targetDate, Date.now());
+      const { expired, parts } = computeRemaining(targetDate, Date.now());
       if (expired) {
         const expiredText =
-          props.expiredMessage ?? COUNTDOWN_DEFAULTS.expiredMessage;
+          asString(props.expiredMessage) ?? COUNTDOWN_DEFAULTS.expiredMessage;
         return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tbody><tr><td align="center" style="font-family:${escapeHtml(fontFamily)};font-size:16px;font-weight:600;line-height:24px;color:${escapeHtml(labelColor)};">${escapeHtml(expiredText)}</td></tr></tbody></table>`;
       }
 
@@ -381,21 +410,24 @@ export const countdownBlock: CustomBlockDefinition<CountdownBlockProps> =
         inner = renderBoxedTiles(units, bg, digitColor, labelColor, fontFamily);
       }
 
-      const trimmedLabel = props.label?.trim() ?? "";
+      const trimmedLabel = label?.trim() ?? "";
       const headingRow = trimmedLabel
         ? `<tr><td align="center" style="padding:0 0 10px 0;font-family:${escapeHtml(fontFamily)};font-size:13px;font-weight:600;line-height:18px;color:${escapeHtml(labelColor)};">${escapeHtml(trimmedLabel)}</td></tr>`
         : "";
       return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tbody>${headingRow}<tr><td align="center">${inner}</td></tr></tbody></table>`;
     },
     renderText(props) {
-      const targetMs = Date.parse(props.targetDate);
+      const targetDate = asString(props.targetDate) ?? "";
+      const targetMs = Date.parse(targetDate);
       if (!Number.isNaN(targetMs) && targetMs <= Date.now()) {
-        return props.expiredMessage ?? COUNTDOWN_DEFAULTS.expiredMessage;
+        return (
+          asString(props.expiredMessage) ?? COUNTDOWN_DEFAULTS.expiredMessage
+        );
       }
-      const trimmedLabel = props.label?.trim() ?? "";
+      const trimmedLabel = asString(props.label)?.trim() ?? "";
       return trimmedLabel
-        ? `${trimmedLabel}: Ends ${props.targetDate}`
-        : `Ends ${props.targetDate}`;
+        ? `${trimmedLabel}: Ends ${targetDate}`
+        : `Ends ${targetDate}`;
     },
     type: "countdown",
     validate(raw) {

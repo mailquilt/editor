@@ -54,6 +54,7 @@ export { NEW_EMAIL_WIDTH } from "./create-email.js";
 export { rowLayoutOf } from "./row-layouts.js";
 export { findBlockPosition, findRowByColumn } from "./operations.js";
 export { CONTENT_PROP_KEYS } from "./dynamic.js";
+export { rewriteCommandsForLocale } from "./translations.js";
 export {
   isAllowedImageSrc,
   isAllowedLinkHref,

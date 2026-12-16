@@ -2,6 +2,7 @@ import * as v from "valibot";
 
 import type { Block, BlocksDocument, Row } from "./document.js";
 import { createId } from "./document.js";
+import { omitFromJsonSchema } from "./validation.js";
 
 /** Built-in ESP syntaxes supported for Merge Tag and dynamic rule output. */
 export const BUILTIN_MERGE_TAG_SYNTAXES = [
@@ -106,11 +107,21 @@ const identifierSchema = v.pipe(
   )
 );
 
+const finiteNumberSchema = v.pipe(
+  v.number(),
+  omitFromJsonSchema(
+    v.check(
+      (value: number) => Number.isFinite(value),
+      "Must be a finite number"
+    )
+  )
+);
+
 const conditionRuleSchema: v.GenericSchema<unknown, ConditionRule> =
   v.strictObject({
     field: pathSchema,
     operator: v.picklist(CONDITION_OPERATORS),
-    value: v.optional(v.union([v.string(), v.number(), v.boolean()])),
+    value: v.optional(v.union([v.string(), finiteNumberSchema, v.boolean()])),
   });
 
 export const displayConditionSchema: v.GenericSchema<
@@ -153,14 +164,15 @@ export const CONTENT_PROP_KEYS: ReadonlySet<string> = new Set([
   "alt",
   "content",
   "data",
+  "decorative",
   "href",
   "html",
-  "items",
   "label",
   "links",
+  "playThumbnail",
   "rows",
   "src",
-  "title",
+  "thumbnail",
   "url",
 ]);
 
@@ -225,16 +237,16 @@ export const resolvePathValue = (
   values: Record<string, unknown>,
   path: string
 ): unknown => {
+  const segments = path.split(".");
+  if (segments.some((segment) => BLOCKED_PATH_KEYS.has(segment))) {
+    return undefined;
+  }
   if (Object.hasOwn(values, path)) {
     return values[path];
   }
   let current: unknown = values;
-  for (const segment of path.split(".")) {
-    if (
-      BLOCKED_PATH_KEYS.has(segment) ||
-      current === null ||
-      typeof current !== "object"
-    ) {
+  for (const segment of segments) {
+    if (current === null || typeof current !== "object") {
       return undefined;
     }
     const record = current as Record<string, unknown>;
@@ -244,6 +256,23 @@ export const resolvePathValue = (
     current = record[segment];
   }
   return current;
+};
+
+const isComparablePrimitive = (
+  value: unknown
+): value is string | number | boolean =>
+  typeof value === "string" ||
+  typeof value === "number" ||
+  typeof value === "boolean";
+
+const valuesEqual = (
+  actual: unknown,
+  expected: ConditionRule["value"]
+): boolean => {
+  if (!isComparablePrimitive(actual) || expected === undefined) {
+    return false;
+  }
+  return actual === expected || String(actual) === String(expected);
 };
 
 const containsValue = (actual: unknown, expected: unknown): boolean => {
@@ -261,8 +290,7 @@ const RULE_EVALUATORS: Record<
   (actual: unknown, expected: ConditionRule["value"]) => boolean
 > = {
   contains: containsValue,
-  equals: (actual, expected) =>
-    actual === expected || String(actual) === String(expected),
+  equals: valuesEqual,
   exists: (actual) => actual !== undefined && actual !== null && actual !== "",
   gt: (actual, expected) =>
     typeof actual === "number" &&
@@ -273,8 +301,7 @@ const RULE_EVALUATORS: Record<
     typeof expected === "number" &&
     actual < expected,
   notContains: (actual, expected) => !containsValue(actual, expected),
-  notEquals: (actual, expected) =>
-    actual !== expected && String(actual) !== String(expected),
+  notEquals: (actual, expected) => !valuesEqual(actual, expected),
   notExists: (actual) =>
     actual === undefined || actual === null || actual === "",
 };

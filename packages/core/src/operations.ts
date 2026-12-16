@@ -87,10 +87,7 @@ export type Operation =
 const columnsIn = (document: BlocksDocument) =>
   document.rows.flatMap(({ columns }) => columns);
 
-/**
- * A Block and where it is, or undefined if it isn't in the document.
- * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
- */
+/** A Block and where it is, or undefined if it isn't in the document. */
 export const findBlockPosition = (
   document: BlocksDocument,
   blockId: string
@@ -243,18 +240,24 @@ export const applyOperation = (
     }
     case "setProps": {
       if ("emailSettings" in operation) {
-        document.settings = operation.props;
+        document.settings = structuredClone(operation.props);
       } else if ("rowId" in operation) {
-        getRow(document, operation.rowId).props = operation.props;
+        getRow(document, operation.rowId).props = structuredClone(
+          operation.props
+        );
       } else if ("columnId" in operation) {
-        getColumn(document, operation.columnId).props = operation.props;
+        getColumn(document, operation.columnId).props = structuredClone(
+          operation.props
+        );
       } else {
         const block = findBlock(document, operation.blockId);
         if (!block) {
           throw new Error(noSuchItem("Block", operation.blockId));
         }
         // Safe: `planUpdateBlockProps` checked these props against `block.type`'s schema.
-        (block as { props: Block["props"] }).props = operation.props;
+        (block as { props: Block["props"] }).props = structuredClone(
+          operation.props
+        );
       }
       break;
     }

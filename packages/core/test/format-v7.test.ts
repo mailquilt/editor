@@ -229,4 +229,41 @@ describe("Format v7 — createHtmlEditor undo/redo & coalescing", () => {
     const unionDoc: EmailDocument = editor.getDocument();
     expect(isHtmlDocument(unionDoc)).toBe(true);
   });
+
+  it("strips explicit undefined keys in createHtmlEmail and updateHtmlSettings, and keeps legacy languages editable", () => {
+    const doc = createHtmlEmail({
+      settings: { language: "en_US", preheader: undefined },
+    });
+    expect("preheader" in doc.settings).toBe(false);
+
+    const editor = createHtmlEditor({ document: doc });
+    // Legacy language untouched: updating preheader succeeds
+    expect(
+      editor.apply({
+        settings: { preheader: "Hello" },
+        type: "updateHtmlSettings",
+      })
+    ).toStrictEqual({ ok: true });
+
+    // Explicit undefined in patch preserves existing preheader
+    expect(
+      editor.apply({
+        settings: { direction: "rtl", preheader: undefined },
+        type: "updateHtmlSettings",
+      })
+    ).toStrictEqual({ ok: true });
+    expect(editor.getDocument().settings).toStrictEqual({
+      direction: "rtl",
+      language: "en_US",
+      preheader: "Hello",
+    });
+
+    // Changing language to an invalid code is still refused
+    expect(
+      editor.apply({
+        settings: { language: "bad_lang!" },
+        type: "updateHtmlSettings",
+      })
+    ).toMatchObject({ code: "invalidProps", ok: false });
+  });
 });

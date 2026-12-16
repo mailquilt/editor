@@ -19,8 +19,10 @@ import type {
 } from "../src/index.js";
 import {
   createEmail,
+  getBlockFieldSpecs,
   headingText,
   MailquiltError,
+  resolveBlockStyle,
   richText,
 } from "../src/index.js";
 
@@ -176,3 +178,20 @@ export const readSetProps = (operation: Operation) => {
   const invalid: EmailSettings = operation.props;
   return [next, prev, invalid];
 };
+
+export const validButtonSpecs = getBlockFieldSpecs({
+  props: { label: "Buy" },
+  type: "button",
+});
+
+export const badButtonSpecs = getBlockFieldSpecs({
+  // @ts-expect-error Mismatched Block type and props must fail type-checking.
+  props: { height: 24 },
+  type: "button",
+});
+
+export const badButtonStyle = resolveBlockStyle({
+  // @ts-expect-error Mismatched Block type and props must fail type-checking.
+  props: { height: 24 },
+  type: "button",
+});

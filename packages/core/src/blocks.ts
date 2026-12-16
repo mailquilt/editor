@@ -50,8 +50,9 @@ import { omitFromJsonSchema, parseProps } from "./validation.js";
 import {
   colorSchema,
   fontSizeSchema,
-  plainObject,
+  jsonObject,
   pixelSchema,
+  plainObject,
   solidColorSchema,
   wholePixelsSchema,
 } from "./value-schemas.js";
@@ -773,7 +774,7 @@ const customBlockSchema: v.GenericSchema<unknown, CustomBlockProps> =
         "A Custom Block's type must start with a lowercase letter and use only lowercase letters, digits, colons, underscores or hyphens"
       )
     ),
-    data: v.pipe(v.unknown(), plainObject, v.looseObject({})),
+    data: v.pipe(v.unknown(), plainObject, jsonObject, v.looseObject({})),
   });
 
 const customBlock = {
@@ -846,10 +847,7 @@ const entriesOf = (schema: v.GenericSchema): v.ObjectEntries => {
   return (object as { entries: v.ObjectEntries }).entries;
 };
 
-/**
- * What `phoneValueKeys` asks for Phone-only settings of.
- * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
- */
+/** What `phoneValueKeys` asks for Phone-only settings of. */
 export type PhoneValueTarget =
   | { kind: "row" }
   | { kind: "column" }
@@ -875,7 +873,6 @@ const targetSchema = (target: PhoneValueTarget) => {
 /**
  * The settings of a Row, Column, or Block type that can have a Phone value,
  * from its schema.
- * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const phoneValueKeys = (target: PhoneValueTarget): readonly string[] => {
   const schema = targetSchema(target);

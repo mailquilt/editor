@@ -5,6 +5,7 @@ import type {
   EmailSettings,
   EmailStyle,
   HtmlEmailSettings,
+  WebFont,
 } from "./document.js";
 import { mergeTagSyntaxSchema } from "./dynamic.js";
 import { MERGE_TAG } from "./rich-text.js";
@@ -17,6 +18,7 @@ import {
   fontFamilyNames,
   fontFamilySchema,
   fontSizeSchema,
+  isPlainObject,
   nonNegativePixelSchema,
   pixelSchema,
   plainObject,
@@ -53,18 +55,12 @@ const webFontSchema = v.strictObject({
   url: webFontUrlSchema,
 });
 
-/**
- * Whether a font's name and URL are ones the email can store, as the editor
- * checks the Host app's fonts before offering them.
- * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
- */
-export const isWebFont = (font: { name: unknown; url: unknown }) =>
+/** Whether a value has a valid `WebFont` `name` and `https:` stylesheet `url`. */
+export const isWebFont = (font: unknown): font is WebFont =>
+  isPlainObject(font) &&
   v.is(webFontSchema, { name: font.name, url: font.url });
 
-/**
- * Whether a font family is one the email's settings take.
- * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
- */
+/** Whether a value is a valid CSS font family list accepted by email settings. */
 export const isFontFamily = (value: unknown) => v.is(fontFamilySchema, value);
 
 const webFontsSchema = v.pipe(

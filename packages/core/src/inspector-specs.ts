@@ -6,9 +6,10 @@ import {
   TEXT_LOOK,
 } from "./block-look.js";
 import { blockSettingsFields, phoneValueKeys } from "./blocks.js";
+import type { BlockProps, BlockType } from "./blocks.js";
 import { MAX_CORNERS } from "./box-settings.js";
 import { COLUMN_SETTINGS_FIELDS } from "./column-settings.js";
-import type { Block, EmailStyle, Row } from "./document.js";
+import type { EmailStyle, Row } from "./document.js";
 import { EMAIL_SETTINGS_FIELDS } from "./email-settings.js";
 import { rowSettingsFields } from "./row-settings.js";
 import type { SettingsField } from "./settings-fields.js";
@@ -361,13 +362,20 @@ const FONT_OPTIONS: readonly FieldSpecOption[] = [
   { label: "Verdana", value: "Verdana, Geneva, sans-serif" },
 ];
 
+type BlockFieldSpecInput = {
+  [Type in BlockType]: {
+    readonly props: BlockProps[Type];
+    readonly type: Type;
+  };
+}[BlockType];
+
 /**
  * Returns plain-English Inspector field descriptors for a Block's content
  * settings (`section: "content"`) and Box settings (`section: "box"`), with
  * resolved defaults from `style` and per-field `supportsPhone` metadata.
  */
 export const getBlockFieldSpecs = (
-  block: Pick<Block, "props" | "type">,
+  block: BlockFieldSpecInput,
   style: EmailStyle = {}
 ): readonly FieldSpec[] => {
   const phoneKeys = new Set(
@@ -379,9 +387,10 @@ export const getBlockFieldSpecs = (
       : blockSettingsFields(block, style).map((field) =>
           toFieldSpec(field, "content", phoneKeys)
         );
-  const boxFields = blockBoxFields(block.type, style).map((field) =>
-    toFieldSpec(field, "box", phoneKeys)
-  );
+  const contentKeys = new Set(contentFields.map((field) => field.key));
+  const boxFields = blockBoxFields(block.type, style)
+    .filter((field) => !contentKeys.has(field.key))
+    .map((field) => toFieldSpec(field, "box", phoneKeys));
   return [...contentFields, ...boxFields];
 };
 

@@ -42,7 +42,7 @@ import type { RowLayout } from "./row-layouts.js";
 import type { RowProps } from "./row-settings.js";
 import {
   resolveDocumentLocale,
-  rewriteCommandForLocale,
+  rewriteCommandsForLocale,
 } from "./translations.js";
 
 /** Selected target inside a `BlocksDocument`: a Block, a Column, or a Row. */
@@ -428,18 +428,98 @@ export const createEditorController = (
       drafts: Object.freeze({ ...drafts }),
       kind: doc.kind,
       locale,
-      selection,
+      selection: selection ? Object.freeze({ ...selection }) : null,
     });
   };
 
   let snapshot: EditorControllerSnapshot | undefined;
+  let docEpoch = 0;
+  let flushing = false;
+  let stateNotifyPending = false;
+  const pendingBlockOps: {
+    epoch: number;
+    meta: ChangeMeta;
+    ops: readonly Operation[];
+  }[] = [];
+  const pendingHtmlOps: {
+    epoch: number;
+    meta: ChangeMeta;
+    ops: readonly HtmlOperation[];
+  }[] = [];
+  let deferNotifyDepth = 0;
+  let deferredNotifyPending = false;
+
+  const drainOpQueue = <Op>(
+    queue: { epoch: number; meta: ChangeMeta; ops: readonly Op[] }[],
+    targets: ReadonlySet<(ops: readonly Op[], meta: ChangeMeta) => void>,
+    recordFailure: (error: unknown) => void
+  ) => {
+    while (queue.length > 0) {
+      const batch = queue.shift();
+      if (!batch || batch.epoch !== docEpoch) {
+        continue;
+      }
+      const current = [...targets];
+      for (const listener of current) {
+        if (batch.epoch !== docEpoch) {
+          break;
+        }
+        try {
+          listener(batch.ops, batch.meta);
+        } catch (error) {
+          recordFailure(error);
+        }
+      }
+    }
+  };
+
+  const flushListeners = () => {
+    snapshot = makeSnapshot();
+    stateNotifyPending = true;
+    if (flushing) {
+      return;
+    }
+    flushing = true;
+    let failure: { error: unknown } | undefined;
+    const recordFailure = (error: unknown) => {
+      failure ??= { error };
+    };
+    try {
+      while (
+        pendingBlockOps.length > 0 ||
+        pendingHtmlOps.length > 0 ||
+        stateNotifyPending
+      ) {
+        drainOpQueue(pendingBlockOps, opListeners, recordFailure);
+        drainOpQueue(pendingHtmlOps, htmlOpListeners, recordFailure);
+        if (stateNotifyPending) {
+          stateNotifyPending = false;
+          const current = [...listeners];
+          for (const listener of current) {
+            try {
+              listener();
+            } catch (error) {
+              recordFailure(error);
+            }
+          }
+        }
+      }
+    } finally {
+      flushing = false;
+    }
+
+    if (failure) {
+      throw failure.error;
+    }
+  };
 
   const notify = () => {
-    snapshot = makeSnapshot();
-    const current = [...listeners];
-    for (const listener of current) {
-      listener();
+    if (deferNotifyDepth > 0) {
+      snapshot = makeSnapshot();
+      deferredNotifyPending = true;
+      return;
     }
+    flushListeners();
   };
 
   const reconcileSelection = () => {
@@ -458,6 +538,10 @@ export const createEditorController = (
     resetLocale = true
   ) => {
     unsubEditor?.();
+    docEpoch += 1;
+    const attachedEpoch = docEpoch;
+    pendingBlockOps.length = 0;
+    pendingHtmlOps.length = 0;
     selection = null;
     drafts = {};
     if (resetLocale || isHtmlDocument(loaded.document)) {
@@ -470,10 +554,7 @@ export const createEditorController = (
         ok: true,
       });
       unsubEditor = htmlEditor.subscribe((ops, meta) => {
-        const current = [...htmlOpListeners];
-        for (const listener of current) {
-          listener(ops, meta);
-        }
+        pendingHtmlOps.push({ epoch: attachedEpoch, meta, ops });
       });
     } else {
       htmlEditor = undefined;
@@ -482,10 +563,7 @@ export const createEditorController = (
         { customBlocks }
       );
       unsubEditor = blocksEditor.subscribe((ops, meta) => {
-        const current = [...opListeners];
-        for (const listener of current) {
-          listener(ops, meta);
-        }
+        pendingBlockOps.push({ epoch: attachedEpoch, meta, ops });
       });
     }
     snapshot = makeSnapshot();
@@ -495,30 +573,23 @@ export const createEditorController = (
 
   const requireBlocks = (): Editor | null => blocksEditor ?? null;
 
-  const rewriteBatchForLocale = (
-    doc: BlocksDocument,
-    commands: readonly Command[]
-  ): readonly Command[] => {
-    if (!locale) {
-      return commands;
+  const applyForActiveLocale = (
+    editor: Editor,
+    command: Command,
+    applyOptions?: ApplyOptions
+  ): ApplyResult => {
+    const effective = rewriteCommandsForLocale(editor.getDocument(), locale, [
+      command,
+    ]);
+    if (effective.length === 1) {
+      return editor.apply(effective[0] as Command, applyOptions);
     }
-    let workingDoc = doc;
-    return commands.map((cmd) => {
-      const rewritten = rewriteCommandForLocale(workingDoc, locale, cmd);
-      if (!rewritten) {
-        return cmd;
-      }
-      if (rewritten.type === "setTranslation") {
-        workingDoc = {
-          ...workingDoc,
-          translations: {
-            ...workingDoc.translations,
-            [rewritten.locale]: rewritten.variant,
-          },
-        };
-      }
-      return rewritten;
-    });
+    const beforeOps = pendingBlockOps.length;
+    const result = editor.applyAll(effective, applyOptions);
+    if (result.ok && pendingBlockOps.length === beforeOps) {
+      return refusal("unchanged", "Nothing would change");
+    }
+    return result;
   };
 
   const resolveInsertPlacement = (
@@ -687,9 +758,7 @@ export const createEditorController = (
         type: "updateRowProps",
       };
     }
-    const effective =
-      rewriteCommandForLocale(editor.getDocument(), locale, command) ?? command;
-    const result = editor.apply(effective, applyOptions);
+    const result = applyForActiveLocale(editor, command, applyOptions);
     if (result.ok) {
       reconcileSelection();
       notify();
@@ -721,9 +790,9 @@ export const createEditorController = (
     }
     const nextMap = new Map<string, unknown>(Object.entries(block.props.data));
     for (const [k, v] of Object.entries(patch)) {
-      if (v === undefined) {
+      if (v === null) {
         nextMap.delete(k);
-      } else {
+      } else if (v !== undefined) {
         nextMap.set(k, v);
       }
     }
@@ -752,10 +821,7 @@ export const createEditorController = (
           "Cannot apply a Blocks Command to an HtmlDocument"
         );
       }
-      const effective =
-        rewriteCommandForLocale(editor.getDocument(), locale, command) ??
-        command;
-      const result = editor.apply(effective, applyOptions);
+      const result = applyForActiveLocale(editor, command, applyOptions);
       if (result.ok) {
         reconcileSelection();
         notify();
@@ -771,7 +837,11 @@ export const createEditorController = (
           "Cannot apply Blocks Commands to an HtmlDocument"
         );
       }
-      const effective = rewriteBatchForLocale(editor.getDocument(), commands);
+      const effective = rewriteCommandsForLocale(
+        editor.getDocument(),
+        locale,
+        commands
+      );
       const result = editor.applyAll(effective, applyOptions);
       if (result.ok) {
         reconcileSelection();
@@ -838,7 +908,7 @@ export const createEditorController = (
         string,
         unknown
       >;
-      if (!(key in existingPhone)) {
+      if (!Object.hasOwn(existingPhone, key)) {
         return refusal("unchanged", `No Phone override is set for "${key}"`);
       }
       return applyPatchToTarget(
@@ -849,23 +919,35 @@ export const createEditorController = (
     },
 
     commitDraft: (draftKey, commit) => {
-      const result = commit();
-      if (result.ok || result.code === "unchanged") {
-        if (draftKey in drafts) {
-          const { [draftKey]: _removed, ...rest } = drafts;
-          drafts = rest;
-          notify();
+      deferNotifyDepth += 1;
+      let result: ApplyResult;
+      try {
+        result = commit();
+        if (result.ok || result.code === "unchanged") {
+          if (Object.hasOwn(drafts, draftKey)) {
+            const { [draftKey]: _removed, ...rest } = drafts;
+            drafts = rest;
+            deferredNotifyPending = true;
+          }
+        } else {
+          const current = Object.hasOwn(drafts, draftKey)
+            ? drafts[draftKey]
+            : undefined;
+          drafts = {
+            ...drafts,
+            [draftKey]: {
+              error: result.reason,
+              text: current?.text ?? "",
+            },
+          };
+          deferredNotifyPending = true;
         }
-      } else {
-        const current = drafts[draftKey];
-        drafts = {
-          ...drafts,
-          [draftKey]: {
-            error: result.reason,
-            text: current?.text ?? "",
-          },
-        };
-        notify();
+      } finally {
+        deferNotifyDepth -= 1;
+        if (deferNotifyDepth === 0 && deferredNotifyPending) {
+          deferredNotifyPending = false;
+          flushListeners();
+        }
       }
       return result;
     },
@@ -998,14 +1080,17 @@ export const createEditorController = (
       if (!block || block.type !== "custom") {
         return;
       }
-      return block.props.data[key];
+      return Object.hasOwn(block.props.data, key)
+        ? block.props.data[key]
+        : undefined;
     },
 
     getDevice: () => device,
 
     getDocument: currentDocument,
 
-    getDraft: (draftKey) => drafts[draftKey],
+    getDraft: (draftKey) =>
+      Object.hasOwn(drafts, draftKey) ? drafts[draftKey] : undefined,
 
     getFieldValue: (target, key) => {
       const editor = requireBlocks();
@@ -1018,13 +1103,17 @@ export const createEditorController = (
       if (!resolved) {
         return EMPTY_FIELD_STATE;
       }
-      const value = resolved.props[key];
+      const value = Object.hasOwn(resolved.props, key)
+        ? resolved.props[key]
+        : undefined;
       const supportsPhone = resolved.phoneKeys.includes(key);
       const phoneRecord = resolved.props.phone as
         | Record<string, unknown>
         | undefined;
       const hasPhoneOverride =
-        supportsPhone && phoneRecord !== undefined && key in phoneRecord;
+        supportsPhone &&
+        phoneRecord !== undefined &&
+        Object.hasOwn(phoneRecord, key);
       const isPhoneOverride = device === "phone" && hasPhoneOverride;
       return {
         effectiveValue: isPhoneOverride ? phoneRecord[key] : value,
@@ -1044,7 +1133,7 @@ export const createEditorController = (
       return resolveDocumentLocale(doc, locale);
     },
 
-    getSelection: () => selection,
+    getSelection: () => (selection ? { ...selection } : null),
 
     getSnapshot: () => {
       snapshot ??= makeSnapshot();
@@ -1181,7 +1270,7 @@ export const createEditorController = (
     },
 
     revertDraft: (draftKey) => {
-      if (!(draftKey in drafts)) {
+      if (!Object.hasOwn(drafts, draftKey)) {
         return;
       }
       const { [draftKey]: _removed, ...rest } = drafts;
@@ -1200,12 +1289,16 @@ export const createEditorController = (
       if (sameSelection(selection, target)) {
         return;
       }
-      selection = target;
+      selection = target ? { ...target } : null;
       notify();
     },
 
     setCustomFieldValue: (blockId, key, value, applyOptions) =>
-      updateCustomDataImpl(blockId, { [key]: value }, applyOptions),
+      updateCustomDataImpl(
+        blockId,
+        { [key]: value === undefined ? null : value },
+        applyOptions
+      ),
 
     setDevice: (nextDevice) => {
       if (nextDevice === device) {

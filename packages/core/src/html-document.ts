@@ -13,7 +13,10 @@ import type {
   HtmlDocument,
   HtmlEmailSettings,
 } from "./document.js";
-import { newHtmlLanguageSettingsSchema } from "./email-settings.js";
+import {
+  htmlEmailSettingsSchema,
+  newHtmlLanguageSettingsSchema,
+} from "./email-settings.js";
 import { MailquiltError } from "./errors.js";
 import { isSameDocument } from "./is-same-document.js";
 import { loadBlocksDocument, loadHtmlDocument } from "./load-document.js";
@@ -155,12 +158,20 @@ const planHtmlCommand = (
       },
     };
   }
+  const cleanedSettings = stripUndefined(command.settings);
   const merged = Object.fromEntries(
-    Object.entries({ ...current.settings, ...command.settings }).map(
+    Object.entries({ ...current.settings, ...cleanedSettings }).map(
       ([key, value]) => [key, value === null ? undefined : value]
     )
   );
-  const validated = v.safeParse(newHtmlLanguageSettingsSchema, merged);
+  const validated = v.safeParse(
+    // A saved language sent back unchanged keeps its pass (matching Blocks mode).
+    "language" in cleanedSettings &&
+      cleanedSettings.language !== current.settings.language
+      ? newHtmlLanguageSettingsSchema
+      : htmlEmailSettingsSchema,
+    merged
+  );
   if (!validated.success) {
     return {
       code: "invalidProps",

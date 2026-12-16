@@ -285,4 +285,47 @@ describe(sanitizeEmailHtml, () => {
       expect(sanitizeEmailHtml(emailSnippet)).toBe(emailSnippet);
     });
   });
+
+  describe("hardened edge cases", () => {
+    it("does not resolve Object.prototype keys as named HTML entities", () => {
+      const out = sanitizeEmailHtml(
+        '<a href="https://example.com/?a=&constructor;&toString;&__proto__;">Link</a>'
+      );
+      expect(out).toBe(
+        '<a href="https://example.com/?a=&amp;constructor;&amp;toString;&amp;__proto__;">Link</a>'
+      );
+    });
+
+    it("drops CSS declarations using escaped newlines or unbalanced quotes to smuggle properties", () => {
+      const escapedNewlineWithClose = sanitizeEmailHtml(
+        `<div style="font-family: 'a\\a ; position: fixed'; color: #111111">Hi</div>`
+      );
+      expect(escapedNewlineWithClose).toBe("<div>Hi</div>");
+
+      const escapedNewline = sanitizeEmailHtml(
+        `<div style="font-family: 'a\\a ; position: fixed; color: #111111">Hi</div>`
+      );
+      expect(escapedNewline).toBe('<div style="color: #111111">Hi</div>');
+
+      const unclosedQuote = sanitizeEmailHtml(
+        `<div style="font-family: 'Arial; position: fixed">Hi</div>`
+      );
+      expect(unclosedQuote).toBe("<div>Hi</div>");
+    });
+
+    it("drops raw content inside self-closing raw-text tags like <style/>", () => {
+      expect(
+        sanitizeEmailHtml("<style/>body { display: none; }</style><p>Keep</p>")
+      ).toBe("<p>Keep</p>");
+    });
+
+    it("handles thousands of comments and unclosed MSO conditionals in linear time", () => {
+      const manyComments = `${"<!-- c -->".repeat(5000)}<p>Ok</p>`;
+      const unclosedMso = `${"<!--[if mso]><!-->".repeat(2000)}<p>Ok</p>`;
+      const start = performance.now();
+      expect(sanitizeEmailHtml(manyComments)).toBe("<p>Ok</p>");
+      expect(sanitizeEmailHtml(unclosedMso)).toBe("<p>Ok</p>");
+      expect(performance.now() - start).toBeLessThan(1000);
+    });
+  });
 });

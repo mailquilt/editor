@@ -5,10 +5,7 @@ import { hexColor, solidColorSchema } from "./value-schemas.js";
 /** A color's red, green, blue and alpha, each from 0 to 1. */
 export type Rgba = readonly [number, number, number, number];
 
-/**
- * A color the schema accepts, with its alpha if it's `rgba()`.
- * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
- */
+/** Parses an accepted email color string into normalized RGBA channels (`0`–`1`). */
 export const parseColor = (color: string): Rgba | undefined => {
   const hex = hexColor(color);
   if (hex === undefined) {
@@ -24,9 +21,8 @@ export const parseColor = (color: string): Rgba | undefined => {
 };
 
 /**
- * Whether two accepted colors draw the same RGBA channels, or undefined if
+ * Whether two accepted colors draw the same RGBA channels, or `undefined` if
  * either isn't a color the schema accepts.
- * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export const sameColor = (first: string, second: string) => {
   const a = parseColor(first);
@@ -37,26 +33,17 @@ export const sameColor = (first: string, second: string) => {
   return a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3];
 };
 
-/**
- * Whether a color is solid (not `rgba()`), as two-layer button colors require.
- * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
- */
+/** Whether a color is solid (not `rgba()`), as two-layer button colors require. */
 export const isSolidColor = (color: string) => v.is(solidColorSchema, color);
 
 /** Linearizes one sRGB channel normalized to [0, 1]. */
 const linear = (channel: number) =>
   channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
 
-/**
- * WCAG 2.2 relative luminance from sRGB channels normalized to [0, 1].
- * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
- */
+/** WCAG 2.2 relative luminance from sRGB channels normalized to `[0, 1]`. */
 export const relativeLuminance = (red: number, green: number, blue: number) =>
   0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
 
-/**
- * WCAG 2.2 contrast ratio between two relative luminances in [0, 1].
- * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
- */
+/** WCAG 2.2 contrast ratio between two relative luminances in `[0, 1]`. */
 export const contrastRatio = (first: number, second: number) =>
   (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
