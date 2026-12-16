@@ -13,7 +13,10 @@ import {
   pastedContent,
   pickMergeTag,
 } from "../src/prosemirror.js";
-import type { RichTextChangeMeta } from "../src/prosemirror.js";
+import type {
+  RichTextChangeMeta,
+  RichTextSessionOptions,
+} from "../src/prosemirror.js";
 
 describe("@mailquilt/editor/prosemirror", () => {
   it("builds a Format v7 ProseMirror schema, formatting commands, and mergeTag cleaning without Lit", () => {
@@ -166,5 +169,116 @@ describe("@mailquilt/editor/prosemirror", () => {
     expect(props.transformPasted).toBeTypeOf("function");
     expect(props.transformPastedHTML).toBeTypeOf("function");
     expect(props.clipboardParser).toBeDefined();
+  });
+
+  it("refuses toggleMark('bold') when canBold is false, breaks typing session on setContent(), and supports custom blur containment", () => {
+    const mergeKeys: string[] = [];
+    let clock = 0;
+    const pickerEl = {
+      closest: () => null,
+      dataset: { customPicker: "true" },
+      parentElement: null,
+    } as unknown as Element;
+    const isInPicker = (target: Element) => target === pickerEl;
+    // Unparameterized RichTextSessionOptions must stay compatible with lists: false.
+    const unparameterizedCheck: RichTextSessionOptions = {
+      blockId: "h-compat",
+      content: richText("Compat"),
+      lists: false,
+    };
+    const session = createRichTextSession({
+      blockId: "h1",
+      canBold: false,
+      content: {
+        content: [
+          {
+            content: [{ text: "Title", type: "text" }],
+            type: "paragraph",
+          },
+        ],
+        type: "doc",
+      },
+      isInPicker,
+      lists: false,
+      mergeTags: () => [{ name: "first_name" }],
+      now: () => clock,
+      onChange: (content, meta) => {
+        // Type assertion: lists:false narrows onChange content to RichTextHeadingDocument.
+        const headingDoc: import("@mailquilt/core").RichTextHeadingDocument =
+          content;
+        if (headingDoc.type !== "doc") {
+          throw new Error("Expected doc");
+        }
+        mergeKeys.push(meta.mergeKey);
+      },
+    });
+
+    session.dispatch(
+      session.state.tr.setSelection(
+        TextSelection.create(session.state.doc, 1, 6)
+      )
+    );
+    const boldApplied = session.commands.toggleMark("bold")(
+      session.state,
+      session.dispatch
+    );
+    session.dispatch(session.state.tr.insertText("A", 1));
+    clock = 100;
+    session.setContent({
+      content: [
+        {
+          content: [{ text: "Remote", type: "text" }],
+          type: "paragraph",
+        },
+      ],
+      type: "doc",
+    });
+    clock = 200;
+    session.dispatch(session.state.tr.insertText("B", 1));
+
+    // Open merge tag picker via `{{` and verify custom `isInPicker` blur containment.
+    const openTr = session.state.tr.insertText("{{", 1);
+    session.dispatch(openTr.setSelection(TextSelection.create(openTr.doc, 3)));
+    const openBeforeBlur = session.picker() !== undefined;
+    const blurPlugin = session.state.plugins.find(
+      (plugin) => plugin.props.handleDOMEvents?.blur !== undefined
+    );
+    const blurHandler = blurPlugin?.props.handleDOMEvents?.blur;
+    const fakeView = {
+      dispatch: session.dispatch,
+      dom: { ownerDocument: { hasFocus: () => true } },
+      get state() {
+        return session.state;
+      },
+    } as unknown as Parameters<NonNullable<typeof blurHandler>>[0];
+    if (blurPlugin && blurHandler) {
+      blurHandler.call(blurPlugin, fakeView, {
+        relatedTarget: pickerEl,
+      } as unknown as FocusEvent);
+    }
+    const openOnPickerBlur = session.picker() !== undefined;
+    if (blurPlugin && blurHandler) {
+      blurHandler.call(blurPlugin, fakeView, {
+        relatedTarget: null,
+      } as unknown as FocusEvent);
+    }
+    const closedOnOutsideBlur = session.picker() === undefined;
+
+    expect({
+      boldApplied,
+      closedOnOutsideBlur,
+      distinctMergeKeysAfterSetContent:
+        mergeKeys.length >= 2 && mergeKeys[0] !== mergeKeys[1],
+      openBeforeBlur,
+      openOnPickerBlur,
+      unparameterizedLists: unparameterizedCheck.lists,
+    }).toStrictEqual({
+      boldApplied: false,
+      closedOnOutsideBlur: true,
+      distinctMergeKeysAfterSetContent: true,
+      openBeforeBlur: true,
+      openOnPickerBlur: true,
+      unparameterizedLists: false,
+    });
   });
 });

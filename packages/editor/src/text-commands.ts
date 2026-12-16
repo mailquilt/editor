@@ -674,6 +674,7 @@ export const createTextCommands = (
       return true;
     },
     toggleList,
-    toggleMark,
+    toggleMark: (mark) =>
+      mark === "bold" && !canBold ? () => false : toggleMark(mark),
   };
 };

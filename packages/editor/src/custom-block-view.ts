@@ -179,6 +179,7 @@ export const createCustomBlockController = ({
   const drafts = new Map<string, CustomFieldDraft>();
   const actionRunning = new Set<string>();
   const actionErrors = new Map<string, string>();
+  let actionGeneration = 0;
 
   const commitActionPatch = (
     blockId: string,
@@ -260,6 +261,7 @@ export const createCustomBlockController = ({
 
   return {
     clear() {
+      actionGeneration += 1;
       if (drafts.size > 0) {
         drafts.clear();
       }
@@ -290,6 +292,7 @@ export const createCustomBlockController = ({
       }
       actionRunning.add(key);
       actionErrors.delete(key);
+      const gen = actionGeneration;
       requestUpdate();
       try {
         const patch = await action.run(structuredClone(block.props.data), {
@@ -297,6 +300,9 @@ export const createCustomBlockController = ({
           settings: doc.settings,
           style: doc.settings.style ?? {},
         });
+        if (gen !== actionGeneration) {
+          return;
+        }
         if (patch && typeof patch === "object") {
           commitActionPatch(
             block.id,
@@ -306,13 +312,18 @@ export const createCustomBlockController = ({
           );
         }
       } catch (error) {
+        if (gen !== actionGeneration) {
+          return;
+        }
         actionErrors.set(
           key,
           error instanceof Error ? error.message : String(error)
         );
       } finally {
-        actionRunning.delete(key);
-        requestUpdate();
+        if (gen === actionGeneration) {
+          actionRunning.delete(key);
+          requestUpdate();
+        }
       }
     },
 
@@ -368,7 +379,8 @@ export const createCustomBlockController = ({
       definition: CustomBlockDefinition,
       field: PublicSettingsField,
       rawValue: unknown,
-      draftText = String(rawValue ?? "")
+      draftText = String(rawValue ?? ""),
+      mergeKey?: string
     ): boolean {
       const doc = email?.();
       const found = doc ? locate(doc, blockId)?.block : undefined;
@@ -383,7 +395,64 @@ export const createCustomBlockController = ({
         rawValue === undefined || rawValue === ""
           ? omitRecordKey(found.props.data, field.key)
           : { ...found.props.data, [field.key]: rawValue };
-      return commitData(found, definition, field.key, nextData, draftText);
+      return commitData(
+        found,
+        definition,
+        field.key,
+        nextData,
+        draftText,
+        mergeKey
+      );
+    },
+
+    /**
+     * Commits a list item subfield update against the live document so async
+     * pickers (like the Color Picker) never commit stale list snapshots.
+     */
+    commitListSubfieldById(
+      blockId: string,
+      definition: CustomBlockDefinition,
+      listField: Extract<PublicSettingsField, { type: "list" }>,
+      index: number,
+      subKey: string,
+      value: unknown,
+      mergeKey?: string
+    ): boolean {
+      const doc = email?.();
+      const found = doc ? locate(doc, blockId)?.block : undefined;
+      if (
+        !found ||
+        found.type !== "custom" ||
+        found.props.customType !== definition.type
+      ) {
+        return false;
+      }
+      const rawItems = found.props.data[listField.key];
+      const liveItems: Record<string, unknown>[] = Array.isArray(rawItems)
+        ? rawItems.filter(
+            (entry): entry is Record<string, unknown> =>
+              typeof entry === "object" && entry !== null
+          )
+        : [];
+      if (index < 0 || index >= liveItems.length) {
+        return false;
+      }
+      const nextItems = liveItems.map((item, idx) => {
+        if (idx !== index) {
+          return item;
+        }
+        return value === undefined
+          ? omitRecordKey(item, subKey)
+          : { ...item, [subKey]: value };
+      });
+      return commitData(
+        found,
+        definition,
+        listField.key,
+        { ...found.props.data, [listField.key]: nextItems },
+        "",
+        mergeKey
+      );
     },
 
     draftOf(blockId: string, fieldKey: string): CustomFieldDraft | undefined {
@@ -823,13 +892,30 @@ const renderListSubfield = (
     name: itemName,
   });
 
-  const commitSub = (raw: string, badInput = false, mergeKey?: string) => {
+  const commitSub = (
+    raw: string,
+    badInput = false,
+    mergeKey?: string,
+    fromLiveDoc = false
+  ) => {
     const parsed = parseListSubfieldValue(sub, raw, badInput, text);
     if (!parsed.ok) {
       controller.failField(block.id, subKey, raw, parsed.error);
       return;
     }
     controller.clearDraft(block.id, subKey);
+    if (fromLiveDoc) {
+      controller.commitListSubfieldById(
+        block.id,
+        definition,
+        listField,
+        index,
+        sub.key,
+        parsed.value,
+        mergeKey
+      );
+      return;
+    }
     const nextItems = items.map((item, idx) => {
       if (idx !== index) {
         return item;
@@ -861,7 +947,7 @@ const renderListSubfield = (
               id: subId,
               label: `${itemName} ${sub.label}`,
               onCommit: (nextColor, mergeKey) =>
-                commitSub(nextColor, false, mergeKey),
+                commitSub(nextColor, false, mergeKey, true),
               value: strValue,
             },
             text
@@ -870,6 +956,7 @@ const renderListSubfield = (
             aria-describedby=${describedBy}
             aria-invalid=${invalidAttr}
             aria-label=${itemFieldLabel}
+            data-place=${place("settingsDraft")}
             id=${subId}
             placeholder=${sub.placeholder ?? text("settings.none")}
             type="text"
@@ -899,6 +986,7 @@ const renderListSubfield = (
         aria-describedby=${describedBy}
         aria-invalid=${invalidAttr}
         aria-label=${itemFieldLabel}
+        data-place=${place("settingsDraft")}
         id=${subId}
         placeholder=${sub.placeholder ?? defaultPlaceholder}
         step=${isNumber ? "any" : nothing}
@@ -1106,6 +1194,7 @@ const renderNumberPublicField = (
         <input
           aria-describedby=${describedBy || nothing}
           aria-invalid=${draft?.error ? "true" : "false"}
+          data-place=${place("settingsDraft")}
           id=${id}
           max=${field.max ?? nothing}
           min=${field.min ?? nothing}
@@ -1162,6 +1251,7 @@ const renderImagePublicField = (
       <input
         aria-describedby=${describedBy || nothing}
         aria-invalid=${draft?.error ? "true" : "false"}
+        data-place=${place("settingsDraft")}
         id=${id}
         placeholder=${text("bar.imageUrl")}
         spellcheck="false"
@@ -1198,15 +1288,14 @@ const renderImagePublicField = (
                         api.pickImageAsset?.({
                           currentSrc: str || undefined,
                           fromKeyboard: event.detail === 0,
-                          onPicked: (url) => {
+                          onPicked: (url) =>
                             controller.commitFieldById(
                               block.id,
                               definition,
                               field,
                               url,
                               url
-                            );
-                          },
+                            ),
                           opener: event.currentTarget as HTMLElement,
                           targetId: block.id,
                         })}
@@ -1474,8 +1563,8 @@ const renderColorPublicField = (
             id,
             label: field.label,
             onCommit: (nextColor, mergeKey) =>
-              controller.commitField(
-                block,
+              controller.commitFieldById(
+                block.id,
                 definition,
                 field,
                 nextColor === "" ? undefined : nextColor,
@@ -1489,6 +1578,7 @@ const renderColorPublicField = (
         <input
           aria-describedby=${describedBy || nothing}
           aria-invalid=${draft?.error ? "true" : "false"}
+          data-place=${place("settingsDraft")}
           id=${id}
           placeholder=${text("settings.none")}
           type="text"
@@ -1541,6 +1631,7 @@ const renderUrlPublicField = (
       <input
         aria-describedby=${describedBy || nothing}
         aria-invalid=${draft?.error ? "true" : "false"}
+        data-place=${place("settingsDraft")}
         id=${id}
         placeholder=${field.placeholder ?? api.text("custom.urlPlaceholder")}
         spellcheck="false"
@@ -1641,6 +1732,7 @@ const renderTextareaPublicField = (
         aria-describedby=${describedBy || nothing}
         aria-invalid=${draft?.error ? "true" : "false"}
         class="custom-textarea thin-scrollbar"
+        data-place=${place("settingsDraft")}
         id=${id}
         placeholder=${field.placeholder ?? nothing}
         rows=${field.rows ?? 3}
@@ -1732,6 +1824,7 @@ const renderTextPublicField = (
       <input
         aria-describedby=${describedBy || nothing}
         aria-invalid=${draft?.error ? "true" : "false"}
+        data-place=${place("settingsDraft")}
         id=${id}
         placeholder=${field.placeholder ?? nothing}
         type="text"

@@ -120,6 +120,7 @@ test.describe("programmatic API on <mailquilt-editor>", () => {
     await textBlock(page).first().click();
     await undoByKey(page);
     await expect(textBlock(page).first()).toHaveText("Hello");
+    await expect(changeCount(page)).toHaveText("4");
 
     // Refused Commands return a structured refusal without firing mq-change or logging.
     const countBeforeRefusal = await changeCount(page).textContent();
@@ -576,6 +577,138 @@ test.describe("programmatic API on <mailquilt-shell>", () => {
       seen: [["setProps"]],
       selected: { blockId: expect.any(String) },
       text: "Updated early",
+    });
+  });
+
+  test("applyAll accumulates multi-block translation edits without clobbering and skips mq-change on no-op, and Shell syncs host props before first update", async ({
+    page,
+  }) => {
+    await page.goto("/shell.html");
+    await expect(textBlock(page)).toHaveText("Hello");
+
+    const outcome = await page.evaluate(async () => {
+      const editor = document.createElement(
+        "mailquilt-editor"
+      ) as MailquiltEditor;
+      document.body.append(editor);
+      editor.availableLocales = [{ code: "fr", label: "Français" }];
+      editor.value = {
+        kind: "blocks",
+        rows: [
+          {
+            columns: [
+              {
+                blocks: [
+                  {
+                    id: "b1",
+                    props: { href: "https://example.com/1", label: "One" },
+                    type: "button",
+                  },
+                  {
+                    id: "b2",
+                    props: { href: "https://example.com/2", label: "Two" },
+                    type: "button",
+                  },
+                ],
+                id: "c1",
+                props: {},
+                width: 100,
+              },
+            ],
+            id: "r1",
+            props: {},
+          },
+        ],
+        settings: {
+          backgroundColor: "#ffffff",
+          fontFamily: "Arial, Helvetica, sans-serif",
+          language: "en",
+          width: 600,
+        },
+        version: 7,
+      };
+      await editor.updateComplete;
+      editor.setLocale("fr");
+
+      let changeEvents = 0;
+      editor.addEventListener("mq-change", () => {
+        changeEvents += 1;
+      });
+      const res = editor.applyAll([
+        { blockId: "b1", props: { label: "Un" }, type: "updateBlockProps" },
+        { blockId: "b2", props: { label: "Deux" }, type: "updateBlockProps" },
+      ]);
+      const emptyRes = editor.applyAll([]);
+      const frBlocks = (
+        editor.value as {
+          translations?: {
+            fr?: { blocks?: Record<string, { label?: string }> };
+          };
+        }
+      )?.translations?.fr?.blocks;
+      editor.remove();
+
+      // Shell syncs canUnlock before first update when apply() is called early
+      const lockedShell = document.createElement(
+        "mailquilt-shell"
+      ) as MailquiltShell;
+      lockedShell.canUnlock = true;
+      lockedShell.value = {
+        kind: "blocks",
+        rows: [
+          {
+            columns: [
+              {
+                blocks: [
+                  {
+                    id: "lb1",
+                    props: {
+                      href: "https://example.com",
+                      label: "Locked",
+                      lock: { content: true, design: true },
+                    },
+                    type: "button",
+                  },
+                ],
+                id: "lc1",
+                props: {},
+                width: 100,
+              },
+            ],
+            id: "lr1",
+            props: {},
+          },
+        ],
+        settings: {
+          backgroundColor: "#ffffff",
+          fontFamily: "Arial, Helvetica, sans-serif",
+          width: 600,
+        },
+        version: 7,
+      };
+      const unlockedRes = lockedShell.apply({
+        blockId: "lb1",
+        props: { label: "Unlocked Early" },
+        type: "updateBlockProps",
+      });
+
+      return {
+        b1Label: frBlocks?.b1?.label,
+        b2Label: frBlocks?.b2?.label,
+        changeEvents,
+        emptyOk: emptyRes.ok,
+        resOk: res.ok,
+        unlockedOk: unlockedRes.ok,
+      };
+    });
+
+    expect(outcome).toStrictEqual({
+      b1Label: "Un",
+      b2Label: "Deux",
+      changeEvents: 1,
+      emptyOk: true,
+      resOk: true,
+      unlockedOk: true,
     });
   });
 });

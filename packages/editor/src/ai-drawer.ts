@@ -10,6 +10,7 @@ import { place } from "./editor-places.js";
 import { ICONS } from "./icons.js";
 import { renderSheet, renderSheetHead } from "./sheet.js";
 import type { StringId } from "./strings.js";
+import { styleProperties } from "./style-properties.js";
 import type { Text } from "./text.js";
 
 /**
@@ -635,10 +636,21 @@ export const aiDrawerStyles = css`
     height: 44px;
     min-width: 44px;
   }
+
+  .ai-back-btn {
+    align-self: flex-start;
+  }
+
+  .ai-style-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
 `;
 
 export interface AiFloatingBarOptions {
   readonly controller: AiController;
+  readonly hideEmailStyle?: boolean | undefined;
   readonly indexedDiff: IndexedAiDiff | undefined;
   readonly isEmpty: boolean;
   readonly phone: boolean;
@@ -786,7 +798,7 @@ const renderExtractedStylePreview = (
                       <span
                         aria-hidden="true"
                         class="ai-swatch-dot"
-                        style=${`background-color:${color}`}
+                        style=${styleProperties({ "background-color": color })}
                       ></span>
                       <span>${label}</span>
                     </span>
@@ -835,8 +847,7 @@ const renderExtractStyleForm = (
       phone
         ? html`
             <button
-              class="ai-ghost-btn"
-              style="align-self:flex-start"
+              class="ai-ghost-btn ai-back-btn"
               type="button"
               @click=${() => controller.setDrawerMode("chat")}
             >
@@ -871,7 +882,7 @@ const renderExtractStyleForm = (
     }
     <div class="ai-style-body">
       <form
-        style="display:flex;flex-direction:column;gap:8px"
+        class="ai-style-form"
         @submit=${(event: SubmitEvent) => {
           event.preventDefault();
           void controller.runExtractEmailStyle();
@@ -931,12 +942,13 @@ const renderExtractStyleForm = (
 
 const renderPromptCard = ({
   controller,
+  hideEmailStyle = false,
   isEmpty,
   scopeLabel,
   text,
 }: AiFloatingBarOptions) => {
   const { drawer } = controller;
-  if (drawer.mode === "extractStyle") {
+  if (drawer.mode === "extractStyle" && !hideEmailStyle) {
     return renderExtractStyleForm(controller, text, false);
   }
   const busy = drawer.status === "loading";
@@ -1023,14 +1035,18 @@ const renderPromptCard = ({
                   `
                 )}
               </div>
-              <button
-                class="ai-ghost-btn"
-                data-testid="ai-mode-style"
-                type="button"
-                @click=${() => controller.setDrawerMode("extractStyle")}
-              >
-                ${text("ai.tabExtractStyle")}
-              </button>
+              ${
+                hideEmailStyle
+                  ? nothing
+                  : html`<button
+                      class="ai-ghost-btn"
+                      data-testid="ai-mode-style"
+                      type="button"
+                      @click=${() => controller.setDrawerMode("extractStyle")}
+                    >
+                      ${text("ai.tabExtractStyle")}
+                    </button>`
+              }
             </div>
           `
     }
@@ -1169,11 +1185,13 @@ export const renderAiFloatingBar = (options: AiFloatingBarOptions) => {
 /** Renders the phone bottom sheet (`<dialog class="sheet">`) for Ask AI. */
 export const renderAiPhoneSheet = ({
   controller,
+  hideEmailStyle = false,
   isEmpty,
   scopeLabel,
   text,
 }: {
   readonly controller: AiController;
+  readonly hideEmailStyle?: boolean | undefined;
   readonly isEmpty: boolean;
   readonly scopeLabel: string;
   readonly text: Text;
@@ -1186,88 +1204,91 @@ export const renderAiPhoneSheet = ({
   const canSend = !busy && drawer.prompt.trim().length > 0;
   const suggestions = isEmpty ? EMPTY_STARTERS : EDIT_SUGGESTIONS;
   const titleId = "ai-sheet-title";
+  const inExtractStyle = drawer.mode === "extractStyle" && !hideEmailStyle;
 
   return renderSheet({
-    body:
-      drawer.mode === "extractStyle"
-        ? renderExtractStyleForm(controller, text, true)
-        : html`
-            <div class="ai-sheet-body">
-              <div class="ai-sheet-list">
-                ${suggestions.map(
-                  ({ labelId, promptId }) => html`
-                    <button
+    body: inExtractStyle
+      ? renderExtractStyleForm(controller, text, true)
+      : html`
+          <div class="ai-sheet-body">
+            <div class="ai-sheet-list">
+              ${suggestions.map(
+                ({ labelId, promptId }) => html`
+                  <button
+                    class="ai-sheet-item"
+                    data-testid="ai-starter-chip"
+                    ?disabled=${busy}
+                    type="button"
+                    @click=${() => controller.submitPrompt(text(promptId))}
+                  >
+                    <span>${text(labelId)}</span>
+                  </button>
+                `
+              )}
+              ${
+                hideEmailStyle
+                  ? nothing
+                  : html`<button
                       class="ai-sheet-item"
-                      data-testid="ai-starter-chip"
+                      data-testid="ai-mode-style"
                       ?disabled=${busy}
                       type="button"
-                      @click=${() => controller.submitPrompt(text(promptId))}
+                      @click=${() => controller.setDrawerMode("extractStyle")}
                     >
-                      <span>${text(labelId)}</span>
-                    </button>
-                  `
-                )}
-                <button
-                  class="ai-sheet-item"
-                  data-testid="ai-mode-style"
-                  ?disabled=${busy}
-                  type="button"
-                  @click=${() => controller.setDrawerMode("extractStyle")}
-                >
-                  <span>${text("ai.tabExtractStyle")}</span>
-                  ${ICONS.chevronRight}
-                </button>
-              </div>
-              ${renderLoadingRow(drawer, controller, text)}
-              ${renderErrorAlert(drawer, text)}
+                      <span>${text("ai.tabExtractStyle")}</span>
+                      ${ICONS.chevronRight}
+                    </button>`
+              }
             </div>
-          `,
+            ${renderLoadingRow(drawer, controller, text)}
+            ${renderErrorAlert(drawer, text)}
+          </div>
+        `,
     className: "ai-sheet",
-    footer:
-      drawer.mode === "chat"
-        ? html`
-            <form
-              class="ai-sheet-composer"
-              @submit=${(event: SubmitEvent) => {
-                event.preventDefault();
-                controller.submitPrompt();
-              }}
-            >
-              <label class="visually-hidden" for="ai-prompt-input">
-                ${text("ai.promptLabel")}
-              </label>
-              <textarea
-                class="ai-textarea"
-                data-action="ai-prompt"
-                data-testid="ai-prompt"
-                ?readonly=${busy}
-                aria-busy=${busy ? "true" : nothing}
-                id="ai-prompt-input"
-                placeholder=${text(
-                  isEmpty
-                    ? "ai.promptPlaceholderEmpty"
-                    : "ai.promptPlaceholderEdit"
+    footer: inExtractStyle
+      ? undefined
+      : html`
+          <form
+            class="ai-sheet-composer"
+            @submit=${(event: SubmitEvent) => {
+              event.preventDefault();
+              controller.submitPrompt();
+            }}
+          >
+            <label class="visually-hidden" for="ai-prompt-input">
+              ${text("ai.promptLabel")}
+            </label>
+            <textarea
+              class="ai-textarea"
+              data-action="ai-prompt"
+              data-testid="ai-prompt"
+              ?readonly=${busy}
+              aria-busy=${busy ? "true" : nothing}
+              id="ai-prompt-input"
+              placeholder=${text(
+                isEmpty
+                  ? "ai.promptPlaceholderEmpty"
+                  : "ai.promptPlaceholderEdit"
+              )}
+              rows="2"
+              .value=${live(drawer.prompt)}
+              @input=${({ currentTarget }: Event) =>
+                controller.setPrompt(
+                  (currentTarget as HTMLTextAreaElement).value
                 )}
-                rows="2"
-                .value=${live(drawer.prompt)}
-                @input=${({ currentTarget }: Event) =>
-                  controller.setPrompt(
-                    (currentTarget as HTMLTextAreaElement).value
-                  )}
-              ></textarea>
-              <button
-                aria-label=${text(isEmpty ? "ai.generate" : "ai.send")}
-                class="ai-send-btn"
-                data-action="ai-send"
-                data-testid="ai-send"
-                ?disabled=${!canSend}
-                type="submit"
-              >
-                ${ICONS.up}
-              </button>
-            </form>
-          `
-        : undefined,
+            ></textarea>
+            <button
+              aria-label=${text(isEmpty ? "ai.generate" : "ai.send")}
+              class="ai-send-btn"
+              data-action="ai-send"
+              data-testid="ai-send"
+              ?disabled=${!canSend}
+              type="submit"
+            >
+              ${ICONS.up}
+            </button>
+          </form>
+        `,
     head: renderSheetHead(
       {
         done: () => controller.closeDrawer(true),

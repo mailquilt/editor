@@ -11,6 +11,7 @@ import type {
 import {
   addBlock,
   canvas,
+  checkPanel,
   currentValue,
   morePanel,
   openBlank,
@@ -518,5 +519,138 @@ test.describe("1.0.0 extensibility, imperative controls, readOnly, hideTopBar, s
       return mounts;
     });
     expect(mountCount).toBe(1);
+  });
+
+  test("readOnly disables Inspector inputs and closes mutating overlays; hideEmailStyle hides AI Match brand and style Check fixes while keeping direction fixable", async ({
+    page,
+  }) => {
+    await openTestPage(page);
+
+    // Open Add panel, then toggle readOnly -> Add panel closes & Inspector inputs become disabled
+    await canvas(page).evaluate(async (el) => {
+      const editor = el as MailquiltEditor;
+      editor.openAddPanel();
+      await editor.updateComplete;
+    });
+    await expect(page.getByTestId("add-panel")).toBeVisible();
+
+    await canvas(page).evaluate(async (el) => {
+      const editor = el as MailquiltEditor;
+      editor.readOnly = true;
+      await editor.updateComplete;
+    });
+    await expect(page.getByTestId("add-panel")).toHaveCount(0);
+    // Pressing `/` in readOnly must not reopen the Add panel
+    await page.keyboard.press("/");
+    await expect(page.getByTestId("add-panel")).toHaveCount(0);
+    const disabledFieldsets = await canvas(page)
+      .getByTestId("more-panel")
+      .locator("fieldset[disabled]")
+      .count();
+    expect(disabledFieldsets).toBeGreaterThan(0);
+
+    // Full HTML Mode in readOnly renders preview-only without editable code card or switch button
+    const lockedHtml = createHtmlEmail({ html: "<p>Locked HTML</p>" });
+    await canvas(page).evaluate(async (el, doc) => {
+      const editor = el as MailquiltEditor;
+      editor.allowHtmlMode = true;
+      editor.value = doc;
+      await editor.updateComplete;
+    }, lockedHtml);
+    await expect(
+      canvas(page).locator('[data-action="switch-to-blocks"]')
+    ).toHaveCount(0);
+    await expect(canvas(page).locator(".html-cm-host")).toHaveCount(0);
+
+    // Toggle back to editable + hideEmailStyle: AI hides Match brand tab, Check hides brand style fixes, keeps RTL direction fix
+    await canvas(page).evaluate(async (el) => {
+      const editor = el as MailquiltEditor;
+      editor.readOnly = false;
+      editor.hideEmailStyle = true;
+      editor.ai = {
+        editEmail: () => Promise.resolve({ commands: [], ok: true }),
+        extractEmailStyle: () =>
+          Promise.resolve({
+            ok: true,
+            rationale: "Stub",
+            style: {},
+          }),
+        generateEmail: () => Promise.resolve({ ok: false, reason: "stub" }),
+        insertRow: () => Promise.resolve({ ok: false, reason: "stub" }),
+        rewriteText: () => Promise.resolve({ ok: false, reason: "stub" }),
+      } as unknown as MailquiltEditor["ai"];
+      editor.brand = {
+        colors: [{ name: "Brand", value: "#112233" }],
+        fonts: ["Georgia"],
+      };
+      editor.value = {
+        kind: "blocks",
+        rows: [
+          {
+            columns: [
+              {
+                blocks: [
+                  {
+                    id: "ar-text",
+                    props: {
+                      content: {
+                        content: [
+                          {
+                            content: [{ text: "مرحبا", type: "text" }],
+                            type: "paragraph",
+                          },
+                        ],
+                        type: "doc",
+                      },
+                    },
+                    type: "text",
+                  },
+                ],
+                id: "c1",
+                props: {},
+                width: 100,
+              },
+            ],
+            id: "r1",
+            props: {},
+          },
+        ],
+        settings: {
+          backgroundColor: "#ffffff",
+          direction: "ltr",
+          fontFamily: "Arial, Helvetica, sans-serif",
+          language: "ar",
+          preheader: "تحديث",
+          width: 600,
+        },
+        version: 7,
+      };
+      await editor.updateComplete;
+      editor.openAi();
+      await editor.updateComplete;
+    });
+    await expect(canvas(page).getByTestId("ai-prompt")).toBeVisible();
+    await expect(canvas(page).getByTestId("ai-mode-style")).toHaveCount(0);
+
+    await canvas(page).evaluate(async (el) => {
+      const editor = el as MailquiltEditor;
+      editor.setMode("check");
+      await editor.updateComplete;
+    });
+    const panel = checkPanel(page);
+    await expect(
+      panel.locator('[data-problem-code="rtl-direction-mismatch"]')
+    ).toBeVisible();
+    await expect(
+      panel.locator(
+        '[data-problem-code="rtl-direction-mismatch"] [data-action="apply-check-fix"]'
+      )
+    ).toBeVisible();
+    await expect(
+      panel.locator('[data-problem-code="brand-font"] button')
+    ).toHaveCount(0);
+    await expect(
+      panel.locator('[data-problem-code="brand-color"] button')
+    ).toHaveCount(0);
   });
 });

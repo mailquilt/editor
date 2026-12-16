@@ -346,3 +346,129 @@ test(
     expect(await blockedByPolicy(page)).toStrictEqual([]);
   }
 );
+
+test(
+  "under a strict policy, HTML Block isolated shadow root, Check brand swatches, AI style drawer, and Full HTML Mode emit zero CSP violations",
+  { tag: "@cross-browser-smoke" },
+  async ({ page }) => {
+    await openUnderStrictPolicy(page);
+
+    // 1. HTML Block (<mq-isolated-html> via adoptedStyleSheets), AI Match Brand drawer, + Check Mode brand swatch
+    await canvas(page).evaluate(async (el) => {
+      const editor = el as HTMLElement & {
+        ai?: unknown;
+        allowHtmlBlock?: boolean;
+        allowHtmlMode?: boolean;
+        brand?: { colors?: { name: string; value: string }[] };
+        openAi: () => void;
+        updateComplete: Promise<boolean>;
+        value: unknown;
+      };
+      editor.allowHtmlBlock = true;
+      editor.allowHtmlMode = true;
+      editor.brand = { colors: [{ name: "Primary", value: "#112233" }] };
+      editor.ai = {
+        editEmail: () => Promise.resolve({ commands: [], ok: true }),
+        extractEmailStyle: () =>
+          Promise.resolve({
+            ok: true,
+            rationale: "Stub",
+            style: {},
+          }),
+        generateEmail: () => Promise.resolve({ ok: false, reason: "stub" }),
+        insertRow: () => Promise.resolve({ ok: false, reason: "stub" }),
+        rewriteText: () => Promise.resolve({ ok: false, reason: "stub" }),
+      };
+      editor.value = {
+        kind: "blocks",
+        rows: [
+          {
+            columns: [
+              {
+                blocks: [
+                  {
+                    id: "html-csp",
+                    props: { html: "<p>Isolated CSP preview</p>" },
+                    type: "html",
+                  },
+                  {
+                    id: "btn-csp",
+                    props: {
+                      backgroundColor: "#ff0000",
+                      href: "https://example.com",
+                      label: "Shop now",
+                    },
+                    type: "button",
+                  },
+                ],
+                id: "col-csp",
+                props: {},
+                width: 100,
+              },
+            ],
+            id: "row-csp",
+            props: {},
+          },
+        ],
+        settings: {
+          backgroundColor: "#ffffff",
+          fontFamily: "Arial, Helvetica, sans-serif",
+          language: "en",
+          preheader: "CSP check",
+          width: 600,
+        },
+        version: 7,
+      };
+      await editor.updateComplete;
+      editor.openAi();
+      await editor.updateComplete;
+    });
+    await expect(canvas(page).getByTestId("html-block")).toBeVisible();
+    const styleModeBtn = canvas(page).getByTestId("ai-mode-style");
+    await expect(styleModeBtn).toBeVisible();
+    await styleModeBtn.click();
+    await expect(canvas(page).locator(".ai-style-form")).toBeVisible();
+
+    await openCheck(page);
+    await expect(
+      checkPanel(page).locator('[data-action="apply-check-fix"]').first()
+    ).toBeVisible();
+
+    // 2. Full HTML Mode (byte meter, split pane, preview iframe + link click guard)
+    await canvas(page).evaluate(async (el) => {
+      const editor = el as HTMLElement & {
+        setMode: (mode: "check" | "edit") => void;
+        updateComplete: Promise<boolean>;
+        value: unknown;
+      };
+      editor.value = {
+        html: '<html lang="en"><body><p>Full HTML CSP <a id="preview-link" href="https://example.com/nav">Link</a></p></body></html>',
+        kind: "html",
+        settings: { language: "en", preheader: "CSP" },
+        version: 7,
+      };
+      editor.setMode("edit");
+      await editor.updateComplete;
+    });
+    await expect(canvas(page).getByTestId("html-mode-workspace")).toBeVisible();
+    const previewIframe = canvas(page).getByTestId("html-preview-iframe");
+    await expect(previewIframe).toBeVisible();
+    const linkDefaultPrevented = await previewIframe.evaluate((frame) => {
+      const link = (frame as HTMLIFrameElement).contentDocument?.querySelector(
+        "#preview-link"
+      );
+      if (!link) {
+        return false;
+      }
+      const clickEvent = new MouseEvent("click", {
+        bubbles: true,
+        cancelable: true,
+      });
+      link.dispatchEvent(clickEvent);
+      return clickEvent.defaultPrevented;
+    });
+    expect(linkDefaultPrevented).toBe(true);
+
+    expect(await blockedByPolicy(page)).toStrictEqual([]);
+  }
+);

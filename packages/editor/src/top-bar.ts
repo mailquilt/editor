@@ -924,7 +924,11 @@ const renderPhoneTopBar = (
             <div class="top-bar-phone-end">
               ${state.phoneCommentsControl ?? nothing}
               ${
-                state.ai && state.mode !== "check" && events.toggleAi
+                state.ai &&
+                !state.readOnly &&
+                !state.htmlMode?.active &&
+                state.mode !== "check" &&
+                events.toggleAi
                   ? html`<button
                       aria-expanded=${state.ai.open ? "true" : "false"}
                       aria-haspopup="dialog"

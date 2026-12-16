@@ -48,7 +48,6 @@ export const fr: MailquiltLocale = {
   "topBar.redo": "Rétablir",
   "topBar.modes": "Modes",
   "topBar.edit": "Éditer",
-  "topBar.style": "Style",
   "topBar.check": "Vérifier",
   /** A Mode's tooltip, which says how to reach the others. */
   "topBar.modeKeys": "{mode} (← → pour changer de mode)",
@@ -99,8 +98,6 @@ export const fr: MailquiltLocale = {
   /** An empty Column's button, which shows `canvas.dropHere`, named with where it is. */
   "canvas.addToColumn":
     "Ajoutez un bloc ou déposez-en un ici, ligne {row}, colonne {column}",
-  "canvas.emailTools": "Outils de l'e-mail",
-  "canvas.check": "Vérifier l'e-mail",
   "canvas.textOf": "Bloc {type}",
   "canvas.blockKeys":
     "Appuyez sur {editText} pour modifier le texte, puis sur {backToBlock} pour revenir. Dans le texte, appuyez sur {formatBar} pour accéder à la mise en forme. Appuyez sur {selectBlock} pour sélectionner un autre bloc et sur {moveBlock} pour déplacer celui-ci.",
@@ -121,7 +118,6 @@ export const fr: MailquiltLocale = {
   "video.emptyWhy": "Ajoutez un lien vidéo et une miniature dans les réglages.",
   "video.noThumbnail": "Ajouter une miniature",
   "video.addingPlay": "Ajout du bouton de lecture…",
-  "html.empty": "Bloc HTML vide",
   "html.addTitle": "Ajouter du HTML",
   "html.addHint":
     "Collez du HTML compatible e-mail. Les scripts et le CSS non sécurisé sont supprimés.",
@@ -185,13 +181,11 @@ export const fr: MailquiltLocale = {
   "table.cellActions": "Lignes et colonnes du tableau",
   "table.rowAddedOne": "Ligne ajoutée, 1 ligne.",
   "table.rowAdded": "Ligne ajoutée, {count} lignes.",
-  "table.rowRemovedOne": "Ligne supprimée, 1 ligne restante.",
   "table.rowRemoved": "Ligne supprimée, {count} lignes restantes.",
   "table.rowRemovedAtOne": "Ligne {row} supprimée, 1 ligne restante.",
   "table.rowRemovedAtMany": "Ligne {row} supprimée, {count} lignes restantes.",
   "table.columnAddedOne": "Colonne ajoutée, 1 colonne.",
   "table.columnAdded": "Colonne ajoutée, {count} colonnes.",
-  "table.columnRemovedOne": "Colonne supprimée, 1 colonne restante.",
   "table.columnRemoved": "Colonne supprimée, {count} colonnes restantes.",
   "table.columnRemovedAtOne": "Colonne {column} supprimée, 1 colonne restante.",
   "table.columnRemovedAtMany":
@@ -293,12 +287,8 @@ export const fr: MailquiltLocale = {
   "bar.border.dotted": "{width}px pointillés",
   "bar.pixels": "{value}\u00A0px",
   /** Before the selected Block's type, on the bar's chip: "Row 3 /". */
-  "bar.path": "{row} /",
   /** The chip's menu, of what's around what's selected. */
   "bar.around": "Sélectionner",
-  "bar.aroundBlock": "Le bloc {block} ou son conteneur",
-  "bar.aroundColumn": "{column} ou son conteneur",
-  "bar.more": "Plus de paramètres et d'actions",
   "bar.close": "Fermer",
   /** A color button's name: what it shows, such as "Fill", and its value. */
   "bar.valueOf": "{label}\u00A0: {value}",
@@ -408,10 +398,7 @@ export const fr: MailquiltLocale = {
   "add.try": "Essayez Texte, Image ou Bouton.",
 
   // The Style Mode: the email's Email style, beside the Canvas.
-  "style.title": "Style de l'e-mail",
-  "style.lead": "Chaque bloc utilise ces réglages sauf s'il définit les siens.",
   "style.colors": "Couleurs",
-  "style.sections": "Paramètres de style",
   "style.page": "Page",
   "style.email": "E-mail",
   "style.text": "Texte",
@@ -438,10 +425,7 @@ export const fr: MailquiltLocale = {
   "style.useDefault": "Utiliser la valeur par défaut ({value})",
   "style.pixels": "{value}px",
   /** A size's field: "Heading 1 size". */
-  "style.size": "Taille\u00A0: {label}",
-  "style.defaultIs": "Par défaut\u00A0: {value}",
   /** A size's field, for screen readers: "Heading 1 size (px)". */
-  "style.sizeField": "{size} ({unit})",
   "style.hex": "Hex",
   "style.inThisEmail": "Dans cet e-mail",
   /** The square that picks how saturated and bright a color is. */
@@ -462,38 +446,8 @@ export const fr: MailquiltLocale = {
     "Impossible de charger {font}, affichage de {fallback} à la place. Les destinataires pourraient également voir {fallback}.",
   "style.noFont": "Aucune police nommée «\u00A0{query}\u00A0»",
   /** On the email, over the first Block a hovered setting changes: "Heading 1 · 32px". */
-  "style.reaches": "{label} · {value}",
   /** On the email, over a Block that keeps its own value as a setting changes. */
-  "style.keepsOwn": "Conserve sa valeur · {value}",
   // A selected Block's own values, each with a way to match the rest or share it.
-  "style.own.makeIt": "Passer à {shared}",
-  "style.own.headingSize": "Ce titre est en {own}",
-  "style.own.headingSizeWhy":
-    "Tous les autres titres {level} sont en {shared}.",
-  "style.own.headingSizeShare": "Passer tous les titres {level} à {own}",
-  "style.own.headingColor": "Le texte de ce titre est en {own}",
-  "style.own.textSize": "Ce texte est en {own}",
-  "style.own.textSizeWhy": "Le reste du texte courant est en {shared}.",
-  "style.own.textSizeShare": "Passer tout le texte courant à {own}",
-  "style.own.textColor": "La couleur de ce texte est {own}",
-  "style.own.menuSize": "Ce menu est en {own}",
-  "style.own.menuColor": "Les liens de ce menu sont en {own}",
-  "style.own.videoColor": "Le lien de cette vidéo est en {own}",
-  "style.own.headingLinkColor": "Les liens de ce titre sont en {own}",
-  "style.own.textLinkColor": "Les liens de ce texte sont en {own}",
-  "style.own.linkColorWhy": "Les autres liens sont en {shared}.",
-  "style.own.linkColorMatch": "Passer à {shared}",
-  "style.own.linkColorShare": "Passer tous les liens à {own}",
-  "style.own.buttonSize": "Le texte de ce bouton est en {own}",
-  "style.own.colorWhy": "Le reste du texte est en {shared}.",
-  "style.own.colorShare": "Passer tout le texte à {own}",
-  "style.own.button": "Ce bouton est en {own}",
-  "style.own.buttonWhy": "Les autres boutons sont en {shared}.",
-  "style.own.buttonShare": "Passer tous les boutons à {own}",
-  "style.own.buttonCorners": "Coins de ce bouton\u00A0: {own}",
-  "style.own.buttonCornersWhy": "Coins des autres boutons\u00A0: {shared}.",
-  "style.own.buttonCornersMatch": "Utiliser les coins ({shared})",
-  "style.own.buttonCornersShare": "Appliquer à tous les boutons ({own})",
 
   // The Rows list, beside the Canvas, and the email with no Rows.
   "rows.list": "Lignes",
@@ -512,8 +466,6 @@ export const fr: MailquiltLocale = {
   "rows.expand": "Développer la liste des lignes",
   "rows.add": "Ajouter une ligne",
   "rows.emptyRow": "Ligne vide",
-  "rows.addsBelow": "Ajoute sous la ligne {row}",
-  "rows.addsAtEnd": "Ajoute à la fin",
   "rows.none": "Aucune ligne",
   "rows.noneHint": "Ajoutez-en une ici ou directement dans l'e-mail.",
   "canvas.startTitle": "Commencez par une ligne",

@@ -24,8 +24,11 @@ import { findPlace, place } from "./editor-places.js";
 import type { ImportHtmlHandler } from "./host-app.js";
 import type { HtmlCodeEditorHandle } from "./html-code-editor.js";
 import { ICONS } from "./icons.js";
+import { claim, keyFor } from "./key-map.js";
+import { refuseFiles } from "./refuse-files.js";
 import { isOutside, renderSheet, renderSheetHead } from "./sheet.js";
 import type { StringId } from "./strings.js";
+import { styleProperties } from "./style-properties.js";
 import type { Text } from "./text.js";
 import { PHONE_WIDTH } from "./top-bar.js";
 
@@ -382,6 +385,9 @@ export const createHtmlModeController = (host: HtmlModeHost) => {
   };
 
   const openSwitchToBlocks = () => {
+    if (!host.allowHtmlMode()) {
+      return;
+    }
     const doc = host.currentDocument();
     if (!doc || doc.kind !== "html") {
       return;
@@ -410,6 +416,9 @@ export const createHtmlModeController = (host: HtmlModeHost) => {
   };
 
   const confirmSwitchToHtml = async () => {
+    if (!host.allowHtmlMode()) {
+      return;
+    }
     const doc = host.currentDocument();
     if (!doc || doc.kind === "html" || switchBusy) {
       return;
@@ -446,6 +455,9 @@ export const createHtmlModeController = (host: HtmlModeHost) => {
   };
 
   const confirmSwitchToBlocks = async () => {
+    if (!host.allowHtmlMode()) {
+      return;
+    }
     const doc = host.currentDocument();
     if (!doc || doc.kind !== "html" || switchBusy) {
       return;
@@ -526,11 +538,13 @@ export const createHtmlModeController = (host: HtmlModeHost) => {
     confirmSwitchToHtml,
     destroy: () => {
       switchGeneration += 1;
+      switchBusy = false;
       clearTimeout(previewTimer);
       stopSeamDrag();
       destroyCodeMirror();
       setSettingsOpen(false);
       switchDialog = undefined;
+      switchError = undefined;
     },
     get darkSim() {
       return darkSim;
@@ -547,6 +561,9 @@ export const createHtmlModeController = (host: HtmlModeHost) => {
     onDocumentChanged: (doc: EmailDocument | undefined, immediate = false) => {
       if (!doc || doc.kind !== "html") {
         switchGeneration += 1;
+        switchBusy = false;
+        switchDialog = undefined;
+        switchError = undefined;
         clearTimeout(previewTimer);
         lastPreviewKey = "";
         previewSrcdoc = "";
@@ -555,6 +572,7 @@ export const createHtmlModeController = (host: HtmlModeHost) => {
         destroyCodeMirror();
         return;
       }
+      switchBusy = false;
       if (host.allowHtmlMode()) {
         ensureCodeMirrorLoaded();
       }
@@ -723,7 +741,11 @@ const renderByteMeter = (kb: number, text: Text) => {
   return html`
     <span class="html-kb-meter" data-tone=${tone}>
       <span aria-hidden="true" class="html-kb-track">
-        <span style=${`transform:scaleX(${scale.toFixed(4)})`}></span>
+        <span
+          style=${styleProperties({
+            transform: `scaleX(${scale.toFixed(4)})`,
+          })}
+        ></span>
       </span>
       <span
         >${text("htmlMode.sizeMeter", { limit: GMAIL_CLIP_KB, size: kb.toFixed(1) })}</span
@@ -743,7 +765,10 @@ const renderCodeSkeleton = () => html`
           <div>
             <span
               class="html-skel-bar"
-              style=${`margin-inline-start:${indent}px;width:${width}px;`}
+              style=${styleProperties({
+                "margin-inline-start": `${indent}px`,
+                width: `${width}px`,
+              })}
             ></span>
           </div>
         `
@@ -851,6 +876,38 @@ const renderSettingsFields = (
   `;
 };
 
+const claimPreviewKey = (event: KeyboardEvent) => {
+  const binding = keyFor("inbox", event);
+  if (binding) {
+    claim(event, binding);
+  }
+};
+
+const preventPreviewLinkClick = (event: Event) => {
+  const { target } = event;
+  // Compare structurally so targets from the preview iframe's realm match.
+  const element =
+    target && typeof target === "object" && "closest" in target
+      ? (target as Element)
+      : (target as Node | null)?.parentElement;
+  if (
+    element &&
+    typeof element.closest === "function" &&
+    element.closest("a")
+  ) {
+    event.preventDefault();
+  }
+};
+
+const guardHtmlPreview = (event: Event) => {
+  const doc = (event.currentTarget as HTMLIFrameElement).contentDocument;
+  doc?.addEventListener("dragover", refuseFiles);
+  doc?.addEventListener("drop", refuseFiles);
+  doc?.addEventListener("keydown", claimPreviewKey);
+  doc?.addEventListener("click", preventPreviewLinkClick);
+  doc?.addEventListener("auxclick", preventPreviewLinkClick);
+};
+
 const renderPreviewStage = (
   controller: HtmlModeController,
   phone: boolean,
@@ -927,7 +984,9 @@ const renderPreviewStage = (
       <div
         class="html-paper-frame"
         data-device=${phone ? "phone" : controller.previewDevice}
-        style=${frameWidth === undefined ? "" : `max-width:${frameWidth}px;`}
+        style=${styleProperties({
+          "max-width": frameWidth === undefined ? undefined : `${frameWidth}px`,
+        })}
       >
         <iframe
           class="html-preview-iframe"
@@ -936,6 +995,7 @@ const renderPreviewStage = (
           sandbox="allow-same-origin"
           title=${text("htmlMode.previewTitle")}
           .srcdoc=${controller.previewSrcdoc}
+          @load=${guardHtmlPreview}
         ></iframe>
       </div>
     </div>
@@ -1115,7 +1175,7 @@ export const renderHtmlWorkspace = ({
     <div
       class="html-desk html-studio-split"
       data-testid="html-mode-workspace"
-      style=${`--_mq-html-split:${splitPct};`}
+      style=${styleProperties({ "--_mq-html-split": splitPct })}
     >
       ${renderCodeCard(doc, controller, onUpdateHtml, false, text)}
       <div

@@ -50,7 +50,6 @@ export const STRINGS = {
   "topBar.redo": "Redo",
   "topBar.modes": "Modes",
   "topBar.edit": "Edit",
-  "topBar.style": "Style",
   "topBar.check": "Check",
   /** A Mode's tooltip, which says how to reach the others. */
   "topBar.modeKeys": "{mode} (← → to move between Modes)",
@@ -101,8 +100,6 @@ export const STRINGS = {
   /** An empty Column's button, which shows `canvas.dropHere`, named with where it is. */
   "canvas.addToColumn":
     "Add a Block, or drop one here, in Row {row}, Column {column}",
-  "canvas.emailTools": "Email tools",
-  "canvas.check": "Check the email",
   "canvas.textOf": "{type} Block",
   "canvas.blockKeys":
     "Press {editText} to edit the text, and {backToBlock} to come back. In the text, press {formatBar} to reach its formatting. Press {selectBlock} to select another Block, and {moveBlock} to move this one.",
@@ -123,7 +120,6 @@ export const STRINGS = {
   "video.emptyWhy": "Add a video link and thumbnail in Settings.",
   "video.noThumbnail": "Add a thumbnail",
   "video.addingPlay": "Adding the play button…",
-  "html.empty": "Empty HTML block",
   "html.addTitle": "Add HTML",
   "html.addHint": "Paste email-safe HTML. Scripts and unsafe CSS are removed.",
   "html.edit": "Edit HTML",
@@ -184,13 +180,11 @@ export const STRINGS = {
   "table.cellActions": "Table rows and columns",
   "table.rowAddedOne": "Row added, 1 row.",
   "table.rowAdded": "Row added, {count} rows.",
-  "table.rowRemovedOne": "Row deleted, 1 row left.",
   "table.rowRemoved": "Row deleted, {count} rows left.",
   "table.rowRemovedAtOne": "Row {row} deleted, 1 row left.",
   "table.rowRemovedAtMany": "Row {row} deleted, {count} rows left.",
   "table.columnAddedOne": "Column added, 1 column.",
   "table.columnAdded": "Column added, {count} columns.",
-  "table.columnRemovedOne": "Column deleted, 1 column left.",
   "table.columnRemoved": "Column deleted, {count} columns left.",
   "table.columnRemovedAtOne": "Column {column} deleted, 1 column left.",
   "table.columnRemovedAtMany": "Column {column} deleted, {count} columns left.",
@@ -288,13 +282,8 @@ export const STRINGS = {
   "bar.border.dashed": "{width}px dashed",
   "bar.border.dotted": "{width}px dotted",
   "bar.pixels": "{value} px",
-  /** Before the selected Block's type, on the bar's chip: "Row 3 /". */
-  "bar.path": "{row} /",
   /** The chip's menu, of what's around what's selected. */
   "bar.around": "Select",
-  "bar.aroundBlock": "The {block} Block, or what it's in",
-  "bar.aroundColumn": "{column}, or what it's in",
-  "bar.more": "More settings and actions",
   "bar.close": "Close",
   /** A color button's name: what it shows, such as "Fill", and its value. */
   "bar.valueOf": "{label}: {value}",
@@ -401,10 +390,7 @@ export const STRINGS = {
   "add.try": "Try Text, Image or Button.",
 
   // The Style Mode: the email's Email style, beside the Canvas.
-  "style.title": "Email style",
-  "style.lead": "Every Block uses these unless it sets its own.",
   "style.colors": "Colors",
-  "style.sections": "Style settings",
   "style.page": "Page",
   "style.email": "Email",
   "style.text": "Text",
@@ -430,11 +416,6 @@ export const STRINGS = {
   "style.bodyFont": "{font}, the body font",
   "style.useDefault": "Use the default ({value})",
   "style.pixels": "{value}px",
-  /** A size's field: "Heading 1 size". */
-  "style.size": "{label} size",
-  "style.defaultIs": "Default is {value}",
-  /** A size's field, for screen readers: "Heading 1 size (px)". */
-  "style.sizeField": "{size} ({unit})",
   "style.hex": "Hex",
   "style.inThisEmail": "In this email",
   /** The square that picks how saturated and bright a color is. */
@@ -453,38 +434,6 @@ export const STRINGS = {
   "style.fontFailed":
     "{font} couldn't be loaded, so you see {fallback}, its fallback. Readers may see {fallback} too.",
   "style.noFont": "No font called “{query}”",
-  /** On the email, over the first Block a hovered setting changes: "Heading 1 · 32px". */
-  "style.reaches": "{label} · {value}",
-  /** On the email, over a Block that keeps its own value as a setting changes. */
-  "style.keepsOwn": "Keeps its own · {value}",
-  // A selected Block's own values, each with a way to match the rest or share it.
-  "style.own.makeIt": "Make it {shared}",
-  "style.own.headingSize": "This Heading is {own}",
-  "style.own.headingSizeWhy": "Every other Heading {level} is {shared}.",
-  "style.own.headingSizeShare": "Make every Heading {level} {own}",
-  "style.own.headingColor": "This Heading's text is {own}",
-  "style.own.textSize": "This Text is {own}",
-  "style.own.textSizeWhy": "Other body text is {shared}.",
-  "style.own.textSizeShare": "Make all body text {own}",
-  "style.own.textColor": "This Text's color is {own}",
-  "style.own.menuSize": "This Menu is {own}",
-  "style.own.menuColor": "This Menu's links are {own}",
-  "style.own.videoColor": "This Video's link is {own}",
-  "style.own.headingLinkColor": "This Heading's links are {own}",
-  "style.own.textLinkColor": "This Text's links are {own}",
-  "style.own.linkColorWhy": "Other links are {shared}.",
-  "style.own.linkColorMatch": "Make them {shared}",
-  "style.own.linkColorShare": "Make all links {own}",
-  "style.own.buttonSize": "This Button's text is {own}",
-  "style.own.colorWhy": "Other text is {shared}.",
-  "style.own.colorShare": "Make all text {own}",
-  "style.own.button": "This Button is {own}",
-  "style.own.buttonWhy": "Other Buttons are {shared}.",
-  "style.own.buttonShare": "Make every Button {own}",
-  "style.own.buttonCorners": "This Button has {own} corners",
-  "style.own.buttonCornersWhy": "Other Buttons have {shared} corners.",
-  "style.own.buttonCornersMatch": "Give it {shared} corners",
-  "style.own.buttonCornersShare": "Give every Button {own} corners",
 
   // The Rows list, beside the Canvas, and the email with no Rows.
   "rows.list": "Rows",
@@ -502,8 +451,6 @@ export const STRINGS = {
   "rows.expand": "Expand the Rows list",
   "rows.add": "Add a Row",
   "rows.emptyRow": "Empty Row",
-  "rows.addsBelow": "Adds below Row {row}",
-  "rows.addsAtEnd": "Adds at the end",
   "rows.none": "No Rows yet",
   "rows.noneHint": "Add one here or on the email.",
   "canvas.startTitle": "Start with a Row",

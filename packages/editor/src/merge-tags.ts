@@ -218,6 +218,7 @@ export const mergeTagsFromText = (
       textView = view;
       return {
         destroy: () => {
+          textView = undefined;
           clearPending();
         },
       };
@@ -262,6 +263,8 @@ const pickerKey = new PluginKey<PickerState>("mergeTagPicker");
  */
 export const PICKER_ID = "merge-tag-picker";
 export const pickerOptionId = (index: number) => `${PICKER_ID}-${index}`;
+export const MERGE_TAG_PICKER_ID = PICKER_ID;
+export const mergeTagPickerOptionId = pickerOptionId;
 
 /**
  * The `{{` and what follows it up to a cursor, in one run of text. Another tag
@@ -397,12 +400,24 @@ export const closeMergeTagPicker: TextCommand = (state, dispatch) => {
   return true;
 };
 
+/** Options for `mergeTagPicker()` in custom headless ProseMirror integrations. */
+export interface MergeTagPickerOptions {
+  /**
+   * Returns `true` when `element` is inside the host's custom Merge Tag picker
+   * DOM so clicking an option does not close the picker on editor blur.
+   */
+  readonly isInPicker?: ((element: Element) => boolean) | undefined;
+}
+
 /**
  * Opens the picker while the cursor follows a `{{` in the text, with the tags
  * whose name or label has what's typed after it. Focus stays in the text, which
  * leaving closes the picker.
  */
-export const mergeTagPicker = (tags: () => readonly MergeTag[]) =>
+export const mergeTagPicker = (
+  tags: () => readonly MergeTag[],
+  options?: MergeTagPickerOptions
+) =>
   new Plugin<PickerState>({
     key: pickerKey,
     props: {
@@ -422,8 +437,11 @@ export const mergeTagPicker = (tags: () => readonly MergeTag[]) =>
         blur: (view, event) => {
           const next = event.relatedTarget;
           if (
-            next instanceof Element &&
-            closestPlace(next, "mergeTagPicker") !== null
+            next &&
+            typeof next === "object" &&
+            "closest" in next &&
+            (closestPlace(next as Element, "mergeTagPicker") !== null ||
+              options?.isInPicker?.(next as Element) === true)
           ) {
             return false;
           }

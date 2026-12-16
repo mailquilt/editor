@@ -225,7 +225,7 @@ export interface OwnPanelsApi {
     | ((options: {
         currentSrc?: string | undefined;
         fromKeyboard: boolean;
-        onPicked: (url: string) => void;
+        onPicked: (url: string) => boolean | undefined;
         opener?: HTMLElement | undefined;
         targetId: string;
       }) => void)

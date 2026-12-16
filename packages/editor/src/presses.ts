@@ -45,7 +45,7 @@ export const createPresses = ({ focus, selection }: PressesHost) => {
    */
   const onControlMousedown = (event: MouseEvent, target: Element) => {
     // A field, or a dropdown, which opens as the press lands.
-    if (target.closest("input, select")) {
+    if (target.closest("input, select, textarea")) {
       return;
     }
     event.preventDefault();

@@ -2128,9 +2128,13 @@ export const createCheck = ({
 
   const resolveDynamicCheckContext = (document: EmailDocument) => {
     const locale = activeLocale?.();
+    const availablePersonas = hostPersonas?.();
     const persona = selectedPersonaId
-      ? hostPersonas?.()?.find((p) => p.id === selectedPersonaId)
+      ? availablePersonas?.find((p) => p.id === selectedPersonaId)
       : undefined;
+    if (selectedPersonaId !== undefined && persona === undefined) {
+      selectedPersonaId = undefined;
+    }
     const effectiveSyntax: MergeTagSyntax | undefined =
       selectedSyntax ?? hostSyntax?.() ?? document.settings.mergeTagSyntax;
     const templateOpts = {
@@ -2335,6 +2339,16 @@ export const createCheck = ({
     },
 
     get personaId() {
+      if (selectedPersonaId === undefined) {
+        return;
+      }
+      const list = hostPersonas?.();
+      if (
+        hostPersonas &&
+        (!list || !list.some((p) => p.id === selectedPersonaId))
+      ) {
+        selectedPersonaId = undefined;
+      }
       return selectedPersonaId;
     },
 
@@ -2679,6 +2693,8 @@ interface CheckView {
   canEdit?: boolean;
   /** Whether Custom Plain Text editing is allowed (true even in Full HTML Mode when not read-only). */
   canEditPlainText?: boolean;
+  /** Whether Email style settings are hidden by the host (`hideEmailStyle`). */
+  hideEmailStyle?: boolean;
   /** Whether the Host app supplied `checkLinks`, so there's a "Check links" button. */
   checksLinks?: boolean;
   check: Check;
@@ -3043,13 +3059,61 @@ const localizedFixText = (
   };
 };
 
+const HIDDEN_EMAIL_STYLE_FIELDS = new Set([
+  "backgroundColor",
+  "buttonBackgroundColor",
+  "buttonBorderRadius",
+  "emailBackgroundColor",
+  "fontFamily",
+  "heading1FontSize",
+  "heading2FontSize",
+  "heading3FontSize",
+  "headingFontFamily",
+  "linkColor",
+  "textColor",
+  "textFontSize",
+]);
+
+const isHiddenStyleProblem = (problem: Problem, view: CheckView): boolean => {
+  if (!view.hideEmailStyle) {
+    return false;
+  }
+  const isEmailLevel =
+    problem.blockId === undefined &&
+    problem.rowId === undefined &&
+    problem.columnId === undefined;
+  if (
+    isEmailLevel &&
+    problem.field !== undefined &&
+    HIDDEN_EMAIL_STYLE_FIELDS.has(problem.field)
+  ) {
+    return true;
+  }
+  return Boolean(
+    problem.fix?.commands.some(
+      (cmd) =>
+        cmd.type === "updateEmailStyle" ||
+        (cmd.type === "updateEmailSettings" &&
+          (cmd.settings.style !== undefined ||
+            cmd.settings.backgroundColor !== undefined ||
+            cmd.settings.fontFamily !== undefined ||
+            cmd.settings.fonts !== undefined))
+    )
+  );
+};
+
 const renderApplyFixButton = (
   problem: Problem,
   id: string,
   view: CheckView
 ) => {
   const { fix } = problem;
-  if (!fix || view.canEdit === false || !view.events.onApplyFix) {
+  if (
+    !fix ||
+    view.canEdit === false ||
+    !view.events.onApplyFix ||
+    isHiddenStyleProblem(problem, view)
+  ) {
     return nothing;
   }
   const showSwatch =
@@ -3071,12 +3135,12 @@ const renderApplyFixButton = (
         ? html`<span aria-hidden="true" class="swatch-pair">
             <span
               class="swatch-dot"
-              style=${`background:${problem.brand?.actual}`}
+              style=${styleProperties({ background: problem.brand?.actual })}
             ></span
             ><span class="swatch-arrow">→</span
             ><span
               class="swatch-dot"
-              style=${`background:${problem.brand?.suggested}`}
+              style=${styleProperties({ background: problem.brand?.suggested })}
             ></span>
           </span>`
         : nothing
@@ -3104,7 +3168,9 @@ const renderProblem = (
   const { fix, title, where, why } = problemWords(problem, view, checked);
   const id = `${prefix}-${index}`;
   const isAdvisory = problem.severity === "advisory";
+  const hiddenStyle = isHiddenStyleProblem(problem, view);
   const hasOneClickFix =
+    !hiddenStyle &&
     Boolean(problem.fix) &&
     view.canEdit !== false &&
     Boolean(view.events.onApplyFix);
@@ -3121,7 +3187,7 @@ const renderProblem = (
         <div class="problem-fix">
           ${renderApplyFixButton(problem, id, view)}
           ${
-            fix && view.canEdit !== false
+            fix && view.canEdit !== false && !hiddenStyle
               ? html`<button
                   aria-describedby=${`${id} ${id}-where`}
                   class=${hasOneClickFix ? "problem-edit-link" : "text-button"}
@@ -3134,13 +3200,13 @@ const renderProblem = (
               : nothing
           }
           ${
-            hasOneClickFix || isAdvisory
+            hasOneClickFix || isAdvisory || hiddenStyle
               ? nothing
               : renderCheckAiFixButton(problem, id, view.ai, view.text)
           }
         </div>
         ${
-          hasOneClickFix || isAdvisory
+          hasOneClickFix || isAdvisory || hiddenStyle
             ? nothing
             : renderCheckAiFixBox(problem, view.ai, view.text)
         }

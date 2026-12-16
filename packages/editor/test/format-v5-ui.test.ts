@@ -422,5 +422,69 @@ describe("format v5 UI helpers", () => {
       ).toBe(false);
       expect(apply).not.toHaveBeenCalled();
     });
+
+    it("ignores stale custom block runAction completions after clear()", async () => {
+      let resolveRun!: (patch: Record<string, unknown>) => void;
+      const def = defineCustomBlock({
+        actions: [
+          {
+            id: "sync",
+            label: "Sync",
+            run: () =>
+              // oxlint-disable-next-line promise/avoid-new -- Deferred action controlled by test.
+              new Promise<Record<string, unknown>>((resolve) => {
+                resolveRun = resolve;
+              }),
+          },
+        ],
+        defaults: { badge: "Initial" },
+        fields: [{ key: "badge", label: "Badge", type: "text" }],
+        label: "Promo",
+        renderHtml: renderPromo,
+        type: "promo",
+      });
+      const block = {
+        id: "cb-1",
+        props: { customType: "promo", data: { badge: "Old" } },
+        type: "custom" as const,
+      };
+      const liveDoc: BlocksDocument = {
+        kind: "blocks",
+        rows: [
+          {
+            columns: [{ blocks: [block], id: "c1", props: {}, width: 100 }],
+            id: "r1",
+            props: {},
+          },
+        ],
+        settings: {
+          backgroundColor: "#ffffff",
+          fontFamily: "Arial, Helvetica, sans-serif",
+          width: 600,
+        },
+        version: 5,
+      };
+      const apply = vi.fn<(command: Command) => { ok: true }>(() => ({
+        ok: true,
+      }));
+      const controller = createCustomBlockController({
+        apply,
+        email: () => liveDoc,
+        requestUpdate: () => {},
+        say: () => {},
+        text,
+      });
+
+      const action = def.actions?.[0];
+      if (!action) {
+        throw new Error("Expected action");
+      }
+      const pending = controller.runAction(block, def, action);
+      controller.clear();
+      resolveRun({ badge: "Stale" });
+      await pending;
+
+      expect(apply).not.toHaveBeenCalled();
+    });
   });
 });

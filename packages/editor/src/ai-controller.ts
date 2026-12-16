@@ -115,6 +115,7 @@ export interface AiControllerHost {
   readonly email: () => BlocksDocument | undefined;
   readonly ensureEditMode?: () => void;
   readonly focus: Pick<EditorFocus, "focus" | "focusWhenRendered">;
+  readonly hideEmailStyle?: () => boolean;
   readonly isPhone?: () => boolean;
   readonly mergeTags: () => readonly EditorAiMergeTagInput[] | undefined;
   readonly onBeforeOpenDrawer?: () => void;
@@ -228,12 +229,22 @@ export const createAiController = (host: AiControllerHost) => {
     if (!host.ai()) {
       return;
     }
-    host.onBeforeOpenDrawer?.();
     const forceStyleOnly = host.canEditMode ? !host.canEditMode() : false;
+    const hideStyle = Boolean(host.hideEmailStyle?.());
+    if (forceStyleOnly && hideStyle) {
+      return;
+    }
+    host.onBeforeOpenDrawer?.();
+    let nextMode: AiDrawerMode = drawer.mode;
+    if (forceStyleOnly) {
+      nextMode = "extractStyle";
+    } else if (hideStyle && drawer.mode === "extractStyle") {
+      nextMode = "chat";
+    }
     drawer = {
       ...drawer,
       fromKeyboard,
-      mode: forceStyleOnly ? "extractStyle" : drawer.mode,
+      mode: nextMode,
       open: true,
     };
     host.focus.focusWhenRendered(
@@ -277,6 +288,9 @@ export const createAiController = (host: AiControllerHost) => {
   };
 
   const setDrawerMode = (mode: AiDrawerMode) => {
+    if (mode === "extractStyle" && host.hideEmailStyle?.()) {
+      return;
+    }
     if (drawer.mode === mode) {
       return;
     }
@@ -520,6 +534,9 @@ export const createAiController = (host: AiControllerHost) => {
   };
 
   const runExtractEmailStyle = async () => {
+    if (host.hideEmailStyle?.()) {
+      return;
+    }
     const client = host.ai();
     const source = drawer.extractSource.trim();
     const url = drawer.extractUrl.trim() || undefined;
@@ -546,7 +563,7 @@ export const createAiController = (host: AiControllerHost) => {
         source,
         ...(url ? { url } : {}),
       });
-      if (generation !== drawerGeneration) {
+      if (generation !== drawerGeneration || host.hideEmailStyle?.()) {
         return;
       }
       if (!result.ok) {
@@ -581,6 +598,9 @@ export const createAiController = (host: AiControllerHost) => {
   };
 
   const applyExtractedStyle = () => {
+    if (host.hideEmailStyle?.()) {
+      return;
+    }
     const extracted = drawer.extractResult;
     if (!extracted) {
       return;

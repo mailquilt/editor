@@ -1207,7 +1207,7 @@ interface ModalSession {
   loadMoreError: string | undefined;
   loadingMore: boolean;
   nextCursor: string | undefined;
-  onPicked?: ((url: string, alt?: string) => void) | undefined;
+  onPicked?: ((url: string, alt?: string) => boolean | undefined) | undefined;
   opener: HTMLElement | undefined;
   query: string;
   refusal: { count: number; message: string } | undefined;
@@ -1306,11 +1306,15 @@ export const createMediaLibrary = ({
   };
 
   const restoreOpenerFocus = (
-    blockId: string,
+    targetId: string,
     opener: HTMLElement | undefined,
     fromKeyboard: boolean
   ) => {
-    const fallback: FocusTarget = { blockId, on: "block" };
+    const email = currentEmail();
+    const isBlock = Boolean(email && locate(email, targetId));
+    const fallback: FocusTarget = isBlock
+      ? { blockId: targetId, on: "block" }
+      : { on: "more" };
     focus.focusWhenRendered(
       { element: opener, fallback, on: "mediaOpener" },
       { focusVisible: fromKeyboard }
@@ -1702,7 +1706,10 @@ export const createMediaLibrary = ({
       return;
     }
     if (active.onPicked) {
-      active.onPicked(chosen.url, chosen.alt);
+      if (active.onPicked(chosen.url, chosen.alt) === false) {
+        recordModalRefusal(active, text("invalid.imageUrl"));
+        return;
+      }
       announcements.say(text("media.selected"));
       close(true);
       return;
@@ -1751,7 +1758,10 @@ export const createMediaLibrary = ({
       return;
     }
     if (active.onPicked) {
-      active.onPicked(uploaded.url);
+      if (active.onPicked(uploaded.url) === false) {
+        recordModalRefusal(active, text("invalid.imageUrl"));
+        return;
+      }
       announcements.say(text("upload.done"));
       close(true);
       return;
@@ -2411,13 +2421,14 @@ export const createMediaLibrary = ({
   }: {
     currentSrc?: string | undefined;
     fromKeyboard?: boolean;
-    onPicked: (url: string, alt?: string) => void;
+    onPicked: (url: string, alt?: string) => boolean | undefined;
     opener?: HTMLElement | undefined;
     targetId: string;
   }) => {
     const pick = hostPickImage();
     if (pick) {
       abortPick(targetId);
+      blockErrors.delete(targetId);
       const controller = new AbortController();
       pendingPicks.set(targetId, controller);
       void (async () => {
@@ -2436,18 +2447,36 @@ export const createMediaLibrary = ({
           }
           pendingPicks.delete(targetId);
           if (!picked) {
+            if (opener?.isConnected) {
+              restoreOpenerFocus(targetId, opener, fromKeyboard);
+            }
             return;
           }
           const url = typeof picked.url === "string" ? picked.url.trim() : "";
           if (!url) {
+            recordBlockError(targetId, text("invalid.imageUrl"));
             return;
           }
-          onPicked(url, picked.alt);
-          announcements.say(text("media.selected"));
-        } catch {
-          if (pendingPicks.get(targetId) === controller) {
-            pendingPicks.delete(targetId);
+          if (onPicked(url, picked.alt) === false) {
+            recordBlockError(targetId, text("invalid.imageUrl"));
+            return;
           }
+          blockErrors.delete(targetId);
+          announcements.say(text("media.selected"));
+          restoreOpenerFocus(targetId, opener, fromKeyboard);
+        } catch (error) {
+          if (
+            pendingPicks.get(targetId) !== controller ||
+            controller.signal.aborted
+          ) {
+            return;
+          }
+          pendingPicks.delete(targetId);
+          const message =
+            error instanceof Error && error.message
+              ? error.message
+              : text("media.pickFailed");
+          recordBlockError(targetId, message);
         }
       })();
       return;
