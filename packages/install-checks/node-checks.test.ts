@@ -21,7 +21,16 @@ import type { Listed } from "./prepare.ts";
 
 const execFileAsync = promisify(execFile);
 const here = import.meta.dirname;
-const packages = ["core", "renderer", "editor", "importers"] as const;
+const packages = [
+  "core",
+  "renderer",
+  "editor",
+  "importers",
+  "templates",
+  "ai",
+  "mcp",
+  "cli",
+] as const;
 const serverCode = path.join(here, "../../apps/docs/docs/_code");
 
 const readJson = (file: string): object =>
@@ -59,10 +68,14 @@ describe("packed Node tarball checks", () => {
       JSON.stringify(
         {
           dependencies: {
+            "@mailquilt/ai": "*",
+            "@mailquilt/cli": "*",
             "@mailquilt/core": "*",
             "@mailquilt/editor": "*",
             "@mailquilt/importers": "*",
+            "@mailquilt/mcp": "*",
             "@mailquilt/renderer": "*",
+            "@mailquilt/templates": "*",
           },
           name: "mailquilt-node-install-check",
           private: true,
@@ -463,5 +476,311 @@ describe("packed Node tarball checks", () => {
     assert.equal(result.htmlScriptStripped, true);
     assert.equal(result.unlayerValid, true);
     assert.equal(result.beefreeValid, true);
+  });
+
+  it("packed templates, ai, mcp, cli, and editor/prosemirror exports and CLI/MCP binaries work in Node", async () => {
+    const templatesPkg = readJson(
+      path.join(fixtureDir, "node_modules/@mailquilt/templates/package.json")
+    ) as { dependencies?: Record<string, string> };
+    assert.equal(templatesPkg.dependencies, undefined);
+
+    const workspaceDir = path.join(rootDir, "mcp-cli-workspace");
+    mkdirSync(workspaceDir, { recursive: true });
+
+    const { stdout } = await execFileAsync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "--eval",
+        `import { createEmail, loadBlocksDocument } from "@mailquilt/core";
+         import { createRichTextSession, createTextSchema } from "@mailquilt/editor/prosemirror";
+         import {
+           applyBrand,
+           applyBrandToDocument,
+           SAVED_ROWS,
+           STARTER_EMAILS,
+         } from "@mailquilt/templates";
+         import { STARTER_EMAILS as startersSub } from "@mailquilt/templates/starters";
+         import { SAVED_ROWS as rowsSub } from "@mailquilt/templates/rows";
+         import { TEMPLATE_MERGE_TAGS } from "@mailquilt/templates/merge-tags";
+         import { applyBrand as applyBrandSub } from "@mailquilt/templates/brand";
+         import {
+           SAVED_ROW_CATALOG,
+           STARTER_EMAIL_CATALOG,
+         } from "@mailquilt/templates/catalog";
+         import {
+           computeDiffPlan,
+           createAiClient,
+           createFetchAiAdapter,
+           extractJsonFromText,
+         } from "@mailquilt/ai";
+         import { createMcpServer } from "@mailquilt/mcp";
+         import { runCli } from "@mailquilt/cli";
+
+         // 1. @mailquilt/editor/prosemirror SSR-safe headless schema & session.
+         const schema = createTextSchema({ lists: true });
+         const session = createRichTextSession({
+           blockId: "t1",
+           content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Hi" }] }] },
+         });
+
+         // 2. @mailquilt/templates subpaths & brand hydration.
+         const brandedStarter = applyBrand(STARTER_EMAILS[0], { accentColor: "#2563eb" });
+         const brandedCore = applyBrandToDocument(createEmail(), { accentColor: "#2563eb" });
+
+         // 3. @mailquilt/ai client & helpers.
+         const adapter = createFetchAiAdapter("https://example.invalid/api/ai", {
+           fetch: async () => new Response(JSON.stringify({ text: "{}" }), { status: 200 }),
+         });
+         const aiClient = createAiClient(adapter);
+         const diff = computeDiffPlan(createEmail(), [
+           { settings: { preheader: "Branded" }, type: "updateEmailSettings" },
+         ]);
+         const parsedJson = extractJsonFromText("Hi {{first_name}} {\\"ok\\": true}");
+
+         // 4. @mailquilt/mcp server.
+         const mcpServer = createMcpServer({ root: ${JSON.stringify(workspaceDir)} });
+         const mcpCreated = await mcpServer.callTool("create_email", {
+           path: "hello.json",
+           settings: { language: "en", preheader: "Welcome aboard" },
+         });
+
+         const mcpCreatedPayload = JSON.parse(mcpCreated.content[0].text);
+
+         // 5. @mailquilt/cli programmatic runCli.
+         let cliOut = "";
+         const cliCode = await runCli(["--help"], {
+           stderr: { write() {} },
+           stdout: { write(chunk) { cliOut += chunk; } },
+         });
+
+         console.log("RESULT" + JSON.stringify({
+           aiClientReady: typeof aiClient.generateEmail === "function" && typeof aiClient.translateEmail === "function",
+           brandedCoreValid: loadBlocksDocument(brandedCore).ok,
+           brandedStarterValid: loadBlocksDocument(brandedStarter.email).ok,
+           catalogCount: STARTER_EMAIL_CATALOG.length,
+           rowCatalogCount: SAVED_ROW_CATALOG.length,
+           cliCode,
+           cliHasUsage: cliOut.includes("mailquilt"),
+           diffOk: diff.ok && diff.plan.entries.length === 1,
+           parsedJsonOk: parsedJson !== null && parsedJson.ok === true,
+           mcpCreateOk: !mcpCreated.isError && mcpCreatedPayload.ok === true && mcpCreatedPayload.summary?.kind === "blocks",
+           mcpToolCount: mcpServer.listTools().length,
+           mergeTagCount: TEMPLATE_MERGE_TAGS.length,
+           prosemirrorOk: Boolean(schema.nodes.paragraph && session.state.doc.textContent === "Hi"),
+           rowsCount: SAVED_ROWS.length,
+           rowsMatch: rowsSub.length === SAVED_ROWS.length,
+           startersCount: STARTER_EMAILS.length,
+           startersMatch: startersSub.length === STARTER_EMAILS.length,
+           subBrandFn: typeof applyBrandSub === "function",
+         }));`,
+      ],
+      { cwd: fixtureDir, encoding: "utf-8" }
+    );
+
+    const result = JSON.parse(
+      stdout.slice(stdout.indexOf("RESULT") + "RESULT".length)
+    );
+    assert.equal(result.prosemirrorOk, true);
+    assert.equal(result.startersCount, 24);
+    assert.equal(result.rowsCount, 20);
+    assert.equal(result.startersMatch, true);
+    assert.equal(result.rowsMatch, true);
+    assert.equal(result.subBrandFn, true);
+    assert.ok(result.mergeTagCount > 0);
+    assert.equal(result.catalogCount, 24);
+    assert.equal(result.rowCatalogCount, 20);
+    assert.equal(result.brandedStarterValid, true);
+    assert.equal(result.brandedCoreValid, true);
+    assert.equal(result.aiClientReady, true);
+    assert.equal(result.diffOk, true);
+    assert.equal(result.parsedJsonOk, true);
+    assert.equal(result.mcpToolCount, 9);
+    assert.equal(result.mcpCreateOk, true);
+    assert.equal(result.cliCode, 0);
+    assert.equal(result.cliHasUsage, true);
+
+    // 6. Real packed CLI bin smoke test.
+    const cliBin = path.join(
+      fixtureDir,
+      "node_modules/@mailquilt/cli/dist/bin.js"
+    );
+    const cliHelp = await execFileAsync(process.execPath, [cliBin, "--help"], {
+      cwd: workspaceDir,
+      encoding: "utf-8",
+    });
+    assert.ok(cliHelp.stdout.includes("mailquilt"));
+
+    const cliCheck = await execFileAsync(
+      process.execPath,
+      [cliBin, "check", "hello.json", "--json"],
+      {
+        cwd: workspaceDir,
+        encoding: "utf-8",
+      }
+    );
+    const checkReport = JSON.parse(cliCheck.stdout) as { passed: boolean };
+    assert.equal(checkReport.passed, true);
+
+    // 7. Real packed MCP bin stdio smoke test (JSON-RPC ping).
+    const mcpBin = path.join(
+      fixtureDir,
+      "node_modules/@mailquilt/mcp/dist/bin.js"
+    );
+    const mcpPing = await execFileAsync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "--eval",
+        `import { spawn } from "node:child_process";
+         const child = spawn(process.execPath, [${JSON.stringify(mcpBin)}, "--root", ${JSON.stringify(workspaceDir)}], {
+           stdio: ["pipe", "pipe", "pipe"],
+         });
+         let out = "";
+         child.stdout.setEncoding("utf-8");
+         child.stdout.on("data", (chunk) => { out += chunk; });
+         child.stdin.end(JSON.stringify({ id: 1, jsonrpc: "2.0", method: "ping" }) + "\\n");
+         const code = await new Promise((resolve) => child.on("close", resolve));
+         console.log("MCP" + JSON.stringify({ code, out: out.trim() }));`,
+      ],
+      { cwd: fixtureDir, encoding: "utf-8" }
+    );
+    const mcpResult = JSON.parse(
+      mcpPing.stdout.slice(mcpPing.stdout.indexOf("MCP") + "MCP".length)
+    ) as { code: number; out: string };
+    assert.equal(mcpResult.code, 0);
+    assert.deepEqual(JSON.parse(mcpResult.out), {
+      id: 1,
+      jsonrpc: "2.0",
+      result: {},
+    });
+  });
+
+  it("all 8 packed packages pass strict consumer type-checking with skipLibCheck: false, exactOptionalPropertyTypes: true, and no @types/node", async () => {
+    writeFileSync(
+      path.join(fixtureDir, "tsconfig.strict.json"),
+      JSON.stringify(
+        {
+          compilerOptions: {
+            exactOptionalPropertyTypes: true,
+            lib: ["ES2023", "DOM", "DOM.Iterable"],
+            module: "NodeNext",
+            moduleResolution: "NodeNext",
+            noEmit: true,
+            noUncheckedIndexedAccess: true,
+            skipLibCheck: false,
+            strict: true,
+            target: "ES2023",
+            types: [],
+          },
+          include: ["consumer-types.ts"],
+        },
+        null,
+        2
+      )
+    );
+    writeFileSync(
+      path.join(fixtureDir, "consumer-types.ts"),
+      `import { createAiClient, createFetchAiAdapter } from "@mailquilt/ai";
+import { runCli } from "@mailquilt/cli";
+import { createEmail } from "@mailquilt/core";
+import type { BlocksDocument } from "@mailquilt/core";
+import { createEditorController } from "@mailquilt/core/controller";
+import type { MailquiltEditor, MailquiltShell } from "@mailquilt/editor";
+import { getLocale } from "@mailquilt/editor/locales";
+import { createRichTextSession } from "@mailquilt/editor/prosemirror";
+import { STRINGS } from "@mailquilt/editor/strings";
+import { importEmail, importHtml } from "@mailquilt/importers";
+import { createMcpServer, startMcpStdioServer } from "@mailquilt/mcp";
+import type { McpInputStream, McpOutputStream } from "@mailquilt/mcp";
+import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
+import {
+  applyBrand,
+  applyBrandToDocument,
+  SAVED_ROWS,
+  STARTER_EMAILS,
+} from "@mailquilt/templates";
+
+export const wireEverything = (
+  editor: MailquiltEditor,
+  shell: MailquiltShell,
+  input: McpInputStream,
+  output: McpOutputStream
+) => {
+  const baseDoc: BlocksDocument = createEmail();
+  const branded: BlocksDocument = applyBrandToDocument(baseDoc, {
+    accentColor: "#2563eb",
+    textColor: undefined,
+  });
+  const firstStarter = STARTER_EMAILS[0];
+  const brandedStarter = firstStarter
+    ? applyBrand(firstStarter, { accentColor: "#2563eb" })
+    : undefined;
+
+  const aiClient = createAiClient(createFetchAiAdapter("/api/ai"));
+  editor.importHtml = importHtml;
+  shell.importHtml = importHtml;
+  editor.ai = aiClient;
+  shell.ai = aiClient;
+  const aiGen = aiClient.generateEmail({ prompt: "Hi", signal: undefined });
+  const aiStyle = aiClient.extractEmailStyle({
+    signal: undefined,
+    source: "brand",
+    url: undefined,
+  });
+  editor.starterEmails = STARTER_EMAILS;
+  editor.savedRows = SAVED_ROWS;
+  editor.requireMergeTagFallbacks = true;
+  shell.requireMergeTagFallbacks = true;
+
+  const imported = importEmail("<p>Hello</p>", {
+    allowHtmlFallback: undefined,
+    defaultLanguage: undefined,
+  });
+  const controller = createEditorController({ document: branded });
+  const richTextSession = createRichTextSession({
+    blockId: "b1",
+    content: {
+      content: [{ content: [{ text: "Hi", type: "text" }], type: "paragraph" }],
+      type: "doc",
+    },
+  });
+  const mcpServer = createMcpServer({ devUrl: undefined, root: "/tmp" });
+  const mcpRun = startMcpStdioServer({ input, output, root: "/tmp" });
+  const cliRun = runCli(["--help"], {
+    stderr: output,
+    stdin: input,
+    stdout: output,
+  });
+
+  return {
+    aiGen,
+    aiStyle,
+    brandedStarter,
+    checked: checkEmail(branded),
+    cliRun,
+    controller,
+    html: renderEmail(branded),
+    imported,
+    locale: getLocale("fr"),
+    mcpRun,
+    mcpServer,
+    richTextSession,
+    strings: STRINGS,
+    text: renderText(branded),
+  };
+};
+`
+    );
+
+    await execFileAsync(
+      "pnpm",
+      ["exec", "tsc", "-p", path.join(fixtureDir, "tsconfig.strict.json")],
+      {
+        cwd: here,
+        encoding: "utf-8",
+        maxBuffer: 16 * 1024 * 1024,
+      }
+    );
   });
 });

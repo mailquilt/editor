@@ -37,7 +37,7 @@ import {
 } from "./wireframes.js";
 
 /** All 24 Starter emails in catalog order, ready for `<mailquilt-editor>`'s `starterEmails` property. */
-export const STARTER_EMAILS: readonly TemplateStarterEmail[] = [
+export const STARTER_EMAILS: readonly TemplateStarterEmail[] = Object.freeze([
   // Wireframes (4)
   wireframePlainLetter,
   wireframeSingleColumn,
@@ -68,4 +68,4 @@ export const STARTER_EMAILS: readonly TemplateStarterEmail[] = [
   seasonalSale,
   eventInvite,
   feedbackSurvey,
-];
+]);

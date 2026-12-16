@@ -385,14 +385,22 @@ export const startDevServer = async (
   >();
   const pendingTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
+  const writeSseFrame = (client: ServerResponse, frame: string): void => {
+    if (client.destroyed || client.writableEnded) {
+      sseClients.delete(client);
+      return;
+    }
+    try {
+      client.write(frame);
+    } catch {
+      sseClients.delete(client);
+    }
+  };
+
   const broadcast = (event: string, data: unknown) => {
     const frame = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
     for (const client of sseClients) {
-      try {
-        client.write(frame);
-      } catch {
-        sseClients.delete(client);
-      }
+      writeSseFrame(client, frame);
     }
   };
 
@@ -687,12 +695,22 @@ export const startDevServer = async (
       "content-type": "text/event-stream; charset=utf-8",
       "x-content-type-options": "nosniff",
     });
-    sseClients.add(res);
-    req.on("close", () => {
+    const cleanup = () => {
       sseClients.delete(res);
-    });
+    };
+    sseClients.add(res);
+    req.on("close", cleanup);
+    res.on("close", cleanup);
+    res.on("error", cleanup);
     const files = await listEmailFiles(canonicalRoot);
-    res.write(`event: connected\ndata: ${JSON.stringify({ files })}\n\n`);
+    if (res.destroyed || res.writableEnded || !sseClients.has(res)) {
+      cleanup();
+      return;
+    }
+    writeSseFrame(
+      res,
+      `event: connected\ndata: ${JSON.stringify({ files })}\n\n`
+    );
   };
 
   const handleApiRoute = async (
@@ -862,11 +880,7 @@ export const startDevServer = async (
 
   const heartbeat = setInterval(() => {
     for (const client of sseClients) {
-      try {
-        client.write(": keepalive\n\n");
-      } catch {
-        sseClients.delete(client);
-      }
+      writeSseFrame(client, ": keepalive\n\n");
     }
   }, SSE_HEARTBEAT_MS);
   heartbeat.unref();
@@ -887,7 +901,10 @@ export const startDevServer = async (
       client.end();
     }
     sseClients.clear();
-    await promisify(server.close.bind(server))();
+    const closePromise = promisify(server.close.bind(server))();
+    server.closeIdleConnections?.();
+    server.closeAllConnections?.();
+    await closePromise;
   };
 
   return {

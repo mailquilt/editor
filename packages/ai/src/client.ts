@@ -27,6 +27,7 @@ import {
   containsUnsafeScheme,
   extractDocumentImageUrls,
   extractDocumentMergeTags,
+  extractHtmlImgUrls,
   extractHttpUrlsFromText,
   extractTextMergeTags,
   isAllowedImageUrl,
@@ -71,9 +72,9 @@ export interface AiFailure {
 /** Options for `createAiClient`. */
 export interface AiClientOptions {
   /** Number of validation retries after the initial attempt (defaults to `1`). */
-  readonly maxRetries?: number;
+  readonly maxRetries?: number | undefined;
   /** Optional Custom Block definitions registered for prompts and validation. */
-  readonly customBlocks?: readonly CustomBlockDefinition[];
+  readonly customBlocks?: readonly CustomBlockDefinition[] | undefined;
 }
 
 /** Shared optional telemetry returned on every successful `MailquiltAiClient` call. */
@@ -91,15 +92,15 @@ export interface GenerateEmailInput {
   /** Natural-language brief describing the email to draft. */
   readonly prompt: string;
   /** Optional brand `EmailStyle` defaults to apply to the generated email. */
-  readonly emailStyle?: EmailStyle;
+  readonly emailStyle?: EmailStyle | undefined;
   /** Optional Merge Tags the model may insert. */
-  readonly mergeTags?: readonly AiMergeTagInput[];
+  readonly mergeTags?: readonly AiMergeTagInput[] | undefined;
   /** Explicit allowlist of `http:`/`https:` image URLs the model may reference beyond URLs in `prompt`. */
-  readonly allowedImageUrls?: readonly string[];
+  readonly allowedImageUrls?: readonly string[] | undefined;
   /** Optional streaming text delta callback (uses `adapter.stream()` when available). */
-  readonly onDelta?: (delta: string) => void;
+  readonly onDelta?: ((delta: string) => void) | undefined;
   /** Optional `AbortSignal` to cancel the request. */
-  readonly signal?: AbortSignal;
+  readonly signal?: AbortSignal | undefined;
 }
 
 /** Discriminated result returned by `MailquiltAiClient.generateEmail()`. */
@@ -117,17 +118,17 @@ export interface ProposeEditsInput {
   /** Natural-language edit request. */
   readonly prompt: string;
   /** Optional currently selected Block or Row to focus edits on. */
-  readonly selection?: AiSelectionTarget;
+  readonly selection?: AiSelectionTarget | undefined;
   /** Optional Merge Tags available in the Host app. */
-  readonly mergeTags?: readonly AiMergeTagInput[];
+  readonly mergeTags?: readonly AiMergeTagInput[] | undefined;
   /** When `true` (default), rejects edits that drop existing Merge Tags unless the prompt asks to remove them. */
-  readonly preserveMergeTags?: boolean;
+  readonly preserveMergeTags?: boolean | undefined;
   /** Explicit allowlist of `http:`/`https:` image URLs the model may insert. */
-  readonly allowedImageUrls?: readonly string[];
+  readonly allowedImageUrls?: readonly string[] | undefined;
   /** Optional streaming text delta callback (uses `adapter.stream()` when available). */
-  readonly onDelta?: (delta: string) => void;
+  readonly onDelta?: ((delta: string) => void) | undefined;
   /** Optional `AbortSignal` to cancel the request. */
-  readonly signal?: AbortSignal;
+  readonly signal?: AbortSignal | undefined;
 }
 
 /** Discriminated result returned by `MailquiltAiClient.proposeEdits()`. */
@@ -147,15 +148,15 @@ export interface RewriteTextInput {
   /** Rewrite transformation preset or `"custom"`. */
   readonly action: RewriteAction;
   /** Custom instruction (used when `action` is `"custom"`). */
-  readonly instruction?: string;
+  readonly instruction?: string | undefined;
   /** Target language (used when `action` is `"translate"`). */
-  readonly targetLanguage?: string;
+  readonly targetLanguage?: string | undefined;
   /** Optional Merge Tags available in the Host app. */
-  readonly mergeTags?: readonly AiMergeTagInput[];
+  readonly mergeTags?: readonly AiMergeTagInput[] | undefined;
   /** Optional streaming text delta callback (uses `adapter.stream()` when available). */
-  readonly onDelta?: (delta: string) => void;
+  readonly onDelta?: ((delta: string) => void) | undefined;
   /** Optional `AbortSignal` to cancel the request. */
-  readonly signal?: AbortSignal;
+  readonly signal?: AbortSignal | undefined;
 }
 
 /** Discriminated result returned by `MailquiltAiClient.rewriteText()`. */
@@ -173,11 +174,11 @@ export interface ExtractEmailStyleInput {
   /** Brand CSS, HTML snippet, design tokens, or plain-English style notes. */
   readonly source: string;
   /** Optional website or stylesheet URL for context. */
-  readonly url?: string;
+  readonly url?: string | undefined;
   /** Optional streaming text delta callback (uses `adapter.stream()` when available). */
-  readonly onDelta?: (delta: string) => void;
+  readonly onDelta?: ((delta: string) => void) | undefined;
   /** Optional `AbortSignal` to cancel the request. */
-  readonly signal?: AbortSignal;
+  readonly signal?: AbortSignal | undefined;
 }
 
 /** Discriminated result returned by `MailquiltAiClient.extractEmailStyle()`. */
@@ -201,11 +202,11 @@ export interface FixProblemInput {
   /** Check `Problem` to auto-fix. */
   readonly problem: AiCheckProblem;
   /** Optional Merge Tags available in the Host app. */
-  readonly mergeTags?: readonly AiMergeTagInput[];
+  readonly mergeTags?: readonly AiMergeTagInput[] | undefined;
   /** Optional streaming text delta callback (uses `adapter.stream()` when available). */
-  readonly onDelta?: (delta: string) => void;
+  readonly onDelta?: ((delta: string) => void) | undefined;
   /** Optional `AbortSignal` to cancel the request. */
-  readonly signal?: AbortSignal;
+  readonly signal?: AbortSignal | undefined;
 }
 
 /** Discriminated result returned by `MailquiltAiClient.fixProblem()`. */
@@ -226,15 +227,15 @@ export interface TranslateEmailInput {
   /** Target BCP 47 locale key (for example `"es"`, `"fr"`, `"ar"`, `"pt-BR"`). */
   readonly targetLocale: string;
   /** Optional human-readable target language name for the prompt (for example `"Brazilian Portuguese"`). */
-  readonly targetLanguage?: string;
+  readonly targetLanguage?: string | undefined;
   /** Optional explicit text direction override (otherwise inferred from `targetLocale`). */
-  readonly direction?: TextDirection;
+  readonly direction?: TextDirection | undefined;
   /** Optional Merge Tags available in the Host app. */
-  readonly mergeTags?: readonly AiMergeTagInput[];
+  readonly mergeTags?: readonly AiMergeTagInput[] | undefined;
   /** Optional streaming text delta callback (uses `adapter.stream()` when available). */
-  readonly onDelta?: (delta: string) => void;
+  readonly onDelta?: ((delta: string) => void) | undefined;
   /** Optional `AbortSignal` to cancel the request. */
-  readonly signal?: AbortSignal;
+  readonly signal?: AbortSignal | undefined;
 }
 
 /** Discriminated result returned by `MailquiltAiClient.translateEmail()`. */
@@ -304,7 +305,8 @@ const PROBLEM_CODE_MAP: Record<string, NormalizedProblemKind> = {
  */
 export const normalizeProblemCode = (
   code: string
-): NormalizedProblemKind | undefined => PROBLEM_CODE_MAP[code];
+): NormalizedProblemKind | undefined =>
+  Object.hasOwn(PROBLEM_CODE_MAP, code) ? PROBLEM_CODE_MAP[code] : undefined;
 
 const fail = (
   code: AiErrorCode,
@@ -343,7 +345,9 @@ const isAbortError = (error: unknown, signal?: AbortSignal): boolean => {
   );
 };
 
-const findBalancedJsonSlice = (text: string): string | undefined => {
+const parseFirstBalancedJson = (
+  text: string
+): { readonly ok: true; readonly value: unknown } | undefined => {
   for (let start = 0; start < text.length; start += 1) {
     const open = text[start];
     if (open !== "{" && open !== "[") {
@@ -377,7 +381,13 @@ const findBalancedJsonSlice = (text: string): string | undefined => {
         }
         stack.pop();
         if (stack.length === 0) {
-          return text.slice(start, cursor + 1);
+          const candidate = text.slice(start, cursor + 1);
+          try {
+            return { ok: true, value: JSON.parse(candidate) };
+          } catch {
+            // Non-JSON balanced braces (such as `{{tag}}` or prose); keep scanning.
+            break;
+          }
         }
       }
     }
@@ -417,13 +427,9 @@ export const extractJsonFromText = (
     }
   }
 
-  const balanced = findBalancedJsonSlice(trimmed);
-  if (balanced !== undefined) {
-    try {
-      return { ok: true, value: JSON.parse(balanced) };
-    } catch {
-      // Fall through to invalid-json failure.
-    }
+  const parsedBalanced = parseFirstBalancedJson(trimmed);
+  if (parsedBalanced) {
+    return parsedBalanced;
   }
 
   return {
@@ -669,6 +675,35 @@ const checkNestedImageUrls = (
   return undefined;
 };
 
+const checkBlockMediaUrls = (
+  props: Record<string, unknown>,
+  allowedImageUrls: ReadonlySet<string>
+): AiFailure | undefined => {
+  const mediaFields: readonly [string, string][] = [
+    ["src", "image"],
+    ["thumbnail", "thumbnail"],
+    ["playThumbnail", "play thumbnail"],
+  ];
+  for (const [key, label] of mediaFields) {
+    const value = props[key];
+    if (typeof value === "string") {
+      const failure = checkImageUrl(value, allowedImageUrls, label);
+      if (failure) {
+        return failure;
+      }
+    }
+  }
+  if (typeof props.html === "string") {
+    for (const imgSrc of extractHtmlImgUrls(props.html)) {
+      const failure = checkImageUrl(imgSrc, allowedImageUrls, "HTML image");
+      if (failure) {
+        return failure;
+      }
+    }
+  }
+  return checkNestedImageUrls(props, allowedImageUrls);
+};
+
 const checkUrlSafetyInBlockProps = (
   props: Record<string, unknown>,
   allowedImageUrls: ReadonlySet<string>
@@ -689,21 +724,9 @@ const checkUrlSafetyInBlockProps = (
       { url: props.url }
     );
   }
-  if (typeof props.src === "string") {
-    const failure = checkImageUrl(props.src, allowedImageUrls, "image");
-    if (failure) {
-      return failure;
-    }
-  }
-  if (typeof props.thumbnail === "string") {
-    const failure = checkImageUrl(
-      props.thumbnail,
-      allowedImageUrls,
-      "thumbnail"
-    );
-    if (failure) {
-      return failure;
-    }
+  const mediaFailure = checkBlockMediaUrls(props, allowedImageUrls);
+  if (mediaFailure) {
+    return mediaFailure;
   }
   if (Array.isArray(props.links)) {
     for (const item of props.links) {
@@ -721,10 +744,6 @@ const checkUrlSafetyInBlockProps = (
       }
     }
   }
-  const nestedImageFailure = checkNestedImageUrls(props, allowedImageUrls);
-  if (nestedImageFailure) {
-    return nestedImageFailure;
-  }
   if (isRecord(props.content)) {
     return checkUrlSafetyInRichText(props.content);
   }
@@ -739,11 +758,29 @@ const checkUrlSafetyInDocument = (
     return undefined;
   }
   for (const row of input.rows) {
-    if (!isRecord(row) || !Array.isArray(row.columns)) {
+    if (!isRecord(row)) {
+      continue;
+    }
+    if (isRecord(row.props)) {
+      const rowFailure = checkNestedImageUrls(row.props, allowedImageUrls);
+      if (rowFailure) {
+        return rowFailure;
+      }
+    }
+    if (!Array.isArray(row.columns)) {
       continue;
     }
     for (const column of row.columns) {
-      if (!isRecord(column) || !Array.isArray(column.blocks)) {
+      if (!isRecord(column)) {
+        continue;
+      }
+      if (isRecord(column.props)) {
+        const colFailure = checkNestedImageUrls(column.props, allowedImageUrls);
+        if (colFailure) {
+          return colFailure;
+        }
+      }
+      if (!Array.isArray(column.blocks)) {
         continue;
       }
       for (const block of column.blocks) {
@@ -781,7 +818,19 @@ const checkUrlSafetyInCommands = (
     }
     if (Array.isArray(command.columns)) {
       for (const column of command.columns) {
-        if (!isRecord(column) || !Array.isArray(column.blocks)) {
+        if (!isRecord(column)) {
+          continue;
+        }
+        if (isRecord(column.props)) {
+          const colFailure = checkNestedImageUrls(
+            column.props,
+            allowedImageUrls
+          );
+          if (colFailure) {
+            return colFailure;
+          }
+        }
+        if (!Array.isArray(column.blocks)) {
           continue;
         }
         for (const block of column.blocks) {
@@ -1150,7 +1199,7 @@ export const createAiClient = (
     },
 
     fixProblem: async ({ document, mergeTags, onDelta, problem, signal }) => {
-      const normalizedProblemKind = PROBLEM_CODE_MAP[problem.code];
+      const normalizedProblemKind = normalizeProblemCode(problem.code);
       if (!normalizedProblemKind) {
         return fail(
           "validation-failed",

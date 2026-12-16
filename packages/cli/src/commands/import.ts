@@ -17,7 +17,7 @@ Options:
   -o, --out <path>        Write imported JSON to a file instead of stdout
   --no-html-fallback      Downgrade unrecognized HTML widgets to plain text instead of HTML Blocks
   --language <code>       Default BCP 47 language code if the source specifies none
-  --json                  Emit full machine-readable result { format, warnings, document }
+  --json                  Emit full machine-readable result { ok: true, format, warnings, document }
   -h, --help              Show this help message
 `;
 
@@ -70,6 +70,7 @@ const writeImportOutput = async (
         `${JSON.stringify(
           {
             format: imported.format,
+            ok: true,
             out: outArg,
             warnings: imported.warnings,
           },
@@ -95,6 +96,7 @@ const writeImportOutput = async (
         {
           document: imported.document,
           format: imported.format,
+          ok: true,
           warnings: imported.warnings,
         },
         null,

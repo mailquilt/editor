@@ -8,7 +8,7 @@ Part of the [Mailquilt](https://editor.mailquilt.com/docs/packages) suite — fr
 
 ## Prerequisites
 
-- **Browsers:** Chrome/Edge 111+, Firefox 121+, Safari 16.4+. Requires a browser DOM (`@mailquilt/editor/strings` and `@mailquilt/editor/locales*` are Node/SSR-safe).
+- **Browsers:** Chrome/Edge 111+, Firefox 121+, Safari 16.4+. Requires a browser DOM (`@mailquilt/editor/strings`, `@mailquilt/editor/locales*`, and `@mailquilt/editor/prosemirror` are Node/SSR-safe).
 - **ES modules only** (`"type": "module"`). Importing `@mailquilt/editor` has the side effect of registering `<mailquilt-editor>` and `<mailquilt-shell>`.
 - **Optional peer dependencies:** `react`, `vue`, or `svelte` only if you import the template type augmentations `@mailquilt/editor/react`, `@mailquilt/editor/vue`, or `@mailquilt/editor/svelte`.
 
@@ -51,7 +51,7 @@ editor.addEventListener("mq-change", (event) => {
 
 editor.value = savedEmail;
 
-// Export email-client HTML (loads MJML on first call) and plain text
+// Export email-client HTML (loads the direct HTML renderer on first call) and plain text
 try {
   const html = await editor.exportHtml();
   const text = editor.exportText();
@@ -73,18 +73,18 @@ try {
 
 ## Subpath exports & capabilities
 
-- **`@mailquilt/editor`** — Registers `<mailquilt-editor>` and `<mailquilt-shell>`, exports `MailquiltEditor`, `MailquiltShell`, `STRINGS`, `defineCustomBlock`, `countdownBlock`, `BUILTIN_CUSTOM_BLOCKS`, and all TypeScript types.
-- **`@mailquilt/editor/locales` & `@mailquilt/editor/locales/<code >`** — 8 built-in UI locales (`en`, `es`, `fr`, `de`, `pt-br`, `ja`, `ar`, `he`) plus `getLocale(tag)`, tree-shakable and Node/SSR-safe.
+- **`@mailquilt/editor`** — Registers `<mailquilt-editor>` and `<mailquilt-shell>`, exports `MailquiltEditor`, `MailquiltShell`, `STRINGS`, core document helpers (`createEmail`, `createHtmlEmail`, `loadDocument`, `loadBlocksDocument`, `loadHtmlDocument`, `isBlocksDocument`, `isHtmlDocument`, `richText`, `headingText`, `defineCustomBlock`, `countdownBlock`, `BUILTIN_CUSTOM_BLOCKS`), and all TypeScript types.
+- **`@mailquilt/editor/locales` & `@mailquilt/editor/locales/<code>`** — 8 built-in UI locales (`en`, `es`, `fr`, `de`, `pt-br`, `ja`, `ar`, `he`) plus `getLocale(tag)`, tree-shakable and Node/SSR-safe.
 - **`@mailquilt/editor/strings`** — `STRINGS` default English dictionary and `MailquiltStrings` / `PluralStringId` types (Node/SSR-safe).
-- **`@mailquilt/editor/prosemirror`** — Turnkey, zero-Lit ProseMirror rich-text kit (`createRichTextSession`, `createTextSchema`, `cleanRichTextJson`, `createRichTextCommands`, `mergeTagsFromText`, `mergeTagPicker`, `pickerOf`, `pickMergeTag`, `pastedContent`, `reconcileTextContent`, `LIST_FORMATTING`) for custom editors without loading `<mailquilt-editor>`.
+- **`@mailquilt/editor/prosemirror`** — Turnkey, zero-Lit, Node/SSR-safe ProseMirror rich-text kit (`createRichTextSession`, `createTextSchema`, `cleanRichTextJson`, `createRichTextCommands`, `mergeTagsFromText`, `mergeTagPicker`, `pickerOf`, `pickMergeTag`, `pastedContent`, `reconcileTextContent`, `LIST_FORMATTING`) for custom editors without loading `<mailquilt-editor>`.
 - **`@mailquilt/editor/react`, `@mailquilt/editor/vue` & `@mailquilt/editor/svelte`** — TypeScript template/JSX augmentations for `<mailquilt-editor>` and `<mailquilt-shell>` properties and `mq-*` events.
 - **`@mailquilt/editor/custom-elements.json`, `./html-custom-data.json` & `./css-custom-data.json`** — Custom Elements Manifest (v2.1.0) and VS Code HTML/CSS custom data for autocomplete on `<mailquilt-editor>`, `<mailquilt-shell>`, all `--mq-*` CSS theme tokens, and `::part(...)` selectors.
-- **Host properties & opt-in features:** `theme` (`"light" | "dark" | "auto"`), `chrome` (`"floating" | "docked"`), `preset` (`"studio" | "simple"`), `presets`, `hideTopBar`, `hideEmailStyle`, `readOnly`, `blocks` (incl. `"custom:<type>"`), `modes`, `uploadImage`, `media`, `pickImage`, `mergeTags`, `mergeTagSyntax`, `personas`, `starterEmails`, `savedRows`, `saveRow`, `customBlocks`, `allowHtmlBlock`, `allowHtmlMode`, `importHtml`, `brand`, `compatibility`, `checkLinks`, `checkRules`, `canLock`, `canUnlock`, `updateSyncedRow`, `availableLocales`, `presence`, `comments`, `currentUser`, `createComment`, `replyToComment`, `resolveComment`, `deleteComment`, `richTextPlugins`, `ai`, `socialIconsUrl`, and `strings`.
-- **Programmatic, view & collaboration methods:** `apply()`, `applyAll()`, `applyHtml()`, `applyRemote()`, `canUndo`, `canRedo`, `undo()`, `redo()`, `getMode()`, `setMode()`, `getDevice()`, `setDevice()`, `getLocale()`, `setLocale()`, `openRows()`, `exitTextEditing()`, `select()`, `getSelection()`, `setPresence()`, `clearPresence()`, `subscribeOperations()`, `subscribeHtmlOperations()`, plus `mq-change`, `mq-error`, `mq-presence`, `mq-selection-change`, and `mq-view-change` events, slots (`header-start`, `header-end`, `inspector-start`, `inspector-end`, `left-rail-end`, `canvas-empty`), and 12 CSS `::part(...)` targets.
+- **Host properties & opt-in features:** `theme` (`"light" | "dark" | "auto"`), `chrome` (`"floating" | "docked"`), `preset` (`"studio" | "simple"`), `presets`, `hideTopBar`, `hideEmailStyle`, `readOnly`, `notOnDevice`, `blocks` (incl. `"custom:<type>"`), `modes`, `uploadImage`, `media`, `pickImage`, `fonts`, `mergeTags`, `mergeTagSyntax`, `requireMergeTagFallbacks`, `personas`, `starterEmails`, `savedRows`, `saveRow`, `sender`, `subject`, `sendTest`, `customBlocks`, `allowHtmlBlock`, `allowHtmlMode`, `importHtml`, `brand`, `compatibility`, `checkLinks`, `checkRules`, `canLock`, `canUnlock`, `updateSyncedRow`, `availableLocales`, `presence`, `comments`, `currentUser`, `createComment`, `replyToComment`, `resolveComment`, `deleteComment`, `richTextPlugins`, `ai`, `socialIconsUrl`, and `strings`.
+- **Programmatic, view & collaboration methods:** `exportHtml()`, `exportText()`, `apply()`, `applyAll()`, `applyHtml()`, `applyRemote()`, `canUndo`, `canRedo`, `undo()`, `redo()`, `getMode()`, `setMode()`, `getDevice()`, `setDevice()`, `getLocale()`, `setLocale()`, `getPreset()`, `setPreset()`, `openRows()`, `closeRows()`, `openInspector()`, `openAddPanel()`, `closeAddPanel()`, `openAi()`, `closeAi()`, `openComments()`, `closeComments()`, `openHtmlSwitch()`, `exitTextEditing()`, `select()`, `getSelection()`, `setPresence()`, `clearPresence()`, `subscribeOperations()`, `subscribeHtmlOperations()`, plus `mq-change`, `mq-error`, `mq-presence`, `mq-selection-change`, and `mq-view-change` events, slots (`header-start`, `header-end`, `inspector-start`, `inspector-end`, `left-rail-end`, `canvas-empty`), and 12 CSS `::part(...)` targets.
 
 ## Important defaults and gotchas
 
-- **Add `mq-error` before setting `value`:** `mq-error` fires synchronously/immediately after `value` is refused; listeners added later miss initial load errors.
+- **Add `mq-error` before setting `value`:** `mq-error` fires in a microtask immediately after `value` is refused; attach listeners synchronously before or alongside setting `value` (not in a later async or effect turn), or initial load refusals are missed.
 - **Never set `value` from stale server responses:** Echoing back the exact document from `mq-change` is safe (`isSameDocument()` ignores it), but setting an older snapshot resets undo history and overwrites newer typing. Use `apply()` for live programmatic edits.
 - **Give `<mailquilt-editor>` room to grow:** `<mailquilt-editor>` is at least 600 px tall and grows with the email; don't clip it inside a small fixed-height container (use `<mailquilt-shell>` for fixed-height panels). Below 640 px wide it switches to its WCAG 2.2 AA phone layout.
 - **Content Security Policy:** Check Mode previews require `style-src 'unsafe-inline'` (emails rely on inline styles); the canvas and `exportHtml()` work without it. See [Content Security Policy](https://editor.mailquilt.com/docs/api#content-security-policy).

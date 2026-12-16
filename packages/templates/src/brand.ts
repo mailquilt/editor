@@ -1,4 +1,5 @@
 import type {
+  BrandableDocument,
   BrandTokens,
   TemplateBlock,
   TemplateButtonBlockProps,
@@ -15,14 +16,42 @@ import type {
   TemplateVideoBlockProps,
 } from "./types.js";
 
-export type { BrandTokens } from "./types.js";
+export type { BrandableDocument, BrandTokens } from "./types.js";
 
 const HEX_6 = /^#(?<r>[0-9a-f]{2})(?<g>[0-9a-f]{2})(?<b>[0-9a-f]{2})$/iu;
 const HEX_3 = /^#(?<r>[0-9a-f])(?<g>[0-9a-f])(?<b>[0-9a-f])$/iu;
+const RGB_CHANNELS =
+  /^rgb\(\s*(?<r>\d{1,3})\s*,\s*(?<g>\d{1,3})\s*,\s*(?<b>\d{1,3})\s*\)$/iu;
+const SOLID_COLOR_RE =
+  /^(?:#[\dA-Fa-f]{3}(?:[\dA-Fa-f]{3})?|[Rr][Gg][Bb]\(\d{1,3}, ?\d{1,3}, ?\d{1,3}\))$/u;
+const COLOR_RE =
+  /^(?:#[\dA-Fa-f]{3}(?:[\dA-Fa-f]{3})?|[Rr][Gg][Bb]\(\d{1,3}, ?\d{1,3}, ?\d{1,3}\)|[Rr][Gg][Bb][Aa]\(\d{1,3}, ?\d{1,3}, ?\d{1,3}, ?\d(?:\.\d{1,3})?\))$/u;
+const caseInsensitiveWord = (word: string): string =>
+  [...word]
+    .map((ch) =>
+      /[a-z]/iu.test(ch) ? `[${ch.toLowerCase()}${ch.toUpperCase()}]` : ch
+    )
+    .join("");
+const RESERVED_FONT_KEYWORDS = [
+  "revert-layer",
+  "inherit",
+  "initial",
+  "unset",
+  "revert",
+  "default",
+]
+  .map(caseInsensitiveWord)
+  .join("|");
+const FONT_ENTRY = String.raw` *(?:'[ ,"-]*\w[\w ,"-]*'|"[ ,'-]*\w[\w ,'-]*"|(?!(?:${RESERVED_FONT_KEYWORDS})(?: *(?:,|$)))(?:[A-Za-z_]|-[A-Za-z_-])[\w-]*(?: +(?:[A-Za-z_]|-[A-Za-z_-])[\w-]*)*) *`;
+const FONT_FAMILY_RE = new RegExp(`^${FONT_ENTRY}(?:,${FONT_ENTRY})*$`, "u");
 const MERGE_TAG_RE = /\{\{\s*(?<name>[a-zA-Z0-9_.-]+)\s*\}\}/gu;
+const PURE_MERGE_TAG_RE = /^\{\{\s*[a-zA-Z0-9_.-]+\s*\}\}$/u;
+// oxlint-disable-next-line no-control-regex -- Reject ASCII control characters and whitespace inside URLs.
+const CONTROL_OR_SPACE_RE = /[\s\u0000-\u001F\u007F]/u;
 
-const parseHexRgb = (hex: string): [number, number, number] | null => {
-  const m6 = HEX_6.exec(hex.trim())?.groups;
+const parseColorRgb = (color: string): [number, number, number] | null => {
+  const trimmed = color.trim();
+  const m6 = HEX_6.exec(trimmed)?.groups;
   if (m6?.r && m6.g && m6.b) {
     return [
       Number.parseInt(m6.r, 16),
@@ -30,12 +59,20 @@ const parseHexRgb = (hex: string): [number, number, number] | null => {
       Number.parseInt(m6.b, 16),
     ];
   }
-  const m3 = HEX_3.exec(hex.trim())?.groups;
+  const m3 = HEX_3.exec(trimmed)?.groups;
   if (m3?.r && m3.g && m3.b) {
     return [
       Number.parseInt(m3.r.repeat(2), 16),
       Number.parseInt(m3.g.repeat(2), 16),
       Number.parseInt(m3.b.repeat(2), 16),
+    ];
+  }
+  const mRgb = RGB_CHANNELS.exec(trimmed)?.groups;
+  if (mRgb?.r && mRgb.g && mRgb.b) {
+    return [
+      Math.min(255, Number(mRgb.r)),
+      Math.min(255, Number(mRgb.g)),
+      Math.min(255, Number(mRgb.b)),
     ];
   }
   return null;
@@ -46,8 +83,8 @@ const linearize = (channel: number): number => {
   return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
 };
 
-const relativeLuminance = (hex: string): number | null => {
-  const rgb = parseHexRgb(hex);
+const relativeLuminance = (color: string): number | null => {
+  const rgb = parseColorRgb(color);
   if (!rgb) {
     return null;
   }
@@ -75,7 +112,8 @@ const hexContrast = (a: string, b: string): number | null => {
 
 /**
  * Returns `"#ffffff"` or `"#111113"` — whichever achieves higher WCAG contrast
- * against `backgroundHex`. Falls back to `"#ffffff"` for non-hex values.
+ * against `backgroundHex` (3-/6-digit hex or `rgb(r, g, b)`). Falls back to
+ * `"#ffffff"` for unrecognized color values.
  */
 export const contrastTextColor = (backgroundHex: string): string => {
   const lum = relativeLuminance(backgroundHex);
@@ -91,6 +129,72 @@ const sanitizeRadius = (radius: number | undefined): number | undefined =>
   radius !== undefined && Number.isFinite(radius)
     ? Math.max(0, Math.min(100, Math.round(radius)))
     : undefined;
+
+const validSolidColor = (value: string | undefined): string | undefined => {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  return SOLID_COLOR_RE.test(trimmed) ? trimmed : undefined;
+};
+
+const validColor = (value: string | undefined): string | undefined => {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  return COLOR_RE.test(trimmed) ? trimmed : undefined;
+};
+
+const validFontFamily = (value: string | undefined): string | undefined => {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  return FONT_FAMILY_RE.test(trimmed) ? trimmed : undefined;
+};
+
+const sanitizeBrandTokens = (brand: BrandTokens): BrandTokens => ({
+  accentColor: validSolidColor(brand.accentColor),
+  buttonBorderRadius: sanitizeRadius(brand.buttonBorderRadius),
+  canvasBackgroundColor: validColor(brand.canvasBackgroundColor),
+  darkSurfaceColor: validColor(brand.darkSurfaceColor),
+  emailBackgroundColor: validColor(brand.emailBackgroundColor),
+  fontFamily: validFontFamily(brand.fontFamily),
+  headingFontFamily: validFontFamily(brand.headingFontFamily),
+  textColor: validColor(brand.textColor),
+  values: brand.values,
+});
+
+const isSafeSubstitutedUrl = (
+  value: string,
+  kind: "image" | "link"
+): boolean => {
+  const trimmed = value.trim();
+  if (trimmed.length === 0 || CONTROL_OR_SPACE_RE.test(trimmed)) {
+    return false;
+  }
+  if (PURE_MERGE_TAG_RE.test(trimmed)) {
+    return true;
+  }
+  const lower = trimmed.toLowerCase();
+  if (lower.startsWith("https://") || lower.startsWith("http://")) {
+    return trimmed.length > (lower.startsWith("https://") ? 8 : 7);
+  }
+  if (kind === "link") {
+    return lower.startsWith("mailto:") || lower.startsWith("tel:");
+  }
+  return false;
+};
+
+const replaceSafeUrl = (
+  input: string,
+  values: Readonly<Record<string, string>>,
+  kind: "image" | "link"
+): string => {
+  const replaced = replaceTagsInString(input, values).trim();
+  return isSafeSubstitutedUrl(replaced, kind) ? replaced : input;
+};
 
 const readableColorOn = (
   preferred: string | undefined,
@@ -156,7 +260,7 @@ const replaceMarks = (
   return marks.map((mark) =>
     mark.type === "link"
       ? {
-          attrs: { href: replaceNonEmptyString(mark.attrs.href, values) },
+          attrs: { href: replaceSafeUrl(mark.attrs.href, values, "link") },
           type: "link",
         }
       : { ...mark }
@@ -297,7 +401,7 @@ const brandButtonProps = (
   if (brand.values) {
     next.label = replaceNonEmptyString(next.label, brand.values);
     if (next.href !== undefined) {
-      next.href = replaceNonEmptyString(next.href, brand.values);
+      next.href = replaceSafeUrl(next.href, brand.values, "link");
     }
   }
   if (
@@ -338,10 +442,10 @@ const brandImageProps = (
     return next;
   }
   if (next.src !== undefined) {
-    next.src = replaceNonEmptyString(next.src, values);
+    next.src = replaceSafeUrl(next.src, values, "image");
   }
   if (next.href !== undefined) {
-    next.href = replaceNonEmptyString(next.href, values);
+    next.href = replaceSafeUrl(next.href, values, "link");
   }
   if (next.alt !== undefined) {
     next.alt = replaceTagsInString(next.alt, values);
@@ -356,16 +460,17 @@ const brandVideoProps = (
   const next = { ...props };
   if (context.brand.values) {
     if (next.url !== undefined) {
-      next.url = replaceNonEmptyString(next.url, context.brand.values);
+      next.url = replaceSafeUrl(next.url, context.brand.values, "link");
     }
     if (next.thumbnail !== undefined) {
-      next.thumbnail = replaceNonEmptyString(
+      next.thumbnail = replaceSafeUrl(
         next.thumbnail,
-        context.brand.values
+        context.brand.values,
+        "image"
       );
     }
     if (next.label !== undefined) {
-      next.label = replaceTagsInString(next.label, context.brand.values);
+      next.label = replaceNonEmptyString(next.label, context.brand.values);
     }
   }
   if (context.brand.accentColor && next.color !== undefined) {
@@ -386,7 +491,7 @@ const brandMenuLinks = (
           : { label: replaceNonEmptyString(item.label, values) }),
         ...(item.url === undefined
           ? {}
-          : { url: replaceNonEmptyString(item.url, values) }),
+          : { url: replaceSafeUrl(item.url, values, "link") }),
       }))
     : [...links];
 
@@ -399,7 +504,7 @@ const brandSocialLinks = <T extends { url?: string }>(
         ...item,
         ...(item.url === undefined
           ? {}
-          : { url: replaceNonEmptyString(item.url, values) }),
+          : { url: replaceSafeUrl(item.url, values, "link") }),
       }))
     : [...links];
 
@@ -523,14 +628,16 @@ const hydrateRowInternal = (
   const wasDark = isDarkHex(cloned.props.backgroundColor);
   let paperSwitchedToDark = false;
 
+  const bgLower = cloned.props.backgroundColor?.toLowerCase();
+  const isDefaultPaper =
+    bgLower === undefined || bgLower === "#ffffff" || bgLower === "#fff";
+
   if (wasDark && brand.darkSurfaceColor) {
     cloned.props.backgroundColor = brand.darkSurfaceColor;
-  } else if (
-    !wasDark &&
-    brand.emailBackgroundColor &&
-    cloned.props.backgroundColor?.toLowerCase() === "#ffffff"
-  ) {
-    cloned.props.backgroundColor = brand.emailBackgroundColor;
+  } else if (!wasDark && brand.emailBackgroundColor && isDefaultPaper) {
+    if (bgLower === "#ffffff" || bgLower === "#fff") {
+      cloned.props.backgroundColor = brand.emailBackgroundColor;
+    }
     paperSwitchedToDark = isDarkHex(brand.emailBackgroundColor);
   }
 
@@ -592,48 +699,50 @@ const buildBrandedStyle = (
 };
 
 /**
- * Returns a fresh branded copy of a Format `v7` `TemplateDocument` without
- * mutating the original. Updates `settings.style` tokens, dark surface bands,
- * contrast-safe button and link colors, and optional static Merge Tag values.
+ * Returns a fresh branded copy of a Format `v7` `TemplateDocument` or
+ * `@mailquilt/core` `BlocksDocument` without mutating the original. Updates
+ * `settings.style` tokens, dark surface bands, contrast-safe button and link
+ * colors, and optional static Merge Tag values.
  */
-export const applyBrandToDocument = (
-  document: TemplateDocument,
+export const applyBrandToDocument = <T extends BrandableDocument>(
+  document: T,
   brand: BrandTokens
-): TemplateDocument => {
-  const cloned = cloneValue(document);
+): T => {
+  const cleanBrand = sanitizeBrandTokens(brand);
+  const cloned = cloneValue(document) as unknown as TemplateDocument;
   const previousAccent =
     cloned.settings.style?.buttonBackgroundColor ??
     cloned.settings.style?.linkColor;
   const previousTextColor = cloned.settings.style?.textColor;
 
-  if (brand.canvasBackgroundColor) {
-    cloned.settings.backgroundColor = brand.canvasBackgroundColor;
+  if (cleanBrand.canvasBackgroundColor) {
+    cloned.settings.backgroundColor = cleanBrand.canvasBackgroundColor;
   }
-  if (brand.fontFamily) {
-    cloned.settings.fontFamily = brand.fontFamily;
+  if (cleanBrand.fontFamily) {
+    cloned.settings.fontFamily = cleanBrand.fontFamily;
   }
-  if (brand.values && cloned.settings.preheader) {
+  if (cleanBrand.values && cloned.settings.preheader) {
     cloned.settings.preheader = replaceTagsInString(
       cloned.settings.preheader,
-      brand.values
+      cleanBrand.values
     );
   }
 
   const { nextStyle, paperBg } = buildBrandedStyle(
     cloned.settings.style,
-    brand
+    cleanBrand
   );
   cloned.settings.style = nextStyle;
 
   cloned.rows = cloned.rows.map((r) =>
-    hydrateRowInternal(r, brand, {
+    hydrateRowInternal(r, cleanBrand, {
       mode: "document",
       paperBg,
       previousAccent,
       previousTextColor,
     })
   );
-  return cloned;
+  return cloned as unknown as T;
 };
 
 /**
@@ -649,6 +758,7 @@ export const applyBrand = (
   subject: brand.values
     ? replaceTagsInString(starter.subject, brand.values)
     : starter.subject,
+  verticals: [...starter.verticals],
 });
 
 /**
@@ -659,15 +769,16 @@ export const applyBrandToRow = (
   savedRow: TemplateSavedRow,
   brand: BrandTokens
 ): TemplateSavedRow => {
+  const cleanBrand = sanitizeBrandTokens(brand);
   const bakesButtonStyle = Boolean(
-    brand.accentColor || sanitizeRadius(brand.buttonBorderRadius) !== undefined
+    cleanBrand.accentColor || cleanBrand.buttonBorderRadius !== undefined
   );
   return {
     ...savedRow,
     inheritsEmailStyle: bakesButtonStyle ? false : savedRow.inheritsEmailStyle,
-    row: hydrateRowInternal(savedRow.row, brand, {
+    row: hydrateRowInternal(savedRow.row, cleanBrand, {
       mode: "row",
-      paperBg: brand.emailBackgroundColor ?? "#ffffff",
+      paperBg: cleanBrand.emailBackgroundColor ?? "#ffffff",
     }),
   };
 };

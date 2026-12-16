@@ -10,6 +10,7 @@ import type { ChildNode, Element } from "domhandler";
 import { parseDocument } from "htmlparser2";
 
 import {
+  assertMaxDomDepth,
   clampRowColumns,
   createFallbackBlock,
   createId,
@@ -112,29 +113,30 @@ const significantChildren = (node: { children: ChildNode[] }): ChildNode[] =>
   });
 
 const findFirstTag = (
-  node: { children: ChildNode[] },
+  root: { children: ChildNode[] },
   tagName: string
 ): Element | undefined => {
-  for (const child of childElements(node)) {
+  const stack: Element[] = childElements(root).toReversed();
+  while (stack.length > 0) {
+    const child = stack.pop();
+    if (!child) {
+      continue;
+    }
     if (child.name.toLowerCase() === tagName) {
       return child;
     }
-    const found = findFirstTag(child, tagName);
-    if (found) {
-      return found;
+    for (let i = child.children.length - 1; i >= 0; i -= 1) {
+      const next = child.children[i];
+      if (next && isTag(next)) {
+        stack.push(next);
+      }
     }
   }
   return undefined;
 };
 
-const containsScriptTag = (node: { children: ChildNode[] }): boolean => {
-  for (const child of childElements(node)) {
-    if (child.name.toLowerCase() === "script" || containsScriptTag(child)) {
-      return true;
-    }
-  }
-  return false;
-};
+const containsScriptTag = (root: { children: ChildNode[] }): boolean =>
+  findFirstTag(root, "script") !== undefined;
 
 const isHiddenPreheader = (el: Element): boolean => {
   const styles = parseInlineStyle(el.attribs.style);
@@ -174,8 +176,13 @@ const directCells = (tr: Element): Element[] =>
     return tag === "td" || tag === "th";
   });
 
-const hasNestedStructuralTag = (node: Element): boolean => {
-  for (const child of childElements(node)) {
+const hasNestedStructuralTag = (root: Element): boolean => {
+  const stack: Element[] = childElements(root).toReversed();
+  while (stack.length > 0) {
+    const child = stack.pop();
+    if (!child) {
+      continue;
+    }
     const tag = child.name.toLowerCase();
     if (
       tag === "table" ||
@@ -183,13 +190,43 @@ const hasNestedStructuralTag = (node: Element): boolean => {
       tag === "ul" ||
       tag === "ol" ||
       tag === "hr" ||
-      UNRECOGNIZED_WIDGET_TAGS.has(tag) ||
-      hasNestedStructuralTag(child)
+      UNRECOGNIZED_WIDGET_TAGS.has(tag)
     ) {
       return true;
     }
+    for (let i = child.children.length - 1; i >= 0; i -= 1) {
+      const next = child.children[i];
+      if (next && isTag(next)) {
+        stack.push(next);
+      }
+    }
   }
   return false;
+};
+
+/** Memoized O(N) check for whether a wrapper container holds a layout `<table>` inside nested wrappers. */
+const wrapperContainsTable = (
+  el: Element,
+  cache: WeakMap<Element, boolean>
+): boolean => {
+  const cached = cache.get(el);
+  if (cached !== undefined) {
+    return cached;
+  }
+  let found = false;
+  for (const child of childElements(el)) {
+    const childTag = child.name.toLowerCase();
+    if (
+      childTag === "table" ||
+      (WRAPPER_CONTAINER_TAGS.has(childTag) &&
+        wrapperContainsTable(child, cache))
+    ) {
+      found = true;
+      break;
+    }
+  }
+  cache.set(el, found);
+  return found;
 };
 
 const isStyledButtonAnchor = (anchor: Element): boolean => {
@@ -427,6 +464,7 @@ interface HtmlImportState {
   emailWidth?: number;
   readonly options: ImportOptions;
   preheader?: string;
+  readonly tableCache: WeakMap<Element, boolean>;
   readonly warnings: ImportWarning[];
 }
 
@@ -1078,7 +1116,7 @@ const extractRowsFromNodes = (
     }
     if (
       WRAPPER_CONTAINER_TAGS.has(tag) &&
-      childElements(node).some((c) => c.name.toLowerCase() === "table")
+      wrapperContainsTable(node, state.tableCache)
     ) {
       flushLooseBlocks();
       rows.push(...extractWrapperContainerRows(node, tag, idx, state, path));
@@ -1115,6 +1153,7 @@ export const importHtml = (
   }
 
   const dom = parseDocument(html);
+  assertMaxDomDepth(dom, "html");
   const warnings: ImportWarning[] = [];
   if (containsScriptTag(dom)) {
     warnings.push({
@@ -1130,7 +1169,11 @@ export const importHtml = (
   const direction = parseDirection(bodyEl?.attribs.dir ?? htmlEl?.attribs.dir);
   const textColor = normalizeColor(bodyStyles.color);
 
-  const state: HtmlImportState = { options, warnings };
+  const state: HtmlImportState = {
+    options,
+    tableCache: new WeakMap(),
+    warnings,
+  };
   const rows = extractRowsFromNodes(
     bodyEl ? bodyEl.children : dom.children,
     state,

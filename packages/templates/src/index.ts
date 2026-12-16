@@ -83,6 +83,7 @@ export {
   wireframeSingleColumn,
 } from "./starters/wireframes.js";
 export type {
+  BrandableDocument,
   BrandTokens,
   CategoryInfo,
   SavedRowCategory,

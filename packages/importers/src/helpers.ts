@@ -263,7 +263,7 @@ export const normalizeColor = (
       solidOnly
     );
   }
-  return NAMED_COLORS[lower];
+  return Object.hasOwn(NAMED_COLORS, lower) ? NAMED_COLORS[lower] : undefined;
 };
 
 /** Parses a pixel dimension (`"16px"`, `16`, `"20pt"`) into a clamped whole integer. */
@@ -594,7 +594,9 @@ export const normalizeSocialNetwork = (
     .replace(/-noshare$/u, "")
     .replace(/^icon-/u, "")
     .replaceAll(/[\s_]+/gu, "-");
-  return SOCIAL_ALIASES[cleaned];
+  return Object.hasOwn(SOCIAL_ALIASES, cleaned)
+    ? SOCIAL_ALIASES[cleaned]
+    : undefined;
 };
 
 /** Normalizes 1–4 positive weights into Mailquilt column widths summing to 100. */
@@ -604,17 +606,36 @@ export const normalizeColumnWidths = (weights: readonly number[]): number[] => {
   }
   const positive = weights.map((w) => (Number.isFinite(w) && w > 0 ? w : 1));
   const total = positive.reduce((sum, w) => sum + w, 0);
-  const scaled = positive.map((w) =>
-    Math.max(1, Math.round((w / total) * 10_000) / 100)
+  // Work in integer hundredths of a percent (sum = 10_000, min = 100 per column)
+  // so floating-point drift never leaves column widths summing != 100.
+  const hundredths = positive.map((w) =>
+    Math.max(100, Math.round((w / total) * 10_000))
   );
-  const sum = scaled.reduce((acc, w) => acc + w, 0);
-  const diff = Math.round((100 - sum) * 100) / 100;
-  const lastIndex = scaled.length - 1;
-  scaled[lastIndex] = Math.max(
-    1,
-    Math.round(((scaled[lastIndex] as number) + diff) * 100) / 100
-  );
-  return scaled;
+  const diff = 10_000 - hundredths.reduce((acc, w) => acc + w, 0);
+  if (diff > 0) {
+    const lastIndex = hundredths.length - 1;
+    const last = hundredths[lastIndex] ?? 0;
+    hundredths[lastIndex] = last + diff;
+  } else if (diff < 0) {
+    let remaining = -diff;
+    const indices = hundredths
+      .map((_, idx) => idx)
+      .toSorted((a, b) => (hundredths[b] ?? 0) - (hundredths[a] ?? 0));
+    for (const idx of indices) {
+      if (remaining <= 0) {
+        break;
+      }
+      const current = hundredths[idx] ?? 0;
+      const headroom = current - 100;
+      if (headroom <= 0) {
+        continue;
+      }
+      const take = Math.min(headroom, remaining);
+      hundredths[idx] = current - take;
+      remaining -= take;
+    }
+  }
+  return hundredths.map((h) => h / 100);
 };
 
 /** Clamps columns to at most 4 (Mailquilt's maximum), merging excess blocks into the 4th column. */
@@ -785,12 +806,51 @@ const marksFromElement = (
   return dedupeMarks(next);
 };
 
+export const MAX_IMPORT_DEPTH = 256;
+
+/** Iteratively asserts that a parsed DOM tree does not exceed `MAX_IMPORT_DEPTH`. */
+export const assertMaxDomDepth = (
+  root: { readonly children: readonly ChildNode[] },
+  format: ImportFormat
+): void => {
+  const stack: { depth: number; node: ChildNode }[] = [];
+  for (let i = root.children.length - 1; i >= 0; i -= 1) {
+    const child = root.children[i];
+    if (child) {
+      stack.push({ depth: 1, node: child });
+    }
+  }
+  while (stack.length > 0) {
+    const current = stack.pop();
+    if (!current) {
+      continue;
+    }
+    if (current.depth > MAX_IMPORT_DEPTH) {
+      throw new ImportError(
+        "invalid-structure",
+        `Input nesting exceeds maximum supported depth (${MAX_IMPORT_DEPTH}).`,
+        { format }
+      );
+    }
+    if (isTag(current.node)) {
+      const nextDepth = current.depth + 1;
+      for (let i = current.node.children.length - 1; i >= 0; i -= 1) {
+        const child = current.node.children[i];
+        if (child) {
+          stack.push({ depth: nextDepth, node: child });
+        }
+      }
+    }
+  }
+};
+
 const collectInlinesFromNodes = (
   nodes: readonly ChildNode[],
   inheritedMarks: readonly RichTextMark[],
   target: RichInline[],
   warnings: ImportWarning[],
-  path?: string
+  path?: string,
+  depth = 0
 ) => {
   for (const node of nodes) {
     if (isText(node)) {
@@ -817,7 +877,21 @@ const collectInlinesFromNodes = (
       continue;
     }
     const nextMarks = marksFromElement(node, inheritedMarks, warnings, path);
-    collectInlinesFromNodes(node.children, nextMarks, target, warnings, path);
+    if (depth >= MAX_IMPORT_DEPTH) {
+      const collapsed = collapseInlineWhitespace(nodeTextContent(node));
+      if (collapsed !== "") {
+        pushTextWithMergeTags(target, collapsed, nextMarks);
+      }
+      continue;
+    }
+    collectInlinesFromNodes(
+      node.children,
+      nextMarks,
+      target,
+      warnings,
+      path,
+      depth + 1
+    );
   }
 };
 
@@ -894,7 +968,8 @@ export const htmlFragmentToRichText = (
 
   const walk = (
     nodes: readonly ChildNode[],
-    inheritedMarks: readonly RichTextMark[]
+    inheritedMarks: readonly RichTextMark[],
+    depth = 0
   ) => {
     for (const node of nodes) {
       if (isText(node)) {
@@ -909,6 +984,13 @@ export const htmlFragmentToRichText = (
       }
       const tag = node.name.toLowerCase();
       if (tag === "script" || tag === "style" || tag === "head") {
+        continue;
+      }
+      if (depth >= MAX_IMPORT_DEPTH) {
+        const collapsed = collapseInlineWhitespace(nodeTextContent(node));
+        if (collapsed !== "") {
+          pushTextWithMergeTags(inlineBuffer, collapsed, inheritedMarks);
+        }
         continue;
       }
       if (tag === "ul" || tag === "ol") {
@@ -938,7 +1020,7 @@ export const htmlFragmentToRichText = (
             isTag(child) && BLOCK_LEVEL_TEXT_TAGS.has(child.name.toLowerCase())
         );
         if (hasNestedBlock) {
-          walk(node.children, nextMarks);
+          walk(node.children, nextMarks, depth + 1);
           flushInlineBuffer();
         } else {
           const paraInlines: RichInline[] = [];
@@ -947,7 +1029,8 @@ export const htmlFragmentToRichText = (
             nextMarks,
             paraInlines,
             warnings,
-            path
+            path,
+            depth + 1
           );
           const trimmed = trimParagraphInlines(paraInlines);
           if (trimmed.length > 0) {
@@ -966,7 +1049,7 @@ export const htmlFragmentToRichText = (
         continue;
       }
       const nextMarks = marksFromElement(node, inheritedMarks, warnings, path);
-      walk(node.children, nextMarks);
+      walk(node.children, nextMarks, depth + 1);
     }
   };
 
@@ -1051,21 +1134,37 @@ export const plainTextToHeadingText = (
 };
 
 /** Extracts plain text from a `domhandler` node tree, ignoring `<script>` and `<style>`. */
-export const nodeTextContent = (node: ChildNode): string => {
-  if (isText(node)) {
-    return node.data;
+export const nodeTextContent = (root: ChildNode): string => {
+  const parts: string[] = [];
+  const stack: ChildNode[] = [root];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (!node) {
+      continue;
+    }
+    if (isText(node)) {
+      parts.push(node.data);
+      continue;
+    }
+    if (!isTag(node)) {
+      continue;
+    }
+    const tag = node.name.toLowerCase();
+    if (tag === "script" || tag === "style" || tag === "head") {
+      continue;
+    }
+    if (tag === "br") {
+      parts.push("\n");
+      continue;
+    }
+    for (let i = node.children.length - 1; i >= 0; i -= 1) {
+      const child = node.children[i];
+      if (child) {
+        stack.push(child);
+      }
+    }
   }
-  if (!isTag(node)) {
-    return "";
-  }
-  const tag = node.name.toLowerCase();
-  if (tag === "script" || tag === "style" || tag === "head") {
-    return "";
-  }
-  if (tag === "br") {
-    return "\n";
-  }
-  return node.children.map(nodeTextContent).join("");
+  return parts.join("");
 };
 
 const VOID_HTML_TAGS = new Set([
@@ -1095,24 +1194,43 @@ const escapeTextNode = (value: string) =>
     .replaceAll(">", "&gt;");
 
 /** Serializes a `domhandler` node back to an HTML string without needing `dom-serializer`. */
-export const serializeNode = (node: ChildNode): string => {
-  if (isText(node)) {
-    return escapeTextNode(node.data);
+export const serializeNode = (root: ChildNode): string => {
+  const parts: string[] = [];
+  const stack: (ChildNode | string)[] = [root];
+  while (stack.length > 0) {
+    const entry = stack.pop();
+    if (entry === undefined) {
+      continue;
+    }
+    if (typeof entry === "string") {
+      parts.push(entry);
+      continue;
+    }
+    if (isText(entry)) {
+      parts.push(escapeTextNode(entry.data));
+      continue;
+    }
+    if (!isTag(entry)) {
+      continue;
+    }
+    const attrs = Object.entries(entry.attribs)
+      .map(([key, value]) =>
+        value === "" ? key : `${key}="${escapeAttrValue(value)}"`
+      )
+      .join(" ");
+    parts.push(attrs ? `<${entry.name} ${attrs}>` : `<${entry.name}>`);
+    if (VOID_HTML_TAGS.has(entry.name.toLowerCase())) {
+      continue;
+    }
+    stack.push(`</${entry.name}>`);
+    for (let i = entry.children.length - 1; i >= 0; i -= 1) {
+      const child = entry.children[i];
+      if (child) {
+        stack.push(child);
+      }
+    }
   }
-  if (!isTag(node)) {
-    return "";
-  }
-  const attrs = Object.entries(node.attribs)
-    .map(([key, value]) =>
-      value === "" ? key : `${key}="${escapeAttrValue(value)}"`
-    )
-    .join(" ");
-  const open = attrs ? `<${node.name} ${attrs}>` : `<${node.name}>`;
-  if (VOID_HTML_TAGS.has(node.name.toLowerCase())) {
-    return open;
-  }
-  const inner = node.children.map(serializeNode).join("");
-  return `${open}${inner}</${node.name}>`;
+  return parts.join("");
 };
 
 export const serializeChildren = (nodes: readonly ChildNode[]): string =>
@@ -1224,6 +1342,45 @@ export const createImageBlock = (
   };
 };
 
+const collectFontFamilyNames = (
+  stack: string | undefined,
+  into: Set<string>
+): void => {
+  if (!stack) {
+    return;
+  }
+  for (const part of stack.split(",")) {
+    const cleaned = part
+      .trim()
+      .replaceAll(/^["']+|["']+$/gu, "")
+      .trim()
+      .toLowerCase();
+    if (cleaned !== "") {
+      into.add(cleaned);
+    }
+  }
+};
+
+const referencedFontNames = (
+  settings: EmailSettings,
+  rows: readonly Row[]
+): Set<string> => {
+  const used = new Set<string>();
+  collectFontFamilyNames(settings.fontFamily, used);
+  collectFontFamilyNames(settings.style?.headingFontFamily, used);
+  for (const row of rows) {
+    for (const column of row.columns) {
+      for (const block of column.blocks) {
+        const props = block.props as { fontFamily?: unknown };
+        if (typeof props.fontFamily === "string") {
+          collectFontFamilyNames(props.fontFamily, used);
+        }
+      }
+    }
+  }
+  return used;
+};
+
 const cleanOptionalSettings = (
   partialSettings: Partial<EmailSettings>,
   options: ImportOptions
@@ -1240,13 +1397,18 @@ const cleanOptionalSettings = (
         )
       )
     : undefined;
-  const validFonts = partialSettings.fonts?.filter(
-    (font, index, list) =>
-      isWebFont(font) &&
-      list.findIndex(
-        (other) => other.name.toLowerCase() === font.name.toLowerCase()
-      ) === index
-  );
+  const seenFontNames = new Set<string>();
+  const validFonts = partialSettings.fonts?.filter((font) => {
+    if (!isWebFont(font)) {
+      return false;
+    }
+    const key = font.name.toLowerCase();
+    if (seenFontNames.has(key)) {
+      return false;
+    }
+    seenFontNames.add(key);
+    return true;
+  });
   return {
     ...(partialSettings.direction === undefined
       ? {}
@@ -1266,15 +1428,31 @@ const cleanOptionalSettings = (
 
 const normalizeEmailSettings = (
   partialSettings: Partial<EmailSettings>,
+  rows: readonly Row[],
   options: ImportOptions
-): EmailSettings => ({
-  ...cleanOptionalSettings(partialSettings, options),
-  backgroundColor:
-    normalizeColor(partialSettings.backgroundColor) ?? DEFAULT_BACKGROUND_COLOR,
-  fontFamily:
-    sanitizeFontFamily(partialSettings.fontFamily) ?? DEFAULT_FONT_FAMILY,
-  width: parseEmailWidth(partialSettings.width) ?? DEFAULT_EMAIL_WIDTH,
-});
+): EmailSettings => {
+  const base: EmailSettings = {
+    ...cleanOptionalSettings(partialSettings, options),
+    backgroundColor:
+      normalizeColor(partialSettings.backgroundColor) ??
+      DEFAULT_BACKGROUND_COLOR,
+    fontFamily:
+      sanitizeFontFamily(partialSettings.fontFamily) ?? DEFAULT_FONT_FAMILY,
+    width: parseEmailWidth(partialSettings.width) ?? DEFAULT_EMAIL_WIDTH,
+  };
+  if (base.fonts && base.fonts.length > 0) {
+    const used = referencedFontNames(base, rows);
+    const usedFonts = base.fonts.filter((font) =>
+      used.has(font.name.toLowerCase())
+    );
+    if (usedFonts.length > 0) {
+      base.fonts = usedFonts;
+    } else {
+      delete base.fonts;
+    }
+  }
+  return base;
+};
 
 /** Strips empty/invalid fields from settings, filters unused web fonts, and verifies with `loadBlocksDocument`. */
 export const finalizeImportedDocument = (
@@ -1287,7 +1465,7 @@ export const finalizeImportedDocument = (
   const candidate: BlocksDocument = {
     kind: "blocks",
     rows,
-    settings: normalizeEmailSettings(partialSettings, options),
+    settings: normalizeEmailSettings(partialSettings, rows, options),
     version: DOCUMENT_VERSION,
   };
 

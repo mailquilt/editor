@@ -11,6 +11,7 @@ import type { ChildNode, Element } from "domhandler";
 import { parseDocument } from "htmlparser2";
 
 import {
+  assertMaxDomDepth,
   clampRowColumns,
   createFallbackBlock,
   createId,
@@ -46,13 +47,20 @@ const findElementByTag = (
   root: { children: ChildNode[] },
   tagName: string
 ): Element | undefined => {
-  for (const child of childElements(root)) {
+  const stack: Element[] = childElements(root).toReversed();
+  while (stack.length > 0) {
+    const child = stack.pop();
+    if (!child) {
+      continue;
+    }
     if (child.name.toLowerCase() === tagName) {
       return child;
     }
-    const found = findElementByTag(child, tagName);
-    if (found) {
-      return found;
+    for (let i = child.children.length - 1; i >= 0; i -= 1) {
+      const next = child.children[i];
+      if (next && isTag(next)) {
+        stack.push(next);
+      }
     }
   }
   return undefined;
@@ -725,6 +733,7 @@ export const importMjml = (
     lowerCaseTags: true,
     recognizeSelfClosing: true,
   });
+  assertMaxDomDepth(dom, "mjml");
   const mjmlRoot = findElementByTag(dom, "mjml");
   const mjBody = findElementByTag(mjmlRoot ?? dom, "mj-body");
   if (

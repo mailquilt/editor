@@ -10,6 +10,8 @@ export type {
   JsonRpcFailure,
   JsonRpcResponse,
   JsonRpcSuccess,
+  McpInputStream,
+  McpOutputStream,
   McpServer,
   McpServerOptions,
 } from "./server.js";

@@ -146,4 +146,32 @@ describe("workspace path security", () => {
     expect(read.content).toBe('{"hello":"world"}\n');
     expect(read.relativePath).toBe("campaigns/welcome.json");
   });
+
+  it("populates inputPath on WorkspacePathError across traversal, missing, invalid, and overwrite:false collisions", async () => {
+    const { root } = createTempWorkspace();
+    await writeWorkspaceFileAtomic(root, "existing.json", "{}\n", {
+      overwrite: false,
+    });
+
+    await expect(
+      resolveWorkspaceReadPath(root, "../escape.json")
+    ).rejects.toMatchObject({
+      code: "outside_root",
+      inputPath: "../escape.json",
+    });
+    await expect(
+      resolveWorkspaceReadPath(root, "missing.json")
+    ).rejects.toMatchObject({
+      code: "not_found",
+      inputPath: "missing.json",
+    });
+    await expect(
+      writeWorkspaceFileAtomic(root, "existing.json", "{}\n", {
+        overwrite: false,
+      })
+    ).rejects.toMatchObject({
+      code: "already_exists",
+      inputPath: "existing.json",
+    });
+  });
 });

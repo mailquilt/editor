@@ -379,4 +379,28 @@ describe("mailquilt dev server", () => {
       event: "email-changed",
     });
   });
+
+  it("hardens dev client script with pending-edit flush, monotonic openSeq/AbortController, and closes promptly with active connections", async () => {
+    const { dir } = createTempWorkspace();
+    const server = await startDevServer({ dir, port: 0 });
+    const htmlRes = await fetch(server.url);
+    const html = await htmlRes.text();
+
+    // Open an SSE connection without aborting it before server.close()
+    const sseRes = await fetch(`${server.url}/api/events`);
+    expect(sseRes.status).toBe(200);
+    await server.close();
+
+    expect({
+      hasAbortController: html.includes("AbortController"),
+      hasFlushPendingSave: html.includes("flushPendingSave"),
+      hasInFlightSaveFile: html.includes("inFlightSaveFile"),
+      hasOpenSeq: html.includes("openSeq"),
+    }).toStrictEqual({
+      hasAbortController: true,
+      hasFlushPendingSave: true,
+      hasInFlightSaveFile: true,
+      hasOpenSeq: true,
+    });
+  });
 });
