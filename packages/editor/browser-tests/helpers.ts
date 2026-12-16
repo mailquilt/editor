@@ -276,7 +276,18 @@ export const barButton = (page: Page, name: string) =>
  */
 export const selectNothing = async (page: Page) => {
   const area = await boxOf(canvas(page).getByTestId("workspace"));
-  await page.mouse.click(area.x + area.width / 2, area.y + 8);
+  const topBar = canvas(page).locator(".top-bar");
+  const topBarBottom = (await topBar.isVisible())
+    ? await boxOf(topBar).then(({ height, y }) => y + height)
+    : 0;
+  const clickY =
+    area.y + 8 >= topBarBottom + 4
+      ? area.y + 8
+      : Math.min(
+          area.y + area.height - 8,
+          (page.viewportSize()?.height ?? 720) - 8
+        );
+  await page.mouse.click(area.x + area.width / 2, clickY);
   await ((await morePanel(page).isVisible())
     ? expect(morePanel(page)).toHaveAccessibleName("Email settings")
     : expect(

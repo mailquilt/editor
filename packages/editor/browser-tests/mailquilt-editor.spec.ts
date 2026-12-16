@@ -1,4 +1,3 @@
-import { AxeBuilder } from "@axe-core/playwright";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -33,6 +32,7 @@ import {
   savedInline,
   setEmail,
   settle,
+  violations,
   setValue,
   stopClock,
   structure,
@@ -221,38 +221,28 @@ test("with an RTL UI locale (Arabic), editor chrome mirrors to RTL while an LTR 
   expect(rail.x - (panel.x + panel.width)).toBeGreaterThanOrEqual(4);
 
   // Horizontal arrow keys follow visual direction in RTL mode tabs:
-  // Edit is on the right, Style in the middle, Check on the left.
+  // Edit is on the right, Check on the left.
   const modeTabs = canvas(page).locator('.modes [role="tab"]');
+  await expect(modeTabs).toHaveCount(2);
   const editTab = modeTabs.nth(0);
-  const styleTab = modeTabs.nth(1);
-  const checkTab = modeTabs.nth(2);
+  const checkTab = modeTabs.nth(1);
   const editTabBox = await boxOf(editTab);
-  const styleTabBox = await boxOf(styleTab);
   const checkTabBox = await boxOf(checkTab);
-  expect(editTabBox.x).toBeGreaterThan(styleTabBox.x);
-  expect(styleTabBox.x).toBeGreaterThan(checkTabBox.x);
+  expect(editTabBox.x).toBeGreaterThan(checkTabBox.x);
   await editTab.focus();
-  await page.keyboard.press("ArrowLeft");
-  await expect(styleTab).toBeFocused();
   await page.keyboard.press("ArrowLeft");
   await expect(checkTab).toBeFocused();
   await page.keyboard.press("ArrowRight");
-  await expect(styleTab).toBeFocused();
+  await expect(editTab).toBeFocused();
 
   // WCAG 2.2 AA check in RTL light and dark themes
-  const lightA11y = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
-  expect(lightA11y.violations).toStrictEqual([]);
+  expect(await violations(page)).toStrictEqual([]);
 
   await canvas(page).evaluate(async (element) => {
     element.setAttribute("theme", "dark");
     await (element as MailquiltEditor).updateComplete;
   });
-  const darkA11y = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
-  expect(darkA11y.violations).toStrictEqual([]);
+  expect(await violations(page)).toStrictEqual([]);
 
   // HTML Mode split seam follows visual left/right direction in RTL
   await canvas(page).evaluate(async (element) => {
