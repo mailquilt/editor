@@ -85,7 +85,7 @@ redoButton.addEventListener("click", () => editor.redo());
 Read and control Mode, Device preview, active translation Locale, the Rows panel, and active rich-text editing imperatively:
 
 ```ts
-editor.getMode(); // "edit" | "style" | "check"
+editor.getMode(); // "edit" | "check"
 editor.setMode("check"); // switches Mode (ignored if disallowed by `modes`)
 
 editor.getDevice(); // "desktop" | "phone"

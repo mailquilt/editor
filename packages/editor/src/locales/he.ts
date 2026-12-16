@@ -1180,6 +1180,7 @@ export const he: MailquiltLocale = {
   "style.direction": "כיוון",
   "style.ltr": "LTR",
   "style.rtl": "RTL",
+  "style.layoutAndInbox": "פריסה ותיבת דואר",
   "htmlMode.blocks": "בלוקים",
   "htmlMode.cancel": "ביטול",
   "htmlMode.codeLabel": "קוד מקור HTML של האימייל",

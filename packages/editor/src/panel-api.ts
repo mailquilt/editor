@@ -30,6 +30,7 @@ import type { SaveRowPanelApi } from "./save-row.js";
 import type { OfferedSavedRow } from "./saved-rows.js";
 import type { SettingsDrafts } from "./settings-drafts.js";
 import type { ShownSlashMenu } from "./slash-menu.js";
+import type { StylePanelController } from "./style-panel.js";
 import type { TableController } from "./table-block-view.js";
 import type { ShownMergeTagPicker } from "./text-block-view.js";
 import type { ListType, TextFormats, ToggleableMark } from "./text-commands.js";
@@ -213,6 +214,10 @@ export interface OwnPanelsApi {
   customBlock?: CustomBlockController | undefined;
   /** Unified Mailquilt custom Color Picker popover/sheet controller. */
   colorPicker?: ColorPickerController | undefined;
+  /** Unified Email style sections & font picker controller rendered inside the Email Inspector. */
+  emailStyle?: StylePanelController | undefined;
+  /** When `true`, hides Colors, Typography, and Buttons in the Email Inspector. */
+  hideEmailStyle?: boolean | undefined;
   /** Row & Column Background Image controller. */
   backgroundImage?: BackgroundImageController | undefined;
   /** Generic media picker hook for Background Images and Custom Block `image` fields. */

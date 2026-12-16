@@ -158,14 +158,17 @@ test("the landing page's editor stays inside its frame as the email grows", asyn
     }
   });
 
-  // The editor lays out the new Rows after its update.
+  // The editor grows inside the capped home showcase frame and scrolls without overflowing it.
   await expect
     .poll(() => editor.evaluate((element) => element.clientHeight))
     .toBeGreaterThan(EDITOR_MIN_HEIGHT);
-  const inner = await boxOf(editor);
   const outer = await boxOf(frame);
-  // Firefox can lay the frame out a fraction of a pixel taller.
-  expect(outer.height).toBeCloseTo(inner.height, 0);
+  expect(outer.height).toBeLessThanOrEqual(681);
+  const { clientHeight, scrollHeight } = await frame.evaluate((element) => ({
+    clientHeight: element.clientHeight,
+    scrollHeight: element.scrollHeight,
+  }));
+  expect(scrollHeight).toBeGreaterThan(clientHeight);
 });
 
 test("the landing page recolors its editor with the swatch chosen", async ({
@@ -998,8 +1001,13 @@ test("the sizes and accent the site states are the editor's own", async ({
   await setWidth(EDITOR_PHONE_WIDTH);
   await expect(redo).toBeVisible();
 
-  // Wide enough for the short starter email and its controls, so EDITOR_MIN_HEIGHT sets the height.
+  // Wide enough for the short starter email and its controls: with Email style
+  // hidden so the Inspector fits inside the floor, EDITOR_MIN_HEIGHT sets the height.
   await setWidth(1200);
+  await bare.evaluate((element) => {
+    (element as HTMLElement & { hideEmailStyle?: boolean }).hideEmailStyle =
+      true;
+  });
   await expect
     .poll(() => bare.evaluate((element) => element.clientHeight))
     .toBe(EDITOR_MIN_HEIGHT);

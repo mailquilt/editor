@@ -231,6 +231,14 @@ const EDITOR_ATTRIBUTES: readonly CemAttribute[] = [
   {
     default: "false",
     description:
+      "Hides the Email style sections (Colors, Text, Button corners) in the Email Inspector when the Host app locks brand styling externally.",
+    fieldName: "hideEmailStyle",
+    name: "hide-email-style",
+    type: { text: "boolean" },
+  },
+  {
+    default: "false",
+    description:
       "Hides the built-in top bar so the Host app can render its own header driven by imperative methods and mq-view-change.",
     fieldName: "hideTopBar",
     name: "hide-top-bar",
@@ -334,6 +342,15 @@ const SHARED_FIELDS: readonly CemField[] = [
     name: "canRedo",
     readonly: true,
     type: { text: "boolean" },
+  },
+  {
+    attribute: "hide-email-style",
+    default: "false",
+    description:
+      "Hides the Email style sections (Colors, Text, Button corners) in the Email Inspector when the Host app locks brand styling externally.",
+    kind: "field",
+    name: "hideEmailStyle",
+    type: { text: "boolean | undefined" },
   },
   {
     attribute: "hide-top-bar",
@@ -456,7 +473,8 @@ const SHARED_FIELDS: readonly CemField[] = [
     },
   },
   {
-    description: "Host-supplied web fonts offered in Style mode.",
+    description:
+      "Host-supplied web fonts offered in the Email Inspector's typography settings.",
     kind: "field",
     name: "fonts",
     type: { text: "readonly HostFont[] | undefined" },
@@ -489,7 +507,7 @@ const SHARED_FIELDS: readonly CemField[] = [
     type: { text: "MergeTagSyntax | undefined" },
   },
   {
-    description: 'Optional allowlist of Modes ("edit", "style", "check").',
+    description: 'Optional allowlist of Modes ("edit", "check").',
     kind: "field",
     name: "modes",
     type: { text: "readonly Mode[] | undefined" },
@@ -966,7 +984,6 @@ const SHARED_CANVAS_CSS_PARTS: readonly CemCssPart[] = [
   },
   { description: "Add Blocks / Rows / Saved Rows panel.", name: "add-panel" },
   { description: "Rows outline drawer.", name: "rows-list" },
-  { description: "Email style panel in Style mode.", name: "style-panel" },
   {
     description: "Problems & pre-flight checklist panel in Check mode.",
     name: "check-panel",

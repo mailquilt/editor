@@ -1211,6 +1211,7 @@ export const ja: MailquiltLocale = {
   "style.direction": "文字方向",
   "style.ltr": "LTR",
   "style.rtl": "RTL",
+  "style.layoutAndInbox": "レイアウトと受信トレイ",
   "htmlMode.blocks": "ブロック",
   "htmlMode.cancel": "キャンセル",
   "htmlMode.codeLabel": "HTMLメールのソースコード",

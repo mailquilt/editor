@@ -266,8 +266,15 @@ export const chromeAndModes: [
   "floating",
   "simple",
   ["edit", "check"],
-  { blocks: ["heading", "text", "button"], modes: ["edit", "style", "check"] },
+  {
+    blocks: ["heading", "text", "button"],
+    hideEmailStyle: true,
+    modes: ["edit", "check"],
+  },
 ];
+
+// @ts-expect-error Style Mode was removed; only "edit" and "check" are valid Modes.
+export const removedStyleMode: Mode = "style";
 
 // @ts-expect-error The preset is simple or studio.
 export const unknownPreset: MailquiltPreset = "minimal";

@@ -51,7 +51,6 @@ import { blocksIn, columnPlace, placeIn } from "./positions.js";
 import { renderThumbnail } from "./row-thumbnail.js";
 import { renderSimpleQuickBar } from "./simple-quick-bar.js";
 import { renderSlashMenu } from "./slash-menu.js";
-import type { StyleMark } from "./style-panel.js";
 import { styleProperties } from "./style-properties.js";
 import { blockTypeName } from "./text.js";
 import type { TextValues } from "./text.js";
@@ -68,23 +67,6 @@ export const canvasStyles = css`
 
   .row {
     display: flex;
-  }
-
-  /* In Style, the email is only looked at, so Edit's tools and selection chrome stay off it. */
-  .styling .drag-handle,
-  .styling .insert-point,
-  .styling .margin-actions,
-  .styling .row-tag,
-  .styling .block::after,
-  .styling .column[data-column-selected] > .column-box::after {
-    display: none;
-  }
-
-  .styling .row-frame[data-row-selected] > .row:not([data-style-mark]),
-  .styling .block[aria-current="true"]:not([data-style-mark]),
-  .styling .column[data-column-selected] > .column-box:not([data-style-mark]) {
-    box-shadow: none;
-    outline: none;
   }
 
   /*
@@ -109,66 +91,13 @@ export const canvasStyles = css`
     }
   }
 
-  .app[data-simple]
-    .block[data-rich][aria-current="true"]:not(
-      :focus-visible,
-      [data-style-mark]
-    ) {
+  .app[data-simple] .block[data-rich][aria-current="true"]:not(:focus-visible) {
     box-shadow: none;
     outline: none;
   }
 
   .app[data-simple] .ProseMirror:focus {
     outline: none;
-  }
-
-  /* In Style: what the setting being looked at changes, and what keeps its own. */
-  [data-style-mark="changes"] {
-    outline: 1.5px solid var(--mq-color-accent);
-    outline-offset: -1.5px;
-  }
-
-  /* A selected Block that's marked says what the setting does, in its place. */
-  .styling .block[data-style-tagged]::after {
-    display: none;
-  }
-
-  [data-style-mark="keeps"] {
-    outline: 1px dotted var(--mq-color-text-muted);
-    outline-offset: -1px;
-  }
-
-  .style-tag {
-    border-radius: 5px;
-    font:
-      600 var(--_mq-font-size-tag) / 20px var(--mq-font-family),
-      sans-serif;
-    inset-block-start: 50%;
-    inset-inline-end: calc(100% + 10px);
-    padding: 0 7px;
-    pointer-events: none;
-    position: absolute;
-    transform: translateY(-50%);
-    white-space: nowrap;
-    z-index: var(--_mq-layer-tags);
-  }
-
-  .app[data-phone] .style-tag {
-    bottom: calc(100% + 2px);
-    inset-block-start: auto;
-    inset-inline: 0 auto;
-    transform: none;
-  }
-
-  .style-tag.changes {
-    background: var(--mq-color-accent);
-    color: var(--mq-color-on-accent);
-  }
-
-  .style-tag.keeps {
-    background: var(--_mq-surface-raised);
-    box-shadow: var(--_mq-micro-shadow);
-    color: var(--mq-color-text-muted);
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -275,8 +204,6 @@ export const canvasStyles = css`
     display: none;
   }
 
-  .styling .dyn-tab,
-  .styling .dyn-meta,
   .app[data-simple] .dyn-tab,
   .app[data-simple] .dyn-meta,
   .email[data-dragging] .dyn-tab,
@@ -1134,8 +1061,6 @@ export interface CanvasState {
   socialIconsUrl: string | undefined;
   /** A Block's text, once its editor has been made. */
   textOf: (blockId: string) => HTMLElement | undefined;
-  /** In Style, what the setting being looked at changes, or leaves its own. */
-  styleMarks: ReadonlyMap<string, StyleMark>;
   /** Opt-in live presence & comment pin lookup tables (unset when idle). */
   collaboration?: CanvasCollaborationIndex | undefined;
 }
@@ -1173,17 +1098,6 @@ const renderDragHandle = (tooltip: string) => html`
     ${ICONS.grip}
   </div>
 `;
-
-/** Over what a setting in Style changes, or keeps its own value: what and how. */
-const renderStyleTag = (mark: StyleMark | undefined) =>
-  mark?.tag
-    ? html`<span
-        aria-hidden="true"
-        class=${`ui style-tag ${mark.kind}`}
-        data-testid="style-tag"
-        >${mark.tag}</span
-      >`
-    : nothing;
 
 /**
  * A Block's Box, as the export draws it: its background, border and corners
@@ -1428,7 +1342,6 @@ const renderBlock = (
 ) => {
   const { text } = api;
   const style = api.email.settings.style ?? {};
-  const mark = state.styleMarks.get(block.id);
   const selected = block.id === api.selectedBlock?.block.id;
   const rich = hasRichText(block);
   const type =
@@ -1465,8 +1378,6 @@ const renderBlock = (
       ?data-peer-active=${collab.hasPeers}
       data-place=${place("block")}
       ?data-rich=${rich}
-      data-style-mark=${mark?.kind ?? nothing}
-      ?data-style-tagged=${mark?.tag !== undefined}
       role="group"
       style=${styleProperties(blockStyle)}
       tabindex=${isTabStop ? "0" : "-1"}
@@ -1475,7 +1386,6 @@ const renderBlock = (
     >
       ${renderDynamicChrome(dynLabel, blockMeta)} ${collab.peerPill}
       ${diff.header} ${renderDragHandle(text("canvas.dragBlock"))}
-      ${renderStyleTag(mark)}
       ${away === "fade" ? renderAwayTag(block, api) : nothing}
       ${rich ? state.textOf(block.id) : nothing}
       ${renderBlockContent(drawn, {
@@ -2041,11 +1951,9 @@ const renderRow = (
     >
       ${renderDynamicChrome(rowDynLabel, rowMeta)} ${collab.peerPill}
       ${diff.header} ${renderRowTag(row, api)}
-      ${renderStyleTag(state.styleMarks.get(row.id))}
       ${away === "fade" ? renderAwayTag(row, api) : nothing}
       <div
         class="row"
-        data-style-mark=${state.styleMarks.get(row.id)?.kind ?? nothing}
         ?data-reversed=${stacked && reverseOnPhone === true}
         ?data-stacked=${stacked}
         data-testid="row"

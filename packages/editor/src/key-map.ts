@@ -712,11 +712,12 @@ const KEY_SCOPES = {
     within: "field",
   },
   listItemTools: { keys: TOOLBAR, within: "editor" },
-  /**
-   * The Style panel's popovers. Escape closes one, and focus goes back to the
+  /** The Style panel's popovers. Escape closes one, and focus goes back to the
    * setting it's for. Undo and redo are the editor's, as in the Selection bar.
    */
   stylePopover: { keys: STYLE_POPOVER, within: "editor" },
+  /** Unapplied Email style size input draft: keeps browser field Undo/Redo while typing. */
+  styleField: { keys: [], within: "field" },
   /** The arrow keys change a color's shade, and with Shift, ten times as much. */
   colorArea: {
     keys: [

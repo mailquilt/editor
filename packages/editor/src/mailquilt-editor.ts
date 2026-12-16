@@ -112,7 +112,6 @@ import {
   closestPlace,
   findBlock,
   findPlace,
-  findPlaces,
   findRow,
   place,
 } from "./editor-places.js";
@@ -134,7 +133,6 @@ import {
   renderHtmlPhoneSheet,
 } from "./html-block-view.js";
 import type { HtmlModeController } from "./html-mode.js";
-import { ICONS } from "./icons.js";
 import {
   createImageUploads,
   UPLOADABLE_TYPES,
@@ -206,7 +204,6 @@ import { renderStartScreen, startScreenStyles } from "./start-screen.js";
 import { startFrom, usableStarters } from "./starter-emails.js";
 import type { OfferedStarter } from "./starter-emails.js";
 import { createStylePanel, stylePanelStyles } from "./style-panel.js";
-import type { StyleMark } from "./style-panel.js";
 import { styleProperties } from "./style-properties.js";
 import { createTableController, tableBlockStyles } from "./table-block-view.js";
 import {
@@ -245,9 +242,6 @@ import type { HostFont } from "./web-fonts.js";
  * WebKit at this element, rather than at the Block or Row with focus.
  */
 const CLIPBOARD_EVENTS = ["copy", "cut", "paste"] as const;
-
-/** Outside Style, nothing on the Canvas is marked for a setting. */
-const NO_MARKS: ReadonlyMap<string, StyleMark> = new Map();
 
 /** Typing after a gap this long starts a new undo step. */
 const TYPING_PAUSE_MS = 1000;
@@ -536,14 +530,6 @@ const elementStyles = css`
   }
 
   /*
-   * In docked Style mode on desktop, balance the left rail's slot width so
-   * switching Edit ↔ Style keeps the email at the exact same X and Y position.
-   */
-  .editor.styling[data-style-docked]:not([data-simple]) > .canvas-area {
-    padding-inline-start: calc(var(--_mq-gutter) + var(--_mq-left-rail-dock));
-  }
-
-  /*
    * The email card: the email's own settings, and of the editor's tokens only
    * its shadow, on the workspace. Inherited properties cross the Shadow DOM
    * boundary, so hostile values on the host element stop here. Direction and
@@ -682,7 +668,7 @@ const isLocalTextCommitOp = (
  * @fires {MailquiltViewChangeEvent} mq-view-change - Fired when Mode, device, preset, locale, or undo/redo availability changes.
  *
  * Slots: `header-start`, `header-end`, `inspector-start`, `inspector-end`, `left-rail-end`, `canvas-empty`.
- * CSS parts: `frame`, `top-bar`, `workspace`, `canvas`, `left-rail`, `inspector`, `inspector-head`, `inspector-body`, `add-panel`, `rows-list`, `style-panel`, `check-panel`, `start-screen`.
+ * CSS parts: `frame`, `top-bar`, `workspace`, `canvas`, `left-rail`, `inspector`, `inspector-head`, `inspector-body`, `add-panel`, `rows-list`, `check-panel`, `start-screen`.
  * CSS custom properties: `--mq-accent`, `--mq-sticky-top`, `--mq-font-family`, `--mq-color-workspace`, `--mq-color-surface`, `--mq-color-text`, plus all `--mq-*` tokens in `custom-elements.json`.
  */
 export class MailquiltEditor extends LitElement implements HostAppProperties {
@@ -715,6 +701,11 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     customBlocks: { attribute: false, hasChanged: hasCustomBlocksChanged },
     // As mergeTags.
     fonts: { attribute: false, hasChanged: hasHostListChanged },
+    hideEmailStyle: {
+      attribute: "hide-email-style",
+      reflect: true,
+      type: Boolean,
+    },
     hideTopBar: { attribute: "hide-top-bar", reflect: true, type: Boolean },
     importHtml: {
       attribute: false,
@@ -872,8 +863,10 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   declare currentUser: HostAppProperties["currentUser"];
   /** Host-registered Custom Block definitions merged over `BUILTIN_CUSTOM_BLOCKS` (such as `countdown`). */
   declare customBlocks: HostAppProperties["customBlocks"];
-  /** Host web fonts offered under "Your fonts" in Style Mode. */
+  /** Host web fonts offered under "Your fonts" in Email style. */
   declare fonts: HostAppProperties["fonts"];
+  /** Hides the Email style sections in the Email Inspector when `true`. */
+  declare hideEmailStyle: HostAppProperties["hideEmailStyle"];
   /** Hides the built-in top bar when `true` so the Host app can render its own header. */
   declare hideTopBar: HostAppProperties["hideTopBar"];
   /** Optional HTML → Blocks converter (such as `importHtml` from `@mailquilt/importers`) for switching out of Full HTML Mode. */
@@ -884,7 +877,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   declare mergeTags: HostAppProperties["mergeTags"];
   /** ESP Merge Tag syntax (`"handlebars"`, `"liquid"`, `"jinja"`, `"mailchimp"`, or `{ open, close }`). */
   declare mergeTagSyntax: HostAppProperties["mergeTagSyntax"];
-  /** Allowlist of editor Modes shown in the top bar (`"edit"`, `"style"`, `"check"`). */
+  /** Allowlist of editor Modes shown in the top bar (`"edit"`, `"check"`). */
   declare modes: HostAppProperties["modes"];
   /** Callback invoked when the user creates a new review comment thread. Enables the Comments panel and composer. */
   declare createComment: HostAppProperties["createComment"];
@@ -1043,6 +1036,13 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       this.#linkForm.close();
       this.#ai?.closeRewrite(false);
       this.#composerWholeEmail = false;
+      if (
+        this.#selection.blockId !== undefined ||
+        this.#selection.columnId !== undefined ||
+        this.#selection.rowId !== undefined
+      ) {
+        this.#stylePanel.forget();
+      }
       this.#colorPicker.close(false);
       if (this.#saveRow.state?.source === "inspector") {
         this.#saveRow.close(false);
@@ -1097,6 +1097,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   readonly #stylePanel = createStylePanel({
     apply: (command, mergeKey) =>
       this.#apply(command, { mergeKey, refusable: true }),
+    colorPicker: () => this.#colorPicker,
+    email: () => this.#editor?.getDocument() ?? this.#rendered,
     focus: this.#focus,
     fonts: () => this.#fonts,
     webFonts: this.#webFonts,
@@ -1230,6 +1232,10 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       email: () => this.#editor?.getDocument(),
       fixNote: this.#fixNote,
       focus: this.#focus,
+      focusStyleSetting: (field: string) => {
+        this.#stylePanel.showSetting(field);
+      },
+      hideEmailStyle: () => Boolean(this.hideEmailStyle),
       notOnDevice: () => this.#notOnDevice,
       openPlainTextFix: () => {
         this.#mode = "check";
@@ -1260,16 +1266,6 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       selection: this.#selection,
       text: this.#text,
       toEdit: () => this.#topBarEvents.selectMode("edit"),
-      toStyle: (field?: string) => {
-        if (this.#allowedModes.includes("style")) {
-          this.#topBarEvents.selectMode("style");
-          if (field) {
-            this.#stylePanel.showSetting(field);
-          }
-        } else {
-          this.#topBarEvents.selectMode("edit");
-        }
-      },
     });
   }
 
@@ -1513,7 +1509,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         })),
       onBeforeOpenDrawer: () => {
         this.#saveRow.close(false);
-        this.#colorPicker.close(false);
+        this.#closeInspectorPopovers();
         this.#adding.closePicker(false);
         if (this.#moreOverlaysCanvas()) {
           this.#barPanels.closeMore(false);
@@ -1765,8 +1761,6 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   #lastInput: "keys" | "pointer" = "pointer";
   /** Edit until the person picks another, and with nothing in the email. */
   #mode: Mode = "edit";
-  /** On narrow desktop where Style floats, whether the Style card is currently open. */
-  #styleOpen = true;
   /** The view the person picked, if they have. */
   #chosenDevice: Device | undefined;
   /** The preset the person picked from the top bar or phone menu, until the host changes `preset`. */
@@ -1843,7 +1837,6 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
           this.#ai?.closeRewrite(false);
         }
         this.#mode = mode;
-        this.#styleOpen = true;
         this.#stylePanel.forget();
         this.requestUpdate();
       }
@@ -1854,7 +1847,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       }
       this.#chosenPreset = preset;
       this.#saveRow.close(false);
-      this.#colorPicker.close(false);
+      this.#closeInspectorPopovers();
       if (preset === "simple") {
         this.#adding.closePanel(false);
         this.#adding.closePicker(false);
@@ -1875,6 +1868,9 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     toggleInspector: () => {
       this.#ai?.closeDrawer(false);
       this.#commentsOpen = false;
+      if (this.#barPanels.state.moreOpen) {
+        this.#closeInspectorPopovers();
+      }
       this.#barPanels.toggleMore(true);
     },
     toggleMenu: (fromKeyboard) => this.#phoneSheet.toggle(fromKeyboard),
@@ -1882,9 +1878,58 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
 
   /** Made on the page, as a server rendering the editor has no ResizeObserver. */
   #resizeObserver: ResizeObserver | undefined;
+  #scrollBoxObserver: ResizeObserver | undefined;
   #resizeFrame = 0;
   #wasHidden = false;
   #keyboardOpen = false;
+
+  /** Finds the nearest enclosing scroll container (excluding document/body). */
+  #findScrollBox(): HTMLElement | undefined {
+    const view = this.ownerDocument.defaultView;
+    if (!view) {
+      return undefined;
+    }
+    let current = this.parentElement;
+    while (
+      current &&
+      current !== this.ownerDocument.body &&
+      current !== this.ownerDocument.documentElement
+    ) {
+      const { overflowY } = view.getComputedStyle(current);
+      if (overflowY === "auto" || overflowY === "scroll") {
+        return current;
+      }
+      current = current.parentElement;
+    }
+    return undefined;
+  }
+
+  /**
+   * When embedded in a bounded scroll box, tracks its height so sticky panels
+   * (Inspector, Add, Rows, Check) stay inside it and scroll independently.
+   */
+  #observeScrollBox() {
+    this.#scrollBoxObserver?.disconnect();
+    this.#scrollBoxObserver = undefined;
+    const scrollBox = this.#findScrollBox();
+    if (!scrollBox) {
+      this.style.removeProperty("--_mq-scroll-box-height");
+      return;
+    }
+    const syncHeight = (height: number) => {
+      if (height > 0) {
+        this.style.setProperty(
+          "--_mq-scroll-box-height",
+          `${Math.round(height)}px`
+        );
+      }
+    };
+    syncHeight(scrollBox.clientHeight);
+    this.#scrollBoxObserver = new ResizeObserver(([entry]) => {
+      syncHeight(entry?.target.clientHeight ?? 0);
+    });
+    this.#scrollBoxObserver.observe(scrollBox);
+  }
 
   /**
    * How much of the window's bottom the on-screen keyboard covers, which what
@@ -1967,7 +2012,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         typing.blur();
       }
     }
-    this.#stylePanel.closePopover(false, scope === "reset");
+    this.#stylePanel.closePopover(false);
     if (scope === "reset") {
       this.#commentsOpen = false;
       this.#activeThreadId = undefined;
@@ -2211,7 +2256,14 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         }
       },
     },
-    bar: this.#barPanels,
+    bar: {
+      closeMenu: (returnFocus) => this.#barPanels.closeMenu(returnFocus),
+      closeMore: (returnFocus) => {
+        this.#closeInspectorPopovers();
+        this.#barPanels.closeMore(returnFocus);
+      },
+      closePopover: (returnFocus) => this.#barPanels.closePopover(returnFocus),
+    },
     canStep: (step) => {
       if (this.readOnly) {
         return false;
@@ -2289,7 +2341,17 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       pick: () => this.#executeSlashItem(),
     },
     stepHistory: (step) => (this.readOnly ? false : this.#stepHistory(step)),
-    style: this.#stylePanel,
+    style: {
+      closePopover: (returnFocus: boolean) => {
+        this.#stylePanel.closePopover(returnFocus);
+        this.#colorPicker.close(returnFocus);
+      },
+      moveFont: (step: -1 | 1) => this.#stylePanel.moveFont(step),
+      nudgeColor: (direction, far) =>
+        this.#colorPicker.nudgeColor(direction, far),
+      pickFont: () => this.#stylePanel.pickFont(),
+      tabOut: (event: KeyboardEvent) => this.#stylePanel.tabOut(event),
+    },
   });
 
   /** What the Add panel, the Selection bar and More do, made once. */
@@ -2344,6 +2406,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     closeMenu: (returnFocus) => this.#barPanels.closeMenu(returnFocus),
     closeMore: (returnFocus) => {
       this.#colorPicker.close(false);
+      this.#stylePanel.closePopover(false);
       this.#barPanels.closeMore(returnFocus);
     },
     closePopover: (returnFocus) => this.#barPanels.closePopover(returnFocus),
@@ -2456,6 +2519,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       this.#ai?.closeDrawer(false);
       if (this.#barPanels.state.moreOpen) {
         this.#colorPicker.close(false);
+        this.#stylePanel.closePopover(false);
         if (this.#saveRow.state?.source === "inspector") {
           this.#saveRow.close(false);
         }
@@ -2484,6 +2548,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         this.#barPanels.state.moreOpen &&
         (this.#simple || !this.#layout.docksMore(this.#width))
       ) {
+        this.#closeInspectorPopovers();
         this.#barPanels.closeMore(false);
       }
     },
@@ -2741,7 +2806,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     return this.#stepHistory("redo");
   }
 
-  /** Returns the active editor Mode (`"edit"`, `"style"`, or `"check"`). */
+  /** Returns the active editor Mode (`"edit"` or `"check"`). */
   getMode(): Mode {
     return this.#mode;
   }
@@ -2753,9 +2818,6 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       return;
     }
     if (this.#htmlEditor) {
-      if (mode === "style") {
-        return;
-      }
       if (
         mode === "check" &&
         this.#htmlEditor.getDocument().html.trim().length === 0
@@ -3079,7 +3141,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       // What's only on a phone closes with the phone layout.
       if (phone !== this.#phone) {
         this.#saveRow.close(false);
-        this.#colorPicker.close(false);
+        this.#closeInspectorPopovers();
       }
       if (!phone) {
         this.#phoneSheet.forget();
@@ -3100,6 +3162,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       }
     });
     this.#resizeObserver.observe(this);
+    this.#observeScrollBox();
     const view = this.ownerDocument.defaultView;
     const viewport = view?.visualViewport;
     view?.addEventListener("focus", this.#onWindowFocus);
@@ -3193,6 +3256,9 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   override disconnectedCallback() {
     super.disconnectedCallback();
     this.#resizeObserver?.disconnect();
+    this.#scrollBoxObserver?.disconnect();
+    this.#scrollBoxObserver = undefined;
+    this.style.removeProperty("--_mq-scroll-box-height");
     cancelAnimationFrame(this.#resizeFrame);
     this.#resizeFrame = 0;
     const view = this.ownerDocument.defaultView;
@@ -3297,6 +3363,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     this.#chosenPreset = undefined;
     this.#saveRow.close(false);
     this.#colorPicker.close(false);
+    this.#stylePanel.closePopover(false);
     if (this.#simple) {
       this.#adding.closePanel(false);
       this.#adding.closePicker(false);
@@ -3326,20 +3393,18 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       const isHtmlEmpty = this.#renderedHtml.html.trim().length === 0;
       if (isHtmlEmpty && this.#mode === "check") {
         this.#mode = "edit";
-      } else if (this.#mode === "style") {
-        this.#mode = "edit";
       }
       return;
     }
     if (!this.#rendered?.rows.length && allowedModes.includes("edit")) {
       this.#mode = "edit";
-      this.#stylePanel.forget();
       return;
     }
     if (!allowedModes.includes(this.#mode)) {
       this.#mode = allowedModes[0] ?? "edit";
-      if (this.#mode !== "style") {
+      if (this.#mode !== "edit") {
         this.#stylePanel.forget();
+        this.#colorPicker.close(false);
       }
     }
   }
@@ -3351,6 +3416,16 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     }
     if (changed.has("allowHtmlBlock") && !this.allowHtmlBlock) {
       this.#html.clear();
+    }
+    if (changed.has("hideEmailStyle") && this.hideEmailStyle) {
+      this.#stylePanel.forget();
+      if (this.#colorPicker.openId?.startsWith("style-color:")) {
+        this.#colorPicker.close(false);
+      }
+    }
+    if (changed.has("readOnly") && this.readOnly) {
+      this.#stylePanel.forget();
+      this.#colorPicker.close(false);
     }
     if (changed.has("richTextPlugins")) {
       for (const view of this.#views.values()) {
@@ -3862,6 +3937,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       this.#presencePopoverOpen = false;
       this.#localeMenuOpen = false;
       this.#ai?.closeDrawer(false);
+      this.#closeInspectorPopovers();
       if (!this.#layout.docksMore(this.#width) || this.#simple) {
         this.#barPanels.closeMore(false);
       }
@@ -3903,6 +3979,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     this.#activeThreadId = matching?.id;
     this.#presencePopoverOpen = false;
     this.#commentsOpen = true;
+    this.#closeInspectorPopovers();
     if (!this.#layout.docksMore(this.#width) || this.#simple) {
       this.#barPanels.closeMore(false);
     }
@@ -4528,8 +4605,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
             ? this.#renderHtmlDocPanels(htmlDoc, mode, phone, text)
             : html`
                 ${email ? this.#renderEdit(email) : nothing}
-                ${(["edit", "style", "check"] as const)
-                  .filter((panel) => !(email && panel === this.#canvasMode))
+                ${(["edit", "check"] as const)
+                  .filter((panel) => !(email && panel === "edit"))
                   .map(
                     (panel) => html`
                       <div
@@ -4566,6 +4643,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         }
         ${this.#renderSaveRow(email, phone, text)}
         ${this.#renderColorPicker(email, phone, mode, text)}
+        ${this.#renderStyleFontPopover(email, mode, phone)}
         ${this.#renderPhoneAiDrawer(email, phone, mode, text)}
         ${this.#renderPhoneCollaborationSheets(email, phone, text)}
         ${this.#renderDesktopOverlayComments(email, htmlDoc, mode, phone)}
@@ -4580,6 +4658,22 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         ></div>
       </div>
     `;
+  }
+
+  #closeInspectorPopovers() {
+    this.#colorPicker.close(false);
+    this.#stylePanel.closePopover(false);
+  }
+
+  #renderStyleFontPopover(
+    email: BlocksDocument | undefined,
+    mode: Mode,
+    phone: boolean
+  ) {
+    if (!(email && mode === "edit") || this.readOnly || this.hideEmailStyle) {
+      return nothing;
+    }
+    return this.#stylePanel.renderPopover(email, phone);
   }
 
   /** Unified custom Color Picker popover on desktop or bottom sheet on phones. */
@@ -4681,24 +4775,12 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     }
   }
 
-  /**
-   * The Mode the Canvas is the panel of: Style, where the email is shown beside
-   * its Email style, or else Edit, which it's hidden behind in Check.
-   */
-  get #canvasMode(): Mode {
-    return this.#mode === "style" ? "style" : "edit";
-  }
-
   #renderLeftPanels(
     api: PanelApi,
     settings: BlocksDocument["settings"],
     width: number,
-    styling: boolean,
     phone: boolean
   ) {
-    if (styling) {
-      return nothing;
-    }
     if (this.#simple) {
       return api.adding.panel ? renderAddPanel(api, false) : nothing;
     }
@@ -4751,8 +4833,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   }
 
   /**
-   * The Canvas, in Edit with its panels, or in Style,
-   * where the email is only looked at, beside the Style panel.
+   * The Canvas in Edit Mode, with the floating left rail, Rows/Add panels, and
+   * unified Right Inspector (including Email style when Email is selected).
    */
   #renderCanvas(rawEmail: BlocksDocument) {
     const { email, emailDir, localeStrip } =
@@ -4760,24 +4842,19 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     const { settings } = email;
     const api = this.#panelApi(email);
     const phone = this.#phone;
-    const canvasMode = this.#canvasMode;
     const hasModeTabs = !this.hideTopBar && this.#allowedModes.length > 1;
-    const styling = canvasMode === "style";
-    const styleDocked =
-      styling && !phone && this.#layout.docksStyle(this.#width);
     // The Phone view's email is a phone's width. Its Rows stack and hide as on
     // a phone once the Canvas draws Phone values.
     const width = this.#layout.canvasWidths()?.email ?? settings.width;
-    const indexedDiff = this.#indexedAiDiff(email, api, styling);
+    const indexedDiff = this.#indexedAiDiff(email, api);
     return html`
       <div
-        aria-label=${hasModeTabs ? nothing : this.#text(`topBar.${canvasMode}`)}
-        aria-labelledby=${hasModeTabs ? modeTabId(canvasMode) : nothing}
-        class=${styling ? "editor styling" : "editor"}
+        aria-label=${hasModeTabs ? nothing : this.#text("topBar.edit")}
+        aria-labelledby=${hasModeTabs ? modeTabId("edit") : nothing}
+        class="editor"
         ?data-simple=${this.#simple}
-        ?data-style-docked=${styleDocked}
         data-testid="editor"
-        id=${modePanelId(canvasMode)}
+        id=${modePanelId("edit")}
         role=${hasModeTabs ? "tabpanel" : "region"}
         ?hidden=${this.#mode === "check"}
         style=${styleProperties({
@@ -4785,14 +4862,14 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
           "--_mq-email-width": `${width}px`,
         })}
       >
-        ${this.#renderLeftPanels(api, settings, width, styling, phone)}
+        ${this.#renderLeftPanels(api, settings, width, phone)}
         <div
           class="canvas-area"
           data-place=${place("workspace")}
           data-testid="workspace"
           part="workspace"
           tabindex="-1"
-          @click=${styling ? this.#selectToStyle : this.#presses.onWorkspaceClick}
+          @click=${this.#presses.onWorkspaceClick}
           @pointerdown=${this.#presses.onWorkspacePointerdown}
         >
           ${localeStrip}
@@ -4802,7 +4879,6 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
             data-testid="email"
             dir=${emailDir === "rtl" ? "rtl" : "ltr"}
             part="canvas"
-            ?inert=${styling}
             @beforeinput=${this.#keys.onBeforeInput}
             style=${styleProperties({
               // Also for what's dragged, which has nothing behind it.
@@ -4822,13 +4898,9 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
               hidden
             ></div>
           </div>
+          ${renderSelectionBar(api)}
           ${
-            styling
-              ? this.#renderStyleFab(phone, styleDocked)
-              : renderSelectionBar(api)
-          }
-          ${
-            !styling && this.#refusal && !this.#refusal.inMore
+            this.#refusal && !this.#refusal.inMore
               ? html`<div class="refusal-dock">
                   ${this.#renderRefusalNotice("card")}
                 </div>`
@@ -4836,17 +4908,16 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
           }
           ${this.#renderAiBar(email, indexedDiff, phone)}
         </div>
-        ${this.#renderRightPanel(email, api, styling, styleDocked, phone)}
+        ${this.#renderRightPanel(email, api, phone)}
       </div>
     `;
   }
 
   #indexedAiDiff(
     email: BlocksDocument,
-    api: PanelApi,
-    styling: boolean
+    api: PanelApi
   ): IndexedAiDiff | undefined {
-    if (styling || !this.ai || !this.#aiMod || !this.#ai?.diff) {
+    if (!this.ai || !this.#aiMod || !this.#ai?.diff) {
       return undefined;
     }
     return this.#aiMod.indexAiDiffPlan(email, this.#ai.diff, {
@@ -4887,13 +4958,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     return this.#text("ai.scopeWholeEmail");
   }
 
-  #renderRightPanel(
-    email: BlocksDocument,
-    api: PanelApi,
-    styling: boolean,
-    _styleDocked: boolean,
-    phone: boolean
-  ) {
+  #renderRightPanel(email: BlocksDocument, api: PanelApi, phone: boolean) {
     if (
       !phone &&
       this.#commentsOpen &&
@@ -4901,45 +4966,14 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       this.#collabMod
     ) {
       return this.#collabMod.renderCommentsPanel(
-        this.#commentsPanelModel(email, !styling && api.bar.docked),
+        this.#commentsPanelModel(email, api.bar.docked),
         this.#commentsPanelEvents
       );
     }
-    if (!styling && !phone && api.bar.docked) {
+    if (!phone && api.bar.docked) {
       return renderMoreDock(api);
     }
-    if (styling) {
-      return this.#renderStylePanel(email, api);
-    }
     return nothing;
-  }
-
-  #renderStyleFab(phone: boolean, styleDocked: boolean) {
-    if (phone || styleDocked) {
-      return nothing;
-    }
-    if (this.#styleOpen) {
-      return html`<div aria-hidden="true" class="inspector-fab-anchor"></div>`;
-    }
-    return html`<div class="inspector-fab-anchor">
-      <button
-        aria-expanded="false"
-        class="ui inspector-fab"
-        data-action="open-style"
-        data-testid="style-fab"
-        type="button"
-        @click=${({ detail }: MouseEvent) => {
-          this.#styleOpen = true;
-          if (detail === 0) {
-            this.#focus.focusWhenRendered({ action: "first", on: "style" });
-          }
-          this.requestUpdate();
-        }}
-      >
-        ${ICONS.panelRight}
-        <span>${this.#text("style.title")}</span>
-      </button>
-    </div>`;
   }
 
   #renderCheck(email: EmailDocument) {
@@ -5109,61 +5143,6 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     onSamples: (on: boolean) => this.#check?.toggleSamples(on),
   };
 
-  /** Docked beside the email where both fit, and otherwise over the Canvas's edge. */
-  #renderStylePanel(email: BlocksDocument, api: PanelApi) {
-    const docked = this.#layout.docksStyle(this.#width);
-    if (!this.#phone && !docked && !this.#styleOpen) {
-      return nothing;
-    }
-    const panel = this.#stylePanel.render({
-      device: this.#device,
-      email,
-      floating: !docked,
-      onClose: (fromKeyboard) => {
-        this.#styleOpen = false;
-        this.#stylePanel.closePopover(false);
-        if (fromKeyboard) {
-          this.#focus.focusWhenRendered({ action: "open-style", on: "style" });
-        }
-        this.requestUpdate();
-      },
-      phone: this.#phone
-        ? {
-            done: () => {
-              this.#topBarEvents.selectMode("edit");
-              this.#focus.focusWhenRendered({ on: "emailTools" });
-            },
-          }
-        : undefined,
-      selected: api.selectedBlock?.block,
-    });
-    if (this.#phone) {
-      return panel;
-    }
-    return docked
-      ? html`<div class="style-dock">${panel}</div>`
-      : html`<div class="style-float">${panel}</div>`;
-  }
-
-  /**
-   * In Style, the email is only looked at, so it takes no presses. One
-   * selects the Block under it, which the Style panel then says what keeps
-   * its own value, or with none there, nothing.
-   */
-  readonly #selectToStyle = ({ clientX, clientY }: MouseEvent) => {
-    const block = findPlaces(this.renderRoot, "block").find((element) => {
-      const { bottom, left, right, top } = element.getBoundingClientRect();
-      return (
-        clientX >= left &&
-        clientX <= right &&
-        clientY >= top &&
-        clientY <= bottom
-      );
-    });
-    const blockId = block?.dataset.blockId;
-    this.#selection.select(blockId === undefined ? undefined : { blockId });
-  };
-
   /**
    * The Add panel over the Canvas's start closes once it adds, as what it
    * added could be under it. Docked, it stays open to add another.
@@ -5242,17 +5221,22 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     ) {
       return true;
     }
-    if (this.#mode === "edit") {
-      return (
-        (!this.#showsStart(email) && this.#adding.state.panel !== undefined) ||
-        this.#barPanels.state.menuOpen ||
-        this.#barPanels.state.popover !== undefined ||
-        this.#barPanels.state.moreOpen ||
-        this.#linkForm.state !== undefined ||
-        this.#html.sheetBlockId !== undefined
-      );
-    }
-    return this.#mode === "style" && this.#stylePanel.popoverOpen;
+    return this.#mode === "edit" && this.#hasOpenEditPhoneSheet(email);
+  }
+
+  #hasOpenEditPhoneSheet(email: BlocksDocument | undefined) {
+    return (
+      (email !== undefined &&
+        !this.#showsStart(email) &&
+        this.#adding.state.panel !== undefined) ||
+      this.#barPanels.state.menuOpen ||
+      this.#barPanels.state.popover !== undefined ||
+      this.#barPanels.state.moreOpen ||
+      this.#linkForm.state !== undefined ||
+      this.#html.sheetBlockId !== undefined ||
+      this.#colorPicker.state !== undefined ||
+      this.#stylePanel.popoverOpen
+    );
   }
 
   #addOverlaysCanvas() {
@@ -5528,7 +5512,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   }
 
   get #allowedModes(): readonly Mode[] {
-    const all: readonly Mode[] = ["edit", "style", "check"];
+    const all: readonly Mode[] = ["edit", "check"];
     if (!Array.isArray(this.modes)) {
       return all;
     }
@@ -5697,6 +5681,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       colorPicker: this.#colorPicker,
       editingText: this.#selection.editingText,
       email,
+      emailStyle: this.#stylePanel,
+      hideEmailStyle: Boolean(this.hideEmailStyle),
       fieldMergeTags: offersTags
         ? {
             pick: this.#pickFieldMergeTag,
@@ -5742,7 +5728,6 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   }
 
   #canvasStateWith(aiDiff: IndexedAiDiff | undefined): CanvasState {
-    const email = this.#rendered;
     const collaborators = this.#collaborators;
     const hasComments = (this.comments?.length ?? 0) > 0;
     const collabMod = this.#collabMod;
@@ -5775,10 +5760,6 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
             })
           : undefined,
       emailLang: this.#emailLang,
-      styleMarks:
-        this.#mode === "style" && email
-          ? this.#stylePanel.marks(email, this.#device)
-          : NO_MARKS,
       failedImages: this.#failedImages,
       isUploading: this.#uploads.isUploading,
       isAddingPlay: this.#videos.isAdding,

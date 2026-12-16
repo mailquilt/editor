@@ -1,0 +1,1482 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mailquilt — Unified Email Style in Edit Mode (Mockups)</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px 24px 80px;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+      background: #0b0c0f;
+      color: #ededef;
+      line-height: 1.45;
+    }
+    .board { max-width: 1488px; margin: 0 auto; }
+    .board-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      margin-bottom: 22px;
+    }
+    .board-head h1 { margin: 0 0 4px; font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
+    .board-head p { margin: 0; color: #9fa3b0; font-size: 13px; max-width: 72ch; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 20px;
+      padding: 10px 12px;
+      background: #14161b;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+    }
+    .ctrl-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #0d0e12;
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .ctrl-btn {
+      border: 0;
+      background: transparent;
+      color: #9fa3b0;
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+    .ctrl-btn:hover { color: #ededef; }
+    .ctrl-btn[aria-pressed="true"] {
+      background: #252832;
+      color: #ffffff;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+    }
+    .ctrl-btn.rec[aria-pressed="true"] {
+      background: #2f54eb;
+      color: #ffffff;
+    }
+    .ctrl-label {
+      font-size: 11.5px;
+      color: #7c8191;
+      padding: 0 6px;
+    }
+
+    .stage-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+      font-size: 12.5px;
+      color: #a6aab8;
+    }
+    .stage-meta strong { color: #ededef; font-weight: 600; }
+    .badge-rec {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      background: rgba(21, 128, 61, 0.22);
+      color: #6ee7b7;
+      border: 1px solid rgba(74, 222, 128, 0.3);
+    }
+
+    /* =====================================================================
+       EXACT MAILQUILT STUDIO V2 THEME TOKENS (packages/editor/src/theme.ts)
+       ===================================================================== */
+    .mq-shell {
+      --mq-font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+      --mq-font-size: 13px;
+      --mq-font-size-small: 12px;
+      --mq-color-workspace: #eceef1;
+      --mq-color-surface: #ffffff;
+      --mq-color-surface-muted: #f4f5f7;
+      --mq-color-surface-hover: #e9ecf1;
+      --mq-color-text: #14161a;
+      --mq-color-text-muted: #5b6270;
+      --mq-color-border: rgb(15 23 42 / 8%);
+      --mq-color-border-strong: #848b96;
+      --mq-color-accent: #2f54eb;
+      --mq-color-accent-strong: #2645c1;
+      --mq-color-accent-soft: rgb(47 84 235 / 10%);
+      --mq-color-danger: #c42b1c;
+      --mq-color-danger-soft: rgb(196 43 28 / 9%);
+      --mq-color-on-accent: #ffffff;
+      --mq-color-scrim: rgb(15 23 42 / 32%);
+      --mq-radius-small: 7px;
+      --mq-radius: 10px;
+      --mq-radius-large: 14px;
+      --mq-shadow-small: 0 1px 2px rgb(15 23 42 / 7%);
+      --mq-shadow: 0 0 0 1px rgb(15 23 42 / 7%), 0 2px 6px -1px rgb(15 23 42 / 5%), 0 14px 32px -12px rgb(15 23 42 / 10%);
+      --_mq-surface-card: var(--mq-color-surface);
+      --_mq-surface-raised: var(--mq-color-surface);
+      --_mq-surface-well: var(--mq-color-surface-muted);
+      --_mq-ctrl-border: color-mix(in srgb, var(--mq-color-border-strong) 42%, var(--mq-color-border));
+      --_mq-ctrl-border-hover: color-mix(in srgb, var(--mq-color-border-strong) 76%, var(--mq-color-border));
+      --_mq-swatch-edge: inset 0 0 0 1px rgb(15 23 42 / 20%);
+      --_mq-segments-track: color-mix(in srgb, var(--mq-color-workspace) 82%, var(--mq-color-surface));
+      --_mq-segment-chosen: var(--mq-color-surface);
+      --_mq-segment-chosen-shadow: inset 0 0 0 1px rgb(15 23 42 / 10%), 0 1px 2px rgb(15 23 42 / 10%);
+      --_mq-cta-bg: #14161a;
+      --_mq-cta-fg: #ffffff;
+
+      font-family: var(--mq-font-family);
+      font-size: var(--mq-font-size);
+      color: var(--mq-color-text);
+      background: var(--mq-color-workspace);
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      margin: 0 auto;
+    }
+    .mq-shell[data-theme="dark"] {
+      --mq-color-workspace: #0c0d10;
+      --mq-color-surface: #15161a;
+      --mq-color-surface-muted: #1d1f25;
+      --mq-color-surface-hover: #272a32;
+      --mq-color-text: #ededef;
+      --mq-color-text-muted: #9fa3b0;
+      --mq-color-border: rgb(255 255 255 / 11%);
+      --mq-color-border-strong: #6a6d78;
+      --mq-color-accent: #4f68f5;
+      --mq-color-accent-strong: #8798f8;
+      --mq-color-accent-soft: rgb(79 104 245 / 16%);
+      --mq-color-danger: #ff7a6e;
+      --mq-color-danger-soft: rgb(255 122 110 / 12%);
+      --mq-color-scrim: rgb(0 0 0 / 60%);
+      --mq-shadow-small: 0 1px 2px rgb(0 0 0 / 45%);
+      --mq-shadow: 0 0 0 1px rgb(255 255 255 / 10%), 0 14px 36px -8px rgb(0 0 0 / 72%);
+      --_mq-surface-raised: #1e2026;
+      --_mq-surface-well: #101115;
+      --_mq-ctrl-border: color-mix(in srgb, var(--mq-color-border-strong) 46%, var(--mq-color-border));
+      --_mq-swatch-edge: inset 0 0 0 1px rgb(255 255 255 / 26%);
+      --_mq-segments-track: #0e0f13;
+      --_mq-segment-chosen: #2a2d36;
+      --_mq-segment-chosen-shadow: inset 0 0 0 1px rgb(255 255 255 / 14%), 0 1px 2px rgb(0 0 0 / 45%);
+      --_mq-cta-bg: #ededef;
+      --_mq-cta-fg: #0c0d10;
+    }
+
+    /* Viewport containers */
+    .viewport-desktop { width: 1440px; max-width: 100%; }
+    .viewport-phone-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 28px;
+      justify-content: center;
+      padding: 12px 0;
+    }
+    .phone-frame {
+      width: 390px;
+      height: 760px;
+      display: flex;
+      flex-direction: column;
+      border-radius: 28px;
+      border: 6px solid #22252e;
+      position: relative;
+      overflow: hidden;
+    }
+    .phone-cap {
+      text-align: center;
+      font-size: 12px;
+      color: #9fa3b0;
+      margin-bottom: 8px;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      height: 48px;
+      background: var(--mq-color-surface);
+      border-bottom: 1px solid var(--mq-color-border);
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      padding: 0 12px 0 16px;
+      gap: 8px;
+      flex: none;
+    }
+    .top-bar.phone {
+      grid-template-columns: auto 1fr auto;
+      padding: 0 8px;
+    }
+    .tb-start, .tb-end { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .tb-end { justify-content: flex-end; }
+    .tb-title { font-weight: 600; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tb-saved { font-size: 12px; color: var(--mq-color-text-muted); margin-right: 4px; }
+    .icon-btn {
+      width: 30px; height: 30px;
+      border: 0; border-radius: var(--mq-radius-small);
+      background: transparent; color: var(--mq-color-text-muted);
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer;
+    }
+    .icon-btn:hover { background: var(--mq-color-surface-hover); color: var(--mq-color-text); }
+    .icon-btn.active { background: var(--mq-color-accent-soft); color: var(--mq-color-accent-strong); }
+    .top-bar.phone .icon-btn { width: 40px; height: 40px; }
+
+    .segments {
+      display: inline-flex;
+      background: var(--_mq-segments-track);
+      padding: 2px;
+      border-radius: 9px;
+      box-shadow: inset 0 0 0 1px var(--mq-color-border);
+      gap: 2px;
+    }
+    .segment {
+      border: 0;
+      background: transparent;
+      color: var(--mq-color-text-muted);
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      height: 28px;
+      padding: 0 12px;
+      border-radius: 7px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+    .segment.chosen {
+      background: var(--_mq-segment-chosen);
+      color: var(--mq-color-text);
+      font-weight: 600;
+      box-shadow: var(--_mq-segment-chosen-shadow);
+    }
+    .segment.disabled { opacity: 0.45; cursor: default; }
+    .segment .count {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--mq-color-accent-soft);
+      color: var(--mq-color-accent-strong);
+      line-height: 16px;
+    }
+    .cta-btn {
+      border: 0;
+      background: var(--_mq-cta-bg);
+      color: var(--_mq-cta-fg);
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      height: 30px;
+      padding: 0 12px;
+      border-radius: var(--mq-radius-small);
+      cursor: pointer;
+    }
+
+    /* Desktop Workspace */
+    .workspace {
+      display: flex;
+      min-height: 920px;
+      position: relative;
+      background: var(--mq-color-workspace);
+    }
+    .left-rail {
+      width: 56px;
+      flex: none;
+      padding: 12px 0 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .rail-capsule {
+      width: 44px;
+      background: var(--_mq-surface-card);
+      border-radius: var(--mq-radius-large);
+      box-shadow: var(--mq-shadow);
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      align-items: center;
+    }
+    .rail-btn {
+      width: 36px; height: 36px;
+      border: 0; border-radius: 10px;
+      background: transparent; color: var(--mq-color-text-muted);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 600;
+    }
+    .rail-btn:hover { background: var(--mq-color-surface-hover); color: var(--mq-color-text); }
+
+    /* Canvas + Email Card */
+    .canvas-area {
+      flex: 1;
+      min-width: 0;
+      padding: 28px 32px 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+    }
+    .email-card {
+      width: 600px;
+      max-width: 100%;
+      background: #f6f4ef;
+      border-radius: 6px;
+      box-shadow: var(--mq-shadow);
+      padding: 24px 0;
+      color: #1c1917;
+      font-family: "Inter", system-ui, sans-serif;
+    }
+    .email-inner {
+      width: 540px;
+      max-width: calc(100% - 32px);
+      margin: 0 auto;
+      background: #ffffff;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .email-row {
+      padding: 24px 28px;
+      position: relative;
+    }
+    .email-row + .email-row { border-top: 1px solid #f0eee9; }
+    .email-kicker {
+      font-size: 12px;
+      color: #6b7280;
+      margin: 0 0 8px;
+      font-weight: 500;
+    }
+    .email-h1 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 28px;
+      line-height: 1.22;
+      margin: 0 0 12px;
+      color: #1c1917;
+      font-weight: 700;
+    }
+    .email-p {
+      font-size: 15px;
+      line-height: 1.6;
+      color: #3f3d39;
+      margin: 0 0 18px;
+    }
+    .email-p a { color: #2f54eb; text-decoration: underline; }
+    .email-btn-wrap { position: relative; display: inline-block; }
+    .email-btn {
+      display: inline-block;
+      background: #111827;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 11px 22px;
+      border-radius: 8px;
+      text-decoration: none;
+    }
+    .email-btn.override { background: #2f54eb; }
+
+    /* Live cascade styleMarks on Edit canvas */
+    .mark-changes {
+      outline: 2px solid var(--mq-color-accent);
+      outline-offset: 4px;
+      border-radius: 6px;
+      position: relative;
+    }
+    .mark-keeps {
+      outline: 2px dashed var(--mq-color-text-muted);
+      outline-offset: 4px;
+      border-radius: 6px;
+      position: relative;
+    }
+    .mark-pill {
+      position: absolute;
+      top: -26px;
+      left: 0;
+      font-family: var(--mq-font-family);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 5px;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    .mark-pill.changes {
+      background: var(--mq-color-accent);
+      color: #ffffff;
+    }
+    .mark-pill.keeps {
+      background: #1f232b;
+      color: #ffffff;
+    }
+    .block-selected {
+      outline: 2px solid var(--mq-color-accent);
+      outline-offset: 4px;
+      border-radius: 6px;
+      position: relative;
+    }
+
+    /* Right Inspector (312px dock, 300px card) */
+    .inspector-dock {
+      width: 312px;
+      flex: none;
+      padding: 12px 12px 12px 0;
+      position: relative;
+    }
+    .inspector-card {
+      background: var(--_mq-surface-card);
+      border-radius: var(--mq-radius-large);
+      box-shadow: var(--mq-shadow);
+      display: flex;
+      flex-direction: column;
+      max-height: 896px;
+      overflow: hidden;
+    }
+    .ins-head {
+      padding: 10px 12px 10px 14px;
+      border-bottom: 1px solid var(--mq-color-border);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .ins-crumbs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11.5px;
+      color: var(--mq-color-text-muted);
+    }
+    .ins-crumb-btn {
+      border: 0; background: transparent; padding: 1px 4px; margin-left: -4px;
+      border-radius: 4px; color: var(--mq-color-text-muted);
+      font: inherit; cursor: pointer;
+    }
+    .ins-crumb-btn:hover { background: var(--mq-color-surface-hover); color: var(--mq-color-text); }
+    .ins-crumb-btn.root { color: var(--mq-color-accent-strong); font-weight: 500; }
+    .ins-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .ins-title { margin: 0; font-size: 14px; font-weight: 650; }
+    .ins-sub { margin: 0; font-size: 12px; color: var(--mq-color-text-muted); }
+
+    /* Direction B 2-tab header inside Inspector */
+    .ins-tabs {
+      display: flex;
+      padding: 8px 12px 0;
+      border-bottom: 1px solid var(--mq-color-border);
+      gap: 4px;
+    }
+    .ins-tabs .segments { width: 100%; margin-bottom: 8px; }
+    .ins-tabs .segment { flex: 1; height: 26px; font-size: 12px; }
+
+    .ins-body {
+      overflow-y: auto;
+      flex: 1;
+    }
+    .ins-sec {
+      padding: 12px 14px 14px;
+    }
+    .ins-sec + .ins-sec {
+      border-top: 1px solid var(--mq-color-border);
+    }
+    .ins-sec-hd {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 0 0 8px;
+    }
+    .ins-sec h3 {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--mq-color-text);
+    }
+    .ins-link {
+      border: 0; background: transparent; padding: 2px 4px;
+      border-radius: 4px; color: var(--mq-color-accent-strong);
+      font: inherit; font-size: 11.5px; font-weight: 500; cursor: pointer;
+    }
+    .ins-link:hover { background: var(--mq-color-accent-soft); }
+
+    /* Style rows inside unified Email Inspector */
+    .style-row {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      color: var(--mq-color-text);
+      font: inherit;
+      font-size: 12.5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      margin: 0 -8px;
+      width: calc(100% + 16px);
+      border-radius: var(--mq-radius-small);
+      cursor: pointer;
+      text-align: left;
+      transition: background-color 120ms ease;
+    }
+    .style-row:hover, .style-row.active {
+      background: var(--mq-color-surface-hover);
+    }
+    .style-row.active {
+      box-shadow: inset 0 0 0 1px var(--mq-color-accent);
+      background: var(--mq-color-accent-soft);
+    }
+    .style-val {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--mq-color-text-muted);
+      font-size: 12px;
+      min-width: 0;
+    }
+    .style-val strong { color: var(--mq-color-text); font-weight: 500; }
+    .swatch {
+      width: 18px; height: 18px;
+      border-radius: 5px;
+      box-shadow: var(--_mq-swatch-edge);
+      flex: none;
+    }
+
+    /* Compact 2x2 Type Scale Grid */
+    .size-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .mini-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .mini-field label {
+      font-size: 11.5px;
+      color: var(--mq-color-text-muted);
+      display: flex;
+      justify-content: space-between;
+    }
+    .num-box {
+      display: flex;
+      align-items: center;
+      background: var(--_mq-surface-well);
+      border: 1px solid var(--_mq-ctrl-border);
+      border-radius: var(--mq-radius-small);
+      height: 30px;
+      padding: 0 8px;
+      gap: 4px;
+    }
+    .num-box input {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      color: var(--mq-color-text);
+      font: inherit;
+      font-size: 12.5px;
+      outline: none;
+    }
+    .num-box span { font-size: 11.5px; color: var(--mq-color-text-muted); }
+
+    /* Inline Button Corners (matching Studio v2 corner presets) */
+    .corner-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .corner-tile {
+      border: 1px solid var(--_mq-ctrl-border);
+      background: var(--_mq-surface-well);
+      border-radius: var(--mq-radius-small);
+      padding: 8px 6px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      color: var(--mq-color-text-muted);
+      font-size: 11.5px;
+    }
+    .corner-tile.chosen {
+      border-color: var(--mq-color-accent);
+      background: var(--mq-color-accent-soft);
+      color: var(--mq-color-accent-strong);
+      font-weight: 600;
+    }
+    .corner-bar {
+      width: 34px; height: 14px;
+      background: currentColor;
+      opacity: 0.85;
+    }
+
+    /* Form fields for Layout & Inbox and Block Inspector */
+    .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 11px; }
+    .field:last-child { margin-bottom: 0; }
+    .field-hd {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--mq-color-text-muted);
+    }
+    .field-input {
+      width: 100%;
+      height: 32px;
+      padding: 0 9px;
+      border-radius: var(--mq-radius-small);
+      border: 1px solid var(--_mq-ctrl-border);
+      background: var(--_mq-surface-well);
+      color: var(--mq-color-text);
+      font: inherit;
+      font-size: 12.5px;
+    }
+    .field-help { font-size: 11.5px; color: var(--mq-color-text-muted); margin: 0; }
+
+    /* Block Inspector color input with inline "Use email style" reset */
+    .color-pill-input {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 32px;
+      padding: 0 8px;
+      border-radius: var(--mq-radius-small);
+      border: 1px solid var(--_mq-ctrl-border);
+      background: var(--_mq-surface-well);
+      font-size: 12.5px;
+    }
+    .color-pill-left { display: inline-flex; align-items: center; gap: 8px; }
+    .override-dot {
+      width: 6px; height: 6px; border-radius: 999px;
+      background: var(--mq-color-accent);
+      display: inline-block;
+      margin-right: 4px;
+    }
+
+    /* Shared Popover (Color / Font) anchored beside Inspector */
+    .popover {
+      position: absolute;
+      right: 320px;
+      top: 124px;
+      width: 244px;
+      background: var(--_mq-surface-raised);
+      border-radius: var(--mq-radius);
+      box-shadow: var(--mq-shadow);
+      padding: 12px;
+      z-index: 20;
+    }
+    .popover-hd {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .shade-box {
+      height: 116px;
+      border-radius: 7px;
+      background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, #111827);
+      position: relative;
+      margin-bottom: 8px;
+      box-shadow: var(--_mq-swatch-edge);
+    }
+    .shade-thumb {
+      width: 14px; height: 14px; border-radius: 999px;
+      border: 2px solid #fff;
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+      position: absolute; left: 54%; top: 76%;
+    }
+    .hue-bar {
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+      margin-bottom: 10px;
+      position: relative;
+    }
+    .hue-thumb {
+      width: 14px; height: 14px; border-radius: 999px;
+      background: #2f54eb; border: 2px solid #fff;
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+      position: absolute; left: 62%; top: -2px;
+    }
+    .swatch-strip { display: flex; gap: 6px; margin-top: 8px; }
+    .swatch-dot {
+      width: 22px; height: 22px; border-radius: 6px;
+      box-shadow: var(--_mq-swatch-edge);
+    }
+
+    /* Font load / error status note */
+    .status-note {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      margin: 4px 0 6px;
+      color: var(--mq-color-text-muted);
+    }
+    .status-note.error {
+      color: var(--mq-color-danger);
+      background: var(--mq-color-danger-soft);
+      padding: 6px 8px;
+      border-radius: 6px;
+    }
+    .spinner {
+      width: 12px; height: 12px; border-radius: 999px;
+      border: 2px solid var(--mq-color-border-strong);
+      border-top-color: var(--mq-color-accent);
+      display: inline-block;
+      flex: none;
+    }
+
+    /* Font Combobox Popover */
+    .font-list { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
+    .font-group { font-size: 11px; color: var(--mq-color-text-muted); font-weight: 600; margin: 6px 4px 2px; }
+    .font-opt {
+      padding: 6px 8px;
+      border-radius: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+    }
+    .font-opt.selected { background: var(--mq-color-accent-soft); color: var(--mq-color-accent-strong); font-weight: 600; }
+    .font-sub { font-size: 11px; color: var(--mq-color-text-muted); display: block; font-weight: 400; }
+
+    /* Phone dock & bottom sheet */
+    .phone-canvas {
+      flex: 1;
+      overflow: hidden;
+      padding: 12px;
+      background: var(--mq-color-workspace);
+      position: relative;
+    }
+    .phone-dock {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px 14px;
+      background: var(--mq-color-surface);
+      border-top: 1px solid var(--mq-color-border);
+      flex: none;
+    }
+    .phone-add {
+      width: 40px; height: 40px;
+      border-radius: 10px;
+      background: var(--_mq-cta-bg);
+      color: var(--_mq-cta-fg);
+      border: 0;
+      font-size: 20px;
+      display: flex; align-items: center; justify-content: center;
+      flex: none;
+    }
+    .phone-pill {
+      flex: 1;
+      height: 40px;
+      border-radius: 10px;
+      background: var(--_mq-segments-track);
+      border: 0;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--mq-color-text);
+      font: inherit;
+      font-size: 13px;
+    }
+    .phone-pill span.act { color: var(--mq-color-accent-strong); font-weight: 600; font-size: 12px; }
+    .phone-scrim {
+      position: absolute;
+      inset: 0;
+      background: var(--mq-color-scrim);
+      display: flex;
+      align-items: flex-end;
+      z-index: 10;
+    }
+    .phone-sheet {
+      width: 100%;
+      max-height: 78%;
+      background: var(--_mq-surface-raised);
+      border-radius: 16px 16px 0 0;
+      box-shadow: var(--mq-shadow);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .sheet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--mq-color-border);
+      font-weight: 650;
+      font-size: 14px;
+    }
+    .sheet-done {
+      border: 0; background: transparent; color: var(--mq-color-accent-strong);
+      font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+
+    /* Callout banner in Direction B */
+    .callout-card {
+      margin: 10px 14px 4px;
+      padding: 10px;
+      border-radius: 8px;
+      background: var(--_mq-surface-well);
+      border: 1px solid var(--mq-color-border);
+      font-size: 12px;
+    }
+    .callout-card strong { display: block; margin-bottom: 2px; }
+    .callout-actions { display: flex; gap: 10px; margin-top: 6px; }
+
+    /* Empty email state */
+    .empty-slot {
+      width: 560px;
+      max-width: 100%;
+      background: #ffffff;
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 10px;
+      padding: 48px 24px;
+      text-align: center;
+      color: #5b6270;
+    }
+    .empty-slot h3 { margin: 0 0 6px; color: #14161a; font-size: 15px; }
+    .empty-layouts { display: flex; justify-content: center; gap: 8px; margin-top: 16px; }
+    .empty-lay {
+      width: 58px; height: 34px; border-radius: 6px;
+      border: 1px solid #d4d8e1; background: #f8f9fb;
+      display: flex; gap: 3px; padding: 5px;
+    }
+    .empty-lay i { flex: 1; background: #dfe3ec; border-radius: 2px; display: block; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="board">
+    <div class="board-head">
+      <div>
+        <h1>Unified Email Style in Edit Mode — Interactive Mockups</h1>
+        <p>Comparing <strong>Direction A (Recommended — Unified Email Inspector)</strong> vs <strong>Direction B (Two-Tab Inspector)</strong> across Light &amp; Dark themes, Desktop (1440px) &amp; Phone (390px), and all states.</p>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="ctrl-group" role="group" aria-label="Direction">
+        <span class="ctrl-label">Direction</span>
+        <button class="ctrl-btn rec" data-dir="A" aria-pressed="true">A · Unified Email Inspector (Recommended)</button>
+        <button class="ctrl-btn" data-dir="B" aria-pressed="false">B · Two-Tab Inspector</button>
+      </div>
+
+      <div class="ctrl-group" role="group" aria-label="Theme">
+        <span class="ctrl-label">Theme</span>
+        <button class="ctrl-btn" data-theme="light" aria-pressed="true">Light</button>
+        <button class="ctrl-btn" data-theme="dark" aria-pressed="false">Dark</button>
+      </div>
+
+      <div class="ctrl-group" role="group" aria-label="Viewport">
+        <span class="ctrl-label">Viewport</span>
+        <button class="ctrl-btn" data-vp="desktop" aria-pressed="true">Desktop 1440px</button>
+        <button class="ctrl-btn" data-vp="phone" aria-pressed="false">Phone 390px</button>
+      </div>
+
+      <div class="ctrl-group" role="group" aria-label="State">
+        <span class="ctrl-label">State</span>
+        <button class="ctrl-btn" data-state="email" aria-pressed="true">1. Email default</button>
+        <button class="ctrl-btn" data-state="cascade" aria-pressed="false">2. Cascade marks + Color</button>
+        <button class="ctrl-btn" data-state="block" aria-pressed="false">3. Block override reset</button>
+        <button class="ctrl-btn" data-state="fonts" aria-pressed="false">4. Web fonts (load/error)</button>
+        <button class="ctrl-btn" data-state="empty" aria-pressed="false">5. Empty / Simple / Locked</button>
+      </div>
+    </div>
+
+    <div class="stage-meta">
+      <div id="state-desc"><strong>Direction A · Email default:</strong> Top bar simplifies to <code>Edit | Check</code>. With nothing selected, the docked Right Inspector shows all Email settings in one calm surface: Colors, Typography, Buttons, and Layout &amp; Inbox.</div>
+      <span class="badge-rec" id="dir-badge">Recommended</span>
+    </div>
+
+    <!-- DESKTOP 1440px STAGE -->
+    <div id="desktop-stage" class="mq-shell viewport-desktop" data-theme="light">
+      <header class="top-bar">
+        <div class="tb-start">
+          <span class="tb-title">Autumn harvest release</span>
+          <span class="tb-saved">Saved</span>
+          <button class="icon-btn" title="Undo"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg></button>
+          <button class="icon-btn" title="Redo"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"/></svg></button>
+        </div>
+
+        <div class="segments" role="tablist" aria-label="Modes">
+          <button class="segment chosen" role="tab" aria-selected="true">Edit</button>
+          <button class="segment" id="check-tab-desktop" role="tab" aria-selected="false">Check <span class="count" id="check-count-desktop">2</span></button>
+        </div>
+
+        <div class="tb-end">
+          <div class="segments" role="group" aria-label="Preset">
+            <button class="segment" id="preset-simple-btn">Simple</button>
+            <button class="segment chosen" id="preset-studio-btn">Studio</button>
+          </div>
+          <div class="segments" role="group" aria-label="Device">
+            <button class="segment chosen" title="Desktop">▭</button>
+            <button class="segment" title="Phone">▯</button>
+          </div>
+          <button class="icon-btn hidden" id="simple-ins-toggle" title="Email settings">◧</button>
+          <button class="cta-btn">Export ▾</button>
+        </div>
+      </header>
+
+      <div class="workspace">
+        <!-- Floating Left Rail -->
+        <aside class="left-rail" id="left-rail">
+          <div class="rail-capsule">
+            <button class="rail-btn" title="Rows">☰</button>
+            <button class="rail-btn" title="Add">+</button>
+          </div>
+          <div class="rail-capsule">
+            <button class="rail-btn" title="Text">T</button>
+            <button class="rail-btn" title="Heading">H</button>
+            <button class="rail-btn" title="Image">▣</button>
+            <button class="rail-btn" title="Button">▭</button>
+            <button class="rail-btn" title="Divider">—</button>
+            <button class="rail-btn" title="Spacer">↕</button>
+          </div>
+        </aside>
+
+        <!-- Live Edit Canvas -->
+        <main class="canvas-area">
+          <div class="email-card" id="email-card">
+            <div class="email-inner">
+              <div class="email-row">
+                <p class="email-kicker">Northbound Coffee Roasters</p>
+                <h1 class="email-h1">Fresh Ethiopian Guji, roasted to order</h1>
+                <p class="email-p">
+                  Bright bergamot, ripe peach, and honeyed jasmine. Order before Thursday for Friday roasting, or browse the <a href="#">full seasonal menu</a>.
+                </p>
+                <div class="email-btn-wrap" id="btn-inherited">
+                  <span class="mark-pill changes hidden" id="pill-changes">Buttons · #111827</span>
+                  <a class="email-btn" href="#">Order a bag</a>
+                </div>
+              </div>
+              <div class="email-row">
+                <p class="email-p" style="margin-bottom: 14px;">
+                  Want a standing delivery? Members save 15% on every box and get early access to single-origin micro-lots.
+                </p>
+                <div class="email-btn-wrap" id="btn-overridden">
+                  <span class="mark-pill keeps hidden" id="pill-keeps">Keeps #2F54EB</span>
+                  <a class="email-btn override" href="#">Start subscription</a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="empty-slot hidden" id="empty-slot">
+            <h3>Start with a Row</h3>
+            <p style="margin:0; font-size:13px;">Pick a layout below, or set your Email colors and fonts in the Inspector first.</p>
+            <div class="empty-layouts">
+              <div class="empty-lay"><i></i></div>
+              <div class="empty-lay"><i></i><i></i></div>
+              <div class="empty-lay"><i style="flex:1"></i><i style="flex:2"></i></div>
+              <div class="empty-lay"><i></i><i></i><i></i></div>
+            </div>
+          </div>
+        </main>
+
+        <!-- Right Inspector Dock -->
+        <aside class="inspector-dock">
+          <!-- Color Picker Popover (State 2) -->
+          <div class="popover hidden" id="color-popover" role="dialog" aria-label="Buttons color">
+            <div class="popover-hd">
+              <span>Buttons</span>
+              <button class="ins-link">Use default</button>
+            </div>
+            <div class="shade-box"><div class="shade-thumb"></div></div>
+            <div class="hue-bar"><div class="hue-thumb"></div></div>
+            <div class="num-box" style="margin-bottom:8px;">
+              <span style="font-weight:600;">Hex</span>
+              <input value="#111827" readonly />
+            </div>
+            <div style="font-size:11px; color:var(--mq-color-text-muted);">Colors in email</div>
+            <div class="swatch-strip">
+              <span class="swatch-dot" style="background:#f6f4ef"></span>
+              <span class="swatch-dot" style="background:#ffffff"></span>
+              <span class="swatch-dot" style="background:#111827"></span>
+              <span class="swatch-dot" style="background:#2f54eb"></span>
+              <span class="swatch-dot" style="background:#3f3d39"></span>
+            </div>
+          </div>
+
+          <!-- Font Combobox Popover (State 4) -->
+          <div class="popover hidden" id="font-popover" role="dialog" aria-label="Headings font" style="top:210px; width:260px;">
+            <div class="popover-hd">
+              <span>Headings font</span>
+              <button class="ins-link">Same as body</button>
+            </div>
+            <input class="field-input" value="" placeholder="Search fonts…" readonly />
+            <div class="font-list">
+              <div class="font-group">Your fonts</div>
+              <div class="font-opt selected">
+                <div><span style="font-family:Georgia,serif;">Playfair Display</span><span class="font-sub">Falls back to Georgia</span></div>
+                <span>✓</span>
+              </div>
+              <div class="font-opt">
+                <div><span>Inter</span><span class="font-sub">Falls back to Arial</span></div>
+                <span class="spinner"></span>
+              </div>
+              <div class="font-group">System fonts</div>
+              <div class="font-opt"><span>Georgia</span></div>
+              <div class="font-opt"><span>Arial</span></div>
+              <div class="font-opt"><span>Verdana</span></div>
+            </div>
+          </div>
+
+          <section class="inspector-card">
+            <!-- Direction B optional 2-tab bar -->
+            <div class="ins-tabs hidden" id="dir-b-tabs">
+              <div class="segments" role="tablist">
+                <button class="segment" id="dir-b-tab-sel">Selection</button>
+                <button class="segment chosen" id="dir-b-tab-email">Email</button>
+              </div>
+            </div>
+
+            <!-- Inspector Head -->
+            <div class="ins-head">
+              <nav class="ins-crumbs hidden" id="ins-crumbs" aria-label="Around this selection">
+                <button class="ins-crumb-btn root">Email</button>
+                <span>/</span>
+                <button class="ins-crumb-btn">Row 2</button>
+                <span>/</span>
+                <button class="ins-crumb-btn">Column 1</button>
+              </nav>
+              <div class="ins-title-row">
+                <h2 class="ins-title" id="ins-title">Email</h2>
+                <div id="ins-head-acts" class="hidden" style="display:flex; gap:2px;">
+                  <button class="icon-btn" title="Duplicate">⧉</button>
+                  <button class="icon-btn" title="Delete">🗑</button>
+                </div>
+              </div>
+              <p class="ins-sub" id="ins-sub">Default look &amp; settings for the whole email</p>
+            </div>
+
+            <!-- Direction B Callout when Block selected on Email tab -->
+            <div class="callout-card hidden" id="dir-b-callout">
+              <strong>This Button keeps its own color (#2F54EB)</strong>
+              <span style="color:var(--mq-color-text-muted);">Changing Buttons won't affect it.</span>
+              <div class="callout-actions">
+                <button class="ins-link" style="padding:0;">Use email's color</button>
+                <button class="ins-link" style="padding:0;">Use for every Button</button>
+              </div>
+            </div>
+
+            <!-- EMAIL INSPECTOR BODY -->
+            <div class="ins-body" id="ins-email-body">
+              <div class="ins-sec" id="sec-colors">
+                <div class="ins-sec-hd"><h3>Colors</h3></div>
+                <button class="style-row"><span>Page</span><span class="style-val"><strong>#F6F4EF</strong><span class="swatch" style="background:#f6f4ef"></span></span></button>
+                <button class="style-row"><span>Email</span><span class="style-val"><strong>#FFFFFF</strong><span class="swatch" style="background:#ffffff"></span></span></button>
+                <button class="style-row"><span>Text</span><span class="style-val"><strong>#1C1917</strong><span class="swatch" style="background:#1c1917"></span></span></button>
+                <button class="style-row" id="row-buttons-color"><span>Buttons</span><span class="style-val"><strong>#111827</strong><span class="swatch" style="background:#111827"></span></span></button>
+                <button class="style-row"><span>Links</span><span class="style-val">Same as text<span class="swatch" style="background:#2f54eb"></span></span></button>
+              </div>
+
+              <div class="ins-sec" id="sec-type">
+                <div class="ins-sec-hd"><h3>Typography</h3></div>
+                <button class="style-row" id="row-heading-font"><span>Headings</span><span class="style-val"><strong style="font-family:Georgia,serif;">Playfair Display</strong> ▾</span></button>
+                <div class="status-note error hidden" id="font-error-note">⚠ Couldn't load Playfair Display. Showing Georgia instead.</div>
+                <button class="style-row"><span>Body</span><span class="style-val"><strong>Inter</strong> ▾</span></button>
+                <div class="status-note hidden" id="font-loading-note"><span class="spinner"></span> Loading Inter…</div>
+
+                <div class="size-grid">
+                  <div class="mini-field">
+                    <label><span>H1</span></label>
+                    <div class="num-box"><input value="28" readonly /><span>px</span></div>
+                  </div>
+                  <div class="mini-field">
+                    <label><span>H2</span></label>
+                    <div class="num-box"><input value="22" readonly /><span>px</span></div>
+                  </div>
+                  <div class="mini-field">
+                    <label><span>H3</span></label>
+                    <div class="num-box"><input value="18" readonly /><span>px</span></div>
+                  </div>
+                  <div class="mini-field">
+                    <label><span>Body</span></label>
+                    <div class="num-box"><input value="15" readonly /><span>px</span></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ins-sec" id="sec-buttons">
+                <div class="ins-sec-hd">
+                  <h3>Buttons</h3>
+                  <button class="ins-link">Use default</button>
+                </div>
+                <div class="corner-grid">
+                  <button class="corner-tile"><span class="corner-bar" style="border-radius:0;"></span>Square</button>
+                  <button class="corner-tile chosen"><span class="corner-bar" style="border-radius:4px;"></span>Rounded</button>
+                  <button class="corner-tile"><span class="corner-bar" style="border-radius:99px;"></span>Pill</button>
+                </div>
+              </div>
+
+              <div class="ins-sec" id="sec-layout">
+                <div class="ins-sec-hd"><h3>Layout &amp; Inbox</h3></div>
+                <div class="field">
+                  <div class="field-hd"><span>Width</span></div>
+                  <div class="num-box"><input value="600" readonly /><span>px</span></div>
+                </div>
+                <div class="field">
+                  <div class="field-hd"><span>Direction</span></div>
+                  <div class="segments" style="width:100%;">
+                    <button class="segment chosen" style="flex:1; height:26px;">Left to right</button>
+                    <button class="segment" style="flex:1; height:26px;">Right to left</button>
+                  </div>
+                </div>
+                <div class="field">
+                  <div class="field-hd"><span>Language</span></div>
+                  <input class="field-input" value="en" readonly />
+                </div>
+                <div class="field">
+                  <div class="field-hd"><span>Preheader</span></div>
+                  <input class="field-input" value="Fresh Ethiopian Guji, roasted to order." readonly />
+                  <p class="field-help">Shown next to the subject line in most inboxes.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- BLOCK INSPECTOR BODY (State 3) -->
+            <div class="ins-body hidden" id="ins-block-body">
+              <div class="ins-sec">
+                <div class="field">
+                  <div class="field-hd"><span>Label</span></div>
+                  <input class="field-input" value="Start subscription" readonly />
+                </div>
+                <div class="field">
+                  <div class="field-hd"><span>Link</span></div>
+                  <input class="field-input" value="https://northbound.co/subscribe" readonly />
+                </div>
+                <div class="field">
+                  <div class="field-hd">
+                    <span><span class="override-dot"></span>Background</span>
+                    <button class="ins-link">Use email style</button>
+                  </div>
+                  <div class="color-pill-input">
+                    <span class="color-pill-left"><span class="swatch" style="background:#2f54eb;"></span><strong>#2F54EB</strong></span>
+                    <span style="font-size:11.5px; color:var(--mq-color-text-muted);">Email: #111827</span>
+                  </div>
+                </div>
+                <div class="field">
+                  <div class="field-hd"><span>Text color</span></div>
+                  <div class="color-pill-input">
+                    <span class="color-pill-left"><span class="swatch" style="background:#ffffff;"></span><span>#FFFFFF</span></span>
+                    <span style="font-size:11.5px; color:var(--mq-color-text-muted);">Default</span>
+                  </div>
+                </div>
+                <div class="field">
+                  <div class="field-hd"><span>Alignment</span></div>
+                  <div class="segments" style="width:100%;">
+                    <button class="segment chosen" style="flex:1; height:26px;">Left</button>
+                    <button class="segment" style="flex:1; height:26px;">Center</button>
+                    <button class="segment" style="flex:1; height:26px;">Right</button>
+                  </div>
+                </div>
+              </div>
+              <div class="ins-sec">
+                <div class="ins-sec-hd"><h3>Corners</h3><span style="font-size:11.5px; color:var(--mq-color-text-muted);">From Email (8px)</span></div>
+                <div class="corner-grid">
+                  <button class="corner-tile"><span class="corner-bar" style="border-radius:0;"></span>0</button>
+                  <button class="corner-tile chosen"><span class="corner-bar" style="border-radius:4px;"></span>8</button>
+                  <button class="corner-tile"><span class="corner-bar" style="border-radius:99px;"></span>Pill</button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </div>
+
+    <!-- PHONE 390px STAGE -->
+    <div id="phone-stage" class="viewport-phone-wrap hidden">
+      <!-- Phone 1: Clean 2-mode top bar + Email bottom dock -->
+      <div>
+        <div class="phone-cap">Phone 390px · Canvas &amp; Bottom Dock</div>
+        <div class="mq-shell phone-frame" data-theme="light" data-phone-shell>
+          <header class="top-bar phone">
+            <button class="icon-btn" title="Undo">↶</button>
+            <div class="segments" style="justify-self:center;">
+              <button class="segment chosen" style="height:30px; padding:0 14px;">Edit</button>
+              <button class="segment" style="height:30px; padding:0 14px;">Check <span class="count">2</span></button>
+            </div>
+            <button class="icon-btn" title="More">⋯</button>
+          </header>
+          <div class="phone-canvas">
+            <div class="email-card" style="padding:14px 0;">
+              <div class="email-inner" style="width:calc(100% - 20px);">
+                <div class="email-row" style="padding:18px 16px;">
+                  <p class="email-kicker">Northbound Coffee</p>
+                  <h1 class="email-h1" style="font-size:22px;">Fresh Ethiopian Guji, roasted to order</h1>
+                  <p class="email-p" style="font-size:14px;">Bright bergamot, ripe peach, and honeyed jasmine. Order before Thursday for Friday roasting.</p>
+                  <a class="email-btn" href="#">Order a bag</a>
+                </div>
+                <div class="email-row" style="padding:18px 16px;">
+                  <p class="email-p" style="font-size:14px; margin-bottom:12px;">Members save 15% on every standing box.</p>
+                  <a class="email-btn override" href="#">Start subscription</a>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="phone-dock">
+            <button class="phone-add">+</button>
+            <button class="phone-pill">
+              <span><strong>Email</strong> · Colors, fonts &amp; settings</span>
+              <span class="act">Edit</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Phone 2: Open Email Inspector Sheet -->
+      <div>
+        <div class="phone-cap">Phone 390px · Unified Email Sheet</div>
+        <div class="mq-shell phone-frame" data-theme="light" data-phone-shell>
+          <header class="top-bar phone">
+            <button class="icon-btn">↶</button>
+            <div class="segments" style="justify-self:center;">
+              <button class="segment chosen" style="height:30px; padding:0 14px;">Edit</button>
+              <button class="segment" style="height:30px; padding:0 14px;">Check <span class="count">2</span></button>
+            </div>
+            <button class="icon-btn">⋯</button>
+          </header>
+          <div class="phone-canvas">
+            <div class="email-card" style="padding:14px 0;">
+              <div class="email-inner" style="width:calc(100% - 20px);">
+                <div class="email-row" style="padding:18px 16px;">
+                  <p class="email-kicker">Northbound Coffee</p>
+                  <h1 class="email-h1" style="font-size:22px;">Fresh Ethiopian Guji</h1>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="phone-scrim">
+            <div class="phone-sheet">
+              <div class="sheet-head">
+                <span>Email</span>
+                <button class="sheet-done">Done</button>
+              </div>
+              <div class="ins-body">
+                <div class="ins-sec">
+                  <div class="ins-sec-hd"><h3>Colors</h3></div>
+                  <button class="style-row" style="min-height:40px;"><span>Page</span><span class="style-val"><strong>#F6F4EF</strong><span class="swatch" style="background:#f6f4ef"></span></span></button>
+                  <button class="style-row" style="min-height:40px;"><span>Email</span><span class="style-val"><strong>#FFFFFF</strong><span class="swatch" style="background:#ffffff"></span></span></button>
+                  <button class="style-row" style="min-height:40px;"><span>Text</span><span class="style-val"><strong>#1C1917</strong><span class="swatch" style="background:#1c1917"></span></span></button>
+                  <button class="style-row" style="min-height:40px;"><span>Buttons</span><span class="style-val"><strong>#111827</strong><span class="swatch" style="background:#111827"></span></span></button>
+                  <button class="style-row" style="min-height:40px;"><span>Links</span><span class="style-val">Same as text<span class="swatch" style="background:#2f54eb"></span></span></button>
+                </div>
+                <div class="ins-sec">
+                  <div class="ins-sec-hd"><h3>Typography</h3></div>
+                  <button class="style-row" style="min-height:40px;"><span>Headings</span><span class="style-val"><strong style="font-family:Georgia,serif;">Playfair Display</strong> ▾</span></button>
+                  <button class="style-row" style="min-height:40px;"><span>Body</span><span class="style-val"><strong>Inter</strong> ▾</span></button>
+                  <div class="size-grid">
+                    <div class="mini-field"><label>H1</label><div class="num-box" style="height:40px;"><input value="28" style="font-size:16px;" readonly /><span>px</span></div></div>
+                    <div class="mini-field"><label>Body</label><div class="num-box" style="height:40px;"><input value="15" style="font-size:16px;" readonly /><span>px</span></div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Phone 3: Font Sub-sheet with Back + Done -->
+      <div>
+        <div class="phone-cap">Phone 390px · Font Sub-Sheet (Back / Done)</div>
+        <div class="mq-shell phone-frame" data-theme="light" data-phone-shell>
+          <header class="top-bar phone">
+            <button class="icon-btn">↶</button>
+            <div class="segments" style="justify-self:center;">
+              <button class="segment chosen" style="height:30px; padding:0 14px;">Edit</button>
+              <button class="segment" style="height:30px; padding:0 14px;">Check</button>
+            </div>
+            <button class="icon-btn">⋯</button>
+          </header>
+          <div class="phone-canvas"></div>
+          <div class="phone-scrim">
+            <div class="phone-sheet">
+              <div class="sheet-head">
+                <button class="sheet-done" style="color:var(--mq-color-text-muted);">← Email</button>
+                <span>Headings font</span>
+                <button class="sheet-done">Done</button>
+              </div>
+              <div class="ins-body" style="padding:12px 14px;">
+                <input class="field-input" style="height:40px; font-size:16px;" placeholder="Search fonts…" readonly />
+                <div class="font-list">
+                  <div class="font-group">Your fonts</div>
+                  <div class="font-opt selected" style="min-height:44px;">
+                    <div><span style="font-family:Georgia,serif; font-size:15px;">Playfair Display</span><span class="font-sub">Falls back to Georgia</span></div>
+                    <span>✓</span>
+                  </div>
+                  <div class="font-opt" style="min-height:44px;">
+                    <div><span style="font-size:15px;">Inter</span><span class="font-sub">Falls back to Arial</span></div>
+                  </div>
+                  <div class="font-group">System fonts</div>
+                  <div class="font-opt" style="min-height:44px;"><span style="font-size:15px;">Georgia</span></div>
+                  <div class="font-opt" style="min-height:44px;"><span style="font-size:15px;">Arial</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = { dir: "A", theme: "light", vp: "desktop", view: "email" };
+    const $ = (id) => document.getElementById(id);
+
+    const DESCRIPTIONS = {
+      email: (d) => d === "A"
+        ? "<strong>Direction A · Email default:</strong> Top bar simplifies to <code>Edit | Check</code>. With nothing selected, the docked Right Inspector shows all Email settings in one calm surface: Colors, Typography, Buttons, and Layout &amp; Inbox."
+        : "<strong>Direction B · Email default:</strong> Adds a <code>Selection | Email</code> tab bar inside the Inspector header. Notice <code>Selection</code> has to stay disabled when nothing is selected.",
+      cascade: () => "<strong>Cascade highlights live in Edit:</strong> Hovering or focusing <em>Buttons</em> in the Email Inspector lights up inherited buttons (<code>Buttons · #111827</code>) and overridden buttons (<code>Keeps #2F54EB</code>) directly on the live canvas, using the single shared Color Picker popover.",
+      block: (d) => d === "A"
+        ? "<strong>Direction A · Block override reset:</strong> Clicking the overridden button opens its Block Inspector. The <code>Email</code> root breadcrumb stays 1 click away, and the overridden Background field shows a quiet inline <code>Use email style</code> reset right where you edit it."
+        : "<strong>Direction B · Block override callout:</strong> Staying on the <code>Email</code> tab while a Block is selected keeps Style Mode's callout banner at the top, but forces a second-level tab row above the breadcrumb.",
+      fonts: () => "<strong>Web fonts (loading &amp; error):</strong> Searchable combobox lists <em>Your fonts</em> above <em>System fonts</em> with fallbacks, inline loading spinner (<code>Loading Inter…</code>), and calm failure notice when a stylesheet fails.",
+      empty: () => "<strong>Empty email · Simple preset · Locked brand:</strong> Email style works even before the first Row is added (while <code>Check</code> stays disabled). In <code>preset=&quot;simple&quot;</code>, the top-bar Inspector button opens Email settings on demand; <code>hideEmailStyle</code> cleanly hides Colors/Typography/Buttons.",
+    };
+
+    function render() {
+      const desktop = $("desktop-stage");
+      const phone = $("phone-stage");
+      desktop.dataset.theme = state.theme;
+      document.querySelectorAll("[data-phone-shell]").forEach((el) => (el.dataset.theme = state.theme));
+
+      desktop.classList.toggle("hidden", state.vp !== "desktop");
+      phone.classList.toggle("hidden", state.vp !== "phone");
+
+      $("dir-badge").classList.toggle("hidden", state.dir !== "A");
+      $("state-desc").innerHTML = DESCRIPTIONS[state.view](state.dir);
+
+      // Reset dynamic elements
+      $("color-popover").classList.add("hidden");
+      $("font-popover").classList.add("hidden");
+      $("pill-changes").classList.add("hidden");
+      $("pill-keeps").classList.add("hidden");
+      $("btn-inherited").className = "email-btn-wrap";
+      $("btn-overridden").className = "email-btn-wrap";
+      $("row-buttons-color").classList.remove("active");
+      $("row-heading-font").classList.remove("active");
+      $("font-error-note").classList.add("hidden");
+      $("font-loading-note").classList.add("hidden");
+      $("ins-crumbs").classList.add("hidden");
+      $("ins-head-acts").classList.add("hidden");
+      $("ins-email-body").classList.remove("hidden");
+      $("ins-block-body").classList.add("hidden");
+      $("dir-b-tabs").classList.toggle("hidden", state.dir !== "B");
+      $("dir-b-callout").classList.add("hidden");
+      $("email-card").classList.remove("hidden");
+      $("empty-slot").classList.add("hidden");
+      $("left-rail").classList.remove("hidden");
+      $("simple-ins-toggle").classList.add("hidden");
+      $("preset-studio-btn").classList.add("chosen");
+      $("preset-simple-btn").classList.remove("chosen");
+      $("check-tab-desktop").classList.remove("disabled");
+      $("check-count-desktop").classList.remove("hidden");
+      $("ins-title").textContent = "Email";
+      $("ins-sub").textContent = "Default look & settings for the whole email";
+      $("ins-sub").classList.remove("hidden");
+
+      // Direction B tab state
+      const selTab = $("dir-b-tab-sel");
+      const emailTab = $("dir-b-tab-email");
+      selTab.classList.remove("chosen", "disabled");
+      emailTab.classList.add("chosen");
+      if (state.view !== "block") {
+        selTab.classList.add("disabled");
+      }
+
+      if (state.view === "cascade") {
+        $("color-popover").classList.remove("hidden");
+        $("row-buttons-color").classList.add("active");
+        $("btn-inherited").classList.add("mark-changes");
+        $("btn-overridden").classList.add("mark-keeps");
+        $("pill-changes").classList.remove("hidden");
+        $("pill-keeps").classList.remove("hidden");
+      } else if (state.view === "block") {
+        $("btn-overridden").classList.add("block-selected");
+        if (state.dir === "A") {
+          $("ins-crumbs").classList.remove("hidden");
+          $("ins-head-acts").classList.remove("hidden");
+          $("ins-title").textContent = "Button";
+          $("ins-sub").classList.add("hidden");
+          $("ins-email-body").classList.add("hidden");
+          $("ins-block-body").classList.remove("hidden");
+        } else {
+          $("dir-b-callout").classList.remove("hidden");
+        }
+      } else if (state.view === "fonts") {
+        $("font-popover").classList.remove("hidden");
+        $("row-heading-font").classList.add("active");
+        $("font-error-note").classList.remove("hidden");
+        $("font-loading-note").classList.remove("hidden");
+      } else if (state.view === "empty") {
+        $("email-card").classList.add("hidden");
+        $("empty-slot").classList.remove("hidden");
+        $("left-rail").classList.add("hidden");
+        $("simple-ins-toggle").classList.remove("hidden");
+        $("simple-ins-toggle").classList.add("active");
+        $("preset-studio-btn").classList.remove("chosen");
+        $("preset-simple-btn").classList.add("chosen");
+        $("check-tab-desktop").classList.add("disabled");
+        $("check-count-desktop").classList.add("hidden");
+      }
+    }
+
+    document.querySelectorAll("[data-dir]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        state.dir = btn.dataset.dir;
+        document.querySelectorAll("[data-dir]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+        render();
+      })
+    );
+    document.querySelectorAll("[data-theme]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        state.theme = btn.dataset.theme;
+        document.querySelectorAll("[data-theme]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+        render();
+      })
+    );
+    document.querySelectorAll("[data-vp]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        state.vp = btn.dataset.vp;
+        document.querySelectorAll("[data-vp]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+        render();
+      })
+    );
+    document.querySelectorAll("[data-state]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        state.view = btn.dataset.state;
+        document.querySelectorAll("[data-state]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+        render();
+      })
+    );
+
+    render();
+  </script>
+</body>
+</html>

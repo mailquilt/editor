@@ -22,7 +22,6 @@ import {
   pickUp,
   setValue,
   styleSetting,
-  stylePanel,
   TALL_VIEWPORT,
   test,
   textBlock,
@@ -192,17 +191,17 @@ test("under a strict policy, the canvas shows the email with its settings, and n
   // Its pictures of the layouts set inline styles too, which nothing may block.
   await openAddPanel(page);
   await expect(layoutTile(page, "50/50")).toBeVisible();
-  // Style's swatches, a color's shade and each font's own face set inline
-  // styles too.
+  // Email style swatches, the shared color shade and each font's own face set
+  // inline styles too.
   await openStyle(page);
   await styleSetting(page, "Buttons").click();
   await expect(
-    stylePanel(page).getByRole("slider", { name: "Buttons shade" })
+    canvas(page).getByRole("slider", { name: "Buttons shade" })
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await styleSetting(page, "Headings").click();
   await expect(
-    stylePanel(page).getByRole("option", { name: "Georgia" })
+    canvas(page).getByRole("option", { name: "Georgia" })
   ).toBeVisible();
 
   expect(await blockedByPolicy(page)).toStrictEqual([]);

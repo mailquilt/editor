@@ -347,14 +347,8 @@ export const collaborationStyles = css`
     inset-inline-start: 0;
   }
 
-  .styling .peer-pill,
   .email[data-dragging] .peer-pill {
     display: none;
-  }
-
-  .styling .block[data-peer-active],
-  .styling .row-frame[data-peer-active] > .row {
-    outline: none;
   }
 
   /* ------------------------------------------------------------------------
@@ -482,8 +476,6 @@ export const collaborationStyles = css`
     width: 12px;
   }
 
-  .styling .margin-comment-pin,
-  .styling .phone-comment-pill,
   .email[data-dragging] .margin-comment-pin,
   .email[data-dragging] .phone-comment-pill {
     display: none;
@@ -1055,9 +1047,6 @@ const peerLocationLabel = (
   email: BlocksDocument | undefined,
   text: Text
 ): string => {
-  if (peer.mode === "style") {
-    return text("topBar.style");
-  }
   if (peer.mode === "check") {
     return text("topBar.check");
   }

@@ -67,7 +67,7 @@ editor.updateSyncedRow = async ({ syncedRowId, row }) => {
 
 Mailquilt supports full RTL authoring and email rendering for Arabic, Hebrew, Persian, Urdu, and other RTL languages:
 
-- **Explicit or inferred direction:** Set `settings.direction` to `"ltr"` or `"rtl"` (or toggle **Direction: LTR | RTL** in Style Mode). When `settings.direction` is omitted, Mailquilt infers `"rtl"` automatically from RTL language codes (`ar`, `he`, `iw`, `fa`, `ur`, `ps`, `sd`, `ug`, `yi`, `ckb`, `dv`, `ku-Arab`) via `isRtlLanguage()`.
+- **Explicit or inferred direction:** Set `settings.direction` to `"ltr"` or `"rtl"` (or toggle **Direction: LTR | RTL** in the Email Inspector). When `settings.direction` is omitted, Mailquilt infers `"rtl"` automatically from RTL language codes (`ar`, `he`, `iw`, `fa`, `ur`, `ps`, `sd`, `ug`, `yi`, `ckb`, `dv`, `ku-Arab`) via `isRtlLanguage()`.
 - **Canvas & HTML export:** RTL emails render with `dir="rtl"` on `<html>`, `<body>`, and the canvas paper, default unset Text/Heading alignment to `"right"`, flip list indentation to the right margin (on desktop and phones), and mirror multi-column stacking naturally.
 - **Direction check:** `checkEmail()` reports `rtl-direction-mismatch` with a 1-click **Set direction to RTL** fix whenever `settings.language` is an RTL language but `settings.direction` is explicitly `"ltr"`.
 

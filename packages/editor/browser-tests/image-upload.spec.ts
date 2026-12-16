@@ -648,21 +648,6 @@ test.describe("dropping image files", () => {
     await expect(dropFileOn(checkPanel(page))).resolves.toBe("refused");
   });
 
-  test("a file dropped on the email in Style is refused", async ({ page }) => {
-    await openBlocks(page, ["text", "image"]);
-    await giveUploadImage(page);
-    await canvas(page).getByRole("tab", { exact: true, name: "Style" }).click();
-
-    await expect(
-      dropFilesAt(page, await centerOf(blockGroup(page, "Text")))
-    ).resolves.toBe("refused");
-    await expect(
-      dropFilesAt(page, await centerOf(blockGroup(page, "Image")))
-    ).resolves.toBe("refused");
-    await expect(uploadCalls(page)).resolves.toStrictEqual([]);
-    await expect(blockTypes(page)).resolves.toStrictEqual(["text", "image"]);
-  });
-
   test("a file dropped over the format bar or link field is refused", async ({
     page,
   }) => {

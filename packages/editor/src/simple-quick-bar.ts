@@ -53,7 +53,6 @@ export const simpleQuickBarStyles = css`
     z-index: var(--_mq-layer-block-tools);
   }
 
-  .styling .simple-quick-bar,
   .email[data-dragging] .simple-quick-bar {
     display: none;
   }

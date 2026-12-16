@@ -1251,6 +1251,7 @@ export const STRINGS = {
   "style.direction": "Direction",
   "style.ltr": "LTR",
   "style.rtl": "RTL",
+  "style.layoutAndInbox": "Layout & Inbox",
 
   // Full HTML Mode & Multi-Format Import (0.10.0)
   "htmlMode.blocks": "Blocks",

@@ -12,7 +12,7 @@ import {
 } from "../builders.js";
 import type { TemplateSavedRow } from "../types.js";
 
-/** Left-aligned editorial hero that inherits the email's Style mode typography and button colors. */
+/** Left-aligned editorial hero that inherits the email's Email style typography and button colors. */
 export const heroMinimal: TemplateSavedRow =
   /* #__PURE__ */
   defineSavedRow(

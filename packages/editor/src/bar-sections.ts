@@ -187,16 +187,17 @@ const blockExtras = (
       src: uploadExtra(block.id, "image", api, Boolean(block.props.src), true),
     };
   }
-  return block.type === "video"
-    ? {
-        thumbnail: uploadExtra(
-          block.id,
-          "video-thumbnail",
-          api,
-          Boolean(block.props.thumbnail)
-        ),
-      }
-    : undefined;
+  if (block.type === "video") {
+    return {
+      thumbnail: uploadExtra(
+        block.id,
+        "video-thumbnail",
+        api,
+        Boolean(block.props.thumbnail)
+      ),
+    };
+  }
+  return undefined;
 };
 
 /**
@@ -355,7 +356,11 @@ const desktopBoxSection = (
   { block, column, row }: BlockPosition,
   api: PanelApi
 ): SettingsSection => ({
-  command: (props) => ({ blockId: block.id, props, type: "updateBlockProps" }),
+  command: (props) => ({
+    blockId: block.id,
+    props,
+    type: "updateBlockProps",
+  }),
   // Behind a Box without its own color: its Column's, or what's behind that.
   unsetColor: column.props.backgroundColor ?? behindRow(row, api),
   // A Button's corners are its own shape's, so unset they're what it shows.

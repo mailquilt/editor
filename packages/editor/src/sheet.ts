@@ -483,6 +483,17 @@ export const openSheets = (root: ParentNode) => {
       sheet.focus({ preventScroll: true });
     }
   }
+  // Keep every open sheet behind the topmost modal sheet inert so WebKit
+  // cannot Tab out of a stacked sub-sheet into the sheet underneath it.
+  const open = [
+    ...root.querySelectorAll<HTMLDialogElement>(
+      "dialog:is(.sheet, .media-dialog)[open]"
+    ),
+  ];
+  const top = open.at(-1);
+  for (const sheet of open) {
+    sheet.inert = sheet !== top;
+  }
 };
 
 /**

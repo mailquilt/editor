@@ -160,8 +160,9 @@ test("Brand Check applies 1-click undoable fixes, separates Client notes, and pa
   await expect(canvas(page).getByTestId("check-fix-banner")).toBeVisible();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(canvas(page).getByTestId("check-fix-banner")).toBeHidden();
+  await expect(checkPanel(page)).toContainText("Off-brand color");
 
-  // "Show in Edit" on Email fontFamily opens Style mode and focuses the Body font setting.
+  // "Show in Edit" on Email fontFamily opens Edit mode and focuses the Body font setting.
   await checkPanel(page)
     .locator('[data-problem-code="brand-font"] [data-action="fix-problem"]')
     .click();

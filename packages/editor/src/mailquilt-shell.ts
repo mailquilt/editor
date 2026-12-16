@@ -78,7 +78,7 @@ const SHELL_EARLY_PROPERTIES = [
 ] as const;
 
 const SHELL_EXPORTPARTS =
-  "top-bar: header, workspace, canvas, left-rail, inspector, inspector-head, inspector-body, add-panel, rows-list, style-panel, check-panel, start-screen";
+  "top-bar: header, workspace, canvas, left-rail, inspector, inspector-head, inspector-body, add-panel, rows-list, check-panel, start-screen";
 
 /** The Shell's own buttons. */
 export type ShellAction = "export-html" | "export-json" | "import-json";
@@ -318,7 +318,7 @@ const downloadFile = (name: string, type: string, text: string) => {
  * @fires {MailquiltViewChangeEvent} mq-view-change - Fired when Mode, device, preset, locale, or undo/redo availability changes.
  *
  * Slots: `header-start`, `header-end`, `inspector-start`, `inspector-end`, `left-rail-end`, `canvas-empty`.
- * CSS parts: `frame`, `header`, `heading`, `status`, `actions`, `export`, `export-html`, `export-json`, `import-json`, `messages`, `message`, plus forwarded editor parts (`workspace`, `canvas`, `left-rail`, `inspector`, `inspector-head`, `inspector-body`, `add-panel`, `rows-list`, `style-panel`, `check-panel`, `start-screen`).
+ * CSS parts: `frame`, `header`, `heading`, `status`, `actions`, `export`, `export-html`, `export-json`, `import-json`, `messages`, `message`, plus forwarded editor parts (`workspace`, `canvas`, `left-rail`, `inspector`, `inspector-head`, `inspector-body`, `add-panel`, `rows-list`, `check-panel`, `start-screen`).
  * CSS custom properties: `--mq-accent`, `--mq-font-family`, `--mq-color-workspace`, `--mq-color-surface`, plus all `--mq-*` tokens in `custom-elements.json`.
  */
 export class MailquiltShell extends LitElement implements HostAppProperties {
@@ -349,6 +349,11 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
     customBlocks: { attribute: false, hasChanged: hasCustomBlocksChanged },
     deleteComment: { attribute: false, noAccessor: true },
     fonts: { attribute: false, hasChanged: hasHostListChanged },
+    hideEmailStyle: {
+      attribute: "hide-email-style",
+      reflect: true,
+      type: Boolean,
+    },
     hideTopBar: { attribute: "hide-top-bar", reflect: true, type: Boolean },
     importHtml: { attribute: false, noAccessor: true },
     media: { attribute: false, noAccessor: true },
@@ -1020,8 +1025,10 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
   declare compatibility: HostAppProperties["compatibility"];
   /** Host-registered Custom Block definitions merged over `BUILTIN_CUSTOM_BLOCKS`. */
   declare customBlocks: HostAppProperties["customBlocks"];
-  /** Host web fonts offered under "Your fonts" in Style Mode. */
+  /** Host web fonts offered under "Your fonts" in Email style. */
   declare fonts: HostAppProperties["fonts"];
+  /** Hides the Email style sections in the Email Inspector when `true`. */
+  declare hideEmailStyle: HostAppProperties["hideEmailStyle"];
   /** Hides the built-in top bar when `true`. */
   declare hideTopBar: HostAppProperties["hideTopBar"];
   /** Optional HTML → Blocks converter forwarded to `<mailquilt-editor>`. */
@@ -1044,7 +1051,7 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
   declare mergeTags: HostAppProperties["mergeTags"];
   /** ESP Merge Tag syntax (`"handlebars"`, `"liquid"`, `"jinja"`, `"mailchimp"`, or `{ open, close }`). */
   declare mergeTagSyntax: HostAppProperties["mergeTagSyntax"];
-  /** Allowlist of editor Modes shown in the top bar (`"edit"`, `"style"`, `"check"`). */
+  /** Allowlist of editor Modes shown in the top bar (`"edit"`, `"check"`). */
   declare modes: HostAppProperties["modes"];
   /** Host-owned threaded review comments anchored to Email, Row, or Block IDs. */
   declare comments: HostAppProperties["comments"];

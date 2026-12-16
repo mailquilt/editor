@@ -1002,6 +1002,9 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     await aiDrawer(page)
       .getByRole("button", { name: "Close AI assistant" })
       .click();
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+    });
     await canvas(page)
       .locator('[data-block-id="b-body"] [role="textbox"]')
       .click();

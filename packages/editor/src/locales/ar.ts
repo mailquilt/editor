@@ -1202,6 +1202,7 @@ export const ar: MailquiltLocale = {
   "style.direction": "الاتجاه",
   "style.ltr": "LTR",
   "style.rtl": "RTL",
+  "style.layoutAndInbox": "التخطيط وصندوق الوارد",
   "htmlMode.blocks": "الكتل",
   "htmlMode.cancel": "إلغاء",
   "htmlMode.codeLabel": "مصدر بريد HTML",

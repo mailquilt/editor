@@ -84,11 +84,14 @@ You can also promote any registered [Custom Block](./custom-blocks) directly int
 editor.blocks = ["text", "heading", "image", "button", "custom:product-card"];
 ```
 
-Restrict which Modes appear in the top bar via `modes` (`"edit" | "style" | "check"`):
+Restrict which Modes appear in the top bar via `modes` (`"edit" | "check"`), or hide Email Style controls (`Colors`, `Typography`, `Buttons`) in the Email Inspector via `hideEmailStyle` (`hide-email-style`) when your app locks brand styling externally:
 
 ```ts
-// Hide Style Mode when your app locks brand styling externally
-editor.modes = ["edit", "check"];
+// Hide Email Style sections while keeping Width, Direction, Language, and Preheader
+editor.hideEmailStyle = true;
+
+// Or show only Edit Mode (hides the top-bar Mode switcher)
+editor.modes = ["edit"];
 ```
 
 Existing Blocks of other types inside an already-saved email still load, render, and export without data loss — `blocks` only governs which new Blocks authors can insert.
@@ -119,7 +122,7 @@ In addition to `header-start` and `header-end` in the top bar, `<mailquilt-edito
 
 Style specific workspace surfaces from your stylesheet using standard CSS Shadow Parts (also forwarded via `exportparts` on `<mailquilt-shell>`):
 
-`frame`, `top-bar`, `workspace`, `canvas`, `left-rail`, `inspector`, `inspector-head`, `inspector-body`, `add-panel`, `rows-list`, `style-panel`, `check-panel`, `start-screen`.
+`frame`, `top-bar`, `workspace`, `canvas`, `left-rail`, `inspector`, `inspector-head`, `inspector-body`, `add-panel`, `rows-list`, `check-panel`, `start-screen`.
 
 ```css
 mailquilt-editor::part(canvas) {

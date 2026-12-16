@@ -276,9 +276,12 @@ export const uiStyles = css`
     /* The top bar's height, which what sticks below it stays clear of. */
     --_mq-top-bar-height: 52px;
     --_mq-sticky-top: var(--mq-sticky-top, 0px);
-    /* The room below the top bar, capped by the Shell's visible height. */
+    /* The room below the top bar, capped by the Shell's or scroll box's visible height. */
     --_mq-panel-height: calc(
-      min(100dvh - var(--_mq-sticky-top), var(--_mq-visible-height, 100dvh)) -
+      min(
+          100dvh - var(--_mq-sticky-top),
+          var(--_mq-visible-height, var(--_mq-scroll-box-height, 100dvh))
+        ) -
         var(--_mq-top-bar-height)
     );
     /* On a phone, the Selection bar's, docked at the bottom. */

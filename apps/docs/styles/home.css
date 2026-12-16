@@ -75,7 +75,7 @@
 }
 
 .home-editor mailquilt-editor {
-  flex: 1;
+  flex: 1 0 auto;
 }
 
 .home-editor img {
@@ -122,9 +122,16 @@
     position: relative;
     top: -0.875rem;
     left: 0.875rem;
-    /* At least this tall. The editor grows with its email, and this with it. */
     min-height: var(--home-editor-min-height);
+    max-height: clamp(var(--home-editor-min-height), 78dvh, 680px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     animation: settle 800ms var(--site-ease) 120ms backwards;
+  }
+
+  .home-slot:has([data-live]) > .home-editor {
+    height: clamp(var(--home-editor-min-height), 78dvh, 680px);
   }
 
   /* The picture holds the editor's place, then leaves. */

@@ -492,7 +492,6 @@ test("the Mode tabs open Check from the keyboard, with focus on Check's tab", as
 }) => {
   await editTab(page).focus();
   await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("ArrowRight");
 
   await expect(checkPanel(page)).toBeVisible();
   await expect(checkTab(page)).toBeFocused();
