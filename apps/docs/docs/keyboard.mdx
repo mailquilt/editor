@@ -9,11 +9,11 @@ Anything a person can do in the editor by dragging, they can also do from the ke
 
 ## The top bar and the Modes
 
-The top bar is above the email in every Mode. It holds Undo and Redo, the three Modes, Edit, Style and Check, and the Desktop and Phone views. In the [Shell](./shell), it also holds the email's name, whether it's saved, More and Export.
+The top bar is above the email in every Mode. It holds Undo and Redo, the two Modes, Edit and Check, and the Desktop and Phone views. In the [Shell](./shell), it also holds the email's name, whether it's saved, More and Export.
 
-The Modes are one stop for <kbd>Tab</kbd>, at the Mode you're in. The arrow keys go to the next or previous Mode and open it, and <kbd>Home</kbd> and <kbd>End</kbd> the first or last. With nothing in the email, Style and Check are off. The arrow keys still reach them, and their tooltip says why. Check shows the email at desktop and phone width together, so it has no Desktop and Phone buttons.
+The Modes are one stop for <kbd>Tab</kbd>, at the Mode you're in. The arrow keys go to the next or previous Mode and open it, and <kbd>Home</kbd> and <kbd>End</kbd> the first or last. With nothing in the email, Check is off. The arrow keys still reach it, and its tooltip says why. Check shows the email at desktop and phone width together, so it has no Desktop and Phone buttons.
 
-When Undo or Redo has nothing left to do, focus goes to the other one, or if neither works, to the toolbar below the email, or in Style and Check, or on a phone, to the Mode you're in.
+When Undo or Redo has nothing left to do, focus goes to the other one, or if neither works, to the toolbar below the email, or in Check, or on a phone, to the Mode you're in.
 
 In the Shell, Export and More each open a menu. <kbd>Enter</kbd> or <kbd>Down</kbd> opens it with focus on its first item, and <kbd>Up</kbd> on its last. The arrow keys go along its items, <kbd>Home</kbd> and <kbd>End</kbd> to the first and last, and <kbd>Enter</kbd> chooses one. <kbd>Escape</kbd> closes the menu and goes back to its button, and goes no further, so a dialog of your page's around the Shell stays open. <kbd>Tab</kbd>, or a press anywhere else, closes it too.
 
@@ -21,7 +21,7 @@ In the Shell, Export and More each open a menu. <kbd>Enter</kbd> or <kbd>Down</k
 
 Below {{editor-phone-width}} pixels wide, such as on a phone or at 400% zoom, the top bar holds Undo, the Modes and a More button, which opens a menu of the rest: Redo, Desktop or Phone, the Rows list, and in the Shell, its name, how what's not on this device shows, Export and Import. Running out of Undo in the top bar goes to the Mode you're in, while running out of Redo inside that menu moves to the next control in the menu. The bottom dock holds the selected Block's main setting and its color, and More opens the full Inspector sheet, starting with Move up, Move down, Duplicate and Delete. With nothing selected, its Email chip opens the email's own settings. While a Block's text is being typed in, the format bar is at the bottom instead, and Done in the top bar goes back to the Block, as <kbd>Escape</kbd> does.
 
-The Add panel, the Inspector sheet, its popovers and breadcrumb menu, the top bar's menu, the Rows list and the link field open as sheets from the bottom of the screen. The breadcrumb menu starts with what's selected, and its arrow keys go along its items as on a laptop. Focus goes into a sheet and stays there, as in any modal dialog: <kbd>Tab</kbd> and <kbd>Shift</kbd> + <kbd>Tab</kbd> go round what's in it. Done, <kbd>Escape</kbd> or a press on the dimmed email closes it, and focus goes back to the button that opened it. A sheet opened from another has a back arrow too, and closes back to the first. Where <kbd>Escape</kbd> does something else first, such as closing a tooltip or taking back a value a field refused, a second <kbd>Escape</kbd> closes the sheet. In the Rows list, each Row has buttons to move it up and down, and pressing a Row selects it and closes the list. Style's panel and Check's Problems stay at the bottom, under the email, and Style's Done goes back to Edit. Style shows one section at a time, Colors, Text or Button corners, chosen by the buttons at its top.
+The Add panel, the Inspector sheet, its popovers and breadcrumb menu, the top bar's menu, the Rows list and the link field open as sheets from the bottom of the screen. The breadcrumb menu starts with what's selected, and its arrow keys go along its items as on a laptop. Focus goes into a sheet and stays there, as in any modal dialog: <kbd>Tab</kbd> and <kbd>Shift</kbd> + <kbd>Tab</kbd> go round what's in it. Done, <kbd>Escape</kbd> or a press on the dimmed email closes it, and focus goes back to the button that opened it. A sheet opened from another has a back arrow too, and closes back to the first. Where <kbd>Escape</kbd> does something else first, such as closing a tooltip or taking back a value a field refused, a second <kbd>Escape</kbd> closes the sheet. In the Rows list, each Row has buttons to move it up and down, and pressing a Row selects it and closes the list. Check's Problems stay at the bottom, under the email.
 
 ## Selecting a Block
 
@@ -59,7 +59,7 @@ On Windows and Linux, <kbd>Alt</kbd> + <kbd>Left</kbd> and <kbd>Alt</kbd> + <kbd
 
 ## The Inspector
 
-Beside the email on desktop (and docked at the bottom on phones), the Right Inspector shows what's selected: a Block's settings and its Move up, Move down, Duplicate and Delete buttons, a Row's, a Column's, or with nothing selected the email's own settings. For a Block, Row or Column, it starts with a breadcrumb chip that says what's selected and where, such as "Row 3 / Button". With nothing selected, it shows Preheader, Language and Width (or on a phone, an Email chip that opens the email's settings).
+Beside the email on desktop (and docked at the bottom on phones), the Right Inspector shows what's selected: a Block's settings and its Move up, Move down, Duplicate and Delete buttons, a Row's, a Column's, or with nothing selected the email's own settings. For a Block, Row or Column, it starts with a breadcrumb chip that says what's selected and where, such as "Row 3 / Button". With nothing selected, it shows the Email Inspector: Colors, Text (fonts and sizes), Button corners, and Layout & Inbox (Width, Preheader, Language and Direction) — or on a phone, an Email pill in the bottom dock that opens the Email sheet.
 
 The Inspector's header toolbar is one stop for <kbd>Tab</kbd>, at its breadcrumb chip, or with nothing selected its first field. The arrow keys go across its toolbar controls, and <kbd>Home</kbd> and <kbd>End</kbd> go to its first and last. In a field, such as a Button's link, <kbd>Left</kbd> and <kbd>Right</kbd> move the cursor, and go on to the control before or after the field from either end of its text. A button that can't be used, such as a decorative Image's Link, stays reachable and says why in its tooltip. <kbd>Escape</kbd> goes back to the selected Block, once it has closed the tooltip of the control with focus or a visible refusal notice. A tooltip that shows because the pointer is over a control closes with any <kbd>Escape</kbd>, which still does what it would have done.
 
@@ -179,11 +179,11 @@ A Menu's links are a list in its Links popover too, each a line of its label, it
 
 A Video's Play button opens its three choices, each a line with what it means, with focus on the one chosen. They're one stop for <kbd>Tab</kbd>, as a group of radio buttons is: the arrow keys go to the next or previous and choose it, and <kbd>Escape</kbd> goes back to the Play button. Going past "On the picture" with the arrow keys draws nothing, as drawing starts only after a moment on it. It's chosen once the play button is drawn and uploaded, and until then the editor says "Adding the play button…". Without the Host app's image uploads it's skipped, and says why. Before a Video's link is pasted, its Thumbnail button is off, and the arrow keys still reach it, as they do every control in the Inspector, so its tooltip can say why.
 
-## Style
+## Email style
 
-Style shows the email beside its Email style. The email there is only to look at: nothing in it takes focus or is typed in, and it isn't read out, as Edit has it to read and change. A press on a Block selects it, and the panel then says each value the Block keeps as its own, with a button to make it match the rest and one to give every Block like it the same value.
+With nothing inside the email selected (or after choosing the Email breadcrumb), the Right Inspector shows the email's shared **Colors**, **Text**, **Button corners**, and **Layout & Inbox** settings.
 
-Each setting in the panel is a button that says its value, or "Default" and what that is. Focus on one, or the pointer over it, marks on the email what it changes, and what keeps a value of its own. <kbd>Enter</kbd> opens what picks its value, with focus in it and its text selected to type over, and <kbd>Escape</kbd> closes that and goes back to the setting. <kbd>Tab</kbd> from its last control closes it and goes on to the next setting, and <kbd>Shift</kbd> + <kbd>Tab</kbd> from its first goes back to its own. A press outside it closes it too. Button corners are a group of three choices (or four when the email uses another radius, until you pick a preset or reset to the default), which the arrow keys go along and choose.
+Each color and font setting is a button that says its value, or "Default" and what that is. <kbd>Enter</kbd> opens its picker with focus inside (Hex for colors, search for fonts), and <kbd>Escape</kbd> closes it and goes back to the setting. In a font picker, <kbd>Tab</kbd> from its last control closes it and goes on to the next setting, and <kbd>Shift</kbd> + <kbd>Tab</kbd> from its first goes back to its own. A press outside closes it too. Button corners are a group of three choices (or four when the email uses another radius, until you pick a preset or reset to the default), which the arrow keys go along and choose.
 
 A color opens with focus in its Hex field, where a color typed is set with <kbd>Enter</kbd>. Before it, the shade and the hue are picked with the pointer or the keys, and the email changes as they move.
 
@@ -202,7 +202,7 @@ A font opens with focus in its search, which shows only the fonts whose name has
 | <kbd>Up</kbd> <kbd>Down</kbd> | In a font's search, goes along the fonts that are shown. |
 | <kbd>Enter</kbd> | In a font's search, picks the font the arrow keys are on, closes the list and goes back to the setting. |
 
-A size opens with focus in its field. Each setting changed, and each value cleared with "Use the default", is one step for undo. <kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>Z</kbd> undoes the email from anywhere in the panel.
+Heading 1, Heading 2, Heading 3 and Body text sizes are inline numeric fields right under the font buttons; typing commits on <kbd>Enter</kbd> or blur, and <kbd>Escape</kbd> discards an unapplied draft. Each setting changed, and each value cleared with "Use the default", is one step for undo. <kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>Z</kbd> undoes the email from anywhere in the Inspector outside an unapplied field draft.
 
 ## Editing a Table
 
@@ -271,7 +271,7 @@ When your app passes an [`ai`](./api#ai-assistant) client, the floating AI comma
 
 | Key | What it does |
 | --- | --- |
-| <kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>J</kbd> | Opens or closes the floating AI command bar in Edit and Style Modes. Opening moves focus into the prompt field; closing returns focus to the Ask AI button. |
+| <kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>J</kbd> | Opens or closes the floating AI command bar in Edit Mode. Opening moves focus into the prompt field; closing returns focus to the Ask AI button. |
 | <kbd>Escape</kbd> | Inside the Rewrite popover, closes it and returns focus to the text. Inside the floating AI command bar (or on Ask AI), closes the bar and returns focus to Ask AI. Inside the floating diff review bar or a per-Block/Row diff capsule, dismisses the pending diff without changing the email. |
 
 ## Collaboration and comments
@@ -292,7 +292,7 @@ When your app configures [`presence` or `comments`](./collaboration), the Collab
 | <kbd>Shift</kbd> + <kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>Z</kbd> | Redoes it. |
 | <kbd>Ctrl</kbd> + <kbd>Y</kbd> | Also redoes it, except on a Mac. |
 
-They work in every Mode, as the Undo and Redo buttons in the top bar do, anywhere in the editor but these. While a settings field in Edit has unapplied typing, or in the link field, they undo or redo what's typed there, and the link field keeps them from your page; otherwise they undo or redo the email, including in Style's popovers. On the Shell's name, More and Export, they do nothing. With nothing to undo or redo, these keys are left to your page.
+They work in every Mode, as the Undo and Redo buttons in the top bar do, anywhere in the editor but these. While a settings field in Edit has unapplied typing, or in the link field, they undo or redo what's typed there, and the link field keeps them from your page; otherwise they undo or redo the email, including in Email style popovers. On the Shell's name, More and Export, they do nothing. With nothing to undo or redo, these keys are left to your page.
 
 ## Keys and your page
 

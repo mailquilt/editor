@@ -367,8 +367,11 @@ test.describe("Format v6 UI — Dynamic Emails, Governance & Global", () => {
       0
     );
 
-    // Style mode LTR | RTL direction toggle
-    await canvas(page).getByRole("tab", { name: "Style" }).click();
+    // Email Inspector LTR | RTL direction toggle
+    const emailCrumb = canvas(page).locator('[data-action="crumb-email"]');
+    if ((await emailCrumb.count()) > 0 && (await emailCrumb.isVisible())) {
+      await emailCrumb.click();
+    }
     await expect(canvas(page).getByTestId("style-direction")).toBeVisible();
     await canvas(page).locator('[data-action="style-direction-rtl"]').click();
     await expect(canvas(page).getByTestId("email")).toHaveAttribute(

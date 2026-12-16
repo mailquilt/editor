@@ -9,7 +9,7 @@ The editor is the `<mailquilt-editor>` element, and the [Shell](./shell) is `<ma
 
 ## The editor
 
-`<mailquilt-editor>` has forty-six properties, five events and thirty-one methods:
+`<mailquilt-editor>` has forty-seven properties, five events and thirty-one methods:
 
 | Name | What it does |
 | --- | --- |
@@ -33,7 +33,7 @@ The editor is the `<mailquilt-editor>` element, and the [Shell](./shell) is `<ma
 | `updateSyncedRow` | Optional callback `({ syncedRowId, row }) => Promise<void> \| void` called when the user clicks **Update all** on a Synced Row. See [Synced Rows](./governance#synced-rows). |
 | `personas` | Optional list of `TestPersona` profiles (`{ id, name, values }`) powering the Check Studio **Persona** switcher (evaluating Conditions, Loops, and Merge Tag fallbacks live in Inbox preview) and enabling Condition/Repeat Inspector sections. See [Dynamic emails](./dynamic-emails#test-personas--check-studio). |
 | `mergeTags` | Your app's Merge Tags, as an array of `{ name, label, group, fallback, sample, unsubscribe }`, such as `[{ name: "first_name", label: "First name", group: "Subscriber", fallback: "there", sample: "Ana" }]`. `name` is what goes between the braces, and the rest are optional. With it, typing `{{` in text opens a grouped list of tags with an inline Fallback input beneath the caret, and the format bar has a Merge Tag button. `sample` is what Check shows with Show sample values on, and `unsubscribe: true` marks your unsubscribe link's tag. [Merge Tags](#merge-tags) says more. |
-| `fonts` | Your app's web fonts, as an array of `{ name, url, fallback }`, such as `[{ name: "Inter", url: "https://fonts.googleapis.com/css2?family=Inter&display=swap", fallback: "Arial, Helvetica, sans-serif" }]`. Style's font lists offer them as Your fonts, above the system fonts. Without it, the lists hold only system fonts. [Web fonts](#web-fonts) says more. |
+| `fonts` | Your app's web fonts, as an array of `{ name, url, fallback }`, such as `[{ name: "Inter", url: "https://fonts.googleapis.com/css2?family=Inter&display=swap", fallback: "Arial, Helvetica, sans-serif" }]`. The Email Inspector's font lists offer them as Your fonts, above the system fonts. Without it, the lists hold only system fonts. [Web fonts](#web-fonts) says more. |
 | `starterEmails` | Your app's Starter emails, as an array of `{ name, description, email }`, such as `[{ name: "Product launch", description: "Hero, two products, quote", email: launchEmail }]`. While the email has no Rows, a start screen offers them as cards, after Blank, and picking one makes the email a copy of it. Without it, there's no start screen. [Starter emails](#starter-emails) says more. |
 | `savedRows` | Your app's Saved Rows, such as your footer, as an array of `{ name, row, version }`, such as `[{ name: "Footer", row: email.rows[3], version: email.version }]`. Adding a Row offers them after the empty layouts, and picking one adds a copy of it. Without it, adding a Row offers only the layouts. [Saved Rows](#saved-rows) says more. |
 | `saveRow` | An optional callback `(savedRow: SavedRow) => Promise<void> \| void` that lets people save any Row from the Row Inspector or the Rows list back to your Saved Rows library. It receives `{ name, row, version }`, ready to persist and append to `savedRows`. Rejecting or throwing an `Error` shows its message in the Save Row form while keeping the entered name for retry. Without it, no Save Row controls are shown. [Saved Rows](#saved-rows) shows an example. |
@@ -46,11 +46,12 @@ The editor is the `<mailquilt-editor>` element, and the [Shell](./shell) is `<ma
 | `chrome` | Surface chrome style: `floating` (the default floating studio cards over a dot-grid desk) or `docked` (flush vertical rails with a flat workspace). An attribute too, such as `chrome="docked"`. |
 | `preset` | Layout preset: `studio` (the default full Studio layout) or `simple` (a distraction-free writing sheet with an inline `/` slash command menu, contextual quick bar for non-text Blocks, and an on-demand Inspector drawer). An attribute too, such as `preset="simple"`. People can also switch between Simple and Studio from the top bar (or the phone `⋯` menu) without losing the document, selection or undo history. |
 | `presets` | Optional allowlist of layout presets (`readonly MailquiltPreset[]`, e.g. `["simple"]`). When one preset is listed, the top-bar Simple/Studio switcher hides automatically. |
+| `hideEmailStyle` | Optional boolean (attribute `hide-email-style`, defaults to `false`) hiding the `Colors`, `Text`, and `Button corners` Email style sections in the Email Inspector while keeping `Layout & Inbox` (`Width`, `Preheader`, `Language`, `Direction`) when your host app locks brand styling externally. |
 | `hideTopBar` | Optional boolean (attribute `hide-top-bar`, defaults to `false`) hiding the built-in top bar so your host app can render its own toolbar using `undo()`, `redo()`, `setMode()`, `setDevice()`, `setLocale()`, and `mq-view-change`. |
 | `readOnly` | Optional boolean (attribute `read-only`, defaults to `false`) disabling all end-user UI mutations while keeping inspection, selection, Check previews, review comments, and programmatic methods (`apply`, `applyAll`, `applyHtml`, `applyRemote`, `undo`, `redo`) active. |
 | `notOnDevice` | Optional `"fold" \| "fade" \| "hide"` (attribute `not-on-device`, defaults to `"fold"`) controlling how Rows and Blocks hidden on the active preview device (`showOn`) display on the Canvas (`<mailquilt-editor>` only; `<mailquilt-shell>` exposes this in its More menu). |
 | `blocks` | Optional allowlist of Block types (`readonly AllowedBlockEntry[]` — built-in `BlockType` values and `"custom:<type>"` Custom Block entries) shown in the left rail, Add panel and insert picker in the order given, and in Simple mode's inline `/` menu. Leave unset to offer every built-in Block type (except `html` unless `allowHtmlBlock` is `true`, and excluding raw `custom` in favor of `customBlocks` entries). |
-| `modes` | Optional allowlist of Modes (`readonly Mode[]`, from `"edit"`, `"style"`, `"check"`). When only one Mode is enabled, the top-bar Mode switcher hides automatically. |
+| `modes` | Optional allowlist of Modes (`readonly Mode[]`, from `"edit"`, `"check"`). When only one Mode is enabled, the top-bar Mode switcher hides automatically. |
 | `presence` | Optional array of remote `CollaboratorPresence` entries currently viewing or editing the email. Renders an overlapping avatar stack + Collaborators popover in the top bar and subtle color outlines + flush corner pills on the canvas. Host-owned metadata, never written into `EmailDocument` JSON. Omit (with no imperative `setPresence()` entries) to render zero presence UI. See [Collaboration & review](./collaboration). |
 | `comments` | Optional array of host-owned `CommentThread` objects anchored to stable Email, Row, or Block IDs (never written into `EmailDocument` JSON). Renders the top-bar Comments toggle, desktop margin pins, and the floating/docked Comments panel (or phone sheet). See [Collaboration & review](./collaboration#threaded-review-comments). |
 | `currentUser` | Optional `CommentAuthor` identifying the signed-in person for comment attribution, delete permissions, and automatically omitting self from the peer presence stack. |
@@ -72,7 +73,7 @@ The editor is the `<mailquilt-editor>` element, and the [Shell](./shell) is `<ma
 | `applyHtml(command, options)` | Applies an `HtmlCommand` when a Full HTML document (`kind: "html"`) is open. Returns `HtmlApplyResult`. |
 | `applyRemote(operations)` | Applies validated remote `Operation[]` (or `HtmlOperation[]` in Full HTML mode) without modifying local undo/redo history or moving local focus/selection (unless the selected item was deleted remotely). Notifies `subscribeOperations` with `{ origin: "remote" }`, updates the canvas, fires `mq-change`, and returns `ApplyRemoteResult`. |
 | `undo()`, `redo()` | Steps the active document's undo/redo history programmatically and returns `true` if a step was applied. Works even when `readOnly` is `true`. |
-| `getMode()`, `setMode(mode)` | Reads or switches the active Mode (`"edit" \| "style" \| "check"`). `setMode()` ignores modes disallowed by `modes`. |
+| `getMode()`, `setMode(mode)` | Reads or switches the active Mode (`"edit" \| "check"`). `setMode()` ignores modes disallowed by `modes`. |
 | `getDevice()`, `setDevice(device)` | Reads or switches the canvas preview device (`"desktop" \| "phone"`). |
 | `getLocale()`, `setLocale(locale)` | Reads or switches the active translation locale code (`string \| undefined`). |
 | `getPreset()`, `setPreset(preset)` | Reads or switches the active layout preset (`"studio" \| "simple"`). |
@@ -123,7 +124,7 @@ Without `mergeTags`, or with no tag it can offer, typing `{{` opens nothing and 
 
 ### Web fonts
 
-Give the editor the web fonts your app allows, such as your customers' brand fonts, and Style's Headings and Body lists offer them as Your fonts, above the system fonts:
+Give the editor the web fonts your app allows, such as your customers' brand fonts, and the Email Inspector's Headings and Body lists offer them as Your fonts, above the system fonts:
 
 ```js
 editor.fonts = [
@@ -302,6 +303,7 @@ editor.strings = {
 | `preset` | As on `<mailquilt-editor>` (`"studio"` or `"simple"`). The Shell passes it to the editor inside. |
 | `presets` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
 | `hideTopBar` | As on `<mailquilt-editor>` (attribute `hide-top-bar`). The Shell passes it to the editor inside. |
+| `hideEmailStyle` | As on `<mailquilt-editor>` (attribute `hide-email-style`). The Shell passes it to the editor inside. |
 | `readOnly` | As on `<mailquilt-editor>` (attribute `read-only`). Also hides the Shell's `import-json` action. |
 | `blocks` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
 | `modes` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
@@ -356,7 +358,7 @@ editor.strings = {
 | `EditorAiClient`, `EditorAiGenerateEmailResult`, `EditorAiProposeEditsResult`, `EditorAiRewriteTextResult`, `EditorAiExtractEmailStyleResult`, `EditorAiFixProblemResult`, `EditorAiRewriteAction`, `EditorAiDiffPlan`, `EditorAiDiffEntry` | `@mailquilt/editor` | Structural client contract for the editor's opt-in `ai` property (satisfied directly by `createAiClient()` from [`@mailquilt/ai`](./ai-assistant)). |
 | `MailquiltEditor`, `MailquiltShell` | `@mailquilt/editor` | The classes of `<mailquilt-editor>` and `<mailquilt-shell>`, for a type or `instanceof`. Importing the package registers them, and `querySelector("mailquilt-editor")` already returns a `MailquiltEditor`. |
 | `SelectionTarget` | `@mailquilt/editor` | What `select()` takes and `getSelection()` returns: `{ blockId }`, `{ columnId }`, or `{ rowId }`. |
-| `MailquiltChrome`, `MailquiltPreset`, `Mode`, `Device`, `NotOnDevice`, `AllowedBlockEntry` | `@mailquilt/editor` | The `chrome` (`"floating" \| "docked"`), `preset` (`"studio" \| "simple"`), `modes` (`"edit" \| "style" \| "check"`), `device` (`"desktop" \| "phone"`), `notOnDevice` (`"fold" \| "fade" \| "hide"`), and `blocks` (`BlockType \| \`custom:${string}\``) option types. |
+| `MailquiltChrome`, `MailquiltPreset`, `Mode`, `Device`, `NotOnDevice`, `AllowedBlockEntry` | `@mailquilt/editor` | The `chrome` (`"floating" \| "docked"`), `preset` (`"studio" \| "simple"`), `modes` (`"edit" \| "check"`), `device` (`"desktop" \| "phone"`), `notOnDevice` (`"fold" \| "fade" \| "hide"`), and `blocks` (`BlockType \| \`custom:${string}\``) option types. |
 | `MailquiltChangeEvent`, `MailquiltErrorEvent`, `MailquiltPresenceEvent`, `MailquiltSelectionChangeEvent`, `MailquiltViewChangeEvent` | `@mailquilt/editor` | The `mq-change`, `mq-error`, `mq-presence`, `mq-selection-change`, and `mq-view-change` events. |
 | `ChangeOrigin`, `ChangeMeta`, `RemoteRefusalCode`, `ApplyRemoteResult`, `LoadOperationsResult`, `LoadHtmlOperationsResult`, `PresenceTarget`, `CollaboratorPresence`, `CommentTarget`, `CommentAuthor`, `CommentMessage`, `CommentThread` | `@mailquilt/core` and `@mailquilt/editor` | Real-time [collaboration and review](./collaboration) types for remote Operations, live presence, and threaded review comments. |
 | `LocalPresenceState`, `CreateCommentInput`, `ReplyCommentInput`, `ResolveCommentInput`, `DeleteCommentInput`, `RichTextPluginContext`, `RichTextCollaborationBinding`, `RichTextPluginProvider` | `@mailquilt/editor` | Editor callback, local presence, and ProseMirror `richTextPlugins` collaboration types. |
@@ -378,7 +380,7 @@ editor.strings = {
 
 ## CSS parts
 
-The frame around the editor, with its corners and its 1px ring, is the `frame` part. Style it with `mailquilt-editor::part(frame)`, such as `border-radius: 0` for an editor that fills a panel edge to edge. The top bar inside it is the `top-bar` part, and the main workspace regions expose `workspace`, `canvas`, `left-rail`, `inspector`, `inspector-head`, `inspector-body`, `add-panel`, `rows-list`, `style-panel`, `check-panel`, and `start-screen`. In `<mailquilt-shell>`, `frame` is the Shell's own frame, `header` is its top bar, and all workspace/panel parts are forwarded via `exportparts` (see [Customizing it](./shell#customizing-it)).
+The frame around the editor, with its corners and its 1px ring, is the `frame` part. Style it with `mailquilt-editor::part(frame)`, such as `border-radius: 0` for an editor that fills a panel edge to edge. The top bar inside it is the `top-bar` part, and the main workspace regions expose `workspace`, `canvas`, `left-rail`, `inspector`, `inspector-head`, `inspector-body`, `add-panel`, `rows-list`, `check-panel`, and `start-screen`. In `<mailquilt-shell>`, `frame` is the Shell's own frame, `header` is its top bar, and all workspace/panel parts are forwarded via `exportparts` (see [Customizing it](./shell#customizing-it)).
 
 Colors, spacing, corners and the font are [theme tokens](./theme-tokens), not parts.
 
@@ -406,7 +408,7 @@ With [`fonts`](#web-fonts), the editor adds each font's stylesheet to your page,
 Content-Security-Policy: style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com
 ```
 
-A font it blocks is said under its setting in Style, and the email shows the fallback. The exported HTML is unchanged.
+A font it blocks is said under its setting in the Email Inspector, and the email shows the fallback. The exported HTML is unchanged.
 
 With [`uploadImage`](./upload-images), the editor makes no request of its own for Image Blocks or uploaded files. Whatever your function fetches, such as your storage's upload URL, has to be allowed by `connect-src`, and the URL it returns by `img-src`. The one exception is a Video Block's "On the picture" play button: to draw onto the thumbnail before passing the copy to `uploadImage`, the editor fetches the thumbnail itself with CORS, so its site must send `Access-Control-Allow-Origin` and be allowed by both `connect-src` and `img-src` (the uploaded copy still loads under `img-src`).
 

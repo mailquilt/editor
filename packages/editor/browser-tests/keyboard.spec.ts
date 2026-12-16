@@ -831,7 +831,6 @@ test.describe("labels and focus states", () => {
     // From the keyboard, as only focus from the keys shows its ring.
     await canvas(page).getByRole("tab", { name: "Edit" }).focus();
     await page.keyboard.press("ArrowRight");
-    await page.keyboard.press("ArrowRight");
     await expect(checkPanel(page)).toContainText("2 things to fix.");
 
     await expect(controlsWithoutRing(page)).resolves.toEqual([]);
@@ -1042,11 +1041,6 @@ test.describe("automated accessibility checks", () => {
     await language.press("Enter");
     await expect(page.getByRole("alert")).toBeVisible();
     expect(await violations(page)).toEqual([]);
-
-    for (const name of ["Style", "Edit"]) {
-      await canvas(page).getByRole("tab", { exact: true, name }).click();
-      expect(await violations(page)).toEqual([]);
-    }
 
     await openCheck(page);
     await expect(checkPanel(page)).toContainText("2 things to fix.");

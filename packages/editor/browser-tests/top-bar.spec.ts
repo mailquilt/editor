@@ -38,18 +38,12 @@ test.describe("the Modes", () => {
     await expect(mode(page, "Edit")).toHaveAttribute("aria-selected", "true");
     await expect(modePanel(page, "Edit")).toBeVisible();
 
-    await mode(page, "Style").click();
-
-    await expect(mode(page, "Style")).toHaveAttribute("aria-selected", "true");
-    await expect(mode(page, "Edit")).toHaveAttribute("aria-selected", "false");
-    // Style shows the email, beside its Email style.
-    await expect(modePanel(page, "Style")).toBeVisible();
-    await expect(textOf(page, "A")).toBeVisible();
-
-    // One stop for Tab, with the arrow keys between the Modes.
+    // One stop for Tab, with the arrow keys between Edit and Check.
+    await mode(page, "Edit").focus();
     await page.keyboard.press("ArrowRight");
     await expect(checkTab(page)).toBeFocused();
     await expect(checkTab(page)).toHaveAttribute("aria-selected", "true");
+    await expect(mode(page, "Edit")).toHaveAttribute("aria-selected", "false");
     await expect(textOf(page, "A")).toBeHidden();
     await page.keyboard.press("Home");
     await expect(mode(page, "Edit")).toBeFocused();
@@ -59,33 +53,29 @@ test.describe("the Modes", () => {
     await expect(mode(page, "Edit")).toBeFocused();
   });
 
-  test("Style and Check are off with nothing in the email, and say why", async ({
+  test("Check is off with nothing in the email, and says why", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
-    await mode(page, "Style").click();
+    await checkTab(page).click();
 
-    // As undo can empty the email while Style shows.
+    // As undo can empty the email while Check shows.
     await setValue(page, emailWith([]));
 
     await expect(mode(page, "Edit")).toHaveAttribute("aria-selected", "true");
-    for (const target of ["Style", "Check"] as const) {
-      const tab = mode(page, target);
-      await clickDisabledAndSettle(page, tab);
-      await expect(mode(page, "Edit")).toHaveAttribute("aria-selected", "true");
-      await expect(tab).toHaveAccessibleDescription(
-        "Add something to the email first"
-      );
-    }
+    const tab = checkTab(page);
+    await clickDisabledAndSettle(page, tab);
+    await expect(mode(page, "Edit")).toHaveAttribute("aria-selected", "true");
+    await expect(tab).toHaveAccessibleDescription(
+      "Add something to the email first"
+    );
     await mode(page, "Edit").focus();
-    for (const target of ["Style", "Check"] as const) {
-      await page.keyboard.press("ArrowRight");
-      await expect(mode(page, target)).toBeFocused();
-      await expect(mode(page, "Edit")).toHaveAttribute("aria-selected", "true");
-      await expect(canvas(page).getByRole("tooltip")).toHaveText(
-        "Add something to the email first"
-      );
-    }
+    await page.keyboard.press("ArrowRight");
+    await expect(tab).toBeFocused();
+    await expect(mode(page, "Edit")).toHaveAttribute("aria-selected", "true");
+    await expect(canvas(page).getByRole("tooltip")).toHaveText(
+      "Add something to the email first"
+    );
     expect(await violations(page)).toEqual([]);
 
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -93,10 +83,10 @@ test.describe("the Modes", () => {
       await canvas(page).evaluate((element, chosen) => {
         element.setAttribute("theme", chosen);
       }, theme);
-      await mode(page, "Style").focus();
-      await expect(mode(page, "Style")).toHaveCSS("opacity", "1");
-      await expect(mode(page, "Style")).toHaveCSS("outline-style", "solid");
-      const [outline, track] = await mode(page, "Style").evaluate((button) => [
+      await tab.focus();
+      await expect(tab).toHaveCSS("opacity", "1");
+      await expect(tab).toHaveCSS("outline-style", "solid");
+      const [outline, track] = await tab.evaluate((button) => [
         getComputedStyle(button).outlineColor,
         getComputedStyle(button.closest('[role="tablist"]') as Element)
           .backgroundColor,
@@ -105,8 +95,7 @@ test.describe("the Modes", () => {
     }
 
     await setValue(page, emailWith([[["A"]]]));
-    await expect(mode(page, "Style")).toHaveAccessibleDescription("");
-    await expect(mode(page, "Check")).toHaveAccessibleDescription("");
+    await expect(tab).toHaveAccessibleDescription("");
   });
 });
 
@@ -134,39 +123,39 @@ test.describe("undo and redo", () => {
     await expect(redoButton(page)).toBeFocused();
   });
 
-  test("work in Style, from the top bar and by key", async ({ page }) => {
+  test("work in Check, from the top bar and by key", async ({ page }) => {
     await openEmail(page, [[["A"]]]);
     await textOf(page, "A").click();
     await page.keyboard.type("B");
     const typed = await structure(page);
-    await mode(page, "Style").click();
+    await checkTab(page).click();
 
     await undoButton(page).click();
     expect(await structure(page)).toEqual([[["A"]]]);
     await redoButton(page).click();
     expect(await structure(page)).toEqual(typed);
-    await mode(page, "Style").focus();
+    await checkTab(page).focus();
     await undoByKey(page);
     expect(await structure(page)).toEqual([[["A"]]]);
   });
 
-  test("in Style, focus goes to the Mode when a new email takes undo away", async ({
+  test("in Check, focus goes to the Mode when a new email takes undo away", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
     await textOf(page, "A").click();
     await page.keyboard.type("B");
-    await mode(page, "Style").click();
+    await checkTab(page).click();
     await undoButton(page).focus();
 
     await setValue(page, emailWith([[["C"]]]));
 
-    await expect(mode(page, "Style")).toBeFocused();
+    await expect(checkTab(page)).toBeFocused();
   });
 });
 
 test.describe("the Desktop and Phone views", () => {
-  test("show the email at a phone's width in Edit, and stay in Style", async ({
+  test("show the email at a phone's width in Edit, and survive visiting Check", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
@@ -180,11 +169,6 @@ test.describe("the Desktop and Phone views", () => {
       "true"
     );
     await expect(email).toHaveCSS("width", "375px");
-    await mode(page, "Style").click();
-    await expect(viewButton(page, "Phone")).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    );
     // Check manages its own previews, so the top bar has no View switch.
     await checkTab(page).click();
     await expect(
@@ -214,7 +198,7 @@ test("stays in sight above the email as the page scrolls", async ({ page }) => {
 test("meets WCAG 2.2 AA in each Mode", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openEmail(page, [[["A"]]]);
-  for (const name of ["Edit", "Style", "Check"]) {
+  for (const name of ["Edit", "Check"]) {
     await mode(page, name).click();
     // Check shows the email in sandboxed iframes, left out here as check.spec.ts does.
     expect(

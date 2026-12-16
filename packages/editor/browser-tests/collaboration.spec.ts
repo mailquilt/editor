@@ -243,8 +243,9 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
       },
       {
         color: "#059669",
-        mode: "style",
+        mode: "edit",
         name: "Clara Diaz",
+        target: { type: "email" },
         userId: "u-clara",
       },
       {

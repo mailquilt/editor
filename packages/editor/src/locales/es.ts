@@ -1221,6 +1221,7 @@ export const es: MailquiltLocale = {
   "style.direction": "Dirección",
   "style.ltr": "LTR",
   "style.rtl": "RTL",
+  "style.layoutAndInbox": "Diseño y bandeja",
   "htmlMode.blocks": "Bloques",
   "htmlMode.cancel": "Cancelar",
   "htmlMode.codeLabel": "Código fuente HTML del correo",

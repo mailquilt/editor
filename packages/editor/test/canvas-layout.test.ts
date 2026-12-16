@@ -87,16 +87,6 @@ describe("canvas layout docking and thresholds", () => {
     expect(overflows).toStrictEqual([]);
   });
 
-  it("docks the Style panel at the same width as the Right Inspector", () => {
-    const threshold = WITH_GUTTERS + PANEL_WIDTH_PX + LEFT_RAIL_DOCK_PX;
-    const layout = makeLayout();
-
-    expect([
-      layout.docksStyle(threshold - 1),
-      layout.docksStyle(threshold),
-    ]).toStrictEqual([false, true]);
-  });
-
   it("docks the Right Inspector at email + gutters + left rail + Inspector width", () => {
     const threshold = WITH_GUTTERS + PANEL_WIDTH_PX + LEFT_RAIL_DOCK_PX;
     const layout = makeLayout();
@@ -151,8 +141,7 @@ describe("canvas layout docking and thresholds", () => {
       empty.canvasWidths(),
       empty.docksAdd(1400),
       empty.docksMore(1400),
-      empty.docksStyle(1400),
-    ]).toStrictEqual([undefined, false, false, false]);
+    ]).toStrictEqual([undefined, false, false]);
   });
 
   it("reports fitChanged across a docking threshold and false inside the same band", () => {
@@ -168,7 +157,7 @@ describe("canvas layout docking and thresholds", () => {
     ]).toStrictEqual([true, false, true]);
   });
 
-  it("never docks Add, More, or Style below PHONE_LAYOUT_WIDTH even for narrow emails", () => {
+  it("never docks Add or More below PHONE_LAYOUT_WIDTH even for narrow emails", () => {
     const narrowWithAdd = makeLayout({
       addOpen: true,
       rowsListExpanded: false,
@@ -183,12 +172,10 @@ describe("canvas layout docking and thresholds", () => {
     expect([
       narrowWithAdd.docksAdd(PHONE_LAYOUT_WIDTH - 1),
       narrowCollapsed.docksMore(PHONE_LAYOUT_WIDTH - 1),
-      narrowWithAdd.docksStyle(PHONE_LAYOUT_WIDTH - 1),
-    ]).toStrictEqual([false, false, false]);
+    ]).toStrictEqual([false, false]);
     expect([
       narrowWithAdd.docksAdd(868),
       narrowCollapsed.docksMore(PHONE_LAYOUT_WIDTH),
-      narrowWithAdd.docksStyle(PHONE_LAYOUT_WIDTH),
-    ]).toStrictEqual([true, true, true]);
+    ]).toStrictEqual([true, true]);
   });
 });

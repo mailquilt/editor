@@ -397,7 +397,8 @@ export const morePanelStyles = [
     }
 
     dialog.sheet.more-panel .settings .section,
-    dialog.sheet.more-panel .ins-section {
+    dialog.sheet.more-panel .ins-section,
+    dialog.sheet.more-panel .style-section {
       padding-inline: var(--mq-space-4);
     }
 
@@ -782,6 +783,24 @@ const renderSmartField = (
   return renderSingleField(section, field, api);
 };
 
+const backgroundTargetOf = (target: Target): BackgroundTarget | undefined => {
+  if (target.kind === "row") {
+    return {
+      backgroundImage: target.position.row.props.backgroundImage,
+      id: target.position.row.id,
+      kind: "row",
+    };
+  }
+  if (target.kind === "column") {
+    return {
+      backgroundImage: target.position.column.props.backgroundImage,
+      id: target.position.column.id,
+      kind: "column",
+    };
+  }
+  return undefined;
+};
+
 /** Renders the target's primary settings fields directly inside the Inspector. */
 const renderPrimaryFields = (
   target: Target,
@@ -808,34 +827,33 @@ const renderPrimaryFields = (
     ...(isVideo ? ["play"] : []),
   ]);
   const visible = section.fields.filter(({ key }) => !skip.has(key));
-  let bgTarget: BackgroundTarget | undefined;
-  if (target.kind === "row") {
-    bgTarget = {
-      backgroundImage: target.position.row.props.backgroundImage,
-      id: target.position.row.id,
-      kind: "row",
-    };
-  } else if (target.kind === "column") {
-    bgTarget = {
-      backgroundImage: target.position.column.props.backgroundImage,
-      id: target.position.column.id,
-      kind: "column",
-    };
-  }
-  if (visible.length === 0 && !isVideo && !bgTarget) {
+  const bgTarget = backgroundTargetOf(target);
+  const isEmail = target.kind === "email";
+  if (visible.length === 0 && !isVideo && !bgTarget && !isEmail) {
     return nothing;
   }
+  const directionControl =
+    isEmail && api.emailStyle
+      ? api.emailStyle.renderDirection(api.email, Boolean(api.readOnly))
+      : nothing;
   return html`
     <div class="settings" data-place=${place("settings")}>
       ${
-        visible.length > 0 || bgTarget
+        visible.length > 0 || bgTarget || isEmail
           ? html`
               <div class="section">
                 <fieldset>
-                  <legend class="visually-hidden">${section.legend}</legend>
+                  <legend class=${isEmail ? nothing : "visually-hidden"}>
+                    ${isEmail ? api.text("style.layoutAndInbox") : section.legend}
+                  </legend>
                   ${visible.map(
                     (field) => html`
                       ${renderSmartField(target, section, field, api)}
+                      ${
+                        isEmail && field.key === "language"
+                          ? directionControl
+                          : nothing
+                      }
                       ${
                         bgTarget && field.key === "backgroundColor"
                           ? renderBackgroundImageControl(bgTarget, api)
@@ -989,6 +1007,15 @@ const renderMoreBody = (
         `
       : nothing
   }
+  ${
+    target.kind === "email" && !api.hideEmailStyle && api.emailStyle
+      ? api.emailStyle.renderSections({
+          email: api.email,
+          phone: api.phone,
+          readOnly: api.readOnly,
+        })
+      : nothing
+  }
   ${renderPrimaryFields(target, section, api)}
   ${
     target.kind === "row" || target.kind === "column"
@@ -1024,7 +1051,9 @@ export const renderMore = (api: PanelApi) => {
   const body = renderMoreBody(target, section, api);
   if (api.phone) {
     return renderSheet({
-      body: html`<div class="more-body">${body}</div>`,
+      body: html`<div class="more-body" data-place=${place("styleBody")}>
+        ${body}
+      </div>`,
       className: "more-panel",
       head: html`${renderSheetHead(
         {
@@ -1132,7 +1161,16 @@ export const renderMore = (api: PanelApi) => {
           ? api.refusalNotice
           : nothing
       }
-      <div class="more-body thin-scrollbar" part="inspector-body">${body}</div>
+      <div
+        class="more-body thin-scrollbar"
+        data-place=${place("styleBody")}
+        part="inspector-body"
+        @scroll=${({ currentTarget }: Event) => {
+          api.emailStyle?.onScroll(currentTarget as Element);
+        }}
+      >
+        ${body}
+      </div>
     </section>
   `;
   return api.bar.docked ? panel : html`<div class="more-float">${panel}</div>`;

@@ -9,8 +9,8 @@ import type { StringId } from "./strings.js";
 import type { Text } from "./text.js";
 import type { MailquiltPreset } from "./theme.js";
 
-/** What the editor is for at the moment: changing the email, its look, or checking it. */
-export type Mode = "check" | "edit" | "style";
+/** What the editor is for at the moment: changing the email, or checking it. */
+export type Mode = "check" | "edit";
 
 /** The width the email is viewed at. */
 export type Device = "desktop" | "phone";
@@ -20,7 +20,6 @@ export const PHONE_WIDTH = 375;
 
 const MODES: readonly { label: StringId; mode: Mode }[] = [
   { label: "topBar.edit", mode: "edit" },
-  { label: "topBar.style", mode: "style" },
   { label: "topBar.check", mode: "check" },
 ];
 
@@ -481,7 +480,7 @@ export interface TopBarState {
     | undefined;
   /** Whether the on-demand Right Inspector drawer is open in Simple mode. */
   inspectorOpen?: boolean;
-  /** With nothing in the email, there's nothing to style or check. */
+  /** With nothing in the email, there's nothing to check. */
   isEmpty: boolean;
   /** Optional anchored Locale switcher control when translations are enabled. */
   localeControl?: TemplateResult | undefined;
@@ -496,7 +495,7 @@ export interface TopBarState {
   /** Optional phone top-menu sheet item opening the Collaborators sheet. */
   phonePresenceItem?: TemplateResult | undefined;
   mode: Mode;
-  /** Modes enabled by the host app (defaults to all three). */
+  /** Modes enabled by the host app (defaults to Edit and Check). */
   modes?: readonly Mode[] | undefined;
   /**
    * On a phone, only Undo, the Modes and ⋯ show, and while typing, Undo and

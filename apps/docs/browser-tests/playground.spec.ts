@@ -23,7 +23,7 @@ test("starts with several Rows, so moving one can be tried straight away", async
   ).toHaveAccessibleName(/^Text Block, Row 3,/u);
 });
 
-test("offers web fonts in Style that update the email", async ({
+test("offers web fonts in the Email Inspector that update the email", async ({
   browserName,
   page,
 }) => {
@@ -38,7 +38,6 @@ test("offers web fonts in Style that update the email", async ({
   await page.goto(PLAYGROUND);
   await expect(textBlock(page)).toBeVisible();
 
-  await page.getByRole("tab", { name: "Style" }).click();
   await page.getByRole("button", { name: "Body Arial" }).click();
   const firstWebFont = page
     .getByRole("group", { name: "Your fonts" })

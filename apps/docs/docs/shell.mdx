@@ -71,7 +71,7 @@ Without `save-key`, the Shell stores nothing. Save the email yourself from `mq-c
 
 ## The Shell's API
 
-The Shell takes `value`, `heading`, `actions` and `save-key`, and forwards every `<mailquilt-editor>` property—including `ai`, `allowHtmlBlock`, `allowHtmlMode`, `availableLocales`, `blocks`, `brand`, `canLock`, `canUnlock`, `checkLinks`, `checkRules`, `chrome`, `comments`, `compatibility`, `createComment`, `currentUser`, `customBlocks`, `deleteComment`, `fonts`, `importHtml`, `media`, `mergeTags`, `mergeTagSyntax`, `modes`, `personas`, `pickImage`, `presence`, `preset`, `replyToComment`, `resolveComment`, `richTextPlugins`, `savedRows`, `saveRow`, `sender`, `sendTest`, `socialIconsUrl`, `starterEmails`, `strings`, `subject`, `theme`, `updateSyncedRow`, and `uploadImage`—to the editor inside. It fires `mq-change`, `mq-error` and `mq-presence`, and exposes `exportHtml()`, `exportText()`, `apply()`, `applyRemote()`, `select()`, `getSelection()`, `setPresence()`, `clearPresence()` and `subscribeOperations()`. The [Editor API](./api#the-shell) describes each one.
+The Shell takes `value`, `heading`, `actions` and `save-key`, and forwards every `<mailquilt-editor>` property—including `ai`, `allowHtmlBlock`, `allowHtmlMode`, `availableLocales`, `blocks`, `brand`, `canLock`, `canUnlock`, `checkLinks`, `checkRules`, `chrome`, `comments`, `compatibility`, `createComment`, `currentUser`, `customBlocks`, `deleteComment`, `fonts`, `hideEmailStyle`, `hideTopBar`, `importHtml`, `media`, `mergeTags`, `mergeTagSyntax`, `modes`, `personas`, `pickImage`, `presence`, `preset`, `replyToComment`, `resolveComment`, `richTextPlugins`, `savedRows`, `saveRow`, `sender`, `sendTest`, `socialIconsUrl`, `starterEmails`, `strings`, `subject`, `theme`, `updateSyncedRow`, and `uploadImage`—to the editor inside. It fires `mq-change`, `mq-error` and `mq-presence`, and exposes `exportHtml()`, `exportText()`, `apply()`, `applyRemote()`, `select()`, `getSelection()`, `setPresence()`, `clearPresence()` and `subscribeOperations()`. The [Editor API](./api#the-shell) describes each one.
 
 ## Customizing it
 
@@ -103,7 +103,7 @@ To restyle the Shell beyond the tokens, its frame and each piece of the header a
 | `messages`    | The message bar, below the top bar.                         |
 | `message`     | Each message in the bar.                                    |
 
-`<mailquilt-shell>` also forwards the inner editor's workspace and panel parts via `exportparts`: `workspace`, `canvas`, `left-rail`, `inspector`, `inspector-head`, `inspector-body`, `add-panel`, `rows-list`, `style-panel`, `check-panel`, and `start-screen`.
+`<mailquilt-shell>` also forwards the inner editor's workspace and panel parts via `exportparts`: `workspace`, `canvas`, `left-rail`, `inspector`, `inspector-head`, `inspector-body`, `add-panel`, `rows-list`, `check-panel`, and `start-screen`.
 
 ```css title="styles.css"
 mailquilt-shell::part(header) {

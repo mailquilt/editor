@@ -76,7 +76,7 @@ const none = (): undefined => {
 describe("Style panel sync", () => {
   it("defers closing a popover in sync() when its anchor is missing instead of updating synchronously", async () => {
     vi.stubGlobal("HTMLInputElement", FakeInput);
-    vi.stubGlobal("window", { innerHeight: 800 });
+    vi.stubGlobal("window", { innerHeight: 800, innerWidth: 1200 });
     vi.stubGlobal("innerHeight", 800);
     vi.stubGlobal("getComputedStyle", () => ({
       getPropertyValue: () => "52px",
@@ -103,19 +103,16 @@ describe("Style panel sync", () => {
         },
         version: 4,
       };
-      const template = panel.render({
-        device: "desktop",
+      const template = panel.renderSections({
         email: doc,
-        floating: false,
-        phone: undefined,
-        selected: undefined,
+        phone: false,
       });
       const findClick = (
         value: unknown
       ): ((e: unknown) => void) | undefined => {
         if (
           typeof value === "function" &&
-          value.toString().includes("toggle(")
+          value.toString().includes("toggleFont(")
         ) {
           return value as (e: unknown) => void;
         }

@@ -65,7 +65,7 @@ test.describe("1.0.0 extensibility, imperative controls, readOnly, hideTopBar, s
       await editor.updateComplete;
       const device = editor.getDevice();
 
-      editor.setMode("style");
+      editor.setMode("check");
       await editor.updateComplete;
       const mode = editor.getMode();
 
@@ -94,7 +94,7 @@ test.describe("1.0.0 extensibility, imperative controls, readOnly, hideTopBar, s
     expect(events.batchOk).toBe(true);
     expect(events.afterBatchUndo).toBe(true);
     expect(events.device).toBe("phone");
-    expect(events.mode).toBe("style");
+    expect(events.mode).toBe("check");
     expect(events.didUndo).toBe(true);
     expect(events.canRedoAfterUndo).toBe(true);
     expect(events.didRedo).toBe(true);

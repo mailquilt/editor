@@ -196,29 +196,34 @@ test.describe("Studio v2 workspace, inline controls, and Host-App DX", () => {
       const editor = el as HTMLElement & {
         blocks?: readonly string[];
         chrome?: string;
+        hideEmailStyle?: boolean;
         modes?: readonly string[];
       };
       editor.blocks = ["heading", "text", "button", "text"];
-      editor.modes = ["style"];
+      editor.modes = ["check"];
       editor.chrome = "docked";
     });
 
-    // Deduplicated to 3 block icons in the left rail (once back in Edit).
-    await expect(canvas(page).getByTestId("style-panel")).toBeVisible();
+    await expect(
+      canvas(page).getByRole("heading", { name: "Before you export" })
+    ).toBeVisible();
     await expect(
       canvas(page).getByRole("tablist", { name: "Mode" })
     ).toHaveCount(0);
 
     await canvas(page).evaluate((el) => {
-      (el as HTMLElement & { modes?: readonly string[] }).modes = ["check"];
+      const editor = el as HTMLElement & {
+        hideEmailStyle?: boolean;
+        modes?: readonly string[];
+      };
+      editor.modes = ["edit"];
+      editor.hideEmailStyle = true;
     });
+    await expect(canvas(page)).toHaveAttribute("hide-email-style", "");
     await expect(
-      canvas(page).getByRole("heading", { name: "Before you export" })
-    ).toBeVisible();
-
-    await canvas(page).evaluate((el) => {
-      (el as HTMLElement & { modes?: readonly string[] }).modes = ["edit"];
-    });
+      morePanel(page).getByRole("heading", { name: "Colors" })
+    ).toHaveCount(0);
+    await expect(morePanel(page).getByLabel("Width (px)")).toBeVisible();
     const railBlocks = canvas(page)
       .getByTestId("left-rail")
       .locator("[data-block-type]");
@@ -465,7 +470,7 @@ test.describe("Studio v2 workspace, inline controls, and Host-App DX", () => {
     }
   });
 
-  test("outer gaps are symmetric, Edit/Style/Check right panels share width, and Edit↔Style keeps email center locked", async ({
+  test("outer gaps are symmetric and Edit/Check right panels share width", async ({
     page,
   }) => {
     await page.setViewportSize({ height: 900, width: 1440 });
@@ -476,22 +481,13 @@ test.describe("Studio v2 workspace, inline controls, and Host-App DX", () => {
       canvas(page).getByTestId("left-rail").locator("div > div").first()
     );
     const editPanel = await boxOf(morePanel(page));
-    const editEmail = await boxOf(canvas(page).getByTestId("email"));
 
     // Symmetric 12px outer left & right margins.
     const leftGap = railCapsule.x - frame.x;
     const rightGap = frame.x + frame.width - (editPanel.x + editPanel.width);
     expect(Math.abs(leftGap - rightGap)).toBeLessThanOrEqual(1);
 
-    // Switch to Style: right card keeps exact width and email keeps exact X & Y.
-    await canvas(page).getByRole("tab", { exact: true, name: "Style" }).click();
-    const stylePanel = await boxOf(canvas(page).getByTestId("style-panel"));
-    const styleEmail = await boxOf(canvas(page).getByTestId("email"));
-    expect(Math.abs(stylePanel.width - editPanel.width)).toBeLessThanOrEqual(1);
-    expect(Math.abs(styleEmail.x - editEmail.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(styleEmail.y - editEmail.y)).toBeLessThanOrEqual(1);
-
-    // Switch to Check: right card keeps exact width as Edit & Style.
+    // Switch to Check: right card keeps exact width as Edit Inspector.
     await openCheck(page);
     const checkBox = await boxOf(checkPanel(page));
     expect(Math.abs(checkBox.width - editPanel.width)).toBeLessThanOrEqual(1);
@@ -582,38 +578,28 @@ test.describe("Studio v2 workspace, inline controls, and Host-App DX", () => {
     expect(marginBox.width).toBeLessThanOrEqual(40);
   });
 
-  test("floating Style panel on narrow desktop can be closed and reopened with keyboard focus restoration", async ({
+  test("floating Email Inspector on narrow desktop can be opened and closed with keyboard focus restoration", async ({
     page,
   }) => {
     await page.setViewportSize({ height: 800, width: 900 });
     await openTestPage(page);
-    await canvas(page).getByRole("tab", { exact: true, name: "Style" }).click();
 
-    const stylePanel = canvas(page).getByTestId("style-panel");
-    await expect(stylePanel).toBeVisible();
-    const closeBtn = stylePanel.getByRole("button", {
+    const reopen = canvas(page).getByTestId("inspector-fab");
+    await expect(reopen).toBeVisible();
+    await reopen.focus();
+    await page.keyboard.press("Enter");
+
+    const panel = morePanel(page);
+    await expect(panel).toBeVisible();
+    await expect(panel.getByRole("heading", { name: "Colors" })).toBeVisible();
+
+    const closeBtn = panel.getByRole("button", {
       exact: true,
       name: "Close",
     });
     await closeBtn.focus();
     await page.keyboard.press("Enter");
-    await expect(stylePanel).toHaveCount(0);
-
-    const reopen = canvas(page).getByTestId("style-fab");
-    await expect(reopen).toBeVisible();
-    await expect(reopen).toBeFocused();
-
-    await page.keyboard.press("Enter");
-    await expect(stylePanel).toBeVisible();
-    await expect(
-      stylePanel
-        .locator('[data-action]:not([data-action="close-style"])')
-        .first()
-    ).toBeFocused();
-
-    // Escape inside the floating Style panel closes it and returns focus to the reopen pill.
-    await page.keyboard.press("Escape");
-    await expect(stylePanel).toHaveCount(0);
+    await expect(panel).toHaveCount(0);
     await expect(reopen).toBeFocused();
   });
 

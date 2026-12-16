@@ -14,6 +14,7 @@ import type { Hsv } from "./email-style.js";
 import { renderRefusalAlert } from "./field-controls.js";
 import { roomFor, scaleOf, shadowRootsUpFrom } from "./geometry.js";
 import { ICONS } from "./icons.js";
+import type { Direction } from "./positions.js";
 import { renderSheet, renderSheetHead } from "./sheet.js";
 import { styleProperties } from "./style-properties.js";
 import type { Text } from "./text.js";
@@ -85,11 +86,17 @@ export const colorsInEmail = (email: BlocksDocument) => {
 
 export interface ColorPickerOpenOptions {
   allowEmpty?: boolean;
+  /** Custom label for the reset/clear button (defaults to "None"). */
+  clearLabel?: string | undefined;
   fromKeyboard: boolean;
   id: string;
   label: string;
+  /** Called when the picker closes (pointer outside, Escape, or clear). */
+  onClose?: (() => void) | undefined;
   onCommit: (value: string, mergeKey?: string) => void;
   opener: HTMLElement;
+  /** Show a Back button in the phone sub-sheet header alongside Done. */
+  showBackOnPhone?: boolean | undefined;
   solid?: boolean;
   unsetColor?: string | undefined;
   value: string;
@@ -675,6 +682,7 @@ export const createColorPicker = (host: ColorPickerHost) => {
     pendingFocus = undefined;
     returnFocusTo =
       returnFocus && previous.opener.isConnected ? previous.opener : undefined;
+    previous.onClose?.();
     host.requestUpdate();
   };
 
@@ -706,31 +714,6 @@ export const createColorPicker = (host: ColorPickerHost) => {
     host.requestUpdate();
   };
 
-  const onShadeKeydown = (event: KeyboardEvent) => {
-    if (!state || event.altKey || event.ctrlKey || event.metaKey) {
-      return;
-    }
-    const step = event.shiftKey ? 0.1 : 0.02;
-    const hsv = hsvOfState(state);
-    const deltas: Record<string, [number, number]> = {
-      ArrowDown: [0, -step],
-      ArrowLeft: [-step, 0],
-      ArrowRight: [step, 0],
-      ArrowUp: [0, step],
-    };
-    const delta = deltas[event.key];
-    if (!delta) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    applyHsv({
-      h: hsv.h,
-      s: clamp(hsv.s + delta[0]),
-      v: clamp(hsv.v + delta[1]),
-    });
-  };
-
   const renderContent = (
     current: OpenColorPicker,
     email: BlocksDocument,
@@ -759,13 +742,13 @@ export const createColorPicker = (host: ColorPickerHost) => {
           saturation: String(Math.round(hsv.s * 100)),
         })}
         class="shade"
+        data-place=${place("colorArea")}
         role="slider"
         style=${styleProperties({ "--_mq-hue": String(hsv.h) })}
         tabindex="0"
         @blur=${() => {
           session += 1;
         }}
-        @keydown=${onShadeKeydown}
         @pointercancel=${() => {
           session += 1;
         }}
@@ -933,7 +916,7 @@ export const createColorPicker = (host: ColorPickerHost) => {
                   close(true);
                 }}
               >
-                ${ICONS.close}${text("settings.none")}
+                ${ICONS.close}${current.clearLabel ?? text("settings.none")}
               </button>
             `
           : nothing
@@ -955,6 +938,25 @@ export const createColorPicker = (host: ColorPickerHost) => {
 
     isOpenFor(id: string) {
       return state?.id === id;
+    },
+
+    nudgeColor(direction: Direction, far: boolean) {
+      if (!state) {
+        return;
+      }
+      const step = far ? 0.1 : 0.01;
+      const hsv = hsvOfState(state);
+      const change = {
+        down: { v: clamp(hsv.v - step) },
+        left: { s: clamp(hsv.s - step) },
+        right: { s: clamp(hsv.s + step) },
+        up: { v: clamp(hsv.v + step) },
+      }[direction];
+      applyHsv({ ...hsv, ...change });
+    },
+
+    get openId() {
+      return state?.id;
     },
 
     onFocusout(event: FocusEvent) {
@@ -1053,6 +1055,7 @@ export const createColorPicker = (host: ColorPickerHost) => {
           className: "settings color-sheet",
           head: renderSheetHead(
             {
+              back: current.showBackOnPhone ? done : undefined,
               done,
               title: current.label,
               titleId: "color-picker-sheet-title",

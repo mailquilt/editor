@@ -167,7 +167,7 @@ export interface HostAppProperties {
    */
   customBlocks?: readonly CustomBlockDefinition[] | undefined;
   /**
-   * The Host app's web fonts, which Style's font lists offer as "Your fonts",
+   * The Host app's web fonts, which the Email Inspector's font lists offer as "Your fonts",
    * above the system fonts. `name` is the font's family name, as its
    * stylesheet declares it. `url` is that stylesheet, such as Google Fonts',
    * and must be `https:`. `fallback` is the fonts a reader sees in an email
@@ -179,6 +179,12 @@ export interface HostAppProperties {
    * hold only system fonts.
    */
   fonts?: readonly HostFont[] | undefined;
+  /**
+   * Hides the Email style sections (`Colors`, `Text`, and `Button corners`) in
+   * the Email Inspector while keeping `Layout & Inbox` (`Width`, `Direction`,
+   * `Language`, `Preheader`) when the Host app locks brand styling externally.
+   */
+  hideEmailStyle?: boolean | undefined;
   /**
    * Hides the built-in top bar when `true` so the Host app can render its own
    * app header driven by imperative methods (`undo`, `redo`, `setMode`,
@@ -223,8 +229,8 @@ export interface HostAppProperties {
    */
   mergeTagSyntax?: MergeTagSyntax | undefined;
   /**
-   * Modes offered in the top bar (`"edit"`, `"style"`, `"check"`). Without it,
-   * all three Modes are shown. With a single Mode, the switcher hides.
+   * Modes offered in the top bar (`"edit"`, `"check"`). Without it,
+   * both Modes are shown. With a single Mode, the switcher hides.
    */
   modes?: readonly Mode[] | undefined;
   /**
@@ -296,7 +302,7 @@ export interface HostAppProperties {
    */
   presets?: readonly MailquiltPreset[] | undefined;
   /**
-   * When `true`, disables all UI mutations (typing, dragging, Add, Style,
+   * When `true`, disables all UI mutations (typing, dragging, Add, Email style,
    * Inspector edits, mutating keyboard shortcuts, file drops, and Shell Import)
    * without mutating the document. Selection, Check, comments, export, and
    * imperative `apply()` / `applyRemote()` continue to work.
@@ -410,6 +416,7 @@ export const HOST_APP_PROPERTIES = Object.keys({
   customBlocks: true,
   deleteComment: true,
   fonts: true,
+  hideEmailStyle: true,
   hideTopBar: true,
   importHtml: true,
   media: true,

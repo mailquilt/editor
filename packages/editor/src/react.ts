@@ -31,6 +31,7 @@ export type MailquiltReactElementProps<
   keyof Props | "onChange" | "onError"
 > &
   Props & {
+    "hide-email-style"?: boolean | undefined;
     "hide-top-bar"?: boolean | undefined;
     "onmq-change"?: ((event: MailquiltChangeEvent) => void) | undefined;
     "onmq-error"?: ((event: MailquiltErrorEvent) => void) | undefined;

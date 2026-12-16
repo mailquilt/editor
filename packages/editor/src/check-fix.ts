@@ -39,8 +39,10 @@ interface CheckFixHost {
   openPlainTextFix?: (() => void) | undefined;
   /** Opens Edit. */
   toEdit: () => void;
-  /** Opens Style when a Problem targets an Email Style field (e.g. brand font/color). */
-  toStyle?: ((field?: string) => void) | undefined;
+  /** Focuses an Email style or Direction control in the Email Inspector. */
+  focusStyleSetting?: ((field: string) => void) | undefined;
+  /** Whether Email style sections are hidden by the host (`hideEmailStyle`). */
+  hideEmailStyle?: (() => boolean) | undefined;
   selection: Pick<EditorSelection, "select" | "selectColumn" | "selectRow">;
   barPanels: Pick<
     BarPanels,
@@ -180,6 +182,8 @@ export const createCheckFix = ({
   email: current,
   fixNote,
   focus,
+  focusStyleSetting,
+  hideEmailStyle = () => false,
   notOnDevice,
   openPlainTextFix,
   overlaysMore = () => true,
@@ -188,7 +192,6 @@ export const createCheckFix = ({
   selection,
   text,
   toEdit,
-  toStyle,
 }: CheckFixHost) => {
   /**
    * Opens the floating/phone Inspector when it overlays the canvas; on wide
@@ -324,9 +327,13 @@ export const createCheckFix = ({
     "direction",
     "emailBackgroundColor",
     "fontFamily",
+    "heading1FontSize",
+    "heading2FontSize",
+    "heading3FontSize",
     "headingFontFamily",
     "linkColor",
     "textColor",
+    "textFontSize",
   ]);
 
   /**
@@ -349,12 +356,21 @@ export const createCheckFix = ({
     if (
       blockId === undefined &&
       problem.rowId === undefined &&
+      problem.columnId === undefined &&
       field !== undefined &&
       STYLE_FIELDS.has(field) &&
-      toStyle
+      focusStyleSetting
     ) {
-      toStyle(field);
-      say(text("check.fixSaid", { ...note }));
+      toEdit();
+      selection.select(undefined);
+      if (field === "direction" || !hideEmailStyle()) {
+        openFieldIn();
+        focusStyleSetting(field);
+        fixNote.open(note);
+        say(text("check.fixSaid", { ...note }));
+      } else {
+        fixNote.close();
+      }
       return;
     }
     toEdit();

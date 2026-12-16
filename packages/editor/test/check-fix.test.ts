@@ -11,7 +11,13 @@ const documentWith = (rows: BlocksDocument["rows"]): BlocksDocument => ({
   rows,
 });
 
-const makeHost = (email: BlocksDocument) => {
+const makeHost = (
+  email: BlocksDocument,
+  options: {
+    focusStyleSetting?: (field: string) => void;
+    hideEmailStyle?: boolean;
+  } = {}
+) => {
   const select = vi.fn<(value: unknown) => void>();
   const selectRow = vi.fn<(rowId: string, fromKeyboard: boolean) => void>();
   const revealRow = vi.fn<(rowId: string) => void>();
@@ -48,6 +54,8 @@ const makeHost = (email: BlocksDocument) => {
     email: () => email,
     fixNote: { close, open },
     focus: { focusWhenRendered, revealBlock: () => {}, revealRow },
+    focusStyleSetting: options.focusStyleSetting,
+    hideEmailStyle: () => Boolean(options.hideEmailStyle),
     notOnDevice: () => "hide",
     phone: () => false,
     say,
@@ -374,5 +382,56 @@ describe(createCheckFix, () => {
       { draftKey: "row:r1:backgroundColor", on: "field" },
       { focusVisible: true }
     );
+  });
+
+  it("routes Email style problems into Edit's Email Inspector", () => {
+    const email = documentWith([]);
+    const focusStyleSetting = vi.fn<(field: string) => void>();
+    const harness = makeHost(email, { focusStyleSetting });
+    harness.host.fix(
+      {
+        code: "brand-color",
+        field: "buttonBackgroundColor",
+        message: "off-brand button",
+      },
+      { title: "Off-brand button", why: "Use approved color" }
+    );
+    expect(harness.toEdit).toHaveBeenCalledOnce();
+    expect(harness.select).toHaveBeenCalledWith(undefined);
+    expect(focusStyleSetting).toHaveBeenCalledWith("buttonBackgroundColor");
+  });
+
+  it("closes fixNote when hideEmailStyle hides a style problem, but keeps direction", () => {
+    const email = documentWith([]);
+    const lockedFocus = vi.fn<(field: string) => void>();
+    const locked = makeHost(email, {
+      focusStyleSetting: lockedFocus,
+      hideEmailStyle: true,
+    });
+    locked.host.fix(
+      {
+        code: "brand-color",
+        field: "buttonBackgroundColor",
+        message: "off-brand button",
+      },
+      { title: "Off-brand button", why: "Use approved color" }
+    );
+    expect(lockedFocus).not.toHaveBeenCalled();
+    expect(locked.open).not.toHaveBeenCalled();
+    expect(locked.close).toHaveBeenCalledOnce();
+
+    locked.host.fix(
+      {
+        code: "custom-rule",
+        field: "direction",
+        message: "direction mismatch",
+      },
+      { title: "Direction", why: "Set RTL" }
+    );
+    expect(lockedFocus).toHaveBeenCalledWith("direction");
+    expect(locked.open).toHaveBeenCalledWith({
+      title: "Direction",
+      why: "Set RTL",
+    });
   });
 });

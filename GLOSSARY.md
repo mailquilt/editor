@@ -65,7 +65,7 @@ _Avoid_: Patch, event
 The part of the editor that shows the email as a card at its own width, on a workspace background, where Blocks are selected, dragged and edited.
 
 **Mode**:
-One of the editor's three views of an email: Edit, Style and Check. Each has one job.
+One of the editor's two views of an email: Edit and Check. Each has one job.
 _Avoid_: Tab, view, step
 
 **Inspector**:
@@ -81,7 +81,7 @@ The list of an email's Rows, each shown as a small picture, beside the Canvas in
 _Avoid_: Strip, rail, outline, layers
 
 **Email style**:
-The colors, fonts, text sizes and button corners that every Block in an email uses unless the Block sets its own.
+The colors, fonts, text sizes and button corners in the Email Inspector that every Block in an email uses unless the Block sets its own.
 _Avoid_: Theme, global styles, brand kit
 
 **Check**:

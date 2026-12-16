@@ -73,7 +73,7 @@ export interface CollaboratorPresence {
   readonly avatarUrl?: string | undefined;
   readonly target?: PresenceTarget | undefined;
   readonly editing?: boolean | undefined;
-  readonly mode?: "check" | "edit" | "style" | undefined;
+  readonly mode?: "check" | "edit" | undefined;
   readonly updatedAt?: number | undefined;
 }
 

@@ -82,7 +82,7 @@ editor.currentUser = {
 
 // Publish local selection / editing / mode changes to your room
 editor.addEventListener("mq-presence", (event) => {
-  // event.detail: { target: PresenceTarget, editing: boolean, mode: "edit" | "style" | "check" }
+  // event.detail: { target: PresenceTarget, editing: boolean, mode: "edit" | "check" }
   room.updatePresence(event.detail);
 });
 

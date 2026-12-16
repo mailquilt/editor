@@ -26,6 +26,7 @@ import {
   moveCursorToLineEnd,
   openBlocks,
   openEmail,
+  openStyle,
   PHONE_VIEWPORT,
   pretendPlatform,
   selectionBar,
@@ -1014,95 +1015,27 @@ test.describe("on a phone", () => {
     await expect(desktop).toHaveAttribute("aria-pressed", "true");
   });
 
-  test("shows Style at the bottom, and its Done goes back to Edit", async ({
+  test("shows unified Email style & settings in the Email sheet, and Done closes it", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
-    await canvas(page).getByRole("tab", { exact: true, name: "Style" }).click();
-    const style = canvas(page).getByTestId("style-panel");
-    await expect(style).toBeInViewport();
-    const topBar = await boxOf(canvas(page).locator('[part="top-bar"]'));
-    const styleBox = await boxOf(style);
-    expect(styleBox.y).toBeGreaterThanOrEqual(topBar.y + topBar.height);
-    expect(styleBox.y + styleBox.height).toBeGreaterThanOrEqual(
-      PHONE_VIEWPORT.height - 24
-    );
+    const panel = await openStyle(page);
+    await expect(panel.getByRole("heading", { name: "Colors" })).toBeVisible();
+    await expect(panel.getByRole("heading", { name: "Text" })).toBeVisible();
+    await expect(panel.getByRole("radio", { name: "Pill" })).toBeVisible();
+    await expect(panel.getByLabel("Width (px)")).toBeVisible();
 
-    await style.getByRole("button", { exact: true, name: "Done" }).click();
+    await panel.getByRole("radio", { name: "Pill" }).check();
+    await panel.getByRole("button", { name: /^Use the default/u }).click();
+    await expect(panel.getByRole("radio", { name: "Pill" })).not.toBeChecked();
 
-    await expect(
-      canvas(page).getByRole("tab", { exact: true, name: "Edit" })
-    ).toHaveAttribute("aria-selected", "true");
+    await panel.getByRole("button", { exact: true, name: "Done" }).click();
+    await expect(panel).toHaveCount(0);
     await expect(textBlock(page)).toBeVisible();
   });
 
-  test("shows Style's sections one at a time, in a sheet that keeps its height", async ({
-    page,
-  }) => {
-    await openFullWidth(page);
-    await canvas(page).getByRole("tab", { exact: true, name: "Style" }).click();
-    const panel = canvas(page).getByTestId("style-panel");
-    const sections = panel.getByRole("group", { name: "Style settings" });
-    const colors = sections.getByRole("button", {
-      exact: true,
-      name: "Colors",
-    });
-    const type = sections.getByRole("button", { exact: true, name: "Text" });
-    await expect(colors).toHaveAttribute("aria-pressed", "true");
-    await expect(styleSetting(page, "Page")).toBeVisible();
-    await expect(styleSetting(page, "Headings")).toBeHidden();
-    const { height } = await boxOf(panel);
-
-    await type.click();
-    await expect(type).toHaveAttribute("aria-pressed", "true");
-    await expect(styleSetting(page, "Headings")).toBeVisible();
-    await expect(styleSetting(page, "Page")).toBeHidden();
-    const after = await boxOf(panel);
-    expect(after.height).toBe(height);
-
-    await sections
-      .getByRole("button", { exact: true, name: "Button corners" })
-      .click();
-    await panel.getByRole("radio", { name: "Pill" }).check();
-    // Its section's name isn't shown again, but the way back to the default is.
-    await panel.getByRole("button", { name: /^Use the default/u }).click();
-    await expect(panel.getByRole("radio", { name: "Pill" })).not.toBeChecked();
-  });
-
-  test("goes to the section of the setting a callout's button changes", async ({
-    page,
-  }) => {
-    const email = emailWith([[["A"]]]);
-    const block = email.rows[0]?.columns[0]?.blocks[0];
-    if (block) {
-      Object.assign(block.props, { fontSize: 20 });
-    }
-    await page.goto("/");
-    await setValue(page, email);
-    await selectBlock(page, "A");
-    await canvas(page).getByRole("tab", { exact: true, name: "Style" }).click();
-    const panel = canvas(page).getByTestId("style-panel");
-    await expect(
-      panel.getByRole("button", { exact: true, name: "Colors" })
-    ).toHaveAttribute("aria-pressed", "true");
-
-    await panel
-      .getByRole("button", { name: "Make all body text 20px" })
-      .click();
-    await expect(
-      panel.getByRole("button", { exact: true, name: "Text" })
-    ).toHaveAttribute("aria-pressed", "true");
-    await expect(styleSetting(page, "Body text")).toBeFocused();
-
-    // Opening a Size sheet on phone shows the title once (in the sheet head, not duplicated).
-    await styleSetting(page, "Body text").click();
-    const sizeSheet = canvas(page).locator('dialog[data-place="stylePopover"]');
-    await expect(sizeSheet).toBeVisible();
-    await expect(sizeSheet.getByText("Body text size")).toHaveCount(1);
-  });
-
   for (const width of [390, 320]) {
-    test(`shows a custom Button corners tile in one row without overflowing at ${width}px`, async ({
+    test(`shows a custom Button corners tile cleanly without overflowing at ${width}px`, async ({
       page,
     }) => {
       await page.setViewportSize({ height: 800, width });
@@ -1117,13 +1050,7 @@ test.describe("on a phone", () => {
       await page.locator("mailquilt-shell").evaluate((element, value) => {
         (element as MailquiltShell).value = value;
       }, email);
-      await canvas(page)
-        .getByRole("tab", { exact: true, name: "Style" })
-        .click();
-      const panel = canvas(page).getByTestId("style-panel");
-      await panel
-        .getByRole("button", { exact: true, name: "Button corners" })
-        .click();
+      const panel = await openStyle(page);
 
       const custom = panel.getByRole("radio", { name: "12px" });
       await expect(panel.getByRole("radio")).toHaveCount(4);
@@ -1163,11 +1090,7 @@ test.describe("on a phone", () => {
         })
       );
     });
-    await canvas(page).getByRole("tab", { exact: true, name: "Style" }).click();
-    // On a phone, the fonts are in the Text section.
-    await canvas(page)
-      .getByRole("button", { exact: true, name: "Text" })
-      .click();
+    await openStyle(page);
     await styleSetting(page, "Headings").focus();
     await page.keyboard.press("Enter");
     const search = canvas(page).getByRole("combobox", { name: "Search fonts" });
@@ -1182,15 +1105,11 @@ test.describe("on a phone", () => {
     await expect(search).toBeInViewport({ ratio: 1 });
   });
 
-  test("keeps Tab in a Style sheet, at its first and last stops", async ({
+  test("keeps Tab in a font sub-sheet, at its first and last stops", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
-    await canvas(page).getByRole("tab", { exact: true, name: "Style" }).click();
-    // On a phone, the fonts are in the Text section.
-    await canvas(page)
-      .getByRole("button", { exact: true, name: "Text" })
-      .click();
+    await openStyle(page);
     await styleSetting(page, "Headings").focus();
     await page.keyboard.press("Enter");
     const fonts = sheet(page, "Headings");

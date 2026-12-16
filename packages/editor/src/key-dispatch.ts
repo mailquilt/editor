@@ -109,7 +109,7 @@ interface KeyDispatchHost {
     pick: () => void;
   };
   stepHistory: (step: "redo" | "undo") => void;
-  /** The Style panel's popovers. */
+  /** Email style font popover and shared color picker shade nudging. */
   style: {
     closePopover: (returnFocus: boolean) => void;
     moveFont: (step: -1 | 1) => void;

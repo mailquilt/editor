@@ -54,7 +54,7 @@ export const STARTER_EMAIL_CATALOG: readonly StarterEmailMeta[] = [
     tier: "wireframe",
     tone: "minimal",
     useCase:
-      "Start from a clean, single-column structural wireframe ready to style in Style mode.",
+      "Start from a clean, single-column structural wireframe ready to style in the Email Inspector.",
     verticals: ["general", "saas", "ecommerce", "b2b"],
   },
   {

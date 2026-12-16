@@ -38,7 +38,7 @@ editor.brand = {
 
 - **1-click undoable fixes:** off-brand colors (`brand-color`) and off-brand fonts (`brand-font`) compute the perceptually nearest approved color (enforcing solid colors on Outlook-safe buttons) or first approved font, showing a 1-click fix button with a color swatch pair (`actual → suggested`) and an inline **Undo** banner.
 - **Atomic undo:** every 1-click fix runs through `applyAll()` as a single undo step and single `mq-change`. Pressing Undo (in the banner or `Ctrl/⌘+Z`) reverts the whole fix at once.
-- **Style & Edit jumps:** clicking **Show in Edit** on any Email-level style Problem (`backgroundColor`, `emailBackgroundColor`, `textColor`, `linkColor`, `buttonBackgroundColor`, `buttonBorderRadius`, `fontFamily`, `headingFontFamily`) opens Style Mode and focuses that exact setting.
+- **Email & Block Edit jumps:** clicking **Show in Edit** on any Email-level style Problem (`backgroundColor`, `emailBackgroundColor`, `textColor`, `linkColor`, `buttonBackgroundColor`, `buttonBorderRadius`, `fontFamily`, `headingFontFamily`, `direction`) opens Edit Mode, selects Email, and focuses that exact setting in the Email Inspector.
 
 ## Email client advisories (`compatibility`)
 

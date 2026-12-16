@@ -5,8 +5,8 @@ import { PHONE_WIDTH } from "./top-bar.js";
 import type { Device } from "./top-bar.js";
 
 /**
- * Where the Canvas's panels go at the element's width: whether the Add panel,
- * More and the Style panel dock beside the email or float over it, and how the
+ * Where the Canvas's panels go at the element's width: whether the Add panel
+ * and the Right Inspector dock beside the email or float over it, and how the
  * Rows list is shown. The element observes its width, and draws what this
  * says.
  */
@@ -17,7 +17,7 @@ export const PHONE_LAYOUT_WIDTH = 640;
 /** Beside the email on the Canvas, each side (room for outer-margin handles). */
 export const CANVAS_GUTTER_PX = 36;
 
-/** Unified Right Inspector, Style & Check panel dock width (300px card + 12px gap). */
+/** Unified Right Inspector & Check panel dock width (300px card + 12px gap). */
 export const PANEL_WIDTH_PX = 312;
 
 /** Left icon-only floating rail width including its 12px outer margin. */
@@ -58,22 +58,6 @@ export const createCanvasLayout = ({
         ? Math.min(settings.width, PHONE_WIDTH)
         : settings.width;
     return { email, withGutters: email + 2 * CANVAS_GUTTER_PX };
-  };
-
-  /**
-   * Whether the Style panel docks beside the email at `width`: uses the same
-   * threshold as the Right Inspector so switching Edit ↔ Style never shifts
-   * the email or toggles between floating and docked at the same width.
-   */
-  const docksStyle = (width: number) => {
-    if (width < PHONE_LAYOUT_WIDTH) {
-      return false;
-    }
-    const widths = canvasWidths();
-    return (
-      widths !== undefined &&
-      width >= widths.withGutters + PANEL_WIDTH_PX + LEFT_RAIL_DOCK_PX
-    );
   };
 
   /**
@@ -132,7 +116,6 @@ export const createCanvasLayout = ({
     canvasWidths,
     docksAdd,
     docksMore,
-    docksStyle,
 
     /** Whether any panel docks, floats or shows differently at `to` than at `from`. */
     fitChanged: (from: number, to: number) => {
@@ -142,8 +125,7 @@ export const createCanvasLayout = ({
         docksMore(to) !== docksMore(from) ||
         toList.expanded !== fromList.expanded ||
         toList.floating !== fromList.floating ||
-        docksAdd(to) !== docksAdd(from) ||
-        docksStyle(to) !== docksStyle(from)
+        docksAdd(to) !== docksAdd(from)
       );
     },
 

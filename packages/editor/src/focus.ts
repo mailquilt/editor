@@ -362,16 +362,13 @@ const rowsListTargetOf = (element: Element): FocusTarget | undefined => {
   return { on: "rowsList" };
 };
 
-/** In the Style panel: one of its popovers, the floating reopen pill, or a control by its `data-action`. */
+/** In Email style: the font popover, or a style control by its `data-action`. */
 const styleTargetOf = (element: Element): FocusTarget | undefined => {
   if (closestPlace(element, "stylePopover")) {
     return { on: "style" };
   }
   const { action } = (element as HTMLElement).dataset;
-  if (action === "open-style") {
-    return { action, on: "style" };
-  }
-  return closestPlace(element, "stylePanel")
+  return action?.startsWith("style-") && closestPlace(element, "morePanel")
     ? { action, on: "style" }
     : undefined;
 };
@@ -661,13 +658,13 @@ export const createFocus = ({
   };
 
   /**
-   * The Edit workspace on desktop, or in Style or Check, or on a phone,
+   * The Edit workspace on desktop, or in Check, or on a phone,
    * where it isn't shown, the Mode's tab (or top menu button when Modes are hidden).
    */
   const emailTools = (): Focusable | null | undefined => {
     const toolbar =
       findPlace(root(), "emailTools") ?? findPlace(root(), "workspace");
-    if (!toolbar || toolbar.closest("[hidden], .styling, [data-phone]")) {
+    if (!toolbar || toolbar.closest("[hidden], [data-phone]")) {
       return (
         findPlace(root(), "modes")?.querySelector<HTMLElement>(
           '[aria-selected="true"]'
@@ -1009,24 +1006,15 @@ export const createFocus = ({
   };
 
   /**
-   * In the Style panel: a control by its `data-action`, or else the field its
-   * open popover starts in, which the popover marks, with its text selected
-   * to type over, as a pasted color is.
+   * In Email style (inside the Email Inspector): a control by its `data-action`,
+   * or else the search field its open font popover starts in.
    */
   const styleControl = (
     action: string | undefined
   ): Focusable | null | undefined => {
-    if (action === "open-style") {
-      return root().querySelector<HTMLElement>('[data-action="open-style"]');
-    }
-    if (action === "first") {
-      return findPlace(root(), "stylePanel")?.querySelector<HTMLElement>(
-        '[data-action]:not([data-action="close-style"])'
-      );
-    }
     if (action !== undefined) {
-      return findPlace(root(), "stylePanel")?.querySelector<HTMLElement>(
-        `[data-action="${CSS.escape(action)}"]`
+      return findPlace(root(), "morePanel")?.querySelector<HTMLElement>(
+        `[data-action="${CSS.escape(action)}"]:not(:disabled)`
       );
     }
     const field = findPlace(

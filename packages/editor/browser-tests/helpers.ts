@@ -1316,43 +1316,66 @@ export const contrast = (
   );
 };
 
-/** The Style Mode's panel, of the email's Email style. */
+/** The unified Right Inspector (showing Email style when Email is selected). */
 export const stylePanel = (page: Page) =>
-  canvas(page).getByTestId("style-panel");
+  canvas(page).getByTestId("more-panel");
 
-/** Chooses the Style Mode, and waits for its panel. */
+/** Opens Edit's Email Inspector (selecting Email if needed) and waits for it. */
 export const openStyle = async (page: Page) => {
-  await canvas(page).getByRole("tab", { exact: true, name: "Style" }).click();
-  await expect(stylePanel(page)).toBeVisible();
-  return stylePanel(page);
+  const editTab = canvas(page).getByRole("tab", { exact: true, name: "Edit" });
+  if (
+    (await editTab.count()) > 0 &&
+    (await editTab.getAttribute("aria-selected")) !== "true"
+  ) {
+    await editTab.click();
+  }
+  const panel = stylePanel(page);
+  if (!(await panel.isVisible())) {
+    const moreBtn = canvas(page).locator('[data-action="more"]').first();
+    if ((await moreBtn.count()) > 0 && (await moreBtn.isVisible())) {
+      await moreBtn.click();
+    } else {
+      const toggle = canvas(page).locator('[data-action="inspector-toggle"]');
+      if ((await toggle.count()) > 0 && (await toggle.isVisible())) {
+        await toggle.click();
+      }
+    }
+  }
+  await expect(panel).toBeVisible();
+  const emailCrumb = panel.locator('[data-action="crumb-email"]');
+  if ((await emailCrumb.count()) > 0 && (await emailCrumb.isVisible())) {
+    await emailCrumb.click();
+  }
+  await expect(panel.getByRole("heading", { name: "Email" })).toBeVisible();
+  return panel;
 };
 
-/** A setting in the Style panel, by its name, which its value follows. */
+/** A setting in the Email style sections, by its name, which its value follows. */
 export const styleSetting = (page: Page, name: string) =>
   stylePanel(page).getByRole("button", {
     // "Body" isn't "Body text".
     name: new RegExp(`^${escapeRegExp(name)} (?!text )`, "u"),
   });
 
-/** Sets a color in Style, typed in its picker's Hex field, and closes it. */
+/** Sets an Email style color via the shared Color Picker's Hex field, and closes it. */
 export const pickStyleColor = async (
   page: Page,
   name: string,
   color: string
 ) => {
   await styleSetting(page, name).click();
-  await change(stylePanel(page).getByLabel("Hex"), color);
+  await change(canvas(page).getByLabel("Hex"), color);
   await page.keyboard.press("Escape");
 };
 
-/** Picks a font in Style from its setting's list. */
+/** Picks a font in Email style from its setting's list. */
 export const pickStyleFont = async (
   page: Page,
   name: string,
   font: string | RegExp
 ) => {
   await styleSetting(page, name).click();
-  await stylePanel(page)
+  await canvas(page)
     .getByRole(
       "option",
       typeof font === "string" ? { exact: true, name: font } : { name: font }

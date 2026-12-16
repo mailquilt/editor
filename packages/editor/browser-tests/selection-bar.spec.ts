@@ -596,6 +596,7 @@ test.describe("More", () => {
   }) => {
     await openEmail(page, [[["A"], ["B"]]]);
     await editorOf(page, 650);
+    await expect(moreButton(page)).toBeVisible();
     await blockWith(page, "A").focus();
 
     const more = await openMore(page);
@@ -911,7 +912,9 @@ test.describe("More", () => {
 
     const paste = await moreAction(page, "Paste below");
     await paste.click();
-    await canvas(page).getByRole("tab", { exact: true, name: "Style" }).click();
+    await canvas(page)
+      .getByRole("tab", { name: /^Check/u })
+      .click();
     await page.evaluate(() =>
       (window as unknown as { denyRead: () => void }).denyRead()
     );
@@ -922,7 +925,7 @@ test.describe("More", () => {
           setTimeout(resolve, 0);
         })
     );
-    await expect(announcement(page)).toHaveText("");
+    await expect(announcement(page)).not.toContainText(/paste|clipboard/iu);
     await expect(canvas(page).getByTestId("refusal-notice")).toHaveCount(0);
     await canvas(page).getByRole("tab", { exact: true, name: "Edit" }).click();
     await expect(canvas(page).getByTestId("refusal-notice")).toHaveCount(0);
@@ -930,7 +933,9 @@ test.describe("More", () => {
     await blockWith(page, "A").focus();
     const pasteAgain = await moreAction(page, "Paste below");
     await pasteAgain.click();
-    await canvas(page).getByRole("tab", { exact: true, name: "Style" }).click();
+    await canvas(page)
+      .getByRole("tab", { name: /^Check/u })
+      .click();
     await page.evaluate(() =>
       (window as unknown as { allowRead: () => void }).allowRead()
     );

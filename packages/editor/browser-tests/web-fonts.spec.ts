@@ -133,7 +133,7 @@ test.describe("web fonts", () => {
 
     await styleSetting(page, "Body").click();
 
-    const list = stylePanel(page).getByRole("listbox");
+    const list = canvas(page).getByRole("listbox");
     await expect(list).toContainText(
       /^\s*Your fonts\s*Brand Serif\s*Falls back to Georgia\s*System fonts\s*Arial/u
     );
@@ -197,11 +197,11 @@ test.describe("web fonts", () => {
 
     await expect(canvas(page)).toBeVisible();
     await styleSetting(page, "Body").click();
-    await expect(stylePanel(page).getByRole("listbox")).toContainText(
+    await expect(canvas(page).getByRole("listbox")).toContainText(
       /^\s*Your fonts\s*Brand Serif\s*Falls back to Georgia/u
     );
     await expect(
-      stylePanel(page).getByRole("option", { selected: true })
+      canvas(page).getByRole("option", { selected: true })
     ).toContainText("Brand Serif");
     await settle(page);
     expect(await page.locator(`head link[href="${BRAND.url}"]`).count()).toBe(
@@ -305,12 +305,12 @@ test.describe("web fonts", () => {
     const firstLinks = await linkCount();
     await redraw("dark");
     await styleSetting(page, "Body").click();
-    await expect(stylePanel(page).getByRole("listbox")).toBeVisible();
+    await expect(canvas(page).getByRole("listbox")).toBeVisible();
     await settle(page);
     expect(await linkCount()).toBe(firstLinks);
     expect(requests).toBe(first);
 
-    await stylePanel(page)
+    await canvas(page)
       .getByRole("option", { name: /^Fraunces/u })
       .click();
     await expect.poll(() => requests).toBe(first + 1);

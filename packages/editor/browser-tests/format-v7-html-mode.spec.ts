@@ -401,9 +401,6 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
     ).toBeVisible();
     await expect(canvas(page).getByTestId("switch-to-blocks")).toHaveCount(0);
     await expect(canvas(page).getByTestId("preset-switch")).toHaveCount(0);
-    await expect(canvas(page).getByRole("tab", { name: "Style" })).toHaveCount(
-      0
-    );
     await checkAxe(page);
   });
 });

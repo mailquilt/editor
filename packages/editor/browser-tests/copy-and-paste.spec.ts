@@ -709,7 +709,9 @@ test.describe("pasting from outside", () => {
 
     await pasteAt(blockWith(page, "A"), { "text/plain": "  " });
     await expect(notice).toBeVisible();
-    await canvas(page).getByRole("tab", { exact: true, name: "Style" }).click();
+    await canvas(page)
+      .getByRole("tab", { name: /^Check/u })
+      .click();
     await canvas(page).getByRole("tab", { exact: true, name: "Edit" }).click();
     await expect(notice).toHaveCount(0);
   });

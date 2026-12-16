@@ -158,7 +158,9 @@ test.describe("a tooltip", () => {
       };
     });
 
-    await canvas(page).getByRole("tab", { exact: true, name: "Style" }).hover();
+    await canvas(page)
+      .getByRole("tab", { name: /^Check/u })
+      .hover();
 
     const tip = tooltip(page);
     await expect(tip).toBeVisible();
@@ -183,7 +185,7 @@ test.describe("a tooltip", () => {
 
     await edit.focus();
     await page.keyboard.press("ArrowRight");
-    await expect(tooltip(page)).toHaveText(/Style/u);
+    await expect(tooltip(page)).toHaveText(/Check/u);
 
     await page.mouse.move(0, 0);
     await undoButton(page).hover();
@@ -193,7 +195,7 @@ test.describe("a tooltip", () => {
 
     await edit.focus();
     await page.keyboard.press("ArrowRight");
-    await expect(tooltip(page)).toHaveText(/Style/u);
+    await expect(tooltip(page)).toHaveText(/Check/u);
   });
 
   test("closes on a press, and doesn't open while the pointer is held", async ({
@@ -276,7 +278,7 @@ test.describe("theme tokens", () => {
       "Georgia, serif"
     );
     // At rest, a Mode that isn't selected and an icon button are muted.
-    await expect(canvas(page).getByRole("tab", { name: "Style" })).toHaveCSS(
+    await expect(canvas(page).getByRole("tab", { name: /^Check/u })).toHaveCSS(
       "color",
       "rgb(4, 5, 6)"
     );
