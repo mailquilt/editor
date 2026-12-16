@@ -354,4 +354,38 @@ describe(applyAcceptedDiffs, () => {
     expect(applyResult.ok).toBe(false);
     expect(editor.getDocument()).toStrictEqual(snapshot);
   });
+
+  it("captures translations in email-level before/after snapshots for setTranslation", () => {
+    const sample = createSampleEmail();
+    const diffRes = computeDiffPlan(sample.document, [
+      {
+        locale: "fr",
+        type: "setTranslation",
+        variant: { direction: "ltr", preheader: "Bonjour" },
+      },
+      {
+        locale: "es",
+        type: "setTranslation",
+        variant: { direction: "ltr", preheader: "Hola" },
+      },
+    ]);
+    expect(diffRes.ok).toBe(true);
+    if (!diffRes.ok) {
+      return;
+    }
+    const emailEntry = diffRes.plan.entries.find((e) => e.target === "email");
+    expect({
+      afterFr: (
+        emailEntry?.after as { translations?: { fr?: { preheader?: string } } }
+      )?.translations?.fr?.preheader,
+      beforeHasTranslations: Boolean(
+        (emailEntry?.before as { translations?: unknown })?.translations
+      ),
+      summary: emailEntry?.summary,
+    }).toStrictEqual({
+      afterFr: "Bonjour",
+      beforeHasTranslations: false,
+      summary: "Update email translations",
+    });
+  });
 });

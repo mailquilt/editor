@@ -1117,7 +1117,7 @@ const renderBlock = (
   return output;
 };
 
-/** Normalizes a CSS background-position value to `X Y` order as MJML emits it. */
+/** Normalizes a CSS background-position value to `X Y` order for email HTML and Outlook VML. */
 const normalizeBgPosition = (position: string): [x: string, y: string] => {
   const parts = position.trim().split(/\s+/u);
   const first = parts[0] ?? "center";

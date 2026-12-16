@@ -270,7 +270,7 @@ describe("Saved Rows", () => {
     }
   );
 
-  it("omits hardcoded button fills on Saved Rows marked inheritsEmailStyle so Style mode works", () => {
+  it("omits hardcoded button fills on Saved Rows marked inheritsEmailStyle so Email style applies cleanly", () => {
     const hardcodedButtons = SAVED_ROWS.filter(
       (saved) => saved.inheritsEmailStyle
     ).flatMap((saved) =>

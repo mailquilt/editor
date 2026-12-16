@@ -864,7 +864,15 @@ const collectInlinesFromNodes = (
       continue;
     }
     const tag = node.name.toLowerCase();
-    if (tag === "script" || tag === "style" || tag === "head") {
+    if (tag === "script") {
+      warnings.push({
+        code: "stripped-script",
+        message: "Removed <script> element from imported rich text.",
+        ...(path === undefined ? {} : { path }),
+      });
+      continue;
+    }
+    if (tag === "style" || tag === "head") {
       continue;
     }
     if (tag === "br") {
@@ -948,6 +956,51 @@ const extractListBlock = (
     : undefined;
 };
 
+const pushCollapsedText = (
+  target: RichInline[],
+  rawText: string,
+  inheritedMarks: readonly RichTextMark[]
+): void => {
+  const collapsed = collapseInlineWhitespace(rawText);
+  if (collapsed !== "") {
+    pushTextWithMergeTags(target, collapsed, inheritedMarks);
+  }
+};
+
+const pushHardBreak = (
+  target: RichInline[],
+  inheritedMarks: readonly RichTextMark[]
+): void => {
+  const cleanMarks =
+    inheritedMarks.length > 0 ? dedupeMarks(inheritedMarks) : undefined;
+  target.push({
+    ...(cleanMarks ? { marks: cleanMarks } : {}),
+    type: "hardBreak",
+  });
+};
+
+const extractParagraphBlock = (
+  children: readonly ChildNode[],
+  inheritedMarks: readonly RichTextMark[],
+  warnings: ImportWarning[],
+  path: string | undefined,
+  depth: number
+): RichTextParagraph | undefined => {
+  const paraInlines: RichInline[] = [];
+  collectInlinesFromNodes(
+    children,
+    inheritedMarks,
+    paraInlines,
+    warnings,
+    path,
+    depth
+  );
+  const trimmed = trimParagraphInlines(paraInlines);
+  return trimmed.length > 0
+    ? { content: trimmed, type: "paragraph" }
+    : undefined;
+};
+
 /** Converts an HTML fragment into Mailquilt ProseMirror `RichTextDocument`. */
 export const htmlFragmentToRichText = (
   html: string,
@@ -973,24 +1026,26 @@ export const htmlFragmentToRichText = (
   ) => {
     for (const node of nodes) {
       if (isText(node)) {
-        const collapsed = collapseInlineWhitespace(node.data);
-        if (collapsed !== "") {
-          pushTextWithMergeTags(inlineBuffer, collapsed, inheritedMarks);
-        }
+        pushCollapsedText(inlineBuffer, node.data, inheritedMarks);
         continue;
       }
       if (!isTag(node)) {
         continue;
       }
       const tag = node.name.toLowerCase();
-      if (tag === "script" || tag === "style" || tag === "head") {
+      if (tag === "script") {
+        warnings.push({
+          code: "stripped-script",
+          message: "Removed <script> element from imported rich text.",
+          ...(path === undefined ? {} : { path }),
+        });
+        continue;
+      }
+      if (tag === "style" || tag === "head") {
         continue;
       }
       if (depth >= MAX_IMPORT_DEPTH) {
-        const collapsed = collapseInlineWhitespace(nodeTextContent(node));
-        if (collapsed !== "") {
-          pushTextWithMergeTags(inlineBuffer, collapsed, inheritedMarks);
-        }
+        pushCollapsedText(inlineBuffer, nodeTextContent(node), inheritedMarks);
         continue;
       }
       if (tag === "ul" || tag === "ol") {
@@ -1023,29 +1078,21 @@ export const htmlFragmentToRichText = (
           walk(node.children, nextMarks, depth + 1);
           flushInlineBuffer();
         } else {
-          const paraInlines: RichInline[] = [];
-          collectInlinesFromNodes(
+          const paragraph = extractParagraphBlock(
             node.children,
             nextMarks,
-            paraInlines,
             warnings,
             path,
             depth + 1
           );
-          const trimmed = trimParagraphInlines(paraInlines);
-          if (trimmed.length > 0) {
-            blocks.push({ content: trimmed, type: "paragraph" });
+          if (paragraph) {
+            blocks.push(paragraph);
           }
         }
         continue;
       }
       if (tag === "br") {
-        const cleanMarks =
-          inheritedMarks.length > 0 ? dedupeMarks(inheritedMarks) : undefined;
-        inlineBuffer.push({
-          ...(cleanMarks ? { marks: cleanMarks } : {}),
-          type: "hardBreak",
-        });
+        pushHardBreak(inlineBuffer, inheritedMarks);
         continue;
       }
       const nextMarks = marksFromElement(node, inheritedMarks, warnings, path);

@@ -452,10 +452,28 @@ const fromVersion5 = (document: Record<string, unknown>) => document;
 
 /**
  * Version 7 adds `HtmlDocument` (`kind: "html"`) for Full HTML Mode alongside
- * `BlocksDocument`. Every version 6 Blocks email is already valid in version 7
- * with identical rendering.
+ * `BlocksDocument` and drops the unused `title` field from
+ * `BlockTranslationOverride`. Valid string `title` keys on Format `v6`
+ * translation overrides are stripped during upgrade so every `v6` email
+ * migrates cleanly with identical rendering.
  */
-const fromVersion6 = (document: Record<string, unknown>) => document;
+const fromVersion6 = (document: Record<string, unknown>) => {
+  const { translations } = document;
+  if (!isPlainObject(translations)) {
+    return document;
+  }
+  for (const variant of Object.values(translations)) {
+    if (!isPlainObject(variant) || !isPlainObject(variant.blocks)) {
+      continue;
+    }
+    for (const override of Object.values(variant.blocks)) {
+      if (isPlainObject(override) && typeof override.title === "string") {
+        delete override.title;
+      }
+    }
+  }
+  return document;
+};
 
 /**
  * Checks a saved email (`kind: "blocks"` or `kind: "html"`) and migrates it if

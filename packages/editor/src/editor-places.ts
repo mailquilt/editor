@@ -129,7 +129,7 @@ export const PLACES = {
   htmlSwitchDialog: {},
   /** Undo and Redo, in the top bar. Each has its `data-action`. */
   history: { press: "keepsFocus" },
-  /** The Modes, Edit, Style and Check, in the top bar. */
+  /** The Modes, Edit and Check, in the top bar. */
   modes: {},
   /**
    * The Selection bar's More panel: the settings that don't fit the bar, and
@@ -209,11 +209,11 @@ export const PLACES = {
   checkPlainText: {},
   /** A Block's text, made by ProseMirror. */
   text: {},
-  /** The scrollable body of the Style panel. */
+  /** The scrollable body of the Inspector. */
   styleBody: {},
-  /** Inputs in Style popovers, which commit on change. */
+  /** Inputs in Email style popovers, which commit on change. */
   styleField: {},
-  /** A popover from the Style panel, with a color, size or font to pick. */
+  /** A popover from the Email Inspector, with a color, size or font to pick. */
   stylePopover: {},
   /** The square in a color popover that picks a color's shade. */
   colorArea: {},

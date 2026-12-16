@@ -107,7 +107,6 @@ export type {
   CustomRuleFinding,
   LinkChecker,
   LinkCheckResult,
-  PersonaEvaluationSummary,
   Problem,
   ProblemCode,
   ProblemSeverity,

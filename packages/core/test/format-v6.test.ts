@@ -527,7 +527,7 @@ describe("Format v6 — RTL & Translated Emails", () => {
     ).toBe(true);
   });
 
-  it("keeps legacy title overrides loadable, linked-image blank alt safe, and unrelated locale edits unblocked", () => {
+  it("refuses removed title overrides, keeps linked-image blank alt safe, and leaves unrelated locale edits unblocked", () => {
     const editor = createEditor({ document: createEmail() });
     const colId = editor.getDocument().rows[0]?.columns[0]?.id as string;
     const textId = editor.getDocument().rows[0]?.columns[0]?.blocks[0]
@@ -573,9 +573,29 @@ describe("Format v6 — RTL & Translated Emails", () => {
     });
     expect(editOther).toStrictEqual({ ok: true });
 
-    const legacy = structuredClone(editor.getDocument());
-    legacy.translations = { es: { blocks: { [textId]: { title: "Legacy" } } } };
-    expect(loadDocument(legacy).ok).toBe(true);
+    const v7WithTitle = structuredClone(
+      editor.getDocument()
+    ) as unknown as Record<string, unknown>;
+    v7WithTitle.translations = {
+      es: { blocks: { [textId]: { title: "Legacy" } } },
+    };
+
+    const v6WithTitle = structuredClone(v7WithTitle);
+    v6WithTitle.version = 6;
+    const migrated = loadDocument(v6WithTitle);
+
+    expect({
+      migratedOk: migrated.ok,
+      migratedOverride:
+        migrated.ok && migrated.document.kind === "blocks"
+          ? migrated.document.translations?.es?.blocks?.[textId]
+          : undefined,
+      v7Rejected: loadDocument(v7WithTitle).ok,
+    }).toStrictEqual({
+      migratedOk: true,
+      migratedOverride: {},
+      v7Rejected: false,
+    });
   });
 
   it("rejects prototype keys in translations maps and blocks unsafe paths", () => {

@@ -27,7 +27,10 @@ import {
   renderEmail,
   renderText,
 } from "@mailquilt/renderer";
-import type { CheckEmailOptions } from "@mailquilt/renderer";
+import type {
+  CheckEmailOptions,
+  CompatibilityFeature,
+} from "@mailquilt/renderer";
 
 import { buildBlockCatalog } from "./catalog.js";
 import { summarizeDocument } from "./summary.js";
@@ -281,7 +284,7 @@ const parseMergeTags = (
           ok: false,
         };
       }
-      tags.push({ name: entry });
+      tags.push({ name: entry.trim() });
       continue;
     }
     if (
@@ -305,8 +308,8 @@ const parseMergeTags = (
     }
     tags.push(
       entry.unsubscribe === undefined
-        ? { name: entry.name }
-        : { name: entry.name, unsubscribe: entry.unsubscribe }
+        ? { name: entry.name.trim() }
+        : { name: entry.name.trim(), unsubscribe: entry.unsubscribe }
     );
   }
   return { ok: true, value: tags };
@@ -899,6 +902,31 @@ const parseBrand = (
   };
 };
 
+const COMPATIBILITY_FEATURE_MAP: Record<CompatibilityFeature, true> = {
+  "background-image-fallback": true,
+  "border-radius": true,
+  "dark-mode-contrast": true,
+  "email-too-wide": true,
+  "gmail-size-warning": true,
+  "heading-hierarchy": true,
+  "html-css": true,
+  "html-tags": true,
+  "image-format": true,
+  "insecure-image": true,
+  "phone-only": true,
+  "rgba-background": true,
+  "small-font-size": true,
+  "url-shortener": true,
+  "web-font-fallback": true,
+};
+
+const COMPATIBILITY_FEATURES = Object.keys(
+  COMPATIBILITY_FEATURE_MAP
+) as readonly CompatibilityFeature[];
+
+const isCompatibilityFeature = (value: string): value is CompatibilityFeature =>
+  Object.hasOwn(COMPATIBILITY_FEATURE_MAP, value);
+
 const parseCompatibility = (
   value: unknown
 ):
@@ -917,9 +945,33 @@ const parseCompatibility = (
   if (!clients.ok) {
     return clients;
   }
+  const rawFeatures = parseStringList(value.features, "compatibility.features");
+  if (!rawFeatures.ok) {
+    return rawFeatures;
+  }
+  let validatedFeatures: readonly CompatibilityFeature[] | undefined;
+  if (rawFeatures.value !== undefined) {
+    const normalized: CompatibilityFeature[] = [];
+    for (const rawFeature of rawFeatures.value) {
+      const trimmed = rawFeature.trim();
+      if (!isCompatibilityFeature(trimmed)) {
+        return {
+          error: `Unknown compatibility.features entry "${rawFeature}". Valid features: ${COMPATIBILITY_FEATURES.join(", ")}.`,
+          ok: false,
+        };
+      }
+      normalized.push(trimmed);
+    }
+    validatedFeatures = normalized;
+  }
   return {
     ok: true,
-    value: clients.value === undefined ? {} : { clients: clients.value },
+    value: {
+      ...(clients.value === undefined ? {} : { clients: clients.value }),
+      ...(validatedFeatures === undefined
+        ? {}
+        : { features: validatedFeatures }),
+    },
   };
 };
 
@@ -932,6 +984,10 @@ const parseCheckOptions = (
   const socialIconsUrl = parseOptionalString(args, "socialIconsUrl");
   if (!socialIconsUrl.ok) {
     return { ok: false, result: errorResult(socialIconsUrl.error) };
+  }
+  const subject = parseOptionalString(args, "subject");
+  if (!subject.ok) {
+    return { ok: false, result: errorResult(subject.error) };
   }
   const dynamic = parseDynamicRenderArgs(args);
   if (!dynamic.ok) {
@@ -980,6 +1036,7 @@ const parseCheckOptions = (
       ...(socialIconsUrl.value === undefined
         ? {}
         : { socialIconsUrl: socialIconsUrl.value }),
+      ...(subject.value === undefined ? {} : { subject: subject.value }),
     },
   };
 };
@@ -1538,7 +1595,7 @@ export const getToolDefinitions = (
           },
           compatibility: {
             description:
-              "Enable Can I email HTML/CSS compatibility advisories (true, or { clients: [...] }).",
+              "Enable Can I email HTML/CSS compatibility advisories (true, or { clients?: [...], features?: [...] }).",
             oneOf: [
               { type: "boolean" },
               {
@@ -1546,6 +1603,13 @@ export const getToolDefinitions = (
                 properties: {
                   clients: {
                     items: { type: "string" },
+                    type: "array",
+                  },
+                  features: {
+                    items: {
+                      enum: [...COMPATIBILITY_FEATURES],
+                      type: "string",
+                    },
                     type: "array",
                   },
                 },
@@ -1616,6 +1680,11 @@ export const getToolDefinitions = (
           socialIconsUrl: {
             description:
               "Optional base URL of a folder hosting Social Block icons when measuring rendered HTML.",
+            type: "string",
+          },
+          subject: {
+            description:
+              "Optional email subject line checked for unknown/malformed Merge Tags and Brand disallowed words.",
             type: "string",
           },
         },

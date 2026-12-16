@@ -26,10 +26,10 @@ import type { AiDiffPlan, TextDiffSegment } from "./diff.js";
 import {
   containsUnsafeScheme,
   extractDocumentImageUrls,
-  extractDocumentMergeTags,
   extractHtmlImgUrls,
   extractHttpUrlsFromText,
   extractTextMergeTags,
+  extractValueMergeTags,
   isAllowedImageUrl,
   isAllowedLinkUrl,
   isMergeTagUrl,
@@ -983,6 +983,42 @@ const mergeUsage = (
   };
 };
 
+const findMissingPerBlockMergeTags = (
+  baseDoc: BlocksDocument,
+  resolvedDoc: BlocksDocument
+): string[] => {
+  const missing = new Set<string>();
+  const checkField = (baseVal: unknown, translatedVal: unknown) => {
+    const translatedSet = new Set(extractValueMergeTags(translatedVal));
+    for (const tag of extractValueMergeTags(baseVal)) {
+      if (!translatedSet.has(tag)) {
+        missing.add(tag);
+      }
+    }
+  };
+  checkField(baseDoc.settings.preheader, resolvedDoc.settings.preheader);
+  checkField(baseDoc.settings.plainText, resolvedDoc.settings.plainText);
+  const resolvedBlocks = new Map<string, unknown>();
+  for (const row of resolvedDoc.rows) {
+    for (const col of row.columns) {
+      for (const block of col.blocks) {
+        resolvedBlocks.set(block.id, block.props);
+      }
+    }
+  }
+  for (const row of baseDoc.rows) {
+    for (const col of row.columns) {
+      for (const block of col.blocks) {
+        const translatedProps = resolvedBlocks.get(block.id);
+        if (translatedProps !== undefined) {
+          checkField(block.props, translatedProps);
+        }
+      }
+    }
+  }
+  return [...missing].toSorted();
+};
+
 /**
  * Creates a validated Mailquilt AI client over a Host app's `AiAdapter`.
  * Automatically validates every model output against `@mailquilt/core`,
@@ -1638,24 +1674,21 @@ export const createAiClient = (
             );
           }
 
-          const baseTags = extractDocumentMergeTags(loadedBefore.document);
-          if (baseTags.length > 0) {
-            const resolvedDoc = resolveDocumentLocale(
-              dryRun.getDocument(),
-              locale
+          const resolvedDoc = resolveDocumentLocale(
+            dryRun.getDocument(),
+            locale
+          );
+          const missing = findMissingPerBlockMergeTags(
+            loadedBefore.document,
+            resolvedDoc
+          );
+          if (missing.length > 0) {
+            return fail(
+              "merge-tags-lost",
+              `Translation dropped Merge Tags: ${missing.map((tag) => `{{${tag}}}`).join(", ")}. Keep every Merge Tag verbatim.`,
+              true,
+              { droppedMergeTags: missing }
             );
-            const translatedTags = new Set(
-              extractDocumentMergeTags(resolvedDoc)
-            );
-            const missing = baseTags.filter((tag) => !translatedTags.has(tag));
-            if (missing.length > 0) {
-              return fail(
-                "merge-tags-lost",
-                `Translation dropped Merge Tags: ${missing.map((tag) => `{{${tag}}}`).join(", ")}. Keep every Merge Tag verbatim.`,
-                true,
-                { droppedMergeTags: missing }
-              );
-            }
           }
 
           return {

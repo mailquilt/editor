@@ -261,7 +261,7 @@ const readBalancedEnd = (
   while (i < text.length) {
     const ch = text[i] as string;
     if (ch === "\\" && i + 1 < text.length) {
-      i += 2;
+      i = skipCssEscape(text, i);
       continue;
     }
     if (ch === '"' || ch === "'") {
@@ -300,12 +300,42 @@ const isIdentChar = (ch: string): boolean => {
   );
 };
 
+const isHexDigit = (ch: string): boolean => {
+  const code = ch.codePointAt(0);
+  if (code === undefined) {
+    return false;
+  }
+  return (
+    (code >= 48 && code <= 57) ||
+    (code >= 65 && code <= 70) ||
+    (code >= 97 && code <= 102)
+  );
+};
+
+const skipCssEscape = (text: string, start: number): number => {
+  let i = start + 1;
+  if (i >= text.length) {
+    return i;
+  }
+  if (!isHexDigit(text[i] as string)) {
+    return i + 1;
+  }
+  const maxHex = Math.min(text.length, i + 6);
+  while (i < maxHex && isHexDigit(text[i] as string)) {
+    i += 1;
+  }
+  if (i < text.length && isSpace(text[i] as string)) {
+    i += 1;
+  }
+  return i;
+};
+
 const readCssIdent = (text: string, start: number): number => {
   let i = start;
   while (i < text.length) {
     const ch = text[i] as string;
     if (ch === "\\" && i + 1 < text.length) {
-      i += 2;
+      i = skipCssEscape(text, i);
       continue;
     }
     if (!isIdentChar(ch)) {
@@ -326,7 +356,7 @@ const splitSelectorList = (selectorText: string): string[] => {
   while (i < selectorText.length) {
     const ch = selectorText[i] as string;
     if (ch === "\\" && i + 1 < selectorText.length) {
-      i += 2;
+      i = skipCssEscape(selectorText, i);
       continue;
     }
     if (ch === '"' || ch === "'") {
@@ -376,6 +406,14 @@ const findTopLevelOfKeyword = (args: string): number => {
   let i = 0;
   while (i < args.length) {
     const ch = args[i] as string;
+    if (ch === "\\" && i + 1 < args.length) {
+      i = skipCssEscape(args, i);
+      continue;
+    }
+    if (ch === "/" && args[i + 1] === "*") {
+      i = skipCssComment(args, i);
+      continue;
+    }
     if (ch === '"' || ch === "'") {
       i = skipCssQuote(args, i);
       continue;
@@ -444,7 +482,11 @@ const readPseudoToken = (
   let args: string | undefined;
   if (selector[end] === "(") {
     const closeEnd = readBalancedEnd(selector, end, "(", ")");
-    args = selector.slice(end + 1, closeEnd - 1);
+    const contentEnd =
+      closeEnd > end + 1 && selector[closeEnd - 1] === ")"
+        ? closeEnd - 1
+        : closeEnd;
+    args = selector.slice(end + 1, contentEnd);
     end = closeEnd;
   }
   return {

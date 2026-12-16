@@ -657,9 +657,15 @@ const isLocalTextCommitOp = (
  *
  * Set `value` to open a Format `v7` `EmailDocument` (`BlocksDocument` or
  * `HtmlDocument`) and listen for `mq-change`, `mq-error` (attach before setting
- * `value`), and `mq-presence`. Use `exportHtml()`, `exportText()`, `apply()`,
- * `applyRemote()`, `select()`, `getSelection()`, `setPresence()`,
- * `clearPresence()`, and `subscribeOperations()` for imperative control.
+ * `value`), `mq-presence`, `mq-selection-change`, and `mq-view-change`. Use
+ * `exportHtml()`, `exportText()`, `apply()`, `applyAll()`, `applyHtml()`,
+ * `applyRemote()`, `undo()`, `redo()`, `getMode()`/`setMode()`,
+ * `getDevice()`/`setDevice()`, `getPreset()`/`setPreset()`,
+ * `getLocale()`/`setLocale()`, `openInspector()`, `openRows()`/`closeRows()`,
+ * `openAddPanel()`/`closeAddPanel()`, `openAi()`/`closeAi()`,
+ * `openComments()`/`closeComments()`, `openHtmlSwitch()`, `exitTextEditing()`,
+ * `select()`, `getSelection()`, `setPresence()`, `clearPresence()`,
+ * `subscribeOperations()`, and `subscribeHtmlOperations()` for imperative control.
  *
  * @fires {MailquiltChangeEvent} mq-change - Fired after each local or programmatic edit with `{ document }`.
  * @fires {MailquiltErrorEvent} mq-error - Fired when a document assigned to `value` is refused, with `{ reason }`.

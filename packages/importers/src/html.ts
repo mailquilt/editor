@@ -558,15 +558,22 @@ const mapAnchorElement = (
     const btn = anchorToButtonBlock(el, {}, undefined, state.warnings, path);
     return btn ? [btn] : [];
   }
+  const align = parseAlign(styles["text-align"] ?? el.attribs.align);
+  const color = normalizeColor(styles.color);
+  const fontSize = parseFontSize(styles["font-size"]);
   return [
     {
       id: createId(),
       props: {
+        ...padding,
+        ...(align === undefined ? {} : { align }),
+        ...(color === undefined ? {} : { color }),
         content: htmlFragmentToRichText(
           serializeNode(el),
           state.warnings,
           path
         ),
+        ...(fontSize === undefined ? {} : { fontSize }),
       },
       type: "text",
     },
@@ -583,6 +590,7 @@ const mapTextBlockElement = (
 ): Block[] => {
   const sig = significantChildren(el);
   const [only] = sig;
+  const align = parseAlign(styles["text-align"] ?? el.attribs.align);
   if (sig.length === 1 && only && isTag(only)) {
     const onlyTag = only.name.toLowerCase();
     if (
@@ -590,10 +598,24 @@ const mapTextBlockElement = (
       (onlyTag === "a" &&
         (isStyledButtonAnchor(only) || Boolean(findFirstTag(only, "img"))))
     ) {
-      return extractBlocksFromElement(only, state, `${path}.${onlyTag}`);
+      const unwrapped = extractBlocksFromElement(
+        only,
+        state,
+        `${path}.${onlyTag}`
+      );
+      if (align !== undefined && unwrapped.length === 1) {
+        const [first] = unwrapped;
+        if (
+          first &&
+          (first.type === "image" || first.type === "button") &&
+          first.props.align === undefined
+        ) {
+          first.props.align = align;
+        }
+      }
+      return unwrapped;
     }
   }
-  const align = parseAlign(styles["text-align"] ?? el.attribs.align);
   const color = normalizeColor(styles.color);
   const fontSize = parseFontSize(styles["font-size"]);
   const html =

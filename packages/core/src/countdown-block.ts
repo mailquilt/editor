@@ -65,7 +65,7 @@ const COUNTDOWN_DEFAULTS = {
   label: "Offer ends in",
   labelColor: "#52525b",
   style: "boxed" as const,
-  targetDate: "2026-12-31T23:59:59Z",
+  targetDate: "2030-12-31T23:59:59Z",
 };
 
 const COUNTDOWN_FIELDS: readonly PublicSettingsField[] = [

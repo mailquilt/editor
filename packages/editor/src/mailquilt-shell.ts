@@ -193,10 +193,16 @@ const downloadFile = (name: string, type: string, text: string) => {
  * Accepts `heading`, `actions`, `save-key` (`saveKey`),
  * `theme` (`"light" | "dark" | "auto"`), `chrome` (`"floating" | "docked"`),
  * `preset` (`"studio" | "simple"`), and forwards every `HostAppProperties`
- * property to `<mailquilt-editor>`. Emits `mq-change`, `mq-error`, and `mq-presence`,
- * and exposes `exportHtml()`, `exportText()`, `apply()`, `applyRemote()`,
- * `select()`, `getSelection()`, `setPresence()`, `clearPresence()`, and
- * `subscribeOperations()`.
+ * property to `<mailquilt-editor>`. Emits `mq-change`, `mq-error`,
+ * `mq-presence`, `mq-selection-change`, and `mq-view-change`, and forwards
+ * `exportHtml()`, `exportText()`, `apply()`, `applyAll()`, `applyHtml()`,
+ * `applyRemote()`, `undo()`, `redo()`, `getMode()`/`setMode()`,
+ * `getDevice()`/`setDevice()`, `getPreset()`/`setPreset()`,
+ * `getLocale()`/`setLocale()`, `openInspector()`, `openRows()`/`closeRows()`,
+ * `openAddPanel()`/`closeAddPanel()`, `openAi()`/`closeAi()`,
+ * `openComments()`/`closeComments()`, `openHtmlSwitch()`, `exitTextEditing()`,
+ * `select()`, `getSelection()`, `setPresence()`, `clearPresence()`,
+ * `subscribeOperations()`, and `subscribeHtmlOperations()`.
  *
  * @fires {MailquiltChangeEvent} mq-change - Fired after each edit with `{ document }`.
  * @fires {MailquiltErrorEvent} mq-error - Fired when a document assigned to `value` is refused, with `{ reason }`.

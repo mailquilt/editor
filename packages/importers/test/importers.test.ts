@@ -629,4 +629,37 @@ describe("importHtml & importEmail", () => {
       nestedCols: 2,
     });
   });
+
+  it("preserves styles on unwrapped anchors/paragraphs and emits stripped-script warnings for rich-text scripts", () => {
+    const centeredImg = importHtml(
+      '<html><body><p style="text-align:center"><img src="https://cdn.example/pic.png" alt="Logo"></p></body></html>'
+    );
+    const styledAnchor = importHtml(
+      '<html><body><a href="https://example.com" style="color:#112233;font-size:18px;text-align:right">Read more</a></body></html>'
+    );
+    const scriptInMjml = importMjml(
+      "<mjml><mj-body><mj-section><mj-column><mj-text><p>Hi<script>alert(1)</script></p></mj-text></mj-column></mj-section></mj-body></mjml>"
+    );
+
+    const imgBlock = centeredImg.document.rows[0]?.columns[0]?.blocks[0];
+    const anchorBlock = styledAnchor.document.rows[0]?.columns[0]?.blocks[0];
+    expect({
+      anchorAlign:
+        anchorBlock?.type === "text" ? anchorBlock.props.align : undefined,
+      anchorColor:
+        anchorBlock?.type === "text" ? anchorBlock.props.color : undefined,
+      anchorFontSize:
+        anchorBlock?.type === "text" ? anchorBlock.props.fontSize : undefined,
+      imgAlign: imgBlock?.type === "image" ? imgBlock.props.align : undefined,
+      mjmlStrippedScript: scriptInMjml.warnings.some(
+        (w) => w.code === "stripped-script"
+      ),
+    }).toStrictEqual({
+      anchorAlign: "right",
+      anchorColor: "#112233",
+      anchorFontSize: 18,
+      imgAlign: "center",
+      mjmlStrippedScript: true,
+    });
+  });
 });

@@ -391,6 +391,21 @@ const upsertEntry = (
   state.orderedEntries.push(created);
 };
 
+const emailSnapshot = (doc: BlocksDocument) =>
+  doc.translations === undefined
+    ? structuredClone(doc.settings)
+    : structuredClone({ ...doc.settings, translations: doc.translations });
+
+const summarizeEmailCommands = (commands: readonly Command[]): string => {
+  const allTranslations = commands.every(
+    (cmd) => cmd.type === "setTranslation" || cmd.type === "removeTranslation"
+  );
+  if (allTranslations) {
+    return "Update email translations";
+  }
+  return "Update email settings and Email style";
+};
+
 const recordEmailEntry = (
   state: PlanBuilderState,
   command: Command,
@@ -400,8 +415,8 @@ const recordEmailEntry = (
     state,
     "email",
     () => ({
-      after: structuredClone(stepAfter.settings),
-      before: structuredClone(state.initialDoc.settings),
+      after: emailSnapshot(stepAfter),
+      before: emailSnapshot(state.initialDoc),
       commands: [command],
       id: "email",
       kind: "modified",
@@ -410,8 +425,8 @@ const recordEmailEntry = (
     }),
     (entry) => {
       entry.commands.push(command);
-      entry.after = structuredClone(stepAfter.settings);
-      entry.summary = "Update email settings and Email style";
+      entry.after = emailSnapshot(stepAfter);
+      entry.summary = summarizeEmailCommands(entry.commands);
     }
   );
 };

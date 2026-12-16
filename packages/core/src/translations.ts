@@ -53,8 +53,6 @@ export interface BlockTranslationOverride {
   content?: RichTextDocument | RichTextHeadingDocument;
   label?: string;
   alt?: string;
-  /** @deprecated Unused; retained for v6/v7 document backwards compatibility. */
-  title?: string;
   href?: string;
   rows?: TableCell[][];
 }
@@ -89,7 +87,6 @@ const blockTranslationOverrideSchema: v.GenericSchema<
     href: v.optional(linkHrefSchema),
     label: v.optional(v.string()),
     rows: v.optional(tableRowsSchema),
-    title: v.optional(v.string()),
   })
 );
 
