@@ -1001,8 +1001,13 @@ test("the sizes and accent the site states are the editor's own", async ({
   await setWidth(EDITOR_PHONE_WIDTH);
   await expect(redo).toBeVisible();
 
-  // Wide enough for the short starter email and its controls, so EDITOR_MIN_HEIGHT sets the height.
+  // Wide enough for the short starter email and its controls: with Email style
+  // hidden so the Inspector fits inside the floor, EDITOR_MIN_HEIGHT sets the height.
   await setWidth(1200);
+  await bare.evaluate((element) => {
+    (element as HTMLElement & { hideEmailStyle?: boolean }).hideEmailStyle =
+      true;
+  });
   await expect
     .poll(() => bare.evaluate((element) => element.clientHeight))
     .toBe(EDITOR_MIN_HEIGHT);
