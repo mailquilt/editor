@@ -101,10 +101,12 @@ export const canvasStyles = css`
     display: none;
   }
 
-  .app[data-simple]:not([data-phone]) .row-frame:hover > .row,
-  .app[data-simple]:not([data-phone])
-    .block[data-rich]:hover:not([aria-current="true"], :focus-visible) {
-    outline: none;
+  @media (hover: hover) and (pointer: fine) {
+    .app[data-simple]:not([data-phone]) .row-frame:hover > .row,
+    .app[data-simple]:not([data-phone])
+      .block[data-rich]:hover:not([aria-current="true"], :focus-visible) {
+      outline: none;
+    }
   }
 
   .app[data-simple]
@@ -122,8 +124,8 @@ export const canvasStyles = css`
 
   /* In Style: what the setting being looked at changes, and what keeps its own. */
   [data-style-mark="changes"] {
-    outline: 2px solid var(--mq-color-accent);
-    outline-offset: 2px;
+    outline: 1.5px solid var(--mq-color-accent);
+    outline-offset: -1.5px;
   }
 
   /* A selected Block that's marked says what the setting does, in its place. */
@@ -164,14 +166,18 @@ export const canvasStyles = css`
   }
 
   .style-tag.keeps {
-    background: var(--mq-color-surface);
-    box-shadow: var(--_mq-float-shadow);
+    background: var(--_mq-surface-raised);
+    box-shadow: var(--_mq-micro-shadow);
     color: var(--mq-color-text-muted);
   }
 
-  .app:not([data-phone]) .row-frame:hover > .row {
-    outline: 1px dashed var(--mq-color-outline-hover);
-    outline-offset: -1px;
+  @media (hover: hover) and (pointer: fine) {
+    .app:not([data-phone])
+      .row-frame:hover:not([data-row-selected]):not(:has([aria-current="true"]))
+      > .row {
+      outline: 1px dashed var(--mq-color-outline-hover);
+      outline-offset: -1px;
+    }
   }
 
   /*
@@ -181,16 +187,23 @@ export const canvasStyles = css`
   .block:hover::after,
   .block[aria-current="true"]::after,
   .column[data-column-selected] > .column-box::after {
-    background: var(--mq-color-surface);
-    border-radius: 4px 4px 0 0;
+    background: var(--_mq-surface-raised);
+    border-radius: var(--_mq-radius-xs) var(--_mq-radius-xs) 0 0;
     bottom: 100%;
-    box-shadow: var(--_mq-float-shadow);
+    box-shadow: var(--_mq-micro-shadow);
     color: var(--mq-color-text-muted);
     font:
-      600 10px / 16px var(--mq-font-family),
+      600 var(--_mq-font-size-tag) / 18px var(--mq-font-family),
       sans-serif;
     position: absolute;
     z-index: var(--_mq-layer-tags);
+  }
+
+  /* Float Block tags 3px clear of the outer border edge with full rounded corners so they never notch into rounded Box corners or sit on thick borders. */
+  .block:hover::after,
+  .block[aria-current="true"]::after {
+    border-radius: var(--_mq-radius-xs);
+    bottom: calc(100% + var(--_mq-block-bw, 0px) + 3px);
   }
 
   .row-frame[data-row-selected] > .row-tag,
@@ -199,11 +212,11 @@ export const canvasStyles = css`
     background: var(--mq-color-accent);
     box-shadow: none;
     color: var(--mq-color-on-accent);
+    z-index: calc(var(--_mq-layer-tags) + 1);
   }
 
   /*
-   * Flush 21px architectural selection tab for active Conditional / Repeating
-   * Rows and Blocks (Direction A Refined), sitting directly on the 1.5px frame.
+   * 21px selection tab for active Conditional / Repeating Rows and Blocks.
    */
   .dyn-tab {
     align-items: center;
@@ -228,6 +241,12 @@ export const canvasStyles = css`
     z-index: calc(var(--_mq-layer-tags) + 1);
   }
 
+  .block > .dyn-tab {
+    border-radius: var(--_mq-radius-xs);
+    bottom: calc(100% + var(--_mq-block-bw, 0px) + 3px);
+    inset-inline-start: calc(-1 * var(--_mq-block-bw, 0px));
+  }
+
   .dyn-meta {
     background: var(--mq-color-surface);
     border: 1px solid var(--mq-color-border);
@@ -245,6 +264,12 @@ export const canvasStyles = css`
     z-index: var(--_mq-layer-tags);
   }
 
+  .block > .dyn-meta {
+    border-radius: var(--_mq-radius-xs);
+    inset-inline-end: calc(-1 * var(--_mq-block-bw, 0px));
+    top: calc(100% + var(--_mq-block-bw, 0px) + 3px);
+  }
+
   .block[data-has-dyn-tab][aria-current="true"]::after,
   .row-frame[data-has-dyn-tab][data-row-selected] > .row-tag {
     display: none;
@@ -260,7 +285,9 @@ export const canvasStyles = css`
   }
 
   .row-frame:has(.add-picker) > .row-tag,
-  .row-frame:has(.add-picker) .margin-actions {
+  .row-frame:has(.add-picker) .margin-actions,
+  .row-frame:has([data-place="linkField"], [data-place="mergeTagPicker"])
+    > .row-tag {
     display: none;
   }
 
@@ -270,9 +297,16 @@ export const canvasStyles = css`
     display: none;
   }
 
-  /* While typing in a text Block, keep neighboring Block hover tags out of the way. */
+  .email[data-dragging] .drag-handle {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* While typing in a text Block, keep non-hovered hover tags quiet. */
+  .email:has(.ProseMirror:focus) .block:hover:not([aria-current="true"])::after,
   .email:has(.ProseMirror:focus)
-    .block:hover:not([aria-current="true"])::after {
+    .row-frame:not([data-row-selected], :hover)
+    > .row-tag {
     opacity: 0;
     pointer-events: none;
   }
@@ -288,12 +322,19 @@ export const canvasStyles = css`
     pointer-events: none;
     /* It drags the Row, which a touch would otherwise scroll the page for. */
     touch-action: none;
+    transition: opacity 110ms ease;
   }
 
-  .row-frame:hover > .row-tag,
   .row-frame[data-row-selected] > .row-tag {
     opacity: 1;
     pointer-events: auto;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .row-frame:hover > .row-tag {
+      opacity: 1;
+      pointer-events: auto;
+    }
   }
 
   /* With no hover to bring it out, it shows, as a Block's handle does. */
@@ -325,7 +366,7 @@ export const canvasStyles = css`
     flex-direction: column;
     min-width: 0;
     position: relative;
-    transition: background-color 120ms;
+    transition: background-color 120ms ease;
   }
 
   /* While a Block is dragged, where it can land, and where it will. */
@@ -339,8 +380,8 @@ export const canvasStyles = css`
       var(--mq-color-accent-soft),
       var(--mq-color-accent-soft)
     );
-    outline: 2px solid var(--mq-color-accent);
-    outline-offset: -2px;
+    outline: 1px dashed var(--mq-color-accent);
+    outline-offset: -1px;
   }
 
   /* An Image Block that files dragged over it would give its image. */
@@ -355,7 +396,6 @@ export const canvasStyles = css`
 
   .column.empty {
     min-height: 112px;
-    padding: var(--mq-space-2);
   }
 
   .column-box {
@@ -371,21 +411,25 @@ export const canvasStyles = css`
 
   /*
    * Quiet until the pointer or focus comes to it, and a drop target while a
-   * Block is dragged over it.
+   * Block is dragged over it. Margin keeps the dashed drop-zone inset inside
+   * the Column's true edge so a Column border or selection outline never
+   * collides with the rounded button corners.
    */
   .placeholder {
     display: flex;
     flex: 1;
+    margin: var(--mq-space-2);
     min-width: 0;
     position: relative;
   }
 
   .placeholder-button {
     align-items: center;
-    background: var(--mq-color-surface);
-    border: 1.5px dashed var(--mq-color-border-strong);
+    background: color-mix(in srgb, var(--mq-color-stand-in) 22%, white);
+    border: 1.5px dashed
+      color-mix(in srgb, var(--mq-color-on-stand-in) 34%, transparent);
     border-radius: var(--mq-radius-small);
-    color: var(--mq-color-text-muted);
+    color: var(--mq-color-on-stand-in);
     cursor: pointer;
     display: flex;
     flex: 1;
@@ -397,38 +441,57 @@ export const canvasStyles = css`
     padding: var(--mq-space-3) var(--mq-space-2);
     text-align: center;
     transition:
-      background-color 120ms,
-      border-color 120ms,
-      color 120ms;
+      background-color 120ms ease,
+      border-color 120ms ease,
+      color 120ms ease;
   }
 
   .placeholder-button[aria-expanded="true"],
   .email[data-dragging] .column[data-drop-target] .placeholder-button {
+    background: color-mix(in srgb, var(--mq-color-accent) 5%, white);
     border-color: var(--mq-color-accent);
-    color: var(--mq-color-accent-strong);
+    color: color-mix(in srgb, var(--mq-color-on-stand-in) 80%, black);
+  }
+
+  .placeholder-button[aria-expanded="true"] .placeholder-icon,
+  .email[data-dragging]
+    .column[data-drop-target]
+    .placeholder-button
+    .placeholder-icon {
+    background: color-mix(in srgb, var(--mq-color-accent) 12%, white);
+    box-shadow: inset 0 0 0 1px var(--mq-color-accent);
+    color: color-mix(in srgb, var(--mq-color-accent) 80%, black);
   }
 
   @media (hover: hover) and (pointer: fine) {
     .placeholder-button:hover {
+      background: color-mix(in srgb, var(--mq-color-accent) 5%, white);
       border-color: var(--mq-color-accent);
-      color: var(--mq-color-accent-strong);
+      color: color-mix(in srgb, var(--mq-color-on-stand-in) 80%, black);
+    }
+
+    .placeholder-button:hover .placeholder-icon {
+      background: color-mix(in srgb, var(--mq-color-accent) 12%, white);
+      box-shadow: inset 0 0 0 1px var(--mq-color-accent);
+      color: color-mix(in srgb, var(--mq-color-accent) 80%, black);
     }
   }
 
   .placeholder-icon {
     align-items: center;
-    background: var(--mq-color-surface);
+    background: #ffffff;
     border-radius: 50%;
-    box-shadow: inset 0 0 0 1px var(--mq-color-border-strong);
+    box-shadow: inset 0 0 0 1px
+      color-mix(in srgb, var(--mq-color-on-stand-in) 30%, transparent);
     display: flex;
     height: 28px;
     justify-content: center;
-    transition: transform 140ms var(--_mq-ease-out);
+    transition: transform var(--_mq-dur-press) var(--_mq-ease-out);
     width: 28px;
   }
 
   .placeholder-button:active .placeholder-icon {
-    transform: scale(0.95);
+    transform: scale(var(--_mq-press-scale));
   }
 
   .block {
@@ -446,58 +509,85 @@ export const canvasStyles = css`
       72px;
   }
 
-  .app:not([data-phone])
-    .block:hover:not([aria-current="true"], :focus-visible) {
-    outline: 1px solid var(--mq-color-outline-hover);
-    outline-offset: -1px;
+  @media (hover: hover) and (pointer: fine) {
+    .app:not([data-phone])
+      .block:hover:not([aria-current="true"], :focus-visible) {
+      outline: 1px solid var(--mq-color-outline-hover);
+      outline-offset: -1px;
+    }
   }
 
   /*
-   * Studio v2 selection outline: crisp 1.5px accent frame with soft inner halo.
+   * Studio v2 selection outline: crisp 1.5px accent frame.
+   * Rows & Columns inset inside their bounds; Blocks hug the outer edge
+   * (outline-offset: 0) so a Block's own border and rounded corners stay
+   * visible without square-vs-rounded corner conflicts.
    */
   .row-frame[data-row-selected] > .row,
-  .block[aria-current="true"],
   .column[data-column-selected] > .column-box {
-    box-shadow: inset 0 0 0 2px rgb(255 255 255 / 55%);
+    box-shadow: inset 0 0 0 2px rgb(255 255 255 / 80%);
+    outline: 1.5px solid var(--mq-color-accent);
+    outline-offset: -1.5px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .block[aria-current="true"] {
     outline: 1.5px solid var(--mq-color-accent);
     outline-offset: -1.5px;
   }
 
-  /* Stands out from a Block that's only selected, or whose text has focus. */
+  .app[data-phone] .block[aria-current="true"] {
+    z-index: var(--_mq-layer-tags);
+  }
+
+  .app:not([data-simple]) .block:has(.ProseMirror:focus-visible) {
+    outline: 2px solid var(--mq-color-accent);
+    outline-offset: -2px;
+  }
+
+  /* Stands out from a Block that's only selected, without tinting the email paper. */
   .block:focus-visible {
-    background-color: var(--mq-color-accent-soft);
-    outline: 2.5px solid var(--_mq-block-focus);
-    outline-offset: -2.5px;
+    box-shadow: 0 0 0 3px
+      color-mix(in srgb, var(--mq-color-accent) 22%, transparent);
+    outline: 2px solid var(--_mq-block-focus);
+    outline-offset: -2px;
   }
 
   /*
    * Selected Block/Row quick actions floating outside the right edge of the
-   * email paper (never overlapping email content). On non-rightmost columns of
-   * a multi-column Row, tuck horizontally above the block's top-right corner so
-   * adjacent columns stay uncovered.
+   * email paper (never overlapping email content). Anchored to the top edge
+   * and clamped inside the canvas by tool-fitting.ts so bottom blocks never
+   * clip Delete.
    */
   .margin-actions {
-    background: var(--_mq-surface-card-head);
-    border-radius: 8px;
-    box-shadow: var(--_mq-float-shadow);
+    background: var(--_mq-surface-raised);
+    border-radius: var(--mq-radius-small);
+    box-shadow: var(--_mq-micro-shadow);
     display: flex;
     flex-direction: column;
     gap: 1px;
-    inset-block-start: 50%;
-    inset-inline-start: calc(100% + 6px);
-    padding: 3px 2px;
+    inset-block-start: 0;
+    inset-inline-start: calc(100% + 8px);
+    padding: 3px;
     position: absolute;
-    transform: translateY(-50%);
     z-index: var(--_mq-layer-tags);
   }
 
+  .block > .margin-actions {
+    inset-block-start: calc(-1 * var(--_mq-block-bw, 0px));
+    inset-inline-start: calc(100% + var(--_mq-block-bw, 0px) + 8px);
+  }
+
   .column:not(:last-child) .block > .margin-actions {
+    border-radius: var(--mq-radius-small);
+    bottom: calc(100% + var(--_mq-block-bw, 0px) + 4px);
     flex-direction: row;
-    inset-block-start: -4px;
-    inset-inline-end: 0;
+    inset-block-start: auto;
+    inset-inline-end: calc(-1 * var(--_mq-block-bw, 0px));
     inset-inline-start: auto;
-    padding: 2px 3px;
-    transform: translateY(-100%);
+    padding: 2px;
+    z-index: calc(var(--_mq-layer-tags) + 2);
   }
 
   .block:has([data-place="linkField"], [data-place="mergeTagPicker"])
@@ -506,14 +596,14 @@ export const canvasStyles = css`
   }
 
   .margin-actions .icon-button {
-    border-radius: 5px;
+    border-radius: var(--_mq-radius-xs);
     height: 24px;
     width: 24px;
   }
 
   .margin-actions .icon-button .icon {
-    height: 13px;
-    width: 13px;
+    height: var(--_mq-icon-sm);
+    width: var(--_mq-icon-sm);
   }
 
   .email[data-dragging] .margin-actions {
@@ -525,15 +615,25 @@ export const canvasStyles = css`
    * The type of Block, at the start. It takes no clicks, so it never covers
    * the Block above.
    */
-  .block:hover::after,
   .block[aria-current="true"]::after,
   .column[data-column-selected] > .column-box::after {
     content: attr(data-label);
-    inset-inline-start: 0;
+    inset-inline-start: calc(-1 * var(--_mq-block-bw, 0px));
     letter-spacing: 0.01em;
-    padding: 0 6px;
+    padding: 0 7px;
     pointer-events: none;
     white-space: nowrap;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .block:hover::after {
+      content: attr(data-label);
+      inset-inline-start: calc(-1 * var(--_mq-block-bw, 0px));
+      letter-spacing: 0.01em;
+      padding: 0 7px;
+      pointer-events: none;
+      white-space: nowrap;
+    }
   }
 
   /*
@@ -548,48 +648,60 @@ export const canvasStyles = css`
     padding: 0;
   }
 
-  /* What's dragged stays where it was, unseen, while its copy moves. */
+  /* Vacated source slot stays faintly visible so the origin reads cleanly. */
   [data-drag-source] {
-    opacity: 0;
+    opacity: 0.22;
   }
 
   /*
-   * The Block or Row that follows the pointer, which also shows what's under
-   * it. On the color of the Row it's in, or else the email's, as its text is
-   * meant to be read on that. A Row's own color is inside it.
+   * Elevated lift on every dragged ghost (canvas Blocks, Rows, and Add tiles).
    */
+  [data-drag-ghost] {
+    border-radius: var(--mq-radius-small);
+    box-shadow:
+      0 0 0 1px var(--mq-color-accent),
+      var(--mq-shadow);
+    opacity: 0.92;
+  }
+
   .block[data-drag-ghost],
   .row-frame[data-drag-ghost] {
     background: var(--_mq-row-background, var(--_mq-email-background));
-    box-shadow: var(--mq-shadow);
-    opacity: 0.85;
+    outline: none;
+  }
+
+  [data-drag-ghost] .drag-handle,
+  [data-drag-ghost] .margin-actions {
+    opacity: 0 !important;
+    pointer-events: none;
   }
 
   /*
-   * Narrower than a Text Block's padding, so that a press on any text selects it
-   * instead of dragging the Block.
+   * Outer gutter drag handle: 24px wide to meet WCAG 2.5.8 target floor inside
+   * the 36px canvas gutter.
    */
   .drag-handle {
     align-items: center;
-    background: var(--_mq-surface-card-head);
+    background: var(--_mq-surface-raised);
     border: 0;
-    border-radius: 5px;
-    box-shadow: var(--_mq-float-shadow);
+    border-radius: var(--_mq-radius-xs);
+    box-shadow: var(--_mq-micro-shadow);
     color: var(--mq-color-text-muted);
     cursor: grab;
     display: flex;
-    height: 26px;
+    height: 28px;
     inset-block-start: 50%;
-    inset-inline-end: calc(100% + 6px);
+    inset-inline-end: calc(100% + var(--_mq-block-bw, 0px) + 6px);
     inset-inline-start: auto;
     justify-content: center;
     opacity: 0;
     position: absolute;
     touch-action: none;
     transform: translateY(-50%);
+    transition: opacity 110ms ease;
     -webkit-user-select: none;
     user-select: none;
-    width: 20px;
+    width: 24px;
     z-index: var(--_mq-layer-handle);
   }
 
@@ -597,16 +709,26 @@ export const canvasStyles = css`
     display: none;
   }
 
+  /* On phones, keep the selected Block tag above the block; only the very first Block tucks inside. */
   .app[data-phone] .block[aria-current="true"]::after {
-    border-end-end-radius: 5px;
-    bottom: auto;
-    font-size: 10px;
-    inset-block-start: 0;
+    border-radius: var(--_mq-radius-xs);
+    bottom: calc(100% + 3px);
+    font-size: var(--_mq-font-size-tag);
+    inset-block-start: auto;
     inset-inline-end: auto;
     inset-inline-start: 0;
-    line-height: 16px;
-    padding: 0 5px;
+    line-height: 18px;
+    padding: 0 6px;
     transform: none;
+  }
+
+  .app[data-phone]
+    .row-frame:first-child
+    .block:first-child[aria-current="true"]::after {
+    border-radius: 0;
+    border-end-end-radius: var(--_mq-radius-xs);
+    bottom: auto;
+    inset-block-start: 0;
   }
 
   /* Inner columns keep a compact corner grip so it never covers column text. */
@@ -620,14 +742,20 @@ export const canvasStyles = css`
   }
 
   .drag-handle .icon {
-    height: 14px;
-    width: 14px;
+    height: var(--_mq-icon-sm);
+    width: var(--_mq-icon-sm);
   }
 
-  .block:hover .drag-handle,
   .block[aria-current="true"] .drag-handle {
     opacity: 1;
     z-index: var(--_mq-layer-shown-handle);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .block:hover .drag-handle {
+      opacity: 1;
+      z-index: var(--_mq-layer-shown-handle);
+    }
   }
 
   @media (hover: none) {
@@ -640,7 +768,7 @@ export const canvasStyles = css`
    * Only a thin Spacer's handle reaches past its Block. While it's hidden it
    * leaves that space alone. While it shows, it's on top, to be pressed.
    */
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     .block:has(> .padded-block > .spacer):not(:hover, [aria-current="true"])
       .drag-handle {
       pointer-events: none;
@@ -734,9 +862,9 @@ export const canvasStyles = css`
 
   /* On a Block, above its end corner, clear of its content and its own tag. */
   .block > .away-tag {
-    bottom: 100%;
+    bottom: calc(100% + var(--_mq-block-bw, 0px) + 3px);
     inset-block-start: auto;
-    inset-inline: auto 0;
+    inset-inline: auto calc(-1 * var(--_mq-block-bw, 0px));
   }
 
   .away-tag .icon {
@@ -770,10 +898,11 @@ export const canvasStyles = css`
    * in the editor's colors, read on any email background and in either theme.
    */
   .start-slot {
-    background: var(--mq-color-surface);
-    border: 1.5px dashed var(--mq-color-border-strong);
-    border-radius: var(--mq-radius-small);
-    color: var(--mq-color-text-muted);
+    background: color-mix(in srgb, var(--mq-color-stand-in) 22%, white);
+    border: 1.5px dashed
+      color-mix(in srgb, var(--mq-color-on-stand-in) 34%, transparent);
+    border-radius: var(--mq-radius-large);
+    color: var(--mq-color-on-stand-in);
     font: var(--mq-font-size) / 1.45 var(--mq-font-family);
     padding: calc(var(--mq-space-5) + var(--mq-space-3)) var(--mq-space-5);
     text-align: center;
@@ -781,7 +910,7 @@ export const canvasStyles = css`
   }
 
   .start-title {
-    color: var(--mq-color-text);
+    color: color-mix(in srgb, var(--mq-color-on-stand-in) 45%, black);
     font-size: var(--_mq-font-size-bar-title);
     font-weight: 600;
     margin: 0 0 var(--mq-space-1);
@@ -800,8 +929,25 @@ export const canvasStyles = css`
   }
 
   .start-layouts .add-tile {
-    min-height: 40px;
-    width: 64px;
+    background: #ffffff;
+    border-color: color-mix(
+      in srgb,
+      var(--mq-color-on-stand-in) 26%,
+      transparent
+    );
+    border-radius: var(--mq-radius-small);
+    color: var(--mq-color-on-stand-in);
+    min-height: 46px;
+    padding: 8px 6px;
+    width: 74px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .start-layouts .add-tile:hover {
+      background: color-mix(in srgb, var(--mq-color-stand-in) 28%, white);
+      border-color: var(--mq-color-accent);
+      color: color-mix(in srgb, var(--mq-color-on-stand-in) 45%, black);
+    }
   }
 `;
 
@@ -1052,7 +1198,12 @@ const blockBoxLook = (block: Block) => {
     "padding-left": _left,
     ...box
   } = blockBoxStyles(block);
-  return { ...box, "--_mq-block-padding": blockPaddingCss(block) };
+  const bw = (block.props as { borderWidth?: number }).borderWidth;
+  return {
+    ...box,
+    ...(bw ? { "--_mq-block-bw": `${bw}px` } : {}),
+    "--_mq-block-padding": blockPaddingCss(block),
+  };
 };
 
 const isRtlEmail = (email: BlocksDocument) =>

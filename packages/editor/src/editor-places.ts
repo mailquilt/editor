@@ -177,12 +177,12 @@ export const PLACES = {
   topMenu: {},
   /** On a phone, the top bar's button that opens its menu. */
   topMenuButton: {},
-  /** The layouts from the Rows list's +, which add an empty Row. */
-  rowsAdd: {},
   /** A Row's Save Row trigger button inside the Rows list. */
   rowsSaveButton: { press: "keepsFocus" },
   /** The Save Row popover on desktop or bottom sheet on phones. */
   saveRowPopover: {},
+  /** The unified Color Picker popover on desktop or bottom sheet on phones. */
+  colorPopover: { press: "keepsFocus" },
   /** The layouts on an email with no Rows, which add its first. */
   startLayouts: {},
   /** The line in the Rows list that shows where a dragged Row would land. */

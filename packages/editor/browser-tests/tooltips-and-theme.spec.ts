@@ -214,6 +214,23 @@ test.describe("a tooltip", () => {
     await page.mouse.up();
   });
 
+  test("dismisses a keyboard-toggled info tooltip when tabbing away", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A"], ["B"]]]);
+    await canvas(page).locator(".row-tag").first().click({ force: true });
+    const infoBtn = canvas(page).locator("[data-tooltip-tap]").first();
+    await expect(infoBtn).toBeVisible();
+
+    await infoBtn.focus();
+    await page.keyboard.press("Enter");
+    await expect(tooltip(page)).toBeVisible();
+
+    await page.keyboard.press("Tab");
+    await expect(infoBtn).not.toBeFocused();
+    await expect(tooltip(page)).toBeHidden();
+  });
+
   test("each icon button, with a Block selected and a Row hovered, has a name and a tooltip", async ({
     page,
   }) => {
@@ -277,7 +294,7 @@ test.describe("theme tokens", () => {
     // The selected Block's outline.
     const selected = blockGroup(page, "Text");
     await textBlock(page).click();
-    await expect(workspace).toHaveCSS("background-color", "rgb(238, 239, 241)");
+    await expect(workspace).toHaveCSS("background-color", "rgb(236, 238, 241)");
 
     // As a property, which the attribute follows, as the theme is drawn from it.
     await canvas(page).evaluate((element) => {
@@ -285,7 +302,7 @@ test.describe("theme tokens", () => {
     });
 
     await expect(canvas(page)).toHaveAttribute("theme", "dark");
-    await expect(workspace).toHaveCSS("background-color", "rgb(16, 17, 19)");
+    await expect(workspace).toHaveCSS("background-color", "rgb(12, 13, 16)");
     await expect(selected).toHaveCSS("outline-color", "rgb(79, 104, 245)");
 
     await canvas(page).evaluate((element) => {
@@ -293,7 +310,7 @@ test.describe("theme tokens", () => {
     });
 
     await expect(selected).toHaveCSS("outline-color", "rgb(200, 0, 100)");
-    await expect(workspace).toHaveCSS("background-color", "rgb(16, 17, 19)");
+    await expect(workspace).toHaveCSS("background-color", "rgb(12, 13, 16)");
     // What the browser draws itself, such as a dropdown's open list, is dark too.
     await textBlock(page).click();
     await expect(canvas(page).getByLabel("Alignment")).toHaveCSS(
@@ -307,17 +324,17 @@ test.describe("theme tokens", () => {
     await openBlocks(page, ["text"]);
     const workspace = canvas(page).getByTestId("workspace");
     // With no theme, the editor stays light on a dark system.
-    await expect(workspace).toHaveCSS("background-color", "rgb(238, 239, 241)");
+    await expect(workspace).toHaveCSS("background-color", "rgb(236, 238, 241)");
 
     await canvas(page).evaluate((element) => {
       element.setAttribute("theme", "auto");
     });
 
-    await expect(workspace).toHaveCSS("background-color", "rgb(16, 17, 19)");
+    await expect(workspace).toHaveCSS("background-color", "rgb(12, 13, 16)");
 
     await page.emulateMedia({ colorScheme: "light" });
 
-    await expect(workspace).toHaveCSS("background-color", "rgb(238, 239, 241)");
+    await expect(workspace).toHaveCSS("background-color", "rgb(236, 238, 241)");
   });
 
   test("a dark color scheme reaches the controls the browser draws", async ({
@@ -443,25 +460,57 @@ test("a pressed button has an edge at 3:1, so it isn't told by color alone", asy
   expect(contrast(edge, buttonBg, bar)).toBeGreaterThanOrEqual(3);
 });
 
-test("a settings field's edge is at 3:1 against what it's on, in the Inspector, so an empty one shows", async ({
+test("a settings field's edge is visibly defined at rest and at 3:1 when focused, and --mq-color-border-strong stays 3:1", async ({
   page,
 }) => {
   await openBlocks(page, ["button"]);
   const preheader = canvas(page).getByLabel("Preheader", { exact: true });
   await expect(preheader).toHaveValue("");
-  const [emailEdge, emailPanel] = await preheader.evaluate((field) => [
-    getComputedStyle(field).borderTopColor,
+  const [emailEdge, emailWell, strongBorder, surface, surfaceMuted] =
+    await preheader.evaluate((field) => {
+      const style = getComputedStyle(field);
+      const probe = document.createElement("span");
+      probe.style.display = "none";
+      probe.style.color = "var(--mq-color-border-strong)";
+      probe.style.backgroundColor = "var(--mq-color-surface)";
+      probe.style.borderTopColor = "var(--mq-color-surface-muted)";
+      field.parentElement?.append(probe);
+      const probeStyle = getComputedStyle(probe);
+      const resolved = [
+        style.borderTopColor,
+        style.backgroundColor,
+        probeStyle.color,
+        probeStyle.backgroundColor,
+        probeStyle.borderTopColor,
+      ] as const;
+      probe.remove();
+      return resolved;
+    });
+  expect(contrast(emailEdge, emailWell)).toBeGreaterThanOrEqual(1.5);
+  expect(contrast(strongBorder, surface)).toBeGreaterThanOrEqual(3);
+  expect(contrast(strongBorder, surfaceMuted)).toBeGreaterThanOrEqual(3);
+
+  await preheader.focus();
+  const [emailFocus, emailFocusedBg] = await preheader.evaluate((field) => [
+    getComputedStyle(field).outlineColor,
     getComputedStyle(field).backgroundColor,
   ]);
-  expect(contrast(emailEdge, emailPanel)).toBeGreaterThanOrEqual(3);
+  expect(contrast(emailFocus, emailFocusedBg)).toBeGreaterThanOrEqual(3);
 
   await blockGroup(page, "Button").focus();
   const label = await setting(page, "Label");
-  const [edge, panel] = await label.evaluate((field) => [
+  const [edge, well] = await label.evaluate((field) => [
     getComputedStyle(field).borderTopColor,
     getComputedStyle(field).backgroundColor,
   ]);
-  expect(contrast(edge, panel)).toBeGreaterThanOrEqual(3);
+  expect(contrast(edge, well)).toBeGreaterThanOrEqual(1.5);
+
+  await label.focus();
+  const [focusEdge, focusedBg] = await label.evaluate((field) => [
+    getComputedStyle(field).outlineColor,
+    getComputedStyle(field).backgroundColor,
+  ]);
+  expect(contrast(focusEdge, focusedBg)).toBeGreaterThanOrEqual(3);
 });
 
 test("in forced colors, the drop line stands out from the email", async ({

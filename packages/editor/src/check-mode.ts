@@ -76,7 +76,6 @@ const PREVIEWS_GAP_PX = 36;
 const LEAST_SIDE_BY_SIDE = 0.8;
 
 /** The HTML tab's widest, which leaves its lines room to read. */
-const CODE_WIDTH_PX = 840;
 
 /** How long a copy button says it copied. */
 const COPIED_SHOWN_MS = 2000;
@@ -150,11 +149,6 @@ export const checkStyles = css`
      * the switch and the captions, with a gap below. */
     --_mq-inbox-height: max(480px, var(--_mq-panel-height) - 140px);
     background-color: var(--mq-color-workspace);
-    background-image: radial-gradient(
-      var(--_mq-desk-grid) 1px,
-      transparent 1px
-    );
-    background-size: 20px 20px;
     display: flex;
     flex: 1 0 auto;
     min-height: 0;
@@ -170,19 +164,13 @@ export const checkStyles = css`
     --_mq-inbox-danger: #ff7a6e;
   }
 
-  :host([chrome="docked"]) .check {
-    background-image: none;
-  }
-
   .check-stage {
     align-items: center;
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
-    gap: var(--mq-space-4);
     min-width: 0;
-    padding: var(--mq-space-4) ${unsafeCSS(CHECK_STAGE_PADDING_PX)}px
-      ${unsafeCSS(CHECK_STAGE_PADDING_PX)}px;
+    padding: 0;
   }
 
   .check-stage-inner {
@@ -190,29 +178,38 @@ export const checkStyles = css`
     display: flex;
     flex-direction: column;
     gap: var(--mq-space-4);
-    max-width: calc(var(--_mq-inbox-width) + 300px + 36px);
+    max-width: calc(
+      var(--_mq-inbox-width) + 300px + 36px + 2 *
+        ${unsafeCSS(CHECK_STAGE_PADDING_PX)}px
+    );
+    padding: var(--mq-space-4) ${unsafeCSS(CHECK_STAGE_PADDING_PX)}px
+      ${unsafeCSS(CHECK_STAGE_PADDING_PX)}px;
     width: 100%;
   }
 
   .check-samples {
     align-items: center;
     background: var(--mq-color-surface);
+    border: 1px solid var(--mq-color-border);
     border-radius: var(--mq-radius);
-    box-shadow: var(--mq-shadow-small);
     display: flex;
     font-weight: 500;
     gap: var(--mq-space-2);
-    min-height: 34px;
+    min-height: var(--_mq-ctrl-h);
     padding: 0 var(--mq-space-3);
   }
 
-  /* Aligned with the preview below instead of floating awkwardly under Mode tabs. */
+  /* Full-width sub-toolbar anchored across the Check stage so tabs stay stationary
+   * and centered views below (Inbox, Plain text, HTML) never look misaligned. */
   .check-bar {
     align-items: center;
+    align-self: stretch;
+    border-block-end: 1px solid var(--mq-color-border);
     display: flex;
     flex-wrap: wrap;
     gap: var(--mq-space-2);
     justify-content: space-between;
+    padding: 10px ${unsafeCSS(CHECK_STAGE_PADDING_PX)}px;
   }
 
   .check-bar-start {
@@ -222,26 +219,26 @@ export const checkStyles = css`
     gap: var(--mq-space-2);
   }
 
-  /* Recessed track so the raised active tab reads clearly in both light and dark. */
+  /* Distinct track on the matte workspace so inactive tabs never blend in. */
   .check-views {
-    background: var(--_mq-segments-track);
+    background: var(--_mq-workspace-track);
     box-shadow: inset 0 0 0 1px var(--mq-color-border);
   }
 
   .check-views > .segment {
     flex: none;
-    height: 28px;
+    height: 26px;
     padding: 0 14px;
   }
 
   .check-device {
-    background: var(--_mq-segments-track);
+    background: var(--_mq-workspace-track);
     box-shadow: inset 0 0 0 1px var(--mq-color-border);
   }
 
   .check-device > .segment {
     flex: none;
-    height: 28px;
+    height: 26px;
     padding: 0 10px;
   }
 
@@ -251,13 +248,13 @@ export const checkStyles = css`
   }
 
   .check-sim {
-    background: var(--_mq-segments-track);
+    background: var(--_mq-workspace-track);
     box-shadow: inset 0 0 0 1px var(--mq-color-border);
   }
 
   .check-sim > .segment {
     flex: none;
-    height: 28px;
+    height: 26px;
     padding: 0 11px;
   }
 
@@ -270,7 +267,7 @@ export const checkStyles = css`
     display: inline-flex;
     font-size: var(--mq-font-size-small);
     gap: 6px;
-    height: 30px;
+    height: var(--_mq-ctrl-h);
     padding: 0 8px;
   }
 
@@ -298,6 +295,10 @@ export const checkStyles = css`
     padding-inline: 0 2px;
   }
 
+  .app[data-phone] .check-select-pill {
+    height: 40px;
+  }
+
   .app[data-phone] .check-select-pill select {
     font-size: 16px;
   }
@@ -308,7 +309,7 @@ export const checkStyles = css`
     font-size: var(--mq-font-size-small);
     font-variant-numeric: tabular-nums;
     margin: 0;
-    padding: 8px 14px;
+    padding: 8px 16px;
   }
 
   .check-sim-legend {
@@ -347,7 +348,9 @@ export const checkStyles = css`
   }
 
   .check-code.html {
-    width: ${unsafeCSS(CODE_WIDTH_PX)}px;
+    align-self: stretch;
+    max-width: none;
+    width: 100%;
   }
 
   .check-code-head {
@@ -473,10 +476,16 @@ export const checkStyles = css`
   }
 
   /* Copied, in green on the button's own surface, hovered or not. */
-  .check-code-head .copied,
-  .check-code-head .copied:hover {
+  .check-code-head .copied {
     background: var(--mq-color-surface);
     color: var(--mq-color-success);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .check-code-head .copied:hover {
+      background: var(--mq-color-surface);
+      color: var(--mq-color-success);
+    }
   }
 
   .check-code-body {
@@ -508,17 +517,19 @@ export const checkStyles = css`
   /* HTML doesn't, so each tag keeps its line, and it scrolls sideways. */
   .code-lines {
     flex: 1;
+    padding-block-end: var(--mq-space-5);
     padding-inline-end: var(--mq-space-5);
     white-space: pre;
   }
 
   /* The line numbers stay as the lines scroll sideways. */
   .code-gutter {
-    background: var(--mq-color-surface-muted);
+    background: var(--_mq-cm-gutter);
     border-inline-end: 1px solid var(--mq-color-border);
-    color: var(--mq-color-text-muted);
+    color: var(--_mq-cm-gutter-text);
     flex: none;
     font-variant-numeric: tabular-nums;
+    padding-block-end: var(--mq-space-5);
     inset-inline-start: 0;
     min-height: 100%;
     position: sticky;
@@ -527,15 +538,15 @@ export const checkStyles = css`
   }
 
   .code-name {
-    color: var(--mq-color-accent-strong);
+    color: var(--_mq-cm-tag);
   }
 
   .code-value {
-    color: var(--mq-color-success);
+    color: var(--_mq-cm-str);
   }
 
   .code-comment {
-    color: var(--mq-color-text-muted);
+    color: var(--_mq-cm-cmt);
   }
 
   .check-previews {
@@ -591,7 +602,9 @@ export const checkStyles = css`
   .inbox {
     background: var(--_mq-inbox-paper);
     border-radius: var(--mq-radius);
-    box-shadow: var(--mq-shadow-small);
+    box-shadow:
+      0 0 0 1px var(--mq-color-border),
+      var(--_mq-paper-shadow);
     color: var(--_mq-inbox-ink);
     display: flex;
     flex-direction: column;
@@ -669,6 +682,13 @@ export const checkStyles = css`
     width: max-content;
   }
 
+  .check:is([data-sim="darken"], [data-sim="invert"]) .phone-frame {
+    background: var(--_mq-inbox-paper);
+    box-shadow:
+      inset 0 0 0 1.5px var(--_mq-inbox-line),
+      var(--_mq-float-shadow);
+  }
+
   .phone-screen {
     background: var(--_mq-inbox-paper);
     border-radius: 33px;
@@ -717,6 +737,13 @@ export const checkStyles = css`
     display: block;
     flex: 1;
     min-height: 0;
+    transition: opacity 160ms var(--_mq-ease-out);
+  }
+
+  @starting-style {
+    .inbox-email {
+      opacity: 0;
+    }
   }
 
   /* Where the email will be, so it takes the same room when it arrives. */
@@ -745,13 +772,25 @@ export const checkStyles = css`
     background: var(--_mq-surface-card);
     border-radius: var(--mq-radius-large);
     box-shadow: var(--_mq-float-shadow);
+    display: flex;
+    flex-direction: column;
     font-variant-numeric: tabular-nums;
     max-height: calc(var(--_mq-panel-height) - 2 * var(--_mq-float-gap));
-    overflow-y: auto;
+    min-height: min(
+      420px,
+      calc(var(--_mq-panel-height) - 2 * var(--_mq-float-gap))
+    );
+    overflow: hidden;
     position: sticky;
     top: calc(
       var(--_mq-sticky-top) + var(--_mq-top-bar-height) + var(--_mq-float-gap)
     );
+  }
+
+  #check-problems {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
   }
 
   :host([chrome="docked"]) .check-dock {
@@ -771,12 +810,13 @@ export const checkStyles = css`
   .check-head {
     background: var(--_mq-surface-card-head);
     border-bottom: 1px solid var(--_mq-hairline);
-    padding: 12px 14px;
+    flex: none;
+    padding: 12px 16px;
   }
 
   .check-head h2 {
     font: inherit;
-    font-size: var(--_mq-font-size-bar-title);
+    font-size: var(--_mq-font-size-panel-title);
     font-weight: 600;
     margin: 0;
   }
@@ -807,20 +847,22 @@ export const checkStyles = css`
     width: 14px;
   }
 
-  .send-test[aria-disabled="true"],
-  .send-test[aria-disabled="true"]:hover {
+  .send-test[aria-disabled="true"] {
     background: var(--mq-color-surface);
     color: var(--mq-color-text-muted);
     cursor: default;
   }
 
+  @media (hover: hover) and (pointer: fine) {
+    .send-test[aria-disabled="true"]:hover {
+      background: var(--mq-color-surface);
+      color: var(--mq-color-text-muted);
+    }
+  }
+
   /* Off until the check ends, its parts fade, as the Modes do when off. */
   .send-test.waiting > * {
     opacity: 0.45;
-  }
-
-  .send-test:active:not([aria-disabled="true"]) {
-    transform: scale(0.97);
   }
 
   .check-head .test-result {
@@ -873,9 +915,8 @@ export const checkStyles = css`
     min-height: 26px;
     padding: 0 6px;
     transition:
-      background-color 140ms var(--_mq-ease-out),
-      color 140ms var(--_mq-ease-out),
-      transform 140ms var(--_mq-ease-out);
+      background-color 140ms ease,
+      color 140ms ease;
     white-space: nowrap;
   }
 
@@ -964,7 +1005,7 @@ export const checkStyles = css`
     line-height: 1;
   }
 
-  .check-notes-heading {
+  .check-section .check-notes-heading {
     margin: 0;
   }
 
@@ -979,26 +1020,38 @@ export const checkStyles = css`
     font: inherit;
     font-weight: 600;
     justify-content: space-between;
+    margin-inline: -6px;
     min-height: 28px;
-    padding: 2px 0;
-    width: 100%;
+    padding: 4px 6px;
+    transition: background-color 140ms ease;
+    width: calc(100% + 12px);
   }
 
-  .check-disclosure-meta {
+  @media (hover: hover) and (pointer: fine) {
+    .check-disclosure:hover {
+      background: var(--mq-color-surface-hover);
+    }
+  }
+
+  .check-disclosure-label {
     align-items: center;
-    color: var(--mq-color-text-muted);
     display: inline-flex;
-    font-weight: 500;
-    gap: 4px;
+    gap: 5px;
   }
 
-  .check-disclosure-meta .icon {
+  .check-disclosure-label .icon {
+    color: var(--mq-color-text-muted);
     height: 14px;
     width: 14px;
   }
 
-  .check-disclosure[aria-expanded="true"] .check-disclosure-meta .icon {
+  .check-disclosure[aria-expanded="true"] .check-disclosure-label .icon {
     transform: rotate(180deg);
+  }
+
+  .check-disclosure-meta {
+    color: var(--mq-color-text-muted);
+    font-weight: 500;
   }
 
   .check-notes-list {
@@ -1077,11 +1130,9 @@ export const checkStyles = css`
   }
 
   .problem-head {
-    align-items: baseline;
     display: flex;
-    flex-wrap: wrap;
-    gap: 4px var(--mq-space-2);
-    justify-content: space-between;
+    flex-direction: column;
+    gap: 1px;
   }
 
   .problem-where {
@@ -1099,7 +1150,7 @@ export const checkStyles = css`
   }
 
   .passed > li {
-    align-items: center;
+    align-items: flex-start;
     color: var(--mq-color-text-muted);
     display: flex;
     gap: var(--mq-space-2);
@@ -1108,6 +1159,7 @@ export const checkStyles = css`
   .passed .icon {
     color: var(--mq-color-success);
     flex: none;
+    margin-top: 2px;
   }
 
   .check-ready {
@@ -1132,16 +1184,8 @@ export const checkStyles = css`
       animation: check-ready-in 240ms var(--_mq-ease-out);
     }
 
-    .check-disclosure-meta .icon {
+    .check-disclosure-label .icon {
       transition: transform 160ms var(--_mq-ease-out);
-    }
-
-    .brand-fix-btn:active,
-    .check-link-cancel:active,
-    .check-link-retry:active,
-    .problem-edit-link:active,
-    .check-undo-btn:active {
-      transform: scale(0.97);
     }
   }
 
@@ -1154,7 +1198,7 @@ export const checkStyles = css`
 
   .check-ready h3 {
     font: inherit;
-    font-size: var(--_mq-font-size-panel-title);
+    font-size: var(--_mq-font-size-bar-title);
     font-weight: 600;
     margin: var(--mq-space-3) 0 var(--mq-space-1);
   }
@@ -1166,16 +1210,23 @@ export const checkStyles = css`
 
   /* The Problem a fix button opened Edit for, under the field to fix. */
   .fix-note {
-    background: var(--mq-color-surface);
+    background: var(--_mq-surface-raised);
     border-radius: var(--mq-radius-small);
-    box-shadow: var(--mq-shadow);
+    box-shadow: var(--_mq-float-shadow);
     inset: 0 auto auto 0;
     margin: 0;
     max-width: 260px;
     padding: var(--mq-space-2) var(--mq-space-3);
     pointer-events: none;
     position: fixed;
+    transition: opacity var(--_mq-dur-pop) var(--_mq-ease-out);
     z-index: var(--_mq-layer-tooltip);
+  }
+
+  @starting-style {
+    .fix-note {
+      opacity: 0;
+    }
   }
 
   .fix-note b {
@@ -1209,33 +1260,33 @@ export const checkStyles = css`
   }
 
   .check.phone .check-stage {
-    gap: var(--mq-space-3);
-    padding: var(--mq-space-3) 0 0;
+    padding: 0;
   }
 
   .check.phone .check-stage-inner {
     align-items: center;
-    gap: var(--mq-space-3);
+    gap: 0;
     max-width: 100%;
     min-width: 0;
+    padding: 0;
     width: 100%;
   }
 
   .check.phone .check-bar {
     align-items: stretch;
     flex-direction: column;
-    gap: var(--mq-space-2);
+    gap: 6px;
     justify-content: center;
     max-width: 100%;
     min-width: 0;
-    padding-inline: var(--mq-space-3);
+    padding: 8px var(--mq-space-3);
     width: 100%;
   }
 
   .check.phone .check-bar-start {
     align-items: stretch;
     flex-direction: column;
-    gap: var(--mq-space-2);
+    gap: 6px;
     min-width: 0;
     width: 100%;
   }
@@ -1251,14 +1302,24 @@ export const checkStyles = css`
   .check.phone .check-sim > .segment {
     flex: 1 1 0;
     height: auto;
-    min-height: 32px;
+    min-height: 30px;
     min-width: 0;
     padding: 4px 8px;
   }
 
+  .check.phone .check-samples {
+    justify-content: space-between;
+    min-height: 30px;
+    padding: 0 10px;
+    width: 100%;
+  }
+
   .check.phone .check-sim-legend {
-    margin-inline: var(--mq-space-3);
+    background: transparent;
+    border: 0;
+    margin: var(--mq-space-2) var(--mq-space-3);
     max-width: calc(100% - 2 * var(--mq-space-3));
+    padding: 0 2px;
   }
 
   .check.phone .check-previews,
@@ -1269,25 +1330,26 @@ export const checkStyles = css`
 
   .check.phone .inbox {
     border-radius: 0;
+    box-shadow: none;
     width: 100%;
   }
 
   .check.phone .check-code {
     box-sizing: border-box;
-    margin-inline: var(--mq-space-3);
+    margin: var(--mq-space-3);
     max-width: calc(100% - 2 * var(--mq-space-3));
   }
 
   .check.phone .check-dock {
     background: var(--mq-color-surface);
-    border: 0;
+    border-block-start: 1px solid var(--mq-color-border);
     border-radius: var(--mq-radius-large) var(--mq-radius-large) 0 0;
     bottom: 0;
     box-shadow: var(--mq-shadow);
     display: flex;
     flex: none;
     flex-direction: column;
-    margin-block-start: calc(-1 * var(--mq-space-5));
+    margin-block-start: 0;
     padding: var(--mq-space-2) 0 0;
     position: sticky;
     z-index: var(--_mq-layer-selection-bar);
@@ -1308,9 +1370,18 @@ export const checkStyles = css`
   .check.phone .check-panel {
     border-radius: 0;
     box-shadow: none;
-    max-height: 45dvh;
+    max-height: 28dvh;
+    min-height: 0;
     padding-block-end: env(safe-area-inset-bottom);
     position: static;
+  }
+
+  .check.phone .check-head {
+    padding: 10px 14px;
+  }
+
+  .check.phone .check-section {
+    padding: 10px 14px 6px;
   }
 `;
 
@@ -3143,10 +3214,10 @@ const renderPanelBody = (
                 type="button"
                 @click=${check.toggleClientNotes}
               >
-                <span>${text("check.clientNotes")}</span>
-                <span class="check-disclosure-meta"
-                  >${advisories.length}${ICONS.chevronDown}</span
+                <span class="check-disclosure-label"
+                  >${text("check.clientNotes")}${ICONS.chevronDown}</span
                 >
+                <span class="check-disclosure-meta">${advisories.length}</span>
               </button>
             </h3>
             <ul
@@ -3263,7 +3334,11 @@ const renderPanel = (view: CheckView) => {
               </p>`
             : nothing
         }
-        <div id="check-problems" ?hidden=${view.phone && !check.problemsShown}>
+        <div
+          class="thin-scrollbar"
+          id="check-problems"
+          ?hidden=${view.phone && !check.problemsShown}
+        >
           ${body}
         </div>
       </div>
@@ -3789,10 +3864,13 @@ const renderCheckBar = (view: CheckView) => {
   `;
 };
 
+const showsCheckSamples = ({ check, mergeTags }: CheckView) =>
+  !check.personaId && check.showSamples && hasSamples(mergeTags);
+
 /** Check: the email in its tabs, the sample values switch, and the Problems. */
 export const renderCheck = (view: CheckView) => {
   const { check, email, mergeTags, zoom } = view;
-  const samples = check.showSamples && hasSamples(mergeTags);
+  const samples = showsCheckSamples(view);
   const { run } = check;
   const result = run?.result ?? check.previousResult;
   const checked = result && "html" in result ? result : undefined;
@@ -3824,8 +3902,9 @@ export const renderCheck = (view: CheckView) => {
       })}
     >
       <div class="check-stage" data-testid="check-stage">
-        <div class="check-stage-inner">
-          ${renderCheckBar(view)} ${renderDarkSimLegend(view)} ${body}
+        ${renderCheckBar(view)}
+        <div class="check-stage-inner" data-view=${check.view}>
+          ${renderDarkSimLegend(view)} ${body}
         </div>
       </div>
       ${renderPanel(view)}
@@ -3889,7 +3968,9 @@ export const createFixNote = ({
     const width = shown.offsetWidth;
     const height = shown.offsetHeight;
     const maxLeft = Math.max(edgeGap, view.innerWidth - width - edgeGap);
-    const left = Math.min(Math.max(edgeGap, box.left), maxLeft);
+    const preferredLeft =
+      box.width > width ? box.left + (box.width - width) / 2 : box.left;
+    const left = Math.min(Math.max(edgeGap, preferredLeft), maxLeft);
     const below = box.bottom + noteGap;
     const above = box.top - noteGap - height;
     const maxTop = Math.max(edgeGap, view.innerHeight - height - edgeGap);

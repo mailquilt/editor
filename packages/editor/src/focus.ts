@@ -72,14 +72,13 @@ export type FocusTarget =
       action?: string;
     }
   /**
-   * In the Rows list: a Row, by its ID, or its toggle, its +, or the first of
-   * the +'s layouts, or a Row's Save Row button, by their `data-action`, or
-   * else the toggle.
+   * In the Rows list: a Row, by its ID, or its toggle or a Row's Save Row
+   * button, by their `data-action`, or else the toggle.
    */
   | {
       on: "rowsList";
       rowId?: string;
-      action?: "add-row" | "layout" | "rows-save-row" | "toggle-rows";
+      action?: "rows-save-row" | "toggle-rows";
     }
   /** The Save Row popover or phone sheet name input. */
   | { on: "saveRowInput"; select?: boolean }
@@ -357,13 +356,10 @@ const rowsListTargetOf = (element: Element): FocusTarget | undefined => {
   if (rowId !== undefined) {
     return { on: "rowsList", rowId };
   }
-  if (action === "add-row" || action === "toggle-rows") {
+  if (action === "toggle-rows") {
     return { action, on: "rowsList" };
   }
-  return {
-    action: closestPlace(element, "rowsAdd") ? "layout" : undefined,
-    on: "rowsList",
-  };
+  return { on: "rowsList" };
 };
 
 /** In the Style panel: one of its popovers, the floating reopen pill, or a control by its `data-action`. */

@@ -14,6 +14,9 @@ export const createDragGhost = (element: HTMLElement) => {
   const scaleX = scaleOf(width, element.offsetWidth);
   const scaleY = scaleOf(height, element.offsetHeight);
   const ghost = element.cloneNode(true) as HTMLElement;
+  ghost.removeAttribute("aria-current");
+  delete ghost.dataset.rowSelected;
+  delete ghost.dataset.columnSelected;
   ghost.dataset.dragGhost = "";
   ghost.inert = true;
   ghost.setAttribute("aria-hidden", "true");

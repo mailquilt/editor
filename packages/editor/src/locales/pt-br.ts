@@ -103,7 +103,7 @@ export const ptBR: MailquiltLocale = {
   "menu.noLinks": "Adicione os links que este menu exibe",
   "video.empty": "Adicione um vídeo",
   "video.emptyWhy":
-    "Cole o link na barra acima e adicione uma miniatura. Os leitores clicam na miniatura para assistir, já que e-mails não reproduzem vídeo.",
+    "Adicione um link de vídeo e uma miniatura nas configurações.",
   "video.noThumbnail": "Adicione uma miniatura",
   "video.addingPlay": "Adicionando o botão de reprodução…",
   "html.empty": "Bloco HTML vazio",
@@ -481,6 +481,7 @@ export const ptBR: MailquiltLocale = {
 
   // Campos de configuração.
   "settings.none": "Nenhum",
+  "settings.fieldInfo": "Sobre {label}",
   "settings.picker": "Seletor de {label}",
   "settings.unit": "({unit})",
   "settings.numberLabel": "{label} ({unit})",
@@ -992,6 +993,8 @@ export const ptBR: MailquiltLocale = {
   "shell.cantRead": "Não foi possível ler o arquivo",
   "shell.nothingToExport": "Não há e-mail para exportar.",
   "shell.cantExport": "Não foi possível exportar o HTML: {reason}",
+  "shell.showDetails": "Mostrar detalhes",
+  "shell.hideDetails": "Ocultar detalhes",
 
   // Assistente de IA, diffs visuais, reescrita e correção automática.
   "ai.askAi": "Perguntar à IA",

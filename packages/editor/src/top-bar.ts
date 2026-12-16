@@ -56,7 +56,7 @@ export const topBarStyles = css`
     border-start-start-radius: inherit;
     display: grid;
     gap: var(--mq-space-2);
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto minmax(auto, 1fr);
     min-height: var(--_mq-top-bar-height);
     padding-block: 0;
     padding-inline: var(--mq-space-4) var(--mq-space-3);
@@ -84,8 +84,19 @@ export const topBarStyles = css`
   }
 
   .top-bar[data-phone] .modes > .segment {
+    font-size: var(--mq-font-size-small);
     height: 30px;
     padding: 0 10px;
+  }
+
+  .top-bar:not([data-phone]) .icon-button {
+    height: var(--_mq-ctrl-h);
+    width: var(--_mq-ctrl-h);
+  }
+
+  .top-bar[data-phone] .icon-button {
+    height: 44px;
+    width: 44px;
   }
 
   @media (max-width: 360px) {
@@ -95,18 +106,13 @@ export const topBarStyles = css`
     }
 
     .top-bar[data-phone] .icon-button {
-      width: 34px;
+      width: 36px;
     }
 
     .top-bar[data-phone] .modes > .segment {
       font-size: var(--mq-font-size-small);
       padding: 0 6px;
     }
-  }
-
-  .top-bar[data-phone] .icon-button {
-    height: 44px;
-    width: 44px;
   }
 
   .top-bar-phone-end {
@@ -124,27 +130,27 @@ export const topBarStyles = css`
     cursor: pointer;
     display: inline-flex;
     flex: none;
-    font: 500 var(--mq-font-size-small) / 1 var(--mq-font-family);
-    gap: 5px;
-    height: 30px;
-    padding: 0 9px;
+    font: 500 var(--mq-font-size) / 1 var(--mq-font-family);
+    gap: var(--_mq-space-1-5);
+    height: var(--_mq-ctrl-h);
+    padding: 0 10px;
     position: relative;
     transition:
       background-color 140ms ease,
       border-color 140ms ease,
       color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
     white-space: nowrap;
   }
 
   .top-bar .ai-toggle:active {
-    transform: scale(0.97);
+    transform: scale(var(--_mq-press-scale));
   }
 
   .top-bar .ai-toggle .icon {
     color: currentColor;
-    height: 14px;
-    width: 14px;
+    height: var(--_mq-icon-md);
+    width: var(--_mq-icon-md);
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -163,7 +169,7 @@ export const topBarStyles = css`
   .top-bar[data-compact] .ai-toggle {
     justify-content: center;
     padding: 0;
-    width: 30px;
+    width: var(--_mq-ctrl-h);
   }
 
   .top-bar[data-compact] .ai-toggle > .ai-toggle-label {
@@ -184,9 +190,10 @@ export const topBarStyles = css`
 
   /* The top bar's menu on a phone: lines of a menu, each 44px tall. */
   .top-menu .top-menu-heading {
-    color: var(--mq-color-text);
+    color: var(--mq-color-text-muted);
+    font-size: var(--mq-font-size-small);
     font-weight: 600;
-    margin: var(--mq-space-2) 0;
+    margin: var(--mq-space-3) 0 var(--_mq-space-1-5);
   }
 
   .top-menu .segments {
@@ -257,30 +264,34 @@ export const topBarStyles = css`
 
   .top-bar .modes > .segment {
     flex: none;
-    height: 28px;
-    padding: 0 14px;
+    height: 26px;
+    padding: 0 12px;
   }
 
   /* How many Problems the email has, once it has been checked as it is. */
   .top-bar .modes .count {
     background: var(--mq-color-warning);
-    border-radius: 8px;
+    border-radius: var(--_mq-radius-pill);
     color: var(--mq-color-on-warning);
     display: inline-grid;
     font-size: var(--_mq-font-size-tag);
     font-variant-numeric: tabular-nums;
     font-weight: 600;
     height: 16px;
-    margin-inline: 6px -4px;
+    margin-inline: 0 -4px;
     min-width: 16px;
     padding: 0 4px;
     place-items: center;
   }
 
   .top-bar[data-compact] {
-    gap: var(--mq-space-1);
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: var(--mq-space-2);
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
     padding: 0 var(--mq-space-2);
+  }
+
+  .top-bar[data-compact] .modes {
+    justify-self: center;
   }
 
   .top-bar[data-compact] .top-bar-start {
@@ -289,15 +300,15 @@ export const topBarStyles = css`
 
   .top-bar[data-compact] .top-bar-start .icon-button {
     flex: none;
-    width: 26px;
+    width: 28px;
   }
 
   .top-bar[data-compact] .modes > .segment {
-    padding: 0 7px;
+    padding: 0 8px;
   }
 
   .top-bar[data-compact] .top-bar-end {
-    gap: 4px;
+    gap: 6px;
   }
 
   .top-bar .preset-switch > .segment {
@@ -313,30 +324,39 @@ export const topBarStyles = css`
 
   .top-bar .inspector-toggle {
     align-items: center;
-    background: var(--mq-color-surface);
-    border: 1px solid var(--_mq-ctrl-border);
+    background: transparent;
+    border: 1px solid transparent;
     border-radius: var(--mq-radius-small);
-    color: var(--mq-color-text);
+    color: var(--mq-color-text-muted);
     cursor: pointer;
     display: inline-flex;
     flex: none;
-    font: 500 var(--mq-font-size-small) / 1 var(--mq-font-family);
-    gap: 6px;
-    height: 30px;
+    font: 500 var(--mq-font-size) / 1 var(--mq-font-family);
+    gap: var(--_mq-space-1-5);
+    height: var(--_mq-ctrl-h);
     padding: 0 10px;
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      color 140ms ease,
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
     white-space: nowrap;
   }
 
+  .top-bar .inspector-toggle:active {
+    transform: scale(var(--_mq-press-scale));
+  }
+
   .top-bar .inspector-toggle .icon {
-    color: var(--mq-color-text-muted);
-    height: 15px;
-    width: 15px;
+    color: currentColor;
+    height: var(--_mq-icon-md);
+    width: var(--_mq-icon-md);
   }
 
   @media (hover: hover) and (pointer: fine) {
     .top-bar .inspector-toggle:hover {
       background: var(--mq-color-surface-hover);
-      border-color: var(--mq-color-border-strong);
+      color: var(--mq-color-text);
     }
   }
 
@@ -353,7 +373,7 @@ export const topBarStyles = css`
   .top-bar[data-compact] .inspector-toggle {
     justify-content: center;
     padding: 0;
-    width: 30px;
+    width: var(--_mq-ctrl-h);
   }
 
   .top-bar[data-compact] .inspector-toggle > .inspector-label {
@@ -385,7 +405,7 @@ export const topBarStyles = css`
   }
 
   .top-bar .segment[aria-disabled="true"] > * {
-    opacity: 0.45;
+    opacity: 0.58;
   }
 
   .top-bar .html-mode-btn {
@@ -397,22 +417,22 @@ export const topBarStyles = css`
     cursor: pointer;
     display: inline-flex;
     flex: none;
-    font: 500 var(--mq-font-size-small) / 1 var(--mq-font-family);
-    gap: 5px;
-    height: 30px;
-    padding: 0 9px;
+    font: 500 var(--mq-font-size) / 1 var(--mq-font-family);
+    gap: var(--_mq-space-1-5);
+    height: var(--_mq-ctrl-h);
+    padding: 0 10px;
     transition:
       background-color 140ms ease,
       border-color 140ms ease,
       color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
     white-space: nowrap;
   }
 
   .top-bar .html-mode-btn .icon {
     color: currentColor;
-    height: 14px;
-    width: 14px;
+    height: var(--_mq-icon-md);
+    width: var(--_mq-icon-md);
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -423,29 +443,17 @@ export const topBarStyles = css`
   }
 
   .top-bar .html-mode-btn:active {
-    transform: scale(0.97);
+    transform: scale(var(--_mq-press-scale));
   }
 
   .top-bar[data-compact] .html-mode-btn {
     justify-content: center;
     padding: 0;
-    width: 30px;
+    width: var(--_mq-ctrl-h);
   }
 
   .top-bar[data-compact] .html-mode-btn > span {
     display: none;
-  }
-
-  .top-bar button:active:not(:disabled, [aria-disabled="true"]) {
-    transform: scale(0.97);
-  }
-
-  .top-bar button {
-    transition:
-      background-color 140ms ease,
-      border-color 140ms ease,
-      color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
   }
 `;
 
@@ -467,6 +475,7 @@ export interface TopBarState {
     | {
         readonly active: boolean;
         readonly canSwitch: boolean;
+        readonly hideSwitchToHtml?: boolean;
         readonly phoneTab: "code" | "preview";
       }
     | undefined;
@@ -505,6 +514,7 @@ export interface TopBarState {
 
 export interface TopBarEvents {
   openHtmlSwitch?: (() => void) | undefined;
+  preloadCheck?: (() => void) | undefined;
   selectDevice: (device: Device) => void;
   selectHtmlPhoneTab?: ((tab: "code" | "preview") => void) | undefined;
   selectMode: (mode: Mode) => void;
@@ -701,6 +711,9 @@ const renderModes = (state: TopBarState, events: TopBarEvents) => {
             type="button"
             @click=${select}
             @focus=${select}
+            @pointerenter=${
+              mode === "check" && !off ? () => events.preloadCheck?.() : nothing
+            }
           >
             <span>${text(label)}</span>${
               mode === "check" && checkCount
@@ -961,7 +974,7 @@ const renderHtmlModeSwitch = (
   if (!htmlMode?.canSwitch || readOnly || !openHtmlSwitch) {
     return nothing;
   }
-  if (!htmlMode.active && mode === "check") {
+  if (!htmlMode.active && (mode === "check" || htmlMode.hideSwitchToHtml)) {
     return nothing;
   }
   const label = text(
@@ -981,7 +994,7 @@ const renderHtmlModeSwitch = (
       type="button"
       @click=${() => openHtmlSwitch()}
     >
-      ${htmlMode.active ? ICONS.rows : ICONS.code}
+      ${htmlMode.active ? ICONS.blocks : ICONS.code}
       <span aria-hidden="true">${label}</span>
     </button>
   `;
@@ -1147,7 +1160,7 @@ export const renderTopMenu = (
                   events.openHtmlSwitch?.();
                 }}
               >
-                ${state.htmlMode.active ? ICONS.rows : ICONS.code}
+                ${state.htmlMode.active ? ICONS.blocks : ICONS.code}
                 <span>
                   ${text(
                     state.htmlMode.active

@@ -1,4 +1,3 @@
-import { ROW_LAYOUTS } from "@mailquilt/core";
 import type { Block, EmailStyle, Row } from "@mailquilt/core";
 import {
   blockBoxStyles,
@@ -9,7 +8,6 @@ import { css, html, nothing, unsafeCSS } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { DOMSerializer } from "prosemirror-model";
 
-import { renderSavedRows } from "./adding.js";
 import { BLOCK_VIEWS, hasRichText, renderBlockContent } from "./block-types.js";
 import {
   blockLook,
@@ -19,14 +17,13 @@ import {
   rowLook,
   SHOWN_ONLY_ON,
 } from "./canvas.js";
-import { closestPlace, findPlace, findPlaces, place } from "./editor-places.js";
+import { findPlaces, place } from "./editor-places.js";
 import type { EditorFocus } from "./focus.js";
-import { roomFor, scaleOf } from "./geometry.js";
+import { scaleOf } from "./geometry.js";
 import { ICONS } from "./icons.js";
 import { keyLabel, keysInWords } from "./key-map.js";
 import type { PanelApi } from "./panel-api.js";
 import { selectedRowPosition } from "./positions.js";
-import { renderThumbnail } from "./row-thumbnail.js";
 import { renderSheet, renderSheetHead } from "./sheet.js";
 import { styleProperties } from "./style-properties.js";
 import { blockTypeName } from "./text.js";
@@ -34,8 +31,7 @@ import type { Text } from "./text.js";
 
 /**
  * The Rows list, beside the Canvas in Edit: each Row as a small picture, to
- * select, drag or move with Alt+↑ and Alt+↓, and a + that adds an empty Row.
- * Collapsed, each Row is its number.
+ * select, drag or move with Alt+↑ and Alt+↓. Collapsed, each Row is its number.
  */
 
 /** A picture's width in the Rows sheet on a phone. */
@@ -59,18 +55,14 @@ export interface RowsListState {
    * Until then, it's expanded where it fits, as the element decides.
    */
   expanded: boolean | undefined;
-  /** Whether the + has its layouts open. */
-  addOpen: boolean;
 }
 
 interface RowsListHost {
   focus: Pick<EditorFocus, "focusWhenRendered">;
-  requestUpdate: () => void;
 }
 
-export const createRowsList = ({ focus, requestUpdate }: RowsListHost) => {
+export const createRowsList = ({ focus }: RowsListHost) => {
   let expanded: boolean | undefined;
-  let addOpen = false;
   /**
    * Each text Block's picture, drawn again only once its text changes, and
    * kept in its place in the list, rather than drawn on every update.
@@ -78,24 +70,10 @@ export const createRowsList = ({ focus, requestUpdate }: RowsListHost) => {
   // By its text as JSON, as each update's email is a new copy.
   const texts = new Map<string, { content: string; element: HTMLElement }>();
 
-  const closeAdd = (returnFocus: boolean) => {
-    if (!addOpen) {
-      return;
-    }
-    addOpen = false;
-    if (returnFocus) {
-      focus.focusWhenRendered({ action: "add-row", on: "rowsList" });
-    }
-    requestUpdate();
-  };
-
   return {
-    closeAdd,
-
     /** A new email: its Blocks are another email's. */
     forget() {
       texts.clear();
-      addOpen = false;
     },
 
     /** Drops cached text pictures for Blocks no longer in the email. */
@@ -118,48 +96,9 @@ export const createRowsList = ({ focus, requestUpdate }: RowsListHost) => {
       return element;
     },
 
-    /** The layouts close once focus leaves them and their +. */
-    onFocusout({ relatedTarget }: FocusEvent) {
-      if (
-        addOpen &&
-        relatedTarget instanceof Element &&
-        !closestPlace(relatedTarget, "rowsAdd") &&
-        (relatedTarget as HTMLElement).dataset.action !== "add-row"
-      ) {
-        closeAdd(false);
-      }
-    },
-
-    /** A press anywhere but the layouts and their + closes them. */
-    onPointerdown({ target }: PointerEvent) {
-      if (
-        addOpen &&
-        target instanceof Element &&
-        !closestPlace(target, "rowsAdd") &&
-        target.closest<HTMLElement>("[data-action]")?.dataset.action !==
-          "add-row"
-      ) {
-        closeAdd(false);
-      }
-    },
-
-    /** Opens the layouts, with focus on the first, or closes them. */
-    toggleAdd(fromKeyboard: boolean) {
-      if (addOpen) {
-        closeAdd(true);
-        return;
-      }
-      addOpen = true;
-      focus.focusWhenRendered(
-        { action: "layout", on: "rowsList" },
-        { focusVisible: fromKeyboard }
-      );
-    },
-
     /** Expands the list, or collapses it, and it stays so while the element lives. */
     toggleExpanded(isExpanded: boolean, fromKeyboard: boolean) {
       expanded = !isExpanded;
-      addOpen = false;
       focus.focusWhenRendered(
         { action: "toggle-rows", on: "rowsList" },
         { focusVisible: fromKeyboard }
@@ -167,42 +106,9 @@ export const createRowsList = ({ focus, requestUpdate }: RowsListHost) => {
     },
 
     get state(): RowsListState {
-      return { addOpen, expanded };
+      return { expanded };
     },
   };
-};
-
-/**
- * Places the +'s layouts beside it, level with its top, and moves them up as
- * far as they need to fit the room the editor has, as frame l09 draws them and
- * as Style's color popover is placed. Where there's less room than they need,
- * such as with many Saved Rows in a short window, they scroll. Measured after
- * each update, before the page is painted, so they're never drawn elsewhere
- * first.
- */
-export const placeRowsAdd = (root: ShadowRoot) => {
-  const popover = findPlace(root, "rowsAdd");
-  const anchor = popover?.parentElement;
-  if (!(popover && anchor)) {
-    return;
-  }
-  const gap = 8;
-  const box = anchor.getBoundingClientRect();
-  const editor = closestPlace(anchor, "editor");
-  const scaleY =
-    editor instanceof HTMLElement
-      ? scaleOf(editor.getBoundingClientRect().height, editor.offsetHeight)
-      : scaleOf(box.height, anchor.offsetHeight);
-  const room = roomFor(anchor, scaleY);
-  const screenGap = gap * scaleY;
-  const screenMaxHeight = Math.max(0, room.bottom - room.top - 2 * screenGap);
-  const height = Math.min(popover.scrollHeight * scaleY, screenMaxHeight);
-  const top = Math.max(
-    room.top + screenGap,
-    Math.min(box.top, room.bottom - screenGap - height)
-  );
-  popover.style.maxHeight = `${screenMaxHeight / scaleY}px`;
-  popover.style.insetBlockStart = `${(top - box.top) / scaleY}px`;
 };
 
 /**
@@ -316,6 +222,7 @@ export const rowsListStyles = css`
     flex-direction: column;
     font-variant-numeric: tabular-nums;
     max-height: calc(var(--_mq-panel-height) - 2 * var(--_mq-float-gap));
+    overflow: hidden;
     pointer-events: auto;
     position: sticky;
     top: calc(
@@ -346,20 +253,6 @@ export const rowsListStyles = css`
     transform-origin: top var(--_mq-origin-start, left);
   }
 
-  @media (prefers-reduced-motion: no-preference) {
-    .rows-dock.floating .rows-list,
-    .rows-add {
-      animation: rows-pop-in 150ms var(--_mq-ease-out);
-    }
-  }
-
-  @keyframes rows-pop-in {
-    from {
-      opacity: 0;
-      transform: scale(0.97);
-    }
-  }
-
   /* Docked chrome: flush vertical panel beside the left rail (except when floating). */
   :host([chrome="docked"]) .rows-dock:not(.floating) {
     background: var(--_mq-surface-card);
@@ -378,10 +271,6 @@ export const rowsListStyles = css`
     border-radius: 0;
   }
 
-  .rows-list[data-adding] {
-    z-index: var(--_mq-layer-top-bar);
-  }
-
   .rows-head {
     align-items: center;
     background: var(--_mq-surface-card-head);
@@ -396,10 +285,17 @@ export const rowsListStyles = css`
   }
 
   /* Open or not, it's a plain button, as the accent marks the current Row. */
-  .rows-toggle[aria-expanded="true"]:not(:hover) {
+  .rows-toggle[aria-expanded="true"] {
     background: none;
     box-shadow: none;
     color: var(--mq-color-text-muted);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .rows-toggle[aria-expanded="true"]:hover {
+      background: var(--mq-color-surface-hover);
+      color: var(--mq-color-text);
+    }
   }
 
   .rows-title {
@@ -506,7 +402,7 @@ export const rowsListStyles = css`
     width: 14px;
   }
 
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     .rows-item:hover .rows-number {
       visibility: hidden;
     }
@@ -519,13 +415,14 @@ export const rowsListStyles = css`
   .rows-card {
     background: var(--_mq-email-background);
     border-radius: var(--mq-radius-small);
-    box-shadow: 0 0 0 1px var(--mq-color-border);
+    box-shadow:
+      0 0 0 1px var(--mq-color-border),
+      var(--mq-shadow-small);
     direction: ltr;
     display: block;
-    min-height: 18px;
+    min-height: 28px;
     overflow: hidden;
     position: relative;
-    transition: box-shadow 120ms;
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -759,57 +656,8 @@ export const rowsListStyles = css`
 
   .rows-number-button .icon {
     color: var(--mq-color-text-muted);
-    height: 11px;
-    width: 11px;
-  }
-
-  .rows-list.collapsed .rows-add-button {
-    margin-block-start: var(--mq-space-1);
-  }
-
-  /* The +'s layouts, beside it. */
-  .rows-add {
-    background: var(--mq-color-surface);
-    border-radius: var(--mq-radius);
-    box-shadow: var(--mq-shadow);
-    color: var(--mq-color-text);
-    inset-block-start: 0;
-    inset-inline-start: calc(100% + var(--mq-space-2));
-    /* Placed by placeRowsAdd, which also sets its height where it must scroll. */
-    overflow-y: auto;
-    padding: var(--mq-space-3);
-    position: absolute;
-    transform-origin: top var(--_mq-origin-start, left);
-    width: 300px;
-    z-index: var(--_mq-layer-selection-bar);
-  }
-
-  /* Wider for two Saved Rows across, as frame l03-add-row draws it. */
-  .rows-add.saved {
-    width: 360px;
-  }
-
-  .rows-add-anchor {
-    position: relative;
-  }
-
-  .rows-add h3 {
-    font-size: var(--mq-font-size-small);
-    font-weight: 600;
-    margin: 0 0 var(--mq-space-2);
-  }
-
-  .rows-add .saved-rows-title {
-    margin-block-start: var(--mq-space-4);
-  }
-
-  .rows-add-foot {
-    border-block-start: 1px solid var(--mq-color-border);
-    color: var(--mq-color-text-muted);
-    font-size: var(--mq-font-size-small);
-    margin: var(--mq-space-3) 0 0;
-    padding-block-start: var(--mq-space-2);
-    text-align: center;
+    height: var(--_mq-icon-xs);
+    width: var(--_mq-icon-xs);
   }
 
   /*
@@ -856,6 +704,11 @@ export const rowsListStyles = css`
     padding: var(--mq-space-1) var(--mq-space-2);
     position: relative;
     text-align: start;
+    transition: background-color 140ms ease;
+  }
+
+  .rows-sheet-select:active {
+    background: var(--mq-color-surface-hover);
   }
 
   .rows-sheet-select .rows-number {
@@ -866,7 +719,8 @@ export const rowsListStyles = css`
   .rows-sheet-words {
     display: flex;
     flex-direction: column;
-    font-size: var(--_mq-font-size-sheet-title);
+    font-size: var(--mq-font-size);
+    font-weight: 500;
     min-width: 0;
   }
 
@@ -878,7 +732,8 @@ export const rowsListStyles = css`
 
   .rows-sheet-words .shown-on {
     color: var(--mq-color-text-muted);
-    font-size: var(--mq-font-size);
+    font-size: var(--mq-font-size-small);
+    font-weight: 400;
   }
 
   .rows-sheet-row .icon-button {
@@ -1117,81 +972,6 @@ const currentRow = (api: PanelApi) =>
     rowId: api.selectedRow?.row.id,
   });
 
-/** The + button that opens the Row layouts popover. */
-const renderAddButton = (api: PanelApi, open: boolean) => {
-  const { text } = api;
-  return html`
-    <button
-      aria-expanded=${open ? "true" : "false"}
-      aria-haspopup="dialog"
-      aria-label=${text("rows.add")}
-      class="icon-button rows-add-button"
-      data-action="add-row"
-      data-tooltip=${text("rows.add")}
-      type="button"
-      @click=${({ detail }: MouseEvent) => api.toggleRowsAdd(detail === 0)}
-    >
-      ${ICONS.plus}
-    </button>
-  `;
-};
-
-const renderAddPopover = (api: PanelApi) => {
-  const { text } = api;
-  const current = currentRow(api);
-  return html`
-    <div
-      aria-label=${text("rows.add")}
-      class=${api.savedRows.length > 0 ? "ui rows-add saved" : "ui rows-add"}
-      data-place=${place("rowsAdd")}
-      data-testid="rows-add"
-      role="dialog"
-    >
-      <h3>${text("rows.emptyRow")}</h3>
-      <div
-        aria-label=${text("rows.emptyRow")}
-        class="add-tiles layouts"
-        role="group"
-      >
-        ${ROW_LAYOUTS.map(
-          (layout, index) => html`
-            <button
-              aria-label=${text("add.addLayout", { layout })}
-              class="add-tile"
-              data-action=${index === 0 ? "layout" : nothing}
-              tabindex=${index === 0 ? "0" : "-1"}
-              type="button"
-              @click=${({ detail }: MouseEvent) =>
-                api.addRow(layout, detail === 0)}
-            >
-              ${renderThumbnail(layout)}
-            </button>
-          `
-        )}
-      </div>
-      ${
-        api.savedRows.length > 0
-          ? renderSavedRows(api, api.savedRows, false)
-          : nothing
-      }
-      <p class="rows-add-foot">
-        ${
-          current
-            ? text("rows.addsBelow", { row: current.rowIndex + 1 })
-            : text("rows.addsAtEnd")
-        }
-      </p>
-    </div>
-  `;
-};
-
-/** The + and its layouts, anchored to itself when collapsed. */
-const renderAdd = (api: PanelApi, open: boolean) => html`
-  <span class="rows-add-anchor">
-    ${renderAddButton(api, open)} ${open ? renderAddPopover(api) : nothing}
-  </span>
-`;
-
 const renderToggle = (api: PanelApi, expanded: boolean) => {
   const label = api.text(expanded ? "rows.collapse" : "rows.expand");
   return html`
@@ -1340,7 +1120,6 @@ export const renderRowsList = (
   const { text } = api;
   const { email, expanded, floating } = shape;
   const { rows } = api.email;
-  const open = api.rowsList.addOpen;
   const pictures = { ...context, api };
   return html`
     <div
@@ -1365,7 +1144,6 @@ export const renderRowsList = (
         data-place=${place("rowsList")}
         data-testid="rows-list"
         part="rows-list"
-        ?data-adding=${open}
       >
         ${
           expanded
@@ -1378,8 +1156,7 @@ export const renderRowsList = (
                       >${rows.length}</span
                     >
                   </h2>
-                  ${renderAddButton(api, open)} ${renderToggle(api, true)}
-                  ${open ? renderAddPopover(api) : nothing}
+                  ${renderToggle(api, true)}
                 </div>
                 <div class="rows-scroll thin-scrollbar">
                   ${
@@ -1398,7 +1175,6 @@ export const renderRowsList = (
                 <div class="rows-scroll thin-scrollbar">
                   ${renderItems(api, false, pictures)}
                 </div>
-                ${renderAdd(api, open)}
               `
         }
       </section>

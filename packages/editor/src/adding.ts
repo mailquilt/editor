@@ -253,6 +253,10 @@ export const addingStyles = css`
     display: flex;
     flex-direction: column;
     max-height: calc(var(--_mq-panel-height) - 2 * var(--_mq-float-gap));
+    min-height: min(
+      440px,
+      calc(var(--_mq-panel-height) - 2 * var(--_mq-float-gap))
+    );
     overflow: hidden;
     pointer-events: auto;
     position: sticky;
@@ -293,7 +297,7 @@ export const addingStyles = css`
     justify-content: space-between;
     min-height: 44px;
     padding-block: 8px;
-    padding-inline: 14px 10px;
+    padding-inline: 16px 10px;
   }
 
   .add-title {
@@ -319,15 +323,41 @@ export const addingStyles = css`
     color: var(--mq-color-text-muted);
     display: flex;
     gap: var(--mq-space-2);
-    height: 32px;
+    height: var(--_mq-ctrl-h);
     padding-block: 0;
     padding-inline: var(--mq-space-3) var(--mq-space-2);
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .add-search:hover:not(:focus-within) {
+      border-color: var(--_mq-ctrl-border-hover);
+    }
+  }
+
+  .app[data-phone] .add-search {
+    height: 40px;
   }
 
   .add-search:focus-within {
-    border-color: var(--mq-color-accent);
+    background: var(--_mq-surface-raised);
+    border-color: transparent;
+    box-shadow: 0 0 0 4px var(--mq-color-accent-soft);
     outline: 2px solid var(--mq-color-accent);
-    outline-offset: -2px;
+    outline-offset: -1px;
+  }
+
+  .add-search-clear {
+    height: 24px;
+    margin-inline-end: -2px;
+    width: 24px;
+  }
+
+  .add-search-clear .icon {
+    height: var(--_mq-icon-sm);
+    width: var(--_mq-icon-sm);
   }
 
   .add-search input {
@@ -366,25 +396,16 @@ export const addingStyles = css`
     margin: var(--mq-space-4) 0 var(--mq-space-2);
   }
 
-  /* The tiles: a balanced 3-column grid for the 9 Blocks and 6 Row layouts. */
+  /* The tiles: a balanced 3-column grid for Blocks and Row layouts. */
   .add-tiles {
     display: grid;
     gap: var(--mq-space-2);
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .add-tiles.layouts {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .add-picker .add-tiles {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  /* In an empty Column, float as a clean 3-column popover so the Row never jumps. */
+  /* In an empty Column, tighten spacing inside the compact 3-column popover. */
   .add-picker.in-column .add-tiles {
     gap: 4px;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .add-picker.in-column .add-tile {
@@ -394,7 +415,7 @@ export const addingStyles = css`
 
   .add-tile {
     align-items: center;
-    background: var(--mq-color-surface);
+    background: var(--_mq-surface-well);
     border: 0;
     border-radius: var(--mq-radius);
     box-shadow: inset 0 0 0 1px var(--mq-color-border);
@@ -413,28 +434,31 @@ export const addingStyles = css`
     transition:
       background-color 140ms ease,
       color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
     -webkit-user-select: none;
     user-select: none;
   }
 
   .add-tile .icon {
     color: var(--mq-color-text);
-    height: 18px;
-    width: 18px;
+    height: var(--_mq-icon-md);
+    width: var(--_mq-icon-md);
   }
 
   @media (hover: hover) and (pointer: fine) {
     .add-tile:hover {
       background: var(--mq-color-surface-hover);
-      box-shadow: inset 0 0 0 1px var(--mq-color-border-strong);
+      box-shadow:
+        inset 0 0 0 1px
+          color-mix(in srgb, var(--mq-color-border-strong) 75%, transparent),
+        var(--mq-shadow-small);
       color: var(--mq-color-text);
     }
   }
 
   /* In the panel, a press may be a drag, which keeps the tile still. */
   .add-picker .add-tile:active {
-    transform: scale(0.97);
+    transform: scale(var(--_mq-press-scale));
   }
 
   /* What a drag picks up, in the panel. */
@@ -484,13 +508,16 @@ export const addingStyles = css`
     font-weight: 500;
   }
 
-  /* A Saved Row: the top of its picture, and its name under it. */
+  /* A Saved Row: full-width readable preview sized to the row, with a compact label below. */
   .add-tiles.saved-rows {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--mq-space-2);
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .add-tiles.saved-rows .add-tile {
     align-items: stretch;
+    background: var(--_mq-surface-card);
+    border-radius: var(--mq-radius);
     color: var(--mq-color-text);
     gap: 0;
     justify-content: start;
@@ -499,24 +526,28 @@ export const addingStyles = css`
   }
 
   .saved-row-picture {
-    aspect-ratio: 16 / 9;
-    border-radius: var(--mq-radius-small);
+    background: #ffffff;
+    border-radius: calc(var(--mq-radius) - var(--mq-space-1));
+    box-shadow: inset 0 0 0 1px rgb(15 23 42 / 8%);
     direction: ltr;
     display: block;
+    height: var(--_mq-saved-height, 64px);
     overflow: hidden;
     position: relative;
   }
 
   .saved-row-picture .rows-picture {
-    inset: 0 auto auto 0;
+    inset: var(--_mq-saved-top, 0px) auto auto 0;
     position: absolute;
   }
 
   /* A long word, such as a German name, wraps rather than leaving the card. */
   .saved-row-name {
-    font-weight: 400;
+    font-size: var(--mq-font-size-small);
+    font-weight: 500;
+    line-height: 1.3;
     overflow-wrap: anywhere;
-    padding: var(--mq-space-2) var(--mq-space-1) var(--mq-space-1);
+    padding: 6px 6px 3px;
   }
 
   .add-none {
@@ -539,9 +570,9 @@ export const addingStyles = css`
    * Blocks, or over an empty Column's button.
    */
   .add-picker {
-    background: var(--mq-color-surface);
-    border-radius: var(--mq-radius);
-    box-shadow: var(--mq-shadow);
+    background: var(--_mq-surface-raised);
+    border-radius: var(--mq-radius-large);
+    box-shadow: var(--_mq-float-shadow);
     color: var(--mq-color-text);
     display: flex;
     flex-direction: column;
@@ -551,11 +582,28 @@ export const addingStyles = css`
     padding: var(--mq-space-2);
     position: absolute;
     top: 18px;
+    transform-origin: top center;
+    transition:
+      opacity var(--_mq-dur-pop) var(--_mq-ease-out),
+      scale var(--_mq-dur-pop) var(--_mq-ease-out);
     /* Moved back inside the Canvas by tool-fitting.ts, where it would reach past it. */
     translate: calc(-50% + var(--_mq-picker-shift, 0px))
       var(--_mq-picker-lift, 0px);
     width: 336px;
     z-index: var(--_mq-layer-block-tools);
+
+    @starting-style {
+      opacity: 0;
+      scale: var(--_mq-pop-scale);
+    }
+  }
+
+  .add-picker[data-flipped="true"] {
+    transform-origin: bottom center;
+  }
+
+  .add-picker .add-tile {
+    border-radius: calc(var(--mq-radius-large) - var(--mq-space-2));
   }
 
   /*
@@ -565,27 +613,15 @@ export const addingStyles = css`
    */
   .add-picker.in-column {
     top: calc(100% + 6px);
-    transform-origin: top center;
     width: 288px;
   }
 
-  @media (prefers-reduced-motion: no-preference) {
-    .add-picker {
-      animation: add-picker-in 150ms var(--_mq-ease-out);
-    }
-  }
-
-  @keyframes add-picker-in {
-    from {
-      opacity: 0;
-    }
-  }
-
   .add-picker-foot {
+    border-block-start: 1px solid var(--mq-color-border);
     color: var(--mq-color-text-muted);
     font-size: var(--mq-font-size-small);
     margin: 0;
-    padding: 2px var(--mq-space-1) 0;
+    padding: 6px var(--mq-space-1) 2px;
   }
 
   /*
@@ -613,6 +649,7 @@ export const addingStyles = css`
 
   .insert-zone::before {
     background: var(--mq-color-accent);
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 75%);
     content: "";
     height: 2px;
     inset-inline: 0;
@@ -623,7 +660,7 @@ export const addingStyles = css`
   .insert-zone::before,
   .insert-button {
     opacity: 0;
-    transition: opacity 120ms;
+    transition: opacity 120ms ease;
     visibility: hidden;
   }
 
@@ -650,6 +687,9 @@ export const addingStyles = css`
     align-items: center;
     background: var(--mq-color-accent);
     border-radius: 50%;
+    box-shadow:
+      0 0 0 2px #ffffff,
+      var(--mq-shadow-small);
     color: var(--mq-color-on-accent);
     cursor: pointer;
     display: flex;
@@ -658,12 +698,12 @@ export const addingStyles = css`
     position: relative;
     transition:
       opacity 120ms ease,
-      transform 140ms var(--_mq-ease-out);
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
     width: 24px;
   }
 
   .insert-button:active {
-    transform: scale(0.95);
+    transform: scale(var(--_mq-press-scale));
   }
 
   .insert-button .icon {
@@ -835,11 +875,28 @@ const renderSearch = (
         @input=${({ target }: InputEvent) =>
           api.searchAdd(where, (target as HTMLInputElement).value)}
       />
-      ${
-        where === "panel" && !api.phone
+      ${(() => {
+        if (query.length > 0) {
+          return html`<button
+            aria-label=${text("bar.close")}
+            class="icon-button add-search-clear"
+            data-action="clear-add-search"
+            type="button"
+            @click=${(event: MouseEvent) => {
+              api.searchAdd(where, "");
+              const input = (event.currentTarget as HTMLElement)
+                .closest(".add-search")
+                ?.querySelector<HTMLInputElement>("input");
+              input?.focus();
+            }}
+          >
+            ${ICONS.close}
+          </button>`;
+        }
+        return where === "panel" && !api.phone
           ? html`<kbd aria-hidden="true">${keys.keys}</kbd>`
-          : nothing
-      }
+          : nothing;
+      })()}
     </label>
   `;
 };
@@ -901,11 +958,7 @@ const renderBlockTiles = (
  * is all it's named by, as the picture's words are on screen too. In the
  * Add panel, each is also what a drag picks up, by its place in `api.savedRows`.
  */
-export const renderSavedRows = (
-  api: PanelApi,
-  shown: readonly OfferedSavedRow[],
-  inPanel: boolean
-) => {
+const renderSavedRows = (api: PanelApi, shown: readonly OfferedSavedRow[]) => {
   const { text } = api;
   const { backgroundColor, width } = api.email.settings;
   const positions = new Map(
@@ -919,14 +972,14 @@ export const renderSavedRows = (
     <div
       aria-label=${text("add.savedRows")}
       class="add-tiles saved-rows"
-      data-place=${inPanel ? place("addTiles") : nothing}
+      data-place=${place("addTiles")}
       role="group"
     >
       ${shown.map(
         (saved, index) => html`
           <button
             class="add-tile"
-            data-place=${inPanel ? place("paletteItem") : nothing}
+            data-place=${place("paletteItem")}
             data-saved-row=${positions.get(saved)}
             data-testid="saved-row"
             tabindex=${index === 0 ? "0" : "-1"}
@@ -1052,7 +1105,7 @@ export const renderAddPanel = (api: PanelApi, docked: boolean) => {
           `
         : nothing
     }
-    ${saved.length > 0 ? renderSavedRows(api, saved, true) : nothing}
+    ${saved.length > 0 ? renderSavedRows(api, saved) : nothing}
     ${nothingMatches ? renderNoMatch(query, "add.nothing", text) : nothing}
     ${renderSaid(nothingMatches ? text("add.nothingSaid", { query: query.trim() }) : "")}
   `;

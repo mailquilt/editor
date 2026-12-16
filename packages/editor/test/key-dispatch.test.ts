@@ -79,7 +79,6 @@ const makeHost = (
   hasRefusal: () => false,
   isDragging: () => false,
   linkForm: { cancel: noop, open: noop },
-  rowsList: { closeAdd: noop },
   selection: {
     columnId: undefined,
     rowId: undefined,

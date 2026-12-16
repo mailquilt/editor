@@ -7,6 +7,7 @@ import { keyLabel, withKeys } from "./key-map.js";
 import { isAllowedLinkEntry, linkToSave } from "./links.js";
 import { fieldTags } from "./merge-tag-picker.js";
 import type { OwnPanelsApi, PanelApi } from "./panel-api.js";
+import { renderFieldInfoTip } from "./settings-panel.js";
 import { renderSheet, renderSheetHead } from "./sheet.js";
 import type { StringId } from "./strings.js";
 import type { TextBlockView } from "./text-block-view.js";
@@ -27,6 +28,10 @@ export const formatBarStyles = css`
     width: max-content;
     /* Over the floating toolbar, as the Block's toolbar is. */
     z-index: var(--_mq-layer-block-tools);
+  }
+
+  .format-bar:has(.link-form) {
+    max-width: min(312px, calc(100vw - 32px));
   }
 
   /*
@@ -53,7 +58,16 @@ export const formatBarStyles = css`
     z-index: var(--_mq-layer-top-bar);
   }
 
+  .app[data-phone][data-keyboard-open] .format-bar {
+    padding-block-end: var(--mq-space-1);
+  }
+
+  .app[data-phone] .format-bar > .separator {
+    background: color-mix(in srgb, var(--mq-color-text-muted) 28%, transparent);
+  }
+
   .app[data-phone] .format-bar > .icon-button {
+    color: var(--mq-color-text);
     flex: 1 1 0;
     height: 44px;
     max-width: 44px;
@@ -100,33 +114,53 @@ export const formatBarStyles = css`
     flex-wrap: wrap;
     gap: 6px;
     margin-block-start: 2px;
-    padding: var(--mq-space-2) var(--mq-space-1) var(--mq-space-1);
+    padding: 10px 8px 6px;
+  }
+
+  .link-form .link-field {
+    display: flex;
+    flex: 1 1 100%;
+    flex-direction: column;
+    gap: 4px;
   }
 
   .link-form label {
     color: var(--mq-color-text-muted);
-    display: flex;
-    flex: 1 1 100%;
-    flex-direction: column;
     font-size: var(--mq-font-size-small);
     font-weight: 500;
-    gap: 4px;
   }
 
   .link-form input {
-    background: var(--mq-color-surface);
-    border: 1px solid var(--mq-color-border-strong);
+    background: var(--_mq-surface-well);
+    border: 1px solid var(--_mq-ctrl-border);
     border-radius: var(--mq-radius-small);
+    box-shadow: var(--_mq-ctrl-shadow);
     color: var(--mq-color-text);
-    height: 30px;
+    height: var(--_mq-ctrl-h-input);
     min-width: 0;
     padding: 0 8px;
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease;
     width: 100%;
   }
 
+  @media (hover: hover) and (pointer: fine) {
+    .link-form input:hover:not(:disabled, :focus) {
+      border-color: var(--_mq-ctrl-border-hover);
+    }
+  }
+
   .link-form input:focus-visible {
+    background: var(--_mq-surface-raised);
     border-color: var(--mq-color-accent);
-    box-shadow: 0 0 0 3px var(--mq-color-accent-soft);
+    outline: 2px solid var(--mq-color-accent);
+    outline-offset: -1px;
+  }
+
+  .link-form input[aria-invalid="true"]:focus-visible {
+    border-color: var(--mq-color-danger);
+    outline: 2px solid var(--mq-color-danger);
     outline-offset: -1px;
   }
 
@@ -165,7 +199,7 @@ export const formatBarStyles = css`
     transition:
       background-color 140ms ease,
       color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
   }
 
   .format-bar .ai-rewrite-btn .icon {
@@ -175,7 +209,7 @@ export const formatBarStyles = css`
   }
 
   .format-bar .ai-rewrite-btn:active:not(:disabled) {
-    transform: scale(0.97);
+    transform: scale(var(--_mq-press-scale));
   }
 
   .format-bar .ai-rewrite-btn[aria-expanded="true"] {
@@ -344,8 +378,18 @@ const renderLinkForm = (
         api.submitLink(String(new FormData(form).get("href")).trim());
       }}
     >
-      <label>
-        <span class="link-label">${api.text("format.linkUrl")}</span>
+      <div class="link-field">
+        <div class="field-label-row">
+          <label class="link-label" for=${LINK_URL_ID}
+            >${api.text("format.linkUrl")}</label
+          >
+          ${renderFieldInfoTip(
+            api.text("format.linkUrl"),
+            tags.hint,
+            false,
+            api.text
+          )}
+        </div>
         <input
           aria-activedescendant=${tags.activeDescendant}
           aria-controls=${tags.controls}
@@ -355,17 +399,20 @@ const renderLinkForm = (
           ?data-merge-tags=${tags.takesTags}
           id=${LINK_URL_ID}
           name="href"
+          placeholder="https://example.com"
           spellcheck="false"
           type="text"
           value=${typed ?? href ?? ""}
           @input=${({ currentTarget }: Event) =>
             api.typeLink((currentTarget as HTMLInputElement).value)}
         />
-      </label>
+      </div>
       ${saves.hint} ${tags.list}
       ${
         tags.hint
-          ? html`<p class="description" id="link-description">${tags.hint}</p>`
+          ? html`<span class="visually-hidden" id="link-description"
+              >${tags.hint}</span
+            >`
           : nothing
       }
       <button class="text-button primary" ?hidden=${api.phone} type="submit">

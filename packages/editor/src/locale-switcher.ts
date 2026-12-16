@@ -80,18 +80,26 @@ export const localeSwitcherStyles = css`
 
   .locale-trigger {
     align-items: center;
-    background: var(--mq-color-surface);
-    border: 1px solid var(--_mq-ctrl-border);
+    background: transparent;
+    border: 1px solid var(--mq-color-border);
     border-radius: var(--mq-radius-small);
     color: var(--mq-color-text);
     cursor: pointer;
     display: inline-flex;
     flex: none;
-    font: 500 var(--mq-font-size-small) / 1 var(--mq-font-family);
+    font: 500 var(--mq-font-size) / 1 var(--mq-font-family);
     gap: 5px;
-    height: 30px;
-    padding: 0 9px;
+    height: var(--_mq-ctrl-h);
+    padding: 0 10px;
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
     white-space: nowrap;
+  }
+
+  .locale-trigger:active {
+    transform: scale(var(--_mq-press-scale));
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -115,8 +123,8 @@ export const localeSwitcherStyles = css`
   }
 
   .locale-menu {
-    background: var(--_mq-surface-card);
-    border: 1px solid var(--mq-color-border);
+    background: var(--_mq-surface-raised);
+    border: 0;
     border-radius: var(--mq-radius);
     box-shadow: var(--_mq-float-shadow);
     inset-block-start: calc(100% + 6px);
@@ -124,23 +132,35 @@ export const localeSwitcherStyles = css`
     min-width: 210px;
     padding: 4px;
     position: absolute;
+    transform-origin: top right;
+    transition:
+      opacity var(--_mq-dur-pop) var(--_mq-ease-out),
+      transform var(--_mq-dur-pop) var(--_mq-ease-out);
     z-index: calc(var(--_mq-layer-top-bar) + 2);
+  }
+
+  @starting-style {
+    .locale-menu {
+      opacity: 0;
+      transform: scale(var(--_mq-pop-scale));
+    }
   }
 
   .locale-option {
     align-items: center;
     background: transparent;
     border: 0;
-    border-radius: var(--mq-radius-small);
+    border-radius: max(0px, calc(var(--mq-radius) - var(--mq-space-1)));
     color: var(--mq-color-text);
     cursor: pointer;
     display: flex;
     font: inherit;
     font-size: var(--mq-font-size-small);
-    gap: 8px;
+    gap: var(--mq-space-2);
     justify-content: space-between;
     padding: 7px 9px;
     text-align: start;
+    transition: background-color 120ms ease;
     width: 100%;
   }
 
@@ -156,9 +176,17 @@ export const localeSwitcherStyles = css`
     font-weight: 600;
   }
 
+  @media (forced-colors: active) {
+    .locale-trigger[aria-expanded="true"],
+    .locale-option[aria-checked="true"] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+
   .locale-option-meta {
     color: var(--mq-color-text-muted);
-    font-size: 11px;
+    font-size: var(--_mq-font-size-tag);
     font-variant-numeric: tabular-nums;
   }
 

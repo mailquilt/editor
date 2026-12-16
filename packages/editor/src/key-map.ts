@@ -48,7 +48,6 @@ export type Action =
   | "closeMore"
   | "closePopover"
   | "closeRefusal"
-  | "closeRowsAdd"
   | "closeSaveRow"
   | "closeSlashMenu"
   | "closeStylePopover"
@@ -629,11 +628,6 @@ const KEY_SCOPES = {
   },
   /** The layouts on an email with no Rows, one stop for Tab. */
   startLayouts: { keys: [OPEN_ADD, ...TOOLBAR], within: "email" },
-  /** The layouts from the Rows list's +. Escape closes them, back to the +. */
-  rowsAdd: {
-    keys: [escape("closeRowsAdd"), ...TOOLBAR],
-    within: "editor",
-  },
   /** A Row's Save Row trigger button inside the Rows list (roving inside the Rows Tab stop). */
   rowsSaveButton: { keys: [OPEN_ADD, ...TOOLBAR], within: "editor" },
   /** The Save Row popover or phone sheet: Escape closes, input keeps typing keys. */

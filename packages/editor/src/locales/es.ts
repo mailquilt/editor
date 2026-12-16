@@ -100,8 +100,7 @@ export const es: MailquiltLocale = {
   "social.iconWithoutUrl": "{network}, sin URL todavía",
   "menu.noLinks": "Agrega los enlaces que muestra este menú",
   "video.empty": "Agregar un video",
-  "video.emptyWhy":
-    "Pega su enlace en la barra superior y agrega una miniatura. Los lectores hacen clic en la miniatura para verlo, ya que el correo no reproduce video.",
+  "video.emptyWhy": "Agrega el enlace del video y una miniatura en Ajustes.",
   "video.noThumbnail": "Agregar una miniatura",
   "video.addingPlay": "Agregando el botón de reproducción…",
   "html.empty": "Bloque HTML vacío",
@@ -485,6 +484,7 @@ export const es: MailquiltLocale = {
 
   // Settings fields.
   "settings.none": "Ninguno",
+  "settings.fieldInfo": "Información sobre {label}",
   "settings.picker": "Selector de {label}",
   "settings.unit": "({unit})",
   "settings.numberLabel": "{label} ({unit})",
@@ -995,6 +995,8 @@ export const es: MailquiltLocale = {
   "shell.cantRead": "No se pudo leer el archivo",
   "shell.nothingToExport": "No hay ningún correo para exportar.",
   "shell.cantExport": "No se pudo exportar el HTML: {reason}",
+  "shell.showDetails": "Mostrar detalles",
+  "shell.hideDetails": "Ocultar detalles",
 
   // Opt-in AI assistant, Visual Canvas Diffs, Inline Rewrite, and Check Auto-Fix.
   "ai.askAi": "Preguntar a la IA",

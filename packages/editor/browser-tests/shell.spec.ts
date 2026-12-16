@@ -456,6 +456,93 @@ test.describe("moving an email with JSON", () => {
     await expect(shell(page).getByRole("alert")).toHaveCount(0);
   });
 
+  test("a multi-error refusal floats without shifting the email, expands details, and dismisses", async ({
+    page,
+  }) => {
+    await openShell(page);
+    const beforeHeader = await boxWithEdges(header(page));
+    const beforeCanvas = await boxWithEdges(textBlock(page));
+
+    await setShellValue(page, {
+      kind: "blocks",
+      rows: [
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "b1",
+                  props: { padding: 12, text: "Hi", unknownA: 1 },
+                  type: "button",
+                },
+                {
+                  id: "b2",
+                  props: { align: "left", iconSize: 24, padding: 8 },
+                  type: "social",
+                },
+              ],
+              id: "c1",
+              props: { badCol: true },
+              width: 100,
+            },
+          ],
+          id: "r1",
+          props: { padding: 16 },
+        },
+      ],
+      settings: { emailBackgroundColor: "#fff" },
+      style: {},
+      version: 3,
+    });
+
+    const alert = shell(page).getByRole("alert");
+    await expect(alert).toBeVisible();
+    await expect(alert).toContainText("couldn't be opened");
+
+    // Floating toast must not push the email down inside the Shell.
+    const afterHeader = await boxWithEdges(header(page));
+    const afterCanvas = await boxWithEdges(textBlock(page));
+    expect(afterCanvas.top - afterHeader.top).toBe(
+      beforeCanvas.top - beforeHeader.top
+    );
+
+    // Collapsed by default with a Show details toggle (at least 24px target).
+    const showDetails = shell(page).getByRole("button", {
+      name: "Show details",
+    });
+    await expect(showDetails).toBeVisible();
+    await expect
+      .poll(async () => {
+        const box = await boxWithEdges(showDetails);
+        return box.height;
+      })
+      .toBeGreaterThanOrEqual(24);
+    await showDetails.click();
+
+    await expect(
+      shell(page).getByRole("button", { name: "Hide details" })
+    ).toBeVisible();
+    await expect(
+      shell(page).getByRole("button", { name: "Copy" })
+    ).toBeVisible();
+    const list = shell(page).locator(".message-list");
+    expect(await list.locator("li").count()).toBeGreaterThan(2);
+    expect(
+      await list.evaluate((element) => getComputedStyle(element).fontFamily)
+    ).toMatch(/mono|menlo|consolas|sfmono/iu);
+
+    // Dismissing with keyboard clears the notice and restores focus into the editor.
+    const close = shell(page).getByRole("button", { name: "Close" });
+    await close.focus();
+    await page.keyboard.press("Enter");
+    await expect(shell(page).getByRole("alert")).toHaveCount(0);
+    expect(
+      await page.evaluate(
+        () => document.activeElement?.tagName.toLowerCase() ?? ""
+      )
+    ).toBe("mailquilt-shell");
+  });
+
   test("with no email, Export is off and says why, and downloads nothing", async ({
     page,
   }) => {
@@ -2060,11 +2147,11 @@ test.describe("look", () => {
       element.setAttribute("theme", "dark");
     });
 
-    await expect(header(page)).toHaveCSS("background-color", "rgb(22, 23, 25)");
+    await expect(header(page)).toHaveCSS("background-color", "rgb(21, 22, 26)");
     await openAddPanel(page);
     await expect(addPanel(page)).toHaveCSS(
       "background-color",
-      "rgb(22, 23, 25)"
+      "rgb(21, 22, 26)"
     );
     // So what the editor draws from its own theme, not a token, is dark too.
     await expect(editor).toHaveAttribute("theme", "dark");

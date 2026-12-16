@@ -9,17 +9,16 @@ The editor doesn't take its colors or font from your page. It looks the same on 
 
 ## Your font and accent
 
-Start with the font and the accent, which is enough for most apps:
+Start with the font and `--mq-accent`, which automatically derives `--mq-color-accent`, `--mq-color-accent-strong`, `--mq-color-accent-soft`, and `--mq-color-outline-hover` in both light and dark themes:
 
 ```css title="styles.css"
 mailquilt-editor {
   --mq-font-family: "Inter", system-ui, sans-serif;
-  --mq-color-accent: #7c3aed;
-  --mq-color-accent-strong: #6d28d9;
-  --mq-color-accent-soft: rgb(124 58 237 / 10%);
-  --mq-color-outline-hover: rgb(124 58 237 / 45%);
+  --mq-accent: #7c3aed;
 }
 ```
+
+Override any individual accent token (`--mq-color-accent-strong`, `--mq-color-accent-soft`, `--mq-color-outline-hover`) when you need fine-grained control.
 
 To change the frame beyond the tokens, such as for an editor that fills a panel edge to edge, style the `frame` part:
 
@@ -46,7 +45,7 @@ The editor has a dark theme of its own. Turn it on with `theme`:
 
 `theme` is an attribute and a property of `<mailquilt-editor>` and `<mailquilt-shell>`, which passes it to the editor inside.
 
-In the dark theme, text meets WCAG AA's 4.5:1 against what it sits on, and focus rings and a field's edge meet 3:1. A field's edge is `--mq-color-border-strong`, 3.7:1 against `--mq-color-surface`. `--mq-color-border` is quieter, at 1.2:1, as it only separates areas such as toolbars and tiles, which don't need to stand out to be used. What the browser draws itself, such as the open list of a dropdown and the color picker, is dark too. Every value is in the Dark column of [theme tokens](./theme-tokens).
+In the dark theme, text meets WCAG AA's 4.5:1 against what it sits on, and focus rings, switches, and `--mq-color-border-strong` boundaries meet 3:1 (`--mq-color-border-strong` is 3.5:1 against `--mq-color-surface` and 3.2:1 against `--mq-color-surface-muted`). Resting input wells blend `--mq-color-border-strong` gently with `--mq-color-border` so fields sit calmly beside recessed segmented controls, deepening toward `--mq-color-border-strong` on hover and switching to the 3:1+ accent focus ring on focus. `--mq-color-border` is quieter, at 1.4:1, as it only separates areas such as toolbars and tiles. What the browser draws itself, such as native dropdown menus and date/time pickers, is dark too. Every value is in the Dark column of [theme tokens](./theme-tokens).
 
 ### Your colors in the dark theme
 
@@ -66,8 +65,8 @@ With `auto`, set them for `mailquilt-editor[theme="auto"]` inside `@media (prefe
 
 A few tokens pair with each other, so change them together, and keep text at 4.5:1 and a field's edge at 3:1:
 
-- `--mq-color-surface` is also the tag text on `--mq-color-text`, such as the selected Block's tag. Keep the two far apart, one dark and one light.
-- `--mq-color-on-accent` is the text on `--mq-color-accent`. With a light accent, as in the dark theme, it's dark.
+- `--mq-color-surface` is also the badge text on `--mq-color-text`, such as device badges in the Rows list and off-device tags. Keep the two far apart, one dark and one light.
+- `--mq-color-on-accent` is the text on `--mq-color-accent`, such as the selected Block's tag. With a bright custom accent in dark mode (as in the example above), make it dark; the built-in dark accent (`#4f68f5`) keeps `#ffffff`.
 - `--mq-color-accent` also outlines the selected Block on the email, and in the dark theme a Block with keyboard focus. The email is usually white, so keep the accent at 3:1 against white too (for example, `#9575f6` is 3.4:1 against white).
 - `--mq-color-accent-strong` is the text, icons and edge of pressed buttons, such as Bold, on `--mq-color-accent-soft`. On a dark theme, make it lighter than the accent, not darker.
 - `--mq-color-on-tooltip` is the text on `--mq-color-tooltip`.

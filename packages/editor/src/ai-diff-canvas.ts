@@ -113,7 +113,7 @@ export const aiDiffStyles = css`
     transition:
       background-color 120ms ease,
       color 120ms ease,
-      transform 120ms var(--_mq-ease-out);
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
     width: 24px;
   }
 
@@ -123,7 +123,7 @@ export const aiDiffStyles = css`
   }
 
   .ai-diff-icon-btn:active {
-    transform: scale(0.94);
+    transform: scale(var(--_mq-press-scale));
   }
 
   @media (hover: hover) and (pointer: fine) {

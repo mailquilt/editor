@@ -13,6 +13,12 @@ const OFFSET_PX = 6;
 /** The least space between the tooltip and the window's edge. */
 const EDGE_PX = 6;
 
+/** Cold hover delay before the first tooltip opens, preventing cursor-sweep flashes. */
+const HOVER_DELAY_MS = 380;
+
+/** Warm window after a tooltip closes during which adjacent tooltips open instantly. */
+const WARM_WINDOW_MS = 300;
+
 export interface Tooltips {
   /** Moves or closes the tooltip after a re-render, which can move or remove its control. */
   sync: () => void;
@@ -56,6 +62,12 @@ interface TooltipsHost {
  */
 export const createTooltips = ({ root, tooltip }: TooltipsHost): Tooltips => {
   let hovered: HTMLElement | undefined;
+  let tapped: HTMLElement | undefined;
+  /** Pointer is resting on a trigger waiting for the initial hover delay. */
+  let pendingHover: HTMLElement | undefined;
+  let hoverTimer: number | undefined;
+  /** Timestamp when a tooltip was last visible, enabling instant adjacent opens. */
+  let warmUntil = 0;
   /** Escape or a press closed it, until hover or focus moves to another control. */
   let dismissed: HTMLElement | undefined;
   /** Pointer coordinates where Escape dismissed a hover tooltip, so a focus scroll under a stationary pointer doesn't pop up a new one. */
@@ -66,7 +78,18 @@ export const createTooltips = ({ root, tooltip }: TooltipsHost): Tooltips => {
     tooltip.popover = "manual";
   }
 
+  const clearHoverTimer = () => {
+    if (hoverTimer !== undefined) {
+      window.clearTimeout(hoverTimer);
+      hoverTimer = undefined;
+    }
+    pendingHover = undefined;
+  };
+
   const show = (open: boolean) => {
+    if (!open && !tooltip.hidden) {
+      warmUntil = Date.now() + WARM_WINDOW_MS;
+    }
     tooltip.hidden = !open;
     if (isPopover && tooltip.isConnected) {
       tooltip.togglePopover(open);
@@ -76,25 +99,42 @@ export const createTooltips = ({ root, tooltip }: TooltipsHost): Tooltips => {
   const moveBeside = (trigger: HTMLElement) => {
     const box = trigger.getBoundingClientRect();
     const { height, width } = tooltip.getBoundingClientRect();
+    const viewHeight = document.documentElement.clientHeight;
+    const viewWidth = document.documentElement.clientWidth;
     // After its control in inline-end direction (right in LTR, left in RTL),
     // where that's asked for and there's room, as in a list or vertical rail.
     const isRtl = getComputedStyle(trigger).direction === "rtl";
     const after = isRtl ? box.left - OFFSET_PX - width : box.right + OFFSET_PX;
     const fitsAfter = isRtl
       ? after >= EDGE_PX
-      : after + width <= document.documentElement.clientWidth - EDGE_PX;
+      : after + width <= viewWidth - EDGE_PX;
     if (trigger.dataset.tooltipSide === "end" && fitsAfter) {
       const middle = box.top + box.height / 2 - height / 2;
-      const lowest = document.documentElement.clientHeight - height - EDGE_PX;
+      const lowest = viewHeight - height - EDGE_PX;
+      tooltip.dataset.side = "end";
       tooltip.style.left = `${after}px`;
       tooltip.style.top = `${Math.max(EDGE_PX, Math.min(middle, lowest))}px`;
       return;
     }
+    const below = box.bottom + OFFSET_PX;
     const above = box.top - OFFSET_PX - height;
-    const top = above >= EDGE_PX ? above : box.bottom + OFFSET_PX;
+    // Top-bar triggers prefer below so tooltips stay inside the editor frame
+    // instead of covering host-page chrome above the bar.
+    const preferBottom =
+      trigger.dataset.tooltipSide === "bottom" ||
+      Boolean(trigger.closest(".top-bar"));
+    let top: number;
+    if (preferBottom) {
+      const fitsBelow = below + height <= viewHeight - EDGE_PX;
+      top = fitsBelow || above < EDGE_PX ? below : above;
+      tooltip.dataset.side = top === below ? "bottom" : "top";
+    } else {
+      top = above >= EDGE_PX ? above : below;
+      tooltip.dataset.side = top === above ? "top" : "bottom";
+    }
     const left = Math.min(
       Math.max(EDGE_PX, box.left + box.width / 2 - width / 2),
-      document.documentElement.clientWidth - width - EDGE_PX
+      viewWidth - width - EDGE_PX
     );
     tooltip.style.left = `${left}px`;
     tooltip.style.top = `${top}px`;
@@ -121,15 +161,25 @@ export const createTooltips = ({ root, tooltip }: TooltipsHost): Tooltips => {
   };
 
   const activeTrigger = () => {
+    if (tapped && !tapped.isConnected) {
+      tapped = undefined;
+    }
     if (hovered && !hovered.isConnected) {
       hovered = undefined;
     }
-    return hovered ?? focused();
+    return tapped ?? hovered ?? focused();
   };
 
-  const update = () => {
+  const update = (instant = false) => {
     const trigger = activeTrigger();
-    if (!trigger?.isConnected || trigger === dismissed) {
+    // Don't stamp a focus tooltip over an open Check fix note on the same target.
+    if (
+      !trigger?.isConnected ||
+      trigger === dismissed ||
+      (trigger !== hovered &&
+        trigger !== tapped &&
+        root.querySelector(".fix-note:not([hidden])"))
+    ) {
       show(false);
       return;
     }
@@ -137,6 +187,11 @@ export const createTooltips = ({ root, tooltip }: TooltipsHost): Tooltips => {
     // doesn't narrow wrapping for the next tooltip.
     tooltip.style.removeProperty("left");
     tooltip.style.removeProperty("top");
+    if (instant) {
+      tooltip.dataset.instant = "";
+    } else {
+      delete tooltip.dataset.instant;
+    }
     tooltip.textContent = trigger.dataset.tooltip ?? "";
     show(true);
     moveBeside(trigger);
@@ -163,12 +218,34 @@ export const createTooltips = ({ root, tooltip }: TooltipsHost): Tooltips => {
     if (
       trigger &&
       trigger !== hovered &&
+      trigger !== pendingHover &&
       event.buttons === 0 &&
       trigger.dataset.tooltipOn !== "focus"
     ) {
+      const wasOpen = !tooltip.hidden;
+      const isWarm = wasOpen || Date.now() < warmUntil;
+      clearHoverTimer();
       dismissed = undefined;
-      hovered = trigger;
-      update();
+      if (isWarm) {
+        if (tapped && tapped !== trigger) {
+          tapped = undefined;
+        }
+        hovered = trigger;
+        update(true);
+      } else {
+        pendingHover = trigger;
+        hoverTimer = window.setTimeout(() => {
+          const target = pendingHover;
+          clearHoverTimer();
+          if (target?.isConnected) {
+            if (tapped && tapped !== target) {
+              tapped = undefined;
+            }
+            hovered = target;
+            update(false);
+          }
+        }, HOVER_DELAY_MS);
+      }
     }
   };
 
@@ -182,6 +259,9 @@ export const createTooltips = ({ root, tooltip }: TooltipsHost): Tooltips => {
     ) {
       dismissedAt = undefined;
     }
+    if (pendingHover && !contains(pendingHover, pointer)) {
+      clearHoverTimer();
+    }
     if (!hovered) {
       return;
     }
@@ -193,20 +273,50 @@ export const createTooltips = ({ root, tooltip }: TooltipsHost): Tooltips => {
     }
   };
 
-  const onPointerDown = () => {
-    if (!tooltip.hidden) {
+  const onPointerDown = (event: PointerEvent) => {
+    const trigger = triggerOf(event.composedPath()[0] ?? event.target);
+    if (trigger?.dataset.tooltipTap !== undefined) {
+      return;
+    }
+    clearHoverTimer();
+    const hadTapped = tapped !== undefined;
+    tapped = undefined;
+    if (!tooltip.hidden || hadTapped) {
       dismissed = activeTrigger();
       update();
     }
   };
 
+  const onClick = (event: Event) => {
+    const trigger = triggerOf(event.target);
+    if (trigger?.dataset.tooltipTap === undefined) {
+      return;
+    }
+    clearHoverTimer();
+    if (!tooltip.hidden && tapped === trigger) {
+      tapped = undefined;
+      hovered = undefined;
+      dismissed = trigger;
+    } else {
+      dismissed = undefined;
+      hovered = undefined;
+      tapped = trigger;
+    }
+    update(true);
+  };
+
   /** Focus from the keyboard on a control clears hover and opens its tooltip. */
   const onFocusIn = () => {
-    if (focused()) {
+    const nextFocused = focused();
+    if (tapped && nextFocused !== tapped) {
+      tapped = undefined;
+    }
+    if (nextFocused) {
+      clearHoverTimer();
       hovered = undefined;
       dismissed = undefined;
     }
-    update();
+    update(true);
   };
 
   /**
@@ -223,11 +333,16 @@ export const createTooltips = ({ root, tooltip }: TooltipsHost): Tooltips => {
       return;
     }
     const binding = keyHeardFirst(
-      shown === focused() ? "focusedTooltip" : "hoveredTooltip",
+      shown === focused() || shown === tapped
+        ? "focusedTooltip"
+        : "hoveredTooltip",
       event
     );
     if (binding) {
       dismissed = shown;
+      if (shown === tapped) {
+        tapped = undefined;
+      }
       if (shown === hovered && lastPointer) {
         dismissedAt = { ...lastPointer };
       }
@@ -244,9 +359,16 @@ export const createTooltips = ({ root, tooltip }: TooltipsHost): Tooltips => {
 
   const listeners = new AbortController();
   const { signal } = listeners;
+  const onFocusOut = (event: Event) => {
+    if (tapped && triggerOf(event.target) === tapped) {
+      tapped = undefined;
+    }
+    update();
+  };
   root.addEventListener("pointerover", onPointerOver, { signal });
+  root.addEventListener("click", onClick, { signal });
   root.addEventListener("focusin", onFocusIn, { signal });
-  root.addEventListener("focusout", update, { signal });
+  root.addEventListener("focusout", onFocusOut, { signal });
   window.addEventListener("keydown", onKeydown, { capture: true, signal });
   window.addEventListener("pointermove", onPointerMove, {
     passive: true,
@@ -265,7 +387,10 @@ export const createTooltips = ({ root, tooltip }: TooltipsHost): Tooltips => {
   }
 
   return {
-    destroy: () => listeners.abort(),
-    sync: update,
+    destroy: () => {
+      clearHoverTimer();
+      listeners.abort();
+    },
+    sync: () => update(!tooltip.hidden),
   };
 };

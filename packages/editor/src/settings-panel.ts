@@ -1,4 +1,3 @@
-import { hexColor } from "@mailquilt/core/internal";
 import type { SettingsField } from "@mailquilt/core/internal";
 import { css, html, nothing } from "lit";
 import type { TemplateResult } from "lit";
@@ -6,6 +5,8 @@ import { live } from "lit/directives/live.js";
 import { createRef, ref } from "lit/directives/ref.js";
 import { repeat } from "lit/directives/repeat.js";
 
+import { renderColorSwatchButton } from "./color-picker.js";
+import type { ColorPickerController } from "./color-picker.js";
 import { place } from "./editor-places.js";
 import {
   renderLinkSaves,
@@ -69,11 +70,14 @@ export const settingsPanelStyles = css`
     height: 24px;
     justify-content: center;
     padding: 0;
+    transition: background-color 120ms ease;
     width: 24px;
   }
 
-  .phone-clear:hover {
-    background: var(--mq-color-surface-hover);
+  @media (hover: hover) and (pointer: fine) {
+    .phone-clear:hover {
+      background: var(--mq-color-surface-hover);
+    }
   }
 
   /* In a panel, the phone and the ✕ sit inside the field, at either end. */
@@ -93,8 +97,9 @@ export const settingsPanelStyles = css`
   }
 
   .settings .unit-field[data-phone-value] .phone-clear {
-    inset-block-start: 3px;
+    inset-block: 0;
     inset-inline-end: 3px;
+    margin-block: auto;
     position: absolute;
   }
 
@@ -145,6 +150,10 @@ export const settingsPanelStyles = css`
     grid-template-columns: minmax(0, 1fr) 136px;
   }
 
+  .settings .field.inline:has(> input[role="switch"]) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
   .settings .field.inline > p {
     grid-column: 1 / -1;
   }
@@ -155,7 +164,73 @@ export const settingsPanelStyles = css`
     font-size: var(--mq-font-size);
   }
 
-  .settings .field p {
+  .field-label-row {
+    align-items: center;
+    display: flex;
+    gap: 6px;
+    justify-content: space-between;
+    min-width: 0;
+  }
+
+  .settings .field.inline .field-label-row {
+    justify-content: flex-start;
+  }
+
+  .field-info {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+    color: var(--mq-color-text-muted);
+    cursor: pointer;
+    display: inline-flex;
+    flex: none;
+    height: 24px;
+    justify-content: center;
+    margin: -3px 0;
+    opacity: 0.72;
+    padding: 0;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease,
+      opacity 120ms ease;
+    width: 24px;
+  }
+
+  .field-info .icon {
+    height: 13px;
+    width: 13px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .field-info:hover {
+      background: var(--mq-color-surface-hover);
+      color: var(--mq-color-text);
+      opacity: 1;
+    }
+  }
+
+  .field-info:focus-visible {
+    color: var(--mq-color-text);
+    opacity: 1;
+    outline: 2px solid var(--mq-color-accent);
+    outline-offset: 1px;
+  }
+
+  .app[data-phone] .field-info {
+    height: 28px;
+    margin: -5px 0;
+    width: 28px;
+  }
+
+  .app[data-phone] .field-info .icon {
+    height: 15px;
+    width: 15px;
+  }
+
+  .settings .field p,
+  .settings .description,
+  .settings .error {
     font-size: var(--mq-font-size-small);
     line-height: 1.4;
     margin: 0;
@@ -203,14 +278,20 @@ export const settingsPanelStyles = css`
     padding: 0;
   }
 
-  /* Each item a card: its name and its tools, then its text. */
+  /* Each item a compact card: its name and its tools, then its text. */
   .settings .list-item {
+    --_mq-surface-well: var(--_mq-surface-well-nested);
+    background: color-mix(
+      in srgb,
+      var(--mq-color-surface-muted) 70%,
+      var(--mq-color-surface)
+    );
     border: 1px solid var(--mq-color-border);
-    border-radius: var(--mq-radius-small);
+    border-radius: var(--mq-radius);
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding: 6px 10px 10px;
+    padding: 7px 9px 9px;
   }
 
   .settings .list-item-head {
@@ -222,7 +303,8 @@ export const settingsPanelStyles = css`
 
   .settings .list-item label {
     color: var(--mq-color-text);
-    font-weight: 500;
+    font-size: var(--mq-font-size-small);
+    font-weight: 600;
   }
 
   .settings .list-item-tools {
@@ -230,11 +312,37 @@ export const settingsPanelStyles = css`
     gap: 2px;
   }
 
+  .settings .list-item-tools .icon-button {
+    height: 24px;
+    width: 24px;
+  }
+
+  .settings .list-item-tools .icon-button .icon {
+    height: 14px;
+    width: 14px;
+  }
+
+  .app[data-phone] .settings .list-item-tools .icon-button {
+    height: 40px;
+    width: 40px;
+  }
+
+  .app[data-phone] .settings .list-item-tools .icon-button .icon {
+    height: 16px;
+    width: 16px;
+  }
+
+  .settings .list-field > .with-control,
+  .settings .list-field > .add-item {
+    margin-block-start: 4px;
+  }
+
   /*
    * An item with several fields, in a list without options, is one line: its
    * fields, then its tools, as frame k02 draws a Menu's links.
    */
   .settings .list-item.in-line {
+    background: transparent;
     border: 0;
     gap: var(--mq-space-1);
     padding: 0;
@@ -290,6 +398,11 @@ export const settingsPanelStyles = css`
     flex: 1;
   }
 
+  .settings .add-item,
+  .settings .with-control .text-button {
+    height: var(--_mq-ctrl-h-input, 30px);
+  }
+
   .settings .with-control .text-button {
     white-space: nowrap;
   }
@@ -297,7 +410,7 @@ export const settingsPanelStyles = css`
   /*
    * Soft Studio v2 input wells on recessed floating cards, with crisp focus rings.
    */
-  .settings input:not([role="switch"], [type="radio"]),
+  .settings input:not([role="switch"], [type="radio"], [type="range"]),
   .settings select {
     background-color: var(--_mq-surface-well);
     border: 1px solid var(--_mq-ctrl-border);
@@ -305,27 +418,39 @@ export const settingsPanelStyles = css`
     box-shadow: var(--_mq-ctrl-shadow);
     color: var(--mq-color-text);
     font-variant-numeric: tabular-nums;
-    height: 30px;
+    height: var(--_mq-ctrl-h-input);
     min-width: 0;
-    padding: 0 9px;
+    padding: 0 var(--_mq-ctrl-px-input, 9px);
+    text-overflow: ellipsis;
     transition:
-      border-color 120ms ease,
-      box-shadow 120ms ease;
+      background-color 120ms ease,
+      border-color 120ms ease;
     width: 100%;
   }
 
-  .settings
-    input:not([role="switch"], [type="radio"]):hover:not(:disabled, :focus),
-  .settings select:hover:not(:disabled, :focus) {
-    border-color: var(--mq-color-text-muted);
+  .app[data-phone] .settings {
+    --_mq-ctrl-h-input: 40px;
+    --_mq-ctrl-px-input: 11px;
   }
 
-  .settings input:not([role="switch"], [type="radio"])::placeholder {
+  @media (hover: hover) and (pointer: fine) {
+    .settings
+      input:not([role="switch"], [type="radio"], [type="range"]):hover:not(
+        :disabled,
+        :focus
+      ),
+    .settings select:hover:not(:disabled, :focus) {
+      border-color: var(--_mq-ctrl-border-hover);
+    }
+  }
+
+  .settings
+    input:not([role="switch"], [type="radio"], [type="range"])::placeholder {
     color: var(--mq-color-text-muted);
     opacity: 1;
   }
 
-  .settings input:not([role="switch"], [type="radio"]):disabled,
+  .settings input:not([role="switch"], [type="radio"], [type="range"]):disabled,
   .settings select:disabled {
     background-color: var(--mq-color-surface-muted);
     border-color: var(--mq-color-border);
@@ -365,8 +490,9 @@ export const settingsPanelStyles = css`
   }
 
   /* Not :focus-visible, which Firefox leaves off a select pressed with a mouse. */
-  .settings input:not([role="switch"], [type="radio"]):focus,
+  .settings input:not([role="switch"], [type="radio"], [type="range"]):focus,
   .settings select:focus {
+    background-color: var(--_mq-surface-raised);
     border-color: transparent;
     box-shadow: 0 0 0 4px var(--mq-color-accent-soft);
     outline: 2px solid var(--mq-color-accent);
@@ -394,7 +520,7 @@ export const settingsPanelStyles = css`
     font-size: var(--mq-font-size-small);
     inset-block: 0;
     inset-inline-end: 9px;
-    line-height: 30px;
+    line-height: var(--_mq-ctrl-h-input);
     pointer-events: none;
     position: absolute;
   }
@@ -405,18 +531,14 @@ export const settingsPanelStyles = css`
     position: relative;
   }
 
-  /* Unset color ("None"): show a crossed transparent swatch instead of solid white. */
+  /* Unset color ("None"): quiet neutral transparency checkerboard (never a red error slash). */
   .settings .color[data-empty]::before {
-    background:
-      linear-gradient(
-        135deg,
-        transparent calc(50% - 0.75px),
-        var(--mq-color-danger) calc(50% - 0.75px),
-        var(--mq-color-danger) calc(50% + 0.75px),
-        transparent calc(50% + 0.75px)
-      ),
-      var(--mq-color-surface-muted);
-    border-radius: 4px;
+    background: repeating-conic-gradient(
+        var(--_mq-checker-a) 0% 25%,
+        var(--_mq-checker-b) 0% 50%
+      )
+      50% / 8px 8px;
+    border-radius: 3px;
     box-shadow: var(--_mq-swatch-edge);
     content: "";
     height: 24px;
@@ -428,11 +550,19 @@ export const settingsPanelStyles = css`
     z-index: 1;
   }
 
-  .settings .color[data-empty] input[type="color"] {
-    opacity: 0;
+  .app[data-phone] .settings .color[data-empty]::before {
+    height: 32px;
+    inset-block-start: 4px;
+    inset-inline-start: 4px;
+    padding: 0;
+    width: 32px;
   }
 
-  .settings .color[data-empty]:has(input[type="color"]:focus-visible)::before {
+  .app[data-phone] .settings .color input[type="text"] {
+    padding-inline-start: 42px;
+  }
+
+  .settings .color[data-empty]:has(.color-swatch-btn:focus-visible)::before {
     outline: 2px solid var(--mq-color-accent);
     outline-offset: 1px;
   }
@@ -440,44 +570,7 @@ export const settingsPanelStyles = css`
   .settings .color input[type="text"] {
     padding-inline-start: 34px;
   }
-
-  .settings input[type="color"] {
-    background: none;
-    border: 0;
-    border-radius: 4px;
-    box-shadow: none;
-    cursor: pointer;
-    height: 24px;
-    inset-block-start: 3px;
-    inset-inline-start: 3px;
-    padding: 0;
-    position: absolute;
-    width: 24px;
-    z-index: 1;
-  }
-
-  .settings input[type="color"]::-webkit-color-swatch-wrapper {
-    padding: 0;
-  }
-
-  /*
-   * An edge on the swatch, over the color it shows, from the theme. Two rules,
-   * as one naming a pseudo-element a browser doesn't know is dropped.
-   */
-  .settings input[type="color"]::-webkit-color-swatch {
-    border: 0;
-    border-radius: 4px;
-    box-shadow: var(--_mq-swatch-edge);
-  }
-
-  .settings input[type="color"]::-moz-color-swatch {
-    border: 0;
-    border-radius: 4px;
-    box-shadow: var(--_mq-swatch-edge);
-  }
 `;
-
-const NO_COLOR = "#ffffff";
 
 /** Short controls sit beside their label. Text that runs long gets the row. */
 const INLINE_TYPES = new Set<string>(["color", "number", "select", "toggle"]);
@@ -599,6 +692,8 @@ const renderListField = (
         `${inputId}-saves`,
         textOf
       );
+      const placeholderText =
+        !inLine && LINK_KEYS.has(itemField.key) ? "https://…" : fieldName;
       // Named as one text, so a translation can put the item's name where
       // its language needs it.
       const input = html`
@@ -613,7 +708,7 @@ const renderListField = (
           ?data-merge-tags=${tags.takesTags}
           data-place=${draft ? place("settingsDraft") : nothing}
           id=${inputId}
-          placeholder=${inLine ? fieldName : nothing}
+          placeholder=${placeholderText}
           spellcheck="false"
           type="text"
           .value=${live(draft?.text ?? fieldText(field, section.values, part))}
@@ -730,10 +825,27 @@ const renderListField = (
   // from screen readers, so it isn't read twice.
   return html`
     <div aria-label=${label} class="field list-field" id=${id} role="group">
-      <span aria-hidden="true" class="list-label">${label}</span>
+      <div class="field-label-row">
+        <span aria-hidden="true" class="list-label">${label}</span>
+        ${
+          description
+            ? html`<button
+                aria-label=${textOf("settings.fieldInfo", { label })}
+                class="field-info"
+                data-tooltip=${description}
+                data-tooltip-tap
+                type="button"
+              >
+                ${ICONS.info}
+              </button>`
+            : nothing
+        }
+      </div>
       ${
         description
-          ? html`<p class="description" id=${descriptionId}>${description}</p>`
+          ? html`<span class="visually-hidden" id=${descriptionId}
+              >${description}</span
+            >`
           : nothing
       }
       ${
@@ -754,12 +866,47 @@ const renderListField = (
   `;
 };
 
+const renderFieldDescription = (
+  descriptionId: string,
+  description: string,
+  inline: boolean
+) => {
+  if (!description) {
+    return nothing;
+  }
+  return inline
+    ? html`<p class="description" id=${descriptionId}>${description}</p>`
+    : html`<span class="visually-hidden" id=${descriptionId}>
+        ${description}
+      </span>`;
+};
+
+export const renderFieldInfoTip = (
+  label: string,
+  description: string,
+  inline: boolean,
+  textOf: Text
+) =>
+  description && !inline
+    ? html`<button
+        aria-label=${textOf("settings.fieldInfo", { label })}
+        class="field-info"
+        data-tooltip=${description}
+        data-tooltip-tap
+        tabindex="-1"
+        type="button"
+      >
+        ${ICONS.info}
+      </button>`
+    : nothing;
+
 export const renderField = (
   section: SettingsSection,
   field: SettingsField,
   drafts: SettingsDrafts,
   tagsOf: (fieldId: string) => FieldTags,
-  textOf: Text
+  textOf: Text,
+  colorPicker?: ColorPickerController
 ) => {
   if (field.type === "list") {
     return renderListField(section, field, drafts, tagsOf, textOf);
@@ -774,6 +921,7 @@ export const renderField = (
     describedByMore: mark?.descriptionId,
     id,
   });
+  const keepDescriptionInline = Boolean(field.disabled);
 
   const placeholder = state.extra?.placeholder;
   const control = () => {
@@ -782,16 +930,35 @@ export const renderField = (
         const empty = state.text.trim() === "";
         return html`
           <div class="color" ?data-empty=${empty}>
-            <input
-              aria-describedby=${state.describedBy || nothing}
-              aria-label=${textOf("settings.picker", { label })}
-              ?disabled=${field.disabled ?? false}
-              type="color"
-              .value=${live(
-                hexColor(state.text || (section.unsetColor ?? "")) ?? NO_COLOR
-              )}
-              @change=${state.onCommit}
-            />
+            ${renderColorSwatchButton(
+              {
+                allowEmpty:
+                  field.key !== "backgroundColor" ||
+                  section.unsetColor !== undefined,
+                colorPicker,
+                describedBy: state.describedBy,
+                disabled: field.disabled ?? false,
+                id,
+                label,
+                onCommit: (nextColor, mergeKey) =>
+                  drafts.onCommit(
+                    section,
+                    field,
+                    {
+                      badInput: false,
+                      text: nextColor,
+                    },
+                    undefined,
+                    mergeKey
+                  ),
+                solid:
+                  field.key === "backgroundColor" &&
+                  section.unsetColor === undefined,
+                unsetColor: section.unsetColor,
+                value: state.text,
+              },
+              textOf
+            )}
             ${renderTextInput({
               field,
               id,
@@ -896,17 +1063,20 @@ export const renderField = (
 
   return html`
     <div class=${INLINE_TYPES.has(field.type) ? "field inline" : "field"}>
-      <label for=${id}>
-        ${label}${
-          field.type === "number"
-            ? html`<span class="visually-hidden">
-                ${textOf("settings.unit", {
-                  unit: textOf(`unit.${field.unit}`),
-                })}</span
-              >`
-            : nothing
-        }
-      </label>
+      <div class="field-label-row">
+        <label for=${id}>
+          ${label}${
+            field.type === "number"
+              ? html`<span class="visually-hidden">
+                  ${textOf("settings.unit", {
+                    unit: textOf(`unit.${field.unit}`),
+                  })}</span
+                >`
+              : nothing
+          }
+        </label>
+        ${renderFieldInfoTip(label, state.description, keepDescriptionInline, textOf)}
+      </div>
       ${
         state.extra?.control
           ? html`<div class="with-control">
@@ -915,13 +1085,11 @@ export const renderField = (
           : control()
       }
       ${state.extra?.after ?? nothing} ${state.tags.list} ${state.saves.hint}
-      ${
-        state.description
-          ? html`<p class="description" id=${state.descriptionId}>
-              ${state.description}
-            </p>`
-          : nothing
-      }
+      ${renderFieldDescription(
+        state.descriptionId,
+        state.description,
+        keepDescriptionInline
+      )}
       ${renderRefusalAlert(
         state.errorId,
         state.refusals,
@@ -972,7 +1140,8 @@ export const renderSettingsPanel = (
   shown: readonly SettingsField[] = section.fields,
   /** A control of its own under the section's name, before its fields. */
   lead: TemplateResult | typeof nothing = nothing,
-  hideLegend = false
+  hideLegend = false,
+  colorPicker?: ColorPickerController
 ) => html`
   <div class="settings" data-place=${place("settings")}>
     <div class="section">
@@ -982,7 +1151,7 @@ export const renderSettingsPanel = (
         </legend>
         ${lead}
         ${shown.map((field) =>
-          renderField(section, field, drafts, tagsOf, textOf)
+          renderField(section, field, drafts, tagsOf, textOf, colorPicker)
         )}
       </fieldset>
     </div>

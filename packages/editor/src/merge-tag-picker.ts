@@ -17,13 +17,15 @@ export const mergeTagPickerStyles = css`
    * here where there's no room (tool-fitting.ts).
    */
   .merge-tag-picker {
+    align-items: stretch;
+    border-radius: 10px;
     display: flex;
     flex-direction: column;
     max-height: 280px;
     max-width: min(320px, calc(100vw - 32px));
-    min-width: 220px;
+    min-width: 244px;
     overflow: hidden;
-    padding: var(--mq-space-1);
+    padding: 5px;
     position: absolute;
     /* Over the format bar, which it can cover while it's open. */
     z-index: calc(var(--_mq-layer-block-tools) + 1);
@@ -31,73 +33,88 @@ export const mergeTagPickerStyles = css`
 
   .merge-tag-picker .merge-tag-options {
     flex: 1 1 auto;
+    max-height: 212px;
     min-height: 0;
     overflow-y: auto;
+    padding: 0 2px 2px 0;
+    width: 100%;
   }
 
   /* Under a field, in the flow, so nothing around it can cut it off. */
   .field-merge-tag-picker {
+    border-radius: 10px;
     display: block;
     max-height: 200px;
     overflow-y: auto;
-    padding: var(--mq-space-1);
+    padding: 5px;
     /* So the highlighted tag's place is measured from the list. */
     position: relative;
   }
 
   .merge-tag-options {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
     list-style: none;
     margin: 0;
     padding: 0;
   }
 
   .merge-tag-options li {
-    border-radius: var(--mq-radius-small);
+    border-radius: 6px;
+    color: var(--mq-color-text);
     cursor: pointer;
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    padding: 6px var(--mq-space-2);
+    font-size: var(--mq-font-size-small);
+    font-weight: 500;
+    gap: 1px;
+    line-height: 1.3;
+    padding: 6px 10px;
+    transition: background-color 120ms ease;
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .merge-tag-options li:hover {
-      background: var(--mq-color-surface-hover);
+    .merge-tag-options li:hover:not([aria-selected="true"]) {
+      background: color-mix(in srgb, var(--mq-color-text) 5%, transparent);
     }
   }
 
-  /* Its edge is at 3:1, as a pressed button's is, so it isn't told by color alone. */
+  /* Crisp neutral active row with >= 3:1 hairline edge in light and dark. */
   .merge-tag-options li[aria-selected="true"] {
-    background: var(--mq-color-accent-soft);
-    box-shadow: inset 0 0 0 1px var(--mq-color-accent-strong);
+    background: var(--mq-color-surface-hover);
+    box-shadow: inset 0 0 0 1px var(--mq-color-border-strong);
   }
 
   .merge-tag-options .merge-tag-name {
     color: var(--mq-color-text-muted);
-    font-size: var(--mq-font-size-small);
+    font-family: var(--_mq-font-family-code);
+    font-size: var(--_mq-font-size-tag);
+    font-weight: 400;
+    line-height: 1.3;
     overflow-wrap: anywhere;
   }
 
   .merge-tag-group {
     color: var(--mq-color-text-muted);
-    font-size: 11px;
+    font-size: var(--_mq-font-size-tag);
     font-weight: 600;
-    letter-spacing: 0.02em;
-    padding: 8px var(--mq-space-2) 4px;
+    letter-spacing: 0.03em;
+    padding: 6px 10px 3px;
     text-transform: uppercase;
   }
 
   .merge-tag-group:first-child {
-    padding-top: 4px;
+    padding-top: 3px;
   }
 
   .merge-tag-fallback-row {
     align-items: center;
     border-block-start: 1px solid var(--mq-color-border);
     display: flex;
-    gap: 6px;
+    gap: 8px;
     margin-block-start: 4px;
-    padding: 6px 4px 2px;
+    padding: 7px 6px 3px;
   }
 
   .merge-tag-fallback-row label {
@@ -108,21 +125,43 @@ export const mergeTagPickerStyles = css`
   }
 
   .merge-tag-fallback-input {
-    background: var(--mq-color-surface);
-    border: 1px solid var(--mq-color-border);
+    background: var(--_mq-surface-well);
+    border: 1px solid var(--_mq-ctrl-border);
     border-radius: var(--mq-radius-small);
+    box-shadow: var(--_mq-ctrl-shadow);
     color: var(--mq-color-text);
     flex: 1 1 auto;
     font: inherit;
     font-size: var(--mq-font-size-small);
-    height: 26px;
+    height: var(--_mq-ctrl-h-input);
     min-width: 0;
-    padding: 0 7px;
+    padding: 0 8px;
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .merge-tag-fallback-input:hover:not(:focus) {
+      border-color: var(--_mq-ctrl-border-hover);
+    }
+  }
+
+  .merge-tag-fallback-input:focus-visible {
+    background: var(--_mq-surface-raised);
+    border-color: var(--mq-color-accent);
+    outline-offset: -1px;
+  }
+
+  .app[data-phone] .merge-tag-fallback-row {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 4px;
   }
 
   .app[data-phone] .merge-tag-fallback-input {
     font-size: 16px;
-    height: 36px;
+    height: 40px;
   }
 
   @media (forced-colors: active) {
@@ -144,7 +183,7 @@ const renderOptions = (
   return html`
     <ul
       aria-label=${text("mergeTags.picker")}
-      class="merge-tag-options"
+      class="merge-tag-options thin-scrollbar"
       id=${PICKER_ID}
       role="listbox"
     >
@@ -300,7 +339,7 @@ export const fieldTags =
       hint,
       list: html`
         <div
-          class="ui bar field-merge-tag-picker"
+          class="ui bar field-merge-tag-picker thin-scrollbar"
           data-place=${place("fieldMergeTagPicker")}
           @mousedown=${(event: MouseEvent) => event.preventDefault()}
         >

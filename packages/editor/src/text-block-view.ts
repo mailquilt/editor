@@ -59,9 +59,13 @@ export const textBlockStyles = css`
     white-space: break-spaces;
   }
 
+  /*
+   * Focus ring lives on the outer .block wrapper (.block:has(.ProseMirror:focus-visible))
+   * so bordered Blocks never show a double outline inside and outside their border.
+   */
+  .ProseMirror:focus,
   .ProseMirror:focus-visible {
-    outline: 2px solid var(--mq-color-accent);
-    outline-offset: -2px;
+    outline: none;
   }
 
   .ProseMirror p {
@@ -80,17 +84,37 @@ export const textBlockStyles = css`
     color: var(--_mq-link-color, inherit);
   }
 
+  .ProseMirror ::selection {
+    background: color-mix(in srgb, var(--mq-color-accent) 22%, transparent);
+  }
+
   /*
-   * A Merge Tag, one unit showing its name, in the text's own color. Its edge is
-   * what tells a tag from typed words, so it's in the text's color too: it stands
-   * out from the email as the text does, whatever the editor's theme.
+   * A Merge Tag, one unit showing its name, in the text's own color. A soft
+   * tinted fill and complete muted hairline keep it >= 3:1 against the email
+   * without a harsh solid black cage or partial-side stripe.
    */
   .ProseMirror [data-merge-tag] {
-    background: var(--mq-color-accent-soft);
+    background: color-mix(in srgb, var(--mq-color-accent) 9%, transparent);
     border-radius: 5px;
-    box-shadow: inset 0 0 0 1px currentColor;
-    padding: 1px 5px;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    box-shadow: inset 0 0 0 1px
+      color-mix(in srgb, currentColor 58%, transparent);
+    font-weight: 500;
+    margin-inline: 1px;
+    padding: 0 5px;
     unicode-bidi: isolate;
+  }
+
+  .ProseMirror [data-merge-tag].ProseMirror-selectednode {
+    background: color-mix(in srgb, var(--mq-color-accent) 18%, transparent);
+    box-shadow: inset 0 0 0 1.5px var(--mq-color-accent);
+  }
+
+  @media (forced-colors: active) {
+    .ProseMirror [data-merge-tag] {
+      outline: 1px solid currentColor;
+    }
   }
 
   /*

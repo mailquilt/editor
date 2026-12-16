@@ -100,8 +100,7 @@ export const ar: MailquiltLocale = {
   "social.iconWithoutUrl": "{network}، بدون رابط بعد",
   "menu.noLinks": "أضف الروابط التي تعرضها هذه القائمة",
   "video.empty": "أضف فيديو",
-  "video.emptyWhy":
-    "الصق رابط الفيديو في الشريط أعلاه ثم أضف صورة مصغّرة. ينقر القراء على الصورة المصغّرة لمشاهدته لأن البريد الإلكتروني لا يشغّل الفيديو.",
+  "video.emptyWhy": "أضف رابط الفيديو وصورة مصغّرة في الإعدادات.",
   "video.noThumbnail": "أضف صورة مصغّرة",
   "video.addingPlay": "جارٍ إضافة زر التشغيل…",
   "html.empty": "مكوّن HTML فارغ",
@@ -479,6 +478,7 @@ export const ar: MailquiltLocale = {
 
   // Settings fields.
   "settings.none": "بلا",
+  "settings.fieldInfo": "حول {label}",
   "settings.picker": "منتقي {label}",
   "settings.unit": "({unit})",
   "settings.numberLabel": "{label} ({unit})",
@@ -979,6 +979,8 @@ export const ar: MailquiltLocale = {
   "shell.cantRead": "تعذّرت قراءة الملف",
   "shell.nothingToExport": "لا يوجد بريد إلكتروني لتصديره.",
   "shell.cantExport": "تعذّر تصدير HTML: {reason}",
+  "shell.showDetails": "إظهار التفاصيل",
+  "shell.hideDetails": "إخفاء التفاصيل",
 
   // Opt-in AI assistant, Visual Canvas Diffs, Inline Rewrite, and Check Auto-Fix.
   "ai.askAi": "اسأل الذكاء الاصطناعي",

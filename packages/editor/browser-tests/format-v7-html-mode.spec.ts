@@ -238,6 +238,22 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
         return doc?.kind;
       })
       .toBe("blocks");
+
+    // In MailquiltShell Blocks mode, "Switch to HTML mode" lives inside the
+    // Shell's More (⋯) overflow menu rather than crowding the desktop top bar.
+    await expect(editor.getByTestId("switch-to-html")).toHaveCount(0);
+    const moreBtn = shell(page).getByRole("button", { name: "More" });
+    await moreBtn.click();
+    const htmlMenuItem = shell(page).getByRole("menuitem", {
+      name: "Switch to HTML mode",
+    });
+    await expect(htmlMenuItem).toBeVisible();
+    await htmlMenuItem.click();
+    const switchDialog = editor.getByTestId("html-switch-dialog");
+    await expect(switchDialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(switchDialog).toHaveCount(0);
+    await expect(moreBtn).toBeFocused();
   });
 
   test("Phone 390px: Code / Preview / Check tabs, tactile sheets, 16px inputs, and zero axe violations in Light & Dark", async ({

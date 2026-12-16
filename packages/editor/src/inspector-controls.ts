@@ -1,6 +1,6 @@
 import { ROW_LAYOUTS } from "@mailquilt/core";
 import type { Row } from "@mailquilt/core";
-import { hexColor, MAX_CORNERS, rowLayoutOf } from "@mailquilt/core/internal";
+import { MAX_CORNERS, rowLayoutOf } from "@mailquilt/core/internal";
 import type { SettingsField } from "@mailquilt/core/internal";
 import { css, html, nothing } from "lit";
 import type { TemplateResult } from "lit";
@@ -9,6 +9,7 @@ import { live } from "lit/directives/live.js";
 import { renderUpload } from "./bar-control-views.js";
 import { BORDER_KEYS, PADDING_KEYS } from "./bar-controls.js";
 import type { Target } from "./bar-sections.js";
+import { renderColorSwatchButton } from "./color-picker.js";
 import {
   renderRefusalAlert,
   renderTextInput,
@@ -22,7 +23,7 @@ import type { PanelApi } from "./panel-api.js";
 import { renderThumbnail } from "./row-thumbnail.js";
 import { draftKey, fieldId, fieldText, fieldWords } from "./settings-drafts.js";
 import type { SettingsSection } from "./settings-drafts.js";
-import { renderField } from "./settings-panel.js";
+import { renderField, renderFieldInfoTip } from "./settings-panel.js";
 
 const PADDING_TICKS = [0, 8, 16, 24] as const;
 
@@ -46,7 +47,7 @@ const CORNER_PRESETS_BOX = [
 ] as const;
 
 const EVERY_SIDE = "paddingEverySide";
-const NO_COLOR = "#000000";
+/** Space above/below a section divider. */
 
 export const inspectorControlStyles = css`
   /* ==================== STUDIO V2 INSPECTOR CONTROLS ==================== */
@@ -189,8 +190,14 @@ export const inspectorControlStyles = css`
 
   .ins-choice-phone {
     align-items: center;
-    display: inline-flex;
+    display: flex;
     gap: 4px;
+    width: 100%;
+  }
+
+  .ins-choice-phone > .segments {
+    flex: 1;
+    min-width: 0;
   }
 
   .ins-choice-phone[data-phone-value] .segments {
@@ -203,43 +210,53 @@ export const inspectorControlStyles = css`
   }
 
   .ins-hd-title {
+    align-items: baseline;
     color: var(--mq-color-text);
+    display: inline-flex;
     font-size: var(--mq-font-size-small);
     font-weight: 600;
+    gap: 4px;
     letter-spacing: -0.01em;
     margin: 0;
   }
 
+  .ins-hd-unit {
+    color: var(--mq-color-text-muted);
+    font-size: var(--_mq-font-size-tag);
+    font-weight: 500;
+  }
+
   /* Recessed pill track matching segmented controls so active tick reads clearly. */
   .ins-ticks {
+    align-items: center;
     background: var(--_mq-segments-track);
     border-radius: var(--mq-radius-small);
+    box-shadow: var(--_mq-segments-track-shadow);
     display: inline-flex;
     gap: 2px;
+    height: var(--_mq-ctrl-h-input, 30px);
     padding: 2px;
+  }
+
+  .app[data-phone] .ins-ticks {
+    height: 34px;
   }
 
   .ins-tick {
     background: transparent;
     border: 0;
-    border-radius: 5px;
+    border-radius: calc(var(--mq-radius-small) - 2px);
     color: var(--mq-color-text-muted);
     cursor: pointer;
     font-size: var(--_mq-font-size-tag);
     font-variant-numeric: tabular-nums;
     font-weight: 500;
-    height: 24px;
+    height: 100%;
     min-width: 26px;
     padding: 0 5px;
     transition:
       background-color 140ms ease,
-      color 140ms ease,
-      box-shadow 140ms ease,
-      transform 140ms var(--_mq-ease-out);
-  }
-
-  .ins-tick:active {
-    transform: scale(0.95);
+      color 140ms ease;
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -250,22 +267,36 @@ export const inspectorControlStyles = css`
 
   .ins-tick[aria-pressed="true"] {
     background: var(--_mq-segment-chosen);
-    box-shadow: var(--mq-shadow-small);
+    box-shadow: var(--_mq-segment-chosen-shadow);
     color: var(--mq-color-text);
     font-weight: 600;
   }
 
   /* Architectural Inline Box-Model Schematic (Zero Popovers!) */
   .ins-schematic {
+    --_mq-surface-well: var(--_mq-surface-well-nested);
     align-items: center;
-    background: var(--_mq-segments-track);
+    background: color-mix(
+      in srgb,
+      var(--mq-color-surface-muted) 65%,
+      var(--mq-color-surface)
+    );
+    border: 1px solid var(--mq-color-border);
     border-radius: var(--mq-radius);
     display: grid;
-    gap: 4px;
-    grid-template-columns: 58px 1fr 58px;
+    gap: 5px;
+    grid-template-columns: 54px minmax(52px, 1fr) 54px;
     grid-template-rows: 28px 34px 28px;
     justify-items: center;
     padding: 8px 10px;
+  }
+
+  .app[data-phone] .ins-schematic {
+    gap: 8px;
+    grid-template-columns: 64px 96px 64px;
+    grid-template-rows: 38px 40px 38px;
+    justify-content: center;
+    padding: 12px;
   }
 
   .ins-sch-slot {
@@ -296,7 +327,7 @@ export const inspectorControlStyles = css`
 
   .ins-sch-slot input {
     -moz-appearance: textfield;
-    background: var(--_mq-segment-chosen);
+    background: var(--_mq-surface-well);
     border: 1px solid var(--_mq-ctrl-border);
     border-radius: var(--mq-radius-small);
     box-shadow: var(--_mq-ctrl-shadow);
@@ -308,14 +339,20 @@ export const inspectorControlStyles = css`
     padding: 0 5px;
     text-align: center;
     transition:
-      border-color 120ms ease,
-      box-shadow 120ms ease;
+      background-color 120ms ease,
+      border-color 120ms ease;
     width: 50px;
   }
 
+  @media (hover: hover) and (pointer: fine) {
+    .ins-sch-slot input:hover:not(:disabled, :focus) {
+      border-color: var(--_mq-ctrl-border-hover);
+    }
+  }
+
   .app[data-phone] .ins-sch-slot input {
-    height: 34px;
-    width: 58px;
+    height: 38px;
+    width: 64px;
   }
 
   .ins-sch-slot input::-webkit-inner-spin-button,
@@ -324,8 +361,10 @@ export const inspectorControlStyles = css`
     margin: 0;
   }
 
-  .ins-sch-slot input:focus-visible {
-    border-color: var(--mq-color-accent);
+  .ins-sch-slot input:focus {
+    background: var(--_mq-surface-raised);
+    border-color: transparent;
+    box-shadow: 0 0 0 3px var(--mq-color-accent-soft);
     outline: 2px solid var(--mq-color-accent);
     outline-offset: -1px;
   }
@@ -342,14 +381,16 @@ export const inspectorControlStyles = css`
 
   .ins-sch-core {
     align-items: center;
-    background: var(--_mq-surface-card);
-    border: 1px dashed var(--_mq-ctrl-border);
+    background: transparent;
+    border: 1px dashed
+      color-mix(in srgb, var(--mq-color-border-strong) 55%, transparent);
     border-radius: 6px;
     display: flex;
     grid-column: 2;
     grid-row: 2;
     height: 100%;
     justify-content: center;
+    max-width: 112px;
     width: 100%;
   }
 
@@ -357,7 +398,7 @@ export const inspectorControlStyles = css`
     align-items: center;
     background: transparent;
     border: 0;
-    border-radius: 5px;
+    border-radius: 6px;
     color: var(--mq-color-text-muted);
     cursor: pointer;
     display: inline-flex;
@@ -367,21 +408,34 @@ export const inspectorControlStyles = css`
     transition:
       background-color 140ms ease,
       color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
     width: 24px;
   }
 
+  @media (hover: hover) and (pointer: fine) {
+    .ins-link-toggle:hover:not([aria-checked="true"]) {
+      background: var(--mq-color-surface-hover);
+      color: var(--mq-color-text);
+    }
+  }
+
   .ins-link-toggle:active {
-    transform: scale(0.94);
+    transform: scale(var(--_mq-press-scale));
   }
 
   .ins-link-toggle .icon {
-    height: 13px;
-    width: 13px;
+    height: var(--_mq-icon-sm);
+    width: var(--_mq-icon-sm);
+  }
+
+  .app[data-phone] .ins-link-toggle {
+    height: 34px;
+    width: 34px;
   }
 
   .ins-link-toggle[aria-checked="true"] {
     background: var(--mq-color-accent-soft);
+    box-shadow: none;
     color: var(--mq-color-accent-strong);
   }
 
@@ -408,25 +462,20 @@ export const inspectorControlStyles = css`
     cursor: pointer;
     display: flex;
     font-size: var(--mq-font-size-small);
-    height: 30px;
+    height: var(--_mq-ctrl-h-input, 30px);
     justify-content: space-between;
     padding: 0 10px;
     transition:
       background-color 140ms ease,
       border-color 140ms ease,
-      color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+      color 140ms ease;
     width: 100%;
-  }
-
-  .ins-add-ghost:active {
-    transform: scale(0.98);
   }
 
   @media (hover: hover) and (pointer: fine) {
     .ins-add-ghost:hover {
       background: var(--mq-color-surface-hover);
-      border-color: var(--mq-color-text-muted);
+      border-color: var(--_mq-ctrl-border-hover);
       color: var(--mq-color-text);
     }
   }
@@ -437,58 +486,51 @@ export const inspectorControlStyles = css`
   }
 
   .ins-border-card {
-    background: var(--_mq-segments-track);
+    --_mq-surface-well: var(--_mq-surface-well-nested);
+    background: color-mix(
+      in srgb,
+      var(--mq-color-surface-muted) 65%,
+      var(--mq-color-surface)
+    );
+    border: 1px solid var(--mq-color-border);
     border-radius: var(--mq-radius);
     display: flex;
     flex-direction: column;
     gap: 6px;
     padding: 8px;
-  }
+    transition: opacity var(--_mq-dur-pop) var(--_mq-ease-out);
 
-  .ins-border-card input:not([type="color"]) {
-    background-color: var(--_mq-segment-chosen);
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .ins-border-card {
-      animation: ins-unfold 150ms var(--_mq-ease-out);
-    }
-  }
-
-  @keyframes ins-unfold {
-    from {
+    @starting-style {
       opacity: 0;
-      transform: translateY(-4px);
     }
   }
 
   .ins-border-row {
+    align-items: center;
     display: grid;
     gap: 6px;
     grid-template-columns: 74px minmax(0, 1fr);
   }
 
+  .app[data-phone] .ins-border-row,
+  .app[data-phone] .ins-corners-row {
+    grid-template-columns: 88px minmax(0, 1fr);
+  }
+
   .ins-border-card .segments {
-    background: var(--_mq-surface-card);
-    border: 1px solid var(--_mq-hairline);
+    border-radius: var(--mq-radius-small);
     padding: 2px;
   }
 
   .ins-border-card .segment {
-    height: 26px;
+    border-radius: calc(var(--mq-radius-small) - 2px);
+    height: calc(var(--_mq-ctrl-h-input, 30px) - 4px);
     padding: 0;
   }
 
-  .ins-border-card .segment[aria-pressed="true"] {
-    background: var(--mq-color-accent-soft);
-    box-shadow: inset 0 0 0 1px
-      color-mix(in srgb, var(--mq-color-accent) 45%, transparent);
-    color: var(--mq-color-accent-strong);
-  }
-
   .ins-border-card .segment .icon {
-    height: 15px;
-    width: 15px;
+    height: var(--_mq-icon-sm);
+    width: var(--_mq-icon-sm);
   }
 
   /* Corner Radius Presets beside numeric input */
@@ -500,17 +542,19 @@ export const inspectorControlStyles = css`
   }
 
   .ins-corners-row .segments {
+    border-radius: var(--mq-radius-small);
     padding: 2px;
   }
 
   .ins-corners-row .segment {
-    height: 26px;
+    border-radius: calc(var(--mq-radius-small) - 2px);
+    height: calc(var(--_mq-ctrl-h-input, 30px) - 4px);
     padding: 0;
   }
 
   .ins-corners-row .segment .icon {
-    height: 14px;
-    width: 14px;
+    height: var(--_mq-icon-sm);
+    width: var(--_mq-icon-sm);
   }
 
   /* Inline Row Layout Thumbnails inside Inspector (balanced 2x3 grid) */
@@ -523,29 +567,33 @@ export const inspectorControlStyles = css`
   .ins-layout-btn {
     align-items: center;
     background: var(--_mq-surface-well);
-    border: 1px solid var(--_mq-ctrl-border);
+    border: 1px solid var(--mq-color-border);
     border-radius: var(--mq-radius-small);
     box-shadow: var(--_mq-ctrl-shadow);
     color: var(--mq-color-text-muted);
     cursor: pointer;
     display: flex;
-    height: 34px;
+    height: 36px;
     justify-content: center;
-    padding: 5px 7px;
+    padding: 6px 8px;
     transition:
       background-color 140ms ease,
       border-color 140ms ease,
       color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
+  }
+
+  .app[data-phone] .ins-layout-btn {
+    height: 44px;
   }
 
   .ins-layout-btn .thumbnail > span {
     background: color-mix(in srgb, currentColor 14%, transparent);
-    border-color: color-mix(in srgb, currentColor 55%, transparent);
+    border-color: var(--mq-color-border-strong);
   }
 
   .ins-layout-btn:active {
-    transform: scale(0.96);
+    transform: scale(var(--_mq-press-scale));
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -564,7 +612,8 @@ export const inspectorControlStyles = css`
   @media (forced-colors: active) {
     .ins-tick[aria-pressed="true"],
     .ins-link-toggle[aria-checked="true"],
-    .ins-layout-btn[aria-pressed="true"] {
+    .ins-layout-btn[aria-pressed="true"],
+    .ins-play-choice:has(input:checked) {
       outline: 2px solid Highlight;
       outline-offset: -2px;
     }
@@ -574,8 +623,12 @@ export const inspectorControlStyles = css`
   .ins-prop-row {
     align-items: center;
     display: grid;
-    gap: 6px var(--mq-space-3);
-    grid-template-columns: minmax(0, 1fr) 152px;
+    gap: 6px var(--_mq-ins-col-gap);
+    grid-template-columns: minmax(0, 1fr) var(--_mq-ins-ctrl-w);
+  }
+
+  .app[data-phone] .ins-prop-row {
+    grid-template-columns: minmax(0, 1fr) minmax(156px, 54%);
   }
 
   .ins-prop-lbl {
@@ -584,27 +637,21 @@ export const inspectorControlStyles = css`
   }
 
   .ins-prop-row .segments {
+    border-radius: var(--mq-radius-small);
     padding: 2px;
   }
 
   .ins-prop-row .segment {
-    height: 26px;
+    border-radius: calc(var(--mq-radius-small) - 2px);
+    height: calc(var(--_mq-ctrl-h-input, 30px) - 4px);
   }
 
   .ins-prop-row .segment .icon {
-    height: 14px;
-    width: 14px;
+    height: var(--_mq-icon-sm);
+    width: var(--_mq-icon-sm);
   }
 
-  /* Two-tier Inspector header: quiet ancestor breadcrumb above bold target title */
-  .ins-head-stack {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-  }
-
+  /* Ancestor breadcrumb inside Inspector headers */
   .ins-crumbs {
     align-items: center;
     color: var(--mq-color-text-muted);
@@ -612,9 +659,15 @@ export const inspectorControlStyles = css`
     flex-wrap: nowrap;
     font-size: var(--_mq-font-size-tag);
     gap: 1px;
+    margin-block: -3px -2px;
     margin-inline-start: -5px;
     min-width: 0;
     overflow: hidden;
+  }
+
+  .app[data-phone] .ins-crumbs {
+    font-size: var(--mq-font-size-small);
+    margin-block: 0;
   }
 
   .ins-crumb-btn {
@@ -632,6 +685,11 @@ export const inspectorControlStyles = css`
       background-color 120ms ease,
       color 120ms ease;
     white-space: nowrap;
+  }
+
+  .app[data-phone] .ins-crumb-btn {
+    min-height: 32px;
+    padding: 0 6px;
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -670,6 +728,10 @@ export const inspectorControlStyles = css`
   /* Play button section inline in Inspector */
   .ins-play-inline {
     padding: 0 14px 12px;
+  }
+
+  .app[data-phone] .ins-play-inline {
+    padding: 0 var(--mq-space-4) var(--mq-space-3);
   }
 
   /* Media Library & Upload action buttons below Image/Thumbnail URL field */
@@ -821,7 +883,11 @@ export const renderInlinePadding = (
   return html`
     <div class="ins-section" data-testid="inline-padding">
       <div class="ins-hd">
-        <span class="ins-hd-title">${text("bar.padding")}</span>
+        <span class="ins-hd-title"
+          >${text("bar.padding")}<span aria-hidden="true" class="ins-hd-unit"
+            >px</span
+          ></span
+        >
         <div class="ins-ticks" role="group" aria-label=${text("bar.padding")}>
           ${PADDING_TICKS.map(
             (tick) => html`
@@ -1100,18 +1166,29 @@ export const renderInlineBorder = (section: SettingsSection, api: PanelApi) => {
           </span>
         </div>
         <div class="color" ?data-empty=${colorEmpty}>
-          <input
-            aria-describedby=${colorState.describedBy || nothing}
-            aria-label=${text("settings.picker", {
+          ${renderColorSwatchButton(
+            {
+              allowEmpty: true,
+              colorPicker: api.colorPicker,
+              describedBy: colorState.describedBy,
+              id: colorId,
               label: fieldWords(colorField.labelId, text),
-            })}
-            type="color"
-            .value=${live(
-              hexColor(colorState.text || (section.unsetColor ?? "")) ??
-                NO_COLOR
-            )}
-            @change=${colorState.onCommit}
-          />
+              onCommit: (nextColor, mergeKey) =>
+                drafts.onCommit(
+                  section,
+                  colorField,
+                  {
+                    badInput: false,
+                    text: nextColor,
+                  },
+                  undefined,
+                  mergeKey
+                ),
+              unsetColor: section.unsetColor,
+              value: colorState.text,
+            },
+            text
+          )}
           ${renderTextInput({
             ariaLabel: fieldWords(colorField.labelId, text),
             field: colorField,
@@ -1148,19 +1225,31 @@ export const renderCornerControl = (
   section: SettingsSection,
   field: Extract<SettingsField, { type: "number" }>,
   api: PanelApi,
-  includePill: boolean
+  includePill: boolean,
+  infoNote?: string
 ) => {
   const { drafts, text } = api;
   const presets = includePill ? CORNER_PRESETS_BUTTON : CORNER_PRESETS_BOX;
   const id = fieldId(section, field);
+  const noteId = infoNote ? `${id}-note` : undefined;
   const state = textFieldState(section, field, drafts, fieldTags(api), text, {
+    describedByMore: noteId,
     id,
   });
   const currentNum = Number(state.text || field.default || 0);
   const unit = text(`unit.${field.unit}`);
+  const fieldLabel = fieldWords(field.labelId, text);
   return html`
     <div class="field">
-      <label for=${id}>${fieldWords(field.labelId, text)}</label>
+      <div class="field-label-row">
+        <label for=${id}>${fieldLabel}</label>
+        ${renderFieldInfoTip(fieldLabel, infoNote ?? "", false, text)}
+      </div>
+      ${
+        infoNote && noteId
+          ? html`<span class="visually-hidden" id=${noteId}>${infoNote}</span>`
+          : nothing
+      }
       <div class="ins-corners-row">
         <div class="unit-field">
           ${renderTextInput({
@@ -1449,4 +1538,12 @@ export const renderSingleField = (
   section: SettingsSection,
   field: SettingsField,
   api: PanelApi
-) => renderField(section, field, api.drafts, fieldTags(api), api.text);
+) =>
+  renderField(
+    section,
+    field,
+    api.drafts,
+    fieldTags(api),
+    api.text,
+    api.colorPicker
+  );

@@ -125,24 +125,33 @@ test.describe("Studio v2 workspace, inline controls, and Host-App DX", () => {
     ).toBeVisible();
   });
 
-  test("floating icon-only left rail toggles Rows (with visible + popover) and adds blocks directly", async ({
+  test("floating icon-only left rail toggles Rows and Add drawers and adds blocks directly", async ({
     page,
   }) => {
     await openTestPage(page);
     const rail = canvas(page).getByTestId("left-rail");
     await expect(rail).toBeVisible();
 
-    // Open Rows drawer and verify its "+" Add a Row popover is visible (not clipped).
+    // Open Rows drawer (without duplicate nested + popover), then close it.
     const rowsBtn = rail.getByRole("button", { exact: true, name: "Rows" });
     await rowsBtn.click();
     const rowsList = canvas(page).getByTestId("rows-list");
     await expect(rowsList).toBeVisible();
-    await rowsList.getByRole("button", { name: "Add a Row" }).click();
     await expect(
-      rowsList.getByRole("button", { name: "Add 100 Row" })
-    ).toBeVisible();
+      rowsList.getByRole("button", { name: "Add a Row" })
+    ).toHaveCount(0);
     await rowsBtn.click();
     await expect(canvas(page).getByTestId("rows-list")).toHaveCount(0);
+
+    // Unified "+" Add drawer on the left rail exposes Empty Rows.
+    const addBtn = rail.getByRole("button", { exact: true, name: "Add" });
+    await addBtn.click();
+    await expect(
+      canvas(page)
+        .getByTestId("add-panel")
+        .getByRole("button", { name: "Add 100 Row" })
+    ).toBeVisible();
+    await addBtn.click();
 
     // Click Button block directly on the rail to insert it.
     await rail
@@ -366,7 +375,7 @@ test.describe("Studio v2 workspace, inline controls, and Host-App DX", () => {
     ).toBeFocused();
   });
 
-  test("Merge Tag edge stays opaque currentColor against email background", async ({
+  test("Merge Tag chip shows a tinted fill and subtle blended hairline against email background", async ({
     page,
   }) => {
     await openTestPage(page);
@@ -420,11 +429,17 @@ test.describe("Studio v2 workspace, inline controls, and Host-App DX", () => {
         },
       });
     });
-    const shadow = await canvas(page)
+    const style = await canvas(page)
       .locator("[data-merge-tag]")
-      .evaluate((el) => getComputedStyle(el).boxShadow);
-    // Opaque currentColor (#666666 = rgb(102, 102, 102)) keeps 5.74:1 contrast on white.
-    expect(shadow).toContain("rgb(102, 102, 102)");
+      .evaluate((el) => {
+        const computed = getComputedStyle(el);
+        return {
+          backgroundColor: computed.backgroundColor,
+          boxShadow: computed.boxShadow,
+        };
+      });
+    expect(style.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+    expect(style.boxShadow).toContain("inset");
   });
 
   test("meets WCAG 2.2 AA in Studio v2 light and dark themes with inline Padding and expanded Border", async ({

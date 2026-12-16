@@ -112,12 +112,12 @@ export const renderStartScreen = ({
 
 export const startScreenStyles = css`
   .start-screen {
-    align-items: center;
+    align-items: flex-start;
     background-color: var(--mq-color-workspace);
     display: flex;
     flex: 1 0 auto;
     justify-content: center;
-    padding: var(--mq-space-5);
+    padding: 40px var(--mq-space-5) 48px;
   }
 
   .app[data-phone] .start-screen {
@@ -132,10 +132,10 @@ export const startScreenStyles = css`
 
   .start-heading {
     color: var(--mq-color-text);
-    font-size: var(--_mq-font-size-page-title);
+    font-size: 22px;
     font-weight: 600;
-    letter-spacing: -0.01em;
-    line-height: 1.3;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
     margin: 0 0 var(--mq-space-1);
   }
 
@@ -143,7 +143,7 @@ export const startScreenStyles = css`
     color: var(--mq-color-text-muted);
     font-size: var(--_mq-font-size-bar-title);
     line-height: 1.45;
-    margin: 0 0 var(--mq-space-5);
+    margin: 0 0 28px;
   }
 
   .starters {
@@ -167,8 +167,10 @@ export const startScreenStyles = css`
   .starter {
     background-color: var(--mq-color-surface);
     border: 0;
-    border-radius: var(--mq-radius);
-    box-shadow: inset 0 0 0 1px var(--mq-color-border);
+    border-radius: var(--mq-radius-large);
+    box-shadow:
+      inset 0 0 0 1px var(--mq-color-border),
+      var(--mq-shadow-small);
     color: var(--mq-color-text);
     cursor: pointer;
     display: flex;
@@ -177,21 +179,26 @@ export const startScreenStyles = css`
     height: 100%;
     padding: var(--mq-space-2);
     text-align: start;
-    transition:
-      box-shadow 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+    transition: transform var(--_mq-dur-press) var(--_mq-ease-out);
     width: 100%;
   }
 
   @media (hover: hover) and (pointer: fine) {
     .starter:hover {
-      box-shadow: inset 0 0 0 1px var(--mq-color-border-strong);
+      box-shadow:
+        inset 0 0 0 1px var(--mq-color-border-strong),
+        var(--mq-shadow);
     }
   }
 
-  /* Pressed, as the picker's tiles are. */
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .starter:hover {
+      transform: translateY(-2px);
+    }
+  }
+
   .starter:active {
-    transform: scale(0.98);
+    background-color: var(--mq-color-surface-hover);
   }
 
   .starter:focus-visible {
@@ -200,19 +207,24 @@ export const startScreenStyles = css`
     outline-offset: 2px;
   }
 
-  /* The top of the email, at the card's width. */
+  /* The top of the email, at the card's width, with concentric corners (14 - 8 = 6px). */
   .starter-picture {
     aspect-ratio: 3 / 4;
-    border-radius: var(--mq-radius-small);
+    border-radius: calc(var(--mq-radius-large) - var(--mq-space-2));
     direction: ltr;
     display: block;
     overflow: hidden;
     position: relative;
   }
 
+  .starter-picture:not(.blank) {
+    box-shadow: inset 0 0 0 1px var(--mq-color-border);
+  }
+
   .starter-picture .rows-picture {
-    position: absolute;
     inset: 0 auto auto 0;
+    mask-image: linear-gradient(to bottom, #000 84%, transparent);
+    position: absolute;
   }
 
   .starter-picture.blank {
@@ -225,9 +237,11 @@ export const startScreenStyles = css`
 
   .starter-plus {
     align-items: center;
-    background-color: var(--mq-color-surface);
+    background-color: var(--_mq-segment-chosen);
     border-radius: var(--mq-radius);
-    box-shadow: var(--mq-shadow-small);
+    box-shadow:
+      inset 0 0 0 1px var(--mq-color-border),
+      var(--mq-shadow-small);
     display: flex;
     height: 44px;
     justify-content: center;

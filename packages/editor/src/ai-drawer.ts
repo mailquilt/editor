@@ -53,41 +53,31 @@ export const aiDrawerStyles = css`
   }
 
   .ai-bar-card {
-    background: var(--_mq-surface-card);
-    border: 1px solid var(--mq-color-border);
-    border-radius: 14px;
-    box-shadow:
-      0 14px 36px -10px rgb(0 0 0 / 0.16),
-      0 2px 6px -1px rgb(0 0 0 / 0.06);
+    background: var(--_mq-surface-raised);
+    border: 0;
+    border-radius: var(--mq-radius-large);
+    box-shadow: var(--_mq-float-shadow);
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    transform-origin: bottom center;
+    transition:
+      opacity var(--_mq-dur-pop) var(--_mq-ease-out),
+      transform var(--_mq-dur-pop) var(--_mq-ease-out);
     white-space: normal;
   }
 
-  :host([theme="dark"]) .ai-bar-card {
-    box-shadow:
-      0 16px 40px -8px rgb(0 0 0 / 0.55),
-      0 0 0 1px rgb(255 255 255 / 0.04);
-  }
-
   .ai-bar-card:has(.ai-cmd-input:focus-visible) {
-    border-color: var(--mq-color-accent);
     box-shadow:
-      0 0 0 2px var(--mq-color-accent-soft),
-      0 14px 36px -10px rgb(0 0 0 / 0.16);
+      0 0 0 1px var(--mq-color-accent),
+      0 0 0 3px var(--mq-color-accent-soft),
+      var(--_mq-float-shadow);
   }
 
-  @media (prefers-reduced-motion: no-preference) {
+  @starting-style {
     .ai-bar-card {
-      animation: ai-bar-in 160ms var(--_mq-ease-out);
-    }
-  }
-
-  @keyframes ai-bar-in {
-    from {
       opacity: 0;
-      transform: translateY(8px) scale(0.985);
+      transform: scale(var(--_mq-pop-scale));
     }
   }
 
@@ -104,6 +94,7 @@ export const aiDrawerStyles = css`
     background: transparent;
     border: 0;
     color: var(--mq-color-text);
+    field-sizing: content;
     flex: 1 1 auto;
     font-family: var(--mq-font-family);
     font-size: var(--mq-font-size);
@@ -121,9 +112,7 @@ export const aiDrawerStyles = css`
     opacity: 1;
   }
 
-  .ui .ai-cmd-input:focus-visible,
-  .ui .ai-textarea:focus-visible,
-  .ui .ai-input:focus-visible {
+  .ui .ai-cmd-input:focus-visible {
     outline: none;
   }
 
@@ -159,7 +148,7 @@ export const aiDrawerStyles = css`
   }
 
   .ai-send-btn:active:not(:disabled) {
-    transform: scale(0.94);
+    transform: scale(var(--_mq-press-scale));
   }
 
   .ai-send-btn:disabled {
@@ -243,7 +232,7 @@ export const aiDrawerStyles = css`
   }
 
   .ai-ghost-btn:active:not(:disabled) {
-    transform: scale(0.97);
+    transform: scale(var(--_mq-press-scale));
   }
 
   .ai-ghost-btn:disabled {
@@ -280,7 +269,7 @@ export const aiDrawerStyles = css`
   }
 
   .ai-cta:active:not(:disabled) {
-    transform: scale(0.97);
+    transform: scale(var(--_mq-press-scale));
   }
 
   .ai-cta:disabled {
@@ -464,16 +453,22 @@ export const aiDrawerStyles = css`
   }
 
   .ai-input {
-    height: 32px;
+    height: var(--_mq-ctrl-h-input);
     padding: 0 10px;
+  }
+
+  .app[data-phone] .ai-input,
+  dialog.sheet.ai-sheet .ai-input {
+    height: 44px;
   }
 
   .ai-textarea:focus-visible,
   .ai-input:focus-visible {
     background: var(--mq-color-surface);
-    border-color: var(--mq-color-accent);
-    box-shadow: 0 0 0 2px var(--mq-color-accent-soft);
-    outline: none;
+    border-color: transparent;
+    box-shadow: 0 0 0 3px var(--mq-color-accent-soft);
+    outline: 2px solid var(--mq-color-accent);
+    outline-offset: -1px;
   }
 
   .ai-style-row {
@@ -586,15 +581,22 @@ export const aiDrawerStyles = css`
     color: var(--mq-color-text);
     cursor: pointer;
     display: flex;
-    font: 450 var(--mq-font-size) / 1.3 var(--mq-font-family);
+    font: 500 var(--mq-font-size) / 1.3 var(--mq-font-family);
     height: 44px;
     justify-content: space-between;
     padding: 0 8px;
     text-align: start;
+    transition: background-color 140ms ease;
     width: 100%;
   }
 
-  dialog.sheet.ai-sheet .ai-sheet-item:hover {
+  @media (hover: hover) and (pointer: fine) {
+    dialog.sheet.ai-sheet .ai-sheet-item:hover {
+      background: var(--mq-color-surface-hover);
+    }
+  }
+
+  dialog.sheet.ai-sheet .ai-sheet-item:active:not(:disabled) {
     background: var(--mq-color-surface-hover);
   }
 

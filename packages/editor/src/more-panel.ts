@@ -65,19 +65,26 @@ export const morePanelStyles = [
   css`
     /* Show on's three choices, sharing the Inspector's width without overflowing. */
     .show-on .segments {
+      border-radius: var(--mq-radius-small);
       max-width: 100%;
       min-width: 0;
+      padding: 2px;
     }
 
     .show-on .segment {
+      border-radius: calc(var(--mq-radius-small) - 2px);
       flex: 1 1 auto;
       font-size: var(--mq-font-size-small);
       height: auto;
       line-height: 1.25;
-      min-height: 28px;
+      min-height: 26px;
       min-width: 0;
       padding: 4px 6px;
       text-align: center;
+    }
+
+    .app[data-phone] .show-on .segment {
+      min-height: 36px;
     }
 
     .more-action {
@@ -95,12 +102,7 @@ export const morePanelStyles = [
       text-align: start;
       transition:
         background-color 140ms ease,
-        color 140ms ease,
-        transform 140ms var(--_mq-ease-out);
-    }
-
-    .more-action:active:not([aria-disabled="true"]) {
-      transform: scale(0.98);
+        color 140ms ease;
     }
 
     @media (hover: hover) and (pointer: fine) {
@@ -212,7 +214,7 @@ export const morePanelStyles = [
       gap: 2px;
       justify-content: center;
       min-height: 44px;
-      padding-block: 6px 8px;
+      padding-block: 8px;
       padding-inline: 14px 10px;
     }
 
@@ -239,7 +241,11 @@ export const morePanelStyles = [
     }
 
     .more-panel .settings fieldset {
-      gap: 10px;
+      gap: 14px;
+    }
+
+    .more-panel .settings .field {
+      gap: 4px;
     }
 
     .more-panel .settings legend {
@@ -251,16 +257,35 @@ export const morePanelStyles = [
     .more-panel .settings label,
     .more-panel .settings .list-label {
       font-size: var(--mq-font-size-small);
+      line-height: 1.25;
     }
 
     .more-panel .settings .field.inline {
-      grid-template-columns: minmax(0, 1fr) 152px;
+      column-gap: var(--_mq-ins-col-gap);
+      grid-template-columns: minmax(0, 1fr) var(--_mq-ins-ctrl-w);
+    }
+
+    .app[data-phone] .more-panel {
+      --_mq-ctrl-h-input: 40px;
+      --_mq-ctrl-px-input: 11px;
+    }
+
+    .app[data-phone] .more-panel .settings .field.inline {
+      grid-template-columns: minmax(0, 1fr) minmax(156px, 54%);
+    }
+
+    .more-panel .settings .field.inline:has(> input[role="switch"]),
+    .app[data-phone]
+      .more-panel
+      .settings
+      .field.inline:has(> input[role="switch"]) {
+      grid-template-columns: minmax(0, 1fr) auto;
     }
 
     /* Stack inline multi-field list items (e.g. Menu links) inside the 300px Inspector. */
     .more-panel .settings .list-item.in-line {
       border: 1px solid var(--mq-color-border);
-      border-radius: var(--mq-radius-small);
+      border-radius: var(--mq-radius);
       gap: 6px;
       padding: 8px 10px 10px;
     }
@@ -280,23 +305,10 @@ export const morePanelStyles = [
       grid-row: 1;
     }
 
-    .box .box-note {
-      align-items: flex-start;
-      display: flex;
-      gap: var(--mq-space-2);
-    }
-
-    .box .box-note .icon {
-      flex: none;
-      height: 14px;
-      margin-block-start: 1px;
-      width: 14px;
-    }
-
     .more-actions {
       display: flex;
       flex-direction: column;
-      padding: 10px 10px 14px;
+      padding: 12px 14px 14px;
     }
 
     .more-actions h3 {
@@ -304,7 +316,13 @@ export const morePanelStyles = [
       font-size: var(--mq-font-size-small);
       font-weight: 600;
       letter-spacing: -0.01em;
-      margin: 0 4px var(--mq-space-2);
+      margin: 0 0 var(--_mq-space-1-5);
+    }
+
+    .more-actions .more-action {
+      margin-inline: -8px;
+      padding: 0 8px;
+      width: calc(100% + 16px);
     }
 
     /* On a phone, the sheet wraps the Inspector body cleanly with balanced padding. */
@@ -312,42 +330,64 @@ export const morePanelStyles = [
       margin-inline: calc(-1 * var(--mq-space-4));
     }
 
+    dialog.sheet.more-panel > .sheet-head {
+      padding-block-end: 4px;
+    }
+
     .phone-crumbs {
       border-block-end: 1px solid var(--_mq-hairline);
-      padding: 8px var(--mq-space-4);
+      padding: 0 var(--mq-space-4) 10px;
     }
 
     .ins-row-cols {
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
       gap: 6px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       margin-block-start: 10px;
       padding: 0;
     }
 
+    .ins-row-cols:has(> :only-child) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
     .ins-col-chip {
       align-items: center;
-      background: var(--_mq-surface-well);
-      border: 1px solid var(--_mq-ctrl-border);
+      background: var(--mq-color-surface-muted);
+      border: 1px solid var(--mq-color-border);
       border-radius: var(--mq-radius-small);
       color: var(--mq-color-text);
       cursor: pointer;
-      display: inline-flex;
+      display: flex;
       font-size: var(--mq-font-size-small);
       font-weight: 500;
       gap: 4px;
       height: 28px;
+      justify-content: space-between;
+      min-width: 0;
       padding-block: 0;
       padding-inline: 10px 8px;
       transition:
         background-color 140ms ease,
-        border-color 140ms ease;
+        border-color 140ms ease,
+        transform var(--_mq-dur-press) var(--_mq-ease-out);
+      width: 100%;
+    }
+
+    .ins-col-chip:active {
+      transform: scale(var(--_mq-press-scale));
+    }
+
+    .app[data-phone] .ins-col-chip {
+      height: 38px;
+      padding-block: 0;
+      padding-inline: 12px 10px;
     }
 
     .ins-col-chip .icon {
       color: var(--mq-color-text-muted);
-      height: 12px;
-      width: 12px;
+      height: var(--_mq-icon-xs);
+      width: var(--_mq-icon-xs);
     }
 
     @media (hover: hover) and (pointer: fine) {
@@ -362,7 +402,7 @@ export const morePanelStyles = [
     }
 
     dialog.sheet.more-panel .more-actions {
-      padding-inline: var(--mq-space-3);
+      padding-inline: var(--mq-space-4);
     }
 
     .more-tiles {
@@ -386,8 +426,30 @@ export const morePanelStyles = [
       gap: var(--mq-space-1);
       justify-content: center;
       min-height: 58px;
-      padding: var(--mq-space-2) var(--mq-space-1);
+      padding: var(--mq-space-2) 2px;
       text-align: center;
+      transition:
+        background-color 140ms ease,
+        transform var(--_mq-dur-press) var(--_mq-ease-out);
+      white-space: nowrap;
+    }
+
+    .more-tile:active:not([aria-disabled="true"]) {
+      background: var(--mq-color-surface-hover);
+      transform: scale(var(--_mq-press-scale));
+    }
+
+    @media (max-width: 360px) {
+      .more-tiles {
+        gap: 6px;
+        padding: var(--mq-space-3);
+      }
+
+      .more-tile {
+        font-size: var(--_mq-font-size-tag);
+        padding: 8px 2px;
+        white-space: nowrap;
+      }
     }
 
     .more-tile.danger {
@@ -817,13 +879,15 @@ const renderBox = (position: BlockPosition, api: PanelApi) => {
                   section,
                   radiusField,
                   api,
-                  position.block.type === "button"
+                  position.block.type === "button",
+                  Number(
+                    section.values.borderRadius ?? radiusField.default ?? 0
+                  ) > 0
+                    ? text("more.squareInOutlook")
+                    : undefined
                 )
               : nothing
           }
-          <p class="description box-note">
-            ${ICONS.info}${text("more.squareInOutlook")}
-          </p>
         </fieldset>
       </div>
     </div>
@@ -933,7 +997,7 @@ const renderMoreBody = (
   }
   ${
     target.kind === "column"
-      ? html`<div class="ins-section" data-place=${place("settings")}>
+      ? html`<div class="settings ins-section" data-place=${place("settings")}>
           ${renderInlineBorder(section, api)}
         </div>`
       : nothing
@@ -1035,6 +1099,7 @@ export const renderMore = (api: PanelApi) => {
                   class=${button.danger ? "icon-button danger" : "icon-button"}
                   data-action=${button.action}
                   data-tooltip=${button.label}
+                  data-tooltip-side="bottom"
                   type="button"
                   @click=${button.onClick}
                 >
@@ -1051,6 +1116,7 @@ export const renderMore = (api: PanelApi) => {
                       class="icon-button"
                       data-action="close-more"
                       data-tooltip=${text("bar.close")}
+                      data-tooltip-side="bottom"
                       type="button"
                       @click=${() => api.closeMore(true)}
                     >

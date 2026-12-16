@@ -65,11 +65,11 @@ export const collaborationStyles = css`
     display: inline-flex;
     height: 30px;
     padding: 0 2px;
-    transition: transform 140ms var(--_mq-ease-out);
+    transition: transform var(--_mq-dur-press) var(--_mq-ease-out);
   }
 
   .collab-stack-btn:active {
-    transform: scale(0.97);
+    transform: scale(var(--_mq-press-scale));
   }
 
   .collab-avatar {
@@ -88,7 +88,7 @@ export const collaborationStyles = css`
     letter-spacing: -0.01em;
     overflow: hidden;
     position: relative;
-    transition: transform 140ms var(--_mq-ease-out);
+    transition: transform var(--_mq-dur-press) var(--_mq-ease-out);
     width: 24px;
   }
 
@@ -110,16 +110,15 @@ export const collaborationStyles = css`
     font-variant-numeric: tabular-nums;
   }
 
-  @media (hover: hover) and (pointer: fine) {
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
     .collab-stack-btn:hover .collab-avatar {
       transform: translateY(-1px);
     }
   }
 
   .collab-popover {
-    animation: mq-collab-pop 150ms var(--_mq-ease-out);
-    background: var(--_mq-surface-card);
-    border: 1px solid var(--mq-color-border);
+    background: var(--_mq-surface-raised);
+    border: 0;
     border-radius: var(--mq-radius-large);
     box-shadow: var(--_mq-float-shadow);
     inset-inline-end: 0;
@@ -129,17 +128,16 @@ export const collaborationStyles = css`
     position: absolute;
     top: calc(100% + 8px);
     transform-origin: top var(--_mq-origin-end, right);
+    transition:
+      opacity var(--_mq-dur-pop) var(--_mq-ease-out),
+      transform var(--_mq-dur-pop) var(--_mq-ease-out);
     z-index: calc(var(--_mq-layer-top-bar) + 5);
   }
 
-  @keyframes mq-collab-pop {
-    from {
+  @starting-style {
+    .collab-popover {
       opacity: 0;
-      transform: translateY(-4px) scale(0.97);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0) scale(1);
+      transform: scale(var(--_mq-pop-scale));
     }
   }
 
@@ -177,14 +175,8 @@ export const collaborationStyles = css`
     min-height: 40px;
     padding: 6px 8px;
     text-align: start;
-    transition:
-      background-color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+    transition: background-color 140ms ease;
     width: 100%;
-  }
-
-  .collab-peer-row:active {
-    transform: scale(0.99);
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -236,16 +228,16 @@ export const collaborationStyles = css`
     cursor: pointer;
     display: inline-flex;
     flex: none;
-    font: 500 var(--mq-font-size-small) / 1 var(--mq-font-family);
+    font: 500 var(--mq-font-size) / 1 var(--mq-font-family);
     gap: 5px;
-    height: 30px;
-    padding: 0 8px;
+    height: var(--_mq-ctrl-h);
+    padding: 0 10px;
     position: relative;
     transition:
       background-color 140ms ease,
       border-color 140ms ease,
       color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
     white-space: nowrap;
   }
 
@@ -266,6 +258,13 @@ export const collaborationStyles = css`
     background: var(--mq-color-accent-soft);
     border-color: var(--mq-color-accent-strong);
     color: var(--mq-color-accent-strong);
+  }
+
+  @media (forced-colors: active) {
+    .top-bar .comments-toggle[aria-expanded="true"] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
   }
 
   .top-bar .comments-count {
@@ -426,7 +425,6 @@ export const collaborationStyles = css`
     .margin-comment-pin:hover {
       border-color: var(--mq-color-accent);
       color: var(--mq-color-accent-strong);
-      transform: translateY(-1px);
     }
 
     .margin-comment-pin:hover::before {
@@ -436,7 +434,7 @@ export const collaborationStyles = css`
   }
 
   .margin-comment-pin:active {
-    transform: scale(0.95);
+    transform: scale(var(--_mq-press-scale));
   }
 
   .margin-comment-pin[data-active] {
@@ -520,11 +518,14 @@ export const collaborationStyles = css`
   }
 
   .comments-tabs {
+    border-radius: var(--mq-radius-small);
     margin-block-start: 6px;
+    padding: 2px;
     width: 100%;
   }
 
   .comments-tabs > .segment {
+    border-radius: calc(var(--mq-radius-small) - 2px);
     flex: 1 1 0;
     font-size: 12px;
     font-variant-numeric: tabular-nums;
@@ -584,8 +585,7 @@ export const collaborationStyles = css`
   }
 
   .comment-thread[data-active] {
-    background: var(--mq-color-surface-muted);
-    box-shadow: inset 2px 0 0 var(--mq-color-accent);
+    background: var(--mq-color-surface-hover);
   }
 
   .comment-thread-top {
@@ -661,7 +661,7 @@ export const collaborationStyles = css`
     transition:
       background-color 140ms ease,
       color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
     width: 24px;
   }
 
@@ -671,7 +671,7 @@ export const collaborationStyles = css`
   }
 
   .comment-icon-btn:active:not(:disabled) {
-    transform: scale(0.94);
+    transform: scale(var(--_mq-press-scale));
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -733,7 +733,12 @@ export const collaborationStyles = css`
     opacity: 0;
   }
 
-  .comment-msg:hover .comment-msg-delete,
+  @media (hover: hover) and (pointer: fine) {
+    .comment-msg:hover .comment-msg-delete {
+      opacity: 1;
+    }
+  }
+
   .comment-msg:focus-within .comment-msg-delete,
   .comment-thread[data-active] .comment-msg-delete {
     opacity: 1;
@@ -806,9 +811,10 @@ export const collaborationStyles = css`
   }
 
   .comment-textarea {
-    background: var(--mq-color-surface);
+    background: var(--_mq-surface-well);
     border: 1px solid var(--_mq-ctrl-border);
     border-radius: var(--mq-radius-small);
+    box-shadow: var(--_mq-ctrl-shadow);
     color: var(--mq-color-text);
     font:
       400 13px / 1.45 var(--mq-font-family),
@@ -816,8 +822,20 @@ export const collaborationStyles = css`
     min-height: 54px;
     padding: 7px 9px;
     resize: vertical;
-    transition: border-color 140ms ease;
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease;
     width: 100%;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .comment-textarea:hover:not(:disabled, :focus) {
+      border-color: var(--_mq-ctrl-border-hover);
+    }
+  }
+
+  .comment-textarea:focus {
+    background: var(--_mq-surface-raised);
   }
 
   .app[data-phone] .comment-textarea {
@@ -876,11 +894,11 @@ export const collaborationStyles = css`
     padding: 0 11px;
     transition:
       opacity 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
   }
 
   .comment-submit:active:not(:disabled) {
-    transform: scale(0.97);
+    transform: scale(var(--_mq-press-scale));
   }
 
   .comment-submit:disabled {
@@ -951,13 +969,8 @@ export const collaborationStyles = css`
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .collab-popover {
-      animation: none;
-    }
-
     .collab-stack-btn,
     .collab-avatar,
-    .collab-peer-row,
     .margin-comment-pin,
     .comment-icon-btn,
     .comment-submit {

@@ -168,10 +168,11 @@ export const htmlBlockStyles = css`
 
   .html-empty-slot {
     align-items: center;
-    background: var(--mq-color-surface-muted);
-    border: 1.5px dashed var(--mq-color-border-strong);
-    border-radius: var(--mq-radius-small);
-    color: var(--mq-color-text-muted);
+    background: color-mix(in srgb, var(--mq-color-stand-in) 22%, white);
+    border: 1.5px dashed
+      color-mix(in srgb, var(--mq-color-on-stand-in) 34%, transparent);
+    border-radius: var(--mq-radius);
+    color: var(--mq-color-on-stand-in);
     display: flex;
     flex-direction: column;
     font:
@@ -184,13 +185,13 @@ export const htmlBlockStyles = css`
   }
 
   .html-empty-slot .icon {
-    color: var(--mq-color-text-muted);
+    color: color-mix(in srgb, var(--mq-color-on-stand-in) 75%, transparent);
     height: 22px;
     width: 22px;
   }
 
   .html-empty-slot b {
-    color: var(--mq-color-text);
+    color: color-mix(in srgb, var(--mq-color-on-stand-in) 45%, black);
     font-size: 14px;
     font-weight: 600;
   }
@@ -201,9 +202,28 @@ export const htmlBlockStyles = css`
 
   .html-empty-slot .text-button {
     align-items: center;
+    background: #ffffff;
+    border-color: color-mix(
+      in srgb,
+      var(--mq-color-on-stand-in) 34%,
+      transparent
+    );
+    box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+    color: color-mix(in srgb, var(--mq-color-on-stand-in) 45%, black);
     display: inline-flex;
     gap: 6px;
     margin-block-start: 6px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .html-empty-slot .text-button:hover {
+      background: color-mix(in srgb, var(--mq-color-stand-in) 40%, white);
+      border-color: color-mix(
+        in srgb,
+        var(--mq-color-on-stand-in) 48%,
+        transparent
+      );
+    }
   }
 
   .html-empty-slot .text-button .icon {
@@ -220,11 +240,13 @@ export const htmlBlockStyles = css`
   }
 
   .html-mode-pill .segments {
+    border-radius: var(--mq-radius-small);
     box-shadow: var(--mq-shadow-small);
     padding: 2px;
   }
 
   .html-mode-pill .segment {
+    border-radius: calc(var(--mq-radius-small) - 2px);
     font-size: var(--mq-font-size-small);
     gap: 4px;
     height: 26px;
@@ -238,7 +260,7 @@ export const htmlBlockStyles = css`
 
   .html-code-card {
     background: var(--mq-color-surface);
-    border: 1px solid var(--mq-color-border-strong);
+    border: 1px solid var(--_mq-ctrl-border);
     border-radius: var(--mq-radius);
     display: block;
     overflow: hidden;
@@ -286,10 +308,12 @@ export const htmlBlockStyles = css`
   }
 
   .html-code-head .segments {
+    border-radius: var(--mq-radius-small);
     padding: 2px;
   }
 
   .html-code-head .segment {
+    border-radius: calc(var(--mq-radius-small) - 2px);
     flex: none;
     font-size: var(--mq-font-size-small);
     gap: 4px;
