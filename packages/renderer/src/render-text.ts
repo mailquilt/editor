@@ -130,7 +130,11 @@ const lineToText = (
       breaks += "\n";
       continue;
     }
-    const nodeHref = hrefOf(node);
+    const nodeHrefRaw = hrefOf(node);
+    const nodeHref =
+      nodeHrefRaw === undefined
+        ? undefined
+        : rewriteMergeTagsInString(nodeHrefRaw, syntax);
     if (nodeHref === href) {
       run += breaks;
     } else {
@@ -150,6 +154,30 @@ const lineToText = (
           : `{{${node.attrs.name}}}`;
       preserved.push({ end: run.length + tag.length, start: run.length });
       run += tag;
+    } else if (syntax && syntax !== "handlebars" && MERGE_TAG.test(node.text)) {
+      let lastIndex = 0;
+      MERGE_TAGS.lastIndex = 0;
+      for (
+        let match = MERGE_TAGS.exec(node.text);
+        match !== null;
+        match = MERGE_TAGS.exec(node.text)
+      ) {
+        if (match.index > lastIndex) {
+          run += node.text.slice(lastIndex, match.index);
+        }
+        const formattedTag = formatMergeTag(match[0].slice(2, -2).trim(), {
+          syntax,
+        });
+        preserved.push({
+          end: run.length + formattedTag.length,
+          start: run.length,
+        });
+        run += formattedTag;
+        lastIndex = match.index + match[0].length;
+      }
+      if (lastIndex < node.text.length) {
+        run += node.text.slice(lastIndex);
+      }
     } else {
       run += node.text;
     }
@@ -191,7 +219,7 @@ const decodePlainTextEntities = (text: string) =>
   );
 
 /** Sanitizes email HTML and converts it into readable plain text, preserving Merge Tags. */
-const htmlToPlainText = (rawHtml: string): string => {
+export const htmlToPlainText = (rawHtml: string): string => {
   const withoutHead = rawHtml
     .replaceAll(/<head\b[^>]*>[\s\S]*?<\/head>/giu, "")
     .replaceAll(/<style\b[^>]*>[\s\S]*?<\/style>/giu, "")
@@ -310,38 +338,51 @@ const blockToText = (
     }
     case "button": {
       const { href, label } = block.props;
-      return href === undefined ? label : `${label}: ${href}`;
+      const text = href === undefined ? label : `${label}: ${href}`;
+      return rewriteMergeTagsInString(text, syntax);
     }
     case "image": {
-      return imageToText(block.props);
+      return rewriteMergeTagsInString(imageToText(block.props), syntax);
     }
     case "social": {
-      return block.props.links
-        .flatMap(({ network, url }) =>
-          url === undefined ? [] : [`${SOCIAL_NETWORKS[network]}: ${url}`]
-        )
-        .join("\n");
+      return rewriteMergeTagsInString(
+        block.props.links
+          .flatMap(({ network, url }) =>
+            url === undefined ? [] : [`${SOCIAL_NETWORKS[network]}: ${url}`]
+          )
+          .join("\n"),
+        syntax
+      );
     }
     case "menu": {
-      return menuLinks(block.props)
-        .shown.map(({ label, url }) => `${label}: ${url}`)
-        .join("\n");
+      return rewriteMergeTagsInString(
+        menuLinks(block.props)
+          .shown.map(({ label, url }) => `${label}: ${url}`)
+          .join("\n"),
+        syntax
+      );
     }
     case "video": {
-      return videoToText(block.props);
+      return rewriteMergeTagsInString(videoToText(block.props), syntax);
     }
     case "divider":
     case "spacer": {
       return "";
     }
     case "html": {
-      return htmlToPlainText(block.props.html);
+      return rewriteMergeTagsInString(
+        htmlToPlainText(block.props.html),
+        syntax
+      );
     }
     case "table": {
-      return tableToText(block.props);
+      return rewriteMergeTagsInString(tableToText(block.props), syntax);
     }
     case "custom": {
-      return customBlockToText(block.props, customBlocks, renderContext);
+      return rewriteMergeTagsInString(
+        customBlockToText(block.props, customBlocks, renderContext),
+        syntax
+      );
     }
     // Never reached, as core checked each Block's type. A type this doesn't
     // handle fails to compile here.
@@ -418,62 +459,49 @@ export const renderText = (
       settings.plainText === undefined
         ? htmlToPlainText(html)
         : settings.plainText;
-    const withPersona =
-      options.persona === undefined
-        ? baseText
-        : substituteString(baseText, options.persona.values);
-    const formatted =
-      options.persona === undefined && effectiveSyntax !== "handlebars"
-        ? rewriteMergeTagsInString(withPersona, effectiveSyntax)
-        : withPersona;
-    return options.sampleValues === undefined
-      ? formatted
-      : applySampleValues(formatted, options.sampleValues);
+    let substituted = baseText;
+    if (options.persona !== undefined) {
+      substituted = substituteString(baseText, options.persona.values);
+    } else if (options.sampleValues !== undefined) {
+      substituted = applySampleValues(baseText, options.sampleValues);
+    }
+    return effectiveSyntax === "handlebars"
+      ? substituted
+      : rewriteMergeTagsInString(substituted, effectiveSyntax);
   }
   const { document: prepared } = prepareDynamicDocument(loaded.document, {
     locale: options.locale,
     persona: options.persona,
+    sampleValues: options.sampleValues,
   });
   const { rows, settings } = prepared;
   const effectiveSyntax =
     options.mergeTagSyntax ?? settings.mergeTagSyntax ?? "handlebars";
-  const text =
-    settings.plainText === undefined
-      ? (() => {
-          const capitals = capitalsIn(settings.language);
-          const customBlocks = resolveCustomBlockMap(
-            options.customBlocks,
-            BUILTIN_CUSTOM_BLOCKS
-          );
-          const renderContext: CustomBlockRenderContext = {
-            device: "desktop",
-            sampleValues: options.sampleValues,
-            settings,
-            style: settings.style ?? {},
-          };
-          return rows
-            .filter((row) => !isHiddenOn(row, "desktop"))
-            .flatMap((row) => row.columns)
-            .flatMap((column) => column.blocks)
-            .filter((block) => !isHiddenOn(block, "desktop"))
-            .map((block) =>
-              blockToText(
-                block,
-                capitals,
-                customBlocks,
-                renderContext,
-                effectiveSyntax
-              )
-            )
-            .filter((block) => block.trim() !== "")
-            .join("\n\n");
-        })()
-      : settings.plainText;
-  const formatted =
-    options.persona === undefined && effectiveSyntax !== "handlebars"
-      ? rewriteMergeTagsInString(text, effectiveSyntax)
-      : text;
-  return options.sampleValues === undefined
-    ? formatted
-    : applySampleValues(formatted, options.sampleValues);
+  if (settings.plainText !== undefined) {
+    return effectiveSyntax === "handlebars"
+      ? settings.plainText
+      : rewriteMergeTagsInString(settings.plainText, effectiveSyntax);
+  }
+  const capitals = capitalsIn(settings.language);
+  const customBlocks = resolveCustomBlockMap(
+    options.customBlocks,
+    BUILTIN_CUSTOM_BLOCKS
+  );
+  const renderContext: CustomBlockRenderContext = {
+    device: "desktop",
+    sampleValues:
+      options.persona === undefined ? options.sampleValues : undefined,
+    settings,
+    style: settings.style ?? {},
+  };
+  return rows
+    .filter((row) => !isHiddenOn(row, "desktop"))
+    .flatMap((row) => row.columns)
+    .flatMap((column) => column.blocks)
+    .filter((block) => !isHiddenOn(block, "desktop"))
+    .map((block) =>
+      blockToText(block, capitals, customBlocks, renderContext, effectiveSyntax)
+    )
+    .filter((block) => block.trim() !== "")
+    .join("\n\n");
 };

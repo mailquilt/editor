@@ -12,10 +12,8 @@ type SocialProps = BlockProps["social"];
 const PUBLISHED_ICONS = `https://cdn.jsdelivr.net/npm/${packageJson.name}@${packageJson.version}/icons/`;
 
 /**
- * The URL of one of the Social Block's icons, under `base` if the Host app
- * gives one, with or without its last slash. An empty one is no folder, so the
- * icons still load.
- * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
+ * Returns the URL of a Social Block icon under `base` (with or without a
+ * trailing slash), defaulting to Mailquilt's version-pinned CDN folder.
  */
 export const socialIconUrl = (
   network: SocialProps["links"][number]["network"],

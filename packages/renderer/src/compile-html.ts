@@ -251,13 +251,17 @@ const phoneAlignRules = (
   block: Block,
   selector: string,
   desktopLook: Record<string, string>,
-  phoneLook: Record<string, string>
+  phoneLook: Record<string, string>,
+  isRtl: boolean
 ): string[] => {
+  const effectiveDesktop = withRtlDefaultAlign(block, desktopLook, isRtl);
+  const effectivePhone = withRtlDefaultAlign(onPhone(block), phoneLook, isRtl);
   const desktopAlign =
-    desktopLook["text-align"] ??
+    effectiveDesktop["text-align"] ??
     (block.type === "image" ? "center" : undefined);
   const phoneAlign =
-    phoneLook["text-align"] ?? (block.type === "image" ? "center" : undefined);
+    effectivePhone["text-align"] ??
+    (block.type === "image" ? "center" : undefined);
   if (phoneAlign === undefined || phoneAlign === desktopAlign) {
     return [];
   }
@@ -327,7 +331,7 @@ const blockPhoneRules = (block: Block, style: EmailStyle, isRtl: boolean) => {
     return [
       ...rule(selector, padding),
       ...fontRules,
-      ...phoneAlignRules(block, selector, desktopLook, phoneLook),
+      ...phoneAlignRules(block, selector, desktopLook, phoneLook, isRtl),
       ...(block.type === "text" &&
       block.props.content.content.some(({ type }) => type !== "paragraph")
         ? (() => {
@@ -514,15 +518,16 @@ const renderMenuHtml = (
   }: Record<string, string>,
   fontFamily: string,
   isRtl: boolean,
-  inOutlook: boolean
+  inOutlook: boolean,
+  mergeTagSyntax?: MergeTagSyntax
 ) => {
   const dirAttr = isRtl ? ' dir="rtl"' : "";
   const dirStyle = isRtl ? "direction:rtl;" : "";
   const cell = `padding:0px ${linkPadding}px;`;
-  const links = shown.map(
-    ({ label, url }) =>
-      `<a href="${escapeAttribute(url)}" target="_blank" style="${escapeAttribute(`display:inline-block;color:${color};font-family:${fontFamily};font-size:${fontSize};line-height:${lineHeight};text-decoration:none;word-break:break-word;overflow-wrap:anywhere;${cell}`)}">${plainTextToHtml(label)}</a>`
-  );
+  const links = shown.map(({ label, url }) => {
+    const formattedUrl = rewriteMergeTagsInString(url, mergeTagSyntax);
+    return `<a href="${escapeAttribute(formattedUrl)}" target="_blank" style="${escapeAttribute(`display:inline-block;color:${color};font-family:${fontFamily};font-size:${fontSize};line-height:${lineHeight};text-decoration:none;word-break:break-word;overflow-wrap:anywhere;${cell}`)}">${plainTextToHtml(label, mergeTagSyntax)}</a>`;
+  });
   if (!inOutlook) {
     return `<div${dirAttr} style="font-size:0px !important;line-height:0px !important;${dirStyle}">${links.join(" ")}</div>`;
   }
@@ -534,7 +539,11 @@ const renderButtonCell = (
   meta: BlockCellMeta,
   context: CompileContext
 ) => {
-  const styles = blockStyles(block, context.style);
+  const styles = withRtlDefaultAlign(
+    block,
+    blockStyles(block, context.style),
+    context.isRtl
+  );
   const align = styles["text-align"] ?? "left";
   const bg = escapeAttribute(
     expandShortHex(styles["background-color"] ?? "#2563eb")
@@ -546,9 +555,7 @@ const renderButtonCell = (
   );
   const fontFamily = escapeAttribute(context.fontFamily);
   const { href, label } = block.props;
-  const formattedLabel = plainTextToHtml(
-    rewriteMergeTagsInString(label, context.mergeTagSyntax)
-  );
+  const formattedLabel = plainTextToHtml(label, context.mergeTagSyntax);
   const formattedHref =
     href === undefined
       ? undefined
@@ -608,9 +615,10 @@ const renderVideoLine = (
     "font-size": fontSize,
     "line-height": lineHeight,
   }: Record<string, string>,
-  fontFamily: string
+  fontFamily: string,
+  mergeTagSyntax?: MergeTagSyntax
 ) =>
-  `<tr><td align="center" style="padding:12px 0px 0px 0px;"><a href="${escapeAttribute(url)}" style="${escapeAttribute(`color:${color};font-family:${fontFamily};font-size:${fontSize};line-height:${lineHeight};text-decoration:none;`)}" target="_blank"><span aria-hidden="true" style="${escapeAttribute(`display:inline-block;width:24px;height:24px;border-radius:12px;background-color:${color};color:${playMarkColor(color as string, props.boxBackgroundColor)};font-size:10px;line-height:24px;text-align:center;vertical-align:middle;`)}">&#9654;&#65038;</span>&nbsp;&nbsp;<span style="text-decoration:underline;vertical-align:middle;word-break:break-word;overflow-wrap:anywhere;">${plainTextToHtml(videoLabel(props))}</span></a></td></tr>`;
+  `<tr><td align="center" style="padding:12px 0px 0px 0px;"><a href="${escapeAttribute(url)}" style="${escapeAttribute(`color:${color};font-family:${fontFamily};font-size:${fontSize};line-height:${lineHeight};text-decoration:none;`)}" target="_blank"><span aria-hidden="true" style="${escapeAttribute(`display:inline-block;width:24px;height:24px;border-radius:12px;background-color:${color};color:${playMarkColor(color as string, props.boxBackgroundColor)};font-size:10px;line-height:24px;text-align:center;vertical-align:middle;`)}">&#9654;&#65038;</span>&nbsp;&nbsp;<span style="text-decoration:underline;vertical-align:middle;word-break:break-word;overflow-wrap:anywhere;">${plainTextToHtml(videoLabel(props), mergeTagSyntax)}</span></a></td></tr>`;
 
 const renderDividerCell = (
   block: Extract<Block, { type: "divider" }>,
@@ -659,13 +667,18 @@ const renderSocialCell = (
   inOutlook: boolean
 ) => {
   const align = escapeAttribute(
-    blockStyles(block, context.style)["text-align"] ?? "left"
+    withRtlDefaultAlign(
+      block,
+      blockStyles(block, context.style),
+      context.isRtl
+    )["text-align"] ?? "left"
   );
   const { blockPadding, iconPadding, size, style } = socialIcons(block.props);
   const items = links.map(({ network, url }) => {
     const label = SOCIAL_NETWORKS[network];
     const iconSrc = socialIconUrl(network, style, context.socialIconsUrl);
-    return `<table align="${align}" border="0" cellpadding="0" cellspacing="0" role="presentation" style="float:none;display:inline-table;" ><tbody><tr ><td  style="padding:${iconPadding}px;vertical-align:middle;"><table border="0" cellpadding="0" cellspacing="0" role="presentation" style="border-radius:0;width:${size}px;" ><tbody><tr><td  style="font-size:0;height:${size}px;vertical-align:middle;width:${size}px;"><a  href="${escapeAttribute(url)}" target="_blank"><img alt="${escapeAttribute(label)}" src="${escapeAttribute(iconSrc)}" style="border:0;border-radius:0;display:block;" width="${size}" /></a></td></tr></tbody></table></td></tr></tbody></table>`;
+    const formattedUrl = rewriteMergeTagsInString(url, context.mergeTagSyntax);
+    return `<table align="${align}" border="0" cellpadding="0" cellspacing="0" role="presentation" style="float:none;display:inline-table;" ><tbody><tr ><td  style="padding:${iconPadding}px;vertical-align:middle;"><table border="0" cellpadding="0" cellspacing="0" role="presentation" style="border-radius:0;width:${size}px;" ><tbody><tr><td  style="font-size:0;height:${size}px;vertical-align:middle;width:${size}px;"><a  href="${escapeAttribute(formattedUrl)}" target="_blank"><img alt="${escapeAttribute(label)}" src="${escapeAttribute(iconSrc)}" style="border:0;border-radius:0;display:block;" width="${size}" /></a></td></tr></tbody></table></td></tr></tbody></table>`;
   });
   const body = inOutlook
     ? `<!--[if mso | IE]><table align="${align}" border="0" cellpadding="0" cellspacing="0" role="presentation" ><tr><td><![endif]-->${items.join("<!--[if mso | IE]></td><td><![endif]-->")}<!--[if mso | IE]></td></tr></table><![endif]-->`
@@ -677,7 +690,7 @@ const renderSocialCell = (
 const renderTableHtml = (
   props: BlockProps["table"],
   blockCss: Record<string, string>,
-  { fontFamily, isRtl, style }: CompileContext
+  { fontFamily, isRtl, mergeTagSyntax, style }: CompileContext
 ) => {
   const {
     borderColor = TABLE_LOOK.borderColor,
@@ -704,7 +717,7 @@ const renderTableHtml = (
     `<tr>${cells
       .map(({ align = defaultAlign, text }) => {
         const scope = tag === "th" ? ' scope="col"' : "";
-        return `<${tag}${scope} align="${align}" style="${escapeAttribute(`${baseCell}${extraStyle}text-align:${align};`)}">${plainTextToHtml(text)}</${tag}>`;
+        return `<${tag}${scope} align="${align}" style="${escapeAttribute(`${baseCell}${extraStyle}text-align:${align};`)}">${plainTextToHtml(text, mergeTagSyntax)}</${tag}>`;
       })
       .join("")}</tr>`;
 
@@ -748,8 +761,9 @@ const renderRawTextBlockCell = (
   if (sanitized.trim() === "") {
     return "";
   }
+  const formatted = rewriteMergeTagsInString(sanitized, context.mergeTagSyntax);
   const meta = blockCellMeta(block, context, rowHiddenOnPhone);
-  return renderTextCell(meta, sanitized, {
+  return renderTextCell(meta, formatted, {
     align: "left",
     color: "#000000",
     fontFamily: context.fontFamily,
@@ -840,7 +854,14 @@ const renderMenuBlockCell = (
   const meta = blockCellMeta(block, context, rowHiddenOnPhone);
   return renderTextCell(
     meta,
-    renderMenuHtml(menu, blockCss, fontFamily, isRtl, inOutlook),
+    renderMenuHtml(
+      menu,
+      blockCss,
+      fontFamily,
+      isRtl,
+      inOutlook,
+      context.mergeTagSyntax
+    ),
     {
       align: blockCss["text-align"] ?? "left",
       color: blockCss.color ?? "#000000",
@@ -869,17 +890,34 @@ const renderVideoBlockCell = (
     rowHiddenOnPhone,
     shown.line ? VIDEO_LINE : undefined
   );
+  const formattedUrl = rewriteMergeTagsInString(
+    shown.url,
+    context.mergeTagSyntax
+  );
+  const formattedPicture = rewriteMergeTagsInString(
+    shown.picture,
+    context.mergeTagSyntax
+  );
   return renderImageCell(meta, {
     align: "center",
-    alt: videoAlt(block.props),
+    alt: rewriteMergeTagsInString(
+      videoAlt(block.props),
+      context.mergeTagSyntax
+    ),
     colInnerWidth,
     extraRow: shown.line
-      ? renderVideoLine(block.props, shown.url, blockCss, context.fontFamily)
+      ? renderVideoLine(
+          block.props,
+          formattedUrl,
+          blockCss,
+          context.fontFamily,
+          context.mergeTagSyntax
+        )
       : undefined,
-    href: shown.url,
+    href: formattedUrl,
     padLeft: block.props.paddingLeft ?? 16,
     padRight: block.props.paddingRight ?? 16,
-    src: shown.picture,
+    src: formattedPicture,
   });
 };
 
@@ -952,12 +990,15 @@ const renderBlockCell = (
       context.hasImage = true;
       return renderImageCell(blockCellMeta(block, context, rowHiddenOnPhone), {
         align: block.props.align ?? "center",
-        alt,
+        alt: rewriteMergeTagsInString(alt, context.mergeTagSyntax),
         colInnerWidth,
-        href,
+        href:
+          href === undefined
+            ? undefined
+            : rewriteMergeTagsInString(href, context.mergeTagSyntax),
         padLeft: block.props.paddingLeft ?? 16,
         padRight: block.props.paddingRight ?? 16,
-        src,
+        src: rewriteMergeTagsInString(src, context.mergeTagSyntax),
         width: block.props.width,
       });
     }
@@ -1103,7 +1144,8 @@ const vmlOriginAxis = (pos: string) => {
 const renderSectionVml = (
   bg: BackgroundImage,
   widthPx: number,
-  fallbackColor: string | undefined
+  fallbackColor: string | undefined,
+  mergeTagSyntax?: MergeTagSyntax
 ) => {
   const position = bg.position ?? BACKGROUND_IMAGE_DEFAULTS.position;
   const repeat = bg.repeat ?? BACKGROUND_IMAGE_DEFAULTS.repeat;
@@ -1126,9 +1168,11 @@ const renderSectionVml = (
         : ' size="1,1" aspect="atmost"';
   }
   const vmlType = isFrame ? "frame" : "tile";
-  const escapedUrl = escapeAttribute(bg.url);
+  const bgUrl = rewriteMergeTagsInString(bg.url, mergeTagSyntax);
+  const escapedUrl = escapeAttribute(bgUrl);
   return {
     bgPosCss: `${posX} ${posY}`,
+    bgUrl,
     repeat,
     size,
     vmlClose: "</v:textbox></v:rect>",
@@ -1139,13 +1183,15 @@ const renderSectionVml = (
 const renderColumnVml = (
   bg: BackgroundImage,
   widthPx: number,
-  fallbackColor: string | undefined
+  fallbackColor: string | undefined,
+  mergeTagSyntax?: MergeTagSyntax
 ) => {
   const position = bg.position ?? BACKGROUND_IMAGE_DEFAULTS.position;
   const repeat = bg.repeat ?? BACKGROUND_IMAGE_DEFAULTS.repeat;
   const size = bg.size ?? BACKGROUND_IMAGE_DEFAULTS.size;
-  const escapedUrl = escapeAttribute(bg.url);
-  const cssUrl = escapeCssSingleUrl(bg.url);
+  const bgUrl = rewriteMergeTagsInString(bg.url, mergeTagSyntax);
+  const escapedUrl = escapeAttribute(bgUrl);
+  const cssUrl = escapeCssSingleUrl(bgUrl);
   const colorPrefix =
     fallbackColor === undefined ? "" : `${escapeAttribute(fallbackColor)} `;
   const cssBg = `background:${colorPrefix}url('${cssUrl}') ${position} / ${size} ${repeat};background-position:${position};background-repeat:${repeat};background-size:${size};`;
@@ -1183,6 +1229,7 @@ const renderColumnInner = (options: {
   hasExplicitPadding: boolean;
   hasGutter: boolean;
   inOutlook: boolean;
+  mergeTagSyntax?: MergeTagSyntax | undefined;
   rounded: boolean;
   rowInnerWidth: number;
   styles: Record<string, string>;
@@ -1197,6 +1244,7 @@ const renderColumnInner = (options: {
     hasExplicitPadding,
     hasGutter,
     inOutlook,
+    mergeTagSyntax,
     rounded,
     rowInnerWidth,
     styles,
@@ -1240,7 +1288,8 @@ const renderColumnInner = (options: {
     Math.max(1, Math.floor((rowInnerWidth * width) / 100)),
     backgroundColor === undefined
       ? undefined
-      : solidBackground(backgroundColor, behindColumn)
+      : solidBackground(backgroundColor, behindColumn),
+    mergeTagSyntax
   );
   const tdStyle = `${borderDecl}vertical-align:${vAlign};${padDecls}${vml.cssBg}`;
   return {
@@ -1355,6 +1404,7 @@ const renderColumn = (
     hasExplicitPadding,
     hasGutter,
     inOutlook,
+    mergeTagSyntax: context.mergeTagSyntax,
     rounded,
     rowInnerWidth,
     styles,
@@ -1445,10 +1495,11 @@ const renderRowColumns = (
       })
     );
     const groupDirAttr = context.isRtl ? ' dir="rtl"' : "";
+    const groupTableDir = context.isRtl ? 'dir="rtl" ' : "";
     const groupDir = context.isRtl ? "rtl" : "ltr";
     const groupAlign = context.isRtl ? "right" : "left";
     const innerCols = inOutlook
-      ? `<!--[if mso | IE]><table border="0" cellpadding="0" cellspacing="0" role="presentation" ><tr>${renderedCols.map((col) => `${col.msoCellOpen}<![endif]-->${col.html}<!--[if mso | IE]></td>`).join("")}</tr></table><![endif]-->`
+      ? `<!--[if mso | IE]><table ${groupTableDir}border="0" cellpadding="0" cellspacing="0" role="presentation" ><tr>${renderedCols.map((col) => `${col.msoCellOpen}<![endif]-->${col.html}<!--[if mso | IE]></td>`).join("")}</tr></table><![endif]-->`
       : renderedCols.map((col) => col.html).join("");
     const groupDiv = `<div${groupDirAttr} class="mj-column-per-100 mj-outlook-group-fix" style="font-size:0;line-height:0;text-align:${groupAlign};display:inline-block;width:100%;direction:${groupDir};" >${innerCols}</div>`;
     if (!inOutlook) {
@@ -1496,6 +1547,7 @@ const renderSectionBox = (options: {
   classAttr: string;
   emailWidth: number;
   inOutlook: boolean;
+  mergeTagSyntax?: MergeTagSyntax | undefined;
   outlookClass: string;
   rowAttrs?: string | undefined;
   solidRowColor: string | undefined;
@@ -1506,6 +1558,7 @@ const renderSectionBox = (options: {
     classAttr,
     emailWidth,
     inOutlook,
+    mergeTagSyntax,
     outlookClass,
     rowAttrs = "",
     solidRowColor,
@@ -1525,9 +1578,14 @@ const renderSectionBox = (options: {
       ? `<!--[if mso | IE]><table align="center" border="0" cellpadding="0" cellspacing="0" class="${outlookClass}" role="presentation" style="width:${emailWidth}px;" width="${emailWidth}"${bgcolorAttr} ><tr><td style="line-height:0px;font-size:0px;mso-line-height-rule:exactly;"><![endif]-->${inner}<!--[if mso | IE]></td></tr></table><![endif]-->`
       : inner;
   }
-  const vml = renderSectionVml(backgroundImage, emailWidth, solidRowColor);
-  const escapedUrl = escapeAttribute(backgroundImage.url);
-  const cssUrl = escapeCssSingleUrl(backgroundImage.url);
+  const vml = renderSectionVml(
+    backgroundImage,
+    emailWidth,
+    solidRowColor,
+    mergeTagSyntax
+  );
+  const escapedUrl = escapeAttribute(vml.bgUrl);
+  const cssUrl = escapeCssSingleUrl(vml.bgUrl);
   const colorPrefix =
     solidRowColor === undefined ? "" : `${escapeAttribute(solidRowColor)} `;
   const bgCss = `background:${colorPrefix}url('${cssUrl}') ${vml.bgPosCss} / ${vml.size} ${vml.repeat};background-position:${vml.bgPosCss};background-repeat:${vml.repeat};background-size:${vml.size};`;
@@ -1545,6 +1603,20 @@ const rowEditorAttrs = (row: Row, context: CompileContext): string => {
     ? ` data-mq-show-on="${escapeAttribute(row.props.showOn)}"`
     : "";
   return ` data-mq-row-id="${escapeAttribute(row.id)}"${showOnAttr}`;
+};
+
+const wrapPhoneOnlyRow = (
+  sectionHtml: string,
+  isPhoneOnly: boolean,
+  preview: CompileContext["preview"]
+): string => {
+  if (!isPhoneOnly || preview?.placeholders === true) {
+    return sectionHtml;
+  }
+  const hiddenPhoneRow = `<div class="${SHOWN_ON_PHONES}" style="display:none;max-height:0;overflow:hidden;">${sectionHtml}</div>`;
+  return (preview?.includeOutlookVml ?? true)
+    ? `<!--[if !mso]><!-->${hiddenPhoneRow}<!--<![endif]-->`
+    : hiddenPhoneRow;
 };
 
 const renderRow = (row: Row, context: CompileContext) => {
@@ -1604,16 +1676,18 @@ const renderRow = (row: Row, context: CompileContext) => {
     classAttr,
     emailWidth,
     inOutlook,
+    mergeTagSyntax: context.mergeTagSyntax,
     outlookClass: outlookClasses(rowClasses),
     rowAttrs,
     solidRowColor,
     tdInner,
   });
 
-  const hideAsPhoneOnly = isPhoneOnly && context.preview?.placeholders !== true;
-  const baseOutput = hideAsPhoneOnly
-    ? `<!--[if !mso]><!--><div class="${SHOWN_ON_PHONES}" style="display:none;max-height:0;overflow:hidden;">${sectionHtml}</div><!--<![endif]-->`
-    : sectionHtml;
+  const baseOutput = wrapPhoneOnlyRow(
+    sectionHtml,
+    isPhoneOnly,
+    context.preview
+  );
   return wrapRowDynamic(baseOutput, row, context);
 };
 
@@ -1816,7 +1890,11 @@ const compileDocument = (
   };
 
   const bodyHtml = renderDocumentBody(rows, settings, context);
-  const lang = settings.language ? escapeAttribute(settings.language) : "und";
+  const lang = settings.language
+    ? escapeAttribute(
+        rewriteMergeTagsInString(settings.language, effectiveSyntax)
+      )
+    : "und";
   const dir = isRtl ? "rtl" : "auto";
   const bodyDirAttr = isRtl ? ' dir="rtl"' : "";
   const escapedBg = escapeAttribute(pageBackground);

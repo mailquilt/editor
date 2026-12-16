@@ -7,8 +7,10 @@ import type {
   RichTextParagraph,
   TextDirection,
 } from "@mailquilt/core";
+import { MERGE_TAG } from "@mailquilt/core/internal";
 import type { BlockProps } from "@mailquilt/core/internal";
 
+import { rewriteMergeTagsInString } from "./dynamic-render.js";
 import { escapeAttribute, escapeText } from "./escape.js";
 import {
   ADDRESS_IN_TEXT,
@@ -76,9 +78,43 @@ const withBreaks = (piece: string, start: number, breaks: Uint8Array) => {
   return html + escapeText(piece.slice(from));
 };
 
-/** Plain text, such as a Button's label, escaped, with its break points. */
-export const plainTextToHtml = (text: string) =>
-  withBreaks(text, 0, breakPoints(text));
+/**
+ * Plain text, such as a Button's label, escaped, with its break points and
+ * optional Merge Tag syntax rewriting without inserting break points inside
+ * rewritten tags.
+ */
+export const plainTextToHtml = (
+  text: string,
+  mergeTagSyntax?: MergeTagSyntax
+): string => {
+  const breaks = breakPoints(text);
+  if (
+    mergeTagSyntax === undefined ||
+    mergeTagSyntax === "handlebars" ||
+    !MERGE_TAG.test(text)
+  ) {
+    return withBreaks(text, 0, breaks);
+  }
+  let html = "";
+  let lastIndex = 0;
+  MERGE_TAGS_GLOBAL.lastIndex = 0;
+  for (
+    let match = MERGE_TAGS_GLOBAL.exec(text);
+    match !== null;
+    match = MERGE_TAGS_GLOBAL.exec(text)
+  ) {
+    if (match.index > lastIndex) {
+      html += withBreaks(text.slice(lastIndex, match.index), lastIndex, breaks);
+    }
+    const name = match[0].slice(2, -2).trim();
+    html += escapeText(formatMergeTag(name, { syntax: mergeTagSyntax }));
+    lastIndex = match.index + match[0].length;
+  }
+  if (lastIndex < text.length) {
+    html += withBreaks(text.slice(lastIndex), lastIndex, breaks);
+  }
+  return html;
+};
 
 const MARK_TAGS = {
   bold: "strong",
@@ -95,13 +131,19 @@ const MARK_ORDER: RichTextMark["type"][] = [
   "underline",
 ];
 
+const MERGE_TAGS_GLOBAL = new RegExp(MERGE_TAG.source, "gu");
+
 /**
  * A link is in its Block's color and underlined, as on the canvas. Without a
  * color, each client uses its own, which can't be read on a dark Row.
  */
-const openTag = (mark: RichTextMark, linkColor: string) =>
+const openTag = (
+  mark: RichTextMark,
+  linkColor: string,
+  syntax?: MergeTagSyntax
+) =>
   mark.type === "link"
-    ? `<a href="${escapeAttribute(mark.attrs.href)}" target="_blank" style="color:${escapeAttribute(linkColor)};text-decoration:underline">`
+    ? `<a href="${escapeAttribute(rewriteMergeTagsInString(mark.attrs.href, syntax))}" target="_blank" style="color:${escapeAttribute(linkColor)};text-decoration:underline">`
     : `<${MARK_TAGS[mark.type]}>`;
 
 /**
@@ -148,9 +190,10 @@ const tagsAsText = (
   inline: Inline[] = [],
   syntax?: MergeTagSyntax
 ): InlinePiece[] =>
-  inline.map((node) =>
-    node.type === "mergeTag"
-      ? {
+  inline.flatMap((node): InlinePiece[] => {
+    if (node.type === "mergeTag") {
+      return [
+        {
           ...(node.marks ? { marks: node.marks } : {}),
           mergeTag: true as const,
           text:
@@ -161,9 +204,49 @@ const tagsAsText = (
                 })
               : `{{${node.attrs.name}}}`,
           type: "text",
+        },
+      ];
+    }
+    if (
+      node.type === "text" &&
+      syntax &&
+      syntax !== "handlebars" &&
+      MERGE_TAG.test(node.text)
+    ) {
+      const pieces: InlinePiece[] = [];
+      let lastIndex = 0;
+      MERGE_TAGS_GLOBAL.lastIndex = 0;
+      for (
+        let match = MERGE_TAGS_GLOBAL.exec(node.text);
+        match !== null;
+        match = MERGE_TAGS_GLOBAL.exec(node.text)
+      ) {
+        if (match.index > lastIndex) {
+          pieces.push({
+            ...(node.marks ? { marks: node.marks } : {}),
+            text: node.text.slice(lastIndex, match.index),
+            type: "text",
+          });
         }
-      : node
-  );
+        pieces.push({
+          ...(node.marks ? { marks: node.marks } : {}),
+          mergeTag: true as const,
+          text: formatMergeTag(match[0].slice(2, -2).trim(), { syntax }),
+          type: "text",
+        });
+        lastIndex = match.index + match[0].length;
+      }
+      if (lastIndex < node.text.length) {
+        pieces.push({
+          ...(node.marks ? { marks: node.marks } : {}),
+          text: node.text.slice(lastIndex),
+          type: "text",
+        });
+      }
+      return pieces;
+    }
+    return [node];
+  });
 
 /**
  * A paragraph's text and line breaks, with a link mark on each URL or email
@@ -298,7 +381,7 @@ const inlineToHtml = (
       afterSpace = true;
     } else {
       for (const mark of marks.slice(kept)) {
-        html += openTag(mark, linkColor);
+        html += openTag(mark, linkColor, syntax);
         open.push(mark);
       }
       html += node.mergeTag
@@ -336,6 +419,7 @@ const LIST_TAGS = { bulletList: "ul", orderedList: "ol" } as const;
 
 export interface TextHtmlOptions {
   direction?: TextDirection | undefined;
+  includeTextColorAndSize?: boolean | undefined;
   mergeTagSyntax?: MergeTagSyntax | undefined;
 }
 
@@ -347,14 +431,17 @@ export interface TextHtmlOptions {
 export const compileRichTextHtml = (
   { content }: RichTextDocument,
   fontFamily: string,
-  { "font-size": fontSize, "line-height": lineHeight }: TextCss,
+  { color, "font-size": fontSize, "line-height": lineHeight }: TextCss,
   linkColor: string,
   options: TextHtmlOptions = {}
 ) => {
   const isRtl = options.direction === "rtl";
   const dirAttr = isRtl ? ' dir="rtl"' : "";
   const dirStyle = isRtl ? ";direction:rtl" : "";
-  const textStyle = `${TEXT_STYLE};font-family:${escapeAttribute(fontFamily)};line-height:${lineHeight};mso-line-height-rule:exactly${dirStyle}`;
+  const standaloneTextStyle = options.includeTextColorAndSize
+    ? `;color:${escapeAttribute(color)};font-size:${escapeAttribute(fontSize)}`
+    : "";
+  const textStyle = `${TEXT_STYLE}${standaloneTextStyle};font-family:${escapeAttribute(fontFamily)};line-height:${lineHeight};mso-line-height-rule:exactly${dirStyle}`;
   // A last empty line takes up space on the canvas, but a <br /> at the end of
   // a paragraph doesn't make one on its own. Nor does an empty paragraph.
   const lineHtml = (inline: RichTextParagraph["content"]) =>
@@ -476,6 +563,7 @@ export const richTextToHtml = (
     linkColor,
     {
       direction: options.direction,
+      includeTextColorAndSize: true,
       mergeTagSyntax: options.mergeTagSyntax,
     }
   );

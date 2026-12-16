@@ -22,6 +22,8 @@ import {
   MERGE_TAG,
 } from "@mailquilt/core/internal";
 
+import { decodeHtmlAttributeEntities } from "./escape.js";
+
 const MERGE_TAGS_GLOBAL = new RegExp(MERGE_TAG.source, "gu");
 
 /** Summary of how a `TestPersona` affected dynamic Rows and Blocks during rendering. */
@@ -39,17 +41,75 @@ export interface DynamicWrapperPair {
   readonly open: string;
 }
 
-const escapeLiteral = (value: string) =>
-  value.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
+// oxlint-disable-next-line no-control-regex -- Intentionally stripping ASCII control chars from ESP condition literals.
+const CONTROL_CHARS = /[\u0000-\u001F\u007F]/gu;
 
-const formatOperand = (
+const stripHtmlAndControl = (value: string) =>
+  value.replaceAll(CONTROL_CHARS, "").replaceAll(/[<>]/gu, "");
+
+const stripUntilFixed = (value: string, pattern: RegExp): string => {
+  let current = value;
+  for (;;) {
+    const next = current.replaceAll(pattern, "");
+    if (next === current) {
+      return current;
+    }
+    current = next;
+  }
+};
+
+const formatLiquidOperand = (
   value: string | number | boolean | undefined
 ): string => {
   if (typeof value === "number" || typeof value === "boolean") {
     return String(value);
   }
-  return `"${escapeLiteral(String(value ?? ""))}"`;
+  // Liquid does not support backslash escaping inside string literals; choose
+  // the outer quote first, then strip delimiters to a fixed point so nested or
+  // quote-split sequences cannot reconstruct Liquid/Mustache tags.
+  const base = stripHtmlAndControl(String(value ?? ""));
+  const useSingle = base.includes('"') && !base.includes("'");
+  const withoutQuote = useSingle ? base : base.replaceAll('"', "");
+  const cleaned = stripUntilFixed(withoutQuote, /\{\{|\}\}|\{%|%\}/gu);
+  return useSingle ? `'${cleaned}'` : `"${cleaned}"`;
 };
+
+const formatJinjaOperand = (
+  value: string | number | boolean | undefined
+): string => {
+  if (typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+  const escaped = String(value ?? "")
+    .replaceAll(CONTROL_CHARS, "")
+    .replaceAll("\\", "\\\\")
+    .replaceAll('"', '\\"')
+    .replaceAll("<", "\\x3c")
+    .replaceAll(">", "\\x3e")
+    .replaceAll("%", "\\x25")
+    .replaceAll("{", "\\x7b")
+    .replaceAll("}", "\\x7d");
+  return `"${escaped}"`;
+};
+
+const formatHandlebarsOperand = (
+  value: string | number | boolean | undefined
+): string => {
+  if (typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+  const cleaned = stripUntilFixed(
+    stripHtmlAndControl(String(value ?? "")),
+    /\{\{|\}\}/gu
+  )
+    .replaceAll("\\", "\\\\")
+    .replaceAll('"', '\\"');
+  return `"${cleaned}"`;
+};
+
+const formatMailchimpOperand = (
+  value: string | number | boolean | undefined
+): string => stripHtmlAndControl(String(value ?? "")).replaceAll(/[|*]/gu, "");
 
 const formatLiquidRule = (rule: ConditionRule): string => {
   switch (rule.operator) {
@@ -60,22 +120,22 @@ const formatLiquidRule = (rule: ConditionRule): string => {
       return `${rule.field} == blank`;
     }
     case "equals": {
-      return `${rule.field} == ${formatOperand(rule.value)}`;
+      return `${rule.field} == ${formatLiquidOperand(rule.value)}`;
     }
     case "notEquals": {
-      return `${rule.field} != ${formatOperand(rule.value)}`;
+      return `${rule.field} != ${formatLiquidOperand(rule.value)}`;
     }
     case "contains": {
-      return `${rule.field} contains ${formatOperand(rule.value)}`;
+      return `${rule.field} contains ${formatLiquidOperand(rule.value)}`;
     }
     case "notContains": {
-      return `not (${rule.field} contains ${formatOperand(rule.value)})`;
+      return `not (${rule.field} contains ${formatLiquidOperand(rule.value)})`;
     }
     case "gt": {
-      return `${rule.field} > ${formatOperand(rule.value)}`;
+      return `${rule.field} > ${formatLiquidOperand(rule.value)}`;
     }
     case "lt": {
-      return `${rule.field} < ${formatOperand(rule.value)}`;
+      return `${rule.field} < ${formatLiquidOperand(rule.value)}`;
     }
     default: {
       return rule.field;
@@ -92,22 +152,22 @@ const formatJinjaRule = (rule: ConditionRule): string => {
       return `not ${rule.field}`;
     }
     case "equals": {
-      return `${rule.field} == ${formatOperand(rule.value)}`;
+      return `${rule.field} == ${formatJinjaOperand(rule.value)}`;
     }
     case "notEquals": {
-      return `${rule.field} != ${formatOperand(rule.value)}`;
+      return `${rule.field} != ${formatJinjaOperand(rule.value)}`;
     }
     case "contains": {
-      return `${formatOperand(rule.value)} in ${rule.field}`;
+      return `${formatJinjaOperand(rule.value)} in ${rule.field}`;
     }
     case "notContains": {
-      return `${formatOperand(rule.value)} not in ${rule.field}`;
+      return `${formatJinjaOperand(rule.value)} not in ${rule.field}`;
     }
     case "gt": {
-      return `${rule.field} > ${formatOperand(rule.value)}`;
+      return `${rule.field} > ${formatJinjaOperand(rule.value)}`;
     }
     case "lt": {
-      return `${rule.field} < ${formatOperand(rule.value)}`;
+      return `${rule.field} < ${formatJinjaOperand(rule.value)}`;
     }
     default: {
       return rule.field;
@@ -124,22 +184,22 @@ const formatHandlebarsRule = (rule: ConditionRule): string => {
       return `(not ${rule.field})`;
     }
     case "equals": {
-      return `(eq ${rule.field} ${formatOperand(rule.value)})`;
+      return `(eq ${rule.field} ${formatHandlebarsOperand(rule.value)})`;
     }
     case "notEquals": {
-      return `(ne ${rule.field} ${formatOperand(rule.value)})`;
+      return `(ne ${rule.field} ${formatHandlebarsOperand(rule.value)})`;
     }
     case "contains": {
-      return `(contains ${rule.field} ${formatOperand(rule.value)})`;
+      return `(contains ${rule.field} ${formatHandlebarsOperand(rule.value)})`;
     }
     case "notContains": {
-      return `(not (contains ${rule.field} ${formatOperand(rule.value)}))`;
+      return `(not (contains ${rule.field} ${formatHandlebarsOperand(rule.value)}))`;
     }
     case "gt": {
-      return `(gt ${rule.field} ${formatOperand(rule.value)})`;
+      return `(gt ${rule.field} ${formatHandlebarsOperand(rule.value)})`;
     }
     case "lt": {
-      return `(lt ${rule.field} ${formatOperand(rule.value)})`;
+      return `(lt ${rule.field} ${formatHandlebarsOperand(rule.value)})`;
     }
     default: {
       return rule.field;
@@ -163,7 +223,7 @@ export const formatConditionWrapper = (
         if (only.operator === "notContains") {
           return {
             close: "{% endunless %}",
-            open: `{% unless ${only.field} contains ${formatOperand(only.value)} %}`,
+            open: `{% unless ${only.field} contains ${formatLiquidOperand(only.value)} %}`,
           };
         }
       }
@@ -186,7 +246,7 @@ export const formatConditionWrapper = (
       if (first.operator === "equals" && first.value !== undefined) {
         return {
           close: "*|END:IF|*",
-          open: `*|IF:${field}=${String(first.value)}|*`,
+          open: `*|IF:${field}=${formatMailchimpOperand(first.value)}|*`,
         };
       }
       return { close: "*|END:IF|*", open: `*|IF:${field}|*` };
@@ -253,27 +313,6 @@ export const rewriteMergeTagsInString = (
   );
 };
 
-export const substituteString = (
-  text: string,
-  values: Record<string, unknown>
-): string => {
-  if (!MERGE_TAG.test(text)) {
-    return text;
-  }
-  return text.replaceAll(MERGE_TAGS_GLOBAL, (tag) => {
-    const rawName = tag.slice(2, -2).trim();
-    const resolved = resolvePathValue(values, rawName);
-    if (resolved === undefined || resolved === null) {
-      return tag;
-    }
-    return typeof resolved === "string" ||
-      typeof resolved === "number" ||
-      typeof resolved === "boolean"
-      ? String(resolved)
-      : tag;
-  });
-};
-
 const escapeHtmlSample = (value: string): string =>
   value
     .replaceAll("&", "&amp;")
@@ -284,6 +323,216 @@ const escapeHtmlSample = (value: string): string =>
 
 export type SampleSubstitutionContext = "html" | "image" | "link" | "plain";
 
+const lookupPersonaValue = (
+  values: Record<string, unknown>,
+  name: string
+): string | undefined => {
+  const resolved = resolvePathValue(values, name);
+  if (resolved === undefined || resolved === null) {
+    return undefined;
+  }
+  return typeof resolved === "string" ||
+    typeof resolved === "number" ||
+    typeof resolved === "boolean"
+    ? String(resolved)
+    : undefined;
+};
+
+const lookupSampleValue = (
+  sampleValues: Readonly<Record<string, string>>,
+  name: string
+): string | undefined => {
+  if (!Object.hasOwn(sampleValues, name)) {
+    return undefined;
+  }
+  const sample = sampleValues[name];
+  return typeof sample === "string" ? sample : undefined;
+};
+
+const substituteWithLookup = (
+  text: string,
+  lookup: (name: string) => string | undefined,
+  context: SampleSubstitutionContext = "plain"
+): string => {
+  if (!MERGE_TAG.test(text)) {
+    return text;
+  }
+  const replaced = text.replaceAll(MERGE_TAGS_GLOBAL, (tag) => {
+    const resolved = lookup(tag.slice(2, -2).trim());
+    if (resolved === undefined) {
+      return tag;
+    }
+    return context === "html" ? escapeHtmlSample(resolved) : resolved;
+  });
+  if (context === "link" && !isAllowedLinkHref(replaced.trim())) {
+    return text;
+  }
+  if (context === "image" && !isAllowedImageSrc(replaced.trim())) {
+    return text;
+  }
+  return replaced;
+};
+
+const HTML_ATTR_TOKEN =
+  /(?<lead>[\s/]+)(?<name>[A-Za-z_:][\w:.-]*)(?<assign>\s*=\s*)(?:"(?<dq>[^"]*)"|'(?<sq>[^']*)'|(?<uq>[^\s"'=<>\u0060]+))/gu;
+
+const LINK_HTML_ATTRS = new Set(["action", "formaction", "href", "xlink:href"]);
+const IMAGE_HTML_ATTRS = new Set(["background", "poster", "src"]);
+const ASCII_LETTER = /^[A-Za-z]$/u;
+
+const substituteUrlAttributeValue = (
+  rawValue: string,
+  lookup: (name: string) => string | undefined,
+  urlContext: "image" | "link"
+): string | undefined => {
+  const decodedRaw = decodeHtmlAttributeEntities(rawValue);
+  const candidate = substituteWithLookup(decodedRaw, lookup, "plain");
+  if (candidate === decodedRaw) {
+    return undefined;
+  }
+  const trimmed = candidate.trim();
+  const allowed =
+    urlContext === "link"
+      ? isAllowedLinkHref(trimmed)
+      : isAllowedImageSrc(trimmed);
+  if (!allowed) {
+    return undefined;
+  }
+  // Substitute only the Merge Tag tokens inside `rawValue` so existing HTML
+  // entities like `&amp;` in query strings are preserved without double-escaping.
+  return substituteWithLookup(rawValue, lookup, "html");
+};
+
+const substituteTagAttributes = (
+  tag: string,
+  lookup: (name: string) => string | undefined
+): string => {
+  if (!MERGE_TAG.test(tag)) {
+    return tag;
+  }
+  return tag.replaceAll(HTML_ATTR_TOKEN, (full, ...args) => {
+    const groups = args.at(-1) as {
+      assign: string;
+      dq?: string;
+      lead: string;
+      name: string;
+      sq?: string;
+      uq?: string;
+    };
+    const rawValue = groups.dq ?? groups.sq ?? groups.uq ?? "";
+    if (!MERGE_TAG.test(rawValue)) {
+      return full;
+    }
+    const lowerName = groups.name.toLowerCase();
+    let replaced: string | undefined;
+    if (LINK_HTML_ATTRS.has(lowerName)) {
+      replaced = substituteUrlAttributeValue(rawValue, lookup, "link");
+    } else if (IMAGE_HTML_ATTRS.has(lowerName)) {
+      replaced = substituteUrlAttributeValue(rawValue, lookup, "image");
+    } else {
+      const substituted = substituteWithLookup(rawValue, lookup, "html");
+      replaced = substituted === rawValue ? undefined : substituted;
+    }
+    if (replaced === undefined) {
+      return full;
+    }
+    // Always quote unquoted attributes after substitution so values containing
+    // spaces or `=` cannot inject new HTML attributes.
+    const quote = groups.sq === undefined ? '"' : "'";
+    return `${groups.lead}${groups.name}${groups.assign}${quote}${replaced}${quote}`;
+  });
+};
+
+const findHtmlTagEnd = (html: string, start: number): number => {
+  let quote: '"' | "'" | "" = "";
+  for (let pos = start + 2; pos < html.length; pos += 1) {
+    const ch = html[pos];
+    if (quote === "") {
+      if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === ">") {
+        return pos + 1;
+      }
+    } else if (ch === quote) {
+      quote = "";
+    }
+  }
+  return -1;
+};
+
+/**
+ * Substitutes `{{tag}}` placeholders inside raw HTML (`HtmlDocument` or HTML
+ * Block), validating URL attributes (`href`, `src`, `background`, `action`,
+ * `formaction`, `xlink:href`, `poster`) against scheme allowlists, quoting
+ * substituted unquoted attributes, and HTML-escaping all substituted values.
+ */
+export const substituteHtmlTemplate = (
+  html: string,
+  source:
+    | { readonly personaValues: Record<string, unknown> }
+    | { readonly sampleValues: Readonly<Record<string, string>> }
+): string => {
+  if (!MERGE_TAG.test(html)) {
+    return html;
+  }
+  const lookup =
+    "personaValues" in source
+      ? (name: string) => lookupPersonaValue(source.personaValues, name)
+      : (name: string) => lookupSampleValue(source.sampleValues, name);
+  let result = "";
+  let lastIndex = 0;
+  let pos = 0;
+  while (pos < html.length) {
+    const lt = html.indexOf("<", pos);
+    if (lt === -1) {
+      break;
+    }
+    if (html.startsWith("<!--", lt)) {
+      // Keep Outlook conditional comments' inner markup scannable as tags,
+      // while skipping regular HTML comments cleanly.
+      const isMsoOpen = /^<!--\[if\b/iu.test(html.slice(lt, lt + 10));
+      const end = isMsoOpen
+        ? html.indexOf(">", lt + 4)
+        : html.indexOf("-->", lt + 4);
+      if (end === -1) {
+        break;
+      }
+      pos = end + (isMsoOpen ? 1 : 3);
+      continue;
+    }
+    const nextChar = html[lt + 1] ?? "";
+    if (!ASCII_LETTER.test(nextChar)) {
+      pos = lt + 1;
+      continue;
+    }
+    const tagEnd = findHtmlTagEnd(html, lt);
+    if (tagEnd === -1) {
+      break;
+    }
+    if (lt > lastIndex) {
+      result += substituteWithLookup(html.slice(lastIndex, lt), lookup, "html");
+    }
+    result += substituteTagAttributes(html.slice(lt, tagEnd), lookup);
+    lastIndex = tagEnd;
+    pos = tagEnd;
+  }
+  if (lastIndex < html.length) {
+    result += substituteWithLookup(html.slice(lastIndex), lookup, "html");
+  }
+  return result;
+};
+
+export const substituteString = (
+  text: string,
+  values: Record<string, unknown>,
+  context: SampleSubstitutionContext = "plain"
+): string =>
+  substituteWithLookup(
+    text,
+    (name) => lookupPersonaValue(values, name),
+    context
+  );
+
 /**
  * Replaces `{{name}}` tags whose trimmed name is an own string property of
  * `sampleValues`, escaping HTML in HTML contexts and rejecting disallowed URL
@@ -293,29 +542,12 @@ export const substituteSampleString = (
   text: string,
   sampleValues: Readonly<Record<string, string>>,
   context: SampleSubstitutionContext = "plain"
-): string => {
-  if (!MERGE_TAG.test(text)) {
-    return text;
-  }
-  const replaced = text.replaceAll(MERGE_TAGS_GLOBAL, (tag) => {
-    const rawName = tag.slice(2, -2).trim();
-    if (!Object.hasOwn(sampleValues, rawName)) {
-      return tag;
-    }
-    const sample = sampleValues[rawName];
-    if (typeof sample !== "string") {
-      return tag;
-    }
-    return context === "html" ? escapeHtmlSample(sample) : sample;
-  });
-  if (context === "link" && !isAllowedLinkHref(replaced)) {
-    return text;
-  }
-  if (context === "image" && !isAllowedImageSrc(replaced)) {
-    return text;
-  }
-  return replaced;
-};
+): string =>
+  substituteWithLookup(
+    text,
+    (name) => lookupSampleValue(sampleValues, name),
+    context
+  );
 
 interface SubstitutionMode {
   readonly sampleValues?: Readonly<Record<string, string>>;
@@ -328,17 +560,18 @@ const substituteField = (
   mode: SubstitutionMode,
   context: SampleSubstitutionContext = "plain"
 ): string => {
+  if (context === "html") {
+    return substituteHtmlTemplate(
+      text,
+      mode.sampleValues === undefined
+        ? { personaValues: values }
+        : { sampleValues: mode.sampleValues }
+    );
+  }
   if (mode.sampleValues !== undefined) {
     return substituteSampleString(text, mode.sampleValues, context);
   }
-  const replaced = substituteString(text, values);
-  if (context === "link" && !isAllowedLinkHref(replaced)) {
-    return text;
-  }
-  if (context === "image" && !isAllowedImageSrc(replaced)) {
-    return text;
-  }
-  return replaced;
+  return substituteString(text, values, context);
 };
 
 const substituteInline = (
@@ -399,6 +632,65 @@ const substituteInline = (
     return { ...node, ...(marks ? { marks } : {}) };
   });
 };
+
+const CUSTOM_IMAGE_KEYS = new Set([
+  "imageUrl",
+  "playThumbnail",
+  "src",
+  "thumbnail",
+]);
+const CUSTOM_LINK_KEYS = new Set(["ctaUrl", "href", "link", "url"]);
+
+const substituteCustomData = (
+  value: unknown,
+  values: Record<string, unknown>,
+  mode: SubstitutionMode,
+  keyHint?: string
+): unknown => {
+  if (typeof value === "string") {
+    let context: SampleSubstitutionContext = "plain";
+    if (keyHint !== undefined && CUSTOM_IMAGE_KEYS.has(keyHint)) {
+      context = "image";
+    } else if (keyHint !== undefined && CUSTOM_LINK_KEYS.has(keyHint)) {
+      context = "link";
+    }
+    return substituteField(value, values, mode, context);
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => substituteCustomData(item, values, mode));
+  }
+  if (typeof value === "object" && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, inner]) => [
+        key,
+        substituteCustomData(inner, values, mode, key),
+      ])
+    );
+  }
+  return value;
+};
+
+const substituteBackgroundImage = <
+  Props extends { backgroundImage?: { url: string } },
+>(
+  props: Props,
+  values: Record<string, unknown>,
+  mode: SubstitutionMode
+): Props =>
+  props.backgroundImage === undefined
+    ? props
+    : {
+        ...props,
+        backgroundImage: {
+          ...props.backgroundImage,
+          url: substituteField(
+            props.backgroundImage.url,
+            values,
+            mode,
+            "image"
+          ),
+        },
+      };
 
 const PERSONA_SUBSTITUTION_MODE: SubstitutionMode = { stripCondition: true };
 
@@ -577,6 +869,18 @@ const substituteBlock = (
         },
       } as Block;
     }
+    case "custom": {
+      return {
+        ...block,
+        props: {
+          ...baseProps,
+          data: substituteCustomData(block.props.data, values, mode) as Record<
+            string,
+            unknown
+          >,
+        },
+      } as Block;
+    }
     default: {
       return { ...block, props: baseProps } as Block;
     }
@@ -603,8 +907,17 @@ const evaluateRowForPersona = (
         }
         return [substituteBlock(block, values)];
       }),
+      props: substituteBackgroundImage(
+        column.props,
+        values,
+        PERSONA_SUBSTITUTION_MODE
+      ),
     })),
-    props: cleanRowProps,
+    props: substituteBackgroundImage(
+      cleanRowProps,
+      values,
+      PERSONA_SUBSTITUTION_MODE
+    ),
   };
 };
 
@@ -624,10 +937,21 @@ export const applyDocumentSampleValues = (
       columns: row.columns.map((column) => ({
         ...column,
         blocks: column.blocks.map((block) => substituteBlock(block, {}, mode)),
+        props: substituteBackgroundImage(column.props, {}, mode),
       })),
+      props: substituteBackgroundImage(row.props, {}, mode),
     })),
     settings: {
       ...document.settings,
+      ...(document.settings.language === undefined
+        ? {}
+        : {
+            language: substituteSampleString(
+              document.settings.language,
+              sampleValues,
+              "plain"
+            ),
+          }),
       ...(document.settings.preheader === undefined
         ? {}
         : {
@@ -665,6 +989,7 @@ export const prepareDynamicDocument = (
 ): {
   document: BlocksDocument;
   evaluation?: PersonaEvaluationSummary;
+  expandedRowSourceIds?: ReadonlyMap<string, string>;
 } => {
   const localized = resolveDocumentLocale(document, options.locale);
   if (!options.persona) {
@@ -679,6 +1004,7 @@ export const prepareDynamicDocument = (
   let hiddenRows = 0;
   let expandedLoopItems = 0;
   const counters = { hiddenBlocks: 0 };
+  const expandedRowSourceIds = new Map<string, string>();
 
   const evaluatedRows: Row[] = [];
   for (const row of localized.rows) {
@@ -695,8 +1021,10 @@ export const prepareDynamicDocument = (
       expandedLoopItems += items.length;
       for (const [itemIndex, item] of items.entries()) {
         const scopedValues = { ...values, [itemAlias]: item };
+        const expandedId = `${row.id}__item_${itemIndex}`;
+        expandedRowSourceIds.set(expandedId, row.id);
         const expanded = evaluateRowForPersona(
-          { ...row, id: `${row.id}__item_${itemIndex}` },
+          { ...row, id: expandedId },
           scopedValues,
           counters
         );
@@ -709,6 +1037,9 @@ export const prepareDynamicDocument = (
 
   const nextSettings = {
     ...localized.settings,
+    ...(localized.settings.language === undefined
+      ? {}
+      : { language: substituteString(localized.settings.language, values) }),
     ...(localized.settings.preheader === undefined
       ? {}
       : { preheader: substituteString(localized.settings.preheader, values) }),
@@ -728,5 +1059,6 @@ export const prepareDynamicDocument = (
       hiddenBlocks: counters.hiddenBlocks,
       hiddenRows,
     },
+    ...(expandedRowSourceIds.size > 0 ? { expandedRowSourceIds } : {}),
   };
 };

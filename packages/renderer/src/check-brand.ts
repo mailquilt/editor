@@ -2,6 +2,8 @@ import type {
   Block,
   BlocksDocument,
   Command,
+  CustomBlockDefinition,
+  CustomBlockRenderContext,
   EmailSettings,
   EmailStyle,
   Row,
@@ -9,7 +11,6 @@ import type {
 import {
   fontFamilyNames,
   isFontFamily,
-  isHiddenOn,
   isSolidColor,
   menuLinks,
   parseColor as parseCoreColor,
@@ -22,6 +23,7 @@ import type { Rgba } from "@mailquilt/core/internal";
 
 import type { BrandFinding, CheckEmailFix, Problem } from "./check-email.js";
 import { parseHttpUrl } from "./check-links.js";
+import { htmlToPlainText } from "./render-text.js";
 
 /** An approved brand color: a CSS color string, or an object with a display name. */
 export type BrandColor =
@@ -409,7 +411,9 @@ const compileWordMatcher = (phrase: string): RegExp | undefined => {
 
 const visibleBlockTexts = (
   block: Block,
-  extractTexts: (value: unknown) => string[]
+  extractTexts: (value: unknown) => string[],
+  customBlocks?: ReadonlyMap<string, CustomBlockDefinition>,
+  renderContext?: CustomBlockRenderContext
 ): { field: string; texts: string[] }[] => {
   switch (block.type) {
     case "text":
@@ -442,6 +446,22 @@ const visibleBlockTexts = (
           ),
         },
       ];
+    }
+    case "html": {
+      const text = htmlToPlainText(block.props.html);
+      return text === "" ? [] : [{ field: "html", texts: [text] }];
+    }
+    case "custom": {
+      const definition = customBlocks?.get(block.props.customType);
+      if (!definition || !renderContext) {
+        return [];
+      }
+      const text = definition.renderText
+        ? definition.renderText(block.props.data, renderContext)
+        : htmlToPlainText(
+            definition.renderHtml(block.props.data, renderContext)
+          );
+      return text.trim() === "" ? [] : [{ field: "data", texts: [text] }];
     }
     default: {
       return [];
@@ -490,7 +510,8 @@ const collectDisallowedWordProblems = (
   document: BlocksDocument,
   disallowedWords: readonly string[] | undefined,
   extractTexts: (value: unknown) => string[],
-  subject?: string
+  subject?: string,
+  customBlocks?: ReadonlyMap<string, CustomBlockDefinition>
 ): Problem[] => {
   const wordMatchers = (disallowedWords ?? [])
     .map((phrase) => ({
@@ -530,13 +551,20 @@ const collectDisallowedWordProblems = (
       }
     }
   }
+  const renderContext: CustomBlockRenderContext = {
+    device: "desktop",
+    settings: document.settings,
+    style: document.settings.style ?? {},
+  };
   for (const row of document.rows) {
-    if (isHiddenOn(row, "desktop") && isHiddenOn(row, "phone")) {
-      continue;
-    }
     for (const column of row.columns) {
       for (const block of column.blocks) {
-        for (const { field, texts } of visibleBlockTexts(block, extractTexts)) {
+        for (const { field, texts } of visibleBlockTexts(
+          block,
+          extractTexts,
+          customBlocks,
+          renderContext
+        )) {
           const combined = texts.join("\n");
           for (const { matcher, phrase } of wordMatchers) {
             if (matcher.test(combined)) {
@@ -665,7 +693,8 @@ export const collectBrandProblems = (
   brand: BrandCheckOptions,
   links: readonly ExtractedLinkLocation[],
   extractTexts: (value: unknown) => string[],
-  subject?: string
+  subject?: string,
+  customBlocks?: ReadonlyMap<string, CustomBlockDefinition>
 ): Problem[] => {
   const { rows, settings } = document;
   const style = settings.style ?? {};
@@ -676,7 +705,8 @@ export const collectBrandProblems = (
       document,
       brand.disallowedWords,
       extractTexts,
-      subject
+      subject,
+      customBlocks
     ),
     ...collectAllowedDomainProblems(links, brand.allowedLinkDomains),
   ];

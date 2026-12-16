@@ -9,16 +9,15 @@ import type {
   RichTextParagraph,
   TestPersona,
 } from "@mailquilt/core";
-import {
-  isHiddenOn,
-  menuLinks,
-  MERGE_TAG,
-  videoShown,
-} from "@mailquilt/core/internal";
+import { menuLinks, MERGE_TAG, videoShown } from "@mailquilt/core/internal";
 
 import type { ExtractedLinkLocation } from "./check-brand.js";
 import type { Problem } from "./check-email.js";
-import { prepareDynamicDocument } from "./dynamic-render.js";
+import {
+  prepareDynamicDocument,
+  substituteHtmlTemplate,
+} from "./dynamic-render.js";
+import { decodeHtmlAttributeEntities } from "./escape.js";
 import { drawnPieces } from "./text-to-html.js";
 
 /** Result returned by a host-supplied `checkLinks` callback for a single URL. */
@@ -98,10 +97,12 @@ const isCheckableHttpUrl = (value: string): boolean => {
 const extractHtmlHrefs = (rawHtml: string): string[] => {
   const sanitized = sanitizeEmailHtml(rawHtml);
   const urls: string[] = [];
-  for (const match of sanitized.matchAll(/\bhref="(?<href>[^"]+)"/giu)) {
+  for (const match of sanitized.matchAll(
+    /(?<=[\s/])href="(?<href>[^"]+)"/giu
+  )) {
     const href = match.groups?.href;
     if (href) {
-      urls.push(href);
+      urls.push(decodeHtmlAttributeEntities(href));
     }
   }
   return urls;
@@ -194,14 +195,8 @@ export const collectCheckableLinks = (
 ): ExtractedLinkLocation[] => {
   const results: ExtractedLinkLocation[] = [];
   for (const row of document.rows) {
-    if (isHiddenOn(row, "desktop") && isHiddenOn(row, "phone")) {
-      continue;
-    }
     for (const column of row.columns) {
       for (const block of column.blocks) {
-        if (isHiddenOn(block, "desktop") && isHiddenOn(block, "phone")) {
-          continue;
-        }
         for (const { field, url } of extractBlockLinkEntries(
           block,
           writtenLinksOf,
@@ -240,21 +235,29 @@ export const stripHtmlComments = (rawHtml: string): string =>
     return "";
   });
 
+/**
+ * Strips standard HTML comments plus non-rendered `<script>`, `<style>`,
+ * `<template>`, and `<noscript>` blocks so scanners ignore inert markup.
+ */
+export const stripNonRenderedHtmlElements = (rawHtml: string): string =>
+  stripHtmlComments(rawHtml)
+    .replaceAll(/<script\b[^>]*>[\s\S]*?<\/script>/giu, "")
+    .replaceAll(/<style\b[^>]*>[\s\S]*?<\/style>/giu, "")
+    .replaceAll(/<template\b[^>]*>[\s\S]*?<\/template>/giu, "")
+    .replaceAll(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/giu, "");
+
 /** Extracts all checkable external `http:`/`https:` href links from raw HTML. */
 export const collectHtmlCheckableLinks = (
   rawHtml: string
 ): ExtractedLinkLocation[] => {
-  const cleaned = stripHtmlComments(rawHtml);
+  const cleaned = stripNonRenderedHtmlElements(rawHtml);
   const locations: ExtractedLinkLocation[] = [];
   for (const match of cleaned.matchAll(
-    /<a\b[^>]*\bhref\s*=\s*(?:"(?<dq>[^"]*)"|'(?<sq>[^']*)'|(?<uq>[^\s"'=<>`]+))/giu
+    /<a\b[^>]*?(?<=[\s/])href\s*=\s*(?:"(?<dq>[^"]*)"|'(?<sq>[^']*)'|(?<uq>[^\s"'=<>\u0060]+))/giu
   )) {
-    const href = (
-      match.groups?.dq ??
-      match.groups?.sq ??
-      match.groups?.uq ??
-      ""
-    ).trim();
+    const href = decodeHtmlAttributeEntities(
+      (match.groups?.dq ?? match.groups?.sq ?? match.groups?.uq ?? "").trim()
+    );
     if (isCheckableHttpUrl(href)) {
       locations.push({ field: "html", url: href });
     }
@@ -410,10 +413,14 @@ export const checkableLinkUrls = (
     return [];
   }
   if (isHtmlDocument(loaded.document)) {
+    const targetHtml =
+      options?.persona === undefined
+        ? loaded.document.html
+        : substituteHtmlTemplate(loaded.document.html, {
+            personaValues: options.persona.values,
+          });
     return [
-      ...new Set(
-        collectHtmlCheckableLinks(loaded.document.html).map(({ url }) => url)
-      ),
+      ...new Set(collectHtmlCheckableLinks(targetHtml).map(({ url }) => url)),
     ];
   }
   const { document: targetDocument } = prepareDynamicDocument(

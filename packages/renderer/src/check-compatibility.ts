@@ -625,13 +625,6 @@ const checkRowCompatibility = (
 ) => {
   const rowHiddenOnDesktop = isHiddenOn(row, "desktop");
   const rowHiddenOnPhone = isHiddenOn(row, "phone");
-  if (isTransparentRgba(row.props.backgroundColor)) {
-    pushAdvisory(
-      RGBA_DETAIL,
-      { field: "backgroundColor", rowId: row.id },
-      "Row background uses a transparent rgba() color, which Classic Outlook for Windows ignores."
-    );
-  }
   if (row.props.backgroundImage !== undefined) {
     checkImageUrlCompatibility(
       row.props.backgroundImage.url,
@@ -757,20 +750,6 @@ export const collectCompatibilityProblems = (
       `Web font ${names} falls back to a system font in Gmail, Outlook.com, New Outlook, Classic Outlook, and Yahoo.`
     );
   }
-  if (isTransparentRgba(settings.backgroundColor)) {
-    pushAdvisory(
-      RGBA_DETAIL,
-      { field: "backgroundColor" },
-      "Page background uses a transparent rgba() color, which Classic Outlook for Windows ignores."
-    );
-  }
-  if (isTransparentRgba(style.emailBackgroundColor)) {
-    pushAdvisory(
-      RGBA_DETAIL,
-      { field: "emailBackgroundColor" },
-      "Email background uses a transparent rgba() color, which Classic Outlook for Windows ignores."
-    );
-  }
   const state = {
     reportedBorderRadius:
       style.buttonBorderRadius !== undefined && style.buttonBorderRadius > 0,
@@ -799,15 +778,9 @@ const checkHeadingHierarchy = (
 ) => {
   let highestSeen = 0;
   for (const row of document.rows) {
-    if (isHiddenOn(row, "desktop") && isHiddenOn(row, "phone")) {
-      continue;
-    }
     for (const column of row.columns) {
       for (const block of column.blocks) {
-        if (
-          block.type !== "heading" ||
-          (isHiddenOn(block, "desktop") && isHiddenOn(block, "phone"))
-        ) {
+        if (block.type !== "heading") {
           continue;
         }
         const { level } = block.props;
@@ -881,7 +854,7 @@ const checkHtmlDocumentAssetsAndTags = (
   for (const match of cleanedHtml.matchAll(/<img\b(?<attrs>[^>]*)>/giu)) {
     const attrs = match.groups?.attrs ?? "";
     const srcMatch =
-      /\bsrc\s*=\s*(?:"(?<dq>[^"]*)"|'(?<sq>[^']*)'|(?<uq>[^\s"'=<>\u0060]+))/iu.exec(
+      /(?<=[\s/])src\s*=\s*(?:"(?<dq>[^"]*)"|'(?<sq>[^']*)'|(?<uq>[^\s"'=<>\u0060]+))/iu.exec(
         attrs
       );
     const src = (
@@ -893,7 +866,7 @@ const checkHtmlDocumentAssetsAndTags = (
     if (src !== "") {
       checkImageUrlCompatibility(src, { field: "html" }, pushAdvisory);
     }
-    if (!reportedMissingWidth && !/\bwidth\s*=/iu.test(attrs)) {
+    if (!reportedMissingWidth && !/(?<=[\s/])width\s*=/iu.test(attrs)) {
       reportedMissingWidth = true;
       pushAdvisory(
         {
@@ -925,7 +898,7 @@ const checkHtmlDocumentAssetsAndTags = (
     ...cleanedHtml.matchAll(/<table\b(?<attrs>[^>]*)>/giu),
   ].some((match) => {
     const attrs = match.groups?.attrs ?? "";
-    return !/\brole\s*=/iu.test(attrs);
+    return !/(?<=[\s/])role\s*=/iu.test(attrs);
   });
   if (hasLayoutTableWithoutRole && !/<th\b/iu.test(cleanedHtml)) {
     pushAdvisory(

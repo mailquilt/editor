@@ -324,7 +324,7 @@ describe(checkEmail, () => {
 
       await expect(
         codes(email, { mergeTags: [{ name: "first_name" }] })
-      ).resolves.toStrictEqual([]);
+      ).resolves.toStrictEqual(["malformed-merge-tag"]);
     });
 
     it("reads an explicit Merge Tag node whose name contains line breaks", async () => {
