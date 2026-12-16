@@ -901,11 +901,20 @@ const preventPreviewLinkClick = (event: Event) => {
 
 const guardHtmlPreview = (event: Event) => {
   const doc = (event.currentTarget as HTMLIFrameElement).contentDocument;
-  doc?.addEventListener("dragover", refuseFiles);
-  doc?.addEventListener("drop", refuseFiles);
-  doc?.addEventListener("keydown", claimPreviewKey);
-  doc?.addEventListener("click", preventPreviewLinkClick);
-  doc?.addEventListener("auxclick", preventPreviewLinkClick);
+  if (!doc) {
+    return;
+  }
+  doc.addEventListener("dragover", refuseFiles);
+  doc.addEventListener("drop", refuseFiles);
+  doc.addEventListener("keydown", claimPreviewKey);
+  doc.addEventListener("click", preventPreviewLinkClick);
+  doc.addEventListener("auxclick", preventPreviewLinkClick);
+  // WebKit suppresses JS event listeners inside sandboxed iframes without
+  // allow-scripts, so neutralize link targets directly in the preview DOM too.
+  for (const link of doc.querySelectorAll("a[href], area[href]")) {
+    link.setAttribute("href", "#mq-preview-noop");
+    link.removeAttribute("target");
+  }
 };
 
 const renderPreviewStage = (

@@ -453,21 +453,10 @@ test(
     await expect(canvas(page).getByTestId("html-mode-workspace")).toBeVisible();
     const previewIframe = canvas(page).getByTestId("html-preview-iframe");
     await expect(previewIframe).toBeVisible();
-    const linkDefaultPrevented = await previewIframe.evaluate((frame) => {
-      const link = (frame as HTMLIFrameElement).contentDocument?.querySelector(
-        "#preview-link"
-      );
-      if (!link) {
-        return false;
-      }
-      const clickEvent = new MouseEvent("click", {
-        bubbles: true,
-        cancelable: true,
-      });
-      link.dispatchEvent(clickEvent);
-      return clickEvent.defaultPrevented;
-    });
-    expect(linkDefaultPrevented).toBe(true);
+    const previewLink = previewIframe.contentFrame().locator("#preview-link");
+    await expect(previewLink).toHaveAttribute("href", "#mq-preview-noop");
+    await previewLink.click();
+    await expect(previewLink).toBeVisible();
 
     expect(await blockedByPolicy(page)).toStrictEqual([]);
   }
