@@ -204,12 +204,12 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
-          key: turbo-node24-${{ runner.os }}-${{ github.sha }}
+          key: turbo-node22-${{ runner.os }}-${{ github.sha }}
           restore-keys: |
-            turbo-node24-${{ runner.os }}-
+            turbo-node22-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -352,7 +352,7 @@ jobs:
             packages/core/dist
             packages/renderer/dist
             packages/editor/browser-tests/host/dist
-          key: editor-host-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'packages/typescript-config/**', 'packages/core/src/**', 'packages/core/json-schema.ts', 'packages/core/package.json', 'packages/core/tsdown.config.ts', 'packages/core/tsconfig.json', 'packages/renderer/src/**', 'packages/renderer/icons/**', 'packages/renderer/scripts/**', 'packages/renderer/package.json', 'packages/renderer/tsdown.config.ts', 'packages/renderer/tsconfig.json', 'packages/editor/src/**', 'packages/editor/package.json', 'packages/editor/browser-tests/host/**', '!packages/editor/browser-tests/host/dist/**') }}
+          key: editor-host-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'packages/typescript-config/**', 'packages/core/src/**', 'packages/core/json-schema.ts', 'packages/core/package.json', 'packages/core/tsdown.config.ts', 'packages/core/tsconfig.json', 'packages/renderer/src/**', 'packages/renderer/icons/**', 'packages/renderer/scripts/**', 'packages/renderer/package.json', 'packages/renderer/tsdown.config.ts', 'packages/renderer/tsconfig.json', 'packages/editor/src/**', 'packages/editor/package.json', 'packages/editor/tsconfig.json', 'packages/editor/browser-tests/host/**', '!packages/editor/browser-tests/host/dist/**') }}
       - run: pnpm install --frozen-lockfile
       - if: ${{ steps.editor-host-cache.outputs.cache-hit != 'true' }}
         run: pnpm turbo run build --filter=@mailquilt/editor^... && pnpm --filter @mailquilt/editor exec vite build browser-tests/host
@@ -400,7 +400,7 @@ jobs:
             packages/core/dist
             packages/renderer/dist
             packages/editor/browser-tests/host/dist
-          key: editor-host-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'packages/typescript-config/**', 'packages/core/src/**', 'packages/core/json-schema.ts', 'packages/core/package.json', 'packages/core/tsdown.config.ts', 'packages/core/tsconfig.json', 'packages/renderer/src/**', 'packages/renderer/icons/**', 'packages/renderer/scripts/**', 'packages/renderer/package.json', 'packages/renderer/tsdown.config.ts', 'packages/renderer/tsconfig.json', 'packages/editor/src/**', 'packages/editor/package.json', 'packages/editor/browser-tests/host/**', '!packages/editor/browser-tests/host/dist/**') }}
+          key: editor-host-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'packages/typescript-config/**', 'packages/core/src/**', 'packages/core/json-schema.ts', 'packages/core/package.json', 'packages/core/tsdown.config.ts', 'packages/core/tsconfig.json', 'packages/renderer/src/**', 'packages/renderer/icons/**', 'packages/renderer/scripts/**', 'packages/renderer/package.json', 'packages/renderer/tsdown.config.ts', 'packages/renderer/tsconfig.json', 'packages/editor/src/**', 'packages/editor/package.json', 'packages/editor/tsconfig.json', 'packages/editor/browser-tests/host/**', '!packages/editor/browser-tests/host/dist/**') }}
       - run: pnpm install --frozen-lockfile
       - if: ${{ steps.editor-host-cache.outputs.cache-hit != 'true' }}
         run: pnpm turbo run build --filter=@mailquilt/editor^... && pnpm --filter @mailquilt/editor exec vite build browser-tests/host
@@ -449,7 +449,7 @@ jobs:
             packages/core/dist
             packages/renderer/dist
             packages/editor/browser-tests/host/dist
-          key: editor-host-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'packages/typescript-config/**', 'packages/core/src/**', 'packages/core/json-schema.ts', 'packages/core/package.json', 'packages/core/tsdown.config.ts', 'packages/core/tsconfig.json', 'packages/renderer/src/**', 'packages/renderer/icons/**', 'packages/renderer/scripts/**', 'packages/renderer/package.json', 'packages/renderer/tsdown.config.ts', 'packages/renderer/tsconfig.json', 'packages/editor/src/**', 'packages/editor/package.json', 'packages/editor/browser-tests/host/**', '!packages/editor/browser-tests/host/dist/**') }}
+          key: editor-host-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'packages/typescript-config/**', 'packages/core/src/**', 'packages/core/json-schema.ts', 'packages/core/package.json', 'packages/core/tsdown.config.ts', 'packages/core/tsconfig.json', 'packages/renderer/src/**', 'packages/renderer/icons/**', 'packages/renderer/scripts/**', 'packages/renderer/package.json', 'packages/renderer/tsdown.config.ts', 'packages/renderer/tsconfig.json', 'packages/editor/src/**', 'packages/editor/package.json', 'packages/editor/tsconfig.json', 'packages/editor/browser-tests/host/**', '!packages/editor/browser-tests/host/dist/**') }}
       - run: pnpm install --frozen-lockfile
       - if: ${{ steps.editor-host-cache.outputs.cache-hit != 'true' }}
         run: pnpm turbo run build --filter=@mailquilt/editor^... && pnpm --filter @mailquilt/editor exec vite build browser-tests/host

@@ -143,6 +143,7 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
       await canvas(page).locator('[data-action="html-settings"]').click();
       const popover = canvas(page).getByTestId("html-settings-popover");
       await expect(popover).toBeVisible();
+      await checkAxe(page);
       await popover.getByTestId("html-preheader-input").fill("Fresh roast");
       await popover.locator('[data-action="html-dir-rtl"]').click();
       await popover.getByTestId("html-syntax-select").selectOption("liquid");
@@ -204,7 +205,7 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
 
     const editor = shell(page).locator("mailquilt-editor");
     await expect(editor.getByTestId("html-code-editor")).toBeVisible();
-    await checkAxe(page, "mailquilt-shell", true);
+    await checkAxe(page, "mailquilt-shell");
 
     await editor.getByTestId("switch-to-blocks").click();
     const dialog = editor.getByTestId("html-switch-dialog");
@@ -275,7 +276,7 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
         Number(getComputedStyle(el).fontSize.replace(/px$/u, ""))
       );
     expect(fontSizePx).toBeGreaterThanOrEqual(16);
-    await checkAxe(page, "mailquilt-editor", true);
+    await checkAxe(page, "mailquilt-editor");
   });
 
   test(
@@ -380,6 +381,7 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
     );
 
     await expect(canvas(page).getByTestId("html-readonly-view")).toBeVisible();
+    await checkAxe(page);
     await expect(
       canvas(page).locator('[data-action="html-tab-preview"]')
     ).toHaveAttribute("aria-selected", "true");

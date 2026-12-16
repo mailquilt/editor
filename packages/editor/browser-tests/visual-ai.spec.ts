@@ -918,9 +918,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     await aiRewriteBtn(page).click();
     await aiRewritePop(page).getByRole("button", { name: "Shorten" }).click();
     await expect(canvas(page).getByTestId("ai-rewrite-preview")).toBeVisible();
-    expect(
-      await violations(page, undefined, { contrastOnly: true })
-    ).toStrictEqual([]);
+    expect(await violations(page)).toStrictEqual([]);
 
     // Desktop Light — Check Mode Auto-Fix
     await canvas(page).evaluate((el) => {
@@ -943,9 +941,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     });
     await aiToggle(page).click();
     await expect(sheet(page, "Ask AI")).toBeVisible();
-    expect(
-      await violations(page, undefined, { contrastOnly: true })
-    ).toStrictEqual([]);
+    expect(await violations(page)).toStrictEqual([]);
   });
 
   test(

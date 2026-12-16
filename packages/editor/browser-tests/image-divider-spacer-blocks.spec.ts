@@ -614,8 +614,8 @@ test.describe("a Spacer", () => {
 
 test.describe("accessibility", () => {
   // One page with every Block rendered on the canvas, scanning Image (with URL),
-  // Button (richest Inspector controls near the bottom beside the floating toolbar),
-  // and an Image with no URL. Text and Heading are checked in keyboard.spec.ts.
+  // Divider, Spacer, Button, and an Image with no URL. Text and Heading are
+  // checked in keyboard.spec.ts.
   test("finds no violations with each type of Block selected, and an Image with no URL", async ({
     page,
   }) => {
@@ -624,7 +624,7 @@ test.describe("accessibility", () => {
       name: / Block, Row /u,
     });
 
-    for (const index of [0, 3]) {
+    for (const index of [0, 1, 2, 3]) {
       await selectable.nth(index).focus();
       await expect(violations(page)).resolves.toEqual([]);
     }

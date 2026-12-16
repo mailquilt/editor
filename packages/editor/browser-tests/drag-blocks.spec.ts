@@ -937,19 +937,23 @@ test.describe("a file dropped doesn't open in the page", () => {
     await expect(dropFileOn(blockGroup(page, "Text"))).resolves.toBe("refused");
   });
 
-  test("on the email in Check", async ({ browserName, page }) => {
-    test.skip(
-      browserName === "webkit",
-      "WebKit runs no listener in a document whose scripts are off"
-    );
-    await page.goto("/");
-    await openCheck(page);
-    const email = inboxEmail(page);
-    await expect(email).toContainText("Hello");
+  test(
+    "on the email in Check",
+    { tag: "@cross-browser" },
+    async ({ browserName, page }) => {
+      test.skip(
+        browserName === "webkit",
+        "WebKit runs no listener in a document whose scripts are off"
+      );
+      await page.goto("/");
+      await openCheck(page);
+      const email = inboxEmail(page);
+      await expect(email).toContainText("Hello");
 
-    // From inside the email's own document, where a real drop over it goes.
-    await expect(dropFileOn(email)).resolves.toBe("refused");
-  });
+      // From inside the email's own document, where a real drop over it goes.
+      await expect(dropFileOn(email)).resolves.toBe("refused");
+    }
+  );
 });
 
 test(

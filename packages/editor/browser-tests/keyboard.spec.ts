@@ -284,35 +284,36 @@ test.describe("moving a Block with Alt+Arrow keys", () => {
     }
   );
 
-  test("Alt+← doesn't go back a page from the email in Check", async ({
-    browserName,
-    page,
-  }) => {
-    test.skip(
-      browserName === "webkit",
-      "WebKit runs no listener in a document whose scripts are off"
-    );
-    await pretendPlatform(page, "Win32");
-    await page.goto("/");
-    await openCheck(page);
-    const email = inboxFrame(page);
-    await expect(email.contentFrame().locator("body")).toContainText("Hello");
-    // The email's keys don't reach the host page, so this listens in it.
-    await email.evaluate((frame) => {
-      (frame as HTMLIFrameElement).contentDocument?.addEventListener(
-        "keydown",
-        (event) => {
-          Object.assign(window, { emailPrevented: event.defaultPrevented });
-        }
+  test(
+    "Alt+← doesn't go back a page from the email in Check",
+    { tag: "@cross-browser" },
+    async ({ browserName, page }) => {
+      test.skip(
+        browserName === "webkit",
+        "WebKit runs no listener in a document whose scripts are off"
       );
-    });
-    await email.contentFrame().locator("body").click();
+      await pretendPlatform(page, "Win32");
+      await page.goto("/");
+      await openCheck(page);
+      const email = inboxFrame(page);
+      await expect(email.contentFrame().locator("body")).toContainText("Hello");
+      // The email's keys don't reach the host page, so this listens in it.
+      await email.evaluate((frame) => {
+        (frame as HTMLIFrameElement).contentDocument?.addEventListener(
+          "keydown",
+          (event) => {
+            Object.assign(window, { emailPrevented: event.defaultPrevented });
+          }
+        );
+      });
+      await email.contentFrame().locator("body").click();
 
-    await page.keyboard.press("Alt+ArrowLeft");
-    expect(
-      await page.evaluate(() => Reflect.get(window, "emailPrevented"))
-    ).toBe(true);
-  });
+      await page.keyboard.press("Alt+ArrowLeft");
+      expect(
+        await page.evaluate(() => Reflect.get(window, "emailPrevented"))
+      ).toBe(true);
+    }
+  );
 });
 
 test.describe("moving a Block with the Selection bar's buttons", () => {
@@ -938,9 +939,7 @@ test.describe("automated accessibility checks", () => {
     await language.fill("English");
     await language.press("Enter");
     await expect(page.getByRole("alert")).toBeVisible();
-    expect(
-      await violations(page, "mailquilt-editor", { contrastOnly: true })
-    ).toEqual([]);
+    expect(await violations(page, "mailquilt-editor")).toEqual([]);
 
     await openCheck(page);
     await expect(checkPanel(page)).toContainText("2 things to fix.");
@@ -955,8 +954,6 @@ test.describe("automated accessibility checks", () => {
     // The Add panel, still open, is a sheet there.
     await page.setViewportSize(PHONE_VIEWPORT);
     await expect(sheet(page, "Add")).toBeVisible();
-    expect(
-      await violations(page, "mailquilt-editor", { contrastOnly: true })
-    ).toEqual([]);
+    expect(await violations(page, "mailquilt-editor")).toEqual([]);
   });
 });

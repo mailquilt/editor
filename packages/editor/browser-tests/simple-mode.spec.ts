@@ -272,6 +272,7 @@ test.describe("Inline `/` slash command menu", () => {
         "aria-selected",
         "true"
       );
+      expect(await violations(page)).toEqual([]);
 
       // Filter to Button and press Enter: replaces the empty Text Block in one undo step.
       await page.keyboard.type("but");
@@ -411,6 +412,7 @@ test.describe("Contextual Quick Bar for non-text Blocks", () => {
     // Link pill opens Right Inspector drawer focused on the Link URL field, and hides quick bar.
     await blockGroup(page, "Button").click();
     await expect(quickBar(page)).toBeVisible();
+    expect(await violations(page)).toEqual([]);
 
     await quickBar(page).locator('[data-action="quick-link"]').click();
     await expect(morePanel(page)).toBeVisible();

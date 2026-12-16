@@ -3,7 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 import { playwrightPolicy } from "../../playwright-policy.ts";
 
 const port = Number(process.env.PLAYWRIGHT_PORT) || 4173;
-const skipHostBuild = Boolean(process.env.SKIP_HOST_BUILD);
+const skipHostBuild =
+  process.env.SKIP_HOST_BUILD === "1" || process.env.SKIP_HOST_BUILD === "true";
 
 export default defineConfig({
   ...playwrightPolicy,
