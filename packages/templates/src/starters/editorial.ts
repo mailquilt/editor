@@ -2,6 +2,7 @@ import {
   bold,
   br,
   buttonBlock,
+  cell,
   col,
   defineStarterEmail,
   dividerBlock,
@@ -14,209 +15,55 @@ import {
   italic,
   linkText,
   menuBlock,
-  ol,
   p,
   pad,
   padX,
   row,
   singleColRow,
   socialBlock,
+  tableBlock,
   tag,
-  tagLink,
   textBlock,
   ul,
 } from "../builders.js";
 import type { TemplateStarterEmail } from "../types.js";
 
-/** Simple personal founder update with plain-letter pacing and signature. */
-export const founderLetter: TemplateStarterEmail =
+/** Print-inspired editorial newsletter with strong masthead, essay, guttered picks, and quote. */
+export const editorialNewsletter: TemplateStarterEmail =
   /* #__PURE__ */
   defineStarterEmail(
     {
       category: "editorial",
-      description: "Plain personal note with signature",
-      name: "Founder letter",
-    },
-    () =>
-      emailDoc(
-        {
-          backgroundColor: "#ffffff",
-          fontFamily: FONT_SERIF,
-          language: "en",
-          preheader:
-            "A brief note on what our team is focusing on this quarter and why.",
-          style: {
-            buttonBackgroundColor: "#9a3412",
-            buttonBorderRadius: 4,
-            emailBackgroundColor: "#ffffff",
-            heading1FontSize: 28,
-            heading2FontSize: 21,
-            headingFontFamily: FONT_SERIF,
-            linkColor: "#9a3412",
-            textColor: "#1c1917",
-            textFontSize: 16,
-          },
-          width: 560,
-        },
-        [
-          singleColRow(
-            "fl-header-row",
-            "fl-header-col",
-            [
-              textBlock(
-                "fl-brand",
-                doc(
-                  p(
-                    tagLink("company_name", "{{website_url}}", [
-                      { type: "bold" },
-                    ])
-                  )
-                ),
-                {
-                  color: "#1c1917",
-                  fontSize: 16,
-                  ...pad(4, 0, 14),
-                }
-              ),
-              dividerBlock("fl-top-rule", {
-                color: "#e7e5e4",
-                ...pad(0),
-                thickness: 1,
-              }),
-            ],
-            {
-              ...pad(28, 28, 8),
-              phone: { ...padX(20), paddingTop: 20 },
-            }
-          ),
-          singleColRow(
-            "fl-body-row",
-            "fl-body-col",
-            [
-              headingBlock(
-                "fl-title",
-                1,
-                headingDoc(p("A quick note on what we're building next")),
-                {
-                  ...pad(12, 0, 16),
-                  phone: { fontSize: 24 },
-                }
-              ),
-              textBlock(
-                "fl-letter",
-                doc(
-                  p("Hi ", tag("first_name"), ","),
-                  p(
-                    "Over the past six weeks I spoke with forty teams using ",
-                    tag("company_name"),
-                    " every day. One theme came up in almost every conversation: you don't want more settings panels — you want faster ways to publish work you trust."
-                  ),
-                  p(
-                    "That feedback shaped our roadmap for the next ninety days. Rather than launching sprawling add-ons, we are concentrating on three areas:"
-                  ),
-                  ul(
-                    p(
-                      bold("Faster drafting: "),
-                      "Fewer clicks from opening a blank message to sending a final test."
-                    ),
-                    p(
-                      bold("Stronger team defaults: "),
-                      "Define typography, spacing, and approved footers once so every contributor starts on-brand."
-                    ),
-                    p(
-                      bold("Transparent release notes: "),
-                      "Clear monthly write-ups of what changed, with zero surprise migrations."
-                    )
-                  ),
-                  p(
-                    "You can follow our progress on the ",
-                    linkText("public release log", "{{changelog_url}}"),
-                    ", or simply reply to this email — I read every message that comes in."
-                  ),
-                  p(
-                    "Thank you for building with us.",
-                    br(),
-                    br(),
-                    tag("sender_name", [{ type: "bold" }]),
-                    br(),
-                    tag("sender_role")
-                  )
-                ),
-                {
-                  ...pad(0, 0, 12),
-                }
-              ),
-            ],
-            {
-              ...pad(8, 28, 16),
-              phone: { ...padX(20) },
-            }
-          ),
-          singleColRow(
-            "fl-footer-row",
-            "fl-footer-col",
-            [
-              dividerBlock("fl-bottom-rule", {
-                color: "#e7e5e4",
-                ...pad(0, 0, 18),
-                thickness: 1,
-              }),
-              textBlock(
-                "fl-footer-text",
-                doc(
-                  p(
-                    tag("company_name"),
-                    " · ",
-                    tag("company_address"),
-                    br(),
-                    linkText(
-                      "Unsubscribe from founder updates",
-                      "{{unsubscribe_url}}"
-                    )
-                  )
-                ),
-                {
-                  color: "#57534e",
-                  fontSize: 13,
-                  ...pad(0),
-                }
-              ),
-            ],
-            {
-              ...pad(8, 28, 32),
-              phone: { ...padX(20) },
-            }
-          ),
-        ]
-      )
-  );
-
-/** Editorial multi-section newsletter with lead essay, curated picks, and reader quote. */
-export const newsletter: TemplateStarterEmail =
-  /* #__PURE__ */
-  defineStarterEmail(
-    {
-      category: "editorial",
-      description: "Lead essay, curated picks, and reader quote",
+      description:
+        "Print-inspired masthead, lead essay, two-column picks, and quote",
+      exportName: "editorialNewsletter",
+      id: "editorial-newsletter",
       name: "Editorial newsletter",
+      stream: "editorial",
+      subject: "Issue 19: The quiet cost of always-on notifications",
+      tier: "designed",
+      tone: "editorial",
+      useCase:
+        "Publish a recurring creator essay, company dispatch, or curated B2B reading list.",
+      verticals: ["creator", "b2b", "general"],
     },
     () =>
       emailDoc(
         {
-          backgroundColor: "#f5f5f4",
+          backgroundColor: "#f6f4ef",
           fontFamily: FONT_SANS,
           language: "en",
           preheader:
-            "Issue 42: Why calm interfaces convert better, plus two curated picks for your team.",
+            "Why batching status updates doubled deep-work hours across three distributed teams.",
           style: {
-            buttonBackgroundColor: "#065f46",
+            buttonBackgroundColor: "#1c1917",
             buttonBorderRadius: 0,
             emailBackgroundColor: "#ffffff",
             heading1FontSize: 32,
-            heading2FontSize: 22,
-            heading3FontSize: 18,
+            heading2FontSize: 21,
+            heading3FontSize: 17,
             headingFontFamily: FONT_SERIF,
-            linkColor: "#065f46",
+            linkColor: "#9a3412",
             textColor: "#1c1917",
             textFontSize: 16,
           },
@@ -224,75 +71,74 @@ export const newsletter: TemplateStarterEmail =
         },
         [
           row(
-            "nl-masthead-row",
+            "en-mast-row",
             [
               col(
-                "nl-masthead-left",
-                50,
+                "en-mast-left",
+                67,
                 [
-                  textBlock(
-                    "nl-brand",
-                    doc(
-                      p(
-                        tag("company_name", [{ type: "bold" }]),
-                        bold(" Dispatch")
-                      )
-                    ),
+                  headingBlock(
+                    "en-brand",
+                    2,
+                    headingDoc(p(tag("company_name"), " Journal")),
                     {
-                      color: "#1c1917",
-                      fontSize: 18,
-                      ...pad(8, 8, 8, 0),
+                      fontSize: 21,
+                      ...pad(0),
                     }
                   ),
                 ],
                 { verticalAlign: "middle" }
               ),
               col(
-                "nl-masthead-right",
-                50,
+                "en-mast-right",
+                33,
                 [
-                  textBlock("nl-issue", doc(p("Issue 42 · Spring Edition")), {
-                    align: "right",
-                    color: "#57534e",
-                    fontSize: 13,
-                    ...pad(8, 0, 8, 8),
-                  }),
+                  textBlock(
+                    "en-issue",
+                    doc(p("Issue 19, ", tag("report_period"))),
+                    {
+                      align: "right",
+                      color: "#57534e",
+                      fontSize: 13,
+                      ...pad(0),
+                    }
+                  ),
                 ],
                 { verticalAlign: "middle" }
               ),
             ],
             {
               backgroundColor: "#ffffff",
-              ...pad(24, 32, 8),
-              phone: { ...padX(20) },
+              ...pad(28, 32, 12),
+              phone: { ...pad(22, 20, 10) },
               stackOnPhone: false,
             }
           ),
           singleColRow(
-            "nl-nav-row",
-            "nl-nav-col",
+            "en-nav-row",
+            "en-nav-col",
             [
-              dividerBlock("nl-nav-rule", {
+              dividerBlock("en-nav-top", {
                 color: "#e7e5e4",
                 ...pad(0, 0, 10),
                 thickness: 1,
               }),
               menuBlock(
-                "nl-nav-menu",
+                "en-nav",
                 [
-                  { label: "Essays", url: "{{website_url}}" },
-                  { label: "Release notes", url: "{{changelog_url}}" },
-                  { label: "Guides", url: "{{help_url}}" },
+                  { label: "Archive", url: "{{website_url}}" },
+                  { label: "Notes", url: "{{changelog_url}}" },
+                  { label: "About", url: "{{help_url}}" },
                 ],
                 {
-                  align: "left",
+                  align: "center",
                   color: "#44403c",
                   fontSize: 13,
-                  gap: 20,
+                  gap: 24,
                   ...pad(0, 0, 10),
                 }
               ),
-              dividerBlock("nl-nav-rule-bottom", {
+              dividerBlock("en-nav-bottom", {
                 color: "#1c1917",
                 ...pad(0),
                 thickness: 2,
@@ -305,159 +151,184 @@ export const newsletter: TemplateStarterEmail =
             }
           ),
           singleColRow(
-            "nl-lead-row",
-            "nl-lead-col",
+            "en-essay-row",
+            "en-essay-col",
             [
-              textBlock("nl-lead-eyebrow", doc(p(bold("LEAD ESSAY"))), {
-                color: "#065f46",
-                fontSize: 12,
-                ...pad(16, 0, 8),
-              }),
               headingBlock(
-                "nl-lead-title",
+                "en-title",
                 1,
-                headingDoc(
-                  p("Why calm interfaces convert better than loud ones")
-                ),
+                headingDoc(p("The quiet cost of always-on notifications")),
                 {
-                  ...pad(0, 0, 14),
+                  ...pad(16, 0, 14),
                   phone: { fontSize: 26 },
                 }
               ),
               textBlock(
-                "nl-lead-copy",
+                "en-greeting",
+                doc(p("Good morning, ", tag("first_name"), ".")),
+                {
+                  color: "#292524",
+                  ...pad(0, 0, 12),
+                }
+              ),
+              textBlock(
+                "en-essay-1",
                 doc(
-                  p("Good morning, ", tag("first_name"), "."),
                   p(
-                    "When every announcement competes with flashing banners and competing buttons, readers tune out. Teams that strip an email back to one clear argument, generous whitespace, and a single obvious action consistently earn higher replies and steadier clicks."
-                  ),
-                  p(
-                    "In this issue, we break down real campaign before-and-afters from four product teams that simplified their weekly dispatches."
+                    "Most teams treat response speed as a proxy for commitment. Yet every ping that interrupts a design review or debugging session carries a recovery tax that never shows up in chat metrics."
                   )
                 ),
                 {
-                  ...pad(0, 0, 18),
+                  color: "#292524",
+                  ...pad(0, 0, 14),
                 }
               ),
-              buttonBlock("nl-lead-cta", "Read the full essay", "{{cta_url}}", {
+              textBlock(
+                "en-essay-2",
+                doc(
+                  p(
+                    "Last quarter, three product groups replaced real-time channel alerts with a single 4:00 PM summary. Cycle times fell, documentation got sharper, and nobody missed an urgent escalation."
+                  )
+                ),
+                {
+                  color: "#292524",
+                  ...pad(0, 0, 22),
+                }
+              ),
+              buttonBlock("en-cta", "Read the full essay", "{{cta_url}}", {
                 align: "left",
-                ...pad(0, 0, 8),
+                ...pad(0),
               }),
             ],
             {
               backgroundColor: "#ffffff",
-              ...pad(8, 32, 20),
-              phone: { ...padX(20) },
+              ...pad(8, 32, 24),
+              phone: { ...pad(4, 20, 20) },
             }
           ),
           row(
-            "nl-picks-row",
+            "en-picks-row",
             [
               col(
-                "nl-pick-1-col",
+                "en-pick-1",
                 50,
                 [
-                  textBlock("nl-pick-1-kicker", doc(p(bold("TYPOGRAPHY"))), {
-                    color: "#065f46",
-                    fontSize: 11,
-                    ...pad(16, 16, 4),
+                  dividerBlock("en-p1-rule", {
+                    color: "#d6d3d1",
+                    ...pad(0, 0, 14),
+                    thickness: 1,
                   }),
                   headingBlock(
-                    "nl-pick-1-title",
+                    "en-p1-title",
                     3,
-                    headingDoc(
-                      p("Pairing serif headings with clean sans copy")
-                    ),
+                    headingDoc(p("Designing legible tables for dense data")),
                     {
-                      ...pad(0, 16, 8),
+                      ...pad(0, 0, 8),
                     }
                   ),
                   textBlock(
-                    "nl-pick-1-body",
+                    "en-p1-body",
                     doc(
                       p(
-                        "How system font stacks hold their proportions across Apple Mail, Gmail, and Outlook without extra downloads."
-                      ),
-                      p(linkText("Open the typography notes", "{{help_url}}"))
+                        "Why right-aligned numbers, quiet borders, and consistent row padding beat decorative charts for financial summaries."
+                      )
+                    ),
+                    {
+                      color: "#44403c",
+                      fontSize: 14,
+                      ...pad(0, 0, 10),
+                    }
+                  ),
+                  textBlock(
+                    "en-p1-link",
+                    doc(
+                      p(linkText("Read the typography notes", "{{help_url}}"))
                     ),
                     {
                       fontSize: 14,
-                      ...pad(0, 16, 16),
+                      ...pad(0),
                     }
                   ),
                 ],
                 {
-                  backgroundColor: "#fafaf9",
-                  borderColor: "#e7e5e4",
-                  borderStyle: "solid",
-                  borderWidth: 1,
+                  paddingRight: 14,
+                  phone: { paddingBottom: 22, paddingRight: 0 },
                 }
               ),
               col(
-                "nl-pick-2-col",
+                "en-pick-2",
                 50,
                 [
-                  textBlock("nl-pick-2-kicker", doc(p(bold("MEASUREMENT"))), {
-                    color: "#065f46",
-                    fontSize: 11,
-                    ...pad(16, 16, 4),
+                  dividerBlock("en-p2-rule", {
+                    color: "#d6d3d1",
+                    ...pad(0, 0, 14),
+                    thickness: 1,
                   }),
                   headingBlock(
-                    "nl-pick-2-title",
+                    "en-p2-title",
                     3,
-                    headingDoc(p("Looking past open rates to real engagement")),
+                    headingDoc(p("Small teams and boring infrastructure")),
                     {
-                      ...pad(0, 16, 8),
+                      ...pad(0, 0, 8),
                     }
                   ),
                   textBlock(
-                    "nl-pick-2-body",
+                    "en-p2-body",
                     doc(
                       p(
-                        "Why reply rate, link-click depth, and unsubscribes per thousand tell a far truer story about reader trust."
-                      ),
-                      p(linkText("See the metrics guide", "{{cta_url}}"))
+                        "An interview with two engineers running a 40,000-customer billing pipeline on Postgres and scheduled jobs."
+                      )
                     ),
                     {
+                      color: "#44403c",
                       fontSize: 14,
-                      ...pad(0, 16, 16),
+                      ...pad(0, 0, 10),
+                    }
+                  ),
+                  textBlock(
+                    "en-p2-link",
+                    doc(p(linkText("Read the interview", "{{cta_url}}"))),
+                    {
+                      fontSize: 14,
+                      ...pad(0),
                     }
                   ),
                 ],
                 {
-                  backgroundColor: "#fafaf9",
-                  borderColor: "#e7e5e4",
-                  borderStyle: "solid",
-                  borderWidth: 1,
+                  paddingLeft: 14,
+                  phone: { paddingLeft: 0 },
                 }
               ),
             ],
             {
               backgroundColor: "#ffffff",
-              ...pad(8, 32, 24),
-              phone: { ...padX(20) },
+              ...pad(4, 32, 24),
+              phone: { ...pad(4, 20, 20) },
             }
           ),
           singleColRow(
-            "nl-quote-row",
-            "nl-quote-col",
+            "en-quote-row",
+            "en-quote-col",
             [
               textBlock(
-                "nl-quote-box",
+                "en-quote",
                 doc(
                   p(
                     italic(
-                      "“Once we cut our newsletter down to one lead idea and two short links, readers started forwarding issues to their teammates every week.”"
-                    )
-                  ),
-                  p(bold("Hannah Morales"), " · Editorial Lead, Harborline")
+                      "“Moving status check-ins out of chat gave our engineers back two uninterrupted mornings every week.”"
+                    ),
+                    br(),
+                    br(),
+                    bold("Martin Lindholm"),
+                    ", Engineering Director at Arbour"
+                  )
                 ),
                 {
-                  borderColor: "#a7f3d0",
+                  borderColor: "#d6d3d1",
                   borderStyle: "solid",
                   borderWidth: 1,
-                  boxBackgroundColor: "#ecfdf5",
-                  color: "#064e3b",
+                  boxBackgroundColor: "#faf9f6",
+                  color: "#292524",
                   fontSize: 15,
                   ...pad(20, 22),
                 }
@@ -465,41 +336,38 @@ export const newsletter: TemplateStarterEmail =
             ],
             {
               backgroundColor: "#ffffff",
-              ...pad(4, 32, 28),
-              phone: { ...padX(20) },
+              ...pad(4, 32, 32),
+              phone: { ...pad(4, 20, 24) },
             }
           ),
           singleColRow(
-            "nl-footer-row",
-            "nl-footer-col",
+            "en-footer-row",
+            "en-footer-col",
             [
               socialBlock(
-                "nl-social",
+                "en-social",
                 [
                   { network: "website", url: "{{website_url}}" },
-                  {
-                    network: "linkedin",
-                    url: "https://linkedin.com/company/northstar",
-                  },
-                  { network: "x", url: "https://x.com/northstar" },
+                  { network: "linkedin", url: "{{social_linkedin_url}}" },
+                  { network: "x", url: "{{social_x_url}}" },
                 ],
                 {
                   align: "center",
                   iconSize: 32,
                   iconStyle: "color",
-                  ...pad(4, 0, 14),
+                  ...pad(0, 0, 12),
                 }
               ),
               textBlock(
-                "nl-footer-text",
+                "en-footer",
                 doc(
                   p(
                     tag("company_name"),
-                    " · ",
+                    " — ",
                     tag("company_address"),
                     br(),
                     linkText("Manage preferences", "{{preferences_url}}"),
-                    " · ",
+                    "  |  ",
                     linkText("Unsubscribe", "{{unsubscribe_url}}")
                   )
                 ),
@@ -512,8 +380,8 @@ export const newsletter: TemplateStarterEmail =
               ),
             ],
             {
-              backgroundColor: "#fafaf9",
-              ...pad(20, 32, 28),
+              backgroundColor: "#f6f4ef",
+              ...pad(22, 32, 28),
               phone: { ...padX(20) },
             }
           ),
@@ -521,332 +389,24 @@ export const newsletter: TemplateStarterEmail =
       )
   );
 
-/** Curated 2-column weekly digest designed for fast Monday scanning. */
-export const weeklyDigest: TemplateStarterEmail =
+/** Scannable developer/product monthly changelog with understated category labels. */
+export const releaseNotes: TemplateStarterEmail =
   /* #__PURE__ */
   defineStarterEmail(
     {
       category: "editorial",
-      description: "Curated 2-column roundup for busy teams",
-      name: "Weekly digest",
-    },
-    () =>
-      emailDoc(
-        {
-          backgroundColor: "#f1f5f9",
-          fontFamily: FONT_SANS,
-          language: "en",
-          preheader:
-            "Four practical stories from engineering, design, and operations in under three minutes.",
-          style: {
-            buttonBackgroundColor: "#1d4ed8",
-            buttonBorderRadius: 6,
-            emailBackgroundColor: "#ffffff",
-            heading1FontSize: 28,
-            heading2FontSize: 20,
-            heading3FontSize: 17,
-            linkColor: "#1d4ed8",
-            textColor: "#0f172a",
-            textFontSize: 15,
-          },
-          width: 600,
-        },
-        [
-          singleColRow(
-            "wd-banner-row",
-            "wd-banner-col",
-            [
-              textBlock("wd-banner-eyebrow", doc(p(bold("MONDAY BRIEFING"))), {
-                color: "#93c5fd",
-                fontSize: 11,
-                ...pad(0, 0, 6),
-              }),
-              headingBlock(
-                "wd-banner-title",
-                1,
-                headingDoc(p(tag("company_name"), " Weekly Digest")),
-                {
-                  color: "#ffffff",
-                  fontSize: 28,
-                  ...pad(0, 0, 6),
-                  phone: { fontSize: 24 },
-                }
-              ),
-              textBlock(
-                "wd-banner-sub",
-                doc(
-                  p(
-                    "Four stories curated for ",
-                    tag("first_name"),
-                    " — distilled so you can scan in two minutes."
-                  )
-                ),
-                {
-                  color: "#cbd5e1",
-                  fontSize: 15,
-                  ...pad(0),
-                }
-              ),
-            ],
-            {
-              backgroundColor: "#0f172a",
-              ...pad(28, 32),
-              phone: { ...padX(20) },
-            }
-          ),
-          row(
-            "wd-grid-top-row",
-            [
-              col(
-                "wd-card-1-col",
-                50,
-                [
-                  textBlock("wd-card-1-cat", doc(p(bold("DESIGN SYSTEMS"))), {
-                    color: "#1d4ed8",
-                    fontSize: 11,
-                    ...pad(16, 16, 4),
-                  }),
-                  headingBlock(
-                    "wd-card-1-title",
-                    3,
-                    headingDoc(p("Cutting review cycles with shared tokens")),
-                    {
-                      ...pad(0, 16, 6),
-                    }
-                  ),
-                  textBlock(
-                    "wd-card-1-body",
-                    doc(
-                      p(
-                        "One small set of semantic color and spacing rules keeps multi-brand products consistent without slowing designers down."
-                      ),
-                      p(linkText("Read the design breakdown", "{{cta_url}}"))
-                    ),
-                    {
-                      color: "#334155",
-                      fontSize: 14,
-                      ...pad(0, 16, 16),
-                    }
-                  ),
-                ],
-                {
-                  backgroundColor: "#ffffff",
-                  borderColor: "#e2e8f0",
-                  borderStyle: "solid",
-                  borderWidth: 1,
-                }
-              ),
-              col(
-                "wd-card-2-col",
-                50,
-                [
-                  textBlock("wd-card-2-cat", doc(p(bold("ENGINEERING"))), {
-                    color: "#1d4ed8",
-                    fontSize: 11,
-                    ...pad(16, 16, 4),
-                  }),
-                  headingBlock(
-                    "wd-card-2-title",
-                    3,
-                    headingDoc(p("Zero-downtime schema upgrades")),
-                    {
-                      ...pad(0, 16, 6),
-                    }
-                  ),
-                  textBlock(
-                    "wd-card-2-body",
-                    doc(
-                      p(
-                        "How expand-and-contract migrations let distributed teams ship document format versions safely without blocking active sessions."
-                      ),
-                      p(
-                        linkText(
-                          "View the migration checklist",
-                          "{{changelog_url}}"
-                        )
-                      )
-                    ),
-                    {
-                      color: "#334155",
-                      fontSize: 14,
-                      ...pad(0, 16, 16),
-                    }
-                  ),
-                ],
-                {
-                  backgroundColor: "#ffffff",
-                  borderColor: "#e2e8f0",
-                  borderStyle: "solid",
-                  borderWidth: 1,
-                }
-              ),
-            ],
-            {
-              backgroundColor: "#ffffff",
-              ...pad(24, 24, 12),
-              phone: { ...padX(16) },
-            }
-          ),
-          row(
-            "wd-grid-bot-row",
-            [
-              col(
-                "wd-card-3-col",
-                50,
-                [
-                  textBlock("wd-card-3-cat", doc(p(bold("CUSTOMER CRAFT"))), {
-                    color: "#1d4ed8",
-                    fontSize: 11,
-                    ...pad(16, 16, 4),
-                  }),
-                  headingBlock(
-                    "wd-card-3-title",
-                    3,
-                    headingDoc(p("Turning support tickets into roadmap wins")),
-                    {
-                      ...pad(0, 16, 6),
-                    }
-                  ),
-                  textBlock(
-                    "wd-card-3-body",
-                    doc(
-                      p(
-                        "Tagging recurring customer friction in five minutes a week reveals which small fixes unlock the biggest retention gains."
-                      ),
-                      p(
-                        linkText(
-                          "Explore the workflow template",
-                          "{{help_url}}"
-                        )
-                      )
-                    ),
-                    {
-                      color: "#334155",
-                      fontSize: 14,
-                      ...pad(0, 16, 16),
-                    }
-                  ),
-                ],
-                {
-                  backgroundColor: "#ffffff",
-                  borderColor: "#e2e8f0",
-                  borderStyle: "solid",
-                  borderWidth: 1,
-                }
-              ),
-              col(
-                "wd-card-4-col",
-                50,
-                [
-                  textBlock("wd-card-4-cat", doc(p(bold("OPERATIONS"))), {
-                    color: "#1d4ed8",
-                    fontSize: 11,
-                    ...pad(16, 16, 4),
-                  }),
-                  headingBlock(
-                    "wd-card-4-title",
-                    3,
-                    headingDoc(p("The 15-minute Monday metrics review")),
-                    {
-                      ...pad(0, 16, 6),
-                    }
-                  ),
-                  textBlock(
-                    "wd-card-4-body",
-                    doc(
-                      p(
-                        "A concise meeting format that tracks activation, delivery health, and customer response times without sprawling slide decks."
-                      ),
-                      p(linkText("Get the review agenda", "{{website_url}}"))
-                    ),
-                    {
-                      color: "#334155",
-                      fontSize: 14,
-                      ...pad(0, 16, 16),
-                    }
-                  ),
-                ],
-                {
-                  backgroundColor: "#ffffff",
-                  borderColor: "#e2e8f0",
-                  borderStyle: "solid",
-                  borderWidth: 1,
-                }
-              ),
-            ],
-            {
-              backgroundColor: "#ffffff",
-              ...pad(0, 24, 20),
-              phone: { ...padX(16) },
-            }
-          ),
-          singleColRow(
-            "wd-cta-row",
-            "wd-cta-col",
-            [
-              buttonBlock(
-                "wd-cta-btn",
-                "Browse the full weekly archive",
-                "{{cta_url}}",
-                {
-                  align: "center",
-                  ...pad(4, 0, 8),
-                }
-              ),
-            ],
-            {
-              backgroundColor: "#ffffff",
-              ...pad(4, 24, 28),
-            }
-          ),
-          singleColRow(
-            "wd-footer-row",
-            "wd-footer-col",
-            [
-              textBlock(
-                "wd-footer-text",
-                doc(
-                  p(
-                    tag("company_name"),
-                    " · ",
-                    tag("company_address"),
-                    br(),
-                    linkText(
-                      "Manage digest preferences",
-                      "{{preferences_url}}"
-                    ),
-                    " · ",
-                    linkText(
-                      "Unsubscribe from weekly digests",
-                      "{{unsubscribe_url}}"
-                    )
-                  )
-                ),
-                {
-                  align: "center",
-                  color: "#475569",
-                  fontSize: 13,
-                  ...pad(0),
-                }
-              ),
-            ],
-            {
-              backgroundColor: "#f8fafc",
-              ...pad(20, 24, 24),
-            }
-          ),
-        ]
-      )
-  );
-
-/** Minimal executive or operational status announcement with clear timeline. */
-export const companyAnnouncement: TemplateStarterEmail =
-  /* #__PURE__ */
-  defineStarterEmail(
-    {
-      category: "editorial",
-      description: "Minimal executive update and timeline",
-      name: "Company announcement",
+      description:
+        "Scannable monthly release notes for product and engineering updates",
+      exportName: "releaseNotes",
+      id: "release-notes",
+      name: "Monthly changelog",
+      stream: "editorial",
+      subject: "{{company_name}} changelog — {{report_period}}",
+      tier: "designed",
+      tone: "minimal",
+      useCase:
+        "Share shipped features, improvements, and fixes in a crisp, scannable monthly digest.",
+      verticals: ["saas", "b2b"],
     },
     () =>
       emailDoc(
@@ -855,168 +415,212 @@ export const companyAnnouncement: TemplateStarterEmail =
           fontFamily: FONT_SANS,
           language: "en",
           preheader:
-            "Important update on our European infrastructure expansion and reliability milestones.",
+            "Webhook event replay, audit-log CSV exports, and faster search indexing.",
           style: {
-            buttonBackgroundColor: "#1e3a8a",
-            buttonBorderRadius: 4,
+            buttonBackgroundColor: "#18181b",
+            buttonBorderRadius: 6,
             emailBackgroundColor: "#ffffff",
             heading1FontSize: 28,
-            heading2FontSize: 20,
-            heading3FontSize: 16,
-            headingFontFamily: FONT_SERIF,
-            linkColor: "#1e3a8a",
+            heading2FontSize: 19,
+            linkColor: "#1d4ed8",
             textColor: "#18181b",
-            textFontSize: 16,
+            textFontSize: 15,
           },
-          width: 600,
+          width: 580,
         },
         [
-          singleColRow(
-            "ca-header-row",
-            "ca-header-col",
+          row(
+            "rn-head-row",
             [
-              dividerBlock("ca-top-accent", {
-                color: "#1e3a8a",
-                ...pad(0, 0, 20),
-                thickness: 3,
-              }),
-              textBlock(
-                "ca-header-label",
-                doc(
-                  p(
-                    tag("company_name", [{ type: "bold" }]),
-                    " · Company Announcement"
-                  )
+              col("rn-head-left", 67, [
+                textBlock(
+                  "rn-brand",
+                  doc(p(tag("company_name", [{ type: "bold" }]), " Changelog")),
+                  {
+                    fontSize: 16,
+                    ...pad(0),
+                  }
                 ),
-                {
+              ]),
+              col("rn-head-right", 33, [
+                textBlock("rn-date", doc(p(tag("report_period"))), {
+                  align: "right",
                   color: "#52525b",
                   fontSize: 13,
-                  ...pad(0, 0, 8),
-                }
-              ),
+                  ...pad(2, 0, 0),
+                }),
+              ]),
             ],
             {
               backgroundColor: "#ffffff",
-              ...pad(0, 32),
-              phone: { ...padX(20) },
+              ...pad(26, 32, 16),
+              phone: { ...pad(22, 20, 12) },
+              stackOnPhone: false,
             }
           ),
           singleColRow(
-            "ca-body-row",
-            "ca-body-col",
+            "rn-body-row",
+            "rn-body-col",
             [
+              dividerBlock("rn-top-rule", {
+                color: "#e4e4e7",
+                ...pad(0, 0, 24),
+                thickness: 1,
+              }),
               headingBlock(
-                "ca-title",
+                "rn-title",
                 1,
-                headingDoc(
-                  p(
-                    "Expanding our European infrastructure and reliability commitments"
-                  )
-                ),
+                headingDoc(p("What shipped in ", tag("report_period"))),
                 {
-                  ...pad(8, 0, 14),
+                  ...pad(0, 0, 10),
                   phone: { fontSize: 24 },
                 }
               ),
               textBlock(
-                "ca-intro",
+                "rn-intro",
                 doc(
-                  p("Hi ", tag("first_name"), ","),
                   p(
-                    "Next month, we are opening our Frankfurt data region to serve European workspaces with lower latency and local data residency. Every existing workspace remains unaffected, and no downtime or configuration changes are required."
+                    "Hi ",
+                    tag("first_name"),
+                    ", here are the key updates now live across every ",
+                    tag("company_name"),
+                    " workspace."
                   )
                 ),
                 {
-                  ...pad(0, 0, 16),
+                  color: "#3f3f46",
+                  ...pad(0, 0, 24),
+                }
+              ),
+              textBlock("rn-f1-tag", doc(p(bold("New"))), {
+                color: "#1d4ed8",
+                fontSize: 12,
+                ...pad(0, 0, 4),
+              }),
+              headingBlock(
+                "rn-f1-title",
+                2,
+                headingDoc(p("Webhook event replay")),
+                {
+                  ...pad(0, 0, 8),
                 }
               ),
               textBlock(
-                "ca-timeline-box",
+                "rn-f1-copy",
                 doc(
-                  p(bold("Rollout schedule")),
-                  ol(
-                    p(
-                      bold("May 4: "),
-                      "New workspaces can select the EU region during setup."
-                    ),
-                    p(
-                      bold("May 18: "),
-                      "Self-serve region migration opens for existing Team plans."
-                    ),
-                    p(
-                      bold("June 1: "),
-                      "Published 99.98% uptime commitments take effect across all regions."
+                  p(
+                    "Inspect failed delivery payloads and replay individual events directly from your delivery log without writing retry scripts. ",
+                    linkText(
+                      "Read the webhook replay docs",
+                      "{{changelog_url}}"
                     )
                   )
                 ),
                 {
-                  borderColor: "#d4d4d8",
-                  borderRadius: 6,
-                  borderStyle: "solid",
-                  borderWidth: 1,
-                  boxBackgroundColor: "#f4f4f5",
-                  color: "#18181b",
-                  fontSize: 15,
-                  ...pad(18, 20),
+                  color: "#3f3f46",
+                  ...pad(0, 0, 22),
                 }
               ),
-              buttonBlock(
-                "ca-status-btn",
-                "View live status and migration FAQ",
-                "{{status_url}}",
+              dividerBlock("rn-mid-rule", {
+                color: "#e4e4e7",
+                ...pad(0, 0, 22),
+                thickness: 1,
+              }),
+              textBlock("rn-f2-tag", doc(p(bold("Improved"))), {
+                color: "#047857",
+                fontSize: 12,
+                ...pad(0, 0, 4),
+              }),
+              headingBlock(
+                "rn-f2-title",
+                2,
+                headingDoc(p("Audit-log CSV and JSON exports")),
                 {
-                  align: "left",
-                  ...pad(20, 0, 18),
+                  ...pad(0, 0, 8),
                 }
               ),
               textBlock(
-                "ca-signoff",
+                "rn-f2-copy",
                 doc(
                   p(
-                    "If your security or compliance team needs our updated regional documentation, reach us any time at ",
-                    tagLink("support_email", "mailto:{{support_email}}"),
-                    "."
-                  ),
-                  p(
-                    tag("sender_name", [{ type: "bold" }]),
-                    br(),
-                    tag("sender_role")
+                    "Filter workspace activity by actor, event type, or date window and download signed exports in a single click."
                   )
                 ),
                 {
+                  color: "#3f3f46",
+                  ...pad(0, 0, 22),
+                }
+              ),
+              dividerBlock("rn-fix-rule", {
+                color: "#e4e4e7",
+                ...pad(0, 0, 20),
+                thickness: 1,
+              }),
+              textBlock(
+                "rn-fixes-label",
+                doc(p(bold("Fixes and performance"))),
+                {
+                  color: "#18181b",
+                  fontSize: 14,
                   ...pad(0, 0, 8),
+                }
+              ),
+              textBlock(
+                "rn-fixes",
+                doc(
+                  ul(
+                    p(
+                      "Cut cold search query latency by 38% on large archives."
+                    ),
+                    p(
+                      "Preserved column sort order when switching saved views."
+                    ),
+                    p(
+                      "Resolved timezone offset drift on recurring Monday schedules."
+                    )
+                  )
+                ),
+                {
+                  color: "#3f3f46",
+                  fontSize: 14,
+                  ...pad(0, 0, 22),
+                }
+              ),
+              buttonBlock(
+                "rn-cta",
+                "Read full release notes",
+                "{{changelog_url}}",
+                {
+                  align: "left",
+                  ...pad(0),
                 }
               ),
             ],
             {
               backgroundColor: "#ffffff",
-              ...pad(8, 32, 24),
-              phone: { ...padX(20) },
+              ...pad(0, 32, 32),
+              phone: { ...pad(0, 20, 24) },
             }
           ),
           singleColRow(
-            "ca-footer-row",
-            "ca-footer-col",
+            "rn-footer-row",
+            "rn-footer-col",
             [
-              dividerBlock("ca-footer-rule", {
-                color: "#e4e4e7",
-                ...pad(0, 0, 16),
-                thickness: 1,
-              }),
               textBlock(
-                "ca-footer-text",
+                "rn-footer",
                 doc(
                   p(
                     tag("company_name"),
-                    " · ",
+                    " — ",
                     tag("company_address"),
                     br(),
                     linkText("Manage preferences", "{{preferences_url}}"),
-                    " · ",
+                    "  |  ",
                     linkText("Unsubscribe", "{{unsubscribe_url}}")
                   )
                 ),
                 {
+                  align: "center",
                   color: "#52525b",
                   fontSize: 13,
                   ...pad(0),
@@ -1024,8 +628,219 @@ export const companyAnnouncement: TemplateStarterEmail =
               ),
             ],
             {
+              backgroundColor: "#f4f4f5",
+              ...pad(22, 32, 26),
+              phone: { ...padX(20) },
+            }
+          ),
+        ]
+      )
+  );
+
+/** Automated monthly or weekly metrics summary with KPI strip and breakdown table. */
+export const activityDigest: TemplateStarterEmail =
+  /* #__PURE__ */
+  defineStarterEmail(
+    {
+      category: "editorial",
+      description: "Periodic KPI report with stat strip and breakdown table",
+      exportName: "activityDigest",
+      id: "activity-digest",
+      name: "Activity summary",
+      stream: "editorial",
+      subject: "Your {{report_period}} summary for {{workspace_name}}",
+      tier: "designed",
+      tone: "tabular",
+      useCase:
+        "Reinforce retention by sending automated weekly or monthly usage and performance summaries.",
+      verticals: ["saas", "b2b", "creator"],
+    },
+    () =>
+      emailDoc(
+        {
+          backgroundColor: "#f3f4f6",
+          fontFamily: FONT_SANS,
+          language: "en",
+          preheader:
+            "42 tasks completed, 94% on-time rate, and weekly highlights for {{workspace_name}}.",
+          style: {
+            buttonBackgroundColor: "#18181b",
+            buttonBorderRadius: 6,
+            emailBackgroundColor: "#ffffff",
+            heading1FontSize: 26,
+            heading2FontSize: 18,
+            linkColor: "#1d4ed8",
+            textColor: "#18181b",
+            textFontSize: 15,
+          },
+          width: 600,
+        },
+        [
+          singleColRow(
+            "ad-head-row",
+            "ad-head-col",
+            [
+              textBlock(
+                "ad-period",
+                doc(p(tag("company_name"), " — ", tag("report_period"))),
+                {
+                  color: "#d4d4d8",
+                  fontSize: 13,
+                  ...pad(0, 0, 8),
+                }
+              ),
+              headingBlock(
+                "ad-title",
+                1,
+                headingDoc(p(tag("workspace_name"), " activity summary")),
+                {
+                  color: "#ffffff",
+                  ...pad(0),
+                  phone: { fontSize: 23 },
+                }
+              ),
+            ],
+            {
+              backgroundColor: "#18181b",
+              ...pad(30, 32),
+              phone: { ...pad(24, 20) },
+            }
+          ),
+          row(
+            "ad-kpi-row",
+            [
+              col("ad-kpi-1", 33.33, [
+                textBlock("ad-k1-val", doc(p(bold("42"))), {
+                  align: "center",
+                  fontSize: 28,
+                  ...pad(8, 8, 2),
+                }),
+                textBlock("ad-k1-lbl", doc(p("Milestones shipped")), {
+                  align: "center",
+                  color: "#52525b",
+                  fontSize: 13,
+                  ...pad(0, 8, 8),
+                }),
+              ]),
+              col("ad-kpi-2", 33.33, [
+                textBlock("ad-k2-val", doc(p(bold("94%"))), {
+                  align: "center",
+                  fontSize: 28,
+                  ...pad(8, 8, 2),
+                }),
+                textBlock("ad-k2-lbl", doc(p("On-time delivery")), {
+                  align: "center",
+                  color: "#52525b",
+                  fontSize: 13,
+                  ...pad(0, 8, 8),
+                }),
+              ]),
+              col("ad-kpi-3", 33.34, [
+                textBlock("ad-k3-val", doc(p(bold("11.4 hrs"))), {
+                  align: "center",
+                  fontSize: 28,
+                  ...pad(8, 8, 2),
+                }),
+                textBlock("ad-k3-lbl", doc(p("Median cycle time")), {
+                  align: "center",
+                  color: "#52525b",
+                  fontSize: 13,
+                  ...pad(0, 8, 8),
+                }),
+              ]),
+            ],
+            {
               backgroundColor: "#fafafa",
-              ...pad(16, 32, 28),
+              ...pad(18, 20),
+            }
+          ),
+          singleColRow(
+            "ad-table-row",
+            "ad-table-col",
+            [
+              headingBlock(
+                "ad-breakdown-title",
+                2,
+                headingDoc(p("Breakdown by project")),
+                {
+                  ...pad(0, 0, 12),
+                }
+              ),
+              tableBlock(
+                "ad-table",
+                [
+                  [
+                    cell("Project"),
+                    cell("Completed", "center"),
+                    cell("Change", "right"),
+                  ],
+                  [
+                    cell("Core API"),
+                    cell("18", "center"),
+                    cell("+12%", "right"),
+                  ],
+                  [
+                    cell("Web Client"),
+                    cell("15", "center"),
+                    cell("+8%", "right"),
+                  ],
+                  [
+                    cell("Mobile Sync"),
+                    cell("9", "center"),
+                    cell("+24%", "right"),
+                  ],
+                ],
+                {
+                  borderColor: "#e4e4e7",
+                  cellPadding: 9,
+                  color: "#18181b",
+                  fontSize: 14,
+                  headerBackgroundColor: "#f4f4f5",
+                  headerRow: true,
+                  headerTextColor: "#18181b",
+                  ...pad(0, 0, 24),
+                  phone: { fontSize: 13 },
+                }
+              ),
+              buttonBlock("ad-cta", "Open full dashboard", "{{app_url}}", {
+                align: "left",
+                ...pad(0),
+              }),
+            ],
+            {
+              backgroundColor: "#ffffff",
+              ...pad(26, 32, 32),
+              phone: { ...pad(22, 20, 24) },
+            }
+          ),
+          singleColRow(
+            "ad-footer-row",
+            "ad-footer-col",
+            [
+              textBlock(
+                "ad-footer",
+                doc(
+                  p(
+                    tag("company_name"),
+                    " — ",
+                    tag("company_address"),
+                    br(),
+                    linkText("Change digest schedule", "{{preferences_url}}"),
+                    "  |  ",
+                    linkText("Unsubscribe", "{{unsubscribe_url}}")
+                  )
+                ),
+                {
+                  align: "center",
+                  color: "#52525b",
+                  fontSize: 13,
+                  ...pad(0),
+                }
+              ),
+            ],
+            {
+              backgroundColor: "#f3f4f6",
+              ...pad(20, 32, 24),
               phone: { ...padX(20) },
             }
           ),

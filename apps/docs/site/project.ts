@@ -36,7 +36,7 @@ export const SOCIAL_IMAGE = {
  */
 export const MAILQUILT = {
   account: "None.",
-  blocks: `${capitalized(COUNTS.blocks)} built-in Blocks plus 1-file Custom Blocks, 16 optional MIT Starter emails and 16 Saved Rows (@mailquilt/templates), pluggable Media Library, and opt-in collaboration and review primitives.`,
+  blocks: `${capitalized(COUNTS.blocks)} built-in Blocks plus 1-file Custom Blocks, 24 optional MIT Starter emails and 20 Saved Rows (@mailquilt/templates), pluggable Media Library, and opt-in collaboration and review primitives.`,
   browsers: "Its tests run in Chromium, Firefox and WebKit, Safari's engine.",
   build: `Nothing: the editor comes ready, with its top bar, floating left rail, Rows list, Right Inspector and ${COUNTS.blocks} Blocks.`,
   cost: "MIT. Free, with no paid plan.",

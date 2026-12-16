@@ -1,31 +1,49 @@
 export { STARTER_EMAIL_CATEGORIES } from "./categories.js";
 export {
-  companyAnnouncement,
-  founderLetter,
-  newsletter,
-  weeklyDigest,
-} from "./starters/editorial.js";
+  oneTimeCode,
+  passwordReset,
+  securityAlert,
+  teamInvite,
+  verifyEmail,
+} from "./starters/auth.js";
+export {
+  orderConfirmation,
+  paymentFailed,
+  saasInvoice,
+  shippingUpdate,
+} from "./starters/billing.js";
 export {
   eventInvite,
-  feedbackRequest,
-  promoOffer,
-  reengagement,
-} from "./starters/engagement.js";
+  feedbackSurvey,
+  productLaunch,
+  seasonalSale,
+} from "./starters/campaigns.js";
+export {
+  activityDigest,
+  editorialNewsletter,
+  releaseNotes,
+} from "./starters/editorial.js";
 export { STARTER_EMAILS } from "./starters/index.js";
 export {
-  onboardingTip,
-  saasWelcome,
+  abandonedCart,
   trialEnding,
-} from "./starters/onboarding.js";
+  welcomeEmail,
+  winbackCheckIn,
+} from "./starters/lifecycle.js";
 export {
-  changelog,
-  productLaunch,
-  videoSpotlight,
-} from "./starters/product.js";
-export { passwordReset, receipt } from "./starters/transactional.js";
+  wireframeDigestGrid,
+  wireframeFeatureSplit,
+  wireframePlainLetter,
+  wireframeSingleColumn,
+} from "./starters/wireframes.js";
 export type {
   CategoryInfo,
   StarterEmailCategory,
+  StarterEmailMeta,
   TemplateDocument,
   TemplateStarterEmail,
+  TemplateStream,
+  TemplateTier,
+  TemplateTone,
+  TemplateVertical,
 } from "./types.js";

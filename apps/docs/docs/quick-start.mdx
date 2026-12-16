@@ -23,7 +23,7 @@ Importing `@mailquilt/editor` registers the `<mailquilt-editor>` element. The bu
 
 The page opens an email, attempts to save every change in the browser (if `localStorage` is blocked or full, failed writes leave edits unsaved so a reload may lose them, while editing and export keep working), shows the reason if the editor refuses an email, and exports the email as HTML. When you open the page, you should see the starter email on the canvas with Undo/Redo and Edit/Style/Check in the top bar; editing any text persists across reloads, and clicking **Export HTML** writes complete email-client HTML into the output box.
 
-`starterEmail` is the email to open when nothing is saved yet. Your app can open one it already has, start with 16 ready-made MIT templates from [`@mailquilt/templates`](./templates), or use the [example email](./document-format#example), which has a Block of each type. In your app, save each email to your server instead, as [Save emails to your server](./save-emails) shows.
+`starterEmail` is the email to open when nothing is saved yet. Your app can open one it already has, start with 24 ready-made MIT templates from [`@mailquilt/templates`](./templates), or use the [example email](./document-format#example), which has a Block of each type. In your app, save each email to your server instead, as [Save emails to your server](./save-emails) shows.
 
 If the editor will be a page of its own, the [Shell](./shell) gives you that page ready-made: the editor with the email's name, Export and Import, messages and saving in the browser. Importing `@mailquilt/editor` registers it too.
 
@@ -51,7 +51,7 @@ If the editor will be a page of its own, the [Shell](./shell) gives you that pag
 ## Next
 
 - [Editor API](./api): every property, event and prop, and the Content Security Policy the editor needs.
-- [Starter emails & Saved Rows](./templates): 16 MIT Starter emails and 16 Saved Rows (with [live visual previews](/templates)).
+- [Starter emails & Saved Rows](./templates): 24 MIT Starter emails and 20 Saved Rows (with [live visual previews](/templates)).
 - [Theme the editor](./theme-the-editor): your font and colors, or a dark theme.
 - [Render on a server](./render-on-a-server): make the HTML from the saved JSON when you send.
 - [CLI & MCP server](./cli-and-mcp): render, check, import, and live-edit Git-tracked emails locally.

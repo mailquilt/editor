@@ -2,86 +2,179 @@ import {
   createEditor,
   loadBlocksDocument,
   loadDocument,
+  rowLayoutOf,
 } from "@mailquilt/core";
 import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
 import { describe, expect, it } from "vitest";
 
 import {
-  footerDark,
-  footerLight,
+  applyBrand,
+  applyBrandToDocument,
+  applyBrandToRow,
+  contrastTextColor,
+  feedbackSurvey,
+  filterSavedRows,
+  filterStarters,
+  footerMarketing,
+  footerTransactional,
+  heroMinimal,
+  mergeTagsForStream,
+  oneTimeCode,
+  SAVED_ROW_CATALOG,
   SAVED_ROW_CATEGORIES,
   SAVED_ROWS,
+  shippingUpdate,
+  STARTER_EMAIL_CATALOG,
   STARTER_EMAIL_CATEGORIES,
   STARTER_EMAILS,
   TEMPLATE_MERGE_TAGS,
+  TRANSACTIONAL_MERGE_TAGS,
+  welcomeEmail,
 } from "../src/index.js";
 import type { TemplateDocument, TemplateSavedRow } from "../src/index.js";
 
-/** Wraps a Saved Row inside a valid Format v7 email for full render and check verification. */
+/** Maximum compiled HTML byte budgets to stay well under Gmail's ~102 KB clipping limit. */
+const MAX_TRANSACTIONAL_BYTES = 30 * 1024;
+const MAX_MARKETING_BYTES = 80 * 1024;
+
 const wrapSavedRow = (
   saved: TemplateSavedRow,
   includeFooter: boolean
 ): TemplateDocument => ({
   kind: "blocks",
-  rows: includeFooter ? [saved.row, footerLight.row] : [saved.row],
+  rows: includeFooter ? [saved.row, footerMarketing.row] : [saved.row],
   settings: {
     backgroundColor: "#f4f4f5",
     fontFamily: "Arial, Helvetica, sans-serif",
     language: "en",
     preheader: `Preview of the ${saved.name} Saved Row.`,
     style: {
-      buttonBackgroundColor: "#1d4ed8",
+      buttonBackgroundColor: "#18181b",
       buttonBorderRadius: 6,
       emailBackgroundColor: "#ffffff",
-      linkColor: "#1d4ed8",
-      textColor: "#0f172a",
+      linkColor: "#18181b",
+      textColor: "#18181b",
     },
     width: 600,
   },
   version: 7,
 });
 
-describe("catalog metadata", () => {
-  it("exports 16 Starter emails and 16 Saved Rows with unique names and valid categories", () => {
-    expect(STARTER_EMAILS).toHaveLength(16);
-    expect(SAVED_ROWS).toHaveLength(16);
-
-    expect(new Set(STARTER_EMAILS.map(({ name }) => name)).size).toBe(16);
-    expect(new Set(SAVED_ROWS.map(({ name }) => name)).size).toBe(16);
-
+describe("catalog metadata and manifest parity", () => {
+  it("exports 24 Starter emails and 20 Saved Rows matching the lightweight catalog manifests", () => {
     const starterCategoryIds = new Set(
       STARTER_EMAIL_CATEGORIES.map(({ id }) => id)
     );
     const rowCategoryIds = new Set(SAVED_ROW_CATEGORIES.map(({ id }) => id));
 
-    for (const starter of STARTER_EMAILS) {
-      expect(starterCategoryIds.has(starter.category)).toBe(true);
-      expect(starter.description.trim().length).toBeGreaterThan(0);
-      expect(starter.email.version).toBe(7);
-    }
+    const starterMetas = STARTER_EMAILS.map(
+      ({ email: _email, ...meta }) => meta
+    );
+    const rowMetas = SAVED_ROWS.map(
+      ({ row: _row, version: _version, ...meta }) => meta
+    );
 
-    for (const saved of SAVED_ROWS) {
-      expect(rowCategoryIds.has(saved.category)).toBe(true);
-      expect(saved.version).toBe(7);
-    }
+    expect({
+      allRowsValid: SAVED_ROWS.every(
+        (saved) => rowCategoryIds.has(saved.category) && saved.version === 7
+      ),
+      allStartersValid: STARTER_EMAILS.every(
+        (starter) =>
+          starterCategoryIds.has(starter.category) &&
+          starter.email.version === 7 &&
+          starter.subject.trim().length > 0 &&
+          starter.useCase.trim().length > 0 &&
+          starter.verticals.length > 0
+      ),
+      rowCount: SAVED_ROWS.length,
+      starterCount: STARTER_EMAILS.length,
+      uniqueRowIds: new Set(SAVED_ROWS.map(({ id }) => id)).size,
+      uniqueRowNames: new Set(SAVED_ROWS.map(({ name }) => name)).size,
+      uniqueStarterIds: new Set(STARTER_EMAILS.map(({ id }) => id)).size,
+      uniqueStarterNames: new Set(STARTER_EMAILS.map(({ name }) => name)).size,
+    }).toStrictEqual({
+      allRowsValid: true,
+      allStartersValid: true,
+      rowCount: 20,
+      starterCount: 24,
+      uniqueRowIds: 20,
+      uniqueRowNames: 20,
+      uniqueStarterIds: 24,
+      uniqueStarterNames: 24,
+    });
+
+    expect(STARTER_EMAIL_CATALOG).toStrictEqual(starterMetas);
+    expect(SAVED_ROW_CATALOG).toStrictEqual(rowMetas);
   });
 
-  it("defines unique shared Merge Tags with unsubscribe_url marked as unsubscribe", () => {
+  it("separates transactional and subscription Merge Tags cleanly", () => {
     const names = TEMPLATE_MERGE_TAGS.map(({ name }) => name);
-    expect(new Set(names).size).toBe(names.length);
+    expect({
+      editorialTags: mergeTagsForStream("editorial") === TEMPLATE_MERGE_TAGS,
+      lifecycleTags: mergeTagsForStream("lifecycle") === TEMPLATE_MERGE_TAGS,
+      marketingTags: mergeTagsForStream("marketing") === TEMPLATE_MERGE_TAGS,
+      marketingUnsubscribe: TEMPLATE_MERGE_TAGS.filter(
+        (entry) => entry.unsubscribe === true
+      ).map(({ name }) => name),
+      transactionalTags:
+        mergeTagsForStream("transactional") === TRANSACTIONAL_MERGE_TAGS,
+      transactionalUnsubscribe: TRANSACTIONAL_MERGE_TAGS.filter(
+        (entry) => entry.unsubscribe === true
+      ),
+      uniqueNames: new Set(names).size === names.length,
+    }).toStrictEqual({
+      editorialTags: true,
+      lifecycleTags: true,
+      marketingTags: true,
+      marketingUnsubscribe: ["unsubscribe_url"],
+      transactionalTags: true,
+      transactionalUnsubscribe: [],
+      uniqueNames: true,
+    });
+  });
 
-    const unsubscribeTags = TEMPLATE_MERGE_TAGS.filter(
-      (entry) => entry.unsubscribe === true
-    );
-    expect(unsubscribeTags.map(({ name }) => name)).toStrictEqual([
-      "unsubscribe_url",
-    ]);
+  it("filters Starters and Saved Rows across facets and search queries", () => {
+    const transactional = filterStarters(STARTER_EMAIL_CATALOG, {
+      stream: "transactional",
+    });
+    const ecommerceWireframes = filterStarters(STARTER_EMAIL_CATALOG, {
+      tier: "wireframe",
+      vertical: "ecommerce",
+    });
+    const invoiceSearch = filterStarters(STARTER_EMAIL_CATALOG, {
+      query: "invoice",
+    });
+    const inheritingRows = filterSavedRows(SAVED_ROW_CATALOG, {
+      inheritsEmailStyle: true,
+    });
+    const dataTableRows = filterSavedRows(SAVED_ROW_CATALOG, {
+      category: "data",
+      query: "table",
+    });
+
+    expect({
+      allTransactional: transactional.every(
+        (s) => s.stream === "transactional"
+      ),
+      dataTableIds: dataTableRows.map((r) => r.id),
+      ecommerceWireframeCount: ecommerceWireframes.length >= 3,
+      hasInvoiceMatch: invoiceSearch.some((s) => s.id === "saas-invoice"),
+      inheritingRowCount: inheritingRows.length >= 15,
+      transactionalCount: transactional.length,
+    }).toStrictEqual({
+      allTransactional: true,
+      dataTableIds: ["line-items-table", "metadata-table"],
+      ecommerceWireframeCount: true,
+      hasInvoiceMatch: true,
+      inheritingRowCount: true,
+      transactionalCount: 9,
+    });
   });
 });
 
 describe("Starter emails", () => {
   it.each(STARTER_EMAILS.map((starter) => [starter.name, starter] as const))(
-    "%s loads, renders to HTML and plain text, and passes checkEmail with 0 Problems",
+    "%s loads, renders cleanly within byte budget, and passes stream-aware checkEmail with 0 Problems",
     async (_name, starter) => {
       const loaded = loadBlocksDocument(starter.email);
       expect(loaded.ok).toBe(true);
@@ -92,22 +185,43 @@ describe("Starter emails", () => {
       const editor = createEditor({ document: loaded.document });
       const html = await renderEmail(starter.email);
       const text = renderText(starter.email);
+      const bytes = Buffer.byteLength(html, "utf-8");
+      const maxBytes =
+        starter.stream === "transactional"
+          ? MAX_TRANSACTIONAL_BYTES
+          : MAX_MARKETING_BYTES;
+
       const problems = await checkEmail(starter.email, {
         html,
-        mergeTags: TEMPLATE_MERGE_TAGS,
+        mergeTags: mergeTagsForStream(starter.stream),
+        subject: starter.subject,
       });
 
+      const hasUnsubscribe = text.includes("{{unsubscribe_url}}");
+      const expectsUnsubscribe = starter.stream !== "transactional";
+      const allRowLayoutsValid = loaded.document.rows.every(
+        (r) => rowLayoutOf(r) !== undefined
+      );
+
       expect({
+        allRowLayoutsValid,
+        hasDataImageUri: html.includes("data:image/"),
         hasHtml: html.includes("<!doctype html>"),
         hasRows: editor.getDocument().rows.length > 0,
-        hasUnsubscribe: text.includes("{{unsubscribe_url}}"),
+        hasSvgImage: /\.svg["']/iu.test(html),
+        hasUnsubscribe,
         textLengthOk: text.trim().length > 40,
+        underBudget: bytes <= maxBytes,
         version: loaded.document.version,
       }).toStrictEqual({
+        allRowLayoutsValid: true,
+        hasDataImageUri: false,
         hasHtml: true,
         hasRows: true,
-        hasUnsubscribe: true,
+        hasSvgImage: false,
+        hasUnsubscribe: expectsUnsubscribe,
         textLengthOk: true,
+        underBudget: true,
         version: 7,
       });
       expect(problems).toStrictEqual([]);
@@ -116,25 +230,250 @@ describe("Starter emails", () => {
 });
 
 describe("Saved Rows", () => {
-  const standaloneFooters = new Set([footerLight.name, footerDark.name]);
+  const standaloneFooters = new Set([
+    footerMarketing.id,
+    footerTransactional.id,
+  ]);
 
   it.each(SAVED_ROWS.map((saved) => [saved.name, saved] as const))(
-    "%s loads inside a Format v7 email, renders cleanly, and passes checkEmail with 0 Problems",
+    "%s loads, renders cleanly, and passes checkEmail with 0 Problems",
     async (_name, saved) => {
-      const isFooter = standaloneFooters.has(saved.name);
+      const isFooter = standaloneFooters.has(saved.id);
+      const isTransactional = saved.id === footerTransactional.id;
       const email = wrapSavedRow(saved, !isFooter);
 
-      const loaded = loadDocument(email);
-      expect(loaded.ok).toBe(true);
-
+      const loaded = loadBlocksDocument(email);
       const html = await renderEmail(email);
-      expect(html).toContain("<!doctype html>");
-
       const problems = await checkEmail(email, {
         html,
-        mergeTags: TEMPLATE_MERGE_TAGS,
+        mergeTags: mergeTagsForStream(
+          isTransactional ? "transactional" : "marketing"
+        ),
+      });
+
+      expect({
+        hasDataImageUri: html.includes("data:image/"),
+        hasHtml: html.includes("<!doctype html>"),
+        loadedOk: loaded.ok,
+        rowLayoutValid:
+          loaded.ok &&
+          loaded.document.rows.every((r) => rowLayoutOf(r) !== undefined),
+      }).toStrictEqual({
+        hasDataImageUri: false,
+        hasHtml: true,
+        loadedOk: true,
+        rowLayoutValid: true,
       });
       expect(problems).toStrictEqual([]);
     }
   );
+
+  it("omits hardcoded button fills on Saved Rows marked inheritsEmailStyle so Style mode works", () => {
+    const hardcodedButtons = SAVED_ROWS.filter(
+      (saved) => saved.inheritsEmailStyle
+    ).flatMap((saved) =>
+      saved.row.columns.flatMap((column) =>
+        column.blocks
+          .filter((block) => block.type === "button")
+          .filter(
+            (block) =>
+              block.props.backgroundColor !== undefined ||
+              block.props.borderRadius !== undefined
+          )
+          .map((block) => `${saved.id}:${block.id}`)
+      )
+    );
+
+    expect(hardcodedButtons).toStrictEqual([]);
+  });
+});
+
+describe("brand hydration", () => {
+  it("picks WCAG-readable foreground ink for light and dark accent colors", () => {
+    expect({
+      dark: contrastTextColor("#111113"),
+      teal: contrastTextColor("#0f766e"),
+      yellow: contrastTextColor("#facc15"),
+    }).toStrictEqual({
+      dark: "#ffffff",
+      teal: "#ffffff",
+      yellow: "#111113",
+    });
+  });
+
+  it("applies brand tokens, clamps button corners, bakes optional values, and preserves immutability", async () => {
+    const originalSnapshot = structuredClone(welcomeEmail);
+
+    const branded = applyBrand(welcomeEmail, {
+      accentColor: "#facc15",
+      buttonBorderRadius: 999,
+      canvasBackgroundColor: "#fefce8",
+      headingFontFamily: "Georgia, 'Times New Roman', serif",
+      textColor: "#1c1917",
+      values: {
+        company_name: "Loomis Labs",
+        workspace_name: "Core Design",
+      },
+    });
+
+    const html = await renderEmail(branded.email);
+    const problems = await checkEmail(branded.email, {
+      html,
+      mergeTags: TEMPLATE_MERGE_TAGS,
+    });
+
+    expect(welcomeEmail).toStrictEqual(originalSnapshot);
+    expect({
+      buttonBg: branded.email.settings.style?.buttonBackgroundColor,
+      buttonRadius: branded.email.settings.style?.buttonBorderRadius,
+      canvasBg: branded.email.settings.backgroundColor,
+      hasCompany: html.includes("Loomis Labs"),
+      hasDarkButtonText: html.includes("color:#111113"),
+      hasDynamicTag: html.includes("{{first_name}}"),
+      hasWorkspace: html.includes("Core Design"),
+      headingFont: branded.email.settings.style?.headingFontFamily,
+      subject: branded.subject,
+    }).toStrictEqual({
+      buttonBg: "#facc15",
+      buttonRadius: 100,
+      canvasBg: "#fefce8",
+      hasCompany: true,
+      hasDarkButtonText: true,
+      hasDynamicTag: true,
+      hasWorkspace: true,
+      headingFont: "Georgia, 'Times New Roman', serif",
+      subject: "Welcome to Loomis Labs, {{first_name}}",
+    });
+    expect(problems).toStrictEqual([]);
+  });
+
+  it("hydrates standalone documents and Saved Rows cleanly across light accents and corners", async () => {
+    const rowCopy = applyBrandToRow(heroMinimal, {
+      accentColor: "#facc15",
+      buttonBorderRadius: 24,
+      values: { cta_url: "https://loomis.example/release" },
+    });
+    const cta = rowCopy.row.columns[0]?.blocks.find((b) => b.type === "button");
+    const wrappedRow = wrapSavedRow(rowCopy, true);
+    const rowProblems = await checkEmail(wrappedRow, {
+      mergeTags: TEMPLATE_MERGE_TAGS,
+    });
+
+    const docCopy = applyBrandToDocument(welcomeEmail.email, {
+      darkSurfaceColor: "#14332b",
+      emailBackgroundColor: "#fffdf9",
+    });
+
+    expect({
+      clonedRow: rowCopy.row !== heroMinimal.row,
+      ctaBg: cta?.type === "button" ? cta.props.backgroundColor : "",
+      ctaColor: cta?.type === "button" ? cta.props.color : "",
+      ctaHref: cta?.type === "button" ? cta.props.href : "",
+      ctaRadius: cta?.type === "button" ? cta.props.borderRadius : -1,
+      emailBg: docCopy.settings.style?.emailBackgroundColor,
+      inheritsStyle: rowCopy.inheritsEmailStyle,
+      rowProblems,
+    }).toStrictEqual({
+      clonedRow: true,
+      ctaBg: "#facc15",
+      ctaColor: "#111113",
+      ctaHref: "https://loomis.example/release",
+      ctaRadius: 24,
+      emailBg: "#fffdf9",
+      inheritsStyle: false,
+      rowProblems: [],
+    });
+  });
+
+  it("handles empty values, NaN corners, light accents across all 24 Starters, dark paper, and unset style accents", async () => {
+    const emptyVal = applyBrand(welcomeEmail, {
+      values: { company_name: "", website_url: "" },
+    });
+    const nanRadius = applyBrand(welcomeEmail, {
+      buttonBorderRadius: Number.NaN,
+    });
+    const darkPaper = applyBrand(welcomeEmail, {
+      emailBackgroundColor: "#111113",
+      textColor: "#f4f4f5",
+    });
+    const darkPaperProblems = await checkEmail(darkPaper.email, {
+      mergeTags: TEMPLATE_MERGE_TAGS,
+    });
+
+    const strippedSurvey = structuredClone(feedbackSurvey.email);
+    const {
+      buttonBackgroundColor: _bg,
+      linkColor: _link,
+      ...restStyle
+    } = strippedSurvey.settings.style ?? {};
+    strippedSurvey.settings.style = restStyle;
+    const brandedStripped = applyBrandToDocument(strippedSurvey, {
+      accentColor: "#0f766e",
+    });
+    const surveyButtonFills = brandedStripped.rows.flatMap((r) =>
+      r.columns.flatMap((c) =>
+        c.blocks
+          .filter((b) => b.type === "button")
+          .map((b) => b.props.backgroundColor)
+      )
+    );
+
+    const lightAccentResults = await Promise.all(
+      STARTER_EMAILS.map(async (starter) => {
+        const branded = applyBrand(starter, {
+          accentColor: "#facc15",
+          headingFontFamily: "Georgia, 'Times New Roman', serif",
+        });
+        const loaded = loadBlocksDocument(branded.email);
+        const problems = await checkEmail(branded.email, {
+          mergeTags: mergeTagsForStream(starter.stream),
+        });
+        if (!loaded.ok) {
+          return `${starter.id}:${loaded.code}`;
+        }
+        if (problems.length > 0) {
+          return `${starter.id}:${problems.map((p) => p.code).join(",")}`;
+        }
+        return null;
+      })
+    );
+    const lightAccentFailures = lightAccentResults.filter(
+      (entry): entry is string => entry !== null
+    );
+
+    const otpHasH1Title = oneTimeCode.email.rows.some((r) =>
+      r.columns.some((c) =>
+        c.blocks.some(
+          (b) =>
+            b.type === "heading" && b.id === "otp-title" && b.props.level === 1
+        )
+      )
+    );
+    const shippingHasH1Title = shippingUpdate.email.rows.some((r) =>
+      r.columns.some((c) =>
+        c.blocks.some(
+          (b) =>
+            b.type === "heading" && b.id === "su-title" && b.props.level === 1
+        )
+      )
+    );
+
+    expect({
+      darkPaperProblems,
+      emptyValOk: loadDocument(emptyVal.email).ok,
+      lightAccentFailures,
+      nanRadiusOk: loadBlocksDocument(nanRadius.email).ok,
+      otpHasH1Title,
+      shippingHasH1Title,
+      surveyButtonFills,
+    }).toStrictEqual({
+      darkPaperProblems: [],
+      emptyValOk: true,
+      lightAccentFailures: [],
+      nanRadiusOk: true,
+      otpHasH1Title: true,
+      shippingHasH1Title: true,
+      surveyButtonFills: ["#e4e4e7", "#52525b", undefined],
+    });
+  });
 });

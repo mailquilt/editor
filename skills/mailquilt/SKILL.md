@@ -19,7 +19,7 @@ Check the app's framework and needs before installing anything:
 | Server-side HTML, canvas preview, plain text, or `checkEmail()` without a DOM | `renderEmail()`, `renderPreview()`, `createRenderer()`, `renderText()`, `checkEmail()`, `richTextToHtml()`, `socialIconUrl()` | `@mailquilt/renderer` |
 | Create, validate, mutate emails, or build a custom headless editor UI | `createEmail()`, `richText()`, `headingText()`, `loadDocument()`, `createEditor()`, tree/clipboard/color helpers, `@mailquilt/core/controller` (`createEditorController()`) | `@mailquilt/core` |
 | Import Unlayer JSON, Beefree JSON, MJML, raw HTML, or inline rich text | `importEmail()`, `safeImportEmail()`, `detectImportFormat()`, `htmlToRichText()`, `htmlToHeadingText()`, subpath exports (`./html`, `./mjml`, `./unlayer`, `./beefree`) | `@mailquilt/importers` |
-| 16 MIT Starter emails & 16 Saved Rows (zero deps, Format `v7`) | `STARTER_EMAILS`, `SAVED_ROWS`, `TEMPLATE_MERGE_TAGS`, subpath exports (`./starters`, `./rows`, `./merge-tags`) | `@mailquilt/templates` |
+| 24 MIT Starter emails, 20 Saved Rows & brand hydration (zero deps, Format `v7`) | `STARTER_EMAILS`, `SAVED_ROWS`, `applyBrand`, `filterStarters`, `TEMPLATE_MERGE_TAGS`, `TRANSACTIONAL_MERGE_TAGS`, subpath exports (`./starters`, `./rows`, `./merge-tags`, `./brand`, `./catalog`) | `@mailquilt/templates` |
 | Opt-in BYO AI inside the editor or `translateEmail()` | `createAiClient(adapter, options)` + `createFetchAiAdapter("/api/ai")` | `@mailquilt/ai` |
 | CI checks, local live editor (`dev`), or coding-agent MCP (9 tools) | `mailquilt` CLI (`render`, `check`, `import`, `mcp`, `dev`) or `mailquilt-mcp` / `createMcpServer()` | `@mailquilt/cli`, `@mailquilt/mcp` |
 

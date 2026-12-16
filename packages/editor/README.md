@@ -93,7 +93,7 @@ try {
 
 - [`@mailquilt/core`](https://www.npmjs.com/package/@mailquilt/core) — Document model, Commands, and `createEmail()`.
 - [`@mailquilt/renderer`](https://www.npmjs.com/package/@mailquilt/renderer) — Server-side HTML/text rendering and `checkEmail()`.
-- [`@mailquilt/templates`](https://www.npmjs.com/package/@mailquilt/templates) — 16 MIT Starter emails and 16 Saved Rows.
+- [`@mailquilt/templates`](https://www.npmjs.com/package/@mailquilt/templates) — 24 MIT Starter emails, 20 Saved Rows, and brand hydration.
 - [`@mailquilt/importers`](https://www.npmjs.com/package/@mailquilt/importers) — Import Unlayer, Beefree, MJML, and raw HTML.
 - [`@mailquilt/ai`](https://www.npmjs.com/package/@mailquilt/ai) — Opt-in BYO AI client for the `ai` property.
 

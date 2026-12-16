@@ -1,0 +1,4 @@
+{
+  "main": "../dist/brand.js",
+  "types": "../dist/brand.d.ts"
+}

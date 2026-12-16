@@ -1,51 +1,101 @@
 export {
+  applyBrand,
+  applyBrandToDocument,
+  applyBrandToRow,
+  contrastTextColor,
+} from "./brand.js";
+export {
+  filterSavedRows,
+  filterStarters,
+  SAVED_ROW_CATALOG,
+  STARTER_EMAIL_CATALOG,
+} from "./catalog.js";
+export {
   SAVED_ROW_CATEGORIES,
   STARTER_EMAIL_CATEGORIES,
 } from "./categories.js";
-export { TEMPLATE_MERGE_TAGS } from "./merge-tags.js";
 export {
-  featureGridThreeCol,
-  featureGridTwoCol,
-  founderSignOff,
-  pricingHighlight,
-  statStrip,
-  testimonialQuote,
-  videoCard,
+  mergeTagsForStream,
+  SUBSCRIPTION_MERGE_TAGS,
+  TEMPLATE_MERGE_TAGS,
+  TRANSACTIONAL_MERGE_TAGS,
+} from "./merge-tags.js";
+export {
+  numberedSteps,
+  pullQuote,
+  threeColumnRow,
+  twoColumnCards,
 } from "./rows/content.js";
-export { ctaBannerDark, ctaBannerSoft } from "./rows/cta.js";
-export { footerDark, footerLight, socialBar } from "./rows/footers.js";
-export { headerMinimal, headerWithNav } from "./rows/headers.js";
-export { heroCentered, heroSplit } from "./rows/heroes.js";
+export { ctaBandDark, ctaCard, planCard } from "./rows/conversion.js";
+export {
+  codeBox,
+  lineItemsTable,
+  metadataTable,
+  metricsStrip,
+} from "./rows/data.js";
+export {
+  footerMarketing,
+  footerTransactional,
+  personalSignOff,
+} from "./rows/footers.js";
+export {
+  headerAnnouncement,
+  headerNavigation,
+  headerWordmark,
+} from "./rows/headers.js";
+export { heroCentered, heroDarkBand, heroMinimal } from "./rows/heroes.js";
 export { SAVED_ROWS } from "./rows/index.js";
 export {
-  companyAnnouncement,
-  founderLetter,
-  newsletter,
-  weeklyDigest,
-} from "./starters/editorial.js";
+  oneTimeCode,
+  passwordReset,
+  securityAlert,
+  teamInvite,
+  verifyEmail,
+} from "./starters/auth.js";
+export {
+  orderConfirmation,
+  paymentFailed,
+  saasInvoice,
+  shippingUpdate,
+} from "./starters/billing.js";
 export {
   eventInvite,
-  feedbackRequest,
-  promoOffer,
-  reengagement,
-} from "./starters/engagement.js";
+  feedbackSurvey,
+  productLaunch,
+  seasonalSale,
+} from "./starters/campaigns.js";
+export {
+  activityDigest,
+  editorialNewsletter,
+  releaseNotes,
+} from "./starters/editorial.js";
 export { STARTER_EMAILS } from "./starters/index.js";
 export {
-  onboardingTip,
-  saasWelcome,
+  abandonedCart,
   trialEnding,
-} from "./starters/onboarding.js";
+  welcomeEmail,
+  winbackCheckIn,
+} from "./starters/lifecycle.js";
 export {
-  changelog,
-  productLaunch,
-  videoSpotlight,
-} from "./starters/product.js";
-export { passwordReset, receipt } from "./starters/transactional.js";
+  wireframeDigestGrid,
+  wireframeFeatureSplit,
+  wireframePlainLetter,
+  wireframeSingleColumn,
+} from "./starters/wireframes.js";
 export type {
+  BrandTokens,
   CategoryInfo,
   SavedRowCategory,
+  SavedRowFilterCriteria,
+  SavedRowMeta,
   StarterEmailCategory,
+  StarterEmailMeta,
+  StarterFilterCriteria,
   TemplateAlign,
+  TemplateBackgroundImage,
+  TemplateBackgroundImagePosition,
+  TemplateBackgroundImageRepeat,
+  TemplateBackgroundImageSize,
   TemplateBlock,
   TemplateBorderProps,
   TemplateBorderStyle,
@@ -82,7 +132,13 @@ export type {
   TemplateSocialNetwork,
   TemplateSpacerBlockProps,
   TemplateStarterEmail,
+  TemplateStream,
+  TemplateTableBlockProps,
+  TemplateTableCell,
   TemplateTextBlockProps,
+  TemplateTier,
+  TemplateTone,
+  TemplateVertical,
   TemplateVerticalAlign,
   TemplateVideoBlockProps,
   TemplateWebFont,
