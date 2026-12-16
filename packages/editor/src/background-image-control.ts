@@ -434,7 +434,8 @@ export const backgroundImageStyles = css`
     border-radius: var(--mq-radius-small);
     display: flex;
     gap: 10px;
-    padding: 6px 6px 6px 8px;
+    padding-block: 6px;
+    padding-inline: 8px 6px;
   }
 
   .bg-img-thumb {

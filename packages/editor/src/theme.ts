@@ -364,12 +364,13 @@ export const uiStyles = css`
   /*
    * Inherited properties cross the Shadow DOM boundary, and the email's own
    * settings reach the controls on the canvas, so each surface starts again here.
-   * Two aren't reset by all: direction, set here so the editor is left to right
-   * on any page, and custom properties, so the host's tokens still reach it.
+   * Two aren't reset by all: direction, controlled by --_mq-ui-dir so the editor
+   * follows its own UI locale (LTR by default, RTL for Arabic/Hebrew) regardless
+   * of the host page's direction, and custom properties, so host tokens reach it.
    */
   .ui {
     all: initial;
-    direction: ltr;
+    direction: var(--_mq-ui-dir, ltr);
     -webkit-font-smoothing: antialiased;
     box-sizing: border-box;
     color: var(--mq-color-text);
@@ -377,6 +378,13 @@ export const uiStyles = css`
     font-family: var(--mq-font-family);
     font-size: var(--mq-font-size);
     line-height: 1.5;
+  }
+
+  :is(.app, .shell)[dir="rtl"] {
+    --_mq-ui-dir: rtl;
+    --_mq-dir-sign: -1;
+    --_mq-origin-start: right;
+    --_mq-origin-end: left;
   }
 
   .ui *,
@@ -421,6 +429,10 @@ export const uiStyles = css`
     flex: none;
     height: 16px;
     width: 16px;
+  }
+
+  .icon-dir {
+    transform: scaleX(var(--_mq-dir-sign, 1));
   }
 
   .icon-button {
@@ -606,7 +618,7 @@ export const uiStyles = css`
   }
 
   .ui input[role="switch"]:checked::before {
-    transform: translateX(16px);
+    transform: translateX(calc(16px * var(--_mq-dir-sign, 1)));
   }
 
   .ui input[role="switch"]:disabled {

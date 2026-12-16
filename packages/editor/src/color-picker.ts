@@ -139,6 +139,7 @@ export const colorPickerStyles = css`
     border-radius: var(--mq-radius-small);
     box-shadow: inset 0 0 0 1px rgb(0 0 0 / 10%);
     cursor: crosshair;
+    direction: ltr;
     height: 118px;
     position: relative;
     touch-action: none;
@@ -333,7 +334,8 @@ export const colorPickerStyles = css`
     font-variant-numeric: tabular-nums;
     height: 28px;
     min-width: 0;
-    padding: 0 9px 0 40px;
+    padding-block: 0;
+    padding-inline: 40px 9px;
     width: 100%;
   }
 
@@ -362,6 +364,7 @@ export const colorPickerStyles = css`
     border-radius: var(--_mq-radius-pill);
     box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%);
     cursor: pointer;
+    direction: ltr;
     display: block;
     height: 10px;
     margin: 8px 0;

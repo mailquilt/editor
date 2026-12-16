@@ -209,7 +209,8 @@ export const rowsListStyles = css`
   .rows-dock {
     flex: 0 0 ${ROWS_LIST_WIDTH_PX}px;
     min-width: 0;
-    padding: var(--_mq-float-gap) 0 var(--_mq-float-gap) var(--mq-space-2);
+    padding-block: var(--_mq-float-gap);
+    padding-inline: var(--mq-space-2) 0;
     position: relative;
   }
 
@@ -249,6 +250,7 @@ export const rowsListStyles = css`
         ) -
         2 * var(--_mq-float-gap)
     );
+    transform-origin: top var(--_mq-origin-start, left);
   }
 
   /* Docked chrome: flush vertical panel beside the left rail (except when floating). */
@@ -277,7 +279,8 @@ export const rowsListStyles = css`
     display: flex;
     gap: var(--mq-space-1);
     min-height: 44px;
-    padding: 8px 10px 8px 14px;
+    padding-block: 8px;
+    padding-inline: 14px 10px;
     position: relative;
   }
 
@@ -415,6 +418,7 @@ export const rowsListStyles = css`
     box-shadow:
       0 0 0 1px var(--mq-color-border),
       var(--mq-shadow-small);
+    direction: ltr;
     display: block;
     min-height: 28px;
     overflow: hidden;

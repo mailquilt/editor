@@ -261,12 +261,14 @@ export const mediaLibraryStyles = css`
     gap: var(--mq-space-2);
     justify-content: space-between;
     min-height: 52px;
-    padding: 10px 14px 10px 20px;
+    padding-block: 10px;
+    padding-inline: 20px 14px;
   }
 
   .media-sheet .media-head {
     min-height: 48px;
-    padding: 4px 10px 10px var(--mq-space-4);
+    padding-block: 4px 10px;
+    padding-inline: var(--mq-space-4) 10px;
   }
 
   .media-title {
@@ -352,8 +354,12 @@ export const mediaLibraryStyles = css`
     color: var(--mq-color-text);
     height: 34px;
     min-width: 0;
-    padding: 0 34px 0 32px;
-    transition: border-color 120ms ease;
+    padding-block: 0;
+    padding-inline: 32px 34px;
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease,
+      box-shadow 120ms ease;
     width: 100%;
   }
 
@@ -1014,12 +1020,13 @@ const nextGridIndex = (
   count: number,
   grid: HTMLElement
 ): number | undefined => {
+  const inlineStep = getComputedStyle(grid).direction === "rtl" ? -1 : 1;
   switch (key) {
     case "ArrowRight": {
-      return Math.min(count - 1, index + 1);
+      return Math.max(0, Math.min(count - 1, index + inlineStep));
     }
     case "ArrowLeft": {
-      return Math.max(0, index - 1);
+      return Math.max(0, Math.min(count - 1, index - inlineStep));
     }
     case "ArrowDown": {
       return Math.min(count - 1, index + gridColumnsOf(grid));

@@ -124,7 +124,7 @@ export const settingsPanelStyles = css`
 
   /* Floated, so the legend lays out in the fieldset like any other heading. */
   .settings legend {
-    float: left;
+    float: inline-start;
     font-size: var(--mq-font-size);
     font-weight: 600;
     letter-spacing: -0.005em;
@@ -500,6 +500,7 @@ export const settingsPanelStyles = css`
   }
 
   .settings .unit-field {
+    direction: ltr;
     position: relative;
   }
 
@@ -526,6 +527,7 @@ export const settingsPanelStyles = css`
 
   /* The swatch sits inside the start of the field, as one control. */
   .settings .color {
+    direction: ltr;
     position: relative;
   }
 

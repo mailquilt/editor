@@ -86,7 +86,8 @@ export const aiDrawerStyles = css`
     align-items: center;
     display: flex;
     gap: 6px;
-    padding: 8px 8px 8px 14px;
+    padding-block: 8px;
+    padding-inline: 14px 8px;
   }
 
   .ai-cmd-input {
@@ -292,7 +293,8 @@ export const aiDrawerStyles = css`
     font-size: var(--mq-font-size-small);
     gap: 10px;
     justify-content: space-between;
-    padding: 8px 10px 8px 14px;
+    padding-block: 8px;
+    padding-inline: 14px 10px;
   }
 
   .ai-status-left {
@@ -355,7 +357,8 @@ export const aiDrawerStyles = css`
     flex-wrap: wrap;
     gap: 8px 14px;
     justify-content: space-between;
-    padding: 7px 8px 7px 14px;
+    padding-block: 7px;
+    padding-inline: 14px 8px;
   }
 
   .ai-review-meta {
@@ -404,7 +407,8 @@ export const aiDrawerStyles = css`
     display: flex;
     gap: 6px;
     justify-content: space-between;
-    padding: 7px 8px 7px 10px;
+    padding-block: 7px;
+    padding-inline: 10px 8px;
   }
 
   .ai-style-head-left {
@@ -533,7 +537,8 @@ export const aiDrawerStyles = css`
   .app[data-phone] .ai-review-pill {
     flex-wrap: nowrap;
     gap: 8px;
-    padding: 6px 6px 6px 12px;
+    padding-block: 6px;
+    padding-inline: 12px 6px;
   }
 
   .app[data-phone] .ai-review-summary {

@@ -186,7 +186,7 @@ const barStyles = css`
 
     @starting-style {
       opacity: 0;
-      transform: translateX(12px);
+      transform: translateX(calc(12px * var(--_mq-dir-sign, 1)));
     }
   }
 

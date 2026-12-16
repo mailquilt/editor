@@ -554,7 +554,8 @@ export const stylePanelStyles = css`
   .style-dock {
     flex: 0 0 var(--_mq-panel-width);
     min-width: 0;
-    padding: var(--_mq-float-gap) var(--_mq-float-gap) var(--_mq-float-gap) 0;
+    padding-block: var(--_mq-float-gap);
+    padding-inline: 0 var(--_mq-float-gap);
   }
 
   .style-float {
@@ -738,6 +739,7 @@ export const stylePanelStyles = css`
     top: calc(
       var(--_mq-sticky-top) + var(--_mq-top-bar-height) + var(--_mq-float-gap)
     );
+    transform-origin: top var(--_mq-origin-end, right);
     width: 100%;
   }
 
@@ -857,7 +859,8 @@ export const stylePanelStyles = css`
     color: var(--mq-color-text);
     height: 30px;
     max-width: 170px;
-    padding: 0 6px 0 10px;
+    padding-block: 0;
+    padding-inline: 10px 6px;
   }
 
   .style-font[data-failed] {
@@ -1083,13 +1086,13 @@ export const stylePanelStyles = css`
     inset-inline-end: var(--mq-space-3);
     padding: var(--mq-space-3);
     position: absolute;
-    transform-origin: top right;
+    transform-origin: top var(--_mq-origin-end, right);
     width: 264px;
     z-index: 1;
   }
 
   .style-popover[data-above] {
-    transform-origin: bottom right;
+    transform-origin: bottom var(--_mq-origin-end, right);
   }
 
   /* Short of room, it scrolls, rather than squeeze what's in it. */
@@ -1101,7 +1104,7 @@ export const stylePanelStyles = css`
     border-radius: 10px;
     inset-inline-end: calc(100% + var(--mq-space-2));
     padding: 10px;
-    transform-origin: right center;
+    transform-origin: var(--_mq-origin-end, right) center;
     width: 224px;
   }
 
@@ -1190,6 +1193,7 @@ export const stylePanelStyles = css`
     border-radius: 6px;
     box-shadow: inset 0 0 0 1px rgb(0 0 0 / 10%);
     cursor: crosshair;
+    direction: ltr;
     height: 118px;
     position: relative;
     touch-action: none;
@@ -1229,6 +1233,7 @@ export const stylePanelStyles = css`
     border-radius: var(--_mq-radius-pill);
     box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%);
     cursor: pointer;
+    direction: ltr;
     display: block;
     height: 10px;
     margin: 8px 0;
@@ -1742,6 +1747,7 @@ export const createStylePanel = ({
           autocomplete="off"
           data-place=${place("styleField")}
           data-start
+          dir="ltr"
           spellcheck="false"
           .value=${live(hexShown)}
           @change=${({ currentTarget }: Event) => {
@@ -2205,7 +2211,13 @@ export const createStylePanel = ({
         @pointerleave=${events.leave}
       >
         ${body(
-          html`<span class="words">${words}</span>`,
+          html`<span
+            class="words"
+            dir=${
+              words.startsWith("#") || words.startsWith("rgb") ? "ltr" : "auto"
+            }
+            >${words}</span
+          >`,
           isDefault
             ? html`<span class="style-default">${text("style.default")}</span>`
             : nothing

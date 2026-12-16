@@ -624,7 +624,7 @@ export const tableBlockStyles = css`
   .table-edge-row {
     height: 24px;
     inset-block-start: calc(100% + 4px);
-    inset-inline-start: 50%;
+    left: 50%;
     padding: 0 10px;
     transform: translateX(-50%);
   }
@@ -690,7 +690,7 @@ export const tableBlockStyles = css`
     min-width: 156px;
     padding: 4px;
     position: absolute;
-    transform-origin: top right;
+    transform-origin: top var(--_mq-origin-end, right);
     transition:
       opacity var(--_mq-dur-pop) var(--_mq-ease-out),
       transform var(--_mq-dur-pop) var(--_mq-ease-out);

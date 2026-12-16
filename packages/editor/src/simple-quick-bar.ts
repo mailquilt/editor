@@ -44,7 +44,7 @@ export const simpleQuickBarStyles = css`
     display: flex;
     flex-wrap: nowrap;
     gap: 4px;
-    inset-inline-start: 50%;
+    left: 50%;
     max-width: min(560px, calc(100vw - 24px));
     padding: 4px 5px;
     position: absolute;
@@ -203,7 +203,8 @@ export const simpleQuickBarStyles = css`
     font-size: var(--mq-font-size-small);
     font-variant-numeric: tabular-nums;
     height: 28px;
-    padding: 0 24px 0 8px;
+    padding-block: 0;
+    padding-inline: 8px 24px;
     transition:
       background-color 120ms ease,
       border-color 120ms ease;

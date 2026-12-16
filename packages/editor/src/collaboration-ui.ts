@@ -127,7 +127,7 @@ export const collaborationStyles = css`
     overflow: hidden;
     position: absolute;
     top: calc(100% + 8px);
-    transform-origin: top right;
+    transform-origin: top var(--_mq-origin-end, right);
     transition:
       opacity var(--_mq-dur-pop) var(--_mq-ease-out),
       transform var(--_mq-dur-pop) var(--_mq-ease-out);
@@ -305,7 +305,7 @@ export const collaborationStyles = css`
     place-items: center;
     pointer-events: none;
     position: absolute;
-    right: 5px;
+    inset-inline-end: 5px;
     top: 5px;
   }
 

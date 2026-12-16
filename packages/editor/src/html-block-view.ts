@@ -288,7 +288,8 @@ export const htmlBlockStyles = css`
     display: flex;
     gap: var(--mq-space-2);
     justify-content: space-between;
-    padding: 6px 8px 6px 12px;
+    padding-block: 6px;
+    padding-inline: 12px 8px;
   }
 
   .html-code-title {

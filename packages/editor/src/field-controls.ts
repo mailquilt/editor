@@ -255,6 +255,22 @@ export const textFieldState = (
   };
 };
 
+const LTR_INPUT_KEYS = new Set(["href", "language", "src", "thumbnail", "url"]);
+
+const inputDirFor = (
+  type: "number" | "text",
+  field: SettingsField
+): "auto" | "ltr" => {
+  if (
+    type === "number" ||
+    field.type === "color" ||
+    LTR_INPUT_KEYS.has(field.key)
+  ) {
+    return "ltr";
+  }
+  return "auto";
+};
+
 /**
  * Shared text or number `<input>` for both Settings panels and the Selection bar.
  */
@@ -282,6 +298,7 @@ export const renderTextInput = ({
   type: "number" | "text";
 }) => {
   const idle = idlePlace ? place(idlePlace) : nothing;
+  const inputDir = inputDirFor(type, field);
   return html`
     <input
       aria-activedescendant=${state.tags.activeDescendant}
@@ -294,6 +311,7 @@ export const renderTextInput = ({
       data-draft-key=${state.key}
       ?data-merge-tags=${state.tags.takesTags}
       data-place=${state.draft ? place("settingsDraft") : idle}
+      dir=${inputDir}
       ?disabled=${field.disabled ?? false}
       id=${id}
       max=${limits?.max ?? nothing}

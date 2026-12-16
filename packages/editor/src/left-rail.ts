@@ -20,7 +20,8 @@ export const leftRailStyles = css`
     display: flex;
     flex: 0 0 var(--_mq-left-rail-dock);
     justify-content: flex-end;
-    padding: var(--_mq-float-gap) 0 var(--_mq-float-gap) var(--_mq-float-gap);
+    padding-block: var(--_mq-float-gap);
+    padding-inline: var(--_mq-float-gap) 0;
     pointer-events: none;
     position: relative;
     z-index: var(--_mq-layer-selection-bar);

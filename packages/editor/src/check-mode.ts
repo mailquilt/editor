@@ -291,7 +291,8 @@ export const checkStyles = css`
     font: 500 var(--mq-font-size-small) / 1 var(--mq-font-family);
     max-width: 150px;
     outline: none;
-    padding: 2px 2px 2px 0;
+    padding-block: 2px;
+    padding-inline: 0 2px;
   }
 
   .app[data-phone] .check-select-pill {
@@ -563,11 +564,13 @@ export const checkStyles = css`
    * Firefox 126 and the editor supports 121.
    */
   .inbox-slot {
+    direction: ltr;
     height: var(--_mq-inbox-height);
     width: calc(var(--_mq-inbox-width) * var(--_mq-inbox-zoom));
   }
 
   .phone-slot {
+    direction: ltr;
     height: calc(${unsafeCSS(PHONE_FRAME_HEIGHT_PX)}px * var(--_mq-inbox-zoom));
     width: calc(${unsafeCSS(PHONE_FRAME_PX)}px * var(--_mq-inbox-zoom));
   }
@@ -613,6 +616,7 @@ export const checkStyles = css`
   .inbox-header {
     align-items: center;
     border-bottom: 1px solid var(--_mq-inbox-line);
+    direction: var(--_mq-ui-dir, ltr);
     display: grid;
     gap: var(--mq-space-3);
     grid-template-columns: auto 1fr auto;
@@ -698,6 +702,7 @@ export const checkStyles = css`
   .phone-bar {
     align-items: flex-end;
     color: var(--_mq-inbox-link);
+    direction: var(--_mq-ui-dir, ltr);
     display: flex;
     flex: none;
     font-size: var(--mq-font-size-small);
@@ -759,7 +764,8 @@ export const checkStyles = css`
   .check-dock {
     flex: 0 0 calc(${unsafeCSS(CHECK_PANEL_WIDTH_PX)}px + var(--_mq-float-gap));
     min-width: 0;
-    padding: var(--_mq-float-gap) var(--_mq-float-gap) var(--_mq-float-gap) 0;
+    padding-block: var(--_mq-float-gap);
+    padding-inline: 0 var(--_mq-float-gap);
   }
 
   .check-panel {
@@ -952,7 +958,8 @@ export const checkStyles = css`
     gap: 8px;
     justify-content: space-between;
     margin-top: var(--mq-space-2);
-    padding: 5px 6px 5px 9px;
+    padding-block: 5px;
+    padding-inline: 9px 6px;
   }
 
   .check-fix-banner-text {
@@ -2647,14 +2654,16 @@ const renderInboxHeader = (
           : nothing
       }
       <div class="inbox-lines">
-        ${from ? html`<p class="inbox-sender">${shownFrom}</p>` : nothing}
+        ${from ? html`<p class="inbox-sender"><bdi dir="auto">${shownFrom}</bdi></p>` : nothing}
         <p class="inbox-snippet">
-          ${
-            subject?.trim()
-              ? html`<span class="inbox-subject">${sample(subject)}</span>
-                  ${preheader ? " — " : ""}`
-              : nothing
-          }${preheader}
+          <bdi dir="auto"
+            >${
+              subject?.trim()
+                ? html`<span class="inbox-subject">${sample(subject)}</span>
+                    ${preheader ? " — " : ""}`
+                : nothing
+            }${preheader}</bdi
+          >
         </p>
       </div>
       <span class="inbox-time">${time}</span>
@@ -3581,6 +3590,7 @@ const renderCode = (
       <div
         aria-labelledby=${viewTabId(shown)}
         class="check-code-body thin-scrollbar"
+        dir=${shown === "html" ? "ltr" : nothing}
         id=${VIEW_PANEL_ID}
         role="tabpanel"
         tabindex="0"

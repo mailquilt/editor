@@ -725,7 +725,8 @@ export const canvasStyles = css`
   .app[data-phone]
     .row-frame:first-child
     .block:first-child[aria-current="true"]::after {
-    border-radius: 0 0 var(--_mq-radius-xs) 0;
+    border-radius: 0;
+    border-end-end-radius: var(--_mq-radius-xs);
     bottom: auto;
     inset-block-start: 0;
   }

@@ -146,7 +146,8 @@ export const morePanelStyles = [
     .more-float {
       inset-block: 0;
       inset-inline-end: 0;
-      padding: var(--_mq-float-gap) var(--_mq-float-gap) var(--_mq-float-gap) 0;
+      padding-block: var(--_mq-float-gap);
+      padding-inline: 0 var(--_mq-float-gap);
       pointer-events: none;
       position: absolute;
       z-index: var(--_mq-layer-selection-bar);
@@ -167,14 +168,15 @@ export const morePanelStyles = [
       top: calc(
         var(--_mq-sticky-top) + var(--_mq-top-bar-height) + var(--_mq-float-gap)
       );
-      transform-origin: top right;
+      transform-origin: top var(--_mq-origin-end, right);
       width: calc(var(--_mq-panel-width) - var(--_mq-float-gap));
     }
 
     .more-dock {
       flex: 0 0 var(--_mq-panel-width);
       min-width: 0;
-      padding: var(--_mq-float-gap) var(--_mq-float-gap) var(--_mq-float-gap) 0;
+      padding-block: var(--_mq-float-gap);
+      padding-inline: 0 var(--_mq-float-gap);
     }
 
     .more-panel.docked {
@@ -212,7 +214,8 @@ export const morePanelStyles = [
       gap: 2px;
       justify-content: center;
       min-height: 44px;
-      padding: 8px 10px 8px 14px;
+      padding-block: 8px;
+      padding-inline: 14px 10px;
     }
 
     .more-head-acts {
@@ -362,7 +365,8 @@ export const morePanelStyles = [
       height: 28px;
       justify-content: space-between;
       min-width: 0;
-      padding: 0 8px 0 10px;
+      padding-block: 0;
+      padding-inline: 10px 8px;
       transition:
         background-color 140ms ease,
         border-color 140ms ease,
@@ -376,7 +380,8 @@ export const morePanelStyles = [
 
     .app[data-phone] .ins-col-chip {
       height: 38px;
-      padding: 0 10px 0 12px;
+      padding-block: 0;
+      padding-inline: 12px 10px;
     }
 
     .ins-col-chip .icon {

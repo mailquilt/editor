@@ -214,6 +214,7 @@ const positionDesktopPopover = (
     room.bottom - VIEWPORT_MARGIN_PX
   );
 
+  const isRtl = getComputedStyle(trigger).direction === "rtl";
   let left: number;
   let top: number;
   let originX: "left" | "right";
@@ -222,7 +223,11 @@ const positionDesktopPopover = (
 
   if (source === "rowsList") {
     const rightSpace = window.innerWidth - rect.right - POPOVER_SIDE_GAP_PX;
-    if (rightSpace >= clampedWidth + VIEWPORT_MARGIN_PX) {
+    const leftSpace = rect.left - POPOVER_SIDE_GAP_PX;
+    const openRight = isRtl
+      ? leftSpace < clampedWidth + VIEWPORT_MARGIN_PX && rightSpace > leftSpace
+      : rightSpace >= clampedWidth + VIEWPORT_MARGIN_PX;
+    if (openRight) {
       left = rect.right + POPOVER_SIDE_GAP_PX;
       originX = "left";
     } else {
@@ -241,11 +246,12 @@ const positionDesktopPopover = (
       originY = "bottom";
     }
   } else {
+    const preferredLeft = isRtl ? rect.left : rect.right - clampedWidth;
     left = Math.min(
       window.innerWidth - clampedWidth - VIEWPORT_MARGIN_PX,
-      Math.max(VIEWPORT_MARGIN_PX, rect.right - clampedWidth)
+      Math.max(VIEWPORT_MARGIN_PX, preferredLeft)
     );
-    originX = "right";
+    originX = isRtl ? "left" : "right";
     const belowTop = rect.bottom + POPOVER_GAP_PX;
     const aboveTop = rect.top - POPOVER_GAP_PX - popHeight;
     if (!chosenSide) {
@@ -262,8 +268,8 @@ const positionDesktopPopover = (
     }
   }
 
-  popover.style.insetBlockStart = `${Math.round(top)}px`;
-  popover.style.insetInlineStart = `${Math.round(left)}px`;
+  popover.style.top = `${Math.round(top)}px`;
+  popover.style.left = `${Math.round(left)}px`;
   popover.style.transformOrigin = `${originY} ${originX}`;
   return chosenSide;
 };

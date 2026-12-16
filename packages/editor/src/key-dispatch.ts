@@ -124,11 +124,31 @@ const doNothing = () => {
   // Nothing more.
 };
 
+const horizontalStepFor = (
+  target: Element,
+  key: string,
+  step: ToolbarStep
+): ToolbarStep => {
+  if (
+    (key !== "ArrowLeft" && key !== "ArrowRight") ||
+    (step !== "next" && step !== "previous")
+  ) {
+    return step;
+  }
+  const container = target.parentElement ?? target;
+  if (getComputedStyle(container).direction !== "rtl") {
+    return step;
+  }
+  return step === "next" ? "previous" : "next";
+};
+
 /** Focus along the buttons of the toolbar, or the tabs, that a key was pressed in. */
 const toolbarStep =
   (step: ToolbarStep) =>
-  ({ target }: KeyboardEvent) =>
-    focusToolbarButton(target as Element, step);
+  ({ key, target }: KeyboardEvent) => {
+    const from = target as Element;
+    focusToolbarButton(from, horizontalStepFor(from, key, step));
+  };
 
 /**
  * From a field, where the key moves the cursor unless it goes on to another
@@ -137,7 +157,7 @@ const toolbarStep =
  */
 const fieldStep = (step: ToolbarStep) => (event: KeyboardEvent) => {
   const from = event.target as Element;
-  focusToolbarButton(from, step);
+  focusToolbarButton(from, horizontalStepFor(from, event.key, step));
   if (!from.matches(":focus")) {
     event.preventDefault();
     event.stopPropagation();

@@ -5,10 +5,10 @@ import type { SVGTemplateResult } from "lit";
  * A 16px line icon in the current text color, hidden from assistive technology.
  * Stroke geometry sourced from MIT-licensed Hugeicons (@hugeicons/core-free-icons v4.5.0).
  */
-export const icon = (content: SVGTemplateResult) => html`
+export const icon = (content: SVGTemplateResult, directional = false) => html`
   <svg
     aria-hidden="true"
-    class="icon"
+    class=${directional ? "icon icon-dir" : "icon"}
     fill="none"
     focusable="false"
     stroke="currentColor"
@@ -52,6 +52,7 @@ export const ICONS = {
   bookmark: icon(
     svg`<path d="M4.5 18.212V8.23515C4.5 5.53157 4.5 4.17979 5.32376 3.33989C6.14752 2.5 7.47335 2.5 10.125 2.5H13.875C16.5267 2.5 17.8525 2.5 18.6762 3.33989C19.5 4.17979 19.5 5.53158 19.5 8.23515V18.212C19.5 20.1274 19.5 21.0852 18.8987 21.4076C18.2975 21.7301 17.5234 21.1875 15.9753 20.1024L14.1245 18.805C13.0964 18.0843 12.5824 17.724 12 17.724C11.4176 17.724 10.9036 18.0843 9.87552 18.805L8.02469 20.1024C6.47657 21.1875 5.70252 21.7301 5.10126 21.4076C4.5 21.0852 4.5 20.1274 4.5 18.212Z" />`
   ),
+  /** Border line styles for the inline Border control. */
   borderDashed: icon(
     svg`<path d="M4 12h4M10 12h4M16 12h4" stroke-width="2" />`
   ),
@@ -73,10 +74,12 @@ export const ICONS = {
     svg`<path d="M18 9.00005C18 9.00005 13.5811 15 12 15C10.4188 15 6 9 6 9" />`
   ),
   chevronLeft: icon(
-    svg`<path d="M15 6C15 6 9.00001 10.4189 9 12C8.99999 13.5812 15 18 15 18" />`
+    svg`<path d="M15 6C15 6 9.00001 10.4189 9 12C8.99999 13.5812 15 18 15 18" />`,
+    true
   ),
   chevronRight: icon(
-    svg`<path d="M9.00005 6C9.00005 6 15 10.4189 15 12C15 13.5812 9 18 9 18" />`
+    svg`<path d="M9.00005 6C9.00005 6 15 10.4189 15 12C15 13.5812 9 18 9 18" />`,
+    true
   ),
   clock: icon(
     svg`<circle cx="12" cy="12" r="10" /><path d="M12 8V12L14 14" />`
@@ -187,7 +190,8 @@ export const ICONS = {
   ),
   plus: icon(svg`<path d="M12 4V20M20 12H4" />`),
   redo: icon(
-    svg`<path d="M21 8H9C5.68629 8 3 10.6863 3 14C3 17.3137 5.68629 20 9 20H13" /><path d="M17 4L18.1538 4.87652C20.0513 6.31801 21 7.03875 21 8C21 8.96125 20.0513 9.68199 18.1538 11.1235L17 12" />`
+    svg`<path d="M21 8H9C5.68629 8 3 10.6863 3 14C3 17.3137 5.68629 20 9 20H13" /><path d="M17 4L18.1538 4.87652C20.0513 6.31801 21 7.03875 21 8C21 8.96125 20.0513 9.68199 18.1538 11.1235L17 12" />`,
+    true
   ),
   right: icon(
     svg`<path d="M18.5 12L4.99997 12" /><path d="M13 18C13 18 19 13.5811 19 12C19 10.4188 13 6 13 6" />`
@@ -223,7 +227,8 @@ export const ICONS = {
     svg`<path d="M5.5 3V11.5C5.5 15.0899 8.41015 18 12 18C15.5899 18 18.5 15.0899 18.5 11.5V3" /><path d="M3 21H21" />`
   ),
   undo: icon(
-    svg`<path d="M3 8H15C18.3137 8 21 10.6863 21 14C21 17.3137 18.3137 20 15 20H11" /><path d="M7 4L5.8462 4.87652C3.94873 6.31801 3 7.03875 3 8C3 8.96125 3.94873 9.68199 5.8462 11.1235L7 12" />`
+    svg`<path d="M3 8H15C18.3137 8 21 10.6863 21 14C21 17.3137 18.3137 20 15 20H11" /><path d="M7 4L5.8462 4.87652C3.94873 6.31801 3 7.03875 3 8C3 8.96125 3.94873 9.68199 5.8462 11.1235L7 12" />`,
+    true
   ),
   up: icon(
     svg`<path d="M12 5.5V19" /><path d="M18 11C18 11 13.5811 5.00001 12 5C10.4188 4.99999 6 11 6 11" />`

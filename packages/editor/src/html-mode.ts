@@ -136,6 +136,7 @@ export const createHtmlModeController = (host: HtmlModeHost) => {
   let pointerStartX = 0;
   let pointerStartRatio = DEFAULT_SPLIT_RATIO;
   let dragDeskWidth = 1000;
+  let dragDirSign: -1 | 1 = 1;
 
   const focusTriggerAfterClose = (
     placeName: "htmlModeSwitch" | "htmlSettingsTrigger"
@@ -268,9 +269,11 @@ export const createHtmlModeController = (host: HtmlModeHost) => {
     const rect = trigger.getBoundingClientRect();
     const popWidth = popover.offsetWidth || 284;
     const margin = 8;
+    const isRtl = getComputedStyle(trigger).direction === "rtl";
+    const preferredLeft = isRtl ? rect.left : rect.right - popWidth;
     const left = Math.min(
       window.innerWidth - popWidth - margin,
-      Math.max(margin, rect.right - popWidth)
+      Math.max(margin, preferredLeft)
     );
     const top = rect.bottom + 6;
     popover.style.left = `${Math.round(left)}px`;
@@ -293,7 +296,8 @@ export const createHtmlModeController = (host: HtmlModeHost) => {
       return;
     }
     const delta =
-      (event.clientX - pointerStartX) / Math.max(320, dragDeskWidth);
+      (dragDirSign * (event.clientX - pointerStartX)) /
+      Math.max(320, dragDeskWidth);
     splitRatio = clampRatio(pointerStartRatio + delta);
     host.requestUpdate();
   };
@@ -554,13 +558,18 @@ export const createHtmlModeController = (host: HtmlModeHost) => {
       host.requestUpdate();
     },
     onSeamKeydown: (event: KeyboardEvent) => {
+      const dirSign =
+        event.currentTarget instanceof HTMLElement &&
+        getComputedStyle(event.currentTarget).direction === "rtl"
+          ? -1
+          : 1;
       if (event.key === "ArrowLeft") {
         event.preventDefault();
-        splitRatio = clampRatio(splitRatio - KEYBOARD_SPLIT_STEP);
+        splitRatio = clampRatio(splitRatio - dirSign * KEYBOARD_SPLIT_STEP);
         host.requestUpdate();
       } else if (event.key === "ArrowRight") {
         event.preventDefault();
-        splitRatio = clampRatio(splitRatio + KEYBOARD_SPLIT_STEP);
+        splitRatio = clampRatio(splitRatio + dirSign * KEYBOARD_SPLIT_STEP);
         host.requestUpdate();
       } else if (event.key === "Home") {
         event.preventDefault();
@@ -578,6 +587,7 @@ export const createHtmlModeController = (host: HtmlModeHost) => {
       }
       const desk = (event.currentTarget as HTMLElement).parentElement;
       dragDeskWidth = desk?.clientWidth ?? 1000;
+      dragDirSign = desk && getComputedStyle(desk).direction === "rtl" ? -1 : 1;
       draggingSeam = true;
       pointerStartX = event.clientX;
       pointerStartRatio = splitRatio;
@@ -1220,8 +1230,13 @@ const renderToBlocksBody = (
     }
     event.preventDefault();
     const index = enabled.indexOf(event.target as HTMLButtonElement);
+    const isRtl = getComputedStyle(group).direction === "rtl";
     const step =
-      event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : -1;
+      event.key === "ArrowDown" ||
+      (event.key === "ArrowRight" && !isRtl) ||
+      (event.key === "ArrowLeft" && isRtl)
+        ? 1
+        : -1;
     const next = enabled[(index + step + enabled.length) % enabled.length];
     if (!next) {
       return;
@@ -1512,7 +1527,8 @@ export const htmlModeStyles = css`
     gap: 8px;
     height: 40px;
     justify-content: space-between;
-    padding: 0 10px 0 14px;
+    padding-block: 0;
+    padding-inline: 14px 10px;
   }
 
   .html-card-head-group {
@@ -1570,7 +1586,7 @@ export const htmlModeStyles = css`
     border-radius: 99px;
     display: block;
     height: 100%;
-    transform-origin: left center;
+    transform-origin: var(--_mq-origin-start, left) center;
     transition: transform var(--_mq-dur-press) var(--_mq-ease-out);
     width: 100%;
   }
@@ -1631,7 +1647,8 @@ export const htmlModeStyles = css`
     font-size: var(--mq-font-size-small);
     gap: 4px;
     height: 26px;
-    padding: 0 8px 0 10px;
+    padding-block: 0;
+    padding-inline: 10px 8px;
   }
 
   .html-settings-btn .icon {
@@ -1655,6 +1672,7 @@ export const htmlModeStyles = css`
 
   .html-cm-skeleton {
     background: var(--_mq-cm-bg);
+    direction: ltr;
     display: grid;
     flex: 1 1 auto;
     font-family: var(--_mq-font-family-code);
@@ -1711,6 +1729,7 @@ export const htmlModeStyles = css`
     background: var(--_mq-cm-bg);
     border: 0;
     color: var(--mq-color-text);
+    direction: ltr;
     flex: 1 1 auto;
     font-family: var(--_mq-font-family-code);
     font-size: 12.5px;
@@ -1848,7 +1867,7 @@ export const htmlModeStyles = css`
     gap: 12px;
     padding: 14px;
     position: fixed;
-    transform-origin: top right;
+    transform-origin: top var(--_mq-origin-end, right);
     transition:
       opacity var(--_mq-dur-pop) var(--_mq-ease-out),
       transform var(--_mq-dur-pop) var(--_mq-ease-out);
@@ -1981,7 +2000,8 @@ export const htmlModeStyles = css`
     inset-block-end: 0;
     justify-content: space-between;
     min-height: 48px;
-    padding: 7px 12px calc(7px + env(safe-area-inset-bottom)) 14px;
+    padding-block: 7px calc(7px + env(safe-area-inset-bottom));
+    padding-inline: 14px 12px;
     position: sticky;
     z-index: 2;
   }
