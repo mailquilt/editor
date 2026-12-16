@@ -449,9 +449,9 @@ const summarizeEmailForContext = (document: BlocksDocument): string => {
 /** Builds the prompt bundle for `generateEmail`. */
 export const buildGenerateEmailPrompt = (options: {
   readonly prompt: string;
-  readonly emailStyle?: EmailStyle;
-  readonly mergeTags?: readonly AiMergeTagInput[];
-  readonly customBlocks?: readonly CustomBlockDefinition[];
+  readonly emailStyle?: EmailStyle | undefined;
+  readonly mergeTags?: readonly AiMergeTagInput[] | undefined;
+  readonly customBlocks?: readonly CustomBlockDefinition[] | undefined;
 }): BuiltAiPrompt => {
   const summary = getCoreSchemaSummary(options.customBlocks);
   const systemPrompt = [
@@ -481,10 +481,10 @@ export const buildGenerateEmailPrompt = (options: {
 export const buildProposeEditsPrompt = (options: {
   readonly document: BlocksDocument;
   readonly prompt: string;
-  readonly selection?: AiSelectionTarget;
-  readonly mergeTags?: readonly AiMergeTagInput[];
-  readonly preserveMergeTags?: boolean;
-  readonly customBlocks?: readonly CustomBlockDefinition[];
+  readonly selection?: AiSelectionTarget | undefined;
+  readonly mergeTags?: readonly AiMergeTagInput[] | undefined;
+  readonly preserveMergeTags?: boolean | undefined;
+  readonly customBlocks?: readonly CustomBlockDefinition[] | undefined;
 }): BuiltAiPrompt => {
   const summary = getCoreSchemaSummary(options.customBlocks);
   const systemPrompt = [
@@ -541,9 +541,9 @@ const REWRITE_JSON_SCHEMA: Record<string, unknown> = {
 export const buildRewriteTextPrompt = (options: {
   readonly text: string;
   readonly action: RewriteAction;
-  readonly instruction?: string;
-  readonly targetLanguage?: string;
-  readonly mergeTags?: readonly AiMergeTagInput[];
+  readonly instruction?: string | undefined;
+  readonly targetLanguage?: string | undefined;
+  readonly mergeTags?: readonly AiMergeTagInput[] | undefined;
 }): BuiltAiPrompt => {
   const systemPrompt = [
     "You are Mailquilt's inline copy editor.",
@@ -590,7 +590,7 @@ const EXTRACT_STYLE_JSON_SCHEMA: Record<string, unknown> = {
       additionalProperties: false,
       properties: {
         buttonBackgroundColor: { type: "string" },
-        buttonBorderRadius: { type: "integer" },
+        buttonBorderRadius: { maximum: 100, minimum: 0, type: "integer" },
         emailBackgroundColor: { type: "string" },
         heading1FontSize: { type: "integer" },
         heading2FontSize: { type: "integer" },
@@ -611,7 +611,7 @@ const EXTRACT_STYLE_JSON_SCHEMA: Record<string, unknown> = {
 /** Builds the prompt bundle for `extractEmailStyle`. */
 export const buildExtractEmailStylePrompt = (options: {
   readonly source: string;
-  readonly url?: string;
+  readonly url?: string | undefined;
 }): BuiltAiPrompt => {
   const summary = getCoreSchemaSummary();
   const systemPrompt = [
@@ -619,7 +619,7 @@ export const buildExtractEmailStylePrompt = (options: {
     `Allowed EmailStyle fields: ${summary.emailStyleProps.join(", ")}.`,
     "Rules:",
     "1. Use `#rrggbb` hex colors (solid colors only for `buttonBackgroundColor`; no `rgba()`).",
-    "2. `buttonBorderRadius` is a non-negative whole integer in pixels (0-999).",
+    "2. `buttonBorderRadius` is a non-negative whole integer in pixels (0-100).",
     "3. Font sizes (`textFontSize`, `heading1FontSize`, `heading2FontSize`, `heading3FontSize`) are whole integers in pixels (1-200).",
     "4. Font families (`headingFontFamily`, optional `settings.fontFamily`) must be valid CSS font lists such as `Georgia, 'Times New Roman', serif` or `Arial, Helvetica, sans-serif`.",
     '5. Return JSON only with shape: `{ "style": { ... }, "settings"?: { "backgroundColor"?: "#...", "fontFamily"?: "..." }, "summary": "Human-readable summary of extracted colors, button radius, and fonts" }`.',
@@ -662,8 +662,8 @@ export const buildFixProblemPrompt = (options: {
     | "missing-preheader"
     | "missing-language"
     | "low-contrast";
-  readonly mergeTags?: readonly AiMergeTagInput[];
-  readonly customBlocks?: readonly CustomBlockDefinition[];
+  readonly mergeTags?: readonly AiMergeTagInput[] | undefined;
+  readonly customBlocks?: readonly CustomBlockDefinition[] | undefined;
 }): BuiltAiPrompt => {
   const summary = getCoreSchemaSummary(options.customBlocks);
   const guidanceByKind: Record<typeof options.normalizedProblemKind, string> = {
@@ -712,19 +712,8 @@ const TRANSLATE_EMAIL_JSON_SCHEMA: Record<string, unknown> = {
         properties: {
           alt: { type: "string" },
           content: { type: "object" },
+          href: { type: "string" },
           label: { type: "string" },
-          links: {
-            items: {
-              additionalProperties: false,
-              properties: {
-                label: { type: "string" },
-                url: { type: "string" },
-              },
-              required: ["label"],
-              type: "object",
-            },
-            type: "array",
-          },
           rows: {
             items: {
               items: {
@@ -757,10 +746,10 @@ const TRANSLATE_EMAIL_JSON_SCHEMA: Record<string, unknown> = {
 export const buildTranslateEmailPrompt = (options: {
   readonly document: BlocksDocument;
   readonly targetLocale: string;
-  readonly targetLanguage?: string;
-  readonly direction?: TextDirection;
-  readonly mergeTags?: readonly AiMergeTagInput[];
-  readonly customBlocks?: readonly CustomBlockDefinition[];
+  readonly targetLanguage?: string | undefined;
+  readonly direction?: TextDirection | undefined;
+  readonly mergeTags?: readonly AiMergeTagInput[] | undefined;
+  readonly customBlocks?: readonly CustomBlockDefinition[] | undefined;
 }): BuiltAiPrompt => {
   const summary = getCoreSchemaSummary(options.customBlocks);
   const systemPrompt = [
@@ -768,7 +757,7 @@ export const buildTranslateEmailPrompt = (options: {
     sharedFormatRules(summary),
     [
       "Translation rules:",
-      '1. Return JSON matching `{ "preheader"?: string, "plainText"?: string, "direction"?: "ltr" | "rtl", "blocks": { "<blockId>": { "content"?: RichText, "label"?: string, "alt"?: string, "links"?: [...], "rows"?: [...] } } }`.',
+      '1. Return JSON matching `{ "preheader"?: string, "plainText"?: string, "direction"?: "ltr" | "rtl", "blocks": { "<blockId>": { "content"?: RichText, "label"?: string, "alt"?: string, "href"?: string, "rows"?: [...] } } }`.',
       "2. Preserve every `blockId`, rich-text structure (paragraphs, lists, marks, link `href`), and every Merge Tag (`mergeTag` node `name` and `{{tag}}` tokens) verbatim. You may translate `mergeTag` `fallback` text naturally.",
       '3. Set `"direction": "rtl"` for right-to-left languages (Arabic, Hebrew, Persian, Urdu) and `"ltr"` otherwise.',
       "4. Never alter or invent URLs.",

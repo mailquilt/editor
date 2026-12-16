@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   detectImportFormat,
+  htmlToRichText,
   importBeefree,
   importEmail,
   importHtml,
@@ -514,5 +515,118 @@ describe("importHtml & importEmail", () => {
       "<mjml><mj-body><mj-section><mj-column><mj-raw><script>alert(1)</script><p>Hi</p></mj-raw></mj-column></mj-section></mj-body></mjml>"
     );
     expect(withScript.warnings.map((w) => w.code)).toContain("stripped-script");
+  });
+
+  it("normalizes skewed column widths to sum to 100 and ignores prototype-key lookups", () => {
+    const skewed = importUnlayer({
+      body: {
+        rows: [
+          {
+            cells: [1000, 1, 1],
+            columns: [
+              { contents: [{ type: "text", values: { text: "<p>A</p>" } }] },
+              { contents: [{ type: "text", values: { text: "<p>B</p>" } }] },
+              { contents: [{ type: "text", values: { text: "<p>C</p>" } }] },
+            ],
+          },
+        ],
+        values: { backgroundColor: "constructor" },
+      },
+    });
+    const widths = skewed.document.rows[0]?.columns.map((c) => c.width) ?? [];
+    const beefreeProto = importBeefree({
+      page: {
+        rows: [
+          {
+            columns: [
+              {
+                modules: [
+                  { descriptor: {}, type: "constructor" },
+                  {
+                    descriptor: {
+                      iconsList: {
+                        icons: [
+                          {
+                            image: {
+                              href: "https://example.com",
+                              title: "toString",
+                            },
+                            name: "toString",
+                          },
+                        ],
+                      },
+                    },
+                    type: "social",
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect({
+      beefreeOk: loadDocument(beefreeProto.document).ok,
+      beefreeWarned: beefreeProto.warnings.some(
+        (w) => w.code === "unknown-block"
+      ),
+      minWidth: Math.min(...widths),
+      skewedOk: loadDocument(skewed.document).ok,
+      sum: Math.round(widths.reduce((acc, w) => acc + w, 0) * 100) / 100,
+    }).toStrictEqual({
+      beefreeOk: true,
+      beefreeWarned: true,
+      minWidth: 1,
+      skewedOk: true,
+      sum: 100,
+    });
+  });
+
+  it("unwraps nested wrapper divs/centers, strips comments in format detection, filters/prunes web fonts, and caps nesting depth", () => {
+    const nested = importHtml(
+      "<div><center><table><tr><td>Left</td><td>Right</td></tr></table></center></div>"
+    );
+    const commentedHtml =
+      "<!-- exported from <mjml> --><html><body><p>Hello</p></body></html>";
+    const fontMjml = importMjml(`
+      <mjml>
+        <mj-head>
+          <mj-font name="Lora" href="javascript:alert(1)" />
+          <mj-font name="Lora" href="https://fonts.googleapis.com/css2?family=Lora&display=swap" />
+          <mj-font name="UnusedFont" href="https://fonts.googleapis.com/css2?family=Inter&display=swap" />
+          <mj-attributes>
+            <mj-all font-family="'Lora', Georgia, serif" />
+          </mj-attributes>
+        </mj-head>
+        <mj-body><mj-section><mj-column><mj-text>Hi</mj-text></mj-column></mj-section></mj-body>
+      </mjml>
+    `);
+    const deepHtml = `${"<div>".repeat(400)}<p>Deep</p>${"</div>".repeat(400)}`;
+    const deepMjml = `<mjml><mj-body>${"<mj-wrapper>".repeat(400)}<mj-section><mj-column><mj-text>Deep</mj-text></mj-column></mj-section>${"</mj-wrapper>".repeat(400)}</mj-body></mjml>`;
+    const deepRich = htmlToRichText(
+      `${"<span>".repeat(400)}Hi${"</span>".repeat(400)}`
+    );
+
+    expect({
+      deepHtmlRes: safeImportEmail(deepHtml, { from: "html" }),
+      deepMjmlRes: safeImportEmail(deepMjml, { from: "mjml" }),
+      deepRichOk: deepRich.content.length > 0,
+      detectedCommented: detectImportFormat(commentedHtml),
+      fontNames: fontMjml.document.settings.fonts?.map((f) => f.name),
+      nestedCols: nested.document.rows[0]?.columns.length,
+    }).toStrictEqual({
+      deepHtmlRes: expect.objectContaining({
+        code: "invalid-structure",
+        ok: false,
+      }),
+      deepMjmlRes: expect.objectContaining({
+        code: "invalid-structure",
+        ok: false,
+      }),
+      deepRichOk: true,
+      detectedCommented: "html",
+      fontNames: ["Lora"],
+      nestedCols: 2,
+    });
   });
 });

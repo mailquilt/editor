@@ -9,7 +9,7 @@ The editor is the `<mailquilt-editor>` element, and the [Shell](./shell) is `<ma
 
 ## The editor
 
-`<mailquilt-editor>` has forty-seven properties, five events and thirty-one methods:
+`<mailquilt-editor>` has forty-eight properties, five events and thirty-three methods:
 
 | Name | What it does |
 | --- | --- |
@@ -24,12 +24,13 @@ The editor is the `<mailquilt-editor>` element, and the [Shell](./shell) is `<ma
 | `compatibility` | Controls offline Can I email advisories in Check Mode's collapsible **Client notes** section (`boolean \| CompatibilityCheckOptions`). Defaults to `true` in `<mailquilt-editor>`. Set `false` to hide Client notes or `{ clients?, features? }` to filter advisories. [Check Studio & Translations](./check-studio#email-client-advisories-compatibility) says more. |
 | `customBlocks` | Optional array of `CustomBlockDefinition` objects created with [`defineCustomBlock()`](./custom-blocks), merged over `BUILTIN_CUSTOM_BLOCKS` (so `countdown` works out of the box and can also be overridden). Host definitions appear in a **Custom** section of the Add panel and generate their own Inspector controls automatically. [Custom Blocks](#custom-blocks) says more. |
 | `uploadImage` | A function that uploads an image to your storage and returns a promise of `{ url }`. With it, the Image settings have an Upload / Replace button, and image files can be dropped or pasted on the email. [Upload images](./upload-images) shows one, and what the editor does with it. |
-| `media` | A `MediaLibraryProvider` (`{ list(query) }`) powering Mailquilt's built-in Media Library picker modal (and bottom sheet on phones) for Image Blocks, Video thumbnails, empty Image placeholders, and Simple mode's quick bar. Supports debounced search, folder pills, pagination (`nextCursor`), upload from the modal when `uploadImage` is also set, and empty `alt` text carry-over. Ignored when `pickImage` is set. [Upload images](./upload-images#media-library) shows how to connect one. |
+| `media` | A `MediaLibraryProvider` (`{ list(query) }`) powering Mailquilt's built-in Media Library picker modal (and bottom sheet on phones) for Image Blocks, Video thumbnails, empty Image placeholders, and Simple mode's quick bar. Supports debounced search, a folder sidebar (and phone folder strip), pagination (`nextCursor`), upload from the modal when `uploadImage` is also set, and empty `alt` text carry-over. Ignored when `pickImage` is set. [Upload images](./upload-images#media-library) shows how to connect one. |
 | `pickImage` | A function `(context: ImagePickerContext) => Promise<ImagePickerResult \| null \| undefined>` that replaces Mailquilt's built-in Media Library modal with your app's own image picker. Takes precedence over `media`. Receives `{ blockId, currentSrc, kind, signal }` (`kind` is `"image"` or `"video-thumbnail"`), validates the returned URL through the same allowlist, and carries over `alt` when the Block's alt text is empty and not decorative. [Upload images](./upload-images#bring-your-own-picker) shows how to use it. |
 | `availableLocales` | Optional list of [`AvailableLocale`](./governance#translated-emails-multi-language-variants) (`{ code, label, direction? }`) enabling the top-bar (and phone menu) Locale Switcher for editing multi-language translations in one document. Omit to render zero locale-switcher UI unless the document already contains `translations`. |
 | `canLock` | Optional boolean (`false` by default) allowing the user to apply Design or All locks to unlocked Rows and Blocks from the Right Inspector. See [Governance](./governance#template-locks--permissions). |
 | `canUnlock` | Optional boolean (`false` by default) allowing the user to unlock and edit locked Rows and Blocks (passing `bypassLocks: true` on Commands). |
 | `mergeTagSyntax` | Optional default ESP syntax (`"handlebars" \| "liquid" \| "jinja" \| "mailchimp" \| { open, close }`) for exported HTML, plain text, and Check Studio's HTML syntax switcher. Enables Condition and Repeat sections in the Right Inspector. See [Dynamic emails](./dynamic-emails). |
+| `requireMergeTagFallbacks` | Optional boolean (`false` by default) that flags Merge Tags missing fallback text (`missing-merge-tag-fallback`) in Check Mode. |
 | `updateSyncedRow` | Optional callback `({ syncedRowId, row }) => Promise<void> \| void` called when the user clicks **Update all** on a Synced Row. See [Synced Rows](./governance#synced-rows). |
 | `personas` | Optional list of `TestPersona` profiles (`{ id, name, values }`) powering the Check Studio **Persona** switcher (evaluating Conditions, Loops, and Merge Tag fallbacks live in Inbox preview) and enabling Condition/Repeat Inspector sections. See [Dynamic emails](./dynamic-emails#test-personas--check-studio). |
 | `mergeTags` | Your app's Merge Tags, as an array of `{ name, label, group, fallback, sample, unsubscribe }`, such as `[{ name: "first_name", label: "First name", group: "Subscriber", fallback: "there", sample: "Ana" }]`. `name` is what goes between the braces, and the rest are optional. With it, typing `{{` in text opens a grouped list of tags with an inline Fallback input beneath the caret, and the format bar has a Merge Tag button. `sample` is what Check shows with Show sample values on, and `unsubscribe: true` marks your unsubscribe link's tag. [Merge Tags](#merge-tags) says more. |
@@ -179,7 +180,7 @@ For 24 ready-made MIT Starter emails, see [Starter emails & Saved Rows](./templa
 
 ### Saved Rows
 
-Give the editor the Rows your customers reuse, such as your footer or a product card, and it offers them wherever a Row is added: the Rows list's +, the Add panel and, on a phone, the Add sheet.
+Give the editor the Rows your customers reuse, such as your footer or a product card, and it offers them wherever a Row is added: the Add panel and, on a phone, the Add sheet.
 
 ```js
 const footerEmail = await loadEmail("footer"); // An email you saved, as JSON.
@@ -288,6 +289,7 @@ editor.strings = {
 | `canUnlock` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
 | `mergeTags` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
 | `mergeTagSyntax` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
+| `requireMergeTagFallbacks` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
 | `updateSyncedRow` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
 | `personas` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |
 | `starterEmails` | As on `<mailquilt-editor>`. The Shell passes it to the editor inside. |

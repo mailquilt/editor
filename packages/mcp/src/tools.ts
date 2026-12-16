@@ -340,7 +340,7 @@ const handleListBlockTypes = (
       `Unknown Block type "${blockTypeArg.value}". Available Block types: ${valid}.`
     );
   }
-  return jsonResult(catalog);
+  return jsonResult({ ...catalog, ok: true });
 };
 
 const validateCreateArgs = (
@@ -409,6 +409,35 @@ const applyCreateRows = (
             index: rowIndex,
           }),
         };
+      }
+      const addedRow = loaded.document.rows.at(-1);
+      if (addedRow) {
+        const customMap = resolveCustomBlockMap(
+          customBlocks,
+          BUILTIN_CUSTOM_BLOCKS
+        );
+        for (const column of addedRow.columns) {
+          for (const block of column.blocks) {
+            if (block.type !== "custom") {
+              continue;
+            }
+            const definition = customMap.get(block.props.customType);
+            if (!definition?.validate) {
+              continue;
+            }
+            const check = definition.validate(block.props.data);
+            if (!check.ok) {
+              return {
+                ok: false,
+                result: errorResult(check.reason, {
+                  code: "invalid_document",
+                  index: rowIndex,
+                }),
+              };
+            }
+            block.props.data = { ...check.value };
+          }
+        }
       }
       editor = createEditor({
         ...(customBlocks === undefined ? {} : { customBlocks }),
@@ -518,6 +547,7 @@ const handleReadEmail = async (
   }
   return jsonResult({
     document: target.document,
+    ok: true,
     path: target.relativePath,
     summary: summarizeDocument(target.document),
   });
@@ -560,11 +590,15 @@ const handleApplyCommands = async (
     document: target.document,
   });
   const createdIds: string[] = [];
+  let appliedCount = 0;
 
   for (let index = 0; index < args.commands.length; index += 1) {
     const command: unknown = args.commands[index];
     const applied = editor.apply(command as Command);
     if (!applied.ok) {
+      if (applied.code === "unchanged") {
+        continue;
+      }
       // Roll back completely: discard in-memory mutations and leave any file
       // on disk untouched.
       while (editor.undo()) {
@@ -587,6 +621,7 @@ const handleApplyCommands = async (
         true
       );
     }
+    appliedCount += 1;
     if (applied.createdId !== undefined) {
       createdIds.push(applied.createdId);
     }
@@ -604,6 +639,17 @@ const handleApplyCommands = async (
   const summary = summarizeDocument(verified.document);
 
   if (typeof args.path === "string") {
+    if (appliedCount === 0) {
+      return jsonResult({
+        appliedCount: 0,
+        createdIds,
+        ok: true,
+        ...(target.relativePath === undefined
+          ? {}
+          : { path: target.relativePath }),
+        summary,
+      });
+    }
     try {
       const written = await writeWorkspaceFileAtomic(
         context.root,
@@ -612,7 +658,7 @@ const handleApplyCommands = async (
         { overwrite: true }
       );
       return jsonResult({
-        appliedCount: args.commands.length,
+        appliedCount,
         createdIds,
         ok: true,
         path: written.relativePath,
@@ -627,7 +673,7 @@ const handleApplyCommands = async (
   }
 
   return jsonResult({
-    appliedCount: args.commands.length,
+    appliedCount,
     createdIds,
     document: verified.document,
     ok: true,
@@ -676,6 +722,7 @@ const handleRenderHtml = async (
       gmailStatus: gmailClipped ? "clipped" : "ok",
       html,
       kilobytes: gmailKilobytes(bytes),
+      ok: true,
       ...(target.relativePath === undefined
         ? {}
         : { path: target.relativePath }),
@@ -712,6 +759,7 @@ const handleRenderText = async (
     });
     return jsonResult({
       bytes: Buffer.byteLength(text, "utf-8"),
+      ok: true,
       ...(target.relativePath === undefined
         ? {}
         : { path: target.relativePath }),
@@ -960,6 +1008,7 @@ const handleCheckEmail = async (
     );
     return jsonResult({
       ...(advisories.length > 0 ? { advisoryCount: advisories.length } : {}),
+      ok: true,
       passed: blocking.length === 0,
       ...(target.relativePath === undefined
         ? {}
@@ -1007,6 +1056,7 @@ const handleGetPreviewUrl = async (
       active: false,
       message:
         "No local mailquilt dev server URL is active. Start one with `mailquilt dev [dir]` (or `npx @mailquilt/cli dev [dir]`) and set MAILQUILT_DEV_URL (for example, http://127.0.0.1:4173).",
+      ok: true,
       ...(relativePath === undefined ? {} : { path: relativePath }),
       url: null,
     });
@@ -1032,6 +1082,7 @@ const handleGetPreviewUrl = async (
 
   return jsonResult({
     active: true,
+    ok: true,
     ...(relativePath === undefined ? {} : { path: relativePath }),
     url: parsedUrl.toString(),
   });

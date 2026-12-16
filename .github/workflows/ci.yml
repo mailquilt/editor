@@ -97,7 +97,7 @@ jobs:
           root_infra='^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|turbo\.json|playwright-policy\.ts|patches/|\.github/workflows/ci\.yml|packages/typescript-config/)'
           editor_re="${root_infra}|^packages/(core|renderer|editor)/|^\.github/scripts/shard-playwright\.mjs$"
           docs_re="${root_infra}|^oxlint\.config\.mts$|^apps/docs/|^skills/|^packages/(core|renderer|editor|importers|templates)/|^(README|PROJECT)\.md$|^packages/[^/]+/README\.md$"
-          install_re="${root_infra}|^packages/(core|renderer|editor|importers|install-checks)/|^apps/docs/docs/(_quick-start|_shell|_code)/"
+          install_re="${root_infra}|^packages/(core|renderer|editor|importers|templates|ai|cli|mcp|install-checks)/|^apps/docs/docs/(_quick-start|_shell|_code)/"
 
           editor_changed=$(echo "$changed" | grep -vE '^packages/(core|renderer|editor)/test/' || true)
           docs_changed=$(echo "$changed" | grep -vE '^packages/[^/]+/(test|browser-tests)/' || true)

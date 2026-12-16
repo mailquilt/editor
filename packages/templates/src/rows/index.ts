@@ -25,7 +25,7 @@ import {
 import { heroCentered, heroDarkBand, heroMinimal } from "./heroes.js";
 
 /** All 20 Saved Rows in catalog order, ready for `<mailquilt-editor>`'s `savedRows` property. */
-export const SAVED_ROWS: readonly TemplateSavedRow[] = [
+export const SAVED_ROWS: readonly TemplateSavedRow[] = Object.freeze([
   // Headers (3)
   headerWordmark,
   headerNavigation,
@@ -52,4 +52,4 @@ export const SAVED_ROWS: readonly TemplateSavedRow[] = [
   footerMarketing,
   footerTransactional,
   personalSignOff,
-];
+]);

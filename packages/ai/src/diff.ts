@@ -84,8 +84,9 @@ const BLOCK_TYPE_LABELS: Record<string, string> = {
 };
 
 const labelForBlockType = (type: string): string =>
-  BLOCK_TYPE_LABELS[type] ??
-  `${type.slice(0, 1).toUpperCase()}${type.slice(1)}`;
+  Object.hasOwn(BLOCK_TYPE_LABELS, type)
+    ? (BLOCK_TYPE_LABELS[type] as string)
+    : `${type.slice(0, 1).toUpperCase()}${type.slice(1)}`;
 
 const pushMergedSegment = (
   segments: TextDiffSegment[],

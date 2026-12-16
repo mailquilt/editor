@@ -3,7 +3,6 @@ import {
   defineSavedRow,
   dividerBlock,
   doc,
-  linkText,
   menuBlock,
   p,
   pad,
@@ -11,6 +10,7 @@ import {
   row,
   singleColRow,
   tag,
+  tagLink,
   textBlock,
 } from "../builders.js";
 import type { TemplateSavedRow } from "../types.js";
@@ -138,8 +138,8 @@ export const headerAnnouncement: TemplateSavedRow =
             "sr-ha-text",
             doc(
               p(
-                "Spring archive closes ",
-                linkText("on {{offer_expires}}", "{{cta_url}}"),
+                "Spring archive closes on ",
+                tagLink("offer_expires", "{{cta_url}}"),
                 " — free ground shipping on orders over $75."
               )
             ),

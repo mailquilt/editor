@@ -38,7 +38,7 @@ export interface HtmlDocumentSummary {
 }
 
 export interface BlocksDocumentSummary {
-  readonly kind?: "blocks";
+  readonly kind: "blocks";
   readonly version: number;
   readonly settings: {
     readonly width: number;
@@ -228,6 +228,7 @@ export const summarizeDocument = (document: EmailDocument): DocumentSummary => {
   const { settings } = document;
   return {
     blockCount,
+    kind: "blocks",
     rowCount: rows.length,
     rows,
     settings: {

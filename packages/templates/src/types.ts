@@ -455,44 +455,84 @@ export interface TemplateMergeTag {
   readonly unsubscribe?: true;
 }
 
+/** Minimal structural document accepted by `applyBrandToDocument()` (both `TemplateDocument` and `@mailquilt/core`'s `BlocksDocument`). */
+export interface BrandableDocument {
+  readonly kind: "blocks";
+  readonly version: number;
+  readonly settings: {
+    readonly backgroundColor: string;
+    readonly fontFamily: string;
+    readonly preheader?: string | undefined;
+    readonly style?:
+      | {
+          readonly emailBackgroundColor?: string | undefined;
+          readonly textColor?: string | undefined;
+          readonly linkColor?: string | undefined;
+          readonly buttonBackgroundColor?: string | undefined;
+          readonly buttonBorderRadius?: number | undefined;
+          readonly headingFontFamily?: string | undefined;
+          readonly heading1FontSize?: number | undefined;
+          readonly heading2FontSize?: number | undefined;
+          readonly heading3FontSize?: number | undefined;
+          readonly textFontSize?: number | undefined;
+        }
+      | undefined;
+  };
+  readonly rows: readonly {
+    readonly id: string;
+    readonly props: {
+      readonly backgroundColor?: string | undefined;
+    };
+    readonly columns: readonly {
+      readonly id: string;
+      readonly width: number;
+      readonly blocks: readonly {
+        readonly id: string;
+        readonly type: string;
+        readonly props: unknown;
+      }[];
+    }[];
+  }[];
+}
+
 /** Brand tokens accepted by `applyBrand()`, `applyBrandToDocument()`, and `applyBrandToRow()`. */
 export interface BrandTokens {
-  /** Primary brand accent color (`#rgb` or `#rrggbb`) for buttons and links. */
-  readonly accentColor?: string;
-  /** Primary body and heading text color (`#rgb` or `#rrggbb`). */
-  readonly textColor?: string;
-  /** Outer workspace canvas background behind the email (`#rgb` or `#rrggbb`). */
-  readonly canvasBackgroundColor?: string;
-  /** Inner paper background behind email Rows (`#rgb` or `#rrggbb`). */
-  readonly emailBackgroundColor?: string;
+  /** Primary brand accent color (`#rgb`, `#rrggbb`, or `rgb()`) for buttons and links. */
+  readonly accentColor?: string | undefined;
+  /** Primary body and heading text color (`#rgb`, `#rrggbb`, `rgb()`, or `rgba()`). */
+  readonly textColor?: string | undefined;
+  /** Outer workspace canvas background behind the email (`#rgb`, `#rrggbb`, `rgb()`, or `rgba()`). */
+  readonly canvasBackgroundColor?: string | undefined;
+  /** Inner paper background behind email Rows (`#rgb`, `#rrggbb`, `rgb()`, or `rgba()`). */
+  readonly emailBackgroundColor?: string | undefined;
   /** Dark surface background used by dark hero, CTA, and dark footer bands. */
-  readonly darkSurfaceColor?: string;
+  readonly darkSurfaceColor?: string | undefined;
   /** Primary body font stack (for example `"Arial, Helvetica, sans-serif"`). */
-  readonly fontFamily?: string;
+  readonly fontFamily?: string | undefined;
   /** Optional heading font stack (for example `"Georgia, 'Times New Roman', serif"`). */
-  readonly headingFontFamily?: string;
+  readonly headingFontFamily?: string | undefined;
   /** Button corner radius in pixels (`0`–`100`). */
-  readonly buttonBorderRadius?: number;
+  readonly buttonBorderRadius?: number | undefined;
   /**
    * Optional static values for Merge Tags (for example `{ company_name: "Kestrel" }`).
    * Matching Merge Tags are baked into the returned document; omitted tags remain dynamic.
    */
-  readonly values?: Readonly<Record<string, string>>;
+  readonly values?: Readonly<Record<string, string>> | undefined;
 }
 
 /** Filter criteria accepted by `filterStarters()`. */
 export interface StarterFilterCriteria {
-  readonly category?: StarterEmailCategory;
-  readonly stream?: TemplateStream;
-  readonly tier?: TemplateTier;
-  readonly tone?: TemplateTone;
-  readonly vertical?: TemplateVertical;
-  readonly query?: string;
+  readonly category?: StarterEmailCategory | undefined;
+  readonly stream?: TemplateStream | undefined;
+  readonly tier?: TemplateTier | undefined;
+  readonly tone?: TemplateTone | undefined;
+  readonly vertical?: TemplateVertical | undefined;
+  readonly query?: string | undefined;
 }
 
 /** Filter criteria accepted by `filterSavedRows()`. */
 export interface SavedRowFilterCriteria {
-  readonly category?: SavedRowCategory;
-  readonly inheritsEmailStyle?: boolean;
-  readonly query?: string;
+  readonly category?: SavedRowCategory | undefined;
+  readonly inheritsEmailStyle?: boolean | undefined;
+  readonly query?: string | undefined;
 }

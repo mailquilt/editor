@@ -61,10 +61,12 @@ export const detectImportFormat = (input: unknown): ImportFormat | null => {
     }
     return null;
   }
-  if (MJML_TAG_PATTERN.test(trimmed)) {
+  // Strip HTML comments so comments mentioning `<mjml>` do not misclassify HTML.
+  const uncommented = trimmed.replaceAll(/<!--[\s\S]*?-->/gu, "");
+  if (MJML_TAG_PATTERN.test(uncommented)) {
     return "mjml";
   }
-  if (HTML_TAG_PATTERN.test(trimmed)) {
+  if (HTML_TAG_PATTERN.test(uncommented)) {
     return "html";
   }
   return null;

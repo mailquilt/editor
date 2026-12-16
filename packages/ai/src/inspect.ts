@@ -164,48 +164,150 @@ export const extractDocumentMergeTags = (
   return [...found].toSorted();
 };
 
-/** Collects every existing image/thumbnail `http(s):` URL already present in a document. */
+const isAsciiWhitespace = (ch: string): boolean =>
+  ch === " " || ch === "\t" || ch === "\n" || ch === "\r" || ch === "\f";
+
+const isAttrNameTerminator = (ch: string): boolean =>
+  isAsciiWhitespace(ch) || ch === "=" || ch === ">" || ch === "/";
+
+const readAttrValue = (
+  html: string,
+  start: number
+): { end: number; value: string } => {
+  const quote = html[start];
+  if (quote === '"' || quote === "'") {
+    const close = html.indexOf(quote, start + 1);
+    if (close === -1) {
+      return { end: html.length, value: html.slice(start + 1) };
+    }
+    return { end: close + 1, value: html.slice(start + 1, close) };
+  }
+  let pos = start;
+  while (
+    pos < html.length &&
+    !isAsciiWhitespace(html[pos] ?? "") &&
+    html[pos] !== ">"
+  ) {
+    pos += 1;
+  }
+  return { end: pos, value: html.slice(start, pos) };
+};
+
+const scanImgTagSrcs = (
+  html: string,
+  start: number
+): { end: number; srcs: string[] } => {
+  const srcs: string[] = [];
+  let pos = start;
+  while (pos < html.length) {
+    while (
+      pos < html.length &&
+      (isAsciiWhitespace(html[pos] ?? "") || html[pos] === "/")
+    ) {
+      pos += 1;
+    }
+    if (pos >= html.length || html[pos] === ">") {
+      return { end: pos + 1, srcs };
+    }
+    const nameStart = pos;
+    while (pos < html.length && !isAttrNameTerminator(html[pos] ?? "")) {
+      pos += 1;
+    }
+    const attrName = html.slice(nameStart, pos).toLowerCase();
+    while (pos < html.length && isAsciiWhitespace(html[pos] ?? "")) {
+      pos += 1;
+    }
+    if (html[pos] !== "=") {
+      continue;
+    }
+    pos += 1;
+    while (pos < html.length && isAsciiWhitespace(html[pos] ?? "")) {
+      pos += 1;
+    }
+    const { end, value } = readAttrValue(html, pos);
+    pos = end;
+    if (attrName === "src") {
+      const trimmed = value.trim();
+      if (trimmed.length > 0) {
+        srcs.push(trimmed);
+      }
+    }
+  }
+  return { end: html.length, srcs };
+};
+
+/** Extracts exact `src` attribute URLs from `<img>` tags inside an HTML fragment (quote-aware, ignoring `data-src`). */
+export const extractHtmlImgUrls = (html: string): string[] => {
+  const urls: string[] = [];
+  const lower = html.toLowerCase();
+  let pos = 0;
+  while (pos < html.length) {
+    const tagStart = lower.indexOf("<img", pos);
+    if (tagStart === -1) {
+      break;
+    }
+    const afterName = tagStart + 4;
+    const nextChar = html[afterName] ?? "";
+    if (
+      afterName < html.length &&
+      !isAsciiWhitespace(nextChar) &&
+      nextChar !== "/" &&
+      nextChar !== ">"
+    ) {
+      pos = afterName;
+      continue;
+    }
+    const { end, srcs } = scanImgTagSrcs(html, afterName);
+    for (const src of srcs) {
+      urls.push(src);
+    }
+    pos = end;
+  }
+  return urls;
+};
+
+const addNonEmptyUrl = (urls: Set<string>, value: unknown): void => {
+  if (typeof value === "string" && value.length > 0) {
+    urls.add(value);
+  }
+};
+
+const collectBlockImageUrls = (
+  block: BlocksDocument["rows"][number]["columns"][number]["blocks"][number],
+  urls: Set<string>
+): void => {
+  const props = block.props as Record<string, unknown>;
+  if (block.type === "image") {
+    addNonEmptyUrl(urls, props.src);
+    return;
+  }
+  if (block.type === "video") {
+    addNonEmptyUrl(urls, props.thumbnail);
+    addNonEmptyUrl(urls, props.playThumbnail);
+    return;
+  }
+  if (block.type === "html" && typeof props.html === "string") {
+    for (const src of extractHtmlImgUrls(props.html)) {
+      urls.add(src);
+    }
+    return;
+  }
+  if (block.type === "custom") {
+    addNonEmptyUrl(urls, block.props.data.imageUrl);
+  }
+};
+
+/** Collects every image, video thumbnail, playThumbnail, HTML `<img>`, and background image URL in a document. */
 export const extractDocumentImageUrls = (
   document: BlocksDocument
 ): Set<string> => {
   const urls = new Set<string>();
   for (const row of document.rows) {
-    if (
-      typeof row.props.backgroundImage?.url === "string" &&
-      row.props.backgroundImage.url.length > 0
-    ) {
-      urls.add(row.props.backgroundImage.url);
-    }
+    addNonEmptyUrl(urls, row.props.backgroundImage?.url);
     for (const column of row.columns) {
-      if (
-        typeof column.props.backgroundImage?.url === "string" &&
-        column.props.backgroundImage.url.length > 0
-      ) {
-        urls.add(column.props.backgroundImage.url);
-      }
+      addNonEmptyUrl(urls, column.props.backgroundImage?.url);
       for (const block of column.blocks) {
-        const props = block.props as Record<string, unknown>;
-        if (
-          block.type === "image" &&
-          typeof props.src === "string" &&
-          props.src.length > 0
-        ) {
-          urls.add(props.src);
-        }
-        if (
-          block.type === "video" &&
-          typeof props.thumbnail === "string" &&
-          props.thumbnail.length > 0
-        ) {
-          urls.add(props.thumbnail);
-        }
-        if (
-          block.type === "custom" &&
-          typeof block.props.data.imageUrl === "string" &&
-          block.props.data.imageUrl.length > 0
-        ) {
-          urls.add(block.props.data.imageUrl);
-        }
+        collectBlockImageUrls(block, urls);
       }
     }
   }

@@ -886,12 +886,14 @@ export const v6EditorAndRenderer = (
   editor.mergeTagSyntax = v6Syntax;
   editor.updateSyncedRow = v6SyncedRowHandler;
   editor.personas = [v6Persona];
+  editor.requireMergeTagFallbacks = true;
   shell.availableLocales = [v6Locale];
   shell.canLock = true;
   shell.canUnlock = false;
   shell.mergeTagSyntax = v6CustomSyntax;
   shell.updateSyncedRow = v6SyncedRowHandler;
   shell.personas = [v6Persona];
+  shell.requireMergeTagFallbacks = true;
 
   const doc = createEmail();
   const evaluated = evaluateCondition(v6Condition, v6Persona.values);

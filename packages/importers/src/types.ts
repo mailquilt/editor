@@ -59,7 +59,7 @@ export interface ImportWarning {
   /** Plain-English explanation of what changed or could not be mapped 1:1. */
   readonly message: string;
   /** Optional location in the source input (for example `"body.rows[0].columns[1]"` or `"mj-head.mj-style"`). */
-  readonly path?: string;
+  readonly path?: string | undefined;
 }
 
 /** Shared options for all format importers. */
@@ -69,15 +69,15 @@ export interface ImportOptions {
    * a sanitized `html` Block. When `false`, they are downgraded to plain text
    * (or dropped if no readable text remains).
    */
-  readonly allowHtmlFallback?: boolean;
+  readonly allowHtmlFallback?: boolean | undefined;
   /** Default BCP 47 language code to apply when the source specifies none. */
-  readonly defaultLanguage?: string;
+  readonly defaultLanguage?: string | undefined;
 }
 
 /** Options for `importEmail()` and `safeImportEmail()`. */
 export interface ImportEmailOptions extends ImportOptions {
   /** Explicit source format, or `"auto"` (default) to detect automatically. */
-  readonly from?: "auto" | ImportFormat;
+  readonly from?: "auto" | ImportFormat | undefined;
 }
 
 /** Result returned by every importer. `document` is guaranteed to pass `loadBlocksDocument()`. */

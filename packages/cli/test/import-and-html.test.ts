@@ -63,17 +63,50 @@ describe("mailquilt import & HtmlDocument CLI support", () => {
     expect(code).toBe(0);
     const envelope = JSON.parse(run.getStdout()) as {
       format: string;
+      ok?: boolean;
       out: string;
     };
     expect(envelope).toMatchObject({
       format: "mjml",
+      ok: true,
       out: "out/welcome.json",
+    });
+
+    const stdoutRun = makeBufferIo(dir);
+    const stdoutCode = await runCli(
+      ["import", "welcome.mjml", "--json"],
+      stdoutRun.io
+    );
+    expect(stdoutCode).toBe(0);
+    expect(JSON.parse(stdoutRun.getStdout())).toMatchObject({
+      format: "mjml",
+      ok: true,
     });
 
     const saved = JSON.parse(
       readFileSync(path.join(dir, "out/welcome.json"), "utf-8")
     );
     expect(loadDocument(saved)).toMatchObject({ ok: true });
+  });
+
+  it("forwards injected stdin/stdout streams from mailquilt mcp to @mailquilt/mcp", async () => {
+    const dir = makeTempDir();
+    const run = makeBufferIo(dir);
+    const pingInput = {
+      async *[Symbol.asyncIterator]() {
+        yield `${JSON.stringify({ id: 1, jsonrpc: "2.0", method: "ping" })}\n`;
+      },
+    };
+    const code = await runCli(["mcp", "--root", dir], {
+      ...run.io,
+      stdin: pingInput,
+    });
+    expect(code).toBe(0);
+    expect(JSON.parse(run.getStdout().trim())).toStrictEqual({
+      id: 1,
+      jsonrpc: "2.0",
+      result: {},
+    });
   });
 
   it("renders and checks HtmlDocument JSON files via mailquilt render and mailquilt check", async () => {

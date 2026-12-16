@@ -386,7 +386,9 @@ const mapBeefreeModule = (
 ): Block | undefined => {
   const rawType = typeof mod.type === "string" ? mod.type.toLowerCase() : "";
   const shortType = rawType.replace(/^mailup-bee-newsletter-modules-/u, "");
-  const handler = BEEFREE_MODULE_HANDLERS[shortType];
+  const handler = Object.hasOwn(BEEFREE_MODULE_HANDLERS, shortType)
+    ? BEEFREE_MODULE_HANDLERS[shortType]
+    : undefined;
   if (!handler) {
     warnings.push({
       code: "unknown-block",

@@ -143,4 +143,82 @@ describe(createFetchAiAdapter, () => {
       adapter.complete(sampleRequest, { signal: controller.signal })
     ).rejects.toMatchObject({ name: "AbortError" });
   });
+
+  it("throws on mid-stream abort instead of emitting synthetic done, and cancels reader on early done", async () => {
+    const controller = new AbortController();
+    const abortStream = new ReadableStream<Uint8Array>({
+      start(ctrl) {
+        ctrl.enqueue(new TextEncoder().encode('data: {"delta":"partial"}\n\n'));
+      },
+    });
+    const abortFetch = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(abortStream, {
+        headers: { "content-type": "text/event-stream" },
+        status: 200,
+      })
+    );
+    const abortAdapter = createFetchAiAdapter("/api/ai", { fetch: abortFetch });
+    const consumeAborted = async () => {
+      const events: unknown[] = [];
+      for await (const ev of abortAdapter.stream?.(sampleRequest, {
+        signal: controller.signal,
+      }) ?? []) {
+        events.push(ev);
+        controller.abort();
+      }
+      return events;
+    };
+    await expect(consumeAborted()).rejects.toMatchObject({
+      name: "AbortError",
+    });
+
+    let readerCancelled = false;
+    const earlyDoneStream = new ReadableStream<Uint8Array>({
+      cancel() {
+        readerCancelled = true;
+      },
+      start(ctrl) {
+        ctrl.enqueue(
+          new TextEncoder().encode(
+            'data: {"type":"done","text":"{\\"ok\\":true}"}\n\n'
+          )
+        );
+      },
+    });
+    const doneFetch = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(earlyDoneStream, {
+        headers: { "content-type": "text/event-stream" },
+        status: 200,
+      })
+    );
+    const doneAdapter = createFetchAiAdapter("/api/ai", { fetch: doneFetch });
+    for await (const _ev of doneAdapter.stream?.(sampleRequest) ?? []) {
+      // Drain stream
+    }
+    expect(readerCancelled).toBe(true);
+
+    const multiFrameController = new AbortController();
+    const multiFrameFetch = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response('data: {"delta":"one"}\n\ndata: [DONE]\n\n', {
+        headers: { "content-type": "text/event-stream" },
+        status: 200,
+      })
+    );
+    const multiFrameAdapter = createFetchAiAdapter("/api/ai", {
+      fetch: multiFrameFetch,
+    });
+    const seenTypes: string[] = [];
+    const consumeMultiFrame = async () => {
+      for await (const ev of multiFrameAdapter.stream?.(sampleRequest, {
+        signal: multiFrameController.signal,
+      }) ?? []) {
+        seenTypes.push(ev.type);
+        multiFrameController.abort();
+      }
+    };
+    await expect(consumeMultiFrame()).rejects.toMatchObject({
+      name: "AbortError",
+    });
+    expect(seenTypes).toStrictEqual(["delta"]);
+  });
 });

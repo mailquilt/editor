@@ -12,6 +12,8 @@ import {
   filterStarters,
   footerMarketing,
   footerTransactional,
+  headerAnnouncement,
+  headerWordmark,
   heroMinimal,
   mergeTagsForStream,
   oneTimeCode,
@@ -477,6 +479,168 @@ describe("brand hydration", () => {
       otpHasH1Title: true,
       shippingHasH1Title: true,
       surveyButtonFills: ["#e4e4e7", "#52525b", undefined],
+    });
+  });
+
+  it("hardens dark-paper inheritance, color/URL/label validation, and rgb contrast", () => {
+    const inheritedRowDoc = {
+      kind: "blocks" as const,
+      rows: [
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "t-dark",
+                  props: {
+                    color: "#111113",
+                    content: {
+                      content: [
+                        {
+                          content: [{ text: "Body", type: "text" as const }],
+                          type: "paragraph" as const,
+                        },
+                      ],
+                      type: "doc" as const,
+                    },
+                  },
+                  type: "text" as const,
+                },
+                {
+                  id: "v-1",
+                  props: {
+                    label: "{{video_label}}",
+                    thumbnail: "{{thumb_url}}",
+                    url: "{{video_url}}",
+                  },
+                  type: "video" as const,
+                },
+              ],
+              id: "c1",
+              props: {},
+              width: 100,
+            },
+          ],
+          id: "r1",
+          props: {},
+        },
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "t-fff",
+                  props: {
+                    color: "#111113",
+                    content: {
+                      content: [
+                        {
+                          content: [{ text: "Short", type: "text" as const }],
+                          type: "paragraph" as const,
+                        },
+                      ],
+                      type: "doc" as const,
+                    },
+                  },
+                  type: "text" as const,
+                },
+              ],
+              id: "c2",
+              props: {},
+              width: 100,
+            },
+          ],
+          id: "r2",
+          props: { backgroundColor: "#fff" },
+        },
+      ],
+      settings: {
+        backgroundColor: "#f4f4f5",
+        fontFamily: "Arial, Helvetica, sans-serif",
+        width: 600,
+      },
+      version: 7 as const,
+    };
+
+    const unsafeJsUrl = `${"javascript"}:alert(1)`;
+    const brandedDark = applyBrandToDocument(inheritedRowDoc, {
+      emailBackgroundColor: "#111113",
+      textColor: "#f4f4f5",
+      values: {
+        thumb_url: unsafeJsUrl,
+        video_label: "   ",
+        video_url: unsafeJsUrl,
+      },
+    });
+    const invalidTokens = applyBrand(welcomeEmail, {
+      accentColor: "rgba(0, 0, 0, 0.5)",
+      canvasBackgroundColor: "not-a-color",
+      darkSurfaceColor: "invalid",
+      emailBackgroundColor: "bad",
+      fontFamily: "Arial; color: red",
+      headingFontFamily: "Georgia; bad",
+      textColor: "not-a-color",
+      values: { cta_url: unsafeJsUrl, logo_url: unsafeJsUrl },
+    });
+    const hashAnchorResult = applyBrand(welcomeEmail, {
+      values: { cta_url: "#pricing" },
+    });
+
+    const tDark = brandedDark.rows[0]?.columns[0]?.blocks[0];
+    const v1 = brandedDark.rows[0]?.columns[0]?.blocks[1];
+    const tFff = brandedDark.rows[1]?.columns[0]?.blocks[0];
+
+    expect({
+      brandedDarkOk: loadBlocksDocument(brandedDark).ok,
+      clonedVerticals: invalidTokens.verticals !== welcomeEmail.verticals,
+      hashAnchorOk: loadBlocksDocument(hashAnchorResult.email).ok,
+      invalidTokensOk: loadBlocksDocument(invalidTokens.email).ok,
+      rgbDark: contrastTextColor("rgb(17, 17, 19)"),
+      rgbLight: contrastTextColor("rgb(250, 204, 21)"),
+      tDarkColor: tDark?.type === "text" ? tDark.props.color : undefined,
+      tFffColor: tFff?.type === "text" ? tFff.props.color : undefined,
+      videoKeptSafe:
+        v1?.type === "video" &&
+        v1.props.label === "{{video_label}}" &&
+        v1.props.url === "{{video_url}}" &&
+        v1.props.thumbnail === "{{thumb_url}}",
+    }).toStrictEqual({
+      brandedDarkOk: true,
+      clonedVerticals: true,
+      hashAnchorOk: true,
+      invalidTokensOk: true,
+      rgbDark: "#ffffff",
+      rgbLight: "#111113",
+      tDarkColor: "#f4f4f5",
+      tFffColor: "#f4f4f5",
+      videoKeptSafe: true,
+    });
+  });
+
+  it("deep-freezes catalog exports and uses an atomic mergeTag in headerAnnouncement", () => {
+    const firstBlock = headerAnnouncement.row.columns[0]?.blocks[0];
+    const paragraph =
+      firstBlock?.type === "text" ? firstBlock.props.content.content[0] : null;
+    const hasAtomicOfferExpires =
+      paragraph?.type === "paragraph" &&
+      Boolean(
+        paragraph.content?.some(
+          (node) =>
+            node.type === "mergeTag" && node.attrs.name === "offer_expires"
+        )
+      );
+
+    expect({
+      frozenList:
+        Object.isFrozen(STARTER_EMAILS) && Object.isFrozen(SAVED_ROWS),
+      frozenNested:
+        Object.isFrozen(welcomeEmail.email.settings) &&
+        Object.isFrozen(headerWordmark.row),
+      hasAtomicOfferExpires,
+    }).toStrictEqual({
+      frozenList: true,
+      frozenNested: true,
+      hasAtomicOfferExpires: true,
     });
   });
 });

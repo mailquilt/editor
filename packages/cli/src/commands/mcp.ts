@@ -76,7 +76,12 @@ export const runMcp = async (
       : undefined;
 
   try {
-    await startMcpStdioServer({ devUrl, root });
+    await startMcpStdioServer({
+      devUrl,
+      ...(io.stdin === undefined ? {} : { input: io.stdin }),
+      output: io.stdout,
+      root,
+    });
   } catch (error) {
     io.stderr.write(`mailquilt mcp: ${errorMessage(error)}\n`);
     return 1;

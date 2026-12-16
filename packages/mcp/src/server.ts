@@ -1,12 +1,17 @@
-import { createInterface } from "node:readline";
-import type { Readable, Writable } from "node:stream";
-
 import type { CustomBlockDefinition } from "@mailquilt/core";
 
 import packageJson from "../package.json" with { type: "json" };
 import { dispatchTool, getToolDefinitions } from "./tools.js";
 import type { McpToolDefinition, McpToolResult, ToolContext } from "./tools.js";
 import { canonicalizeRoot } from "./workspace.js";
+
+/** Minimal readable stream shape accepted by `McpServer.startStdio()` and `startMcpStdioServer()`. */
+export type McpInputStream = AsyncIterable<Uint8Array | string>;
+
+/** Minimal writable stream shape accepted by `McpServer.startStdio()` and `startMcpStdioServer()`. */
+export interface McpOutputStream {
+  readonly write: (chunk: string) => unknown;
+}
 
 const SUPPORTED_PROTOCOL_VERSIONS = [
   "2025-11-25",
@@ -73,7 +78,10 @@ export interface McpServer {
   /** Parses and dispatches one newline-delimited JSON-RPC line from stdio. */
   readonly handleLine: (line: string) => Promise<string | null>;
   /** Connects the server to `input` (default `process.stdin`) and `output` (default `process.stdout`). */
-  readonly startStdio: (input?: Readable, output?: Writable) => Promise<void>;
+  readonly startStdio: (
+    input?: McpInputStream,
+    output?: McpOutputStream
+  ) => Promise<void>;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -281,18 +289,34 @@ export const createMcpServer = (options: McpServerOptions = {}): McpServer => {
   };
 
   const startStdio = async (
-    input: Readable = process.stdin,
-    output: Writable = process.stdout
+    input: McpInputStream = process.stdin,
+    output: McpOutputStream = process.stdout
   ): Promise<void> => {
-    const lines = createInterface({
-      crlfDelay: Number.POSITIVE_INFINITY,
-      input,
-    });
-    for await (const line of lines) {
-      const response = await handleLine(line);
+    const decoder = new TextDecoder();
+    let buffer = "";
+    const flushLine = async (rawLine: string) => {
+      const response = await handleLine(rawLine);
       if (response !== null) {
         output.write(`${response}\n`);
       }
+    };
+    for await (const chunk of input) {
+      buffer +=
+        typeof chunk === "string"
+          ? chunk
+          : decoder.decode(chunk, { stream: true });
+      let newlineIndex = buffer.indexOf("\n");
+      while (newlineIndex !== -1) {
+        const line = buffer.slice(0, newlineIndex).replace(/\r$/u, "");
+        buffer = buffer.slice(newlineIndex + 1);
+        // oxlint-disable-next-line no-await-in-loop -- JSON-RPC stdio lines must be handled sequentially in arrival order.
+        await flushLine(line);
+        newlineIndex = buffer.indexOf("\n");
+      }
+    }
+    buffer += decoder.decode();
+    if (buffer.length > 0) {
+      await flushLine(buffer.replace(/\r$/u, ""));
     }
   };
 
@@ -309,8 +333,8 @@ export const createMcpServer = (options: McpServerOptions = {}): McpServer => {
 /** Starts the Mailquilt MCP stdio server and resolves once stdin closes. */
 export const startMcpStdioServer = async (
   options: McpServerOptions & {
-    readonly input?: Readable | undefined;
-    readonly output?: Writable | undefined;
+    readonly input?: McpInputStream | undefined;
+    readonly output?: McpOutputStream | undefined;
   } = {}
 ): Promise<void> => {
   const server = createMcpServer(options);

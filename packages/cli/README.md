@@ -108,7 +108,7 @@ Options:
 - `-o, --out <path>` — write JSON output to a file instead of `stdout`
 - `--no-html-fallback` — downgrade unrecognized HTML fragments to plain text instead of wrapping them in sanitized HTML Blocks
 - `--language <code>` — set `settings.language` on the imported document
-- `--json` — print `{ format, warnings, document }` (or `{ format, out, warnings }` when combined with `-o/--out`) as JSON
+- `--json` — print `{ ok: true, format, warnings, document }` (or `{ ok: true, format, out, warnings }` when combined with `-o/--out`) as JSON
 - `-h, --help` — show command help
 
 Pass `-` as the file argument to read input from `stdin`.

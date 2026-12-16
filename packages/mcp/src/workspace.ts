@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { realpathSync } from "node:fs";
 import {
+  link,
   lstat,
   mkdir,
   readFile,
@@ -115,20 +116,23 @@ const validateCandidate = (
   if (typeof inputPath !== "string" || inputPath.trim() === "") {
     throw new WorkspacePathError(
       "invalid_path",
-      "Path must be a non-empty string."
+      "Path must be a non-empty string.",
+      { inputPath: typeof inputPath === "string" ? inputPath : "" }
     );
   }
   if (inputPath.includes("\0")) {
     throw new WorkspacePathError(
       "invalid_path",
-      "Path must not contain null bytes."
+      "Path must not contain null bytes.",
+      { inputPath }
     );
   }
   const candidate = path.resolve(canonicalRoot, inputPath);
   if (!isStrictlyInsideRoot(canonicalRoot, candidate)) {
     throw new WorkspacePathError(
       "outside_root",
-      `Path "${inputPath}" escapes the workspace root.`
+      `Path "${inputPath}" escapes the workspace root.`,
+      { inputPath }
     );
   }
   return {
@@ -159,7 +163,8 @@ export const resolveWorkspaceReadPath = async (
         if (linkStat.isSymbolicLink()) {
           throw new WorkspacePathError(
             "outside_root",
-            `Symlink "${inputPath}" cannot be resolved inside the workspace root.`
+            `Symlink "${inputPath}" cannot be resolved inside the workspace root.`,
+            { inputPath }
           );
         }
       } catch (lstatError) {
@@ -169,7 +174,8 @@ export const resolveWorkspaceReadPath = async (
       }
       throw new WorkspacePathError(
         "not_found",
-        `File "${inputPath}" was not found.`
+        `File "${inputPath}" was not found.`,
+        { inputPath }
       );
     }
     throw error;
@@ -178,7 +184,8 @@ export const resolveWorkspaceReadPath = async (
   if (!isStrictlyInsideRoot(canonicalRoot, realTarget)) {
     throw new WorkspacePathError(
       "outside_root",
-      `Path "${inputPath}" resolves outside the workspace root.`
+      `Path "${inputPath}" resolves outside the workspace root.`,
+      { inputPath }
     );
   }
 
@@ -186,7 +193,8 @@ export const resolveWorkspaceReadPath = async (
   if (!targetStat.isFile()) {
     throw new WorkspacePathError(
       "not_a_file",
-      `Path "${inputPath}" is not a regular file.`
+      `Path "${inputPath}" is not a regular file.`,
+      { inputPath }
     );
   }
 
@@ -207,7 +215,8 @@ const resolveWriteSegment = async (
     if (!isStrictlyInsideRoot(canonicalRoot, current)) {
       throw new WorkspacePathError(
         "outside_root",
-        `Path "${inputPath}" resolves outside the workspace root.`
+        `Path "${inputPath}" resolves outside the workspace root.`,
+        { inputPath }
       );
     }
     return {
@@ -241,7 +250,8 @@ const resolveWriteSegment = async (
       if (!isStrictlyInsideRoot(canonicalRoot, finalPath)) {
         throw new WorkspacePathError(
           "outside_root",
-          `Path "${inputPath}" escapes the workspace root.`
+          `Path "${inputPath}" escapes the workspace root.`,
+          { inputPath }
         );
       }
       return {
@@ -259,32 +269,37 @@ const resolveWriteSegment = async (
     } catch {
       throw new WorkspacePathError(
         "outside_root",
-        `Symlink "${inputPath}" cannot be resolved inside the workspace root.`
+        `Symlink "${inputPath}" cannot be resolved inside the workspace root.`,
+        { inputPath }
       );
     }
     if (!isWithinRoot(canonicalRoot, realNext)) {
       throw new WorkspacePathError(
         "outside_root",
-        `Path "${inputPath}" traverses a symlink outside the workspace root.`
+        `Path "${inputPath}" traverses a symlink outside the workspace root.`,
+        { inputPath }
       );
     }
     if (isLast && !isStrictlyInsideRoot(canonicalRoot, realNext)) {
       throw new WorkspacePathError(
         "outside_root",
-        `Path "${inputPath}" resolves outside the workspace root.`
+        `Path "${inputPath}" resolves outside the workspace root.`,
+        { inputPath }
       );
     }
     const resolvedStat = await lstat(realNext);
     if (isLast && resolvedStat.isDirectory()) {
       throw new WorkspacePathError(
         "not_a_file",
-        `Path "${inputPath}" is a directory.`
+        `Path "${inputPath}" is a directory.`,
+        { inputPath }
       );
     }
     if (!isLast && !resolvedStat.isDirectory()) {
       throw new WorkspacePathError(
         "invalid_path",
-        `Parent of "${inputPath}" is not a directory.`
+        `Parent of "${inputPath}" is not a directory.`,
+        { inputPath }
       );
     }
     return await resolveWriteSegment(
@@ -300,7 +315,8 @@ const resolveWriteSegment = async (
     if (entryStat.isDirectory()) {
       throw new WorkspacePathError(
         "not_a_file",
-        `Path "${inputPath}" is a directory.`
+        `Path "${inputPath}" is a directory.`,
+        { inputPath }
       );
     }
     return await resolveWriteSegment(
@@ -315,7 +331,8 @@ const resolveWriteSegment = async (
   if (!entryStat.isDirectory()) {
     throw new WorkspacePathError(
       "invalid_path",
-      `Parent of "${inputPath}" is not a directory.`
+      `Parent of "${inputPath}" is not a directory.`,
+      { inputPath }
     );
   }
   return await resolveWriteSegment(
@@ -395,7 +412,17 @@ export const writeWorkspaceFileAtomic = async (
   if (!isWithinRoot(canonicalRoot, realDir)) {
     throw new WorkspacePathError(
       "outside_root",
-      `Parent directory for "${inputPath}" escapes the workspace root.`
+      `Parent directory for "${inputPath}" escapes the workspace root.`,
+      { inputPath }
+    );
+  }
+
+  const realTarget = path.join(realDir, path.basename(resolved.absolutePath));
+  if (!isStrictlyInsideRoot(canonicalRoot, realTarget)) {
+    throw new WorkspacePathError(
+      "outside_root",
+      `Path "${inputPath}" resolves outside the workspace root.`,
+      { inputPath }
     );
   }
 
@@ -403,17 +430,76 @@ export const writeWorkspaceFileAtomic = async (
     realDir,
     `.mailquilt-tmp-${process.pid}-${randomBytes(6).toString("hex")}`
   );
+  let keepTemp = true;
   try {
     await writeFile(tempPath, content, "utf-8");
-    await rename(tempPath, resolved.absolutePath);
+    if (overwrite) {
+      await rename(tempPath, realTarget);
+      keepTemp = false;
+    } else {
+      await linkOrExclusiveWrite(
+        tempPath,
+        realTarget,
+        content,
+        resolved.relativePath,
+        inputPath
+      );
+    }
+  } finally {
+    if (keepTemp) {
+      try {
+        await unlink(tempPath);
+      } catch {
+        // Ignore cleanup failures if the temp file was never created.
+      }
+    }
+  }
+
+  return {
+    absolutePath: realTarget,
+    relativePath: toPosixRelative(canonicalRoot, realTarget),
+  };
+};
+
+const linkOrExclusiveWrite = async (
+  tempPath: string,
+  realTarget: string,
+  content: string,
+  relativePath: string,
+  inputPath: string
+): Promise<void> => {
+  try {
+    await link(tempPath, realTarget);
   } catch (error) {
-    try {
-      await unlink(tempPath);
-    } catch {
-      // Ignore cleanup failures if the temp file was never created.
+    if (isErrnoException(error) && error.code === "EEXIST") {
+      throw new WorkspacePathError(
+        "already_exists",
+        `File "${relativePath}" already exists. Pass overwrite: true to replace it.`,
+        { cause: error, inputPath }
+      );
+    }
+    if (
+      isErrnoException(error) &&
+      (error.code === "EPERM" ||
+        error.code === "EXDEV" ||
+        error.code === "ENOSYS" ||
+        error.code === "EOPNOTSUPP" ||
+        error.code === "ENOTSUP")
+    ) {
+      try {
+        await writeFile(realTarget, content, { encoding: "utf-8", flag: "wx" });
+      } catch (wxError) {
+        if (isErrnoException(wxError) && wxError.code === "EEXIST") {
+          throw new WorkspacePathError(
+            "already_exists",
+            `File "${relativePath}" already exists. Pass overwrite: true to replace it.`,
+            { cause: wxError, inputPath }
+          );
+        }
+        throw wxError;
+      }
+      return;
     }
     throw error;
   }
-
-  return resolved;
 };

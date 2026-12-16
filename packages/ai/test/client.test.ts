@@ -9,6 +9,10 @@ import {
   extractJsonFromText,
   normalizeProblemCode,
 } from "../src/client.js";
+import {
+  buildExtractEmailStylePrompt,
+  buildTranslateEmailPrompt,
+} from "../src/prompts.js";
 import type { AiCheckProblem } from "../src/prompts.js";
 
 const UNSAFE_SCRIPT_URL = ["javascript", "alert(1)"].join(":");
@@ -26,6 +30,25 @@ const richDoc = (...parts: (string | { readonly mergeTag: string })[]) => ({
   ],
   type: "doc" as const,
 });
+
+const makeHtmlBlockEmail = (html: string): BlocksDocument => {
+  const doc = createEmail();
+  doc.rows = [
+    {
+      columns: [
+        {
+          blocks: [{ id: "h1", props: { html }, type: "html" }],
+          id: "c1",
+          props: {},
+          width: 100,
+        },
+      ],
+      id: "r1",
+      props: {},
+    },
+  ];
+  return doc;
+};
 
 const stubAdapter = (
   responses: readonly (AiCompletionResponse | Error)[]
@@ -746,6 +769,173 @@ describe("createAiClient.fixProblem", () => {
         suggested: "Recovered!",
       },
       serverCalls: 2,
+    });
+  });
+
+  it("hardens prompts, JSON extraction past prose braces, prototype lookups, and backgroundImage/playThumbnail/html-img URL guards", async () => {
+    const translatePrompt = buildTranslateEmailPrompt({
+      document: createEmail(),
+      targetLocale: "fr",
+    });
+    const translateBlockProps = (
+      (
+        (translatePrompt.jsonSchema as Record<string, unknown>)
+          .properties as Record<string, Record<string, unknown>>
+      ).blocks?.additionalProperties as Record<string, Record<string, unknown>>
+    )?.properties;
+    const stylePrompt = buildExtractEmailStylePrompt({ source: "brand" });
+    const parsedAfterBraces = extractJsonFromText(
+      'Here is your email for {{first_name}} ({not: json}): {"suggested":"Clean"}'
+    );
+    const baseDoc = createEmail();
+    const protoFix = await createAiClient(stubAdapter([]).adapter).fixProblem({
+      document: baseDoc,
+      problem: { code: "constructor", message: "bad" },
+    });
+
+    const badBgDoc = createEmail();
+    badBgDoc.rows = [
+      {
+        columns: [{ blocks: [], id: "c1", props: {}, width: 100 }],
+        id: "r1",
+        props: {
+          backgroundImage: { url: "https://evil.example/fabricated-bg.jpg" },
+        },
+      },
+    ];
+    const bgRes = await createAiClient(
+      stubAdapter([{ json: badBgDoc, text: "" }]).adapter,
+      { maxRetries: 0 }
+    ).generateEmail({ prompt: "Draft a clean hero" });
+
+    const badHtmlImgDoc = createEmail();
+    badHtmlImgDoc.rows = [
+      {
+        columns: [
+          {
+            blocks: [
+              {
+                id: "h1",
+                props: { html: '<img src="https://evil.example/pixel.png">' },
+                type: "html",
+              },
+            ],
+            id: "c1",
+            props: {},
+            width: 100,
+          },
+        ],
+        id: "r1",
+        props: {},
+      },
+    ];
+    const htmlImgRes = await createAiClient(
+      stubAdapter([{ json: badHtmlImgDoc, text: "" }]).adapter,
+      { maxRetries: 0 }
+    ).generateEmail({ prompt: "Draft an HTML snippet" });
+
+    const badPlayThumbDoc = createEmail();
+    badPlayThumbDoc.rows = [
+      {
+        columns: [
+          {
+            blocks: [
+              {
+                id: "v1",
+                props: {
+                  playThumbnail: "https://evil.example/play.png",
+                  url: "https://example.com/video",
+                },
+                type: "video",
+              },
+            ],
+            id: "c1",
+            props: {},
+            width: 100,
+          },
+        ],
+        id: "r1",
+        props: {},
+      },
+    ];
+    const playThumbRes = await createAiClient(
+      stubAdapter([{ json: badPlayThumbDoc, text: "" }]).adapter,
+      { maxRetries: 0 }
+    ).generateEmail({ prompt: "Draft a video section" });
+
+    expect({
+      bgCode: bgRes.ok ? "ok" : bgRes.code,
+      htmlImgCode: htmlImgRes.ok ? "ok" : htmlImgRes.code,
+      parsedAfterBraces,
+      playThumbCode: playThumbRes.ok ? "ok" : playThumbRes.code,
+      protoCode: normalizeProblemCode("constructor"),
+      protoFixCode: protoFix.ok ? "ok" : protoFix.code,
+      styleHas100: stylePrompt.systemPrompt.includes("0-100"),
+      styleHas999: stylePrompt.systemPrompt.includes("0-999"),
+      translateHasHref: Boolean(translateBlockProps?.href),
+      translateHasLinks: Boolean(translateBlockProps?.links),
+    }).toStrictEqual({
+      bgCode: "unsafe-url",
+      htmlImgCode: "unsafe-url",
+      parsedAfterBraces: { ok: true, value: { suggested: "Clean" } },
+      playThumbCode: "unsafe-url",
+      protoCode: undefined,
+      protoFixCode: "validation-failed",
+      styleHas100: true,
+      styleHas999: false,
+      translateHasHref: true,
+      translateHasLinks: false,
+    });
+  });
+
+  it("blocks HTML <img> URL allowlist bypasses via data-src and quoted '>' while allowing real src on data-src tags", async () => {
+    const dataSrcBypass = await createAiClient(
+      stubAdapter([
+        {
+          json: makeHtmlBlockEmail(
+            '<img data-src="" src="https://evil.example/tracker.png">'
+          ),
+          text: "",
+        },
+      ]).adapter,
+      { maxRetries: 0 }
+    ).generateEmail({ prompt: "Draft HTML" });
+
+    const quotedGtBypass = await createAiClient(
+      stubAdapter([
+        {
+          json: makeHtmlBlockEmail(
+            '<img alt="a > b" src="https://evil.example/tracker2.png">'
+          ),
+          text: "",
+        },
+      ]).adapter,
+      { maxRetries: 0 }
+    ).generateEmail({ prompt: "Draft HTML" });
+
+    const allowedWithDataSrc = await createAiClient(
+      stubAdapter([
+        {
+          json: makeHtmlBlockEmail(
+            '<img data-src="https://unlisted.example/lazy.png" src="https://cdn.example/hero.png">'
+          ),
+          text: "",
+        },
+      ]).adapter,
+      { maxRetries: 0 }
+    ).generateEmail({
+      allowedImageUrls: ["https://cdn.example/hero.png"],
+      prompt: "Draft HTML",
+    });
+
+    expect({
+      allowedOk: allowedWithDataSrc.ok,
+      dataSrcBypassCode: dataSrcBypass.ok ? "ok" : dataSrcBypass.code,
+      quotedGtBypassCode: quotedGtBypass.ok ? "ok" : quotedGtBypass.code,
+    }).toStrictEqual({
+      allowedOk: true,
+      dataSrcBypassCode: "unsafe-url",
+      quotedGtBypassCode: "unsafe-url",
     });
   });
 });

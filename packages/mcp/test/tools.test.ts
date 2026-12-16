@@ -3,6 +3,8 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -675,6 +677,146 @@ describe("@mailquilt/mcp tools", () => {
       compatPassed: true,
       compatProblemCount: 0,
       invalidIsError: true,
+    });
+  });
+
+  it("validates custom blocks in raw rows, skips unchanged commands without touching disk, emits ok:true across all tools and kind:'blocks' in summaries", async () => {
+    const root = createTempDir();
+    const couponBlock = defineCustomBlock({
+      defaults: { code: "SAVE10" },
+      fields: [{ key: "code", label: "Code", type: "text" }],
+      label: "Coupon",
+      renderHtml: (props) => `<p>${String(props.code)}</p>`,
+      type: "coupon",
+      validate: (props) => {
+        const trimmed =
+          typeof props.code === "string" ? props.code.trim().toUpperCase() : "";
+        return trimmed.startsWith("SAVE")
+          ? { ok: true, value: { code: trimmed } }
+          : { ok: false, reason: "Coupon code must start with SAVE" };
+      },
+    });
+    const server = createMcpServer({ customBlocks: [couponBlock], root });
+
+    const invalidRawRow = await server.callTool("create_email", {
+      rows: [
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "cb-bad",
+                  props: { customType: "coupon", data: { code: "BAD" } },
+                  type: "custom",
+                },
+              ],
+              id: "c1",
+              props: {},
+              width: 100,
+            },
+          ],
+          id: "r1",
+          props: {},
+        },
+      ],
+    });
+    const normalizedRawRow = await server.callTool("create_email", {
+      rows: [
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "cb-ok",
+                  props: {
+                    customType: "coupon",
+                    data: { code: "  save25  ", extraKey: "strip-me" },
+                  },
+                  type: "custom",
+                },
+              ],
+              id: "c1",
+              props: {},
+              width: 100,
+            },
+          ],
+          id: "r1",
+          props: {},
+        },
+      ],
+    });
+    const normalizedPayload = parseToolJson<{
+      document: {
+        rows: {
+          columns: { blocks: { props: { data: Record<string, unknown> } }[] }[];
+        }[];
+      };
+    }>(normalizedRawRow);
+    const normalizedData =
+      normalizedPayload.document.rows[0]?.columns[0]?.blocks[0]?.props.data;
+
+    const created = await server.callTool("create_email", {
+      path: "noop.json",
+    });
+    const createdPayload = parseToolJson<{
+      ok: boolean;
+      summary: { kind?: string };
+    }>(created);
+    const noopPath = path.join(root, "noop.json");
+    const fixedTime = new Date("2020-01-01T00:00:00.000Z");
+    utimesSync(noopPath, fixedTime, fixedTime);
+    const beforeMtime = statSync(noopPath).mtimeMs;
+
+    const noopApply = await server.callTool("apply_commands", {
+      commands: [
+        {
+          settings: { backgroundColor: "#ffffff" },
+          type: "updateEmailSettings",
+        },
+      ],
+      path: "noop.json",
+    });
+    const noopPayload = parseToolJson<{
+      appliedCount: number;
+      ok: boolean;
+    }>(noopApply);
+    const afterMtime = statSync(noopPath).mtimeMs;
+
+    const [catalogRes, readRes, htmlRes, textRes, checkRes, previewRes] =
+      await Promise.all([
+        server.callTool("list_block_types"),
+        server.callTool("read_email", { path: "noop.json" }),
+        server.callTool("render_html", { path: "noop.json" }),
+        server.callTool("render_text", { path: "noop.json" }),
+        server.callTool("check_email", { path: "noop.json" }),
+        server.callTool("get_preview_url", { path: "noop.json" }),
+      ]);
+
+    const allOk = [
+      catalogRes,
+      readRes,
+      htmlRes,
+      textRes,
+      checkRes,
+      previewRes,
+    ].every((res) => parseToolJson<{ ok?: boolean }>(res).ok === true);
+
+    expect({
+      allOk,
+      invalidRawRowIsError: invalidRawRow.isError,
+      noopAppliedCount: noopPayload.appliedCount,
+      noopOk: noopPayload.ok,
+      normalizedData,
+      summaryKind: createdPayload.summary.kind,
+      untouchedDisk: beforeMtime === afterMtime,
+    }).toStrictEqual({
+      allOk: true,
+      invalidRawRowIsError: true,
+      noopAppliedCount: 0,
+      noopOk: true,
+      normalizedData: { code: "SAVE25" },
+      summaryKind: "blocks",
+      untouchedDisk: true,
     });
   });
 });

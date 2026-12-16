@@ -45,7 +45,7 @@ export type AiStreamEvent =
 
 /** Per-call options passed to `AiAdapter.complete` and `AiAdapter.stream`. */
 export interface AiAdapterCallOptions {
-  readonly signal?: AbortSignal;
+  readonly signal?: AbortSignal | undefined;
 }
 
 /**
@@ -106,13 +106,14 @@ export interface FetchAiAdapterOptions {
   /** Static headers or an async header factory (for example, CSRF or session headers). */
   readonly headers?:
     | Record<string, string>
-    | (() => Record<string, string> | Promise<Record<string, string>>);
+    | (() => Record<string, string> | Promise<Record<string, string>>)
+    | undefined;
   /** Fetch credentials policy (for example, `"same-origin"` or `"include"`). */
-  readonly credentials?: RequestCredentials;
+  readonly credentials?: RequestCredentials | undefined;
   /** Custom `fetch` implementation for tests or edge runtimes. */
-  readonly fetch?: typeof fetch;
+  readonly fetch?: typeof fetch | undefined;
   /** Optional per-request timeout in milliseconds (aborts the request when exceeded). */
-  readonly timeoutMs?: number;
+  readonly timeoutMs?: number | undefined;
 }
 
 const resolveHeaders = async (
@@ -327,10 +328,25 @@ const streamChunks = (
   }),
 });
 
+const throwIfAborted = (signal?: AbortSignal): void => {
+  if (!signal?.aborted) {
+    return;
+  }
+  const { reason } = signal;
+  if (reason instanceof Error) {
+    throw reason;
+  }
+  throw new DOMException(
+    typeof reason === "string" && reason.length > 0 ? reason : "Aborted",
+    "AbortError"
+  );
+};
+
 const iterateSseResponse = async function* iterateSseResponse(
   response: Response,
   signal?: AbortSignal
 ): AsyncIterable<AiStreamEvent> {
+  throwIfAborted(signal);
   if (!response.body) {
     yield { response: { text: "" }, type: "done" };
     return;
@@ -341,6 +357,7 @@ const iterateSseResponse = async function* iterateSseResponse(
   let buffer = "";
   let accumulated = "";
   let emittedDone = false;
+  let streamExhausted = false;
 
   const abortListener = () => {
     reader.cancel().catch(() => {
@@ -351,11 +368,13 @@ const iterateSseResponse = async function* iterateSseResponse(
 
   try {
     for await (const value of streamChunks(reader)) {
+      throwIfAborted(signal);
       buffer += decoder.decode(value, { stream: true });
       const { frames, rest } = extractSseFrames(buffer);
       buffer = rest;
 
       for (const frame of frames) {
+        throwIfAborted(signal);
         const data = frameDataLines(frame);
         if (data === undefined) {
           continue;
@@ -382,10 +401,13 @@ const iterateSseResponse = async function* iterateSseResponse(
         }
       }
     }
+    streamExhausted = true;
+    throwIfAborted(signal);
 
     buffer += decoder.decode();
     const trailing = frameDataLines(buffer.replaceAll("\r\n", "\n"));
     if (trailing !== undefined) {
+      throwIfAborted(signal);
       const parsed = parseSseDataPayload(trailing, accumulated);
       if (parsed.kind === "event") {
         if (parsed.event.type === "delta") {
@@ -402,11 +424,17 @@ const iterateSseResponse = async function* iterateSseResponse(
       }
     }
 
+    throwIfAborted(signal);
     if (!emittedDone) {
       yield { response: { text: accumulated }, type: "done" };
     }
   } finally {
     signal?.removeEventListener("abort", abortListener);
+    if (!streamExhausted) {
+      await reader.cancel().catch(() => {
+        // Ignore cancellation errors on an already closed stream.
+      });
+    }
     reader.releaseLock();
   }
 };

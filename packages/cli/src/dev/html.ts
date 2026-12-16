@@ -345,8 +345,16 @@ export const renderDevHtml = (rootLabel: string, originUrl: string): string => {
 
       let files = [];
       let activeFile = null;
-      let lastSyncedJson = "";
       let saveTimer = null;
+      let pendingSave = null;
+      let inFlightSaveFile = null;
+      let inFlightSavePromise = null;
+      let openSeq = 0;
+      let openAbortController = null;
+      const lastSyncedByFile = new Map();
+
+      const errorText = (error) =>
+        error instanceof Error ? error.message : String(error);
 
       const showError = (message) => {
         if (!message) {
@@ -394,18 +402,134 @@ export const renderDevHtml = (rootLabel: string, originUrl: string): string => {
         window.history.replaceState(null, "", nextUrl);
       };
 
-      const openFile = async (file, { fromDisk = false } = {}) => {
+      const saveCurrentDocument = async (file, doc) => {
+        const serialized = JSON.stringify(doc);
+        if (serialized === lastSyncedByFile.get(file)) {
+          return true;
+        }
+        if (file === activeFile) {
+          setStatus("Saving…");
+        }
+        inFlightSaveFile = file;
+        let response;
+        let payload;
+        try {
+          response = await fetch(
+            "/api/email?file=" + encodeURIComponent(file),
+            {
+              body: serialized,
+              headers: { "content-type": "application/json" },
+              method: "PUT",
+            }
+          );
+          payload = await response.json();
+        } catch (error) {
+          showError("Save failed for " + file + ": " + errorText(error));
+          if (file === activeFile) {
+            setStatus("Save failed");
+          }
+          return false;
+        } finally {
+          if (inFlightSaveFile === file) {
+            inFlightSaveFile = null;
+          }
+        }
+        if (!response.ok) {
+          showError(
+            "Save refused for " + file + ": " + (payload.reason || payload.error || response.statusText)
+          );
+          if (file === activeFile) {
+            setStatus("Save failed");
+          }
+          return false;
+        }
+        lastSyncedByFile.set(file, JSON.stringify(payload.document));
+        if (file === activeFile) {
+          showError("");
+          setStatus("Saved");
+        }
+        return true;
+      };
+
+      const runTrackedSave = (file, doc) => {
+        const task = saveCurrentDocument(file, doc).finally(() => {
+          if (inFlightSavePromise === task) {
+            inFlightSavePromise = null;
+          }
+        });
+        inFlightSavePromise = task;
+        return task;
+      };
+
+      const flushPendingSave = async () => {
+        if (inFlightSavePromise) {
+          const previousOk = await inFlightSavePromise;
+          if (!previousOk) {
+            return false;
+          }
+        }
         clearTimeout(saveTimer);
+        saveTimer = null;
+        const pending = pendingSave;
+        pendingSave = null;
+        if (!pending) {
+          return true;
+        }
+        return await runTrackedSave(pending.file, pending.doc);
+      };
+
+      const openFile = async (file, { fromDisk = false } = {}) => {
+        if (
+          fromDisk &&
+          ((pendingSave && pendingSave.file === file) ||
+            inFlightSaveFile === file)
+        ) {
+          return;
+        }
+        const seq = ++openSeq;
+        if (openAbortController) {
+          openAbortController.abort();
+          openAbortController = null;
+        }
+        if (!fromDisk) {
+          const savedOk = await flushPendingSave();
+          if (!savedOk || seq !== openSeq) {
+            return;
+          }
+        }
+        const controller = new AbortController();
+        openAbortController = controller;
         activeFile = file;
         updateUrl(file);
         renderFileList();
         shell.heading = file;
 
-        const response = await fetch(
-          "/api/email?file=" + encodeURIComponent(file),
-          { cache: "no-store" }
-        );
-        const payload = await response.json();
+        let response;
+        let payload;
+        try {
+          response = await fetch(
+            "/api/email?file=" + encodeURIComponent(file),
+            { cache: "no-store", signal: controller.signal }
+          );
+          payload = await response.json();
+        } catch (error) {
+          if (error && error.name === "AbortError") {
+            return;
+          }
+          if (seq !== openSeq) {
+            return;
+          }
+          showError("Cannot open " + file + ": " + errorText(error));
+          return;
+        } finally {
+          if (openAbortController === controller) {
+            openAbortController = null;
+          }
+        }
+
+        if (seq !== openSeq || file !== activeFile) {
+          return;
+        }
         if (!response.ok) {
           showError(
             "Cannot open " + file + ": " + (payload.reason || payload.error || response.statusText)
@@ -414,17 +538,30 @@ export const renderDevHtml = (rootLabel: string, originUrl: string): string => {
         }
         showError("");
         const serialized = JSON.stringify(payload.document);
-        if (fromDisk && serialized === lastSyncedJson) {
+        if (fromDisk && serialized === lastSyncedByFile.get(file)) {
           return;
         }
-        lastSyncedJson = serialized;
+        lastSyncedByFile.set(file, serialized);
         shell.value = payload.document;
         setStatus(fromDisk ? "Reloaded" : "Loaded");
       };
 
       const refreshFiles = async ({ selectInitial = false } = {}) => {
-        const response = await fetch("/api/emails", { cache: "no-store" });
-        const payload = await response.json();
+        let response;
+        let payload;
+        try {
+          response = await fetch("/api/emails", { cache: "no-store" });
+          payload = await response.json();
+        } catch (error) {
+          showError("Cannot load file list: " + errorText(error));
+          return;
+        }
+        if (!response.ok) {
+          showError(
+            "Cannot load file list: " + (payload.reason || payload.error || response.statusText)
+          );
+          return;
+        }
         files = Array.isArray(payload.files) ? payload.files : [];
         renderFileList();
 
@@ -438,33 +575,6 @@ export const renderDevHtml = (rootLabel: string, originUrl: string): string => {
         }
       };
 
-      const saveCurrentDocument = async (file, doc) => {
-        const serialized = JSON.stringify(doc);
-        if (serialized === lastSyncedJson) {
-          return;
-        }
-        setStatus("Saving…");
-        const response = await fetch(
-          "/api/email?file=" + encodeURIComponent(file),
-          {
-            body: serialized,
-            headers: { "content-type": "application/json" },
-            method: "PUT",
-          }
-        );
-        const payload = await response.json();
-        if (!response.ok) {
-          showError(
-            "Save refused for " + file + ": " + (payload.reason || payload.error || response.statusText)
-          );
-          setStatus("Save failed");
-          return;
-        }
-        showError("");
-        lastSyncedJson = JSON.stringify(payload.document);
-        setStatus("Saved");
-      };
-
       shell.addEventListener("mq-change", (event) => {
         const file = activeFile;
         const doc = event.detail?.document;
@@ -472,13 +582,19 @@ export const renderDevHtml = (rootLabel: string, originUrl: string): string => {
           return;
         }
         const serialized = JSON.stringify(doc);
-        if (serialized === lastSyncedJson) {
+        if (serialized === lastSyncedByFile.get(file)) {
           return;
         }
         setStatus("Unsaved…");
+        pendingSave = { doc, file };
         clearTimeout(saveTimer);
         saveTimer = setTimeout(() => {
-          void saveCurrentDocument(file, doc);
+          saveTimer = null;
+          const pending = pendingSave;
+          pendingSave = null;
+          if (pending) {
+            void runTrackedSave(pending.file, pending.doc);
+          }
         }, 200);
       });
 
@@ -509,12 +625,22 @@ export const renderDevHtml = (rootLabel: string, originUrl: string): string => {
         if (!name.toLowerCase().endsWith(".json")) {
           name += ".json";
         }
-        const response = await fetch("/api/emails", {
-          body: JSON.stringify({ file: name }),
-          headers: { "content-type": "application/json" },
-          method: "POST",
-        });
-        const payload = await response.json();
+        if (!(await flushPendingSave())) {
+          return;
+        }
+        let response;
+        let payload;
+        try {
+          response = await fetch("/api/emails", {
+            body: JSON.stringify({ file: name }),
+            headers: { "content-type": "application/json" },
+            method: "POST",
+          });
+          payload = await response.json();
+        } catch (error) {
+          showError("Could not create email: " + errorText(error));
+          return;
+        }
         if (!response.ok) {
           showError(payload.reason || payload.error || "Could not create email.");
           return;
@@ -547,7 +673,15 @@ export const renderDevHtml = (rootLabel: string, originUrl: string): string => {
               files = payload.files;
               renderFileList();
             }
-            if (payload.file && payload.file === activeFile) {
+            if (
+              payload.file &&
+              payload.file === activeFile &&
+              !(
+                payload.source === "browser" &&
+                (inFlightSaveFile === activeFile ||
+                  (pendingSave && pendingSave.file === activeFile))
+              )
+            ) {
               void openFile(activeFile, { fromDisk: true });
             }
           } catch {

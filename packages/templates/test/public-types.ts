@@ -23,6 +23,7 @@ import {
 } from "../src/catalog.js";
 import {
   applyBrand,
+  applyBrandToDocument,
   editorialNewsletter,
   filterSavedRows,
   filterStarters,
@@ -102,6 +103,10 @@ export const streamCheckOptions: CheckEmailOptions = {
 export const singleStarter: StarterEmail = editorialNewsletter;
 export const tableStarter: StarterEmail = saasInvoice;
 export const starterDocument: BlocksDocument = editorialNewsletter.email;
+export const brandedCoreDocument: BlocksDocument = applyBrandToDocument(
+  starterDocument,
+  { accentColor: undefined }
+);
 
 export const brandTokens: BrandTokens = {
   accentColor: "#0f766e",
