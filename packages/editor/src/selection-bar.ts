@@ -37,15 +37,15 @@ const barStyles = css`
     background: var(--mq-color-surface);
     border-block-start: 1px solid var(--_mq-hairline);
     display: flex;
-    gap: 8px;
-    padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+    gap: var(--mq-space-2);
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
   }
 
   .phone-dock-add {
     align-items: center;
     background: var(--_mq-cta-bg);
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--mq-radius);
     color: var(--_mq-cta-fg);
     cursor: pointer;
     display: flex;
@@ -53,37 +53,38 @@ const barStyles = css`
     height: 40px;
     justify-content: center;
     padding: 0;
-    transition: transform 140ms var(--_mq-ease-out);
+    transition:
+      background-color 140ms ease,
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
     width: 40px;
   }
 
   .phone-dock-add:active {
-    transform: scale(0.95);
+    transform: scale(var(--_mq-press-scale));
   }
 
   .phone-dock-pill {
     align-items: center;
     background: var(--_mq-segments-track);
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--mq-radius);
+    box-shadow: var(--_mq-segments-track-shadow);
     color: var(--mq-color-text);
     cursor: pointer;
     display: flex;
     flex: 1;
-    font-size: 13px;
-    gap: 8px;
+    font-size: var(--mq-font-size);
+    gap: var(--mq-space-2);
     height: 40px;
     justify-content: space-between;
     min-width: 0;
     padding: 0 12px;
     text-align: start;
-    transition:
-      background-color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+    transition: background-color 140ms ease;
   }
 
   .phone-dock-pill:active {
-    transform: scale(0.98);
+    background: var(--mq-color-surface-hover);
   }
 
   .phone-dock-path {
@@ -99,7 +100,7 @@ const barStyles = css`
   .phone-dock-edit {
     color: var(--mq-color-accent-strong);
     flex: none;
-    font-size: 12.5px;
+    font-size: var(--mq-font-size-small);
     font-weight: 600;
   }
 
@@ -108,8 +109,9 @@ const barStyles = css`
     align-self: flex-end;
     display: flex;
     justify-content: flex-end;
-    margin-block: -12px -8px;
+    margin-block: -12px 0;
     margin-inline-end: calc(var(--_mq-float-gap) - var(--_mq-gutter));
+    min-height: 34px;
     order: -1;
     pointer-events: none;
     position: sticky;
@@ -121,24 +123,42 @@ const barStyles = css`
 
   .inspector-fab {
     align-items: center;
-    background: var(--_mq-surface-card-head);
+    background: var(--_mq-surface-raised);
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--mq-radius);
     box-shadow: var(--_mq-float-shadow);
     color: var(--mq-color-text);
     cursor: pointer;
     display: inline-flex;
-    font-size: 12.5px;
+    font-size: var(--mq-font-size);
     font-weight: 600;
-    gap: 6px;
+    gap: var(--_mq-space-1-5);
     height: 34px;
     padding: 0 12px;
     pointer-events: auto;
-    transition: transform 140ms var(--_mq-ease-out);
+    transition:
+      background-color 140ms ease,
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
+  }
+
+  .inspector-fab .icon {
+    color: var(--mq-color-text-muted);
+    height: var(--_mq-icon-md);
+    width: var(--_mq-icon-md);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .inspector-fab:hover {
+      background: var(--mq-color-surface-hover);
+    }
+
+    .inspector-fab:hover .icon {
+      color: var(--mq-color-text);
+    }
   }
 
   .inspector-fab:active {
-    transform: scale(0.97);
+    transform: scale(var(--_mq-press-scale));
   }
 
   .inspector-fab .muted {
@@ -146,27 +166,35 @@ const barStyles = css`
     font-weight: 400;
   }
 
-  @media (prefers-reduced-motion: no-preference) {
-    .more-panel.floating {
-      animation: bar-pop-in 150ms var(--_mq-ease-out);
-    }
+  .more-panel.floating {
+    background: var(--_mq-surface-raised);
+    transform-origin: top right;
+    transition:
+      opacity var(--_mq-dur-pop) var(--_mq-ease-out),
+      transform var(--_mq-dur-pop) var(--_mq-ease-out);
 
-    .app[data-simple] .more-panel.floating {
-      animation: simple-drawer-in 200ms var(--_mq-ease-drawer);
-    }
-  }
-
-  @keyframes bar-pop-in {
-    from {
+    @starting-style {
       opacity: 0;
-      transform: scale(0.97);
+      transform: scale(var(--_mq-pop-scale));
     }
   }
 
-  @keyframes simple-drawer-in {
-    from {
+  .app[data-simple] .more-panel.floating {
+    transition:
+      opacity var(--_mq-dur-pop) var(--_mq-ease-drawer),
+      transform var(--_mq-dur-pop) var(--_mq-ease-drawer);
+
+    @starting-style {
       opacity: 0;
       transform: translateX(12px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .app[data-simple] .more-panel.floating {
+      @starting-style {
+        transform: none;
+      }
     }
   }
 `;
@@ -236,15 +264,15 @@ const renderPhonePillBody = (
       return html`
         <span class="phone-dock-path">
           <strong>${name}</strong>
-          <span aria-hidden="true" class="muted">·</span>
-          <span class="phone-dock-edit">${text("topBar.edit")}</span>
         </span>
+        <span class="phone-dock-edit">${text("topBar.edit")}</span>
       `;
     }
     return html`
       <span class="phone-dock-path">
         <span class="muted">${text("simple.phoneHint")}</span>
       </span>
+      <span class="phone-dock-edit">${text("topBar.edit")}</span>
     `;
   }
   return html`
@@ -316,8 +344,13 @@ export const renderSelectionBar = (api: PanelApi) => {
   }
 
   // On narrow desktop/tablet widths where the Inspector floats over the canvas.
+  // Keep an empty anchor slot in Studio mode so opening/closing the floating
+  // Inspector never shifts the email canvas vertically.
   if (api.bar.moreOpen) {
-    return renderMore(api);
+    return api.simple
+      ? renderMore(api)
+      : html`<div aria-hidden="true" class="inspector-fab-anchor"></div>
+          ${renderMore(api)}`;
   }
 
   // In Simple writing mode, the top bar has the on-demand Inspector toggle.
@@ -335,6 +368,7 @@ export const renderSelectionBar = (api: PanelApi) => {
         type="button"
         @click=${({ detail }: MouseEvent) => api.toggleMore(detail === 0)}
       >
+        ${ICONS.panelRight}
         ${rowPrefix ? html`<span class="muted">${rowPrefix}</span>` : nothing}
         <span>${name}</span>
       </button>

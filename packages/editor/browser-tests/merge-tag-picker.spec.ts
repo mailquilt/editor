@@ -17,6 +17,7 @@ import {
   formatButton,
   linkUrlField,
   mergeTag,
+  morePanel,
   openTestPage,
   savedInline,
   selectionBar,
@@ -657,19 +658,24 @@ const describedHint = (control: Locator) =>
     };
   });
 
-test("Inspector fields and the link field show the Merge Tag hint visibly", async ({
+test("Inspector fields expose the Merge Tag hint via info tooltips and accessible descriptions, and the link field shows it visibly", async ({
   page,
 }) => {
   await setBlocks(page, ["button", "text"]);
   await giveMergeTags(page, TAGS);
 
-  // Right Inspector: Button's Link and Label fields both show the hint visibly under the field.
+  // Right Inspector: Button's Link and Label fields expose the hint via accessible description + info tooltip.
   await blockGroup(page, "Button").focus();
   const buttonLink = canvas(page).getByLabel("Link", { exact: true });
   const buttonLinkHint = await describedHint(buttonLink);
   expect(buttonLinkHint?.text).toContain("{{");
-  expect(buttonLinkHint?.height).toBeGreaterThan(8);
-  expect(buttonLinkHint?.clipPath).toBe("none");
+
+  const linkInfo = morePanel(page).getByRole("button", {
+    exact: true,
+    name: "About Link",
+  });
+  await linkInfo.click();
+  await expect(tooltip(page)).toContainText("{{");
 
   await setting(page, "Label");
   const moreLabel = canvas(page).getByRole("textbox", {
@@ -679,19 +685,18 @@ test("Inspector fields and the link field show the Merge Tag hint visibly", asyn
   await expect(moreLabel).toBeVisible();
   const moreHint = await describedHint(moreLabel);
   expect(moreHint?.text).toContain("{{");
-  expect(moreHint?.height).toBeGreaterThan(8);
-  expect(moreHint?.clipPath).toBe("none");
 
-  // Link field in text: shows the hint visibly under the field.
+  // Link field in text: exposes the hint via info tooltip + accessible description.
   await textBlock(page).click();
   await page.keyboard.press("Enter");
   await page.keyboard.press("ControlOrMeta+k");
+  const linkUrlInfo = canvas(page).getByRole("button", {
+    name: "About Link URL",
+  });
+  await expect(linkUrlInfo).toBeVisible();
+  await expect(linkUrlInfo).toHaveAttribute("data-tooltip", /\{\{/u);
   const linkHint = canvas(page).locator("#link-description");
-  await expect(linkHint).toBeVisible();
   await expect(linkHint).toContainText("{{");
-  const linkBox = await linkHint.boundingBox();
-  expect(linkBox).not.toBeNull();
-  expect((linkBox as { height: number }).height).toBeGreaterThan(8);
 });
 
 test("clearing value while a field Merge Tag picker is open does not leave a stale picker for the next email", async ({

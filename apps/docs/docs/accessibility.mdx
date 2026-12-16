@@ -58,14 +58,14 @@ NVDA, real browser zoom and Windows High Contrast haven't been checked by hand y
 | 1.4.4 Resize text | AA | Meets | Measured at 640 pixels, the width at 200% zoom when the editor has the page's full width |
 | 1.4.5 Images of text | AA | Meets | Code: no text is drawn as an image |
 | 1.4.10 Reflow | AA | Meets | Measured at 320 pixels: see [Reflow at 320 pixels](#reflow-at-320-pixels) |
-| 1.4.11 Non-text contrast | AA | Meets | Measured: field edges, switches, button states, the highlighted Merge Tag, Merge Tags in text and focus rings are at 3:1 or more |
+| 1.4.11 Non-text contrast | AA | Meets | Measured: switches, button states, the highlighted Merge Tag, Merge Tags in text, focus rings, and `--mq-color-border-strong` boundaries (3:1+) meet 3:1; resting form wells soften their hairline toward `--mq-color-border` and deepen toward `--mq-color-border-strong` on hover while keeping 3:1+ focus rings and `forced-colors` edges |
 | 1.4.12 Text spacing | AA | Meets | Measured: no text is cut off with extra spacing |
 | 1.4.13 Content on hover or focus | AA | Meets | Code, tests: tooltips and the Merge Tag picker stay while hovered and close with Escape, and the Inspector's and Style's popovers and menus, which open only when pressed, close with Escape too |
 | 2.1.1 Keyboard | A | Meets | Keyboard tests: every drag has keys and buttons too |
 | 2.1.2 No keyboard trap | A | Meets | Keyboard tests: text, toolbars, the Inspector, its fields, popovers and breadcrumb menu, Style's popovers, the link field, the Merge Tag picker, a Social Block's and a Menu's links, and a Video's play button choices. On a phone, a sheet keeps focus in it until Escape or Done closes it |
 | 2.1.4 Character key shortcuts | A | Meets | Code: every letter key needs Ctrl or ⌘, and `/` opens the Add panel (or moves to its search) only while a Block, the Inspector outside its fields, a Row in the Rows list, "Start with a Row", an empty Column's button, the Add panel's tiles or the toolbar below the email has focus (or opens the inline slash menu inside a Text Block in Simple writing mode) |
 | 2.2.1 Timing adjustable | A | Doesn't apply | No time limits |
-| 2.2.2 Pause, stop, hide | A | Meets | Code: the opening animations run for 140ms (Inspector popovers, menus, and Style popovers), 160ms (the `refusal-in` animation on `.refusal-notice.card` for refused pastes and file drops), or 220ms (phone sheets), and loading spinners rotate while a Video's play button is added, a web font loads, or a test email sends; all of them stop for reduced motion |
+| 2.2.2 Pause, stop, hide | A | Meets | Code: the opening transitions run for 150ms (Inspector popovers, menus, Style popovers, and `.refusal-notice.card` / Shell notices) or 180ms (phone sheets), and loading spinners rotate while a Video's play button is added, a web font loads, or a test email sends; all of them stop for reduced motion |
 | 2.3.1 Three flashes or below | A | Meets | Code: nothing flashes |
 | 2.4.1 Bypass blocks | A | Doesn't apply | The host page's |
 | 2.4.2 Page titled | A | Doesn't apply | The host page's |

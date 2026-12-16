@@ -74,7 +74,7 @@ export const refusalNoticeStyles = css`
   }
 
   .refusal-notice.card {
-    background: var(--mq-color-surface);
+    background: var(--_mq-surface-raised);
     border: 1px solid var(--_mq-danger-border);
     border-radius: var(--mq-radius);
     bottom: var(--mq-space-4);
@@ -107,9 +107,13 @@ export const refusalNoticeStyles = css`
   :is(dialog.sheet, .more-panel) > .refusal-notice.inline {
     border: 1px solid var(--_mq-danger-border);
     border-radius: var(--mq-radius-small);
-    margin: 0 var(--mq-space-4) var(--mq-space-3);
+    margin: var(--mq-space-3) 14px var(--mq-space-2);
     padding: var(--mq-space-2) var(--mq-space-2) var(--mq-space-2)
       var(--mq-space-3);
+  }
+
+  dialog.sheet > .refusal-notice.inline {
+    margin-inline: var(--mq-space-4);
   }
 
   :is(dialog.sheet, .more-panel)
@@ -141,26 +145,15 @@ export const refusalNoticeStyles = css`
 
   .refusal-close {
     margin: -3px -2px -3px 0;
-    transition:
-      background-color 140ms ease,
-      color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
   }
 
-  @media (prefers-reduced-motion: no-preference) {
-    .refusal-close:active:not(:disabled, [aria-disabled="true"]) {
-      transform: scale(0.97);
-    }
+  .refusal-notice.card {
+    transition: opacity var(--_mq-dur-pop) var(--_mq-ease-out);
+  }
 
+  @starting-style {
     .refusal-notice.card {
-      animation: refusal-in 160ms var(--_mq-ease-out);
-    }
-  }
-
-  @keyframes refusal-in {
-    from {
       opacity: 0;
-      transform: translateY(8px);
     }
   }
 

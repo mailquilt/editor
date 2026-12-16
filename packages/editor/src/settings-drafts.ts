@@ -114,7 +114,8 @@ export interface SettingsDrafts {
     section: SettingsSection,
     field: SettingsField,
     typed: Typed,
-    part?: ListPart
+    part?: ListPart,
+    mergeKey?: string
   ) => void;
   /**
    * Adds, moves or removes an item of a list field. With `followFocus`, as from
@@ -402,7 +403,7 @@ const changeOf = (
 
 interface DraftsHost {
   /** Applies what a person typed, which can be refused. */
-  apply: (command: Command) => ApplyResult | undefined;
+  apply: (command: Command, mergeKey?: string) => ApplyResult | undefined;
   /**
    * Identifies the open email. When it changes during `apply()`, a synchronous
    * `mq-change` listener replaced the email, so post-apply hooks must not run.
@@ -436,6 +437,9 @@ export const createSettingsDrafts = ({
     return key !== undefined && drafts.has(key) ? key : undefined;
   };
 
+  const runCommand = (command: Command, mergeKey?: string) =>
+    mergeKey === undefined ? apply(command) : apply(command, mergeKey);
+
   /**
    * Each commit is one undo step. What can't be accepted stays to be fixed. A
    * retry the person didn't ask for doesn't say again what they've been told.
@@ -445,7 +449,8 @@ export const createSettingsDrafts = ({
     field: SettingsField,
     typed: Typed,
     retry: boolean,
-    part?: ListPart
+    part?: ListPart,
+    mergeKey?: string
   ) => {
     const key = draftKey(section, field, part);
     const target = typedField(field, part);
@@ -453,12 +458,13 @@ export const createSettingsDrafts = ({
     onEnter(entered);
     const changes = changeOf(field, section.values, typed, part);
     const before = currentEditor?.();
-    const result =
+    const disallowedLink =
       LINK_KEYS.has(target.key) &&
       typeof entered === "string" &&
-      !isAllowedLinkEntry(entered)
-        ? undefined
-        : apply(section.command(changes));
+      !isAllowedLinkEntry(entered);
+    const result = disallowedLink
+      ? undefined
+      : runCommand(section.command(changes), mergeKey);
     if (currentEditor !== undefined && currentEditor() !== before) {
       return;
     }
@@ -548,8 +554,8 @@ export const createSettingsDrafts = ({
         }
       }
     },
-    onCommit: (section, field, typed, part) =>
-      commit(section, field, typed, false, part),
+    onCommit: (section, field, typed, part, mergeKey) =>
+      commit(section, field, typed, false, part, mergeKey),
     onInput: (section, field, typed, part) => {
       const key = draftKey(section, field, part);
       const held = drafts.has(key);

@@ -12,12 +12,14 @@ import type {
   PublicSettingsField,
   PublicSettingsListItemField,
 } from "@mailquilt/core";
-import { hexColor, MERGE_TAG } from "@mailquilt/core/internal";
+import { MERGE_TAG } from "@mailquilt/core/internal";
 import { css, html, nothing, svg } from "lit";
 import type { TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { live } from "lit/directives/live.js";
 
+import { renderColorSwatchButton } from "./color-picker.js";
+import type { ColorPickerController } from "./color-picker.js";
 import { ensureCountdownPreviewDefined } from "./countdown-preview.js";
 import { place } from "./editor-places.js";
 import { icon, ICONS } from "./icons.js";
@@ -29,6 +31,7 @@ import {
 import { isAllowedLinkEntry, linkToSave } from "./links.js";
 import type { PanelApi } from "./panel-api.js";
 import { locate } from "./positions.js";
+import { renderFieldInfoTip } from "./settings-panel.js";
 import type { Text } from "./text.js";
 import type { Device } from "./top-bar.js";
 
@@ -47,11 +50,8 @@ export type CustomBlock = Extract<Block, { type: "custom" }>;
 
 const SAFE_SVG_PATH = /^[MmLlHhVvCcSsQqTtAaZz0-9.,\s+-]+$/u;
 const EXACT_MERGE_TAG = new RegExp(`^${MERGE_TAG.source}$`, "u");
-const NO_COLOR = "#ffffff";
 
-const CUSTOM_CUBE_ICON = icon(
-  svg`<path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z" /><path d="M12 12 20 7.5M12 12v9M12 12 4 7.5" />`
-);
+const CUSTOM_CUBE_ICON = ICONS.cube;
 
 const ICON_MAP: Readonly<Record<string, TemplateResult>> = {
   bookmark: ICONS.bookmark,
@@ -141,7 +141,10 @@ export interface CustomFieldDraft {
 }
 
 export interface CustomBlockControllerHost {
-  apply: (command: Command) => ApplyResult | undefined;
+  apply: (
+    command: Command,
+    options?: { mergeKey?: string }
+  ) => ApplyResult | undefined;
   email?: () => BlocksDocument | undefined;
   requestUpdate: () => void;
   say: (words: string) => void;
@@ -221,7 +224,8 @@ export const createCustomBlockController = ({
     definition: CustomBlockDefinition,
     fieldKey: string,
     nextData: Record<string, unknown>,
-    draftText: string
+    draftText: string,
+    mergeKey?: string
   ): boolean => {
     const key = draftKeyFor(block.id, fieldKey);
     if (definition.validate) {
@@ -233,11 +237,12 @@ export const createCustomBlockController = ({
         return false;
       }
     }
-    const result = apply({
+    const command: Command = {
       blockId: block.id,
       props: { data: nextData },
       type: "updateBlockProps",
-    });
+    };
+    const result = mergeKey ? apply(command, { mergeKey }) : apply(command);
     if (result?.ok || result?.code === "unchanged") {
       drafts.delete(key);
       requestUpdate();
@@ -337,13 +342,21 @@ export const createCustomBlockController = ({
       definition: CustomBlockDefinition,
       field: PublicSettingsField,
       rawValue: unknown,
-      draftText = String(rawValue ?? "")
+      draftText = String(rawValue ?? ""),
+      mergeKey?: string
     ): boolean {
       const nextData =
         rawValue === undefined || rawValue === ""
           ? omitRecordKey(block.props.data, field.key)
           : { ...block.props.data, [field.key]: rawValue };
-      return commitData(block, definition, field.key, nextData, draftText);
+      return commitData(
+        block,
+        definition,
+        field.key,
+        nextData,
+        draftText,
+        mergeKey
+      );
     },
 
     /**
@@ -394,14 +407,15 @@ export const createCustomBlockController = ({
       definition: CustomBlockDefinition,
       field: Extract<PublicSettingsField, { type: "list" }>,
       nextItems: readonly Record<string, unknown>[],
-      announcement?: string
+      announcement?: string,
+      mergeKey?: string
     ) {
       const nextData: Record<string, unknown> = {
         ...block.props.data,
         [field.key]: nextItems,
       };
       if (
-        commitData(block, definition, field.key, nextData, "") &&
+        commitData(block, definition, field.key, nextData, "", mergeKey) &&
         announcement
       ) {
         say(announcement);
@@ -429,14 +443,15 @@ export const customBlockStyles = css`
   /* Calm dashed Mailquilt slot for unregistered, empty, or errored Custom Blocks */
   .custom-unregistered-slot {
     align-items: center;
-    background: var(--mq-color-surface-muted);
-    border: 1.5px dashed var(--mq-color-border-strong);
+    background: color-mix(in srgb, var(--mq-color-stand-in) 22%, white);
+    border: 1.5px dashed
+      color-mix(in srgb, var(--mq-color-on-stand-in) 34%, transparent);
     border-radius: var(--mq-radius-small);
-    color: var(--mq-color-text-muted);
+    color: var(--mq-color-on-stand-in);
     display: flex;
     flex-direction: column;
     font:
-      400 13px / 1.45 var(--mq-font-family),
+      400 var(--mq-font-size) / 1.45 var(--mq-font-family),
       sans-serif;
     gap: 4px;
     justify-content: center;
@@ -447,24 +462,25 @@ export const customBlockStyles = css`
   }
 
   .custom-unregistered-slot .icon {
-    color: var(--mq-color-text-muted);
+    color: var(--mq-color-on-stand-in);
     height: 22px;
     width: 22px;
   }
 
   .custom-unregistered-slot b {
-    color: var(--mq-color-text);
-    font-size: 14px;
+    color: color-mix(in srgb, var(--mq-color-on-stand-in) 45%, black);
+    font-size: var(--_mq-font-size-bar-title);
     font-weight: 600;
   }
 
   .custom-unregistered-slot code {
-    background: var(--mq-color-surface-hover);
-    border: 1px solid var(--mq-color-border);
-    border-radius: calc(var(--mq-radius-small) - 3px);
-    color: var(--mq-color-text);
+    background: color-mix(in srgb, var(--mq-color-stand-in) 36%, white);
+    border: 1px solid
+      color-mix(in srgb, var(--mq-color-on-stand-in) 24%, transparent);
+    border-radius: var(--_mq-radius-xs);
+    color: color-mix(in srgb, var(--mq-color-on-stand-in) 45%, black);
     font-family: var(--_mq-font-family-code);
-    font-size: 12px;
+    font-size: var(--mq-font-size-small);
     padding: 1px 6px;
   }
 
@@ -482,12 +498,19 @@ export const customBlockStyles = css`
     padding: 7px 9px;
     resize: none;
     transition:
-      border-color 120ms ease,
-      box-shadow 120ms ease;
+      background-color 120ms ease,
+      border-color 120ms ease;
     width: 100%;
   }
 
+  @media (hover: hover) and (pointer: fine) {
+    .settings textarea.custom-textarea:hover:not(:disabled, :focus) {
+      border-color: var(--_mq-ctrl-border-hover);
+    }
+  }
+
   .settings textarea.custom-textarea:focus {
+    background-color: var(--_mq-surface-raised);
     border-color: transparent;
     box-shadow: 0 0 0 4px var(--mq-color-accent-soft);
     outline: 2px solid var(--mq-color-accent);
@@ -536,13 +559,12 @@ export const customBlockStyles = css`
 
   .custom-group-heading {
     border-block-start: 1px solid var(--_mq-hairline);
-    color: var(--mq-color-text-muted);
-    font-size: 11px;
+    color: var(--mq-color-text);
+    font-size: var(--mq-font-size-small);
     font-weight: 600;
-    letter-spacing: 0.04em;
+    letter-spacing: -0.01em;
     margin: 12px 0 4px;
     padding-block-start: 10px;
-    text-transform: uppercase;
   }
 
   .custom-group-heading:first-of-type {
@@ -570,10 +592,10 @@ export const customBlockStyles = css`
     align-self: flex-start;
     background: var(--mq-color-surface-hover);
     border: 1px solid var(--mq-color-border);
-    border-radius: calc(var(--mq-radius-small) - 3px);
+    border-radius: var(--_mq-radius-xs);
     color: var(--mq-color-text);
     font-family: var(--_mq-font-family-code);
-    font-size: 12px;
+    font-size: var(--mq-font-size-small);
     padding: 1px 6px;
   }
 `;
@@ -781,7 +803,8 @@ const renderListSubfield = (
   sub: PublicSettingsListItemField,
   itemName: string,
   controller: CustomBlockController,
-  text: Text
+  text: Text,
+  colorPicker?: ColorPickerController
 ) => {
   const entry = items[index] ?? {};
   const value = entry[sub.key];
@@ -800,7 +823,7 @@ const renderListSubfield = (
     name: itemName,
   });
 
-  const commitSub = (raw: string, badInput = false) => {
+  const commitSub = (raw: string, badInput = false, mergeKey?: string) => {
     const parsed = parseListSubfieldValue(sub, raw, badInput, text);
     if (!parsed.ok) {
       controller.failField(block.id, subKey, raw, parsed.error);
@@ -815,7 +838,14 @@ const renderListSubfield = (
         ? omitRecordKey(item, sub.key)
         : { ...item, [sub.key]: parsed.value };
     });
-    controller.onListChange(block, definition, listField, nextItems);
+    controller.onListChange(
+      block,
+      definition,
+      listField,
+      nextItems,
+      undefined,
+      mergeKey
+    );
   };
 
   if (sub.type === "color") {
@@ -824,13 +854,18 @@ const renderListSubfield = (
       <div class="custom-list-subfield">
         <label for=${subId}>${sub.label}</label>
         <div class="color" ?data-empty=${empty}>
-          <input
-            aria-label=${text("settings.picker", { label: `${itemName} ${sub.label}` })}
-            type="color"
-            .value=${live(hexColor(strValue) ?? NO_COLOR)}
-            @change=${(event: Event) =>
-              commitSub((event.currentTarget as HTMLInputElement).value)}
-          />
+          ${renderColorSwatchButton(
+            {
+              allowEmpty: true,
+              colorPicker,
+              id: subId,
+              label: `${itemName} ${sub.label}`,
+              onCommit: (nextColor, mergeKey) =>
+                commitSub(nextColor, false, mergeKey),
+              value: strValue,
+            },
+            text
+          )}
           <input
             aria-describedby=${describedBy}
             aria-invalid=${invalidAttr}
@@ -895,6 +930,7 @@ interface PublicFieldContext {
   draft: CustomFieldDraft | undefined;
   error: ReturnType<typeof renderCustomFieldError>;
   id: string;
+  labelRow: TemplateResult;
   raw: unknown;
 }
 
@@ -909,6 +945,7 @@ const renderSelectPublicField = (
     draft,
     error,
     id,
+    labelRow,
     raw,
   }: PublicFieldContext
 ) => {
@@ -916,7 +953,7 @@ const renderSelectPublicField = (
   if (isSegmentedSelect(field)) {
     return html`
       <div class="field">
-        <label for=${id}>${field.label}</label>
+        ${labelRow}
         <div
           aria-label=${field.label}
           class="segments"
@@ -951,7 +988,7 @@ const renderSelectPublicField = (
   }
   return html`
     <div class="field inline">
-      <label for=${id}>${field.label}</label>
+      ${labelRow}
       <div class="select-field">
         <select
           aria-describedby=${describedBy || nothing}
@@ -1048,14 +1085,23 @@ const renderNumberPublicField = (
   field: Extract<PublicSettingsField, { type: "number" }>,
   ctx: PublicFieldContext
 ) => {
-  const { block, controller, describedBy, description, draft, error, id, raw } =
-    ctx;
+  const {
+    block,
+    controller,
+    describedBy,
+    description,
+    draft,
+    error,
+    id,
+    labelRow,
+    raw,
+  } = ctx;
   const str =
     draft?.text ??
     (typeof raw === "number" && Number.isFinite(raw) ? String(raw) : "");
   return html`
     <div class="field inline">
-      <label for=${id}>${field.label}</label>
+      ${labelRow}
       <div class=${field.unit ? "unit-field" : ""}>
         <input
           aria-describedby=${describedBy || nothing}
@@ -1102,6 +1148,7 @@ const renderImagePublicField = (
     draft,
     error,
     id,
+    labelRow,
     raw,
   }: PublicFieldContext
 ) => {
@@ -1111,7 +1158,7 @@ const renderImagePublicField = (
   const hasUpload = Boolean(api.uploadAsset);
   return html`
     <div class="field">
-      <label for=${id}>${field.label}</label>
+      ${labelRow}
       <input
         aria-describedby=${describedBy || nothing}
         aria-invalid=${draft?.error ? "true" : "false"}
@@ -1289,6 +1336,9 @@ const renderListPublicField = (
                             name: itemName,
                           })}
                           class="icon-button"
+                          data-tooltip=${text("settings.moveUp", {
+                            name: itemName,
+                          })}
                           ?disabled=${index === 0}
                           type="button"
                           @click=${() => {
@@ -1304,6 +1354,9 @@ const renderListPublicField = (
                             name: itemName,
                           })}
                           class="icon-button"
+                          data-tooltip=${text("settings.moveDown", {
+                            name: itemName,
+                          })}
                           ?disabled=${index === items.length - 1}
                           type="button"
                           @click=${() => {
@@ -1319,6 +1372,9 @@ const renderListPublicField = (
                             name: itemName,
                           })}
                           class="icon-button danger"
+                          data-tooltip=${text("settings.remove", {
+                            name: itemName,
+                          })}
                           type="button"
                           @click=${() => {
                             controller.clearDraftPrefix(
@@ -1350,7 +1406,8 @@ const renderListPublicField = (
                           sub,
                           itemName,
                           controller,
-                          text
+                          text,
+                          api.colorPicker
                         )
                       )}
                     </div>
@@ -1398,6 +1455,7 @@ const renderColorPublicField = (
     draft,
     error,
     id,
+    labelRow,
     raw,
   }: PublicFieldContext
 ) => {
@@ -1406,18 +1464,28 @@ const renderColorPublicField = (
   const empty = str.trim() === "";
   return html`
     <div class="field inline">
-      <label for=${id}>${field.label}</label>
+      ${labelRow}
       <div class="color" ?data-empty=${empty}>
-        <input
-          aria-describedby=${describedBy || nothing}
-          aria-label=${text("settings.picker", { label: field.label })}
-          type="color"
-          .value=${live(hexColor(str) ?? NO_COLOR)}
-          @change=${(event: Event) => {
-            const { value } = event.currentTarget as HTMLInputElement;
-            controller.commitField(block, definition, field, value, value);
-          }}
-        />
+        ${renderColorSwatchButton(
+          {
+            allowEmpty: true,
+            colorPicker: api.colorPicker,
+            describedBy: describedBy || undefined,
+            id,
+            label: field.label,
+            onCommit: (nextColor, mergeKey) =>
+              controller.commitField(
+                block,
+                definition,
+                field,
+                nextColor === "" ? undefined : nextColor,
+                nextColor,
+                mergeKey
+              ),
+            value: str,
+          },
+          text
+        )}
         <input
           aria-describedby=${describedBy || nothing}
           aria-invalid=${draft?.error ? "true" : "false"}
@@ -1462,13 +1530,14 @@ const renderUrlPublicField = (
     draft,
     error,
     id,
+    labelRow,
     raw,
   }: PublicFieldContext
 ) => {
   const str = draft?.text ?? (typeof raw === "string" ? raw : "");
   return html`
     <div class="field">
-      <label for=${id}>${field.label}</label>
+      ${labelRow}
       <input
         aria-describedby=${describedBy || nothing}
         aria-invalid=${draft?.error ? "true" : "false"}
@@ -1524,11 +1593,12 @@ const renderTogglePublicField = (
     draft,
     error,
     id,
+    labelRow,
     raw,
   }: PublicFieldContext
 ) => html`
   <div class="field inline">
-    <label for=${id}>${field.label}</label>
+    ${labelRow}
     <input
       aria-describedby=${describedBy || nothing}
       aria-invalid=${draft?.error ? "true" : "false"}
@@ -1559,13 +1629,14 @@ const renderTextareaPublicField = (
     draft,
     error,
     id,
+    labelRow,
     raw,
   }: PublicFieldContext
 ) => {
   const str = draft?.text ?? (typeof raw === "string" ? raw : "");
   return html`
     <div class="field">
-      <label for=${id}>${field.label}</label>
+      ${labelRow}
       <textarea
         aria-describedby=${describedBy || nothing}
         aria-invalid=${draft?.error ? "true" : "false"}
@@ -1607,13 +1678,14 @@ const renderDatetimePublicField = (
     draft,
     error,
     id,
+    labelRow,
     raw,
   }: PublicFieldContext
 ) => {
   const str = typeof raw === "string" ? raw : "";
   return html`
     <div class="field">
-      <label for=${id}>${field.label}</label>
+      ${labelRow}
       <input
         aria-describedby=${describedBy || nothing}
         aria-invalid=${draft?.error ? "true" : "false"}
@@ -1649,13 +1721,14 @@ const renderTextPublicField = (
     draft,
     error,
     id,
+    labelRow,
     raw,
   }: PublicFieldContext
 ) => {
   const str = draft?.text ?? (typeof raw === "string" ? raw : "");
   return html`
     <div class="field">
-      <label for=${id}>${field.label}</label>
+      ${labelRow}
       <input
         aria-describedby=${describedBy || nothing}
         aria-invalid=${draft?.error ? "true" : "false"}
@@ -1734,11 +1807,22 @@ const renderPublicField = (
     definition,
     describedBy,
     description: field.description
-      ? html`<p class="description" id=${descId}>${field.description}</p>`
+      ? html`<span class="visually-hidden" id=${descId}>
+          ${field.description}
+        </span>`
       : nothing,
     draft,
     error: renderCustomFieldError(errorId, draft),
     id,
+    labelRow: html`<div class="field-label-row">
+      <label for=${id}>${field.label}</label>
+      ${renderFieldInfoTip(
+        field.label,
+        field.description ?? "",
+        false,
+        api.text
+      )}
+    </div>`,
     raw,
   };
 

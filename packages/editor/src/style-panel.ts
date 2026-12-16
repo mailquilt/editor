@@ -611,23 +611,81 @@ export const stylePanelStyles = css`
   }
 
   .style-panel.phone {
-    flex: none;
+    border-block-start: 1px solid var(--mq-color-border);
     border-radius: var(--mq-radius-large) var(--mq-radius-large) 0 0;
     bottom: 0;
     box-shadow: var(--mq-shadow);
+    flex: none;
     /* One height, so switching its sections doesn't move the email. */
-    height: 50dvh;
-    padding-block-start: var(--mq-space-2);
+    height: min(396px, 48dvh);
+    padding-block-start: var(--mq-space-3);
     top: auto;
     z-index: var(--_mq-layer-selection-bar);
   }
 
   /* Its popovers are sheets, over the room and place a popover has. */
   dialog.sheet.style-popover:is(.color, .font, .size) {
-    inset: auto 0 0;
+    inset: auto 0 var(--_mq-keyboard-inset, 0px);
     max-height: var(--_mq-panel-height);
     padding: var(--mq-space-2) 0 env(safe-area-inset-bottom);
     width: 100%;
+  }
+
+  dialog.sheet.style-popover.color > .sheet-body {
+    padding-block-start: var(--mq-space-2);
+  }
+
+  dialog.sheet.style-popover.color .shade {
+    height: 172px;
+  }
+
+  dialog.sheet.style-popover input:not([type="range"]) {
+    height: 44px;
+  }
+
+  dialog.sheet.style-popover .hex-field .hex-label {
+    font-size: var(--mq-font-size);
+    inset-inline-start: 10px;
+  }
+
+  dialog.sheet.style-popover .hex-field input {
+    font-size: 16px;
+    padding-inline-start: 48px;
+  }
+
+  dialog.sheet.style-popover .font-search input {
+    padding-inline-start: 34px;
+  }
+
+  dialog.sheet.style-popover.color input[type="range"].hue {
+    height: 14px;
+    margin: var(--mq-space-4) 0;
+  }
+
+  dialog.sheet.style-popover.color .hue::-webkit-slider-thumb {
+    height: 22px;
+    width: 22px;
+  }
+
+  dialog.sheet.style-popover.color .hue::-moz-range-thumb {
+    height: 22px;
+    width: 22px;
+  }
+
+  dialog.sheet.style-popover .swatches {
+    gap: 8px;
+    padding: 4px;
+  }
+
+  dialog.sheet.style-popover .swatches button {
+    height: 36px;
+    width: 36px;
+  }
+
+  dialog.sheet.style-popover .use-default {
+    margin-block-start: var(--mq-space-3);
+    min-height: 44px;
+    padding: var(--mq-space-2) 12px;
   }
 
   /*
@@ -662,7 +720,8 @@ export const stylePanelStyles = css`
 
   /* Keep "Button corners" on one line beside Colors and Text on phones. */
   .style-panel.phone .style-sections > .segment {
-    flex: auto;
+    flex: 1 0 auto;
+    font-size: var(--mq-font-size-small);
     padding-inline: var(--mq-space-2);
     white-space: nowrap;
   }
@@ -679,7 +738,6 @@ export const stylePanelStyles = css`
     top: calc(
       var(--_mq-sticky-top) + var(--_mq-top-bar-height) + var(--_mq-float-gap)
     );
-    transform-origin: top right;
     width: 100%;
   }
 
@@ -687,7 +745,8 @@ export const stylePanelStyles = css`
     background: var(--_mq-surface-card-head);
     border-block-end: 1px solid var(--_mq-hairline);
     border-radius: var(--mq-radius-large) var(--mq-radius-large) 0 0;
-    padding: 11px 14px;
+    min-height: 44px;
+    padding: 10px 14px 10px 16px;
   }
 
   .style-head-row {
@@ -714,7 +773,7 @@ export const stylePanelStyles = css`
 
   .style-section {
     border-block-end: 1px solid var(--mq-color-border);
-    padding: var(--mq-space-3) var(--mq-space-4) var(--mq-space-3);
+    padding: 10px 16px;
   }
 
   .style-section:last-child {
@@ -743,7 +802,7 @@ export const stylePanelStyles = css`
     gap: var(--mq-space-3);
     grid-template-columns: minmax(0, 1fr) auto;
     margin-inline: calc(-1 * var(--mq-space-2));
-    min-height: 32px;
+    min-height: 30px;
     padding: 2px var(--mq-space-2);
     text-align: start;
     transition: background-color 140ms ease;
@@ -777,15 +836,12 @@ export const stylePanelStyles = css`
   }
 
   .style-default {
-    background: var(--mq-color-surface-muted);
-    border-radius: 4px;
     color: var(--mq-color-text-muted);
     font-size: var(--_mq-font-size-tag);
-    padding: 1px 6px;
   }
 
   .style-swatch {
-    border-radius: var(--mq-radius-small);
+    border-radius: 50%;
     box-shadow: var(--_mq-swatch-edge);
     flex: none;
     height: 18px;
@@ -833,7 +889,7 @@ export const stylePanelStyles = css`
   }
 
   .style-setting.size {
-    min-height: 40px;
+    min-height: 34px;
   }
 
   .style-direction {
@@ -845,12 +901,18 @@ export const stylePanelStyles = css`
   }
 
   .style-direction-label {
-    color: var(--mq-color-text-muted);
-    font-size: var(--mq-font-size-small);
-    font-weight: 500;
+    color: var(--mq-color-text);
+    font-size: var(--mq-font-size);
+    font-weight: 400;
+  }
+
+  .style-direction-segments {
+    border-radius: var(--mq-radius-small);
+    padding: 2px;
   }
 
   .style-direction-segments > .segment {
+    border-radius: calc(var(--mq-radius-small) - 2px);
     flex: none;
     font-size: var(--mq-font-size-small);
     height: 26px;
@@ -884,10 +946,12 @@ export const stylePanelStyles = css`
   }
 
   .style-corner input {
+    cursor: pointer;
     inset: 0;
     margin: 0;
     opacity: 0;
     position: absolute;
+    z-index: 1;
   }
 
   .style-corner .tile {
@@ -902,8 +966,21 @@ export const stylePanelStyles = css`
     justify-content: center;
     min-width: 0;
     overflow: hidden;
-    transition: box-shadow 120ms ease;
+    pointer-events: none;
+    transition:
+      background-color 140ms ease,
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
     width: 100%;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .style-corner:hover .tile {
+      background: var(--mq-color-surface-hover);
+    }
+  }
+
+  .style-corner:active .tile {
+    transform: scale(var(--_mq-press-scale));
   }
 
   .style-corner .tile i {
@@ -948,6 +1025,7 @@ export const stylePanelStyles = css`
     font-size: var(--mq-font-size-small);
     font-weight: 500;
     padding: 2px 4px;
+    transition: color 140ms ease;
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -998,10 +1076,10 @@ export const stylePanelStyles = css`
 
   /* A popover from a setting: beside the panel for a color, under it otherwise. */
   .style-popover {
-    background: var(--mq-color-surface);
+    background: var(--_mq-surface-raised);
     overflow-y: auto;
-    border-radius: var(--mq-radius);
-    box-shadow: var(--mq-shadow);
+    border-radius: var(--mq-radius-large);
+    box-shadow: var(--_mq-float-shadow);
     inset-inline-end: var(--mq-space-3);
     padding: var(--mq-space-3);
     position: absolute;
@@ -1020,15 +1098,24 @@ export const stylePanelStyles = css`
   }
 
   .style-popover.color {
+    border-radius: 10px;
     inset-inline-end: calc(100% + var(--mq-space-2));
+    padding: 10px;
     transform-origin: right center;
+    width: 224px;
   }
 
   .style-popover.font {
     display: flex;
     flex-direction: column;
+    inset-inline: 8px;
     padding: 6px;
-    width: 300px;
+    width: auto;
+  }
+
+  .style-popover.size {
+    inset-inline: 8px;
+    width: auto;
   }
 
   .style-popover .popover-title {
@@ -1048,20 +1135,44 @@ export const stylePanelStyles = css`
 
   .style-popover .use-default {
     align-items: center;
-    background: none;
-    border: 0;
-    border-block-start: 1px solid var(--mq-color-border);
+    background: var(--_mq-surface-well);
+    border: 1px solid var(--mq-color-border);
+    border-radius: var(--mq-radius-small);
+    box-shadow: var(--_mq-ctrl-shadow);
+    color: var(--mq-color-text-muted);
     cursor: pointer;
     display: flex;
-    gap: var(--mq-space-2);
-    margin-block-start: var(--mq-space-3);
-    padding: var(--mq-space-2) 0 0;
+    font: inherit;
+    font-size: var(--mq-font-size-small);
+    font-weight: 500;
+    gap: 6px;
+    justify-content: center;
+    margin-block-start: 8px;
+    min-height: 28px;
+    padding: 4px 10px;
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      color 140ms ease,
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
     width: 100%;
+  }
+
+  .style-popover .use-default .icon {
+    flex: none;
+    height: 13px;
+    width: 13px;
+  }
+
+  .style-popover .use-default:active {
+    transform: scale(var(--_mq-press-scale));
   }
 
   @media (hover: hover) and (pointer: fine) {
     .style-popover .use-default:hover {
-      color: var(--mq-color-accent-strong);
+      background: var(--mq-color-surface-hover);
+      border-color: var(--_mq-ctrl-border-hover);
+      color: var(--mq-color-text);
     }
   }
 
@@ -1076,9 +1187,10 @@ export const stylePanelStyles = css`
     background:
       linear-gradient(to top, #000000, transparent),
       linear-gradient(to right, #ffffff, hsl(var(--_mq-hue) 100% 50%));
-    border-radius: var(--mq-radius-small);
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 10%);
     cursor: crosshair;
-    height: 150px;
+    height: 118px;
     position: relative;
     touch-action: none;
   }
@@ -1091,21 +1203,18 @@ export const stylePanelStyles = css`
   .shade-thumb {
     border-radius: 50%;
     box-shadow:
-      0 0 0 2px #ffffff,
-      0 0 0 3px rgb(0 0 0 / 30%);
-    height: 14px;
-    margin: -7px;
+      0 0 0 1.5px #ffffff,
+      0 0 0 2.5px rgb(0 0 0 / 35%);
+    height: 12px;
+    margin: -6px;
     pointer-events: none;
     position: absolute;
-    width: 14px;
+    width: 12px;
   }
 
   /* Over the settings' own field styles, which an input in a popover takes. */
-  .settings .hue {
+  .settings input[type="range"].hue {
     appearance: none;
-    border: 0;
-    box-shadow: none;
-    padding: 0;
     background: linear-gradient(
       to right,
       #ff0000,
@@ -1116,15 +1225,19 @@ export const stylePanelStyles = css`
       #ff00ff,
       #ff0000
     );
-    border-radius: 6px;
+    border: 0;
+    border-radius: var(--_mq-radius-pill);
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%);
+    cursor: pointer;
     display: block;
-    height: 12px;
-    margin: var(--mq-space-3) 0;
+    height: 10px;
+    margin: 8px 0;
+    padding: 0;
     width: 100%;
   }
 
-  .settings .hue:focus {
-    box-shadow: none;
+  .settings input[type="range"].hue:focus {
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%);
     outline-offset: 2px;
   }
 
@@ -1135,8 +1248,8 @@ export const stylePanelStyles = css`
     box-shadow:
       0 0 0 1px rgb(0 0 0 / 25%),
       0 1px 3px rgb(0 0 0 / 25%);
-    height: 16px;
-    width: 16px;
+    height: 14px;
+    width: 14px;
   }
 
   .hue::-moz-range-thumb {
@@ -1146,8 +1259,8 @@ export const stylePanelStyles = css`
     box-shadow:
       0 0 0 1px rgb(0 0 0 / 25%),
       0 1px 3px rgb(0 0 0 / 25%);
-    height: 16px;
-    width: 16px;
+    height: 14px;
+    width: 14px;
   }
 
   .hex-field {
@@ -1155,39 +1268,63 @@ export const stylePanelStyles = css`
   }
 
   .hex-field .hex-label {
+    align-items: center;
     color: var(--mq-color-text-muted);
+    display: flex;
+    font-size: var(--mq-font-size-small);
     inset-block: 0;
-    inset-inline-start: 10px;
-    line-height: 32px;
+    inset-inline-start: 9px;
     pointer-events: none;
     position: absolute;
   }
 
   .settings .hex-field input {
+    font-size: var(--mq-font-size-small);
     font-variant-numeric: tabular-nums;
-    padding-inline-start: 44px;
+    height: 28px;
+    padding-inline-start: 40px;
   }
 
   .swatch-label {
     color: var(--mq-color-text-muted);
-    font-size: var(--mq-font-size-small);
-    margin: var(--mq-space-3) 0 6px;
+    font-size: var(--_mq-font-size-tag);
+    margin: 8px 0 4px;
   }
 
   .swatches {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 5px;
+    padding: 2px;
   }
 
   .swatches button {
     border: 0;
-    border-radius: var(--mq-radius-small);
+    border-radius: 50%;
     box-shadow: var(--_mq-swatch-edge);
     cursor: pointer;
     height: 24px;
     padding: 0;
+    transition: transform var(--_mq-dur-press) var(--_mq-ease-out);
     width: 24px;
+  }
+
+  .swatches button[aria-pressed="true"] {
+    box-shadow:
+      var(--_mq-swatch-edge),
+      0 0 0 2px var(--_mq-surface-raised),
+      0 0 0 3.5px var(--mq-color-accent);
+  }
+
+  @media (forced-colors: active) {
+    .swatches button[aria-pressed="true"] {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+    }
+  }
+
+  .swatches button:active {
+    transform: scale(var(--_mq-press-scale));
   }
 
   .font-search {
@@ -1229,10 +1366,14 @@ export const stylePanelStyles = css`
   }
 
   .font-group {
+    background: var(--_mq-surface-raised);
     color: var(--mq-color-text-muted);
     font-size: var(--mq-font-size-small);
     font-weight: 500;
     padding: var(--mq-space-2) 10px var(--mq-space-1);
+    position: sticky;
+    top: 0;
+    z-index: 1;
   }
 
   .font-option {
@@ -1244,6 +1385,7 @@ export const stylePanelStyles = css`
     grid-template-columns: minmax(0, 1fr) auto;
     min-height: 40px;
     padding: var(--mq-space-1) 10px;
+    transition: background-color 140ms ease;
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -1285,17 +1427,24 @@ export const stylePanelStyles = css`
     padding: var(--mq-space-3) 10px;
   }
 
-  @media (prefers-reduced-motion: no-preference) {
-    .style-popover,
-    .style-panel.floating {
-      animation: style-pop-in 150ms var(--_mq-ease-out);
-    }
+  .style-popover:not(dialog) {
+    transition:
+      opacity var(--_mq-dur-pop) var(--_mq-ease-out),
+      transform var(--_mq-dur-pop) var(--_mq-ease-out);
   }
 
-  @keyframes style-pop-in {
-    from {
+  .style-panel.floating {
+    transition: opacity var(--_mq-dur-pop) var(--_mq-ease-out);
+  }
+
+  @starting-style {
+    .style-popover:not(dialog) {
       opacity: 0;
-      transform: scale(0.97);
+      transform: scale(var(--_mq-pop-scale));
+    }
+
+    .style-panel.floating {
+      opacity: 0;
     }
   }
 
@@ -1556,8 +1705,8 @@ export const createStylePanel = ({
           class="shade-thumb"
           style=${styleProperties({
             "background-color": hexOfHsv(hsv),
-            left: `${hsv.s * 100}%`,
-            top: `${(1 - hsv.v) * 100}%`,
+            left: `calc(7px + ${hsv.s} * (100% - 14px))`,
+            top: `calc(7px + ${1 - hsv.v} * (100% - 14px))`,
           })}
         ></span>
       </div>
@@ -1648,6 +1797,11 @@ export const createStylePanel = ({
                   (color) => html`
                     <button
                       aria-label=${formatColor(color)}
+                      aria-pressed=${
+                        sameColor(color, swatchOf(key, settings))
+                          ? "true"
+                          : "false"
+                      }
                       style=${styleProperties({ "background-color": color })}
                       type="button"
                       @click=${() => {
@@ -2566,10 +2720,12 @@ export const createStylePanel = ({
       if (!open || phone || !(target instanceof Element)) {
         return;
       }
+      const action =
+        target.closest<HTMLElement>("[data-action]")?.dataset.action;
       if (
         closestPlace(target, "stylePopover") !== null ||
-        target.closest<HTMLElement>("[data-action]")?.dataset.action ===
-          `style-${open.key}`
+        action === `style-${open.key}` ||
+        action?.startsWith("style-")
       ) {
         return;
       }
@@ -2797,16 +2953,15 @@ export const createStylePanel = ({
         >
           ${
             onPhone
-              ? html`<span aria-hidden="true" class="sheet-grab"></span>
-                  ${renderSheetHead(
-                    {
-                      done: onPhone.done,
-                      title: text("style.title"),
-                      titleId: "style-title",
-                    },
-                    text
-                  )}
-                  ${renderPhoneSections()}`
+              ? html`${renderSheetHead(
+                  {
+                    done: onPhone.done,
+                    title: text("style.title"),
+                    titleId: "style-title",
+                  },
+                  text
+                )}
+                ${renderPhoneSections()}`
               : html`<div class="style-head">
                   <div class="style-head-row">
                     <h2 id="style-title">${text("style.title")}</h2>
@@ -2889,11 +3044,11 @@ export const createStylePanel = ({
       if (option.offsetTop < list.scrollTop) {
         list.scrollTop = option.offsetTop;
       } else if (
-        option.offsetTop + option.offsetHeight >
+        option.offsetTop + option.offsetHeight + 18 >
         list.scrollTop + list.clientHeight
       ) {
         list.scrollTop =
-          option.offsetTop + option.offsetHeight - list.clientHeight;
+          option.offsetTop + option.offsetHeight + 18 - list.clientHeight;
       }
     },
   };

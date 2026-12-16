@@ -219,9 +219,14 @@ test.describe("a Block's Box", () => {
     } finally {
       await opened.close();
     }
-    await expect(
-      morePanel(page).getByText("Outlook on Windows shows square corners.")
-    ).toBeVisible();
+    const cornersInfo = morePanel(page).getByRole("button", {
+      name: "About Corners",
+    });
+    await expect(cornersInfo).toBeVisible();
+    await expect(cornersInfo).toHaveAttribute(
+      "data-tooltip",
+      "Outlook on Windows shows square corners."
+    );
   });
 });
 

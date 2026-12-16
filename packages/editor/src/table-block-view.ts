@@ -590,12 +590,6 @@ export const tableBlockStyles = css`
     font-size: 16px;
   }
 
-  @media (max-width: 639px) {
-    .table-cell-input {
-      font-size: 16px;
-    }
-  }
-
   .table-cell-text {
     display: block;
     min-height: 1.2em;
@@ -608,13 +602,13 @@ export const tableBlockStyles = css`
     align-items: center;
     background: var(--mq-color-surface);
     border: 1px solid var(--mq-color-border-strong);
-    border-radius: 999px;
+    border-radius: var(--_mq-radius-pill);
     box-shadow: var(--mq-shadow-small);
     color: var(--mq-color-text-muted);
     cursor: pointer;
     display: inline-flex;
     font:
-      500 11px / 1 var(--mq-font-family),
+      500 var(--_mq-font-size-tag) / 1 var(--mq-font-family),
       sans-serif;
     gap: 3px;
     justify-content: center;
@@ -623,7 +617,7 @@ export const tableBlockStyles = css`
       background-color 140ms ease,
       border-color 140ms ease,
       color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
     z-index: var(--_mq-layer-block-tools);
   }
 
@@ -638,18 +632,18 @@ export const tableBlockStyles = css`
   .table-edge-col {
     height: 24px;
     inset-block-start: 50%;
-    inset-inline-end: 4px;
+    inset-inline-end: -12px;
     padding: 0;
     transform: translateY(-50%);
     width: 24px;
   }
 
   .table-edge-row:active:not([aria-disabled="true"]) {
-    transform: translateX(-50%) scale(0.97);
+    transform: translateX(-50%) scale(var(--_mq-press-scale));
   }
 
   .table-edge-col:active:not([aria-disabled="true"]) {
-    transform: translateY(-50%) scale(0.97);
+    transform: translateY(-50%) scale(var(--_mq-press-scale));
   }
 
   .table-edge-row .icon,
@@ -684,10 +678,10 @@ export const tableBlockStyles = css`
   }
 
   .table-menu-popover {
-    background: var(--mq-color-surface);
-    border: 1px solid var(--mq-color-border);
+    background: var(--_mq-surface-raised);
+    border: 0;
     border-radius: var(--mq-radius);
-    box-shadow: var(--mq-shadow);
+    box-shadow: var(--_mq-float-shadow);
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -697,24 +691,16 @@ export const tableBlockStyles = css`
     padding: 4px;
     position: absolute;
     transform-origin: top right;
+    transition:
+      opacity var(--_mq-dur-pop) var(--_mq-ease-out),
+      transform var(--_mq-dur-pop) var(--_mq-ease-out);
     z-index: var(--_mq-layer-popover);
   }
 
-  @media (prefers-reduced-motion: no-preference) {
+  @starting-style {
     .table-menu-popover {
-      animation: table-menu-in 120ms var(--_mq-ease-out);
-    }
-  }
-
-  @keyframes table-menu-in {
-    from {
       opacity: 0;
-      transform: scale(0.97);
-    }
-
-    to {
-      opacity: 1;
-      transform: scale(1);
+      transform: scale(var(--_mq-pop-scale));
     }
   }
 
@@ -733,13 +719,7 @@ export const tableBlockStyles = css`
     min-height: 28px;
     padding: 4px 8px;
     text-align: start;
-    transition:
-      background-color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
-  }
-
-  .table-menu-item:active:not([aria-disabled="true"]) {
-    transform: scale(0.97);
+    transition: background-color 140ms ease;
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -774,15 +754,16 @@ export const tableBlockStyles = css`
   .table-ins-btn {
     align-items: center;
     display: inline-flex;
-    font-size: var(--mq-font-size-small);
-    gap: 5px;
-    height: 30px;
+    font-size: var(--_mq-font-size-tag);
+    gap: 4px;
+    height: var(--_mq-ctrl-h-input);
     justify-content: center;
-    padding: 0 8px;
+    padding: 0 6px;
     white-space: nowrap;
   }
 
   .app[data-phone] .table-ins-btn {
+    font-size: var(--mq-font-size-small);
     min-height: 40px;
   }
 
@@ -802,12 +783,24 @@ export const tableBlockStyles = css`
 
   .table-padding-row {
     align-items: center;
-    display: flex;
+    display: grid;
     gap: 6px;
+    grid-template-columns: 74px minmax(0, 1fr);
   }
 
-  .table-padding-row .unit-field {
-    flex: 1;
+  .app[data-phone] .table-padding-row {
+    grid-template-columns: 88px minmax(0, 1fr);
+  }
+
+  .table-padding-row .ins-ticks,
+  .app[data-phone] .table-padding-row .ins-ticks {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    height: var(--_mq-ctrl-h-input, 30px);
+    width: 100%;
+  }
+
+  .table-padding-row .ins-tick {
     min-width: 0;
   }
 `;
@@ -1564,11 +1557,38 @@ export const renderTableInspector = (
         <fieldset>
           <legend>${text("table.appearance")}</legend>
           ${colorFields.map((field) =>
-            renderField(section, field, drafts, fieldTags(api), text)
+            renderField(
+              section,
+              field,
+              drafts,
+              fieldTags(api),
+              text,
+              api.colorPicker
+            )
           )}
           <div class="field">
             <label for=${paddingId}>${text("table.cellPadding")}</label>
             <div class="table-padding-row">
+              <div class="unit-field">
+                <input
+                  aria-invalid=${paddingState.refused ? "true" : "false"}
+                  aria-label=${text("settings.numberLabel", {
+                    label: text("table.cellPadding"),
+                    unit: text("unit.px"),
+                  })}
+                  data-draft-key=${paddingState.key}
+                  data-place=${paddingState.draft ? place("settingsDraft") : nothing}
+                  id=${paddingId}
+                  max=${MAX_TABLE_CELL_PADDING}
+                  min="0"
+                  step="1"
+                  type="number"
+                  .value=${live(paddingState.draft?.text ?? paddingState.text)}
+                  @change=${paddingState.onCommit}
+                  @input=${paddingState.onInput}
+                />
+                <span aria-hidden="true" class="unit">${text("unit.px")}</span>
+              </div>
               <div
                 class="ins-ticks"
                 role="group"
@@ -1592,26 +1612,6 @@ export const renderTableInspector = (
                   `
                 )}
               </div>
-              <div class="unit-field">
-                <input
-                  aria-invalid=${paddingState.refused ? "true" : "false"}
-                  aria-label=${text("settings.numberLabel", {
-                    label: text("table.cellPadding"),
-                    unit: text("unit.px"),
-                  })}
-                  data-draft-key=${paddingState.key}
-                  data-place=${paddingState.draft ? place("settingsDraft") : nothing}
-                  id=${paddingId}
-                  max=${MAX_TABLE_CELL_PADDING}
-                  min="0"
-                  step="1"
-                  type="number"
-                  .value=${live(paddingState.draft?.text ?? paddingState.text)}
-                  @change=${paddingState.onCommit}
-                  @input=${paddingState.onInput}
-                />
-                <span aria-hidden="true" class="unit">${text("unit.px")}</span>
-              </div>
             </div>
             ${
               paddingState.refused
@@ -1628,7 +1628,7 @@ export const renderTableInspector = (
                 : nothing
             }
           </div>
-          ${renderField(section, sizeField, drafts, fieldTags(api), text)}
+          ${renderField(section, sizeField, drafts, fieldTags(api), text, api.colorPicker)}
         </fieldset>
       </div>
     </div>

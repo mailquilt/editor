@@ -1866,6 +1866,38 @@ test.describe("on a phone", () => {
     await setValue(page, emailWith([[["Back"]]]));
     await expect(sheet(page, /^Rows/u)).toHaveCount(0);
   });
+
+  test("closes the phone Color picker sheet on Escape from the shade slider without auto-focusing Hex on tap", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["Hello"]]]);
+    await editorOf(page, 390);
+    await selectBlock(page, "Hello");
+    await moreButton(page).click();
+    const more = morePanel(page);
+    await expect(more).toBeVisible();
+
+    const pickerBtn = more.getByRole("button", {
+      exact: true,
+      name: "Color picker",
+    });
+    await pickerBtn.click();
+    const colorSheet = canvas(page).getByTestId("color-picker-sheet");
+    await expect(colorSheet).toBeVisible();
+    await expect(
+      colorSheet.getByRole("textbox", { exact: true, name: "Hex" })
+    ).not.toBeFocused();
+
+    const shade = colorSheet.getByRole("slider", { name: /shade/iu });
+    await shade.focus();
+    await expect(shade).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(colorSheet).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await expect(colorSheet).toHaveCount(0);
+    await expect(pickerBtn).toBeFocused();
+  });
 });
 
 test.describe("the Shell on a phone", () => {

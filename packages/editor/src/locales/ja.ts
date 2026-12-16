@@ -99,8 +99,7 @@ export const ja: MailquiltLocale = {
   "social.iconWithoutUrl": "{network}（URL未設定）",
   "menu.noLinks": "このメニューに表示するリンクを追加してください",
   "video.empty": "動画を追加",
-  "video.emptyWhy":
-    "上のバーに動画のリンクを貼り付けてから、サムネイルを追加してください。メールでは動画を再生できないため、読者はサムネイルをクリックして視聴します。",
+  "video.emptyWhy": "設定で動画リンクとサムネイルを追加してください。",
   "video.noThumbnail": "サムネイルを追加",
   "video.addingPlay": "再生ボタンを追加中…",
   "html.empty": "空のHTMLブロック",
@@ -473,6 +472,7 @@ export const ja: MailquiltLocale = {
 
   // 設定フィールド
   "settings.none": "なし",
+  "settings.fieldInfo": "{label}について",
   "settings.picker": "{label}ピッカー",
   "settings.unit": "（{unit}）",
   "settings.numberLabel": "{label}（{unit}）",
@@ -988,6 +988,8 @@ export const ja: MailquiltLocale = {
   "shell.cantRead": "ファイルを読み込めませんでした",
   "shell.nothingToExport": "エクスポートするメールがありません。",
   "shell.cantExport": "HTMLをエクスポートできませんでした：{reason}",
+  "shell.showDetails": "詳細を表示",
+  "shell.hideDetails": "詳細を隠す",
 
   // AIアシスタント、差分レビュー、インライン書き換え、自動修正
   "ai.askAi": "AIに聞く",

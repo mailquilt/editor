@@ -72,10 +72,14 @@ const controlsWithoutRing = (page: Page) =>
         if (root.activeElement === control) {
           examined += 1;
         }
-        // A field in the Selection bar draws its ring around its icon, unit and
-        // name too, on the wrapper it's in.
+        // A field draws its ring on its label/input wrapper, and a rich text
+        // editor draws its ring on its enclosing Block so bordered Blocks never
+        // show a double outline.
         const wrapper =
           control.closest("label") ??
+          (control.getAttribute("role") === "textbox"
+            ? control.closest('[role="group"]')
+            : null) ??
           (control.tagName === "INPUT" ? control.parentElement : null);
         const ringed =
           wrapper && getComputedStyle(wrapper).outlineStyle === "solid"

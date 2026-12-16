@@ -29,11 +29,11 @@ export const aiCheckFixStyles = css`
       background-color 140ms ease,
       border-color 140ms ease,
       color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
   }
 
   .ai-fix-btn:active:not(:disabled):not([aria-disabled="true"]) {
-    transform: scale(0.97);
+    transform: scale(var(--_mq-press-scale));
   }
 
   .ai-fix-btn:disabled,

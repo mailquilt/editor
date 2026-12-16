@@ -22,14 +22,14 @@ export type MailquiltPreset = "simple" | "studio";
  * whose chosen one is lighter than its track, as the frames draw it.
  */
 const darkTheme = css`
-  --mq-color-workspace: #101113;
-  --mq-color-surface: #161719;
-  --mq-color-surface-muted: #212226;
-  --mq-color-surface-hover: #2a2b30;
+  --mq-color-workspace: #0c0d10;
+  --mq-color-surface: #15161a;
+  --mq-color-surface-muted: #1d1f25;
+  --mq-color-surface-hover: #272a32;
   --mq-color-text: #ededef;
-  --mq-color-text-muted: #a8a8b1;
-  --mq-color-border: rgb(255 255 255 / 8%);
-  --mq-color-border-strong: #6f7179;
+  --mq-color-text-muted: #9fa3b0;
+  --mq-color-border: rgb(255 255 255 / 11%);
+  --mq-color-border-strong: #6a6d78;
   --mq-color-accent: var(--mq-accent, #4f68f5);
   --mq-color-accent-strong: color-mix(
     in srgb,
@@ -48,8 +48,8 @@ const darkTheme = css`
   );
   --mq-color-on-accent: #ffffff;
   --mq-color-danger: #ff7a6e;
-  --mq-color-tooltip: #ededef;
-  --mq-color-on-tooltip: #0d0e10;
+  --mq-color-tooltip: #262830;
+  --mq-color-on-tooltip: #f3f4f6;
   --mq-color-warning: #ff9b5e;
   --mq-color-on-warning: #101113;
   --mq-color-success: #4ade80;
@@ -58,24 +58,58 @@ const darkTheme = css`
   --mq-color-on-stand-in: #52525b;
   --mq-color-scheme: dark;
   --mq-color-scrim: rgb(0 0 0 / 60%);
-  --mq-shadow-small: 0 1px 2px rgb(0 0 0 / 40%);
+  --mq-shadow-small: 0 1px 2px rgb(0 0 0 / 45%);
   --mq-shadow:
-    0 0 0 1px rgb(255 255 255 / 9%), 0 14px 36px -8px rgb(0 0 0 / 72%);
-  --_mq-desk-grid: rgb(255 255 255 / 4.5%);
+    0 0 0 1px rgb(255 255 255 / 10%), 0 14px 36px -8px rgb(0 0 0 / 72%);
   --_mq-surface-card: var(--mq-color-surface);
   --_mq-surface-card-head: var(--mq-color-surface);
-  --_mq-surface-well: var(--mq-color-surface-muted);
+  --_mq-surface-raised: color-mix(in srgb, var(--mq-color-surface) 96%, white);
+  --_mq-surface-well: color-mix(
+    in srgb,
+    var(--mq-color-workspace) 65%,
+    var(--mq-color-surface)
+  );
+  --_mq-surface-well-nested: var(--_mq-surface-well);
   --_mq-hairline: var(--mq-color-border);
-  --_mq-ctrl-border: var(--mq-color-border-strong);
-  --_mq-ctrl-shadow: var(--mq-shadow-small);
+  --_mq-ctrl-border: color-mix(
+    in srgb,
+    var(--mq-color-border-strong) 46%,
+    var(--mq-color-border)
+  );
+  --_mq-ctrl-border-hover: color-mix(
+    in srgb,
+    var(--mq-color-border-strong) 72%,
+    var(--mq-color-border)
+  );
+  --_mq-ctrl-shadow: inset 0 1px 2px rgb(0 0 0 / 28%);
   --_mq-float-shadow: var(--mq-shadow);
   --_mq-paper-shadow: var(--mq-shadow);
-  --_mq-swatch-edge: inset 0 0 0 1px var(--mq-color-border-strong);
+  --_mq-micro-shadow: 0 0 0 1px var(--mq-color-border), var(--mq-shadow-small);
+  --_mq-swatch-edge: inset 0 0 0 1px rgb(255 255 255 / 26%);
   --_mq-block-focus: var(--mq-color-accent);
-  --_mq-segments-track: var(--mq-color-surface-muted);
-  --_mq-segment-chosen: var(--mq-color-surface-hover);
-  --_mq-cm-bg: #161719;
-  --_mq-cm-gutter: #131416;
+  --_mq-segments-track: color-mix(
+    in srgb,
+    var(--mq-color-workspace) 85%,
+    var(--mq-color-surface)
+  );
+  --_mq-workspace-track: var(--mq-color-surface);
+  --_mq-segments-track-shadow: inset 0 0 0 1px rgb(255 255 255 / 9%);
+  --_mq-segment-chosen: color-mix(
+    in srgb,
+    var(--mq-color-surface-hover) 90%,
+    white
+  );
+  --_mq-segment-chosen-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 14%), var(--mq-shadow-small);
+  --_mq-accent-hover: color-mix(in srgb, var(--mq-color-accent) 84%, black);
+  --_mq-cta-bg: var(--mq-color-text);
+  --_mq-cta-fg: var(--mq-color-workspace);
+  --_mq-cm-bg: var(--mq-color-surface);
+  --_mq-cm-gutter: color-mix(
+    in srgb,
+    var(--mq-color-surface) 70%,
+    var(--mq-color-workspace)
+  );
   --_mq-cm-gutter-text: #8b8f9c;
   --_mq-cm-active-line: rgb(255 255 255 / 3.5%);
   --_mq-cm-tag: #93b4ff;
@@ -101,14 +135,14 @@ export const themeTokens = css`
     --mq-font-size: 13px;
     --mq-font-size-small: 12px;
 
-    --mq-color-workspace: #eeeff1;
+    --mq-color-workspace: #eceef1;
     --mq-color-surface: #ffffff;
-    --mq-color-surface-muted: #f5f6f8;
-    --mq-color-surface-hover: #ebedf2;
+    --mq-color-surface-muted: #f4f5f7;
+    --mq-color-surface-hover: #e9ecf1;
     --mq-color-text: #14161a;
     --mq-color-text-muted: #5b6270;
     --mq-color-border: rgb(15 23 42 / 8%);
-    --mq-color-border-strong: #8b919b;
+    --mq-color-border-strong: #848b96;
     --mq-color-accent: var(--mq-accent, #2f54eb);
     --mq-color-accent-strong: color-mix(
       in srgb,
@@ -154,21 +188,54 @@ export const themeTokens = css`
     --mq-shadow:
       0 0 0 1px rgb(15 23 42 / 7%), 0 2px 6px -1px rgb(15 23 42 / 5%),
       0 14px 32px -12px rgb(15 23 42 / 10%);
-    --_mq-desk-grid: rgb(15 23 42 / 5.5%);
     --_mq-surface-card: var(--mq-color-surface);
     --_mq-surface-card-head: var(--mq-color-surface);
-    --_mq-surface-well: var(--mq-color-surface);
+    --_mq-surface-raised: var(--mq-color-surface);
+    --_mq-surface-well: var(--mq-color-surface-muted);
+    --_mq-surface-well-nested: var(--mq-color-surface);
     --_mq-hairline: var(--mq-color-border);
-    --_mq-ctrl-border: var(--mq-color-border-strong);
-    --_mq-ctrl-shadow: var(--mq-shadow-small);
+    --_mq-ctrl-border: color-mix(
+      in srgb,
+      var(--mq-color-border-strong) 42%,
+      var(--mq-color-border)
+    );
+    --_mq-ctrl-border-hover: color-mix(
+      in srgb,
+      var(--mq-color-border-strong) 76%,
+      var(--mq-color-border)
+    );
+    --_mq-ctrl-shadow: inset 0 1px 1px rgb(15 23 42 / 3%);
     --_mq-float-shadow: var(--mq-shadow);
     --_mq-paper-shadow: var(--mq-shadow);
-    --_mq-swatch-edge: inset 0 0 0 1px rgb(0 0 0 / 14%);
+    --_mq-micro-shadow:
+      0 0 0 1px var(--mq-color-border), var(--mq-shadow-small);
+    --_mq-swatch-edge: inset 0 0 0 1px rgb(15 23 42 / 20%);
     --_mq-block-focus: var(--mq-color-accent-strong);
-    --_mq-segments-track: var(--mq-color-surface-hover);
+    --_mq-segments-track: color-mix(
+      in srgb,
+      var(--mq-color-workspace) 82%,
+      var(--mq-color-surface)
+    );
+    --_mq-workspace-track: color-mix(
+      in srgb,
+      var(--mq-color-workspace) 93%,
+      var(--mq-color-text)
+    );
+    --_mq-segments-track-shadow: inset 0 0 0 1px rgb(15 23 42 / 8%);
     --_mq-segment-chosen: var(--mq-color-surface);
-    --_mq-cm-bg: #ffffff;
-    --_mq-cm-gutter: #fafbfc;
+    --_mq-segment-chosen-shadow:
+      inset 0 0 0 1px rgb(15 23 42 / 10%), 0 1px 2px rgb(15 23 42 / 10%);
+    --_mq-accent-hover: color-mix(in srgb, var(--mq-color-accent) 84%, black);
+    --_mq-cta-bg: var(--mq-color-text);
+    --_mq-cta-fg: var(--mq-color-surface);
+    --_mq-checker-a: color-mix(
+      in srgb,
+      var(--mq-color-text) 10%,
+      var(--mq-color-surface)
+    );
+    --_mq-checker-b: var(--mq-color-surface);
+    --_mq-cm-bg: var(--mq-color-surface);
+    --_mq-cm-gutter: var(--mq-color-surface-muted);
     --_mq-cm-gutter-text: #656c78;
     --_mq-cm-active-line: rgb(15 23 42 / 3%);
     --_mq-cm-tag: #1e3a8a;
@@ -200,7 +267,6 @@ export const uiStyles = css`
     --_mq-font-size-bar-title: 14px;
     --_mq-font-size-panel-title: 15px;
     --_mq-font-size-sheet-title: 16px;
-    --_mq-font-size-page-title: 20px;
     /* Check's plain text and HTML, in the system's fixed-width font. */
     --_mq-font-size-code: 13px;
     --_mq-font-family-code:
@@ -218,11 +284,28 @@ export const uiStyles = css`
     /* On a phone, the Selection bar's, docked at the bottom. */
     --_mq-phone-bar-height: 60px;
 
-    /* Shared interaction curve and accent CTA derived from theme tokens. */
+    /* Shared geometry, icon, and motion tokens. */
+    --_mq-space-1-5: 6px;
+    --_mq-space-2-5: 10px;
+    --_mq-radius-xs: max(0px, calc(var(--mq-radius-small) - 3px));
+    --_mq-radius-pill: 999px;
+    --_mq-ctrl-h-sm: 28px;
+    --_mq-ctrl-h: 32px;
+    --_mq-ctrl-h-input: 30px;
+    --_mq-ins-ctrl-w: 152px;
+    --_mq-ins-col-gap: 10px;
+    --_mq-icon-xs: 12px;
+    --_mq-icon-sm: 14px;
+    --_mq-icon-md: 16px;
     --_mq-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
     --_mq-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-    --_mq-cta-bg: var(--mq-color-text);
-    --_mq-cta-fg: var(--mq-color-surface);
+    --_mq-dur-press: 140ms;
+    --_mq-dur-pop: 150ms;
+    --_mq-dur-sheet-in: 180ms;
+    --_mq-dur-sheet-out: 160ms;
+    --_mq-press-scale: 0.97;
+    --_mq-pop-scale: 0.97;
+    --_mq-sheet-offset: 12px;
     --_mq-rail-width: 44px;
     --_mq-float-gap: 12px;
     --_mq-left-rail-dock: calc(var(--_mq-rail-width) + var(--_mq-float-gap));
@@ -232,12 +315,45 @@ export const uiStyles = css`
     --_mq-layer-shown-handle: 2;
     --_mq-layer-tags: 4;
     --_mq-layer-drop-indicator: 6;
-    --_mq-layer-floating-toolbar: 7;
     --_mq-layer-block-tools: 8;
     --_mq-layer-selection-bar: 9;
     --_mq-layer-top-bar: 10;
     --_mq-layer-popover: 15;
     --_mq-layer-tooltip: 20;
+  }
+
+  /*
+   * On a phone, inputs are 16px (to prevent Safari auto-zoom). Scale the UI
+   * type ramp up proportionally so labels, buttons, tabs, and headings pair
+   * naturally with 16px inputs instead of looking undersized at desktop 12px.
+   */
+  .app[data-phone] {
+    --mq-font-size: 15px;
+    --mq-font-size-small: 14px;
+    --_mq-font-size-tag: 12px;
+    --_mq-font-size-bar-title: 15px;
+    --_mq-font-size-panel-title: 16px;
+    --_mq-font-size-sheet-title: 17px;
+  }
+
+  /*
+   * Collapse spatial motion under reduced motion while preserving gentle
+   * opacity and color transitions that aid state comprehension.
+   */
+  @media (prefers-reduced-motion: reduce) {
+    :host {
+      --_mq-dur-press: 0ms;
+      --_mq-dur-pop: 0ms;
+      --_mq-dur-sheet-in: 0ms;
+      --_mq-dur-sheet-out: 0ms;
+      --_mq-press-scale: 1;
+      --_mq-pop-scale: 1;
+      --_mq-sheet-offset: 0px;
+    }
+
+    .ui input[role="switch"]::before {
+      transition: none;
+    }
   }
 
   /* Author styles below can set display, which would otherwise show these. */
@@ -267,6 +383,11 @@ export const uiStyles = css`
   .ui *::before,
   .ui *::after {
     box-sizing: border-box;
+  }
+
+  .ui ::selection {
+    background: var(--mq-color-accent-soft);
+    color: inherit;
   }
 
   /*
@@ -311,15 +432,17 @@ export const uiStyles = css`
     cursor: pointer;
     display: inline-flex;
     flex: none;
-    height: 28px;
+    height: var(--_mq-ctrl-h-sm);
     justify-content: center;
     padding: 0;
-    transition: transform 140ms var(--_mq-ease-out);
-    width: 28px;
+    transition:
+      color 120ms ease,
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
+    width: var(--_mq-ctrl-h-sm);
   }
 
   .icon-button:active:not(:disabled, [aria-disabled="true"]) {
-    transform: scale(0.97);
+    transform: scale(var(--_mq-press-scale));
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -370,6 +493,7 @@ export const uiStyles = css`
 
   @media (hover: hover) and (pointer: fine) {
     .icon-button.danger:hover:not(:disabled, [aria-disabled="true"]) {
+      background: color-mix(in srgb, var(--mq-color-danger) 10%, transparent);
       color: var(--mq-color-danger);
     }
   }
@@ -382,16 +506,16 @@ export const uiStyles = css`
     box-shadow: var(--_mq-ctrl-shadow);
     cursor: pointer;
     font-weight: 500;
-    height: 30px;
+    height: var(--_mq-ctrl-h-input);
     padding: 0 var(--mq-space-3);
     transition:
       background-color 140ms ease,
       border-color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
   }
 
   .text-button:active:not(:disabled, [aria-disabled="true"]) {
-    transform: scale(0.97);
+    transform: scale(var(--_mq-press-scale));
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -408,7 +532,8 @@ export const uiStyles = css`
 
   @media (hover: hover) and (pointer: fine) {
     .text-button.primary:hover:not(:disabled, [aria-disabled="true"]) {
-      background: var(--mq-color-accent-strong);
+      background: var(--_mq-accent-hover);
+      border-color: var(--_mq-accent-hover);
     }
   }
 
@@ -436,7 +561,8 @@ export const uiStyles = css`
   }
 
   .ui button:focus-visible,
-  .ui input:focus-visible {
+  .ui input:focus-visible,
+  .ui select:focus-visible {
     outline: 2px solid var(--mq-color-accent);
     outline-offset: 1px;
   }
@@ -559,7 +685,8 @@ export const uiStyles = css`
    */
   .segments {
     background: var(--_mq-segments-track);
-    border-radius: 9px;
+    border-radius: var(--mq-radius);
+    box-shadow: var(--_mq-segments-track-shadow);
     display: flex;
     gap: 2px;
     padding: 3px;
@@ -569,26 +696,20 @@ export const uiStyles = css`
     align-items: center;
     background: transparent;
     border: 0;
-    /* Concentric inside the track's 3px padding (R_inner = R_outer - pad). */
-    border-radius: 6px;
+    /* Concentric inside the track's 3px padding (10px - 3px = 7px). */
+    border-radius: var(--mq-radius-small);
     color: var(--mq-color-text-muted);
     cursor: pointer;
     display: flex;
     flex: 1;
     font-weight: 500;
-    gap: 6px;
+    gap: var(--_mq-space-1-5);
     height: 30px;
     justify-content: center;
     padding: 0 var(--mq-space-2);
     transition:
       background-color 140ms ease,
-      color 140ms ease,
-      box-shadow 140ms ease,
-      transform 140ms var(--_mq-ease-out);
-  }
-
-  .segment:active:not(:disabled, [aria-disabled="true"]) {
-    transform: scale(0.97);
+      color 140ms ease;
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -600,13 +721,13 @@ export const uiStyles = css`
   /* Soft architectural elevation on the active chip without harsh dark borders. */
   .segment:is([aria-selected="true"], [aria-pressed="true"]) {
     background: var(--_mq-segment-chosen);
-    box-shadow: var(--mq-shadow-small);
+    box-shadow: var(--_mq-segment-chosen-shadow);
     color: var(--mq-color-text);
     font-weight: 600;
   }
 
   .segment:is([aria-selected="true"], [aria-pressed="true"]) .icon {
-    color: var(--mq-color-accent-strong);
+    color: var(--mq-color-text);
   }
 
   /* Forced colors drop the background and shadow that show which is chosen. */
@@ -620,20 +741,21 @@ export const uiStyles = css`
   /* A raised bar of tools, on the canvas or above it. */
   .bar {
     align-items: center;
-    background: var(--mq-color-surface);
-    border: 1px solid var(--mq-color-border);
+    background: var(--_mq-surface-raised);
+    border: 0;
     border-radius: var(--mq-radius);
-    box-shadow: var(--mq-shadow);
+    box-shadow: var(--_mq-float-shadow);
     display: flex;
     gap: 2px;
     padding: 3px;
   }
 
   .bar .separator {
-    align-self: stretch;
+    align-self: center;
     background: var(--mq-color-border);
     flex: none;
-    margin: 4px 2px;
+    height: 18px;
+    margin: 0 2px;
     width: 1px;
   }
 
@@ -648,13 +770,23 @@ export const uiStyles = css`
     border-radius: var(--mq-radius-small);
     cursor: pointer;
     display: flex;
-    font-size: var(--_mq-font-size-sheet-title);
+    font-size: var(--_mq-font-size-bar-title);
+    font-weight: 500;
     gap: var(--mq-space-3);
     height: 44px;
     margin-inline: calc(-1 * var(--mq-space-2));
     padding: 0 var(--mq-space-2);
     text-align: start;
+    transition: background-color 140ms ease;
     width: calc(100% + 2 * var(--mq-space-2));
+  }
+
+  .sheet-item > .icon {
+    color: var(--mq-color-text-muted);
+  }
+
+  .sheet-item:active:not(:disabled, [aria-disabled="true"]) {
+    background: var(--mq-color-surface-hover);
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -669,7 +801,7 @@ export const uiStyles = css`
   }
 
   .sheet-item:is(:disabled, [aria-disabled="true"]) > * {
-    opacity: 0.45;
+    opacity: 0.58;
   }
 
   .sheet-item > span {
@@ -690,14 +822,38 @@ export const uiStyles = css`
     font-size: var(--mq-font-size-small);
     font-weight: 500;
     inset: 0 auto auto 0;
+    line-height: 1.35;
     margin: 0;
     max-width: 240px;
+    opacity: 1;
     overflow-wrap: anywhere;
     padding: 5px 8px;
     /* So it never covers a control that's pressed. See tooltips.ts. */
     pointer-events: none;
     position: fixed;
+    transform: scale(1);
+    transform-origin: bottom center;
+    transition:
+      opacity 125ms var(--_mq-ease-out),
+      transform 125ms var(--_mq-ease-out);
     white-space: normal;
     z-index: var(--_mq-layer-tooltip);
+
+    @starting-style {
+      opacity: 0;
+      transform: scale(var(--_mq-pop-scale));
+    }
+  }
+
+  .tooltip[data-side="bottom"] {
+    transform-origin: top center;
+  }
+
+  .tooltip[data-side="end"] {
+    transform-origin: left center;
+  }
+
+  .tooltip[data-instant] {
+    transition-duration: 0ms;
   }
 `;

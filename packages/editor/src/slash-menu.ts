@@ -793,10 +793,11 @@ export const slashMenuStyles = css`
    * Zero open/close animation per emil-design-eng (keyboard-triggered command menu).
    */
   .slash-menu {
+    border-radius: 10px;
     display: block;
     max-width: min(300px, calc(100vw - 24px));
     min-width: 248px;
-    padding: var(--mq-space-1);
+    padding: 5px;
     position: absolute;
     z-index: calc(var(--_mq-layer-block-tools) + 1);
   }
@@ -804,48 +805,42 @@ export const slashMenuStyles = css`
   .slash-menu-options {
     display: flex;
     flex-direction: column;
-    gap: 1px;
+    gap: 2px;
     list-style: none;
     margin: 0;
-    max-height: 480px;
+    max-height: 276px;
     overflow-y: auto;
     padding: 0;
   }
 
   .slash-menu-options li {
     align-items: center;
-    border-radius: var(--mq-radius-small);
+    border-radius: 6px;
     cursor: pointer;
     display: flex;
-    gap: 10px;
+    gap: var(--_mq-space-2-5);
     min-height: 36px;
-    padding: 4px 8px;
-    transition:
-      background-color 120ms ease,
-      transform 120ms var(--_mq-ease-out);
-  }
-
-  .slash-menu-options li:active {
-    transform: scale(0.99);
+    padding: 4px 10px;
+    transition: background-color 120ms ease;
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .slash-menu-options li:hover {
-      background: var(--mq-color-surface-hover);
+    .slash-menu-options li:hover:not([aria-selected="true"]) {
+      background: color-mix(in srgb, var(--mq-color-text) 5%, transparent);
     }
   }
 
-  /* Non-color-only highlight edge at >= 3:1 contrast, matching merge-tag-picker. */
+  /* Crisp neutral active row with >= 3:1 hairline edge, matching merge-tag-picker. */
   .slash-menu-options li[aria-selected="true"] {
-    background: var(--mq-color-accent-soft);
-    box-shadow: inset 0 0 0 1px var(--mq-color-accent-strong);
+    background: var(--mq-color-surface-hover);
+    box-shadow: inset 0 0 0 1px var(--mq-color-border-strong);
   }
 
   .slash-item-icon {
     align-items: center;
     background: var(--mq-color-surface-muted);
     border: 1px solid var(--mq-color-border);
-    border-radius: max(0px, calc(var(--mq-radius-small) - 1px));
+    border-radius: var(--_mq-radius-xs);
     color: var(--mq-color-text);
     display: flex;
     flex: none;
@@ -856,13 +851,13 @@ export const slashMenuStyles = css`
 
   .slash-menu-options li[aria-selected="true"] .slash-item-icon {
     background: var(--mq-color-surface);
-    border-color: var(--mq-color-accent-strong);
+    border-color: transparent;
     color: var(--mq-color-accent-strong);
   }
 
   .slash-item-icon .icon {
-    height: 15px;
-    width: 15px;
+    height: var(--_mq-icon-sm);
+    width: var(--_mq-icon-sm);
   }
 
   .slash-item-copy {
@@ -887,14 +882,6 @@ export const slashMenuStyles = css`
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .slash-item-cmd {
-    color: var(--mq-color-text-muted);
-    flex: none;
-    font-family: var(--_mq-font-family-code);
-    font-size: var(--_mq-font-size-tag);
-    line-height: 1;
   }
 
   @media (forced-colors: active) {
@@ -957,9 +944,6 @@ export const renderSlashMenu = ({
                   }</span
                 >
               </span>
-              <span aria-hidden="true" class="slash-item-cmd"
-                >${item.command}</span
-              >
             </li>
           `
         )}

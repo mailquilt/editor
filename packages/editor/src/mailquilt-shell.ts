@@ -32,7 +32,11 @@ import type { HostAppProperties, ImportHtmlHandler } from "./host-app.js";
 import { ICONS } from "./icons.js";
 import { claim, hasShellKeys, keyFor } from "./key-map.js";
 import type { Action } from "./key-map.js";
-import { hasRefusedValue, onSuppressedChange } from "./mailquilt-editor.js";
+import {
+  hasRefusedValue,
+  onSuppressedChange,
+  setShellHtmlSwitchMenu,
+} from "./mailquilt-editor.js";
 import type { MailquiltEditor } from "./mailquilt-editor.js";
 import { refuseFiles } from "./refuse-files.js";
 import type { SelectionTarget } from "./selection.js";
@@ -82,7 +86,7 @@ type MenuFocus = "button" | "first" | "last";
 
 interface MenuItem {
   /** What the item does, as its part's name. */
-  action: NotOnDevice | ShellAction;
+  action: NotOnDevice | ShellAction | "switch-to-html";
   /** One of a group's choices, checked while it's the one chosen. */
   checked?: boolean;
   /** What the item gives the person, under its name. */
@@ -181,6 +185,41 @@ interface Notice {
   readonly id: number;
   readonly words: (text: Text) => string;
 }
+
+const LONG_NOTICE_CHARS = 140;
+
+interface ParsedNotice {
+  readonly items: readonly string[];
+  readonly lead: string;
+  readonly long: boolean;
+}
+
+const parseNotice = (fullText: string): ParsedNotice => {
+  const colonAt = fullText.indexOf(": ");
+  const wideColonAt = fullText.indexOf("：");
+  const splitAt =
+    colonAt !== -1 && (wideColonAt === -1 || colonAt < wideColonAt)
+      ? colonAt
+      : wideColonAt;
+  if (splitAt !== -1) {
+    const lead = fullText.slice(0, splitAt).trim();
+    const rest = fullText
+      .slice(splitAt + (fullText[splitAt] === "：" ? 1 : 2))
+      .trim();
+    const items = rest
+      .split("; ")
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0);
+    if (items.length > 1) {
+      return { items, lead, long: true };
+    }
+  }
+  return {
+    items: [],
+    lead: fullText,
+    long: fullText.length > LONG_NOTICE_CHARS,
+  };
+};
 
 /**
  * Keeps a saved email that couldn't be opened where nothing saves, as it may
@@ -387,8 +426,10 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
       }
 
       .phone-title .status {
+        background: transparent;
         font-size: var(--mq-font-size);
         font-weight: 400;
+        padding: 0;
       }
 
       .phone-view {
@@ -396,8 +437,14 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
       }
 
       .phone-view .phone-heading {
+        color: var(--mq-color-text-muted);
+        font-size: var(--mq-font-size-small);
         font-weight: 600;
-        margin: var(--mq-space-2) 0;
+        margin: var(--mq-space-3) 0 var(--_mq-space-1-5);
+      }
+
+      .phone-view .segments {
+        margin-block-end: var(--mq-space-2);
       }
 
       .phone-actions {
@@ -434,8 +481,16 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
         color: var(--mq-color-text-muted);
         display: inline-flex;
         flex: none;
-        font-size: var(--mq-font-size-small);
+        font-size: var(--_mq-font-size-tag);
+        font-weight: 500;
         gap: 5px;
+        line-height: 1;
+      }
+
+      .bar-start .status:not(:empty) {
+        background: var(--mq-color-surface-muted);
+        border-radius: var(--_mq-radius-pill);
+        padding: 4px 8px;
       }
 
       .status:not([data-failed]):not(:empty)::before {
@@ -462,8 +517,8 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
       .divider {
         background: var(--mq-color-border);
         flex: none;
-        height: 18px;
-        margin-inline: var(--mq-space-1);
+        height: 16px;
+        margin-inline: 2px 8px;
         width: 1px;
       }
 
@@ -471,7 +526,30 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
       .bar-end {
         align-items: center;
         display: flex;
-        gap: 6px;
+        gap: var(--_mq-space-1-5);
+      }
+
+      .bar-end .icon-button {
+        background: var(--mq-color-surface);
+        border: 1px solid var(--mq-color-border);
+        border-radius: var(--mq-radius-small);
+        color: var(--mq-color-text-muted);
+        height: var(--_mq-ctrl-h);
+        width: var(--_mq-ctrl-h);
+      }
+
+      .bar-end .icon-button[aria-expanded="true"] {
+        background: var(--mq-color-surface-hover);
+        border-color: var(--_mq-ctrl-border-hover);
+        color: var(--mq-color-text);
+      }
+
+      @media (hover: hover) and (pointer: fine) {
+        .bar-end .icon-button:hover {
+          background: var(--mq-color-surface-hover);
+          border-color: var(--_mq-ctrl-border-hover);
+          color: var(--mq-color-text);
+        }
       }
 
       .menu-anchor {
@@ -483,9 +561,21 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
         align-items: center;
         display: inline-flex;
         font-weight: 600;
-        gap: 6px;
-        height: 30px;
-        padding-inline: 11px 9px;
+        gap: var(--_mq-space-1-5);
+        height: var(--_mq-ctrl-h);
+        padding-inline: 12px 10px;
+      }
+
+      .export > .icon:last-child {
+        height: 13px;
+        margin-inline-start: -2px;
+        opacity: 0.8;
+        transition: transform var(--_mq-dur-pop) var(--_mq-ease-out);
+        width: 13px;
+      }
+
+      .export[aria-expanded="true"] > .icon:last-child {
+        transform: rotate(180deg);
       }
 
       /* Studio v2: ONE calm primary CTA in neutral architectural ink. */
@@ -494,6 +584,19 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
         border-color: var(--_mq-cta-bg);
         box-shadow: var(--mq-shadow-small);
         color: var(--_mq-cta-fg);
+      }
+
+      .export.primary[aria-expanded="true"] {
+        background: color-mix(
+          in srgb,
+          var(--_mq-cta-bg) 88%,
+          var(--_mq-cta-fg)
+        );
+        border-color: color-mix(
+          in srgb,
+          var(--_mq-cta-bg) 88%,
+          var(--_mq-cta-fg)
+        );
       }
 
       @media (hover: hover) and (pointer: fine) {
@@ -512,8 +615,7 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
       }
 
       /* Off, it's a quiet button, not a faded call to action. */
-      .export[aria-disabled="true"],
-      .export[aria-disabled="true"]:hover {
+      .export[aria-disabled="true"] {
         background: var(--mq-color-surface-muted);
         border-color: var(--mq-color-border);
         box-shadow: none;
@@ -521,23 +623,24 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
         cursor: default;
       }
 
-      .bar-end button:active:not([aria-disabled="true"]) {
-        transform: scale(0.97);
+      .bar-end > .menu-anchor > button:active:not([aria-disabled="true"]) {
+        transform: scale(var(--_mq-press-scale));
       }
 
-      .bar-end button {
+      .bar-end > .menu-anchor > button {
         transition:
           background-color 140ms ease,
+          border-color 140ms ease,
           color 140ms ease,
-          transform 140ms var(--_mq-ease-out);
+          transform var(--_mq-dur-press) var(--_mq-ease-out);
       }
 
       /* It grows from its button, at the top bar's right edge. */
       .menu {
-        background: var(--mq-color-surface);
-        border: 1px solid var(--mq-color-border);
+        background: var(--_mq-surface-raised);
+        border: 0;
         border-radius: var(--mq-radius);
-        box-shadow: var(--mq-shadow);
+        box-shadow: var(--_mq-float-shadow);
         display: flex;
         flex-direction: column;
         gap: 2px;
@@ -548,20 +651,14 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
         position: absolute;
         transform-origin: top right;
         transition:
-          opacity 150ms var(--_mq-ease-out),
-          transform 150ms var(--_mq-ease-out);
+          opacity var(--_mq-dur-pop) var(--_mq-ease-out),
+          transform var(--_mq-dur-pop) var(--_mq-ease-out);
       }
 
       @starting-style {
         .menu {
           opacity: 0;
-          transform: scale(0.96);
-        }
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        .ui * {
-          transition: none !important;
+          transform: scale(var(--_mq-pop-scale));
         }
       }
 
@@ -569,13 +666,14 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
         align-items: center;
         background: transparent;
         border: 0;
-        border-radius: var(--mq-radius-small);
+        border-radius: calc(var(--mq-radius) - var(--mq-space-1));
         color: var(--mq-color-text);
         cursor: pointer;
         display: flex;
-        gap: 10px;
+        gap: var(--_mq-space-2-5);
         padding: 6px 10px;
         text-align: start;
+        transition: background-color 120ms ease;
         width: 100%;
       }
 
@@ -591,7 +689,13 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
         color: var(--mq-color-text-muted);
       }
 
-      .menu-item:is(:hover, :focus-visible) {
+      @media (hover: hover) and (pointer: fine) {
+        .menu-item:hover {
+          background: var(--mq-color-surface-hover);
+        }
+      }
+
+      .menu-item:focus-visible {
         background: var(--mq-color-surface-hover);
       }
 
@@ -602,6 +706,11 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
       .menu-label,
       .menu-help {
         display: block;
+      }
+
+      .menu-label {
+        font-weight: 500;
+        line-height: 1.35;
       }
 
       /* As wide as its longest help stays on one line. */
@@ -617,9 +726,11 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
 
       .menu-heading {
         color: var(--mq-color-text-muted);
-        font-size: var(--mq-font-size-small);
+        font-size: var(--_mq-font-size-tag);
+        font-weight: 600;
+        letter-spacing: 0.02em;
         margin: 0;
-        padding: 6px 10px 2px;
+        padding: 6px 10px 4px;
       }
 
       .menu-separator {
@@ -632,49 +743,217 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
         font-size: var(--mq-font-size-small);
       }
 
-      /* Below the top bar, above the email. */
+      /* Floats over the bottom of the workspace without shifting layout. */
       .messages {
+        align-items: center;
         display: flex;
         flex-direction: column;
+        gap: var(--mq-space-2);
+        max-height: min(460px, calc(100dvh - 140px));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 2px;
+        pointer-events: none;
+        width: 100%;
       }
 
       .message {
-        align-items: center;
-        background: color-mix(
-          in srgb,
-          var(--mq-color-danger) 8%,
-          var(--mq-color-surface)
-        );
-        border-block-end: 1px solid
-          color-mix(in srgb, var(--mq-color-danger) 25%, var(--mq-color-border));
-        display: flex;
-        gap: 10px;
-        min-height: 40px;
-        padding: var(--mq-space-1) var(--mq-space-4);
+        background: var(--_mq-surface-raised);
+        border: 1px solid
+          color-mix(in srgb, var(--mq-color-danger) 30%, var(--mq-color-border));
+        border-radius: var(--mq-radius);
+        box-shadow: var(--mq-shadow);
+        color: var(--mq-color-text);
+        flex: none;
+        font-size: var(--mq-font-size-small);
+        line-height: 1.45;
+        max-width: 100%;
+        padding: 10px 10px 10px 14px;
+        pointer-events: auto;
         transition:
-          opacity 160ms var(--_mq-ease-out),
-          transform 160ms var(--_mq-ease-out);
+          opacity var(--_mq-dur-pop) var(--_mq-ease-out),
+          transform var(--_mq-dur-pop) var(--_mq-ease-out);
+        width: fit-content;
+      }
+
+      /* Stacked notices share one clean edge instead of ragged widths. */
+      .messages:has(> .message + .message) .message,
+      .message.is-expanded {
+        width: 100%;
       }
 
       @starting-style {
         .message {
           opacity: 0;
-          transform: translateY(-6px);
+          transform: translateY(8px) scale(0.985);
         }
       }
 
-      .message > .icon {
-        color: var(--mq-color-danger);
+      @media (prefers-reduced-motion: reduce) {
+        @starting-style {
+          .message {
+            transform: none;
+          }
+        }
       }
 
-      .message p {
-        flex: 1;
+      .message-head {
+        align-items: flex-start;
+        display: flex;
+        gap: 10px;
+      }
+
+      .message-head > .icon {
+        color: var(--mq-color-danger);
+        flex: none;
+        margin-block-start: 2px;
+      }
+
+      .message-content {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+
+      .message-content.can-wrap {
+        align-items: center;
+        column-gap: 12px;
+        display: flex;
+        flex-wrap: wrap;
+        row-gap: 8px;
+      }
+
+      .message-content.can-wrap .message-summary {
+        flex: 1 1 260px;
+      }
+
+      .message-summary,
+      .message-headline,
+      .message-preview {
         margin: 0;
         min-width: 0;
+        overflow-wrap: break-word;
+      }
+
+      .message-headline {
+        font-weight: 500;
+      }
+
+      .message-preview {
+        color: var(--mq-color-text-muted);
+        font-family: var(--_mq-font-family-code);
+        font-size: var(--_mq-font-size-tag);
+        margin-block-start: 2px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .message-summary.is-clamped {
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+      }
+
+      .message-summary.is-expanded {
+        max-height: 180px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+
+      .message-list {
+        background: var(--_mq-surface-well);
+        border: 1px solid var(--mq-color-border);
+        border-radius: var(--mq-radius-small);
+        font-family: var(--_mq-font-family-code);
+        font-size: 12px;
+        line-height: 1.5;
+        list-style: none;
+        margin: 8px 0 0;
+        max-height: 180px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 4px 10px;
+      }
+
+      .message-list li {
+        overflow-wrap: break-word;
+        padding: 4px 0;
+      }
+
+      .message-list li + li {
+        border-block-start: 1px solid var(--mq-color-border);
+      }
+
+      .message-actions {
+        align-items: center;
+        display: flex;
+        gap: 10px;
+        margin-block-start: 4px;
+      }
+
+      .message-action {
+        align-items: center;
+        background: transparent;
+        border: 0;
+        border-radius: var(--mq-radius-small);
+        color: var(--mq-color-text-muted);
+        cursor: pointer;
+        display: inline-flex;
+        font: inherit;
+        font-size: var(--_mq-font-size-tag);
+        font-weight: 500;
+        margin-inline-start: -6px;
+        min-height: 24px;
+        padding: 0 6px;
+        transition:
+          background 120ms var(--_mq-ease-out),
+          color 120ms var(--_mq-ease-out);
+      }
+
+      .message-action + .message-action {
+        margin-inline-start: 0;
+      }
+
+      @media (hover: hover) {
+        .message-action:hover {
+          background: var(--mq-color-surface-hover);
+          color: var(--mq-color-text);
+        }
+      }
+
+      .message-action:focus-visible {
+        outline: 2px solid var(--mq-color-accent);
+        outline-offset: 1px;
+      }
+
+      .message-close {
+        flex: none;
+        margin: -4px -2px -4px 0;
       }
 
       .message .text-button {
         flex: none;
+        height: 28px;
+        margin-block: -2px;
+        padding: 0 10px;
+      }
+
+      .phone-actions .message {
+        background: color-mix(
+          in srgb,
+          var(--mq-color-danger) 8%,
+          var(--mq-color-surface)
+        );
+        box-shadow: none;
+        margin-block-start: var(--mq-space-2);
+        width: 100%;
+      }
+
+      @media (forced-colors: active) {
+        .message {
+          border: 1px solid CanvasText;
+        }
       }
     `,
   ];
@@ -873,6 +1152,7 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
       this.#editorInstance = editor;
       // Forward editor CSS parts (excluding `frame`, which Shell owns).
       editor.setAttribute("exportparts", SHELL_EXPORTPARTS);
+      setShellHtmlSwitchMenu(editor);
       onSuppressedChange(editor, (email) => this.#onSuppressedChange(email));
       editor.addEventListener("mq-change", ({ detail }) => {
         this.#keep(detail.document);
@@ -945,6 +1225,8 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
   #menuFocus: { fromKeyboard: boolean; menu: Menu; to: MenuFocus } | undefined;
   /** Whether the top bar was last drawn with nothing in the email. */
   #drawnEmpty = true;
+  /** Whether the top bar was last drawn for a Full HTML document. */
+  #drawnHtml = false;
   /** The email to open is chosen at the first update, or earlier if asked for. */
   #opening: Opening = { state: "waiting", value: undefined };
   /**
@@ -982,6 +1264,9 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
    * read out.
    */
   readonly #notices = new Map<NoticeOf, Notice>();
+  #expandedNotice: number | undefined;
+  #copiedNotice: number | undefined;
+  #copyTimer: ReturnType<typeof setTimeout> | undefined;
   #noticeId = 0;
 
   constructor() {
@@ -1252,6 +1537,10 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
     this.#bodyObserver?.disconnect();
     this.#slotObserver?.disconnect();
     this.#slotObserver = undefined;
+    if (this.#copyTimer !== undefined) {
+      clearTimeout(this.#copyTimer);
+      this.#copyTimer = undefined;
+    }
     this.#closeMenu();
   }
 
@@ -1355,7 +1644,11 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
     const text = this.#text;
     const language = text("language");
     const isEmpty = isDocumentEmpty(this.#editor.value);
+    const isHtml = Boolean(
+      this.#editor.value && isHtmlDocument(this.#editor.value)
+    );
     this.#drawnEmpty = isEmpty;
+    this.#drawnHtml = isHtml;
     const cantSave = text(
       shows("export-json") ? "shell.cantSave" : "shell.cantSaveNoExport"
     );
@@ -1363,7 +1656,7 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
       {
         action: "export-html" as const,
         help: text("shell.exportHtmlHelp"),
-        icon: ICONS.file,
+        icon: ICONS.code,
         label: text("shell.exportHtml"),
         run: this.#exportHtmlFile,
       },
@@ -1443,20 +1736,31 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
                 run: () => this.#chooseNotOnDevice(choice),
               })),
             },
-            ...(shows("import-json")
-              ? [
-                  {
-                    items: [
-                      {
-                        action: "import-json" as const,
-                        icon: ICONS.import,
-                        label: text("shell.importJson"),
-                        run: this.#chooseFile,
-                      },
-                    ],
-                  },
-                ]
-              : []),
+            ...(() => {
+              const items: MenuItem[] = [];
+              if (
+                this.allowHtmlMode &&
+                !this.readOnly &&
+                this.#editor.value !== undefined &&
+                !isHtml
+              ) {
+                items.push({
+                  action: "switch-to-html",
+                  icon: ICONS.code,
+                  label: text("htmlMode.switchToHtmlTip"),
+                  run: () => this.openHtmlSwitch(),
+                });
+              }
+              if (shows("import-json")) {
+                items.push({
+                  action: "import-json",
+                  icon: ICONS.import,
+                  label: text("shell.importJson"),
+                  run: this.#chooseFile,
+                });
+              }
+              return items.length > 0 ? [{ items }] : [];
+            })(),
           ]
         )}
         ${
@@ -1506,40 +1810,137 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
           this.#cantSave
             ? html`
                 <div class="message" part="message">
-                  ${ICONS.alert}
-                  <p role="alert">${cantSave}</p>
-                  ${
-                    shows("export-json")
-                      ? html`
-                          <button
-                            class="text-button"
-                            type="button"
-                            @click=${this.#exportJson}
-                          >
-                            ${text("shell.exportJsonNow")}
-                          </button>
-                        `
-                      : nothing
-                  }
+                  <div class="message-head">
+                    ${ICONS.alert}
+                    <div class="message-content can-wrap">
+                      <p class="message-summary" role="alert">${cantSave}</p>
+                      ${
+                        shows("export-json")
+                          ? html`
+                              <button
+                                class="text-button"
+                                type="button"
+                                @click=${this.#exportJson}
+                              >
+                                ${text("shell.exportJsonNow")}
+                              </button>
+                            `
+                          : nothing
+                      }
+                    </div>
+                  </div>
                 </div>
               `
             : nothing
         }
-        ${this.#renderNotices([...this.#notices.values()])}
+        ${this.#renderNotices([...this.#notices.entries()])}
       </div>
     `;
   }
 
-  #renderNotices(notices: Notice[]) {
+  #renderNotices(notices: [NoticeOf, Notice][]) {
+    const text = this.#text;
     return repeat(
       notices,
-      ({ id }) => id,
-      ({ words }) => html`
-        <div class="message" part="message">
-          ${ICONS.alert}
-          <p role="alert">${words(this.#text)}</p>
-        </div>
-      `
+      ([, { id }]) => id,
+      ([of, { id, words }]) => {
+        const fullText = words(text);
+        const parsed = parseNotice(fullText);
+        const expanded = parsed.long && this.#expandedNotice === id;
+        const multiItem = parsed.items.length > 1;
+        let summaryClass = "message-summary";
+        if (multiItem) {
+          summaryClass = "message-summary visually-hidden";
+        } else if (expanded) {
+          summaryClass = "message-summary is-expanded";
+        } else if (parsed.long) {
+          summaryClass = "message-summary is-clamped";
+        }
+        return html`
+          <div
+            class=${expanded ? "message is-expanded" : "message"}
+            part="message"
+          >
+            <div class="message-head">
+              ${ICONS.alert}
+              <div class="message-content">
+                <p class=${summaryClass} role="alert">${fullText}</p>
+                ${
+                  multiItem
+                    ? html`
+                        <p class="message-headline">${parsed.lead}</p>
+                        ${
+                          expanded
+                            ? html`
+                                <ul class="message-list">
+                                  ${parsed.items.map(
+                                    (item) => html`<li>${item}</li>`
+                                  )}
+                                </ul>
+                              `
+                            : html`
+                                <p class="message-preview">
+                                  ${parsed.items[0]}
+                                </p>
+                              `
+                        }
+                      `
+                    : nothing
+                }
+                ${
+                  parsed.long
+                    ? html`
+                        <div class="message-actions">
+                          <button
+                            aria-expanded=${String(expanded)}
+                            class="message-action"
+                            type="button"
+                            @click=${() => this.#toggleNoticeDetails(id)}
+                          >
+                            ${
+                              expanded
+                                ? text("shell.hideDetails")
+                                : text("shell.showDetails")
+                            }
+                          </button>
+                          ${
+                            expanded
+                              ? html`
+                                  <button
+                                    class="message-action"
+                                    type="button"
+                                    @click=${() =>
+                                      this.#copyNotice(id, fullText)}
+                                  >
+                                    ${
+                                      this.#copiedNotice === id
+                                        ? text("check.copied")
+                                        : text("more.copy")
+                                    }
+                                  </button>
+                                `
+                              : nothing
+                          }
+                        </div>
+                      `
+                    : nothing
+                }
+              </div>
+              <button
+                aria-label=${text("bar.close")}
+                class="icon-button message-close"
+                data-action="dismiss-message"
+                data-tooltip=${text("bar.close")}
+                type="button"
+                @click=${({ currentTarget }: MouseEvent) =>
+                  this.#dismissNotice(of, currentTarget as HTMLElement)}
+              >
+                ${ICONS.close}
+              </button>
+            </div>
+          </div>
+        `;
+      }
     );
   }
 
@@ -1642,7 +2043,7 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
                 // Here too, as the page behind the open menu is inert.
                 (["export", "import"] as const).flatMap((of) => {
                   const notice = this.#notices.get(of);
-                  return notice ? [notice] : [];
+                  return notice ? ([[of, notice]] as [NoticeOf, Notice][]) : [];
                 })
               )}
             </div>`
@@ -1757,12 +2158,20 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
       <button
         aria-checked=${checked === undefined ? nothing : String(checked)}
         class="menu-item"
-        part=${checked === undefined ? action : nothing}
+        part=${
+          checked === undefined && action !== "switch-to-html"
+            ? action
+            : nothing
+        }
         role=${checked === undefined ? "menuitem" : "menuitemradio"}
         tabindex="-1"
         type="button"
         @click=${({ detail }: MouseEvent) => {
-          this.#closeMenu("button", detail === 0);
+          if (action === "switch-to-html") {
+            this.#closeMenu();
+          } else {
+            this.#closeMenu("button", detail === 0);
+          }
           run();
         }}
       >
@@ -2097,7 +2506,9 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
   /** Clears ordinary notices and refreshes Export when emptiness changes. */
   #afterChange(email: EmailDocument) {
     this.#documentGeneration += 1;
-    let update = isDocumentEmpty(email) !== this.#drawnEmpty;
+    let update =
+      isDocumentEmpty(email) !== this.#drawnEmpty ||
+      isHtmlDocument(email) !== this.#drawnHtml;
     // Only when there are any, as this runs on every keystroke.
     if (this.#notices.size > 0) {
       this.#notices.clear();
@@ -2154,15 +2565,85 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
    * made at each render, so they follow a change to `strings`.
    */
   #showNotice(of: NoticeOf, words: (text: Text) => string) {
+    const previous = this.#notices.get(of);
+    if (previous && this.#expandedNotice === previous.id) {
+      this.#expandedNotice = undefined;
+    }
     this.#noticeId += 1;
     this.#notices.set(of, { id: this.#noticeId, words });
     this.requestUpdate();
   }
 
   #clearNotice(of: NoticeOf) {
-    if (this.#notices.delete(of)) {
-      this.requestUpdate();
+    const existing = this.#notices.get(of);
+    if (!existing) {
+      return;
     }
+    this.#notices.delete(of);
+    if (this.#expandedNotice === existing.id) {
+      this.#expandedNotice = undefined;
+    }
+    if (this.#copiedNotice === existing.id) {
+      this.#copiedNotice = undefined;
+    }
+    this.requestUpdate();
+  }
+
+  async #dismissNotice(of: NoticeOf, button: HTMLElement) {
+    const active = this.shadowRoot?.activeElement ?? null;
+    const hadFocus =
+      active === button ||
+      Boolean(active && button.closest(".message")?.contains(active));
+    this.#clearNotice(of);
+    if (!hadFocus) {
+      return;
+    }
+    await this.updateComplete;
+    if (!this.isConnected) {
+      return;
+    }
+    const next = this.shadowRoot?.querySelector<HTMLElement>(
+      ".messages .message button:not(:disabled)"
+    );
+    if (next) {
+      next.focus();
+      return;
+    }
+    this.#editor.shadowRoot
+      ?.querySelector<HTMLElement>(".app")
+      ?.focus({ preventScroll: true });
+  }
+
+  #toggleNoticeDetails(id: number) {
+    this.#expandedNotice = this.#expandedNotice === id ? undefined : id;
+    this.requestUpdate();
+  }
+
+  async #copyNotice(id: number, text: string) {
+    if (!navigator.clipboard?.writeText) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Ignore clipboard denial; the details remain selectable in the list.
+      return;
+    }
+    if (!this.isConnected) {
+      return;
+    }
+    this.#copiedNotice = id;
+    if (this.#copyTimer !== undefined) {
+      clearTimeout(this.#copyTimer);
+    }
+    this.#copyTimer = setTimeout(() => {
+      this.#copyTimer = undefined;
+      if (this.#copiedNotice === id) {
+        this.#copiedNotice = undefined;
+        this.requestUpdate();
+      }
+    }, 1800);
+    this.requestUpdate();
   }
 
   readonly #exportHtmlFile = async () => {

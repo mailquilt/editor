@@ -98,7 +98,7 @@ export const createCanvasLayout = ({
   /**
    * Studio v2: the Rows drawer starts closed behind the floating left rail's
    * Rows icon until the user opens it, and floats neatly beside the left rail
-   * when space is tight or docks beside it on wide monitors.
+   * when space is tight or docks beside it on wide viewports.
    */
   const rowsListShape = (width: number) => {
     const widths = canvasWidths();

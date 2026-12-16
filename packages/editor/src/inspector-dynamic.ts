@@ -13,6 +13,7 @@ import { css, html, nothing } from "lit";
 import type { Target } from "./bar-sections.js";
 import { ICONS } from "./icons.js";
 import type { PanelApi } from "./panel-api.js";
+import { renderFieldInfoTip } from "./settings-panel.js";
 import type { StringId } from "./strings.js";
 import type { Text } from "./text.js";
 
@@ -156,16 +157,27 @@ export const inspectorDynamicStyles = css`
 
   .dyn-input,
   .dyn-select {
-    background: var(--mq-color-surface);
+    background: var(--_mq-surface-well);
     border: 1px solid var(--_mq-ctrl-border);
     border-radius: var(--mq-radius-small);
+    box-shadow: var(--_mq-ctrl-shadow);
     color: var(--mq-color-text);
     font: inherit;
     font-size: var(--mq-font-size-small);
-    height: 28px;
+    height: var(--_mq-ctrl-h-input);
     min-width: 0;
     padding: 0 8px;
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease;
     width: 100%;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .dyn-input:hover:not(:disabled, :focus),
+    .dyn-select:hover:not(:disabled, :focus) {
+      border-color: var(--_mq-ctrl-border-hover);
+    }
   }
 
   dialog.sheet.more-panel .dyn-input,
@@ -176,8 +188,9 @@ export const inspectorDynamicStyles = css`
 
   .dyn-input:focus-visible,
   .dyn-select:focus-visible {
+    background: var(--_mq-surface-raised);
     border-color: var(--mq-color-accent-strong);
-    outline: 2px solid var(--mq-color-accent-soft);
+    outline: 2px solid var(--mq-color-accent);
     outline-offset: -1px;
   }
 
@@ -232,19 +245,22 @@ export const inspectorDynamicStyles = css`
   }
 
   .dyn-lock-segments {
+    border-radius: var(--mq-radius-small);
     margin-block-start: 8px;
+    padding: 2px;
     width: 100%;
   }
 
   .dyn-lock-segments > .segment {
+    border-radius: calc(var(--mq-radius-small) - 2px);
     flex: 1 1 0;
     font-size: var(--mq-font-size-small);
-    height: 28px;
+    height: calc(var(--_mq-ctrl-h-input, 30px) - 4px);
     padding: 0 8px;
   }
 
   dialog.sheet.more-panel .dyn-lock-segments > .segment {
-    min-height: 38px;
+    height: 36px;
   }
 
   .dyn-note {
@@ -603,13 +619,29 @@ const renderProtectionSection = (
   text: Text
 ) => {
   const mode = lockModeOf(lock);
+  let note = "";
+  if (mode === "all") {
+    note = text("dynamic.lockAllNote");
+  } else if (mode === "style") {
+    note = text("dynamic.lockDesignNote");
+  }
+  const title = text("dynamic.protection");
   return html`
     <div class="dyn-section" data-testid="inspector-protection">
       <div class="dyn-head">
-        <h3 class="dyn-head-title">${text("dynamic.protection")}</h3>
+        <h3 class="dyn-head-title">${title}</h3>
+        ${renderFieldInfoTip(title, note, false, text)}
       </div>
+      ${
+        note
+          ? html`<span class="visually-hidden" id="inspector-protection-note"
+              >${note}</span
+            >`
+          : nothing
+      }
       <div
-        aria-label=${text("dynamic.protection")}
+        aria-describedby=${note ? "inspector-protection-note" : nothing}
+        aria-label=${title}
         class="segments dyn-lock-segments"
         role="group"
       >
@@ -628,16 +660,6 @@ const renderProtectionSection = (
           `
         )}
       </div>
-      ${
-        mode === "all"
-          ? html`<p class="dyn-note">${text("dynamic.lockAllNote")}</p>`
-          : nothing
-      }
-      ${
-        mode === "style"
-          ? html`<p class="dyn-note">${text("dynamic.lockDesignNote")}</p>`
-          : nothing
-      }
     </div>
   `;
 };

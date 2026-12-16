@@ -30,22 +30,40 @@ export const leftRailStyles = css`
     display: flex;
     flex-direction: column;
     gap: 8px;
-    pointer-events: auto;
     position: sticky;
     top: calc(
       var(--_mq-sticky-top) + var(--_mq-top-bar-height) + var(--_mq-float-gap)
     );
   }
 
+  /* Only enable rail scrolling on short viewports so shadows never clip at normal heights. */
+  @media (max-height: 680px) {
+    .left-rails {
+      margin: -12px;
+      max-height: calc(
+        100dvh - var(--_mq-sticky-top) - var(--_mq-top-bar-height)
+      );
+      overflow-y: auto;
+      padding: 12px;
+      scrollbar-width: none;
+      top: calc(var(--_mq-sticky-top) + var(--_mq-top-bar-height));
+    }
+
+    .left-rails::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
   .rail-capsule {
     align-items: center;
     background: var(--_mq-surface-card-head);
-    border-radius: 12px;
+    border-radius: var(--mq-radius-large);
     box-shadow: var(--_mq-float-shadow);
     display: flex;
     flex-direction: column;
     gap: 2px;
-    padding: 4px;
+    padding: var(--mq-space-1);
+    pointer-events: auto;
     width: var(--_mq-rail-width);
   }
 
@@ -53,7 +71,7 @@ export const leftRailStyles = css`
     align-items: center;
     background: transparent;
     border: 0;
-    border-radius: 8px;
+    border-radius: calc(var(--mq-radius-large) - var(--mq-space-1));
     color: var(--mq-color-text-muted);
     cursor: pointer;
     display: flex;
@@ -65,17 +83,17 @@ export const leftRailStyles = css`
     transition:
       background-color 140ms ease,
       color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
     width: 36px;
   }
 
   .rail-btn .icon {
-    height: 17px;
-    width: 17px;
+    height: var(--_mq-icon-md);
+    width: var(--_mq-icon-md);
   }
 
   .rail-btn:active {
-    transform: scale(0.95);
+    transform: scale(var(--_mq-press-scale));
   }
 
   @media (hover: hover) and (pointer: fine) {

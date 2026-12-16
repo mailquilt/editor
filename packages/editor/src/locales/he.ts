@@ -100,8 +100,7 @@ export const he: MailquiltLocale = {
   "social.iconWithoutUrl": "{network}, אין עדיין כתובת URL",
   "menu.noLinks": "הוסיפו את הקישורים שיוצגו בתפריט",
   "video.empty": "הוסיפו וידאו",
-  "video.emptyWhy":
-    "הדביקו את הקישור שלו בסרגל למעלה, ואז הוסיפו תמונה ממוזערת. הקוראים לוחצים עליה כדי לצפות, כי אימייל אינו מנגן וידאו.",
+  "video.emptyWhy": "הוסיפו קישור לסרטון ותמונה ממוזערת בהגדרות.",
   "video.noThumbnail": "הוסיפו תמונה ממוזערת",
   "video.addingPlay": "מוסיף כפתור הפעלה…",
   "html.empty": "בלוק HTML ריק",
@@ -470,6 +469,7 @@ export const he: MailquiltLocale = {
 
   // Settings fields.
   "settings.none": "ללא",
+  "settings.fieldInfo": "מידע על {label}",
   "settings.picker": "בורר {label}",
   "settings.unit": "({unit})",
   "settings.numberLabel": "{label} ({unit})",
@@ -962,6 +962,8 @@ export const he: MailquiltLocale = {
   "shell.cantRead": "לא ניתן לקרוא את הקובץ",
   "shell.nothingToExport": "אין אימייל לייצוא.",
   "shell.cantExport": "לא ניתן לייצא את ה-HTML: {reason}",
+  "shell.showDetails": "הצג פרטים",
+  "shell.hideDetails": "הסתר פרטים",
 
   // Opt-in AI assistant, Visual Canvas Diffs, Inline Rewrite, and Check Auto-Fix.
   "ai.askAi": "שאל את ה-AI",

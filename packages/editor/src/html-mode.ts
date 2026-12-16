@@ -144,7 +144,9 @@ export const createHtmlModeController = (host: HtmlModeHost) => {
       const target =
         findPlace(host.root(), placeName) ??
         (placeName === "htmlModeSwitch"
-          ? findPlace(host.root(), "topMenuButton")
+          ? (findPlace(host.root(), "topMenuButton") ??
+            host.root().host.querySelector<HTMLElement>("#more-button") ??
+            findPlace(host.root().host, "shellMenuButton"))
           : undefined);
       target?.focus();
     });
@@ -307,16 +309,22 @@ export const createHtmlModeController = (host: HtmlModeHost) => {
   };
 
   const onDocumentKeydown = (event: KeyboardEvent) => {
-    if (event.key === "Escape" && settingsOpen && !host.isPhone()) {
+    if (
+      event.key === "Escape" &&
+      !event.isComposing &&
+      settingsOpen &&
+      !host.isPhone()
+    ) {
       event.preventDefault();
       event.stopPropagation();
-      settingsOpen = false;
-      window.removeEventListener("keydown", onDocumentKeydown, {
-        capture: true,
-      });
+      setSettingsOpen(false);
       host.requestUpdate();
       focusTriggerAfterClose("htmlSettingsTrigger");
     }
+  };
+
+  const onSettingsViewportChange = () => {
+    positionSettingsPopover();
   };
 
   const setSettingsOpen = (next: boolean) => {
@@ -326,8 +334,17 @@ export const createHtmlModeController = (host: HtmlModeHost) => {
     settingsOpen = next;
     if (next && !host.isPhone()) {
       window.addEventListener("keydown", onDocumentKeydown, { capture: true });
+      window.addEventListener("resize", onSettingsViewportChange);
+      window.addEventListener("scroll", onSettingsViewportChange, {
+        capture: true,
+        passive: true,
+      });
     } else {
       window.removeEventListener("keydown", onDocumentKeydown, {
+        capture: true,
+      });
+      window.removeEventListener("resize", onSettingsViewportChange);
+      window.removeEventListener("scroll", onSettingsViewportChange, {
         capture: true,
       });
     }
@@ -907,7 +924,7 @@ const renderCodeCard = (
   phone: boolean,
   text: Text
 ) => html`
-  <div class="html-code-card" data-testid="html-code-card">
+  <div class="html-mode-code-card" data-testid="html-code-card">
     ${
       phone
         ? nothing
@@ -1135,7 +1152,7 @@ const renderHtmlSettingsOverlay = (
       data-testid="html-settings-popover"
       role="dialog"
       @keydown=${(event: KeyboardEvent) => {
-        if (event.key === "Escape") {
+        if (event.key === "Escape" && !event.isComposing) {
           event.stopPropagation();
           controller.closeSettings(true);
         }
@@ -1445,17 +1462,8 @@ export const renderHtmlSwitchDialog = ({
 export const htmlModeStyles = css`
   .html-desk {
     background-color: var(--mq-color-workspace);
-    background-image: radial-gradient(
-      var(--_mq-desk-grid) 1px,
-      transparent 1px
-    );
-    background-size: 18px 18px;
     flex: 1 1 auto;
     min-height: 0;
-  }
-
-  :host([chrome="docked"]) .html-desk {
-    background-image: none;
   }
 
   .html-studio-split {
@@ -1477,7 +1485,7 @@ export const htmlModeStyles = css`
     padding: 16px;
   }
 
-  .html-code-card {
+  .html-mode-code-card {
     background: var(--mq-color-surface);
     border-radius: var(--mq-radius);
     box-shadow: var(--mq-shadow);
@@ -1486,6 +1494,13 @@ export const htmlModeStyles = css`
     min-height: 0;
     min-width: 0;
     overflow: hidden;
+  }
+
+  .html-mode-code-card:has(.mq-ce-input:focus-visible) {
+    box-shadow:
+      0 0 0 1px var(--mq-color-accent),
+      0 0 0 3px var(--mq-color-accent-soft),
+      var(--mq-shadow);
   }
 
   .html-card-head {
@@ -1556,7 +1571,7 @@ export const htmlModeStyles = css`
     display: block;
     height: 100%;
     transform-origin: left center;
-    transition: transform 140ms var(--_mq-ease-out);
+    transition: transform var(--_mq-dur-press) var(--_mq-ease-out);
     width: 100%;
   }
 
@@ -1593,7 +1608,7 @@ export const htmlModeStyles = css`
   }
 
   .html-quiet-btn:active:not(:disabled) {
-    transform: scale(0.97);
+    transform: scale(var(--_mq-press-scale));
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -1604,8 +1619,10 @@ export const htmlModeStyles = css`
   }
 
   .html-quiet-btn[aria-pressed="true"] {
-    background: var(--mq-color-surface-hover);
-    color: var(--mq-color-text);
+    background: var(--mq-color-accent-soft);
+    box-shadow: inset 0 0 0 1px
+      color-mix(in srgb, var(--mq-color-accent) 30%, transparent);
+    color: var(--mq-color-accent-strong);
   }
 
   .html-settings-btn {
@@ -1720,7 +1737,13 @@ export const htmlModeStyles = css`
     width: 3px;
   }
 
-  .html-split-seam:is(:hover, :focus-visible)::after {
+  @media (hover: hover) and (pointer: fine) {
+    .html-split-seam:hover::after {
+      opacity: 0.7;
+    }
+  }
+
+  .html-split-seam:focus-visible::after {
     opacity: 0.7;
   }
 
@@ -1749,10 +1772,12 @@ export const htmlModeStyles = css`
     gap: 8px;
     justify-content: space-between;
     max-width: 600px;
+    min-height: 40px;
     width: 100%;
   }
 
   .html-bar-segments {
+    background: var(--_mq-workspace-track);
     box-shadow: inset 0 0 0 1px var(--mq-color-border);
   }
 
@@ -1815,29 +1840,26 @@ export const htmlModeStyles = css`
 
   /* Anchored HTML settings popover (desktop) */
   .html-settings-popover {
-    background: var(--mq-color-surface);
-    border-radius: var(--mq-radius);
-    box-shadow: var(--mq-shadow);
+    background: var(--_mq-surface-raised);
+    border-radius: var(--mq-radius-large);
+    box-shadow: var(--_mq-float-shadow);
     display: flex;
     flex-direction: column;
     gap: 12px;
     padding: 14px;
     position: fixed;
     transform-origin: top right;
+    transition:
+      opacity var(--_mq-dur-pop) var(--_mq-ease-out),
+      transform var(--_mq-dur-pop) var(--_mq-ease-out);
     width: 284px;
     z-index: var(--_mq-layer-popover);
   }
 
-  @media (prefers-reduced-motion: no-preference) {
+  @starting-style {
     .html-settings-popover {
-      animation: html-popover-in 150ms var(--_mq-ease-out);
-    }
-  }
-
-  @keyframes html-popover-in {
-    from {
       opacity: 0;
-      transform: scale(0.97);
+      transform: scale(var(--_mq-pop-scale));
     }
   }
 
@@ -1884,27 +1906,43 @@ export const htmlModeStyles = css`
   }
 
   .html-field-input {
-    background: var(--mq-color-surface-muted);
+    background: var(--_mq-surface-well);
     border: 1px solid var(--_mq-ctrl-border);
     border-radius: var(--mq-radius-small);
+    box-shadow: var(--_mq-ctrl-shadow);
     color: var(--mq-color-text);
     height: 30px;
     min-width: 0;
     padding: 0 9px;
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease;
     width: 100%;
   }
 
+  @media (hover: hover) and (pointer: fine) {
+    .html-field-input:hover:not(:disabled, :focus) {
+      border-color: var(--_mq-ctrl-border-hover);
+    }
+  }
+
   .html-field-input:focus-visible {
+    background: var(--_mq-surface-raised);
+    border-color: transparent;
+    box-shadow: 0 0 0 4px var(--mq-color-accent-soft);
     outline: 2px solid var(--mq-color-accent);
     outline-offset: -1px;
   }
 
   .html-dir-segments {
+    border-radius: var(--mq-radius-small);
+    padding: 2px;
     width: 100%;
   }
 
   .html-dir-segments > .segment {
-    height: 24px;
+    border-radius: calc(var(--mq-radius-small) - 2px);
+    height: 26px;
     padding: 0;
   }
 
@@ -1922,7 +1960,7 @@ export const htmlModeStyles = css`
     font-size: 16px;
   }
 
-  .html-phone-workspace .html-code-card {
+  .html-phone-workspace .html-mode-code-card {
     border-radius: 0;
     box-shadow: none;
     flex: 1 1 auto;
@@ -1970,10 +2008,10 @@ export const htmlModeStyles = css`
 
   /* Paper-native modal dialogs (desktop) */
   dialog.html-modal {
-    background: var(--mq-color-surface);
+    background: var(--_mq-surface-raised);
     border: 0;
     border-radius: var(--mq-radius-large);
-    box-shadow: var(--mq-shadow);
+    box-shadow: var(--_mq-float-shadow);
     color: var(--mq-color-text);
     display: flex;
     flex-direction: column;
@@ -1985,6 +2023,11 @@ export const htmlModeStyles = css`
     overflow: hidden;
     padding: 0;
     position: fixed;
+    transition:
+      opacity var(--_mq-dur-sheet-in) var(--_mq-ease-out),
+      transform var(--_mq-dur-sheet-in) var(--_mq-ease-out),
+      overlay var(--_mq-dur-sheet-out) var(--_mq-ease-out) allow-discrete,
+      display var(--_mq-dur-sheet-out) var(--_mq-ease-out) allow-discrete;
     width: 440px;
   }
 
@@ -1994,31 +2037,29 @@ export const htmlModeStyles = css`
 
   dialog.html-modal:not([open]) {
     display: none;
+    opacity: 0;
+    transform: scale(var(--_mq-pop-scale));
   }
 
   dialog.html-modal::backdrop {
     background: var(--mq-color-scrim);
+    transition:
+      opacity var(--_mq-dur-sheet-in) var(--_mq-ease-out),
+      overlay var(--_mq-dur-sheet-out) var(--_mq-ease-out) allow-discrete,
+      display var(--_mq-dur-sheet-out) var(--_mq-ease-out) allow-discrete;
   }
 
-  @media (prefers-reduced-motion: no-preference) {
+  dialog.html-modal:not([open])::backdrop {
+    opacity: 0;
+  }
+
+  @starting-style {
     dialog.html-modal[open] {
-      animation: html-modal-in 180ms var(--_mq-ease-out);
+      opacity: 0;
+      transform: scale(var(--_mq-pop-scale));
     }
 
     dialog.html-modal[open]::backdrop {
-      animation: html-scrim-in 180ms var(--_mq-ease-out);
-    }
-  }
-
-  @keyframes html-modal-in {
-    from {
-      opacity: 0;
-      transform: scale(0.97);
-    }
-  }
-
-  @keyframes html-scrim-in {
-    from {
       opacity: 0;
     }
   }
@@ -2028,6 +2069,10 @@ export const htmlModeStyles = css`
     display: flex;
     justify-content: space-between;
     padding: 16px 18px 10px;
+  }
+
+  .html-modal-head .icon-button {
+    margin-inline-end: -6px;
   }
 
   .html-modal-title {
@@ -2061,13 +2106,14 @@ export const htmlModeStyles = css`
 
   .html-quiet-note {
     align-items: flex-start;
-    border-block-start: 1px solid var(--mq-color-border);
+    background: var(--mq-color-surface-muted);
+    border-radius: var(--mq-radius-small);
     color: var(--mq-color-text-muted);
     display: flex;
     font-size: var(--mq-font-size-small);
     gap: 8px;
     line-height: 1.5;
-    padding-block-start: 12px;
+    padding: 10px 12px;
   }
 
   .html-quiet-note .icon {
@@ -2149,6 +2195,19 @@ export const htmlModeStyles = css`
     width: 7px;
   }
 
+  @media (forced-colors: active) {
+    .html-quiet-btn[aria-pressed="true"],
+    .html-radio-opt[aria-checked="true"] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+
+    .html-radio-opt[aria-checked="true"] .html-radio-dot::after {
+      background: Highlight;
+      forced-color-adjust: none;
+    }
+  }
+
   .html-radio-copy {
     display: flex;
     flex-direction: column;
@@ -2165,9 +2224,9 @@ export const htmlModeStyles = css`
 
   .html-neutral-pill {
     background: var(--mq-color-surface-hover);
-    border-radius: 5px;
+    border-radius: var(--_mq-radius-xs);
     color: var(--mq-color-text-muted);
-    font-size: 10.5px;
+    font-size: var(--_mq-font-size-tag);
     font-weight: 500;
     padding: 1px 6px;
   }
@@ -2193,7 +2252,7 @@ export const htmlModeStyles = css`
   .html-phone-confirm {
     align-items: center;
     display: inline-flex;
-    font-size: 14px;
+    font-size: var(--mq-font-size);
     gap: 8px;
     height: 44px;
     justify-content: center;

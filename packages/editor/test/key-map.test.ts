@@ -598,21 +598,17 @@ describe("in the other toolbars and lists", () => {
         [
           "columnBar",
           "startLayouts",
-          "rowsAdd",
           "modes",
           "checkViews",
           "listItemTools",
         ] as const
       ).map((scope) => keyIn(scope, press("ArrowRight"))?.action)
-    ).toStrictEqual(Array.from({ length: 6 }, () => "nextButton"));
+    ).toStrictEqual(Array.from({ length: 5 }, () => "nextButton"));
   });
 
-  it("Escape unselects a Column, and closes the Rows list's layouts", () => {
+  it("Escape unselects a Column", () => {
     expect(keyIn("columnBar", press("Escape"))).toStrictEqual(
       acts("unselectColumn", { stops: true })
-    );
-    expect(keyIn("rowsAdd", press("Escape"))).toStrictEqual(
-      acts("closeRowsAdd", { stops: true })
     );
   });
 

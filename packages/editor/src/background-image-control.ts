@@ -17,6 +17,7 @@ import { place } from "./editor-places.js";
 import { ICONS } from "./icons.js";
 import type { PanelApi } from "./panel-api.js";
 import { locateColumn, locateRow } from "./positions.js";
+import { renderFieldInfoTip } from "./settings-panel.js";
 import type { StringId } from "./strings.js";
 import type { Text } from "./text.js";
 
@@ -340,29 +341,80 @@ export const backgroundImageStyles = css`
 
   .bg-img-unset {
     align-items: center;
-    display: flex;
-    gap: var(--mq-space-3);
-    justify-content: space-between;
+    display: grid;
+    gap: 6px var(--_mq-ins-col-gap);
+    grid-template-columns: minmax(0, 1fr) var(--_mq-ins-ctrl-w);
+  }
+
+  .app[data-phone] .bg-img-unset {
+    grid-template-columns: minmax(0, 1fr) minmax(156px, 54%);
   }
 
   .bg-img-choose-btn {
     align-items: center;
     display: inline-flex;
     gap: 6px;
-    height: 30px;
+    height: var(--_mq-ctrl-h-input);
+    justify-content: center;
     padding: 0 10px;
     white-space: nowrap;
+    width: 100%;
+  }
+
+  .app[data-phone] .bg-img-choose-btn {
+    height: 40px;
+  }
+
+  .bg-img-panel .segments {
+    border-radius: var(--mq-radius-small);
+    padding: 2px;
+  }
+
+  .bg-img-panel .segment {
+    border-radius: calc(var(--mq-radius-small) - 2px);
+    height: calc(var(--_mq-ctrl-h-input, 30px) - 4px);
+  }
+
+  .app[data-phone] .bg-img-panel .segment {
+    height: 36px;
+  }
+
+  .bg-img-choose-btn[aria-expanded="true"] {
+    background: var(--mq-color-accent-soft);
+    border-color: var(--mq-color-accent);
+    color: var(--mq-color-accent-strong);
+  }
+
+  @media (forced-colors: active) {
+    .bg-img-choose-btn[aria-expanded="true"] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
   }
 
   .bg-img-choose-btn .icon {
-    height: 14px;
-    width: 14px;
+    height: var(--_mq-icon-sm);
+    width: var(--_mq-icon-sm);
   }
 
   .bg-img-url-form {
+    --_mq-surface-well: var(--_mq-surface-well-nested);
+    background: color-mix(
+      in srgb,
+      var(--mq-color-surface-muted) 65%,
+      var(--mq-color-surface)
+    );
+    border: 1px solid var(--mq-color-border);
+    border-radius: var(--mq-radius);
     display: flex;
     flex-direction: column;
     gap: 6px;
+    padding: var(--mq-space-2);
+    transition: opacity var(--_mq-dur-pop) var(--_mq-ease-out);
+
+    @starting-style {
+      opacity: 0;
+    }
   }
 
   .bg-img-url-row {
@@ -424,9 +476,13 @@ export const backgroundImageStyles = css`
   }
 
   .bg-img-sub {
+    align-items: center;
     color: var(--mq-color-text-muted);
+    display: inline-flex;
     font-size: var(--_mq-font-size-tag);
+    gap: 4px;
     line-height: 1.3;
+    white-space: nowrap;
   }
 
   .bg-img-acts {
@@ -484,9 +540,7 @@ export const backgroundImageStyles = css`
     height: 100%;
     justify-content: center;
     padding: 0;
-    transition:
-      background-color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+    transition: background-color 140ms ease;
     width: 100%;
   }
 
@@ -497,12 +551,8 @@ export const backgroundImageStyles = css`
     height: 6px;
     transition:
       background-color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
     width: 6px;
-  }
-
-  .focal-dot:active {
-    transform: scale(0.97);
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -516,12 +566,12 @@ export const backgroundImageStyles = css`
   }
 
   .focal-dot[aria-checked="true"] {
-    background: var(--mq-color-accent-soft);
-    box-shadow: inset 0 0 0 1px var(--mq-color-accent);
+    background: var(--_mq-segment-chosen);
+    box-shadow: var(--_mq-segment-chosen-shadow);
   }
 
   .focal-dot[aria-checked="true"]::before {
-    background: var(--mq-color-accent-strong);
+    background: var(--mq-color-text);
     transform: scale(1.25);
   }
 
@@ -636,7 +686,7 @@ const renderUrlEditor = (
           }}
         />
         <button
-          class="text-button"
+          class="text-button primary"
           data-action="bg-image-apply"
           type="button"
           @click=${(event: MouseEvent) => {
@@ -766,6 +816,7 @@ export const renderBackgroundImageControl = (
         <div class="bg-img-unset">
           <span class="ins-prop-lbl">${text("bgImage.short")}</span>
           <button
+            aria-expanded=${urlEditor ? "true" : "false"}
             aria-haspopup=${api.mediaPickerMode === "library" ? "dialog" : nothing}
             class="text-button bg-img-choose-btn"
             data-action="bg-image-choose"
@@ -826,10 +877,21 @@ export const renderBackgroundImageControl = (
           <span class="bg-img-name" title=${bg.url}
             >${backgroundImageLabel(bg.url)}</span
           >
-          <span class="bg-img-sub">${text("bgImage.vmlIncluded")}</span>
+          <span class="bg-img-sub"
+            >${text("bgImage.vmlIncluded")}${renderFieldInfoTip(
+              text("bgImage.label"),
+              text("bgImage.fallbackHint"),
+              false,
+              text
+            )}</span
+          >
+          <span class="visually-hidden" id="bg-img-fallback-hint"
+            >${text("bgImage.fallbackHint")}</span
+          >
         </div>
         <div class="bg-img-acts">
           <button
+            aria-describedby="bg-img-fallback-hint"
             aria-label=${text("bgImage.replace")}
             class="icon-button"
             data-action="bg-image-replace"
@@ -952,8 +1014,6 @@ export const renderBackgroundImageControl = (
           ${ICONS.chevronDown}
         </div>
       </div>
-
-      <p class="description">${text("bgImage.fallbackHint")}</p>
     </div>
   `;
 };

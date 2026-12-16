@@ -182,10 +182,10 @@ const gridColumnsOf = (grid: HTMLElement) => {
 export const mediaLibraryStyles = css`
   /* ==================== MEDIA LIBRARY MODAL (DESKTOP) ==================== */
   dialog.media-dialog {
-    background: var(--mq-color-surface);
+    background: var(--_mq-surface-raised);
     border: 0;
     border-radius: var(--mq-radius-large);
-    box-shadow: var(--mq-shadow);
+    box-shadow: var(--_mq-float-shadow);
     color: var(--mq-color-text);
     display: flex;
     flex-direction: column;
@@ -196,6 +196,11 @@ export const mediaLibraryStyles = css`
     overflow: hidden;
     padding: 0;
     position: fixed;
+    transition:
+      opacity var(--_mq-dur-sheet-in) var(--_mq-ease-out),
+      transform var(--_mq-dur-sheet-in) var(--_mq-ease-out),
+      overlay var(--_mq-dur-sheet-out) var(--_mq-ease-out) allow-discrete,
+      display var(--_mq-dur-sheet-out) var(--_mq-ease-out) allow-discrete;
     width: min(840px, calc(100vw - 32px));
   }
 
@@ -205,31 +210,29 @@ export const mediaLibraryStyles = css`
 
   dialog.media-dialog:not([open]) {
     display: none;
+    opacity: 0;
+    transform: scale(var(--_mq-pop-scale));
   }
 
   dialog.media-dialog::backdrop {
     background: var(--mq-color-scrim);
+    transition:
+      opacity var(--_mq-dur-sheet-in) var(--_mq-ease-out),
+      overlay var(--_mq-dur-sheet-out) var(--_mq-ease-out) allow-discrete,
+      display var(--_mq-dur-sheet-out) var(--_mq-ease-out) allow-discrete;
   }
 
-  @media (prefers-reduced-motion: no-preference) {
+  dialog.media-dialog:not([open])::backdrop {
+    opacity: 0;
+  }
+
+  @starting-style {
     dialog.media-dialog[open] {
-      animation: media-dialog-in 200ms var(--_mq-ease-out);
+      opacity: 0;
+      transform: scale(var(--_mq-pop-scale));
     }
 
     dialog.media-dialog[open]::backdrop {
-      animation: media-scrim-in 200ms var(--_mq-ease-out);
-    }
-  }
-
-  @keyframes media-dialog-in {
-    from {
-      opacity: 0;
-      transform: scale(0.97);
-    }
-  }
-
-  @keyframes media-scrim-in {
-    from {
       opacity: 0;
     }
   }
@@ -350,9 +353,7 @@ export const mediaLibraryStyles = css`
     height: 34px;
     min-width: 0;
     padding: 0 34px 0 32px;
-    transition:
-      border-color 120ms ease,
-      box-shadow 120ms ease;
+    transition: border-color 120ms ease;
     width: 100%;
   }
 
@@ -369,11 +370,12 @@ export const mediaLibraryStyles = css`
 
   @media (hover: hover) and (pointer: fine) {
     .media-search input:hover:not(:focus) {
-      border-color: var(--mq-color-text-muted);
+      border-color: var(--_mq-ctrl-border-hover);
     }
   }
 
   .media-search input:focus {
+    background: var(--_mq-surface-raised);
     border-color: transparent;
     box-shadow: 0 0 0 4px var(--mq-color-accent-soft);
     outline: 2px solid var(--mq-color-accent);
@@ -537,16 +539,7 @@ export const mediaLibraryStyles = css`
     padding: 0;
     position: relative;
     text-align: start;
-    transition:
-      border-color 140ms ease,
-      box-shadow 140ms ease,
-      transform 140ms var(--_mq-ease-out);
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .media-tile:active {
-      transform: scale(0.97);
-    }
+    transition: border-color 140ms ease;
   }
 
   @media (hover: hover) and (pointer: fine) {

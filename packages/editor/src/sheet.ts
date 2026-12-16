@@ -19,20 +19,26 @@ import type { Text } from "./text.js";
 export const sheetStyles = css`
   /* After .ui, which takes every property back to its initial value. */
   dialog.sheet {
-    background: var(--mq-color-surface);
+    background: var(--_mq-surface-raised);
     border: 0;
     border-radius: var(--mq-radius-large) var(--mq-radius-large) 0 0;
-    box-shadow: var(--mq-shadow);
+    box-shadow: var(--_mq-float-shadow);
     color: var(--mq-color-text);
     display: flex;
     flex-direction: column;
-    inset: auto 0 0;
+    inset: auto 0 var(--_mq-keyboard-inset, 0px);
     margin: 0;
-    max-height: var(--_mq-panel-height);
+    max-height: calc(var(--_mq-panel-height) - var(--_mq-keyboard-inset, 0px));
     max-width: none;
     overflow: hidden;
     padding: var(--mq-space-2) 0 env(safe-area-inset-bottom);
     position: fixed;
+    transform: translateY(0);
+    transition:
+      opacity var(--_mq-dur-sheet-in) var(--_mq-ease-out),
+      transform var(--_mq-dur-sheet-in) var(--_mq-ease-drawer),
+      overlay var(--_mq-dur-sheet-out) var(--_mq-ease-drawer) allow-discrete,
+      display var(--_mq-dur-sheet-out) var(--_mq-ease-drawer) allow-discrete;
     width: 100%;
   }
 
@@ -48,31 +54,30 @@ export const sheetStyles = css`
   /* Opened in the update that draws it, and gone in the one that closes it. */
   dialog.sheet:not([open]) {
     display: none;
+    opacity: 0;
+    transform: translateY(var(--_mq-sheet-offset));
   }
 
   dialog.sheet::backdrop {
     background: var(--mq-color-scrim);
+    opacity: 1;
+    transition:
+      opacity var(--_mq-dur-sheet-in) var(--_mq-ease-out),
+      overlay var(--_mq-dur-sheet-out) var(--_mq-ease-out) allow-discrete,
+      display var(--_mq-dur-sheet-out) var(--_mq-ease-out) allow-discrete;
   }
 
-  @media (prefers-reduced-motion: no-preference) {
+  dialog.sheet:not([open])::backdrop {
+    opacity: 0;
+  }
+
+  @starting-style {
     dialog.sheet[open] {
-      animation: sheet-in 220ms var(--_mq-ease-drawer);
+      opacity: 0;
+      transform: translateY(var(--_mq-sheet-offset));
     }
 
     dialog.sheet[open]::backdrop {
-      animation: scrim-in 220ms var(--_mq-ease-out);
-    }
-  }
-
-  @keyframes sheet-in {
-    from {
-      transform: translateY(24px);
-      opacity: 0;
-    }
-  }
-
-  @keyframes scrim-in {
-    from {
       opacity: 0;
     }
   }
@@ -86,8 +91,8 @@ export const sheetStyles = css`
     display: flex;
     flex: none;
     justify-content: center;
-    margin-block: calc(-1 * var(--mq-space-2)) var(--mq-space-1);
-    padding: var(--mq-space-2) 0 var(--mq-space-1);
+    margin-block: calc(-1 * var(--mq-space-2)) 0;
+    padding: 10px 0;
     touch-action: none;
     width: 100%;
   }
@@ -97,7 +102,6 @@ export const sheetStyles = css`
     border-radius: 3px;
     content: "";
     height: 5px;
-    opacity: 0.5;
     width: 36px;
   }
 
@@ -115,9 +119,13 @@ export const sheetStyles = css`
   }
 
   .sheet-head:has(> .sheet-back) {
-    grid-template-columns: minmax(44px, auto) minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     padding-inline-start: var(--mq-space-2);
     text-align: center;
+  }
+
+  .sheet-head:has(> .sheet-back) .sheet-back {
+    justify-self: start;
   }
 
   .sheet-head:has(> .sheet-back) .sheet-done {
@@ -142,7 +150,30 @@ export const sheetStyles = css`
   }
 
   .sheet-head .sheet-done {
+    border-color: var(--mq-color-border);
+    box-shadow: none;
     height: 36px;
+  }
+
+  .sheet-head .sheet-done:not(.primary) {
+    background: transparent;
+    border-color: transparent;
+    color: var(--mq-color-text);
+    font-weight: 600;
+    margin-inline-end: -10px;
+    padding: 0 10px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .sheet-head .sheet-done:not(.primary):hover {
+      background: var(--mq-color-surface-hover);
+      border-color: transparent;
+    }
+  }
+
+  .sheet-head .sheet-done:not(.primary):active {
+    background: var(--mq-color-surface-hover);
+    border-color: transparent;
   }
 
   /* What's in it scrolls under its head. */
@@ -236,7 +267,7 @@ const dragToClose = (event: PointerEvent, onClose: () => void) => {
       return;
     }
     down = Math.max(0, moveEvent.clientY - from);
-    sheet.style.translate = `0 ${down}px`;
+    sheet.style.translate = `0 ${Math.round(down)}px`;
   };
   const finish = (cancelled: boolean, endEvent: PointerEvent) => {
     if (!cancelled && endEvent.pointerId !== activePointerId) {
@@ -254,11 +285,10 @@ const dragToClose = (event: PointerEvent, onClose: () => void) => {
       return;
     }
     sheet.style.removeProperty("translate");
-    if (
-      down > 0 &&
-      typeof sheet.animate === "function" &&
-      !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-    ) {
+    const reduced = globalThis.matchMedia?.(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    if (down > 0 && !reduced && typeof sheet.animate === "function") {
       sheet.animate([{ translate: `0 ${down}px` }, { translate: "0 0px" }], {
         duration: 220,
         easing: "cubic-bezier(0.32, 0.72, 0, 1)",

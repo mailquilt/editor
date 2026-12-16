@@ -58,7 +58,6 @@ interface SaveRowHost {
   email: () => BlocksDocument | undefined;
   focus: Pick<EditorFocus, "focusWhenRendered">;
   isPhone: () => boolean;
-  onBeforeOpen?: () => void;
   saveRow: () => HostAppProperties["saveRow"];
   requestUpdate: () => void;
   text: Text;
@@ -274,7 +273,6 @@ export const createSaveRow = ({
   email,
   focus,
   isPhone,
-  onBeforeOpen,
   requestUpdate,
   saveRow,
   text,
@@ -339,7 +337,6 @@ export const createSaveRow = ({
     if (!located) {
       return;
     }
-    onBeforeOpen?.();
     sessionId += 1;
     lockedSide = undefined;
     stopPositionTracking();
@@ -572,10 +569,10 @@ export const createSaveRow = ({
 
 export const saveRowStyles = css`
   .save-row-popover {
-    background: var(--mq-color-surface);
-    border: 1px solid var(--mq-color-border);
-    border-radius: var(--mq-radius);
-    box-shadow: var(--mq-shadow);
+    background: var(--_mq-surface-raised);
+    border: 0;
+    border-radius: var(--mq-radius-large);
+    box-shadow: var(--_mq-float-shadow);
     color: var(--mq-color-text);
     display: flex;
     flex-direction: column;
@@ -583,6 +580,9 @@ export const saveRowStyles = css`
     max-width: calc(100vw - 16px);
     padding: var(--mq-space-3);
     position: fixed;
+    transition:
+      opacity var(--_mq-dur-pop) var(--_mq-ease-out),
+      transform var(--_mq-dur-pop) var(--_mq-ease-out);
     width: 276px;
     z-index: var(--_mq-layer-popover);
   }
@@ -591,16 +591,10 @@ export const saveRowStyles = css`
     outline: none;
   }
 
-  @media (prefers-reduced-motion: no-preference) {
+  @starting-style {
     .save-row-popover {
-      animation: save-row-in 140ms var(--_mq-ease-out);
-    }
-  }
-
-  @keyframes save-row-in {
-    from {
       opacity: 0;
-      transform: scale(0.96);
+      transform: scale(var(--_mq-pop-scale));
     }
   }
 
@@ -640,8 +634,8 @@ export const saveRowStyles = css`
     height: 32px;
     padding: 0 10px;
     transition:
-      border-color 120ms ease,
-      box-shadow 120ms ease;
+      background-color 120ms ease,
+      border-color 120ms ease;
     width: 100%;
   }
 
@@ -652,8 +646,12 @@ export const saveRowStyles = css`
 
   @media (hover: hover) and (pointer: fine) {
     .save-row-input:hover:not(:disabled, [aria-invalid="true"]) {
-      border-color: var(--mq-color-text-muted);
+      border-color: var(--_mq-ctrl-border-hover);
     }
+  }
+
+  .save-row-input:focus {
+    background: var(--_mq-surface-raised);
   }
 
   .save-row-input[aria-invalid="true"] {
@@ -700,13 +698,6 @@ export const saveRowStyles = css`
     display: inline-flex;
     gap: 6px;
     justify-content: center;
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .save-row-submit.primary:hover:not(:disabled, [aria-disabled="true"]) {
-      background: color-mix(in srgb, var(--mq-color-accent) 85%, black);
-      border-color: color-mix(in srgb, var(--mq-color-accent) 85%, black);
-    }
   }
 
   .save-row-actions .text-button:not(.primary):disabled {

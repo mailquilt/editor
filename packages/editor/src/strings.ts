@@ -120,8 +120,7 @@ export const STRINGS = {
   "social.iconWithoutUrl": "{network}, no URL yet",
   "menu.noLinks": "Add the links this menu shows",
   "video.empty": "Add a video",
-  "video.emptyWhy":
-    "Paste its link in the bar above, then add a thumbnail. Readers click the thumbnail to watch it, since email can't play video.",
+  "video.emptyWhy": "Add a video link and thumbnail in Settings.",
   "video.noThumbnail": "Add a thumbnail",
   "video.addingPlay": "Adding the play button…",
   "html.empty": "Empty HTML block",
@@ -519,6 +518,7 @@ export const STRINGS = {
 
   // Settings fields.
   "settings.none": "None",
+  "settings.fieldInfo": "About {label}",
   "settings.picker": "{label} picker",
   "settings.unit": "({unit})",
   "settings.numberLabel": "{label} ({unit})",
@@ -549,7 +549,7 @@ export const STRINGS = {
   "field.iconSize": "Icon size",
   "field.iconStyle": "Icon style",
   "field.iconStyle.description":
-    "White is for a dark background. Some email apps' dark modes make a dark background light, which hides white icons. Color icons show on light and dark backgrounds.",
+    "Best on dark rows; some inbox dark modes invert white icons.",
   "field.imageUrl": "Image URL",
   "field.imageUrl.description": "A URL, or a Merge Tag such as {{logo_url}}.",
   "field.imageWidth.description": "Leave empty to fill the Column.",
@@ -595,8 +595,7 @@ export const STRINGS = {
   "field.menuLabel": "Label",
   "field.menuLinks": "Links",
   "field.menuLinks.add": "Add link",
-  "field.menuLinks.description":
-    "In the order they show. Each can be a Merge Tag, such as {{shop_url}}. A link without a label or a URL shows faded, and isn't sent.",
+  "field.menuLinks.description": "Empty links stay hidden and aren't sent.",
   "field.menuLinks.item": "Link {position}",
   "field.paddingBottom": "Bottom padding",
   "field.paddingLeft": "Left padding",
@@ -608,8 +607,7 @@ export const STRINGS = {
   "field.socialLinks": "Links",
   "field.socialLinks.allAdded": "Every network is added.",
   "field.socialLinks.choose": "Choose a network",
-  "field.socialLinks.description":
-    "Each URL can be a Merge Tag, such as {{facebook_url}}. A link without a URL shows faded, and isn't sent.",
+  "field.socialLinks.description": "Empty links stay hidden and aren't sent.",
   "field.socialUrl": "URL",
   "field.stackOnPhone": "Stack Columns on phones",
   "field.stackOnPhone.description":
@@ -1030,6 +1028,8 @@ export const STRINGS = {
   "shell.cantRead": "The file couldn't be read",
   "shell.nothingToExport": "There's no email to export.",
   "shell.cantExport": "The HTML couldn't be exported: {reason}",
+  "shell.showDetails": "Show details",
+  "shell.hideDetails": "Hide details",
 
   // Opt-in AI assistant, Visual Canvas Diffs, Inline Rewrite, and Check Auto-Fix.
   "ai.askAi": "Ask AI",

@@ -102,7 +102,7 @@ export const de: MailquiltLocale = {
   "menu.noLinks": "Links für dieses Menü hinzufügen",
   "video.empty": "Video hinzufügen",
   "video.emptyWhy":
-    "Fügen Sie den Videolink oben ein und ergänzen Sie ein Vorschaubild. Empfänger klicken auf das Vorschaubild, um das Video anzusehen, da E-Mails keine Videos abspielen können.",
+    "Videolink und Vorschaubild in den Einstellungen hinzufügen.",
   "video.noThumbnail": "Vorschaubild hinzufügen",
   "video.addingPlay": "Play-Button wird hinzugefügt…",
   "html.empty": "Leerer HTML-Block",
@@ -488,6 +488,7 @@ export const de: MailquiltLocale = {
 
   // Settings fields.
   "settings.none": "Keine",
+  "settings.fieldInfo": "Info zu {label}",
   "settings.picker": "Auswahl für {label}",
   "settings.unit": "({unit})",
   "settings.numberLabel": "{label} ({unit})",
@@ -1017,6 +1018,8 @@ export const de: MailquiltLocale = {
   "shell.cantRead": "Die Datei konnte nicht gelesen werden",
   "shell.nothingToExport": "Es gibt keine E-Mail zum Exportieren.",
   "shell.cantExport": "Das HTML konnte nicht exportiert werden: {reason}",
+  "shell.showDetails": "Details anzeigen",
+  "shell.hideDetails": "Details ausblenden",
 
   // Opt-in AI assistant, Visual Canvas Diffs, Inline Rewrite, and Check Auto-Fix.
   "ai.askAi": "KI fragen",

@@ -155,8 +155,11 @@ export const createSelection = ({
     },
 
     onBlockFocus(blockId: string) {
+      const wasEditingThis = editingText && selectedBlockId() === blockId;
       focusedOn(blockId, false);
-      focus.revealBlock(blockId);
+      if (!wasEditingThis) {
+        focus.revealBlock(blockId);
+      }
     },
 
     /**

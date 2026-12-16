@@ -14,6 +14,7 @@ import type { AiController } from "./ai-controller.js";
 import type { BackgroundImageController } from "./background-image-control.js";
 import type { BarPanelsState } from "./bar-panels.js";
 import type { NotOnDevice } from "./canvas.js";
+import type { ColorPickerController } from "./color-picker.js";
 import type { CustomBlockController } from "./custom-block-view.js";
 import type { ShownFieldPicker } from "./field-merge-tags.js";
 import type { HtmlController } from "./html-block-view.js";
@@ -210,6 +211,8 @@ export interface OwnPanelsApi {
   htmlBlock?: HtmlController | undefined;
   /** Custom Block Inspector draft/commit controller. */
   customBlock?: CustomBlockController | undefined;
+  /** Unified Mailquilt custom Color Picker popover/sheet controller. */
+  colorPicker?: ColorPickerController | undefined;
   /** Row & Column Background Image controller. */
   backgroundImage?: BackgroundImageController | undefined;
   /** Generic media picker hook for Background Images and Custom Block `image` fields. */
@@ -314,7 +317,7 @@ export interface OwnPanelsApi {
   savedRows: readonly OfferedSavedRow[];
   /** A Saved Row as the Canvas would draw it in this email, at its width. */
   savedRowPicture: (saved: OfferedSavedRow) => TemplateResult;
-  /** Whether the person expanded or collapsed the Rows list, and its + is open. */
+  /** Whether the person expanded or collapsed the Rows list. */
   rowsList: RowsListState;
   /**
    * Saving a Row back to the Host app's Saved Rows library. Unset when the
@@ -324,8 +327,6 @@ export interface OwnPanelsApi {
 
   /** Expands the Rows list, or collapses it, by whether it's `expanded` now. */
   toggleRowsList: (expanded: boolean, fromKeyboard: boolean) => void;
-  /** Opens the layouts of the Rows list's +, or closes them. */
-  toggleRowsAdd: (fromKeyboard: boolean) => void;
 
   /** Opens the Add panel, with focus in its search. */
   openAddPanel: (fromKeyboard: boolean) => void;

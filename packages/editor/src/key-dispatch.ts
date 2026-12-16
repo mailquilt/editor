@@ -96,8 +96,6 @@ interface KeyDispatchHost {
   checking: () => boolean;
   /** The document the editor lives in, for button-triggered clipboard events. */
   ownerDocument?: () => Document;
-  /** The Rows list's layouts, which Escape closes. */
-  rowsList: { closeAdd: (returnFocus: boolean) => void };
   /** The Save Row popover or phone sheet, which Escape closes. */
   saveRow?: { close: (returnFocus: boolean, fromKeyboard?: boolean) => void };
   selection: Pick<
@@ -175,7 +173,6 @@ export const createKeyDispatch = ({
   linkForm,
   checking,
   ownerDocument = () => document,
-  rowsList,
   saveRow,
   selection,
   slashMenu,
@@ -231,7 +228,6 @@ export const createKeyDispatch = ({
     closeMore: () => bar.closeMore(true),
     closePopover: () => bar.closePopover(true),
     closeRefusal,
-    closeRowsAdd: () => rowsList.closeAdd(true),
     closeSaveRow: () => saveRow?.close(true, true),
     closeSlashMenu: () => slashMenu?.close(),
     closeStylePopover: () => style.closePopover(true),

@@ -41,20 +41,13 @@ export const aiRewriteStyles = css`
     margin-block-start: 4px;
     max-width: min(328px, calc(100vw - 32px));
     padding: 8px 2px 2px;
-    transform-origin: top right;
+    transition: opacity var(--_mq-dur-pop) var(--_mq-ease-out);
     width: 320px;
   }
 
-  @media (prefers-reduced-motion: no-preference) {
+  @starting-style {
     .ai-rewrite-pop {
-      animation: ai-rewrite-in 140ms var(--_mq-ease-out);
-    }
-  }
-
-  @keyframes ai-rewrite-in {
-    from {
       opacity: 0;
-      transform: translateY(-3px);
     }
   }
 
@@ -118,7 +111,7 @@ export const aiRewriteStyles = css`
   }
 
   .ai-rewrite-go:active:not([aria-disabled="true"]) {
-    transform: scale(0.95);
+    transform: scale(var(--_mq-press-scale));
   }
 
   .ai-rewrite-go[aria-disabled="true"] {
@@ -158,7 +151,7 @@ export const aiRewriteStyles = css`
 
   .ai-rewrite-item[aria-pressed="true"] {
     background: var(--mq-color-surface-hover);
-    font-weight: 550;
+    font-weight: 500;
   }
 
   .ai-rewrite-item .icon {
@@ -201,10 +194,16 @@ export const aiRewriteStyles = css`
       color 120ms ease;
   }
 
-  .ai-rewrite-lang-btn[aria-pressed="true"],
-  .ai-rewrite-lang-btn:hover:not([aria-disabled="true"]) {
+  .ai-rewrite-lang-btn[aria-pressed="true"] {
     background: var(--mq-color-surface-hover);
     color: var(--mq-color-text);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .ai-rewrite-lang-btn:hover:not([aria-disabled="true"]) {
+      background: var(--mq-color-surface-hover);
+      color: var(--mq-color-text);
+    }
   }
 
   .ai-rewrite-preview {

@@ -23,14 +23,14 @@ import {
 } from "@mailquilt/core/internal";
 import type { BlockProps } from "@mailquilt/core/internal";
 import { socialIconUrl } from "@mailquilt/renderer/internal";
-import { css, html, nothing, svg, unsafeCSS } from "lit";
+import { css, html, nothing, unsafeCSS } from "lit";
 import type { TemplateResult } from "lit";
 
 import { renderCustomCanvas } from "./custom-block-view.js";
 import { place } from "./editor-places.js";
 import { renderHtmlCanvas } from "./html-block-view.js";
 import type { HtmlController } from "./html-block-view.js";
-import { icon, ICONS } from "./icons.js";
+import { ICONS } from "./icons.js";
 import { styleProperties } from "./style-properties.js";
 import { renderTableCanvas } from "./table-block-view.js";
 import type { TableController } from "./table-block-view.js";
@@ -68,25 +68,22 @@ export const blockTypeStyles = css`
   .image-placeholder,
   .social-placeholder {
     align-items: center;
-    background: repeating-linear-gradient(
-      -45deg,
-      #f4f5f7,
-      #f4f5f7 8px,
-      #eef0f3 8px,
-      #eef0f3 16px
-    );
-    border-radius: 4px;
-    color: #52525b;
+    background: color-mix(in srgb, var(--mq-color-stand-in) 22%, white);
+    border: 1.5px dashed
+      color-mix(in srgb, var(--mq-color-on-stand-in) 34%, transparent);
+    border-radius: var(--mq-radius);
+    color: var(--mq-color-on-stand-in);
     display: flex;
     flex-direction: column;
     font:
-      500 13px/1.4 system-ui,
+      500 13px/1.4 var(--mq-font-family),
+      system-ui,
       sans-serif;
     gap: 8px;
     justify-content: center;
     min-height: 120px;
     overflow-wrap: anywhere;
-    padding: 12px;
+    padding: 14px 16px;
     text-align: center;
     -webkit-user-select: none;
     user-select: none;
@@ -100,16 +97,35 @@ export const blockTypeStyles = css`
 
   .image-placeholder .icon,
   .social-placeholder .icon {
-    color: #71717a;
-    height: 28px;
-    width: 28px;
+    color: color-mix(in srgb, var(--mq-color-on-stand-in) 75%, transparent);
+    height: 24px;
+    width: 24px;
   }
 
   .image-placeholder-cta {
     align-items: center;
+    background: #ffffff;
+    border-color: color-mix(
+      in srgb,
+      var(--mq-color-on-stand-in) 34%,
+      transparent
+    );
+    box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+    color: color-mix(in srgb, var(--mq-color-on-stand-in) 45%, black);
     display: inline-flex;
     gap: 6px;
     margin-block-start: 4px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .image-placeholder-cta:hover {
+      background: color-mix(in srgb, var(--mq-color-stand-in) 40%, white);
+      border-color: color-mix(
+        in srgb,
+        var(--mq-color-on-stand-in) 48%,
+        transparent
+      );
+    }
   }
 
   .image-placeholder .image-placeholder-cta .icon {
@@ -155,13 +171,15 @@ export const blockTypeStyles = css`
    */
   .menu-placeholder {
     align-items: center;
-    background: #f4f5f7;
-    border: 1px dashed #a1a1aa;
-    border-radius: 4px;
-    color: #52525b;
+    background: color-mix(in srgb, var(--mq-color-stand-in) 22%, white);
+    border: 1.5px dashed
+      color-mix(in srgb, var(--mq-color-on-stand-in) 34%, transparent);
+    border-radius: var(--mq-radius-small);
+    color: var(--mq-color-on-stand-in);
     display: inline-flex;
     font:
-      500 13px/1.4 system-ui,
+      500 13px/1.4 var(--mq-font-family),
+      system-ui,
       sans-serif;
     gap: 8px;
     max-width: 100%;
@@ -171,7 +189,7 @@ export const blockTypeStyles = css`
   }
 
   .menu-placeholder .icon {
-    color: #71717a;
+    color: color-mix(in srgb, var(--mq-color-on-stand-in) 75%, transparent);
     flex: none;
     height: 16px;
     width: 16px;
@@ -215,13 +233,7 @@ export const blockTypeStyles = css`
 
   @media (prefers-reduced-motion: no-preference) {
     .video-adding .spinner {
-      animation: video-spin 650ms linear infinite;
-    }
-  }
-
-  @keyframes video-spin {
-    to {
-      transform: rotate(1turn);
+      animation: spin 650ms linear infinite;
     }
   }
 
@@ -257,26 +269,28 @@ export const blockTypeStyles = css`
   .video-placeholder {
     align-items: center;
     aspect-ratio: 16 / 9;
-    background: #f4f5f7;
-    border: 1px dashed #a1a1aa;
-    border-radius: 4px;
-    color: #52525b;
+    background: color-mix(in srgb, var(--mq-color-stand-in) 22%, white);
+    border: 1.5px dashed
+      color-mix(in srgb, var(--mq-color-on-stand-in) 34%, transparent);
+    border-radius: var(--mq-radius);
+    color: var(--mq-color-on-stand-in);
     display: flex;
     flex-direction: column;
     font:
-      400 13px/1.5 system-ui,
+      400 13px/1.5 var(--mq-font-family),
+      system-ui,
       sans-serif;
     gap: 6px;
     justify-content: center;
-    padding: 16px 24px;
+    padding: 14px 16px;
     text-align: center;
     -webkit-user-select: none;
     user-select: none;
   }
 
   .video-placeholder b {
-    color: #27272a;
-    font-size: 15px;
+    color: color-mix(in srgb, var(--mq-color-on-stand-in) 45%, black);
+    font-size: 14px;
     font-weight: 600;
   }
 
@@ -285,9 +299,9 @@ export const blockTypeStyles = css`
   }
 
   .video-placeholder .icon {
-    color: #71717a;
-    height: 28px;
-    width: 28px;
+    color: color-mix(in srgb, var(--mq-color-on-stand-in) 75%, transparent);
+    height: 24px;
+    width: 24px;
   }
 
   /* The color and width come from the Block, for the top border alone. */
@@ -301,10 +315,11 @@ export const blockTypeStyles = css`
       -45deg,
       transparent,
       transparent 6px,
-      rgb(113 113 122 / 8%) 6px,
-      rgb(113 113 122 / 8%) 12px
+      color-mix(in srgb, var(--mq-color-on-stand-in) 7%, transparent) 6px,
+      color-mix(in srgb, var(--mq-color-on-stand-in) 7%, transparent) 12px
     );
-    outline: 1px dashed #a1a1aa;
+    outline: 1px dashed
+      color-mix(in srgb, var(--mq-color-on-stand-in) 38%, transparent);
     outline-offset: -1px;
   }
 
@@ -419,9 +434,7 @@ const drawButton = (
   </div>
 `;
 
-const IMAGE_ICON = icon(
-  svg`<rect height="16" rx="2" width="18" x="3" y="4" /><circle cx="9" cy="10" r="2" /><path d="m21 17-5-5-9 8" />`
-);
+const IMAGE_ICON = ICONS.image;
 
 /** What an Image without a picture to show says in its place. */
 const imageStandIn = (
@@ -516,9 +529,7 @@ const drawImage = (
 /** A ▶ kept from becoming an emoji, as the export writes it. */
 const PLAY_MARK = "\u25B6\uFE0E";
 
-const VIDEO_ICON = icon(
-  svg`<rect height="16" rx="2" width="18" x="3" y="4" /><path d="m10 9 5 3-5 3z" />`
-);
+const VIDEO_ICON = ICONS.video;
 
 /** What a Video without a thumbnail to show says in its place. */
 const thumbnailStandIn = (
@@ -635,9 +646,7 @@ const drawVideo = (
   `;
 };
 
-const SOCIAL_ICON = icon(
-  svg`<circle cx="6" cy="12" r="2.5" /><circle cx="17.5" cy="5.5" r="2.5" /><circle cx="17.5" cy="18.5" r="2.5" /><path d="m8.2 10.8 7.1-4M8.2 13.2l7.1 4" />`
-);
+const SOCIAL_ICON = ICONS.social;
 
 /**
  * Each link's icon, from the same URL as the export, and no link, because a
@@ -719,9 +728,7 @@ const drawSocial = (
   `;
 };
 
-const MENU_ICON = icon(
-  svg`<path d="M3 7h18M3 17h18" stroke-opacity="0.35" /><path d="M4 12h3.5M10.25 12h3.5M16.5 12h3.5" />`
-);
+const MENU_ICON = ICONS.menu;
 
 /**
  * Each link's label, as the export writes it, and no link, because a click on
@@ -791,13 +798,9 @@ const drawSpacer = (
   </div>
 `;
 
-const HTML_ICON = icon(svg`<path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 4l-4 16" />`);
-const TABLE_ICON = icon(
-  svg`<rect height="16" rx="2" width="18" x="3" y="4" /><path d="M3 10h18M9 4v16M15 4v16" />`
-);
-const CUSTOM_ICON = icon(
-  svg`<path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z" /><path d="M12 12 20 7.5M12 12v9M12 12 4 7.5" />`
-);
+const HTML_ICON = ICONS.code;
+const TABLE_ICON = ICONS.table;
+const CUSTOM_ICON = ICONS.cube;
 
 const BUILTIN_CUSTOM_MAP = resolveCustomBlockMap(
   undefined,
@@ -877,19 +880,15 @@ const drawCustom = (
 export const BLOCK_VIEWS = {
   button: {
     draw: drawButton,
-    icon: icon(
-      svg`<rect height="8" rx="3" width="18" x="3" y="8" /><path d="M8 12h8" />`
-    ),
+    icon: ICONS.buttonBlock,
   },
   custom: { draw: drawCustom, icon: CUSTOM_ICON },
   divider: {
     draw: drawDivider,
-    icon: icon(
-      svg`<path d="M7 6h10M7 18h10" stroke-opacity="0.45" /><path d="M3 12h18" />`
-    ),
+    icon: ICONS.dividerBlock,
   },
   heading: {
-    icon: icon(svg`<path d="M6 4v16M18 4v16M6 12h12" />`),
+    icon: ICONS.heading,
     // A Heading is bold already, so the mark would change nothing.
     text: { canBold: false, schema: createTextSchema({ lists: false }) },
   },
@@ -899,11 +898,11 @@ export const BLOCK_VIEWS = {
   social: { draw: drawSocial, icon: SOCIAL_ICON },
   spacer: {
     draw: drawSpacer,
-    icon: icon(svg`<path d="M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4" />`),
+    icon: ICONS.spacer,
   },
   table: { draw: drawTable, icon: TABLE_ICON },
   text: {
-    icon: icon(svg`<path d="M4 7V5h16v2M9 19h6M12 5v14" />`),
+    icon: ICONS.text,
     text: { canBold: true, schema: createTextSchema({ lists: true }) },
   },
   video: { draw: drawVideo, icon: VIDEO_ICON },

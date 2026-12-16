@@ -113,7 +113,9 @@ test.describe("the Selection bar's settings", () => {
     await barButton(page, "Delete Block").click();
 
     await expect(selectionBar(page)).toHaveAccessibleName("Email settings");
-    await expect(canvas(page).getByLabel("Preheader")).toBeVisible();
+    await expect(
+      canvas(page).getByLabel("Preheader", { exact: true })
+    ).toBeVisible();
   });
 
   test("refuses a settings link with a port over 65535 without saving it", async ({
@@ -513,8 +515,16 @@ test.describe("validation", () => {
     const color = await setting(page, "Color");
     await change(color, "red");
 
-    const picker = await setting(page, "Color picker");
-    await picker.fill("#00ff00");
+    const pickerBtn = canvas(page).getByRole("button", {
+      exact: true,
+      name: "Color picker",
+    });
+    await pickerBtn.click();
+    const hexInput = canvas(page)
+      .getByTestId("color-picker-popover")
+      .getByRole("textbox", { exact: true, name: "Hex" });
+    await hexInput.fill("#00ff00");
+    await hexInput.press("Enter");
 
     await expect(color).toHaveValue("#00ff00");
     await expect(alerts(page)).toHaveCount(0);
@@ -645,16 +655,54 @@ test.describe("the color picker", () => {
     await selectRow(page, 1);
 
     await expect(await setting(page, "Background color")).toHaveValue("");
-    // In full, as a color picker only takes six digits.
-    await expect(await setting(page, "Background color picker")).toHaveValue(
-      "#000000"
-    );
+    const pickerBtn = canvas(page).getByRole("button", {
+      exact: true,
+      name: "Background color picker",
+    });
+    await pickerBtn.click();
+    const hexInput = canvas(page)
+      .getByTestId("color-picker-popover")
+      .getByRole("textbox", { exact: true, name: "Hex" });
+    await expect(hexInput).toHaveValue("#000000");
 
-    const picker = await setting(page, "Background color picker");
-    await picker.fill("#ffffff");
+    await hexInput.fill("#ffffff");
+    await hexInput.press("Enter");
 
     const { rows } = await currentValue(page);
     expect(rows[0]?.props).toStrictEqual({ backgroundColor: "#ffffff" });
+  });
+
+  test("collapses a shade drag into one undo step, and closes when Undo runs", async ({
+    page,
+  }) => {
+    await textBlock(page).click();
+    const initial = await blockProps(page);
+    const pickerBtn = canvas(page).getByRole("button", {
+      exact: true,
+      name: "Color picker",
+    });
+    await pickerBtn.click();
+    const popover = canvas(page).getByTestId("color-picker-popover");
+    await expect(popover).toBeVisible();
+
+    const shade = popover.getByRole("slider", { name: /shade/iu });
+    const box = await boxOf(shade);
+    await page.mouse.move(box.x + 12, box.y + 12);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.4, {
+      steps: 4,
+    });
+    await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.6, {
+      steps: 4,
+    });
+    await page.mouse.up();
+
+    const afterDrag = await blockProps(page);
+    expect(afterDrag).not.toStrictEqual(initial);
+
+    await undoByKey(page);
+    await expect(popover).toBeHidden();
+    expect(await blockProps(page)).toStrictEqual(initial);
   });
 });
 

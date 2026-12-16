@@ -1,10 +1,10 @@
 import { hexColor } from "@mailquilt/core/internal";
 import { css, html, nothing } from "lit";
 import type { TemplateResult } from "lit";
-import { live } from "lit/directives/live.js";
 
 import { renderUpload } from "./bar-control-views.js";
 import { blockDraftKey, blockSection } from "./bar-sections.js";
+import { renderColorSwatchButton } from "./color-picker.js";
 import { place } from "./editor-places.js";
 import {
   renderRefusalAlert,
@@ -50,6 +50,9 @@ export const simpleQuickBarStyles = css`
     position: absolute;
     transform: translateX(-50%);
     transform-origin: bottom center;
+    transition:
+      opacity var(--_mq-dur-pop) var(--_mq-ease-out),
+      transform var(--_mq-dur-pop) var(--_mq-ease-out);
     width: max-content;
     z-index: var(--_mq-layer-block-tools);
   }
@@ -58,16 +61,10 @@ export const simpleQuickBarStyles = css`
     transform-origin: top center;
   }
 
-  @media (prefers-reduced-motion: no-preference) {
+  @starting-style {
     .simple-quick-bar {
-      animation: simple-quick-bar-in 140ms var(--_mq-ease-out);
-    }
-  }
-
-  @keyframes simple-quick-bar-in {
-    from {
       opacity: 0;
-      transform: translateX(-50%) scale(0.96);
+      transform: translateX(-50%) scale(var(--_mq-pop-scale));
     }
   }
 
@@ -95,17 +92,17 @@ export const simpleQuickBarStyles = css`
     transition:
       background-color 140ms ease,
       border-color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
   }
 
   .sqb-pill:active {
-    transform: scale(0.97);
+    transform: scale(var(--_mq-press-scale));
   }
 
   @media (hover: hover) and (pointer: fine) {
     .sqb-pill:hover {
       background: var(--mq-color-surface-hover);
-      border-color: var(--mq-color-border-strong);
+      border-color: var(--_mq-ctrl-border-hover);
     }
   }
 
@@ -133,14 +130,8 @@ export const simpleQuickBarStyles = css`
     height: 28px;
     justify-content: center;
     position: relative;
-    transition:
-      background-color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+    transition: background-color 140ms ease;
     width: 28px;
-  }
-
-  .sqb-swatch:active {
-    transform: scale(0.97);
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -149,31 +140,19 @@ export const simpleQuickBarStyles = css`
     }
   }
 
-  .sqb-swatch input[type="color"] {
-    appearance: none;
-    background: transparent;
+  .sqb-swatch .sqb-swatch-btn {
     border: 0;
-    border-radius: 5px;
+    border-radius: 4px;
+    box-shadow: var(--_mq-swatch-edge);
     cursor: pointer;
     height: 24px;
     padding: 0;
     width: 24px;
   }
 
-  .sqb-swatch input[type="color"]::-webkit-color-swatch-wrapper {
-    padding: 0;
-  }
-
-  .sqb-swatch input[type="color"]::-webkit-color-swatch {
-    border: 0;
-    border-radius: 4px;
-    box-shadow: var(--_mq-swatch-edge);
-  }
-
-  .sqb-swatch input[type="color"]::-moz-color-swatch {
-    border: 0;
-    border-radius: 4px;
-    box-shadow: var(--_mq-swatch-edge);
+  .sqb-swatch .sqb-swatch-btn:focus-visible {
+    outline: 2px solid var(--mq-color-accent);
+    outline-offset: 2px;
   }
 
   .sqb-align {
@@ -219,21 +198,30 @@ export const simpleQuickBarStyles = css`
     background: var(--_mq-surface-well);
     border: 1px solid var(--_mq-ctrl-border);
     border-radius: var(--mq-radius-small);
+    box-shadow: var(--_mq-ctrl-shadow);
     color: var(--mq-color-text);
     font-size: var(--mq-font-size-small);
     font-variant-numeric: tabular-nums;
     height: 28px;
     padding: 0 24px 0 8px;
     transition:
-      border-color 120ms ease,
-      box-shadow 120ms ease;
+      background-color 120ms ease,
+      border-color 120ms ease;
     width: 64px;
   }
 
   @media (hover: hover) and (pointer: fine) {
     .sqb-number input:hover:not([aria-invalid="true"]) {
-      border-color: var(--mq-color-border-strong);
+      border-color: var(--_mq-ctrl-border-hover);
     }
+  }
+
+  .sqb-number input:focus {
+    background: var(--_mq-surface-raised);
+    border-color: transparent;
+    box-shadow: 0 0 0 4px var(--mq-color-accent-soft);
+    outline: 2px solid var(--mq-color-accent);
+    outline-offset: -1px;
   }
 
   .sqb-error {
@@ -288,11 +276,11 @@ export const simpleQuickBarStyles = css`
     padding: 0 8px;
     transition:
       background-color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
   }
 
   .sqb-inspector:active {
-    transform: scale(0.97);
+    transform: scale(var(--_mq-press-scale));
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -356,20 +344,34 @@ const renderColorSwatch = (
   const current = fieldText(field, section.values);
   const picked = hexColor(current) ?? "#000000";
   return html`
-    <label class="sqb-swatch">
-      <input
-        aria-label=${label}
-        data-action=${`quick-${key}`}
-        data-tooltip=${label}
-        type="color"
-        .value=${live(picked)}
-        @change=${({ currentTarget }: Event) =>
-          api.drafts.onCommit(section, field, {
-            badInput: false,
-            text: (currentTarget as HTMLInputElement).value,
-          })}
-      />
-    </label>
+    <span class="sqb-swatch">
+      ${renderColorSwatchButton(
+        {
+          allowEmpty:
+            key !== "backgroundColor" || section.unsetColor !== undefined,
+          className: "sqb-swatch-btn",
+          colorPicker: api.colorPicker,
+          dataAction: `quick-${key}`,
+          id: `sqb-${fieldId(section, field)}`,
+          label,
+          onCommit: (nextColor, mergeKey) =>
+            api.drafts.onCommit(
+              section,
+              field,
+              {
+                badInput: false,
+                text: nextColor,
+              },
+              undefined,
+              mergeKey
+            ),
+          tooltip: label,
+          unsetColor: section.unsetColor ?? picked,
+          value: current || picked,
+        },
+        api.text
+      )}
+    </span>
   `;
 };
 

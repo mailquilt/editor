@@ -1,9 +1,9 @@
-import { DOCUMENT_VERSION } from "@mailquilt/core/internal";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import type { MailquiltEditor, SavedRow } from "../src/index.js";
+import type { MailquiltEditor } from "../src/index.js";
 import {
+  addPanel,
   announcement,
   blockWith,
   boxOf,
@@ -18,6 +18,7 @@ import {
   morePanel,
   moveCursorToLineEnd,
   moveTo,
+  openAddPanel,
   openEmail,
   openRowsDrawer,
   PHONE_VIEWPORT,
@@ -194,40 +195,6 @@ test.describe("the Rows list", () => {
     await expect(structure(page)).resolves.toEqual([[["C"]], [["A"]], [["B"]]]);
   });
 
-  test("its + adds an empty Row below the current one, which is selected, and Escape closes it, back on the +", async ({
-    page,
-  }) => {
-    await open(page, [[["A"]], [["B"]]]);
-    const add = rowsList(page).getByRole("button", { name: "Add a Row" });
-    const layouts = canvas(page).getByTestId("rows-add");
-
-    await add.focus();
-    await page.keyboard.press("Enter");
-    await expect(layouts).toContainText("Adds at the end");
-    await expect(
-      layouts.getByRole("button", { name: "Add 100 Row" })
-    ).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(layouts).toBeHidden();
-    await expect(add).toBeFocused();
-
-    await selectRow(page, 1);
-    await add.click();
-    await expect(layouts).toContainText("Adds below Row 1");
-    await layouts.getByRole("button", { name: "Add 50/50 Row" }).click();
-    const columns = await canvas(page).evaluate((element) => {
-      const { value } = element as MailquiltEditor;
-      return value && value.kind !== "html"
-        ? value.rows[1]?.columns.length
-        : undefined;
-    });
-
-    expect(columns).toBe(2);
-    await expect(layouts).toBeHidden();
-    await expect(rowTools(page, 2)).toBeVisible();
-    await expect(listRows(page)).toHaveCount(3);
-  });
-
   test("opens and closes via the left rail, and keeps that state as the editor's width changes", async ({
     page,
   }) => {
@@ -389,7 +356,7 @@ test.describe("the Rows list", () => {
     expect(alphaFresh).toBeTruthy();
   });
 
-  test("names the selected Column or Block's Row in the + footer and inserts below it", async ({
+  test("adding an empty Row from the Add panel inserts below the selected Column's Row", async ({
     page,
   }) => {
     await open(page, [[["A"], ["B"]], [["C"]]]);
@@ -398,38 +365,26 @@ test.describe("the Rows list", () => {
       .getByRole("button", { exact: true, name: "Column 2" })
       .click();
 
-    await rowsList(page).getByRole("button", { name: "Add a Row" }).click();
-    const layouts = canvas(page).getByTestId("rows-add");
-    await expect(layouts).toContainText("Adds below Row 1");
-    await layouts.getByRole("button", { name: "Add 100 Row" }).click();
+    await openAddPanel(page);
+    await addPanel(page).getByRole("button", { name: "Add 100 Row" }).click();
 
     expect(await structure(page)).toStrictEqual([
       [["A"], ["B"]],
       [[]],
       [["C"]],
     ]);
-
-    await blockWith(page, "A").focus();
-    await rowsList(page).getByRole("button", { name: "Add a Row" }).click();
-    await expect(layouts).toContainText("Adds below Row 1");
   });
 
-  test("scrolls the current Row into view and fits + inside a scaled short host", async ({
+  test("scrolls the current Row into view in a scaled short host", async ({
     page,
   }) => {
     await page.setViewportSize({ height: 500, width: WIDE + 40 });
     const rows = Array.from({ length: 20 }, (_, index) => [[`Row${index}`]]);
     await open(page, rows);
-    const savedRows: SavedRow[] = Array.from({ length: 6 }, (_, index) => ({
-      name: `Saved ${index + 1}`,
-      row: emailWith([[["Saved"]]]).rows[0],
-      version: DOCUMENT_VERSION,
-    }));
-    await canvas(page).evaluate((element, given) => {
-      (element as MailquiltEditor).savedRows = given;
+    await canvas(page).evaluate((element) => {
       element.style.transform = "scale(0.8, 0.5)";
       element.style.transformOrigin = "0 0";
-    }, savedRows);
+    });
     await settle(page);
 
     await selectRow(page, 20);
@@ -467,23 +422,6 @@ test.describe("the Rows list", () => {
       );
     });
     expect(topVisible).toBeTruthy();
-
-    // Under a scaled short host, + must convert its layout coordinates so the
-    // layouts popover stays inside the visible editor bounds.
-    await rowsList(page).getByRole("button", { name: "Add a Row" }).click();
-    await expect(canvas(page).getByTestId("rows-add")).toBeVisible();
-    await settle(page);
-
-    const [hostBox, topBar, popover] = await Promise.all([
-      boxOf(canvas(page)),
-      boxOf(canvas(page).locator('[part="top-bar"]')),
-      boxOf(canvas(page).getByTestId("rows-add")),
-    ]);
-    const roomTop = Math.max(topBar.y + topBar.height, 0);
-    const roomBottom = Math.min(hostBox.y + hostBox.height, 500);
-    expect(popover.height).toBeGreaterThan(20);
-    expect(popover.y).toBeGreaterThanOrEqual(roomTop - 1);
-    expect(popover.y + popover.height).toBeLessThanOrEqual(roomBottom + 1);
   });
 });
 
@@ -514,18 +452,12 @@ test.describe("automated accessibility checks of the Rows list", () => {
   test.use({ reducedMotion: "reduce" });
 
   for (const theme of ["light", "dark"] as const) {
-    test(`pass open, with its + open, and closed, in the ${theme} theme`, async ({
-      page,
-    }) => {
+    test(`pass open and closed, in the ${theme} theme`, async ({ page }) => {
       await open(page, [[["A"]], [["B"], ["C"]]]);
       await canvas(page).evaluate((element, chosen) => {
         (element as MailquiltEditor).theme = chosen;
       }, theme);
       await selectRow(page, 2);
-      expect(await violations(page)).toEqual([]);
-
-      await rowsList(page).getByRole("button", { name: "Add a Row" }).click();
-      await expect(canvas(page).getByTestId("rows-add")).toBeVisible();
       expect(await violations(page)).toEqual([]);
 
       await closeDrawer(page).click();
@@ -583,41 +515,4 @@ test.describe("in forced colors, the current Row stays visible", () => {
     expect(styles.outlineStyle).not.toBe("none");
     expect(styles.outlineWidth).toBeGreaterThanOrEqual(2);
   });
-});
-
-test("clicking or focusing into the host page outside the editor closes the Rows + layouts popover", async ({
-  page,
-}) => {
-  await openEmail(page, [[["One"]]]);
-  await editorOf(page, WIDE);
-  await settle(page);
-  await openRowsDrawer(page);
-  const addRowButton = rowsList(page).getByRole("button", {
-    name: "Add a Row",
-  });
-  await addRowButton.click();
-  const popover = canvas(page).locator('[data-place="rowsAdd"]');
-  await expect(popover).toBeVisible();
-
-  await page.evaluate(() => {
-    const hostButton = document.createElement("button");
-    hostButton.id = "host-outside-rows";
-    hostButton.type = "button";
-    hostButton.textContent = "Outside";
-    document.body.prepend(hostButton);
-  });
-
-  await page.locator("#host-outside-rows").focus();
-  await expect(popover).toHaveCount(0);
-
-  await addRowButton.click();
-  await expect(popover).toBeVisible();
-  await page.evaluate(() => {
-    const area = document.createElement("div");
-    area.id = "host-nonfocusable-rows";
-    area.textContent = "Non-focusable host area";
-    document.body.prepend(area);
-  });
-  await page.locator("#host-nonfocusable-rows").click();
-  await expect(popover).toHaveCount(0);
 });

@@ -214,6 +214,23 @@ test.describe("a tooltip", () => {
     await page.mouse.up();
   });
 
+  test("dismisses a keyboard-toggled info tooltip when tabbing away", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A"], ["B"]]]);
+    await canvas(page).locator(".row-tag").first().click({ force: true });
+    const infoBtn = canvas(page).locator("[data-tooltip-tap]").first();
+    await expect(infoBtn).toBeVisible();
+
+    await infoBtn.focus();
+    await page.keyboard.press("Enter");
+    await expect(tooltip(page)).toBeVisible();
+
+    await page.keyboard.press("Tab");
+    await expect(infoBtn).not.toBeFocused();
+    await expect(tooltip(page)).toBeHidden();
+  });
+
   test("each icon button, with a Block selected and a Row hovered, has a name and a tooltip", async ({
     page,
   }) => {
@@ -277,7 +294,7 @@ test.describe("theme tokens", () => {
     // The selected Block's outline.
     const selected = blockGroup(page, "Text");
     await textBlock(page).click();
-    await expect(workspace).toHaveCSS("background-color", "rgb(238, 239, 241)");
+    await expect(workspace).toHaveCSS("background-color", "rgb(236, 238, 241)");
 
     // As a property, which the attribute follows, as the theme is drawn from it.
     await canvas(page).evaluate((element) => {
@@ -285,7 +302,7 @@ test.describe("theme tokens", () => {
     });
 
     await expect(canvas(page)).toHaveAttribute("theme", "dark");
-    await expect(workspace).toHaveCSS("background-color", "rgb(16, 17, 19)");
+    await expect(workspace).toHaveCSS("background-color", "rgb(12, 13, 16)");
     await expect(selected).toHaveCSS("outline-color", "rgb(79, 104, 245)");
 
     await canvas(page).evaluate((element) => {
@@ -293,7 +310,7 @@ test.describe("theme tokens", () => {
     });
 
     await expect(selected).toHaveCSS("outline-color", "rgb(200, 0, 100)");
-    await expect(workspace).toHaveCSS("background-color", "rgb(16, 17, 19)");
+    await expect(workspace).toHaveCSS("background-color", "rgb(12, 13, 16)");
     // What the browser draws itself, such as a dropdown's open list, is dark too.
     await textBlock(page).click();
     await expect(canvas(page).getByLabel("Alignment")).toHaveCSS(
@@ -307,17 +324,17 @@ test.describe("theme tokens", () => {
     await openBlocks(page, ["text"]);
     const workspace = canvas(page).getByTestId("workspace");
     // With no theme, the editor stays light on a dark system.
-    await expect(workspace).toHaveCSS("background-color", "rgb(238, 239, 241)");
+    await expect(workspace).toHaveCSS("background-color", "rgb(236, 238, 241)");
 
     await canvas(page).evaluate((element) => {
       element.setAttribute("theme", "auto");
     });
 
-    await expect(workspace).toHaveCSS("background-color", "rgb(16, 17, 19)");
+    await expect(workspace).toHaveCSS("background-color", "rgb(12, 13, 16)");
 
     await page.emulateMedia({ colorScheme: "light" });
 
-    await expect(workspace).toHaveCSS("background-color", "rgb(238, 239, 241)");
+    await expect(workspace).toHaveCSS("background-color", "rgb(236, 238, 241)");
   });
 
   test("a dark color scheme reaches the controls the browser draws", async ({

@@ -51,6 +51,49 @@ export const shadowRootsUpFrom = (root: ShadowRoot) => {
   return roots;
 };
 
+const CLIPPING_OVERFLOW = new Set(["auto", "clip", "hidden", "scroll"]);
+
+const parentAcrossShadow = (node: Node): Element | null => {
+  if (
+    typeof Element !== "undefined" &&
+    node instanceof Element &&
+    node.parentElement
+  ) {
+    return node.parentElement;
+  }
+  const root =
+    typeof node.getRootNode === "function" ? node.getRootNode() : null;
+  if (typeof ShadowRoot !== "undefined" && root instanceof ShadowRoot) {
+    return root.host;
+  }
+  return null;
+};
+
+const clippingBottom = (anchor: Element, initialBottom: number): number => {
+  if (
+    typeof document === "undefined" ||
+    typeof getComputedStyle !== "function"
+  ) {
+    return initialBottom;
+  }
+  let bottom = initialBottom;
+  let ancestor = parentAcrossShadow(anchor);
+  while (
+    ancestor &&
+    ancestor !== document.documentElement &&
+    ancestor !== document.body
+  ) {
+    if (CLIPPING_OVERFLOW.has(getComputedStyle(ancestor).overflowY)) {
+      const rect = ancestor.getBoundingClientRect();
+      if (rect.height > 0) {
+        bottom = Math.min(bottom, rect.bottom);
+      }
+    }
+    ancestor = parentAcrossShadow(ancestor);
+  }
+  return bottom;
+};
+
 /**
  * The room a popover has: the editor, which clips it, below its top bar, which
  * stays in sight as the page scrolls, and in the window.
@@ -73,8 +116,9 @@ export const roomFor = (anchor: Element, scale = 1) => {
     topBarBottom !== undefined && topBarBottom > 0
       ? Math.max(topBarBottom, 0)
       : Math.max(editor?.top ?? 0, 0) + (topBar || 0) * scale;
+  const baseBottom = Math.min(editor?.bottom ?? innerHeight, innerHeight);
   return {
-    bottom: Math.min(editor?.bottom ?? innerHeight, innerHeight),
+    bottom: clippingBottom(anchor, baseBottom),
     top,
   };
 };

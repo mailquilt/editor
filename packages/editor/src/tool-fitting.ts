@@ -92,18 +92,21 @@ const applyAddPickerFit = (
   }
   const room = verticalRoom(canvas, selectionBar, gap, barAtBottom);
   if (box.top >= room.top && box.bottom <= room.bottom) {
+    addPicker.dataset.flipped = "false";
     return;
   }
   // Flip cleanly above its anchor (insert line or empty-column placeholder)
-  // when overflowing the bottom, or clamp inside the canvas otherwise.
-  const gapToAnchor = Math.max(0, box.top - anchorBottom);
+  // when overflowing the bottom, leaving clearance above the + circle.
+  const gapToAnchor = Math.max(0, box.top - anchorBottom) + 8 * scaleY;
   const above = box.top - (anchorTop - gapToAnchor - box.height);
-  const lift =
+  const flipped =
     box.bottom > room.bottom &&
     box.top - above >= room.top &&
-    box.bottom - above <= room.bottom
-      ? above
-      : -shiftInto(box.top, box.bottom, room.top, room.bottom);
+    box.bottom - above <= room.bottom;
+  const lift = flipped
+    ? above
+    : -shiftInto(box.top, box.bottom, room.top, room.bottom);
+  addPicker.dataset.flipped = flipped ? "true" : "false";
   addPicker.style.setProperty("--_mq-picker-lift", `${-lift / scaleY}px`);
 };
 
@@ -129,6 +132,59 @@ const applyBarPopoverFit = (
   }
 };
 
+interface RectBox {
+  bottom: number;
+  left: number;
+  right: number;
+  top: number;
+}
+
+interface BarBounds {
+  area: { bottom: number; left: number; right: number; top: number };
+  aboveTop: number;
+  fromTop: number;
+  gap: number;
+  gapX: number;
+  height: number;
+  width: number;
+}
+
+const avoidMarginOverlap = (
+  left: number,
+  top: number,
+  marginRect: RectBox | undefined,
+  { aboveTop, area, fromTop, gap, gapX, height, width }: BarBounds
+) => {
+  if (!marginRect) {
+    return { left, top };
+  }
+  const hits = (barLeft: number, barTop: number) =>
+    barLeft < marginRect.right + gapX &&
+    barLeft + width > marginRect.left - gapX &&
+    barTop < marginRect.bottom + gap &&
+    barTop + height > marginRect.top - gap;
+  if (!hits(left, top)) {
+    return { left, top };
+  }
+  const leftOfMargin = marginRect.left - gapX - width;
+  if (leftOfMargin >= area.left && !hits(leftOfMargin, top)) {
+    return { left: leftOfMargin, top };
+  }
+  const rightOfMargin = marginRect.right + gapX;
+  if (rightOfMargin + width <= area.right && !hits(rightOfMargin, top)) {
+    return { left: rightOfMargin, top };
+  }
+  const otherTop = top === aboveTop ? fromTop : aboveTop;
+  if (
+    otherTop >= area.top &&
+    otherTop + height <= area.bottom &&
+    !hits(left, otherTop)
+  ) {
+    return { left, top: otherTop };
+  }
+  return { left, top };
+};
+
 const applyBlockToolsFit = (
   {
     bar,
@@ -147,6 +203,7 @@ const applyBlockToolsFit = (
     quickBar: HTMLElement | null;
     quickBox: DOMRect | undefined;
   },
+  marginRect: RectBox | undefined,
   { barAtBottom, canvas, gap, scaleX, scaleY, selectionBar }: FitContext
 ) => {
   const area = {
@@ -209,10 +266,84 @@ const applyBlockToolsFit = (
   const fits = (top: number) => top >= area.top && top + height <= area.bottom;
   // Below the text, as CSS puts it, then above the Block. With room for
   // neither, it stays inside the canvas.
-  const top =
-    [from.top, blockBox.top - gap - height].find(fits) ??
+  const aboveTop = blockBox.top - gap - height;
+  const initialTop =
+    [from.top, aboveTop].find(fits) ??
     from.top + shiftInto(from.top, from.bottom, area.top, area.bottom);
-  bar.style.translate = `${(left - from.left) / scaleX}px ${(top - from.top) / scaleY}px`;
+  const placed = avoidMarginOverlap(left, initialTop, marginRect, {
+    aboveTop,
+    area,
+    fromTop: from.top,
+    gap,
+    gapX: GAP_PX * scaleX,
+    height,
+    width,
+  });
+  bar.dataset.flipped = placed.top === aboveTop ? "true" : "false";
+  bar.style.translate = `${(placed.left - from.left) / scaleX}px ${(placed.top - from.top) / scaleY}px`;
+};
+
+interface ReadMarginActions {
+  afterWidth: number;
+  blockBox: DOMRect | undefined;
+  box: DOMRect;
+  dynTabBox: DOMRect | undefined;
+  element: HTMLElement;
+  rtl: boolean;
+}
+
+const applyMarginActionsFit = (
+  { afterWidth, blockBox, box, dynTabBox, element, rtl }: ReadMarginActions,
+  { barAtBottom, canvas, gap, scaleX, scaleY, selectionBar }: FitContext
+): RectBox | undefined => {
+  if (barAtBottom) {
+    return undefined;
+  }
+  const room = verticalRoom(canvas, selectionBar, gap, false);
+  // Only lift upward when a bottom-edge Block's vertical gutter actions would
+  // clip below the canvas; never push top-edge or inner-column bars down onto text.
+  let shiftY = 0;
+  if (box.bottom > room.bottom) {
+    shiftY = Math.min(
+      0,
+      Math.max(room.top - box.top, room.bottom - box.bottom)
+    );
+  }
+  // Keep horizontal inner-column actions clear of the Block's leading label pill.
+  let shiftX = 0;
+  if (box.width > box.height && blockBox) {
+    const clearance = 4 * scaleX;
+    const tagWidth = dynTabBox ? dynTabBox.width : afterWidth * scaleX;
+    if (tagWidth > 0) {
+      if (rtl) {
+        const tagLeft = dynTabBox ? dynTabBox.left : blockBox.right - tagWidth;
+        if (box.right > tagLeft - clearance) {
+          const desired = tagLeft - clearance - box.right;
+          const minLeft = Math.min(0, canvas.left + GAP_PX * scaleX - box.left);
+          shiftX = Math.max(desired, minLeft);
+        }
+      } else {
+        const tagRight = dynTabBox ? dynTabBox.right : blockBox.left + tagWidth;
+        if (box.left < tagRight + clearance) {
+          const desired = tagRight + clearance - box.left;
+          const maxRight = Math.max(
+            0,
+            canvas.right - GAP_PX * scaleX - box.right
+          );
+          shiftX = Math.min(desired, maxRight);
+        }
+      }
+    }
+  }
+  if (shiftX !== 0 || shiftY !== 0) {
+    element.style.translate = `${shiftX / scaleX}px ${shiftY / scaleY}px`;
+  }
+  return {
+    bottom: box.bottom + shiftY,
+    left: box.left + shiftX,
+    right: box.right + shiftX,
+    top: box.top + shiftY,
+  };
 };
 
 const findFitElements = (root: ShadowRoot) => {
@@ -227,16 +358,28 @@ const findFitElements = (root: ShadowRoot) => {
   const picker =
     findPlace(root, "mergeTagPicker") ?? findPlace(root, "slashMenu");
   const quickBar = findPlace(root, "simpleQuickBar");
+  const marginActions = root.querySelector<HTMLElement>(
+    '[data-testid="margin-actions"]'
+  );
   const block =
     (bar ?? picker ?? quickBar)?.closest<HTMLElement>("[data-block-id]") ??
     null;
-  return { addPicker, bar, barPopover, block, picker, quickBar };
+  return {
+    addPicker,
+    bar,
+    barPopover,
+    block,
+    marginActions,
+    picker,
+    quickBar,
+  };
 };
 
 const resetFitElements = ({
   addPicker,
   bar,
   barPopover,
+  marginActions,
   picker,
   quickBar,
 }: ReturnType<typeof findFitElements>) => {
@@ -245,6 +388,7 @@ const resetFitElements = ({
   barPopover?.style.removeProperty("translate");
   barPopover?.style.removeProperty("max-width");
   bar?.style.removeProperty("translate");
+  marginActions?.style.removeProperty("translate");
   picker?.style.removeProperty("translate");
   quickBar?.style.removeProperty("translate");
 };
@@ -271,6 +415,43 @@ const readBarPopover = (barPopover: HTMLElement | null) =>
         width: barPopover.offsetWidth,
       }
     : undefined;
+
+const readMarginActions = (
+  marginActions: HTMLElement | null
+): ReadMarginActions | undefined => {
+  if (!marginActions) {
+    return undefined;
+  }
+  const box = marginActions.getBoundingClientRect();
+  const parent = marginActions.parentElement;
+  const parentBlock = parent?.matches("[data-block-id]") ? parent : null;
+  if (!parentBlock) {
+    return {
+      afterWidth: 0,
+      blockBox: undefined,
+      box,
+      dynTabBox: undefined,
+      element: marginActions,
+      rtl: false,
+    };
+  }
+  const dynTab = parentBlock.querySelector<HTMLElement>(":scope > .dyn-tab");
+  const dynTabBox = dynTab?.getBoundingClientRect();
+  const rawAfterWidth = dynTabBox
+    ? ""
+    : getComputedStyle(parentBlock, "::after").width;
+  const afterWidth = rawAfterWidth.endsWith("px")
+    ? Number(rawAfterWidth.slice(0, -2)) || 0
+    : 0;
+  return {
+    afterWidth,
+    blockBox: parentBlock.getBoundingClientRect(),
+    box,
+    dynTabBox,
+    element: marginActions,
+    rtl: getComputedStyle(parentBlock).direction === "rtl",
+  };
+};
 
 const readBlockTools = ({
   bar,
@@ -317,7 +498,12 @@ export const createToolFitting = ({
       workspace.style.removeProperty("--_mq-phone-bar-shown");
     }
     const found = findFitElements(root);
-    if (!(found.addPicker || found.barPopover || found.block)) {
+    if (!(
+      found.addPicker ||
+      found.barPopover ||
+      found.block ||
+      found.marginActions
+    )) {
       return;
     }
 
@@ -334,6 +520,7 @@ export const createToolFitting = ({
     const add = readAddPicker(found.addPicker);
     const popover = readBarPopover(found.barPopover);
     const tools = readBlockTools(found);
+    const margin = readMarginActions(found.marginActions);
 
     // 3. Compute & apply every adjustment without reading layout again.
     // Boxes are on screen, and a translate isn't, where a host page scales
@@ -362,8 +549,11 @@ export const createToolFitting = ({
     if (popover) {
       applyBarPopoverFit(popover.element, popover.box, popover.width, context);
     }
+    const marginRect = margin
+      ? applyMarginActionsFit(margin, context)
+      : undefined;
     if (tools) {
-      applyBlockToolsFit(tools, context);
+      applyBlockToolsFit(tools, marginRect, context);
     }
   };
 

@@ -99,6 +99,7 @@ import type {
   LocalPresenceState,
   MailquiltPresenceEvent,
 } from "./collaboration.js";
+import { colorPickerStyles, createColorPicker } from "./color-picker.js";
 import {
   BUILTIN_CUSTOM_TYPE_SET,
   createCustomBlockController,
@@ -133,6 +134,7 @@ import {
   renderHtmlPhoneSheet,
 } from "./html-block-view.js";
 import type { HtmlModeController } from "./html-mode.js";
+import { ICONS } from "./icons.js";
 import {
   createImageUploads,
   UPLOADABLE_TYPES,
@@ -178,7 +180,6 @@ import { rowThumbnailStyles } from "./row-thumbnail.js";
 import {
   createRowPictures,
   createRowsList,
-  placeRowsAdd,
   drawText,
   renderEmailPicture,
   renderRowsList,
@@ -331,17 +332,16 @@ const elementStyles = css`
   :host([read-only]) .margin-actions,
   :host([read-only]) .left-rail-dock,
   :host([read-only]) .phone-dock-add,
-  :host([read-only]) .empty-col-btn,
+  :host([read-only]) .placeholder,
   :host([read-only]) .start-row,
   :host([read-only]) .ins-media-actions,
-  :host([read-only]) .row-add-wrap,
-  :host([read-only]) .ai-bar {
+  :host([read-only]) .ai-bar-anchor {
     display: none !important;
   }
 
   /*
-   * The top bar, the Shell's messages, then the Mode's panel, which fills any
-   * height the host gives, but never shrinks below the email.
+   * The top bar, then the Mode's panel, which fills any height the host gives,
+   * while the Shell's messages float over the bottom without shifting layout.
    */
   .app {
     --_mq-panel-width: ${unsafeCSS(PANEL_WIDTH_PX)}px;
@@ -350,6 +350,49 @@ const elementStyles = css`
     flex-direction: column;
     min-height: 600px;
     position: relative;
+  }
+
+  .messages-dock {
+    align-items: flex-end;
+    display: flex;
+    inset: 0;
+    justify-content: center;
+    padding: 0 20px var(--mq-space-4);
+    pointer-events: none;
+    position: absolute;
+    z-index: var(--_mq-layer-selection-bar);
+  }
+
+  .messages-anchor {
+    bottom: var(--mq-space-4);
+    max-width: min(560px, 100%);
+    pointer-events: none;
+    position: sticky;
+    width: 100%;
+  }
+
+  .app[data-phone] .messages-dock:not([data-empty]) {
+    padding-block-end: calc(
+      var(--_mq-phone-bar-height) + var(--mq-space-3) +
+        var(--_mq-keyboard-inset, 0px)
+    );
+    padding-inline: var(--mq-space-2);
+  }
+
+  .app[data-phone] .messages-dock:not([data-empty]) .messages-anchor {
+    bottom: calc(
+      var(--_mq-phone-bar-height) + var(--mq-space-3) +
+        var(--_mq-keyboard-inset, 0px)
+    );
+    max-width: none;
+  }
+
+  .app[data-phone] .messages-dock[data-empty] {
+    padding-inline: var(--mq-space-2);
+  }
+
+  .app[data-phone] .messages-dock[data-empty] .messages-anchor {
+    max-width: none;
   }
 
   /*
@@ -361,7 +404,14 @@ const elementStyles = css`
   }
 
   .app[data-phone] .canvas-area {
-    padding-block-end: 0;
+    background-image: none;
+    gap: 0;
+    padding: 0;
+  }
+
+  .app[data-phone] .email {
+    border-radius: 0;
+    box-shadow: none;
   }
 
   /* Inputs under 16px make Safari on a phone zoom the page. */
@@ -374,6 +424,58 @@ const elementStyles = css`
     display: flex;
     flex: 1 0 auto;
     flex-direction: column;
+  }
+
+  .check-skeleton {
+    background-color: var(--mq-color-workspace);
+    display: flex;
+    flex: 1 0 auto;
+    min-height: 0;
+  }
+
+  .check-skeleton-stage {
+    align-items: center;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: var(--mq-space-4);
+    padding: var(--mq-space-4) 24px 24px;
+  }
+
+  .check-skeleton-bar {
+    background: var(--_mq-segments-track);
+    border-radius: var(--mq-radius);
+    height: var(--_mq-ctrl-h);
+    max-width: 936px;
+    width: 100%;
+  }
+
+  .check-skeleton-frame {
+    background: var(--_mq-surface-card);
+    border-radius: var(--mq-radius);
+    box-shadow: var(--_mq-paper-shadow);
+    flex: 1 1 auto;
+    max-width: 640px;
+    min-height: 420px;
+    width: 100%;
+  }
+
+  .check-skeleton-card {
+    background: var(--_mq-surface-card);
+    border-radius: var(--mq-radius-large);
+    box-shadow: var(--_mq-float-shadow);
+    flex: 0 0 300px;
+    margin: var(--_mq-float-gap) var(--_mq-float-gap) var(--_mq-float-gap) 0;
+    max-height: calc(var(--_mq-panel-height) - 2 * var(--_mq-float-gap));
+    min-height: 360px;
+  }
+
+  .app[data-phone] .check-skeleton {
+    flex-direction: column;
+  }
+
+  .app[data-phone] .check-skeleton-card {
+    display: none;
   }
 
   /*
@@ -414,11 +516,6 @@ const elementStyles = css`
 
   .canvas-area {
     background-color: var(--mq-color-workspace);
-    background-image: radial-gradient(
-      var(--_mq-desk-grid) 1px,
-      transparent 1px
-    );
-    background-size: 20px 20px;
     display: flex;
     flex: 1 1 calc(var(--_mq-email-width) + 2 * var(--_mq-gutter));
     flex-direction: column;
@@ -426,18 +523,13 @@ const elementStyles = css`
     /* Room for a selected Block's tools. */
     min-height: 480px;
     min-width: 0;
-    /* Clean breathing room around the email paper in Studio v2. */
-    padding: 24px var(--_mq-gutter) var(--mq-space-5);
+    /* Clean breathing room around the email paper (extra bottom space for side actions). */
+    padding: 24px var(--_mq-gutter) 48px;
     position: relative;
   }
 
   .canvas-area:focus {
     outline: none;
-  }
-
-  /* Docked chrome uses a flat workspace without the floating studio dot grid. */
-  :host([chrome="docked"]) .canvas-area {
-    background-image: none;
   }
 
   /*
@@ -457,7 +549,7 @@ const elementStyles = css`
    */
   .email {
     all: initial;
-    border-radius: 3px;
+    border-radius: 0;
     box-shadow: var(--_mq-paper-shadow);
     box-sizing: border-box;
     color: ${unsafeCSS(EMAIL_LOOK.color)};
@@ -482,9 +574,10 @@ const elementStyles = css`
 
   .drop-indicator::before,
   .drop-indicator::after {
-    background: var(--mq-color-surface);
+    background: #ffffff;
     border: 2px solid var(--mq-color-accent);
     border-radius: 50%;
+    box-sizing: border-box;
     content: "";
     height: 9px;
     position: absolute;
@@ -493,11 +586,11 @@ const elementStyles = css`
   }
 
   .drop-indicator::before {
-    left: -5px;
+    left: -4.5px;
   }
 
   .drop-indicator::after {
-    right: -5px;
+    right: -4.5px;
   }
 
   /*
@@ -508,12 +601,6 @@ const elementStyles = css`
     .drop-indicator {
       background: CanvasText;
       forced-color-adjust: none;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .ui * {
-      transition: none !important;
     }
   }
 `;
@@ -528,6 +615,17 @@ const suppressedChangeListeners = new WeakMap<
   MailquiltEditor,
   (document: EmailDocument) => void
 >();
+
+const shellHtmlMenuEditors = new WeakSet<MailquiltEditor>();
+
+/**
+ * Package-private: marks `editor` as hosted inside `<mailquilt-shell>`, which
+ * moves the desktop "Switch to HTML" entry into its `⋯` overflow menu while
+ * keeping the "Blocks" return button directly visible in Full HTML Mode.
+ */
+export const setShellHtmlSwitchMenu = (editor: MailquiltEditor) => {
+  shellHtmlMenuEditors.add(editor);
+};
 
 /**
  * Package-private: whether `editor` is withholding `mq-change` after a refused
@@ -714,6 +812,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     leftRailStyles,
     rowsListStyles,
     saveRowStyles,
+    colorPickerStyles,
     startScreenStyles,
     rowThumbnailStyles,
     ...selectionBarStyles,
@@ -938,6 +1037,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       this.#linkForm.close();
       this.#ai?.closeRewrite(false);
       this.#composerWholeEmail = false;
+      this.#colorPicker.close(false);
       if (this.#saveRow.state?.source === "inspector") {
         this.#saveRow.close(false);
       }
@@ -964,7 +1064,6 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   });
   readonly #rowsList = createRowsList({
     focus: this.#focus,
-    requestUpdate: () => this.requestUpdate(),
   });
   /** Set while the element is connected, as it observes sizes on the page. */
   #rowPictures: ReturnType<typeof createRowPictures> | undefined;
@@ -999,7 +1098,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     text: this.#text,
   });
   readonly #drafts = createSettingsDrafts({
-    apply: (command) => this.#apply(command, { refusable: true }),
+    apply: (command, mergeKey) =>
+      this.#apply(command, { mergeKey, refusable: true }),
     currentEditor: () => this.#editor,
     focusInList: (listId, at) =>
       this.#focus.focusWhenRendered({ at, listId, on: "list" }),
@@ -1406,8 +1506,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         })),
       onBeforeOpenDrawer: () => {
         this.#saveRow.close(false);
+        this.#colorPicker.close(false);
         this.#adding.closePicker(false);
-        this.#rowsList.closeAdd(false);
         if (this.#moreOverlaysCanvas()) {
           this.#barPanels.closeMore(false);
         }
@@ -1591,7 +1691,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     selectBlock: (blockId) => this.#selection.select({ blockId }),
   });
   readonly #customBlock = createCustomBlockController({
-    apply: (command) => this.#apply(command, { refusable: true }),
+    apply: (command, options) =>
+      this.#apply(command, { mergeKey: options?.mergeKey, refusable: true }),
     email: () => this.#editor?.getDocument(),
     requestUpdate: () => this.requestUpdate(),
     say: (words) => this.#announcements.say(words),
@@ -1695,7 +1796,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   }
 
   readonly #topBarEvents: TopBarEvents = {
-    doneTyping: () => this.#focus.focus({ on: "block" }),
+    doneTyping: () =>
+      this.#focus.focus({ on: "block" }, { preventScroll: true }),
     openHtmlSwitch: () => {
       this.#ensureHtmlModeLoaded((ctrl) => {
         if (this.#htmlEditor) {
@@ -1705,6 +1807,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         }
       });
     },
+    preloadCheck: () => this.#ensureCheckLoaded(),
     selectDevice: (device) => {
       if (device !== this.#device) {
         this.#drafts.clear();
@@ -1725,6 +1828,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         }
         this.#clearRefusal();
         this.#saveRow.close(false);
+        this.#colorPicker.close(false);
         if (mode === "check") {
           this.#failedLazyLoads.delete("check");
           this.#pendingAiAction = undefined;
@@ -1743,10 +1847,10 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       }
       this.#chosenPreset = preset;
       this.#saveRow.close(false);
+      this.#colorPicker.close(false);
       if (preset === "simple") {
         this.#adding.closePanel(false);
         this.#adding.closePicker(false);
-        this.#rowsList.closeAdd(false);
         this.#barPanels.closeMore(false);
       } else {
         this.#closeTextPickersExcept();
@@ -1773,6 +1877,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   #resizeObserver: ResizeObserver | undefined;
   #resizeFrame = 0;
   #wasHidden = false;
+  #keyboardOpen = false;
 
   /**
    * How much of the window's bottom the on-screen keyboard covers, which what
@@ -1781,6 +1886,10 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   readonly #onViewport = () => {
     if (!this.#phone) {
       this.style.removeProperty("--_mq-keyboard-inset");
+      if (this.#keyboardOpen) {
+        this.#keyboardOpen = false;
+        this.requestUpdate();
+      }
       return;
     }
     const viewport = this.ownerDocument.defaultView?.visualViewport;
@@ -1793,6 +1902,11 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         )
       : 0;
     this.style.setProperty("--_mq-keyboard-inset", `${Math.round(covered)}px`);
+    const nextKeyboardOpen = covered > 0;
+    if (nextKeyboardOpen !== this.#keyboardOpen) {
+      this.#keyboardOpen = nextKeyboardOpen;
+      this.requestUpdate();
+    }
   };
 
   #windowFocusTimer: ReturnType<typeof setTimeout> | undefined;
@@ -1834,7 +1948,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     this.#barPanels.closePopover(false);
     this.#barPanels.closeMenu(false);
     this.#adding.closePicker(false);
-    this.#rowsList.closeAdd(false);
+    this.#colorPicker.close(false);
     if (scope === "outside") {
       this.#saveRow.close(false);
       this.#ai?.closeRewrite(false);
@@ -2002,12 +2116,16 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     requestUpdate: () => this.requestUpdate(),
     text: this.#text,
   });
+  readonly #colorPicker = createColorPicker({
+    isPhone: () => this.#phone,
+    requestUpdate: () => this.requestUpdate(),
+    root: () => this.renderRoot as ShadowRoot,
+  });
   readonly #saveRow = createSaveRow({
     announcements: this.#announcements,
     email: () => this.#editor?.getDocument(),
     focus: this.#focus,
     isPhone: () => this.#phone,
-    onBeforeOpen: () => this.#rowsList.closeAdd(false),
     requestUpdate: () => this.requestUpdate(),
     saveRow: () => this.saveRow,
     text: this.#text,
@@ -2156,7 +2274,6 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     linkForm: this.#linkForm,
     checking: () => this.#mode === "check",
     ownerDocument: () => this.ownerDocument,
-    rowsList: this.#rowsList,
     saveRow: this.#saveRow,
     selection: this.#selection,
     slashMenu: {
@@ -2209,18 +2326,19 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     },
     addRow: (layout, fromKeyboard) => {
       this.#closeFloatingAdd();
-      this.#rowsList.closeAdd(false);
       this.#editing.addRow(layout, fromKeyboard);
     },
     addSavedRow: (saved, fromKeyboard) => {
       this.#closeFloatingAdd();
-      this.#rowsList.closeAdd(false);
       this.#editing.addSavedRow(saved, fromKeyboard);
     },
     cancelLink: () => this.#linkForm.cancel(),
     closeAddPanel: (returnFocus) => this.#adding.closePanel(returnFocus),
     closeMenu: (returnFocus) => this.#barPanels.closeMenu(returnFocus),
-    closeMore: (returnFocus) => this.#barPanels.closeMore(returnFocus),
+    closeMore: (returnFocus) => {
+      this.#colorPicker.close(false);
+      this.#barPanels.closeMore(returnFocus);
+    },
     closePopover: (returnFocus) => this.#barPanels.closePopover(returnFocus),
     copySelected: () =>
       this.#keys.runClipboard(
@@ -2262,7 +2380,12 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       this.#linkForm.open();
     },
     closeAddPicker: (returnFocus) => this.#adding.closePicker(returnFocus),
-    openPicker: (at, fromKeyboard) => this.#adding.openPicker(at, fromKeyboard),
+    openPicker: (at, fromKeyboard) => {
+      if (this.readOnly) {
+        return;
+      }
+      this.#adding.openPicker(at, fromKeyboard);
+    },
     openCheck: () => {
       this.#topBarEvents.selectMode("check");
       // The button is hidden with the Canvas, so focus goes to Check's tab.
@@ -2324,16 +2447,15 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     },
     toggleMore: (fromKeyboard) => {
       this.#ai?.closeDrawer(false);
-      if (
-        this.#barPanels.state.moreOpen &&
-        this.#saveRow.state?.source === "inspector"
-      ) {
-        this.#saveRow.close(false);
+      if (this.#barPanels.state.moreOpen) {
+        this.#colorPicker.close(false);
+        if (this.#saveRow.state?.source === "inspector") {
+          this.#saveRow.close(false);
+        }
       }
       this.#barPanels.toggleMore(fromKeyboard);
     },
     togglePopover: (id) => this.#barPanels.togglePopover(id),
-    toggleRowsAdd: (fromKeyboard) => this.#rowsList.toggleAdd(fromKeyboard),
     toggleRowsList: (expanded, fromKeyboard) => {
       if (!expanded && this.#saveRow.state?.source === "rowsList") {
         this.#saveRow.close(false);
@@ -2380,8 +2502,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     root.addEventListener("focusout", (event) => {
       const focusEvent = event as FocusEvent;
       this.#adding.onFocusout(focusEvent);
-      this.#rowsList.onFocusout(focusEvent);
       this.#saveRow.onFocusout(focusEvent);
+      this.#colorPicker.onFocusout(focusEvent);
       this.#fieldMergeTags.onFocusout(focusEvent);
       this.#barPanels.onFocusout(focusEvent);
       this.#onAiRewriteFocusout(focusEvent);
@@ -2393,8 +2515,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       const pointerEvent = event as PointerEvent;
       this.#lastInput = "pointer";
       this.#adding.onPointerdown(pointerEvent);
-      this.#rowsList.onPointerdown(pointerEvent);
       this.#saveRow.onPointerdown(pointerEvent);
+      this.#colorPicker.onPointerdown(pointerEvent);
       this.#barPanels.onPointerdown(pointerEvent);
       this.#stylePanel.onPointerdown(pointerEvent);
       this.#onAiRewritePointerdown(pointerEvent);
@@ -2682,8 +2804,11 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   openRows(): void {
     if (this.#phone) {
       this.#phoneSheet.openRows();
-    } else if (!this.#rowsList.state.expanded) {
-      this.#rowsList.toggleExpanded(false, false);
+    } else {
+      this.#adding.closePanel(false);
+      if (!this.#rowsList.state.expanded) {
+        this.#rowsList.toggleExpanded(false, false);
+      }
     }
   }
 
@@ -2695,7 +2820,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         this.requestUpdate();
       }
     } else if (this.#rowsList.state.expanded) {
-      this.#rowsList.toggleExpanded(false, false);
+      this.#rowsList.toggleExpanded(true, false);
     }
   }
 
@@ -2947,6 +3072,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       // What's only on a phone closes with the phone layout.
       if (phone !== this.#phone) {
         this.#saveRow.close(false);
+        this.#colorPicker.close(false);
       }
       if (!phone) {
         this.#phoneSheet.forget();
@@ -3105,6 +3231,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     this.#videos.clear();
     this.#stylePanel.forget();
     this.#saveRow.destroy();
+    this.#colorPicker.destroy();
     this.#ai?.destroy();
     this.#table.clear();
     this.#html.clear();
@@ -3162,10 +3289,10 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     }
     this.#chosenPreset = undefined;
     this.#saveRow.close(false);
+    this.#colorPicker.close(false);
     if (this.#simple) {
       this.#adding.closePanel(false);
       this.#adding.closePicker(false);
-      this.#rowsList.closeAdd(false);
       this.#barPanels.closeMore(false);
     } else {
       this.#closeTextPickersExcept();
@@ -3474,8 +3601,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     }
     this.#rowPictures?.sync();
     this.#emailPictures?.sync();
-    placeRowsAdd(this.renderRoot);
     this.#saveRow.place(this.renderRoot);
+    this.#colorPicker.place();
     const inspectorKey =
       this.#selection.blockId ??
       this.#selection.columnId ??
@@ -3483,6 +3610,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       "email";
     if (inspectorKey !== this.#lastInspectorKey) {
       this.#lastInspectorKey = inspectorKey;
+      this.#colorPicker.close(false);
       const body = this.shadowRoot?.querySelector(".more-body");
       if (body instanceof HTMLElement) {
         body.scrollTop = 0;
@@ -4141,6 +4269,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
           ? {
               active: htmlDoc !== undefined,
               canSwitch: Boolean(this.allowHtmlMode),
+              hideSwitchToHtml: shellHtmlMenuEditors.has(this),
               phoneTab: this.#htmlMode?.phoneTab ?? "code",
             }
           : undefined,
@@ -4161,11 +4290,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       ? htmlDoc.html.trim().length === 0
       : !email?.rows.length;
     const collaborators = this.#collaborators;
-    const hasCollabControls = collaborators.length > 0 || this.#commentsEnabled;
-    const compact =
-      !phone &&
-      this.#width > 0 &&
-      this.#width < (hasCollabControls ? 1120 : 920);
+    const compact = !phone && this.#width > 0 && this.#width < 1120;
     return {
       ...this.#topBarOptionalState(htmlDoc),
       ...this.#historyFlags(),
@@ -4380,12 +4505,12 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         lang=${language}
         part="frame"
         tabindex="-1"
+        ?data-keyboard-open=${this.#keyboardOpen}
         ?data-phone=${phone}
         ?data-readonly=${Boolean(this.readOnly)}
         ?data-simple=${this.#simple && !htmlDoc}
       >
         ${this.hideTopBar ? nothing : renderTopBar(topBar, this.#topBarEvents)}
-        <slot name="messages"></slot>
         ${
           htmlDoc
             ? this.#renderHtmlDocPanels(htmlDoc, mode, phone, text)
@@ -4413,6 +4538,11 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
                   )}
               `
         }
+        <div class="messages-dock" ?data-empty=${!activeDoc}>
+          <div class="messages-anchor">
+            <slot name="messages"></slot>
+          </div>
+        </div>
         ${
           // A new dialog for each, so the one opening takes focus.
           phone
@@ -4423,6 +4553,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
             : nothing
         }
         ${this.#renderSaveRow(email, phone, text)}
+        ${this.#renderColorPicker(email, phone, mode, text)}
         ${this.#renderPhoneAiDrawer(email, phone, mode, text)}
         ${this.#renderPhoneCollaborationSheets(email, phone, text)}
         ${this.#renderDesktopOverlayComments(email, htmlDoc, mode, phone)}
@@ -4437,6 +4568,19 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         ></div>
       </div>
     `;
+  }
+
+  /** Unified custom Color Picker popover on desktop or bottom sheet on phones. */
+  #renderColorPicker(
+    email: BlocksDocument | undefined,
+    phone: boolean,
+    mode: Mode,
+    text: Text
+  ) {
+    if (!(email && mode === "edit") || this.readOnly) {
+      return nothing;
+    }
+    return this.#colorPicker.render(email, phone, text);
   }
 
   /** Save Row popover on desktop or bottom sheet on phones, while open in Edit. */
@@ -4759,8 +4903,11 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   }
 
   #renderStyleFab(phone: boolean, styleDocked: boolean) {
-    if (phone || styleDocked || this.#styleOpen) {
+    if (phone || styleDocked) {
       return nothing;
+    }
+    if (this.#styleOpen) {
+      return html`<div aria-hidden="true" class="inspector-fab-anchor"></div>`;
     }
     return html`<div class="inspector-fab-anchor">
       <button
@@ -4777,6 +4924,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
           this.requestUpdate();
         }}
       >
+        ${ICONS.panelRight}
         <span>${this.#text("style.title")}</span>
       </button>
     </div>`;
@@ -4791,7 +4939,15 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
           ${this.#text("check.cantCheck")}
         </p>`;
       }
-      return nothing;
+      return html`
+        <div aria-busy="true" class="check-skeleton">
+          <div class="check-skeleton-stage">
+            <div class="check-skeleton-bar"></div>
+            <div class="check-skeleton-frame"></div>
+          </div>
+          <div class="check-skeleton-card"></div>
+        </div>
+      `;
     }
     const checkDoc =
       !isHtmlDocument(email) && this.#activeLocale
@@ -5274,7 +5430,15 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
 
   get #allowedRailBlocks(): readonly AllowedBlockEntry[] {
     if (!Array.isArray(this.blocks)) {
-      return this.#allowedBlocks;
+      const builtinCustom: AllowedBlockEntry[] = [];
+      if (this.#offersBuiltinCustomBlocks) {
+        for (const customType of BUILTIN_CUSTOM_TYPE_SET) {
+          if (this.#customBlockMap.has(customType)) {
+            builtinCustom.push(`custom:${customType}`);
+          }
+        }
+      }
+      return [...this.#allowedBlocks, ...builtinCustom];
     }
     const all = new Set<string>(BLOCK_TYPES.map(({ type }) => type));
     const allowHtml = Boolean(this.allowHtmlBlock);
@@ -5485,6 +5649,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         ...this.#barPanels.state,
         docked: !this.#simple && this.#layout.docksMore(this.#width),
       },
+      colorPicker: this.#colorPicker,
       editingText: this.#selection.editingText,
       email,
       fieldMergeTags: offersTags
@@ -6216,6 +6381,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     this.#refusal = undefined;
     // The change can move the selection the link field would apply to.
     this.#linkForm.close();
+    this.#colorPicker.close(false);
     // What was refused may be fine now, and the fields show what's come back.
     this.#drafts.clear();
     this.#stylePanel.clearRefused();
