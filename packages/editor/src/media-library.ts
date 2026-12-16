@@ -182,13 +182,23 @@ const gridColumnsOf = (grid: HTMLElement) => {
 export const mediaLibraryStyles = css`
   /* ==================== MEDIA LIBRARY MODAL (DESKTOP) ==================== */
   dialog.media-dialog {
+    --_mq-media-rail: color-mix(
+      in srgb,
+      var(--_mq-segments-track) 55%,
+      var(--_mq-surface-raised)
+    );
     background: var(--_mq-surface-raised);
     border: 0;
     border-radius: var(--mq-radius-large);
     box-shadow: var(--_mq-float-shadow);
     color: var(--mq-color-text);
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-areas:
+      "title search bar"
+      "body  body   body"
+      "foot  foot   foot";
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
     height: min(620px, calc(100dvh - 48px));
     inset: 0;
     margin: auto;
@@ -202,6 +212,16 @@ export const mediaLibraryStyles = css`
       overlay var(--_mq-dur-sheet-out) var(--_mq-ease-out) allow-discrete,
       display var(--_mq-dur-sheet-out) var(--_mq-ease-out) allow-discrete;
     width: min(840px, calc(100vw - 32px));
+  }
+
+  dialog.media-dialog[data-has-folders] {
+    grid-template-areas:
+      "title   bar"
+      "search  body"
+      "folders body"
+      "foot    foot";
+    grid-template-columns: 204px minmax(0, 1fr);
+    grid-template-rows: 52px auto minmax(0, 1fr) auto;
   }
 
   dialog.media-dialog:focus {
@@ -251,7 +271,124 @@ export const mediaLibraryStyles = css`
     padding: 12px var(--mq-space-4) var(--mq-space-4);
   }
 
-  /* ==================== HEADER ==================== */
+  /* ==================== HEADER & DESKTOP SPLIT CELLS ==================== */
+  .media-title-cell {
+    align-items: center;
+    background: var(--_mq-surface-raised);
+    border-block-end: 1px solid var(--_mq-hairline);
+    display: flex;
+    grid-area: title;
+    min-height: 52px;
+    padding-inline: 20px 12px;
+  }
+
+  dialog.media-dialog[data-has-folders] .media-title-cell {
+    background: var(--_mq-media-rail);
+    border-block-end: 0;
+    border-inline-end: 1px solid var(--_mq-hairline);
+    min-height: 52px;
+    padding-block: 0;
+    padding-inline: 20px 12px;
+  }
+
+  .media-search-cell {
+    align-items: center;
+    background: var(--_mq-surface-raised);
+    border-block-end: 1px solid var(--_mq-hairline);
+    display: flex;
+    grid-area: search;
+    justify-content: flex-end;
+    min-height: 52px;
+    min-width: 0;
+    padding-inline: 8px;
+  }
+
+  .media-search-cell .media-search {
+    max-width: 248px;
+  }
+
+  dialog.media-dialog[data-has-folders] .media-search-cell {
+    background: var(--_mq-media-rail);
+    border-block-end: 0;
+    border-inline-end: 1px solid var(--_mq-hairline);
+    justify-content: stretch;
+    min-height: 0;
+    padding: 2px 12px 12px;
+  }
+
+  dialog.media-dialog[data-has-folders] .media-search-cell .media-search {
+    max-width: none;
+    width: 100%;
+  }
+
+  dialog.media-dialog .media-search input {
+    font-size: var(--mq-font-size-small);
+    height: 30px;
+    padding-inline: 28px 28px;
+  }
+
+  dialog.media-dialog[data-has-folders] .media-search input {
+    background: var(--_mq-surface-well-nested);
+  }
+
+  dialog.media-dialog .media-search-icon {
+    inset-inline-start: 8px;
+  }
+
+  dialog.media-dialog .media-search-icon .icon {
+    height: 14px;
+    width: 14px;
+  }
+
+  dialog.media-dialog .media-search-clear {
+    height: 24px;
+    inset-inline-end: 3px;
+    width: 24px;
+  }
+
+  .media-bar-cell {
+    align-items: center;
+    background: var(--_mq-surface-raised);
+    border-block-end: 1px solid var(--_mq-hairline);
+    display: flex;
+    gap: 8px;
+    grid-area: bar;
+    justify-content: flex-end;
+    min-height: 52px;
+    min-width: 0;
+    padding-inline: 4px 12px;
+  }
+
+  dialog.media-dialog[data-has-folders] .media-bar-cell {
+    justify-content: space-between;
+    padding-inline: 20px 12px;
+  }
+
+  .media-folder-heading {
+    color: var(--mq-color-text);
+    font-size: var(--_mq-font-size-bar-title);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .media-bar-actions {
+    align-items: center;
+    display: inline-flex;
+    flex: none;
+    gap: 8px;
+  }
+
+  .media-foot-cell {
+    display: flex;
+    flex-direction: column;
+    grid-area: foot;
+    min-width: 0;
+  }
+
   .media-head {
     align-items: center;
     background: var(--mq-color-surface);
@@ -412,7 +549,7 @@ export const mediaLibraryStyles = css`
     display: inline-flex;
     flex: none;
     gap: 6px;
-    height: 34px;
+    height: 30px;
     white-space: nowrap;
   }
 
@@ -430,62 +567,137 @@ export const mediaLibraryStyles = css`
     opacity: 0.72;
   }
 
-  /* Folder pills */
-  .media-folders {
+  /* ==================== FOLDER SIDEBAR & PHONE STRIP ==================== */
+  .media-sidebar {
+    background: var(--_mq-media-rail);
+    border-inline-end: 1px solid var(--_mq-hairline);
     display: flex;
-    flex-wrap: nowrap;
-    gap: 6px;
-    margin: -3px;
-    overflow-x: auto;
-    padding: 3px;
+    flex-direction: column;
+    gap: 1px;
+    grid-area: folders;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 12px 14px;
   }
 
-  .media-folder-pill {
+  .media-sidebar-label {
+    color: color-mix(in srgb, var(--mq-color-text-muted) 82%, transparent);
+    flex: none;
+    font-size: var(--_mq-font-size-tag);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    padding: 14px 8px 5px;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .media-folder-item {
     align-items: center;
-    background: var(--mq-color-surface-muted);
-    border: 1px solid var(--mq-color-border);
-    border-radius: 999px;
+    background: transparent;
+    border: 0;
+    border-radius: var(--mq-radius-small);
     color: var(--mq-color-text-muted);
     cursor: pointer;
-    display: inline-flex;
+    display: flex;
     flex: none;
     font-size: var(--mq-font-size-small);
     font-weight: 500;
-    height: 28px;
-    padding: 0 12px;
+    gap: 8px;
+    height: 32px;
+    padding: 0 8px;
+    text-align: start;
     transition:
       background-color 140ms ease,
-      border-color 140ms ease,
       color 140ms ease,
       transform var(--_mq-dur-press) var(--_mq-ease-out);
+    width: 100%;
+  }
+
+  .media-folder-item .icon {
+    flex: none;
+    height: 14px;
+    opacity: 0.72;
+    width: 14px;
+  }
+
+  .media-folder-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .media-sheet .media-folder-pill {
-    min-height: 44px;
-    padding: 0 14px;
+  .media-folder-item:focus-visible {
+    outline: 2px solid var(--mq-color-accent);
+    outline-offset: -2px;
   }
 
-  .media-folder-pill:active {
+  /* Phone folder segmented strip */
+  .media-folders {
+    background: var(--_mq-segments-track);
+    border-radius: var(--mq-radius-small);
+    box-shadow: var(--_mq-segments-track-shadow);
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 2px;
+    overflow-x: auto;
+    padding: 2px;
+  }
+
+  .media-folders .media-folder-item {
+    border-radius: calc(var(--mq-radius-small) - 2px);
+    height: auto;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 12px;
+    width: auto;
+  }
+
+  .media-folders .media-folder-label {
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  .media-folder-item:active {
     transform: scale(var(--_mq-press-scale));
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .media-folder-pill:hover:not([aria-pressed="true"]) {
+    .media-sidebar .media-folder-item:hover:not([aria-pressed="true"]) {
+      background: color-mix(in srgb, var(--mq-color-text) 4.5%, transparent);
+      color: var(--mq-color-text);
+    }
+
+    .media-folders .media-folder-item:hover:not([aria-pressed="true"]) {
       background: var(--mq-color-surface-hover);
       color: var(--mq-color-text);
     }
+
+    .media-folder-item:hover:not([aria-pressed="true"]) .icon {
+      opacity: 0.9;
+    }
   }
 
-  .media-folder-pill[aria-pressed="true"] {
-    background: var(--mq-color-accent-soft);
-    border-color: var(--mq-color-accent-strong);
-    color: var(--mq-color-accent-strong);
+  .media-sidebar .media-folder-item[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--mq-color-text) 8%, transparent);
+    color: var(--mq-color-text);
     font-weight: 600;
   }
 
+  .media-folders .media-folder-item[aria-pressed="true"] {
+    background: var(--_mq-segment-chosen);
+    box-shadow: var(--_mq-segment-chosen-shadow);
+    color: var(--mq-color-text);
+    font-weight: 600;
+  }
+
+  .media-folder-item[aria-pressed="true"] .icon {
+    color: var(--mq-color-text);
+    opacity: 1;
+  }
+
   @media (forced-colors: active) {
-    .media-folder-pill[aria-pressed="true"] {
+    .media-folder-item[aria-pressed="true"] {
       outline: 2px solid Highlight;
       outline-offset: -2px;
     }
@@ -498,14 +710,16 @@ export const mediaLibraryStyles = css`
     flex: 1 1 auto;
     flex-direction: column;
     gap: 14px;
+    grid-area: body;
     min-height: 0;
+    min-width: 0;
     overflow-y: auto;
     padding: 16px 20px 20px;
   }
 
   .media-grid {
     display: grid;
-    gap: 10px;
+    gap: 12px;
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
@@ -530,8 +744,8 @@ export const mediaLibraryStyles = css`
   /* ==================== THUMBNAIL TILE ==================== */
   .media-tile {
     align-items: stretch;
-    background: var(--mq-color-surface);
-    border: 1.5px solid var(--mq-color-border);
+    background: var(--_mq-surface-raised);
+    border: 1px solid var(--_mq-hairline);
     border-radius: var(--mq-radius);
     cursor: pointer;
     display: flex;
@@ -544,6 +758,7 @@ export const mediaLibraryStyles = css`
     text-align: start;
     transition:
       border-color 140ms ease,
+      box-shadow 140ms ease,
       transform var(--_mq-dur-press) var(--_mq-ease-out);
   }
 
@@ -553,14 +768,16 @@ export const mediaLibraryStyles = css`
 
   @media (hover: hover) and (pointer: fine) {
     .media-tile:hover:not([aria-selected="true"]) {
-      border-color: var(--mq-color-border-strong);
+      border-color: var(--_mq-ctrl-border-hover);
       box-shadow: var(--mq-shadow-small);
     }
   }
 
   .media-tile[aria-selected="true"] {
     border-color: var(--mq-color-accent);
-    box-shadow: 0 0 0 2px var(--mq-color-accent-soft);
+    box-shadow:
+      0 0 0 1px var(--mq-color-accent),
+      0 0 0 3px var(--mq-color-accent-soft);
   }
 
   .media-tile:focus-visible {
@@ -575,16 +792,12 @@ export const mediaLibraryStyles = css`
     }
   }
 
-  /* Neutral checkerboard well keeps white/transparent PNG logos legible in both themes. */
+  /* Quiet matte well with subtle transparency grid so photos sit edge-to-edge while transparent logos stay legible. */
   .media-thumb {
-    --_mq-checker: color-mix(in srgb, var(--mq-color-text) 16%, transparent);
+    --_mq-checker: color-mix(in srgb, var(--mq-color-text) 4.5%, transparent);
     align-items: center;
     aspect-ratio: 16 / 10;
-    background-color: color-mix(
-      in srgb,
-      var(--mq-color-text) 7%,
-      var(--mq-color-surface-muted)
-    );
+    background-color: var(--_mq-surface-well);
     background-image:
       linear-gradient(45deg, var(--_mq-checker) 25%, transparent 25%),
       linear-gradient(-45deg, var(--_mq-checker) 25%, transparent 25%),
@@ -596,17 +809,16 @@ export const mediaLibraryStyles = css`
       6px -6px,
       -6px 0;
     background-size: 12px 12px;
-    border-block-end: 1px solid var(--mq-color-border);
+    border-block-end: 1px solid var(--_mq-hairline);
     display: flex;
     justify-content: center;
     overflow: hidden;
-    padding: 6px;
+    padding: 0;
     position: relative;
     width: 100%;
   }
 
   .media-thumb img {
-    border-radius: max(0px, calc(var(--mq-radius) - 6px));
     display: block;
     height: 100%;
     max-height: 100%;
@@ -639,16 +851,16 @@ export const mediaLibraryStyles = css`
     background: var(--mq-color-accent);
     border-radius: 50%;
     box-shadow:
-      0 0 0 1.5px var(--mq-color-surface),
-      var(--mq-shadow-small);
+      0 0 0 2px var(--_mq-surface-raised),
+      0 2px 6px rgb(0 0 0 / 20%);
     color: var(--mq-color-on-accent);
     display: inline-flex;
-    height: 20px;
-    inset-block-start: 6px;
-    inset-inline-end: 6px;
+    height: 18px;
+    inset-block-start: 8px;
+    inset-inline-end: 8px;
     justify-content: center;
     position: absolute;
-    width: 20px;
+    width: 18px;
   }
 
   .media-check .icon {
@@ -657,12 +869,12 @@ export const mediaLibraryStyles = css`
   }
 
   .media-meta {
-    background: var(--mq-color-surface);
+    background: transparent;
     display: flex;
     flex-direction: column;
-    gap: 1px;
+    gap: 2px;
     min-width: 0;
-    padding: 7px 9px 8px;
+    padding: 8px 10px 9px;
   }
 
   .media-name {
@@ -901,8 +1113,8 @@ export const mediaLibraryStyles = css`
   /* ==================== FOOTER BAR ==================== */
   .media-foot {
     align-items: center;
-    background: var(--mq-color-surface-muted);
-    border-block-start: 1px solid var(--mq-color-border);
+    background: var(--_mq-surface-raised);
+    border-block-start: 1px solid var(--_mq-hairline);
     display: flex;
     flex: none;
     gap: 12px;
@@ -1930,78 +2142,101 @@ export const createMediaLibrary = ({
     return nothing;
   };
 
-  const renderToolbar = (active: ModalSession) => html`
-    <div class="media-toolbar">
-      <div class="media-search-row">
-        <div class="media-search">
-          <span aria-hidden="true" class="media-search-icon">
-            ${ICONS.search}
-          </span>
-          <input
-            aria-label=${text("media.search")}
-            autocomplete="off"
-            data-action="media-search"
-            placeholder=${text("media.searchPlaceholder")}
-            role="searchbox"
-            spellcheck="false"
-            type="text"
-            .value=${live(active.query)}
-            @input=${({ currentTarget }: Event) =>
-              setQuery((currentTarget as HTMLInputElement).value)}
-            @keydown=${onSearchKeydown}
-          />
-          ${
-            active.query.length > 0
-              ? html`<button
-                  aria-label=${text("media.clearSearch")}
-                  class="icon-button media-search-clear"
-                  data-action="media-search-clear"
-                  type="button"
-                  @click=${() => clearSearch(true)}
-                >
-                  ${ICONS.close}
-                </button>`
-              : nothing
-          }
-        </div>
-        ${renderUploadControl(active, false)}
-      </div>
+  const renderSearchInput = (active: ModalSession) => html`
+    <div class="media-search">
+      <span aria-hidden="true" class="media-search-icon">
+        ${ICONS.search}
+      </span>
+      <input
+        aria-label=${text("media.search")}
+        autocomplete="off"
+        data-action="media-search"
+        placeholder=${text("media.searchPlaceholder")}
+        role="searchbox"
+        spellcheck="false"
+        type="text"
+        .value=${live(active.query)}
+        @input=${({ currentTarget }: Event) =>
+          setQuery((currentTarget as HTMLInputElement).value)}
+        @keydown=${onSearchKeydown}
+      />
       ${
-        active.folders.length > 0
-          ? html`
-              <div
-                aria-label=${text("media.folders")}
-                class="media-folders thin-scrollbar"
-                data-testid="media-folders"
-                role="group"
-              >
-                <button
-                  aria-pressed=${active.folder === undefined ? "true" : "false"}
-                  class="media-folder-pill"
-                  data-action="media-folder-all"
-                  type="button"
-                  @click=${() => selectFolder(undefined)}
-                >
-                  ${text("media.allImages")}
-                </button>
-                ${active.folders.map(
-                  (folder) => html`
-                    <button
-                      aria-pressed=${active.folder === folder ? "true" : "false"}
-                      class="media-folder-pill"
-                      data-action="media-folder"
-                      data-folder=${folder}
-                      type="button"
-                      @click=${() => selectFolder(folder)}
-                    >
-                      ${folder}
-                    </button>
-                  `
-                )}
-              </div>
-            `
+        active.query.length > 0
+          ? html`<button
+              aria-label=${text("media.clearSearch")}
+              class="icon-button media-search-clear"
+              data-action="media-search-clear"
+              type="button"
+              @click=${() => clearSearch(true)}
+            >
+              ${ICONS.close}
+            </button>`
           : nothing
       }
+    </div>
+  `;
+
+  const renderFolders = (
+    active: ModalSession,
+    variant: "sidebar" | "strip"
+  ) => {
+    if (active.folders.length === 0) {
+      return nothing;
+    }
+    const isSidebar = variant === "sidebar";
+    return html`
+      <div
+        aria-label=${text("media.folders")}
+        class=${
+          isSidebar
+            ? "media-sidebar thin-scrollbar"
+            : "media-folders thin-scrollbar"
+        }
+        data-testid="media-folders"
+        role="group"
+      >
+        <button
+          aria-pressed=${active.folder === undefined ? "true" : "false"}
+          class="media-folder-item"
+          data-action="media-folder-all"
+          type="button"
+          @click=${() => selectFolder(undefined)}
+        >
+          ${isSidebar ? ICONS.image : nothing}
+          <span class="media-folder-label">${text("media.allImages")}</span>
+        </button>
+        ${
+          isSidebar
+            ? html`<span aria-hidden="true" class="media-sidebar-label"
+                >${text("media.folders")}</span
+              >`
+            : nothing
+        }
+        ${active.folders.map(
+          (folder) => html`
+            <button
+              aria-pressed=${active.folder === folder ? "true" : "false"}
+              class="media-folder-item"
+              data-action="media-folder"
+              data-folder=${folder}
+              type="button"
+              @click=${() => selectFolder(folder)}
+            >
+              ${isSidebar ? ICONS.folder : nothing}
+              <span class="media-folder-label">${folder}</span>
+            </button>
+          `
+        )}
+      </div>
+    `;
+  };
+
+  const renderPhoneToolbar = (active: ModalSession) => html`
+    <div class="media-toolbar">
+      <div class="media-search-row">
+        ${renderSearchInput(active)} ${renderUploadControl(active, false)}
+      </div>
+      ${renderFolders(active, "strip")}
     </div>
   `;
 
@@ -2058,20 +2293,24 @@ export const createMediaLibrary = ({
     `;
   };
 
+  const renderCloseButton = () => html`
+    <button
+      aria-label=${text("bar.close")}
+      class="icon-button media-close"
+      data-action="media-close"
+      type="button"
+      @click=${({ detail }: MouseEvent) => close(true, detail === 0)}
+    >
+      ${ICONS.close}
+    </button>
+  `;
+
   const renderHeader = () => html`
     <div class="media-head">
       <h2 class="media-title" id="media-library-title">
         ${text("media.title")}
       </h2>
-      <button
-        aria-label=${text("bar.close")}
-        class="icon-button media-close"
-        data-action="media-close"
-        type="button"
-        @click=${({ detail }: MouseEvent) => close(true, detail === 0)}
-      >
-        ${ICONS.close}
-      </button>
+      ${renderCloseButton()}
     </div>
   `;
 
@@ -2093,7 +2332,7 @@ export const createMediaLibrary = ({
         body: renderBodyContent(active),
         className: "media-sheet",
         footer: renderFooter(active),
-        head: html`${renderHeader()}${renderToolbar(active)}`,
+        head: html`${renderHeader()}${renderPhoneToolbar(active)}`,
         labelledBy: "media-library-title",
         onClose: () => close(true, true),
         onKeydown: onDialogKeydown,
@@ -2101,10 +2340,12 @@ export const createMediaLibrary = ({
         testId: "media-library",
       });
     }
+    const hasFolders = active.folders.length > 0;
     return html`
       <dialog
         aria-labelledby="media-library-title"
         class="ui media-dialog"
+        ?data-has-folders=${hasFolders}
         data-place=${place("mediaLibrary")}
         data-testid="media-library"
         tabindex="-1"
@@ -2133,12 +2374,30 @@ export const createMediaLibrary = ({
           }
         }}
       >
-        ${renderHeader()} ${renderToolbar(active)}
+        <div class="media-title-cell">
+          <h2 class="media-title" id="media-library-title">
+            ${text("media.title")}
+          </h2>
+        </div>
+        <div class="media-search-cell">${renderSearchInput(active)}</div>
+        ${renderFolders(active, "sidebar")}
+        <div class="media-bar-cell">
+          ${
+            hasFolders
+              ? html`<span class="media-folder-heading"
+                  >${active.folder ?? text("media.allImages")}</span
+                >`
+              : nothing
+          }
+          <div class="media-bar-actions">
+            ${renderUploadControl(active, false)} ${renderCloseButton()}
+          </div>
+        </div>
         <div class="visually-hidden" data-sheet-status role="status"></div>
         <div class="media-body thin-scrollbar">
           ${renderBodyContent(active)}
         </div>
-        ${renderFooter(active)}
+        <div class="media-foot-cell">${renderFooter(active)}</div>
       </dialog>
     `;
   };
