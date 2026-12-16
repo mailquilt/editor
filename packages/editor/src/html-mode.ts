@@ -275,9 +275,24 @@ export const createHtmlModeController = (host: HtmlModeHost) => {
       window.innerWidth - popWidth - margin,
       Math.max(margin, preferredLeft)
     );
-    const top = rect.bottom + 6;
+    const popHeight = popover.offsetHeight || 260;
+    const spaceBelow = window.innerHeight - rect.bottom - 6 - margin;
+    const spaceAbove = rect.top - 6 - margin;
+    const flipAbove = popHeight > spaceBelow && spaceAbove > spaceBelow;
+    const top = flipAbove
+      ? Math.max(margin, rect.top - popHeight - 6)
+      : Math.min(
+          window.innerHeight - popHeight - margin,
+          Math.max(margin, rect.bottom + 6)
+        );
     popover.style.left = `${Math.round(left)}px`;
     popover.style.top = `${Math.round(top)}px`;
+    popover.style.maxHeight = `${Math.max(120, window.innerHeight - 2 * margin)}px`;
+    if (flipAbove) {
+      popover.dataset.above = "";
+    } else {
+      delete popover.dataset.above;
+    }
   };
 
   const syncModalDialogs = () => {
@@ -1865,6 +1880,7 @@ export const htmlModeStyles = css`
     display: flex;
     flex-direction: column;
     gap: 12px;
+    overflow-y: auto;
     padding: 14px;
     position: fixed;
     transform-origin: top var(--_mq-origin-end, right);
@@ -1873,6 +1889,10 @@ export const htmlModeStyles = css`
       transform var(--_mq-dur-pop) var(--_mq-ease-out);
     width: 284px;
     z-index: var(--_mq-layer-popover);
+  }
+
+  .html-settings-popover[data-above] {
+    transform-origin: bottom var(--_mq-origin-end, right);
   }
 
   @starting-style {

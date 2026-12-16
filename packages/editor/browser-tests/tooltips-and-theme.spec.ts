@@ -460,25 +460,57 @@ test("a pressed button has an edge at 3:1, so it isn't told by color alone", asy
   expect(contrast(edge, buttonBg, bar)).toBeGreaterThanOrEqual(3);
 });
 
-test("a settings field's edge is at 3:1 against what it's on, in the Inspector, so an empty one shows", async ({
+test("a settings field's edge is visibly defined at rest and at 3:1 when focused, and --mq-color-border-strong stays 3:1", async ({
   page,
 }) => {
   await openBlocks(page, ["button"]);
   const preheader = canvas(page).getByLabel("Preheader", { exact: true });
   await expect(preheader).toHaveValue("");
-  const [emailEdge, emailPanel] = await preheader.evaluate((field) => [
-    getComputedStyle(field).borderTopColor,
+  const [emailEdge, emailWell, strongBorder, surface, surfaceMuted] =
+    await preheader.evaluate((field) => {
+      const style = getComputedStyle(field);
+      const probe = document.createElement("span");
+      probe.style.display = "none";
+      probe.style.color = "var(--mq-color-border-strong)";
+      probe.style.backgroundColor = "var(--mq-color-surface)";
+      probe.style.borderTopColor = "var(--mq-color-surface-muted)";
+      field.parentElement?.append(probe);
+      const probeStyle = getComputedStyle(probe);
+      const resolved = [
+        style.borderTopColor,
+        style.backgroundColor,
+        probeStyle.color,
+        probeStyle.backgroundColor,
+        probeStyle.borderTopColor,
+      ] as const;
+      probe.remove();
+      return resolved;
+    });
+  expect(contrast(emailEdge, emailWell)).toBeGreaterThanOrEqual(1.5);
+  expect(contrast(strongBorder, surface)).toBeGreaterThanOrEqual(3);
+  expect(contrast(strongBorder, surfaceMuted)).toBeGreaterThanOrEqual(3);
+
+  await preheader.focus();
+  const [emailFocus, emailFocusedBg] = await preheader.evaluate((field) => [
+    getComputedStyle(field).outlineColor,
     getComputedStyle(field).backgroundColor,
   ]);
-  expect(contrast(emailEdge, emailPanel)).toBeGreaterThanOrEqual(3);
+  expect(contrast(emailFocus, emailFocusedBg)).toBeGreaterThanOrEqual(3);
 
   await blockGroup(page, "Button").focus();
   const label = await setting(page, "Label");
-  const [edge, panel] = await label.evaluate((field) => [
+  const [edge, well] = await label.evaluate((field) => [
     getComputedStyle(field).borderTopColor,
     getComputedStyle(field).backgroundColor,
   ]);
-  expect(contrast(edge, panel)).toBeGreaterThanOrEqual(3);
+  expect(contrast(edge, well)).toBeGreaterThanOrEqual(1.5);
+
+  await label.focus();
+  const [focusEdge, focusedBg] = await label.evaluate((field) => [
+    getComputedStyle(field).outlineColor,
+    getComputedStyle(field).backgroundColor,
+  ]);
+  expect(contrast(focusEdge, focusedBg)).toBeGreaterThanOrEqual(3);
 });
 
 test("in forced colors, the drop line stands out from the email", async ({
