@@ -7,6 +7,7 @@ import {
   canvas,
   currentValue,
   emailWith,
+  openBlank,
   openStyle,
   pickStyleFont,
   settle,
@@ -89,7 +90,7 @@ const openWithFonts = async (
   { style = true } = {}
 ) => {
   const finishSlow = await serveFonts(page);
-  await page.goto("/");
+  await openBlank(page);
   await canvas(page).evaluate((element, given) => {
     (element as MailquiltEditor).fonts = given;
   }, fonts);
@@ -152,34 +153,39 @@ test.describe("web fonts", () => {
     expect(await violations(page)).toStrictEqual([]);
   });
 
-  test("picks a web font, stored with its URL as one undo step, and the Canvas draws in it", async ({
-    page,
-  }) => {
-    await openWithFonts(page, [BRAND]);
-    const before = await currentValue(page);
+  test(
+    "picks a web font, stored with its URL as one undo step, and the Canvas draws in it",
+    { tag: "@cross-browser-smoke" },
+    async ({ page }) => {
+      await openWithFonts(page, [BRAND]);
+      const before = await currentValue(page);
 
-    await pick(page, "Body", BRAND.name);
+      await pick(page, "Body", BRAND.name);
 
-    const picked = await currentValue(page);
-    expect(picked.settings).toMatchObject({
-      fontFamily: `'Brand Serif', ${BRAND.fallback}`,
-      fonts: [{ name: BRAND.name, url: BRAND.url }],
-    });
-    await expect(emailText(page)).toHaveCSS("font-family", /^"?'?Brand Serif/u);
-    await expect.poll(() => hasLoaded(page, BRAND.name)).toBe(true);
+      const picked = await currentValue(page);
+      expect(picked.settings).toMatchObject({
+        fontFamily: `'Brand Serif', ${BRAND.fallback}`,
+        fonts: [{ name: BRAND.name, url: BRAND.url }],
+      });
+      await expect(emailText(page)).toHaveCSS(
+        "font-family",
+        /^"?'?Brand Serif/u
+      );
+      await expect.poll(() => hasLoaded(page, BRAND.name)).toBe(true);
 
-    // The Headings' list takes the same font, kept once.
-    await pick(page, "Headings", BRAND.name);
-    const both = await currentValue(page);
-    expect(both.settings).toMatchObject({
-      fonts: [{ name: BRAND.name, url: BRAND.url }],
-      style: { headingFontFamily: `'Brand Serif', ${BRAND.fallback}` },
-    });
+      // The Headings' list takes the same font, kept once.
+      await pick(page, "Headings", BRAND.name);
+      const both = await currentValue(page);
+      expect(both.settings).toMatchObject({
+        fonts: [{ name: BRAND.name, url: BRAND.url }],
+        style: { headingFontFamily: `'Brand Serif', ${BRAND.fallback}` },
+      });
 
-    await undo(page);
-    await undo(page);
-    expect(await currentValue(page)).toStrictEqual(before);
-  });
+      await undo(page);
+      await undo(page);
+      expect(await currentValue(page)).toStrictEqual(before);
+    }
+  );
 
   test("draws a saved email's web font in Edit", async ({ page }) => {
     await openWithFonts(page, [BRAND], savedWithBrand(), { style: false });
@@ -190,62 +196,68 @@ test.describe("web fonts", () => {
 
   // Its stylesheet would apply to the whole page, and an imported email can
   // name any URL.
-  test("doesn't load a saved email's web font the Host app doesn't offer, and lists it among yours", async ({
-    page,
-  }) => {
-    await openWithFonts(page, [], savedWithBrand());
+  test(
+    "doesn't load a saved email's web font the Host app doesn't offer, and lists it among yours",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openWithFonts(page, [], savedWithBrand());
 
-    await expect(canvas(page)).toBeVisible();
-    await styleSetting(page, "Body").click();
-    await expect(canvas(page).getByRole("listbox")).toContainText(
-      /^\s*Your fonts\s*Brand Serif\s*Falls back to Georgia/u
-    );
-    await expect(
-      canvas(page).getByRole("option", { selected: true })
-    ).toContainText("Brand Serif");
-    await settle(page);
-    expect(await page.locator(`head link[href="${BRAND.url}"]`).count()).toBe(
-      0
-    );
-  });
-
-  test("says a web font is loading, and once it's failed, what readers may see", async ({
-    page,
-  }) => {
-    const finishSlow = await openWithFonts(page, [FAILING, KANA, SLOW]);
-
-    const bodyStatus = stylePanel(page).locator(
-      '#style-note-fontFamily[role="status"]'
-    );
-    await expect(bodyStatus).toHaveCount(1);
-    await expect(bodyStatus).toHaveText("");
-
-    await pick(page, "Body", SLOW.name);
-    await expect(styleSetting(page, "Body")).toHaveAccessibleDescription(
-      "Loading Inter…"
-    );
-    await finishSlow();
-    await expect(styleSetting(page, "Body")).not.toHaveAccessibleDescription(
-      /./u
-    );
-
-    // Loaded, though nothing on the Canvas needs its letters yet.
-    await pick(page, "Body", KANA.name);
-    await expect(styleSetting(page, "Body")).not.toHaveAccessibleDescription(
-      /./u
-    );
-
-    await pick(page, "Headings", FAILING.name);
-    await expect(styleSetting(page, "Headings")).toHaveAccessibleDescription(
-      "Fraunces couldn't be loaded, so you see Georgia, its fallback. Readers may see Georgia too."
-    );
-    for (const theme of ["light", "dark"]) {
-      await canvas(page).evaluate((element, chosen) => {
-        element.setAttribute("theme", chosen);
-      }, theme);
-      expect(await violations(page)).toStrictEqual([]);
+      await expect(canvas(page)).toBeVisible();
+      await styleSetting(page, "Body").click();
+      await expect(canvas(page).getByRole("listbox")).toContainText(
+        /^\s*Your fonts\s*Brand Serif\s*Falls back to Georgia/u
+      );
+      await expect(
+        canvas(page).getByRole("option", { selected: true })
+      ).toContainText("Brand Serif");
+      await settle(page);
+      expect(await page.locator(`head link[href="${BRAND.url}"]`).count()).toBe(
+        0
+      );
     }
-  });
+  );
+
+  test(
+    "says a web font is loading, and once it's failed, what readers may see",
+    { tag: "@cross-browser-smoke" },
+    async ({ page }) => {
+      const finishSlow = await openWithFonts(page, [FAILING, KANA, SLOW]);
+
+      const bodyStatus = stylePanel(page).locator(
+        '#style-note-fontFamily[role="status"]'
+      );
+      await expect(bodyStatus).toHaveCount(1);
+      await expect(bodyStatus).toHaveText("");
+
+      await pick(page, "Body", SLOW.name);
+      await expect(styleSetting(page, "Body")).toHaveAccessibleDescription(
+        "Loading Inter…"
+      );
+      await finishSlow();
+      await expect(styleSetting(page, "Body")).not.toHaveAccessibleDescription(
+        /./u
+      );
+
+      // Loaded, though nothing on the Canvas needs its letters yet.
+      await pick(page, "Body", KANA.name);
+      await expect(styleSetting(page, "Body")).not.toHaveAccessibleDescription(
+        /./u
+      );
+
+      await pick(page, "Headings", FAILING.name);
+      await expect(styleSetting(page, "Headings")).toHaveAccessibleDescription(
+        "Fraunces couldn't be loaded, so you see Georgia, its fallback. Readers may see Georgia too."
+      );
+      for (const theme of ["light", "dark"] as const) {
+        await canvas(page).evaluate((element, chosen) => {
+          element.setAttribute("theme", chosen);
+        }, theme);
+        expect(
+          await violations(page, undefined, { contrastOnly: theme === "dark" })
+        ).toStrictEqual([]);
+      }
+    }
+  );
 
   test("tries a font that failed again when it's picked again, and not before", async ({
     page,

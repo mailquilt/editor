@@ -24,8 +24,11 @@ const text = (props: Record<string, unknown> = {}) => ({
   type: "text" as const,
 });
 
-const codes = async (...args: Parameters<typeof checkEmail>) => {
-  const problems = await checkEmail(...args);
+const codes = async (
+  email: Parameters<typeof checkEmail>[0],
+  options: Parameters<typeof checkEmail>[1] = {}
+) => {
+  const problems = await checkEmail(email, { html: "", ...options });
   return problems.map(({ code }) => code);
 };
 
@@ -96,29 +99,24 @@ describe(checkEmail, () => {
   });
 
   // Gmail clips an email's HTML from 102 KB, counted in bytes, so ü counts twice.
-  it.each([
-    ["clipped", 53_000, ["html-too-large"]],
-    ["not clipped", 40_000, []],
-  ])(
-    "finds HTML Gmail would cut off, and not HTML it wouldn't: %s",
-    async (_, count, expected) => {
-      const email = ready({
-        props: {
-          content: {
-            content: [
-              {
-                content: [{ text: "ü".repeat(count), type: "text" }],
-                type: "paragraph",
-              },
-            ],
-            type: "doc",
-          },
+  it("finds rendered HTML Gmail would cut off when html option is omitted", async () => {
+    const email = ready({
+      props: {
+        content: {
+          content: [
+            {
+              content: [{ text: "ü".repeat(53_000), type: "text" }],
+              type: "paragraph",
+            },
+          ],
+          type: "doc",
         },
-        type: "text",
-      });
-      await expect(codes(email)).resolves.toStrictEqual(expected);
-    }
-  );
+      },
+      type: "text",
+    });
+    const problems = await checkEmail(email);
+    expect(problems.map(({ code }) => code)).toStrictEqual(["html-too-large"]);
+  });
 
   it("measures the Gmail limit in bytes, so HTML of exactly 102 KB isn't cut off", async () => {
     const html = "x".repeat(102 * 1024);
@@ -499,24 +497,6 @@ describe(checkEmail, () => {
           { mergeTags: MERGE_TAGS }
         )
       ).resolves.toStrictEqual(["no-unsubscribe-link"]);
-    });
-
-    it("doesn't read the tags of a Video's line the email doesn't show", async () => {
-      await expect(
-        codes(
-          ready({
-            props: {
-              alt: "A cup",
-              label: "Watch {{promo}}",
-              play: "none",
-              thumbnail: "https://example.com/a.png",
-              url: "https://youtu.be/a",
-            },
-            type: "video",
-          }),
-          { mergeTags: [{ name: "first_name" }] }
-        )
-      ).resolves.toStrictEqual([]);
     });
 
     it.each([

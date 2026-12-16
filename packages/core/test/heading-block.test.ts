@@ -124,13 +124,12 @@ describe("Heading Block", () => {
     });
   });
 
-  it.each<[Level, string, string]>([
-    [1, "32px", "48px"],
-    [2, "24px", "36px"],
-    [3, "20px", "30px"],
-  ])(
-    "sizes level %i as %s until a font size is set",
-    (level, fontSize, lineHeight) => {
+  it("sizes levels 1, 2 and 3 to their default font sizes until a font size is set", () => {
+    for (const [level, fontSize, lineHeight] of [
+      [1, "32px", "48px"],
+      [2, "24px", "36px"],
+      [3, "20px", "30px"],
+    ] as const) {
       const props = { content: emptyText, level };
 
       expect(blockStyles({ props, type: "heading" })).toStrictEqual({
@@ -142,5 +141,5 @@ describe("Heading Block", () => {
       });
       expect(`${fontSizeField(level).default}px`).toBe(fontSize);
     }
-  );
+  });
 });

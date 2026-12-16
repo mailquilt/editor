@@ -8,9 +8,9 @@ import {
   LEFT_RAIL_DOCK_PX,
   PANEL_WIDTH_PX,
   PHONE_LAYOUT_WIDTH,
+  PHONE_WIDTH,
+  ROWS_LIST_WIDTH_PX,
 } from "../src/canvas-layout.js";
-import { ROWS_LIST_WIDTH_PX } from "../src/rows-list.js";
-import { PHONE_WIDTH } from "../src/top-bar.js";
 import type { Device } from "../src/top-bar.js";
 
 const makeSettings = (width = 600): EmailSettings => ({

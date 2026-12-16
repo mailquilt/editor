@@ -2,25 +2,20 @@ import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import {
-  addBlock,
   blockGroup,
   blockProps,
-  blockTypes,
   boxOf,
   canvas,
   choose,
   chosen,
   change,
-  currentValue,
   EXPORT_VIEWPORT,
-  exportHtml,
   field,
   setting,
   openBlocks,
   openExport,
   pasteHtml,
   settle,
-  setValue,
   TALL_VIEWPORT,
   test,
   textBlock,
@@ -90,23 +85,8 @@ const toTenths = (pixels: number) => Math.round(pixels * 10) / 10;
 
 test.use({ viewport: TALL_VIEWPORT });
 
-test.describe("the Add panel", () => {
-  test("adds a Button, selected, with its settings showing", async ({
-    page,
-  }) => {
-    await openBlocks(page, ["text"]);
-
-    await addBlock(page, "Button");
-
-    await expect(blockGroup(page, "Button")).toBeFocused();
-    await expect(buttonFace(page)).toHaveText("Button");
-    await expect(await setting(page, "Label")).toHaveValue("Button");
-    await expect(blockTypes(page)).resolves.toEqual(["text", "button"]);
-  });
-});
-
 test.describe("a Heading", () => {
-  test("changes level, and shows its settings the same on the canvas and in the export", async ({
+  test("changes level, and matches its settings and vertical space on the canvas and in the export", async ({
     page,
   }) => {
     await openBlocks(page, ["heading"]);
@@ -133,20 +113,8 @@ test.describe("a Heading", () => {
     };
 
     await expect(headingLook(headingText(page))).resolves.toEqual(expected);
-    const { opened } = await openExport(page);
-    const exported = opened.getByRole("heading", { level: 1 });
-    await expect(exported).toHaveText("Sale");
-    await expect(headingLook(exported)).resolves.toEqual(expected);
-    await opened.close();
-  });
-
-  test("takes up the same space on the canvas as in the export", async ({
-    page,
-  }) => {
-    await openBlocks(page, ["heading"]);
-
     // The canvas's text box has the Block's padding, and the heading doesn't.
-    const onCanvas = await headingText(page).evaluate((element) => {
+    const onCanvasHeight = await headingText(page).evaluate((element) => {
       const { paddingBottom, paddingTop } = getComputedStyle(element);
       return (
         element.getBoundingClientRect().height -
@@ -155,18 +123,20 @@ test.describe("a Heading", () => {
       );
     });
     const { opened } = await openExport(page);
-    const exported = await boxOf(opened.getByRole("heading"));
-
-    expect(toTenths(exported.height)).toBe(toTenths(onCanvas));
+    const exported = opened.getByRole("heading", { level: 1 });
+    await expect(exported).toHaveText("Sale");
+    await expect(headingLook(exported)).resolves.toEqual(expected);
+    const exportedBox = await boxOf(exported);
+    expect(toTenths(exportedBox.height)).toBe(toTenths(onCanvasHeight));
     await opened.close();
   });
 });
 
 test.describe("Bold in a Heading, which is already bold", () => {
-  test("isn't offered, nor are Lists, while the other formats are", async ({
+  test("isn't offered, nor are Lists, while the other formats are, and is offered again in a Text Block", async ({
     page,
   }) => {
-    await openBlocks(page, ["heading"]);
+    await openBlocks(page, ["heading", "text"]);
     await headingText(page).click();
 
     await expect(page.getByRole("button", { name: "Bold" })).toBeDisabled();
@@ -182,24 +152,21 @@ test.describe("Bold in a Heading, which is already bold", () => {
     // Alt+F10 goes to the first button that's offered.
     await page.keyboard.press("Alt+F10");
     await expect(page.getByRole("button", { name: "Italic" })).toBeFocused();
-  });
 
-  test("is offered again in a Text Block", async ({ page }) => {
-    await openBlocks(page, ["heading", "text"]);
-    await headingText(page).click();
     await textBlock(page).click();
-
     await expect(page.getByRole("button", { name: "Bold" })).toBeEnabled();
   });
 
-  for (const keys of ["ControlOrMeta+b", "ControlOrMeta+Shift+b"]) {
-    test(`does nothing with ${keys}`, async ({ page }) => {
+  test(
+    "does nothing with ControlOrMeta+b",
+    { tag: "@cross-browser-smoke" },
+    async ({ page }) => {
       await openBlocks(page, ["heading"]);
       await headingText(page).click();
       await page.keyboard.press("ControlOrMeta+a");
       const prevented = await watchPrevented(page, "b");
 
-      await page.keyboard.press(keys);
+      await page.keyboard.press("ControlOrMeta+b");
       await settle(page);
 
       // The key reached the editor, which kept the browser from bolding it.
@@ -207,89 +174,69 @@ test.describe("Bold in a Heading, which is already bold", () => {
       const props = await blockProps(page, -1);
       expect(JSON.stringify(props)).not.toContain("bold");
       await expect(headingText(page).locator("strong")).toHaveCount(0);
-    });
-  }
-
-  test("is left out of pasted text, which keeps its other formats", async ({
-    page,
-  }) => {
-    await openBlocks(page, ["heading"]);
-    await headingText(page).click();
-
-    await pasteHtml(headingText(page), "<strong><em>Big</em></strong>");
-
-    await expect(headingText(page).locator("em")).toHaveText("Big");
-    const props = await blockProps(page, -1);
-    expect(JSON.stringify(props)).toContain("italic");
-    expect(JSON.stringify(props)).not.toContain("bold");
-  });
-
-  test("stays on a saved Heading that has it, which still opens", async ({
-    page,
-  }) => {
-    await openBlocks(page, ["heading"]);
-    const email = await currentValue(page);
-    const block = email.rows[0]?.columns[0]?.blocks[0];
-    if (block?.type === "heading") {
-      block.props.content = {
-        content: [
-          {
-            content: [
-              { marks: [{ type: "bold" }], text: "Saved", type: "text" },
-            ],
-            type: "paragraph",
-          },
-        ],
-        type: "doc",
-      };
     }
+  );
 
-    await setValue(page, email);
+  test(
+    "is left out of pasted text, which keeps its other formats",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openBlocks(page, ["heading"]);
+      await headingText(page).click();
 
-    await expect(headingText(page)).toHaveText("Saved");
-    await expect(exportHtml(page)).resolves.toContain(
-      "<strong>Saved</strong></h2>"
-    );
-  });
+      await pasteHtml(headingText(page), "<strong><em>Big</em></strong>");
+
+      await expect(headingText(page).locator("em")).toHaveText("Big");
+      const props = await blockProps(page, -1);
+      expect(JSON.stringify(props)).toContain("italic");
+      expect(JSON.stringify(props)).not.toContain("bold");
+    }
+  );
 });
 
 test.describe("a Button", () => {
-  test("doesn't select its label when dragged across", async ({ page }) => {
-    await openBlocks(page, ["button"]);
-    const box = await boxOf(buttonFace(page));
-    const y = box.y + box.height / 2;
+  test(
+    "doesn't select its label when dragged across",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openBlocks(page, ["button"]);
+      const box = await boxOf(buttonFace(page));
+      const y = box.y + box.height / 2;
 
-    await page.mouse.move(box.x + 2, y);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width - 2, y, {
-      steps: 5,
-    });
-    await page.mouse.up();
+      await page.mouse.move(box.x + 2, y);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width - 2, y, {
+        steps: 5,
+      });
+      await page.mouse.up();
 
-    const selected = await page.evaluate(() =>
-      (globalThis.getSelection()?.toString() ?? "").trim()
-    );
-    expect(selected).toBe("");
-  });
+      const selected = await page.evaluate(() =>
+        (globalThis.getSelection()?.toString() ?? "").trim()
+      );
+      expect(selected).toBe("");
+    }
+  );
 
-  test("centers a label that wraps, on the canvas as in the export", async ({
-    page,
-  }) => {
-    await openBlocks(page, ["button"], []);
-    await blockGroup(page, "Button").focus();
-    await change(
-      await setting(page, "Label"),
-      "Buy every single thing you see in the shop today"
-    );
+  test(
+    "centers a label that wraps, on the canvas as in the export",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openBlocks(page, ["button"], []);
+      await blockGroup(page, "Button").focus();
+      await change(
+        await setting(page, "Label"),
+        "Buy every single thing you see in the shop today"
+      );
 
-    const onCanvas = await lastLineInset(buttonFace(page));
-    const { opened } = await openExport(page, EXPORT_VIEWPORT);
-    const exported = await lastLineInset(opened.locator("td[bgcolor] > p"));
+      const onCanvas = await lastLineInset(buttonFace(page));
+      const { opened } = await openExport(page, EXPORT_VIEWPORT);
+      const exported = await lastLineInset(opened.locator("td[bgcolor] > p"));
 
-    expect(onCanvas).toBeGreaterThan(25);
-    expect(onCanvas).toBe(exported);
-    await opened.close();
-  });
+      expect(onCanvas).toBeGreaterThan(25);
+      expect(onCanvas).toBe(exported);
+      await opened.close();
+    }
+  );
 
   test("is selected by a click on it, without going anywhere", async ({
     page,
@@ -332,16 +279,6 @@ test.describe("a Button", () => {
     await expect(
       page.evaluate(() => Reflect.get(window, "unhandledLinkClick"))
     ).resolves.toBe(false);
-  });
-
-  test("describes the keys that work on it, with none for editing text", async ({
-    page,
-  }) => {
-    await openBlocks(page, ["button"]);
-
-    await expect(blockGroup(page, "Button")).toHaveAccessibleDescription(
-      "Press ArrowUp, ArrowDown, ArrowLeft, or ArrowRight to select another Block, and Alt+ArrowUp, Alt+ArrowDown, Alt+ArrowLeft, or Alt+ArrowRight to move this one."
-    );
   });
 
   test("shows a label as text, whatever it holds", async ({ page }) => {

@@ -2,8 +2,6 @@ import { richText } from "@mailquilt/core";
 import { EditorState, TextSelection } from "prosemirror-state";
 import { describe, expect, it, vi } from "vitest";
 
-import { hasCustomBlocksChanged } from "../src/host-app.js";
-import { defineCustomBlock } from "../src/index.js";
 import {
   cleanRichTextJson,
   closeMergeTagPicker,
@@ -16,25 +14,6 @@ import {
   pickMergeTag,
 } from "../src/prosemirror.js";
 import type { RichTextChangeMeta } from "../src/prosemirror.js";
-
-const renderCardHtml = () => "<div>Card</div>";
-const showWhenTrue = (p: { show: boolean }) => p.show;
-const showWhenFalse = (p: { show: boolean }) => !p.show;
-const runSetTrue = () => ({ show: true });
-const runSetFalse = () => ({ show: false });
-
-const makeCardBlock = (
-  whenFn: (props: { show: boolean }) => boolean,
-  runFn: () => { show: boolean }
-) =>
-  defineCustomBlock<{ show: boolean }>({
-    actions: [{ id: "pick", label: "Pick", run: runFn }],
-    defaults: { show: true },
-    fields: [{ key: "show", label: "Show", type: "toggle", when: whenFn }],
-    label: "Card",
-    renderHtml: renderCardHtml,
-    type: "card-v2",
-  });
 
 describe("@mailquilt/editor/prosemirror", () => {
   it("builds a Format v7 ProseMirror schema, formatting commands, and mergeTag cleaning without Lit", () => {
@@ -187,18 +166,5 @@ describe("@mailquilt/editor/prosemirror", () => {
     expect(props.transformPasted).toBeTypeOf("function");
     expect(props.transformPastedHTML).toBeTypeOf("function");
     expect(props.clipboardParser).toBeDefined();
-  });
-});
-
-describe("hasCustomBlocksChanged with v2 when/actions functions", () => {
-  it("detects changed field.when and action.run function references", () => {
-    const a = [makeCardBlock(showWhenTrue, runSetTrue)];
-    const same = [makeCardBlock(showWhenTrue, runSetTrue)];
-    const diffWhen = [makeCardBlock(showWhenFalse, runSetTrue)];
-    const diffAction = [makeCardBlock(showWhenTrue, runSetFalse)];
-
-    expect(hasCustomBlocksChanged(a, same)).toBe(false);
-    expect(hasCustomBlocksChanged(a, diffWhen)).toBe(true);
-    expect(hasCustomBlocksChanged(a, diffAction)).toBe(true);
   });
 });

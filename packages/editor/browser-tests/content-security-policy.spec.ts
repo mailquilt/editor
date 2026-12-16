@@ -149,138 +149,145 @@ const blockedByPolicy = async (page: Page) => {
   );
 };
 
-test("under a strict policy, the canvas shows the email with its settings, and nothing is blocked", async ({
-  page,
-}) => {
-  await openUnderStrictPolicy(page);
+test(
+  "under a strict policy, the canvas shows the email with its settings, and nothing is blocked",
+  { tag: "@cross-browser-smoke" },
+  async ({ page }) => {
+    await openUnderStrictPolicy(page);
 
-  // As first shown, before any change could set its styles again.
-  const email = canvas(page).getByTestId("email");
-  await expect(email).toHaveCSS("width", "600px");
-  await expect(email).toHaveCSS("background-color", "rgb(255, 255, 255)");
-  await expect(email).toHaveCSS("font-family", /^Arial/u);
+    // As first shown, before any change could set its styles again.
+    const email = canvas(page).getByTestId("email");
+    await expect(email).toHaveCSS("width", "600px");
+    await expect(email).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(email).toHaveCSS("font-family", /^Arial/u);
 
-  await openStyledEmail(page);
-  await expect(email).toHaveCSS("background-color", "rgb(254, 243, 199)");
-  await expect(canvas(page).getByTestId("row")).toHaveCSS(
-    "background-color",
-    "rgb(224, 242, 254)"
-  );
-  const columns = canvas(page).getByTestId("column");
-  await expect(columns).toHaveCount(2);
-  for (const column of await columns.all()) {
-    await expect(column).toHaveCSS("width", "300px");
-  }
-  await expect(blockWith(page, "One")).toHaveCSS("color", "rgb(185, 28, 28)");
-  await expect(blockWith(page, "One")).toHaveCSS("font-size", "20px");
-  await expect(canvas(page).getByTestId("button-face")).toHaveCSS(
-    "background-color",
-    "rgb(15, 118, 110)"
-  );
-  // Expanding inline Border in the Inspector must also stay free of inline style violations.
-  await blockWith(page, "One").click();
-  await canvas(page)
-    .getByTestId("inline-border")
-    .getByRole("button", { name: "Border: None" })
-    .click();
-  await expect(
-    canvas(page)
+    await openStyledEmail(page);
+    await expect(email).toHaveCSS("background-color", "rgb(254, 243, 199)");
+    await expect(canvas(page).getByTestId("row")).toHaveCSS(
+      "background-color",
+      "rgb(224, 242, 254)"
+    );
+    const columns = canvas(page).getByTestId("column");
+    await expect(columns).toHaveCount(2);
+    for (const column of await columns.all()) {
+      await expect(column).toHaveCSS("width", "300px");
+    }
+    await expect(blockWith(page, "One")).toHaveCSS("color", "rgb(185, 28, 28)");
+    await expect(blockWith(page, "One")).toHaveCSS("font-size", "20px");
+    await expect(canvas(page).getByTestId("button-face")).toHaveCSS(
+      "background-color",
+      "rgb(15, 118, 110)"
+    );
+    // Expanding inline Border in the Inspector must also stay free of inline style violations.
+    await blockWith(page, "One").click();
+    await canvas(page)
       .getByTestId("inline-border")
-      .getByRole("button", { name: "Solid" })
-  ).toBeVisible();
-  // Its pictures of the layouts set inline styles too, which nothing may block.
-  await openAddPanel(page);
-  await expect(layoutTile(page, "50/50")).toBeVisible();
-  // Email style swatches, the shared color shade and each font's own face set
-  // inline styles too.
-  await openStyle(page);
-  await styleSetting(page, "Buttons").click();
-  await expect(
-    canvas(page).getByRole("slider", { name: "Buttons shade" })
-  ).toBeVisible();
-  await page.keyboard.press("Escape");
-  await styleSetting(page, "Headings").click();
-  await expect(
-    canvas(page).getByRole("option", { name: "Georgia" })
-  ).toBeVisible();
+      .getByRole("button", { name: "Border: None" })
+      .click();
+    await expect(
+      canvas(page)
+        .getByTestId("inline-border")
+        .getByRole("button", { name: "Solid" })
+    ).toBeVisible();
+    // Its pictures of the layouts set inline styles too, which nothing may block.
+    await openAddPanel(page);
+    await expect(layoutTile(page, "50/50")).toBeVisible();
+    // Email style swatches, the shared color shade and each font's own face set
+    // inline styles too.
+    await openStyle(page);
+    await styleSetting(page, "Buttons").click();
+    await expect(
+      canvas(page).getByRole("slider", { name: "Buttons shade" })
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await styleSetting(page, "Headings").click();
+    await expect(
+      canvas(page).getByRole("option", { name: "Georgia" })
+    ).toBeVisible();
 
-  expect(await blockedByPolicy(page)).toStrictEqual([]);
-});
+    expect(await blockedByPolicy(page)).toStrictEqual([]);
+  }
+);
 
-test("under a strict policy, a drag shows its Block and the drop line, a tooltip shows by its button, and nothing is blocked", async ({
-  page,
-}) => {
-  await openUnderStrictPolicy(page);
-  await openStyledEmail(page);
+test(
+  "under a strict policy, a drag shows its Block and the drop line, a tooltip shows by its button, and nothing is blocked",
+  { tag: "@cross-browser-smoke" },
+  async ({ page }) => {
+    await openUnderStrictPolicy(page);
+    await openStyledEmail(page);
 
-  await pickUp(page, handleOf(page, "One"));
-  const lifted = canvas(page).locator('[role="group"][data-drag-ghost]');
-  await expect(lifted).toHaveCSS("color", "rgb(185, 28, 28)");
-  // Over the top of the Button, to land above it.
-  const target = await boxOf(canvas(page).getByTestId("button-face"));
-  await moveTo(page, { x: target.x + target.width / 2, y: target.y + 2 });
-  const line = dropIndicator(page);
-  await expect(line).toBeVisible();
-  const shown = await boxOf(line);
-  expect(Math.abs(shown.y - target.y)).toBeLessThan(24);
-  expect(shown.width).toBeGreaterThan(200);
-  await letGo(page);
+    await pickUp(page, handleOf(page, "One"));
+    const lifted = canvas(page).locator('[role="group"][data-drag-ghost]');
+    await expect(lifted).toHaveCSS("color", "rgb(185, 28, 28)");
+    // Over the top of the Button, to land above it.
+    const target = await boxOf(canvas(page).getByTestId("button-face"));
+    await moveTo(page, { x: target.x + target.width / 2, y: target.y + 2 });
+    const line = dropIndicator(page);
+    await expect(line).toBeVisible();
+    const shown = await boxOf(line);
+    expect(Math.abs(shown.y - target.y)).toBeLessThan(24);
+    expect(shown.width).toBeGreaterThan(200);
+    await letGo(page);
 
-  const { rows } = await currentValue(page);
-  const [row] = rows;
-  expect(
-    row?.columns.map(({ blocks }) => blocks.map(({ id }) => id))
-  ).toStrictEqual([[], ["text-one", "button"]]);
+    const { rows } = await currentValue(page);
+    const [row] = rows;
+    expect(
+      row?.columns.map(({ blocks }) => blocks.map(({ id }) => id))
+    ).toStrictEqual([[], ["text-one", "button"]]);
 
-  await undoButton(page).hover();
-  await expect(tooltip(page)).toBeVisible();
-  const tip = await centerOf(tooltip(page));
-  const button = await centerOf(undoButton(page));
-  expect(Math.abs(tip.x - button.x)).toBeLessThan(2);
+    await undoButton(page).hover();
+    await expect(tooltip(page)).toBeVisible();
+    const tip = await centerOf(tooltip(page));
+    const button = await centerOf(undoButton(page));
+    expect(Math.abs(tip.x - button.x)).toBeLessThan(2);
 
-  expect(await blockedByPolicy(page)).toStrictEqual([]);
-});
+    expect(await blockedByPolicy(page)).toStrictEqual([]);
+  }
+);
 
-test("under a strict policy, text pasted from Google Docs or Word keeps its bold, italic and underline, and nothing is blocked", async ({
-  page,
-}) => {
-  await openUnderStrictPolicy(page);
-  await textBlock(page).click();
-  await expect(textBlock(page)).toBeFocused();
-  await page.keyboard.press("ControlOrMeta+a");
+test(
+  "under a strict policy, text pasted from Google Docs or Word keeps its bold, italic and underline, and nothing is blocked",
+  { tag: "@cross-browser-smoke" },
+  async ({ page }) => {
+    await openUnderStrictPolicy(page);
+    await textBlock(page).click();
+    await expect(textBlock(page)).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+a");
 
-  // Google Docs wraps what it copies in a <b> that isn't bold, and formats with
-  // inline styles. Word formats with a style sheet too, and quotes in its own way.
-  await pasteHtml(
-    textBlock(page),
-    `<html><head><style><!-- span.Emphasis { font-style: italic } --></style></head><body><b style="font-weight:normal"><p class=MsoNormal><span style='font-weight:700'>bold</span><span class=Emphasis>italic</span><span style="text-decoration:underline">under</span><span>plain</span></p></b></body></html>`
-  );
+    // Google Docs wraps what it copies in a <b> that isn't bold, and formats with
+    // inline styles. Word formats with a style sheet too, and quotes in its own way.
+    await pasteHtml(
+      textBlock(page),
+      `<html><head><style><!-- span.Emphasis { font-style: italic } --></style></head><body><b style="font-weight:normal"><p class=MsoNormal><span style='font-weight:700'>bold</span><span class=Emphasis>italic</span><span style="text-decoration:underline">under</span><span>plain</span></p></b></body></html>`
+    );
 
-  await expect(textBlock(page)).toHaveText("bolditalicunderplain");
-  const { rows } = await currentValue(page);
-  const props = rows[0]?.columns[0]?.blocks[0]?.props as {
-    content: { content: { content: unknown[] }[] };
-  };
-  expect(props.content.content[0]?.content).toStrictEqual([
-    { marks: [{ type: "bold" }], text: "bold", type: "text" },
-    { marks: [{ type: "italic" }], text: "italic", type: "text" },
-    { marks: [{ type: "underline" }], text: "under", type: "text" },
-    { text: "plain", type: "text" },
-  ]);
-  expect(await blockedByPolicy(page)).toStrictEqual([]);
-});
+    await expect(textBlock(page)).toHaveText("bolditalicunderplain");
+    const { rows } = await currentValue(page);
+    const props = rows[0]?.columns[0]?.blocks[0]?.props as {
+      content: { content: { content: unknown[] }[] };
+    };
+    expect(props.content.content[0]?.content).toStrictEqual([
+      { marks: [{ type: "bold" }], text: "bold", type: "text" },
+      { marks: [{ type: "italic" }], text: "italic", type: "text" },
+      { marks: [{ type: "underline" }], text: "under", type: "text" },
+      { text: "plain", type: "text" },
+    ]);
+    expect(await blockedByPolicy(page)).toStrictEqual([]);
+  }
+);
 
-test("under a strict policy, pasted styles respect inline vs sheet precedence, selector specificity, and skip invalid selectors", async ({
-  page,
-}) => {
-  await openUnderStrictPolicy(page);
-  await textBlock(page).click();
-  await expect(textBlock(page)).toBeFocused();
-  await page.keyboard.press("ControlOrMeta+a");
+test(
+  "under a strict policy, pasted styles respect inline vs sheet precedence, selector specificity, and skip invalid selectors",
+  { tag: "@cross-browser" },
+  async ({ page }) => {
+    await openUnderStrictPolicy(page);
+    await textBlock(page).click();
+    await expect(textBlock(page)).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+a");
 
-  await pasteHtml(
-    textBlock(page),
-    `<html><head><style>
+    await pasteHtml(
+      textBlock(page),
+      `<html><head><style>
       @namespace svg "http://www.w3.org/2000/svg";
       .make-bold { font-weight: bold; }
       #keep-italic { font-style: italic; }
@@ -297,42 +304,45 @@ test("under a strict policy, pasted styles respect inline vs sheet precedence, s
       <span class="a b" id="kept">nth</span>
       <span class="c d" id="last-kept">last</span>
     </p></body></html>`
-  );
+    );
 
-  const { rows } = await currentValue(page);
-  const props = rows[0]?.columns[0]?.blocks[0]?.props as {
-    content: { content: { content: unknown[] }[] };
-  };
-  expect(props.content.content[0]?.content).toStrictEqual([
-    { text: "plain ", type: "text" },
-    { marks: [{ type: "italic" }], text: "italic", type: "text" },
-    { text: " ", type: "text" },
-    { marks: [{ type: "bold" }], text: "imp-sheet", type: "text" },
-    { text: " ", type: "text" },
-    { marks: [{ type: "underline" }], text: "under", type: "text" },
-    { text: " ", type: "text" },
-    { marks: [{ type: "italic" }], text: "nth", type: "text" },
-    { text: " ", type: "text" },
-    { marks: [{ type: "italic" }], text: "last", type: "text" },
-  ]);
-  expect(await blockedByPolicy(page)).toStrictEqual([]);
-});
+    const { rows } = await currentValue(page);
+    const props = rows[0]?.columns[0]?.blocks[0]?.props as {
+      content: { content: { content: unknown[] }[] };
+    };
+    expect(props.content.content[0]?.content).toStrictEqual([
+      { text: "plain ", type: "text" },
+      { marks: [{ type: "italic" }], text: "italic", type: "text" },
+      { text: " ", type: "text" },
+      { marks: [{ type: "bold" }], text: "imp-sheet", type: "text" },
+      { text: " ", type: "text" },
+      { marks: [{ type: "underline" }], text: "under", type: "text" },
+      { text: " ", type: "text" },
+      { marks: [{ type: "italic" }], text: "nth", type: "text" },
+      { text: " ", type: "text" },
+      { marks: [{ type: "italic" }], text: "last", type: "text" },
+    ]);
+    expect(await blockedByPolicy(page)).toStrictEqual([]);
+  }
+);
 
-test("under a strict policy, the inbox's first words skip what only phones show", async ({
-  page,
-}) => {
-  await openUnderStrictPolicy(page);
-  const email = structuredClone(STYLED_EMAIL);
-  const [first] = email.rows[0]?.columns[0]?.blocks ?? [];
-  (first as { props: object }).props = {
-    ...first?.props,
-    showOn: "phone",
-  };
-  await setValue(page, email);
-  await openCheck(page);
+test(
+  "under a strict policy, the inbox's first words skip what only phones show",
+  { tag: "@cross-browser" },
+  async ({ page }) => {
+    await openUnderStrictPolicy(page);
+    const email = structuredClone(STYLED_EMAIL);
+    const [first] = email.rows[0]?.columns[0]?.blocks ?? [];
+    (first as { props: object }).props = {
+      ...first?.props,
+      showOn: "phone",
+    };
+    await setValue(page, email);
+    await openCheck(page);
 
-  await expect(checkPanel(page)).toContainText("“Buy");
-  await expect(checkPanel(page)).not.toContainText("“One");
-  await expect(inboxFrame(page)).toBeVisible();
-  expect(await blockedByPolicy(page)).toStrictEqual([]);
-});
+    await expect(checkPanel(page)).toContainText("“Buy");
+    await expect(checkPanel(page)).not.toContainText("“One");
+    await expect(inboxFrame(page)).toBeVisible();
+    expect(await blockedByPolicy(page)).toStrictEqual([]);
+  }
+);

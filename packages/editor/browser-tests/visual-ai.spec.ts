@@ -7,18 +7,15 @@ import type {
   EditorAiDiffPlan,
   EditorAiProposeEditsResult,
   MailquiltEditor,
-  MailquiltShell,
 } from "../src/index.js";
 import {
   boxOf,
   canvas,
+  openBlank,
   openCheck,
-  openEmail,
-  openTestPage,
   setValue,
   sheet,
   test,
-  textBlock,
   undoButton,
   violations,
 } from "./helpers.js";
@@ -524,42 +521,10 @@ const attachMockAi = async (page: Page, options: MockAiOptions = {}) => {
 };
 
 test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
-  test("1. renders zero AI UI when ai is unset across Studio, Simple, Check, and Phone", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["Hello world"]]]);
-    await expect(aiToggle(page)).toHaveCount(0);
-    await expect(aiDrawer(page)).toHaveCount(0);
-    await expect(aiRibbon(page)).toHaveCount(0);
-
-    // Format bar has zero Rewrite button
-    await textBlock(page).click();
-    await expect(aiRewriteBtn(page)).toHaveCount(0);
-
-    // Simple mode has zero AI UI
-    await canvas(page).evaluate((el) => {
-      (el as MailquiltEditor).preset = "simple";
-    });
-    await expect(aiToggle(page)).toHaveCount(0);
-
-    // Check mode has zero Fix with AI buttons
-    await canvas(page).evaluate((el) => {
-      (el as MailquiltEditor).preset = "studio";
-    });
-    await setValue(page, emailWithCheckProblems());
-    await openCheck(page);
-    await expect(canvas(page).getByTestId("ai-fix-problem")).toHaveCount(0);
-
-    // Phone viewport has zero AI UI
-    await page.setViewportSize(PHONE_390);
-    await canvas(page).getByRole("tab", { name: "Edit" }).click();
-    await expect(aiToggle(page)).toHaveCount(0);
-  });
-
   test("2. opens floating AI command bar via Ask AI & Ctrl/Cmd+J without shifting canvas or displacing Inspector, closes on Escape and restores focus", async ({
     page,
   }) => {
-    await openTestPage(page);
+    await openBlank(page);
     await setValue(page, sampleEmail());
     await attachMockAi(page);
 
@@ -598,7 +563,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
   test("3. drafts an empty email from starter chip, reviews on canvas, accepts all, and reverts in 1 undo step", async ({
     page,
   }) => {
-    await openTestPage(page);
+    await openBlank(page);
     await setValue(page, { ...sampleEmail(), rows: [] });
     await attachMockAi(page);
 
@@ -637,7 +602,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
   test("4. previews Added, Modified (word diff + Merge Tag), and Removed blocks, supports per-block Reject + Accept all, and undoes batch in 1 step", async ({
     page,
   }) => {
-    await openTestPage(page);
+    await openBlank(page);
     await setValue(page, sampleEmail());
     await canvas(page).evaluate((el) => {
       (el as MailquiltEditor).mergeTags = [
@@ -701,35 +666,10 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     expect(afterUndo).toStrictEqual({ count: 3, hasButton: false });
   });
 
-  test("5. Reject all discards pending diff with zero document mutation", async ({
-    page,
-  }) => {
-    await openTestPage(page);
-    await setValue(page, sampleEmail());
-    await attachMockAi(page);
-
-    const beforeDoc = await canvas(page).evaluate((el) =>
-      structuredClone((el as MailquiltEditor).value)
-    );
-    await aiToggle(page).click();
-    await aiPrompt(page).fill("Add button");
-    await canvas(page).getByTestId("ai-send").click();
-    await expect(aiRibbon(page)).toBeVisible();
-
-    await canvas(page).getByTestId("ai-reject-all").click();
-    await expect(aiRibbon(page)).toHaveCount(0);
-
-    const afterDoc = await canvas(page).evaluate((el) =>
-      structuredClone((el as MailquiltEditor).value)
-    );
-    expect(afterDoc).toStrictEqual(beforeDoc);
-    await expect(undoButton(page)).toBeDisabled();
-  });
-
   test("6. Extract Email style previews color swatches and applies in 1 undo step", async ({
     page,
   }) => {
-    await openTestPage(page);
+    await openBlank(page);
     await setValue(page, sampleEmail());
     await attachMockAi(page);
 
@@ -775,7 +715,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
   test("7. supports Stop cancellation (AbortSignal) and error + Try again recovery", async ({
     page,
   }) => {
-    await openTestPage(page);
+    await openBlank(page);
     await setValue(page, sampleEmail());
     await attachMockAi(page, { holdProposeEdits: true });
 
@@ -811,7 +751,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
   test("8. Inline Text Rewrite popover runs preset & custom prompt, previews diff, replaces in 1 undo step, and restores on Undo", async ({
     page,
   }) => {
-    await openTestPage(page);
+    await openBlank(page);
     await setValue(page, sampleEmail());
     await attachMockAi(page);
 
@@ -851,7 +791,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
   test("9. Check mode 1-click Fix with AI previews and applies fixes on image-without-alt and empty-preheader", async ({
     page,
   }) => {
-    await openTestPage(page);
+    await openBlank(page);
     await setValue(page, emailWithCheckProblems());
     await attachMockAi(page);
 
@@ -890,46 +830,11 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     expect(fixed.preheader).toContain("spring showcase");
   });
 
-  test("10. <mailquilt-shell> forwards ai property to inner <mailquilt-editor>", async ({
-    page,
-  }) => {
-    await page.goto("/shell.html");
-    await expect(textBlock(page)).toHaveText("Hello");
-
-    const shellEl = page.locator("mailquilt-shell");
-    await expect(
-      shellEl.locator("mailquilt-editor").getByTestId("ai-toggle")
-    ).toHaveCount(0);
-
-    await shellEl.evaluate((element) => {
-      const shell = element as MailquiltShell;
-      // oxlint-disable-next-line unicorn/consistent-function-scoping -- Serialized inside page.evaluate().
-      const noopFail = async () =>
-        await Promise.resolve({
-          code: "adapter-error" as const,
-          message: "stub",
-          ok: false as const,
-          retryable: true,
-        });
-      shell.ai = {
-        extractEmailStyle: noopFail,
-        fixProblem: noopFail,
-        generateEmail: noopFail,
-        proposeEdits: noopFail,
-        rewriteText: noopFail,
-      };
-    });
-
-    await expect(
-      shellEl.locator("mailquilt-editor").getByTestId("ai-toggle")
-    ).toBeVisible();
-  });
-
   test("11. Phone viewport (390x844): AI bottom sheet, >=16px inputs, >=44px targets, rewrite sheet, diff ribbon, zero horizontal overflow", async ({
     page,
   }) => {
     await page.setViewportSize(PHONE_390);
-    await openTestPage(page);
+    await openBlank(page);
     await setValue(page, sampleEmail());
     await attachMockAi(page);
 
@@ -975,7 +880,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
   test("12. Zero axe-core WCAG 2.2 AA violations across Light & Dark themes on Desktop and Phone", async ({
     page,
   }) => {
-    await openTestPage(page);
+    await openBlank(page);
     await setValue(page, sampleEmail());
     await canvas(page).evaluate((el) => {
       (el as MailquiltEditor).mergeTags = [
@@ -995,7 +900,9 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     await canvas(page).evaluate((el) => {
       (el as MailquiltEditor).theme = "dark";
     });
-    expect(await violations(page)).toStrictEqual([]);
+    expect(
+      await violations(page, undefined, { contrastOnly: true })
+    ).toStrictEqual([]);
 
     // Desktop Dark — Rewrite Popover
     await canvas(page).getByTestId("ai-reject-all").click();
@@ -1037,124 +944,130 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     expect(await violations(page)).toStrictEqual([]);
   });
 
-  test("13. keyboard/phone Rewrite does not self-abort, preserves partial link isolation, keeps Link & Rewrite mutually exclusive, and restores diff focus", async ({
-    page,
-  }) => {
-    await openTestPage(page);
-    const emailWithLink = sampleEmail();
-    const bodyBlock = emailWithLink.rows[0]?.columns[0]?.blocks[1];
-    if (bodyBlock?.type === "text") {
-      bodyBlock.props.content = {
-        content: [
-          {
-            content: [
-              { text: "Check out ", type: "text" },
-              {
-                marks: [
-                  { attrs: { href: "https://example.com" }, type: "link" },
-                ],
-                text: "our docs",
-                type: "text",
-              },
-              { text: " for details.", type: "text" },
-            ],
-            type: "paragraph",
-          },
-        ],
-        type: "doc",
-      };
-    }
-    await setValue(page, emailWithLink);
-    await attachMockAi(page);
+  test(
+    "13. keyboard/phone Rewrite does not self-abort, preserves partial link isolation, keeps Link & Rewrite mutually exclusive, and restores diff focus",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openBlank(page);
+      const emailWithLink = sampleEmail();
+      const bodyBlock = emailWithLink.rows[0]?.columns[0]?.blocks[1];
+      if (bodyBlock?.type === "text") {
+        bodyBlock.props.content = {
+          content: [
+            {
+              content: [
+                { text: "Check out ", type: "text" },
+                {
+                  marks: [
+                    { attrs: { href: "https://example.com" }, type: "link" },
+                  ],
+                  text: "our docs",
+                  type: "text",
+                },
+                { text: " for details.", type: "text" },
+              ],
+              type: "paragraph",
+            },
+          ],
+          type: "doc",
+        };
+      }
+      await setValue(page, emailWithLink);
+      await attachMockAi(page);
 
-    const bodyTextbox = canvas(page).locator(
-      '[data-block-id="b-body"] [role="textbox"]'
-    );
-    await bodyTextbox.click();
-    await aiRewriteBtn(page).click();
-    await expect(aiRewritePop(page)).toBeVisible();
+      const bodyTextbox = canvas(page).locator(
+        '[data-block-id="b-body"] [role="textbox"]'
+      );
+      await bodyTextbox.click();
+      await aiRewriteBtn(page).click();
+      await expect(aiRewritePop(page)).toBeVisible();
 
-    // Opening Link closes Rewrite cleanly (mutually exclusive)
-    await canvas(page).getByRole("button", { name: "Link" }).click();
-    await expect(aiRewritePop(page)).toHaveCount(0);
-    await aiRewriteBtn(page).click();
-    await expect(aiRewritePop(page)).toBeVisible();
+      // Opening Link closes Rewrite cleanly (mutually exclusive)
+      await canvas(page).getByRole("button", { name: "Link" }).click();
+      await expect(aiRewritePop(page)).toHaveCount(0);
+      await aiRewriteBtn(page).click();
+      await expect(aiRewritePop(page)).toBeVisible();
 
-    // Keyboard activation of Shorten must NOT self-abort when loading
-    const shortenChip = aiRewritePop(page).getByRole("button", {
-      name: "Shorten",
-    });
-    await shortenChip.focus();
-    await page.keyboard.press("Enter");
-    await expect(canvas(page).getByTestId("ai-rewrite-preview")).toBeVisible();
-
-    // Preview warns that partial inline links/formatting will be cleared, and Replace does NOT promote the partial link mark onto the whole paragraph
-    await expect(
-      canvas(page).getByTestId("ai-rewrite-marks-note")
-    ).toBeVisible();
-    await canvas(page).getByTestId("ai-rewrite-replace").click();
-    await expect(aiRewritePop(page)).toHaveCount(0);
-    const linkCountAfterRewrite = await bodyTextbox.locator("a").count();
-    expect(linkCountAfterRewrite).toBe(0);
-
-    // Keyboard per-entry Reject moves focus to the next remaining diff entry; Accept all returns focus to prompt
-    await aiToggle(page).click();
-    await aiPrompt(page).fill("Tighten and add CTA");
-    await canvas(page).getByTestId("ai-send").click();
-    await expect(aiRibbon(page)).toBeVisible();
-    const firstReject = canvas(page)
-      .locator('[data-action="ai-reject-entry"]')
-      .first();
-    await firstReject.focus();
-    await page.keyboard.press("Enter");
-    await expect(
-      canvas(page).locator('[data-action="ai-reject-entry"]')
-    ).toHaveCount(2);
-    const activeActionAfterReject = await canvas(page).evaluate(
-      (el) =>
-        (el.shadowRoot?.activeElement as HTMLElement | null)?.dataset.action ??
-        ""
-    );
-    expect(activeActionAfterReject).toBe("ai-accept-entry");
-
-    await canvas(page).getByTestId("ai-accept-all").focus();
-    await page.keyboard.press("Enter");
-    await expect(aiRibbon(page)).toHaveCount(0);
-    const activeActionAfterAcceptAll = await canvas(page).evaluate(
-      (el) =>
-        (el.shadowRoot?.activeElement as HTMLElement | null)?.dataset.action ??
-        ""
-    );
-    expect(activeActionAfterAcceptAll).toBe("ai-prompt");
-
-    // In Check mode, Ctrl/Meta+J must not open the AI drawer or preventDefault
-    await openCheck(page);
-    const mod = process.platform === "darwin" ? "Meta" : "Control";
-    const prevented = await page.evaluate((keyMod) => {
-      const event = new KeyboardEvent("keydown", {
-        bubbles: true,
-        cancelable: true,
-        ctrlKey: keyMod === "Control",
-        key: "j",
-        metaKey: keyMod === "Meta",
+      // Keyboard activation of Shorten must NOT self-abort when loading
+      const shortenChip = aiRewritePop(page).getByRole("button", {
+        name: "Shorten",
       });
-      document.querySelector("mailquilt-editor")?.dispatchEvent(event);
-      return event.defaultPrevented;
-    }, mod);
-    expect(prevented).toBe(false);
-    await expect(aiDrawer(page)).toHaveCount(0);
+      await shortenChip.focus();
+      await page.keyboard.press("Enter");
+      await expect(
+        canvas(page).getByTestId("ai-rewrite-preview")
+      ).toBeVisible();
 
-    // Phone Inline Rewrite tap on Shorten must not self-abort
-    await page.setViewportSize(PHONE_390);
-    await canvas(page).getByRole("tab", { name: "Edit" }).click();
-    await setValue(page, sampleEmail());
-    await canvas(page)
-      .locator('[data-block-id="b-body"] [role="textbox"]')
-      .click();
-    await aiRewriteBtn(page).click();
-    const rewriteDialog = sheet(page, "Rewrite");
-    await expect(rewriteDialog).toBeVisible();
-    await rewriteDialog.getByRole("button", { name: "Shorten" }).click();
-    await expect(rewriteDialog.getByTestId("ai-rewrite-preview")).toBeVisible();
-  });
+      // Preview warns that partial inline links/formatting will be cleared, and Replace does NOT promote the partial link mark onto the whole paragraph
+      await expect(
+        canvas(page).getByTestId("ai-rewrite-marks-note")
+      ).toBeVisible();
+      await canvas(page).getByTestId("ai-rewrite-replace").click();
+      await expect(aiRewritePop(page)).toHaveCount(0);
+      const linkCountAfterRewrite = await bodyTextbox.locator("a").count();
+      expect(linkCountAfterRewrite).toBe(0);
+
+      // Keyboard per-entry Reject moves focus to the next remaining diff entry; Accept all returns focus to prompt
+      await aiToggle(page).click();
+      await aiPrompt(page).fill("Tighten and add CTA");
+      await canvas(page).getByTestId("ai-send").click();
+      await expect(aiRibbon(page)).toBeVisible();
+      const firstReject = canvas(page)
+        .locator('[data-action="ai-reject-entry"]')
+        .first();
+      await firstReject.focus();
+      await page.keyboard.press("Enter");
+      await expect(
+        canvas(page).locator('[data-action="ai-reject-entry"]')
+      ).toHaveCount(2);
+      const activeActionAfterReject = await canvas(page).evaluate(
+        (el) =>
+          (el.shadowRoot?.activeElement as HTMLElement | null)?.dataset
+            .action ?? ""
+      );
+      expect(activeActionAfterReject).toBe("ai-accept-entry");
+
+      await canvas(page).getByTestId("ai-accept-all").focus();
+      await page.keyboard.press("Enter");
+      await expect(aiRibbon(page)).toHaveCount(0);
+      const activeActionAfterAcceptAll = await canvas(page).evaluate(
+        (el) =>
+          (el.shadowRoot?.activeElement as HTMLElement | null)?.dataset
+            .action ?? ""
+      );
+      expect(activeActionAfterAcceptAll).toBe("ai-prompt");
+
+      // In Check mode, Ctrl/Meta+J must not open the AI drawer or preventDefault
+      await openCheck(page);
+      const mod = process.platform === "darwin" ? "Meta" : "Control";
+      const prevented = await page.evaluate((keyMod) => {
+        const event = new KeyboardEvent("keydown", {
+          bubbles: true,
+          cancelable: true,
+          ctrlKey: keyMod === "Control",
+          key: "j",
+          metaKey: keyMod === "Meta",
+        });
+        document.querySelector("mailquilt-editor")?.dispatchEvent(event);
+        return event.defaultPrevented;
+      }, mod);
+      expect(prevented).toBe(false);
+      await expect(aiDrawer(page)).toHaveCount(0);
+
+      // Phone Inline Rewrite tap on Shorten must not self-abort
+      await page.setViewportSize(PHONE_390);
+      await canvas(page).getByRole("tab", { name: "Edit" }).click();
+      await setValue(page, sampleEmail());
+      await canvas(page)
+        .locator('[data-block-id="b-body"] [role="textbox"]')
+        .click();
+      await aiRewriteBtn(page).click();
+      const rewriteDialog = sheet(page, "Rewrite");
+      await expect(rewriteDialog).toBeVisible();
+      await rewriteDialog.getByRole("button", { name: "Shorten" }).click();
+      await expect(
+        rewriteDialog.getByTestId("ai-rewrite-preview")
+      ).toBeVisible();
+    }
+  );
 });

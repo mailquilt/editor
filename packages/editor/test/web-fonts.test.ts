@@ -91,9 +91,12 @@ describe(createWebFonts, () => {
 
     // Load with lowercase name (as from a saved email) and let it fail.
     expect(webFonts.load({ name: "casefont", url })).toBe("loading");
-    await vi.waitFor(() => {
-      expect(webFonts.load({ name: "casefont", url })).toBe("failed");
-    });
+    await vi.waitFor(
+      () => {
+        expect(webFonts.load({ name: "casefont", url })).toBe("failed");
+      },
+      { interval: 1 }
+    );
 
     // Different casing must see the same cached "failed" state without starting a duplicate load.
     expect(webFonts.load({ name: "CaseFont", url })).toBe("failed");
@@ -101,9 +104,12 @@ describe(createWebFonts, () => {
     // Retrying with the host casing must update the shared cache entry for both casings.
     shouldFail = false;
     expect(webFonts.retry({ name: "CaseFont", url })).toBe("loading");
-    await vi.waitFor(() => {
-      expect(webFonts.load({ name: "CaseFont", url })).toBe("loaded");
-    });
+    await vi.waitFor(
+      () => {
+        expect(webFonts.load({ name: "CaseFont", url })).toBe("loaded");
+      },
+      { interval: 1 }
+    );
     expect(webFonts.load({ name: "casefont", url })).toBe("loaded");
     expect(loadCalls).toHaveLength(1);
   });

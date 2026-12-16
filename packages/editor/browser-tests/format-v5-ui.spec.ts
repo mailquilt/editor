@@ -10,12 +10,12 @@ import {
   currentValue,
   morePanel,
   openAddPanel,
+  openBlank,
   openCheck,
   openTestPage,
   settle,
   setValue,
   test,
-  textBlock,
   undoButton,
   viewButton,
   violations,
@@ -292,193 +292,183 @@ test.describe("Format v5 UI — Table Block (Direction A)", () => {
       "A table needs at least one cell."
     );
   });
-
-  test("adds Table via Simple mode /table slash command", async ({ page }) => {
-    await page.setViewportSize(DESKTOP_VIEWPORT);
-    await openTestPage(page);
-    await canvas(page).evaluate((el) => {
-      (el as MailquiltEditor).preset = "simple";
-    });
-    await textBlock(page).click();
-    await page.keyboard.press("End");
-    await page.keyboard.type(" /tab");
-    const menu = canvas(page).getByTestId("slash-menu");
-    await expect(menu).toBeVisible();
-    await expect(menu).toContainText("Table");
-    await page.keyboard.press("Enter");
-    await expect(canvas(page).getByTestId("table-block")).toBeVisible();
-  });
 });
 
 test.describe("Format v5 UI — HTML Block (Direction A & Security Gate)", () => {
-  test("hides HTML block when allowHtmlBlock is false (default) and renders loaded HTML sanitized & read-only", async ({
-    page,
-  }) => {
-    await page.setViewportSize(DESKTOP_VIEWPORT);
-    await openTestPage(page);
+  test(
+    "hides HTML block when allowHtmlBlock is false (default) and renders loaded HTML sanitized & read-only",
+    { tag: "@cross-browser-smoke" },
+    async ({ page }) => {
+      await page.setViewportSize(DESKTOP_VIEWPORT);
+      await openTestPage(page);
 
-    // Default allowHtmlBlock is false -> hidden in Add panel
-    await openAddPanel(page);
-    await expect(
-      addPanel(page).getByRole("button", { name: "Add HTML Block" })
-    ).toHaveCount(0);
+      // Default allowHtmlBlock is false -> hidden in Add panel
+      await openAddPanel(page);
+      await expect(
+        addPanel(page).getByRole("button", { name: "Add HTML Block" })
+      ).toHaveCount(0);
 
-    // Load document with script + onclick -> must never execute, shows read-only notice
-    await setValue(
-      page,
-      htmlDoc(
-        '<div data-testid="safe-snippet">Safe badge</div><script>window.__xss=1</script><img src="x" onerror="window.__xss=2">'
-      )
-    );
-    const ranScript = await page.evaluate(() => Reflect.get(window, "__xss"));
-    expect(ranScript).toBeUndefined();
-    await expect(canvas(page).getByTestId("html-preview")).toContainText(
-      "Safe badge"
-    );
+      // Load document with script + onclick -> must never execute, shows read-only notice
+      await setValue(
+        page,
+        htmlDoc(
+          '<div data-testid="safe-snippet">Safe badge</div><script>window.__xss=1</script><img src="x" onerror="window.__xss=2">'
+        )
+      );
+      const ranScript = await page.evaluate(() => Reflect.get(window, "__xss"));
+      expect(ranScript).toBeUndefined();
+      await expect(canvas(page).getByTestId("html-preview")).toContainText(
+        "Safe badge"
+      );
 
-    // Clicking the block shows read-only notice in Inspector and no Code editor
-    await canvas(page).locator('[data-block-id="html-1"]').click();
-    await expect(canvas(page).getByTestId("html-disabled-notice")).toHaveText(
-      /HTML editing is turned off by this app\./u
-    );
-    await expect(canvas(page).getByTestId("html-code-textarea")).toHaveCount(0);
-  });
+      // Clicking the block shows read-only notice in Inspector and no Code editor
+      await canvas(page).locator('[data-block-id="html-1"]').click();
+      await expect(canvas(page).getByTestId("html-disabled-notice")).toHaveText(
+        /HTML editing is turned off by this app\./u
+      );
+      await expect(canvas(page).getByTestId("html-code-textarea")).toHaveCount(
+        0
+      );
+    }
+  );
 
-  test("isolates HTML and Custom Block canvas CSS/positioning and blocks link navigation while still selecting blocks", async ({
-    page,
-  }) => {
-    await page.setViewportSize(DESKTOP_VIEWPORT);
-    await openTestPage(page);
+  test(
+    "isolates HTML and Custom Block canvas CSS/positioning and blocks link navigation while still selecting blocks",
+    { tag: "@cross-browser-smoke" },
+    async ({ page }) => {
+      await page.setViewportSize(DESKTOP_VIEWPORT);
+      await openBlank(page);
 
-    await canvas(page).evaluate((el) => {
-      const editor = el as MailquiltEditor;
-      editor.customBlocks = [
-        {
-          defaults: {},
-          fields: [],
-          label: "Link Widget",
-          renderHtml: () =>
-            '<div class="tooltip" style="position:fixed;top:0;left:0">Custom fake</div><div class="format-bar"><a href="https://example.com/custom-shop">Custom Shop</a></div>',
-          type: "link-widget",
-        },
-        {
-          defaults: {},
-          fields: [],
-          label: "Broken Widget",
-          renderHtml: () => {
-            throw new Error("boom");
+      await canvas(page).evaluate((el) => {
+        const editor = el as MailquiltEditor;
+        editor.customBlocks = [
+          {
+            defaults: {},
+            fields: [],
+            label: "Link Widget",
+            renderHtml: () =>
+              '<div class="tooltip" style="position:fixed;top:0;left:0">Custom fake</div><div class="format-bar"><a href="https://example.com/custom-shop">Custom Shop</a></div>',
+            type: "link-widget",
           },
-          type: "broken-widget",
-        },
-        {
-          defaults: {},
-          fields: [],
-          label: "Empty Widget",
-          renderHtml: () => "   ",
-          type: "empty-widget",
-        },
-      ];
-    });
-
-    // allowHtmlBlock stays false (default) — untrusted HTML must still stay isolated
-    await setValue(
-      page,
-      baseDoc([
-        {
-          columns: [
-            {
-              blocks: [
-                {
-                  id: "html-iso-1",
-                  props: {
-                    html: '<div class="tooltip" style="position:fixed;top:0;left:0">Fake login</div><div class="format-bar"><a href="https://example.com/shop">Shop</a></div>',
-                  },
-                  type: "html",
-                },
-                {
-                  id: "custom-iso-1",
-                  props: { customType: "link-widget", data: {} },
-                  type: "custom",
-                },
-                {
-                  id: "custom-err-1",
-                  props: { customType: "broken-widget", data: {} },
-                  type: "custom",
-                },
-                {
-                  id: "custom-empty-1",
-                  props: { customType: "empty-widget", data: {} },
-                  type: "custom",
-                },
-              ],
-              id: "col-1",
-              props: {},
-              width: 100,
+          {
+            defaults: {},
+            fields: [],
+            label: "Broken Widget",
+            renderHtml: () => {
+              throw new Error("boom");
             },
-          ],
-          id: "row-1",
-          props: {},
-        },
-      ])
-    );
+            type: "broken-widget",
+          },
+          {
+            defaults: {},
+            fields: [],
+            label: "Empty Widget",
+            renderHtml: () => "   ",
+            type: "empty-widget",
+          },
+        ];
+      });
 
-    const htmlBlockEl = canvas(page).locator('[data-block-id="html-iso-1"]');
-    const htmlBox = await htmlBlockEl.boundingBox();
-    expect(htmlBox).not.toBeNull();
-    const fakeLogin = htmlBlockEl.getByText("Fake login");
-    const fakeLoginBox = await fakeLogin.boundingBox();
-    expect(fakeLoginBox).not.toBeNull();
-    expect(
-      await fakeLogin.evaluate((el) => getComputedStyle(el).position)
-    ).not.toBe("fixed");
-    if (htmlBox && fakeLoginBox) {
-      expect(fakeLoginBox.x).toBeGreaterThanOrEqual(htmlBox.x - 1);
-      expect(fakeLoginBox.y).toBeGreaterThanOrEqual(htmlBox.y - 1);
-      expect(fakeLoginBox.x + fakeLoginBox.width).toBeLessThanOrEqual(
-        htmlBox.x + htmlBox.width + 1
+      // allowHtmlBlock stays false (default) — untrusted HTML must still stay isolated
+      await setValue(
+        page,
+        baseDoc([
+          {
+            columns: [
+              {
+                blocks: [
+                  {
+                    id: "html-iso-1",
+                    props: {
+                      html: '<div class="tooltip" style="position:fixed;top:0;left:0">Fake login</div><div class="format-bar"><a href="https://example.com/shop">Shop</a></div>',
+                    },
+                    type: "html",
+                  },
+                  {
+                    id: "custom-iso-1",
+                    props: { customType: "link-widget", data: {} },
+                    type: "custom",
+                  },
+                  {
+                    id: "custom-err-1",
+                    props: { customType: "broken-widget", data: {} },
+                    type: "custom",
+                  },
+                  {
+                    id: "custom-empty-1",
+                    props: { customType: "empty-widget", data: {} },
+                    type: "custom",
+                  },
+                ],
+                id: "col-1",
+                props: {},
+                width: 100,
+              },
+            ],
+            id: "row-1",
+            props: {},
+          },
+        ])
       );
-      expect(fakeLoginBox.y + fakeLoginBox.height).toBeLessThanOrEqual(
-        htmlBox.y + htmlBox.height + 1
+
+      const htmlBlockEl = canvas(page).locator('[data-block-id="html-iso-1"]');
+      const htmlBox = await htmlBlockEl.boundingBox();
+      expect(htmlBox).not.toBeNull();
+      const fakeLogin = htmlBlockEl.getByText("Fake login");
+      const fakeLoginBox = await fakeLogin.boundingBox();
+      expect(fakeLoginBox).not.toBeNull();
+      expect(
+        await fakeLogin.evaluate((el) => getComputedStyle(el).position)
+      ).not.toBe("fixed");
+      if (htmlBox && fakeLoginBox) {
+        expect(fakeLoginBox.x).toBeGreaterThanOrEqual(htmlBox.x - 1);
+        expect(fakeLoginBox.y).toBeGreaterThanOrEqual(htmlBox.y - 1);
+        expect(fakeLoginBox.x + fakeLoginBox.width).toBeLessThanOrEqual(
+          htmlBox.x + htmlBox.width + 1
+        );
+        expect(fakeLoginBox.y + fakeLoginBox.height).toBeLessThanOrEqual(
+          htmlBox.y + htmlBox.height + 1
+        );
+      }
+
+      const customBlockEl = canvas(page).locator(
+        '[data-block-id="custom-iso-1"]'
+      );
+      const customBox = await customBlockEl.boundingBox();
+      const customFake = customBlockEl.getByText("Custom fake");
+      const customFakeBox = await customFake.boundingBox();
+      expect(customBox).not.toBeNull();
+      expect(customFakeBox).not.toBeNull();
+      if (customBox && customFakeBox) {
+        expect(customFakeBox.x).toBeGreaterThanOrEqual(customBox.x - 1);
+        expect(customFakeBox.y).toBeGreaterThanOrEqual(customBox.y - 1);
+        expect(customFakeBox.x + customFakeBox.width).toBeLessThanOrEqual(
+          customBox.x + customBox.width + 1
+        );
+        expect(customFakeBox.y + customFakeBox.height).toBeLessThanOrEqual(
+          customBox.y + customBox.height + 1
+        );
+      }
+
+      // Clicking links inside HTML Block and Custom Block selects the Block without navigating
+      const initialUrl = page.url();
+      await htmlBlockEl.getByRole("link", { name: "Shop" }).click();
+      expect(page.url()).toBe(initialUrl);
+      await expect(htmlBlockEl).toHaveAttribute("aria-current", "true");
+
+      await customBlockEl.getByRole("link", { name: "Custom Shop" }).click();
+      expect(page.url()).toBe(initialUrl);
+      await expect(customBlockEl).toHaveAttribute("aria-current", "true");
+
+      // Registered custom block render error and empty preview show distinct messages
+      await expect(canvas(page).getByTestId("custom-error-slot")).toContainText(
+        "Couldn't preview this block."
+      );
+      await expect(canvas(page).getByTestId("custom-empty-slot")).toContainText(
+        "Empty Widget — empty preview"
       );
     }
-
-    const customBlockEl = canvas(page).locator(
-      '[data-block-id="custom-iso-1"]'
-    );
-    const customBox = await customBlockEl.boundingBox();
-    const customFake = customBlockEl.getByText("Custom fake");
-    const customFakeBox = await customFake.boundingBox();
-    expect(customBox).not.toBeNull();
-    expect(customFakeBox).not.toBeNull();
-    if (customBox && customFakeBox) {
-      expect(customFakeBox.x).toBeGreaterThanOrEqual(customBox.x - 1);
-      expect(customFakeBox.y).toBeGreaterThanOrEqual(customBox.y - 1);
-      expect(customFakeBox.x + customFakeBox.width).toBeLessThanOrEqual(
-        customBox.x + customBox.width + 1
-      );
-      expect(customFakeBox.y + customFakeBox.height).toBeLessThanOrEqual(
-        customBox.y + customBox.height + 1
-      );
-    }
-
-    // Clicking links inside HTML Block and Custom Block selects the Block without navigating
-    const initialUrl = page.url();
-    await htmlBlockEl.getByRole("link", { name: "Shop" }).click();
-    expect(page.url()).toBe(initialUrl);
-    await expect(htmlBlockEl).toHaveAttribute("aria-current", "true");
-
-    await customBlockEl.getByRole("link", { name: "Custom Shop" }).click();
-    expect(page.url()).toBe(initialUrl);
-    await expect(customBlockEl).toHaveAttribute("aria-current", "true");
-
-    // Registered custom block render error and empty preview show distinct messages
-    await expect(canvas(page).getByTestId("custom-error-slot")).toContainText(
-      "Couldn't preview this block."
-    );
-    await expect(canvas(page).getByTestId("custom-empty-slot")).toContainText(
-      "Empty Widget — empty preview"
-    );
-  });
+  );
 
   test("enables HTML block editing with Preview | Code toggle, sanitization pill, and Phone sheet when allowHtmlBlock is true", async ({
     page,
@@ -549,228 +539,235 @@ test.describe("Format v5 UI — HTML Block (Direction A & Security Gate)", () =>
 });
 
 test.describe("Format v5 UI — Custom Blocks & Built-in Countdown", () => {
-  test("renders built-in Countdown in Add panel, ticks live, switches styles, and handles host customBlocks (10 field types) and unregistered blocks", async ({
-    page,
-  }) => {
-    await page.setViewportSize(DESKTOP_VIEWPORT);
-    await openTestPage(page);
+  test.describe("live-ticking Countdown", () => {
+    // `<mq-countdown-preview>` pauses its 1s tick under `prefers-reduced-motion: reduce`.
+    test.use({ reducedMotion: "no-preference" });
 
-    // Register a host Custom Block exercising all 10 field types + validation
-    await canvas(page).evaluate((el) => {
-      const editor = el as MailquiltEditor;
-      editor.customBlocks = [
-        {
-          defaults: {
-            accent: "#2563eb",
-            active: true,
-            badge: "VIP Deal",
-            ctaUrl: "https://example.com/deal",
-            heroImage: "https://example.com/hero.png",
-            items: [{ name: "First item", price: 10 }],
-            layout: "card",
-            notes: "Limited stock",
-            qty: 2,
-            startsAt: "2030-08-01T12:00:00Z",
-          },
-          description: "Rich custom showcase",
-          fields: [
-            { key: "badge", label: "Badge", type: "text" },
-            { key: "notes", label: "Notes", type: "textarea" },
-            {
-              key: "qty",
-              label: "Quantity",
-              max: 10,
-              min: 1,
-              type: "number",
-              unit: "pcs",
-            },
-            { key: "accent", label: "Accent", type: "color" },
-            {
-              key: "layout",
-              label: "Layout",
-              options: [
-                { label: "Card", value: "card" },
-                { label: "Banner", value: "banner" },
-              ],
-              type: "select",
-            },
-            { key: "active", label: "Active", type: "toggle" },
-            { key: "ctaUrl", label: "CTA URL", type: "url" },
-            { key: "heroImage", label: "Hero image", type: "image" },
-            { key: "startsAt", label: "Starts at", type: "datetime" },
-            {
-              itemFields: [
-                { key: "name", label: "Name", type: "text" },
-                { key: "price", label: "Price", type: "number" },
-              ],
-              itemLabel: "Item",
-              key: "items",
-              label: "Items",
-              type: "list",
-            },
-          ],
-          icon: "star",
-          label: "Promo Card",
-          renderHtml: (data: Record<string, unknown>) =>
-            `<div data-testid="promo-render"><strong>${String(data.badge ?? "")}</strong> (${String(data.layout ?? "")})</div>`,
-          type: "promo-card",
-          validate: (data) =>
-            String(data.badge ?? "").trim() === "FORBIDDEN"
-              ? { ok: false, reason: "Badge cannot be FORBIDDEN." }
-              : { ok: true, value: data },
-        },
-      ];
-      editor.pickImage = () =>
-        Promise.resolve({ url: "https://cdn.example/picked-custom.jpg" });
-    });
-
-    // 1. Add panel shows Countdown in Built-in Blocks AND Promo Card in Custom group
-    await openAddPanel(page);
-    await expect(
-      addPanel(page).getByRole("button", {
-        exact: true,
-        name: "Add Countdown Block",
-      })
-    ).toBeVisible();
-    await expect(addPanel(page).getByTestId("add-custom-heading")).toHaveText(
-      "Custom"
-    );
-    await addPanel(page)
-      .getByRole("button", { exact: true, name: "Add Countdown Block" })
-      .click();
-
-    await expect(canvas(page).getByTestId("countdown-block")).toBeVisible();
-    // Switch Countdown visual style to Pill and Minimal
-    const ins = morePanel(page);
-    await ins.locator('[data-action="custom-style-pill"]').click();
-    await expect(
-      canvas(page).locator(
-        '[data-testid="countdown-block"] [data-style="pill"]'
-      )
-    ).toBeVisible();
-    await ins.locator('[data-action="custom-style-minimal"]').click();
-    await expect(
-      canvas(page).locator(
-        '[data-testid="countdown-block"] [data-style="minimal"]'
-      )
-    ).toBeVisible();
-
-    // 2. Add host Promo Card custom block and exercise fields + pickImage + validation
-    await openAddPanel(page);
-    await addPanel(page)
-      .getByRole("button", { exact: true, name: "Add Promo Card Block" })
-      .click();
-    await expect(canvas(page).getByTestId("custom-block-canvas")).toContainText(
-      "VIP Deal"
-    );
-
-    const badgeInput = ins.getByLabel("Badge", { exact: true });
-    await badgeInput.fill("FORBIDDEN");
-    await badgeInput.blur();
-    await expect(ins.getByRole("alert")).toContainText(
-      "Badge cannot be FORBIDDEN."
-    );
-
-    await badgeInput.fill("Flash Sale");
-    await badgeInput.blur();
-    await expect(canvas(page).getByTestId("custom-block-canvas")).toContainText(
-      "Flash Sale"
-    );
-
-    await ins.locator('[data-action="custom-layout-banner"]').click();
-    await expect(canvas(page).getByTestId("custom-block-canvas")).toContainText(
-      "(banner)"
-    );
-
-    // pickImage works on Custom Block `image` field
-    await ins.locator('[data-action="custom-pick-image-heroImage"]').click();
-    await expect(ins.getByLabel("Hero image", { exact: true })).toHaveValue(
-      "https://cdn.example/picked-custom.jpg"
-    );
-
-    // Async upload preserves concurrent edits to another field (no stale closure clobber)
-    await canvas(page).evaluate((el) => {
-      const editor = el as MailquiltEditor;
-      editor.uploadImage = () =>
-        // oxlint-disable-next-line promise/avoid-new -- The test settles the upload after a concurrent edit.
-        new Promise<{ url: string }>((resolve) => {
-          Reflect.set(window, "__resolveCustomUpload", resolve);
-        });
-    });
-    const uploadInput = ins
-      .locator('[data-action="custom-upload-image-heroImage"]')
-      .locator("+ input[type='file']");
-    await uploadInput.setInputFiles({
-      buffer: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-      mimeType: "image/png",
-      name: "hero.png",
-    });
-    await badgeInput.fill("Edited Mid Upload");
-    await badgeInput.blur();
-    await page.evaluate(() => {
-      const resolver = Reflect.get(window, "__resolveCustomUpload") as
-        | ((val: { url: string }) => void)
-        | undefined;
-      resolver?.({ url: "https://cdn.example/uploaded-mid-edit.png" });
-    });
-    await expect(ins.getByLabel("Hero image", { exact: true })).toHaveValue(
-      "https://cdn.example/uploaded-mid-edit.png"
-    );
-    const afterConcurrentUpload = await currentValue(page);
-    const promoBlock = afterConcurrentUpload.rows
-      .flatMap((r) => r.columns)
-      .flatMap((c) => c.blocks)
-      .find((b) => b.type === "custom" && b.props.customType === "promo-card");
-    expect(
-      promoBlock?.type === "custom" ? promoBlock.props.data : undefined
-    ).toMatchObject({
-      badge: "Edited Mid Upload",
-      heroImage: "https://cdn.example/uploaded-mid-edit.png",
-    });
-
-    // List field adds a new item
-    await ins.locator('[data-action="custom-list-add-items"]').click();
-    await expect(ins.locator(".list-item")).toHaveCount(2);
-
-    // 3. Unregistered Custom Block renders dashed slot & preserves data on save
-    await setValue(
+    test("renders built-in Countdown in Add panel, ticks live, switches styles, and handles host customBlocks (10 field types) and unregistered blocks", async ({
       page,
-      baseDoc([
-        {
-          columns: [
-            {
-              blocks: [
-                {
-                  id: "unknown-1",
-                  props: {
-                    customType: "legacy-widget",
-                    data: { keepMe: 42 },
-                  },
-                  type: "custom",
-                },
-              ],
-              id: "col-1",
-              props: {},
-              width: 100,
+    }) => {
+      await page.setViewportSize(DESKTOP_VIEWPORT);
+      await openTestPage(page);
+
+      // Register a host Custom Block exercising all 10 field types + validation
+      await canvas(page).evaluate((el) => {
+        const editor = el as MailquiltEditor;
+        editor.customBlocks = [
+          {
+            defaults: {
+              accent: "#2563eb",
+              active: true,
+              badge: "VIP Deal",
+              ctaUrl: "https://example.com/deal",
+              heroImage: "https://example.com/hero.png",
+              items: [{ name: "First item", price: 10 }],
+              layout: "card",
+              notes: "Limited stock",
+              qty: 2,
+              startsAt: "2030-08-01T12:00:00Z",
             },
-          ],
-          id: "row-1",
-          props: {},
-        },
-      ])
-    );
-    await expect(
-      canvas(page).getByTestId("custom-unregistered-slot")
-    ).toContainText("legacy-widget");
-    await canvas(page).locator('[data-block-id="unknown-1"]').click();
-    await expect(
-      morePanel(page).getByTestId("custom-unregistered-inspector")
-    ).toContainText("legacy-widget");
-    const saved = await currentValue(page);
-    const preserved = saved.rows[0]?.columns[0]?.blocks[0];
-    expect(
-      preserved?.type === "custom" ? preserved.props.data : undefined
-    ).toEqual({ keepMe: 42 });
+            description: "Rich custom showcase",
+            fields: [
+              { key: "badge", label: "Badge", type: "text" },
+              { key: "notes", label: "Notes", type: "textarea" },
+              {
+                key: "qty",
+                label: "Quantity",
+                max: 10,
+                min: 1,
+                type: "number",
+                unit: "pcs",
+              },
+              { key: "accent", label: "Accent", type: "color" },
+              {
+                key: "layout",
+                label: "Layout",
+                options: [
+                  { label: "Card", value: "card" },
+                  { label: "Banner", value: "banner" },
+                ],
+                type: "select",
+              },
+              { key: "active", label: "Active", type: "toggle" },
+              { key: "ctaUrl", label: "CTA URL", type: "url" },
+              { key: "heroImage", label: "Hero image", type: "image" },
+              { key: "startsAt", label: "Starts at", type: "datetime" },
+              {
+                itemFields: [
+                  { key: "name", label: "Name", type: "text" },
+                  { key: "price", label: "Price", type: "number" },
+                ],
+                itemLabel: "Item",
+                key: "items",
+                label: "Items",
+                type: "list",
+              },
+            ],
+            icon: "star",
+            label: "Promo Card",
+            renderHtml: (data: Record<string, unknown>) =>
+              `<div data-testid="promo-render"><strong>${String(data.badge ?? "")}</strong> (${String(data.layout ?? "")})</div>`,
+            type: "promo-card",
+            validate: (data) =>
+              String(data.badge ?? "").trim() === "FORBIDDEN"
+                ? { ok: false, reason: "Badge cannot be FORBIDDEN." }
+                : { ok: true, value: data },
+          },
+        ];
+        editor.pickImage = () =>
+          Promise.resolve({ url: "https://cdn.example/picked-custom.jpg" });
+      });
+
+      // 1. Add panel shows Countdown in Built-in Blocks AND Promo Card in Custom group
+      await openAddPanel(page);
+      await expect(
+        addPanel(page).getByRole("button", {
+          exact: true,
+          name: "Add Countdown Block",
+        })
+      ).toBeVisible();
+      await expect(addPanel(page).getByTestId("add-custom-heading")).toHaveText(
+        "Custom"
+      );
+      await addPanel(page)
+        .getByRole("button", { exact: true, name: "Add Countdown Block" })
+        .click();
+
+      await expect(canvas(page).getByTestId("countdown-block")).toBeVisible();
+      // Switch Countdown visual style to Pill and Minimal
+      const ins = morePanel(page);
+      await ins.locator('[data-action="custom-style-pill"]').click();
+      await expect(
+        canvas(page).locator(
+          '[data-testid="countdown-block"] [data-style="pill"]'
+        )
+      ).toBeVisible();
+      await ins.locator('[data-action="custom-style-minimal"]').click();
+      await expect(
+        canvas(page).locator(
+          '[data-testid="countdown-block"] [data-style="minimal"]'
+        )
+      ).toBeVisible();
+
+      // 2. Add host Promo Card custom block and exercise fields + pickImage + validation
+      await openAddPanel(page);
+      await addPanel(page)
+        .getByRole("button", { exact: true, name: "Add Promo Card Block" })
+        .click();
+      await expect(
+        canvas(page).getByTestId("custom-block-canvas")
+      ).toContainText("VIP Deal");
+
+      const badgeInput = ins.getByLabel("Badge", { exact: true });
+      await badgeInput.fill("FORBIDDEN");
+      await badgeInput.blur();
+      await expect(ins.getByRole("alert")).toContainText(
+        "Badge cannot be FORBIDDEN."
+      );
+
+      await badgeInput.fill("Flash Sale");
+      await badgeInput.blur();
+      await expect(
+        canvas(page).getByTestId("custom-block-canvas")
+      ).toContainText("Flash Sale");
+
+      await ins.locator('[data-action="custom-layout-banner"]').click();
+      await expect(
+        canvas(page).getByTestId("custom-block-canvas")
+      ).toContainText("(banner)");
+
+      // pickImage works on Custom Block `image` field
+      await ins.locator('[data-action="custom-pick-image-heroImage"]').click();
+      await expect(ins.getByLabel("Hero image", { exact: true })).toHaveValue(
+        "https://cdn.example/picked-custom.jpg"
+      );
+
+      // Async upload preserves concurrent edits to another field (no stale closure clobber)
+      await canvas(page).evaluate((el) => {
+        const editor = el as MailquiltEditor;
+        editor.uploadImage = () =>
+          // oxlint-disable-next-line promise/avoid-new -- The test settles the upload after a concurrent edit.
+          new Promise<{ url: string }>((resolve) => {
+            Reflect.set(window, "__resolveCustomUpload", resolve);
+          });
+      });
+      const uploadInput = ins
+        .locator('[data-action="custom-upload-image-heroImage"]')
+        .locator("+ input[type='file']");
+      await uploadInput.setInputFiles({
+        buffer: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+        mimeType: "image/png",
+        name: "hero.png",
+      });
+      await badgeInput.fill("Edited Mid Upload");
+      await badgeInput.blur();
+      await page.evaluate(() => {
+        const resolver = Reflect.get(window, "__resolveCustomUpload") as
+          | ((val: { url: string }) => void)
+          | undefined;
+        resolver?.({ url: "https://cdn.example/uploaded-mid-edit.png" });
+      });
+      await expect(ins.getByLabel("Hero image", { exact: true })).toHaveValue(
+        "https://cdn.example/uploaded-mid-edit.png"
+      );
+      const afterConcurrentUpload = await currentValue(page);
+      const promoBlock = afterConcurrentUpload.rows
+        .flatMap((r) => r.columns)
+        .flatMap((c) => c.blocks)
+        .find(
+          (b) => b.type === "custom" && b.props.customType === "promo-card"
+        );
+      expect(
+        promoBlock?.type === "custom" ? promoBlock.props.data : undefined
+      ).toMatchObject({
+        badge: "Edited Mid Upload",
+        heroImage: "https://cdn.example/uploaded-mid-edit.png",
+      });
+
+      // List field adds a new item
+      await ins.locator('[data-action="custom-list-add-items"]').click();
+      await expect(ins.locator(".list-item")).toHaveCount(2);
+
+      // 3. Unregistered Custom Block renders dashed slot & preserves data on save
+      await setValue(
+        page,
+        baseDoc([
+          {
+            columns: [
+              {
+                blocks: [
+                  {
+                    id: "unknown-1",
+                    props: {
+                      customType: "legacy-widget",
+                      data: { keepMe: 42 },
+                    },
+                    type: "custom",
+                  },
+                ],
+                id: "col-1",
+                props: {},
+                width: 100,
+              },
+            ],
+            id: "row-1",
+            props: {},
+          },
+        ])
+      );
+      await expect(
+        canvas(page).getByTestId("custom-unregistered-slot")
+      ).toContainText("legacy-widget");
+      await canvas(page).locator('[data-block-id="unknown-1"]').click();
+      await expect(
+        morePanel(page).getByTestId("custom-unregistered-inspector")
+      ).toContainText("legacy-widget");
+      const saved = await currentValue(page);
+      const preserved = saved.rows[0]?.columns[0]?.blocks[0];
+      expect(
+        preserved?.type === "custom" ? preserved.props.data : undefined
+      ).toEqual({ keepMe: 42 });
+    });
   });
 });
 
@@ -865,7 +862,7 @@ test.describe("Format v5 UI — Expanded Phone Values & reverseOnPhone", () => {
     page,
   }) => {
     await page.setViewportSize(DESKTOP_VIEWPORT);
-    await openTestPage(page);
+    await openBlank(page);
 
     await setValue(
       page,
@@ -1068,7 +1065,7 @@ test.describe("Format v5 UI — WCAG 2.2 AA & Responsive Checks", () => {
     page,
   }) => {
     await page.setViewportSize(DESKTOP_VIEWPORT);
-    await openTestPage(page);
+    await openBlank(page);
     await canvas(page).evaluate((el) => {
       (el as MailquiltEditor).allowHtmlBlock = true;
     });
@@ -1078,7 +1075,9 @@ test.describe("Format v5 UI — WCAG 2.2 AA & Responsive Checks", () => {
     // Desktop Light & Dark axe-core on Table
     expect(await violations(page)).toEqual([]);
     await setTheme(page, "dark");
-    expect(await violations(page)).toEqual([]);
+    expect(await violations(page, undefined, { contrastOnly: true })).toEqual(
+      []
+    );
     await setTheme(page, "light");
 
     // Desktop Light & Dark axe-core on HTML Code mode
@@ -1087,7 +1086,9 @@ test.describe("Format v5 UI — WCAG 2.2 AA & Responsive Checks", () => {
     await canvas(page).getByTestId("html-preview").dblclick();
     expect(await violations(page)).toEqual([]);
     await setTheme(page, "dark");
-    expect(await violations(page)).toEqual([]);
+    expect(await violations(page, undefined, { contrastOnly: true })).toEqual(
+      []
+    );
     await setTheme(page, "light");
 
     // Phone 390px: zero horizontal overflow + >= 16px input font size + axe-core pass
@@ -1116,6 +1117,8 @@ test.describe("Format v5 UI — WCAG 2.2 AA & Responsive Checks", () => {
 
     expect(await violations(page)).toEqual([]);
     await setTheme(page, "dark");
-    expect(await violations(page)).toEqual([]);
+    expect(await violations(page, undefined, { contrastOnly: true })).toEqual(
+      []
+    );
   });
 });

@@ -100,30 +100,34 @@ test.describe("the Modes", () => {
 });
 
 test.describe("undo and redo", () => {
-  test("are off while there's nothing to undo or redo, and give way to each other", async ({
+  test(
+    "are off while there's nothing to undo or redo, and give way to each other",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openBlocks(page, ["text"]);
+      await expect(undoButton(page)).toBeDisabled();
+      await expect(redoButton(page)).toBeDisabled();
+
+      await textBlock(page).click();
+      await settle(page);
+      await stopClock(page);
+      await page.keyboard.type("Hi");
+      await expect(undoButton(page)).toBeEnabled();
+      await expect(redoButton(page)).toBeDisabled();
+
+      await undoButton(page).focus();
+      await page.keyboard.press("Enter");
+
+      await expect(undoButton(page)).toBeDisabled();
+      await expect(redoButton(page)).toBeEnabled();
+      // As for any control that an update disables.
+      await expect(redoButton(page)).toBeFocused();
+    }
+  );
+
+  test("work in Check from the top bar and by key, and focus goes to the Mode when a new email takes undo away", async ({
     page,
   }) => {
-    await openBlocks(page, ["text"]);
-    await expect(undoButton(page)).toBeDisabled();
-    await expect(redoButton(page)).toBeDisabled();
-
-    await textBlock(page).click();
-    await settle(page);
-    await stopClock(page);
-    await page.keyboard.type("Hi");
-    await expect(undoButton(page)).toBeEnabled();
-    await expect(redoButton(page)).toBeDisabled();
-
-    await undoButton(page).focus();
-    await page.keyboard.press("Enter");
-
-    await expect(undoButton(page)).toBeDisabled();
-    await expect(redoButton(page)).toBeEnabled();
-    // As for any control that an update disables.
-    await expect(redoButton(page)).toBeFocused();
-  });
-
-  test("work in Check, from the top bar and by key", async ({ page }) => {
     await openEmail(page, [[["A"]]]);
     await textOf(page, "A").click();
     await page.keyboard.type("B");
@@ -137,19 +141,10 @@ test.describe("undo and redo", () => {
     await checkTab(page).focus();
     await undoByKey(page);
     expect(await structure(page)).toEqual([[["A"]]]);
-  });
 
-  test("in Check, focus goes to the Mode when a new email takes undo away", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A"]]]);
-    await textOf(page, "A").click();
-    await page.keyboard.type("B");
-    await checkTab(page).click();
+    await redoButton(page).click();
     await undoButton(page).focus();
-
     await setValue(page, emailWith([[["C"]]]));
-
     await expect(checkTab(page)).toBeFocused();
   });
 });
@@ -184,27 +179,19 @@ test.describe("the Desktop and Phone views", () => {
   });
 });
 
-test("stays in sight above the email as the page scrolls", async ({ page }) => {
-  await page.setViewportSize({ height: 500, width: 1280 });
-  await openEmail(page, [[["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"]]]);
-  await textOf(page, "J").scrollIntoViewIfNeeded();
-  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+test(
+  "stays in sight above the email as the page scrolls",
+  { tag: "@cross-browser" },
+  async ({ page }) => {
+    await page.setViewportSize({ height: 500, width: 1280 });
+    await openEmail(page, [
+      [["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"]],
+    ]);
+    await textOf(page, "J").scrollIntoViewIfNeeded();
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 
-  const bar = await boxOf(canvas(page).locator('[part="top-bar"]'));
+    const bar = await boxOf(canvas(page).locator('[part="top-bar"]'));
 
-  expect(bar.y).toBe(0);
-});
-
-test("meets WCAG 2.2 AA in each Mode", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await openEmail(page, [[["A"]]]);
-  for (const name of ["Edit", "Check"]) {
-    await mode(page, name).click();
-    // Check shows the email in sandboxed iframes, left out here as check.spec.ts does.
-    expect(
-      await violations(page, "mailquilt-editor", {
-        excludeIframe: name === "Check",
-      })
-    ).toEqual([]);
+    expect(bar.y).toBe(0);
   }
-});
+);

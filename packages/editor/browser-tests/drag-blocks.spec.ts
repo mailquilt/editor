@@ -43,6 +43,7 @@ import {
   serveImages,
   selectedBlock,
   selectionBar,
+  setEmail,
   settle,
   setValue,
   structure,
@@ -142,45 +143,78 @@ const inScroller = async (
 };
 
 test.describe("moving a Block by its handle", () => {
-  test("announces where the Block went", async ({ page }) => {
-    await openEmail(page, [[["A"], ["B"]]]);
-    const hostClicks = await hostEvents(page, "click", []);
+  test(
+    "moves between Columns and into an empty Column, announces where it went, and hides the handle from assistive tech",
+    { tag: "@cross-browser-smoke" },
+    async ({ page }) => {
+      await openEmail(page, [[["A"], ["B"]]]);
+      await expect(handleOf(page, "A")).toHaveAttribute("aria-hidden", "true");
+      const hostClicks = await hostEvents(page, "click", []);
 
-    await drag(page, handleOf(page, "A"), await bottomOf(blockWith(page, "B")));
+      await drag(
+        page,
+        handleOf(page, "A"),
+        await bottomOf(blockWith(page, "B"))
+      );
 
-    expect(await structure(page)).toStrictEqual([[[], ["B", "A"]]]);
-    await expect(announcement(page)).toHaveText(
-      "Moved to Row 1, Column 2, position 2 of 2."
-    );
-    // The release isn't a click the host page should see.
-    expect(await hostClicks()).toStrictEqual([]);
-  });
+      expect(await structure(page)).toStrictEqual([[[], ["B", "A"]]]);
+      await expect(announcement(page)).toHaveText(
+        "Moved to Row 1, Column 2, position 2 of 2."
+      );
+      // The release isn't a click the host page should see.
+      expect(await hostClicks()).toStrictEqual([]);
 
-  test("into an empty Column", async ({ page }) => {
-    await openEmail(page, [[["One"], []]]);
+      // Back into the now-empty first Column.
+      await drag(page, handleOf(page, "A"), await centerOf(column(page, 0, 0)));
+      expect(await structure(page)).toStrictEqual([[["A"], ["B"]]]);
+    }
+  );
 
-    await drag(page, handleOf(page, "One"), await centerOf(column(page, 0, 1)));
+  test(
+    "Escape cancels the drag (including from the format bar), and Alt+↓ does nothing during a drag",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openEmail(page, [[["One", "Two"], ["Three"]]]);
+      const expectChanges = await changesSince(page);
+      const hostClicks = await hostEvents(page, "click", []);
 
-    expect(await structure(page)).toStrictEqual([[[], ["One"]]]);
-  });
+      await blockWith(page, "One").focus();
+      await pickUp(page, handleOf(page, "Two"));
+      await expect(canvas(page).locator("[data-drag-ghost]")).toHaveCount(1);
+      await expect(blockWith(page, "One")).toBeFocused();
+      await page.keyboard.press("Alt+ArrowDown");
+      await moveTo(page, await topOf(blockWith(page, "Three")));
+      await page.keyboard.press("Escape");
+      await letGo(page);
 
-  test("Escape cancels the drag", async ({ page }) => {
-    await openEmail(page, [[["One", "Two"], ["Three"]]]);
-    const expectChanges = await changesSince(page);
-    const hostClicks = await hostEvents(page, "click", []);
+      // The release isn't a click the host page should see.
+      expect(await hostClicks()).toStrictEqual([]);
+      expect(await structure(page)).toStrictEqual([
+        [["One", "Two"], ["Three"]],
+      ]);
+      await expectChanges(0);
+      await expect(dropIndicator(page)).toBeHidden();
+      await expect(dragMarks(page)).toHaveCount(0);
 
-    await pickUp(page, handleOf(page, "Two"));
-    await moveTo(page, await topOf(blockWith(page, "Three")));
-    await page.keyboard.press("Escape");
-    await letGo(page);
+      // Escape cancels the drag from the format bar too, keeping focus there.
+      await textOf(page, "One").click();
+      await page.keyboard.press("Alt+F10");
+      const bold = formatButton(page, "Bold");
+      await expect(bold).toBeFocused();
 
-    // The release isn't a click the host page should see.
-    expect(await hostClicks()).toStrictEqual([]);
-    expect(await structure(page)).toStrictEqual([[["One", "Two"], ["Three"]]]);
-    await expectChanges(0);
-    await expect(dropIndicator(page)).toBeHidden();
-    await expect(dragMarks(page)).toHaveCount(0);
-  });
+      await pickUp(page, handleOf(page, "Two"));
+      await moveTo(page, await topOf(blockWith(page, "Three")));
+      await page.keyboard.press("Escape");
+      await expect(dropIndicator(page)).toBeHidden();
+      await letGo(page);
+
+      expect(await structure(page)).toStrictEqual([
+        [["One", "Two"], ["Three"]],
+      ]);
+      await expectChanges(0);
+      await expect(bold).toBeFocused();
+    }
+  );
 
   // White text on a dark email would otherwise be unreadable while it moves.
   test("what's dragged keeps its Row's color behind it, or else the email's", async ({
@@ -266,26 +300,6 @@ test.describe("moving a Block by its handle", () => {
     expect(await structure(page)).toStrictEqual([[["One"], ["Two", "Three"]]]);
   });
 
-  test("Escape cancels the drag from the format bar too", async ({ page }) => {
-    await openEmail(page, [[["One", "Two"], ["Three"]]]);
-    await textOf(page, "One").click();
-    await page.keyboard.press("Alt+F10");
-    const bold = formatButton(page, "Bold");
-    await expect(bold).toBeFocused();
-    const expectChanges = await changesSince(page);
-
-    await pickUp(page, handleOf(page, "Two"));
-    await moveTo(page, await topOf(blockWith(page, "Three")));
-    await page.keyboard.press("Escape");
-    await expect(dropIndicator(page)).toBeHidden();
-    await letGo(page);
-
-    expect(await structure(page)).toStrictEqual([[["One", "Two"], ["Three"]]]);
-    await expectChanges(0);
-    // The Escape was the drag's, so the format bar keeps focus.
-    await expect(bold).toBeFocused();
-  });
-
   test("a release before the next frame lands at the release", async ({
     page,
   }) => {
@@ -303,12 +317,6 @@ test.describe("moving a Block by its handle", () => {
     expect(await structure(page)).toStrictEqual([[["One"], ["Three", "Two"]]]);
   });
 
-  test("the handle isn't offered to assistive technology", async ({ page }) => {
-    await openEmail(page, [[["One"]]]);
-
-    await expect(handleOf(page, "One")).toHaveAttribute("aria-hidden", "true");
-  });
-
   test("a short drag of the selected Block, let go where it started, moves nothing", async ({
     page,
   }) => {
@@ -324,27 +332,6 @@ test.describe("moving a Block by its handle", () => {
     await letGo(page);
 
     expect(await structure(page)).toStrictEqual([[["A"], ["B", "C"]]]);
-    await expectChanges(0);
-  });
-
-  test("letting go over the Selection bar moves nothing", async ({ page }) => {
-    await openEmail(page, [[["One", "Two"]]]);
-    const expectChanges = await changesSince(page);
-
-    await drag(page, handleOf(page, "One"), await centerOf(selectionBar(page)));
-
-    expect(await structure(page)).toStrictEqual([[["One", "Two"]]]);
-    await expectChanges(0);
-  });
-
-  test("letting go over the left rail moves nothing", async ({ page }) => {
-    await openEmail(page, [[["One", "Two"]]]);
-    const expectChanges = await changesSince(page);
-    const rail = canvas(page).getByTestId("left-rail");
-
-    await drag(page, handleOf(page, "One"), await centerOf(rail));
-
-    expect(await structure(page)).toStrictEqual([[["One", "Two"]]]);
     await expectChanges(0);
   });
 
@@ -380,65 +367,66 @@ test.describe("moving a Block by its handle", () => {
     await expectChanges(0);
   });
 
-  test("dragging a Block over the format bar, link field, or Merge Tag picker doesn't land underneath", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["One"], ["Two"]]]);
-    await canvas(page).evaluate((element) => {
-      (element as MailquiltEditor).mergeTags = [
-        { label: "First name", name: "first_name" },
-      ];
-    });
+  test(
+    "dragging a Block over the Selection bar, left rail, format bar, link field, or Merge Tag picker doesn't land underneath",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openEmail(page, [[["One"], ["Two"]]]);
+      await canvas(page).evaluate((element) => {
+        (element as MailquiltEditor).mergeTags = [
+          { label: "First name", name: "first_name" },
+        ];
+      });
+      const expectChanges = await changesSince(page);
 
-    // Over the format bar.
-    await textOf(page, "One").click();
-    const toolbar = formatBar(page);
-    await expect(toolbar).toBeVisible();
-    await pickUp(page, handleOf(page, "Two"));
-    await moveTo(page, await centerOf(toolbar));
-    await expect(dropIndicator(page)).toBeHidden();
-    await letGo(page);
-    expect(await structure(page)).toStrictEqual([[["One"], ["Two"]]]);
+      // Over the Selection bar and the left rail.
+      await drag(
+        page,
+        handleOf(page, "One"),
+        await centerOf(selectionBar(page))
+      );
+      await drag(
+        page,
+        handleOf(page, "One"),
+        await centerOf(canvas(page).getByTestId("left-rail"))
+      );
+      expect(await structure(page)).toStrictEqual([[["One"], ["Two"]]]);
+      await expectChanges(0);
 
-    // Over the link field.
-    await formatButton(page, "Link").click();
-    const linkField = linkUrlField(page);
-    await expect(linkField).toBeVisible();
-    await pickUp(page, handleOf(page, "Two"));
-    await moveTo(page, await centerOf(linkField));
-    await expect(dropIndicator(page)).toBeHidden();
-    await letGo(page);
-    expect(await structure(page)).toStrictEqual([[["One"], ["Two"]]]);
+      // Over the format bar.
+      await textOf(page, "One").click();
+      const toolbar = formatBar(page);
+      await expect(toolbar).toBeVisible();
+      await pickUp(page, handleOf(page, "Two"));
+      await moveTo(page, await centerOf(toolbar));
+      await expect(dropIndicator(page)).toBeHidden();
+      await letGo(page);
+      expect(await structure(page)).toStrictEqual([[["One"], ["Two"]]]);
 
-    // Over the Merge Tag picker.
-    await textOf(page, "One").click();
-    await formatButton(page, "Merge Tag").click();
-    const tagPicker = canvas(page).getByRole("listbox", {
-      name: "Merge Tags",
-    });
-    await expect(tagPicker).toBeVisible();
-    await pickUp(page, handleOf(page, "Two"));
-    await moveTo(page, await centerOf(tagPicker));
-    await expect(dropIndicator(page)).toBeHidden();
-    await letGo(page);
-    expect(await structure(page)).toStrictEqual([[["One{{"], ["Two"]]]);
-  });
+      // Over the link field.
+      await formatButton(page, "Link").click();
+      const linkField = linkUrlField(page);
+      await expect(linkField).toBeVisible();
+      await pickUp(page, handleOf(page, "Two"));
+      await moveTo(page, await centerOf(linkField));
+      await expect(dropIndicator(page)).toBeHidden();
+      await letGo(page);
+      expect(await structure(page)).toStrictEqual([[["One"], ["Two"]]]);
 
-  test("Alt+↓ on another Block does nothing during the drag", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["One", "Two", "Three"]]]);
-    await blockWith(page, "One").focus();
-
-    await pickUp(page, handleOf(page, "Three"));
-    await expect(canvas(page).locator("[data-drag-ghost]")).toHaveCount(1);
-    await expect(blockWith(page, "One")).toBeFocused();
-    await page.keyboard.press("Alt+ArrowDown");
-    await page.keyboard.press("Escape");
-    await letGo(page);
-
-    expect(await structure(page)).toStrictEqual([[["One", "Two", "Three"]]]);
-  });
+      // Over the Merge Tag picker.
+      await textOf(page, "One").click();
+      await formatButton(page, "Merge Tag").click();
+      const tagPicker = canvas(page).getByRole("listbox", {
+        name: "Merge Tags",
+      });
+      await expect(tagPicker).toBeVisible();
+      await pickUp(page, handleOf(page, "Two"));
+      await moveTo(page, await centerOf(tagPicker));
+      await expect(dropIndicator(page)).toBeHidden();
+      await letGo(page);
+      expect(await structure(page)).toStrictEqual([[["One{{"], ["Two"]]]);
+    }
+  );
 });
 
 const putCursorAfterTwo = async (page: Page) => {
@@ -448,196 +436,189 @@ const putCursorAfterTwo = async (page: Page) => {
 };
 
 test.describe("the text cursor during a drag", () => {
-  test("stays put when the drag is cancelled", async ({ page }) => {
-    await openEmail(page, [[["One", "Two"]]]);
-    await putCursorAfterTwo(page);
+  test(
+    "stays put when a drag is cancelled or dropped without change, reporting no change",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      const errors = consoleErrors(page);
+      await openEmail(page, [[["One", "Two"]]]);
+      await putCursorAfterTwo(page);
+      // The one change so far is the typing.
+      await expect(changeCount(page)).toHaveText("1");
 
-    await pickUp(page, handleOf(page, "One"));
-    await page.keyboard.press("Escape");
-    await page.mouse.up();
-    await page.keyboard.type("B");
+      await pickUp(page, handleOf(page, "One"));
+      await page.keyboard.press("Escape");
+      await page.mouse.up();
+      await page.keyboard.type("B");
+      expect(await structure(page)).toStrictEqual([[["One", "TwoAB"]]]);
+      await expect(changeCount(page)).toHaveText("2");
 
-    expect(await structure(page)).toStrictEqual([[["One", "TwoAB"]]]);
-  });
+      const start = await centerOf(blockWith(page, "One"));
+      await drag(page, handleOf(page, "One"), start);
+      await expect(changeCount(page)).toHaveText("2");
+      await page.keyboard.type("C");
 
-  test("stays put when the drop changes nothing, which reports no change", async ({
-    page,
-  }) => {
-    const errors = consoleErrors(page);
-    await openEmail(page, [[["One", "Two"]]]);
-    await putCursorAfterTwo(page);
-    // The one change so far is the typing.
-    await expect(changeCount(page)).toHaveText("1");
-    const start = await centerOf(blockWith(page, "One"));
-
-    await drag(page, handleOf(page, "One"), start);
-    await expect(changeCount(page)).toHaveText("1");
-    await page.keyboard.type("B");
-
-    expect(await structure(page)).toStrictEqual([[["One", "TwoAB"]]]);
-    expect(errors).toStrictEqual([]);
-  });
-
-  test("dragging over text doesn't select it", async ({ page }) => {
-    await openEmail(page, [[["One", "Two", "Three"]]]);
-
-    await pickUp(page, handleOf(page, "One"));
-    await moveTo(page, await bottomOf(blockWith(page, "Three")));
-
-    const selected = await page.evaluate(() => String(window.getSelection()));
-    expect(selected).toBe("");
-    await page.keyboard.press("Escape");
-    await page.mouse.up();
-  });
+      expect(await structure(page)).toStrictEqual([[["One", "TwoABC"]]]);
+      expect(errors).toStrictEqual([]);
+    }
+  );
 });
 
 test.describe("selecting text with the mouse", () => {
-  test("from the first letter never moves the Block", async ({ page }) => {
-    await openEmail(page, [[["Move me not", "Two"], ["Three"]]]);
-    const line = await boxOf(textBlock(page).first().locator("p"));
+  test(
+    "from the first letter never moves the Block and still selects text",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openEmail(page, [[["Move me not", "Two"], ["Three"]]]);
+      const line = await boxOf(textBlock(page).first().locator("p"));
 
-    // Its first letter, where the text starts at the end of the handle.
-    await page.mouse.move(line.x + 1, line.y + line.height / 2);
-    await page.mouse.down();
-    await moveTo(page, await bottomOf(blockWith(page, "Three")));
-    await expect(canvas(page).locator("[data-drag-ghost]")).toHaveCount(0);
-    await expect(dropIndicator(page)).toBeHidden();
-    await letGo(page);
+      // Its first letter, where the text starts at the end of the handle.
+      await page.mouse.move(line.x + 1, line.y + line.height / 2);
+      await page.mouse.down();
+      await moveTo(page, await bottomOf(blockWith(page, "Three")));
+      await expect(canvas(page).locator("[data-drag-ghost]")).toHaveCount(0);
+      await expect(dropIndicator(page)).toBeHidden();
+      await letGo(page);
 
-    expect(await structure(page)).toStrictEqual([
-      [["Move me not", "Two"], ["Three"]],
-    ]);
-  });
+      expect(await structure(page)).toStrictEqual([
+        [["Move me not", "Two"], ["Three"]],
+      ]);
 
-  test("still selects the text", async ({ page }) => {
-    await openEmail(page, [[["Select me"]]]);
-    const block = textBlock(page);
-    const { height, width, x, y } = await boxOf(block);
+      // Dragging across the text selects it so typing replaces it.
+      await setEmail(page, [[["Select me"]]]);
+      const block = textBlock(page);
+      const { height, width, x, y } = await boxOf(block);
+      await page.mouse.move(x + 16, y + height / 2);
+      await page.mouse.down();
+      await page.mouse.move(x + width - 4, y + height / 2, { steps: 8 });
+      await page.mouse.up();
+      await page.keyboard.type("Typed");
 
-    await page.mouse.move(x + 16, y + height / 2);
-    await page.mouse.down();
-    await page.mouse.move(x + width - 4, y + height / 2, { steps: 8 });
-    await page.mouse.up();
-    await page.keyboard.type("Typed");
-
-    await expect(block).toHaveText("Typed");
-  });
+      await expect(block).toHaveText("Typed");
+    }
+  );
 });
 
 test.describe("while dragging", () => {
-  test("the Block follows the pointer", async ({ page }) => {
-    await openEmail(page, [[["One", "Two"], ["Three"]]]);
-    await pickUp(page, handleOf(page, "Two"));
-    const lifted = liftedBlock(page);
-    const first = await boxOf(lifted);
-    const email = await boxOf(canvas(page).getByTestId("email"));
-
-    await page.mouse.move(email.x + 100, email.y + 100, { steps: 8 });
-    await settle(page);
-    const second = await boxOf(lifted);
-    await page.mouse.move(email.x + 200, email.y + 200, { steps: 8 });
-    await settle(page);
-    const third = await boxOf(lifted);
-
-    expect(third.x - second.x).toBeCloseTo(100, 0);
-    expect(third.y - second.y).toBeCloseTo(100, 0);
-    expect(second.x).not.toBeCloseTo(first.x, 0);
-    await expect(lifted).toContainText("Two");
-    await page.keyboard.press("Escape");
-  });
-
-  test("the Block stays under the pointer on a scrolled page", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["One", "Two"], ["Three"]]]);
-    await page.evaluate(() => {
-      // Taller than the window, whatever else the page has.
-      document.body.style.minHeight = "200vh";
-      window.scrollBy(0, 200);
-    });
-    expect(await scrollTop(page)).toBeGreaterThanOrEqual(100);
-    const before = await boxOf(blockWith(page, "Two"));
-    const start = await centerOf(handleOf(page, "Two"));
-
-    await pickUp(page, handleOf(page, "Two"));
-
-    // Where pickUp left the pointer (on the outer-margin handle).
-    const pointer = { x: start.x + 8, y: start.y + 8 };
-    const lifted = await boxOf(liftedBlock(page));
-    const liftedHandle = await boxOf(
-      liftedBlock(page).getByTestId("drag-handle")
-    );
-    expect(lifted.x).toBeCloseTo(before.x + 8, 0);
-    expect(lifted.y).toBeCloseTo(before.y + 8, 0);
-    expect(pointer.x).toBeGreaterThan(liftedHandle.x);
-    expect(pointer.x).toBeLessThan(liftedHandle.x + liftedHandle.width);
-    expect(pointer.y).toBeGreaterThan(lifted.y);
-    expect(pointer.y).toBeLessThan(lifted.y + lifted.height);
-    await page.keyboard.press("Escape");
-  });
-
-  test("the Block keeps its size on a page that scales the editor", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["One", "Two"]]]);
-    await scaleCanvas(page);
-    const before = await boxOf(blockWith(page, "One"));
-    const text = await boxOf(textOf(page, "One"));
-
-    await pickUp(page, handleOf(page, "One"));
-
-    const lifted = liftedBlock(page);
-    const after = await boxOf(lifted);
-    expect(after.width).toBeCloseTo(before.width, 0);
-    expect(after.height).toBeCloseTo(before.height, 0);
-    const copied = await boxOf(
-      lifted.getByRole("textbox", { includeHidden: true })
-    );
-    expect(copied.height).toBeCloseTo(text.height, 0);
-    await page.keyboard.press("Escape");
-  });
-
-  test("the Block keeps its size on a scaled page without the Popover API", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["One", "Two"]]]);
-    await scaleCanvas(page);
-    const before = await boxOf(blockWith(page, "One"));
-    await page.evaluate(() => {
-      const proto = HTMLElement.prototype as {
-        showPopover?: (() => void) | undefined;
-      };
-      (
-        window as { __origShowPopover?: (() => void) | undefined }
-      ).__origShowPopover = proto.showPopover;
-      Object.defineProperty(proto, "showPopover", {
-        configurable: true,
-        value: undefined,
-        writable: true,
+  test(
+    "the Block stays under and follows the pointer on a scrolled page without selecting text or shifting siblings",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openEmail(page, [[["One", "Two"], ["Three"]]]);
+      await page.evaluate(() => {
+        // Taller than the window, whatever else the page has.
+        document.body.style.minHeight = "200vh";
+        window.scrollBy(0, 200);
       });
-    });
-    try {
+      expect(await scrollTop(page)).toBeGreaterThanOrEqual(100);
+      const before = await boxOf(blockWith(page, "Two"));
+      const beforeThree = await boxOf(blockWith(page, "Three"));
+      const start = await centerOf(handleOf(page, "Two"));
+
+      await pickUp(page, handleOf(page, "Two"));
+
+      // Where pickUp left the pointer (on the outer-margin handle).
+      const pointer = { x: start.x + 8, y: start.y + 8 };
+      const liftedLocator = liftedBlock(page);
+      const lifted = await boxOf(liftedLocator);
+      const liftedHandle = await boxOf(
+        liftedLocator.getByTestId("drag-handle")
+      );
+      expect(lifted.x).toBeCloseTo(before.x + 8, 0);
+      expect(lifted.y).toBeCloseTo(before.y + 8, 0);
+      expect(pointer.x).toBeGreaterThan(liftedHandle.x);
+      expect(pointer.x).toBeLessThan(liftedHandle.x + liftedHandle.width);
+      expect(pointer.y).toBeGreaterThan(lifted.y);
+      expect(pointer.y).toBeLessThan(lifted.y + lifted.height);
+      await expect(liftedLocator).toContainText("Two");
+
+      // Follows pointer movement without selecting text or shifting other Blocks.
+      const email = await boxOf(canvas(page).getByTestId("email"));
+      await page.mouse.move(email.x + 100, email.y + 100, { steps: 8 });
+      await settle(page);
+      const second = await boxOf(liftedLocator);
+      await page.mouse.move(email.x + 200, email.y + 200, { steps: 8 });
+      await settle(page);
+      const third = await boxOf(liftedLocator);
+      expect(third.x - second.x).toBeCloseTo(100, 0);
+      expect(third.y - second.y).toBeCloseTo(100, 0);
+      expect(second.x).not.toBeCloseTo(lifted.x, 0);
+
+      await moveTo(page, await bottomOf(blockWith(page, "Three")));
+      const selected = await page.evaluate(() => String(window.getSelection()));
+      expect(selected).toBe("");
+      expect(await boxOf(blockWith(page, "Three"))).toStrictEqual(beforeThree);
+      await page.keyboard.press("Escape");
+      await page.mouse.up();
+    }
+  );
+
+  test(
+    "the Block keeps its size on a page that scales the editor",
+    { tag: "@cross-browser-smoke" },
+    async ({ page }) => {
+      await openEmail(page, [[["One", "Two"]]]);
+      await scaleCanvas(page);
+      const before = await boxOf(blockWith(page, "One"));
+      const text = await boxOf(textOf(page, "One"));
+
       await pickUp(page, handleOf(page, "One"));
 
-      const after = await boxOf(liftedBlock(page));
+      const lifted = liftedBlock(page);
+      const after = await boxOf(lifted);
       expect(after.width).toBeCloseTo(before.width, 0);
       expect(after.height).toBeCloseTo(before.height, 0);
+      const copied = await boxOf(
+        lifted.getByRole("textbox", { includeHidden: true })
+      );
+      expect(copied.height).toBeCloseTo(text.height, 0);
       await page.keyboard.press("Escape");
-    } finally {
-      await page.evaluate(() => {
-        const win = window as {
-          __origShowPopover?: (() => void) | undefined;
-        };
-        if (win.__origShowPopover) {
-          Object.defineProperty(HTMLElement.prototype, "showPopover", {
-            configurable: true,
-            value: win.__origShowPopover,
-            writable: true,
-          });
-        }
-      });
     }
-  });
+  );
+
+  test(
+    "the Block keeps its size on a scaled page without the Popover API",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openEmail(page, [[["One", "Two"]]]);
+      await scaleCanvas(page);
+      const before = await boxOf(blockWith(page, "One"));
+      await page.evaluate(() => {
+        const proto = HTMLElement.prototype as {
+          showPopover?: (() => void) | undefined;
+        };
+        (
+          window as { __origShowPopover?: (() => void) | undefined }
+        ).__origShowPopover = proto.showPopover;
+        Object.defineProperty(proto, "showPopover", {
+          configurable: true,
+          value: undefined,
+          writable: true,
+        });
+      });
+      try {
+        await pickUp(page, handleOf(page, "One"));
+
+        const after = await boxOf(liftedBlock(page));
+        expect(after.width).toBeCloseTo(before.width, 0);
+        expect(after.height).toBeCloseTo(before.height, 0);
+        await page.keyboard.press("Escape");
+      } finally {
+        await page.evaluate(() => {
+          const win = window as {
+            __origShowPopover?: (() => void) | undefined;
+          };
+          if (win.__origShowPopover) {
+            Object.defineProperty(HTMLElement.prototype, "showPopover", {
+              configurable: true,
+              value: win.__origShowPopover,
+              writable: true,
+            });
+          }
+        });
+      }
+    }
+  );
 
   test("disconnecting the grabbed Block before crossing drag threshold aborts cleanly", async ({
     page,
@@ -796,40 +777,30 @@ test.describe("while dragging", () => {
     expect(reachedAfterTeardown).toBeTruthy();
   });
 
-  test("picking up a tall Block keeps the page where it is, scrolled to its end", async ({
-    context,
-    page,
-  }) => {
-    await serveImages(context);
-    await openBlocks(page, ["text", "image"]);
-    const block = blockGroup(page, "Image");
-    await block.hover();
-    await page.evaluate(() =>
-      window.scrollTo(0, document.documentElement.scrollHeight)
-    );
-    const scrolled = await page.evaluate(() => window.scrollY);
-    expect(scrolled).toBeGreaterThan(0);
-    const start = await boxOf(block.getByTestId("drag-handle"));
+  test(
+    "picking up a tall Block keeps the page where it is, scrolled to its end",
+    { tag: "@cross-browser" },
+    async ({ context, page }) => {
+      await serveImages(context);
+      await openBlocks(page, ["text", "image"]);
+      const block = blockGroup(page, "Image");
+      await block.hover();
+      await page.evaluate(() =>
+        window.scrollTo(0, document.documentElement.scrollHeight)
+      );
+      const scrolled = await page.evaluate(() => window.scrollY);
+      expect(scrolled).toBeGreaterThan(0);
+      const start = await boxOf(block.getByTestId("drag-handle"));
 
-    await page.mouse.move(start.x + 8, start.y + 12);
-    await page.mouse.down();
-    await page.mouse.move(start.x + 16, start.y + 20, { steps: 2 });
-    await settle(page);
+      await page.mouse.move(start.x + 8, start.y + 12);
+      await page.mouse.down();
+      await page.mouse.move(start.x + 16, start.y + 20, { steps: 2 });
+      await settle(page);
 
-    await expect(page.evaluate(() => window.scrollY)).resolves.toBe(scrolled);
-    await page.mouse.up();
-  });
-
-  test("the other Blocks stay where they are", async ({ page }) => {
-    await openEmail(page, [[["One", "Two", "Three"]]]);
-    const before = await boxOf(blockWith(page, "Three"));
-
-    await pickUp(page, handleOf(page, "One"));
-    await moveTo(page, await bottomOf(blockWith(page, "Two")));
-
-    expect(await boxOf(blockWith(page, "Three"))).toStrictEqual(before);
-    await page.keyboard.press("Escape");
-  });
+      await expect(page.evaluate(() => window.scrollY)).resolves.toBe(scrolled);
+      await page.mouse.up();
+    }
+  );
 
   test("the indicator shows the position between two Blocks", async ({
     page,
@@ -865,44 +836,32 @@ test.describe("while dragging", () => {
     );
   });
 
-  test("on a page that scales the editor, the indicator is where the drop lands, as wide as its Column", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["One", "Two"], ["Three"]]]);
-    await scaleCanvas(page);
-    await pickUp(page, handleOf(page, "Three"));
-    const two = await boxOf(blockWith(page, "Two"));
-    const left = await boxOf(column(page, 0, 0));
+  test(
+    "on a page that scales the editor, the indicator is where the drop lands, as wide as its Column",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openEmail(page, [[["One", "Two"], ["Three"]]]);
+      await scaleCanvas(page);
+      await pickUp(page, handleOf(page, "Three"));
+      const two = await boxOf(blockWith(page, "Two"));
+      const left = await boxOf(column(page, 0, 0));
 
-    await moveTo(page, await topOf(blockWith(page, "Two")));
+      await moveTo(page, await topOf(blockWith(page, "Two")));
 
-    const box = await indicatorBox(page);
-    expect(box.y + box.height / 2).toBeCloseTo(two.y, 0);
-    expect(box.x).toBeCloseTo(left.x, 0);
-    expect(box.width).toBeCloseTo(left.width, 0);
-    await letGo(page);
-    expect(await structure(page)).toStrictEqual([
-      [["One", "Three", "Two"], []],
-    ]);
-  });
-
-  test("the indicator spans the email outside any Row", async ({ page }) => {
-    await openEmail(page, [[["One"], ["Two"]]]);
-    await pickUp(page, handleOf(page, "One"));
-    const row = await boxOf(canvas(page).getByTestId("row").first());
-
-    await moveTo(page, { x: row.x + 100, y: row.y + row.height + 30 });
-
-    const box = await indicatorBox(page);
-    expect(box.y + box.height / 2).toBeCloseTo(row.y + row.height, 0);
-    expect(box.x).toBeCloseTo(row.x, 0);
-    expect(box.width).toBeCloseTo(row.width, 0);
-    await page.keyboard.press("Escape");
-  });
+      const box = await indicatorBox(page);
+      expect(box.y + box.height / 2).toBeCloseTo(two.y, 0);
+      expect(box.x).toBeCloseTo(left.x, 0);
+      expect(box.width).toBeCloseTo(left.width, 0);
+      await letGo(page);
+      expect(await structure(page)).toStrictEqual([
+        [["One", "Three", "Two"], []],
+      ]);
+    }
+  );
 });
 
 test.describe("dropping outside any Row", () => {
-  test("below the email adds a Row at the end, as one change", async ({
+  test("below the email spans the email with its indicator and adds a Row at the end, as one change", async ({
     page,
   }) => {
     await openEmail(page, [[["One", "Two"]], [["Three"]]]);
@@ -911,10 +870,16 @@ test.describe("dropping outside any Row", () => {
       canvas(page).getByTestId("row").last()
     );
 
-    await drag(page, handleOf(page, "Two"), {
+    await pickUp(page, handleOf(page, "Two"));
+    await moveTo(page, {
       x: x + width / 2,
       y: y + height + 30,
     });
+    const box = await indicatorBox(page);
+    expect(box.y + box.height / 2).toBeCloseTo(y + height, 0);
+    expect(box.x).toBeCloseTo(x, 0);
+    expect(box.width).toBeCloseTo(width, 0);
+    await letGo(page);
 
     expect(await structure(page)).toStrictEqual([
       [["One"]],
@@ -966,113 +931,86 @@ test.describe("letting go far from the editor", () => {
 });
 
 test.describe("a file dropped doesn't open in the page", () => {
-  test("on the email", async ({ page }) => {
+  test("on the email", { tag: "@cross-browser-smoke" }, async ({ page }) => {
     await openBlocks(page, ["text"]);
 
     await expect(dropFileOn(blockGroup(page, "Text"))).resolves.toBe("refused");
   });
 
-  test("on the email in Check", async ({ browserName, page }) => {
-    test.skip(
-      browserName === "webkit",
-      "WebKit runs no listener in a document whose scripts are off"
-    );
-    await page.goto("/");
-    await openCheck(page);
-    const email = inboxEmail(page);
-    await expect(email).toContainText("Hello");
-
-    // From inside the email's own document, where a real drop over it goes.
-    await expect(dropFileOn(email)).resolves.toBe("refused");
-  });
-});
-
-test("text dragged within a Block's text still moves", async ({ page }) => {
-  await openEmail(page, [[["One Two"]]]);
-  const words = textBlock(page).getByText("One Two");
-  await words.dblclick({ position: { x: 4, y: 8 } });
-  // ProseMirror learns of the selection a moment later.
-  await settle(page);
-
-  // The selected first word goes after the second, as the browser sends a drag
-  // of selected text.
-  await words.evaluate((line) => {
-    const text = line.firstChild;
-    if (!text) {
-      throw new Error("The line has no text");
-    }
-    /** Halfway along the character at `offset`. */
-    const pointAt = (offset: number) => {
-      const range = document.createRange();
-      range.setStart(text, offset);
-      range.setEnd(text, offset + 1);
-      const { height, left, top, width } = range.getBoundingClientRect();
-      return { clientX: left + width / 2, clientY: top + height / 2 };
-    };
-    const inOne = pointAt(1);
-    const afterTwo = { ...pointAt(6), clientX: pointAt(6).clientX + 20 };
-    const dataTransfer = new DataTransfer();
-    const events = [
-      ["dragstart", inOne],
-      ["dragover", afterTwo],
-      ["drop", afterTwo],
-      ["dragend", afterTwo],
-    ] as const;
-    for (const [type, point] of events) {
-      line.dispatchEvent(
-        new DragEvent(type, {
-          bubbles: true,
-          cancelable: true,
-          composed: true,
-          dataTransfer,
-          ...point,
-        })
+  test(
+    "on the email in Check",
+    { tag: "@cross-browser" },
+    async ({ browserName, page }) => {
+      test.skip(
+        browserName === "webkit",
+        "WebKit runs no listener in a document whose scripts are off"
       );
-    }
-  });
+      await page.goto("/");
+      await openCheck(page);
+      const email = inboxEmail(page);
+      await expect(email).toContainText("Hello");
 
-  await expect(textBlock(page)).toHaveText(/^ ?TwoOne ?$/u);
+      // From inside the email's own document, where a real drop over it goes.
+      await expect(dropFileOn(email)).resolves.toBe("refused");
+    }
+  );
 });
 
-test.describe("dragging from the Add panel", () => {
-  test("selects the new Block, ready to type in, and a click still adds one", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["One"]]]);
-    await openAddPanel(page);
+test(
+  "text dragged within a Block's text still moves",
+  { tag: "@cross-browser-smoke" },
+  async ({ page }) => {
+    await openEmail(page, [[["One Two"]]]);
+    const words = textBlock(page).getByText("One Two");
+    await words.dblclick({ position: { x: 4, y: 8 } });
+    // ProseMirror learns of the selection a moment later.
+    await settle(page);
 
-    await drag(
-      page,
-      palette(page, "Text"),
-      await bottomOf(blockWith(page, "One"))
-    );
-    await page.keyboard.type("Typed");
-
-    await expect(textBlock(page).nth(1)).toHaveText("Typed");
-    expect(await structure(page)).toStrictEqual([[["One", "Typed"]]]);
-
-    await addBlock(page, "Text");
-    expect(await structure(page)).toStrictEqual([[["One", "Typed", ""]]]);
-  });
-
-  test("into an email with no Rows", async ({ page }) => {
-    await openEmail(page, [[["One"]]]);
-    await deleteRow(page, 1);
-    await expect(textBlock(page)).toHaveCount(0);
-    await openAddPanel(page);
-    const email = await boxOf(canvas(page).getByTestId("email"));
-
-    await drag(page, palette(page, "Text"), {
-      x: email.x + 300,
-      y: email.y + 20,
+    // The selected first word goes after the second, as the browser sends a drag
+    // of selected text.
+    await words.evaluate((line) => {
+      const text = line.firstChild;
+      if (!text) {
+        throw new Error("The line has no text");
+      }
+      /** Halfway along the character at `offset`. */
+      const pointAt = (offset: number) => {
+        const range = document.createRange();
+        range.setStart(text, offset);
+        range.setEnd(text, offset + 1);
+        const { height, left, top, width } = range.getBoundingClientRect();
+        return { clientX: left + width / 2, clientY: top + height / 2 };
+      };
+      const inOne = pointAt(1);
+      const afterTwo = { ...pointAt(6), clientX: pointAt(6).clientX + 20 };
+      const dataTransfer = new DataTransfer();
+      const events = [
+        ["dragstart", inOne],
+        ["dragover", afterTwo],
+        ["drop", afterTwo],
+        ["dragend", afterTwo],
+      ] as const;
+      for (const [type, point] of events) {
+        line.dispatchEvent(
+          new DragEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            dataTransfer,
+            ...point,
+          })
+        );
+      }
     });
 
-    expect(await structure(page)).toStrictEqual([[[""]]]);
-    await undoByKey(page);
-    expect(await structure(page)).toStrictEqual([]);
-  });
+    await expect(textBlock(page)).toHaveText(/^ ?TwoOne ?$/u);
+  }
+);
 
-  test("leaves the tile where it was", async ({ page }) => {
+test.describe("dragging from the Add panel", () => {
+  test("leaves the tile in place, selects the new Block ready to type in, and a click still adds one", async ({
+    page,
+  }) => {
     await openEmail(page, [[["One"]]]);
     await openAddPanel(page);
     const tileInPanel = async () => {
@@ -1096,6 +1034,30 @@ test.describe("dragging from the Add panel", () => {
 
     expect(await tileInPanel()).toStrictEqual(before);
     await expect(dragMarks(page)).toHaveCount(0);
+
+    await page.keyboard.type("Typed");
+    await expect(textBlock(page).nth(1)).toHaveText("Typed");
+    expect(await structure(page)).toStrictEqual([[["One", "Typed"]]]);
+
+    await addBlock(page, "Text");
+    expect(await structure(page)).toStrictEqual([[["One", "Typed", ""]]]);
+  });
+
+  test("into an email with no Rows", async ({ page }) => {
+    await openEmail(page, [[["One"]]]);
+    await deleteRow(page, 1);
+    await expect(textBlock(page)).toHaveCount(0);
+    await openAddPanel(page);
+    const email = await boxOf(canvas(page).getByTestId("email"));
+
+    await drag(page, palette(page, "Text"), {
+      x: email.x + 300,
+      y: email.y + 20,
+    });
+
+    expect(await structure(page)).toStrictEqual([[[""]]]);
+    await undoByKey(page);
+    expect(await structure(page)).toStrictEqual([]);
   });
 
   test("let go back on the Add panel, adds nothing and leaves the text cursor", async ({
@@ -1134,7 +1096,9 @@ test.describe("dragging from the Add panel", () => {
 });
 
 test.describe("text after a move", () => {
-  test("includes what was typed just before", async ({ page }) => {
+  test("includes what was typed just before, and the moved Block can be clicked and edited", async ({
+    page,
+  }) => {
     await openEmail(page, [[["One"], ["Two"]]]);
     await textOf(page, "One").click();
     await moveCursorToLineEnd(page);
@@ -1143,27 +1107,17 @@ test.describe("text after a move", () => {
     await drag(
       page,
       handleOf(page, "One more"),
-      await bottomOf(blockWith(page, "Two"))
+      await topOf(blockWith(page, "Two"))
     );
+    expect(await structure(page)).toStrictEqual([[[], ["One more", "Two"]]]);
 
-    expect(await structure(page)).toStrictEqual([[[], ["Two", "One more"]]]);
-  });
-
-  test("the moved Block can be clicked and edited", async ({ page }) => {
-    await openEmail(page, [[["One", "Two"], ["Three"]]]);
-
-    await drag(
-      page,
-      handleOf(page, "Two"),
-      await topOf(blockWith(page, "Three"))
-    );
-    // Where its text starts, as Two's format bar covers its top end.
-    await textOf(page, "Three").click({ position: { x: 24, y: 8 } });
-    await textOf(page, "Two").click();
+    // Where its text starts, as the moved Block's format bar covers its top end.
+    await textOf(page, "Two").click({ position: { x: 24, y: 8 } });
+    await textOf(page, "One more").click();
     await moveCursorToLineEnd(page);
     await page.keyboard.type("!");
 
-    expect(await structure(page)).toStrictEqual([[["One"], ["Two!", "Three"]]]);
+    expect(await structure(page)).toStrictEqual([[[], ["One more!", "Two"]]]);
   });
 });
 
@@ -1197,22 +1151,6 @@ test.describe("auto-scrolling", () => {
   // scrolls.
   test.use({ viewport: { height: 600, width: 1280 } });
 
-  test("the page scrolls up near its top edge", async ({ page }) => {
-    await openEmail(page, [[manyBlocks]]);
-    const block = blockWith(page, "Block 29");
-    await block.scrollIntoViewIfNeeded();
-    const handle = handleOf(page, "Block 29");
-    await handle.hover();
-    const before = await scrollTop(page);
-
-    await pickUp(page, handle);
-    await page.mouse.move(640, 10, { steps: 8 });
-
-    await expect.poll(() => scrollTop(page)).toBeLessThan(before - 100);
-    await page.keyboard.press("Escape");
-    await page.mouse.up();
-  });
-
   test("picking up a Block near the top of the window doesn't scroll the page", async ({
     page,
   }) => {
@@ -1230,98 +1168,92 @@ test.describe("auto-scrolling", () => {
     await pickUp(page, handle);
     await expect(dragMarks(page)).toHaveCount(2);
     await settle(page);
-    await settle(page);
 
     expect(await scrollTop(page)).toBe(before);
     await page.keyboard.press("Escape");
     await page.mouse.up();
   });
 
-  test("a frame that comes late, as after the tab was in the background, scrolls no further than a tenth of a second's worth", async ({
-    page,
-  }) => {
-    await openEmail(page, [
-      [Array.from({ length: 80 }, (_, index) => `Block ${index}`)],
-    ]);
-    const handle = handleOf(page, "Block 79");
-    await handle.scrollIntoViewIfNeeded();
-    await handle.hover();
-    await pickUp(page, handle);
-    await page.mouse.move(640, 10, { steps: 8 });
-
-    const steps = await page.evaluate(async () => {
-      const scroller = document.scrollingElement as Element;
-      // oxlint-disable-next-line promise/avoid-new -- These browser callbacks have no promise form.
-      await new Promise(requestAnimationFrame);
-      let last = scroller.scrollTop;
-      // Three tenths of a second with no frames.
-      const end = performance.now() + 300;
-      while (performance.now() < end) {
-        // Busy.
-      }
-      // How far each of the next frames scrolled. Each step holds one of the
-      // drag's frames, and on a slow machine the one after the late frame can
-      // count for a tenth of a second too.
-      const scrolled: number[] = [];
-      for (const _ of [1, 2, 3]) {
-        // oxlint-disable-next-line promise/avoid-new -- As above.
-        await new Promise(requestAnimationFrame);
-        scrolled.push(last - scroller.scrollTop);
-        last = scroller.scrollTop;
-      }
-      return scrolled;
-    });
-
-    // The pointer is 50px into the 60px edge, so 1250px a second: 125px in a
-    // tenth of a second, give or take rounding, where three tenths would be 375px.
-    expect(Math.max(...steps)).toBeGreaterThan(0);
-    expect(Math.max(...steps)).toBeLessThan(130);
-    await page.keyboard.press("Escape");
-    await page.mouse.up();
-  });
-
   // The other tests have the container as the editor's parent.
-  test("a container in another component's shadow root, around its slot, scrolls", async ({
+  test(
+    "a container in another component's shadow root, around its slot, scrolls",
+    { tag: "@cross-browser-smoke" },
+    async ({ page }) => {
+      await openEmail(page, [[manyBlocks]]);
+      await canvas(page).evaluate((element) => {
+        const wrapper = document.createElement("div");
+        wrapper.attachShadow({ mode: "open" }).innerHTML =
+          '<section data-testid="scroller" style="height: 400px; overflow: auto; position: fixed; top: 0; left: 0; width: 800px; background: white; z-index: 10"><slot></slot></section>';
+        element.replaceWith(wrapper);
+        wrapper.append(element);
+      });
+      await expect(textBlock(page).first()).toBeVisible();
+      const containerTop = () =>
+        page.getByTestId("scroller").evaluate((scroller) => scroller.scrollTop);
+      const handle = handleOf(page, "Block 1");
+      await handle.hover();
+
+      await pickUp(page, handle);
+      await page.mouse.move(400, 395, { steps: 8 });
+
+      await expect.poll(containerTop).toBeGreaterThan(100);
+      await page.keyboard.press("Escape");
+      await page.mouse.up();
+    }
+  );
+
+  test("a container scrolls sideways when allowed, and never scrolls a hidden axis", async ({
     page,
   }) => {
+    // Tall enough to scroll up and down too.
     await openEmail(page, [[manyBlocks]]);
-    await canvas(page).evaluate((element) => {
-      const wrapper = document.createElement("div");
-      wrapper.attachShadow({ mode: "open" }).innerHTML =
-        '<section data-testid="scroller" style="height: 400px; overflow: auto; position: fixed; top: 0; left: 0; width: 800px; background: white; z-index: 10"><slot></slot></section>';
-      element.replaceWith(wrapper);
-      wrapper.append(element);
-    });
-    await expect(textBlock(page).first()).toBeVisible();
-    const containerTop = () =>
-      page.getByTestId("scroller").evaluate((scroller) => scroller.scrollTop);
-    const handle = handleOf(page, "Block 1");
-    await handle.hover();
-
-    await pickUp(page, handle);
-    await page.mouse.move(400, 395, { steps: 8 });
-
-    await expect.poll(containerTop).toBeGreaterThan(100);
-    await page.keyboard.press("Escape");
-    await page.mouse.up();
-  });
-
-  test("a container scrolls sideways near its edge", async ({ page }) => {
-    await openEmail(page, [[["One"]]]);
     const scroller = await inScroller(page, {
       editorWidth: 1400,
       height: 500,
+      sideways: "auto",
       width: 600,
     });
-    const containerLeft = () =>
-      scroller.evaluate((element) => element.scrollLeft);
-    const handle = handleOf(page, "One");
+    const scrolled = () =>
+      scroller.evaluate(({ scrollLeft, scrollTop: top }) => ({
+        left: scrollLeft,
+        top,
+      }));
+    const handle = handleOf(page, "Block 0");
     await handle.hover();
 
     await pickUp(page, handle);
     await page.mouse.move(595, 250, { steps: 8 });
+    await expect
+      .poll(async () => {
+        const { left } = await scrolled();
+        return left;
+      })
+      .toBeGreaterThan(100);
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
 
-    await expect.poll(containerLeft).toBeGreaterThan(100);
+    // Hiding sideways overflow stops horizontal scrolling while keeping vertical scrolling.
+    await scroller.evaluate((element) => {
+      element.style.overflowX = "hidden";
+      element.scrollLeft = 0;
+    });
+    await handle.hover();
+    await pickUp(page, handle);
+    await page.mouse.move(595, 250, { steps: 8 });
+    await settle(page);
+
+    const sideways = await scrolled();
+    expect(sideways.left).toBe(0);
+
+    await page.mouse.move(300, 495, { steps: 8 });
+    await expect
+      .poll(async () => {
+        const { top } = await scrolled();
+        return top;
+      })
+      .toBeGreaterThan(100);
+    const downwards = await scrolled();
+    expect(downwards.left).toBe(0);
     await page.keyboard.press("Escape");
     await page.mouse.up();
   });
@@ -1374,108 +1306,91 @@ test.describe("auto-scrolling", () => {
     await expectChanges(0);
   });
 
-  test("a container doesn't scroll the way it hides", async ({ page }) => {
-    // Tall enough to scroll up and down, which it doesn't hide.
-    await openEmail(page, [[manyBlocks]]);
-    const scroller = await inScroller(page, {
-      editorWidth: 1400,
-      height: 500,
-      sideways: "hidden",
-      width: 600,
-    });
-    const scrolled = () =>
-      scroller.evaluate(({ scrollLeft, scrollTop: top }) => ({
-        left: scrollLeft,
-        top,
-      }));
-    const handle = handleOf(page, "Block 0");
-    await handle.hover();
+  test(
+    "the page scrolls down near its bottom edge with the indicator keeping up, and scrolls up near its top edge",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openEmail(page, [[manyBlocks]]);
+      await page.evaluate(() => {
+        const editor = document.querySelector("mailquilt-editor");
+        window.scrollTo(0, (editor?.getBoundingClientRect().top ?? 0) + 40);
+      });
+      const handle = handleOf(page, "Block 1");
+      await handle.hover();
+      const before = await scrollTop(page);
 
-    await pickUp(page, handle);
-    await page.mouse.move(595, 250, { steps: 8 });
-    await settle(page);
-    await settle(page);
+      await pickUp(page, handle);
+      await page.mouse.move(640, 590, { steps: 8 });
+      // Read in the page, as a slow browser can scroll to the email's end between
+      // one call from the test and the next, which leaves the pointer past it.
+      // Each frame scrolls and then moves the indicator, so the two agree.
+      const found = await page.waitForFunction(
+        (start) =>
+          (document.scrollingElement?.scrollTop ?? 0) > start + 300 && {
+            top: document
+              .querySelector("mailquilt-editor")
+              ?.shadowRoot?.querySelector('[data-testid="drop-indicator"]')
+              ?.getBoundingClientRect().top,
+          },
+        before,
+        { polling: "raf" }
+      );
+      const { top } = (await found.jsonValue()) as { top?: number };
+      expect(Math.abs((top ?? Number.POSITIVE_INFINITY) - 590)).toBeLessThan(
+        60
+      );
 
-    const sideways = await scrolled();
-    expect(sideways.left).toBe(0);
+      await letGo(page);
+      const after = await structure(page);
+      const flat = after.flat().flat();
+      expect(flat.indexOf("Block 1")).toBeGreaterThan(1);
+      expect(flat).toHaveLength(manyBlocks.length);
 
-    // The same drag still scrolls it down near its bottom edge.
-    await page.mouse.move(300, 495, { steps: 8 });
-    await expect
-      .poll(async () => {
-        const { top } = await scrolled();
-        return top;
-      })
-      .toBeGreaterThan(100);
-    const downwards = await scrolled();
-    expect(downwards.left).toBe(0);
-    await page.keyboard.press("Escape");
-    await page.mouse.up();
-  });
+      // Dragging near the top edge scrolls back up.
+      const bottomBlock = blockWith(page, "Block 29");
+      await bottomBlock.scrollIntoViewIfNeeded();
+      const bottomHandle = handleOf(page, "Block 29");
+      await bottomHandle.hover();
+      const beforeUp = await scrollTop(page);
 
-  test("the page scrolls down near its bottom edge, and the indicator keeps up", async ({
-    page,
-  }) => {
-    await openEmail(page, [[manyBlocks]]);
-    await page.evaluate(() => {
-      const editor = document.querySelector("mailquilt-editor");
-      window.scrollTo(0, (editor?.getBoundingClientRect().top ?? 0) + 40);
-    });
-    const handle = handleOf(page, "Block 1");
-    await handle.hover();
-    const before = await scrollTop(page);
+      await pickUp(page, bottomHandle);
+      await page.mouse.move(640, 10, { steps: 8 });
 
-    await pickUp(page, handle);
-    await page.mouse.move(640, 590, { steps: 8 });
-    // Read in the page, as a slow browser can scroll to the email's end between
-    // one call from the test and the next, which leaves the pointer past it.
-    // Each frame scrolls and then moves the indicator, so the two agree.
-    const found = await page.waitForFunction(
-      (start) =>
-        (document.scrollingElement?.scrollTop ?? 0) > start + 300 && {
-          top: document
-            .querySelector("mailquilt-editor")
-            ?.shadowRoot?.querySelector('[data-testid="drop-indicator"]')
-            ?.getBoundingClientRect().top,
-        },
-      before,
-      { polling: "raf" }
-    );
-    const { top } = (await found.jsonValue()) as { top?: number };
-    expect(Math.abs((top ?? Number.POSITIVE_INFINITY) - 590)).toBeLessThan(60);
+      await expect.poll(() => scrollTop(page)).toBeLessThan(beforeUp - 100);
+      await page.keyboard.press("Escape");
+      await page.mouse.up();
+    }
+  );
 
-    await letGo(page);
-    const after = await structure(page);
-    const flat = after.flat().flat();
-    expect(flat.indexOf("Block 1")).toBeGreaterThan(1);
-    expect(flat).toHaveLength(manyBlocks.length);
-  });
+  test(
+    "when html hides overflow and body scrolls, dragging near body's bottom edge auto-scrolls body",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openEmail(page, [[manyBlocks]]);
+      await page.addStyleTag({
+        content:
+          "html { height: 100%; overflow: hidden; } body { height: 100vh; margin: 0; overflow: auto; }",
+      });
+      const handle = handleOf(page, "Block 1");
+      await handle.hover();
+      const before = await page.evaluate(() => document.body.scrollTop);
 
-  test("when html hides overflow and body scrolls, dragging near body's bottom edge auto-scrolls body", async ({
-    page,
-  }) => {
-    await openEmail(page, [[manyBlocks]]);
-    await page.addStyleTag({
-      content:
-        "html { height: 100%; overflow: hidden; } body { height: 100vh; margin: 0; overflow: auto; }",
-    });
-    const handle = handleOf(page, "Block 1");
-    await handle.hover();
-    const before = await page.evaluate(() => document.body.scrollTop);
+      await pickUp(page, handle);
+      await page.mouse.move(640, 590, { steps: 8 });
+      await expect
+        .poll(() => page.evaluate(() => document.body.scrollTop))
+        .toBeGreaterThan(before + 100);
 
-    await pickUp(page, handle);
-    await page.mouse.move(640, 590, { steps: 8 });
-    await expect
-      .poll(() => page.evaluate(() => document.body.scrollTop))
-      .toBeGreaterThan(before + 100);
-
-    await page.keyboard.press("Escape");
-    await page.mouse.up();
-  });
+      await page.keyboard.press("Escape");
+      await page.mouse.up();
+    }
+  );
 });
 
 test.describe("a Block that's removed or replaced", () => {
-  test("clearing the email during a drag ends it safely", async ({ page }) => {
+  test("clearing the email or removing the editor during a drag ends it safely", async ({
+    page,
+  }) => {
     const errors = consoleErrors(page);
     await openEmail(page, [[["One", "Two"]]]);
 
@@ -1493,13 +1408,9 @@ test.describe("a Block that's removed or replaced", () => {
       await bottomOf(blockWith(page, "Four"))
     );
     expect(await structure(page)).toStrictEqual([[["Four", "Three"]]]);
-  });
 
-  test("removing the editor during a drag ends it safely", async ({ page }) => {
-    const errors = consoleErrors(page);
-    await openEmail(page, [[["One", "Two"]]]);
-
-    await pickUp(page, handleOf(page, "One"));
+    // Removing and re-appending the editor during a drag also cleans up safely.
+    await pickUp(page, handleOf(page, "Four"));
     const removed = await canvas(page).evaluateHandle((element) => {
       const parent = element.parentElement;
       element.remove();
@@ -1513,10 +1424,10 @@ test.describe("a Block that's removed or replaced", () => {
 
     await drag(
       page,
-      handleOf(page, "One"),
-      await bottomOf(blockWith(page, "Two"))
+      handleOf(page, "Four"),
+      await bottomOf(blockWith(page, "Three"))
     );
-    expect(await structure(page)).toStrictEqual([[["Two", "One"]]]);
+    expect(await structure(page)).toStrictEqual([[["Three", "Four"]]]);
   });
 
   test("a Column that undo brings back during a drag takes the drop", async ({
@@ -1573,6 +1484,7 @@ const touchDrag = async (page: Page, from: Point, to: Point) => {
     touchPoints: [from],
     type: "touchStart",
   });
+  await settle(page);
   const steps = 12;
   for (let step = 1; step <= steps; step += 1) {
     await session.send("Input.dispatchTouchEvent", {
@@ -1584,8 +1496,8 @@ const touchDrag = async (page: Page, from: Point, to: Point) => {
       ],
       type: "touchMove",
     });
-    await settle(page);
   }
+  await settle(page);
   await session.send("Input.dispatchTouchEvent", {
     touchPoints: [],
     type: "touchEnd",

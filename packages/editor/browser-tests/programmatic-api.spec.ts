@@ -153,141 +153,94 @@ test.describe("programmatic API on <mailquilt-editor>", () => {
     expect(errorMessage).toBe("<mailquilt-editor> has no document");
   });
 
-  test("external updateBlockProps on a focused Text Block updates ProseMirror immediately without dropping focus or throwing on clamped cursor", async ({
-    page,
-  }) => {
-    const warnings: string[] = [];
-    page.on("console", (message) => {
-      if (message.type() === "warning" || message.type() === "error") {
-        warnings.push(message.text());
-      }
-    });
+  test(
+    "external updateBlockProps on a focused Text Block updates ProseMirror immediately without dropping focus or throwing on clamped cursor",
+    { tag: "@cross-browser-smoke" },
+    async ({ page }) => {
+      const warnings: string[] = [];
+      page.on("console", (message) => {
+        if (message.type() === "warning" || message.type() === "error") {
+          warnings.push(message.text());
+        }
+      });
 
-    await setEmail(page, [[["Hello world, this is a longer sentence."]]]);
-    const email = await currentValue(page);
-    const blockId = email.rows[0]?.columns[0]?.blocks[0]?.id ?? "";
+      await setEmail(page, [[["Hello world, this is a longer sentence."]]]);
+      const email = await currentValue(page);
+      const blockId = email.rows[0]?.columns[0]?.blocks[0]?.id ?? "";
 
-    await focusStartOfTextBlock(page);
-    await moveCursorToLineEnd(page);
-    await settle(page);
+      await focusStartOfTextBlock(page);
+      await moveCursorToLineEnd(page);
+      await settle(page);
 
-    const result = await applyCommand(page, {
-      blockId,
-      props: { content: docWith("Hi") },
-      type: "updateBlockProps",
-    });
-    expect(result).toStrictEqual({ ok: true });
-    await expect(textBlock(page)).toHaveText("Hi");
-    await expect(textBlock(page)).toBeFocused();
-
-    // Typing continues cleanly at the clamped cursor position as a new undo step.
-    await page.keyboard.type("!");
-    await expect(textBlock(page)).toHaveText("Hi!");
-    expect(await structure(page)).toStrictEqual([[["Hi!"]]]);
-
-    await undoByKey(page);
-    await expect(textBlock(page)).toHaveText("Hi");
-    await undoByKey(page);
-    await expect(textBlock(page)).toHaveText(
-      "Hello world, this is a longer sentence."
-    );
-    expect(warnings).toStrictEqual([]);
-  });
-
-  test("external updateBlockProps on a focused Heading Block updates ProseMirror immediately without dropping focus", async ({
-    page,
-  }) => {
-    const base = emailWith([[["Placeholder"]]]);
-    const headingEmail = {
-      ...base,
-      rows: [
-        {
-          columns: [
-            {
-              blocks: [
-                {
-                  id: "heading-1",
-                  props: {
-                    content: docWith("Original Heading"),
-                    level: 2 as const,
-                  },
-                  type: "heading" as const,
-                },
-              ],
-              id: "column-0-0",
-              props: {},
-              width: 100,
-            },
-          ],
-          id: "row-0",
-          props: {},
-        },
-      ],
-    };
-    await setValue(page, headingEmail);
-    const headingBox = page.getByRole("textbox", { name: "Heading Block" });
-
-    await headingBox.click();
-    await expect(headingBox).toBeFocused();
-    await moveCursorToLineEnd(page);
-    await settle(page);
-
-    const result = await applyCommand(page, {
-      blockId: "heading-1",
-      props: { content: docWith("Short") },
-      type: "updateBlockProps",
-    });
-    expect(result).toStrictEqual({ ok: true });
-    await expect(headingBox).toHaveText("Short");
-    await expect(headingBox).toBeFocused();
-
-    await page.keyboard.type("!");
-    await expect(headingBox).toHaveText("Short!");
-  });
-
-  test("external updateBlockProps on an unfocused Text Block does not steal focus, and local typing keeps undo merging", async ({
-    page,
-  }) => {
-    await setEmail(page, [[["First", "Second"]]]);
-    const email = await currentValue(page);
-    const firstId = email.rows[0]?.columns[0]?.blocks[0]?.id ?? "";
-    const secondId = email.rows[0]?.columns[0]?.blocks[1]?.id ?? "";
-    const first = textBlock(page).first();
-    const second = textBlock(page).last();
-
-    await stopClock(page);
-    await first.click();
-    await expect(first).toBeFocused();
-    await page.keyboard.type("ab");
-    await expect(first).toHaveText("Firstab");
-
-    // External update on the second Block leaves focus on the first.
-    expect(
-      await applyCommand(page, {
-        blockId: secondId,
-        props: { content: docWith("Updated remotely") },
+      const result = await applyCommand(page, {
+        blockId,
+        props: { content: docWith("Hi") },
         type: "updateBlockProps",
-      })
-    ).toStrictEqual({ ok: true });
-    await expect(second).toHaveText("Updated remotely");
-    await expect(first).toBeFocused();
+      });
+      expect(result).toStrictEqual({ ok: true });
+      await expect(textBlock(page)).toHaveText("Hi");
+      await expect(textBlock(page)).toBeFocused();
 
-    // Non-content update on the focused Block leaves text and focus untouched.
-    expect(
-      await applyCommand(page, {
-        blockId: firstId,
-        props: { color: "#1d4ed8" },
-        type: "updateBlockProps",
-      })
-    ).toStrictEqual({ ok: true });
-    await expect(first).toBeFocused();
+      // Typing continues cleanly at the clamped cursor position as a new undo step.
+      await page.keyboard.type("!");
+      await expect(textBlock(page)).toHaveText("Hi!");
+      expect(await structure(page)).toStrictEqual([[["Hi!"]]]);
 
-    // Local typing after external changes still merges consecutive keystrokes into one undo step.
-    await page.keyboard.type("cd");
-    await expect(first).toHaveText("Firstabcd");
-    await undoByKey(page);
-    await expect(first).toHaveText("Firstab");
-  });
+      await undoByKey(page);
+      await expect(textBlock(page)).toHaveText("Hi");
+      await undoByKey(page);
+      await expect(textBlock(page)).toHaveText(
+        "Hello world, this is a longer sentence."
+      );
+      expect(warnings).toStrictEqual([]);
+    }
+  );
+
+  test(
+    "external updateBlockProps on an unfocused Text Block does not steal focus, and local typing keeps undo merging",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await setEmail(page, [[["First", "Second"]]]);
+      const email = await currentValue(page);
+      const firstId = email.rows[0]?.columns[0]?.blocks[0]?.id ?? "";
+      const secondId = email.rows[0]?.columns[0]?.blocks[1]?.id ?? "";
+      const first = textBlock(page).first();
+      const second = textBlock(page).last();
+
+      await stopClock(page);
+      await first.click();
+      await expect(first).toBeFocused();
+      await page.keyboard.type("ab");
+      await expect(first).toHaveText("Firstab");
+
+      // External update on the second Block leaves focus on the first.
+      expect(
+        await applyCommand(page, {
+          blockId: secondId,
+          props: { content: docWith("Updated remotely") },
+          type: "updateBlockProps",
+        })
+      ).toStrictEqual({ ok: true });
+      await expect(second).toHaveText("Updated remotely");
+      await expect(first).toBeFocused();
+
+      // Non-content update on the focused Block leaves text and focus untouched.
+      expect(
+        await applyCommand(page, {
+          blockId: firstId,
+          props: { color: "#1d4ed8" },
+          type: "updateBlockProps",
+        })
+      ).toStrictEqual({ ok: true });
+      await expect(first).toBeFocused();
+
+      // Local typing after external changes still merges consecutive keystrokes into one undo step.
+      await page.keyboard.type("cd");
+      await expect(first).toHaveText("Firstabcd");
+      await undoByKey(page);
+      await expect(first).toHaveText("Firstab");
+    }
+  );
 
   test("select() and getSelection() manage Block, Column, Row, and null targets safely without stealing host focus", async ({
     page,

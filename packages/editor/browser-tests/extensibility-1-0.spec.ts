@@ -9,15 +9,152 @@ import type {
   MailquiltViewChangeEvent,
 } from "../src/index.js";
 import {
+  addBlock,
   canvas,
   currentValue,
+  morePanel,
+  openBlank,
+  openCheck,
+  openRowsDrawer,
   openTestPage,
+  PHONE_VIEWPORT,
+  selectRow,
+  settle,
   setValue,
+  sheet,
   test,
   textBlock,
+  topMenuButton,
 } from "./helpers.js";
 
 test.describe("1.0.0 extensibility, imperative controls, readOnly, hideTopBar, slots & Custom Blocks v2", () => {
+  test("renders zero optional-feature UI and loads zero HTML code editor chunks when optional Host props are omitted", async ({
+    page,
+  }) => {
+    const requestedUrls: string[] = [];
+    page.on("request", (req) => {
+      requestedUrls.push(req.url());
+    });
+
+    await page.setViewportSize({ height: 1000, width: 1440 });
+    await openTestPage(page);
+    await settle(page);
+
+    // Full HTML Mode (allowHtmlMode omitted): zero controls and zero lazy editor chunk.
+    await expect(canvas(page).getByTestId("switch-to-html")).toHaveCount(0);
+    await expect(canvas(page).getByTestId("html-mode-workspace")).toHaveCount(
+      0
+    );
+    expect(requestedUrls.some((url) => url.includes("html-code-editor"))).toBe(
+      false
+    );
+
+    // Collaboration & comments (presence/comments/createComment omitted): zero chrome.
+    await expect(canvas(page).getByTestId("presence-stack")).toHaveCount(0);
+    await expect(canvas(page).getByTestId("comments-toggle")).toHaveCount(0);
+    await expect(canvas(page).getByTestId("comment-pin")).toHaveCount(0);
+    await expect(canvas(page).getByTestId("peer-pill")).toHaveCount(0);
+    await expect(canvas(page).getByTestId("comments-panel")).toHaveCount(0);
+
+    // Visual AI (ai omitted): zero Studio chrome or inline Rewrite button.
+    await expect(canvas(page).getByTestId("ai-toggle")).toHaveCount(0);
+    await expect(canvas(page).getByTestId("ai-drawer")).toHaveCount(0);
+    await expect(canvas(page).getByTestId("ai-diff-ribbon")).toHaveCount(0);
+
+    await textBlock(page).click();
+    await expect(canvas(page).getByTestId("format-ai-rewrite")).toHaveCount(0);
+
+    // Format v6 dynamic/governance chrome (availableLocales/personas/canLock omitted).
+    await expect(canvas(page).getByTestId("locale-switcher")).toHaveCount(0);
+    await expect(
+      morePanel(page).getByTestId("inspector-condition")
+    ).toHaveCount(0);
+    await expect(morePanel(page).getByTestId("inspector-repeat")).toHaveCount(
+      0
+    );
+    await expect(
+      morePanel(page).getByTestId("inspector-protection")
+    ).toHaveCount(0);
+    await expect(
+      morePanel(page).getByTestId("inspector-synced-row")
+    ).toHaveCount(0);
+
+    // Close text format bar before hovering Row 1, then verify Save Row UI is omitted on desktop.
+    await page.keyboard.press("Escape");
+    await selectRow(page, 1);
+    await expect(
+      morePanel(page).getByRole("button", { name: "Save Row" })
+    ).toHaveCount(0);
+    await expect(canvas(page).getByTestId("save-row-popover")).toHaveCount(0);
+    await expect(
+      morePanel(page).getByTestId("inspector-condition")
+    ).toHaveCount(0);
+    await expect(morePanel(page).getByTestId("inspector-repeat")).toHaveCount(
+      0
+    );
+    await expect(
+      morePanel(page).getByTestId("inspector-protection")
+    ).toHaveCount(0);
+    await expect(
+      morePanel(page).getByTestId("inspector-synced-row")
+    ).toHaveCount(0);
+
+    await openRowsDrawer(page);
+    await expect(
+      canvas(page)
+        .getByTestId("rows-list")
+        .getByRole("button", { name: /Save Row/u })
+    ).toHaveCount(0);
+
+    // Media Library & pickImage omitted: Image block renders zero library/picker triggers.
+    await addBlock(page, "Image");
+    await expect(
+      canvas(page).getByRole("group", { name: /Image Block/u })
+    ).toBeVisible();
+    await expect(
+      canvas(page).getByRole("button", { name: "Choose from library" })
+    ).toHaveCount(0);
+    await expect(
+      canvas(page).getByRole("button", { name: "Choose image" })
+    ).toHaveCount(0);
+    await expect(canvas(page).getByTestId("canvas-choose-image")).toHaveCount(
+      0
+    );
+
+    // Simple mode and Check mode render zero AI controls.
+    await canvas(page).evaluate(async (el) => {
+      const editor = el as MailquiltEditor;
+      editor.preset = "simple";
+      await editor.updateComplete;
+    });
+    await expect(canvas(page).getByTestId("ai-toggle")).toHaveCount(0);
+
+    await canvas(page).evaluate(async (el) => {
+      const editor = el as MailquiltEditor;
+      editor.preset = "studio";
+      await editor.updateComplete;
+    });
+    await openCheck(page);
+    await expect(canvas(page).getByTestId("ai-fix-problem")).toHaveCount(0);
+
+    // Phone viewport renders zero AI or Save Row controls.
+    await page.setViewportSize(PHONE_VIEWPORT);
+    await canvas(page).getByRole("tab", { name: "Edit" }).click();
+    await settle(page);
+    await expect(canvas(page).getByTestId("ai-toggle")).toHaveCount(0);
+    await expect(topMenuButton(page)).toBeVisible();
+    await topMenuButton(page).click();
+    await sheet(page, "More").getByRole("button", { name: /Rows/u }).click();
+    await expect(sheet(page, "Rows")).toBeVisible();
+    await expect(
+      sheet(page, "Rows").getByRole("button", { name: /Save Row/u })
+    ).toHaveCount(0);
+
+    expect(requestedUrls.some((url) => url.includes("html-code-editor"))).toBe(
+      false
+    );
+  });
+
   test("imperative undo/redo/applyAll/mode/device + mq-selection-change & mq-view-change work on <mailquilt-editor>", async ({
     page,
   }) => {
@@ -105,7 +242,7 @@ test.describe("1.0.0 extensibility, imperative controls, readOnly, hideTopBar, s
   test("applyHtml() and subscribeHtmlOperations() stream Full HTML Mode edits", async ({
     page,
   }) => {
-    await openTestPage(page);
+    await openBlank(page);
     await canvas(page).evaluate((el) => {
       (el as MailquiltEditor).allowHtmlMode = true;
     });
@@ -319,7 +456,7 @@ test.describe("1.0.0 extensibility, imperative controls, readOnly, hideTopBar, s
     expect(exportParts).not.toContain("frame");
   });
 
-  test("imperative panel methods (openAddPanel/closeAddPanel/openComments/closeComments/openHtmlSwitch), notOnDevice, and stable richTextPlugins work cleanly", async ({
+  test("imperative panel methods (openAddPanel/closeAddPanel/openComments/closeComments/openHtmlSwitch) and stable richTextPlugins work cleanly", async ({
     page,
   }) => {
     await openTestPage(page);
@@ -381,15 +518,5 @@ test.describe("1.0.0 extensibility, imperative controls, readOnly, hideTopBar, s
       return mounts;
     });
     expect(mountCount).toBe(1);
-
-    // notOnDevice attribute/property accepts "hide"
-    await canvas(page).evaluate(async (el) => {
-      const editor = el as MailquiltEditor;
-      editor.notOnDevice = "hide";
-      await editor.updateComplete;
-    });
-    expect(
-      await canvas(page).evaluate((el) => (el as MailquiltEditor).notOnDevice)
-    ).toBe("hide");
   });
 });

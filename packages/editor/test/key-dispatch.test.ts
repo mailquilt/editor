@@ -125,37 +125,28 @@ const keydownEvent = (
 };
 
 describe("key dispatch", () => {
-  it("keeps Alt+ArrowLeft inside linkField when the Merge Tag picker is open on non-Apple platforms", async () => {
-    const prevNavigator = globalThis.navigator;
+  it("keeps Alt+ArrowLeft inside linkField when the Merge Tag picker is open on non-Apple platforms", () => {
     vi.stubGlobal("navigator", { platform: "Linux" });
-    vi.resetModules();
-    try {
-      const { createKeyDispatch: createNonAppleDispatch } =
-        await import("../src/key-dispatch.js");
-      const linkInput = makeElement(place("linkField"));
-      const dispatch = createNonAppleDispatch(
-        makeHost({
-          fieldMergeTags: {
-            closeMergeTagPicker: noop,
-            isOpenIn: (target) => target === linkInput,
-            moveInMergeTagPicker: noop,
-            pickMergeTag: noop,
-          },
-        })
-      );
-      const event = keydownEvent(linkInput, {
-        altKey: true,
-        key: "ArrowLeft",
-      });
+    const linkInput = makeElement(place("linkField"));
+    const dispatch = createKeyDispatch(
+      makeHost({
+        fieldMergeTags: {
+          closeMergeTagPicker: noop,
+          isOpenIn: (target) => target === linkInput,
+          moveInMergeTagPicker: noop,
+          pickMergeTag: noop,
+        },
+      })
+    );
+    const event = keydownEvent(linkInput, {
+      altKey: true,
+      key: "ArrowLeft",
+    });
 
-      dispatch.onKeydown(event);
+    dispatch.onKeydown(event);
 
-      expect(event.preventDefault).toHaveBeenCalledOnce();
-      expect(event.stopPropagation).toHaveBeenCalledOnce();
-    } finally {
-      vi.stubGlobal("navigator", prevNavigator);
-      vi.resetModules();
-    }
+    expect(event.preventDefault).toHaveBeenCalledOnce();
+    expect(event.stopPropagation).toHaveBeenCalledOnce();
   });
 
   it("unselects the Column when firstBlockInColumn returns undefined", () => {
@@ -226,14 +217,7 @@ describe("key dispatch", () => {
         >,
       })
     );
-    const second = createKeyDispatch(
-      makeHost({
-        editing: { ...makeHost().editing, copyBlock: copySecond },
-      })
-    );
-
     const clipboardData = {} as DataTransfer;
-    const prevDocument = globalThis.document;
     const execCommand = vi.fn<() => boolean>(() => {
       const stopPropagation = vi.fn<() => void>();
       const event = {
@@ -249,12 +233,13 @@ describe("key dispatch", () => {
       }
       return true;
     });
-    vi.stubGlobal("document", { execCommand });
-    try {
-      second.runClipboard("copyBlock", false);
-    } finally {
-      vi.stubGlobal("document", prevDocument);
-    }
+    const second = createKeyDispatch(
+      makeHost({
+        editing: { ...makeHost().editing, copyBlock: copySecond },
+        ownerDocument: () => ({ execCommand }) as unknown as Document,
+      })
+    );
+    second.runClipboard("copyBlock", false);
 
     expect(copyFirst).not.toHaveBeenCalled();
     expect(copySecond).toHaveBeenCalledWith(clipboardData);

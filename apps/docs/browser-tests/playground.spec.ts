@@ -2,7 +2,6 @@ import type { MailquiltShell } from "@mailquilt/editor";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { PAGE_SCRIPT_ONLY, SAME_IN_EVERY_BROWSER } from "./chromium-only";
 import { boxOf } from "./helpers";
 
 const PLAYGROUND = "/playground";
@@ -10,57 +9,20 @@ const PLAYGROUND = "/playground";
 const textBlock = (page: Page) =>
   page.getByRole("textbox", { name: "Text Block" }).first();
 
-test("starts with several Rows, so moving one can be tried straight away", async ({
-  browserName,
+test("runs on the Shell below the title with multi-row starter and web fonts", async ({
   page,
 }) => {
-  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
   await page.goto(PLAYGROUND);
   await expect(textBlock(page)).toBeVisible();
+  const shell = page.locator("mailquilt-shell");
   await expect(page.getByTestId("row")).toHaveCount(5);
   await expect(
     page.getByRole("group", { name: /^Text Block, Row/u }).first()
   ).toHaveAccessibleName(/^Text Block, Row 3,/u);
-});
-
-test("offers web fonts in the Email Inspector that update the email", async ({
-  browserName,
-  page,
-}) => {
-  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
-  await page.route("https://fonts.googleapis.com/**", (route) =>
-    route.fulfill({
-      body: "@font-face { font-family: 'Inter'; src: local('Arial'); }",
-      contentType: "text/css",
-      status: 200,
-    })
+  const fontCount = await shell.evaluate(
+    (element) => (element as MailquiltShell).fonts?.length ?? 0
   );
-  await page.goto(PLAYGROUND);
-  await expect(textBlock(page)).toBeVisible();
-
-  await page.getByRole("button", { name: "Body Arial" }).click();
-  const firstWebFont = page
-    .getByRole("group", { name: "Your fonts" })
-    .getByRole("option")
-    .first();
-  await expect(firstWebFont).toBeVisible();
-  const optionText = await firstWebFont.textContent();
-  const chosenName = optionText?.split("Falls back to")[0]?.trim() ?? "";
-  expect(chosenName.length).toBeGreaterThan(0);
-  await firstWebFont.click();
-
-  const settings = await page.locator("mailquilt-shell").evaluate((element) => {
-    const { value } = element as MailquiltShell;
-    return value && value.kind !== "html" ? value.settings : undefined;
-  });
-  expect(settings?.fontFamily).toContain(chosenName);
-  expect(settings?.fonts?.some((font) => font.name === chosenName)).toBe(true);
-});
-
-test("runs on the Shell, below the page's title", async ({ page }) => {
-  await page.goto(PLAYGROUND);
-  await expect(textBlock(page)).toBeVisible();
-  const shell = page.locator("mailquilt-shell");
+  expect(fontCount).toBeGreaterThan(0);
   await expect(
     shell.getByRole("button", { exact: true, name: "Export" })
   ).toBeVisible();
@@ -79,11 +41,7 @@ test("runs on the Shell, below the page's title", async ({ page }) => {
   expect(box.height).toBeLessThanOrEqual(viewport.height);
 });
 
-test("follows the site's light and dark theme", async ({
-  browserName,
-  page,
-}) => {
-  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
+test("follows the site's light and dark theme", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto(PLAYGROUND);
   const shell = page.locator("mailquilt-shell");
@@ -148,10 +106,8 @@ test("on a phone, the Shell fits the window too, with the Selection bar at its b
 });
 
 test("a slash typed in the editor's fields stays there, and doesn't open search", async ({
-  browserName,
   page,
 }) => {
-  test.skip(browserName !== "chromium", PAGE_SCRIPT_ONLY);
   await page.goto(PLAYGROUND);
   await page.getByRole("group", { name: /^Button Block/u }).click();
   const link = page.getByRole("textbox", { name: "Link" });
@@ -169,11 +125,7 @@ test("a slash typed in the editor's fields stays there, and doesn't open search"
   await expect(search).toBeFocused();
 });
 
-test("says so when the editor's code doesn't load", async ({
-  browserName,
-  page,
-}) => {
-  test.skip(browserName !== "chromium", PAGE_SCRIPT_ONLY);
+test("says so when the editor's code doesn't load", async ({ page }) => {
   // The file that defines the Shell fails, as on a dropped connection.
   await page.route("**/_astro/*.js", async (route) => {
     const response = await route.fetch();
@@ -193,11 +145,7 @@ test("says so when the editor's code doesn't load", async ({
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("says why the Playground hasn't appeared", async ({
-    browserName,
-    page,
-  }) => {
-    test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
+  test("says why the Playground hasn't appeared", async ({ page }) => {
     await page.goto(PLAYGROUND);
 
     await expect(page.getByText("it needs JavaScript")).toBeVisible();

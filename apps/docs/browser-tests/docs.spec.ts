@@ -1,7 +1,4 @@
-import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import os from "node:os";
-import nodePath from "node:path";
+import { readFile } from "node:fs/promises";
 
 import { BLOCK_TYPES, loadBlocksDocument, loadDocument } from "@mailquilt/core";
 import schema from "@mailquilt/core/schema.json" with { type: "json" };
@@ -14,10 +11,6 @@ import {
   EDITOR_PHONE_WIDTH,
 } from "../site/editor-facts";
 import { examples } from "../site/examples";
-import { pageLastModified } from "../site/last-modified";
-import { paintHtml, paintJson } from "../site/paint";
-import { syncStarterEmails } from "../site/starter-emails";
-import { PAGE_SCRIPT_ONLY, SAME_IN_EVERY_BROWSER } from "./chromium-only";
 import { boxOf } from "./helpers";
 
 /** The first version of the format published with a JSON Schema. */
@@ -57,10 +50,8 @@ test("the landing page's editor is live, and shows the email it would save", asy
 });
 
 test("typing during a slow landing export keeps the snapshot marked stale", async ({
-  browserName,
   page,
 }) => {
-  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
   await page.goto("/");
   const text = page.getByRole("textbox", { name: "Text Block" }).first();
   const html = page.getByLabel("The email as HTML");
@@ -111,23 +102,87 @@ test("typing during a slow landing export keeps the snapshot marked stale", asyn
   await expect(status).toContainText("This is the email as it is now.");
 });
 
-test("a keyboard user can skip past the landing page's editor", async ({
+test("the landing page supports skip link, theme/swatch recoloring, package tabs, and Row layout demo", async ({
   page,
 }) => {
+  await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
+  const editor = page.locator("mailquilt-editor");
   await expect(
     page.getByRole("textbox", { name: "Text Block" }).first()
   ).toBeVisible();
-  const skip = page.getByRole("link", { name: "Skip past the editor" });
 
+  // Keyboard user can skip past the live editor to the swatch controls.
+  const skip = page.getByRole("link", { name: "Skip past the editor" });
   await skip.focus();
   await expect(skip).toBeVisible();
   await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
-
   await expect(
     page.getByRole("button", { name: "Orange, to match this site" })
   ).toBeFocused();
+
+  // Swatches recolor the editor's accent token.
+  const swatch = (name: string) =>
+    page
+      .getByRole("group", { name: /recolored with theme tokens/u })
+      .getByRole("button", { name });
+  await swatch("Violet").click();
+  await expect(swatch("Violet")).toHaveAttribute("aria-pressed", "true");
+  await expect(swatch("Orange, to match this site")).toHaveAttribute(
+    "aria-pressed",
+    "false"
+  );
+  await expect
+    .poll(() =>
+      editor.evaluate((element) =>
+        getComputedStyle(element).getPropertyValue("--mq-color-accent").trim()
+      )
+    )
+    .toBe("#7c3aed");
+
+  // Editor follows the site's light and dark theme.
+  await expect(editor).toHaveAttribute("theme", "light");
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = "dark";
+  });
+  await expect(editor).toHaveAttribute("theme", "dark");
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = "light";
+  });
+  await expect(editor).toHaveAttribute("theme", "light");
+
+  // Package switcher shows one package at a time with keyboard navigation.
+  const panels = page.getByRole("tabpanel", {
+    name: /^(?:\+5 more|editor|core|renderer)$/u,
+  });
+  await expect(panels).toHaveCount(1);
+  await expect(panels).toContainText("@mailquilt/editor");
+  await page.getByRole("tab", { name: "core" }).click();
+  await expect(panels).toContainText("@mailquilt/core");
+  await page.keyboard.press("ArrowDown");
+  await expect(panels).toContainText("@mailquilt/core");
+  await page.keyboard.press("ArrowUp");
+  await expect(panels).toContainText("Optional packages");
+  await page.keyboard.press("End");
+  await expect(panels).toContainText("@mailquilt/renderer");
+
+  // Row layout picker updates the live demo columns.
+  const picker = page.getByRole("group", { name: "Row layout" });
+  const columns = page.getByTestId("row-demo-column");
+  await picker.getByRole("button", { name: "25, 25, 25, 25 percent" }).click();
+  await expect(
+    picker.getByRole("button", { name: "25, 25, 25, 25 percent" })
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    picker.getByRole("button", { name: "33, 67 percent" })
+  ).toHaveAttribute("aria-pressed", "false");
+  await expect(columns).toHaveText(["25", "25", "25", "25"]);
+  await picker
+    .getByRole("button", { exact: true, name: "100 percent" })
+    .click();
+  await expect(columns.first()).toHaveText("100");
+  await expect(columns.nth(1)).toBeHidden();
 });
 
 test("the landing page's editor stays inside its frame as the email grows", async ({
@@ -169,35 +224,6 @@ test("the landing page's editor stays inside its frame as the email grows", asyn
     scrollHeight: element.scrollHeight,
   }));
   expect(scrollHeight).toBeGreaterThan(clientHeight);
-});
-
-test("the landing page recolors its editor with the swatch chosen", async ({
-  browserName,
-  page,
-}) => {
-  test.skip(browserName !== "chromium", PAGE_SCRIPT_ONLY);
-  await page.goto("/");
-  const editor = page.locator("mailquilt-editor");
-  await expect(editor.getByRole("textbox").first()).toBeVisible();
-  const swatch = (name: string) =>
-    page
-      .getByRole("group", { name: /recolored with theme tokens/u })
-      .getByRole("button", { name });
-
-  await swatch("Violet").click();
-
-  await expect(swatch("Violet")).toHaveAttribute("aria-pressed", "true");
-  await expect(swatch("Orange, to match this site")).toHaveAttribute(
-    "aria-pressed",
-    "false"
-  );
-  await expect
-    .poll(() =>
-      editor.evaluate((element) =>
-        getComputedStyle(element).getPropertyValue("--mq-color-accent").trim()
-      )
-    )
-    .toBe("#7c3aed");
 });
 
 test("each example shows its whole email, with nothing to scroll inside it", async ({
@@ -246,11 +272,9 @@ test("the landing page's editor starts when arriving from another page", async (
   ).toBeVisible();
 });
 
-test("in a narrow window, the landing page shows a picture of the editor", async ({
-  browserName,
+test("in a narrow window, the landing page shows a picture and starts the live editor when widened", async ({
   page,
 }) => {
-  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
   await page.setViewportSize({ height: 800, width: 390 });
   await page.goto("/");
   // The page decides whether to start the editor in the same step that marks
@@ -273,20 +297,6 @@ test("in a narrow window, the landing page shows a picture of the editor", async
   await expect(
     phoneNote.getByRole("link", { name: "Playground" })
   ).toHaveAttribute("href", "/playground");
-});
-
-test("widening a narrow landing page starts the live editor", async ({
-  browserName,
-  page,
-}) => {
-  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
-  await page.setViewportSize({ height: 800, width: 390 });
-  await page.goto("/");
-  await expect(page.locator("[data-home-editor]")).toHaveAttribute(
-    "data-started",
-    "true"
-  );
-  await expect(page.locator("mailquilt-editor")).toHaveCount(0);
 
   await page.setViewportSize({ height: 800, width: 1280 });
   await expect(page.locator("[data-home-editor]")).toHaveAttribute(
@@ -296,33 +306,9 @@ test("widening a narrow landing page starts the live editor", async ({
   await expect(page.locator("mailquilt-editor")).toBeVisible();
 });
 
-test("the landing page's editor follows the site's light and dark theme", async ({
-  browserName,
-  page,
-}) => {
-  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
-  await page.emulateMedia({ colorScheme: "light" });
-  await page.goto("/");
-  const editor = page.locator("mailquilt-editor");
-  await expect(editor).toBeVisible();
-  await expect(editor).toHaveAttribute("theme", "light");
-
-  await page.evaluate(() => {
-    document.documentElement.dataset.theme = "dark";
-  });
-  await expect(editor).toHaveAttribute("theme", "dark");
-
-  await page.evaluate(() => {
-    document.documentElement.dataset.theme = "light";
-  });
-  await expect(editor).toHaveAttribute("theme", "light");
-});
-
 test("narrowing a live landing editor keeps its edits and hides the picture notes", async ({
-  browserName,
   page,
 }) => {
-  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
   await page.setViewportSize({ height: 800, width: 1280 });
   await page.goto("/");
   const text = page.getByRole("textbox", { name: "Text Block" }).first();
@@ -359,10 +345,8 @@ test("narrowing a live landing editor keeps its edits and hides the picture note
 });
 
 test("the landing page shows only the default package before its script runs", async ({
-  browserName,
   page,
 }) => {
-  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
   const paused = deferred();
   const scriptRequested = deferred();
   await page.route("**/_astro/index.astro*.js", async (route) => {
@@ -394,39 +378,12 @@ test("the landing page shows only the default package before its script runs", a
   await expect(page.getByRole("tabpanel", { name: "editor" })).toBeVisible();
 });
 
-test("the landing page shows one package at a time, chosen by its tab", async ({
-  browserName,
-  page,
-}) => {
-  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
-  await page.goto("/");
-  // The code beside it has tabs of its own.
-  const panels = page.getByRole("tabpanel", {
-    name: /^(?:\+5 more|editor|core|renderer)$/u,
-  });
-
-  await expect(panels).toHaveCount(1);
-  await expect(panels).toContainText("@mailquilt/editor");
-
-  await page.getByRole("tab", { name: "core" }).click();
-  await expect(panels).toContainText("@mailquilt/core");
-  // On the bottom row, down goes nowhere.
-  await page.keyboard.press("ArrowDown");
-  await expect(panels).toContainText("@mailquilt/core");
-  await page.keyboard.press("ArrowUp");
-  await expect(panels).toContainText("Optional packages");
-  await page.keyboard.press("End");
-  await expect(panels).toContainText("@mailquilt/renderer");
-});
-
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("the landing page still says what every package is for", async ({
-    browserName,
+  test("the landing page renders package summaries, picture fallback, and omits script-only controls", async ({
     page,
   }) => {
-    test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
     await page.goto("/");
 
     for (const name of [
@@ -437,15 +394,6 @@ test.describe("without JavaScript", () => {
     ]) {
       await expect(page.getByRole("heading", { name })).toBeVisible();
     }
-  });
-
-  test("the landing page leaves out the controls and tab roles that need its script", async ({
-    browserName,
-    page,
-  }) => {
-    test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
-    await page.goto("/");
-
     await expect(page.getByRole("tab")).toHaveCount(0);
     await expect(page.getByRole("tabpanel")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Copy" })).toHaveCount(0);
@@ -455,15 +403,6 @@ test.describe("without JavaScript", () => {
         "tabindex"
       );
     }
-  });
-
-  test("the landing page says its editor is only a picture without promising startup", async ({
-    browserName,
-    page,
-  }) => {
-    test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
-    await page.goto("/");
-
     await expect(
       page.getByText("This is a picture of the editor. Turn on JavaScript", {
         exact: false,
@@ -475,10 +414,7 @@ test.describe("without JavaScript", () => {
   });
 });
 
-test("the built site sets its security headers, beside Blume's own", async ({
-  browserName,
-}) => {
-  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
+test("the built site sets its security headers, beside Blume's own", async () => {
   // Cloudflare reads these from the file. The server the tests use doesn't.
   const headers = await readFile(new URL("../dist/_headers", import.meta.url), {
     encoding: "utf-8",
@@ -497,11 +433,7 @@ test("the built site sets its security headers, beside Blume's own", async ({
   }
 });
 
-test("the sitemap lists each example's own page", async ({
-  browserName,
-  request,
-}) => {
-  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
+test("the sitemap lists each example's own page", async ({ request }) => {
   const response = await request.get("/sitemap.xml");
   const sitemap = await response.text();
 
@@ -511,10 +443,8 @@ test("the sitemap lists each example's own page", async ({
 });
 
 test("the document format reference's example is an email core loads", async ({
-  browserName,
   page,
 }) => {
-  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
   await page.goto("/docs/document-format");
   const example = await page
     .getByTestId("example-email")
@@ -536,10 +466,8 @@ test("the document format reference's example is an email core loads", async ({
 });
 
 test("the site serves the format's JSON Schema, and every older version's from 4 on", async ({
-  browserName,
   request,
 }) => {
-  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
   const current = await request.get(new URL(schema.$id).pathname);
 
   expect(current.ok()).toBe(true);
@@ -563,7 +491,7 @@ const pagePath = (path: string) =>
   /\.\w+$/u.test(path) ? undefined : path.replace(/(?<=.)\/$/u, "");
 
 /** How many tabs the link test keeps open at once. */
-const TABS = 4;
+const TABS = 6;
 
 /** Runs `each` on every item, `TABS` at a time, and keeps the results in order. */
 const fewAtATime = async <Item, Result>(
@@ -585,12 +513,10 @@ const fewAtATime = async <Item, Result>(
 
 test("every page's links and assets resolve", async ({
   baseURL,
-  browserName,
   context,
   request,
 }) => {
-  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
-  // It opens every page in a tab of its own, which ran past 30 seconds in CI.
+  // It opens every page in a tab of its own, which can exceed 30s on cold CI.
   test.slow();
   const { origin } = new URL(baseURL as string);
   const failedAssets: string[] = [];
@@ -603,14 +529,17 @@ test("every page's links and assets resolve", async ({
 
   /** Every link to a place in a page, which has to be there. */
   const anchors = new Set<string>();
+  /** Collected `[id]` targets per visited page so anchor checks need no second pass. */
+  const pageIds = new Map<string, Set<string>>();
   const externalWithoutRel: string[] = [];
 
-  /** Opens a page in a tab of its own, and returns the paths it links to on this site. */
+  /** Opens a page in a tab of its own, records its element IDs, and returns internal paths. */
   const linksFrom = async (pageUrl: string) => {
     const tab = await context.newPage();
     await tab.goto(pageUrl);
-    const links = await tab.locator("a[href]").evaluateAll((elements) =>
-      elements.map((element) => {
+    const { ids, links } = await tab.evaluate(() => ({
+      ids: [...document.querySelectorAll("[id]")].map((el) => el.id),
+      links: [...document.querySelectorAll("a[href]")].map((element) => {
         const anchor = element as HTMLAnchorElement;
         return {
           href: anchor.href,
@@ -620,9 +549,10 @@ test("every page's links and assets resolve", async ({
             ) !== null,
           rel: anchor.rel,
         };
-      })
-    );
+      }),
+    }));
     await tab.close();
+    pageIds.set(pagePath(pageUrl) ?? pageUrl, new Set(ids));
     for (const { href, inSiteChrome, rel } of links) {
       const url = new URL(href);
       if (
@@ -675,18 +605,31 @@ test("every page's links and assets resolve", async ({
   expect(statuses.filter(({ status }) => status >= 400)).toStrictEqual([]);
   expect(failedAssets).toStrictEqual([]);
   expect(externalWithoutRel).toStrictEqual([]);
-  const missingAnchors = await fewAtATime([...anchors], async (anchor) => {
-    const tab = await context.newPage();
-    await tab.goto(anchor);
-    const id = decodeURIComponent(anchor.slice(anchor.indexOf("#") + 1));
-    const found = await tab.evaluate(
-      (each) => document.querySelector(`#${CSS.escape(each)}`) !== null,
-      id
-    );
-    await tab.close();
-    return found ? [] : [anchor];
-  });
-  expect(missingAnchors.flat()).toStrictEqual([]);
+  const missingAnchors: string[] = [];
+  for (const anchor of anchors) {
+    const hashIndex = anchor.indexOf("#");
+    const rawPath = anchor.slice(0, hashIndex) || "/";
+    const targetPath = pagePath(rawPath);
+    const id = decodeURIComponent(anchor.slice(hashIndex + 1));
+    const knownIds = targetPath ? pageIds.get(targetPath) : undefined;
+    if (knownIds) {
+      if (!knownIds.has(id)) {
+        missingAnchors.push(anchor);
+      }
+    } else {
+      const tab = await context.newPage();
+      await tab.goto(anchor);
+      const found = await tab.evaluate(
+        (each) => document.querySelector(`#${CSS.escape(each)}`) !== null,
+        id
+      );
+      await tab.close();
+      if (!found) {
+        missingAnchors.push(anchor);
+      }
+    }
+  }
+  expect(missingAnchors).toStrictEqual([]);
   expect(anchors.size).toBeGreaterThan(0);
   // So a crawl that finds nothing can't pass, or stops a page short.
   expect([...pages]).toStrictEqual(
@@ -725,10 +668,8 @@ const collapse = (text: string) =>
     .trim();
 
 test("the theme tokens page lists every token, with its default and its dark value", async ({
-  browserName,
   page,
 }) => {
-  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
   await page.goto("/playground");
   await expect(
     page.getByRole("textbox", { name: "Text Block" }).first()
@@ -794,10 +735,8 @@ test("the theme tokens page lists every token, with its default and its dark val
 });
 
 test("an address the site doesn't have gets its own not-found page", async ({
-  browserName,
   page,
 }) => {
-  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
   const response = await page.goto("/no-such-page");
 
   expect(response?.status()).toBe(404);
@@ -810,10 +749,8 @@ test("an address the site doesn't have gets its own not-found page", async ({
 });
 
 test("an example's downloads are its email, as JSON core loads and as HTML", async ({
-  browserName,
   page,
 }) => {
-  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
   await page.goto("/examples/receipt");
   const download = async (name: string) => {
     const [file] = await Promise.all([
@@ -858,49 +795,9 @@ const copyButton = (page: Page) =>
     .getByRole("tabpanel", { name: "editor" })
     .getByRole("button", { name: "Copy" });
 
-test("the landing page copies a package's install command", async ({
-  browserName,
+test("the landing page copies a package's install command and resets the two-second timer on repeat click", async ({
   page,
 }) => {
-  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
-  await stubClipboard(page, false);
-  await page.goto("/");
-
-  await copyButton(page).click();
-
-  await expect(
-    page.getByRole("tabpanel", { name: "editor" }).getByRole("button")
-  ).toHaveText("Copied");
-  // A screen reader hears it from the status region, not the button.
-  await expect(
-    page.getByRole("tabpanel", { name: "editor" }).getByRole("status")
-  ).toHaveText("Copied");
-  const copied = await page.evaluate(
-    () => (window as unknown as { copied: string[] }).copied
-  );
-  expect(copied).toStrictEqual(["npm install @mailquilt/editor"]);
-});
-
-test("the landing page says when the browser refuses to copy", async ({
-  browserName,
-  page,
-}) => {
-  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
-  await stubClipboard(page, true);
-  await page.goto("/");
-
-  await copyButton(page).click();
-
-  await expect(
-    page.getByRole("tabpanel", { name: "editor" }).getByRole("button")
-  ).toHaveText("Couldn't copy");
-});
-
-test("clicking Copy twice resets the two-second feedback timer", async ({
-  browserName,
-  page,
-}) => {
-  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
   await stubClipboard(page, false);
   await page.goto("/");
   const panel = page.getByRole("tabpanel", { name: "editor" });
@@ -912,7 +809,12 @@ test("clicking Copy twice resets the two-second feedback timer", async ({
 
   await button.click();
   await expect(button).toHaveText("Copied");
+  // A screen reader hears it from the status region, not the button.
   await expect(status).toHaveText("Copied");
+  const copied = await page.evaluate(
+    () => (window as unknown as { copied: string[] }).copied
+  );
+  expect(copied).toStrictEqual(["npm install @mailquilt/editor"]);
 
   await page.clock.runFor(1500);
   await button.click();
@@ -927,39 +829,22 @@ test("clicking Copy twice resets the two-second feedback timer", async ({
   await expect(status).toHaveText("");
 });
 
-test("the landing page's Row takes the layout chosen beside it", async ({
-  browserName,
+test("the landing page says when the browser refuses to copy", async ({
   page,
 }) => {
-  test.skip(browserName !== "chromium", PAGE_SCRIPT_ONLY);
+  await stubClipboard(page, true);
   await page.goto("/");
-  const picker = page.getByRole("group", { name: "Row layout" });
-  const columns = page.getByTestId("row-demo-column");
 
-  await picker.getByRole("button", { name: "25, 25, 25, 25 percent" }).click();
+  await copyButton(page).click();
 
   await expect(
-    picker.getByRole("button", { name: "25, 25, 25, 25 percent" })
-  ).toHaveAttribute("aria-pressed", "true");
-  await expect(
-    picker.getByRole("button", { name: "33, 67 percent" })
-  ).toHaveAttribute("aria-pressed", "false");
-  await expect(columns).toHaveText(["25", "25", "25", "25"]);
-
-  await picker
-    .getByRole("button", { exact: true, name: "100 percent" })
-    .click();
-
-  await expect(columns.first()).toHaveText("100");
-  // The others close to nothing.
-  await expect(columns.nth(1)).toBeHidden();
+    page.getByRole("tabpanel", { name: "editor" }).getByRole("button")
+  ).toHaveText("Couldn't copy");
 });
 
 test("in the dark theme, the footer shows the logo drawn for it", async ({
-  browserName,
   page,
 }) => {
-  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/why");
   const home = page.getByRole("link", { name: "Mailquilt home" });
@@ -969,10 +854,8 @@ test("in the dark theme, the footer shows the logo drawn for it", async ({
 });
 
 test("the sizes and accent the site states are the editor's own", async ({
-  browserName,
   page,
 }) => {
-  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
   await page.goto("/playground");
   const shell = page.locator("mailquilt-shell");
   await expect(
@@ -1024,74 +907,9 @@ test("the sizes and accent the site states are the editor's own", async ({
   }).toStrictEqual(DEFAULT_ACCENT);
 });
 
-test("paintJson and paintHtml do not match unclosed merge tags across syntax spans", ({
-  browserName,
-}) => {
-  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
-  const paintedJson = paintJson({
-    first: "hello {{open",
-    second: "close}} world",
-  });
-  expect(paintedJson).not.toContain('<span class="t">');
-
-  const paintedHtml = paintHtml("<p>{{open</p><p>close}}</p>");
-  expect(paintedHtml).not.toContain('<span class="t">');
-});
-
-test("pageLastModified returns undefined in a git repository with no commits", async ({
-  browserName,
-}) => {
-  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
-  const dir = await mkdtemp(
-    nodePath.join(os.tmpdir(), "mailquilt-empty-repo-")
-  );
-  const previous = process.cwd();
-  try {
-    execFileSync("git", ["init"], { cwd: dir });
-    await mkdir(nodePath.join(dir, "apps", "docs", "pages"), {
-      recursive: true,
-    });
-    await writeFile(
-      nodePath.join(dir, "apps", "docs", "pages", "index.astro"),
-      "---\n---\n"
-    );
-    process.chdir(dir);
-    expect(pageLastModified("/")).toBeUndefined();
-  } finally {
-    process.chdir(previous);
-    await rm(dir, { force: true, recursive: true });
-  }
-});
-
-test("syncStarterEmails reports missing generated files as stale and recreates them", async ({
-  browserName,
-}) => {
-  test.skip(browserName !== "chromium", SAME_IN_EVERY_BROWSER);
-  const dir = await mkdtemp(nodePath.join(os.tmpdir(), "mailquilt-starters-"));
-  try {
-    await writeFile(
-      nodePath.join(dir, "starter-email.js"),
-      "export const starterEmail = { version: 4 };\n"
-    );
-    expect(
-      syncStarterEmails({ check: true, quickStartDir: dir })
-    ).toStrictEqual(["starter-email.ts"]);
-    expect(
-      syncStarterEmails({ check: false, quickStartDir: dir })
-    ).toStrictEqual([]);
-    expect(
-      syncStarterEmails({ check: true, quickStartDir: dir })
-    ).toStrictEqual([]);
-  } finally {
-    await rm(dir, { force: true, recursive: true });
-  }
-});
-
 test("templates Specimen Bench switches collections, filters, navigates by keyboard, and proofs widths", async ({
-  browserName,
   page,
 }) => {
-  test.skip(browserName !== "chromium", PAGE_SCRIPT_ONLY);
   await page.goto("/templates");
 
   const visibleItems = page.locator("button[data-bench-item]:visible");

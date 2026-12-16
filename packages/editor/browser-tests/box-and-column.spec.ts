@@ -18,7 +18,7 @@ import {
   selectionBar,
   selectNothing,
   selectRow,
-  setValue,
+  setEmail,
   test,
   undo,
   violations,
@@ -37,7 +37,7 @@ const columnBox = (page: Page, position: number) =>
     .getByTestId("column-box");
 
 test.describe("a Column", () => {
-  test("is chosen from the Inspector breadcrumb, its settings undo cleanly, and its Row breadcrumb goes back to the Row", async ({
+  test("is chosen from the Inspector breadcrumb or its Row's links, clears on workspace press, undoes settings cleanly, and returns to its Row", async ({
     page,
   }) => {
     await openEmail(page, [[["A"], ["B"]]]);
@@ -85,6 +85,30 @@ test.describe("a Column", () => {
         .getByRole("toolbar", { exact: true, name: "Row 1 settings" })
         .getByRole("button", { exact: true, name: "Move Row up" })
     ).toBeFocused();
+
+    // Selecting a Column clears with a press on the workspace, as a Block's does.
+    await morePanel(page)
+      .getByRole("button", { exact: true, name: "Column 1" })
+      .click();
+    await expect(selectionBar(page)).toHaveAccessibleName("Column 1 settings");
+    await selectNothing(page);
+
+    // An empty Column is chosen from its Row's Column links, and its Row breadcrumb goes back.
+    await setEmail(page, [[["A"], []]]);
+    await selectRow(page, 1);
+    await morePanel(page)
+      .getByRole("button", { exact: true, name: "Column 2" })
+      .press("Enter");
+    await expect(selectionBar(page)).toHaveAccessibleName("Column 2 settings");
+    await morePanel(page)
+      .getByRole("button", { exact: true, name: "Row 1" })
+      .press("Enter");
+    await expect(selectionBar(page)).toHaveAccessibleName("Row 1 settings");
+    await expect(
+      canvas(page)
+        .getByRole("toolbar", { exact: true, name: "Row 1 settings" })
+        .getByRole("button", { exact: true, name: "Move Row up" })
+    ).toBeFocused();
   });
 
   test("selected, leaves the Blocks out of Tab, so Shift+Tab from the Inspector keeps it selected", async ({
@@ -116,59 +140,6 @@ test.describe("a Column", () => {
     // Below its one Block, in the room its taller neighbour makes.
     await column.click({ position: { x: width / 2, y: height - 10 } });
     await expect(selectionBar(page)).toHaveAccessibleName("Column 2 settings");
-  });
-});
-
-test.describe("an empty Column", () => {
-  test("is chosen from its Row's Column links, and its Row breadcrumb goes back to the Row", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A"], []]]);
-    await selectRow(page, 1);
-    await morePanel(page)
-      .getByRole("button", { exact: true, name: "Column 2" })
-      .press("Enter");
-    await expect(selectionBar(page)).toHaveAccessibleName("Column 2 settings");
-
-    await morePanel(page)
-      .getByRole("button", { exact: true, name: "Row 1" })
-      .press("Enter");
-    await expect(selectionBar(page)).toHaveAccessibleName("Row 1 settings");
-    await expect(
-      canvas(page)
-        .getByRole("toolbar", { exact: true, name: "Row 1 settings" })
-        .getByRole("button", { exact: true, name: "Move Row up" })
-    ).toBeFocused();
-  });
-});
-
-test.describe("a Column's selection", () => {
-  test("clears with a press on the workspace, as a Block's does", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A"], ["B"]]]);
-    await blockWith(page, "A").focus();
-    await morePanel(page)
-      .getByRole("button", { exact: true, name: "Column 1" })
-      .click();
-    await expect(selectionBar(page)).toHaveAccessibleName("Column 1 settings");
-
-    await selectNothing(page);
-  });
-});
-
-test.describe("a Row's copy", () => {
-  test("keeps its Columns' settings", async ({ page }) => {
-    await openEmail(page, [[["A"], ["B"]]]);
-    const email = await currentValue(page);
-    const column = email.rows[0]?.columns[1] as { props: object };
-    column.props = { verticalAlign: "bottom" };
-    await setValue(page, email);
-    await selectRow(page, 1);
-
-    await barButton(page, "Duplicate Row").click();
-
-    expect(await columnProps(page, 2, 2)).toEqual({ verticalAlign: "bottom" });
   });
 });
 

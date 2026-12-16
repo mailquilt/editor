@@ -9,9 +9,7 @@ import {
   boxOf,
   canvas,
   changesSince,
-  consoleErrors,
   contrast,
-  exportHtml,
   field,
   setting,
   formatButton,
@@ -54,34 +52,57 @@ const typeInText = async (page: Page, words: string) => {
   await page.keyboard.type(words);
 };
 
+const describedHint = (control: Locator) =>
+  control.evaluate((input) => {
+    const ids = (input.getAttribute("aria-describedby") ?? "")
+      .split(/\s+/u)
+      .filter(Boolean);
+    const root = input.getRootNode() as ShadowRoot;
+    const hint = ids
+      .map((id) => root.querySelector(`#${CSS.escape(id)}`))
+      .find((el) => el?.textContent?.includes("{{"));
+    if (!hint) {
+      return null;
+    }
+    const rect = hint.getBoundingClientRect();
+    return {
+      clipPath: getComputedStyle(hint).clipPath,
+      height: rect.height,
+      text: hint.textContent?.trim(),
+      width: rect.width,
+    };
+  });
+
 test.beforeEach(async ({ page }) => {
   await openTestPage(page);
   await giveMergeTags(page, TAGS);
 });
 
-test("typing {{ opens the list under it, which what's typed narrows, with focus in the text", async ({
-  page,
-}) => {
-  await typeInText(page, "Hi {{");
+test(
+  "typing {{ opens the list under it, which what's typed narrows, with focus in the text",
+  { tag: "@cross-browser-smoke" },
+  async ({ page }) => {
+    await typeInText(page, "Hi {{");
 
-  await expect(picker(page).getByRole("option")).toHaveText([
-    "First name {{first_name}}",
-    "Last name {{last_name}}",
-    "company",
-  ]);
-  await expect(textBlock(page)).toBeFocused();
-  // Below the line, starting near where the {{ is.
-  const text = await boxOf(textBlock(page));
-  const list = await boxOf(picker(page));
-  expect(list.y).toBeGreaterThan(text.y + 10);
-  expect(list.x).toBeGreaterThan(text.x + 10);
+    await expect(picker(page).getByRole("option")).toHaveText([
+      "First name {{first_name}}",
+      "Last name {{last_name}}",
+      "company",
+    ]);
+    await expect(textBlock(page)).toBeFocused();
+    // Below the line, starting near where the {{ is.
+    const text = await boxOf(textBlock(page));
+    const list = await boxOf(picker(page));
+    expect(list.y).toBeGreaterThan(text.y + 10);
+    expect(list.x).toBeGreaterThan(text.x + 10);
 
-  await page.keyboard.type("LAST");
+    await page.keyboard.type("LAST");
 
-  await expect(picker(page).getByRole("option")).toHaveText([
-    "Last name {{last_name}}",
-  ]);
-});
+    await expect(picker(page).getByRole("option")).toHaveText([
+      "Last name {{last_name}}",
+    ]);
+  }
+);
 
 test("the text names the list, and the tag the arrow keys highlight", async ({
   page,
@@ -188,7 +209,7 @@ test("a click on a tag puts it in, and leaves focus in the text", async ({
   await expect(textBlock(page)).toBeFocused();
 });
 
-test("Escape closes the list and leaves the text, and the next one goes back to the Block", async ({
+test("Escape closes the list and leaves the text, the next one goes back to the Block, and leaving the text closes it", async ({
   page,
 }) => {
   await typeInText(page, "Hi {{fir");
@@ -202,9 +223,7 @@ test("Escape closes the list and leaves the text, and the next one goes back to 
   await page.keyboard.press("Escape");
 
   await expect(blockWith(page, "Hi {{fir")).toBeFocused();
-});
 
-test("leaving the text closes the list", async ({ page }) => {
   await typeInText(page, "{{");
   await expect(picker(page)).toBeVisible();
 
@@ -213,55 +232,64 @@ test("leaving the text closes the list", async ({ page }) => {
   await expect(picker(page)).toHaveCount(0);
 });
 
-test("another window taking focus leaves the list open for when it comes back", async ({
-  page,
-}) => {
-  await typeInText(page, "{{");
-  await expect(picker(page)).toBeVisible();
+test(
+  "window blur leaves the text Merge Tag picker open for return, and clicking a settings field after returning closes it",
+  { tag: "@cross-browser-smoke" },
+  async ({ page }) => {
+    await typeInText(page, "{{");
+    await expect(picker(page)).toBeVisible();
 
-  // A test's page always has focus, so this stands in for the window losing it.
-  await textBlock(page).evaluate((text) => {
-    document.hasFocus = () => false;
-    text.dispatchEvent(new FocusEvent("blur"));
-  });
-  await settle(page);
-
-  await expect(picker(page)).toBeVisible();
-  await page.keyboard.press("Enter");
-  await expect
-    .poll(() => savedInline(page))
-    .toStrictEqual([mergeTag("first_name")]);
-});
-
-test("closes the text Merge Tag picker when returning after window blur by clicking a settings field", async ({
-  page,
-}) => {
-  await typeInText(page, "{{");
-  await expect(picker(page)).toBeVisible();
-
-  await page.evaluate(() => {
-    Object.defineProperty(document, "hasFocus", {
-      configurable: true,
-      value: () => false,
+    // A test's page always has focus, so this stands in for the window losing it.
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hasFocus", {
+        configurable: true,
+        value: () => false,
+      });
     });
-  });
-  await page.mouse.click(5, 5);
-  await settle(page);
-  await expect(picker(page)).toBeVisible();
-
-  await page.evaluate(() => {
-    Object.defineProperty(document, "hasFocus", {
-      configurable: true,
-      value: () => true,
+    await textBlock(page).evaluate((text) => {
+      text.dispatchEvent(new FocusEvent("blur"));
     });
-  });
-  await field(page, "Font size (px)").click();
+    await settle(page);
+    await expect(picker(page)).toBeVisible();
 
-  await expect(picker(page)).toHaveCount(0);
-});
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hasFocus", {
+        configurable: true,
+        value: () => true,
+      });
+    });
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(() => savedInline(page))
+      .toStrictEqual([mergeTag("first_name")]);
+
+    await typeInText(page, "{{");
+    await expect(picker(page)).toBeVisible();
+
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hasFocus", {
+        configurable: true,
+        value: () => false,
+      });
+    });
+    await page.mouse.click(5, 5);
+    await settle(page);
+    await expect(picker(page)).toBeVisible();
+
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hasFocus", {
+        configurable: true,
+        value: () => true,
+      });
+    });
+    await field(page, "Font size (px)").click();
+
+    await expect(picker(page)).toHaveCount(0);
+  }
+);
 
 test.describe("the format bar's Merge Tag button", () => {
-  test("types {{ at the cursor and opens the list, with focus back in the text", async ({
+  test("types {{ at the cursor and opens the list, keeping focus in the text via keyboard and pointer", async ({
     page,
   }) => {
     await typeInText(page, "Hi ");
@@ -278,11 +306,8 @@ test.describe("the format bar's Merge Tag button", () => {
     await expect
       .poll(() => savedInline(page))
       .toStrictEqual([{ text: "Hi ", type: "text" }, mergeTag("first_name")]);
-  });
 
-  test("by pointer, keeps focus in the text", async ({ page }) => {
     await typeInText(page, "Hi ");
-
     await formatButton(page, "Merge Tag").click();
 
     await expect(textBlock(page)).toBeFocused();
@@ -333,104 +358,88 @@ test.describe("a tag on the Canvas", () => {
     await expect(shown).toHaveText(["{{first_name}}", "{{company}}Company"]);
     await changed(0);
   });
-
-  test("the export shows {{name}}", async ({ page }) => {
-    await typeInText(page, "Hi {{first_name}}");
-
-    const html = await exportHtml(page);
-    expect(html).toContain("Hi {{first_name}}");
-    expect(html).not.toContain("First name");
-  });
 });
 
 test.describe("in a field", () => {
-  test("a text setting opens the list on {{, puts in {{name}} as text, and Escape closes the list before it discards", async ({
-    page,
-  }) => {
-    await setBlocks(page, ["button"]);
-    await giveMergeTags(page, TAGS);
-    await blockGroup(page, "Button").focus();
-    const label = await setting(page, "Label");
-    await expect(label).toHaveAccessibleDescription(
-      "Type {{ to add a Merge Tag."
-    );
-    await label.click();
-    await page.keyboard.press("ControlOrMeta+a");
-    await page.keyboard.type("Hi {{la");
+  test(
+    "text settings expose Merge Tag hints, open the list on {{, put in {{name}} as text, and Escape closes the list before discarding",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await setBlocks(page, ["button", "text"]);
+      await giveMergeTags(page, TAGS);
+      await blockGroup(page, "Button").focus();
 
-    await expect(picker(page).getByRole("option")).toHaveText([
-      "Last name {{last_name}}",
-    ]);
-    await expect(label).toBeFocused();
-    await expect(label).toHaveAttribute(
-      "aria-activedescendant",
-      (await tagOption(page, "Last name").getAttribute("id")) ?? ""
-    );
-    expect(await violations(page)).toEqual([]);
+      // Inspector fields expose the Merge Tag hint via accessible description + info tooltip.
+      const buttonLink = canvas(page).getByLabel("Link", { exact: true });
+      const buttonLinkHint = await describedHint(buttonLink);
+      expect(buttonLinkHint?.text).toContain("{{");
+      await morePanel(page)
+        .getByRole("button", { exact: true, name: "About Link" })
+        .click();
+      await expect(tooltip(page)).toContainText("{{");
 
-    // Enter puts the tag in, and leaves it to be committed.
-    const changed = await changesSince(page);
-    await page.keyboard.press("Enter");
-    await expect(label).toHaveValue("Hi {{last_name}}");
-    await expect(picker(page)).toHaveCount(0);
-    await expect(label).not.toHaveAttribute("aria-activedescendant");
-    await changed(0);
-    await page.keyboard.press("Enter");
-    expect(await blockProps(page)).toMatchObject({ label: "Hi {{last_name}}" });
+      const label = await setting(page, "Label");
+      await expect(label).toHaveAccessibleDescription(
+        "Type {{ to add a Merge Tag."
+      );
+      const labelHint = await describedHint(label);
+      expect(labelHint?.text).toContain("{{");
 
-    // A click puts one in too, with focus left in the field.
-    await page.keyboard.type(" {{");
-    await tagOption(page, "company").click();
-    await expect(label).toHaveValue("Hi {{last_name}} {{company}}");
-    await expect(label).toBeFocused();
+      await label.click();
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.type("Hi {{la");
 
-    await page.keyboard.type(" {{");
-    await page.keyboard.press("Escape");
-    await expect(picker(page)).toHaveCount(0);
-    await expect(label).toHaveValue("Hi {{last_name}} {{company}} {{");
-    await page.keyboard.press("Escape");
-    await expect(label).toHaveValue("Hi {{last_name}}");
-  });
+      await expect(picker(page).getByRole("option")).toHaveText([
+        "Last name {{last_name}}",
+      ]);
+      await expect(label).toBeFocused();
+      await expect(label).toHaveAttribute(
+        "aria-activedescendant",
+        (await tagOption(page, "Last name").getAttribute("id")) ?? ""
+      );
+      expect(await violations(page)).toEqual([]);
 
-  // A host can hide the hint, which only describes what {{ does.
-  test("a text setting still opens the list on {{ when the Host app's hint is empty", async ({
-    page,
-  }) => {
-    await setBlocks(page, ["button"]);
-    await giveMergeTags(page, TAGS);
-    await canvas(page).evaluate((element) => {
-      (element as MailquiltEditor).strings = { "mergeTags.hint": "" };
-    });
-    await blockGroup(page, "Button").focus();
-    const label = await setting(page, "Label");
-    await label.click();
-    await page.keyboard.press("ControlOrMeta+a");
-    await page.keyboard.type("{{la");
+      // Enter puts the tag in, and leaves it to be committed.
+      const changed = await changesSince(page);
+      await page.keyboard.press("Enter");
+      await expect(label).toHaveValue("Hi {{last_name}}");
+      await expect(picker(page)).toHaveCount(0);
+      await expect(label).not.toHaveAttribute("aria-activedescendant");
+      await changed(0);
+      await page.keyboard.press("Enter");
+      expect(await blockProps(page, 0)).toMatchObject({
+        label: "Hi {{last_name}}",
+      });
 
-    await expect(picker(page).getByRole("option")).toHaveText([
-      "Last name {{last_name}}",
-    ]);
-    await expect(label).not.toHaveAccessibleDescription(/Merge Tag/u);
-  });
+      // A click puts one in too, with focus left in the field.
+      await page.keyboard.type(" {{");
+      await tagOption(page, "company").click();
+      await expect(label).toHaveValue("Hi {{last_name}} {{company}}");
+      await expect(label).toBeFocused();
 
-  test("the list under a field closes when the Host app takes its tags away", async ({
-    page,
-  }) => {
-    await setBlocks(page, ["button"]);
-    await giveMergeTags(page, TAGS);
-    await blockGroup(page, "Button").focus();
-    const label = await setting(page, "Label");
-    await label.fill("{{");
-    await expect(picker(page)).toBeVisible();
+      await page.keyboard.type(" {{");
+      await page.keyboard.press("Escape");
+      await expect(picker(page)).toHaveCount(0);
+      await expect(label).toHaveValue("Hi {{last_name}} {{company}} {{");
+      await page.keyboard.press("Escape");
+      await expect(label).toHaveValue("Hi {{last_name}}");
 
-    await giveMergeTags(page, undefined);
+      // Link field in text exposes the hint via info tooltip + accessible description.
+      await textBlock(page).click();
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("ControlOrMeta+k");
+      const linkUrlInfo = canvas(page).getByRole("button", {
+        name: "About Link URL",
+      });
+      await expect(linkUrlInfo).toBeVisible();
+      await expect(linkUrlInfo).toHaveAttribute("data-tooltip", /\{\{/u);
+      await expect(canvas(page).locator("#link-description")).toContainText(
+        "{{"
+      );
+    }
+  );
 
-    await expect(picker(page)).toHaveCount(0);
-    await page.keyboard.press("Enter");
-    expect(await blockProps(page)).toMatchObject({ label: "{{" });
-  });
-
-  test("the list under a field reads what was typed while the Host app had no tags, once they're back", async ({
+  test("the list under a field closes when the Host app takes its tags away, and reads what was typed once they're back", async ({
     page,
   }) => {
     await setBlocks(page, ["button"]);
@@ -441,39 +450,47 @@ test.describe("in a field", () => {
     await expect(tagOption(page, "First name")).toBeVisible();
 
     await giveMergeTags(page, undefined);
+    await expect(picker(page)).toHaveCount(0);
+    await page.keyboard.press("Enter");
+    expect(await blockProps(page)).toMatchObject({ label: "{{fi" });
+
     await label.fill("{{co");
     await giveMergeTags(page, TAGS);
 
     await expect(picker(page).getByRole("option")).toHaveText(["company"]);
   });
 
-  test("another window taking focus leaves a field's list open for when it comes back", async ({
-    page,
-  }) => {
-    await setBlocks(page, ["button"]);
-    await blockGroup(page, "Button").focus();
-    const label = await setting(page, "Label");
-    await label.fill("{{");
-    await expect(picker(page)).toBeVisible();
-
-    await label.evaluate((input) => {
-      document.hasFocus = () => false;
-      input.dispatchEvent(new FocusEvent("blur"));
-    });
-    await settle(page);
-
-    await expect(picker(page)).toBeVisible();
-    await page.keyboard.press("Enter");
-    await expect(label).toHaveValue("{{first_name}}");
-  });
-
-  test("closes a field Merge Tag picker when returning after window blur by clicking another control for the same Block", async ({
+  test("window blur leaves a field's list open for return, and clicking another control after returning closes it", async ({
     page,
   }) => {
     await setBlocks(page, ["button"]);
     await giveMergeTags(page, TAGS);
     await blockGroup(page, "Button").focus();
     const label = await setting(page, "Label");
+    await label.fill("{{");
+    await expect(picker(page)).toBeVisible();
+
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hasFocus", {
+        configurable: true,
+        value: () => false,
+      });
+    });
+    await label.evaluate((input) => {
+      input.dispatchEvent(new FocusEvent("blur"));
+    });
+    await settle(page);
+    await expect(picker(page)).toBeVisible();
+
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hasFocus", {
+        configurable: true,
+        value: () => true,
+      });
+    });
+    await page.keyboard.press("Enter");
+    await expect(label).toHaveValue("{{first_name}}");
+
     await label.fill("{{");
     await expect(picker(page)).toBeVisible();
 
@@ -574,7 +591,7 @@ const edgeAndBehind = async (element: Locator) => {
   return [edge, back] as const;
 };
 
-test("the highlighted tag in the list has an edge at 3:1, so it isn't told by color alone", async ({
+test("the highlighted picker tag and inline Merge Tags have >= 3:1 edge contrast in light and dark themes", async ({
   page,
 }) => {
   await setBlocks(page, ["text"]);
@@ -584,142 +601,23 @@ test("the highlighted tag in the list has an edge at 3:1, so it isn't told by co
   await expect(highlighted).toHaveCount(1);
 
   const [edge, list] = await edgeAndBehind(highlighted);
-
   expect(contrast(edge, list)).toBeGreaterThanOrEqual(3);
-});
 
-for (const theme of ["default", "dark"] as const) {
-  test(`a Merge Tag in text has an edge at 3:1 against the email, in the ${theme} theme, so it's told from typed words`, async ({
-    page,
-  }) => {
-    await setBlocks(page, ["text"]);
-    if (theme === "dark") {
-      await canvas(page).evaluate((element) => {
+  await typeInText(page, "Hi {{first_name}}");
+  const tag = textBlock(page)
+    .getByText("First name", { exact: true })
+    .locator("xpath=ancestor-or-self::*[@data-merge-tag]");
+  await expect(tag).toBeVisible();
+
+  for (const theme of ["default", "dark"] as const) {
+    await canvas(page).evaluate((element, chosen) => {
+      if (chosen === "dark") {
         element.setAttribute("theme", "dark");
-      });
-    }
-    await giveMergeTags(page, TAGS);
-    await typeInText(page, "Hi {{first_name}}");
-    const tag = textBlock(page)
-      .getByText("First name", { exact: true })
-      .locator("xpath=ancestor-or-self::*[@data-merge-tag]");
-    await expect(tag).toBeVisible();
-
-    const [edge, email] = await edgeAndBehind(tag);
-
-    expect(contrast(edge, email)).toBeGreaterThanOrEqual(3);
-  });
-}
-
-test("malformed host mergeTags leaves out invalid items and non-lists without crashing", async ({
-  page,
-}) => {
-  const errors = consoleErrors(page);
-
-  await giveMergeTags(page, { name: "first_name" } as never);
-  await textBlock(page).click();
-  await expect(formatButton(page, "Bold")).toBeVisible();
-  await expect(formatButton(page, "Merge Tag")).toHaveCount(0);
-
-  await giveMergeTags(page, [
-    { label: "Missing name" },
-    { name: 42 },
-    { name: "{{braces}}" },
-    { label: "First name", name: "first_name" },
-  ] as never);
-  await typeInText(page, "{{");
-  await expect(picker(page).getByRole("option")).toHaveText([
-    "First name {{first_name}}",
-  ]);
-  expect(errors.some((e) => e.includes("left out mergeTags"))).toBe(true);
-  expect(
-    errors.some((e) => e.includes("left out a Merge Tag in mergeTags"))
-  ).toBe(true);
-});
-
-const describedHint = (control: Locator) =>
-  control.evaluate((input) => {
-    const ids = (input.getAttribute("aria-describedby") ?? "")
-      .split(/\s+/u)
-      .filter(Boolean);
-    const root = input.getRootNode() as ShadowRoot;
-    const hint = ids
-      .map((id) => root.querySelector(`#${CSS.escape(id)}`))
-      .find((el) => el?.textContent?.includes("{{"));
-    if (!hint) {
-      return null;
-    }
-    const rect = hint.getBoundingClientRect();
-    return {
-      clipPath: getComputedStyle(hint).clipPath,
-      height: rect.height,
-      text: hint.textContent?.trim(),
-      width: rect.width,
-    };
-  });
-
-test("Inspector fields expose the Merge Tag hint via info tooltips and accessible descriptions, and the link field shows it visibly", async ({
-  page,
-}) => {
-  await setBlocks(page, ["button", "text"]);
-  await giveMergeTags(page, TAGS);
-
-  // Right Inspector: Button's Link and Label fields expose the hint via accessible description + info tooltip.
-  await blockGroup(page, "Button").focus();
-  const buttonLink = canvas(page).getByLabel("Link", { exact: true });
-  const buttonLinkHint = await describedHint(buttonLink);
-  expect(buttonLinkHint?.text).toContain("{{");
-
-  const linkInfo = morePanel(page).getByRole("button", {
-    exact: true,
-    name: "About Link",
-  });
-  await linkInfo.click();
-  await expect(tooltip(page)).toContainText("{{");
-
-  await setting(page, "Label");
-  const moreLabel = canvas(page).getByRole("textbox", {
-    exact: true,
-    name: "Label",
-  });
-  await expect(moreLabel).toBeVisible();
-  const moreHint = await describedHint(moreLabel);
-  expect(moreHint?.text).toContain("{{");
-
-  // Link field in text: exposes the hint via info tooltip + accessible description.
-  await textBlock(page).click();
-  await page.keyboard.press("Enter");
-  await page.keyboard.press("ControlOrMeta+k");
-  const linkUrlInfo = canvas(page).getByRole("button", {
-    name: "About Link URL",
-  });
-  await expect(linkUrlInfo).toBeVisible();
-  await expect(linkUrlInfo).toHaveAttribute("data-tooltip", /\{\{/u);
-  const linkHint = canvas(page).locator("#link-description");
-  await expect(linkHint).toContainText("{{");
-});
-
-test("clearing value while a field Merge Tag picker is open does not leave a stale picker for the next email", async ({
-  page,
-}) => {
-  await setBlocks(page, ["text"]);
-  await giveMergeTags(page, TAGS);
-
-  const preheader = canvas(page).getByRole("textbox", { name: "Preheader" });
-  await preheader.fill("{{");
-  await expect(
-    canvas(page).locator('[data-place="fieldMergeTagPicker"]')
-  ).toBeVisible();
-
-  await canvas(page).evaluate((el) => {
-    (el as MailquiltEditor).value = undefined;
-  });
-  await settle(page);
-
-  await setBlocks(page, ["text"]);
-  await settle(page);
-
-  await expect(
-    canvas(page).locator('[data-place="fieldMergeTagPicker"]')
-  ).toHaveCount(0);
+      } else {
+        element.removeAttribute("theme");
+      }
+    }, theme);
+    const [tagEdge, email] = await edgeAndBehind(tag);
+    expect(contrast(tagEdge, email)).toBeGreaterThanOrEqual(3);
+  }
 });

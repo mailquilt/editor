@@ -1194,7 +1194,7 @@ describe("keyboard documentation contracts", () => {
     }
   });
 
-  it("lets Escape reach the host page when More is docked (hasClosableMore: false) and on leftRailBlocks", () => {
+  it("lets Escape reach the host page when More is docked (hasClosableMore: false) and on leftRailBlocks, and keeps workspace/phoneDock bindings", () => {
     expect(
       keyIn("morePanel", press("Escape"), { hasClosableMore: false })
     ).toBeUndefined();

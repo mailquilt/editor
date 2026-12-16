@@ -1,9 +1,4 @@
-import {
-  isHtmlDocument,
-  isRtlLanguage,
-  isSameDocument,
-  loadDocument,
-} from "@mailquilt/core";
+import { isHtmlDocument, isRtlLanguage } from "@mailquilt/core";
 import type {
   ApplyOptions,
   ApplyRemoteResult,
@@ -16,7 +11,6 @@ import type {
   HtmlApplyResult,
   HtmlCommand,
   HtmlOperation,
-  LoadResult,
   Operation,
 } from "@mailquilt/core";
 import { css, html, LitElement, nothing, render, unsafeCSS } from "lit";
@@ -46,7 +40,37 @@ import type { MailquiltEditor } from "./mailquilt-editor.js";
 import { refuseFiles } from "./refuse-files.js";
 import type { SelectionTarget } from "./selection.js";
 import { sheetStyles } from "./sheet.js";
-import type { MailquiltStrings, StringId } from "./strings.js";
+import {
+  canStoreNotOnDevice,
+  cantSaveStringId,
+  emptyEmailText,
+  INITIAL_OPENING,
+  INITIAL_SAVE_STATUS,
+  isAsyncExportCurrent,
+  isAsyncImportCurrent,
+  isDocumentEmpty,
+  markRefused,
+  markSuppressedChange,
+  NOT_ON_DEVICE,
+  openingAfterImport,
+  openSavedForKey,
+  parseNotice,
+  parseShellActions,
+  persistEmail,
+  planHostValue,
+  readImportedEmail,
+  reasonOf,
+  reconcileSaveStatusAfterHostValue,
+  saveStatusBadge,
+  shouldApplyImportedDocument,
+  writeNotOnDevice,
+} from "./shell-state.js";
+import type {
+  Opening,
+  SaveStatusState,
+  ShellAction,
+  ShellStorage,
+} from "./shell-state.js";
 import { createText } from "./text.js";
 import type { Text } from "./text.js";
 import { themeTokens, uiStyles } from "./theme.js";
@@ -81,7 +105,7 @@ const SHELL_EXPORTPARTS =
   "top-bar: header, workspace, canvas, left-rail, inspector, inspector-head, inspector-body, add-panel, rows-list, check-panel, start-screen";
 
 /** The Shell's own buttons. */
-export type ShellAction = "export-html" | "export-json" | "import-json";
+export type { ShellAction } from "./shell-state.js";
 
 /** The Shell's menus in the top bar: Export, and ⋯ with the view and Import JSON. */
 type Menu = "export" | "more";
@@ -116,70 +140,6 @@ const inheritTokens = unsafeCSS(
 );
 
 /**
- * Why an email couldn't be read: core's reason, in English for developers, or
- * one of the Shell's own texts.
- */
-type Unread = { ok: false; reason: string } | { ok: false; reasonId: StringId };
-
-/** The reason, in the Host app's words where it's the Shell's own. */
-const reasonOf = (unread: Unread, text: Text) =>
-  "reasonId" in unread ? text(unread.reasonId) : unread.reason;
-
-/** Never throws, as what it reads may have been damaged or edited by hand. */
-const parseEmail = (json: string): LoadResult | Unread => {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(json);
-  } catch {
-    return { ok: false, reasonId: "shell.notJson" };
-  }
-  return loadDocument(parsed);
-};
-
-const isDocumentEmpty = (doc: EmailDocument | undefined): boolean => {
-  if (!doc) {
-    return true;
-  }
-  return isHtmlDocument(doc)
-    ? doc.html.trim().length === 0
-    : doc.rows.length === 0;
-};
-
-/** What the host's next `value` does to the open email, once the Shell starts. */
-type Opened =
-  /**
-   * A saved email opened instead of the host's `value`, or of its first one
-   * if it hasn't set one yet, or the person imported one instead of that
-   * first one. That first one, or a copy of it, doesn't open.
-   */
-  | "saved"
-  /**
-   * With `save-key` and no saved email that opens, the host's first `value`
-   * opened, when it was set. A copy of it doesn't open, so the person's work
-   * stays.
-   */
-  | "first"
-  /**
-   * Every `value` the host sets opens, as on `<mailquilt-editor>`: without
-   * `save-key` at the first update, or once the host has set a different email.
-   */
-  | "open";
-
-/**
- * Only `#hostSets()`, `#openSaved()` and an import change it. `value` is the
- * host's latest `value`, and `key` is the `save-key` the Shell last read, to
- * tell when it changes.
- */
-type Opening =
-  /** Before the first update. */
-  | { readonly state: "waiting"; readonly value: unknown }
-  | {
-      readonly state: Opened;
-      readonly key: string | null | undefined;
-      readonly value: unknown;
-    };
-
-/**
  * What a notice in the message bar reports: an export, an import, an email the
  * host set that the editor refused, or a saved email that couldn't be opened.
  * Each is kept apart, so none hides another.
@@ -191,72 +151,10 @@ interface Notice {
   readonly words: (text: Text) => string;
 }
 
-const LONG_NOTICE_CHARS = 140;
-
-interface ParsedNotice {
-  readonly items: readonly string[];
-  readonly lead: string;
-  readonly long: boolean;
-}
-
-const parseNotice = (fullText: string): ParsedNotice => {
-  const colonAt = fullText.indexOf(": ");
-  const wideColonAt = fullText.indexOf("：");
-  const splitAt =
-    colonAt !== -1 && (wideColonAt === -1 || colonAt < wideColonAt)
-      ? colonAt
-      : wideColonAt;
-  if (splitAt !== -1) {
-    const lead = fullText.slice(0, splitAt).trim();
-    const rest = fullText
-      .slice(splitAt + (fullText[splitAt] === "：" ? 1 : 2))
-      .trim();
-    const items = rest
-      .split("; ")
-      .map((item) => item.trim())
-      .filter((item) => item.length > 0);
-    if (items.length > 1) {
-      return { items, lead, long: true };
-    }
-  }
-  return {
-    items: [],
-    lead: fullText,
-    long: fullText.length > LONG_NOTICE_CHARS,
-  };
-};
-
-/**
- * Keeps a saved email that couldn't be opened where nothing saves, as it may
- * only be from a newer version: under `<key>:unopened`, or `:unopened:2` and
- * on if those keep others. The same one opened again isn't kept twice. Throws
- * if the browser can't keep it.
- */
-const keepUnopened = (key: string, text: string) => {
-  let name = `${key}:unopened`;
-  let kept = localStorage.getItem(name);
-  for (let count = 2; kept !== null && kept !== text; count += 1) {
-    name = `${key}:unopened:${count}`;
-    kept = localStorage.getItem(name);
-  }
-  if (kept === null) {
-    localStorage.setItem(name, text);
-  }
-};
-
-/**
- * Where the person's choice of how to show what isn't on a device is kept,
- * only while the Shell has a `save-key`, as without one it stores nothing.
- */
-const NOT_ON_DEVICE_KEY = "mailquilt:not-on-device";
-
-const NOT_ON_DEVICE = ["fold", "fade", "hide"] as const;
-
-/** The person's choice, kept in the browser, or none where it can't be read. */
-const keptNotOnDevice = (): NotOnDevice | undefined => {
+/** Reads `localStorage` safely, returning `undefined` when browser storage is blocked. */
+const browserStorage = (): ShellStorage | undefined => {
   try {
-    const kept = localStorage.getItem(NOT_ON_DEVICE_KEY);
-    return NOT_ON_DEVICE.find((choice) => choice === kept);
+    return localStorage;
   } catch {
     return undefined;
   }
@@ -275,16 +173,6 @@ interface MenuSection {
  */
 const keepFocus = (event: MouseEvent) => {
   event.preventDefault();
-};
-
-const emptyEmailText = (strings: MailquiltStrings | undefined, text: Text) => {
-  if (typeof strings?.["shell.emptyEmail"] === "string") {
-    return text("shell.emptyEmail");
-  }
-  if (typeof strings?.["topBar.emptyEmail"] === "string") {
-    return text("topBar.emptyEmail");
-  }
-  return text("shell.emptyEmail");
 };
 
 const downloadFile = (name: string, type: string, text: string) => {
@@ -1181,8 +1069,7 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
         if (!hasRefusedValue(editor)) {
           return;
         }
-        this.#savedBeforeRefusal ||= this.#saved;
-        this.#saved = false;
+        this.#saveStatus = markRefused(this.#saveStatus);
         this.#showNotice("refused", (text) =>
           text("shell.cantOpen", { reason: detail.reason })
         );
@@ -1218,12 +1105,8 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
     this.#notOnDevice = choice;
     this.#editor.notOnDevice = choice;
     // Never in place of an email kept under the same key.
-    if (this.saveKey && this.saveKey !== NOT_ON_DEVICE_KEY) {
-      try {
-        localStorage.setItem(NOT_ON_DEVICE_KEY, choice);
-      } catch {
-        // Kept for this page only, where the browser keeps nothing.
-      }
+    if (canStoreNotOnDevice(this.saveKey)) {
+      writeNotOnDevice(browserStorage(), this.saveKey, choice);
     }
     this.requestUpdate();
   }
@@ -1248,7 +1131,7 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
   /** Whether the top bar was last drawn for a Full HTML document. */
   #drawnHtml = false;
   /** The email to open is chosen at the first update, or earlier if asked for. */
-  #opening: Opening = { state: "waiting", value: undefined };
+  #opening: Opening = INITIAL_OPENING;
   /**
    * Gives the editor the height of the part the email scrolls in, for its side
    * panel. Made at the first render, as that's when there's a body to observe.
@@ -1256,28 +1139,8 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
   #bodyObserver: ResizeObserver | undefined;
   /** Watches direct host children so dynamic `slot="canvas-empty"` mounts re-render. */
   #slotObserver: MutationObserver | undefined;
-  /** Set while the browser can't save the email. */
-  #cantSave = false;
-  /**
-   * Whether the open email is the one saved under `save-key`, so the top bar
-   * says "Saved" only then. One the host opens is saved from its next change.
-   */
-  #saved = false;
-  /**
-   * Whether `#saved` was true before a refused host `value` cleared it, so
-   * restoring that same email without intervening edits shows "Saved" again.
-   */
-  #savedBeforeRefusal = false;
-  /**
-   * Set after edits whose `mq-change` was withheld because the host last set a
-   * refused `value`, so the status shows "Not saved" without claiming storage failed.
-   */
-  #unsaved = false;
-  /**
-   * A `save-key` whose saved email couldn't be opened or copied where nothing
-   * saves, so nothing is saved over it.
-   */
-  #uncopiedKey: string | undefined;
+  /** Persistence and refusal status flags for the current `save-key`. */
+  #saveStatus: SaveStatusState = INITIAL_SAVE_STATUS;
   /**
    * What went wrong, until the next change, or until an import or export
    * works. Each has an ID, so the same notice again is a new alert and is
@@ -1646,10 +1509,11 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
 
   /** Save status in the Shell's UI language, shared by top bar and phone menu. */
   #renderStatus(part?: "status") {
-    const failed = this.#cantSave || this.#unsaved;
-    if (!(this.saveKey && (failed || this.#saved))) {
+    const badge = saveStatusBadge(this.#saveStatus, this.saveKey);
+    if (!badge) {
       return nothing;
     }
+    const failed = badge === "not-saved";
     return html`
       <span
         class="status"
@@ -1664,11 +1528,8 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
 
   /** The email's name and save status, Export and ⋯, and the messages. */
   #renderSlotted() {
-    const named = this.actions?.split(/\s+/u);
-    const shows = (action: ShellAction) =>
-      action === "import-json" && this.readOnly
-        ? false
-        : (named?.includes(action) ?? true);
+    const visibleActions = parseShellActions(this.actions, this.readOnly);
+    const shows = (action: ShellAction) => visibleActions.includes(action);
     const text = this.#text;
     const language = text("language");
     const isEmpty = isDocumentEmpty(this.#editor.value);
@@ -1677,9 +1538,7 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
     );
     this.#drawnEmpty = isEmpty;
     this.#drawnHtml = isHtml;
-    const cantSave = text(
-      shows("export-json") ? "shell.cantSave" : "shell.cantSaveNoExport"
-    );
+    const cantSave = text(cantSaveStringId(visibleActions));
     const exports: MenuItem[] = [
       {
         action: "export-html" as const,
@@ -1835,7 +1694,7 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
         slot="messages"
       >
         ${
-          this.#cantSave
+          this.#saveStatus.cantSave
             ? html`
                 <div class="message" part="message">
                   <div class="message-head">
@@ -2392,47 +2251,22 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
 
   /** Until the first update, the host's `value` waits for `#openSaved()`. */
   #hostSets(value: unknown) {
-    const opening = this.#opening;
-    if (opening.state === "waiting") {
-      this.#opening = { state: "waiting", value };
-      return;
-    }
-    const isFirst = opening.value === undefined || opening.value === null;
-    if (opening.state === "saved" && isFirst) {
-      // The host's first email, or nothing yet, which the saved one stands in for.
-      this.#opening = { ...opening, value };
-      return;
-    }
-    // With no email open, such as when the editor refused the first one, there's
-    // nothing to keep, so a copy goes to the editor and is refused again.
-    if (
-      opening.state !== "open" &&
-      this.#editor.value !== undefined &&
-      isSameDocument(value, opening.value)
-    ) {
-      return;
-    }
-    // A first email set late opens, and a copy of it then doesn't.
-    const state = opening.state === "first" && isFirst ? "first" : "open";
-    this.#opening = { key: opening.key, state, value };
     const shown = this.#editor.value;
+    const plan = planHostValue(this.#opening, value, shown);
+    this.#opening = plan.opening;
+    if (!plan.apply) {
+      return;
+    }
     this.#editor.value = value;
-    if (!isSameDocument(value, shown)) {
+    if (plan.bumpGeneration) {
       this.#documentGeneration += 1;
     }
-    if (hasRefusedValue(this.#editor)) {
-      this.#savedBeforeRefusal ||= this.#saved;
-      this.#saved = false;
-    } else {
-      this.#unsaved = false;
-      // The same email again, as a controlled host sets it, is still saved.
-      if (!isSameDocument(this.#editor.value, shown)) {
-        this.#saved = false;
-      } else if (this.#savedBeforeRefusal && Boolean(this.saveKey)) {
-        this.#saved = true;
-      }
-      this.#savedBeforeRefusal = false;
-    }
+    this.#saveStatus = reconcileSaveStatusAfterHostValue(this.#saveStatus, {
+      editorValue: this.#editor.value,
+      previousEditorValue: shown,
+      refused: hasRefusedValue(this.#editor),
+      saveKey: this.saveKey,
+    });
     // Export is off with nothing in the email.
     this.requestUpdate();
   }
@@ -2443,46 +2277,32 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
    * needs the email, and when `save-key` changes.
    */
   #openSaved() {
-    const opening = this.#opening;
-    const key = this.saveKey;
-    // Also a key set after `exportHtml()` or `value` started the Shell early.
-    if (opening.state !== "waiting" && key === opening.key) {
+    const outcome = openSavedForKey({
+      getStorage: browserStorage,
+      hasRefused: hasRefusedValue(this.#editor),
+      opening: this.#opening,
+      saveKey: this.saveKey,
+      status: this.#saveStatus,
+    });
+    if (!outcome.changed) {
       return;
     }
     this.#documentGeneration += 1;
-    if (key && key !== NOT_ON_DEVICE_KEY) {
-      const kept = keptNotOnDevice();
-      if (kept) {
-        this.#notOnDevice = kept;
-      }
+    if (outcome.notOnDevice) {
+      this.#notOnDevice = outcome.notOnDevice;
     }
     this.#editor.notOnDevice = this.#notOnDevice;
-    // Both were about the last key. Saving under another key, or none, may
-    // work, which its next change says.
-    const hadUnsaved = this.#unsaved;
-    this.#cantSave = false;
-    this.#unsaved = false;
-    this.#savedBeforeRefusal = false;
     this.#notices.delete("saved");
-    const saved = key ? this.#readSavedEmail(key) : undefined;
-    this.#saved = Boolean(saved);
-    if (saved) {
-      this.#opening = { key, state: "saved", value: opening.value };
-      this.#editor.value = saved;
-    } else if (opening.state === "waiting") {
-      this.#opening = {
-        key,
-        state: key ? "first" : "open",
-        value: opening.value,
-      };
-      this.#editor.value = opening.value;
-    } else {
-      // Another key keeps another email. With none saved there, the current
-      // email stays, and is saved under it from its next change.
-      this.#opening = { ...opening, key };
-      if (hadUnsaved && hasRefusedValue(this.#editor)) {
-        this.#unsaved = true;
-      }
+    this.#saveStatus = outcome.status;
+    this.#opening = outcome.opening;
+    if (outcome.savedUnread) {
+      const { savedUnread } = outcome;
+      this.#showNotice("saved", (text) =>
+        text("shell.cantOpenSaved", { reason: reasonOf(savedUnread, text) })
+      );
+    }
+    if (outcome.editorValue.set) {
+      this.#editor.value = outcome.editorValue.value;
     }
   }
 
@@ -2498,37 +2318,6 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
       });
       this.#bodyObserver.observe(body);
     }
-  }
-
-  /** The email saved under `key`, if there's one that can be opened. */
-  #readSavedEmail(key: string) {
-    this.#uncopiedKey = undefined;
-    let saved: string | null;
-    try {
-      saved = localStorage.getItem(key);
-    } catch {
-      this.#cantSave = true;
-      return;
-    }
-    if (saved === null) {
-      return;
-    }
-    const loaded = parseEmail(saved);
-    if (!loaded.ok) {
-      this.#showNotice("saved", (text) =>
-        text("shell.cantOpenSaved", { reason: reasonOf(loaded, text) })
-      );
-      // The next change is saved over it.
-      try {
-        keepUnopened(key, saved);
-      } catch {
-        // Then no change is saved over it, and the Shell says it can't save.
-        this.#uncopiedKey = key;
-        this.#cantSave = true;
-      }
-      return;
-    }
-    return loaded.document;
   }
 
   /** Clears ordinary notices and refreshes Export when emptiness changes. */
@@ -2549,11 +2338,9 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
 
   /** Updates local UI state when an edit's `mq-change` was withheld after a refusal. */
   #onSuppressedChange(email: EmailDocument) {
-    this.#savedBeforeRefusal = false;
-    const unsaved = Boolean(this.saveKey);
-    if (this.#saved || this.#unsaved !== unsaved) {
-      this.#saved = false;
-      this.#unsaved = unsaved;
+    const result = markSuppressedChange(this.#saveStatus, this.saveKey);
+    this.#saveStatus = result.status;
+    if (result.statusChanged) {
       this.requestUpdate();
     }
     this.#afterChange(email);
@@ -2561,28 +2348,14 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
 
   /** Saves a changed email, which also answers whatever went wrong before it. */
   #keep(email: EmailDocument) {
-    this.#savedBeforeRefusal = false;
-    if (this.saveKey) {
-      let cantSave = this.saveKey === this.#uncopiedKey;
-      if (!cantSave) {
-        try {
-          localStorage.setItem(this.saveKey, JSON.stringify(email));
-        } catch {
-          cantSave = true;
-        }
-      }
-      if (
-        cantSave !== this.#cantSave ||
-        cantSave === this.#saved ||
-        this.#unsaved
-      ) {
-        this.#cantSave = cantSave;
-        this.#saved = !cantSave;
-        this.#unsaved = false;
-        this.requestUpdate();
-      }
-    } else if (this.#unsaved) {
-      this.#unsaved = false;
+    const result = persistEmail(
+      this.#saveStatus,
+      this.saveKey,
+      email,
+      browserStorage
+    );
+    this.#saveStatus = result.status;
+    if (result.statusChanged) {
       this.requestUpdate();
     }
     this.#afterChange(email);
@@ -2682,13 +2455,25 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
     const generation = this.#documentGeneration;
     try {
       const exported = await this.exportHtml();
-      if (!this.isConnected || generation !== this.#documentGeneration) {
+      if (
+        !isAsyncExportCurrent(
+          generation,
+          this.#documentGeneration,
+          this.isConnected
+        )
+      ) {
         return;
       }
       downloadFile("email.html", "text/html", exported);
       this.#clearNotice("export");
     } catch (error) {
-      if (!this.isConnected || generation !== this.#documentGeneration) {
+      if (
+        !isAsyncExportCurrent(
+          generation,
+          this.#documentGeneration,
+          this.isConnected
+        )
+      ) {
         return;
       }
       const reason = error instanceof Error ? error.message : String(error);
@@ -2719,8 +2504,11 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
   #applyImportedDocument(document: EmailDocument) {
     this.#documentGeneration += 1;
     if (
-      !hasRefusedValue(this.#editor) &&
-      isSameDocument(document, this.#editor.value)
+      !shouldApplyImportedDocument(
+        document,
+        this.#editor.value,
+        hasRefusedValue(this.#editor)
+      )
     ) {
       this.#clearNotice("import");
       return;
@@ -2729,10 +2517,7 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
     const email = this.#editor.value;
     this.requestUpdate();
     if (email) {
-      const opening = this.#opening;
-      if (opening.state === "first") {
-        this.#opening = { ...opening, state: "saved" };
-      }
+      this.#opening = openingAfterImport(this.#opening);
       this.#keep(email);
       this.dispatchEvent(
         new CustomEvent("mq-change", {
@@ -2755,16 +2540,16 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
     this.#documentGeneration += 1;
     const generation = this.#documentGeneration;
     const { saveKey } = this;
-    let loaded: LoadResult | Unread;
-    try {
-      loaded = parseEmail(await file.text());
-    } catch {
-      loaded = { ok: false, reasonId: "shell.cantRead" };
-    }
+    const loaded = await readImportedEmail(() => file.text());
     if (
-      !this.isConnected ||
-      generation !== this.#documentGeneration ||
-      this.saveKey !== saveKey
+      !isAsyncImportCurrent(
+        { generation, saveKey },
+        {
+          generation: this.#documentGeneration,
+          isConnected: this.isConnected,
+          saveKey: this.saveKey,
+        }
+      )
     ) {
       return;
     }

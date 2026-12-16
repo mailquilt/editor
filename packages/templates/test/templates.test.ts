@@ -1,10 +1,5 @@
-import {
-  createEditor,
-  loadBlocksDocument,
-  loadDocument,
-  rowLayoutOf,
-} from "@mailquilt/core";
-import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
+import { loadBlocksDocument, loadDocument, rowLayoutOf } from "@mailquilt/core";
+import { checkEmail, createRenderer, renderText } from "@mailquilt/renderer";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -172,6 +167,12 @@ describe("catalog metadata and manifest parity", () => {
   });
 });
 
+const sharedRenderer = createRenderer();
+const renderWithSharedRenderer = async (email: TemplateDocument) => {
+  const renderer = await sharedRenderer;
+  return renderer.renderEmail(email);
+};
+
 describe("Starter emails", () => {
   it.each(STARTER_EMAILS.map((starter) => [starter.name, starter] as const))(
     "%s loads, renders cleanly within byte budget, and passes stream-aware checkEmail with 0 Problems",
@@ -182,8 +183,7 @@ describe("Starter emails", () => {
         return;
       }
 
-      const editor = createEditor({ document: loaded.document });
-      const html = await renderEmail(starter.email);
+      const html = await renderWithSharedRenderer(starter.email);
       const text = renderText(starter.email);
       const bytes = Buffer.byteLength(html, "utf-8");
       const maxBytes =
@@ -207,7 +207,7 @@ describe("Starter emails", () => {
         allRowLayoutsValid,
         hasDataImageUri: html.includes("data:image/"),
         hasHtml: html.includes("<!doctype html>"),
-        hasRows: editor.getDocument().rows.length > 0,
+        hasRows: loaded.document.rows.length > 0,
         hasSvgImage: /\.svg["']/iu.test(html),
         hasUnsubscribe,
         textLengthOk: text.trim().length > 40,
@@ -243,7 +243,7 @@ describe("Saved Rows", () => {
       const email = wrapSavedRow(saved, !isFooter);
 
       const loaded = loadBlocksDocument(email);
-      const html = await renderEmail(email);
+      const html = await renderWithSharedRenderer(email);
       const problems = await checkEmail(email, {
         html,
         mergeTags: mergeTagsForStream(
@@ -316,7 +316,7 @@ describe("brand hydration", () => {
       },
     });
 
-    const html = await renderEmail(branded.email);
+    const html = await renderWithSharedRenderer(branded.email);
     const problems = await checkEmail(branded.email, {
       html,
       mergeTags: TEMPLATE_MERGE_TAGS,
@@ -356,6 +356,7 @@ describe("brand hydration", () => {
     const cta = rowCopy.row.columns[0]?.blocks.find((b) => b.type === "button");
     const wrappedRow = wrapSavedRow(rowCopy, true);
     const rowProblems = await checkEmail(wrappedRow, {
+      html: "",
       mergeTags: TEMPLATE_MERGE_TAGS,
     });
 
@@ -397,6 +398,7 @@ describe("brand hydration", () => {
       textColor: "#f4f4f5",
     });
     const darkPaperProblems = await checkEmail(darkPaper.email, {
+      html: "",
       mergeTags: TEMPLATE_MERGE_TAGS,
     });
 
@@ -426,6 +428,7 @@ describe("brand hydration", () => {
         });
         const loaded = loadBlocksDocument(branded.email);
         const problems = await checkEmail(branded.email, {
+          html: "",
           mergeTags: mergeTagsForStream(starter.stream),
         });
         if (!loaded.ok) {

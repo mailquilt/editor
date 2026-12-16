@@ -60,32 +60,25 @@ describe("text pasted outside any text, as a new Text Block's", () => {
       querySelectorAll: () => [],
       style: {},
     };
-    const prevDocument = globalThis.document;
-    const prevElement = globalThis.Element;
     vi.stubGlobal("Element", Object);
     vi.stubGlobal("document", {
       implementation: {
         createHTMLDocument: () => ({ body }),
       },
     });
-    try {
-      const content = pastedContent(schema, {
-        html: '<img src="https://example.com/pic.png">',
-        text: "Fallback text",
-      });
+    const content = pastedContent(schema, {
+      html: '<img src="https://example.com/pic.png">',
+      text: "Fallback text",
+    });
 
-      expect(structuredClone(content)).toStrictEqual({
-        content: [
-          {
-            content: [{ text: "Fallback text", type: "text" }],
-            type: "paragraph",
-          },
-        ],
-        type: "doc",
-      });
-    } finally {
-      vi.stubGlobal("document", prevDocument);
-      vi.stubGlobal("Element", prevElement);
-    }
+    expect(structuredClone(content)).toStrictEqual({
+      content: [
+        {
+          content: [{ text: "Fallback text", type: "text" }],
+          type: "paragraph",
+        },
+      ],
+      type: "doc",
+    });
   });
 });

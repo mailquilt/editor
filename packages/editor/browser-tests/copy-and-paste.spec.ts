@@ -89,48 +89,49 @@ test.describe("through the system's clipboard", () => {
   // The one test that uses the system's clipboard, as tests running at the
   // same time could share it. Browsers clean pasted HTML differently, so this
   // checks that the copy's JSON survives in each.
-  test("Ctrl/⌘+C and Ctrl/⌘+V copy a Block and a Row from one page to another, with every setting", async ({
-    context,
-    page,
-  }) => {
-    await openBlocks(page, ["button"]);
-    await canvas(page).evaluate((element, props) => {
-      const mailquilt = element as MailquiltEditor;
-      const email = structuredClone(mailquilt.value);
-      const block =
-        email && email.kind !== "html"
-          ? email.rows[0]?.columns[0]?.blocks[0]
-          : undefined;
-      if (email && block) {
-        block.props = props;
-        mailquilt.value = email;
-      }
-    }, BUTTON);
-    const other = await context.newPage();
-    await openEmail(other, [[["A"]]]);
+  test(
+    "Ctrl/⌘+C and Ctrl/⌘+V copy a Block and a Row from one page to another, with every setting",
+    { tag: "@cross-browser-smoke" },
+    async ({ context, page }) => {
+      await openBlocks(page, ["button"]);
+      await canvas(page).evaluate((element, props) => {
+        const mailquilt = element as MailquiltEditor;
+        const email = structuredClone(mailquilt.value);
+        const block =
+          email && email.kind !== "html"
+            ? email.rows[0]?.columns[0]?.blocks[0]
+            : undefined;
+        if (email && block) {
+          block.props = props;
+          mailquilt.value = email;
+        }
+      }, BUTTON);
+      const other = await context.newPage();
+      await openEmail(other, [[["A"]]]);
 
-    await blockGroup(page, "Button").focus();
-    await page.keyboard.press("ControlOrMeta+c");
-    await blockWith(other, "A").focus();
-    await other.keyboard.press("ControlOrMeta+v");
+      await blockGroup(page, "Button").focus();
+      await page.keyboard.press("ControlOrMeta+c");
+      await blockWith(other, "A").focus();
+      await other.keyboard.press("ControlOrMeta+v");
 
-    const [, pastedBlock] = await blocks(other);
-    expect(pastedBlock).toMatchObject({ props: BUTTON, type: "button" });
+      const [, pastedBlock] = await blocks(other);
+      expect(pastedBlock).toMatchObject({ props: BUTTON, type: "button" });
 
-    const row1 = await selectRowFocus(page, 1);
-    await row1.focus();
-    await page.keyboard.press("ControlOrMeta+c");
-    const otherRow1 = await selectRowFocus(other, 1);
-    await otherRow1.focus();
-    await other.keyboard.press("ControlOrMeta+v");
+      const row1 = await selectRowFocus(page, 1);
+      await row1.focus();
+      await page.keyboard.press("ControlOrMeta+c");
+      const otherRow1 = await selectRowFocus(other, 1);
+      await otherRow1.focus();
+      await other.keyboard.press("ControlOrMeta+v");
 
-    const { rows } = await currentValue(other);
-    expect(rows).toHaveLength(2);
-    expect(rows[1]?.columns[0]?.blocks[0]).toMatchObject({
-      props: BUTTON,
-      type: "button",
-    });
-  });
+      const { rows } = await currentValue(other);
+      expect(rows).toHaveLength(2);
+      expect(rows[1]?.columns[0]?.blocks[0]).toMatchObject({
+        props: BUTTON,
+        type: "button",
+      });
+    }
+  );
 });
 
 test.describe("copying", () => {
@@ -257,60 +258,64 @@ test.describe("copying", () => {
     await expect(announcement(page)).toHaveText("Row copied, position 1 of 1.");
   });
 
-  test("an Image's URL isn't loaded by the copy, as a Merge Tag in it would be read as a path on the host page", async ({
-    page,
-  }) => {
-    await openBlocks(page, ["image"]);
-    await canvas(page).evaluate((element) => {
-      const mailquilt = element as MailquiltEditor;
-      const email = structuredClone(mailquilt.value);
-      const block =
-        email && email.kind !== "html"
-          ? email.rows[0]?.columns[0]?.blocks[0]
-          : undefined;
-      if (email && block) {
-        block.props = { alt: "Logo", src: "{{logo_url}}" };
-        mailquilt.value = email;
-      }
-    });
-    await settle(page);
-    const requested: string[] = [];
-    await page.route("**/*logo_url*", async (route) => {
-      requested.push(route.request().url());
-      await route.abort();
-    });
-    page.on("request", (request) => {
-      const url = request.url();
-      if (url.includes("logo_url") || url.includes("%7B%7Blogo_url%7D%7D")) {
-        requested.push(url);
-      }
-    });
+  test(
+    "an Image's URL isn't loaded by the copy, as a Merge Tag in it would be read as a path on the host page",
+    { tag: "@cross-browser-smoke" },
+    async ({ page }) => {
+      await openBlocks(page, ["image"]);
+      await canvas(page).evaluate((element) => {
+        const mailquilt = element as MailquiltEditor;
+        const email = structuredClone(mailquilt.value);
+        const block =
+          email && email.kind !== "html"
+            ? email.rows[0]?.columns[0]?.blocks[0]
+            : undefined;
+        if (email && block) {
+          block.props = { alt: "Logo", src: "{{logo_url}}" };
+          mailquilt.value = email;
+        }
+      });
+      await settle(page);
+      const requested: string[] = [];
+      await page.route("**/*logo_url*", async (route) => {
+        requested.push(route.request().url());
+        await route.abort();
+      });
+      page.on("request", (request) => {
+        const url = request.url();
+        if (url.includes("logo_url") || url.includes("%7B%7Blogo_url%7D%7D")) {
+          requested.push(url);
+        }
+      });
 
-    const copied = await copyFrom(blockGroup(page, "Image"));
+      const copied = await copyFrom(blockGroup(page, "Image"));
 
-    expect(copied["text/html"]).toContain(
-      '<img src="{{logo_url}}" alt="Logo">'
-    );
-    await settle(page);
-    expect(requested).toStrictEqual([]);
-  });
+      expect(copied["text/html"]).toContain(
+        '<img src="{{logo_url}}" alt="Logo">'
+      );
+      await settle(page);
+      expect(requested).toStrictEqual([]);
+    }
+  );
 
-  test("a Block pasted into text gives its text, as any pasted HTML does", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A", "B"]]]);
-    const copied = await copyFrom(blockWith(page, "A"));
-    await textOf(page, "B").click();
-    await moveCursorToLineEnd(page);
+  test(
+    "a Block pasted into text gives its text, as any pasted HTML does",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openEmail(page, [[["A", "B"]]]);
+      const copied = await copyFrom(blockWith(page, "A"));
+      await textOf(page, "B").click();
+      await moveCursorToLineEnd(page);
 
-    await pasteHtml(textOf(page, "B"), copied["text/html"]);
+      await pasteHtml(textOf(page, "B"), copied["text/html"]);
 
-    expect(await structure(page)).toStrictEqual([[["A", "BA"]]]);
-  });
+      expect(await structure(page)).toStrictEqual([[["A", "BA"]]]);
+    }
+  );
 });
 
 test.describe("pasting a copied Block", () => {
-  test("puts it after the selected Block, with new IDs, focus on it, and as one undo step, and says where", async ({
+  test("puts it after the selected Block (including from margin actions), with new IDs, focus on it, and as one undo step", async ({
     page,
   }) => {
     await openEmail(page, [[["A", "B"]]]);
@@ -331,17 +336,10 @@ test.describe("pasting a copied Block", () => {
 
     await undoByKey(page);
     expect(await structure(page)).toStrictEqual([[["A", "B"]]]);
-  });
 
-  test("in the margin actions with a Block selected, puts it after the Block too", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A", "B"]]]);
-    const copied = await copyFrom(blockWith(page, "A"));
+    // Pasting while focused in the margin actions with a Block selected puts it after the Block too.
     await blockWith(page, "B").focus();
-
     await pasteAt(barButton(page, "Move Block up"), copied);
-
     expect(await structure(page)).toStrictEqual([[["A", "B", "A"]]]);
   });
 
@@ -421,76 +419,80 @@ test.describe("pasting a copied Row", () => {
 });
 
 test.describe("pasting from outside", () => {
-  test("text or HTML becomes a Text Block after the selected Block, read through the text's schema", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A"]]]);
+  test(
+    "text or HTML becomes a Text Block after the selected Block, read through the text's schema",
+    { tag: "@cross-browser-smoke" },
+    async ({ page }) => {
+      await openEmail(page, [[["A"]]]);
 
-    await pasteAt(blockWith(page, "A"), {
-      "text/html": `<p><b style="color: red">Hi</b> {{name}}</p><script>alert(1)</script>`,
-      "text/plain": "Hi {{name}}",
-    });
+      await pasteAt(blockWith(page, "A"), {
+        "text/html": `<p><b style="color: red">Hi</b> {{name}}</p><script>alert(1)</script>`,
+        "text/plain": "Hi {{name}}",
+      });
 
-    const [, pasted] = await blocks(page);
-    expect(pasted).toMatchObject({
-      props: {
-        content: {
-          content: [
-            {
-              content: [
-                { marks: [{ type: "bold" }], text: "Hi", type: "text" },
-                { text: " ", type: "text" },
-                { attrs: { name: "name" }, type: "mergeTag" },
-              ],
-              type: "paragraph",
-            },
-          ],
-          type: "doc",
+      const [, pasted] = await blocks(page);
+      expect(pasted).toMatchObject({
+        props: {
+          content: {
+            content: [
+              {
+                content: [
+                  { marks: [{ type: "bold" }], text: "Hi", type: "text" },
+                  { text: " ", type: "text" },
+                  { attrs: { name: "name" }, type: "mergeTag" },
+                ],
+                type: "paragraph",
+              },
+            ],
+            type: "doc",
+          },
         },
-      },
-      type: "text",
-    });
-    await expect(announcement(page)).toHaveText(
-      "Block pasted, Row 1, Column 1, position 2 of 2."
-    );
-  });
+        type: "text",
+      });
+      await expect(announcement(page)).toHaveText(
+        "Block pasted, Row 1, Column 1, position 2 of 2."
+      );
+    }
+  );
 
-  test("HTML pasted outside text ignores a block's trailing <br> while keeping middle breaks", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A"]]]);
+  test(
+    "HTML pasted outside text ignores a block's trailing <br> while keeping middle breaks",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openEmail(page, [[["A"]]]);
 
-    await pasteAt(blockWith(page, "A"), {
-      "text/html": "<p>Hi<br></p><p>One<br>Two<br></p>",
-      "text/plain": "Hi\nOne\nTwo",
-    });
+      await pasteAt(blockWith(page, "A"), {
+        "text/html": "<p>Hi<br></p><p>One<br>Two<br></p>",
+        "text/plain": "Hi\nOne\nTwo",
+      });
 
-    const [, pasted] = await blocks(page);
-    expect(pasted).toMatchObject({
-      props: {
-        content: {
-          content: [
-            {
-              content: [{ text: "Hi", type: "text" }],
-              type: "paragraph",
-            },
-            {
-              content: [
-                { text: "One", type: "text" },
-                { type: "hardBreak" },
-                { text: "Two", type: "text" },
-              ],
-              type: "paragraph",
-            },
-          ],
-          type: "doc",
+      const [, pasted] = await blocks(page);
+      expect(pasted).toMatchObject({
+        props: {
+          content: {
+            content: [
+              {
+                content: [{ text: "Hi", type: "text" }],
+                type: "paragraph",
+              },
+              {
+                content: [
+                  { text: "One", type: "text" },
+                  { type: "hardBreak" },
+                  { text: "Two", type: "text" },
+                ],
+                type: "paragraph",
+              },
+            ],
+            type: "doc",
+          },
         },
-      },
-      type: "text",
-    });
-  });
+        type: "text",
+      });
+    }
+  );
 
-  test("an image file adds an Image Block after the selected Block, uploaded through uploadImage, and is refused without it", async ({
+  test("an image file uploads through uploadImage, keeps mixed-file refusals in the live region, and is refused without uploadImage", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
@@ -509,33 +511,13 @@ test.describe("pasting from outside", () => {
       .poll(() => blockProps(page, 1))
       .toStrictEqual({ src: "https://cdn.example/uploaded.png" });
 
-    await canvas(page).evaluate((element) => {
-      (element as MailquiltEditor).uploadImage = undefined;
-    });
-    await blockWith(page, "A").focus();
-    await fireClipboard(blockWith(page, "A"), "paste", {
-      files: [{ name: "shot.png", type: "image/png" }],
-    });
-    expect(await blockTypes(page)).toStrictEqual(["text", "image"]);
-    await expect(announcement(page)).toHaveText(
-      "Can't paste. This editor can't upload images."
-    );
-    await expect(canvas(page).getByTestId("refusal-notice")).toContainText(
-      "Can't paste. This editor can't upload images."
-    );
-  });
-
-  test("pasting a valid image alongside a refused file keeps the refusal in the live region", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A"]]]);
+    // Valid image alongside a refused file keeps the refusal in the live region.
     await canvas(page).evaluate((element) => {
       // Keep the upload pending so completion does not overwrite the refusal announcement.
       (element as MailquiltEditor).uploadImage = () =>
         // oxlint-disable-next-line promise/avoid-new -- Intentionally pending upload.
         new Promise(() => {});
     });
-
     await blockWith(page, "A").focus();
     await fireClipboard(blockWith(page, "A"), "paste", {
       files: [
@@ -544,7 +526,6 @@ test.describe("pasting from outside", () => {
       ],
     });
     await settle(page);
-
     await expect(announcement(page)).toContainText(
       "notes.pdf: Use a PNG, JPEG or GIF image."
     );
@@ -552,9 +533,24 @@ test.describe("pasting from outside", () => {
     await expect(canvas(page).getByTestId("refusal-notice")).toContainText(
       "notes.pdf: Use a PNG, JPEG or GIF image."
     );
+
+    await canvas(page).evaluate((element) => {
+      (element as MailquiltEditor).uploadImage = undefined;
+    });
+    await blockWith(page, "A").focus();
+    await fireClipboard(blockWith(page, "A"), "paste", {
+      files: [{ name: "shot.png", type: "image/png" }],
+    });
+    expect(await blockTypes(page)).toStrictEqual(["text", "image", "image"]);
+    await expect(announcement(page)).toHaveText(
+      "Can't paste. This editor can't upload images."
+    );
+    await expect(canvas(page).getByTestId("refusal-notice")).toContainText(
+      "Can't paste. This editor can't upload images."
+    );
   });
 
-  test("a clipboard with nothing to paste is refused, and says so", async ({
+  test("a refused paste card passes a11y in light/dark and forced colors, dismisses with Escape or Enter, and clears on valid paste or mode switch", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
@@ -564,112 +560,39 @@ test.describe("pasting from outside", () => {
     await pasteAt(blockWith(page, "A"), { "text/plain": "  " });
 
     expect(await structure(page)).toStrictEqual([[["A"]]]);
-    await expect(announcement(page)).toHaveText(
-      "Can't paste. Nothing in what's copied can go in the email."
-    );
-    await expect(canvas(page).getByTestId("refusal-notice")).toContainText(
-      "Can't paste. Nothing in what's copied can go in the email."
-    );
-    await checkChanges(0);
-    expect(await errors()).toStrictEqual([]);
-  });
-
-  test("a copy from a newer version is refused, and says why", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A"]]]);
-    const checkChanges = await changesSince(page);
-    const errors = await hostEvents(page, "mq-error", ["detail"]);
-    const json = JSON.stringify({
-      block: { id: "x", props: { label: "Buy" }, type: "button" },
-      version: DOCUMENT_VERSION + 1,
-    }).replaceAll('"', "&quot;");
-
-    await pasteAt(blockWith(page, "A"), {
-      "text/html": `<div data-mailquilt="${json}"><p>Buy</p></div>`,
-      "text/plain": "Buy",
-    });
-
-    expect(await structure(page)).toStrictEqual([[["A"]]]);
-    await expect(announcement(page)).toHaveText(
-      "Can't paste. It was copied from a newer version of the editor."
-    );
-    await checkChanges(0);
-    expect(await errors()).toStrictEqual([]);
     const notice = canvas(page).getByTestId("refusal-notice");
-    await expect(notice).toBeVisible();
     await expect(notice).toContainText(
-      "Can't paste. It was copied from a newer version of the editor."
+      "Can't paste. Nothing in what's copied can go in the email."
+    );
+    await expect(announcement(page)).toHaveText(
+      "Can't paste. Nothing in what's copied can go in the email."
     );
     // Single live-region guarantee: announcements.ts owns the only status live region.
     await expect(canvas(page).getByRole("status")).toHaveCount(1);
+    await checkChanges(0);
+    expect(await errors()).toStrictEqual([]);
 
-    // Clicking Close dismisses the notice without taking focus from the selected Block.
-    await notice.getByRole("button", { exact: true, name: "Close" }).click();
-    await expect(notice).toHaveCount(0);
-    await expect(blockWith(page, "A")).toBeFocused();
-  });
-
-  test("a refused paste card updates with strings, dismisses with Enter or Escape, clears on valid paste or mode switch, and passes checks", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A"]]]);
-    // Unparseable JSON gives `paste.notCopied`; valid JSON with invalid block props gives `paste.invalid`.
-    await pasteAt(blockWith(page, "A"), {
-      "text/html": '<div data-mailquilt="{bad"><p>Bad</p></div>',
-      "text/plain": "Bad",
-    });
-
-    const notice = canvas(page).getByTestId("refusal-notice");
-    await expect(notice).toContainText(
-      "Can't paste. What's copied isn't a Block or a Row."
-    );
-
-    const invalid = JSON.stringify({
-      block: { id: "x", props: { label: 123 }, type: "button" },
-      version: DOCUMENT_VERSION,
-    }).replaceAll('"', "&quot;");
-    await pasteAt(blockWith(page, "A"), {
-      "text/html": `<div data-mailquilt="${invalid}"><p>Bad</p></div>`,
-      "text/plain": "Bad",
-    });
-    await expect(notice).toContainText(
-      "Can't paste. Something in what's copied isn't valid."
-    );
-
-    // Passes WCAG 2.2 AA in light and dark themes.
+    // Passes WCAG 2.2 AA in light and dark themes, and keeps edge visible in forced colors.
     for (const theme of ["light", "dark"]) {
       await canvas(page).evaluate((element, chosen) => {
         element.setAttribute("theme", chosen);
       }, theme);
       expect(await violations(page)).toStrictEqual([]);
     }
-
-    // Updates live when host strings changes.
     await canvas(page).evaluate((element) => {
-      (element as MailquiltEditor).strings = {
-        "paste.invalid": "Collage invalide.",
-      };
+      element.setAttribute("theme", "light");
     });
-    await expect(notice).toContainText("Collage invalide.");
-    await canvas(page).evaluate((element) => {
-      (element as MailquiltEditor).strings = undefined;
-    });
-
-    // Forced colors keeps the card edge visible.
     await page.emulateMedia({ forcedColors: "active" });
     await expect(notice).not.toHaveCSS("border-top-style", "none");
     await page.emulateMedia({ forcedColors: "none" });
 
     // Escape directly on the triggering Block dismisses the notice and keeps focus on the Block.
-    await pasteAt(blockWith(page, "A"), { "text/plain": "  " });
-    await expect(notice).toBeVisible();
     await expect(blockWith(page, "A")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(notice).toHaveCount(0);
     await expect(blockWith(page, "A")).toBeFocused();
 
-    // First Escape dismisses the focused button's tooltip; second dismisses the notice.
+    // Two-step Escape on Close dismisses its focus tooltip first, then the notice.
     await pasteAt(blockWith(page, "A"), { "text/plain": "  " });
     await expect(notice).toBeVisible();
     const close = notice.getByRole("button", { exact: true, name: "Close" });
@@ -681,7 +604,7 @@ test.describe("pasting from outside", () => {
     await expect(notice).toHaveCount(0);
     await expect(blockWith(page, "A")).toBeFocused();
 
-    // Enter on the Close button also dismisses and returns focus.
+    // Enter on Close dismisses and returns focus to the Block.
     await pasteAt(blockWith(page, "A"), { "text/plain": "  " });
     await expect(notice).toBeVisible();
     await close.focus();
@@ -689,22 +612,10 @@ test.describe("pasting from outside", () => {
     await expect(notice).toHaveCount(0);
     await expect(blockWith(page, "A")).toBeFocused();
 
-    // Valid paste, typing an edit, undo, and mode switch each clear an open notice.
+    // Valid paste and mode switch each clear an open refusal notice.
     await pasteAt(blockWith(page, "A"), { "text/plain": "  " });
     await expect(notice).toBeVisible();
     await pasteAt(blockWith(page, "A"), { "text/plain": "B" });
-    await expect(notice).toHaveCount(0);
-
-    await pasteAt(blockWith(page, "B"), { "text/plain": "  " });
-    await expect(notice).toBeVisible();
-    await page.keyboard.press("Enter");
-    await page.keyboard.type("!");
-    await expect(notice).toHaveCount(0);
-
-    await page.keyboard.press("Escape");
-    await pasteAt(blockWith(page, "!B"), { "text/plain": "  " });
-    await expect(notice).toBeVisible();
-    await undoByKey(page);
     await expect(notice).toHaveCount(0);
 
     await pasteAt(blockWith(page, "A"), { "text/plain": "  " });

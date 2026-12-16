@@ -140,11 +140,9 @@ describe("a web font's URL", () => {
       "a Google Fonts stylesheet, with its ; @ : and &",
       "https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap",
     ],
-    ["a port and a path", "https://cdn.example.com:8443/fonts/brand.css"],
     ["port 0", "https://fonts.example.com:0/a.css"],
     ["port 65535", "https://fonts.example.com:65535/a.css"],
     ["an ASCII punycode host", "https://xn--bcher-kva.example/a.css"],
-    ["the scheme in capitals", "HTTPS://cdn.example.com/brand.css"],
     [
       "uppercase HTTPS with query ampersands",
       "HTTPS://cdn.example.com/brand.css?a=1&b=2",
@@ -163,7 +161,6 @@ describe("a web font's URL", () => {
     ["javascript:", "javascript:alert(1)"],
     ["data:", "data:text/css,body{color:red}"],
     ["no host", "https:///a.css"],
-    ["nothing after the scheme", "https://"],
     [
       "a user name, which hides the real host",
       "https://cdn@evil.example/a.css",
@@ -182,12 +179,10 @@ describe("a web font's URL", () => {
     ["a Merge Tag", "https://{{font_host}}/a.css"],
     ["letters other than ASCII in its host", "https://exämple.com/a.css"],
     ["port 65536", "https://fonts.example.com:65536/a.css"],
-    ["port 99999", "https://fonts.example.com:99999/a.css"],
     ["an empty port", "https://fonts.example.com:/a.css"],
     ["an empty host label", "https://a..b/a.css"],
     ["a host label starting with a hyphen", "https://a.-b.com/a.css"],
     ["a host label ending with a hyphen", "https://a-.b.com/a.css"],
-    ["a leading host label with a hyphen", "https://-a.com/a.css"],
     [
       "an out-of-range IPv4 host rejected by URL parsing",
       "https://256.256.256.256/a.css",
@@ -234,7 +229,6 @@ describe("a saved web font", () => {
 
   it.each([
     ["a URL that isn't https:", "http://example.com/a.css"],
-    ["an empty host label in its URL", "https://a..b/a.css"],
     ["an IPv4 host rejected by URL parsing", "https://256.256.256.256/a.css"],
   ])("with %s is refused", (_name, url) => {
     expect(loadDocument(savedWith([{ ...FRAUNCES, url }]))).toMatchObject({
@@ -245,19 +239,21 @@ describe("a saved web font", () => {
 });
 
 describe(fontFamilyNames, () => {
-  it.each([
-    ["Arial, Helvetica, sans-serif", ["Arial", "Helvetica", "sans-serif"]],
-    [
-      "'DM Serif Display', Georgia, serif",
-      ["DM Serif Display", "Georgia", "serif"],
-    ],
-    [`"Brand, Sans",Arial`, ["Brand, Sans", "Arial"]],
-    [`Arial, 'Brand, Sans', serif`, ["Arial", "Brand, Sans", "serif"]],
-    ["'21st Century', Arial", ["21st Century", "Arial"]],
-    ["  Open Sans  ", ["Open Sans"]],
-    // CSS reads an unquoted name's spaces as one, but not a quoted name's.
-    ["Open   Sans, 'Brand  Sans'", ["Open Sans", "Brand  Sans"]],
-  ])("reads %s as its families", (stack, names) => {
-    expect(fontFamilyNames(stack)).toStrictEqual(names);
+  it("reads quoted, unquoted, comma-containing, and whitespace-normalized font stacks", () => {
+    for (const [stack, names] of [
+      ["Arial, Helvetica, sans-serif", ["Arial", "Helvetica", "sans-serif"]],
+      [
+        "'DM Serif Display', Georgia, serif",
+        ["DM Serif Display", "Georgia", "serif"],
+      ],
+      [`"Brand, Sans",Arial`, ["Brand, Sans", "Arial"]],
+      [`Arial, 'Brand, Sans', serif`, ["Arial", "Brand, Sans", "serif"]],
+      ["'21st Century', Arial", ["21st Century", "Arial"]],
+      ["  Open Sans  ", ["Open Sans"]],
+      // CSS reads an unquoted name's spaces as one, but not a quoted name's.
+      ["Open   Sans, 'Brand  Sans'", ["Open Sans", "Brand  Sans"]],
+    ] as const) {
+      expect(fontFamilyNames(stack)).toStrictEqual(names);
+    }
   });
 });

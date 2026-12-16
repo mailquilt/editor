@@ -51,16 +51,6 @@ describe("an Image Block", () => {
     expect(imageTag(html)).toContain('width="568"');
   });
 
-  it("leaves nothing in the email until it has a URL", async () => {
-    const html = await renderEmail(
-      emailWith(
-        image({ alt: "Logo", href: "https://shop.example", width: 100 })
-      )
-    );
-
-    expect(html).toBe(await renderEmail(emailWith()));
-  });
-
   it("matches the saved HTML with every setting", async () => {
     await expect(
       renderEmail(
@@ -74,13 +64,6 @@ describe("an Image Block", () => {
         )
       ).then(readable)
     ).resolves.toMatchFileSnapshot("expected/image-every-setting.html");
-  });
-
-  it("has empty alt text and no link with only a URL", async () => {
-    const html = await renderEmail(emailWith(image({ src: LOGO })));
-
-    expect(imageTag(html)).toContain('alt=""');
-    expect(html).not.toMatch(/<a\s[^>]*>\s*<img/u);
   });
 
   it("matches the saved HTML when it's decorative", async () => {

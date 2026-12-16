@@ -12,14 +12,23 @@
       ]
     },
     "test": {
+      // Browser tests build their own source via Vite, so they only need
+      // workspace dependencies (`@mailquilt/core`, `@mailquilt/renderer`) built.
+      "dependsOn": ["^build"],
+      "env": ["CI", "SKIP_HOST_BUILD"],
       // Consumes the shared Playwright retry, flake, screenshot and trace policy.
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/playwright-policy.ts"]
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/playwright-policy.ts"],
+      "passThroughEnv": ["PLAYWRIGHT_BROWSERS_PATH"]
     },
     "test:unit": {
       // The unit tests import core, by its dist, as the editor does.
       "dependsOn": ["^build"],
       // A unit test checks the keyboard page against the key map.
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/docs/docs/keyboard.mdx"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/docs/docs/keyboard.mdx",
+        "$TURBO_ROOT$/vitest.shared.mts"
+      ]
     }
   }
 }

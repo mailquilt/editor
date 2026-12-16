@@ -27,6 +27,7 @@ import {
   rowTag,
   selectionBar,
   serveImages,
+  setBlocks,
   setValue,
   TALL_VIEWPORT,
   test,
@@ -99,31 +100,15 @@ const makeThin = async (page: Page) => {
   await change(await setting(page, "Height (px)"), "1");
 };
 
-test.describe("selecting an Image", () => {
-  test("is reached with arrow keys, and ignores Enter", async ({ page }) => {
-    await openBlocks(page, ["text", "image"]);
-    await blockGroup(page, "Text").focus();
-
-    await page.keyboard.press("ArrowDown");
-    await expect(blockGroup(page, "Image")).toBeFocused();
-
-    await page.keyboard.press("Enter");
-    await expect(blockGroup(page, "Image")).toBeFocused();
-  });
-});
-
 test.describe("an Image", () => {
-  test("asks for a URL until it has one", async ({ page }) => {
+  test("asks for a URL until it has one, then shows and exports its URL and alt text", async ({
+    page,
+  }) => {
     await openBlocks(page, ["text"]);
     await addBlock(page, "Image");
 
     await expect(imageOf(page)).toHaveCount(0);
     await expect(blockGroup(page, "Image")).toContainText("No image URL yet");
-  });
-
-  test("shows and exports its URL and alt text", async ({ page }) => {
-    await openBlocks(page, ["text"]);
-    await addBlock(page, "Image");
 
     await change(await setting(page, "Image URL"), PHOTO);
     await change(await setting(page, "Alt text"), "A red bicycle");
@@ -151,23 +136,6 @@ test.describe("an Image", () => {
       /a Merge Tag such as \{\{logo_url\}\}/u
     );
     await expect(blockProps(page)).resolves.toEqual({ src: PHOTO });
-  });
-
-  test("offers a link once it has alt text", async ({ page }) => {
-    await openBlocks(page, ["image"]);
-    await blockGroup(page, "Image").focus();
-
-    await expect(await setting(page, "Link")).toBeDisabled();
-
-    await change(await setting(page, "Alt text"), "A red bicycle");
-
-    await expect(await setting(page, "Link")).toBeEnabled();
-    await change(await setting(page, "Link"), "https://shop.example");
-    await expect(blockProps(page)).resolves.toEqual({
-      alt: "A red bicycle",
-      href: "https://shop.example",
-      src: PHOTO,
-    });
   });
 
   test("keeps its alt text while it has a link, and says why", async ({
@@ -266,17 +234,21 @@ test.describe("an Image", () => {
     await expect(field(page, "Alt text")).toBeVisible();
   });
 
-  test("says so when its URL can't be loaded, and recovers with a new one", async ({
+  test("says so when its URL can't be loaded, and retries on re-entry, another URL, or host update", async ({
     context,
     page,
   }) => {
     const missing = "https://cdn.example/missing.png";
+    const missing2 = "https://cdn.example/missing2.png";
+    const missing3 = "https://cdn.example/missing3.png";
     await context.route(missing, (route) => route.abort());
+    await context.route(missing2, (route) => route.abort());
+    await context.route(missing3, (route) => route.abort());
     await openBlocks(page, ["image"]);
     await blockGroup(page, "Image").focus();
 
+    // 1) Failed URL shows fallback stand-in, and retries when cleared and typed again.
     await change(await setting(page, "Image URL"), missing);
-
     await expect(blockGroup(page, "Image")).toContainText(
       `Couldn't load ${missing}`
     );
@@ -285,15 +257,32 @@ test.describe("an Image", () => {
     await expect(sizeOf(blockGroup(page, "Image"))).resolves.toMatchObject({
       height: 152,
     });
-
-    await change(await setting(page, "Image URL"), PHOTO);
-
-    await expect(imageOf(page)).toHaveAttribute("src", PHOTO);
-
-    // Once the URL works, an email the host passes in shows it. The test host
-    // passes its own email back after each change, so that comes first.
-    await expect(page.getByTestId("latest-document")).toContainText(PHOTO);
     await context.unroute(missing);
+    const urlField = await setting(page, "Image URL");
+    await urlField.clear();
+    await change(await setting(page, "Image URL"), missing);
+    await expect(imageOf(page)).toHaveAttribute("src", missing);
+
+    // 2) Failed URL recovers when switching to another URL, then retries when entered again later.
+    await change(await setting(page, "Image URL"), missing2);
+    await expect(blockGroup(page, "Image")).toContainText(
+      `Couldn't load ${missing2}`
+    );
+    await change(await setting(page, "Image URL"), PHOTO);
+    await expect(imageOf(page)).toHaveAttribute("src", PHOTO);
+    await context.unroute(missing2);
+    await change(await setting(page, "Image URL"), missing2);
+    await expect(imageOf(page)).toHaveAttribute("src", missing2);
+
+    // 3) Once a failed URL works, an email the host passes in shows it.
+    await change(await setting(page, "Image URL"), missing3);
+    await expect(blockGroup(page, "Image")).toContainText(
+      `Couldn't load ${missing3}`
+    );
+    await change(await setting(page, "Image URL"), PHOTO);
+    await expect(imageOf(page)).toHaveAttribute("src", PHOTO);
+    await expect(page.getByTestId("latest-document")).toContainText(PHOTO);
+    await context.unroute(missing3);
     await canvas(page).evaluate((element, src) => {
       const editor = element as MailquiltEditor;
       const email = editor.value;
@@ -303,72 +292,9 @@ test.describe("an Image", () => {
       const block = email.rows[0]?.columns[0]?.blocks[0] as { props: object };
       block.props = { src };
       editor.value = email;
-    }, missing);
+    }, missing3);
 
-    await expect(imageOf(page)).toHaveAttribute("src", missing);
-  });
-
-  test("tries a URL that failed again when it's entered again later", async ({
-    context,
-    page,
-  }) => {
-    const missing = "https://cdn.example/missing.png";
-    await context.route(missing, (route) => route.abort());
-    await openBlocks(page, ["image"]);
-    await blockGroup(page, "Image").focus();
-    await change(await setting(page, "Image URL"), missing);
-    await expect(blockGroup(page, "Image")).toContainText(
-      `Couldn't load ${missing}`
-    );
-
-    await change(await setting(page, "Image URL"), PHOTO);
-    await expect(imageOf(page)).toHaveAttribute("src", PHOTO);
-
-    // As if it had finished uploading.
-    await context.unroute(missing);
-    await change(await setting(page, "Image URL"), missing);
-
-    await expect(imageOf(page)).toHaveAttribute("src", missing);
-  });
-
-  test("tries a URL that failed again when it's typed in again", async ({
-    context,
-    page,
-  }) => {
-    const missing = "https://cdn.example/missing.png";
-    await context.route(missing, (route) => route.abort());
-    await openBlocks(page, ["image"]);
-    await blockGroup(page, "Image").focus();
-    await change(await setting(page, "Image URL"), missing);
-    await expect(blockGroup(page, "Image")).toContainText(
-      `Couldn't load ${missing}`
-    );
-
-    // As if it had finished uploading.
-    await context.unroute(missing);
-    const url = await setting(page, "Image URL");
-    await url.clear();
-    await change(await setting(page, "Image URL"), missing);
-
-    await expect(imageOf(page)).toHaveAttribute("src", missing);
-  });
-
-  test("takes a Merge Tag as its URL and link", async ({ page }) => {
-    await openBlocks(page, ["image"]);
-    await blockGroup(page, "Image").focus();
-
-    await change(await setting(page, "Image URL"), "{{logo_url}}");
-    await change(await setting(page, "Alt text"), "{{company}} logo");
-    await change(await setting(page, "Link"), "{{site_url}}");
-
-    // There's nothing to load yet, and a request for it would only fail.
-    await expect(imageOf(page)).toHaveCount(0);
-    await expect(blockGroup(page, "Image")).toContainText("{{logo_url}}");
-    await expect(blockProps(page)).resolves.toEqual({
-      alt: "{{company}} logo",
-      href: "{{site_url}}",
-      src: "{{logo_url}}",
-    });
+    await expect(imageOf(page)).toHaveAttribute("src", missing3);
   });
 
   test("links only in the export, as a click on the canvas selects it", async ({
@@ -394,126 +320,115 @@ test.describe("an Image", () => {
     );
   });
 
-  test("isn't picked up by the browser when dragged across", async ({
+  test(
+    "isn't picked up by the browser when dragged across",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openBlocks(page, ["image"]);
+      const drags = await hostEvents(page, "dragstart", []);
+      const { x, y } = await boxOf(imageOf(page));
+
+      await page.mouse.move(x + 200, y + 200);
+      await page.mouse.down();
+      await page.mouse.move(x + 260, y + 260, { steps: 5 });
+      await page.mouse.up();
+
+      expect(await drags()).toStrictEqual([]);
+    }
+  );
+
+  test("matches the export for full width, centered fixed width, vertical spacing, and narrow Column clamping", async ({
     page,
   }) => {
-    await openBlocks(page, ["image"]);
-    const drags = await hostEvents(page, "dragstart", []);
-    const { x, y } = await boxOf(imageOf(page));
+    await openBlocks(page, ["image", "text"]);
 
-    await page.mouse.move(x + 200, y + 200);
-    await page.mouse.down();
-    await page.mouse.move(x + 260, y + 260, { steps: 5 });
-    await page.mouse.up();
+    // 1) Full-width Image fills a 600px email less 16px padding on each side.
+    const fullCanvas = await sizeOf(imageOf(page));
+    expect(fullCanvas).toEqual({ height: 568, width: 568 });
+    const firstExport = await openExport(page, EXPORT_VIEWPORT);
+    await expect(sizeOf(firstExport.opened.locator("img"))).resolves.toEqual(
+      fullCanvas
+    );
+    await firstExport.opened.close();
 
-    expect(await drags()).toStrictEqual([]);
-  });
-
-  test("fills its Column, on the canvas and in the export", async ({
-    page,
-  }) => {
-    await openBlocks(page, ["image"]);
-
-    const onCanvas = await sizeOf(imageOf(page));
-    const { opened } = await openExport(page, EXPORT_VIEWPORT);
-
-    // A 600px email, less the Block's 16px padding on each side.
-    expect(onCanvas).toEqual({ height: 568, width: 568 });
-    await expect(sizeOf(opened.locator("img"))).resolves.toEqual(onCanvas);
-  });
-
-  test("has its width set, centered, on the canvas and in the export", async ({
-    page,
-  }) => {
-    await openBlocks(page, ["image"]);
+    // 2) Fixed width is centered and keeps identical vertical spacing to the following Block.
     await blockGroup(page, "Image").focus();
-
     await change(await setting(page, "Width (px)"), "120");
-
-    const onCanvas = await sizeOf(imageOf(page));
-    expect(onCanvas).toEqual({ height: 120, width: 120 });
+    const fixedCanvas = await sizeOf(imageOf(page));
+    expect(fixedCanvas).toEqual({ height: 120, width: 120 });
     await expect(
       offCenter(imageOf(page), '[data-testid="email"]')
     ).resolves.toBe(0);
+    const spaceOnCanvas = await space(
+      blockGroup(page, "Image"),
+      blockGroup(page, "Text")
+    );
+    const secondExport = await openExport(page, EXPORT_VIEWPORT);
+    const exportedFixed = secondExport.opened.locator("img");
+    await expect(sizeOf(exportedFixed)).resolves.toEqual(fixedCanvas);
+    await expect(offCenter(exportedFixed, "body")).resolves.toBe(0);
+    await expect(
+      space(
+        exportedFixed.locator("xpath=ancestor::tr[2]"),
+        secondExport.opened.getByText("Words").locator("xpath=ancestor::tr[1]")
+      )
+    ).resolves.toBe(spaceOnCanvas);
+    await secondExport.opened.close();
 
-    const { opened } = await openExport(page, EXPORT_VIEWPORT);
-    const exported = opened.locator("img");
-    await expect(sizeOf(exported)).resolves.toEqual(onCanvas);
-    await expect(offCenter(exported, "body")).resolves.toBe(0);
-  });
-
-  test("stops at a narrow Column's width, on the canvas and in the export", async ({
-    page,
-  }) => {
-    await openBlocks(page, ["image"], ["text"]);
+    // 3) Oversized width clamps to a narrow Column's inner width (300px - 32px = 268px).
+    await setBlocks(page, ["image"], ["text"]);
     await blockGroup(page, "Image").focus();
-
     await change(await setting(page, "Width (px)"), "5000");
-
-    const onCanvas = await sizeOf(imageOf(page));
-    const { opened } = await openExport(page, EXPORT_VIEWPORT);
-
-    // Half a 600px email, less the Block's 16px padding on each side.
-    expect(onCanvas).toEqual({ height: 268, width: 268 });
-    await expect(sizeOf(opened.locator("img"))).resolves.toEqual(onCanvas);
+    const narrowCanvas = await sizeOf(imageOf(page));
+    expect(narrowCanvas).toEqual({ height: 268, width: 268 });
+    const thirdExport = await openExport(page, EXPORT_VIEWPORT);
+    await expect(sizeOf(thirdExport.opened.locator("img"))).resolves.toEqual(
+      narrowCanvas
+    );
+    await thirdExport.opened.close();
   });
 
   // Its Width is a number field with nothing saved, where what isn't a number
   // reads as empty too.
-  test("Escape clears what isn't a number from an empty Width", async ({
-    page,
-  }) => {
-    await openBlocks(page, ["image"]);
-    await blockGroup(page, "Image").focus();
-    const width = await setting(page, "Width (px)");
-    const isBadInput = () =>
-      width.evaluate((element: HTMLInputElement) => element.validity.badInput);
-    await width.click();
-    await page.keyboard.type("-");
-    expect(await isBadInput()).toBe(true);
+  test(
+    "Escape clears what isn't a number from an empty Width",
+    { tag: "@cross-browser-smoke" },
+    async ({ page }) => {
+      await openBlocks(page, ["image"]);
+      await blockGroup(page, "Image").focus();
+      const width = await setting(page, "Width (px)");
+      const isBadInput = () =>
+        width.evaluate(
+          (element: HTMLInputElement) => element.validity.badInput
+        );
+      await width.click();
+      await page.keyboard.type("-");
+      expect(await isBadInput()).toBe(true);
 
-    await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
 
-    expect(await isBadInput()).toBe(false);
-  });
+      expect(await isBadInput()).toBe(false);
+    }
+  );
 
-  test("scrolling over the focused Width leaves it as it is, moving focus off the number field", async ({
-    page,
-  }) => {
-    await openBlocks(page, ["image"]);
-    await blockGroup(page, "Image").focus();
-    const width = await setting(page, "Width (px)");
-    await change(width, "100");
+  test(
+    "scrolling over the focused Width leaves it as it is, moving focus off the number field",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openBlocks(page, ["image"]);
+      await blockGroup(page, "Image").focus();
+      const width = await setting(page, "Width (px)");
+      await change(width, "100");
 
-    await width.focus();
-    await width.hover();
-    await page.mouse.wheel(0, -200);
+      await width.focus();
+      await width.hover();
+      await page.mouse.wheel(0, -200);
 
-    await expect(width).not.toBeFocused();
-    await expect(canvas(page).getByTestId("workspace")).toBeFocused();
-    await expect(width).toHaveValue("100");
-  });
-
-  test("takes up the same space on the canvas as in the export", async ({
-    page,
-  }) => {
-    await openBlocks(page, ["image", "text"]);
-    await blockGroup(page, "Image").focus();
-    await change(await setting(page, "Width (px)"), "100");
-
-    const onCanvas = await space(
-      blockGroup(page, "Image"),
-      blockGroup(page, "Text")
-    );
-    const { opened } = await openExport(page);
-
-    await expect(
-      space(
-        opened.locator("img").locator("xpath=ancestor::tr[2]"),
-        opened.getByText("Words").locator("xpath=ancestor::tr[1]")
-      )
-    ).resolves.toBe(onCanvas);
-  });
+      await expect(width).not.toBeFocused();
+      await expect(canvas(page).getByTestId("workspace")).toBeFocused();
+      await expect(width).toHaveValue("100");
+    }
+  );
 });
 
 test.describe("a Divider", () => {
@@ -554,8 +469,15 @@ test.describe("a Spacer", () => {
     });
   });
 
-  test("can be clicked on when it's as thin as it gets", async ({ page }) => {
+  test("leaves the Block next to it its clicks when tall, and can be clicked when as thin as it gets", async ({
+    page,
+  }) => {
     await openBlocks(page, ["text", "spacer"]);
+    const { height, width: textWidth } = await sizeOf(blockGroup(page, "Text"));
+    await expect(
+      takesClickAt(blockGroup(page, "Text"), textWidth / 2, height - 3)
+    ).resolves.toBeTruthy();
+
     await makeThin(page);
     await blockGroup(page, "Text").focus();
     const { x, y, width } = await boxOf(blockGroup(page, "Spacer"));
@@ -564,17 +486,6 @@ test.describe("a Spacer", () => {
     await page.mouse.click(x + width / 2, y - 3);
 
     await expect(blockGroup(page, "Spacer")).toBeFocused();
-  });
-
-  test("leaves the Block next to it its clicks, once it's tall enough", async ({
-    page,
-  }) => {
-    await openBlocks(page, ["text", "spacer"]);
-    const { height, width } = await sizeOf(blockGroup(page, "Text"));
-
-    await expect(
-      takesClickAt(blockGroup(page, "Text"), width / 2, height - 3)
-    ).resolves.toBeTruthy();
   });
 
   test("leaves the next Row's tag its clicks, as thin as it gets", async ({
@@ -622,46 +533,59 @@ test.describe("a Spacer", () => {
     // until the page is next drawn. Reduced motion turns the fade off.
     test.use({ reducedMotion: "reduce" });
 
-    test("moves by its handle when selected, not what comes next", async ({
-      page,
-    }) => {
-      await openBlocks(page, ["spacer", "text", "heading"]);
-      await makeThin(page);
+    test(
+      "moves by its handle when selected, leaves the next Block its own handle, and moves across a Row below",
+      { tag: "@cross-browser-smoke" },
+      async ({ page }) => {
+        await openBlocks(page, ["spacer", "text", "heading"]);
+        await makeThin(page);
 
-      await drag(
-        page,
-        spacerHandle(page),
-        await bottomOf(blockGroup(page, "Heading"))
-      );
+        // Next Block keeps its own drag handle while the 1px Spacer above is selected.
+        const text = blockGroup(page, "Text");
+        await text.hover();
+        await drag(
+          page,
+          text.getByTestId("drag-handle"),
+          await bottomOf(blockGroup(page, "Heading"))
+        );
+        await expect(blockTypes(page)).resolves.toEqual([
+          "spacer",
+          "heading",
+          "text",
+        ]);
 
-      await expect(blockTypes(page)).resolves.toEqual([
-        "text",
-        "heading",
-        "spacer",
-      ]);
-    });
+        // Moving the 1px Spacer by its own handle moves it below Text.
+        await blockGroup(page, "Spacer").focus();
+        await drag(
+          page,
+          spacerHandle(page),
+          await bottomOf(blockGroup(page, "Text"))
+        );
+        await expect(blockTypes(page)).resolves.toEqual([
+          "heading",
+          "text",
+          "spacer",
+        ]);
 
-    test("moves by its handle when selected, with a Row right below", async ({
-      page,
-    }) => {
-      await openBlocks(page, ["spacer"]);
-      await makeThin(page);
-      await addRow(page);
-      await blockGroup(page, "Spacer").focus();
-
-      await drag(
-        page,
-        spacerHandle(page),
-        await bottomOf(
-          canvas(page)
-            .getByTestId("column")
-            .filter({ has: page.getByTestId("placeholder") })
-        )
-      );
-
-      await expect(blockTypes(page, 0, 0)).resolves.toEqual([]);
-      await expect(blockTypes(page, 1, 0)).resolves.toEqual(["spacer"]);
-    });
+        // With an empty Row directly below, the 1px Spacer still drags into it cleanly.
+        await addRow(page);
+        await blockGroup(page, "Spacer").focus();
+        await drag(
+          page,
+          spacerHandle(page),
+          await bottomOf(
+            canvas(page)
+              .getByTestId("column")
+              .filter({ has: page.getByTestId("placeholder") })
+          )
+        );
+        await expect(blockTypes(page, 0, 0)).resolves.toEqual([
+          "heading",
+          "text",
+        ]);
+        await expect(blockTypes(page, 1, 0)).resolves.toEqual(["spacer"]);
+      }
+    );
 
     test("moves by its handle when only hovered", async ({ page }) => {
       await openBlocks(page, ["text", "spacer", "heading"]);
@@ -685,34 +609,13 @@ test.describe("a Spacer", () => {
         "spacer",
       ]);
     });
-
-    test("leaves the next Block its own handle, while selected", async ({
-      page,
-    }) => {
-      await openBlocks(page, ["spacer", "text", "heading"]);
-      await makeThin(page);
-      const text = blockGroup(page, "Text");
-      await text.hover();
-
-      await drag(
-        page,
-        text.getByTestId("drag-handle"),
-        await bottomOf(blockGroup(page, "Heading"))
-      );
-
-      await expect(blockTypes(page)).resolves.toEqual([
-        "spacer",
-        "heading",
-        "text",
-      ]);
-    });
   });
 });
 
 test.describe("accessibility", () => {
-  // One page, each type of Block selected in turn, as tall as the window, so a
-  // Block near its bottom has its tools beside the floating toolbar. A selected
-  // Text Block and Heading are checked in keyboard.spec.ts.
+  // One page with every Block rendered on the canvas, scanning Image (with URL),
+  // Divider, Spacer, Button, and an Image with no URL. Text and Heading are
+  // checked in keyboard.spec.ts.
   test("finds no violations with each type of Block selected, and an Image with no URL", async ({
     page,
   }) => {

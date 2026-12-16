@@ -26,12 +26,15 @@ declare module "react" {
   }
 }
 
-const initialDocument = emailWith([[["Hello"]]]);
+const startBlank = new URLSearchParams(window.location.search).has("blank");
+const initialDocument = startBlank ? undefined : emailWith([[["Hello"]]]);
 
 /** A controlled host: every `mq-change` goes into state and back into `value`. */
 const Host = () => {
   const canvas = useRef<MailquiltEditor>(null);
-  const [document, setDocument] = useState<EmailDocument>(initialDocument);
+  const [document, setDocument] = useState<EmailDocument | undefined>(
+    initialDocument
+  );
   const [changeCount, setChangeCount] = useState(0);
 
   useEffect(() => {
@@ -50,7 +53,9 @@ const Host = () => {
       {/* Only for Tailwind's reset to style, as a host's own button. */}
       <button type="button">Host button</button>
       <output data-testid="change-count">{changeCount}</output>
-      <output data-testid="latest-document">{JSON.stringify(document)}</output>
+      <output data-testid="latest-document">
+        {document ? JSON.stringify(document) : "null"}
+      </output>
       <mailquilt-editor ref={canvas} value={document} />
     </main>
   );

@@ -103,49 +103,20 @@ describe("compareSemver", () => {
 });
 
 describe("findPublishedBumps", () => {
-  it("detects a version bump in a non-private package", () => {
+  it("detects published bumps and new packages while ignoring private, reverted, deleted, unchanged, and uncommitted edits", () => {
     withTempDir((dir) => {
       initGitRepo(dir);
       writeJson(path.join(dir, "packages/core/package.json"), {
         name: "@mailquilt/core",
         version: "0.3.0",
       });
-      commitAll(dir, "initial");
-      writeJson(path.join(dir, "packages/core/package.json"), {
-        name: "@mailquilt/core",
-        version: "0.4.0",
-      });
-      commitAll(dir, "bump core");
-
-      assert.deepEqual(findPublishedBumps("HEAD^", dir), ["@mailquilt/core"]);
-    });
-  });
-
-  it("ignores version bumps in private packages", () => {
-    withTempDir((dir) => {
-      initGitRepo(dir);
       writeJson(path.join(dir, "packages/install-checks/package.json"), {
         name: "@repo/install-checks",
         private: true,
         version: "0.0.0",
       });
-      commitAll(dir, "initial");
-      writeJson(path.join(dir, "packages/install-checks/package.json"), {
-        name: "@repo/install-checks",
-        private: true,
-        version: "0.1.0",
-      });
-      commitAll(dir, "bump private");
-
-      assert.deepEqual(findPublishedBumps("HEAD^", dir), []);
-    });
-  });
-
-  it("ignores version reverts and non-version edits", () => {
-    withTempDir((dir) => {
-      initGitRepo(dir);
-      writeJson(path.join(dir, "packages/core/package.json"), {
-        name: "@mailquilt/core",
+      writeJson(path.join(dir, "packages/reverted/package.json"), {
+        name: "@mailquilt/reverted",
         version: "0.4.0",
       });
       writeJson(path.join(dir, "packages/editor/package.json"), {
@@ -153,66 +124,36 @@ describe("findPublishedBumps", () => {
         name: "@mailquilt/editor",
         version: "0.3.0",
       });
-      commitAll(dir, "initial");
-      writeJson(path.join(dir, "packages/core/package.json"), {
-        name: "@mailquilt/core",
-        version: "0.3.0",
-      });
-      writeJson(path.join(dir, "packages/editor/package.json"), {
-        description: "after",
-        name: "@mailquilt/editor",
-        version: "0.3.0",
-      });
-      commitAll(dir, "revert and edit");
-
-      assert.deepEqual(findPublishedBumps("HEAD^", dir), []);
-    });
-  });
-
-  it("detects a newly added non-private package and ignores deletions", () => {
-    withTempDir((dir) => {
-      initGitRepo(dir);
       writeJson(path.join(dir, "packages/old/package.json"), {
         name: "@mailquilt/old",
         version: "0.3.0",
       });
       commitAll(dir, "initial");
-      rmSync(path.join(dir, "packages/old"), { force: true, recursive: true });
-      writeJson(path.join(dir, "packages/new-pkg/package.json"), {
-        name: "@mailquilt/new-pkg",
-        version: "0.1.0",
-      });
-      commitAll(dir, "replace package");
 
-      assert.deepEqual(findPublishedBumps("HEAD^", dir), [
-        "@mailquilt/new-pkg",
-      ]);
-    });
-  });
-
-  it("reads target manifests from HEAD rather than uncommitted working-tree edits", () => {
-    withTempDir((dir) => {
-      initGitRepo(dir);
-      writeJson(path.join(dir, "packages/core/package.json"), {
-        name: "@mailquilt/core",
-        version: "0.3.0",
-      });
-      writeJson(path.join(dir, "packages/editor/package.json"), {
-        description: "before",
-        name: "@mailquilt/editor",
-        version: "0.3.0",
-      });
-      commitAll(dir, "initial");
       writeJson(path.join(dir, "packages/core/package.json"), {
         name: "@mailquilt/core",
         version: "0.4.0",
+      });
+      writeJson(path.join(dir, "packages/install-checks/package.json"), {
+        name: "@repo/install-checks",
+        private: true,
+        version: "0.1.0",
+      });
+      writeJson(path.join(dir, "packages/reverted/package.json"), {
+        name: "@mailquilt/reverted",
+        version: "0.3.0",
       });
       writeJson(path.join(dir, "packages/editor/package.json"), {
         description: "after",
         name: "@mailquilt/editor",
         version: "0.3.0",
       });
-      commitAll(dir, "bump core only");
+      rmSync(path.join(dir, "packages/old"), { force: true, recursive: true });
+      writeJson(path.join(dir, "packages/new-pkg/package.json"), {
+        name: "@mailquilt/new-pkg",
+        version: "0.1.0",
+      });
+      commitAll(dir, "mixed package changes");
 
       // Uncommitted edits revert core and bump editor in the working tree.
       writeJson(path.join(dir, "packages/core/package.json"), {
@@ -225,7 +166,38 @@ describe("findPublishedBumps", () => {
         version: "0.4.0",
       });
 
-      assert.deepEqual(findPublishedBumps("HEAD^", dir), ["@mailquilt/core"]);
+      assert.deepEqual(findPublishedBumps("HEAD^", dir), [
+        "@mailquilt/core",
+        "@mailquilt/new-pkg",
+      ]);
+    });
+  });
+
+  it("returns empty when only private, reverted, or non-version edits occur", () => {
+    withTempDir((dir) => {
+      initGitRepo(dir);
+      writeJson(path.join(dir, "packages/core/package.json"), {
+        name: "@mailquilt/core",
+        version: "0.4.0",
+      });
+      writeJson(path.join(dir, "packages/install-checks/package.json"), {
+        name: "@repo/install-checks",
+        private: true,
+        version: "0.0.0",
+      });
+      commitAll(dir, "initial");
+      writeJson(path.join(dir, "packages/core/package.json"), {
+        name: "@mailquilt/core",
+        version: "0.3.0",
+      });
+      writeJson(path.join(dir, "packages/install-checks/package.json"), {
+        name: "@repo/install-checks",
+        private: true,
+        version: "0.1.0",
+      });
+      commitAll(dir, "no published bumps");
+
+      assert.deepEqual(findPublishedBumps("HEAD^", dir), []);
     });
   });
 });

@@ -1,3 +1,6 @@
+import { existsSync, readdirSync, statSync } from "node:fs";
+import nodePath from "node:path";
+
 import type { Block, BlocksDocument, BlockType } from "@mailquilt/core";
 
 const PACKAGE_VERSION_IN_URL = /@mailquilt\/renderer@[^/]+\//gu;
@@ -45,3 +48,36 @@ export const emailWith = (
   },
   version: 2,
 });
+
+const latestMtimeMs = (dir: string): number => {
+  let latest = 0;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = nodePath.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      latest = Math.max(latest, latestMtimeMs(full));
+    } else if (entry.isFile()) {
+      latest = Math.max(latest, statSync(full).mtimeMs);
+    }
+  }
+  return latest;
+};
+
+/**
+ * Returns true when every `distFiles` path exists and is at least as new as
+ * `src/`, build config files, and `@mailquilt/core/dist`, so local Vitest runs
+ * never test stale `dist/` artifacts after editing source or build inputs.
+ */
+export const isDistFresh = (pkgRoot: string, ...distFiles: string[]) => {
+  if (!distFiles.every((file) => existsSync(file))) {
+    return false;
+  }
+  const coreDist = nodePath.join(pkgRoot, "..", "core", "dist");
+  const sourceMtime = Math.max(
+    latestMtimeMs(nodePath.join(pkgRoot, "src")),
+    statSync(nodePath.join(pkgRoot, "package.json")).mtimeMs,
+    statSync(nodePath.join(pkgRoot, "tsdown.config.ts")).mtimeMs,
+    statSync(nodePath.join(pkgRoot, "tsconfig.json")).mtimeMs,
+    existsSync(coreDist) ? latestMtimeMs(coreDist) : 0
+  );
+  return distFiles.every((file) => statSync(file).mtimeMs >= sourceMtime);
+};

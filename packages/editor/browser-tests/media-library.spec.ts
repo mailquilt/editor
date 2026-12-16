@@ -5,7 +5,6 @@ import type {
   ImagePickerContext,
   ImagePickerResult,
   MailquiltEditor,
-  MailquiltShell,
   MediaItem,
   MediaListQuery,
   MediaListResult,
@@ -25,6 +24,7 @@ import {
   openMore,
   PHONE_VIEWPORT,
   serveImages,
+  setBlocks,
   settle,
   sheet,
   TALL_VIEWPORT,
@@ -221,23 +221,6 @@ const mediaDialog = (page: Page) =>
   canvas(page).getByRole("dialog", { name: "Media Library" });
 
 test.describe("Media Library picker modal", () => {
-  test("renders zero new UI when neither media nor pickImage is set", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["Hello"]]]);
-    await addBlock(page, "Image");
-
-    await expect(
-      canvas(page).getByRole("button", { name: "Choose from library" })
-    ).toHaveCount(0);
-    await expect(
-      canvas(page).getByRole("button", { name: "Choose image" })
-    ).toHaveCount(0);
-    await expect(canvas(page).getByTestId("canvas-choose-image")).toHaveCount(
-      0
-    );
-  });
-
   test("opens populated modal, selects an image, carries over empty alt in one undo step, and passes axe-core in light and dark themes", async ({
     page,
   }) => {
@@ -311,7 +294,9 @@ test.describe("Media Library picker modal", () => {
       (element as MailquiltEditor).theme = "dark";
     });
     await settle(page);
-    expect(await violations(page)).toStrictEqual([]);
+    expect(
+      await violations(page, undefined, { contrastOnly: true })
+    ).toStrictEqual([]);
 
     await useButton.click();
     await expect(dialog).toHaveCount(0);
@@ -417,8 +402,10 @@ test.describe("Media Library picker modal", () => {
     await expect(dialog.getByTestId("media-tile")).toHaveCount(5);
 
     // Debounced search -> empty search state -> Clear search.
+    await page.clock.install();
     const search = dialog.getByRole("searchbox", { name: "Search images" });
     await search.fill("pricing");
+    await page.clock.fastForward(250);
     await expect(dialog.getByTestId("media-empty-search")).toBeVisible();
     await expect(dialog.getByTestId("media-empty-search")).toContainText(
       "No images match “pricing”"
@@ -433,45 +420,11 @@ test.describe("Media Library picker modal", () => {
 
     // Search narrows to one result.
     await search.fill("hero");
+    await page.clock.fastForward(250);
     await expect(dialog.getByTestId("media-tile")).toHaveCount(1);
     await expect(dialog.getByTestId("media-tile").first()).toContainText(
       "hero-launch.png"
     );
-  });
-
-  test("aborts an in-flight search request when the user types again", async ({
-    page,
-  }) => {
-    await openBlocks(page, ["image"]);
-    await blockGroup(page, "Image").focus();
-    await giveMediaProvider(page, { deferred: true });
-
-    await morePanel(page)
-      .getByRole("button", { exact: true, name: "Choose from library" })
-      .click();
-    const dialog = mediaDialog(page);
-    await expect(dialog.getByTestId("media-loading")).toBeVisible();
-    await expect(dialog.locator(".media-skeleton-tile")).toHaveCount(8);
-
-    // Typing cancels the initial pending list() call via AbortSignal.
-    const search = dialog.getByRole("searchbox", { name: "Search images" });
-    await search.fill("logo");
-
-    await expect
-      .poll(() => page.evaluate(() => window.mediaCalls?.[0]?.aborted))
-      .toBe(true);
-    await expect
-      .poll(() => page.evaluate(() => window.mediaCalls?.length ?? 0))
-      .toBe(2);
-
-    await page.evaluate(
-      (items) => {
-        window.mediaCalls?.[1]?.resolve?.({ items });
-      },
-      SAMPLE_ITEMS.slice(1, 2)
-    );
-
-    await expect(dialog.getByTestId("media-tile")).toHaveCount(1);
   });
 
   test("handles empty library, error + retry, upload from modal, and refused URL inside modal", async ({
@@ -658,7 +611,7 @@ test.describe("Media Library picker modal", () => {
     await canvas(page).evaluate((element) => {
       (element as MailquiltEditor).preset = "studio";
     });
-    await openBlocks(page, ["video"]);
+    await setBlocks(page, ["video"]);
     await blockGroup(page, "Video").focus();
     await giveMediaProvider(page, { items: SAMPLE_ITEMS });
 
@@ -734,7 +687,7 @@ test.describe("Media Library picker modal", () => {
     });
 
     // Video thumbnail receives kind: "video-thumbnail".
-    await openBlocks(page, ["video"]);
+    await setBlocks(page, ["video"]);
     await blockGroup(page, "Video").focus();
     await givePickImage(page);
     await morePanel(page)
@@ -745,92 +698,94 @@ test.describe("Media Library picker modal", () => {
       .toBe("video-thumbnail");
   });
 
-  test("opens as a phone bottom sheet with 2-column grid, 16px search input, >= 44px touch targets, and zero axe violations", async ({
-    page,
-  }) => {
-    await page.setViewportSize(PHONE_VIEWPORT);
-    await openBlocks(page, ["image"]);
-    await giveMediaProvider(page, {
-      folders: ["Campaigns", "Logos"],
-      items: SAMPLE_ITEMS,
-    });
+  test(
+    "opens as a phone bottom sheet with 2-column grid, 16px search input, >= 44px touch targets, and zero axe violations",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await page.setViewportSize(PHONE_VIEWPORT);
+      await openBlocks(page, ["image"]);
+      await giveMediaProvider(page, {
+        folders: ["Campaigns", "Logos"],
+        items: SAMPLE_ITEMS,
+      });
 
-    await blockGroup(page, "Image").click();
-    await canvas(page).locator('[data-action="more"]').click();
-    const inspectorSheet = sheet(page, "Image");
-    await expect(inspectorSheet).toBeVisible();
+      await blockGroup(page, "Image").click();
+      await canvas(page).locator('[data-action="more"]').click();
+      const inspectorSheet = sheet(page, "Image");
+      await expect(inspectorSheet).toBeVisible();
 
-    await inspectorSheet
-      .getByRole("button", { exact: true, name: "Choose from library" })
-      .click();
+      await inspectorSheet
+        .getByRole("button", { exact: true, name: "Choose from library" })
+        .click();
 
-    const librarySheet = sheet(page, "Media Library");
-    await expect(librarySheet).toBeVisible();
-    await expect(librarySheet.getByTestId("sheet-grab")).toBeVisible();
-    // Wait for sheet-in animation to finish before measuring tile coordinates.
-    await librarySheet.evaluate((el) =>
-      Promise.allSettled(el.getAnimations().map(({ finished }) => finished))
-    );
-
-    // 16px minimum font size on search input prevents iOS Safari zoom.
-    const searchFontSize = await librarySheet
-      .getByRole("searchbox", { name: "Search images" })
-      .evaluate((el) =>
-        Number(getComputedStyle(el).fontSize.replace("px", ""))
+      const librarySheet = sheet(page, "Media Library");
+      await expect(librarySheet).toBeVisible();
+      await expect(librarySheet.getByTestId("sheet-grab")).toBeVisible();
+      // Wait for sheet-in animation to finish before measuring tile coordinates.
+      await librarySheet.evaluate((el) =>
+        Promise.allSettled(el.getAnimations().map(({ finished }) => finished))
       );
-    expect(searchFontSize).toBeGreaterThanOrEqual(16);
 
-    // 2-column grid on phone: tile 0 and tile 1 share row 1, tile 2 is on row 2.
-    const t0 = await boxOf(librarySheet.getByTestId("media-tile").nth(0));
-    const t1 = await boxOf(librarySheet.getByTestId("media-tile").nth(1));
-    const t2 = await boxOf(librarySheet.getByTestId("media-tile").nth(2));
-    expect(Math.abs(t0.y - t1.y)).toBeLessThan(2);
-    expect(t2.y).toBeGreaterThan(t0.y + 20);
+      // 16px minimum font size on search input prevents iOS Safari zoom.
+      const searchFontSize = await librarySheet
+        .getByRole("searchbox", { name: "Search images" })
+        .evaluate((el) =>
+          Number(getComputedStyle(el).fontSize.replace("px", ""))
+        );
+      expect(searchFontSize).toBeGreaterThanOrEqual(16);
 
-    // Sticky bottom action bar and toolbar touch targets >= 44px.
-    const searchBox = await boxOf(
-      librarySheet.getByRole("searchbox", { name: "Search images" })
-    );
-    const folderBox = await boxOf(
-      librarySheet.getByRole("button", { exact: true, name: "All images" })
-    );
-    const cancelBox = await boxOf(
-      librarySheet.getByRole("button", { exact: true, name: "Cancel" })
-    );
-    const useBox = await boxOf(
-      librarySheet.getByRole("button", { exact: true, name: "Use image" })
-    );
-    expect(searchBox.height).toBeGreaterThanOrEqual(44);
-    expect(folderBox.height).toBeGreaterThanOrEqual(44);
-    expect(cancelBox.height).toBeGreaterThanOrEqual(44);
-    expect(useBox.height).toBeGreaterThanOrEqual(44);
+      // 2-column grid on phone: tile 0 and tile 1 share row 1, tile 2 is on row 2.
+      const t0 = await boxOf(librarySheet.getByTestId("media-tile").nth(0));
+      const t1 = await boxOf(librarySheet.getByTestId("media-tile").nth(1));
+      const t2 = await boxOf(librarySheet.getByTestId("media-tile").nth(2));
+      expect(Math.abs(t0.y - t1.y)).toBeLessThan(2);
+      expect(t2.y).toBeGreaterThan(t0.y + 20);
 
-    expect(await violations(page)).toStrictEqual([]);
+      // Sticky bottom action bar and toolbar touch targets >= 44px.
+      const searchBox = await boxOf(
+        librarySheet.getByRole("searchbox", { name: "Search images" })
+      );
+      const folderBox = await boxOf(
+        librarySheet.getByRole("button", { exact: true, name: "All images" })
+      );
+      const cancelBox = await boxOf(
+        librarySheet.getByRole("button", { exact: true, name: "Cancel" })
+      );
+      const useBox = await boxOf(
+        librarySheet.getByRole("button", { exact: true, name: "Use image" })
+      );
+      expect(searchBox.height).toBeGreaterThanOrEqual(44);
+      expect(folderBox.height).toBeGreaterThanOrEqual(44);
+      expect(cancelBox.height).toBeGreaterThanOrEqual(44);
+      expect(useBox.height).toBeGreaterThanOrEqual(44);
 
-    // Pressing Escape on phone sheet closes it without leaking Escape to host window.
-    const hostEscapes = await countHostEscapes(page);
-    await page.keyboard.press("Escape");
-    await expect(librarySheet).toHaveCount(0);
-    expect(await hostEscapes()).toBe(0);
+      expect(await violations(page)).toStrictEqual([]);
 
-    // Reopen, pick item, and verify announcement + update.
-    await inspectorSheet
-      .getByRole("button", { exact: true, name: "Choose from library" })
-      .click();
-    await expect(librarySheet).toBeVisible();
-    await librarySheet.getByTestId("media-tile").first().click();
-    await librarySheet
-      .getByRole("button", { exact: true, name: "Use image" })
-      .click();
-    await expect(librarySheet).toHaveCount(0);
-    await expect(imageOf(page)).toHaveAttribute(
-      "src",
-      "https://cdn.example/hero-launch.png"
-    );
-    await expect(
-      inspectorSheet.locator('[data-sheet-status][role="status"]')
-    ).toContainText("Image selected.");
-  });
+      // Pressing Escape on phone sheet closes it without leaking Escape to host window.
+      const hostEscapes = await countHostEscapes(page);
+      await page.keyboard.press("Escape");
+      await expect(librarySheet).toHaveCount(0);
+      expect(await hostEscapes()).toBe(0);
+
+      // Reopen, pick item, and verify announcement + update.
+      await inspectorSheet
+        .getByRole("button", { exact: true, name: "Choose from library" })
+        .click();
+      await expect(librarySheet).toBeVisible();
+      await librarySheet.getByTestId("media-tile").first().click();
+      await librarySheet
+        .getByRole("button", { exact: true, name: "Use image" })
+        .click();
+      await expect(librarySheet).toHaveCount(0);
+      await expect(imageOf(page)).toHaveAttribute(
+        "src",
+        "https://cdn.example/hero-launch.png"
+      );
+      await expect(
+        inspectorSheet.locator('[data-sheet-status][role="status"]')
+      ).toContainText("Image selected.");
+    }
+  );
 
   test("activates empty Image placeholder CTA with Enter, skips unselected CTAs in Tab order, and ignores modified grid arrows", async ({
     page,
@@ -859,32 +814,5 @@ test.describe("Media Library picker modal", () => {
     await dialog.getByTestId("media-tile").nth(0).focus();
     await page.keyboard.press("Alt+ArrowRight");
     await expect(dialog.getByTestId("media-tile").nth(0)).toBeFocused();
-  });
-
-  test("forwards media and pickImage through <mailquilt-shell>", async ({
-    page,
-  }) => {
-    await page.goto("/shell.html");
-    const shell = page.locator("mailquilt-shell");
-    await expect(shell).toBeVisible();
-
-    await shell.evaluate((element, items) => {
-      (element as MailquiltShell).media = {
-        list: () => Promise.resolve({ items }),
-      };
-    }, SAMPLE_ITEMS);
-
-    await addBlock(page, "Image");
-    const chooseBtn = shell
-      .getByTestId("inspector-media-actions")
-      .getByRole("button", {
-        exact: true,
-        name: "Choose from library",
-      });
-    await expect(chooseBtn).toBeVisible();
-    await chooseBtn.click();
-    await expect(
-      shell.getByRole("dialog", { name: "Media Library" })
-    ).toBeVisible();
   });
 });

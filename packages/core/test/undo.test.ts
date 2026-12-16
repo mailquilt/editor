@@ -24,26 +24,16 @@ const setup = () => {
   return { blockId, document, editor, setText };
 };
 
-describe("undo", () => {
-  it("restores the document from before an accepted Command", () => {
+describe("undo and redo", () => {
+  it("restores the document on undo and reapplies it on redo", () => {
     const { document, editor, setText } = setup();
     setText("Changed");
+    const changed = editor.getDocument();
 
     expect(editor.undo()).toBe(true);
-
     expect(editor.getDocument()).toStrictEqual(document);
-  });
-});
-
-describe("redo", () => {
-  it("restores the document that undo took away", () => {
-    const { editor, setText } = setup();
-    setText("Changed");
-    const changed = editor.getDocument();
-    editor.undo();
 
     expect(editor.redo()).toBe(true);
-
     expect(editor.getDocument()).toStrictEqual(changed);
   });
 });
@@ -110,25 +100,16 @@ describe("the undo history", () => {
 });
 
 describe("merging Commands into one undo step", () => {
-  it("undoes Commands with the same merge key together", () => {
+  it("undoes and redoes Commands with the same merge key as one step", () => {
     const { document, editor, setText } = setup();
     setText("H", { mergeKey: "typing" });
     setText("Hi", { mergeKey: "typing" });
-
-    editor.undo();
-
-    expect(editor.getDocument()).toStrictEqual(document);
-  });
-
-  it("redoes a merged step as a whole", () => {
-    const { editor, setText } = setup();
-    setText("H", { mergeKey: "typing" });
-    setText("Hi", { mergeKey: "typing" });
     const typed = editor.getDocument();
+
     editor.undo();
+    expect(editor.getDocument()).toStrictEqual(document);
 
     editor.redo();
-
     expect(editor.getDocument()).toStrictEqual(typed);
   });
 
@@ -521,35 +502,30 @@ describe("subscribing to Operations", () => {
     expect(JSON.parse(JSON.stringify(received))).toStrictEqual(received);
   });
 
-  it("keeps the undo step when a listener throws during apply", () => {
+  it("keeps the history consistent when a listener throws during apply, undo, and redo", () => {
     const { document, editor, setText } = setup();
     const unsubscribe = editor.subscribe(() => {
       throw new Error("Listener failed");
     });
 
     expect(() => setText("Hi")).toThrow("Listener failed");
-
-    unsubscribe();
-    editor.undo();
-    expect(editor.getDocument()).toStrictEqual(document);
-  });
-
-  it("keeps the step when a listener throws during undo and redo", () => {
-    const { document, editor, setText } = setup();
-    setText("Hi");
     const changed = editor.getDocument();
-    const unsubscribe = editor.subscribe(() => {
-      throw new Error("Listener failed");
-    });
-
     expect(() => editor.undo()).toThrow("Listener failed");
-    expect(editor.getDocument()).toStrictEqual(document);
+    const afterUndo = editor.getDocument();
     expect(() => editor.redo()).toThrow("Listener failed");
-    expect(editor.getDocument()).toStrictEqual(changed);
+    const afterRedo = editor.getDocument();
 
     unsubscribe();
     editor.undo();
-    expect(editor.getDocument()).toStrictEqual(document);
+    expect({
+      afterFinalUndo: editor.getDocument(),
+      afterRedo,
+      afterUndo,
+    }).toStrictEqual({
+      afterFinalUndo: document,
+      afterRedo: changed,
+      afterUndo: document,
+    });
   });
 
   it("tells every listener of each change when listeners throw, throwing the first error", () => {

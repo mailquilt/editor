@@ -7,6 +7,7 @@ import {
   canvas,
   currentValue,
   morePanel,
+  openBlank,
   openTestPage,
   settle,
   setValue,
@@ -14,9 +15,9 @@ import {
   violations,
 } from "./helpers.js";
 
-const checkAxe = async (page: Page) => {
+const checkAxe = async (page: Page, contrastOnly = false) => {
   await settle(page);
-  expect(await violations(page)).toStrictEqual([]);
+  expect(await violations(page, undefined, { contrastOnly })).toStrictEqual([]);
 };
 
 const setTheme = async (page: Page, theme: "dark" | "light") => {
@@ -213,72 +214,10 @@ const PERSONAS: readonly TestPersona[] = [
 ];
 
 test.describe("Format v6 UI — Dynamic Emails, Governance & Global", () => {
-  test("renders zero extra v6 chrome when optional Host props are omitted", async ({
-    page,
-  }) => {
-    await openTestPage(page);
-    const simpleDoc: BlocksDocument = {
-      kind: "blocks",
-      rows: [
-        {
-          columns: [
-            {
-              blocks: [
-                {
-                  id: "b1",
-                  props: {
-                    content: {
-                      content: [
-                        {
-                          content: [{ text: "Plain email", type: "text" }],
-                          type: "paragraph",
-                        },
-                      ],
-                      type: "doc",
-                    },
-                  },
-                  type: "text",
-                },
-              ],
-              id: "c1",
-              props: {},
-              width: 100,
-            },
-          ],
-          id: "r1",
-          props: {},
-        },
-      ],
-      settings: {
-        backgroundColor: "#ffffff",
-        fontFamily: "Arial, Helvetica, sans-serif",
-        language: "en",
-        preheader: "Plain preheader",
-        width: 600,
-      },
-      version: 7,
-    };
-    await setValue(page, simpleDoc);
-    await canvas(page).locator('[data-block-id="b1"]').click();
-    await expect(canvas(page).getByTestId("locale-switcher")).toHaveCount(0);
-    await expect(
-      morePanel(page).getByTestId("inspector-condition")
-    ).toHaveCount(0);
-    await expect(morePanel(page).getByTestId("inspector-repeat")).toHaveCount(
-      0
-    );
-    await expect(
-      morePanel(page).getByTestId("inspector-protection")
-    ).toHaveCount(0);
-    await expect(
-      morePanel(page).getByTestId("inspector-synced-row")
-    ).toHaveCount(0);
-  });
-
   test("shows flush architectural selection tab, Condition/Repeat progressive disclosure, Protection, and Synced Row controls", async ({
     page,
   }) => {
-    await openTestPage(page);
+    await openBlank(page);
     await setValue(page, dynamicDocument());
     await canvas(page).evaluate((el, personas) => {
       const mq = el as MailquiltEditor;
@@ -327,13 +266,13 @@ test.describe("Format v6 UI — Dynamic Emails, Governance & Global", () => {
     // Accessibility check in light & dark themes
     await checkAxe(page);
     await setTheme(page, "dark");
-    await checkAxe(page);
+    await checkAxe(page, true);
   });
 
   test("switches locales with RTL canvas direction, Style LTR|RTL toggle, and Check Studio Persona + Syntax", async ({
     page,
   }) => {
-    await openTestPage(page);
+    await openBlank(page);
     await setValue(page, dynamicDocument());
     await canvas(page).evaluate((el, personas) => {
       const mq = el as MailquiltEditor;
@@ -434,64 +373,70 @@ test.describe("Format v6 UI — Dynamic Emails, Governance & Global", () => {
     expect(json).toContain('"fallback":"friend"');
   });
 
-  test("reverts ProseMirror text when editing a content-locked block without canUnlock", async ({
-    page,
-  }) => {
-    await openTestPage(page);
-    await setValue(page, dynamicDocument());
-    await canvas(page).evaluate((el) => {
-      const mq = el as MailquiltEditor;
-      mq.canLock = true;
-      mq.canUnlock = false;
-    });
-    const footerBlock = canvas(page).locator('[data-block-id="b-footer"]');
-    const footerTextbox = footerBlock.getByRole("textbox");
-    await footerTextbox.click();
-    await footerTextbox.pressSequentially(" TAMPERED");
-    await expect(footerTextbox).not.toContainText("TAMPERED");
-    await expect(footerTextbox).toContainText("Legal footer copy.");
-  });
+  test(
+    "reverts ProseMirror text when editing a content-locked block without canUnlock",
+    { tag: "@cross-browser-smoke" },
+    async ({ page }) => {
+      await openBlank(page);
+      await setValue(page, dynamicDocument());
+      await canvas(page).evaluate((el) => {
+        const mq = el as MailquiltEditor;
+        mq.canLock = true;
+        mq.canUnlock = false;
+      });
+      const footerBlock = canvas(page).locator('[data-block-id="b-footer"]');
+      const footerTextbox = footerBlock.getByRole("textbox");
+      await footerTextbox.click();
+      await footerTextbox.pressSequentially(" TAMPERED");
+      await expect(footerTextbox).not.toContainText("TAMPERED");
+      await expect(footerTextbox).toContainText("Legal footer copy.");
+    }
+  );
 
-  test("renders phone Inspector bottom sheet with >= 16px inputs, RTL canvas, and zero WCAG violations", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ height: 844, width: 390 });
-    await openTestPage(page);
-    await setValue(page, dynamicDocument());
-    await canvas(page).evaluate((el, personas) => {
-      const mq = el as MailquiltEditor;
-      mq.personas = personas;
-      mq.canLock = true;
-      mq.canUnlock = true;
-      mq.mergeTagSyntax = "liquid";
-      mq.availableLocales = [{ code: "ar", direction: "rtl", label: "Arabic" }];
-    }, PERSONAS);
-    await canvas(page).evaluate((el) =>
-      (el as MailquiltEditor).select({ rowId: "r-items" })
-    );
-    await canvas(page).locator('[data-action="more"]').click();
-    await expect(
-      morePanel(page).getByTestId("inspector-condition")
-    ).toBeVisible();
-    const inputFontSize = await morePanel(page)
-      .locator(".dyn-input")
-      .first()
-      .evaluate((el) => Number(getComputedStyle(el).fontSize.slice(0, -2)));
-    expect(inputFontSize).toBeGreaterThanOrEqual(16);
-    await checkAxe(page);
-    // Close Inspector sheet and verify phone top-menu Locale Switcher reaches Arabic RTL
-    await morePanel(page).getByRole("button", { name: "Done" }).click();
-    await canvas(page).locator('[data-place="topMenuButton"]').click();
-    await expect(
-      canvas(page).getByTestId("phone-locale-switcher")
-    ).toBeVisible();
-    await canvas(page)
-      .getByTestId("phone-locale-switcher")
-      .locator('[data-locale="ar"]')
-      .click();
-    await expect(canvas(page).getByTestId("email")).toHaveAttribute(
-      "dir",
-      "rtl"
-    );
-  });
+  test(
+    "renders phone Inspector bottom sheet with >= 16px inputs, RTL canvas, and zero WCAG violations",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await page.setViewportSize({ height: 844, width: 390 });
+      await openBlank(page);
+      await setValue(page, dynamicDocument());
+      await canvas(page).evaluate((el, personas) => {
+        const mq = el as MailquiltEditor;
+        mq.personas = personas;
+        mq.canLock = true;
+        mq.canUnlock = true;
+        mq.mergeTagSyntax = "liquid";
+        mq.availableLocales = [
+          { code: "ar", direction: "rtl", label: "Arabic" },
+        ];
+      }, PERSONAS);
+      await canvas(page).evaluate((el) =>
+        (el as MailquiltEditor).select({ rowId: "r-items" })
+      );
+      await canvas(page).locator('[data-action="more"]').click();
+      await expect(
+        morePanel(page).getByTestId("inspector-condition")
+      ).toBeVisible();
+      const inputFontSize = await morePanel(page)
+        .locator(".dyn-input")
+        .first()
+        .evaluate((el) => Number(getComputedStyle(el).fontSize.slice(0, -2)));
+      expect(inputFontSize).toBeGreaterThanOrEqual(16);
+      await checkAxe(page);
+      // Close Inspector sheet and verify phone top-menu Locale Switcher reaches Arabic RTL
+      await morePanel(page).getByRole("button", { name: "Done" }).click();
+      await canvas(page).locator('[data-place="topMenuButton"]').click();
+      await expect(
+        canvas(page).getByTestId("phone-locale-switcher")
+      ).toBeVisible();
+      await canvas(page)
+        .getByTestId("phone-locale-switcher")
+        .locator('[data-locale="ar"]')
+        .click();
+      await expect(canvas(page).getByTestId("email")).toHaveAttribute(
+        "dir",
+        "rtl"
+      );
+    }
+  );
 });

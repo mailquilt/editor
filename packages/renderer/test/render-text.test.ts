@@ -182,30 +182,7 @@ describe("the plain text", () => {
     );
   });
 
-  it.each([
-    ["empty", ""],
-    ["a Merge Tag", "{{language}}"],
-    ["not a language tag", "not a locale"],
-  ])(
-    "writes a Heading in capitals without throwing when the language is %s",
-    (_name, language) => {
-      const email = emailWith({
-        props: {
-          content: {
-            content: [paragraph(words("Visit https://x.test {{name}}"))],
-            type: "doc",
-          },
-          level: 1,
-        },
-        type: "heading",
-      });
-      email.settings.language = language;
-
-      expect(renderText(email)).toBe("VISIT https://x.test {{name}}");
-    }
-  );
-
-  it("uppercases a Heading without the host's locale when no valid language is set", () => {
+  it("uppercases a Heading without throwing or using the host's locale when no valid language is set", () => {
     const original = String.prototype.toLocaleUpperCase;
     const spy = vi
       .spyOn(String.prototype, "toLocaleUpperCase")
@@ -222,6 +199,9 @@ describe("the plain text", () => {
     expect(headingText("title")).toBe("TITLE");
     expect(headingText("title", "")).toBe("TITLE");
     expect(headingText("title", "{{language}}")).toBe("TITLE");
+    expect(headingText("title https://x.test {{name}}", "not a locale")).toBe(
+      "TITLE https://x.test {{name}}"
+    );
     expect(headingText("indirim", "tr")).toBe("İNDİRİM");
   });
 

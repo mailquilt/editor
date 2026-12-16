@@ -187,25 +187,34 @@ test("leaving before a change is saved asks first", async ({ page }) => {
   await openAndTypeAtStart(page, "Unsaved ");
 
   const dialog = page.waitForEvent("dialog");
-  await page.close({ runBeforeUnload: true });
+  const closing = page.close({ runBeforeUnload: true });
   const asked = await dialog;
   expect(asked.type()).toBe("beforeunload");
+  await asked.accept();
+  await closing;
 });
 
 test("leaving while a save is on its way asks first", async ({ page }) => {
   // The save is never answered, so it's still on its way when the page closes.
+  const hold = new EventTarget();
   const saves = await fakeServer(page, async () => {
-    await once(new EventTarget(), "answer");
+    await once(hold, "answer");
     return 204;
   });
-  await openAndTypeAtStart(page, "Sending ");
-  await page.clock.runFor(SAVE_AFTER_MS);
-  await expect.poll(() => saves.length).toBe(1);
+  try {
+    await openAndTypeAtStart(page, "Sending ");
+    await page.clock.runFor(SAVE_AFTER_MS);
+    await expect.poll(() => saves.length).toBe(1);
 
-  const dialog = page.waitForEvent("dialog");
-  await page.close({ runBeforeUnload: true });
-  const asked = await dialog;
-  expect(asked.type()).toBe("beforeunload");
+    const dialog = page.waitForEvent("dialog");
+    const closing = page.close({ runBeforeUnload: true });
+    const asked = await dialog;
+    expect(asked.type()).toBe("beforeunload");
+    await asked.accept();
+    await closing;
+  } finally {
+    hold.dispatchEvent(new Event("answer"));
+  }
 });
 
 test("a failed save with a newer one waiting doesn't send the older email again", async ({

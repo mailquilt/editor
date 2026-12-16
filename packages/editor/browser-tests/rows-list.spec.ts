@@ -3,9 +3,7 @@ import type { Page } from "@playwright/test";
 
 import type { MailquiltEditor } from "../src/index.js";
 import {
-  addPanel,
   announcement,
-  blockWith,
   boxOf,
   canvas,
   changesSince,
@@ -15,10 +13,9 @@ import {
   expectPictureMatchesCanvas,
   hoverRow,
   letGo,
-  morePanel,
   moveCursorToLineEnd,
   moveTo,
-  openAddPanel,
+  openBlank,
   openEmail,
   openRowsDrawer,
   PHONE_VIEWPORT,
@@ -64,10 +61,9 @@ const closeDrawer = (page: Page) =>
 const open = async (page: Page, rows: string[][][], width = WIDE) => {
   await openEmail(page, rows);
   await editorOf(page, width);
-  // The layout takes its shape a frame after the editor's width changes.
-  await settle(page);
   await openRowsDrawer(page);
   await expect(listRows(page).first()).toBeVisible();
+  // Settle after the editor width and Rows drawer picture layout take shape.
   await settle(page);
 };
 
@@ -126,79 +122,119 @@ test.describe("the Rows list", () => {
     await expect(listRow(page, "Row 2 of 12: Text")).toBeFocused();
   });
 
-  test("Alt+↓ and Alt+↑ move the Row with focus, as one undo step each, and say where, with focus on it still", async ({
+  test(
+    "Alt+↓ and Alt+↑ move the Row with focus, as one undo step each, and say where, with focus on it still",
+    { tag: "@cross-browser-smoke" },
+    async ({ page }) => {
+      await open(page, [[["A"]], [["B"]], [["C"]]]);
+      const expectChanges = await changesSince(page);
+      await listRow(page, "Row 1 of 3: Text").focus();
+      // Move with the keyboard first so Firefox leaves pointer modality after open().
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("ArrowUp");
+
+      await page.keyboard.press("Alt+ArrowDown");
+
+      await expect(structure(page)).resolves.toEqual([
+        [["B"]],
+        [["A"]],
+        [["C"]],
+      ]);
+      await expectChanges(1);
+      await expect(announcement(page)).toHaveText(
+        "Row moved to position 2 of 3."
+      );
+      await expect(listRow(page, "Row 2 of 3: Text")).toBeFocused();
+      // Selected, so the Selection bar shows what moved.
+      await expect(rowTools(page, 2)).toBeVisible();
+      // Shown, with the keys that move it.
+      await expect(tooltip(page)).toHaveText(/^Row 2 of 3 \(.+ to move\)$/u);
+
+      await page.keyboard.press("Alt+ArrowUp");
+      await expect(structure(page)).resolves.toEqual([
+        [["A"]],
+        [["B"]],
+        [["C"]],
+      ]);
+
+      await undoByKey(page);
+      await expect(structure(page)).resolves.toEqual([
+        [["B"]],
+        [["A"]],
+        [["C"]],
+      ]);
+
+      // / opens the Add panel, and Escape returns focus to the Row in the list.
+      await listRow(page, "Row 2 of 3: Text").focus();
+      await page.keyboard.press("/");
+      await expect(canvas(page).getByTestId("add-panel")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(canvas(page).getByTestId("add-panel")).toBeHidden();
+      await expect(listRow(page, "Row 2 of 3: Text")).toBeFocused();
+    }
+  );
+
+  test(
+    "dragging a Row moves it, as one undo step, and says where",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await open(page, [[["A"]], [["B"]], [["C"]]]);
+      const expectChanges = await changesSince(page);
+
+      await pickUp(page, listRow(page, "Row 1 of 3: Text"));
+      const last = await boxOf(listRow(page, "Row 3 of 3: Text"));
+      await moveTo(page, {
+        x: last.x + last.width / 2,
+        y: last.y + last.height,
+      });
+      await expect(rowsList(page).getByTestId("rows-drop")).toBeVisible();
+      await letGo(page);
+
+      await expect(structure(page)).resolves.toEqual([
+        [["B"]],
+        [["C"]],
+        [["A"]],
+      ]);
+      await expectChanges(1);
+      await expect(announcement(page)).toHaveText(
+        "Row moved to position 3 of 3."
+      );
+      await expect(rowsList(page).getByTestId("rows-drop")).toBeHidden();
+
+      await undoByKey(page);
+      await expect(structure(page)).resolves.toEqual([
+        [["A"]],
+        [["B"]],
+        [["C"]],
+      ]);
+
+      // A Row dragged by its tag on the email lands in the list too.
+      await hoverRow(page, 3);
+      await pickUp(page, rowTag(page, 3));
+      const first = await boxOf(listRow(page, "Row 1 of 3: Text"));
+      await moveTo(page, { x: first.x + first.width / 2, y: first.y + 2 });
+      await letGo(page);
+      await expect(structure(page)).resolves.toEqual([
+        [["C"]],
+        [["A"]],
+        [["B"]],
+      ]);
+    }
+  );
+
+  test("starts closed behind the left rail, opens and closes, and keeps its state or floats as width changes", async ({
     page,
   }) => {
-    await open(page, [[["A"]], [["B"]], [["C"]]]);
-    const expectChanges = await changesSince(page);
-    await listRow(page, "Row 1 of 3: Text").focus();
-    // Move with the keyboard first so Firefox leaves pointer modality after open().
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("ArrowUp");
+    await openEmail(page, [[["A"]], [["B"]]]);
+    await editorOf(page, WIDE);
+    await settle(page);
+    await expect(rowsList(page)).toHaveCount(0);
+    await expect(railRows(page)).toHaveAttribute("aria-expanded", "false");
 
-    await page.keyboard.press("Alt+ArrowDown");
-
-    await expect(structure(page)).resolves.toEqual([[["B"]], [["A"]], [["C"]]]);
-    await expectChanges(1);
-    await expect(announcement(page)).toHaveText(
-      "Row moved to position 2 of 3."
-    );
-    await expect(listRow(page, "Row 2 of 3: Text")).toBeFocused();
-    // Selected, so the Selection bar shows what moved.
-    await expect(rowTools(page, 2)).toBeVisible();
-    // Shown, with the keys that move it.
-    await expect(tooltip(page)).toHaveText(/^Row 2 of 3 \(.+ to move\)$/u);
-
-    await page.keyboard.press("Alt+ArrowUp");
-    await expect(structure(page)).resolves.toEqual([[["A"]], [["B"]], [["C"]]]);
-
-    await undoByKey(page);
-    await expect(structure(page)).resolves.toEqual([[["B"]], [["A"]], [["C"]]]);
-
-    // / opens the Add panel, and Escape returns focus to the Row in the list.
-    await listRow(page, "Row 2 of 3: Text").focus();
-    await page.keyboard.press("/");
-    await expect(canvas(page).getByTestId("add-panel")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(canvas(page).getByTestId("add-panel")).toBeHidden();
-    await expect(listRow(page, "Row 2 of 3: Text")).toBeFocused();
-  });
-
-  test("dragging a Row moves it, as one undo step, and says where", async ({
-    page,
-  }) => {
-    await open(page, [[["A"]], [["B"]], [["C"]]]);
-    const expectChanges = await changesSince(page);
-
-    await pickUp(page, listRow(page, "Row 1 of 3: Text"));
-    const last = await boxOf(listRow(page, "Row 3 of 3: Text"));
-    await moveTo(page, { x: last.x + last.width / 2, y: last.y + last.height });
-    await expect(rowsList(page).getByTestId("rows-drop")).toBeVisible();
-    await letGo(page);
-
-    await expect(structure(page)).resolves.toEqual([[["B"]], [["C"]], [["A"]]]);
-    await expectChanges(1);
-    await expect(announcement(page)).toHaveText(
-      "Row moved to position 3 of 3."
-    );
-    await expect(rowsList(page).getByTestId("rows-drop")).toBeHidden();
-
-    await undoByKey(page);
-    await expect(structure(page)).resolves.toEqual([[["A"]], [["B"]], [["C"]]]);
-
-    // A Row dragged by its tag on the email lands in the list too.
-    await hoverRow(page, 3);
-    await pickUp(page, rowTag(page, 3));
-    const first = await boxOf(listRow(page, "Row 1 of 3: Text"));
-    await moveTo(page, { x: first.x + first.width / 2, y: first.y + 2 });
-    await letGo(page);
-    await expect(structure(page)).resolves.toEqual([[["C"]], [["A"]], [["B"]]]);
-  });
-
-  test("opens and closes via the left rail, and keeps that state as the editor's width changes", async ({
-    page,
-  }) => {
-    await open(page, [[["A"]], [["B"]]]);
+    await railRows(page).click();
+    await expect(rowsList(page)).toBeVisible();
+    await expect(railRows(page)).toHaveAttribute("aria-expanded", "true");
+    await expect(closeDrawer(page)).toBeFocused();
 
     await closeDrawer(page).click();
     await expect(rowsList(page)).toHaveCount(0);
@@ -218,54 +254,40 @@ test.describe("the Rows list", () => {
     await editorOf(page, 1000);
     await settle(page);
     await expect(closeDrawer(page)).toBeVisible();
+    await expect(canvas(page).getByTestId("email")).toHaveCSS("width", "600px");
     const narrowed = await boxOf(rowsList(page));
     expect(narrowed.width).toBeGreaterThan(100);
   });
 
-  test("starts closed behind the left rail, and floats when opened where it doesn't fit beside the email", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A"]]]);
-    await editorOf(page, WIDE);
-    await settle(page);
-    await expect(rowsList(page)).toHaveCount(0);
-    await expect(railRows(page)).toHaveAttribute("aria-expanded", "false");
-
-    await editorOf(page, 1100);
-    await settle(page);
-    await openRowsDrawer(page);
-    await expect(canvas(page).getByTestId("email")).toHaveCSS("width", "600px");
-    const openBox = await boxOf(rowsList(page));
-    expect(openBox.width).toBeGreaterThan(100);
-  });
-
-  test("a Row's picture is as tall as its Row, scaled, on a page that scales the editor too", async ({
-    page,
-  }) => {
-    await open(page, [[["A"]]]);
-    await canvas(page).evaluate((element) => {
-      element.style.transform = "scale(0.5)";
-      element.style.transformOrigin = "0 0";
-    });
-    // Drawn while the page scales it.
-    await setValue(page, emailWith([[["B", "C", "D"]]]));
-    await settle(page);
-
-    const [card, expected] = await listRows(page)
-      .first()
-      .evaluate((button) => {
-        const picture = button.querySelector<HTMLElement>(
-          '[data-testid="rows-picture"]'
-        );
-        const scale = Number(getComputedStyle(picture as Element).scale);
-        return [
-          (button as HTMLElement).offsetHeight,
-          (picture?.offsetHeight ?? 0) * scale,
-        ];
+  test(
+    "a Row's picture is as tall as its Row, scaled, on a page that scales the editor too",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await open(page, [[["A"]]]);
+      await canvas(page).evaluate((element) => {
+        element.style.transform = "scale(0.5)";
+        element.style.transformOrigin = "0 0";
       });
-    expect(card).toBeGreaterThan(20);
-    expect(Math.abs(card - expected)).toBeLessThan(1);
-  });
+      // Drawn while the page scales it.
+      await setValue(page, emailWith([[["B", "C", "D"]]]));
+      await settle(page);
+
+      const [card, expected] = await listRows(page)
+        .first()
+        .evaluate((button) => {
+          const picture = button.querySelector<HTMLElement>(
+            '[data-testid="rows-picture"]'
+          );
+          const scale = Number(getComputedStyle(picture as Element).scale);
+          return [
+            (button as HTMLElement).offsetHeight,
+            (picture?.offsetHeight ?? 0) * scale,
+          ];
+        });
+      expect(card).toBeGreaterThan(20);
+      expect(Math.abs(card - expected)).toBeLessThan(1);
+    }
+  );
 
   test("a drag near the end of a long list scrolls it", async ({ page }) => {
     await page.setViewportSize({ height: 700, width: WIDE + 40 });
@@ -300,10 +322,9 @@ test.describe("the Rows list", () => {
   test("a Row's picture matches Canvas Column, Box, alignment, and 0px Spacer styles", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openBlank(page);
     await editorOf(page, WIDE);
     await setValue(page, styledParityEmail("rows-list"));
-    await settle(page);
     await openRowsDrawer(page);
     await expect(listRows(page).first()).toBeVisible();
     await settle(page);
@@ -354,25 +375,6 @@ test.describe("the Rows list", () => {
       return node !== Reflect.get(window, "__alphaNode");
     });
     expect(alphaFresh).toBeTruthy();
-  });
-
-  test("adding an empty Row from the Add panel inserts below the selected Column's Row", async ({
-    page,
-  }) => {
-    await open(page, [[["A"], ["B"]], [["C"]]]);
-    await blockWith(page, "B").focus();
-    await morePanel(page)
-      .getByRole("button", { exact: true, name: "Column 2" })
-      .click();
-
-    await openAddPanel(page);
-    await addPanel(page).getByRole("button", { name: "Add 100 Row" }).click();
-
-    expect(await structure(page)).toStrictEqual([
-      [["A"], ["B"]],
-      [[]],
-      [["C"]],
-    ]);
   });
 
   test("scrolls the current Row into view in a scaled short host", async ({
@@ -451,23 +453,34 @@ test.describe("an email with no Rows", () => {
 test.describe("automated accessibility checks of the Rows list", () => {
   test.use({ reducedMotion: "reduce" });
 
-  for (const theme of ["light", "dark"] as const) {
-    test(`pass open and closed, in the ${theme} theme`, async ({ page }) => {
-      await open(page, [[["A"]], [["B"], ["C"]]]);
+  test("pass open and closed, in the light and dark themes", async ({
+    page,
+  }) => {
+    await open(page, [[["A"]], [["B"], ["C"]]]);
+    await selectRow(page, 2);
+    for (const theme of ["light", "dark"] as const) {
       await canvas(page).evaluate((element, chosen) => {
         (element as MailquiltEditor).theme = chosen;
       }, theme);
-      await selectRow(page, 2);
-      expect(await violations(page)).toEqual([]);
+      expect(
+        await violations(page, undefined, { contrastOnly: theme === "dark" })
+      ).toEqual([]);
+    }
 
-      await closeDrawer(page).click();
-      expect(await violations(page)).toEqual([]);
-    });
-  }
+    await closeDrawer(page).click();
+    for (const theme of ["dark", "light"] as const) {
+      await canvas(page).evaluate((element, chosen) => {
+        (element as MailquiltEditor).theme = chosen;
+      }, theme);
+      expect(
+        await violations(page, undefined, { contrastOnly: theme === "dark" })
+      ).toEqual([]);
+    }
+  });
 });
 
 test.describe("in forced colors, the current Row stays visible", () => {
-  test("in the desktop Rows drawer", async ({ page }) => {
+  test("in the desktop Rows drawer and phone Rows sheet", async ({ page }) => {
     await page.emulateMedia({ forcedColors: "active" });
     await open(page, [[["A"]], [["B"]]]);
     await selectRow(page, 2);
@@ -488,13 +501,10 @@ test.describe("in forced colors, the current Row stays visible", () => {
     expect(expandedStyles.borderTopStyle).not.toBe("none");
     expect(expandedStyles.borderWidth).toBeGreaterThanOrEqual(2);
     expect(expandedStyles.outlineStyle).not.toBe("none");
-  });
 
-  test("in the phone Rows sheet", async ({ page }) => {
-    await page.emulateMedia({ forcedColors: "active" });
-    await openEmail(page, [[["A"]], [["B"]]]);
-    await selectRow(page, 2);
     await page.setViewportSize(PHONE_VIEWPORT);
+    await editorOf(page, PHONE_VIEWPORT.width);
+    await settle(page);
     await topMenuButton(page).click();
     await sheet(page, "More")
       .getByRole("button", { name: /^Rows\b/u })

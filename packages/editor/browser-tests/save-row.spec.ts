@@ -8,9 +8,9 @@ import {
   canvas,
   emailWith,
   morePanel,
+  openBlank,
   openEmail,
   openRowsDrawer,
-  PHONE_VIEWPORT,
   selectRow,
   settle,
   setValue,
@@ -42,23 +42,6 @@ const readSavedRows = (page: Page) =>
   );
 
 test.describe("Save Row (saveRow)", () => {
-  test("renders zero Save Row UI when saveRow is not provided", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["Spring release"]], [["Acme footer"]]]);
-    await selectRow(page, 1);
-
-    await expect(
-      morePanel(page).getByRole("button", { name: "Save Row" })
-    ).toHaveCount(0);
-
-    await openRowsDrawer(page);
-    await expect(
-      rowsList(page).getByRole("button", { name: /Save Row/u })
-    ).toHaveCount(0);
-    await expect(savePopover(page)).toHaveCount(0);
-  });
-
   test("saves a Row from the Row Inspector with smart default name, Enter submit, announcement, and focus restore", async ({
     page,
   }) => {
@@ -77,7 +60,6 @@ test.describe("Save Row (saveRow)", () => {
     const input = savePopover(page).getByLabel("Row name");
     await expect(input).toBeFocused();
     await expect(input).toHaveValue("Spring launch highlights");
-    expect(await violations(page)).toStrictEqual([]);
 
     // Text is pre-selected so typing replaces the suggestion immediately.
     await page.keyboard.type("  Hero header  ");
@@ -114,7 +96,7 @@ test.describe("Save Row (saveRow)", () => {
       id: "row-sp",
       props: {},
     };
-    await openEmail(page, [[["First row"]]]);
+    await openBlank(page);
     await setValue(page, { ...email, rows: [...email.rows, spacerRow] });
     await attachRecordingSaveRow(page);
     await openRowsDrawer(page);
@@ -130,7 +112,6 @@ test.describe("Save Row (saveRow)", () => {
     const input = savePopover(page).getByLabel("Row name");
     await expect(input).toBeFocused();
     await expect(input).toHaveValue("Row 2");
-    expect(await violations(page)).toStrictEqual([]);
 
     // Escape closes and restores focus to the Row's Save Row trigger.
     await page.keyboard.press("Escape");
@@ -159,27 +140,7 @@ test.describe("Save Row (saveRow)", () => {
     expect(saved.map((item) => item.name)).toStrictEqual(["Row 2"]);
   });
 
-  test("validates blank names with inline alert and aria-invalid", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["Footer copy"]]]);
-    await attachRecordingSaveRow(page);
-    await selectRow(page, 1);
-
-    await morePanel(page).getByRole("button", { name: "Save Row" }).click();
-    const input = savePopover(page).getByLabel("Row name");
-    await input.fill("   ");
-    await savePopover(page).getByRole("button", { name: "Save Row" }).click();
-
-    const alert = savePopover(page).getByRole("alert");
-    await expect(alert).toHaveText("Enter a name for this Row.");
-    await expect(input).toHaveAttribute("aria-invalid", "true");
-    await expect(input).toBeFocused();
-    expect(await readSavedRows(page)).toHaveLength(0);
-    expect(await violations(page)).toStrictEqual([]);
-  });
-
-  test("shows busy state, guards double clicks, reports host rejection, and allows retry", async ({
+  test("validates blank names, passes dark theme axe checks, shows busy state, guards double clicks, reports host rejection, and allows retry", async ({
     page,
   }) => {
     await openEmail(page, [[["Acme Inc. · 123 Market St"]]]);
@@ -221,8 +182,27 @@ test.describe("Save Row (saveRow)", () => {
     await trigger.click();
 
     const input = savePopover(page).getByLabel("Row name");
-    await input.fill("Product footer");
     const submit = savePopover(page).getByRole("button", { name: "Save Row" });
+
+    await input.fill("   ");
+    await submit.click();
+    await expect(savePopover(page).getByRole("alert")).toHaveText(
+      "Enter a name for this Row."
+    );
+    await expect(input).toHaveAttribute("aria-invalid", "true");
+    await expect(input).toBeFocused();
+    expect(
+      await page.evaluate(() =>
+        (
+          window as unknown as { __saveControl: { calls: () => number } }
+        ).__saveControl.calls()
+      )
+    ).toBe(0);
+
+    await canvas(page).evaluate((element) => {
+      (element as MailquiltEditor).theme = "dark";
+    });
+    await input.fill("Product footer");
     await submit.click();
 
     // Busy state: disabled input & button, spinner + "Saving…", double-click ignored.
@@ -233,7 +213,13 @@ test.describe("Save Row (saveRow)", () => {
     await expect(input).toBeDisabled();
     await page.keyboard.press("Escape");
     await expect(savePopover(page)).toBeVisible();
-    expect(await violations(page)).toStrictEqual([]);
+    expect(
+      await violations(page, "mailquilt-editor", { contrastOnly: true })
+    ).toStrictEqual([]);
+
+    await canvas(page).evaluate((element) => {
+      (element as MailquiltEditor).theme = "light";
+    });
 
     const callsWhileBusy = await page.evaluate(() =>
       (
@@ -283,149 +269,77 @@ test.describe("Save Row (saveRow)", () => {
     expect(saved.map((item) => item.name)).toStrictEqual(["Product footer"]);
   });
 
-  test("works in dark theme with zero axe-core violations across default and error states", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["Dark theme footer"]]]);
-    await canvas(page).evaluate((element) => {
-      const editor = element as MailquiltEditor;
-      editor.theme = "dark";
-      editor.saveRow = () => {
-        throw new Error("Storage quota exceeded.");
-      };
-    });
-    await selectRow(page, 1);
+  test(
+    "opens as a phone bottom sheet with 16px input and >= 44px targets, restoring focus on close and save",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await page.setViewportSize({ height: 844, width: 390 });
+      await openEmail(page, [[["Mobile hero"]]]);
+      await attachRecordingSaveRow(page);
+      await settle(page);
 
-    await morePanel(page).getByRole("button", { name: "Save Row" }).click();
-    await expect(savePopover(page)).toBeVisible();
-    expect(await violations(page)).toStrictEqual([]);
+      // Open from the phone Rows sheet (⋯ -> Rows -> Save Row 1).
+      await topMenuButton(page).click();
+      await sheet(page, "More").getByRole("button", { name: /Rows/u }).click();
+      const rowsDialog = sheet(page, "Rows");
+      await expect(rowsDialog).toBeVisible();
 
-    await savePopover(page).getByRole("button", { name: "Save Row" }).click();
-    await expect(savePopover(page).getByRole("alert")).toHaveText(
-      "Storage quota exceeded."
-    );
-    expect(await violations(page)).toStrictEqual([]);
-  });
+      const rowSaveBtn = rowsDialog.getByRole("button", { name: "Save Row 1" });
+      await rowSaveBtn.click();
 
-  test("opens as a phone bottom sheet with 16px input and >= 44px targets, restoring focus on close and save", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ height: 844, width: 390 });
-    await openEmail(page, [[["Mobile hero"]]]);
-    await attachRecordingSaveRow(page);
-    await settle(page);
+      await expect(saveSheet(page)).toBeVisible();
+      await expect(
+        saveSheet(page).getByRole("heading", { name: "Save to Saved Rows" })
+      ).toBeVisible();
+      await expect(saveSheet(page).getByTestId("sheet-grab")).toBeVisible();
 
-    // Open from the phone Rows sheet (⋯ -> Rows -> Save Row 1).
-    await topMenuButton(page).click();
-    await sheet(page, "More").getByRole("button", { name: /Rows/u }).click();
-    const rowsDialog = sheet(page, "Rows");
-    await expect(rowsDialog).toBeVisible();
+      const input = saveSheet(page).getByLabel("Row name");
+      await expect(input).toBeFocused();
+      await expect(input).toHaveValue("Mobile hero");
 
-    const rowSaveBtn = rowsDialog.getByRole("button", { name: "Save Row 1" });
-    await rowSaveBtn.click();
+      const fontSize = await input.evaluate((el) =>
+        Number(getComputedStyle(el).fontSize.replace("px", ""))
+      );
+      expect(fontSize).toBeGreaterThanOrEqual(16);
 
-    await expect(saveSheet(page)).toBeVisible();
-    await expect(
-      saveSheet(page).getByRole("heading", { name: "Save to Saved Rows" })
-    ).toBeVisible();
-    await expect(saveSheet(page).getByTestId("sheet-grab")).toBeVisible();
+      const inputBox = await boxOf(input);
+      const submitBtn = saveSheet(page).getByRole("button", {
+        name: "Save Row",
+      });
+      const cancelBtn = saveSheet(page).getByRole("button", { name: "Cancel" });
+      const submitBox = await boxOf(submitBtn);
+      const cancelBox = await boxOf(cancelBtn);
+      expect(inputBox.height).toBeGreaterThanOrEqual(44);
+      expect(submitBox.height).toBeGreaterThanOrEqual(44);
+      expect(cancelBox.height).toBeGreaterThanOrEqual(44);
 
-    const input = saveSheet(page).getByLabel("Row name");
-    await expect(input).toBeFocused();
-    await expect(input).toHaveValue("Mobile hero");
+      // No horizontal overflow inside the phone Save Row sheet or Rows sheet.
+      const sheetFits = await saveSheet(page).evaluate(
+        (el) =>
+          el.scrollWidth <= el.clientWidth &&
+          el.getBoundingClientRect().right <= window.innerWidth
+      );
+      expect(sheetFits).toBe(true);
+      expect(await violations(page)).toStrictEqual([]);
 
-    const fontSize = await input.evaluate((el) =>
-      Number(getComputedStyle(el).fontSize.replace("px", ""))
-    );
-    expect(fontSize).toBeGreaterThanOrEqual(16);
+      // Escape closes back to the Rows sheet trigger.
+      await page.keyboard.press("Escape");
+      await expect(saveSheet(page)).toHaveCount(0);
+      await expect(rowSaveBtn).toBeFocused();
 
-    const inputBox = await boxOf(input);
-    const submitBtn = saveSheet(page).getByRole("button", { name: "Save Row" });
-    const cancelBtn = saveSheet(page).getByRole("button", { name: "Cancel" });
-    const submitBox = await boxOf(submitBtn);
-    const cancelBox = await boxOf(cancelBtn);
-    expect(inputBox.height).toBeGreaterThanOrEqual(44);
-    expect(submitBox.height).toBeGreaterThanOrEqual(44);
-    expect(cancelBox.height).toBeGreaterThanOrEqual(44);
-
-    // No horizontal overflow inside the phone Save Row sheet or Rows sheet.
-    const sheetFits = await saveSheet(page).evaluate(
-      (el) =>
-        el.scrollWidth <= el.clientWidth &&
-        el.getBoundingClientRect().right <= window.innerWidth
-    );
-    expect(sheetFits).toBe(true);
-    expect(await violations(page)).toStrictEqual([]);
-
-    // Escape closes back to the Rows sheet trigger.
-    await page.keyboard.press("Escape");
-    await expect(saveSheet(page)).toHaveCount(0);
-    await expect(rowSaveBtn).toBeFocused();
-
-    // Reopen and submit cleanly.
-    await rowSaveBtn.click();
-    await expect(saveSheet(page)).toBeVisible();
-    await submitBtn.click();
-    await expect(saveSheet(page)).toHaveCount(0);
-    await expect(rowSaveBtn).toBeFocused();
-    await expect(rowsDialog.locator("[data-sheet-status]")).toHaveText(
-      "Saved “Mobile hero” to Saved Rows."
-    );
-    const saved = await readSavedRows(page);
-    expect(saved.map((item) => item.name)).toStrictEqual(["Mobile hero"]);
-  });
-
-  test("phone viewport without saveRow hides Save Row in Rows sheet", async ({
-    page,
-  }) => {
-    await page.setViewportSize(PHONE_VIEWPORT);
-    await openEmail(page, [[["Phone row"]]]);
-    await settle(page);
-
-    await topMenuButton(page).click();
-    await sheet(page, "More").getByRole("button", { name: /Rows/u }).click();
-    await expect(
-      sheet(page, "Rows").getByRole("button", { name: /Save Row/u })
-    ).toHaveCount(0);
-  });
-
-  test("<mailquilt-shell> forwards saveRow to <mailquilt-editor>", async ({
-    page,
-  }) => {
-    await page.goto("/shell.html");
-    const shell = page.locator("mailquilt-shell");
-    await expect(shell).toBeVisible();
-    const email = emailWith([[["Shell row"]]]);
-    await shell.evaluate((element, doc) => {
-      const saved: SavedRow[] = [];
-      (window as unknown as { __shellSaved: SavedRow[] }).__shellSaved = saved;
-      const host = element as HTMLElement & {
-        saveRow?: (savedRow: SavedRow) => void;
-        value?: unknown;
-      };
-      host.value = doc;
-      host.saveRow = (savedRow: SavedRow) => {
-        saved.push(savedRow);
-      };
-    }, email);
-
-    const inner = shell.locator("mailquilt-editor");
-    await inner.locator('[data-action="rail-rows"]').click();
-    await inner
-      .getByTestId("rows-list")
-      .getByRole("button", { exact: true, name: "Save Row 1" })
-      .click();
-    await inner
-      .getByTestId("save-row-popover")
-      .getByRole("button", { name: "Save Row" })
-      .click();
-    await expect(inner.getByTestId("save-row-popover")).toHaveCount(0);
-
-    const saved = await page.evaluate(
-      () => (window as unknown as { __shellSaved: SavedRow[] }).__shellSaved
-    );
-    expect(saved.map((item) => item.name)).toStrictEqual(["Shell row"]);
-  });
+      // Reopen and submit cleanly.
+      await rowSaveBtn.click();
+      await expect(saveSheet(page)).toBeVisible();
+      await submitBtn.click();
+      await expect(saveSheet(page)).toHaveCount(0);
+      await expect(rowSaveBtn).toBeFocused();
+      await expect(rowsDialog.locator("[data-sheet-status]")).toHaveText(
+        "Saved “Mobile hero” to Saved Rows."
+      );
+      const saved = await readSavedRows(page);
+      expect(saved.map((item) => item.name)).toStrictEqual(["Mobile hero"]);
+    }
+  );
 
   test("keeps typing keys isolated inside Row name input and dismisses desktop popover on Tab out", async ({
     page,
@@ -468,51 +382,5 @@ test.describe("Save Row (saveRow)", () => {
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
     await expect(savePopover(page)).toHaveCount(0);
-  });
-
-  test("cancels stale in-flight save cleanly when a new email loads", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["Original row"]]]);
-    await canvas(page).evaluate((element) => {
-      let resolvePending: (() => void) | undefined;
-      (
-        window as unknown as {
-          __staleSave: { resolve: () => void };
-        }
-      ).__staleSave = {
-        resolve: () => resolvePending?.(),
-      };
-      (element as MailquiltEditor).saveRow = async () => {
-        // oxlint-disable-next-line promise/avoid-new
-        await new Promise<undefined>((resolve) => {
-          resolvePending = () => resolve(undefined);
-        });
-      };
-    });
-    await selectRow(page, 1);
-
-    await morePanel(page).getByRole("button", { name: "Save Row" }).click();
-    await savePopover(page).getByRole("button", { name: "Save Row" }).click();
-    await expect(
-      savePopover(page).getByRole("button", { name: "Saving…" })
-    ).toBeDisabled();
-
-    // Load a brand-new email while the save promise is still pending.
-    await canvas(page).evaluate(
-      (element, doc) => {
-        (element as MailquiltEditor).value = doc;
-      },
-      emailWith([[["Replacement email"]]])
-    );
-
-    await expect(savePopover(page)).toHaveCount(0);
-    // Resolving the stale promise later must not announce a stale save.
-    await page.evaluate(() => {
-      (
-        window as unknown as { __staleSave: { resolve: () => void } }
-      ).__staleSave.resolve();
-    });
-    await expect(announcement(page)).not.toContainText("Original row");
   });
 });

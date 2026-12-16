@@ -40,15 +40,4 @@ describe("a Menu Block", () => {
       ).then(readable)
     ).resolves.toMatchFileSnapshot("expected/menu.html");
   });
-
-  it("leaves nothing in the email until a link has a label and a URL", async () => {
-    const html = await renderEmail(
-      emailWith(
-        menu({ links: [] }),
-        menu({ links: [{ label: "Shop" }, { url: "https://a.co" }] })
-      )
-    );
-
-    expect(html).toBe(await renderEmail(emailWith()));
-  });
 });

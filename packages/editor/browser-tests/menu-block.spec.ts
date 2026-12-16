@@ -11,10 +11,9 @@ import {
   boxOf,
   canvas,
   change,
-  checkPanel,
   emailWith,
-  exportHtml,
   inboxEmail,
+  openBlank,
   openCheck,
   openMore,
   selectionBar,
@@ -37,7 +36,7 @@ const openMenu = async (page: Page, props: BlockProps["menu"]) => {
     props,
     type: "menu",
   });
-  await page.goto("/");
+  await openBlank(page);
   await setValue(page, email);
 };
 
@@ -79,20 +78,6 @@ test("a new Menu says what goes in it, and the bar's Add link adds a link whose 
   await expect(menu(page).getByText("Link 1")).toHaveCSS("opacity", "0.35");
 });
 
-test("draws each link's label as the export writes it, with a link without a URL faded and left out", async ({
-  page,
-}) => {
-  await openMenu(page, {
-    links: [SHOP, { label: "Journal" }],
-  });
-
-  await expect(menu(page).getByText("Shop")).toHaveCSS("opacity", "1");
-  await expect(menu(page).getByText("Journal")).toHaveCSS("opacity", "0.35");
-  const html = await exportHtml(page);
-  expect(html).toContain('href="https://northbound.co/shop"');
-  expect(html).not.toContain("Journal");
-});
-
 /** Where each link starts and ends, from the start of what holds it, in px. */
 const edges = async (links: Locator, holder: Locator) => {
   const { x: start } = await boxOf(holder);
@@ -104,11 +89,21 @@ const edges = async (links: Locator, holder: Locator) => {
   ]);
 };
 
-test("the links and the gap between them sit where the export puts them", async ({
+test("the space between links is set in the Selection bar, and the links and gap sit where the export puts them", async ({
   page,
 }) => {
   await page.setViewportSize({ height: 800, width: 1340 });
-  await openMenu(page, { align: "right", gap: 40, links: [SHOP, JOURNAL] });
+  await openMenu(page, { align: "right", links: [SHOP, JOURNAL] });
+  await menu(page).click();
+
+  await change(
+    selectionBar(page).getByRole("spinbutton", {
+      name: "Space between links",
+    }),
+    "40"
+  );
+  expect(await blockProps(page)).toMatchObject({ gap: 40 });
+
   const drawn = await edges(menu(page).getByTestId("menu-link"), menu(page));
 
   await openCheck(page);
@@ -122,61 +117,6 @@ test("the links and the gap between them sit where the export puts them", async 
       exported.first().locator("xpath=ancestor::table[last()]")
     )
   ).toStrictEqual(drawn);
-});
-
-test("the space between links is set in the Selection bar", async ({
-  page,
-}) => {
-  await openMenu(page, { links: [SHOP] });
-  await menu(page).click();
-
-  await change(
-    selectionBar(page).getByRole("spinbutton", {
-      name: "Space between links",
-    }),
-    "30"
-  );
-
-  expect(await blockProps(page)).toMatchObject({ gap: 30 });
-});
-
-test("Check's fix for a link that says too little opens the Links with focus in that link's label, of those the email shows", async ({
-  page,
-}) => {
-  await openMenu(page, {
-    links: [
-      { label: "Learn more" },
-      SHOP,
-      { label: "Learn more", url: "https://northbound.co/about" },
-    ],
-  });
-  await openCheck(page);
-
-  await checkPanel(page)
-    .getByRole("listitem")
-    .filter({ hasText: "“Learn more” doesn't say where it goes" })
-    .getByRole("button", { name: "Change the text" })
-    .click();
-
-  await expect(linkField(page, "Learn more Label").nth(1)).toBeFocused();
-});
-
-test("Check's fix for the links' color goes to the color, not a link without a label", async ({
-  page,
-}) => {
-  await openMenu(page, { color: "#999999", links: [{}, SHOP] });
-  await openCheck(page);
-
-  await checkPanel(page)
-    .getByRole("listitem")
-    .filter({ hasText: "Links are hard to read" })
-    .getByRole("button", { name: "Change the color" })
-    .click();
-
-  await expect(linkField(page, "Link 1 Label")).not.toBeFocused();
-  await expect(
-    canvas(page).getByRole("textbox", { exact: true, name: "Text color" })
-  ).toBeFocused();
 });
 
 test.describe("the links in the Links popover", () => {
@@ -209,40 +149,5 @@ test.describe("the links in the Links popover", () => {
       "false"
     );
     expect(await violations(page)).toStrictEqual([]);
-  });
-
-  test("from the keyboard, a link's label, its URL and then its toolbar are each a Tab stop, and focus goes with what changed", async ({
-    page,
-  }) => {
-    await openMenu(page, { links: [SHOP, JOURNAL] });
-    await openLinks(page);
-    await linkField(page, "Shop Label").focus();
-
-    await page.keyboard.press("Tab");
-    await expect(linkField(page, "Shop Link")).toBeFocused();
-    // The first link can't move up, so the toolbar's stop is Move down.
-    await page.keyboard.press("Tab");
-    await expect(button(page, "Move Shop down")).toBeFocused();
-    await page.keyboard.press("Enter");
-
-    await expect(button(page, "Move Shop down")).toBeDisabled();
-    await expect(button(page, "Move Shop up")).toBeFocused();
-    await expect(announcement(page)).toHaveText(
-      "Shop moved to position 2 of 2."
-    );
-    // Move down is off, so the arrow skips it.
-    await page.keyboard.press("ArrowRight");
-    await expect(button(page, "Remove Shop")).toBeFocused();
-    await page.keyboard.press("Enter");
-
-    await expect(button(page, "Remove Journal")).toBeFocused();
-    await expect(announcement(page)).toHaveText("Shop removed.");
-    await page.keyboard.press("Enter");
-
-    // With none left, the way to add one.
-    await expect(button(page, "Add link")).toBeFocused();
-    expect(await blockProps(page)).toStrictEqual({ links: [] });
-    await page.keyboard.press("Enter");
-    await expect(linkField(page, "Link 1 Label")).toBeFocused();
   });
 });

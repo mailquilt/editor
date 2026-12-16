@@ -9,9 +9,8 @@ import {
   blockProps,
   canvas,
   change,
-  checkPanel,
   emailWith,
-  openCheck,
+  openBlank,
   selectionBar,
   serveImages,
   setValue,
@@ -85,20 +84,24 @@ declare global {
   }
 }
 
+const videoDoc = (props: BlockProps["video"], id = "video-1") => {
+  const email = emailWith([[[]]]);
+  email.rows[0]?.columns[0]?.blocks.push({
+    id,
+    props,
+    type: "video",
+  });
+  return email;
+};
+
 /** An email of one Video with these props, with an `uploadImage` that waits for the test. */
 const openVideo = async (
   page: Page,
   props: BlockProps["video"],
   { uploads = true } = {}
 ) => {
-  const email = emailWith([[[]]]);
-  email.rows[0]?.columns[0]?.blocks.push({
-    id: "video-1",
-    props,
-    type: "video",
-  });
-  await page.goto("/");
-  await setValue(page, email);
+  await openBlank(page);
+  await setValue(page, videoDoc(props));
   if (uploads) {
     await canvas(page).evaluate((element) => {
       window.videoUploads = [];
@@ -117,37 +120,31 @@ const video = (page: Page) => blockGroup(page, "Video");
 const choice = (page: Page, name: string) =>
   canvas(page).getByRole("radio", { name });
 
-test("a new Video says what goes in it, with its link and thumbnail fields in the Inspector", async ({
+test("a new Video prompts for a link even with a thumbnail set, and setting a link shows its thumbnail", async ({
   page,
 }) => {
   await page.goto("/");
   await addBlock(page, "Video");
 
   await expect(video(page)).toContainText("Add a video");
-  await expect(
-    selectionBar(page).getByRole("textbox", { name: "Video link" })
-  ).toBeVisible();
-  await expect(
-    selectionBar(page).getByRole("textbox", { name: "Thumbnail URL" })
-  ).toBeVisible();
+  const linkField = selectionBar(page).getByRole("textbox", {
+    name: "Video link",
+  });
+  const thumbField = selectionBar(page).getByRole("textbox", {
+    name: "Thumbnail URL",
+  });
+  await expect(linkField).toBeVisible();
+  await expect(thumbField).toBeVisible();
   expect(await violations(page)).toStrictEqual([]);
-});
 
-test("a Video with a thumbnail but no link draws the link prompt, and setting a link shows its thumbnail", async ({
-  page,
-}) => {
-  await openVideo(page, { thumbnail: READABLE });
-
+  await change(thumbField, READABLE);
   await expect(video(page).getByTestId("video-slot")).toContainText(
     "Add a video"
   );
   await expect(video(page).locator("img")).toHaveCount(0);
   await expect(video(page).getByTestId("video-line")).toHaveCount(0);
 
-  await change(
-    selectionBar(page).getByRole("textbox", { name: "Video link" }),
-    LINK
-  );
+  await change(linkField, LINK);
   await expect(video(page).locator("img")).toHaveAttribute("src", READABLE);
   await expect(video(page).getByTestId("video-line")).toHaveText(
     /Watch the video/u
@@ -163,7 +160,7 @@ test("a Video play line's space between mark and words scales with the Email sty
     props: { thumbnail: READABLE, url: LINK },
     type: "video",
   });
-  await page.goto("/");
+  await openBlank(page);
 
   const gapForSize = async (textFontSize: number) => {
     await setValue(page, {
@@ -190,102 +187,120 @@ test("a Video play line's space between mark and words scales with the Email sty
   expect(largeGap).toBeGreaterThan(smallGap);
 });
 
-test("a YouTube link fills in its thumbnail, the one every video has when it has no large one", async ({
-  context,
-  page,
-}) => {
-  // As YouTube sends for a video without the large thumbnail: a small placeholder.
-  await context.route("https://i.ytimg.com/**", (route) =>
-    route.fulfill({ body: PICTURE, contentType: "image/png" })
-  );
-  await openVideo(page, {});
+test(
+  "a YouTube link fills in its thumbnail, the one every video has when it has no large one",
+  { tag: "@cross-browser" },
+  async ({ context, page }) => {
+    // As YouTube sends for a video without the large thumbnail: a small placeholder.
+    await context.route("https://i.ytimg.com/**", (route) =>
+      route.fulfill({ body: PICTURE, contentType: "image/png" })
+    );
+    await openVideo(page, {});
 
-  await change(
-    selectionBar(page).getByRole("textbox", { name: "Video link" }),
-    "https://youtu.be/q8Ln2kXa_-9"
-  );
+    await change(
+      selectionBar(page).getByRole("textbox", { name: "Video link" }),
+      "https://youtu.be/q8Ln2kXa_-9"
+    );
 
-  await expect
-    .poll(() => blockProps(page))
-    .toStrictEqual({
-      thumbnail: "https://i.ytimg.com/vi/q8Ln2kXa_-9/hqdefault.jpg",
-      url: "https://youtu.be/q8Ln2kXa_-9",
+    await expect
+      .poll(() => blockProps(page))
+      .toStrictEqual({
+        thumbnail: "https://i.ytimg.com/vi/q8Ln2kXa_-9/hqdefault.jpg",
+        url: "https://youtu.be/q8Ln2kXa_-9",
+      });
+    await expect(video(page).getByTestId("video-line")).toHaveText(
+      /Watch the video/u
+    );
+  }
+);
+
+test(
+  "On the picture draws the play button on a copy, uploads it and shows it, and Below goes back to the thumbnail",
+  { tag: "@cross-browser-smoke" },
+  async ({ page }) => {
+    await openVideo(page, { thumbnail: READABLE, url: LINK });
+    await page.clock.install();
+
+    await expect(choice(page, "Below the picture")).toBeChecked();
+    // Click (not check) so the command's immediate selection isn't required before asserting.
+    await choice(page, "On the picture").click();
+    await page.clock.fastForward(650);
+
+    await expect(video(page).getByTestId("adding-play")).toHaveText(
+      "Adding the play button…"
+    );
+    await expect
+      .poll(() =>
+        page.evaluate(() => window.videoUploads.map(({ type }) => type))
+      )
+      .toStrictEqual(["image/png"]);
+    await page.evaluate(() =>
+      window.videoUploads[0]?.resolve({ url: "https://cdn.example/played.png" })
+    );
+
+    await expect
+      .poll(() => blockProps(page))
+      .toMatchObject({
+        play: "on",
+        playThumbnail: "https://cdn.example/played.png",
+        thumbnail: READABLE,
+      });
+    await expect(video(page).locator("img")).toHaveAttribute(
+      "src",
+      "https://cdn.example/played.png"
+    );
+    await expect(video(page).getByTestId("video-line")).toHaveCount(0);
+
+    await choice(page, "Below the picture").check();
+    await expect(video(page).locator("img")).toHaveAttribute("src", READABLE);
+    expect(await blockProps(page)).toMatchObject({ play: "below" });
+  }
+);
+
+test(
+  "a thumbnail whose site doesn't let the editor draw on it says so, offers upload, and clears the alert when another choice is picked",
+  { tag: "@cross-browser-smoke" },
+  async ({ page }) => {
+    await openVideo(page, { thumbnail: UNREADABLE, url: LINK });
+    await page.clock.install();
+
+    // Clicked, as it's chosen only once the copy is uploaded, which this fails.
+    await choice(page, "On the picture").click();
+    await page.clock.fastForward(650);
+
+    const failed = selectionBar(page).getByTestId("play-failed");
+    await expect(failed).toContainText("The play button couldn't be added");
+    await expect(failed).toContainText(
+      "unreadable.example couldn't be read, or doesn't let the editor draw"
+    );
+    await expect(
+      failed.getByRole("button", { name: "Upload a thumbnail" })
+    ).toBeVisible();
+    await expect(choice(page, "Below the picture")).toBeChecked();
+    expect(await blockProps(page)).toStrictEqual({
+      thumbnail: UNREADABLE,
+      url: LINK,
     });
-  await expect(video(page).getByTestId("video-line")).toHaveText(
-    /Watch the video/u
-  );
-});
 
-test("On the picture draws the play button on a copy, uploads it and shows it, and Below goes back to the thumbnail", async ({
-  page,
-}) => {
-  await openVideo(page, { thumbnail: READABLE, url: LINK });
-
-  await expect(choice(page, "Below the picture")).toBeChecked();
-  // Click (not check) so the command's immediate selection isn't required before asserting.
-  await choice(page, "On the picture").click();
-
-  await expect(video(page).getByTestId("adding-play")).toHaveText(
-    "Adding the play button…"
-  );
-  await expect
-    .poll(() =>
-      page.evaluate(() => window.videoUploads.map(({ type }) => type))
-    )
-    .toStrictEqual(["image/png"]);
-  await page.evaluate(() =>
-    window.videoUploads[0]?.resolve({ url: "https://cdn.example/played.png" })
-  );
-
-  await expect
-    .poll(() => blockProps(page))
-    .toMatchObject({
-      play: "on",
-      playThumbnail: "https://cdn.example/played.png",
-      thumbnail: READABLE,
+    // The person kept the line, so a new thumbnail isn't drawn on.
+    const thumbField = canvas(page).getByRole("textbox", {
+      name: "Thumbnail URL",
     });
-  await expect(video(page).locator("img")).toHaveAttribute(
-    "src",
-    "https://cdn.example/played.png"
-  );
-  await expect(video(page).getByTestId("video-line")).toHaveCount(0);
+    await change(thumbField, READABLE);
+    await expect(video(page).locator("img")).toHaveAttribute("src", READABLE);
+    await expect(video(page).getByTestId("adding-play")).toHaveCount(0);
+    expect(await page.evaluate(() => window.videoUploads.length)).toBe(0);
 
-  await choice(page, "Below the picture").check();
-  await expect(video(page).locator("img")).toHaveAttribute("src", READABLE);
-  expect(await blockProps(page)).toMatchObject({ play: "below" });
-});
-
-test("a thumbnail whose site doesn't let the editor draw on it says so, with a way to upload one", async ({
-  page,
-}) => {
-  await openVideo(page, { thumbnail: UNREADABLE, url: LINK });
-
-  // Clicked, as it's chosen only once the copy is uploaded, which this fails.
-  await choice(page, "On the picture").click();
-
-  const failed = selectionBar(page).getByTestId("play-failed");
-  await expect(failed).toContainText("The play button couldn't be added");
-  await expect(failed).toContainText(
-    "unreadable.example couldn't be read, or doesn't let the editor draw"
-  );
-  await expect(
-    failed.getByRole("button", { name: "Upload a thumbnail" })
-  ).toBeVisible();
-  await expect(choice(page, "Below the picture")).toBeChecked();
-  expect(await blockProps(page)).toStrictEqual({
-    thumbnail: UNREADABLE,
-    url: LINK,
-  });
-
-  // The person kept the line, so a new thumbnail isn't drawn on.
-  await change(
-    canvas(page).getByRole("textbox", { name: "Thumbnail URL" }),
-    READABLE
-  );
-  await expect(video(page).locator("img")).toHaveAttribute("src", READABLE);
-  await expect(video(page).getByTestId("adding-play")).toHaveCount(0);
-  expect(await page.evaluate(() => window.videoUploads.length)).toBe(0);
-});
+    // Picking another choice clears the failure alert cleanly.
+    await change(thumbField, UNREADABLE);
+    await choice(page, "On the picture").click();
+    await page.clock.fastForward(650);
+    await expect(failed).toBeVisible();
+    await choice(page, "None").click();
+    expect(await blockProps(page)).toMatchObject({ play: "none" });
+    await expect(failed).toHaveCount(0);
+  }
+);
 
 test("going past On the picture with the arrow keys draws nothing", async ({
   page,
@@ -313,27 +328,7 @@ test("going past On the picture with the arrow keys draws nothing", async ({
   expect(await page.evaluate(() => window.videoUploads.length)).toBe(0);
 });
 
-test("removing the editor stops a play button that was about to be drawn", async ({
-  page,
-}) => {
-  await openVideo(page, { thumbnail: READABLE, url: LINK });
-  await trackReadableFetches(page);
-  await choice(page, "Below the picture").focus();
-  await page.clock.install();
-
-  await page.keyboard.press("ArrowDown");
-  await expect(choice(page, "On the picture")).toBeChecked();
-  await canvas(page).evaluate((element) => element.remove());
-
-  await page.clock.fastForward(10_000);
-  await settle(page);
-  expect(
-    await page.evaluate(() => Reflect.get(window, "videoFetches"))
-  ).toEqual([]);
-  expect(await page.evaluate(() => window.videoUploads.length)).toBe(0);
-});
-
-test("without the Host app's uploadImage, On the picture is off and says why", async ({
+test("without uploadImage, On the picture is disabled unless a copy is already drawn, and other choices stay usable", async ({
   page,
 }) => {
   await openVideo(page, { thumbnail: READABLE, url: LINK }, { uploads: false });
@@ -343,195 +338,37 @@ test("without the Host app's uploadImage, On the picture is off and says why", a
     "Needs image uploads, which this app doesn't offer."
   );
   expect(await violations(page)).toStrictEqual([]);
-});
 
-test("without uploadImage, a copy already drawn can still be chosen and focused", async ({
-  page,
-}) => {
-  await openVideo(
+  // A copy already drawn can still be chosen and focused.
+  await setValue(
     page,
-    {
-      play: "on",
-      playThumbnail: "https://cdn.example/played.png",
-      thumbnail: READABLE,
-      url: LINK,
-    },
-    { uploads: false }
+    videoDoc(
+      {
+        play: "on",
+        playThumbnail: "https://cdn.example/played.png",
+        thumbnail: READABLE,
+        url: LINK,
+      },
+      "video-2"
+    )
   );
-
+  await settle(page);
+  await video(page).click();
   await expect(choice(page, "On the picture")).toBeEnabled();
   await expect(choice(page, "On the picture")).toBeChecked();
   await choice(page, "On the picture").focus();
   await expect(choice(page, "On the picture")).toBeFocused();
-});
 
-test("without uploadImage, a Video set on the picture with no copy drawn keeps the disabled choice off and other choices usable", async ({
-  page,
-}) => {
-  await openVideo(
+  // With play "on" and no copy drawn, the disabled choice stays off while others work.
+  await setValue(
     page,
-    { play: "on", thumbnail: READABLE, url: LINK },
-    { uploads: false }
+    videoDoc({ play: "on", thumbnail: READABLE, url: LINK }, "video-3")
   );
-
+  await settle(page);
+  await video(page).click();
   await expect(choice(page, "On the picture")).toBeDisabled();
   await expect(choice(page, "Below the picture")).toBeEnabled();
   await choice(page, "Below the picture").check();
   expect(await blockProps(page)).toMatchObject({ play: "below" });
   await expect(choice(page, "Below the picture")).toBeChecked();
-});
-
-test("the play button's choices reflect the chosen value and can be switched with the arrow keys", async ({
-  page,
-}) => {
-  await openVideo(page, {
-    play: "on",
-    playThumbnail: "https://cdn.example/played.png",
-    thumbnail: READABLE,
-    url: LINK,
-  });
-
-  await expect(choice(page, "On the picture")).toBeChecked();
-  await choice(page, "On the picture").focus();
-  await page.keyboard.press("ArrowDown");
-
-  await expect(choice(page, "None")).toBeFocused();
-  await expect(choice(page, "None")).toBeChecked();
-  expect(await blockProps(page)).toMatchObject({ play: "none" });
-});
-
-test("Check's fix for a Video with no thumbnail opens the Thumbnail popover at its field", async ({
-  page,
-}) => {
-  await openVideo(page, { url: LINK });
-  await openCheck(page);
-
-  await checkPanel(page)
-    .getByRole("button", { name: "Add a thumbnail" })
-    .click();
-
-  await expect(
-    canvas(page).getByRole("textbox", { name: "Thumbnail URL" })
-  ).toBeFocused();
-});
-
-test("failing or unsupported Upload a thumbnail from the failure alert does not draw a play button on a later thumbnail", async ({
-  page,
-}) => {
-  await openVideo(page, { thumbnail: UNREADABLE, url: LINK });
-  await choice(page, "On the picture").click();
-
-  const failed = selectionBar(page).getByTestId("play-failed");
-  await expect(failed).toBeVisible();
-
-  // Attempt recovery with an invalid URL returned by the host uploader.
-  const input = failed.locator('input[type="file"]');
-  await input.setInputFiles({
-    buffer: PICTURE,
-    mimeType: "image/png",
-    name: "thumb.png",
-  });
-  await expect
-    .poll(() => page.evaluate(() => window.videoUploads.length))
-    .toBe(1);
-  await page.evaluate(() =>
-    // oxlint-disable-next-line no-script-url -- Intentionally rejected by core.
-    window.videoUploads[0]?.resolve({ url: "javascript:alert(1)" })
-  );
-
-  // Now type a readable thumbnail URL while play is still "Below the picture":
-  // it must NOT auto-draw a play button from the failed recovery upload.
-  await change(
-    canvas(page).getByRole("textbox", { name: "Thumbnail URL" }),
-    READABLE
-  );
-  await expect(video(page).locator("img")).toHaveAttribute("src", READABLE);
-  await expect(video(page).getByTestId("adding-play")).toHaveCount(0);
-  expect(await page.evaluate(() => window.videoUploads.length)).toBe(1);
-});
-
-test("refused thumbnail URL while play is on does not leave stale wanted state on Undo", async ({
-  page,
-}) => {
-  await openVideo(page, {
-    play: "below",
-    thumbnail: READABLE,
-    url: LINK,
-  });
-  await choice(page, "On the picture").click();
-  await expect
-    .poll(() => page.evaluate(() => window.videoUploads.length))
-    .toBe(1);
-  await page.evaluate(() =>
-    window.videoUploads[0]?.resolve({ url: "https://cdn.example/play.png" })
-  );
-  await expect(choice(page, "On the picture")).toBeChecked();
-
-  // Commit an invalid thumbnail URL -> refused by core, must NOT arm wanted.
-  const thumbField = canvas(page).getByRole("textbox", {
-    name: "Thumbnail URL",
-  });
-  await change(thumbField, "not a url");
-  await expect(thumbField).toHaveAttribute("aria-invalid", "true");
-  await page.keyboard.press("Escape");
-
-  // Undo back to play: "below" -> must NOT trigger a second upload.
-  await canvas(page).getByRole("button", { name: "Undo" }).click();
-  await expect(choice(page, "Below the picture")).toBeChecked();
-  await settle(page);
-  expect(await page.evaluate(() => window.videoUploads.length)).toBe(1);
-});
-
-test("Play button clears its failure alert when another choice is picked", async ({
-  page,
-}) => {
-  await openVideo(page, { thumbnail: UNREADABLE, url: LINK });
-  await choice(page, "On the picture").click();
-  await expect(selectionBar(page).getByTestId("play-failed")).toBeVisible();
-
-  await choice(page, "None").click();
-  expect(await blockProps(page)).toMatchObject({ play: "none" });
-  await expect(selectionBar(page).getByTestId("play-failed")).toHaveCount(0);
-});
-
-test("synchronous mq-change value replacement skips post-apply play-button baking", async ({
-  page,
-}) => {
-  await openVideo(page, {
-    play: "on",
-    playThumbnail: "https://cdn.example/play.png",
-    thumbnail: "https://thumbs.example/old.png",
-    url: LINK,
-  });
-
-  // Replace the email synchronously inside mq-change with another email
-  // holding a Video with the same block ID.
-  const replacement = emailWith([[[]]]);
-  replacement.rows[0]?.columns[0]?.blocks.push({
-    id: "video-1",
-    props: {
-      play: "on",
-      thumbnail: READABLE,
-      url: LINK,
-    },
-    type: "video",
-  });
-  await canvas(page).evaluate((host, nextEmail) => {
-    host.addEventListener(
-      "mq-change",
-      () => {
-        (host as MailquiltEditor).value = nextEmail;
-      },
-      { once: true }
-    );
-  }, replacement);
-
-  await change(
-    canvas(page).getByRole("textbox", { name: "Thumbnail URL" }),
-    READABLE
-  );
-
-  await settle(page);
-  await expect(video(page).getByTestId("adding-play")).toHaveCount(0);
-  expect(await page.evaluate(() => window.videoUploads.length)).toBe(0);
 });

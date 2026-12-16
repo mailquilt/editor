@@ -241,22 +241,9 @@ const internalEditorFor = (document: ReturnType<typeof createEmail>) => {
 };
 
 describe("applying a batch of Commands atomically", () => {
-  it("exposes applyAll on createEditor for atomic multi-Command batches", () => {
-    const editor = createEditor({ document: createEmail() });
-    const result = editor.applyAll([
-      { settings: { preheader: "Public batch" }, type: "updateEmailSettings" },
-      { index: 1, layout: "100", type: "insertRow" },
-    ]);
-    expect(result).toStrictEqual({ ok: true });
-    expect(editor.getDocument().settings.preheader).toBe("Public batch");
-    expect(editor.getDocument().rows).toHaveLength(2);
-    expect(editor.undo()).toBe(true);
-    expect(editor.getDocument().rows).toHaveLength(1);
-  });
-
-  it("applies multiple Commands atomically and notifies subscribers once", () => {
+  it("applies multiple Commands atomically, notifies subscribers once, and undoes/redoes in one step with stable IDs", () => {
     const document = createEmail();
-    const editor = internalEditorFor(document);
+    const editor = createEditor({ document });
     const columnId = document.rows[0]?.columns[0]?.id as string;
     const listener = vi.fn<(operations: Operation[]) => void>();
     editor.subscribe(listener);
@@ -266,30 +253,40 @@ describe("applying a batch of Commands atomically", () => {
       { blockType: "spacer", columnId, index: 1, type: "insertBlock" },
     ]);
 
-    expect(result).toStrictEqual({ ok: true });
     const after = editor.getDocument();
-    expect(after.settings.preheader).toBe("Batch");
-    expect(after.rows[0]?.columns[0]?.blocks).toHaveLength(2);
-    expect(listener).toHaveBeenCalledOnce();
-    expect(listener.mock.calls[0]?.[0]).toHaveLength(2);
-  });
+    expect({
+      blocks: after.rows[0]?.columns[0]?.blocks.length,
+      listenerCalls: listener.mock.calls.length,
+      operationsCount: listener.mock.calls[0]?.[0].length,
+      preheader: after.settings.preheader,
+      result,
+    }).toStrictEqual({
+      blocks: 2,
+      listenerCalls: 1,
+      operationsCount: 2,
+      preheader: "Batch",
+      result: { ok: true },
+    });
 
-  it("undoes and redoes a batch in one step with stable IDs", () => {
-    const document = createEmail();
-    const editor = internalEditorFor(document);
-    const columnId = document.rows[0]?.columns[0]?.id as string;
+    const undone = editor.undo();
+    const afterUndo = editor.getDocument();
+    const canUndoAfterUndo = editor.canUndo();
+    const redone = editor.redo();
+    const afterRedo = editor.getDocument();
 
-    editor.applyAll([
-      { settings: { preheader: "Batch" }, type: "updateEmailSettings" },
-      { blockType: "spacer", columnId, index: 1, type: "insertBlock" },
-    ]);
-    const after = editor.getDocument();
-
-    expect(editor.undo()).toBe(true);
-    expect(editor.getDocument()).toStrictEqual(document);
-    expect(editor.canUndo()).toBe(false);
-    expect(editor.redo()).toBe(true);
-    expect(editor.getDocument()).toStrictEqual(after);
+    expect({
+      afterRedo,
+      afterUndo,
+      canUndoAfterUndo,
+      redone,
+      undone,
+    }).toStrictEqual({
+      afterRedo: after,
+      afterUndo: document,
+      canUndoAfterUndo: false,
+      redone: true,
+      undone: true,
+    });
   });
 
   it("skips unchanged Commands and still applies later changes", () => {

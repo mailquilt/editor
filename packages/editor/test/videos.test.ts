@@ -234,17 +234,23 @@ describe(createVideos, () => {
       blob: () => Promise.resolve(new Blob(["png"], { type: "image/png" })),
       ok: true,
     } as Response);
-    await vi.waitFor(() => {
-      expect(videos.isAdding("v1")).toBe(false);
-    });
+    await vi.waitFor(
+      () => {
+        expect(videos.isAdding("v1")).toBe(false);
+      },
+      { interval: 1 }
+    );
     expect(uploadSpy).not.toHaveBeenCalled();
 
     // 2. Host returns rejected URL -> fails with invalid.imageUrl and whole play.failedSaid template.
     videos.choosePlay("v1", "on");
     await vi.advanceTimersByTimeAsync(600);
-    await vi.waitFor(() => {
-      expect(videos.failureOf("v1")).toBe("invalid.imageUrl");
-    });
+    await vi.waitFor(
+      () => {
+        expect(videos.failureOf("v1")).toBe("invalid.imageUrl");
+      },
+      { interval: 1 }
+    );
     expect(uploadSpy).toHaveBeenCalledOnce();
     expect(announcements.at(-1)).toBe(
       'play.failedSaid:{"reason":"invalid.imageUrl"}'
@@ -253,9 +259,12 @@ describe(createVideos, () => {
     // 3. Forced recovery with an unchanged thumbnail URL clears the failure and retries drawing.
     videos.wantPlay("v1");
     expect(videos.failureOf("v1")).toBeUndefined();
-    await vi.waitFor(() => {
-      expect(uploadSpy).toHaveBeenCalledTimes(2);
-    });
+    await vi.waitFor(
+      () => {
+        expect(uploadSpy).toHaveBeenCalledTimes(2);
+      },
+      { interval: 1 }
+    );
   });
 
   it("does not arm wanted or stay adding when choosing On the picture without a thumbnail", async () => {
@@ -348,9 +357,12 @@ describe(createVideos, () => {
       url: "https://video.example/1",
     });
     videos.onChange();
-    await vi.waitFor(() => {
-      expect(uploadSpy).toHaveBeenCalledOnce();
-    });
+    await vi.waitFor(
+      () => {
+        expect(uploadSpy).toHaveBeenCalledOnce();
+      },
+      { interval: 1 }
+    );
 
     // Undo restores the previous state that already has play "on" and playThumbnail.
     doc = docWithVideo({
@@ -407,9 +419,12 @@ describe(createVideos, () => {
     });
 
     videos.wantPlay("v1");
-    await vi.waitFor(() => {
-      expect(uploadSpy).toHaveBeenCalledOnce();
-    });
+    await vi.waitFor(
+      () => {
+        expect(uploadSpy).toHaveBeenCalledOnce();
+      },
+      { interval: 1 }
+    );
 
     // Thumbnail changes before upload resolves without calling onChange().
     doc = docWithVideo({
@@ -456,9 +471,12 @@ describe(createVideos, () => {
     });
 
     videos.wantPlay("v1");
-    await vi.waitFor(() => {
-      expect(videos.failureOf("v1")).toBe("play.cantDrawThis");
-    });
+    await vi.waitFor(
+      () => {
+        expect(videos.failureOf("v1")).toBe("play.cantDrawThis");
+      },
+      { interval: 1 }
+    );
     expect(close).toHaveBeenCalledOnce();
   });
 
@@ -493,5 +511,117 @@ describe(createVideos, () => {
     resolveDecode();
     await pending;
     expect(apply).not.toHaveBeenCalled();
+  });
+
+  it("clear() cancels a pending choosePlay timer and forgets wanted state on document replacement", async () => {
+    vi.useFakeTimers();
+    stubCanvasApis();
+    const fetchSpy = vi.fn<() => Promise<Response>>(() =>
+      Promise.resolve({
+        blob: () => Promise.resolve(new Blob(["png"], { type: "image/png" })),
+        ok: true,
+      } as Response)
+    );
+    vi.stubGlobal("fetch", fetchSpy);
+    const uploadSpy = vi.fn<() => Promise<{ url: string }>>(() =>
+      Promise.resolve({ url: "https://cdn.example/play.png" })
+    );
+    let doc = docWithVideo({
+      play: "below",
+      thumbnail: "https://thumbs.example/1.png",
+      url: "https://video.example/1",
+    });
+    const videos = createVideos({
+      announcements: { say: () => {} },
+      apply: () => ({ ok: true, operations: [] }) as never,
+      email: () => doc,
+      requestUpdate: () => {},
+      text: (id) => id,
+      uploadImage: () => uploadSpy,
+    });
+
+    // Disconnect / reload cancels a scheduled choosePlay("on") draw timer.
+    videos.choosePlay("v1", "on");
+    expect(videos.isAdding("v1")).toBe(true);
+    videos.clear();
+    expect(videos.isAdding("v1")).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    // Replacing the document with another Video sharing the same block ID after
+    // clear() does not bake a play button on onChange().
+    doc = docWithVideo({
+      play: "on",
+      thumbnail: "https://thumbs.example/2.png",
+      url: "https://video.example/1",
+    });
+    videos.onChange();
+    await Promise.resolve();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(uploadSpy).not.toHaveBeenCalled();
+  });
+
+  it("cancelWant() drops wanted state after a refused thumbnail change so later updates do not draw", async () => {
+    stubCanvasApis();
+    const fetchSpy = vi.fn<() => Promise<Response>>(() =>
+      Promise.resolve({
+        blob: () => Promise.resolve(new Blob(["png"], { type: "image/png" })),
+        ok: true,
+      } as Response)
+    );
+    vi.stubGlobal("fetch", fetchSpy);
+    const uploadSpy = vi.fn<() => Promise<{ url: string }>>(() =>
+      Promise.resolve({ url: "https://cdn.example/play.png" })
+    );
+    let doc = docWithVideo({
+      play: "below",
+      thumbnail: "https://thumbs.example/unreadable.png",
+      url: "https://video.example/1",
+    });
+    const videos = createVideos({
+      announcements: { say: () => {} },
+      apply: () => ({ ok: true, operations: [] }) as never,
+      email: () => doc,
+      requestUpdate: () => {},
+      text: (id) => id,
+      uploadImage: () => uploadSpy,
+    });
+
+    // Forced recovery upload (wantPlay=true) whose returned URL is refused by core.
+    videos.willChange(
+      "v1",
+      { thumbnail: "https://thumbs.example/bad.png" },
+      true
+    );
+    videos.cancelWant("v1");
+    doc = docWithVideo({
+      play: "below",
+      thumbnail: "https://thumbs.example/readable.png",
+      url: "https://video.example/1",
+    });
+    videos.onChange();
+    await Promise.resolve();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(uploadSpy).not.toHaveBeenCalled();
+
+    // Refused thumbnail change while play is "on" must not leave stale wanted state on undo.
+    doc = docWithVideo({
+      play: "on",
+      playThumbnail: "https://cdn.example/play.png",
+      thumbnail: "https://thumbs.example/readable.png",
+      url: "https://video.example/1",
+    });
+    videos.willChange("v1", { thumbnail: "not a url" });
+    videos.cancelWant("v1");
+    doc = docWithVideo({
+      play: "below",
+      thumbnail: "https://thumbs.example/readable.png",
+      url: "https://video.example/1",
+    });
+    videos.onChange();
+    await Promise.resolve();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(uploadSpy).not.toHaveBeenCalled();
   });
 });

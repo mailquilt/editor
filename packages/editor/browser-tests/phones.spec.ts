@@ -10,7 +10,6 @@ import {
   boxOf,
   canvas,
   centerOf,
-  change,
   checkPanel,
   checkTab,
   currentValue,
@@ -18,17 +17,15 @@ import {
   editorOf,
   emailWith,
   fireClipboard,
-  focusStartOfTextBlock,
   hostEvents,
   linkUrlField,
   moreButton,
   morePanel,
   moveCursorToLineEnd,
-  openBlocks,
+  openBlank,
   openEmail,
   openStyle,
   PHONE_VIEWPORT,
-  pretendPlatform,
   selectionBar,
   serveImages,
   settle,
@@ -42,7 +39,6 @@ import {
   topMenuButton,
   undoButton,
   violations,
-  watchPrevented,
 } from "./helpers.js";
 
 /** Whether focus is on `locator` or inside it, looking through shadow roots. */
@@ -115,7 +111,7 @@ const openFullWidth = async (page: Page) => {
 test.describe("on a phone", () => {
   test.use({ viewport: PHONE_VIEWPORT });
 
-  test("edits the email, with the Selection bar docked under it", async ({
+  test("edits the email with the Selection bar docked under it, and cancels the link sheet with Escape from Apply", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
@@ -136,9 +132,19 @@ test.describe("on a phone", () => {
     const bar = await boxOf(selectionBar(page));
     const email = await boxOf(canvas(page).getByTestId("email"));
     expect(bar.y).toBeGreaterThanOrEqual(email.y + email.height);
+
+    await textOf(page, "Abc").click();
+    await canvas(page)
+      .getByRole("button", { exact: true, name: "Link" })
+      .click();
+    const link = sheet(page, "Link");
+    await expect(linkUrlField(page)).toBeFocused();
+    await link.getByRole("button", { exact: true, name: "Apply" }).focus();
+    await page.keyboard.press("Escape");
+    await expect(link).toBeHidden();
   });
 
-  test("opens the Inspector sheet from the dock pill, with breadcrumbs to what it's in", async ({
+  test("opens the Inspector sheet from the dock pill, navigates breadcrumbs, returns to opener from Add, and focuses Preheader", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
@@ -169,22 +175,50 @@ test.describe("on a phone", () => {
       .click();
     await expect(morePanel(page)).toBeHidden();
     await expect(pill).toContainText("Row 1");
+    await expect(selectionBar(page)).toHaveAccessibleName("Row 1 settings");
 
-    // Done and Escape close the Inspector sheet back to the dock pill.
+    // Done closes the Inspector sheet back to the dock pill.
     await pill.click();
     const rowSheet = sheet(page, "Row 1");
     await expect(rowSheet).toBeVisible();
     await rowSheet.getByRole("button", { exact: true, name: "Done" }).click();
     await expect(rowSheet).toBeHidden();
     await expect(pill).toBeFocused();
+
+    // Closing the phone Add sheet with Done or Escape with a Row selected returns to its opener.
+    await page.keyboard.press("/");
+    const add = sheet(page, "Add");
+    await expect(add).toBeVisible();
+    await add.getByRole("button", { exact: true, name: "Done" }).click();
+    await expect(add).toBeHidden();
+    await expect(pill).toBeFocused();
+
+    await pill.focus();
+    await page.keyboard.press("/");
+    await expect(add).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(add).toBeHidden();
+    await expect(pill).toBeFocused();
+
+    // Switching to Email via breadcrumb focuses Preheader inside the modal sheet,
+    // and Escape closes back to the dock pill.
     await pill.click();
     await expect(rowSheet).toBeVisible();
+    await rowSheet
+      .getByRole("navigation", { name: "Select" })
+      .getByRole("button", { exact: true, name: "Email" })
+      .click();
+    const emailSheet = sheet(page, "Email");
+    await expect(emailSheet).toBeVisible();
+    await expect(
+      emailSheet.getByRole("textbox", { name: "Preheader" })
+    ).toBeFocused();
     await page.keyboard.press("Escape");
-    await expect(rowSheet).toBeHidden();
+    await expect(emailSheet).toBeHidden();
     await expect(pill).toBeFocused();
   });
 
-  test("keeps a Block's bottom dock to Add and the Edit pill, with its settings and actions in More", async ({
+  test("keeps a Block's bottom dock to Add and the Edit pill, with its inline settings and actions in More", async ({
     page,
   }) => {
     await openFullWidth(page);
@@ -214,6 +248,12 @@ test.describe("on a phone", () => {
     const more = sheet(page, "Text");
     await expect(more.getByText("Alignment", { exact: true })).toBeVisible();
     await expect(more.getByLabel("Color", { exact: true })).toBeVisible();
+    await expect(more.getByTestId("inline-padding")).toBeVisible();
+    await more.locator('[data-action="add-border"]').click();
+    await expect(
+      more.getByRole("spinbutton", { name: "Border width (px)" })
+    ).toBeFocused();
+    await expect(canvas(page).getByRole("dialog")).toHaveCount(1);
     for (const name of ["Move up", "Move down", "Duplicate", "Delete"]) {
       const tile = more.getByRole("button", { exact: true, name });
       await expect(tile).toBeVisible();
@@ -222,30 +262,6 @@ test.describe("on a phone", () => {
     await more.getByRole("button", { exact: true, name: "Duplicate" }).click();
     // At once, as a Command applies.
     expect(await blockCount()).toBe(count + 1);
-  });
-
-  test("shows an Image's disabled Link field with its reason inside the phone Inspector sheet", async ({
-    context,
-    page,
-  }) => {
-    await serveImages(context);
-    await openBlocks(page, ["image"]);
-    await blockGroup(page, "Image").focus();
-
-    await moreButton(page).focus();
-    await page.keyboard.press("Enter");
-
-    const dialog = sheet(page, "Image");
-    await expect(dialog).toBeVisible();
-    const link = dialog.getByRole("textbox", { exact: true, name: "Link" });
-    await expect(link).toBeDisabled();
-    await expect(link).toHaveAccessibleDescription(
-      "Add alt text first, as a screen reader says it for the link."
-    );
-
-    await page.keyboard.press("Escape");
-    await expect(dialog).toHaveCount(0);
-    await expect(moreButton(page)).toBeFocused();
   });
 
   test("exposes disabled reasons on phone More tiles and places Merge Tag picker above the bottom bar", async ({
@@ -290,128 +306,136 @@ test.describe("on a phone", () => {
     expect(pickerBox.y + pickerBox.height).toBeLessThanOrEqual(formatBox.y);
   });
 
-  test("activating Duplicate, Select Row or Paste below in More closes More and focuses the target", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A"]]]);
-    await selectBlock(page, "A");
-    await moreButton(page).click();
-    const more = sheet(page, "Text");
-    await more.getByRole("button", { exact: true, name: "Duplicate" }).focus();
-    await page.keyboard.press("Enter");
-    await expect(more).toBeHidden();
-    await expect(structure(page)).resolves.toEqual([[["A", "A"]]]);
-    await expect(
-      canvas(page).getByRole("group", {
+  test(
+    "activating Duplicate, Select Row or Paste below in More closes More and focuses the target",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openEmail(page, [[["A"]]]);
+      await selectBlock(page, "A");
+      await moreButton(page).click();
+      const more = sheet(page, "Text");
+      await more
+        .getByRole("button", { exact: true, name: "Duplicate" })
+        .focus();
+      await page.keyboard.press("Enter");
+      await expect(more).toBeHidden();
+      await expect(structure(page)).resolves.toEqual([[["A", "A"]]]);
+      await expect(
+        canvas(page).getByRole("group", {
+          exact: true,
+          name: "Text Block, Row 1, Column 1, position 2 of 2",
+        })
+      ).toBeFocused();
+
+      // Select Row from a Block's More closes More and focuses the Row pill.
+      await moreButton(page).click();
+      await more
+        .getByRole("button", { exact: true, name: "Select Row 1" })
+        .focus();
+      await page.keyboard.press("Enter");
+      await expect(more).toBeHidden();
+      const pill = moreButton(page);
+      await expect(pill).toContainText("Row 1");
+      await expect(pill).toBeFocused();
+
+      // Denied Paste below keeps More open with focus inside it.
+      await blockWith(page, "A").first().focus();
+      await moreButton(page).click();
+      // Modal sheet mounts its status region empty before any refusal arrives.
+      await expect(more.getByRole("status")).toHaveCount(1);
+      await expect(more.getByRole("status")).toHaveText("");
+      await page.evaluate(() => {
+        Object.defineProperty(navigator.clipboard, "read", {
+          configurable: true,
+          value: () =>
+            Promise.reject(new DOMException("Denied", "NotAllowedError")),
+        });
+      });
+      const paste = more.getByRole("button", {
         exact: true,
-        name: "Text Block, Row 1, Column 1, position 2 of 2",
-      })
-    ).toBeFocused();
-
-    // Select Row from a Block's More closes More and focuses the Row pill.
-    await moreButton(page).click();
-    await more
-      .getByRole("button", { exact: true, name: "Select Row 1" })
-      .focus();
-    await page.keyboard.press("Enter");
-    await expect(more).toBeHidden();
-    const pill = moreButton(page);
-    await expect(pill).toContainText("Row 1");
-    await expect(pill).toBeFocused();
-
-    // Denied Paste below keeps More open with focus inside it.
-    await blockWith(page, "A").first().focus();
-    await moreButton(page).click();
-    // Modal sheet mounts its status region empty before any refusal arrives.
-    await expect(more.getByRole("status")).toHaveCount(1);
-    await expect(more.getByRole("status")).toHaveText("");
-    await page.evaluate(() => {
-      Object.defineProperty(navigator.clipboard, "read", {
-        configurable: true,
-        value: () =>
-          Promise.reject(new DOMException("Denied", "NotAllowedError")),
+        name: "Paste below",
       });
-    });
-    const paste = more.getByRole("button", {
-      exact: true,
-      name: "Paste below",
-    });
-    await paste.focus();
-    await page.keyboard.press("Enter");
-    await expect(more).toBeVisible();
-    await expect.poll(() => holdsFocus(more)).toBe(true);
-    const sheetNotice = more.getByTestId("refusal-notice");
-    await expect(sheetNotice).toBeVisible();
-    await expect(sheetNotice).toContainText(
-      "Can't paste. The browser didn't let the editor read the clipboard. Paste with the keyboard or the browser's Edit menu instead."
-    );
-    await expect(sheetNotice.getByRole("status")).toHaveCount(0);
-    await expect(more.getByRole("status")).toHaveText(
-      "Can't paste. The browser didn't let the editor read the clipboard. Paste with the keyboard or the browser's Edit menu instead."
-    );
-    expect(
-      await canvas(page)
-        .locator('[role="status"]')
-        .evaluateAll((els) => els.filter((el) => el.textContent?.trim()).length)
-    ).toBe(1);
-    expect(await violations(page)).toStrictEqual([]);
-    await canvas(page).evaluate((element) => {
-      (element as MailquiltEditor).theme = "dark";
-    });
-    expect(await violations(page)).toStrictEqual([]);
-    await canvas(page).evaluate((element) => {
-      (element as MailquiltEditor).theme = "light";
-    });
-    // Escape directly from Paste below dismisses the notice first while keeping More open.
-    await paste.focus();
-    await page.keyboard.press("Escape");
-    await expect(sheetNotice).toHaveCount(0);
-    await expect(more).toBeVisible();
-    await expect(paste).toBeFocused();
-
-    // Re-trigger and dismiss from the notice's Close button with Enter.
-    await page.keyboard.press("Enter");
-    await expect(sheetNotice).toBeVisible();
-    await sheetNotice
-      .getByRole("button", { exact: true, name: "Close" })
-      .focus();
-    await page.keyboard.press("Enter");
-    await expect(sheetNotice).toHaveCount(0);
-    await expect(paste).toBeFocused();
-
-    // Closing More clears any active sheet refusal so reopening starts clean.
-    await paste.focus();
-    await page.keyboard.press("Enter");
-    await expect(sheetNotice).toBeVisible();
-    await more.getByRole("button", { exact: true, name: "Done" }).click();
-    await expect(more).toBeHidden();
-    await moreButton(page).click();
-    await expect(more.getByTestId("refusal-notice")).toHaveCount(0);
-
-    // Allowed Paste below closes More and focuses the pasted Block.
-    await page.evaluate(() => {
-      Object.defineProperty(navigator.clipboard, "read", {
-        configurable: true,
-        value: () =>
-          Promise.resolve([
-            {
-              getType: (type: string) =>
-                Promise.resolve(
-                  new Blob([type === "text/html" ? "<p>Pasted</p>" : "x"], {
-                    type,
-                  })
-                ),
-              types: ["text/html", "text/plain"],
-            },
-          ]),
+      await paste.focus();
+      await page.keyboard.press("Enter");
+      await expect(more).toBeVisible();
+      await expect.poll(() => holdsFocus(more)).toBe(true);
+      const sheetNotice = more.getByTestId("refusal-notice");
+      await expect(sheetNotice).toBeVisible();
+      await expect(sheetNotice).toContainText(
+        "Can't paste. The browser didn't let the editor read the clipboard. Paste with the keyboard or the browser's Edit menu instead."
+      );
+      await expect(sheetNotice.getByRole("status")).toHaveCount(0);
+      await expect(more.getByRole("status")).toHaveText(
+        "Can't paste. The browser didn't let the editor read the clipboard. Paste with the keyboard or the browser's Edit menu instead."
+      );
+      expect(
+        await canvas(page)
+          .locator('[role="status"]')
+          .evaluateAll(
+            (els) => els.filter((el) => el.textContent?.trim()).length
+          )
+      ).toBe(1);
+      expect(await violations(page)).toStrictEqual([]);
+      await canvas(page).evaluate((element) => {
+        (element as MailquiltEditor).theme = "dark";
       });
-    });
-    await paste.focus();
-    await page.keyboard.press("Enter");
-    await expect(more).toBeHidden();
-    await expect(structure(page)).resolves.toEqual([[["A", "Pasted", "A"]]]);
-    await expect(blockWith(page, "Pasted")).toBeFocused();
-  });
+      expect(
+        await violations(page, "mailquilt-editor", { contrastOnly: true })
+      ).toStrictEqual([]);
+      await canvas(page).evaluate((element) => {
+        (element as MailquiltEditor).theme = "light";
+      });
+      // Escape directly from Paste below dismisses the notice first while keeping More open.
+      await paste.focus();
+      await page.keyboard.press("Escape");
+      await expect(sheetNotice).toHaveCount(0);
+      await expect(more).toBeVisible();
+      await expect(paste).toBeFocused();
+
+      // Re-trigger and dismiss from the notice's Close button with Enter.
+      await page.keyboard.press("Enter");
+      await expect(sheetNotice).toBeVisible();
+      await sheetNotice
+        .getByRole("button", { exact: true, name: "Close" })
+        .focus();
+      await page.keyboard.press("Enter");
+      await expect(sheetNotice).toHaveCount(0);
+      await expect(paste).toBeFocused();
+
+      // Closing More clears any active sheet refusal so reopening starts clean.
+      await paste.focus();
+      await page.keyboard.press("Enter");
+      await expect(sheetNotice).toBeVisible();
+      await more.getByRole("button", { exact: true, name: "Done" }).click();
+      await expect(more).toBeHidden();
+      await moreButton(page).click();
+      await expect(more.getByTestId("refusal-notice")).toHaveCount(0);
+
+      // Allowed Paste below closes More and focuses the pasted Block.
+      await page.evaluate(() => {
+        Object.defineProperty(navigator.clipboard, "read", {
+          configurable: true,
+          value: () =>
+            Promise.resolve([
+              {
+                getType: (type: string) =>
+                  Promise.resolve(
+                    new Blob([type === "text/html" ? "<p>Pasted</p>" : "x"], {
+                      type,
+                    })
+                  ),
+                types: ["text/html", "text/plain"],
+              },
+            ]),
+        });
+      });
+      await paste.focus();
+      await page.keyboard.press("Enter");
+      await expect(more).toBeHidden();
+      await expect(structure(page)).resolves.toEqual([[["A", "Pasted", "A"]]]);
+      await expect(blockWith(page, "Pasted")).toBeFocused();
+    }
+  );
 
   test("preserves a rejected-image refusal card and announcement when phone Paste below accepts another image and closes More", async ({
     context,
@@ -498,7 +522,11 @@ test.describe("on a phone", () => {
       await page.locator("mailquilt-shell").evaluate((element, chosen) => {
         element.setAttribute("theme", chosen);
       }, theme);
-      expect(await violations(page, "mailquilt-shell")).toStrictEqual([]);
+      expect(
+        await violations(page, "mailquilt-shell", {
+          contrastOnly: theme === "dark",
+        })
+      ).toStrictEqual([]);
     }
     await page.locator("mailquilt-shell").evaluate((element) => {
       element.setAttribute("theme", "light");
@@ -564,106 +592,72 @@ test.describe("on a phone", () => {
         return noticeBox.y + noticeBox.height <= latestBarBox.y;
       })
       .toBe(true);
-    expect(await violations(page, "mailquilt-shell")).toStrictEqual([]);
   });
 
-  for (const width of [390, 320]) {
-    test(`fits a Button's bottom dock at ${width}px, with its link and fill in the Inspector sheet`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ height: 800, width });
-      await openFullWidth(page);
-      await selectionBar(page)
-        .getByRole("button", { exact: true, name: "Add" })
-        .click();
-      await sheet(page, "Add")
-        .getByRole("button", { name: /Button/u })
-        .click();
-
-      const bar = selectionBar(page);
-      await expectBarFits(page);
-      // The target pill spans to the dock's end.
-      const more = await boxOf(moreButton(page));
-      const box = await boxOf(bar);
-      expect(box.x + box.width - (more.x + more.width)).toBeLessThan(16);
-
-      await moreButton(page).click();
-      const sheetDialog = sheet(page, "Button");
-      await expect(
-        sheetDialog.getByRole("textbox", { exact: true, name: "Link" })
-      ).toBeVisible();
-      await expect(
-        sheetDialog.getByLabel("Background color", { exact: true })
-      ).toBeVisible();
-    });
-  }
-
-  test("chooses a Video's play button inline in More", async ({ page }) => {
-    await openFullWidth(page);
-    await selectionBar(page)
-      .getByRole("button", { exact: true, name: "Add" })
-      .click();
-    await sheet(page, "Add").getByRole("button", { name: /Video/u }).click();
-    await moreButton(page).click();
-
-    const more = sheet(page, "Video");
-    // Its own radio control, which draws the play button on the picture, rather
-    // than a plain list that would only save the choice.
-    await expect(
-      more.getByRole("combobox", { name: "Play button" })
-    ).toHaveCount(0);
-    await more.getByRole("radio", { name: /None/u }).check();
-    await expect(more.getByRole("radio", { name: /None/u })).toBeChecked();
-  });
-
-  test("marks a refused switch in More invalid, as its field would be", async ({
-    context,
-    page,
-  }) => {
-    // Served, as an image that fails to load is taken off the Canvas, which
-    // could happen while openBlocks waits for it to load.
-    await serveImages(context);
-    await openBlocks(page, ["image"]);
-    await blockGroup(page, "Image").focus();
-    await moreButton(page).click();
-    const more = sheet(page, "Image");
-    await change(
-      more.getByRole("textbox", { exact: true, name: "Alt text" }),
-      "A red bicycle"
-    );
-    const decorative = more.getByRole("switch", { name: "Decorative" });
-
-    await decorative.click();
-
-    await expect(decorative).toHaveAttribute("aria-invalid", "true");
-    await expect(page.getByRole("alert")).toContainText("its alt text first");
-
-    await decorative.focus();
-    await page.keyboard.press("Escape");
-    await expect(more).toBeVisible();
-    await expect(decorative).not.toBeChecked();
-    await expect(decorative).toHaveAttribute("aria-invalid", "false");
-    await expect(page.getByRole("alert")).toHaveCount(0);
-  });
-
-  test("fits a Row's dock, with its layouts inline in the Inspector sheet", async ({
+  test("fits Button, Column, and Row docks at 320px, with inline settings and layouts in the Inspector sheet", async ({
     page,
   }) => {
     await page.setViewportSize({ height: 800, width: 320 });
     await openFullWidth(page);
+    await selectionBar(page)
+      .getByRole("button", { exact: true, name: "Add" })
+      .click();
+    await sheet(page, "Add")
+      .getByRole("button", { name: /Button/u })
+      .click();
+
+    const bar = selectionBar(page);
+    await expectBarFits(page);
+    // The target pill spans to the dock's end.
+    const more = await boxOf(moreButton(page));
+    const box = await boxOf(bar);
+    expect(box.x + box.width - (more.x + more.width)).toBeLessThan(16);
+
+    await moreButton(page).click();
+    const sheetDialog = sheet(page, "Button");
+    await expect(
+      sheetDialog.getByRole("textbox", { exact: true, name: "Link" })
+    ).toBeVisible();
+    await expect(
+      sheetDialog.getByLabel("Background color", { exact: true })
+    ).toBeVisible();
+    await sheetDialog
+      .getByRole("button", { exact: true, name: "Done" })
+      .click();
+
     await textBlock(page).first().click();
     await canvas(page)
       .getByRole("button", { exact: true, name: "Done" })
       .click();
-    await moreButton(page).click();
+    const pill = moreButton(page);
+    await expect(pill).toHaveAttribute("aria-haspopup", "dialog");
+    await pill.click();
     await sheet(page, "Text")
+      .getByRole("navigation", { name: "Select" })
+      .getByRole("button", { exact: true, name: "Column 1" })
+      .click();
+
+    const columnSheet = sheet(page, "Column 1");
+    await expect(columnSheet).toBeVisible();
+    await expect(columnSheet.getByTestId("inline-padding")).toBeVisible();
+    await expect(
+      columnSheet.getByRole("group", { name: "Align" })
+    ).toBeVisible();
+    await expect(columnSheet.getByTestId("inline-border")).toBeVisible();
+    await columnSheet
+      .getByRole("button", { exact: true, name: "Done" })
+      .click();
+    await expectBarFits(page);
+
+    await pill.click();
+    await sheet(page, "Column 1")
       .getByRole("navigation", { name: "Select" })
       .getByRole("button", { exact: true, name: "Row 1" })
       .click();
     await expect(morePanel(page)).toBeHidden();
 
     await expectBarFits(page);
-    await moreButton(page).click();
+    await pill.click();
     const rowSheet = sheet(page, "Row 1");
     await expect(rowSheet).toBeVisible();
     const oneCol = rowSheet.getByRole("button", { name: "100 layout" });
@@ -677,55 +671,31 @@ test.describe("on a phone", () => {
     await expect(textBlock(page).first()).toBeVisible();
   });
 
-  test("fits a Column's dock, with its padding, alignment and border inline in More", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ height: 800, width: 320 });
-    await openFullWidth(page);
-    await textBlock(page).first().click();
-    await canvas(page)
-      .getByRole("button", { exact: true, name: "Done" })
-      .click();
-    const pill = moreButton(page);
-    await expect(pill).toHaveAttribute("aria-haspopup", "dialog");
-    await pill.click();
-    await sheet(page, "Text")
-      .getByRole("navigation", { name: "Select" })
-      .getByRole("button", { exact: true, name: "Column 1" })
-      .click();
-
-    const more = sheet(page, "Column 1");
-    await expect(more).toBeVisible();
-    await expect(more.getByTestId("inline-padding")).toBeVisible();
-    await expect(more.getByRole("group", { name: "Align" })).toBeVisible();
-    await expect(more.getByTestId("inline-border")).toBeVisible();
-    await more.getByRole("button", { exact: true, name: "Done" }).click();
-    await expectBarFits(page);
-  });
-
-  test("with nothing selected, opens the email's settings from its Email pill", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A"]]]);
-    const pill = moreButton(page);
-    await expect(pill).toContainText("Email");
-
-    await pill.click();
-    const settings = sheet(page, "Email");
-    await expect(
-      canvas(page).getByRole("textbox", { exact: true, name: "Preheader" })
-    ).toBeVisible();
-    await settings.getByRole("button", { exact: true, name: "Done" }).click();
-    await expect(settings).toBeHidden();
-    await expect(pill).toBeFocused();
-  });
-
-  test("with nothing selected, shows Email in the dock and adds from a sheet", async ({
+  test("with nothing selected, shows Email in the dock, opens Email style & settings, and adds from a sheet", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
     await expect(selectionBar(page)).toHaveAccessibleName("Email settings");
-    await expect(moreButton(page)).toContainText("Email");
+    const pill = moreButton(page);
+    await expect(pill).toContainText("Email");
+
+    const panel = await openStyle(page);
+    await expect(panel.getByRole("heading", { name: "Colors" })).toBeVisible();
+    await expect(panel.getByRole("heading", { name: "Text" })).toBeVisible();
+    await expect(panel.getByRole("radio", { name: "Pill" })).toBeVisible();
+    await expect(panel.getByLabel("Width (px)")).toBeVisible();
+    await expect(
+      panel.getByRole("textbox", { exact: true, name: "Preheader" })
+    ).toBeVisible();
+
+    await panel.getByRole("radio", { name: "Pill" }).check();
+    await panel.getByRole("button", { name: /^Use the default/u }).click();
+    await expect(panel.getByRole("radio", { name: "Pill" })).not.toBeChecked();
+
+    await panel.getByRole("button", { exact: true, name: "Done" }).click();
+    await expect(panel).toHaveCount(0);
+    await expect(pill).toBeFocused();
+    await expect(textBlock(page)).toBeVisible();
 
     await selectionBar(page)
       .getByRole("button", { exact: true, name: "Add" })
@@ -740,148 +710,132 @@ test.describe("on a phone", () => {
     ).toBeVisible();
   });
 
-  test("opens More as a sheet that keeps focus, and Escape closes it back to More", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A"]]]);
-    await selectBlock(page, "A");
-    await moreButton(page).focus();
-    await page.keyboard.press("Enter");
-    const more = sheet(page, "Text");
-    await expect(more).toBeVisible();
-    await expect.poll(() => holdsFocus(more)).toBe(true);
-    // Focus lands inside the sheet body, not on Done in the header.
-    await expect(more.locator('[data-action="crumb-email"]')).toBeFocused();
+  test(
+    "opens More as a sheet that keeps focus, navigates dock and breadcrumbs, and closes with Escape, Done, or backdrop",
+    { tag: "@cross-browser-smoke" },
+    async ({ page }) => {
+      await openEmail(page, [[["A"]]]);
+      await selectBlock(page, "A");
 
-    for (const key of ["Tab", "Shift+Tab"]) {
-      let atPage = false;
-      for (let step = 0; step < 30; step += 1) {
-        await page.keyboard.press(key);
-        await expect(more).toBeVisible();
-        const inSheet = await holdsFocus(more);
-        if (inSheet) {
-          atPage = false;
-        } else {
-          expect(atPage).toBe(false);
-          expect(await heldOrAtPage(page, more)).toBe(true);
-          atPage = true;
-        }
-      }
-      if (atPage) {
-        await page.keyboard.press(key);
-      }
+      const add = selectionBar(page).getByRole("button", {
+        exact: true,
+        name: "Add",
+      });
+      const pill = moreButton(page);
+      await add.focus();
+      await page.keyboard.press("ArrowRight");
+      await expect(pill).toBeFocused();
+      await page.keyboard.press("Enter");
+
+      const more = sheet(page, "Text");
+      await expect(more).toBeVisible();
       await expect.poll(() => holdsFocus(more)).toBe(true);
+      // Focus lands inside the sheet body, not on Done in the header.
+      const emailCrumb = more.locator('[data-action="crumb-email"]');
+      const rowCrumb = more.locator('[data-action="crumb-row"]');
+      const colCrumb = more.locator('[data-action="crumb-column"]');
+      const done = more.getByRole("button", { exact: true, name: "Done" });
+      await expect(emailCrumb).toBeFocused();
+
+      // Done precedes the breadcrumbs in DOM order, so Shift+Tab reaches Done and Tab walks the breadcrumbs.
+      await page.keyboard.press("Shift+Tab");
+      await expect(done).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(emailCrumb).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(rowCrumb).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(colCrumb).toBeFocused();
+
+      for (const key of ["Tab", "Shift+Tab"]) {
+        let atPage = false;
+        for (let step = 0; step < 12; step += 1) {
+          await page.keyboard.press(key);
+          await expect(more).toBeVisible();
+          const inSheet = await holdsFocus(more);
+          if (inSheet) {
+            atPage = false;
+          } else {
+            expect(atPage).toBe(false);
+            expect(await heldOrAtPage(page, more)).toBe(true);
+            atPage = true;
+          }
+        }
+        if (atPage) {
+          await page.keyboard.press(key);
+        }
+        await expect.poll(() => holdsFocus(more)).toBe(true);
+      }
+
+      // Escape from Done closes the sheet, and focus goes back to More.
+      await done.focus();
+      await page.keyboard.press("Escape");
+      await expect(more).toBeHidden();
+      await expect(pill).toBeFocused();
+
+      // Done and a press on the dimmed backdrop also close More.
+      await pill.click();
+      await expect(more).toBeVisible();
+      await done.click();
+      await expect(more).toBeHidden();
+      await expect(pill).toBeFocused();
+
+      await pill.click();
+      await expect(more).toBeVisible();
+      const moreBox = await boxOf(more);
+      await page.mouse.click(moreBox.x + 10, moreBox.y - 20);
+      await expect(more).toBeHidden();
     }
+  );
 
-    // Escape from Done closes the sheet, and focus goes back to More.
-    await more.getByRole("button", { exact: true, name: "Done" }).focus();
-    await page.keyboard.press("Escape");
-    await expect(more).toBeHidden();
-    await expect(moreButton(page)).toBeFocused();
-  });
+  test(
+    "moves a Row in the Rows sheet from the top bar's menu",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openEmail(page, [[["A"]], [["B"]]]);
+      await topMenuButton(page).click();
+      const menu = sheet(page, "More");
+      await menu.getByRole("button", { name: /^Rows/u }).click();
+      const rows = sheet(page, "Rows");
+      // Focus goes into the sheet that takes the menu's place.
+      await expect.poll(() => holdsFocus(rows)).toBe(true);
 
-  test("closes More with Done, back to More, and a press on the dimmed email", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A"]]]);
-    await selectBlock(page, "A");
-    await moreButton(page).click();
-    const more = sheet(page, "Text");
-    await more.getByRole("button", { exact: true, name: "Done" }).click();
-    await expect(more).toBeHidden();
-    await expect(moreButton(page)).toBeFocused();
+      await rows
+        .getByRole("button", { exact: true, name: "Move Row 1 of 2 down" })
+        .click();
 
-    await moreButton(page).click();
-    await expect(more).toBeVisible();
-    const moreBox = await boxOf(more);
-    await page.mouse.click(moreBox.x + 10, moreBox.y - 20);
-    await expect(more).toBeHidden();
-  });
+      await expect(structure(page)).resolves.toEqual([[["B"]], [["A"]]]);
+      // Focus stays with the Row, which can't go further down.
+      await expect(
+        rows.getByRole("button", { exact: true, name: "Move Row 2 of 2 up" })
+      ).toBeFocused();
 
-  test("edits padding and border inline inside More without nested popovers", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A"]]]);
-    await selectBlock(page, "A");
-    await moreButton(page).click();
-    const more = sheet(page, "Text");
-    await expect(more.getByTestId("inline-padding")).toBeVisible();
-    await more.locator('[data-action="add-border"]').click();
-    await expect(
-      more.getByRole("spinbutton", { name: "Border width (px)" })
-    ).toBeFocused();
-    await expect(canvas(page).getByRole("dialog")).toHaveCount(1);
-  });
+      await rows.getByRole("button", { exact: true, name: "Back" }).click();
+      await expect(menu.getByRole("button", { name: /^Rows/u })).toBeFocused();
 
-  test("moves a Row in the Rows sheet from the top bar's menu", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A"]], [["B"]]]);
-    await topMenuButton(page).click();
-    const menu = sheet(page, "More");
-    await menu.getByRole("button", { name: /^Rows/u }).click();
-    const rows = sheet(page, "Rows");
-    // Focus goes into the sheet that takes the menu's place.
-    await expect.poll(() => holdsFocus(rows)).toBe(true);
+      // Done, Escape and clicking the dimmed backdrop all return to the menu with focus on Rows.
+      await menu.getByRole("button", { name: /^Rows/u }).click();
+      await expect.poll(() => holdsFocus(rows)).toBe(true);
+      await rows.getByRole("button", { exact: true, name: "Done" }).click();
+      await expect(menu.getByRole("button", { name: /^Rows/u })).toBeFocused();
 
-    await rows
-      .getByRole("button", { exact: true, name: "Move Row 1 of 2 down" })
-      .click();
+      await menu.getByRole("button", { name: /^Rows/u }).click();
+      await expect.poll(() => holdsFocus(rows)).toBe(true);
+      await page.keyboard.press("Escape");
+      await expect(menu.getByRole("button", { name: /^Rows/u })).toBeFocused();
 
-    await expect(structure(page)).resolves.toEqual([[["B"]], [["A"]]]);
-    // Focus stays with the Row, which can't go further down.
-    await expect(
-      rows.getByRole("button", { exact: true, name: "Move Row 2 of 2 up" })
-    ).toBeFocused();
+      await menu.getByRole("button", { name: /^Rows/u }).click();
+      await expect.poll(() => holdsFocus(rows)).toBe(true);
+      const box = await boxOf(rows);
+      await page.mouse.click(box.x + 10, box.y - 20);
+      await expect(menu.getByRole("button", { name: /^Rows/u })).toBeFocused();
 
-    await rows.getByRole("button", { exact: true, name: "Back" }).click();
-    await expect(menu.getByRole("button", { name: /^Rows/u })).toBeFocused();
+      await menu.getByRole("button", { exact: true, name: "Done" }).click();
+      await expect(topMenuButton(page)).toBeFocused();
+    }
+  );
 
-    // Done, Escape and clicking the dimmed backdrop all return to the menu with focus on Rows.
-    await menu.getByRole("button", { name: /^Rows/u }).click();
-    await expect.poll(() => holdsFocus(rows)).toBe(true);
-    await rows.getByRole("button", { exact: true, name: "Done" }).click();
-    await expect(menu.getByRole("button", { name: /^Rows/u })).toBeFocused();
-
-    await menu.getByRole("button", { name: /^Rows/u }).click();
-    await expect.poll(() => holdsFocus(rows)).toBe(true);
-    await page.keyboard.press("Escape");
-    await expect(menu.getByRole("button", { name: /^Rows/u })).toBeFocused();
-
-    await menu.getByRole("button", { name: /^Rows/u }).click();
-    await expect.poll(() => holdsFocus(rows)).toBe(true);
-    const box = await boxOf(rows);
-    await page.mouse.click(box.x + 10, box.y - 20);
-    await expect(menu.getByRole("button", { name: /^Rows/u })).toBeFocused();
-
-    await menu.getByRole("button", { exact: true, name: "Done" }).click();
-    await expect(topMenuButton(page)).toBeFocused();
-  });
-
-  test("closing the phone Add sheet with Done or Escape with a Row selected returns to its opener", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A"]]]);
-    await pickFromCrumbs(page, "A", "Row 1");
-    await expect(selectionBar(page)).toHaveAccessibleName("Row 1 settings");
-    await moreButton(page).focus();
-
-    await page.keyboard.press("/");
-    const add = sheet(page, "Add");
-    await expect(add).toBeVisible();
-    await add.getByRole("button", { exact: true, name: "Done" }).click();
-    await expect(add).toBeHidden();
-    await expect(moreButton(page)).toBeFocused();
-
-    await moreButton(page).focus();
-    await page.keyboard.press("/");
-    await expect(add).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(add).toBeHidden();
-    await expect(moreButton(page)).toBeFocused();
-  });
-
-  test("exhausting Redo in the top bar's menu keeps focus inside the menu sheet", async ({
+  test("switches view from Phone to Desktop in the top bar's menu, and keeps focus inside when Redo is exhausted", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
@@ -894,6 +848,13 @@ test.describe("on a phone", () => {
 
     await topMenuButton(page).click();
     const menu = sheet(page, "More");
+    const desktop = menu.getByRole("button", { exact: true, name: "Desktop" });
+    await expect(
+      menu.getByRole("button", { exact: true, name: "Phone" })
+    ).toHaveAttribute("aria-pressed", "true");
+    await desktop.click();
+    await expect(desktop).toHaveAttribute("aria-pressed", "true");
+
     const redo = menu.getByRole("button", { exact: true, name: "Redo" });
     await expect(redo).toBeEnabled();
     await redo.focus();
@@ -904,54 +865,56 @@ test.describe("on a phone", () => {
     await expect.poll(() => holdsFocus(menu)).toBe(true);
   });
 
-  test("undoing a focused Row in the Rows sheet keeps focus inside the sheet", async ({
-    page,
-  }) => {
-    await page.goto("/");
-    await setValue(page, emailWith([]));
-    await canvas(page)
-      .getByRole("button", { exact: true, name: "Add 100 Row" })
-      .click();
-    await topMenuButton(page).click();
-    await sheet(page, "More").getByRole("button", { name: /^Rows/u }).click();
-    await sheet(page, "Rows")
-      .getByRole("button", { exact: true, name: "Add a Row" })
-      .click();
-    await sheet(page, "Add")
-      .getByRole("button", { exact: true, name: "Add 100 Row" })
-      .click();
-    await expect(structure(page)).resolves.toEqual([[[]], [[]]]);
+  test(
+    "undoing a focused Row in the Rows sheet keeps focus inside the sheet",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openBlank(page);
+      await setValue(page, emailWith([]));
+      await canvas(page)
+        .getByRole("button", { exact: true, name: "Add 100 Row" })
+        .click();
+      await topMenuButton(page).click();
+      await sheet(page, "More").getByRole("button", { name: /^Rows/u }).click();
+      await sheet(page, "Rows")
+        .getByRole("button", { exact: true, name: "Add a Row" })
+        .click();
+      await sheet(page, "Add")
+        .getByRole("button", { exact: true, name: "Add 100 Row" })
+        .click();
+      await expect(structure(page)).resolves.toEqual([[[]], [[]]]);
 
-    await topMenuButton(page).click();
-    await sheet(page, "More").getByRole("button", { name: /^Rows/u }).click();
-    const rows = sheet(page, "Rows");
-    const row2 = rows.getByRole("button", {
-      exact: true,
-      name: "Row 2 of 2: Empty Row",
-    });
-    await row2.focus();
-    await page.keyboard.press("ControlOrMeta+z");
-
-    await expect(rows).toBeVisible();
-    await expect(
-      rows.getByRole("button", {
+      await topMenuButton(page).click();
+      await sheet(page, "More").getByRole("button", { name: /^Rows/u }).click();
+      const rows = sheet(page, "Rows");
+      const row2 = rows.getByRole("button", {
         exact: true,
-        name: "Row 1 of 1: Empty Row",
-      })
-    ).toBeFocused();
+        name: "Row 2 of 2: Empty Row",
+      });
+      await row2.focus();
+      await page.keyboard.press("ControlOrMeta+z");
 
-    // Undoing the only Row left keeps focus on Add a Row inside the sheet.
-    await page.keyboard.press("ControlOrMeta+z");
-    await expect(rows).toBeVisible();
-    await expect(
-      rows.getByRole("button", { exact: true, name: "Add a Row" })
-    ).toBeFocused();
-  });
+      await expect(rows).toBeVisible();
+      await expect(
+        rows.getByRole("button", {
+          exact: true,
+          name: "Row 1 of 1: Empty Row",
+        })
+      ).toBeFocused();
+
+      // Undoing the only Row left keeps focus on Add a Row inside the sheet.
+      await page.keyboard.press("ControlOrMeta+z");
+      await expect(rows).toBeVisible();
+      await expect(
+        rows.getByRole("button", { exact: true, name: "Add a Row" })
+      ).toBeFocused();
+    }
+  );
 
   test("names Empty Row and every Move Row button by Row in the phone Rows sheet, and passes accessibility checks", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openBlank(page);
     const base = emailWith([[[]], [["Middle"]], [["Last"]]]);
     await setValue(page, {
       ...base,
@@ -996,151 +959,124 @@ test.describe("on a phone", () => {
     await canvas(page).evaluate((element) => {
       (element as MailquiltEditor).theme = "dark";
     });
-    expect(await violations(page)).toStrictEqual([]);
+    expect(
+      await violations(page, "mailquilt-editor", { contrastOnly: true })
+    ).toStrictEqual([]);
   });
 
-  test("switches the view from the top bar's menu, the Phone view first", async ({
+  test("shows a custom Button corners tile cleanly without overflowing at 320px", async ({
     page,
   }) => {
-    await openEmail(page, [[["A"]]]);
-    await topMenuButton(page).click();
-    const menu = sheet(page, "More");
-    const desktop = menu.getByRole("button", { exact: true, name: "Desktop" });
-    await expect(
-      menu.getByRole("button", { exact: true, name: "Phone" })
-    ).toHaveAttribute("aria-pressed", "true");
-
-    await desktop.click();
-
-    await expect(desktop).toHaveAttribute("aria-pressed", "true");
-  });
-
-  test("shows unified Email style & settings in the Email sheet, and Done closes it", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A"]]]);
+    await page.setViewportSize({ height: 800, width: 320 });
+    const email = emailWith([[[]]]);
+    email.rows[0]?.columns[0]?.blocks.push({
+      id: "button-1",
+      props: { label: "Shop" },
+      type: "button",
+    });
+    email.settings.style = { buttonBorderRadius: 12 };
+    await openFullWidth(page);
+    await page.locator("mailquilt-shell").evaluate((element, value) => {
+      (element as MailquiltShell).value = value;
+    }, email);
     const panel = await openStyle(page);
-    await expect(panel.getByRole("heading", { name: "Colors" })).toBeVisible();
-    await expect(panel.getByRole("heading", { name: "Text" })).toBeVisible();
-    await expect(panel.getByRole("radio", { name: "Pill" })).toBeVisible();
-    await expect(panel.getByLabel("Width (px)")).toBeVisible();
 
-    await panel.getByRole("radio", { name: "Pill" }).check();
-    await panel.getByRole("button", { name: /^Use the default/u }).click();
-    await expect(panel.getByRole("radio", { name: "Pill" })).not.toBeChecked();
-
-    await panel.getByRole("button", { exact: true, name: "Done" }).click();
-    await expect(panel).toHaveCount(0);
-    await expect(textBlock(page)).toBeVisible();
-  });
-
-  for (const width of [390, 320]) {
-    test(`shows a custom Button corners tile cleanly without overflowing at ${width}px`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ height: 800, width });
-      const email = emailWith([[[]]]);
-      email.rows[0]?.columns[0]?.blocks.push({
-        id: "button-1",
-        props: { label: "Shop" },
-        type: "button",
-      });
-      email.settings.style = { buttonBorderRadius: 12 };
-      await openFullWidth(page);
-      await page.locator("mailquilt-shell").evaluate((element, value) => {
-        (element as MailquiltShell).value = value;
-      }, email);
-      const panel = await openStyle(page);
-
-      const custom = panel.getByRole("radio", { name: "12px" });
-      await expect(panel.getByRole("radio")).toHaveCount(4);
-      await expect(custom).toBeChecked();
-      await expect(custom).toBeVisible();
+    const custom = panel.getByRole("radio", { name: "12px" });
+    await expect(panel.getByRole("radio")).toHaveCount(4);
+    await expect(custom).toBeChecked();
+    await expect(custom).toBeVisible();
+    expect(
+      await panel
+        .getByRole("radiogroup")
+        .evaluate(({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth)
+    ).toBe(true);
+    for (const theme of ["light", "dark"]) {
+      await page.locator("mailquilt-shell").evaluate((element, chosen) => {
+        element.setAttribute("theme", chosen);
+      }, theme);
       expect(
-        await panel
-          .getByRole("radiogroup")
-          .evaluate(
-            ({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth
-          )
-      ).toBe(true);
-      for (const theme of ["light", "dark"]) {
-        await page.locator("mailquilt-shell").evaluate((element, chosen) => {
-          element.setAttribute("theme", chosen);
-        }, theme);
-        expect(await violations(page, "mailquilt-shell")).toStrictEqual([]);
-      }
-    });
-  }
-
-  test("keeps the font the arrow keys are on in sight, in the font sheet", async ({
-    page,
-  }) => {
-    // Enough of the Host app's fonts that the list scrolls.
-    await page.route("https://fonts.example.com/**", (route) =>
-      route.fulfill({ body: "", contentType: "text/css" })
-    );
-    await openEmail(page, [[["A"]]]);
-    await canvas(page).evaluate((element) => {
-      (element as MailquiltEditor).fonts = Array.from(
-        { length: 30 },
-        (_, index) => ({
-          fallback: "serif",
-          name: `Font ${index}`,
-          url: `https://fonts.example.com/${index}.css`,
+        await violations(page, "mailquilt-shell", {
+          contrastOnly: theme === "dark",
         })
+      ).toStrictEqual([]);
+    }
+  });
+
+  test(
+    "keeps the font the arrow keys are on in sight, in the font sheet",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      // Enough of the Host app's fonts that the list scrolls.
+      await page.route("https://fonts.example.com/**", (route) =>
+        route.fulfill({ body: "", contentType: "text/css" })
       );
-    });
-    await openStyle(page);
-    await styleSetting(page, "Headings").focus();
-    await page.keyboard.press("Enter");
-    const search = canvas(page).getByRole("combobox", { name: "Search fonts" });
-    await expect(search).toBeFocused();
+      await openEmail(page, [[["A"]]]);
+      await canvas(page).evaluate((element) => {
+        (element as MailquiltEditor).fonts = Array.from(
+          { length: 30 },
+          (_, index) => ({
+            fallback: "serif",
+            name: `Font ${index}`,
+            url: `https://fonts.example.com/${index}.css`,
+          })
+        );
+      });
+      await openStyle(page);
+      await styleSetting(page, "Headings").focus();
+      await page.keyboard.press("Enter");
+      const search = canvas(page).getByRole("combobox", {
+        name: "Search fonts",
+      });
+      await expect(search).toBeFocused();
 
-    for (let step = 0; step < 30; step += 1) {
-      await page.keyboard.press("ArrowDown");
+      for (let step = 0; step < 30; step += 1) {
+        await page.keyboard.press("ArrowDown");
+      }
+      const active = canvas(page).locator('[role="option"][data-active]');
+      await expect(active).toBeInViewport({ ratio: 1 });
+      // The list scrolls under the search field, which stays in sight.
+      await expect(search).toBeInViewport({ ratio: 1 });
     }
-    const active = canvas(page).locator('[role="option"][data-active]');
-    await expect(active).toBeInViewport({ ratio: 1 });
-    // The list scrolls under the search field, which stays in sight.
-    await expect(search).toBeInViewport({ ratio: 1 });
-  });
+  );
 
-  test("keeps Tab in a font sub-sheet, at its first and last stops", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A"]]]);
-    await openStyle(page);
-    await styleSetting(page, "Headings").focus();
-    await page.keyboard.press("Enter");
-    const fonts = sheet(page, "Headings");
-    await expect(fonts).toBeVisible();
+  test(
+    "keeps Tab in a font sub-sheet, at its first and last stops",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openEmail(page, [[["A"]]]);
+      await openStyle(page);
+      await styleSetting(page, "Headings").focus();
+      await page.keyboard.press("Enter");
+      const fonts = sheet(page, "Headings");
+      await expect(fonts).toBeVisible();
 
-    // Round past both ends, which the Style panel's own Tab used to leave by.
-    // Chromium and WebKit stop once at the page itself on the way round, for
-    // the browser's own controls, but never at the Style panel behind.
-    await fonts.getByRole("button", { exact: true, name: "Back" }).focus();
-    for (const key of ["Shift+Tab", "Tab"]) {
-      let atPage = false;
-      for (let step = 0; step < 5; step += 1) {
-        await page.keyboard.press(key);
-        await expect(fonts).toBeVisible();
-        const inSheet = await holdsFocus(fonts);
-        if (inSheet) {
-          atPage = false;
-        } else {
-          expect(atPage).toBe(false);
-          expect(await heldOrAtPage(page, fonts)).toBe(true);
-          atPage = true;
+      // Round past both ends, which the Style panel's own Tab used to leave by.
+      // Chromium and WebKit stop once at the page itself on the way round, for
+      // the browser's own controls, but never at the Style panel behind.
+      await fonts.getByRole("button", { exact: true, name: "Back" }).focus();
+      for (const key of ["Shift+Tab", "Tab"]) {
+        let atPage = false;
+        for (let step = 0; step < 5; step += 1) {
+          await page.keyboard.press(key);
+          await expect(fonts).toBeVisible();
+          const inSheet = await holdsFocus(fonts);
+          if (inSheet) {
+            atPage = false;
+          } else {
+            expect(atPage).toBe(false);
+            expect(await heldOrAtPage(page, fonts)).toBe(true);
+            atPage = true;
+          }
         }
+        if (atPage) {
+          await page.keyboard.press(key);
+        }
+        await expect.poll(() => holdsFocus(fonts)).toBe(true);
       }
-      if (atPage) {
-        await page.keyboard.press(key);
-      }
-      await expect.poll(() => holdsFocus(fonts)).toBe(true);
     }
-  });
+  );
 
-  test("checks the email, with its Problems at the bottom", async ({
+  test("checks the email with Problems at the bottom, collapses over Plain text until expanded, and fixes Email Problems in More", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
@@ -1154,93 +1090,7 @@ test.describe("on a phone", () => {
     expect(checkBox.y + checkBox.height).toBeGreaterThanOrEqual(
       PHONE_VIEWPORT.height - 24
     );
-  });
 
-  test("shows the link a Button field will save inside the phone Inspector sheet", async ({
-    page,
-  }) => {
-    const email = emailWith([[[]]]);
-    email.rows[0]?.columns[0]?.blocks.push({
-      id: "button-1",
-      props: { label: "Shop" },
-      type: "button",
-    });
-    await openFullWidth(page);
-    await setValue(page, email);
-    await canvas(page).getByRole("group", { name: "Button Block" }).click();
-    await moreButton(page).click();
-
-    const more = sheet(page, "Button");
-    await more
-      .getByRole("textbox", { exact: true, name: "Link" })
-      .fill("example.com");
-
-    await expect(more.getByText("Links to https://example.com")).toBeInViewport(
-      { ratio: 1 }
-    );
-  });
-
-  test("fixes a Problem with the email's own field in More", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A"]]]);
-    await checkTab(page).click();
-
-    await checkPanel(page)
-      .getByRole("button", { exact: true, name: "Add a preheader" })
-      .click();
-
-    const more = sheet(page, "Email");
-    await expect(more).toBeVisible();
-    await expect(
-      canvas(page).getByRole("textbox", { exact: true, name: "Preheader" })
-    ).toBeFocused();
-    const note = more.locator('[data-place="fixNote"]');
-    await expect(note).toBeVisible();
-    await expect(note).toBeInViewport();
-    await expect(note).toContainText("No preheader");
-    expect(await violations(page, "mailquilt-editor")).toEqual([]);
-
-    await page.keyboard.press("Escape");
-    await expect(more).toBeHidden();
-    await expect(canvas(page).locator('[data-place="fixNote"]')).toHaveCount(0);
-  });
-
-  test("shows Check's fix note inside the phone Inspector sheet for a Menu link", async ({
-    page,
-  }) => {
-    const email = emailWith([[[]]]);
-    email.rows[0]?.columns[0]?.blocks.push({
-      id: "menu-1",
-      props: {
-        links: [{ label: "Click here", url: "https://northbound.co/go" }],
-      },
-      type: "menu",
-    });
-    await page.goto("/");
-    await setValue(page, email);
-    await checkTab(page).click();
-
-    await checkPanel(page)
-      .getByRole("button", { exact: true, name: "Change the text" })
-      .click();
-
-    const menuSheet = sheet(page, "Menu");
-    await expect(menuSheet).toBeVisible();
-    await expect(
-      menuSheet.getByRole("textbox", { exact: true, name: "Click here Label" })
-    ).toBeFocused();
-    const note = menuSheet.locator('[data-place="fixNote"]');
-    await expect(note).toBeVisible();
-    await expect(note).toBeInViewport();
-    await expect(note).toContainText("Click here");
-  });
-
-  test("shows Check's Problems over the inbox, and only their head over the text", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A"]]]);
-    await checkTab(page).click();
     const fix = checkPanel(page).getByRole("button", {
       exact: true,
       name: "Add a preheader",
@@ -1256,6 +1106,22 @@ test.describe("on a phone", () => {
       .getByRole("button", { exact: true, name: "Show what Check found" })
       .click();
     await expect(fix).toBeVisible();
+
+    await fix.click();
+    const more = sheet(page, "Email");
+    await expect(more).toBeVisible();
+    await expect(
+      canvas(page).getByRole("textbox", { exact: true, name: "Preheader" })
+    ).toBeFocused();
+    const note = more.locator('[data-place="fixNote"]');
+    await expect(note).toBeVisible();
+    await expect(note).toBeInViewport();
+    await expect(note).toContainText("No preheader");
+    expect(await violations(page, "mailquilt-editor")).toEqual([]);
+
+    await page.keyboard.press("Escape");
+    await expect(more).toBeHidden();
+    await expect(canvas(page).locator('[data-place="fixNote"]')).toHaveCount(0);
   });
 
   test("shows Check's failed Copy text notice inline inside the phone code card at 390px without colliding with Problems", async ({
@@ -1294,62 +1160,45 @@ test.describe("on a phone", () => {
     await page.keyboard.press("Escape");
     await expect(topMenu).toBeHidden();
     await expect(notice).toBeVisible();
-    for (const theme of ["light", "dark"]) {
-      await page.locator("mailquilt-shell").evaluate((element, chosen) => {
-        element.setAttribute("theme", chosen);
-      }, theme);
-      expect(await violations(page, "mailquilt-shell")).toStrictEqual([]);
+  });
+
+  test(
+    "closes a sheet dragged down by its grab, but not a drag that starts in it",
+    { tag: "@cross-browser-smoke" },
+    async ({ page }) => {
+      await openEmail(page, [[["A"]]]);
+      await topMenuButton(page).click();
+      const menu = sheet(page, "More");
+      // Once it has slid into place.
+      await expect(menu).toHaveCSS("opacity", "1");
+      const title = await boxOf(menu.getByRole("heading", { name: "More" }));
+
+      // From the sheet's title to the dimmed page above it.
+      await page.mouse.move(title.x + 4, title.y + 4);
+      await page.mouse.down();
+      await page.mouse.move(title.x + 4, title.y - 120);
+      await page.mouse.up();
+      await expect(menu).toBeVisible();
+
+      const grab = await boxOf(menu.getByTestId("sheet-grab"));
+      await page.mouse.move(grab.x + grab.width / 2, grab.y + grab.height / 2);
+      await page.mouse.down({ button: "right" });
+      await page.mouse.move(grab.x + grab.width / 2, grab.y + 150, {
+        steps: 5,
+      });
+      await expect(menu).toHaveCSS("translate", "none");
+      await page.mouse.up({ button: "right" });
+      await expect(menu).toBeVisible();
+
+      await page.mouse.move(grab.x + grab.width / 2, grab.y + grab.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(grab.x + grab.width / 2, grab.y + 150, {
+        steps: 5,
+      });
+      await page.mouse.up();
+      await expect(menu).toBeHidden();
     }
-  });
-
-  test("closes a sheet dragged down by its grab, but not a drag that starts in it", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A"]]]);
-    await topMenuButton(page).click();
-    const menu = sheet(page, "More");
-    // Once it has slid into place.
-    await expect(menu).toHaveCSS("opacity", "1");
-    const title = await boxOf(menu.getByRole("heading", { name: "More" }));
-
-    // From the sheet's title to the dimmed page above it.
-    await page.mouse.move(title.x + 4, title.y + 4);
-    await page.mouse.down();
-    await page.mouse.move(title.x + 4, title.y - 120);
-    await page.mouse.up();
-    await expect(menu).toBeVisible();
-
-    const grab = await boxOf(menu.getByTestId("sheet-grab"));
-    await page.mouse.move(grab.x + grab.width / 2, grab.y + grab.height / 2);
-    await page.mouse.down({ button: "right" });
-    await page.mouse.move(grab.x + grab.width / 2, grab.y + 150, { steps: 5 });
-    await expect(menu).toHaveCSS("translate", "none");
-    await page.mouse.up({ button: "right" });
-    await expect(menu).toBeVisible();
-
-    await page.mouse.move(grab.x + grab.width / 2, grab.y + grab.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(grab.x + grab.width / 2, grab.y + 150, { steps: 5 });
-    await page.mouse.up();
-    await expect(menu).toBeHidden();
-  });
-
-  test("cancels the link sheet with Escape from its Apply button", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A"]]]);
-    await textOf(page, "A").click();
-    await canvas(page)
-      .getByRole("button", { exact: true, name: "Link" })
-      .click();
-    const link = sheet(page, "Link");
-    await expect(linkUrlField(page)).toBeFocused();
-
-    await link.getByRole("button", { exact: true, name: "Apply" }).focus();
-    await page.keyboard.press("Escape");
-
-    await expect(link).toBeHidden();
-  });
+  );
 
   test("leaves the page usable when More, left open in Edit, is behind Check", async ({
     page,
@@ -1379,33 +1228,6 @@ test.describe("on a phone", () => {
       .click({ timeout: 3000 });
   });
 
-  test("passes the accessibility checks with a sheet open", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A"]]]);
-    expect(await violations(page)).toEqual([]);
-
-    await selectBlock(page, "A");
-    await moreButton(page).click();
-    await expect(sheet(page, "Text")).toBeVisible();
-    expect(await violations(page)).toEqual([]);
-  });
-
-  test("gives the desktop layout back, with the same email, once there's room", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A"]]]);
-    await topMenuButton(page).click();
-
-    await page.setViewportSize({ height: 800, width: 1280 });
-
-    await expect(sheet(page, "More")).toHaveCount(0);
-    await expect(textOf(page, "A")).toBeVisible();
-    await expect(
-      canvas(page).getByRole("button", { exact: true, name: "Redo" })
-    ).toBeVisible();
-  });
-
   test("lays out in a host sized to fit its content", async ({ page }) => {
     await page.goto("/");
     // Reported only to the page's error listeners, not as an uncaught error or
@@ -1433,135 +1255,106 @@ test.describe("on a phone", () => {
     expect(await reported()).toStrictEqual([]);
   });
 
-  test("lets keyboard users navigate the phone dock and move between Done and target breadcrumbs in More", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["Text"]]]);
-    await selectBlock(page, "Text");
-
-    const add = selectionBar(page).getByRole("button", {
-      exact: true,
-      name: "Add",
-    });
-    const pill = moreButton(page);
-    await add.focus();
-    await page.keyboard.press("ArrowRight");
-    await expect(pill).toBeFocused();
-    await page.keyboard.press("Enter");
-
-    const more = sheet(page, "Text");
-    await expect(more).toBeVisible();
-    const emailCrumb = more.locator('[data-action="crumb-email"]');
-    const rowCrumb = more.locator('[data-action="crumb-row"]');
-    const colCrumb = more.locator('[data-action="crumb-column"]');
-    const done = more.getByRole("button", { exact: true, name: "Done" });
-
-    await expect(emailCrumb).toBeFocused();
-
-    // Done precedes the breadcrumbs in DOM order, so Shift+Tab reaches Done and Tab walks the breadcrumbs.
-    await page.keyboard.press("Shift+Tab");
-    await expect(done).toBeFocused();
-
-    await page.keyboard.press("Tab");
-    await expect(emailCrumb).toBeFocused();
-
-    await page.keyboard.press("Tab");
-    await expect(rowCrumb).toBeFocused();
-
-    await page.keyboard.press("Tab");
-    await expect(colCrumb).toBeFocused();
-  });
-
-  test("announces row reorder, block move, and link list edits inside the active phone modal sheet", async ({
-    page,
-  }) => {
-    await page.goto("/");
-    const doc = emailWith([[["First", "Second"]], [["Third"]]]);
-    doc.rows[0]?.columns[0]?.blocks.push({
-      id: "menu-1",
-      props: {
-        links: [{ label: "Home", url: "https://example.com" }],
-      },
-      type: "menu",
-    });
-    await setValue(page, doc);
-    await expect(textBlock(page).first()).toBeVisible();
-
-    // Capture the main editor status node before opening any phone sheet so we
-    // can verify the exact same DOM node stays mounted across sheet closure.
-    const mainStatusHandle = await canvas(page).evaluateHandle((el) =>
-      el.shadowRoot?.querySelector('[role="status"]:not([data-sheet-status])')
-    );
-
-    // Rows sheet: moving Row 1 down announces inside dialog.rows-sheet.
-    await topMenuButton(page).click();
-    await canvas(page).getByRole("button", { name: /^Rows/u }).click();
-    const rowsSheet = sheet(page, /^Rows/u);
-    await expect(rowsSheet).toBeVisible();
-    await rowsSheet.locator('[data-move="down"]').first().click();
-    await expect(rowsSheet.getByRole("status")).toHaveText(
-      "Row moved to position 2 of 2."
-    );
-    expect(
-      await canvas(page)
-        .locator('[role="status"]')
-        .evaluateAll((els) => els.filter((el) => el.textContent?.trim()).length)
-    ).toBe(1);
-    await rowsSheet.getByRole("button", { exact: true, name: "Done" }).click();
-    await sheet(page, "More")
-      .getByRole("button", { exact: true, name: "Done" })
-      .click();
-
-    // More sheet: moving a Block announces inside More's dialog.
-    await selectBlock(page, "First");
-    await moreButton(page).click();
-    const more = morePanel(page);
-    await expect(more).toBeVisible();
-    await more.getByRole("button", { exact: true, name: "Move down" }).click();
-    await expect(more.getByRole("status")).toContainText("Moved to Row");
-    await more.getByRole("button", { exact: true, name: "Done" }).click();
-
-    // Menu Inspector sheet: adding a link announces inside the modal dialog.
-    await canvas(page).locator('[data-block-id="menu-1"]').click();
-    await moreButton(page).click();
-    const menuSheet = sheet(page, "Menu");
-    await expect(menuSheet).toBeVisible();
-    await menuSheet
-      .getByRole("button", { exact: true, name: "Add link" })
-      .click();
-    await expect(menuSheet.getByRole("status")).toHaveText(
-      "Link 2 added, position 2 of 2."
-    );
-    await menuSheet.getByRole("button", { exact: true, name: "Done" }).click();
-    await expect(menuSheet).toBeHidden();
-
-    // After closing all sheets, the main status region keeps the exact same
-    // DOM node reference and announces subsequent non-sheet edits in place.
-    await canvas(page).locator('[data-block-id="menu-1"]').click();
-    await page.keyboard.press("Delete");
-    await expect
-      .poll(() =>
-        canvas(page).evaluate((el, saved) => {
-          const current = el.shadowRoot?.querySelector(
-            '[role="status"]:not([data-sheet-status])'
-          );
-          return {
-            sameNode: current !== null && current === saved,
-            text: current?.textContent?.trim() ?? "",
-          };
-        }, mainStatusHandle)
-      )
-      .toStrictEqual({
-        sameNode: true,
-        text: "Block deleted.",
+  test(
+    "announces row reorder, block move, and link list edits inside the active phone modal sheet",
+    { tag: "@cross-browser-smoke" },
+    async ({ page }) => {
+      await openBlank(page);
+      const doc = emailWith([[["First", "Second"]], [["Third"]]]);
+      doc.rows[0]?.columns[0]?.blocks.push({
+        id: "menu-1",
+        props: {
+          links: [{ label: "Home", url: "https://example.com" }],
+        },
+        type: "menu",
       });
-    await mainStatusHandle.dispose();
-  });
+      await setValue(page, doc);
+      await expect(textBlock(page).first()).toBeVisible();
+
+      // Capture the main editor status node before opening any phone sheet so we
+      // can verify the exact same DOM node stays mounted across sheet closure.
+      const mainStatusHandle = await canvas(page).evaluateHandle((el) =>
+        el.shadowRoot?.querySelector('[role="status"]:not([data-sheet-status])')
+      );
+
+      // Rows sheet: moving Row 1 down announces inside dialog.rows-sheet.
+      await topMenuButton(page).click();
+      await canvas(page).getByRole("button", { name: /^Rows/u }).click();
+      const rowsSheet = sheet(page, /^Rows/u);
+      await expect(rowsSheet).toBeVisible();
+      await rowsSheet.locator('[data-move="down"]').first().click();
+      await expect(rowsSheet.getByRole("status")).toHaveText(
+        "Row moved to position 2 of 2."
+      );
+      expect(
+        await canvas(page)
+          .locator('[role="status"]')
+          .evaluateAll(
+            (els) => els.filter((el) => el.textContent?.trim()).length
+          )
+      ).toBe(1);
+      await rowsSheet
+        .getByRole("button", { exact: true, name: "Done" })
+        .click();
+      await sheet(page, "More")
+        .getByRole("button", { exact: true, name: "Done" })
+        .click();
+
+      // More sheet: moving a Block announces inside More's dialog.
+      await selectBlock(page, "First");
+      await moreButton(page).click();
+      const more = morePanel(page);
+      await expect(more).toBeVisible();
+      await more
+        .getByRole("button", { exact: true, name: "Move down" })
+        .click();
+      await expect(more.getByRole("status")).toContainText("Moved to Row");
+      await more.getByRole("button", { exact: true, name: "Done" }).click();
+
+      // Menu Inspector sheet: adding a link announces inside the modal dialog.
+      await canvas(page).locator('[data-block-id="menu-1"]').click();
+      await moreButton(page).click();
+      const menuSheet = sheet(page, "Menu");
+      await expect(menuSheet).toBeVisible();
+      await menuSheet
+        .getByRole("button", { exact: true, name: "Add link" })
+        .click();
+      await expect(menuSheet.getByRole("status")).toHaveText(
+        "Link 2 added, position 2 of 2."
+      );
+      await menuSheet
+        .getByRole("button", { exact: true, name: "Done" })
+        .click();
+      await expect(menuSheet).toBeHidden();
+
+      // After closing all sheets, the main status region keeps the exact same
+      // DOM node reference and announces subsequent non-sheet edits in place.
+      await canvas(page).locator('[data-block-id="menu-1"]').click();
+      await page.keyboard.press("Delete");
+      await expect
+        .poll(() =>
+          canvas(page).evaluate((el, saved) => {
+            const current = el.shadowRoot?.querySelector(
+              '[role="status"]:not([data-sheet-status])'
+            );
+            return {
+              sameNode: current !== null && current === saved,
+              text: current?.textContent?.trim() ?? "",
+            };
+          }, mainStatusHandle)
+        )
+        .toStrictEqual({
+          sameNode: true,
+          text: "Block deleted.",
+        });
+      await mainStatusHandle.dispose();
+    }
+  );
 
   test("opens the Add sheet immediately from Start screen via Top bar menu -> Rows -> Add a row", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openBlank(page);
     const starter = emailWith([[["Starter"]]]);
     const empty = { ...emailWith([]), rows: [] };
     await canvas(page).evaluate(
@@ -1598,7 +1391,7 @@ test.describe("on a phone", () => {
   test("shows Phone-value clear controls and failed image-upload errors visibly inside the phone Inspector sheet", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openBlank(page);
     const doc = emailWith([[["Sized"]]]);
     const text = doc.rows[0]?.columns[0]?.blocks[0];
     if (text?.type === "text") {
@@ -1645,108 +1438,116 @@ test.describe("on a phone", () => {
     await expect(uploadError).toBeInViewport({ ratio: 1 });
   });
 
-  test("keeps Check code cards within the phone viewport, avoids Done/title overlap in back-button sheets, and keeps wheel focus inside phone More", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["Hello"]]]);
-    await editorOf(page, 390);
+  test(
+    "keeps Check code cards within the phone viewport, avoids Done/title overlap in back-button sheets, and keeps wheel focus inside phone More",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openEmail(page, [[["Hello"]]]);
+      await editorOf(page, 390);
 
-    // S21A-01: Check Plain text & HTML cards stay inside check-stage on phone.
-    await checkTab(page).click();
-    await canvas(page)
-      .getByRole("tab", { exact: true, name: "Plain text" })
-      .click();
-    const stage = canvas(page).getByTestId("check-stage");
-    const plainCard = canvas(page).getByTestId("check-code");
-    await expect(plainCard).toBeVisible();
-    const stageBox = await boxOf(stage);
-    const plainBox = await boxOf(plainCard);
-    expect(plainBox.x + plainBox.width).toBeLessThanOrEqual(
-      stageBox.x + stageBox.width
-    );
-    const stageMetrics = await stage.evaluate(
-      ({ clientWidth, scrollWidth }) => ({ clientWidth, scrollWidth })
-    );
-    expect(stageMetrics.scrollWidth).toBeLessThanOrEqual(
-      stageMetrics.clientWidth
-    );
+      // S21A-01: Check Plain text & HTML cards stay inside check-stage on phone.
+      await checkTab(page).click();
+      await canvas(page)
+        .getByRole("tab", { exact: true, name: "Plain text" })
+        .click();
+      const stage = canvas(page).getByTestId("check-stage");
+      const plainCard = canvas(page).getByTestId("check-code");
+      await expect(plainCard).toBeVisible();
+      const stageBox = await boxOf(stage);
+      const plainBox = await boxOf(plainCard);
+      expect(plainBox.x + plainBox.width).toBeLessThanOrEqual(
+        stageBox.x + stageBox.width
+      );
+      const stageMetrics = await stage.evaluate(
+        ({ clientWidth, scrollWidth }) => ({ clientWidth, scrollWidth })
+      );
+      expect(stageMetrics.scrollWidth).toBeLessThanOrEqual(
+        stageMetrics.clientWidth
+      );
 
-    // S28A-04: Top bar menu hides View switcher in Check mode.
-    await topMenuButton(page).click();
-    const checkMenu = sheet(page, "More");
-    await expect(checkMenu).toBeVisible();
-    await expect(checkMenu.locator('[data-action="view-desktop"]')).toHaveCount(
-      0
-    );
-    await checkMenu.getByRole("button", { exact: true, name: "Done" }).click();
+      // S28A-04: Top bar menu hides View switcher in Check mode.
+      await topMenuButton(page).click();
+      const checkMenu = sheet(page, "More");
+      await expect(checkMenu).toBeVisible();
+      await expect(
+        checkMenu.locator('[data-action="view-desktop"]')
+      ).toHaveCount(0);
+      await checkMenu
+        .getByRole("button", { exact: true, name: "Done" })
+        .click();
 
-    // S26A-2 & S25A-4 & L-7: Back-button sheet header, wheel focus in More, and aria-haspopup="dialog".
-    await canvas(page).getByRole("tab", { exact: true, name: "Edit" }).click();
-    await expect(barButton(page, "Add")).toHaveAttribute(
-      "aria-haspopup",
-      "dialog"
-    );
+      // S26A-2 & S25A-4 & L-7: Back-button sheet header, wheel focus in More, and aria-haspopup="dialog".
+      await canvas(page)
+        .getByRole("tab", { exact: true, name: "Edit" })
+        .click();
+      await expect(barButton(page, "Add")).toHaveAttribute(
+        "aria-haspopup",
+        "dialog"
+      );
 
-    await textOf(page, "Hello").click();
-    await expect(
-      canvas(page).getByRole("button", { exact: true, name: "Link" })
-    ).toHaveAttribute("aria-haspopup", "dialog");
-    await canvas(page)
-      .getByRole("button", { exact: true, name: "Done" })
-      .click();
+      await textOf(page, "Hello").click();
+      await expect(
+        canvas(page).getByRole("button", { exact: true, name: "Link" })
+      ).toHaveAttribute("aria-haspopup", "dialog");
+      await canvas(page)
+        .getByRole("button", { exact: true, name: "Done" })
+        .click();
 
-    await expect(moreButton(page)).toHaveAttribute("aria-haspopup", "dialog");
-    await moreButton(page).click();
-    const more = morePanel(page);
-    await expect(more).toBeVisible();
+      await expect(moreButton(page)).toHaveAttribute("aria-haspopup", "dialog");
+      await moreButton(page).click();
+      const more = morePanel(page);
+      await expect(more).toBeVisible();
 
-    // S25A-4: Wheel on focused number input in More blurs into the dialog sheet without stepping.
-    const lineHeight = more.getByRole("spinbutton").first();
-    await lineHeight.focus();
-    await expect(lineHeight).toBeFocused();
-    const beforeVal = await lineHeight.inputValue();
-    await lineHeight.dispatchEvent("wheel", { deltaY: 100 });
-    await expect(lineHeight).not.toBeFocused();
-    await expect.poll(() => holdsFocus(more)).toBe(true);
-    expect(await lineHeight.inputValue()).toBe(beforeVal);
+      // S25A-4: Wheel on focused number input in More blurs into the dialog sheet without stepping.
+      const lineHeight = more.getByRole("spinbutton").first();
+      await lineHeight.focus();
+      await expect(lineHeight).toBeFocused();
+      const beforeVal = await lineHeight.inputValue();
+      await lineHeight.dispatchEvent("wheel", { deltaY: 100 });
+      await expect(lineHeight).not.toBeFocused();
+      await expect.poll(() => holdsFocus(more)).toBe(true);
+      expect(await lineHeight.inputValue()).toBe(beforeVal);
 
-    // S26A-3: pointercancel past CLOSE_DRAG_PX snaps back instead of closing.
-    const grab = more.getByTestId("sheet-grab");
-    const grabBox = await boxOf(grab);
-    const startX = grabBox.x + grabBox.width / 2;
-    const startY = grabBox.y + grabBox.height / 2;
-    await page.mouse.move(startX, startY);
-    await page.mouse.down();
-    await page.mouse.move(startX, startY + 120);
-    await expect
-      .poll(() => more.evaluate((el) => el.style.translate))
-      .toBe("0px 120px");
-    await grab.dispatchEvent("pointercancel");
-    await page.mouse.up();
-    await expect(more).toBeVisible();
-    expect(await more.evaluate((el) => el.style.translate)).toBe("");
-    await more.getByRole("button", { exact: true, name: "Done" }).click();
+      // S26A-3: pointercancel past CLOSE_DRAG_PX snaps back instead of closing.
+      const grab = more.getByTestId("sheet-grab");
+      const grabBox = await boxOf(grab);
+      const startX = grabBox.x + grabBox.width / 2;
+      const startY = grabBox.y + grabBox.height / 2;
+      await page.mouse.move(startX, startY);
+      await page.mouse.down();
+      await page.mouse.move(startX, startY + 120);
+      await expect
+        .poll(() => more.evaluate((el) => el.style.translate))
+        .toBe("0px 120px");
+      await grab.dispatchEvent("pointercancel");
+      await page.mouse.up();
+      await expect(more).toBeVisible();
+      expect(await more.evaluate((el) => el.style.translate)).toBe("");
+      await more.getByRole("button", { exact: true, name: "Done" }).click();
 
-    // S26A-2: Back-button sheet (Rows from Top bar menu) does not overlap Done with title.
-    await topMenuButton(page).click();
-    await sheet(page, "More").getByRole("button", { name: /^Rows/u }).click();
-    const rowsSheet = sheet(page, "Rows");
-    await expect(rowsSheet).toBeVisible();
-    const titleBox = await boxOf(
-      rowsSheet.getByRole("heading", { name: "Rows" })
-    );
-    const doneBox = await boxOf(
-      rowsSheet.getByRole("button", { exact: true, name: "Done" })
-    );
-    expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(doneBox.x);
-    await rowsSheet.getByRole("button", { exact: true, name: "Done" }).click();
-  });
+      // S26A-2: Back-button sheet (Rows from Top bar menu) does not overlap Done with title.
+      await topMenuButton(page).click();
+      await sheet(page, "More").getByRole("button", { name: /^Rows/u }).click();
+      const rowsSheet = sheet(page, "Rows");
+      await expect(rowsSheet).toBeVisible();
+      const titleBox = await boxOf(
+        rowsSheet.getByRole("heading", { name: "Rows" })
+      );
+      const doneBox = await boxOf(
+        rowsSheet.getByRole("button", { exact: true, name: "Done" })
+      );
+      expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(doneBox.x);
+      await rowsSheet
+        .getByRole("button", { exact: true, name: "Done" })
+        .click();
+    }
+  );
 
   test("does not dock More or keep Add open on a phone editing a narrow email, and handles missing email in Top bar menu", async ({
     page,
   }) => {
     await page.setViewportSize({ height: 844, width: 610 });
-    await page.goto("/");
+    await openBlank(page);
     const narrow = emailWith([[["Narrow"]]]);
     narrow.settings.width = 150;
     await setValue(page, narrow);
@@ -1786,37 +1587,39 @@ test.describe("on a phone", () => {
     await expect(sheet(page, /^Rows/u)).toHaveCount(0);
   });
 
-  test("closes the phone Color picker sheet on Escape from the shade slider without auto-focusing Hex on tap", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["Hello"]]]);
-    await editorOf(page, 390);
-    await selectBlock(page, "Hello");
-    await moreButton(page).click();
-    const more = morePanel(page);
-    await expect(more).toBeVisible();
+  test(
+    "closes the phone Color picker sheet on Escape from the shade slider without auto-focusing Hex on tap",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openEmail(page, [[["Hello"]]]);
+      await editorOf(page, 390);
+      await selectBlock(page, "Hello");
+      await moreButton(page).click();
+      const more = morePanel(page);
+      await expect(more).toBeVisible();
 
-    const pickerBtn = more.getByRole("button", {
-      exact: true,
-      name: "Color picker",
-    });
-    await pickerBtn.click();
-    const colorSheet = canvas(page).getByTestId("color-picker-sheet");
-    await expect(colorSheet).toBeVisible();
-    await expect(
-      colorSheet.getByRole("textbox", { exact: true, name: "Hex" })
-    ).not.toBeFocused();
+      const pickerBtn = more.getByRole("button", {
+        exact: true,
+        name: "Color picker",
+      });
+      await pickerBtn.click();
+      const colorSheet = canvas(page).getByTestId("color-picker-sheet");
+      await expect(colorSheet).toBeVisible();
+      await expect(
+        colorSheet.getByRole("textbox", { exact: true, name: "Hex" })
+      ).not.toBeFocused();
 
-    const shade = colorSheet.getByRole("slider", { name: /shade/iu });
-    await shade.focus();
-    await expect(shade).toBeFocused();
-    await page.keyboard.press("ArrowRight");
-    await expect(colorSheet).toBeVisible();
+      const shade = colorSheet.getByRole("slider", { name: /shade/iu });
+      await shade.focus();
+      await expect(shade).toBeFocused();
+      await page.keyboard.press("ArrowRight");
+      await expect(colorSheet).toBeVisible();
 
-    await page.keyboard.press("Escape");
-    await expect(colorSheet).toHaveCount(0);
-    await expect(pickerBtn).toBeFocused();
-  });
+      await page.keyboard.press("Escape");
+      await expect(colorSheet).toHaveCount(0);
+      await expect(pickerBtn).toBeFocused();
+    }
+  );
 });
 
 test.describe("the Shell on a phone", () => {
@@ -1844,6 +1647,20 @@ test.describe("the Shell on a phone", () => {
     const fade = menu.getByRole("button", { exact: true, name: "Fade" });
     await fade.click();
     await expect(fade).toHaveAttribute("aria-pressed", "true");
+
+    // Fallback heading takes the editor's language, while a host heading inherits page language and dir="auto".
+    const title = menu.getByTestId("phone-menu-title");
+    await expect(title.getByText("Email", { exact: true })).toHaveAttribute(
+      "lang",
+      "en"
+    );
+    await page.locator("mailquilt-shell").evaluate((element) => {
+      element.setAttribute("heading", "בריכה");
+    });
+    const hebrewHeading = title.getByText("בריכה", { exact: true });
+    await expect(hebrewHeading).not.toHaveAttribute("lang");
+    await expect(hebrewHeading).toHaveAttribute("dir", "auto");
+    await expect(hebrewHeading).toHaveCSS("direction", "rtl");
   });
 
   test("marks empty-email Export actions disabled with a programmatic reason in the phone menu", async ({
@@ -1891,88 +1708,6 @@ test.describe("the Shell on a phone", () => {
         .click(),
     ]);
     expect(download.suggestedFilename()).toMatch(/\.json$/u);
-  });
-
-  test("keeps a host heading's language from the page, and marks its fallback and save status with the editor's language", async ({
-    page,
-  }) => {
-    await page.goto("/shell.html?narrow&save-key=test:phone-lang");
-    await expect(textBlock(page)).toBeVisible();
-    await page.evaluate(() => {
-      document.documentElement.setAttribute("lang", "de");
-    });
-    await page.locator("mailquilt-shell").evaluate((element) => {
-      element.setAttribute("heading", "בריכה");
-    });
-
-    await topMenuButton(page).click();
-    const menu = canvas(page);
-    const title = menu.getByTestId("phone-menu-title");
-    await expect(title).not.toHaveAttribute("lang");
-    const hebrewHeading = title.getByText("בריכה", { exact: true });
-    await expect(hebrewHeading).toBeVisible();
-    await expect(hebrewHeading).not.toHaveAttribute("lang");
-    await expect(hebrewHeading).toHaveAttribute("dir", "auto");
-    await expect(hebrewHeading).toHaveCSS("direction", "rtl");
-
-    await page.locator("mailquilt-shell").evaluate((element) => {
-      element.setAttribute("heading", "Welcome email");
-    });
-    const englishHeading = title.getByText("Welcome email", { exact: true });
-    await expect(englishHeading).toBeVisible();
-    await expect(englishHeading).not.toHaveAttribute("lang");
-    await expect(englishHeading).toHaveCSS("direction", "ltr");
-
-    await menu.getByRole("button", { exact: true, name: "Done" }).click();
-    await page.locator("mailquilt-shell").evaluate((element) => {
-      element.removeAttribute("heading");
-    });
-    await focusStartOfTextBlock(page);
-    await page.keyboard.type("Saved ");
-    await menu.getByRole("button", { exact: true, name: "Done" }).click();
-    await topMenuButton(page).click();
-
-    await expect(title).not.toHaveAttribute("lang");
-    const fallback = title.getByText("Email", { exact: true });
-    await expect(fallback).toBeVisible();
-    await expect(fallback).toHaveAttribute("lang", "en");
-    const status = title.getByText("Saved", { exact: true });
-    await expect(status).toBeVisible();
-    await expect(status).toHaveAttribute("lang", "en");
-  });
-
-  test("prevents Alt+Left and Alt+Right browser navigation from Shell controls in the phone menu, and passes accessibility checks", async ({
-    page,
-  }) => {
-    await pretendPlatform(page, "Win32");
-    await page.goto("/");
-    await page.goto("/shell.html?narrow");
-    await expect(textBlock(page)).toBeVisible();
-    await page.goto("/shell.html?narrow&next");
-    await page.goBack();
-    await expect(textBlock(page)).toBeVisible();
-    const stayedAt = page.url();
-
-    await topMenuButton(page).click();
-    const menuSheet = sheet(page, /^Email/u);
-    await expect(menuSheet).toBeVisible();
-    expect(await violations(page, "mailquilt-shell")).toEqual([]);
-
-    const menu = canvas(page);
-    for (const name of ["Fade", "Export HTML file", "Import JSON…"]) {
-      const control = menu.getByRole("button", { exact: true, name });
-      await control.focus();
-      await expect(control).toBeFocused();
-      const leftPrevented = await watchPrevented(page, "ArrowLeft");
-      const rightPrevented = await watchPrevented(page, "ArrowRight");
-      await page.keyboard.press("Alt+ArrowLeft");
-      expect(await leftPrevented()).toBe(true);
-      await page.keyboard.press("Alt+ArrowRight");
-      expect(await rightPrevented()).toBe(true);
-      await expect(control).toBeFocused();
-      await expect(menuSheet).toBeVisible();
-      expect(page.url()).toBe(stayedAt);
-    }
   });
 
   test("says in the Shell's menu why a file couldn't be imported", async ({

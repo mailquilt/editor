@@ -9,6 +9,7 @@
   "include": [
     "tests",
     "fresh-projects.ts",
+    "node-checks.test.ts",
     "oxlint.config.ts",
     "playwright.config.ts",
     "ports.ts",

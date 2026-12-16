@@ -1,3 +1,4 @@
+import { richText } from "@mailquilt/core";
 import type { Mark, Node } from "prosemirror-model";
 import {
   AllSelection,
@@ -8,6 +9,7 @@ import {
 import type { Command as TextCommand } from "prosemirror-state";
 import { describe, expect, it } from "vitest";
 
+import { createRichTextSession } from "../src/prosemirror.js";
 import { createTextCommands } from "../src/text-commands.js";
 import { createTextSchema } from "../src/text-schema.js";
 
@@ -93,7 +95,7 @@ const shown = ({ doc }: EditorState) =>
  */
 const outline = ({ doc }: EditorState) =>
   doc.children.map((node) =>
-    node.type === schema.nodes.paragraph
+    node.type.name === "paragraph"
       ? node.textContent
       : { [node.type.name]: node.children.map((each) => each.textContent) }
   );
@@ -325,6 +327,19 @@ describe("adding a link", () => {
     expect(commands.formats(state).linkHref).toBe("https://first.example");
     expect(shown(after(commands.setLink(href), state))).toStrictEqual([
       [`a[link:${href}]`, "b[link:https://second.example]"],
+    ]);
+  });
+
+  it("typing at the end of a link does not extend it because links are non-inclusive", () => {
+    const state = textWith(
+      [paragraph(text("Hello", linkTo("https://example.com")))],
+      6
+    );
+    expect(schema.marks.link.spec.inclusive).toBe(false);
+    expect(commands.formats(state).linkHref).toBeUndefined();
+    const next = state.apply(state.tr.insertText("!"));
+    expect(shown(next)).toStrictEqual([
+      ["Hello[link:https://example.com]", "!"],
     ]);
   });
 });
@@ -597,5 +612,26 @@ describe("turning a List on and off", () => {
     const state = EditorState.create({ doc });
     expect(heading.formats(state).canList).toBe(false);
     expect(heading.toggleList("bulletList")(state)).toBe(false);
+  });
+
+  it("typing markdown list markers like '- a' or '1. b' creates no List", () => {
+    const session = createRichTextSession({
+      blockId: "b1",
+      content: richText("Hello"),
+    });
+    session.dispatch(
+      session.state.tr.setSelection(
+        TextSelection.create(
+          session.state.doc,
+          session.state.doc.content.size - 1
+        )
+      )
+    );
+    session.commands.newParagraph(session.state, session.dispatch);
+    session.dispatch(session.state.tr.insertText("- a"));
+    session.commands.newParagraph(session.state, session.dispatch);
+    session.dispatch(session.state.tr.insertText("1. b"));
+
+    expect(outline(session.state)).toStrictEqual(["Hello", "- a", "1. b"]);
   });
 });

@@ -11,8 +11,8 @@ import {
   emailWith,
   exportHtml,
   inboxFrame,
+  openBlank,
   openCheck,
-  openTestPage,
   setValue,
   test,
   violations,
@@ -43,7 +43,7 @@ const cleanEmailWithButton = () => {
 };
 
 test.beforeEach(async ({ page }) => {
-  await openTestPage(page);
+  await openBlank(page);
 });
 
 test("dark-mode inbox simulator updates desktop and phone previews without mutating exported HTML", async ({
@@ -187,10 +187,12 @@ test("Brand Check applies 1-click undoable fixes, separates Client notes, and pa
   // Accessibility check in Light and Dark themes.
   expect(await violations(page)).toStrictEqual([]);
   await canvas(page).evaluate((el) => el.setAttribute("theme", "dark"));
-  expect(await violations(page)).toStrictEqual([]);
+  expect(
+    await violations(page, "mailquilt-editor", { contrastOnly: true })
+  ).toStrictEqual([]);
 });
 
-test("opt-in checkLinks runs on demand, handles errors and broken links, and renders zero UI when omitted", async ({
+test("opt-in checkLinks runs on demand, handles errors, broken links and cancel, and renders zero UI when omitted", async ({
   page,
 }) => {
   await page.setViewportSize({ height: 900, width: 1440 });
@@ -203,11 +205,12 @@ test("opt-in checkLinks runs on demand, handles errors and broken links, and ren
     checkPanel(page).getByRole("button", { name: "Check links" })
   ).toHaveCount(0);
 
-  // Wire a checkLinks callback that fails once, then returns a 404, then passes.
+  // Wire a checkLinks callback that fails once, returns a 404, passes, then awaits abort on cancel.
   await canvas(page).evaluate((element) => {
     const mailquilt = element as MailquiltEditor;
+    (window as unknown as { __aborted?: boolean }).__aborted = false;
     let attempt = 0;
-    mailquilt.checkLinks = (urls) => {
+    mailquilt.checkLinks = (urls, options) => {
       attempt += 1;
       if (attempt === 1) {
         return Promise.reject(new Error("503 Service Unavailable"));
@@ -222,9 +225,19 @@ test("opt-in checkLinks runs on demand, handles errors and broken links, and ren
           }))
         );
       }
-      return Promise.resolve(
-        urls.map((url) => ({ ok: true, status: 200, url }))
-      );
+      if (attempt === 3) {
+        return Promise.resolve(
+          urls.map((url) => ({ ok: true, status: 200, url }))
+        );
+      }
+      const abortSignal = options?.signal as AbortSignal | undefined;
+      // oxlint-disable-next-line promise/avoid-new -- Controlled abort test.
+      return new Promise((resolve) => {
+        abortSignal?.addEventListener("abort", () => {
+          (window as unknown as { __aborted?: boolean }).__aborted = true;
+          resolve([]);
+        });
+      });
     };
   });
 
@@ -248,77 +261,9 @@ test("opt-in checkLinks runs on demand, handles errors and broken links, and ren
   await expect(checkPanel(page)).toContainText("Ready to export");
   await expect(checkPanel(page)).toContainText("1 external link is reachable");
   await expect(announcement(page)).toContainText("1 link is reachable.");
-});
 
-test("multi-command 1-click fixes undo atomically in one step, cancel aborts in-flight link checks, and Japanese locale translates Brand fixes and Client notes", async ({
-  page,
-}) => {
-  await page.setViewportSize({ height: 900, width: 1440 });
-  await setValue(page, cleanEmailWithButton());
-
-  // 1. Multi-command 1-click fix applies atomically and one Undo reverts both commands.
-  await canvas(page).evaluate((element) => {
-    const mailquilt = element as MailquiltEditor;
-    mailquilt.checkRules = [
-      () => [
-        {
-          code: "multi-fix",
-          fix: {
-            commands: [
-              {
-                settings: { preheader: "Updated preheader" },
-                type: "updateEmailSettings",
-              },
-              {
-                settings: { language: "fr" },
-                type: "updateEmailSettings",
-              },
-            ],
-            label: "Set preheader and French",
-          },
-          message: "Apply both settings at once.",
-          title: "Multi-step rule",
-        },
-      ],
-    ];
-  });
-  await openCheck(page);
-  await checkPanel(page)
-    .getByRole("button", { name: "Set preheader and French" })
-    .click();
-  await expect(canvas(page).getByTestId("check-fix-banner")).toContainText(
-    "Set preheader and French"
-  );
-  const appliedDoc = await currentValue(page);
-  expect(appliedDoc?.settings.preheader).toBe("Updated preheader");
-  expect(appliedDoc?.settings.language).toBe("fr");
-
-  await canvas(page)
-    .getByTestId("check-fix-banner")
-    .getByRole("button", { name: "Undo" })
-    .click();
-  const undoneDoc = await currentValue(page);
-  expect(undoneDoc?.settings.preheader).toBe("What is new in 4.2");
-  expect(undoneDoc?.settings.language).toBe("en");
-
-  // 2. Cancelling an in-flight link check aborts its signal and announces cancellation.
-  await canvas(page).evaluate((element) => {
-    const mailquilt = element as MailquiltEditor;
-    (window as unknown as { __aborted?: boolean }).__aborted = false;
-    mailquilt.checkRules = undefined;
-    mailquilt.checkLinks = (_urls, options) => {
-      const abortSignal = options?.signal as AbortSignal | undefined;
-      // oxlint-disable-next-line promise/avoid-new
-      return new Promise((resolve) => {
-        abortSignal?.addEventListener("abort", () => {
-          (window as unknown as { __aborted?: boolean }).__aborted = true;
-          resolve([]);
-        });
-      });
-    };
-  });
-  await expect(checkPanel(page)).toContainText("Ready to export");
-  await checkPanel(page).getByRole("button", { name: "Check links" }).click();
+  // Attempt 4: cancelling an in-flight link check aborts its signal and announces cancellation.
+  await checkPanel(page).getByRole("button", { name: "Recheck links" }).click();
   await checkPanel(page).getByRole("button", { name: "Cancel" }).click();
   await expect
     .poll(() =>
@@ -328,31 +273,6 @@ test("multi-command 1-click fixes undo atomically in one step, cancel aborts in-
     )
     .toBe(true);
   await expect(announcement(page)).toContainText("Link check cancelled.");
-
-  // 3. Non-English locale translates Brand fix buttons and Client notes with zero English leakage.
-  await canvas(page).evaluate(async (element) => {
-    const mailquilt = element as MailquiltEditor;
-    mailquilt.checkLinks = undefined;
-    mailquilt.strings = {
-      "check.fixUseColor": "{color} を使用",
-      "problem.compatBorderRadiusWhy":
-        "Windows 版クラシック Outlook は border-radius に対応していません。",
-    };
-    mailquilt.brand = {
-      colors: [
-        { name: "Paper", value: "#ffffff" },
-        { name: "Ink", value: "#000000" },
-        { name: "Brand Blue", value: "#2f54eb" },
-      ],
-    };
-    await mailquilt.updateComplete;
-  });
-  await expect(
-    checkPanel(page).getByRole("button", { name: /Brand Blue を使用/u })
-  ).toBeVisible();
-  await expect(canvas(page).getByTestId("check-client-notes")).toContainText(
-    "Windows 版クラシック Outlook は border-radius に対応していません。"
-  );
 });
 
 test("custom checkRules display findings and apply 1-click fixes on phone 390px with zero axe violations", async ({

@@ -62,6 +62,11 @@ export const openTestPage = async (page: Page) => {
   await expect(textBlock(page)).toHaveText("Hello");
 };
 
+/** The test host's page with no initial email, for tests that immediately call `setValue`. */
+export const openBlank = async (page: Page) => {
+  await page.goto("/?blank");
+};
+
 /**
  * Has the pages of the test say they're on this platform, as Windows and Linux
  * or as a Mac, from before the editor loads and reads it.
@@ -384,9 +389,9 @@ interface SavedParagraph {
 }
 
 /** The paragraphs of the Block at `index` inside a Document. */
-const paragraphsIn = (doc: Document, index = 0) => {
+const paragraphsIn = (doc: Document | null | undefined, index = 0) => {
   // A Block added by setting `value` is missing until the next mq-change.
-  const props = doc.rows[0]?.columns[0]?.blocks[index]?.props as
+  const props = doc?.rows?.[0]?.columns[0]?.blocks[index]?.props as
     | { content: { content: SavedParagraph[] } }
     | undefined;
   return props?.content.content;
@@ -505,7 +510,7 @@ export const setEmail = async (page: Page, rows: string[][][]) => {
 
 /** Opens the test page with an email of these Rows of Text Blocks. */
 export const openEmail = async (page: Page, rows: string[][][]) => {
-  await page.goto("/");
+  await page.goto("/?blank");
   await setEmail(page, rows);
 };
 
@@ -926,7 +931,7 @@ export const setBlocks = async (page: Page, ...columns: BlockType[][]) => {
 
 /** An email whose only Row's Columns hold these Blocks, by type. */
 export const openBlocks = async (page: Page, ...columns: BlockType[][]) => {
-  await page.goto("/");
+  await page.goto("/?blank");
   await setBlocks(page, ...columns);
 };
 
@@ -1095,8 +1100,12 @@ export const pickUp = async (page: Page, from: Locator) => {
   await settle(page);
 };
 
-export const moveTo = async (page: Page, { x, y }: Point) => {
-  await page.mouse.move(x, y, { steps: 8 });
+export const moveTo = async (
+  page: Page,
+  { x, y }: Point,
+  { steps = 2 }: { steps?: number } = {}
+) => {
+  await page.mouse.move(x, y, { steps });
   await settle(page);
 };
 
@@ -1158,10 +1167,21 @@ export const violations = async (
   page: Page,
   element = "mailquilt-editor",
   {
+    contrastOnly = false,
     excludeIframe = false,
     skipRules = [],
-  }: { excludeIframe?: boolean; skipRules?: string[] } = {}
+  }: {
+    contrastOnly?: boolean;
+    excludeIframe?: boolean;
+    skipRules?: string[];
+  } = {}
 ): Promise<{ id: string; targets: unknown[] }[]> => {
+  // axe-core checks ARIA tree structure and computed token contrast, which are
+  // engine-independent; Chromium runs every scan so Firefox and WebKit skip the
+  // multi-second axe pass without losing WCAG 2.2 AA coverage.
+  if (page.context().browser()?.browserType().name() !== "chromium") {
+    return [];
+  }
   // What's opening, such as a popover that grows into place, is read once
   // it's there, rather than at a size it has only on the way. Infinite
   // spinners, paused effects and already-ended animations are skipped.
@@ -1214,16 +1234,25 @@ export const violations = async (
     });
     return Promise.allSettled(finiteRunning.map(({ finished }) => finished));
   }, element);
-  const builder = new AxeBuilder({ page })
-    .include(element)
-    .disableRules(skipRules);
+  const builder = new AxeBuilder({ page }).include(element);
+  if (skipRules.length > 0) {
+    builder.disableRules(skipRules);
+  }
   if (excludeIframe) {
     builder.exclude("iframe");
   }
-  const { violations: found } = await builder
-    .setLegacyMode()
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
+  const configured = builder.setLegacyMode();
+  const { violations: found } = await (
+    contrastOnly
+      ? configured.withRules(["color-contrast"])
+      : configured.withTags([
+          "wcag2a",
+          "wcag2aa",
+          "wcag21a",
+          "wcag21aa",
+          "wcag22aa",
+        ])
+  ).analyze();
   return found.map(({ id, nodes }) => ({
     id,
     targets: nodes.map(({ target }) => target),
