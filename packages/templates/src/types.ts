@@ -10,6 +10,36 @@ export type TemplateVerticalAlign = "top" | "middle" | "bottom";
 /** Device visibility filter for a Row or Block. */
 export type TemplateShowOn = "desktop" | "phone";
 
+/** Background image sizing options for Rows and Columns. */
+export type TemplateBackgroundImageSize = "cover" | "contain" | "auto";
+
+/** Background image positioning options for Rows and Columns. */
+export type TemplateBackgroundImagePosition =
+  | "top left"
+  | "top center"
+  | "top right"
+  | "center left"
+  | "center"
+  | "center right"
+  | "bottom left"
+  | "bottom center"
+  | "bottom right";
+
+/** Background image tiling options for Rows and Columns. */
+export type TemplateBackgroundImageRepeat =
+  | "no-repeat"
+  | "repeat"
+  | "repeat-x"
+  | "repeat-y";
+
+/** Background image settings on a Row or Column. */
+export interface TemplateBackgroundImage {
+  url: string;
+  size?: TemplateBackgroundImageSize;
+  position?: TemplateBackgroundImagePosition;
+  repeat?: TemplateBackgroundImageRepeat;
+}
+
 /** Supported Social Block network identifiers. */
 export type TemplateSocialNetwork =
   | "bluesky"
@@ -114,7 +144,7 @@ export interface TemplateTextBlockProps extends TemplateBoxProps {
   color?: string;
   content: TemplateRichTextDocument;
   fontSize?: number;
-  phone?: TemplatePaddingProps & { fontSize?: number };
+  phone?: TemplatePaddingProps & { align?: TemplateAlign; fontSize?: number };
   showOn?: TemplateShowOn;
 }
 
@@ -125,7 +155,7 @@ export interface TemplateHeadingBlockProps extends TemplateBoxProps {
   content: TemplateRichTextHeadingDocument;
   fontSize?: number;
   level: 1 | 2 | 3;
-  phone?: TemplatePaddingProps & { fontSize?: number };
+  phone?: TemplatePaddingProps & { align?: TemplateAlign; fontSize?: number };
   showOn?: TemplateShowOn;
 }
 
@@ -136,16 +166,17 @@ export interface TemplateButtonBlockProps extends TemplateBoxProps {
   color?: string;
   href?: string;
   label: string;
-  phone?: TemplatePaddingProps & { fontSize?: number };
+  phone?: TemplatePaddingProps & { align?: TemplateAlign; fontSize?: number };
   showOn?: TemplateShowOn;
 }
 
 /** Image Block props used by built-in templates. */
 export interface TemplateImageBlockProps extends TemplateBoxProps {
+  align?: TemplateAlign;
   alt?: string;
   decorative?: boolean;
   href?: string;
-  phone?: TemplatePaddingProps & { width?: number };
+  phone?: TemplatePaddingProps & { align?: TemplateAlign; width?: number };
   showOn?: TemplateShowOn;
   src?: string;
   width?: number;
@@ -162,7 +193,7 @@ export interface TemplateDividerBlockProps extends TemplateBoxProps {
 /** Spacer Block props used by built-in templates. */
 export interface TemplateSpacerBlockProps extends TemplateBoxProps {
   height?: number;
-  phone?: TemplatePaddingProps;
+  phone?: TemplatePaddingProps & { height?: number };
   showOn?: TemplateShowOn;
 }
 
@@ -178,7 +209,7 @@ export interface TemplateSocialBlockProps extends TemplateBoxProps {
   iconSize?: 32 | 40 | 48;
   iconStyle?: "color" | "white";
   links: TemplateSocialLink[];
-  phone?: TemplatePaddingProps;
+  phone?: TemplatePaddingProps & { align?: TemplateAlign };
   showOn?: TemplateShowOn;
 }
 
@@ -195,7 +226,7 @@ export interface TemplateMenuBlockProps extends TemplateBoxProps {
   fontSize?: number;
   gap?: number;
   links: TemplateMenuLink[];
-  phone?: TemplatePaddingProps & { fontSize?: number };
+  phone?: TemplatePaddingProps & { align?: TemplateAlign; fontSize?: number };
   showOn?: TemplateShowOn;
 }
 
@@ -212,6 +243,27 @@ export interface TemplateVideoBlockProps extends TemplateBoxProps {
   url?: string;
 }
 
+/** Single cell inside a template Table Block row. */
+export interface TemplateTableCell {
+  align?: TemplateAlign;
+  text: string;
+}
+
+/** Table Block props used by built-in templates. */
+export interface TemplateTableBlockProps extends TemplateBoxProps {
+  borderColor?: string;
+  cellPadding?: number;
+  color?: string;
+  fontSize?: number;
+  headerBackgroundColor?: string;
+  headerRow?: boolean;
+  headerTextColor?: string;
+  phone?: TemplatePaddingProps & { fontSize?: number };
+  rows: TemplateTableCell[][];
+  showOn?: TemplateShowOn;
+  striped?: boolean;
+}
+
 /** A Block inside a Column, structurally assignable to `@mailquilt/core`'s `Block`. */
 export type TemplateBlock =
   | { id: string; type: "text"; props: TemplateTextBlockProps }
@@ -222,12 +274,14 @@ export type TemplateBlock =
   | { id: string; type: "spacer"; props: TemplateSpacerBlockProps }
   | { id: string; type: "social"; props: TemplateSocialBlockProps }
   | { id: string; type: "menu"; props: TemplateMenuBlockProps }
-  | { id: string; type: "video"; props: TemplateVideoBlockProps };
+  | { id: string; type: "video"; props: TemplateVideoBlockProps }
+  | { id: string; type: "table"; props: TemplateTableBlockProps };
 
 /** Settings on a Column, structurally assignable to `@mailquilt/core`'s `ColumnProps`. */
 export interface TemplateColumnProps
   extends TemplatePaddingProps, TemplateBorderProps {
   backgroundColor?: string;
+  backgroundImage?: TemplateBackgroundImage;
   phone?: TemplatePaddingProps;
   verticalAlign?: TemplateVerticalAlign;
 }
@@ -243,7 +297,9 @@ export interface TemplateColumn {
 /** Settings on a Row, structurally assignable to `@mailquilt/core`'s `RowProps`. */
 export interface TemplateRowProps extends TemplatePaddingProps {
   backgroundColor?: string;
+  backgroundImage?: TemplateBackgroundImage;
   phone?: TemplatePaddingProps;
+  reverseOnPhone?: boolean;
   showOn?: TemplateShowOn;
   stackOnPhone?: boolean;
 }
@@ -296,14 +352,48 @@ export interface TemplateDocument {
 
 /** Category IDs for Starter emails in `@mailquilt/templates`. */
 export type StarterEmailCategory =
-  | "onboarding"
-  | "product"
+  | "wireframes"
+  | "auth"
+  | "billing"
+  | "lifecycle"
   | "editorial"
-  | "transactional"
-  | "engagement";
+  | "campaigns";
 
 /** Category IDs for Saved Rows in `@mailquilt/templates`. */
-export type SavedRowCategory = "header" | "hero" | "content" | "cta" | "footer";
+export type SavedRowCategory =
+  | "headers"
+  | "heroes"
+  | "content"
+  | "data"
+  | "conversion"
+  | "footers";
+
+/** Operational email stream determining deliverability and unsubscribe compliance. */
+export type TemplateStream =
+  | "transactional"
+  | "lifecycle"
+  | "editorial"
+  | "marketing";
+
+/** Design fidelity tier separating unopinionated monochrome skeletons from styled templates. */
+export type TemplateTier = "wireframe" | "designed";
+
+/** Industry or product verticals where a template is most relevant. */
+export type TemplateVertical =
+  | "general"
+  | "saas"
+  | "ecommerce"
+  | "creator"
+  | "events"
+  | "b2b";
+
+/** Visual and typographic aesthetic tone of a Starter email. */
+export type TemplateTone =
+  | "plain-letter"
+  | "minimal"
+  | "editorial"
+  | "bold"
+  | "tabular";
 
 /** Descriptive metadata for a template or Saved Row category. */
 export interface CategoryInfo<Id extends string = string> {
@@ -312,14 +402,36 @@ export interface CategoryInfo<Id extends string = string> {
   readonly description: string;
 }
 
+/** Lightweight metadata for a Starter email without its document payload. */
+export interface StarterEmailMeta {
+  readonly id: string;
+  readonly exportName: string;
+  readonly name: string;
+  readonly description: string;
+  readonly useCase: string;
+  readonly category: StarterEmailCategory;
+  readonly stream: TemplateStream;
+  readonly tier: TemplateTier;
+  readonly tone: TemplateTone;
+  readonly verticals: readonly TemplateVertical[];
+  readonly subject: string;
+}
+
+/** Lightweight metadata for a Saved Row without its row payload. */
+export interface SavedRowMeta {
+  readonly id: string;
+  readonly exportName: string;
+  readonly name: string;
+  readonly description: string;
+  readonly category: SavedRowCategory;
+  readonly inheritsEmailStyle: boolean;
+}
+
 /**
  * A Starter email entry ready for `<mailquilt-editor>`'s `starterEmails` property,
  * directly assignable to `StarterEmail` from `@mailquilt/editor`.
  */
-export interface TemplateStarterEmail {
-  readonly name: string;
-  readonly description: string;
-  readonly category: StarterEmailCategory;
+export interface TemplateStarterEmail extends StarterEmailMeta {
   readonly email: TemplateDocument;
 }
 
@@ -327,9 +439,7 @@ export interface TemplateStarterEmail {
  * A Saved Row entry ready for `<mailquilt-editor>`'s `savedRows` property,
  * directly assignable to `SavedRow` from `@mailquilt/editor`.
  */
-export interface TemplateSavedRow {
-  readonly name: string;
-  readonly category: SavedRowCategory;
+export interface TemplateSavedRow extends SavedRowMeta {
   readonly version: 7;
   readonly row: TemplateRow;
 }
@@ -343,4 +453,46 @@ export interface TemplateMergeTag {
   readonly label: string;
   readonly sample: string;
   readonly unsubscribe?: true;
+}
+
+/** Brand tokens accepted by `applyBrand()`, `applyBrandToDocument()`, and `applyBrandToRow()`. */
+export interface BrandTokens {
+  /** Primary brand accent color (`#rgb` or `#rrggbb`) for buttons and links. */
+  readonly accentColor?: string;
+  /** Primary body and heading text color (`#rgb` or `#rrggbb`). */
+  readonly textColor?: string;
+  /** Outer workspace canvas background behind the email (`#rgb` or `#rrggbb`). */
+  readonly canvasBackgroundColor?: string;
+  /** Inner paper background behind email Rows (`#rgb` or `#rrggbb`). */
+  readonly emailBackgroundColor?: string;
+  /** Dark surface background used by dark hero, CTA, and dark footer bands. */
+  readonly darkSurfaceColor?: string;
+  /** Primary body font stack (for example `"Arial, Helvetica, sans-serif"`). */
+  readonly fontFamily?: string;
+  /** Optional heading font stack (for example `"Georgia, 'Times New Roman', serif"`). */
+  readonly headingFontFamily?: string;
+  /** Button corner radius in pixels (`0`–`100`). */
+  readonly buttonBorderRadius?: number;
+  /**
+   * Optional static values for Merge Tags (for example `{ company_name: "Kestrel" }`).
+   * Matching Merge Tags are baked into the returned document; omitted tags remain dynamic.
+   */
+  readonly values?: Readonly<Record<string, string>>;
+}
+
+/** Filter criteria accepted by `filterStarters()`. */
+export interface StarterFilterCriteria {
+  readonly category?: StarterEmailCategory;
+  readonly stream?: TemplateStream;
+  readonly tier?: TemplateTier;
+  readonly tone?: TemplateTone;
+  readonly vertical?: TemplateVertical;
+  readonly query?: string;
+}
+
+/** Filter criteria accepted by `filterSavedRows()`. */
+export interface SavedRowFilterCriteria {
+  readonly category?: SavedRowCategory;
+  readonly inheritsEmailStyle?: boolean;
+  readonly query?: string;
 }

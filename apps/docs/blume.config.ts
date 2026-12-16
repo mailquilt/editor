@@ -137,7 +137,7 @@ export default defineConfig({
         `- [Agent Skill](${SITE_URL}/skill.md): concise setup, package chooser, and pitfalls for coding agents.`,
         `- [Format v7 JSON Schema](${SITE_URL}/schema/v7.json): authoritative schema for BlocksDocument and HtmlDocument.`,
         `- [Playground](${SITE_URL}/playground): the Shell, to try the editor with nothing to install.`,
-        `- [Templates](${SITE_URL}/templates): live visual previews of all 16 MIT Starter emails and 16 Saved Rows from @mailquilt/templates.`,
+        `- [Templates](${SITE_URL}/templates): live visual previews of all 24 MIT Starter emails and 20 Saved Rows from @mailquilt/templates.`,
         `- [Examples](${SITE_URL}/examples): example emails, with their JSON and HTML to download.`,
         `- [Compare](${SITE_URL}/compare): Mailquilt beside [Unlayer](${SITE_URL}/compare/unlayer), [Beefree](${SITE_URL}/compare/beefree), [GrapesJS](${SITE_URL}/compare/grapesjs), and [Easy Email](${SITE_URL}/compare/easy-email).`,
         `- [Why Mailquilt](${SITE_URL}/why): why it exists, and what the editor will never do.`,

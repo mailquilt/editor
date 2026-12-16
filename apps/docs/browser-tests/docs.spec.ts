@@ -1087,15 +1087,15 @@ test("templates Specimen Bench switches collections, filters, navigates by keybo
   await page.goto("/templates");
 
   const visibleItems = page.locator("button[data-bench-item]:visible");
-  await expect(visibleItems).toHaveCount(16);
-  await expect(page.locator("[data-bench-status]")).toHaveText("16 / 16");
-  await expect(page.locator("[data-desk-counter]")).toHaveText("1 / 16");
+  await expect(visibleItems).toHaveCount(24);
+  await expect(page.locator("[data-bench-status]")).toHaveText("24 / 24");
+  await expect(page.locator("[data-desk-counter]")).toHaveText("1 / 24");
 
   // Keyboard ArrowDown steps straight to the second specimen with zero modal.
   const firstTitle = await page.locator("[data-desk-title]").textContent();
   await visibleItems.first().focus();
   await page.keyboard.press("ArrowDown");
-  await expect(page.locator("[data-desk-counter]")).toHaveText("2 / 16");
+  await expect(page.locator("[data-desk-counter]")).toHaveText("2 / 24");
   await expect(page.locator("[data-desk-title]")).not.toHaveText(
     firstTitle ?? ""
   );
@@ -1103,12 +1103,12 @@ test("templates Specimen Bench switches collections, filters, navigates by keybo
   // Filter Starter emails by search query, hit the dashed empty slot, then clear.
   const search = page.getByRole("searchbox", { name: "Filter templates" });
   await search.fill("receipt");
-  await expect(visibleItems).toHaveCount(1);
+  await expect(visibleItems).toHaveCount(2);
   await search.fill("zzz-no-such-template");
   await expect(visibleItems).toHaveCount(0);
   await expect(page.getByText("No matching templates")).toBeVisible();
   await page.getByRole("button", { name: "Clear filters" }).click();
-  await expect(visibleItems).toHaveCount(16);
+  await expect(visibleItems).toHaveCount(24);
   await expect(search).toBeFocused();
 
   // Verify hydrated Structure schematic bars actually have non-zero rendered height.
@@ -1129,8 +1129,8 @@ test("templates Specimen Bench switches collections, filters, navigates by keybo
 
   // Switch collection to Saved Rows.
   await page.getByRole("tab", { name: /Saved Rows/u }).click();
-  await expect(visibleItems).toHaveCount(16);
-  await expect(page.locator("[data-bench-status]")).toHaveText("16 / 16");
+  await expect(visibleItems).toHaveCount(20);
+  await expect(page.locator("[data-bench-status]")).toHaveText("20 / 20");
   await expect(page.locator("[data-desk-frame]")).toHaveAttribute(
     "src",
     /\/template-assets\/rows\//u

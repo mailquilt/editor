@@ -1,8 +1,10 @@
 # @mailquilt/templates
 
-16 production-ready Starter emails and 16 Saved Rows for the Mailquilt email editor, with zero runtime dependencies and full tree-shaking. Every entry is verified against `loadDocument()`, `renderEmail()`, `renderText()`, and `checkEmail()` with zero blocking Problems — including WCAG AA contrast, Merge Tags, descriptive link text, and Gmail 102 KB size limits.
+24 production-ready Starter emails, 20 composable Saved Rows, a lightweight metadata catalog, and pure brand-hydration helpers for the Mailquilt email editor — in Format `v7` with zero runtime dependencies and full tree-shaking.
 
-Part of the [Mailquilt](https://editor.mailquilt.com/docs/packages) suite — free, MIT-licensed packages for adding a drag-and-drop email editor to any web app. [Preview all 16 Starter emails and 16 Saved Rows live](https://editor.mailquilt.com/templates).
+Every entry is verified in CI against `loadDocument()`, `renderEmail()`, `renderText()`, and stream-aware `checkEmail()` with zero blocking Problems — including WCAG AA contrast, Merge Tags, descriptive link text, Gmail clipping ceilings (≤30 KB transactional, ≤80 KB marketing), and proper transactional vs. marketing footer compliance.
+
+Part of the [Mailquilt](https://editor.mailquilt.com/docs/packages) suite — free, MIT-licensed packages for adding a drag-and-drop email editor to any web app. [Preview all 24 Starter emails and 20 Saved Rows live](https://editor.mailquilt.com/templates).
 
 ## Prerequisites
 
@@ -38,103 +40,127 @@ editor.mergeTags = TEMPLATE_MERGE_TAGS;
 editor.value = createEmail({ empty: true });
 ```
 
-### Wire into React
+### Rebrand the catalog for each customer (`applyBrand`)
 
-```tsx
-import { createEmail } from "@mailquilt/core";
-import "@mailquilt/editor";
-import {
-  SAVED_ROWS,
-  STARTER_EMAILS,
-  TEMPLATE_MERGE_TAGS,
-} from "@mailquilt/templates";
+Turn static starters into a white-label template library in one pure call. `applyBrand()` updates `settings.style` tokens, clamps button corners, picks WCAG-readable foreground ink on buttons and links, and optionally bakes static company values while leaving dynamic recipient Merge Tags untouched:
 
-const emptyEmail = createEmail({ empty: true });
+```ts
+import { applyBrand, STARTER_EMAILS } from "@mailquilt/templates";
 
-export function EmailStudio() {
-  return (
-    <div style={{ height: "100dvh" }}>
-      <mailquilt-shell
-        heading="Campaigns"
-        mergeTags={TEMPLATE_MERGE_TAGS}
-        savedRows={SAVED_ROWS}
-        starterEmails={STARTER_EMAILS}
-        value={emptyEmail}
-      />
-    </div>
-  );
-}
+const brandedStarters = STARTER_EMAILS.map((starter) =>
+  applyBrand(starter, {
+    accentColor: "#0f766e",
+    buttonBorderRadius: 6,
+    headingFontFamily: "Georgia, 'Times New Roman', serif",
+    values: {
+      company_name: "Loomis Labs",
+      website_url: "https://loomis.example",
+    },
+  })
+);
 ```
 
-### Pick only what you need (tree-shakable & subpath exports)
+### Filter by stream, vertical, tier, or search query
 
-Every Starter email and Saved Row is exported individually so bundlers drop unused entries. In Node.js or non-bundled ESM, use the subpath entrypoints (`@mailquilt/templates/starters`, `@mailquilt/templates/rows`, `@mailquilt/templates/merge-tags`) to load only what you need:
+Import from `@mailquilt/templates/catalog` to render a picker or search index without bundling document JSON:
+
+```ts
+import {
+  filterStarters,
+  STARTER_EMAIL_CATALOG,
+} from "@mailquilt/templates/catalog";
+
+const transactional = filterStarters(STARTER_EMAIL_CATALOG, {
+  stream: "transactional",
+  vertical: "saas",
+});
+```
+
+### Subpath exports (tree-shakeable)
+
+- `@mailquilt/templates` — Full package (tree-shakeable individual exports)
+- `@mailquilt/templates/starters` — All 24 Starter emails and `STARTER_EMAIL_CATEGORIES`
+- `@mailquilt/templates/rows` — All 20 Saved Rows and `SAVED_ROW_CATEGORIES`
+- `@mailquilt/templates/merge-tags` — `TEMPLATE_MERGE_TAGS`, `TRANSACTIONAL_MERGE_TAGS`, `SUBSCRIPTION_MERGE_TAGS`, `mergeTagsForStream()`
+- `@mailquilt/templates/brand` — `applyBrand()`, `applyBrandToDocument()`, `applyBrandToRow()`, `contrastTextColor()`
+- `@mailquilt/templates/catalog` — Metadata-only `STARTER_EMAIL_CATALOG`, `SAVED_ROW_CATALOG`, `filterStarters()`, `filterSavedRows()`
 
 ```ts
 import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
-import { TEMPLATE_MERGE_TAGS } from "@mailquilt/templates/merge-tags";
-import { footerDark, headerWithNav } from "@mailquilt/templates/rows";
-import { founderLetter, saasWelcome } from "@mailquilt/templates/starters";
+import { mergeTagsForStream } from "@mailquilt/templates/merge-tags";
+import { saasInvoice } from "@mailquilt/templates/starters";
 
-const html = await renderEmail(saasWelcome.email);
-const text = renderText(saasWelcome.email);
-const problems = await checkEmail(saasWelcome.email, {
+const html = await renderEmail(saasInvoice.email);
+const text = renderText(saasInvoice.email);
+const problems = await checkEmail(saasInvoice.email, {
   html,
-  mergeTags: TEMPLATE_MERGE_TAGS,
+  mergeTags: mergeTagsForStream(saasInvoice.stream),
 });
 // problems.length === 0
 ```
 
-## Included Starter emails (16)
+## Included Starter emails (24)
 
-| Export | Name | Category |
-| --- | --- | --- |
-| `founderLetter` | Founder letter | `editorial` |
-| `saasWelcome` | SaaS welcome | `onboarding` |
-| `productLaunch` | Product launch | `product` |
-| `changelog` | Monthly changelog | `product` |
-| `newsletter` | Editorial newsletter | `editorial` |
-| `receipt` | Payment receipt | `transactional` |
-| `passwordReset` | Password reset | `transactional` |
-| `onboardingTip` | Onboarding tip | `onboarding` |
-| `eventInvite` | Event invitation | `engagement` |
-| `trialEnding` | Trial ending | `onboarding` |
-| `reengagement` | Win-back check-in | `engagement` |
-| `promoOffer` | Seasonal offer | `engagement` |
-| `feedbackRequest` | Feedback request | `engagement` |
-| `weeklyDigest` | Weekly digest | `editorial` |
-| `videoSpotlight` | Video spotlight | `product` |
-| `companyAnnouncement` | Company announcement | `editorial` |
+| Export | Name | Category | Stream | Tier |
+| --- | --- | --- | --- | --- |
+| `wireframePlainLetter` | Plain letter | `wireframes` | `lifecycle` | `wireframe` |
+| `wireframeSingleColumn` | Single-column layout | `wireframes` | `marketing` | `wireframe` |
+| `wireframeFeatureSplit` | Two-column split | `wireframes` | `marketing` | `wireframe` |
+| `wireframeDigestGrid` | Three-column grid | `wireframes` | `editorial` | `wireframe` |
+| `verifyEmail` | Verify email | `auth` | `transactional` | `designed` |
+| `oneTimeCode` | Verification code | `auth` | `transactional` | `designed` |
+| `passwordReset` | Password reset | `auth` | `transactional` | `designed` |
+| `teamInvite` | Team invitation | `auth` | `transactional` | `designed` |
+| `securityAlert` | New sign-in alert | `auth` | `transactional` | `designed` |
+| `saasInvoice` | Subscription receipt | `billing` | `transactional` | `designed` |
+| `paymentFailed` | Payment failed | `billing` | `transactional` | `designed` |
+| `orderConfirmation` | Order confirmation | `billing` | `transactional` | `designed` |
+| `shippingUpdate` | Shipment dispatched | `billing` | `transactional` | `designed` |
+| `welcomeEmail` | Welcome | `lifecycle` | `lifecycle` | `designed` |
+| `trialEnding` | Trial ending | `lifecycle` | `lifecycle` | `designed` |
+| `abandonedCart` | Saved cart reminder | `lifecycle` | `lifecycle` | `designed` |
+| `winbackCheckIn` | Account check-in | `lifecycle` | `lifecycle` | `designed` |
+| `editorialNewsletter` | Editorial newsletter | `editorial` | `editorial` | `designed` |
+| `releaseNotes` | Monthly changelog | `editorial` | `editorial` | `designed` |
+| `activityDigest` | Activity summary | `editorial` | `editorial` | `designed` |
+| `productLaunch` | Product launch | `campaigns` | `marketing` | `designed` |
+| `seasonalSale` | Promotional offer | `campaigns` | `marketing` | `designed` |
+| `eventInvite` | Event invitation | `campaigns` | `marketing` | `designed` |
+| `feedbackSurvey` | Feedback check-in | `campaigns` | `lifecycle` | `designed` |
 
-## Included Saved Rows (16)
+## Included Saved Rows (20)
 
-| Export | Name | Category |
-| --- | --- | --- |
-| `headerMinimal` | Minimal header | `header` |
-| `headerWithNav` | Header with navigation | `header` |
-| `heroCentered` | Centered hero | `hero` |
-| `heroSplit` | Split hero | `hero` |
-| `featureGridTwoCol` | Two-column features | `content` |
-| `featureGridThreeCol` | Three-column benefits | `content` |
-| `statStrip` | Key metrics strip | `content` |
-| `testimonialQuote` | Customer testimonial | `content` |
-| `ctaBannerDark` | Dark CTA banner | `cta` |
-| `ctaBannerSoft` | Soft CTA card | `cta` |
-| `pricingHighlight` | Pricing highlight | `content` |
-| `videoCard` | Video spotlight | `content` |
-| `founderSignOff` | Founder sign-off | `content` |
-| `socialBar` | Social links bar | `footer` |
-| `footerLight` | Light footer | `footer` |
-| `footerDark` | Dark footer | `footer` |
+Neutral Saved Rows omit hardcoded button fills and radii so they automatically inherit the host email's **Email style** when dropped onto the canvas.
 
-`STARTER_EMAIL_CATEGORIES` and `SAVED_ROW_CATEGORIES` provide display labels and descriptions for grouping items in your own UI, and `TEMPLATE_MERGE_TAGS` exports the 32 shared Merge Tags used across the templates (including `unsubscribe: true` on `unsubscribe_url`).
+| Export | Name | Category | Inherits Email style |
+| --- | --- | --- | --- |
+| `headerWordmark` | Brand wordmark | `headers` | Yes |
+| `headerNavigation` | Header with navigation | `headers` | Yes |
+| `headerAnnouncement` | Announcement strip | `headers` | No (dark band) |
+| `heroMinimal` | Left-aligned hero | `heroes` | Yes |
+| `heroCentered` | Centered hero | `heroes` | Yes |
+| `heroDarkBand` | Dark hero band | `heroes` | No (dark band) |
+| `twoColumnCards` | Two-column highlights | `content` | Yes |
+| `threeColumnRow` | Three-column grid | `content` | Yes |
+| `pullQuote` | Pull quote | `content` | Yes |
+| `numberedSteps` | Three-step checklist | `content` | Yes |
+| `lineItemsTable` | Line-items table | `data` | Yes |
+| `metadataTable` | Key-value details table | `data` | Yes |
+| `codeBox` | Verification / promo code box | `data` | No (framed box) |
+| `metricsStrip` | Key metrics strip | `data` | Yes |
+| `ctaCard` | Action card | `conversion` | Yes |
+| `ctaBandDark` | Dark CTA band | `conversion` | No (dark band) |
+| `planCard` | Plan highlight card | `conversion` | Yes |
+| `footerMarketing` | Marketing footer | `footers` | Yes |
+| `footerTransactional` | Transactional footer | `footers` | Yes |
+| `personalSignOff` | Personal sign-off | `footers` | Yes |
 
 ## Important defaults and gotchas
 
+- **Stream-aware unsubscribe checks:** Transactional Starter emails (`auth` and `billing`) intentionally omit marketing unsubscribe links so recipients cannot opt out of password resets or receipts. Pass `mergeTagsForStream(starter.stream)` (or `TRANSACTIONAL_MERGE_TAGS`) when checking transactional emails with `checkEmail()`.
 - **Why `createEmail({ empty: true })`:** `createEmail()` creates one Row with an empty Text Block by default. The editor only shows the Starter email start screen when `rows` is empty (`rows.length === 0`).
-- **Native Format `v7`:** Every Starter email and Saved Row ships natively in Format `v7`, so writing a template straight to disk passes `mailquilt check --strict` without migration.
-- **Do not mutate exported singletons in place:** Starter emails and Saved Rows are shared module-level constants. Clone with `structuredClone()` before mutating them in your own code (passing them to `<mailquilt-editor>` or `createEditor()` clones automatically).
-- **Custom `mergeTags` lists:** If you replace `TEMPLATE_MERGE_TAGS` with your own list that omits tags referenced in a Starter email, `checkEmail()` will flag `unknown-merge-tag` until those tags are replaced or merged.
+- **Native Format `v7`:** Every Starter email and Saved Row ships natively in Format `v7` (including semantic `Table` Blocks) with zero third-party images, zero Base64 strings, and zero SVGs.
+- **Immutability:** Starter emails and Saved Rows are shared module-level constants. Use `applyBrand()` or `structuredClone()` before mutating them in place (passing them to `<mailquilt-editor>` or `createEditor()` clones automatically).
 
 ## Related packages
 

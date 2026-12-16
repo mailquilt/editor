@@ -9,61 +9,76 @@ export const STARTER_EMAIL_CATEGORIES: readonly CategoryInfo<StarterEmailCategor
   [
     {
       description:
-        "Welcome flows, day-three product tips, and trial-ending reminders.",
-      id: "onboarding",
-      label: "Onboarding",
+        "Monochrome structural skeletons with verified mobile stacking, ready for any brand.",
+      id: "wireframes",
+      label: "Wireframes",
     },
     {
       description:
-        "Feature launches, monthly release notes, and video walkthroughs.",
-      id: "product",
-      label: "Product",
+        "Email verification, one-time codes, password resets, workspace invites, and sign-in alerts.",
+      id: "auth",
+      label: "Auth & security",
     },
     {
       description:
-        "Founder letters, newsletters, weekly digests, and company updates.",
+        "Subscription receipts, failed-payment notices, order confirmations, and shipping updates.",
+      id: "billing",
+      label: "Billing & orders",
+    },
+    {
+      description:
+        "Welcome messages, trial reminders, saved cart recovery, and low-pressure check-ins.",
+      id: "lifecycle",
+      label: "Onboarding & lifecycle",
+    },
+    {
+      description:
+        "Long-form newsletters, monthly changelogs, and periodic activity summaries.",
       id: "editorial",
-      label: "Editorial",
-    },
-    {
-      description: "High-clarity receipts and account security messages.",
-      id: "transactional",
-      label: "Transactional",
+      label: "Editorial & updates",
     },
     {
       description:
-        "Event invitations, win-back notes, seasonal offers, and surveys.",
-      id: "engagement",
-      label: "Engagement",
+        "Product launches, timed offers, event invitations, and customer feedback check-ins.",
+      id: "campaigns",
+      label: "Launches & events",
     },
   ];
 
 /** Category metadata for Saved Rows, in display order. */
 export const SAVED_ROW_CATEGORIES: readonly CategoryInfo<SavedRowCategory>[] = [
   {
-    description: "Minimal brand wordmarks and navigation bars.",
-    id: "header",
+    description:
+      "Brand wordmarks, navigation bars, and top announcement strips.",
+    id: "headers",
     label: "Headers",
   },
   {
-    description: "Centered and split-column opening sections.",
-    id: "hero",
+    description: "Left-aligned, centered, and dark-band opening rows.",
+    id: "heroes",
     label: "Heroes",
   },
   {
     description:
-      "Feature grids, metrics, quotes, pricing cards, video, and sign-offs.",
+      "Multi-column layouts with proper gutters, pull quotes, and ordered steps.",
     id: "content",
     label: "Content",
   },
   {
-    description: "High-contrast dark bands and subtle tinted action cards.",
-    id: "cta",
-    label: "Calls to action",
+    description:
+      "Line-item tables, metadata tables, code boxes, and key metrics strips.",
+    id: "data",
+    label: "Data & commerce",
   },
   {
-    description: "Social icon bars and light or dark legal footers.",
-    id: "footer",
-    label: "Footers & social",
+    description: "Action cards, dark CTA bands, and plan highlight cards.",
+    id: "conversion",
+    label: "Conversion",
+  },
+  {
+    description:
+      "Stream-appropriate marketing and transactional footers plus personal sign-offs.",
+    id: "footers",
+    label: "Footers",
   },
 ];

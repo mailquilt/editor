@@ -1,452 +1,346 @@
 import {
   bold,
   br,
-  buttonBlock,
   col,
   defineSavedRow,
+  dividerBlock,
   doc,
   headingBlock,
   headingDoc,
   italic,
   linkText,
+  ol,
   p,
   pad,
-  padX,
   row,
   singleColRow,
-  tag,
   textBlock,
-  ul,
-  videoBlock,
 } from "../builders.js";
 import type { TemplateSavedRow } from "../types.js";
 
-/** Two-column feature highlights in subtle bordered cards. */
-export const featureGridTwoCol: TemplateSavedRow =
+/** Two equal columns separated by a clean 28px gutter and crisp top hairline rules. */
+export const twoColumnCards: TemplateSavedRow =
   /* #__PURE__ */
-  defineSavedRow({ category: "content", name: "Two-column features" }, () =>
-    row(
-      "sr-feat2-row",
-      [
-        col(
-          "sr-feat2-left",
-          50,
-          [
-            headingBlock(
-              "sr-feat2-left-title",
-              3,
-              headingDoc(p("Shared building blocks")),
-              {
-                color: "#0f172a",
-                fontSize: 18,
-                ...pad(18, 16, 6),
-              }
-            ),
-            textBlock(
-              "sr-feat2-left-body",
-              doc(
-                p(
-                  "Drop approved headers, callouts, and footers into any campaign without rebuilding layouts from scratch."
-                ),
-                p(linkText("Browse saved patterns", "{{cta_url}}"))
+  defineSavedRow(
+    {
+      category: "content",
+      description:
+        "Two guttered 50/50 columns with top rules that stack cleanly on phones.",
+      exportName: "twoColumnCards",
+      id: "two-column-cards",
+      inheritsEmailStyle: true,
+      name: "Two-column highlights",
+    },
+    () =>
+      row(
+        "sr-2c-row",
+        [
+          col(
+            "sr-2c-left",
+            50,
+            [
+              dividerBlock("sr-2c-l-rule", {
+                color: "#d4d4d8",
+                ...pad(0, 0, 14),
+                thickness: 1,
+              }),
+              headingBlock(
+                "sr-2c-l-title",
+                3,
+                headingDoc(p("First highlight")),
+                {
+                  ...pad(0, 0, 8),
+                }
               ),
-              {
-                color: "#334155",
-                fontSize: 14,
-                ...pad(0, 16, 18),
-              }
-            ),
-          ],
-          {
-            backgroundColor: "#f8fafc",
-            borderColor: "#e2e8f0",
-            borderStyle: "solid",
-            borderWidth: 1,
-          }
-        ),
-        col(
-          "sr-feat2-right",
-          50,
-          [
-            headingBlock(
-              "sr-feat2-right-title",
-              3,
-              headingDoc(p("Automatic pre-send checks")),
-              {
-                color: "#0f172a",
-                fontSize: 18,
-                ...pad(18, 16, 6),
-              }
-            ),
-            textBlock(
-              "sr-feat2-right-body",
-              doc(
-                p(
-                  "Catch missing alt text, low contrast ratios, and broken merge tags before your email reaches a single reader."
+              textBlock(
+                "sr-2c-l-body",
+                doc(
+                  p(
+                    "Describe a key capability, article, or product in two concise sentences."
+                  )
                 ),
-                p(linkText("Review pre-send checks", "{{help_url}}"))
+                {
+                  fontSize: 14,
+                  ...pad(0, 0, 8),
+                }
               ),
-              {
-                color: "#334155",
-                fontSize: 14,
-                ...pad(0, 16, 18),
-              }
-            ),
-          ],
-          {
-            backgroundColor: "#f8fafc",
-            borderColor: "#e2e8f0",
-            borderStyle: "solid",
-            borderWidth: 1,
-          }
-        ),
-      ],
-      {
-        backgroundColor: "#ffffff",
-        ...pad(24),
-        phone: { ...padX(16) },
-      }
-    )
+              textBlock(
+                "sr-2c-l-link",
+                doc(p(linkText("Learn more about this", "{{cta_url}}"))),
+                {
+                  fontSize: 14,
+                  ...pad(0),
+                }
+              ),
+            ],
+            {
+              paddingRight: 14,
+              phone: { paddingBottom: 22, paddingRight: 0 },
+            }
+          ),
+          col(
+            "sr-2c-right",
+            50,
+            [
+              dividerBlock("sr-2c-r-rule", {
+                color: "#d4d4d8",
+                ...pad(0, 0, 14),
+                thickness: 1,
+              }),
+              headingBlock(
+                "sr-2c-r-title",
+                3,
+                headingDoc(p("Second highlight")),
+                {
+                  ...pad(0, 0, 8),
+                }
+              ),
+              textBlock(
+                "sr-2c-r-body",
+                doc(
+                  p(
+                    "Keep both columns balanced in line count so the row aligns cleanly on desktop."
+                  )
+                ),
+                {
+                  fontSize: 14,
+                  ...pad(0, 0, 8),
+                }
+              ),
+              textBlock(
+                "sr-2c-r-link",
+                doc(p(linkText("View related documentation", "{{help_url}}"))),
+                {
+                  fontSize: 14,
+                  ...pad(0),
+                }
+              ),
+            ],
+            {
+              paddingLeft: 14,
+              phone: { paddingLeft: 0 },
+            }
+          ),
+        ],
+        {
+          backgroundColor: "#ffffff",
+          ...pad(24, 32),
+          phone: { ...pad(20, 20) },
+        }
+      )
   );
 
-/** Three-column benefits strip with numbered eyebrows. */
-export const featureGridThreeCol: TemplateSavedRow =
+/** Three equal columns with proper horizontal gutters and phone stacking. */
+export const threeColumnRow: TemplateSavedRow =
   /* #__PURE__ */
-  defineSavedRow({ category: "content", name: "Three-column benefits" }, () =>
-    row(
-      "sr-feat3-row",
-      [
-        col("sr-feat3-col-1", 33.33, [
-          textBlock("sr-feat3-num-1", doc(p(bold("01"))), {
-            color: "#1d4ed8",
-            fontSize: 12,
-            ...pad(8, 10, 4),
-          }),
-          headingBlock("sr-feat3-head-1", 3, headingDoc(p("Fast setup")), {
-            color: "#0f172a",
-            fontSize: 16,
-            ...pad(0, 10, 6),
-          }),
+  defineSavedRow(
+    {
+      category: "content",
+      description:
+        "Three equal columns with clean spacing for summaries or catalog items.",
+      exportName: "threeColumnRow",
+      id: "three-column-row",
+      inheritsEmailStyle: true,
+      name: "Three-column grid",
+    },
+    () =>
+      row(
+        "sr-3c-row",
+        [
+          col(
+            "sr-3c-1",
+            33.33,
+            [
+              dividerBlock("sr-3c-1-rule", {
+                color: "#d4d4d8",
+                ...pad(0, 0, 12),
+                thickness: 1,
+              }),
+              headingBlock("sr-3c-1-title", 3, headingDoc(p("Fast search")), {
+                ...pad(0, 0, 6),
+              }),
+              textBlock(
+                "sr-3c-1-body",
+                doc(
+                  p("Filter archived projects and comments in milliseconds.")
+                ),
+                {
+                  fontSize: 14,
+                  ...pad(0),
+                }
+              ),
+            ],
+            {
+              paddingRight: 10,
+              phone: { paddingBottom: 20, paddingRight: 0 },
+            }
+          ),
+          col(
+            "sr-3c-2",
+            33.33,
+            [
+              dividerBlock("sr-3c-2-rule", {
+                color: "#d4d4d8",
+                ...pad(0, 0, 12),
+                thickness: 1,
+              }),
+              headingBlock("sr-3c-2-title", 3, headingDoc(p("Offline sync")), {
+                ...pad(0, 0, 6),
+              }),
+              textBlock(
+                "sr-3c-2-body",
+                doc(
+                  p("Edit on flights or weak networks and merge cleanly later.")
+                ),
+                {
+                  fontSize: 14,
+                  ...pad(0),
+                }
+              ),
+            ],
+            {
+              paddingLeft: 5,
+              paddingRight: 5,
+              phone: { paddingBottom: 20, paddingLeft: 0, paddingRight: 0 },
+            }
+          ),
+          col(
+            "sr-3c-3",
+            33.34,
+            [
+              dividerBlock("sr-3c-3-rule", {
+                color: "#d4d4d8",
+                ...pad(0, 0, 12),
+                thickness: 1,
+              }),
+              headingBlock("sr-3c-3-title", 3, headingDoc(p("Audit exports")), {
+                ...pad(0, 0, 6),
+              }),
+              textBlock(
+                "sr-3c-3-body",
+                doc(p("Download signed CSV and JSON logs on demand.")),
+                {
+                  fontSize: 14,
+                  ...pad(0),
+                }
+              ),
+            ],
+            {
+              paddingLeft: 10,
+              phone: { paddingLeft: 0 },
+            }
+          ),
+        ],
+        {
+          backgroundColor: "#ffffff",
+          ...pad(24, 32),
+          phone: { ...pad(20, 20) },
+        }
+      )
+  );
+
+/** Framed editorial pull quote or customer testimonial with attribution. */
+export const pullQuote: TemplateSavedRow =
+  /* #__PURE__ */
+  defineSavedRow(
+    {
+      category: "content",
+      description:
+        "Framed pull quote or customer endorsement with attribution.",
+      exportName: "pullQuote",
+      id: "pull-quote",
+      inheritsEmailStyle: true,
+      name: "Pull quote",
+    },
+    () =>
+      singleColRow(
+        "sr-pq-row",
+        "sr-pq-col",
+        [
           textBlock(
-            "sr-feat3-text-1",
+            "sr-pq-box",
             doc(
               p(
-                "Start from a structured layout and tailor colors and fonts in seconds."
+                italic(
+                  "“Moving status check-ins out of real-time chat gave our engineers back two uninterrupted mornings every week.”"
+                ),
+                br(),
+                br(),
+                bold("Martin Lindholm"),
+                ", Engineering Director at Arbour"
               )
             ),
             {
-              color: "#475569",
-              fontSize: 14,
-              ...pad(0, 10, 8),
+              borderColor: "#d4d4d8",
+              borderStyle: "solid",
+              borderWidth: 1,
+              boxBackgroundColor: "#fafafa",
+              fontSize: 15,
+              ...pad(20, 22),
             }
           ),
-        ]),
-        col("sr-feat3-col-2", 33.33, [
-          textBlock("sr-feat3-num-2", doc(p(bold("02"))), {
-            color: "#1d4ed8",
-            fontSize: 12,
-            ...pad(8, 10, 4),
-          }),
-          headingBlock("sr-feat3-head-2", 3, headingDoc(p("Clean HTML")), {
-            color: "#0f172a",
-            fontSize: 16,
-            ...pad(0, 10, 6),
-          }),
+        ],
+        {
+          backgroundColor: "#ffffff",
+          ...pad(20, 32),
+          phone: { ...pad(18, 20) },
+        }
+      )
+  );
+
+/** Clean ordered three-step checklist row for onboarding or instructions. */
+export const numberedSteps: TemplateSavedRow =
+  /* #__PURE__ */
+  defineSavedRow(
+    {
+      category: "content",
+      description: "Ordered three-step onboarding or setup checklist.",
+      exportName: "numberedSteps",
+      id: "numbered-steps",
+      inheritsEmailStyle: true,
+      name: "Three-step checklist",
+    },
+    () =>
+      singleColRow(
+        "sr-ns-row",
+        "sr-ns-col",
+        [
+          headingBlock(
+            "sr-ns-title",
+            2,
+            headingDoc(p("Three steps to get started")),
+            {
+              ...pad(0, 0, 12),
+            }
+          ),
           textBlock(
-            "sr-feat3-text-2",
+            "sr-ns-list",
             doc(
-              p(
-                "Tested across Gmail, Apple Mail, and Outlook without bloated markup."
+              ol(
+                p(
+                  bold("Connect your data source: "),
+                  "Import existing records or link your primary repository."
+                ),
+                p(
+                  bold("Invite your team: "),
+                  "Assign view or edit roles so everyone works from one timeline."
+                ),
+                p(
+                  bold("Set your notification schedule: "),
+                  "Batch routine updates into a single daily or weekly summary."
+                )
               )
             ),
             {
-              color: "#475569",
-              fontSize: 14,
-              ...pad(0, 10, 8),
+              fontSize: 15,
+              ...pad(0),
             }
           ),
-        ]),
-        col("sr-feat3-col-3", 33.34, [
-          textBlock("sr-feat3-num-3", doc(p(bold("03"))), {
-            color: "#1d4ed8",
-            fontSize: 12,
-            ...pad(8, 10, 4),
-          }),
-          headingBlock("sr-feat3-head-3", 3, headingDoc(p("Full ownership")), {
-            color: "#0f172a",
-            fontSize: 16,
-            ...pad(0, 10, 6),
-          }),
-          textBlock(
-            "sr-feat3-text-3",
-            doc(
-              p(
-                "Store plain JSON documents in your own database and render on demand."
-              )
-            ),
-            {
-              color: "#475569",
-              fontSize: 14,
-              ...pad(0, 10, 8),
-            }
-          ),
-        ]),
-      ],
-      {
-        backgroundColor: "#ffffff",
-        ...pad(24, 18),
-        phone: { ...padX(12) },
-      }
-    )
-  );
-
-/** Three-column key metrics strip on a soft slate surface. */
-export const statStrip: TemplateSavedRow =
-  /* #__PURE__ */
-  defineSavedRow({ category: "content", name: "Key metrics strip" }, () =>
-    row(
-      "sr-stats-row",
-      [
-        col("sr-stats-col-1", 33.33, [
-          textBlock("sr-stats-val-1", doc(p(bold("99.98%"))), {
-            align: "center",
-            color: "#0f172a",
-            fontSize: 26,
-            ...pad(8, 8, 2),
-          }),
-          textBlock("sr-stats-lbl-1", doc(p("Delivery uptime")), {
-            align: "center",
-            color: "#475569",
-            fontSize: 13,
-            ...pad(0, 8, 8),
-          }),
-        ]),
-        col("sr-stats-col-2", 33.33, [
-          textBlock("sr-stats-val-2", doc(p(bold("42 ms"))), {
-            align: "center",
-            color: "#0f172a",
-            fontSize: 26,
-            ...pad(8, 8, 2),
-          }),
-          textBlock("sr-stats-lbl-2", doc(p("Median render time")), {
-            align: "center",
-            color: "#475569",
-            fontSize: 13,
-            ...pad(0, 8, 8),
-          }),
-        ]),
-        col("sr-stats-col-3", 33.34, [
-          textBlock("sr-stats-val-3", doc(p(bold("4.9 / 5"))), {
-            align: "center",
-            color: "#0f172a",
-            fontSize: 26,
-            ...pad(8, 8, 2),
-          }),
-          textBlock("sr-stats-lbl-3", doc(p("Customer rating")), {
-            align: "center",
-            color: "#475569",
-            fontSize: 13,
-            ...pad(0, 8, 8),
-          }),
-        ]),
-      ],
-      {
-        backgroundColor: "#f8fafc",
-        ...pad(20, 16),
-      }
-    )
-  );
-
-/** Highlighted customer quote box with attribution. */
-export const testimonialQuote: TemplateSavedRow =
-  /* #__PURE__ */
-  defineSavedRow({ category: "content", name: "Customer testimonial" }, () =>
-    singleColRow(
-      "sr-quote-row",
-      "sr-quote-col",
-      [
-        textBlock(
-          "sr-quote-box",
-          doc(
-            p(
-              italic(
-                "“Switching our product updates to reusable rows cut campaign prep from an entire afternoon to twenty minutes, and our support team finally stopped fielding Outlook layout tickets.”"
-              )
-            ),
-            p(bold("Priya Nair"), " · Head of Lifecycle, Brightline")
-          ),
-          {
-            borderColor: "#cbd5e1",
-            borderRadius: 8,
-            borderStyle: "solid",
-            borderWidth: 1,
-            boxBackgroundColor: "#f8fafc",
-            color: "#1e293b",
-            fontSize: 15,
-            ...pad(22, 24),
-            phone: { ...padX(18) },
-          }
-        ),
-      ],
-      {
-        backgroundColor: "#ffffff",
-        ...pad(24, 28),
-        phone: { ...padX(16) },
-      }
-    )
-  );
-
-/** Clean single-plan highlight card with included capabilities and upgrade CTA. */
-export const pricingHighlight: TemplateSavedRow =
-  /* #__PURE__ */
-  defineSavedRow({ category: "content", name: "Pricing highlight" }, () =>
-    singleColRow(
-      "sr-price-row",
-      "sr-price-col",
-      [
-        textBlock(
-          "sr-price-plan",
-          doc(p(tag("plan_name", [{ type: "bold" }]))),
-          {
-            color: "#1d4ed8",
-            fontSize: 13,
-            ...pad(0, 0, 4),
-          }
-        ),
-        headingBlock("sr-price-amount", 2, headingDoc(p("$49 per month")), {
-          color: "#0f172a",
-          fontSize: 28,
-          ...pad(0, 0, 8),
-        }),
-        textBlock(
-          "sr-price-desc",
-          doc(
-            p(
-              "Everything growing teams need to collaborate, review, and publish customer communications."
-            ),
-            ul(
-              p("Unlimited shared workspaces and saved rows"),
-              p("Automated accessibility and inbox-readiness checks"),
-              p("Priority email support with same-day response")
-            )
-          ),
-          {
-            color: "#334155",
-            fontSize: 15,
-            ...pad(0, 0, 18),
-          }
-        ),
-        buttonBlock(
-          "sr-price-cta",
-          "Upgrade to {{plan_name}}",
-          "{{upgrade_url}}",
-          {
-            align: "left",
-            backgroundColor: "#1d4ed8",
-            borderRadius: 6,
-            color: "#ffffff",
-            ...pad(0),
-          }
-        ),
-      ],
-      {
-        backgroundColor: "#ffffff",
-        ...pad(24, 28),
-        phone: { ...padX(16) },
-      },
-      {
-        backgroundColor: "#f8fafc",
-        borderColor: "#cbd5e1",
-        borderStyle: "solid",
-        borderWidth: 1,
-        ...pad(24),
-        phone: { ...padX(18) },
-      }
-    )
-  );
-
-/** Video Block spotlight row with headline, intro, and descriptive play line. */
-export const videoCard: TemplateSavedRow =
-  /* #__PURE__ */
-  defineSavedRow({ category: "content", name: "Video spotlight" }, () =>
-    singleColRow(
-      "sr-video-row",
-      "sr-video-col",
-      [
-        headingBlock(
-          "sr-video-title",
-          2,
-          headingDoc(p("Watch the 3-minute product walkthrough")),
-          {
-            color: "#0f172a",
-            fontSize: 22,
-            ...pad(0, 0, 8),
-          }
-        ),
-        textBlock(
-          "sr-video-intro",
-          doc(
-            p(
-              "See how teams build a complete release email from reusable rows and verify mobile layout in under three minutes."
-            )
-          ),
-          {
-            color: "#475569",
-            fontSize: 15,
-            ...pad(0, 0, 16),
-          }
-        ),
-        videoBlock("sr-video-block", {
-          alt: "Three-minute walkthrough of building a release email and checking mobile previews",
-          color: "#1d4ed8",
-          label: "Watch the 3-minute walkthrough",
-          ...pad(0),
-          play: "below",
-          thumbnail: "{{video_thumbnail_url}}",
-          url: "{{video_url}}",
-        }),
-      ],
-      {
-        backgroundColor: "#ffffff",
-        ...pad(28),
-        phone: { ...padX(20) },
-      }
-    )
-  );
-
-/** Warm signature block for plain-style letters and personal updates. */
-export const founderSignOff: TemplateSavedRow =
-  /* #__PURE__ */
-  defineSavedRow({ category: "content", name: "Founder sign-off" }, () =>
-    singleColRow(
-      "sr-signoff-row",
-      "sr-signoff-col",
-      [
-        textBlock(
-          "sr-signoff-note",
-          doc(
-            p(
-              "Thanks for reading — hit reply any time if you have questions, feedback, or ideas you want us to prioritize next."
-            ),
-            p(
-              "Warmly,",
-              br(),
-              tag("sender_name", [{ type: "bold" }]),
-              br(),
-              tag("sender_role")
-            )
-          ),
-          {
-            color: "#27272a",
-            fontSize: 15,
-            ...pad(8, 0),
-          }
-        ),
-      ],
-      {
-        backgroundColor: "#ffffff",
-        ...pad(12, 32, 24),
-        phone: { ...padX(20) },
-      }
-    )
+        ],
+        {
+          backgroundColor: "#ffffff",
+          ...pad(24, 32),
+          phone: { ...pad(20, 20) },
+        }
+      )
   );

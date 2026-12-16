@@ -1,34 +1,55 @@
 import type { TemplateSavedRow } from "../types.js";
 import {
-  featureGridThreeCol,
-  featureGridTwoCol,
-  founderSignOff,
-  pricingHighlight,
-  statStrip,
-  testimonialQuote,
-  videoCard,
+  numberedSteps,
+  pullQuote,
+  threeColumnRow,
+  twoColumnCards,
 } from "./content.js";
-import { ctaBannerDark, ctaBannerSoft } from "./cta.js";
-import { footerDark, footerLight, socialBar } from "./footers.js";
-import { headerMinimal, headerWithNav } from "./headers.js";
-import { heroCentered, heroSplit } from "./heroes.js";
+import { ctaBandDark, ctaCard, planCard } from "./conversion.js";
+import {
+  codeBox,
+  lineItemsTable,
+  metadataTable,
+  metricsStrip,
+} from "./data.js";
+import {
+  footerMarketing,
+  footerTransactional,
+  personalSignOff,
+} from "./footers.js";
+import {
+  headerAnnouncement,
+  headerNavigation,
+  headerWordmark,
+} from "./headers.js";
+import { heroCentered, heroDarkBand, heroMinimal } from "./heroes.js";
 
-/** All 16 Saved Rows in catalog order, ready for `<mailquilt-editor>`'s `savedRows` property. */
+/** All 20 Saved Rows in catalog order, ready for `<mailquilt-editor>`'s `savedRows` property. */
 export const SAVED_ROWS: readonly TemplateSavedRow[] = [
-  headerMinimal,
-  headerWithNav,
+  // Headers (3)
+  headerWordmark,
+  headerNavigation,
+  headerAnnouncement,
+  // Heroes (3)
+  heroMinimal,
   heroCentered,
-  heroSplit,
-  featureGridTwoCol,
-  featureGridThreeCol,
-  statStrip,
-  testimonialQuote,
-  ctaBannerDark,
-  ctaBannerSoft,
-  pricingHighlight,
-  videoCard,
-  founderSignOff,
-  socialBar,
-  footerLight,
-  footerDark,
+  heroDarkBand,
+  // Content (4)
+  twoColumnCards,
+  threeColumnRow,
+  pullQuote,
+  numberedSteps,
+  // Data & commerce (4)
+  lineItemsTable,
+  metadataTable,
+  codeBox,
+  metricsStrip,
+  // Conversion (3)
+  ctaCard,
+  ctaBandDark,
+  planCard,
+  // Footers (3)
+  footerMarketing,
+  footerTransactional,
+  personalSignOff,
 ];

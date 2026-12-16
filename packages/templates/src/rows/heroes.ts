@@ -1,161 +1,173 @@
 import {
-  bold,
   buttonBlock,
-  col,
   defineSavedRow,
   doc,
   headingBlock,
   headingDoc,
-  imageBlock,
   p,
   pad,
   padX,
-  row,
   singleColRow,
   textBlock,
 } from "../builders.js";
 import type { TemplateSavedRow } from "../types.js";
 
-/** Centered eyebrow, headline, subhead, and primary Button. */
-export const heroCentered: TemplateSavedRow =
+/** Left-aligned editorial hero that inherits the email's Style mode typography and button colors. */
+export const heroMinimal: TemplateSavedRow =
   /* #__PURE__ */
-  defineSavedRow({ category: "hero", name: "Centered hero" }, () =>
-    singleColRow(
-      "sr-hero-center-row",
-      "sr-hero-center-col",
-      [
-        textBlock("sr-hero-center-eyebrow", doc(p(bold("FEATURED UPDATE"))), {
-          align: "center",
-          color: "#1d4ed8",
-          fontSize: 12,
-          ...pad(0, 0, 8),
-        }),
-        headingBlock(
-          "sr-hero-center-title",
-          1,
-          headingDoc(p("Send clearer customer updates in half the time")),
-          {
-            align: "center",
-            color: "#0f172a",
-            fontSize: 32,
-            ...pad(0, 0, 12),
-            phone: { fontSize: 26 },
-          }
-        ),
-        textBlock(
-          "sr-hero-center-sub",
-          doc(
-            p(
-              "Build structured emails from reusable rows, check readability before sending, and export reliable HTML for every inbox."
-            )
+  defineSavedRow(
+    {
+      category: "heroes",
+      description: "Left-aligned headline, lead paragraph, and primary button.",
+      exportName: "heroMinimal",
+      id: "hero-minimal",
+      inheritsEmailStyle: true,
+      name: "Left-aligned hero",
+    },
+    () =>
+      singleColRow(
+        "sr-hm-row",
+        "sr-hm-col",
+        [
+          headingBlock(
+            "sr-hm-title",
+            1,
+            headingDoc(p("State your primary announcement clearly")),
+            {
+              ...pad(0, 0, 12),
+              phone: { fontSize: 25 },
+            }
           ),
-          {
-            align: "center",
-            color: "#475569",
-            fontSize: 16,
-            ...pad(0, 12, 20),
-            phone: { ...padX(0) },
-          }
-        ),
-        buttonBlock(
-          "sr-hero-center-cta",
-          "Explore the new workflow",
-          "{{cta_url}}",
-          {
-            align: "center",
-            backgroundColor: "#1d4ed8",
-            borderRadius: 8,
-            color: "#ffffff",
-            ...pad(4, 0, 0),
-          }
-        ),
-      ],
-      {
-        backgroundColor: "#ffffff",
-        ...pad(40, 32),
-        phone: {
-          ...pad(28, 20),
-        },
-      }
-    )
+          textBlock(
+            "sr-hm-body",
+            doc(
+              p(
+                "Give readers one clear reason to read on and one direct next step, keeping the opening easy to scan on desktop and phone."
+              )
+            ),
+            {
+              ...pad(0, 0, 22),
+            }
+          ),
+          buttonBlock("sr-hm-cta", "Read the full update", "{{cta_url}}", {
+            align: "left",
+            ...pad(0),
+          }),
+        ],
+        {
+          backgroundColor: "#ffffff",
+          ...pad(32, 32, 28),
+          phone: { ...pad(24, 20, 24) },
+        }
+      )
   );
 
-/** Two-column hero pairing left-aligned copy and CTA with a visual slot. */
-export const heroSplit: TemplateSavedRow =
+/** Centered typographic hero inheriting Email style defaults. */
+export const heroCentered: TemplateSavedRow =
   /* #__PURE__ */
-  defineSavedRow({ category: "hero", name: "Split hero" }, () =>
-    row(
-      "sr-hero-split-row",
-      [
-        col(
-          "sr-hero-split-copy-col",
-          50,
-          [
-            headingBlock(
-              "sr-hero-split-title",
-              2,
-              headingDoc(p("Ship every campaign with confidence")),
-              {
-                color: "#0f172a",
-                fontSize: 24,
-                ...pad(0, 12, 10, 0),
-                phone: { paddingRight: 0 },
-              }
+  defineSavedRow(
+    {
+      category: "heroes",
+      description: "Centered headline, supporting copy, and primary button.",
+      exportName: "heroCentered",
+      id: "hero-centered",
+      inheritsEmailStyle: true,
+      name: "Centered hero",
+    },
+    () =>
+      singleColRow(
+        "sr-hc-row",
+        "sr-hc-col",
+        [
+          headingBlock(
+            "sr-hc-title",
+            1,
+            headingDoc(p("A focused headline centered for launches")),
+            {
+              align: "center",
+              ...pad(0, 0, 12),
+              phone: { fontSize: 25 },
+            }
+          ),
+          textBlock(
+            "sr-hc-body",
+            doc(
+              p(
+                "Keep supporting copy to two lines so the primary button stays immediately visible on phones."
+              )
             ),
-            textBlock(
-              "sr-hero-split-body",
-              doc(
-                p(
-                  "Review desktop and phone previews side by side so your layout stays crisp before a single message goes out."
-                )
-              ),
-              {
-                color: "#475569",
-                fontSize: 15,
-                ...pad(0, 12, 18, 0),
-                phone: { paddingRight: 0 },
-              }
+            {
+              align: "center",
+              ...pad(0, 16, 22),
+              phone: { ...padX(0) },
+            }
+          ),
+          buttonBlock("sr-hc-cta", "Explore the release", "{{cta_url}}", {
+            align: "center",
+            ...pad(0),
+          }),
+        ],
+        {
+          backgroundColor: "#ffffff",
+          ...pad(36, 32),
+          phone: { ...pad(28, 20) },
+        }
+      )
+  );
+
+/** High-contrast dark ink hero band with crisp white copy and inverted button. */
+export const heroDarkBand: TemplateSavedRow =
+  /* #__PURE__ */
+  defineSavedRow(
+    {
+      category: "heroes",
+      description:
+        "High-contrast dark band with inverted button for major launches.",
+      exportName: "heroDarkBand",
+      id: "hero-dark-band",
+      inheritsEmailStyle: false,
+      name: "Dark hero band",
+    },
+    () =>
+      singleColRow(
+        "sr-hd-row",
+        "sr-hd-col",
+        [
+          headingBlock(
+            "sr-hd-title",
+            1,
+            headingDoc(p("Introducing Offline Sync")),
+            {
+              color: "#ffffff",
+              ...pad(0, 0, 12),
+              phone: { fontSize: 26 },
+            }
+          ),
+          textBlock(
+            "sr-hd-body",
+            doc(
+              p(
+                "Keep working without Wi-Fi. Edits stay cached locally and reconcile cleanly the instant you reconnect."
+              )
             ),
-            buttonBlock(
-              "sr-hero-split-cta",
-              "Open your workspace",
-              "{{app_url}}",
-              {
-                align: "left",
-                backgroundColor: "#0f172a",
-                borderRadius: 6,
-                color: "#ffffff",
-                ...pad(0),
-              }
-            ),
-          ],
-          {
-            paddingBottom: 8,
-            paddingTop: 8,
-            verticalAlign: "middle",
-          }
-        ),
-        col(
-          "sr-hero-split-media-col",
-          50,
-          [
-            imageBlock("sr-hero-split-img", {
-              alt: "Overview of the campaign workspace and live preview",
-              borderRadius: 8,
-              ...pad(0, 0, 0, 8),
-              phone: { paddingLeft: 0, paddingTop: 16 },
-              src: "{{hero_image_url}}",
-            }),
-          ],
-          { verticalAlign: "middle" }
-        ),
-      ],
-      {
-        backgroundColor: "#ffffff",
-        ...pad(32, 28),
-        phone: {
-          ...pad(24, 20),
-        },
-      }
-    )
+            {
+              color: "#d4d4d8",
+              fontSize: 16,
+              ...pad(0, 0, 24),
+            }
+          ),
+          buttonBlock("sr-hd-cta", "Try it now", "{{app_url}}", {
+            align: "left",
+            backgroundColor: "#ffffff",
+            borderRadius: 6,
+            color: "#111113",
+            ...pad(0),
+          }),
+        ],
+        {
+          backgroundColor: "#111113",
+          ...pad(40, 32),
+          phone: { ...pad(30, 20) },
+        }
+      )
   );

@@ -8,7 +8,6 @@ import { createEmail, loadBlocksDocument } from "@mailquilt/core";
 import type { BlocksDocument, Row } from "@mailquilt/core";
 import { MERGE_TAG } from "@mailquilt/core/internal";
 import { renderEmail } from "@mailquilt/renderer";
-import * as templatesPkg from "@mailquilt/templates";
 import {
   SAVED_ROW_CATEGORIES,
   SAVED_ROWS,
@@ -22,7 +21,6 @@ import type {
 } from "@mailquilt/templates";
 
 import { fillMergeTags } from "../docs/_code/fill-merge-tags.js";
-import { art } from "./example-art";
 import { emailShape, htmlSize } from "./measure";
 
 const slugFromExport = (name: string) =>
@@ -32,36 +30,10 @@ const slugFromExport = (name: string) =>
     .replaceAll(/^-|-$/gu, "")
     .toLowerCase();
 
-const camelFromName = (name: string) =>
-  name
-    .toLowerCase()
-    .replaceAll(/[^a-z0-9]+(?<next>.)/gu, (...args) => {
-      const groups = args.at(-1) as { next?: string } | undefined;
-      return (groups?.next ?? "").toUpperCase();
-    })
-    .replaceAll(/[^a-zA-Z0-9]/gu, "");
-
-/** Reverse lookup from exported template object -> exact named export identifier. */
-const EXPORT_NAMES = new Map<unknown, string>();
-for (const [key, value] of Object.entries(templatesPkg)) {
-  if (
-    value &&
-    typeof value === "object" &&
-    !Array.isArray(value) &&
-    key !== "default"
-  ) {
-    EXPORT_NAMES.set(value, key);
-  }
-}
-
-/** Sample values from TEMPLATE_MERGE_TAGS, with offline SVG data URIs for media tags. */
-const TEMPLATE_SAMPLES: Record<string, string> = {
-  ...Object.fromEntries(
-    TEMPLATE_MERGE_TAGS.map(({ name, sample }) => [name, sample ?? name])
-  ),
-  hero_image_url: art.workspace,
-  video_thumbnail_url: art.folders,
-};
+/** Sample values from TEMPLATE_MERGE_TAGS for realistic gallery previews. */
+const TEMPLATE_SAMPLES: Record<string, string> = Object.fromEntries(
+  TEMPLATE_MERGE_TAGS.map(({ name, sample }) => [name, sample ?? name])
+);
 
 const starterCategoryLabel = new Map(
   STARTER_EMAIL_CATEGORIES.map(({ id, label }) => [id, label])
@@ -96,31 +68,6 @@ interface RenderedAssetBundle {
   readonly preview: string;
 }
 
-const SAVED_ROW_DESCRIPTIONS: Record<string, string> = {
-  ctaBannerDark:
-    "High-contrast dark band with headline, copy, and primary button.",
-  ctaBannerSoft:
-    "Light tinted callout card for secondary promotions or prompts.",
-  featureGridThreeCol:
-    "Three equal columns that stack cleanly on phone screens.",
-  featureGridTwoCol:
-    "Two balanced feature columns with icons, headings, and copy.",
-  footerDark: "Dark legal footer with unsubscribe link and company address.",
-  footerLight: "Light legal footer with unsubscribe link and company address.",
-  founderSignOff: "Personal closing note with sender name and role.",
-  headerMinimal: "Single-row brand wordmark for clean transactional emails.",
-  headerWithNav: "Brand wordmark paired with right-aligned navigation links.",
-  heroCentered: "Centered headline, lead copy, and primary action button.",
-  heroSplit:
-    "Two-column opening with copy on the left and visual on the right.",
-  pricingHighlight:
-    "Focused plan card with price callout, feature list, and CTA.",
-  socialBar: "Centered row of social profile links with email-safe icons.",
-  statStrip: "Three-column metrics row for key numbers and short labels.",
-  testimonialQuote: "Customer quote block with attribution and subtle framing.",
-  videoCard: "Linked video thumbnail with play button and supporting caption.",
-};
-
 const wrapSavedRowDocument = (row: TemplateSavedRow): BlocksDocument => {
   const base = createEmail();
   return {
@@ -132,9 +79,10 @@ const wrapSavedRowDocument = (row: TemplateSavedRow): BlocksDocument => {
       language: "en",
       preheader: `${row.name} Saved Row preview`,
       style: {
-        buttonBackgroundColor: "#111113",
+        buttonBackgroundColor: "#18181b",
         buttonBorderRadius: 6,
         emailBackgroundColor: "#ffffff",
+        linkColor: "#18181b",
         textColor: "#18181b",
       },
     },
@@ -205,37 +153,32 @@ const getRenderedBundles = () => {
   if (!cachedBundles) {
     cachedBundles = Promise.all([
       Promise.all(
-        STARTER_EMAILS.map((item: TemplateStarterEmail) => {
-          const exportName = EXPORT_NAMES.get(item) ?? camelFromName(item.name);
-          return renderBundle({
+        STARTER_EMAILS.map((item: TemplateStarterEmail) =>
+          renderBundle({
             category: item.category,
             categoryLabel:
               starterCategoryLabel.get(item.category) ?? item.category,
             description: item.description,
             document: item.email as unknown as BlocksDocument,
-            exportName,
+            exportName: item.exportName,
             kind: "starter",
             name: item.name,
-          });
-        })
+          })
+        )
       ),
       Promise.all(
-        SAVED_ROWS.map((item: TemplateSavedRow) => {
-          const exportName = EXPORT_NAMES.get(item) ?? camelFromName(item.name);
-          const label =
-            savedRowCategoryLabel.get(item.category) ?? item.category;
-          return renderBundle({
+        SAVED_ROWS.map((item: TemplateSavedRow) =>
+          renderBundle({
             category: item.category,
-            categoryLabel: label,
-            description:
-              SAVED_ROW_DESCRIPTIONS[exportName] ??
-              "Reusable email row ready to drop into any template.",
+            categoryLabel:
+              savedRowCategoryLabel.get(item.category) ?? item.category,
+            description: item.description,
             document: wrapSavedRowDocument(item),
-            exportName,
+            exportName: item.exportName,
             kind: "row",
             name: item.name,
-          });
-        })
+          })
+        )
       ),
     ]).then(([starters, rows]) => ({ rows, starters }));
   }

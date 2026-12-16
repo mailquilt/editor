@@ -10,141 +10,168 @@ import {
   singleColRow,
   socialBlock,
   tag,
+  tagLink,
   textBlock,
 } from "../builders.js";
 import type { TemplateSavedRow } from "../types.js";
 
-/** Centered Social Block row for light email layouts. */
-export const socialBar: TemplateSavedRow =
+/** Compliant marketing and editorial footer with parameterized social links and unsubscribe. */
+export const footerMarketing: TemplateSavedRow =
   /* #__PURE__ */
-  defineSavedRow({ category: "footer", name: "Social links bar" }, () =>
-    singleColRow(
-      "sr-social-row",
-      "sr-social-col",
-      [
-        socialBlock(
-          "sr-social-links",
-          [
-            { network: "website", url: "{{website_url}}" },
+  defineSavedRow(
+    {
+      category: "footers",
+      description:
+        "Marketing footer with social icons, physical address, preferences, and unsubscribe link.",
+      exportName: "footerMarketing",
+      id: "footer-marketing",
+      inheritsEmailStyle: true,
+      name: "Marketing footer",
+    },
+    () =>
+      singleColRow(
+        "sr-fm-row",
+        "sr-fm-col",
+        [
+          socialBlock(
+            "sr-fm-social",
+            [
+              { network: "website", url: "{{website_url}}" },
+              { network: "linkedin", url: "{{social_linkedin_url}}" },
+              { network: "x", url: "{{social_x_url}}" },
+            ],
             {
-              network: "linkedin",
-              url: "https://linkedin.com/company/northstar",
-            },
-            { network: "x", url: "https://x.com/northstar" },
-            { network: "youtube", url: "https://youtube.com/@northstar" },
-          ],
-          {
-            align: "center",
-            iconSize: 32,
-            iconStyle: "color",
-            ...pad(8, 0),
-          }
-        ),
-      ],
-      {
-        backgroundColor: "#ffffff",
-        ...pad(16, 24),
-      }
-    )
-  );
-
-/** Clean light footer with company address, preferences, and unsubscribe link. */
-export const footerLight: TemplateSavedRow =
-  /* #__PURE__ */
-  defineSavedRow({ category: "footer", name: "Light footer" }, () =>
-    singleColRow(
-      "sr-footer-light-row",
-      "sr-footer-light-col",
-      [
-        dividerBlock("sr-footer-light-rule", {
-          color: "#d4d4d8",
-          ...pad(0, 0, 18),
-          thickness: 1,
-        }),
-        textBlock(
-          "sr-footer-light-text",
-          doc(
-            p(
-              tag("company_name"),
-              " · ",
-              tag("company_address"),
-              br(),
-              linkText("Manage email preferences", "{{preferences_url}}"),
-              " · ",
-              linkText("Unsubscribe", "{{unsubscribe_url}}")
-            )
+              align: "center",
+              iconSize: 32,
+              iconStyle: "color",
+              ...pad(0, 0, 12),
+            }
           ),
-          {
-            align: "center",
-            color: "#52525b",
-            fontSize: 13,
-            ...pad(0),
-          }
-        ),
-      ],
-      {
-        backgroundColor: "#f4f4f5",
-        ...pad(20, 28, 28),
-        phone: { ...padX(20) },
-      }
-    )
+          textBlock(
+            "sr-fm-text",
+            doc(
+              p(
+                tag("company_name"),
+                " — ",
+                tag("company_address"),
+                br(),
+                linkText("Manage preferences", "{{preferences_url}}"),
+                "  |  ",
+                linkText("Unsubscribe", "{{unsubscribe_url}}")
+              )
+            ),
+            {
+              align: "center",
+              color: "#52525b",
+              fontSize: 13,
+              ...pad(0),
+            }
+          ),
+        ],
+        {
+          backgroundColor: "#f4f4f5",
+          ...pad(22, 32, 28),
+          phone: { ...padX(20) },
+        }
+      )
   );
 
-/** High-contrast dark footer with white social icons, address, and unsubscribe link. */
-export const footerDark: TemplateSavedRow =
+/** Clean transactional footer with company address and support contact (no marketing unsubscribe). */
+export const footerTransactional: TemplateSavedRow =
   /* #__PURE__ */
-  defineSavedRow({ category: "footer", name: "Dark footer" }, () =>
-    singleColRow(
-      "sr-footer-dark-row",
-      "sr-footer-dark-col",
-      [
-        socialBlock(
-          "sr-footer-dark-social",
-          [
-            { network: "website", url: "{{website_url}}" },
-            {
-              network: "linkedin",
-              url: "https://linkedin.com/company/northstar",
-            },
-            { network: "x", url: "https://x.com/northstar" },
-          ],
-          {
-            align: "center",
-            iconSize: 32,
-            iconStyle: "white",
+  defineSavedRow(
+    {
+      category: "footers",
+      description:
+        "Transactional footer with business address and support contact, omitting marketing opt-out.",
+      exportName: "footerTransactional",
+      id: "footer-transactional",
+      inheritsEmailStyle: true,
+      name: "Transactional footer",
+    },
+    () =>
+      singleColRow(
+        "sr-ft-row",
+        "sr-ft-col",
+        [
+          dividerBlock("sr-ft-rule", {
+            color: "#e4e4e7",
             ...pad(0, 0, 16),
-          }
-        ),
-        dividerBlock("sr-footer-dark-rule", {
-          color: "#3f3f46",
-          ...pad(0, 0, 16),
-          thickness: 1,
-        }),
-        textBlock(
-          "sr-footer-dark-text",
-          doc(
-            p(
-              tag("company_name"),
-              " · ",
-              tag("company_address"),
-              br(),
-              linkText("Manage email preferences", "{{preferences_url}}"),
-              " · ",
-              linkText("Unsubscribe", "{{unsubscribe_url}}")
-            )
+            thickness: 1,
+          }),
+          textBlock(
+            "sr-ft-text",
+            doc(
+              p(
+                tag("company_name"),
+                " — ",
+                tag("company_address"),
+                br(),
+                "Questions? Contact ",
+                tagLink("support_email", "mailto:{{support_email}}")
+              )
+            ),
+            {
+              color: "#52525b",
+              fontSize: 13,
+              ...pad(0),
+            }
           ),
-          {
-            align: "center",
-            color: "#d4d4d8",
-            fontSize: 13,
-            ...pad(0),
-          }
-        ),
-      ],
-      {
-        backgroundColor: "#18181b",
-        ...pad(28, 28, 32),
-        phone: { ...padX(20) },
-      }
-    )
+        ],
+        {
+          backgroundColor: "#f4f4f5",
+          ...pad(16, 32, 24),
+          phone: { ...padX(20) },
+        }
+      )
+  );
+
+/** Personal sender sign-off for plain letters, check-ins, and onboarding notes. */
+export const personalSignOff: TemplateSavedRow =
+  /* #__PURE__ */
+  defineSavedRow(
+    {
+      category: "footers",
+      description: "Conversational closing line with sender name and role.",
+      exportName: "personalSignOff",
+      id: "personal-sign-off",
+      inheritsEmailStyle: true,
+      name: "Personal sign-off",
+    },
+    () =>
+      singleColRow(
+        "sr-ps-row",
+        "sr-ps-col",
+        [
+          textBlock(
+            "sr-ps-note",
+            doc(p("Reply directly to this email if you have any questions.")),
+            {
+              fontSize: 15,
+              ...pad(0, 0, 14),
+            }
+          ),
+          textBlock(
+            "sr-ps-text",
+            doc(
+              p(
+                "Best,",
+                br(),
+                tag("sender_name", [{ type: "bold" }]),
+                br(),
+                tag("sender_role")
+              )
+            ),
+            {
+              fontSize: 15,
+              ...pad(0),
+            }
+          ),
+        ],
+        {
+          backgroundColor: "#ffffff",
+          ...pad(12, 32, 24),
+          phone: { ...pad(10, 20, 20) },
+        }
+      )
   );

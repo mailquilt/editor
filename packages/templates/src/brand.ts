@@ -1,0 +1,673 @@
+import type {
+  BrandTokens,
+  TemplateBlock,
+  TemplateButtonBlockProps,
+  TemplateDocument,
+  TemplateImageBlockProps,
+  TemplateRichTextDocument,
+  TemplateRichTextHeadingDocument,
+  TemplateRichTextInline,
+  TemplateRichTextMark,
+  TemplateRichTextParagraph,
+  TemplateRow,
+  TemplateSavedRow,
+  TemplateStarterEmail,
+  TemplateVideoBlockProps,
+} from "./types.js";
+
+export type { BrandTokens } from "./types.js";
+
+const HEX_6 = /^#(?<r>[0-9a-f]{2})(?<g>[0-9a-f]{2})(?<b>[0-9a-f]{2})$/iu;
+const HEX_3 = /^#(?<r>[0-9a-f])(?<g>[0-9a-f])(?<b>[0-9a-f])$/iu;
+const MERGE_TAG_RE = /\{\{\s*(?<name>[a-zA-Z0-9_.-]+)\s*\}\}/gu;
+
+const parseHexRgb = (hex: string): [number, number, number] | null => {
+  const m6 = HEX_6.exec(hex.trim())?.groups;
+  if (m6?.r && m6.g && m6.b) {
+    return [
+      Number.parseInt(m6.r, 16),
+      Number.parseInt(m6.g, 16),
+      Number.parseInt(m6.b, 16),
+    ];
+  }
+  const m3 = HEX_3.exec(hex.trim())?.groups;
+  if (m3?.r && m3.g && m3.b) {
+    return [
+      Number.parseInt(m3.r.repeat(2), 16),
+      Number.parseInt(m3.g.repeat(2), 16),
+      Number.parseInt(m3.b.repeat(2), 16),
+    ];
+  }
+  return null;
+};
+
+const linearize = (channel: number): number => {
+  const s = channel / 255;
+  return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+};
+
+const relativeLuminance = (hex: string): number | null => {
+  const rgb = parseHexRgb(hex);
+  if (!rgb) {
+    return null;
+  }
+  return (
+    0.2126 * linearize(rgb[0]) +
+    0.7152 * linearize(rgb[1]) +
+    0.0722 * linearize(rgb[2])
+  );
+};
+
+const contrastRatio = (l1: number, l2: number): number => {
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+};
+
+const hexContrast = (a: string, b: string): number | null => {
+  const la = relativeLuminance(a);
+  const lb = relativeLuminance(b);
+  if (la === null || lb === null) {
+    return null;
+  }
+  return contrastRatio(la, lb);
+};
+
+/**
+ * Returns `"#ffffff"` or `"#111113"` — whichever achieves higher WCAG contrast
+ * against `backgroundHex`. Falls back to `"#ffffff"` for non-hex values.
+ */
+export const contrastTextColor = (backgroundHex: string): string => {
+  const lum = relativeLuminance(backgroundHex);
+  if (lum === null) {
+    return "#ffffff";
+  }
+  const whiteRatio = contrastRatio(1, lum);
+  const inkRatio = contrastRatio(lum, 0.0056);
+  return whiteRatio >= inkRatio ? "#ffffff" : "#111113";
+};
+
+const sanitizeRadius = (radius: number | undefined): number | undefined =>
+  radius !== undefined && Number.isFinite(radius)
+    ? Math.max(0, Math.min(100, Math.round(radius)))
+    : undefined;
+
+const readableColorOn = (
+  preferred: string | undefined,
+  surface: string
+): string => {
+  if (preferred) {
+    const ratio = hexContrast(preferred, surface);
+    if (ratio === null || ratio >= 4.5) {
+      return preferred;
+    }
+  }
+  return contrastTextColor(surface);
+};
+
+/** Pure ES2023 deep clone for JSON-only Format v7 structures. */
+const cloneValue = <T>(value: T): T => {
+  if (Array.isArray(value)) {
+    return value.map((item) => cloneValue(item)) as T;
+  }
+  if (value !== null && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value)) {
+      if (entry !== undefined) {
+        out[key] = cloneValue(entry);
+      }
+    }
+    return out as T;
+  }
+  return value;
+};
+
+const isDarkHex = (hex: string | undefined): boolean => {
+  if (!hex) {
+    return false;
+  }
+  const lum = relativeLuminance(hex);
+  return lum !== null && lum < 0.18;
+};
+
+const replaceTagsInString = (
+  input: string,
+  values: Readonly<Record<string, string>>
+): string =>
+  input.replaceAll(MERGE_TAG_RE, (match, name: string) =>
+    Object.hasOwn(values, name) ? (values[name] as string) : match
+  );
+
+const replaceNonEmptyString = (
+  input: string,
+  values: Readonly<Record<string, string>>
+): string => {
+  const replaced = replaceTagsInString(input, values);
+  return replaced.trim().length > 0 ? replaced : input;
+};
+
+const replaceMarks = (
+  marks: readonly TemplateRichTextMark[] | undefined,
+  values: Readonly<Record<string, string>>
+): TemplateRichTextMark[] | undefined => {
+  if (!marks) {
+    return undefined;
+  }
+  return marks.map((mark) =>
+    mark.type === "link"
+      ? {
+          attrs: { href: replaceNonEmptyString(mark.attrs.href, values) },
+          type: "link",
+        }
+      : { ...mark }
+  );
+};
+
+const replaceInlineNode = (
+  node: TemplateRichTextInline,
+  values: Readonly<Record<string, string>>
+): TemplateRichTextInline | null => {
+  const marks = replaceMarks(node.marks, values);
+  if (node.type === "mergeTag" && Object.hasOwn(values, node.attrs.name)) {
+    const replaced = values[node.attrs.name] as string;
+    if (replaced.length === 0) {
+      return null;
+    }
+    return marks === undefined
+      ? { text: replaced, type: "text" }
+      : { marks, text: replaced, type: "text" };
+  }
+  if (node.type === "text") {
+    const text = replaceTagsInString(node.text, values);
+    if (text.length === 0) {
+      return null;
+    }
+    return marks === undefined
+      ? { text, type: "text" }
+      : { marks, text, type: "text" };
+  }
+  if (node.type === "mergeTag") {
+    return marks === undefined
+      ? { attrs: { ...node.attrs }, type: "mergeTag" }
+      : { attrs: { ...node.attrs }, marks, type: "mergeTag" };
+  }
+  return marks === undefined
+    ? { type: "hardBreak" }
+    : { marks, type: "hardBreak" };
+};
+
+const replaceParagraph = (
+  paragraph: TemplateRichTextParagraph,
+  values: Readonly<Record<string, string>>
+): TemplateRichTextParagraph => {
+  if (paragraph.content === undefined) {
+    return { type: "paragraph" };
+  }
+  const content: TemplateRichTextInline[] = [];
+  for (const node of paragraph.content) {
+    const next = replaceInlineNode(node, values);
+    if (next !== null) {
+      content.push(next);
+    }
+  }
+  return content.length === 0
+    ? { type: "paragraph" }
+    : { content, type: "paragraph" };
+};
+
+const replaceRichTextDoc = (
+  document: TemplateRichTextDocument,
+  values: Readonly<Record<string, string>>
+): TemplateRichTextDocument => ({
+  content: document.content.map((node) =>
+    node.type === "paragraph"
+      ? replaceParagraph(node, values)
+      : {
+          content: node.content.map((item) => ({
+            content: [replaceParagraph(item.content[0], values)],
+            type: "listItem",
+          })),
+          type: node.type,
+        }
+  ),
+  type: "doc",
+});
+
+const replaceHeadingDoc = (
+  document: TemplateRichTextHeadingDocument,
+  values: Readonly<Record<string, string>>
+): TemplateRichTextHeadingDocument => ({
+  content: document.content.map((para) => replaceParagraph(para, values)),
+  type: "doc",
+});
+
+interface BlockBrandContext {
+  readonly brand: BrandTokens;
+  readonly mode: "document" | "row";
+  readonly onDarkRow: boolean;
+  readonly paperSwitchedToDark: boolean;
+  readonly previousAccent?: string | undefined;
+  readonly previousTextColor?: string | undefined;
+  readonly radius: number | undefined;
+  readonly surfaceBg: string;
+}
+
+const matchesColor = (
+  actual: string | undefined,
+  expected: string | undefined
+): boolean =>
+  actual !== undefined &&
+  expected !== undefined &&
+  actual.toLowerCase() === expected.toLowerCase();
+
+const brandTextColor = (
+  currentColor: string | undefined,
+  boxBackgroundColor: string | undefined,
+  context: BlockBrandContext
+): string | undefined => {
+  const surface = boxBackgroundColor ?? context.surfaceBg;
+  if (
+    context.paperSwitchedToDark &&
+    !boxBackgroundColor &&
+    currentColor !== undefined
+  ) {
+    const ratio = hexContrast(currentColor, surface);
+    if (ratio !== null && ratio < 4.5) {
+      return readableColorOn(context.brand.textColor, surface);
+    }
+  }
+  if (
+    context.brand.accentColor &&
+    matchesColor(currentColor, context.previousAccent) &&
+    !matchesColor(currentColor, context.previousTextColor)
+  ) {
+    const accentRatio = hexContrast(context.brand.accentColor, surface);
+    if (accentRatio === null || accentRatio >= 4.5) {
+      return context.brand.accentColor;
+    }
+  }
+  return currentColor;
+};
+
+const brandButtonProps = (
+  props: TemplateButtonBlockProps,
+  { brand, mode, onDarkRow, previousAccent, radius }: BlockBrandContext
+): TemplateButtonBlockProps => {
+  const next = { ...props };
+  if (brand.values) {
+    next.label = replaceNonEmptyString(next.label, brand.values);
+    if (next.href !== undefined) {
+      next.href = replaceNonEmptyString(next.href, brand.values);
+    }
+  }
+  if (
+    radius !== undefined &&
+    (mode === "row" || next.borderRadius !== undefined)
+  ) {
+    next.borderRadius = radius;
+  }
+  if (!brand.accentColor || onDarkRow) {
+    return next;
+  }
+  if (mode === "row") {
+    if (next.backgroundColor === undefined) {
+      next.backgroundColor = brand.accentColor;
+      next.color = contrastTextColor(brand.accentColor);
+    }
+    return next;
+  }
+  if (
+    next.backgroundColor !== undefined &&
+    previousAccent !== undefined &&
+    matchesColor(next.backgroundColor, previousAccent)
+  ) {
+    next.backgroundColor = brand.accentColor;
+    next.color = contrastTextColor(brand.accentColor);
+  } else if (next.backgroundColor === undefined) {
+    next.color = contrastTextColor(brand.accentColor);
+  }
+  return next;
+};
+
+const brandImageProps = (
+  props: TemplateImageBlockProps,
+  values: Readonly<Record<string, string>> | undefined
+): TemplateImageBlockProps => {
+  const next = { ...props };
+  if (!values) {
+    return next;
+  }
+  if (next.src !== undefined) {
+    next.src = replaceNonEmptyString(next.src, values);
+  }
+  if (next.href !== undefined) {
+    next.href = replaceNonEmptyString(next.href, values);
+  }
+  if (next.alt !== undefined) {
+    next.alt = replaceTagsInString(next.alt, values);
+  }
+  return next;
+};
+
+const brandVideoProps = (
+  props: TemplateVideoBlockProps,
+  context: BlockBrandContext
+): TemplateVideoBlockProps => {
+  const next = { ...props };
+  if (context.brand.values) {
+    if (next.url !== undefined) {
+      next.url = replaceNonEmptyString(next.url, context.brand.values);
+    }
+    if (next.thumbnail !== undefined) {
+      next.thumbnail = replaceNonEmptyString(
+        next.thumbnail,
+        context.brand.values
+      );
+    }
+    if (next.label !== undefined) {
+      next.label = replaceTagsInString(next.label, context.brand.values);
+    }
+  }
+  if (context.brand.accentColor && next.color !== undefined) {
+    const surface = next.boxBackgroundColor ?? context.surfaceBg;
+    next.color = readableColorOn(context.brand.accentColor, surface);
+  }
+  return next;
+};
+
+const brandMenuLinks = (
+  links: readonly { label?: string; url?: string }[],
+  values: Readonly<Record<string, string>> | undefined
+) =>
+  values
+    ? links.map((item) => ({
+        ...(item.label === undefined
+          ? {}
+          : { label: replaceNonEmptyString(item.label, values) }),
+        ...(item.url === undefined
+          ? {}
+          : { url: replaceNonEmptyString(item.url, values) }),
+      }))
+    : [...links];
+
+const brandSocialLinks = <T extends { url?: string }>(
+  links: readonly T[],
+  values: Readonly<Record<string, string>> | undefined
+): T[] =>
+  values
+    ? links.map((item) => ({
+        ...item,
+        ...(item.url === undefined
+          ? {}
+          : { url: replaceNonEmptyString(item.url, values) }),
+      }))
+    : [...links];
+
+const applyBrandToBlock = (
+  block: TemplateBlock,
+  context: BlockBrandContext
+): TemplateBlock => {
+  const { brand, previousAccent } = context;
+  const { accentColor, values } = brand;
+
+  switch (block.type) {
+    case "text": {
+      const nextProps = { ...block.props };
+      if (values) {
+        nextProps.content = replaceRichTextDoc(nextProps.content, values);
+      }
+      const nextColor = brandTextColor(
+        nextProps.color,
+        nextProps.boxBackgroundColor,
+        context
+      );
+      if (nextColor !== undefined) {
+        nextProps.color = nextColor;
+      }
+      return { ...block, props: nextProps };
+    }
+    case "heading": {
+      const nextProps = { ...block.props };
+      if (values) {
+        nextProps.content = replaceHeadingDoc(nextProps.content, values);
+      }
+      const nextColor = brandTextColor(
+        nextProps.color,
+        nextProps.boxBackgroundColor,
+        context
+      );
+      if (nextColor !== undefined) {
+        nextProps.color = nextColor;
+      }
+      return { ...block, props: nextProps };
+    }
+    case "button": {
+      return { ...block, props: brandButtonProps(block.props, context) };
+    }
+    case "divider": {
+      const nextProps = { ...block.props };
+      if (accentColor && matchesColor(nextProps.color, previousAccent)) {
+        nextProps.color = accentColor;
+      }
+      return { ...block, props: nextProps };
+    }
+    case "menu": {
+      const nextProps = {
+        ...block.props,
+        links: brandMenuLinks(block.props.links, values),
+      };
+      const nextColor = brandTextColor(
+        nextProps.color,
+        nextProps.boxBackgroundColor,
+        context
+      );
+      if (nextColor !== undefined) {
+        nextProps.color = nextColor;
+      }
+      return { ...block, props: nextProps };
+    }
+    case "social": {
+      return {
+        ...block,
+        props: {
+          ...block.props,
+          links: brandSocialLinks(block.props.links, values),
+        },
+      };
+    }
+    case "image": {
+      return { ...block, props: brandImageProps(block.props, values) };
+    }
+    case "video": {
+      return { ...block, props: brandVideoProps(block.props, context) };
+    }
+    case "table": {
+      const nextProps = { ...block.props };
+      if (values) {
+        nextProps.rows = nextProps.rows.map((cells) =>
+          cells.map((c) => ({
+            ...c,
+            text: replaceTagsInString(c.text, values),
+          }))
+        );
+      }
+      const nextColor = brandTextColor(
+        nextProps.color,
+        nextProps.boxBackgroundColor,
+        context
+      );
+      if (nextColor !== undefined) {
+        nextProps.color = nextColor;
+      }
+      return { ...block, props: nextProps };
+    }
+    default: {
+      return block;
+    }
+  }
+};
+
+interface RowHydrationOptions {
+  readonly mode: "document" | "row";
+  readonly paperBg: string;
+  readonly previousAccent?: string | undefined;
+  readonly previousTextColor?: string | undefined;
+}
+
+const hydrateRowInternal = (
+  sourceRow: TemplateRow,
+  brand: BrandTokens,
+  options: RowHydrationOptions
+): TemplateRow => {
+  const cloned = cloneValue(sourceRow);
+  const wasDark = isDarkHex(cloned.props.backgroundColor);
+  let paperSwitchedToDark = false;
+
+  if (wasDark && brand.darkSurfaceColor) {
+    cloned.props.backgroundColor = brand.darkSurfaceColor;
+  } else if (
+    !wasDark &&
+    brand.emailBackgroundColor &&
+    cloned.props.backgroundColor?.toLowerCase() === "#ffffff"
+  ) {
+    cloned.props.backgroundColor = brand.emailBackgroundColor;
+    paperSwitchedToDark = isDarkHex(brand.emailBackgroundColor);
+  }
+
+  const surfaceBg = cloned.props.backgroundColor ?? options.paperBg;
+  const radius = sanitizeRadius(brand.buttonBorderRadius);
+
+  cloned.columns = cloned.columns.map((column) => ({
+    ...column,
+    blocks: column.blocks.map((block) =>
+      applyBrandToBlock(block, {
+        brand,
+        mode: options.mode,
+        onDarkRow: wasDark,
+        paperSwitchedToDark,
+        previousAccent: options.previousAccent,
+        previousTextColor: options.previousTextColor,
+        radius,
+        surfaceBg,
+      })
+    ),
+  }));
+  return cloned;
+};
+
+const buildBrandedStyle = (
+  currentStyle: TemplateDocument["settings"]["style"],
+  brand: BrandTokens
+) => {
+  const nextStyle = { ...currentStyle };
+  if (brand.emailBackgroundColor) {
+    nextStyle.emailBackgroundColor = brand.emailBackgroundColor;
+  }
+  if (brand.textColor) {
+    nextStyle.textColor = brand.textColor;
+  }
+
+  const paperBg = nextStyle.emailBackgroundColor ?? "#ffffff";
+  if (brand.accentColor) {
+    nextStyle.buttonBackgroundColor = brand.accentColor;
+    nextStyle.linkColor =
+      readableColorOn(brand.accentColor, paperBg) === brand.accentColor
+        ? brand.accentColor
+        : readableColorOn(nextStyle.textColor, paperBg);
+  } else if (brand.emailBackgroundColor && nextStyle.linkColor) {
+    const linkRatio = hexContrast(nextStyle.linkColor, paperBg);
+    if (linkRatio !== null && linkRatio < 4.5) {
+      nextStyle.linkColor = readableColorOn(nextStyle.textColor, paperBg);
+    }
+  }
+
+  if (brand.headingFontFamily) {
+    nextStyle.headingFontFamily = brand.headingFontFamily;
+  }
+  const radius = sanitizeRadius(brand.buttonBorderRadius);
+  if (radius !== undefined) {
+    nextStyle.buttonBorderRadius = radius;
+  }
+  return { nextStyle, paperBg };
+};
+
+/**
+ * Returns a fresh branded copy of a Format `v7` `TemplateDocument` without
+ * mutating the original. Updates `settings.style` tokens, dark surface bands,
+ * contrast-safe button and link colors, and optional static Merge Tag values.
+ */
+export const applyBrandToDocument = (
+  document: TemplateDocument,
+  brand: BrandTokens
+): TemplateDocument => {
+  const cloned = cloneValue(document);
+  const previousAccent =
+    cloned.settings.style?.buttonBackgroundColor ??
+    cloned.settings.style?.linkColor;
+  const previousTextColor = cloned.settings.style?.textColor;
+
+  if (brand.canvasBackgroundColor) {
+    cloned.settings.backgroundColor = brand.canvasBackgroundColor;
+  }
+  if (brand.fontFamily) {
+    cloned.settings.fontFamily = brand.fontFamily;
+  }
+  if (brand.values && cloned.settings.preheader) {
+    cloned.settings.preheader = replaceTagsInString(
+      cloned.settings.preheader,
+      brand.values
+    );
+  }
+
+  const { nextStyle, paperBg } = buildBrandedStyle(
+    cloned.settings.style,
+    brand
+  );
+  cloned.settings.style = nextStyle;
+
+  cloned.rows = cloned.rows.map((r) =>
+    hydrateRowInternal(r, brand, {
+      mode: "document",
+      paperBg,
+      previousAccent,
+      previousTextColor,
+    })
+  );
+  return cloned;
+};
+
+/**
+ * Returns a fresh branded copy of a `TemplateStarterEmail`, ready to pass
+ * directly to `<mailquilt-editor>`'s `starterEmails` property.
+ */
+export const applyBrand = (
+  starter: TemplateStarterEmail,
+  brand: BrandTokens
+): TemplateStarterEmail => ({
+  ...starter,
+  email: applyBrandToDocument(starter.email, brand),
+  subject: brand.values
+    ? replaceTagsInString(starter.subject, brand.values)
+    : starter.subject,
+});
+
+/**
+ * Returns a fresh branded copy of a `TemplateSavedRow`, ready to pass directly
+ * to `<mailquilt-editor>`'s `savedRows` property.
+ */
+export const applyBrandToRow = (
+  savedRow: TemplateSavedRow,
+  brand: BrandTokens
+): TemplateSavedRow => {
+  const bakesButtonStyle = Boolean(
+    brand.accentColor || sanitizeRadius(brand.buttonBorderRadius) !== undefined
+  );
+  return {
+    ...savedRow,
+    inheritsEmailStyle: bakesButtonStyle ? false : savedRow.inheritsEmailStyle,
+    row: hydrateRowInternal(savedRow.row, brand, {
+      mode: "row",
+      paperBg: brand.emailBackgroundColor ?? "#ffffff",
+    }),
+  };
+};

@@ -1,0 +1,4 @@
+{
+  "main": "../dist/catalog.js",
+  "types": "../dist/catalog.d.ts"
+}

@@ -24,14 +24,19 @@ import type {
   TemplateSavedRow,
   TemplateSocialBlockProps,
   TemplateSocialLink,
+  TemplateSpacerBlockProps,
   TemplateStarterEmail,
+  TemplateTableBlockProps,
+  TemplateTableCell,
   TemplateTextBlockProps,
   TemplateVideoBlockProps,
 } from "./types.js";
 
 export const FONT_SANS = "Arial, Helvetica, sans-serif";
 export const FONT_SERIF = "Georgia, 'Times New Roman', serif";
+export const FONT_MONO = "'Courier New', Courier, monospace";
 export const FONT_TAHOMA = "Tahoma, Verdana, sans-serif";
+export const FONT_VERDANA = "Verdana, Geneva, sans-serif";
 
 /** CSS-shorthand padding helper (`pad(all)`, `pad(y, x)`, `pad(t, x, b)`, `pad(t, r, b, l)`). */
 export const pad = (
@@ -57,6 +62,14 @@ export const padX = (
 ): { paddingLeft: number; paddingRight: number } => ({
   paddingLeft: x,
   paddingRight: x,
+});
+
+/** Symmetric vertical padding helper (`paddingTop` and `paddingBottom`). */
+export const padY = (
+  y: number
+): { paddingTop: number; paddingBottom: number } => ({
+  paddingBottom: y,
+  paddingTop: y,
 });
 
 type InlineInput = string | TemplateRichTextInline;
@@ -186,6 +199,15 @@ export const dividerBlock = (
   type: "divider",
 });
 
+export const spacerBlock = (
+  id: string,
+  props: TemplateSpacerBlockProps = {}
+): TemplateBlock => ({
+  id,
+  props,
+  type: "spacer",
+});
+
 export const imageBlock = (
   id: string,
   props: TemplateImageBlockProps
@@ -223,6 +245,21 @@ export const videoBlock = (
   props,
   type: "video",
 });
+
+export const tableBlock = (
+  id: string,
+  rows: TemplateTableCell[][],
+  props: Omit<TemplateTableBlockProps, "rows"> = {}
+): TemplateBlock => ({
+  id,
+  props: { ...props, rows },
+  type: "table",
+});
+
+export const cell = (
+  text: string,
+  align?: TemplateTableCell["align"]
+): TemplateTableCell => (align === undefined ? { text } : { align, text });
 
 export const col = (
   id: string,

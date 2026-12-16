@@ -1,7 +1,7 @@
 {
   "name": "@mailquilt/templates",
   "version": "0.11.0",
-  "description": "Production-ready Starter emails and Saved Rows for the Mailquilt email editor, in Format v7. Zero runtime dependencies.",
+  "description": "Production-ready Starter emails, Saved Rows, and brand hydration helpers for the Mailquilt email editor, in Format v7. Zero runtime dependencies.",
   "keywords": [
     "email",
     "email-builder",
@@ -23,6 +23,8 @@
     "directory": "packages/templates"
   },
   "files": [
+    "brand",
+    "catalog",
     "dist",
     "merge-tags",
     "rows",
@@ -48,6 +50,14 @@
     "./merge-tags": {
       "types": "./dist/merge-tags.d.ts",
       "default": "./dist/merge-tags.js"
+    },
+    "./brand": {
+      "types": "./dist/brand.d.ts",
+      "default": "./dist/brand.js"
+    },
+    "./catalog": {
+      "types": "./dist/catalog.d.ts",
+      "default": "./dist/catalog.js"
     },
     "./package.json": "./package.json"
   },
