@@ -163,4 +163,158 @@ describe("HtmlDocument rendering & checking", () => {
       ])
     );
   });
+
+  it("escapes persona HTML values and blocks unsafe URL schemes in HtmlDocument attributes", async () => {
+    const doc = createHtmlEmail({
+      html: '<html lang="en"><body><p>Hi {{name}}</p><a href="{{cta}}">Go</a><img src="{{pic}}" alt="x"></body></html>',
+      settings: { language: "en", preheader: "Welcome" },
+    });
+    const personaHtml = await renderEmail(doc, {
+      persona: {
+        id: "p1",
+        name: "Untrusted",
+        values: {
+          // oxlint-disable-next-line no-script-url -- Adversarial XSS test case.
+          cta: "javascript:alert(1)",
+          name: "<script>alert(1)</script>",
+          pic: "data:text/html,<svg onload=alert(1)>",
+        },
+      },
+    });
+    const sampleHtml = await renderEmail(doc, {
+      sampleValues: {
+        // oxlint-disable-next-line no-script-url -- Adversarial XSS test case.
+        cta: "javascript:alert(2)",
+        name: "<b>Safe</b>",
+        pic: "https://cdn.example/ok.png",
+      },
+    });
+
+    expect({
+      personaEscaped: personaHtml.includes("&lt;script&gt;"),
+      personaKeptTag: personaHtml.includes('href="{{cta}}"'),
+      // oxlint-disable-next-line no-script-url -- Adversarial XSS assertion.
+      personaNoJs: !personaHtml.includes("javascript:"),
+      sampleKeptTag: sampleHtml.includes('href="{{cta}}"'),
+      sampleSafeImg: sampleHtml.includes('src="https://cdn.example/ok.png"'),
+    }).toStrictEqual({
+      personaEscaped: true,
+      personaKeptTag: true,
+      personaNoJs: true,
+      sampleKeptTag: true,
+      sampleSafeImg: true,
+    });
+  });
+
+  it("decodes HTML entities in checkable links, forwards persona to checkableLinkUrls, and checks HTML body brand words even with custom plainText", async () => {
+    const doc = createHtmlEmail({
+      html: '<html lang="en"><body><p>Secret forbidden-html-word</p><a href="https://example.com/p?a=1&amp;b=2">Link</a><a href="{{dynamic_url}}">Dyn</a></body></html>',
+      settings: {
+        language: "en",
+        plainText: "Clean custom plain text",
+        preheader: "Hi",
+      },
+    });
+    const urls = checkableLinkUrls(doc, {
+      persona: {
+        id: "p1",
+        name: "P",
+        values: { dynamic_url: "https://example.com/dyn?x=1&y=2" },
+      },
+    });
+    const problems = await checkEmail(doc, {
+      brand: { disallowedWords: ["forbidden-html-word"] },
+    });
+
+    expect(urls).toStrictEqual([
+      "https://example.com/p?a=1&b=2",
+      "https://example.com/dyn?x=1&y=2",
+    ]);
+    expect(problems.some((p) => p.code === "brand-word")).toBe(true);
+  });
+
+  it("prevents unquoted-attr XSS, > inside quoted attrs, unsafe URL attrs, and &amp; double-escaping in substituteHtmlTemplate", async () => {
+    const doc = createHtmlEmail({
+      html: [
+        '<html lang="en"><body>',
+        "<a href={{unquoted_cta}}>Go</a>",
+        "<div title={{unquoted_title}}>Hi</div>",
+        '<a title="Orders > $50" href="{{gt_cta}}">Deal</a>',
+        '<form action="{{form_action}}"><button formaction="{{btn_action}}">Go</button></form>',
+        '<svg><a xlink:href="{{svg_href}}">X</a></svg>',
+        '<video poster="{{vid_poster}}"></video>',
+        '<a href="https://example.com/track?utm=1&amp;id={{user_id}}">Track</a>',
+        '<a href="&#106;avascript:{{js_part}}">Encoded</a>',
+        "</body></html>",
+      ].join(""),
+      settings: { language: "en", preheader: "Test" },
+    });
+
+    const html = await renderEmail(doc, {
+      persona: {
+        id: "sec",
+        name: "Sec",
+        values: {
+          // oxlint-disable-next-line no-script-url -- Adversarial XSS test case.
+          btn_action: "javascript:alert(2)",
+          // oxlint-disable-next-line no-script-url -- Adversarial XSS test case.
+          form_action: "javascript:alert(1)",
+          // oxlint-disable-next-line no-script-url -- Adversarial XSS test case.
+          gt_cta: "javascript:alert(3)",
+          js_part: "alert(6)",
+          // oxlint-disable-next-line no-script-url -- Adversarial XSS test case.
+          svg_href: "javascript:alert(4)",
+          unquoted_cta: "https://example.com/ onmouseover=alert(1)",
+          unquoted_title: "x autofocus onfocus=alert(1)",
+          user_id: "42&v=2",
+          vid_poster: "data:text/html,<svg onload=alert(5)>",
+        },
+      },
+    });
+
+    expect({
+      noDoubleAmp: !html.includes("&amp;amp;"),
+      // oxlint-disable-next-line no-script-url -- Adversarial XSS assertion.
+      noJsUri: !html.includes("javascript:"),
+      noPosterData: !html.includes("data:text/html"),
+      preservedAmp: html.includes(
+        'href="https://example.com/track?utm=1&amp;id=42&amp;v=2"'
+      ),
+      quotedCta: html.includes(
+        'href="https://example.com/ onmouseover=alert(1)"'
+      ),
+      quotedTitle: html.includes('title="x autofocus onfocus=alert(1)"'),
+      rejectedEncodedJs: html.includes('href="&#106;avascript:{{js_part}}"'),
+    }).toStrictEqual({
+      noDoubleAmp: true,
+      noJsUri: true,
+      noPosterData: true,
+      preservedAmp: true,
+      quotedCta: true,
+      quotedTitle: true,
+      rejectedEncodedJs: true,
+    });
+  });
+
+  it("ignores links inside script, style, template, and noscript elements in checkableLinkUrls and checkEmail", async () => {
+    const doc = createHtmlEmail({
+      html: [
+        '<html lang="en"><body>',
+        '<script>const x = "<a href=\\"https://evil.example/a\\">x</a>";</script>',
+        '<template><a href="https://evil.example/b">t</a></template>',
+        '<noscript><a href="https://evil.example/c">n</a></noscript>',
+        '<a href="https://allowed.example/ok">Real link</a>',
+        "</body></html>",
+      ].join(""),
+      settings: { language: "en", preheader: "Hi" },
+    });
+
+    const urls = checkableLinkUrls(doc);
+    const problems = await checkEmail(doc, {
+      brand: { allowedLinkDomains: ["allowed.example"] },
+    });
+
+    expect(urls).toStrictEqual(["https://allowed.example/ok"]);
+    expect(problems.some((p) => p.code === "brand-link-domain")).toBe(false);
+  });
 });

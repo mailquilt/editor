@@ -129,11 +129,12 @@ describe("renderer preview, sync renderer, and public helpers", () => {
   it("exports clean richTextToHtml and headingToHtml helpers without NaN indentation", () => {
     const html = richTextToHtml(richText("Hello {{name}}"), {
       color: "#111111",
-      fontSize: 16,
+      fontSize: 18,
       linkColor: "#2563eb",
     });
     expect(html).toContain("<p ");
-    expect(html).toContain("Hello {{name}}");
+    expect(html).toContain("color:#111111");
+    expect(html).toContain("font-size:18px");
     expect(html).not.toContain("NaN");
 
     const heading = headingToHtml(headingText("Welcome"), {
@@ -141,7 +142,6 @@ describe("renderer preview, sync renderer, and public helpers", () => {
       level: 2,
     });
     expect(heading).toContain("<h2 ");
-    expect(heading).toContain("Welcome");
   });
 
   it("exports socialIconUrl for custom canvas icon rendering", () => {

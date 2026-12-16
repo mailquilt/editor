@@ -398,6 +398,36 @@ describe("the plain text", () => {
     expect(renderText(email)).toBe("Desktop only\n\nFor everyone");
   });
 
+  it("substitutes sampleValues before fallback expansion and mergeTagSyntax rewriting without leaking Handlebars #if", () => {
+    const email = emailWith(
+      text(
+        paragraph(
+          words("Hello "),
+          {
+            attrs: { fallback: "friend", name: "first_name" },
+            type: "mergeTag",
+          },
+          words(" from "),
+          { attrs: { name: "company" }, type: "mergeTag" }
+        )
+      )
+    );
+
+    expect(
+      renderText(email, {
+        mergeTagSyntax: "mailchimp",
+        sampleValues: { first_name: "Ada" },
+      })
+    ).toBe("Hello Ada from *|COMPANY|*");
+
+    expect(
+      renderText(email, {
+        mergeTagSyntax: "handlebars",
+        sampleValues: { first_name: "Ada" },
+      })
+    ).toBe("Hello Ada from {{company}}");
+  });
+
   it("returns custom settings.plainText when set, and applies sampleValues when given", () => {
     const email = emailWith(text(paragraph(words("Ignored body"))));
     email.version = 5;

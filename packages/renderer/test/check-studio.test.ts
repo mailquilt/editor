@@ -1,4 +1,4 @@
-import { createEditor } from "@mailquilt/core";
+import { createEditor, createHtmlEmail } from "@mailquilt/core";
 import { describe, expect, it, vi } from "vitest";
 
 import { checkEmail } from "../src/index.js";
@@ -794,6 +794,154 @@ describe("checkEmail() — Brand Check, Compatibility, Links & Custom Rules", ()
           "gmail-size-warning",
         ])
       );
+    });
+
+    it("does not emit false rgba-background on composited page/emailStyle/row backgrounds or match data-src/data-href attributes", async () => {
+      const email = ready({
+        props: {
+          html: '<img data-src="https://bad.example/x.webp" src="https://ok.example/a.png" alt="Ok" width="100"><a data-href="http://localhost:3000" href="https://ok.example/go">Read more about updates</a>',
+        },
+        type: "html",
+      });
+      email.settings.backgroundColor = "rgba(240, 240, 240, 0.5)";
+      email.settings.style = {
+        emailBackgroundColor: "rgba(255, 255, 255, 0.8)",
+      };
+      const [firstRow] = email.rows;
+      if (firstRow) {
+        firstRow.props.backgroundColor = "rgba(200, 200, 200, 0.5)";
+      }
+
+      const problems = await checkEmail(email, { compatibility: true });
+      const codes = problems.map((p) => p.code);
+      const features = problems
+        .filter((p) => p.code === "client-compatibility")
+        .map((p) => p.compatibility?.feature);
+
+      expect({
+        hasPlaceholder: codes.includes("placeholder-link"),
+        hasRgba: features.includes("rgba-background"),
+      }).toStrictEqual({
+        hasPlaceholder: false,
+        hasRgba: false,
+      });
+
+      const htmlDoc = createHtmlEmail({
+        html: '<html lang="en"><body><table data-role="presentation"><tr><td><img data-src="https://bad.example/x.webp" src="https://ok.example/a.png" alt="Ok" data-width="100" /></td></tr></table></body></html>',
+        settings: { language: "en", preheader: "Test" },
+      });
+      const htmlDocAllProblems = await checkEmail(htmlDoc, {
+        compatibility: true,
+      });
+      const htmlDocProblems = htmlDocAllProblems.filter(
+        (p) => p.code === "client-compatibility"
+      );
+
+      expect({
+        hasImageFormat: htmlDocProblems.some(
+          (p) => p.compatibility?.feature === "image-format"
+        ),
+        hasMissingRole: htmlDocProblems.some((p) =>
+          p.message.includes('role="presentation"')
+        ),
+        hasMissingWidth: htmlDocProblems.some((p) =>
+          p.message.includes("width attribute")
+        ),
+      }).toStrictEqual({
+        hasImageFormat: false,
+        hasMissingRole: true,
+        hasMissingWidth: true,
+      });
+    });
+
+    it("checks brand disallowed words only on visible copy (not RichText AST keys or URLs) and includes html/custom blocks", async () => {
+      const email = ready(
+        {
+          props: {
+            content: {
+              content: [
+                {
+                  content: [
+                    {
+                      marks: [
+                        {
+                          attrs: { href: "https://example.com/promo-url" },
+                          type: "link",
+                        },
+                      ],
+                      text: "Friendly update",
+                      type: "text",
+                    },
+                  ],
+                  type: "paragraph",
+                },
+              ],
+              type: "doc",
+            },
+          },
+          type: "text",
+        },
+        {
+          props: { html: "<p>Hidden html-banned-phrase</p>" },
+          type: "html",
+        }
+      );
+
+      const problems = await checkEmail(email, {
+        brand: {
+          disallowedWords: ["paragraph", "promo-url", "html-banned-phrase"],
+        },
+        html: "",
+      });
+      const words = problems
+        .filter((p) => p.code === "brand-word")
+        .map((p) => p.brand?.actual);
+
+      expect(words).toStrictEqual(["html-banned-phrase"]);
+    });
+
+    it("catches unclosed and unopened Merge Tag braces while ignoring JSON-LD script blocks", async () => {
+      const email = ready(
+        {
+          props: {
+            content: {
+              content: [
+                {
+                  content: [{ text: "Hi {{first_name", type: "text" }],
+                  type: "paragraph",
+                },
+              ],
+              type: "doc",
+            },
+          },
+          type: "text",
+        },
+        {
+          props: {
+            content: {
+              content: [
+                {
+                  content: [{ text: "Bye last_name}}", type: "text" }],
+                  type: "paragraph",
+                },
+              ],
+              type: "doc",
+            },
+          },
+          type: "text",
+        },
+        {
+          props: {
+            html: '<script type="application/ld+json">{"a":{"b":1}}</script><p>Safe</p>',
+          },
+          type: "html",
+        }
+      );
+      const problems = await checkEmail(email, { html: "" });
+      const malformed = problems.filter(
+        (p) => p.code === "malformed-merge-tag"
+      );
+      expect(malformed).toHaveLength(2);
     });
   });
 });

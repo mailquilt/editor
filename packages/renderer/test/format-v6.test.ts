@@ -619,4 +619,481 @@ describe("Format v6 checkEmail governance rules", () => {
       false
     );
   });
+
+  it("prevents ESP delimiter and HTML injection in condition wrappers across all syntaxes", async () => {
+    const doc = createEmail();
+    const [firstRow] = doc.rows;
+    if (!firstRow) {
+      throw new Error("Expected initial row");
+    }
+    doc.rows[0] = {
+      ...firstRow,
+      props: {
+        condition: {
+          match: "all",
+          rules: [
+            {
+              field: "plan",
+              operator: "equals",
+              value: 'pro" %}<script>alert(1)</script>|*{{x}}*|',
+            },
+          ],
+        },
+      },
+    };
+    const [liquid, mailchimp, handlebars, jinja] = await Promise.all([
+      renderEmail(doc, { mergeTagSyntax: "liquid" }),
+      renderEmail(doc, { mergeTagSyntax: "mailchimp" }),
+      renderEmail(doc, { mergeTagSyntax: "handlebars" }),
+      renderEmail(doc, { mergeTagSyntax: "jinja" }),
+    ]);
+
+    expect({
+      handlebarsHasScript: handlebars.includes("<script>"),
+      jinjaHasScript: jinja.includes("<script>"),
+      liquidHasBreakout:
+        liquid.includes("%}<script>") || liquid.includes("<script>"),
+      mailchimpHasBreakout:
+        mailchimp.includes("<script>") || mailchimp.includes("|*<script>"),
+    }).toStrictEqual({
+      handlebarsHasScript: false,
+      jinjaHasScript: false,
+      liquidHasBreakout: false,
+      mailchimpHasBreakout: false,
+    });
+  });
+
+  it("rewrites mergeTagSyntax across all block types, rich-text links, background images, language, and custom blocks", async () => {
+    const doc = createEmail();
+    doc.settings.language = "{{lang}}";
+    doc.rows = [
+      {
+        columns: [
+          {
+            blocks: [
+              {
+                id: "t1",
+                props: {
+                  content: {
+                    content: [
+                      {
+                        content: [
+                          {
+                            marks: [
+                              {
+                                attrs: { href: "https://example.com/{{slug}}" },
+                                type: "link",
+                              },
+                            ],
+                            text: "Hi {{first_name}}",
+                            type: "text",
+                          },
+                        ],
+                        type: "paragraph",
+                      },
+                    ],
+                    type: "doc",
+                  },
+                },
+                type: "text",
+              },
+              {
+                id: "m1",
+                props: {
+                  links: [
+                    {
+                      label: "{{nav_label}}",
+                      url: "https://example.com/{{nav}}",
+                    },
+                  ],
+                },
+                type: "menu",
+              },
+              {
+                id: "s1",
+                props: {
+                  links: [
+                    { network: "website", url: "https://example.com/{{soc}}" },
+                  ],
+                },
+                type: "social",
+              },
+              {
+                id: "i1",
+                props: {
+                  alt: "{{img_alt}}",
+                  href: "https://example.com/{{img_href}}",
+                  src: "https://cdn.example/{{img_src}}.png",
+                },
+                type: "image",
+              },
+              {
+                id: "tb1",
+                props: {
+                  rows: [[{ text: "{{cell_val}}" }]],
+                },
+                type: "table",
+              },
+              {
+                id: "h1",
+                props: { html: "<p>{{raw_tag}}</p>" },
+                type: "html",
+              },
+              {
+                id: "c1",
+                props: {
+                  customType: "countdown",
+                  data: {
+                    label: "{{cd_label}}",
+                    targetDate: "{{cd_date}}",
+                  },
+                },
+                type: "custom",
+              },
+            ],
+            id: "col-all",
+            props: {
+              backgroundImage: { url: "https://cdn.example/{{col_bg}}.png" },
+            },
+            width: 100,
+          },
+        ],
+        id: "row-all",
+        props: {
+          backgroundImage: { url: "https://cdn.example/{{row_bg}}.png" },
+        },
+      },
+    ];
+
+    const html = await renderEmail(doc, { mergeTagSyntax: "mailchimp" });
+    expect({
+      cell: html.includes("*|CELL_VAL|*"),
+      colBg: html.includes("*|COL_BG|*"),
+      countdown: html.includes("*|CD_LABEL|*"),
+      htmlBlock: html.includes("*|RAW_TAG|*"),
+      imgAlt: html.includes("*|IMG_ALT|*"),
+      imgHref: html.includes("*|IMG_HREF|*"),
+      imgSrc: html.includes("*|IMG_SRC|*"),
+      lang: html.includes('lang="*|LANG|*"'),
+      linkHref: html.includes("*|SLUG|*"),
+      menuLabel: html.includes("*|NAV_LABEL|*"),
+      menuUrl: html.includes("*|NAV|*"),
+      plainText: html.includes("*|FIRST_NAME|*"),
+      rowBg: html.includes("*|ROW_BG|*"),
+      socialUrl: html.includes("*|SOC|*"),
+    }).toStrictEqual({
+      cell: true,
+      colBg: true,
+      countdown: true,
+      htmlBlock: true,
+      imgAlt: true,
+      imgHref: true,
+      imgSrc: true,
+      lang: true,
+      linkHref: true,
+      menuLabel: true,
+      menuUrl: true,
+      plainText: true,
+      rowBg: true,
+      socialUrl: true,
+    });
+  });
+
+  it("handles RTL phone left alignment, button/social defaults, and stackOnPhone:false MSO dir=rtl", async () => {
+    const doc = createEmail();
+    doc.settings.language = "ar";
+    doc.settings.direction = "rtl";
+    doc.rows = [
+      {
+        columns: [
+          {
+            blocks: [
+              {
+                id: "rtl-txt",
+                props: {
+                  content: {
+                    content: [
+                      {
+                        content: [{ text: "مرحبا", type: "text" }],
+                        type: "paragraph",
+                      },
+                    ],
+                    type: "doc",
+                  },
+                  phone: { align: "left" },
+                },
+                type: "text",
+              },
+              {
+                id: "rtl-btn",
+                props: { href: "https://example.com", label: "اشترِ" },
+                type: "button",
+              },
+              {
+                id: "rtl-soc",
+                props: {
+                  links: [{ network: "website", url: "https://example.com" }],
+                },
+                type: "social",
+              },
+            ],
+            id: "c1",
+            props: {},
+            width: 50,
+          },
+          {
+            blocks: [],
+            id: "c2",
+            props: {},
+            width: 50,
+          },
+        ],
+        id: "r1",
+        props: { stackOnPhone: false },
+      },
+    ];
+    const html = await renderEmail(doc);
+    expect({
+      btnRight:
+        html.includes('align="right"') && !html.includes('align="left"'),
+      msoGroupRtl: html.includes(
+        '<table dir="rtl" border="0" cellpadding="0" cellspacing="0" role="presentation" >'
+      ),
+      phoneAlignLeft: html.includes("text-align:left !important;"),
+    }).toStrictEqual({
+      btnRight: true,
+      msoGroupRtl: true,
+      phoneAlignLeft: true,
+    });
+  });
+
+  it("supports custom rules, deduplication, and source rowId fix mapping on expanded persona loops", async () => {
+    const doc = buildDynamicDocument();
+    const loopColumn = doc.rows[1]?.columns[0];
+    if (!loopColumn) {
+      throw new Error("Expected loop column");
+    }
+    loopColumn.blocks.push({
+      id: "loop-img",
+      props: { src: "https://cdn.example/item.png" },
+      type: "image",
+    });
+    const persona: TestPersona = {
+      id: "p-loop",
+      name: "Loop",
+      values: {
+        company: "Acme",
+        first_name: "Maya",
+        order: {
+          items: [
+            { price: "$10", title: "A" },
+            { price: "$20", title: "B" },
+          ],
+        },
+        plan: "pro",
+        user_id: "u1",
+      },
+    };
+    let seenText = "";
+    const problems = await checkEmail(doc, {
+      persona,
+      rules: [
+        ({ text }) => {
+          seenText = text;
+          return [{ code: "ok-rule", message: "ran" }];
+        },
+      ],
+    });
+    const imgProblems = problems.filter((p) => p.code === "image-without-alt");
+    expect({
+      customRuleRan: problems.some((p) => p.customCode === "ok-rule"),
+      dedupedImgCount: imgProblems.length,
+      mappedRowId: imgProblems[0]?.rowId,
+      textHasLoopItems:
+        seenText.includes("A — $10") && seenText.includes("B — $20"),
+    }).toStrictEqual({
+      customRuleRan: true,
+      dedupedImgCount: 1,
+      mappedRowId: "row-loop",
+      textHasLoopItems: true,
+    });
+  });
+
+  it("prevents nested and quote-split ESP delimiter reconstruction in Liquid and Handlebars conditions", async () => {
+    const doc = createEmail();
+    const [firstRow] = doc.rows;
+    if (!firstRow) {
+      throw new Error("Expected initial row");
+    }
+    const liquidNested = 'pro %{%}{{{}}% include "evil" %{%}';
+    const liquidQuoteSplit = '\'%"}{"% assign pwn = 1 %"}';
+    const hbsNested = "x}{{}}}{{{}}{secret}{{}}}";
+
+    const renderWith = async (
+      value: string,
+      syntax: "handlebars" | "liquid"
+    ) => {
+      doc.rows[0] = {
+        ...firstRow,
+        props: {
+          condition: {
+            match: "all",
+            rules: [{ field: "plan", operator: "equals", value }],
+          },
+        },
+      };
+      return await renderEmail(doc, { mergeTagSyntax: syntax });
+    };
+
+    const [l1, l2, h1] = await Promise.all([
+      renderWith(liquidNested, "liquid"),
+      renderWith(liquidQuoteSplit, "liquid"),
+      renderWith(hbsNested, "handlebars"),
+    ]);
+
+    expect({
+      hbsHasInjectedTag: h1.includes("{{secret}}"),
+      liquid1HasBreakout: l1.includes('include "evil"') && l1.includes("%}{"),
+      liquid2HasBreakout: l2.includes("%}{% assign pwn"),
+    }).toStrictEqual({
+      hbsHasInjectedTag: false,
+      liquid1HasBreakout: false,
+      liquid2HasBreakout: false,
+    });
+  });
+
+  it("does not insert zero-width breaks inside long non-Handlebars Merge Tags in Button, Menu, Video, and Table", async () => {
+    const doc = createEmail();
+    const firstColumn = doc.rows[0]?.columns[0];
+    if (!firstColumn) {
+      throw new Error("Expected first column");
+    }
+    firstColumn.blocks = [
+      {
+        id: "b1",
+        props: {
+          href: "https://example.com",
+          label: "{{customer_first_name}}",
+        },
+        type: "button",
+      },
+      {
+        id: "m1",
+        props: {
+          links: [
+            {
+              label: "{{customer_account_label}}",
+              url: "https://example.com",
+            },
+          ],
+        },
+        type: "menu",
+      },
+      {
+        id: "v1",
+        props: {
+          alt: "Clip",
+          label: "{{long_video_title_name}}",
+          thumbnail: "https://cdn.example/v.png",
+          url: "https://youtu.be/abc",
+        },
+        type: "video",
+      },
+      {
+        id: "t1",
+        props: {
+          rows: [[{ text: "{{customer_first_name}}" }]],
+        },
+        type: "table",
+      },
+    ];
+
+    const [mailchimp, custom] = await Promise.all([
+      renderEmail(doc, { mergeTagSyntax: "mailchimp" }),
+      renderEmail(doc, { mergeTagSyntax: { close: "]]", open: "[[" } }),
+    ]);
+
+    expect({
+      customIntact: custom.includes("[[customer_first_name]]"),
+      mcBtnAndTable: mailchimp.includes("*|CUSTOMER_FIRST_NAME|*"),
+      mcMenu: mailchimp.includes("*|CUSTOMER_ACCOUNT_LABEL|*"),
+      mcNoZwspInTags: !mailchimp.includes("&#8203;"),
+      mcVideo: mailchimp.includes("*|LONG_VIDEO_TITLE_NAME|*"),
+    }).toStrictEqual({
+      customIntact: true,
+      mcBtnAndTable: true,
+      mcMenu: true,
+      mcNoZwspInTags: true,
+      mcVideo: true,
+    });
+  });
+
+  it("remaps fix.commands rowIds even on document-level custom rule problems without rowId", async () => {
+    const doc = buildDynamicDocument();
+    const persona: TestPersona = {
+      id: "p-fix",
+      name: "Fix",
+      values: {
+        company: "Acme",
+        first_name: "Maya",
+        order: { items: [{ price: "$10", title: "A" }] },
+        plan: "pro",
+        user_id: "u1",
+      },
+    };
+    const problems = await checkEmail(doc, {
+      persona,
+      rules: [
+        ({ document: evaluated }) => {
+          const expandedId =
+            "rows" in evaluated ? (evaluated.rows[1]?.id ?? "") : "";
+          return [
+            {
+              code: "doc-fix-rule",
+              fix: {
+                commands: [
+                  {
+                    props: { backgroundColor: "#ffffff" },
+                    rowId: expandedId,
+                    type: "updateRowProps",
+                  },
+                ],
+                label: "Fix loop row",
+              },
+              message: "needs row fix",
+            },
+          ];
+        },
+      ],
+    });
+    const ruleProblem = problems.find((p) => p.customCode === "doc-fix-rule");
+    const firstCmd = ruleProblem?.fix?.commands[0];
+    expect(firstCmd && "rowId" in firstCmd ? firstCmd.rowId : undefined).toBe(
+      "row-loop"
+    );
+  });
+
+  it("HTML-escapes persona values inside html Blocks", async () => {
+    const doc = createEmail();
+    const firstColumn = doc.rows[0]?.columns[0];
+    if (!firstColumn) {
+      throw new Error("Expected first column");
+    }
+    firstColumn.blocks = [
+      {
+        id: "html-1",
+        props: { html: "<p>Hello {{name}}</p>" },
+        type: "html",
+      },
+    ];
+    const html = await renderEmail(doc, {
+      persona: {
+        id: "xss",
+        name: "XSS",
+        values: { name: '<img src=x onerror="alert(1)">' },
+      },
+    });
+    expect(html).not.toContain('onerror="alert(1)"');
+    expect(html).toContain("&lt;img");
+  });
 });

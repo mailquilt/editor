@@ -7,8 +7,7 @@ import type {
 } from "./compile-html.js";
 import {
   rewriteMergeTagsInString,
-  substituteSampleString,
-  substituteString,
+  substituteHtmlTemplate,
 } from "./dynamic-render.js";
 import { renderText } from "./render-text.js";
 import type { RenderTextOptions } from "./render-text.js";
@@ -37,17 +36,20 @@ const renderHtmlDocument = (
 ): string => {
   const effectiveSyntax =
     options.mergeTagSyntax ?? document.settings.mergeTagSyntax ?? "handlebars";
+  let substituted = document.html;
   if (options.persona !== undefined) {
-    return substituteString(document.html, options.persona.values);
+    substituted = substituteHtmlTemplate(document.html, {
+      personaValues: options.persona.values,
+    });
+  } else if (options.sampleValues !== undefined) {
+    substituted = substituteHtmlTemplate(document.html, {
+      sampleValues: options.sampleValues,
+    });
   }
-  const withSamples =
-    options.sampleValues === undefined
-      ? document.html
-      : substituteSampleString(document.html, options.sampleValues, "html");
   if (effectiveSyntax !== "handlebars") {
-    return rewriteMergeTagsInString(withSamples, effectiveSyntax);
+    return rewriteMergeTagsInString(substituted, effectiveSyntax);
   }
-  return withSamples;
+  return substituted;
 };
 
 /** Renders a document already accepted by `loadDocument`. */
