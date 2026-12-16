@@ -403,4 +403,67 @@ describe("mailquilt dev server", () => {
       hasOpenSeq: true,
     });
   });
+
+  it("returns 404 for missing CDN assets and clean JSON 413 with Connection: close for oversized PUT bodies", async () => {
+    const { dir } = createTempWorkspace();
+    const server = await startDevServer({ dir, port: 0 });
+    onTestFinished(() => server.close());
+
+    const missingCdn = await fetch(
+      `${server.url}/_mailquilt/cdn/does-not-exist.js`
+    );
+
+    const oversizedPayload = Buffer.alloc(5 * 1024 * 1024 + 1024, "a");
+    // oxlint-disable-next-line promise/avoid-new -- Node http.request has no promise form for reading a 413 response while writing an oversized body.
+    const response413 = await new Promise<{
+      body: { error?: string; ok?: boolean };
+      connection: string | undefined;
+      status: number | undefined;
+    }>((resolve, reject) => {
+      const req = httpRequest(
+        `${server.url}/api/email?file=welcome.json`,
+        {
+          headers: {
+            "content-length": String(oversizedPayload.length),
+            "content-type": "application/json",
+          },
+          method: "PUT",
+        },
+        (res: IncomingMessage) => {
+          const chunks: Buffer[] = [];
+          res.on("data", (chunk: Buffer) => {
+            chunks.push(chunk);
+          });
+          res.on("end", () => {
+            resolve({
+              body: JSON.parse(Buffer.concat(chunks).toString("utf-8")) as {
+                error?: string;
+                ok?: boolean;
+              },
+              connection: res.headers.connection,
+              status: res.statusCode,
+            });
+          });
+        }
+      );
+      req.on("error", (error: NodeJS.ErrnoException) => {
+        if (error.code !== "EPIPE" && error.code !== "ECONNRESET") {
+          reject(error);
+        }
+      });
+      req.end(oversizedPayload);
+    });
+
+    expect({
+      cdnStatus: missingCdn.status,
+      connection: response413.connection,
+      ok: response413.body.ok,
+      status413: response413.status,
+    }).toStrictEqual({
+      cdnStatus: 404,
+      connection: "close",
+      ok: false,
+      status413: 413,
+    });
+  });
 });

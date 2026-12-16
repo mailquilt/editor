@@ -609,4 +609,31 @@ describe(createEditorController, () => {
       stateCalls: 1,
     });
   });
+
+  it("ignores invalid BCP 47 locale codes in createEditorController and setLocale", () => {
+    const invalidInit = createEditorController({
+      document: createEmail(),
+      locale: "not a locale!",
+    });
+    const ctrl = createEditorController({
+      document: createEmail(),
+      locale: "fr",
+    });
+    ctrl.setLocale("bad locale!");
+    const afterInvalid = ctrl.getLocale();
+    ctrl.setLocale("pt-BR");
+    const afterValid = ctrl.getLocale();
+    ctrl.setLocale(undefined);
+    expect({
+      afterClear: ctrl.getLocale(),
+      afterInvalid,
+      afterValid,
+      invalidInit: invalidInit.getLocale(),
+    }).toStrictEqual({
+      afterClear: undefined,
+      afterInvalid: "fr",
+      afterValid: "pt-BR",
+      invalidInit: undefined,
+    });
+  });
 });

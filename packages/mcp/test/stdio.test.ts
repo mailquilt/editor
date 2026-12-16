@@ -112,7 +112,7 @@ describe("MCP stdio protocol", () => {
     ]);
   });
 
-  it("spawns the built mailquilt-mcp binary and runs all 8 tools over stdio", async () => {
+  it("spawns the built mailquilt-mcp binary and runs all 9 tools over stdio", async () => {
     const root = createTempDir();
     const child = spawn(
       process.execPath,

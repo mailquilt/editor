@@ -1,3 +1,5 @@
+import { is as isValidSchema } from "valibot";
+
 import { getBlockDefaults, phoneValueKeys } from "./blocks.js";
 import type { BlockType } from "./blocks.js";
 import type { ApplyRemoteResult, ChangeMeta } from "./collaboration.js";
@@ -41,6 +43,7 @@ import { rowLayoutOf } from "./row-layouts.js";
 import type { RowLayout } from "./row-layouts.js";
 import type { RowProps } from "./row-settings.js";
 import {
+  localeKeySchema,
   resolveDocumentLocale,
   rewriteCommandsForLocale,
 } from "./translations.js";
@@ -379,6 +382,14 @@ const targetPropsRecord = (
   };
 };
 
+const parseValidLocale = (value: string | undefined): string | undefined => {
+  const trimmed = value?.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+  return isValidSchema(localeKeySchema, trimmed) ? trimmed : undefined;
+};
+
 /**
  * Creates a zero-DOM headless editor controller managing document state,
  * selection reconciliation, device/Phone-value routing, settings draft buffers,
@@ -398,7 +409,7 @@ export const createEditorController = (
   let unsubEditor: (() => void) | undefined;
   let selection: SelectionTarget | null = null;
   let device: EditorDevice = options.device ?? "desktop";
-  let locale: string | undefined = options.locale?.trim() || undefined;
+  let locale: string | undefined = parseValidLocale(options.locale);
   let drafts: Record<string, DraftEntry> = {};
 
   const listeners = new Set<() => void>();
@@ -1362,7 +1373,11 @@ export const createEditorController = (
       if (!blocksEditor) {
         return;
       }
-      const normalized = nextLocale?.trim() || undefined;
+      const trimmed = nextLocale?.trim();
+      if (trimmed && !isValidSchema(localeKeySchema, trimmed)) {
+        return;
+      }
+      const normalized = trimmed || undefined;
       if (normalized === locale) {
         return;
       }

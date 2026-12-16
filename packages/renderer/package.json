@@ -8,8 +8,7 @@
     "email-html",
     "email-renderer",
     "email-template",
-    "html-email",
-    "mjml"
+    "html-email"
   ],
   "homepage": "https://editor.mailquilt.com",
   "bugs": {

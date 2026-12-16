@@ -86,8 +86,8 @@ const parseMergeTagsInput = async (
       }
       tags.push(
         item.unsubscribe === undefined
-          ? { name: item.name }
-          : { name: item.name, unsubscribe: item.unsubscribe }
+          ? { name: item.name.trim() }
+          : { name: item.name.trim(), unsubscribe: item.unsubscribe }
       );
       continue;
     }

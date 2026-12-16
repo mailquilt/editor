@@ -939,3 +939,52 @@ describe("createAiClient.fixProblem", () => {
     });
   });
 });
+
+describe("createAiClient.translateEmail", () => {
+  it("enforces per-block Merge Tag preservation even when another block retains the same tag", async () => {
+    const doc = createEmail();
+    const [row] = doc.rows;
+    const [col] = row?.columns ?? [];
+    if (!col) {
+      throw new Error("Expected starter column");
+    }
+    col.blocks = [
+      {
+        id: "t1",
+        props: { content: richDoc("Hi ", { mergeTag: "first_name" }) },
+        type: "text",
+      },
+      {
+        id: "t2",
+        props: {
+          content: richDoc("See you soon, ", { mergeTag: "first_name" }),
+        },
+        type: "text",
+      },
+    ];
+    const res = await createAiClient(
+      stubAdapter([
+        {
+          json: {
+            blocks: {
+              t1: { content: richDoc("Bonjour") },
+              t2: {
+                content: richDoc("À bientôt, ", {
+                  mergeTag: "first_name",
+                }),
+              },
+            },
+            direction: "ltr",
+          },
+          text: "",
+        },
+      ]).adapter,
+      { maxRetries: 0 }
+    ).translateEmail({ document: doc, targetLocale: "fr" });
+
+    expect(res).toMatchObject({
+      code: "merge-tags-lost",
+      ok: false,
+    });
+  });
+});

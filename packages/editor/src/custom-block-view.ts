@@ -12,7 +12,7 @@ import type {
   PublicSettingsField,
   PublicSettingsListItemField,
 } from "@mailquilt/core";
-import { MERGE_TAG } from "@mailquilt/core/internal";
+import { isSolidColor, MERGE_TAG, parseColor } from "@mailquilt/core/internal";
 import { css, html, nothing, svg } from "lit";
 import type { TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
@@ -356,6 +356,27 @@ export const createCustomBlockController = ({
       draftText = String(rawValue ?? ""),
       mergeKey?: string
     ): boolean {
+      if (field.type === "color" && typeof rawValue === "string") {
+        const trimmed = rawValue.trim();
+        if (trimmed !== "") {
+          const valid = field.solidOnly
+            ? isSolidColor(trimmed)
+            : parseColor(trimmed) !== undefined;
+          if (!valid) {
+            const key = draftKeyFor(block.id, field.key);
+            const refusals = (drafts.get(key)?.refusals ?? 0) + 1;
+            drafts.set(key, {
+              error: text(
+                field.solidOnly ? "invalid.solidColor" : "invalid.color"
+              ),
+              refusals,
+              text: draftText,
+            });
+            requestUpdate();
+            return false;
+          }
+        }
+      }
       const nextData =
         rawValue === undefined || rawValue === ""
           ? omitRecordKey(block.props.data, field.key)
@@ -390,6 +411,27 @@ export const createCustomBlockController = ({
         found.props.customType !== definition.type
       ) {
         return false;
+      }
+      if (field.type === "color" && typeof rawValue === "string") {
+        const trimmed = rawValue.trim();
+        if (trimmed !== "") {
+          const valid = field.solidOnly
+            ? isSolidColor(trimmed)
+            : parseColor(trimmed) !== undefined;
+          if (!valid) {
+            const key = draftKeyFor(found.id, field.key);
+            const refusals = (drafts.get(key)?.refusals ?? 0) + 1;
+            drafts.set(key, {
+              error: text(
+                field.solidOnly ? "invalid.solidColor" : "invalid.color"
+              ),
+              refusals,
+              text: draftText,
+            });
+            requestUpdate();
+            return false;
+          }
+        }
       }
       const nextData =
         rawValue === undefined || rawValue === ""
@@ -859,6 +901,16 @@ const parseListSubfieldValue = (
       return { error: text("custom.invalidUrl"), ok: false };
     }
     return { ok: true, value: saved };
+  }
+  if (sub.type === "color") {
+    const trimmed = raw.trim();
+    if (trimmed === "") {
+      return { ok: true, value: undefined };
+    }
+    if (parseColor(trimmed) === undefined) {
+      return { error: text("invalid.color"), ok: false };
+    }
+    return { ok: true, value: trimmed };
   }
   return { ok: true, value: raw === "" ? undefined : raw };
 };
@@ -1571,6 +1623,7 @@ const renderColorPublicField = (
                 nextColor,
                 mergeKey
               ),
+            solid: Boolean(field.solidOnly),
             value: str,
           },
           text

@@ -19,7 +19,7 @@ import {
   WORD_OR_SPACE,
 } from "./text-patterns.js";
 
-// An email's text as the HTML inside MJML's tags: escaped, with its marks, its
+// An email's text as email-safe HTML: escaped, with its marks, its
 // spaces as the canvas shows them, break points in long words, and a link on
 // each URL or email address written as text.
 

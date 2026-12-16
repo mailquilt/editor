@@ -486,5 +486,89 @@ describe("format v5 UI helpers", () => {
 
       expect(apply).not.toHaveBeenCalled();
     });
+
+    it("validates color syntax and solidOnly on Custom Block color fields", () => {
+      const solidField = {
+        key: "accent",
+        label: "Accent",
+        solidOnly: true,
+        type: "color" as const,
+      };
+      const alphaField = {
+        key: "tint",
+        label: "Tint",
+        type: "color" as const,
+      };
+      const def = defineCustomBlock({
+        defaults: { accent: "#111111" },
+        fields: [solidField, alphaField],
+        label: "Promo",
+        renderHtml: renderPromo,
+        type: "promo",
+      });
+      const block = {
+        id: "cb-2",
+        props: { customType: "promo", data: { accent: "#111111" } },
+        type: "custom" as const,
+      };
+      const liveDoc: BlocksDocument = {
+        kind: "blocks",
+        rows: [
+          {
+            columns: [{ blocks: [block], id: "c1", props: {}, width: 100 }],
+            id: "r1",
+            props: {},
+          },
+        ],
+        settings: {
+          backgroundColor: "#ffffff",
+          fontFamily: "Arial, Helvetica, sans-serif",
+          width: 600,
+        },
+        version: 7,
+      };
+      const apply = vi.fn<(command: Command) => { ok: true }>(() => ({
+        ok: true,
+      }));
+      const controller = createCustomBlockController({
+        apply,
+        email: () => liveDoc,
+        requestUpdate: () => {},
+        say: () => {},
+        text,
+      });
+
+      expect({
+        alphaOnNonSolid: controller.commitField(
+          block,
+          def,
+          alphaField,
+          "rgba(10, 20, 30, 0.5)",
+          "rgba(10, 20, 30, 0.5)"
+        ),
+        alphaOnSolidViaById: controller.commitFieldById(
+          block.id,
+          def,
+          solidField,
+          "rgba(10, 20, 30, 0.5)",
+          "rgba(10, 20, 30, 0.5)"
+        ),
+        badHex: controller.commitField(
+          block,
+          def,
+          alphaField,
+          "not-a-color",
+          "not-a-color"
+        ),
+        solidError: Boolean(controller.draftOf(block.id, "accent")?.error),
+        tintError: Boolean(controller.draftOf(block.id, "tint")?.error),
+      }).toStrictEqual({
+        alphaOnNonSolid: true,
+        alphaOnSolidViaById: false,
+        badHex: false,
+        solidError: true,
+        tintError: true,
+      });
+    });
   });
 });

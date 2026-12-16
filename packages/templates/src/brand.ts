@@ -709,7 +709,12 @@ export const applyBrandToDocument = <T extends BrandableDocument>(
   brand: BrandTokens
 ): T => {
   const cleanBrand = sanitizeBrandTokens(brand);
-  const cloned = cloneValue(document) as unknown as TemplateDocument;
+  const { rows: sourceRows, ...restDocument } =
+    document as unknown as TemplateDocument;
+  const cloned = {
+    ...cloneValue(restDocument),
+    rows: [] as TemplateRow[],
+  } as TemplateDocument;
   const previousAccent =
     cloned.settings.style?.buttonBackgroundColor ??
     cloned.settings.style?.linkColor;
@@ -734,7 +739,7 @@ export const applyBrandToDocument = <T extends BrandableDocument>(
   );
   cloned.settings.style = nextStyle;
 
-  cloned.rows = cloned.rows.map((r) =>
+  cloned.rows = sourceRows.map((r) =>
     hydrateRowInternal(r, cleanBrand, {
       mode: "document",
       paperBg,

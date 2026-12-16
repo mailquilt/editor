@@ -146,6 +146,13 @@ const collectMergeTagsFromValue = (
   }
 };
 
+/** Collects all unique Merge Tag names found inside an arbitrary value (such as one Block's props). */
+export const extractValueMergeTags = (value: unknown): string[] => {
+  const found = new Set<string>();
+  collectMergeTagsFromValue(value, found);
+  return [...found].toSorted();
+};
+
 /** Collects all unique Merge Tag names across settings, text, and Block props. */
 export const extractDocumentMergeTags = (
   document: BlocksDocument

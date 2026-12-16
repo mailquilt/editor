@@ -108,6 +108,12 @@ describe("public Inspector FieldSpec helpers", () => {
       type: "image",
     });
     expect(decorativeImage.some((s) => s.key === "alt")).toBe(false);
+    expect(imageNoAlt.find((s) => s.key === "align")).toMatchObject({
+      default: "center",
+      section: "content",
+      supportsPhone: true,
+      type: "select",
+    });
   });
 
   it("exposes Row, Column, Email, and EmailStyle field specs without internal IDs", () => {
@@ -131,15 +137,26 @@ describe("public Inspector FieldSpec helpers", () => {
       ...emailSpecs,
       ...styleSpecs,
     ]);
-    expect(singleRowSpecs.some((s) => s.key === "stackOnPhone")).toBe(false);
-    expect(multiRowSpecs.some((s) => s.key === "stackOnPhone")).toBe(true);
-    expect(multiRowSpecs.some((s) => s.key === "reverseOnPhone")).toBe(true);
-    expect(colSpecs.find((s) => s.key === "paddingTop")?.supportsPhone).toBe(
-      true
-    );
-    expect(
-      styleSpecs.find((s) => s.key === "buttonBackgroundColor")
-    ).toMatchObject({ solidOnly: true, type: "color" });
+    expect({
+      colPaddingPhone: colSpecs.find((s) => s.key === "paddingTop")
+        ?.supportsPhone,
+      emailKeys: emailSpecs.map((s) => s.key),
+      multiHasReverse: multiRowSpecs.some((s) => s.key === "reverseOnPhone"),
+      multiHasStack: multiRowSpecs.some((s) => s.key === "stackOnPhone"),
+      singleHasStack: singleRowSpecs.some((s) => s.key === "stackOnPhone"),
+      styleButtonBg: styleSpecs.find((s) => s.key === "buttonBackgroundColor"),
+    }).toMatchObject({
+      colPaddingPhone: true,
+      emailKeys: expect.arrayContaining([
+        "direction",
+        "mergeTagSyntax",
+        "plainText",
+      ]),
+      multiHasReverse: true,
+      multiHasStack: true,
+      singleHasStack: false,
+      styleButtonBg: { solidOnly: true, type: "color" },
+    });
   });
 });
 

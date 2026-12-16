@@ -292,6 +292,7 @@ const sendJson = (
   const body = JSON.stringify(payload);
   res.writeHead(statusCode, {
     "cache-control": "no-store",
+    ...(statusCode === 413 ? { connection: "close" } : {}),
     "content-length": String(Buffer.byteLength(body, "utf-8")),
     "content-type": "application/json; charset=utf-8",
     "referrer-policy": "no-referrer",
@@ -300,37 +301,85 @@ const sendJson = (
   res.end(body);
 };
 
-const readBodyUtf8 = async (
+const readBodyUtf8 = (
   req: IncomingMessage
 ): Promise<
   { ok: true; text: string } | { ok: false; status: number; error: string }
 > => {
-  const chunks: Buffer[] = [];
-  let total = 0;
-  try {
-    for await (const chunk of req) {
+  if (req.errored) {
+    return Promise.resolve({
+      error: req.errored.message,
+      ok: false,
+      status: 400,
+    });
+  }
+  if (req.readableEnded) {
+    return Promise.resolve({ ok: true, text: "" });
+  }
+  if (req.destroyed || req.closed) {
+    return Promise.resolve({
+      error: "Request closed before body was received.",
+      ok: false,
+      status: 400,
+    });
+  }
+  // oxlint-disable-next-line promise/avoid-new -- Event-driven body reader pauses cleanly on 413 without destroying the socket.
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = [];
+    let total = 0;
+    let settled = false;
+    const finish = (
+      result:
+        | { ok: true; text: string }
+        | { ok: false; status: number; error: string }
+    ) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      resolve(result);
+    };
+    req.on("data", (chunk: Buffer | string) => {
+      if (settled) {
+        return;
+      }
       const buffer =
         typeof chunk === "string"
           ? Buffer.from(chunk, "utf-8")
           : Buffer.from(chunk);
       total += buffer.length;
       if (total > MAX_BODY_BYTES) {
-        return {
+        chunks.length = 0;
+        req.pause();
+        finish({
           error: `Request body exceeds ${MAX_BODY_BYTES} bytes.`,
           ok: false,
           status: 413,
-        };
+        });
+        return;
       }
       chunks.push(buffer);
-    }
-  } catch (error) {
-    return {
-      error: error instanceof Error ? error.message : String(error),
-      ok: false,
-      status: 400,
-    };
-  }
-  return { ok: true, text: Buffer.concat(chunks).toString("utf-8") };
+    });
+    req.on("end", () => {
+      finish({ ok: true, text: Buffer.concat(chunks).toString("utf-8") });
+    });
+    req.on("close", () => {
+      if (!req.complete) {
+        finish({
+          error: "Request closed before body was received.",
+          ok: false,
+          status: 400,
+        });
+      }
+    });
+    req.on("error", (error: Error) => {
+      finish({
+        error: error.message,
+        ok: false,
+        status: 400,
+      });
+    });
+  });
 };
 
 const contentTypeForAsset = (assetPath: string): string | null => {
@@ -442,7 +491,20 @@ export const startDevServer = async (
       return;
     }
 
-    const data = await readFile(resolved.absolutePath);
+    let data: Buffer;
+    try {
+      data = await readFile(resolved.absolutePath);
+    } catch (error) {
+      const code =
+        typeof error === "object" && error !== null && "code" in error
+          ? (error as { code?: unknown }).code
+          : undefined;
+      sendJson(res, code === "ENOENT" ? 404 : 500, {
+        error: code === "ENOENT" ? "Asset not found." : "Failed to read asset.",
+        ok: false,
+      });
+      return;
+    }
     res.writeHead(200, {
       "cache-control": "no-cache",
       "content-length": String(data.length),

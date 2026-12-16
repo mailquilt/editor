@@ -190,7 +190,10 @@ export const createHtmlModeController = (host: HtmlModeHost) => {
         return;
       }
       previewSizeKb = gmailKilobytes(new TextEncoder().encode(doc.html).length);
-      previewSrcdoc = doc.html;
+      previewSrcdoc =
+        darkSim === "light"
+          ? doc.html
+          : simulateDarkModeHtml(doc.html, darkSim);
       host.requestUpdate();
     }
   };

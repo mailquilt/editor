@@ -235,7 +235,7 @@ export interface TemplateVideoBlockProps extends TemplateBoxProps {
   alt?: string;
   color?: string;
   label?: string;
-  phone?: TemplatePaddingProps;
+  phone?: TemplatePaddingProps & { fontSize?: number };
   play?: "below" | "on" | "none";
   playThumbnail?: string;
   showOn?: TemplateShowOn;

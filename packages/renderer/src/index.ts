@@ -33,7 +33,6 @@ export type {
   ProblemCode,
   ProblemSeverity,
 } from "./check-email.js";
-export type { PersonaEvaluationSummary } from "./dynamic-render.js";
 export { GMAIL_CLIP_BYTES, gmailKilobytes } from "./gmail-size.js";
 export { createRenderer, renderEmail, renderPreview } from "./render-email.js";
 export type { SyncRenderer } from "./render-email.js";

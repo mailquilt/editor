@@ -37,9 +37,9 @@ export const hexOf = (rgba: Rgba) =>
     .join("")}`;
 
 /**
- * A background color as MJML can paint it on nested wrappers and Outlook's
- * `bgcolor`: an `rgba()` color is mixed once over what's behind it into
- * `#rrggbb`; solid colors stay as written.
+ * A background color safe for nested table wrappers and Outlook's `bgcolor`:
+ * an `rgba()` color is mixed once over what's behind it into `#rrggbb`;
+ * solid colors stay as written.
  */
 export const solidBackground = (color: string, behind: Rgba) =>
   /^rgba/iu.test(color) ? hexOf(over(color, behind)) : color;

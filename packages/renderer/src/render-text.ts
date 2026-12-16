@@ -431,8 +431,9 @@ const applySampleValues = (
 
 /**
  * Synchronously writes a saved email (`BlocksDocument` or `HtmlDocument`) as
- * plain text without loading the HTML email compiler. Returns `settings.plainText` verbatim when
- * set; otherwise converts desktop-visible Blocks (or HTML) into clean text.
+ * plain text without loading the HTML email compiler. Uses `settings.plainText` when
+ * set (applying `locale`, `persona`, `sampleValues`, and `mergeTagSyntax`); otherwise
+ * converts desktop-visible Blocks (or HTML) into clean text.
  *
  * @param document - Mailquilt email document (`BlocksDocument`, `HtmlDocument`, or older `v1`–`v6` JSON).
  * @param options - Optional locale, Merge Tag syntax, persona, sample values, and Custom Blocks.

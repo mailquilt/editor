@@ -381,12 +381,31 @@ export const getBlockFieldSpecs = (
   const phoneKeys = new Set(
     phoneValueKeys({ kind: "block", type: block.type })
   );
-  const contentFields =
+  const baseContentFields =
     block.type === "table"
       ? tableContentFieldSpecs(style, phoneKeys)
       : blockSettingsFields(block, style).map((field) =>
           toFieldSpec(field, "content", phoneKeys)
         );
+  const contentFields: readonly FieldSpec[] =
+    block.type === "image"
+      ? [
+          ...baseContentFields,
+          {
+            default: "center",
+            key: "align",
+            label: "Alignment",
+            options: [
+              { label: "Left", value: "left" },
+              { label: "Center", value: "center" },
+              { label: "Right", value: "right" },
+            ],
+            section: "content",
+            supportsPhone: phoneKeys.has("align"),
+            type: "select",
+          },
+        ]
+      : baseContentFields;
   const contentKeys = new Set(contentFields.map((field) => field.key));
   const boxFields = blockBoxFields(block.type, style)
     .filter((field) => !contentKeys.has(field.key))
@@ -429,10 +448,44 @@ export const getColumnFieldSpecs = (): readonly FieldSpec[] => {
 };
 
 /** Returns plain-English Inspector field descriptors for Email settings (`document.settings`). */
-export const getEmailFieldSpecs = (): readonly FieldSpec[] =>
-  EMAIL_SETTINGS_FIELDS.map((field) =>
+export const getEmailFieldSpecs = (): readonly FieldSpec[] => [
+  ...EMAIL_SETTINGS_FIELDS.map((field) =>
     toFieldSpec(field, "email", EMPTY_PHONE_KEYS)
-  );
+  ),
+  {
+    default: "ltr",
+    key: "direction",
+    label: "Text direction",
+    options: [
+      { label: "Left to right", value: "ltr" },
+      { label: "Right to left", value: "rtl" },
+    ],
+    section: "email",
+    supportsPhone: false,
+    type: "select",
+  },
+  {
+    default: "handlebars",
+    key: "mergeTagSyntax",
+    label: "Merge tag syntax",
+    options: [
+      { label: "Handlebars", value: "handlebars" },
+      { label: "Liquid", value: "liquid" },
+      { label: "Jinja", value: "jinja" },
+      { label: "Mailchimp", value: "mailchimp" },
+    ],
+    section: "email",
+    supportsPhone: false,
+    type: "select",
+  },
+  {
+    key: "plainText",
+    label: "Custom plain text",
+    section: "email",
+    supportsPhone: false,
+    type: "text",
+  },
+];
 
 /** Returns plain-English Inspector field descriptors for Email style tokens (`document.settings.style`). */
 export const getEmailStyleFieldSpecs = (): readonly FieldSpec[] => [

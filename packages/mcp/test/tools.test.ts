@@ -819,4 +819,47 @@ describe("@mailquilt/mcp tools", () => {
       untouchedDisk: true,
     });
   });
+
+  it("supports subject, compatibility.features, and trimmed mergeTags in check_email", async () => {
+    const root = createTempDir();
+    const server = createMcpServer({ root });
+    await server.callTool("create_email", { path: "sub.json" });
+
+    const checked = await server.callTool("check_email", {
+      compatibility: { clients: ["Gmail"], features: ["  border-radius  "] },
+      mergeTags: [
+        "  first_name  ",
+        { name: "  unsub_url  ", unsubscribe: true },
+      ],
+      path: "sub.json",
+      subject: "Hi {{broken",
+    });
+    const invalidFeature = await server.callTool("check_email", {
+      compatibility: { features: ["border_radius"] },
+      path: "sub.json",
+    });
+    const payload = parseToolJson<{
+      ok: boolean;
+      problems: { code: string; message: string }[];
+    }>(checked);
+    const unsubProblem = payload.problems.find(
+      (p) => p.code === "no-unsubscribe-link"
+    );
+    expect({
+      hasMalformedSubjectTag: payload.problems.some(
+        (p) => p.code === "malformed-merge-tag"
+      ),
+      hasMissingUnsub: unsubProblem !== undefined,
+      invalidFeatureError: invalidFeature.isError === true,
+      ok: payload.ok,
+      trimmedUnsubInMessage:
+        unsubProblem?.message.includes("{{unsub_url}}") ?? false,
+    }).toStrictEqual({
+      hasMalformedSubjectTag: true,
+      hasMissingUnsub: true,
+      invalidFeatureError: true,
+      ok: true,
+      trimmedUnsubInMessage: true,
+    });
+  });
 });
