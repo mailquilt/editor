@@ -1001,13 +1001,17 @@ test.describe("Send a test", () => {
       await sendTestButton(page).focus();
       await expect(sendTestButton(page)).toHaveCSS("opacity", "1");
       await expect(sendTestButton(page)).toHaveCSS("outline-style", "solid");
-      const [outline, surface] = await sendTestButton(page).evaluate(
-        (button) => [
-          getComputedStyle(button).outlineColor,
-          getComputedStyle(button).backgroundColor,
-        ]
-      );
-      expect(contrast(outline, surface)).toBeGreaterThanOrEqual(3);
+      await expect
+        .poll(async () => {
+          const [outline, surface] = await sendTestButton(page).evaluate(
+            (button) => [
+              getComputedStyle(button).outlineColor,
+              getComputedStyle(button).backgroundColor,
+            ]
+          );
+          return contrast(outline, surface);
+        })
+        .toBeGreaterThanOrEqual(3);
     }
     await sendTestButton(page).press("Enter");
     await release();
