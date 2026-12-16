@@ -1176,7 +1176,31 @@ describe("keyboard documentation contracts", () => {
     expect(leaking).toStrictEqual([]);
   });
 
-  it("lets Escape reach the host page on leftRailBlocks and keeps workspace/phoneDock bindings", () => {
+  it("routes settings-field Ctrl/⌘+Z to the field only for unapplied Edit typing or the link field, and to email undo elsewhere including Style popovers", () => {
+    expect(keyIn("settingsDraft", press("Mod-z"))).toBeUndefined();
+    expect(keyIn("linkField", press("Mod-z"))).toStrictEqual(
+      acts("typeInField", { keepsDefault: true, stops: true })
+    );
+    for (const scope of [
+      "barField",
+      "barPopover",
+      "morePanel",
+      "stylePopover",
+      "fontSearch",
+    ] as const) {
+      expect(keyIn(scope, press("Mod-z"))).toStrictEqual(
+        acts("undo", { stops: true })
+      );
+    }
+  });
+
+  it("lets Escape reach the host page when More is docked (hasClosableMore: false) and on leftRailBlocks, and keeps workspace/phoneDock bindings", () => {
+    expect(
+      keyIn("morePanel", press("Escape"), { hasClosableMore: false })
+    ).toBeUndefined();
+    expect(
+      keyIn("morePanel", press("Escape"), { hasClosableMore: true })
+    ).toStrictEqual(acts("closeMore", { stops: true }));
     expect(keyIn("leftRailBlocks", press("Escape"))).toBeUndefined();
     expect(keyIn("workspace", press("/"))).toStrictEqual(
       acts("openAddPanel", { stops: true })

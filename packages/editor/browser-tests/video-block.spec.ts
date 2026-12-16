@@ -10,6 +10,7 @@ import {
   canvas,
   change,
   emailWith,
+  openBlank,
   selectionBar,
   serveImages,
   setValue,
@@ -99,7 +100,7 @@ const openVideo = async (
   props: BlockProps["video"],
   { uploads = true } = {}
 ) => {
-  await page.goto("/");
+  await openBlank(page);
   await setValue(page, videoDoc(props));
   if (uploads) {
     await canvas(page).evaluate((element) => {
@@ -159,7 +160,7 @@ test("a Video play line's space between mark and words scales with the Email sty
     props: { thumbnail: READABLE, url: LINK },
     type: "video",
   });
-  await page.goto("/");
+  await openBlank(page);
 
   const gapForSize = async (textFontSize: number) => {
     await setValue(page, {
@@ -218,10 +219,12 @@ test(
   { tag: "@cross-browser-smoke" },
   async ({ page }) => {
     await openVideo(page, { thumbnail: READABLE, url: LINK });
+    await page.clock.install();
 
     await expect(choice(page, "Below the picture")).toBeChecked();
     // Click (not check) so the command's immediate selection isn't required before asserting.
     await choice(page, "On the picture").click();
+    await page.clock.fastForward(650);
 
     await expect(video(page).getByTestId("adding-play")).toHaveText(
       "Adding the play button…"
@@ -259,9 +262,11 @@ test(
   { tag: "@cross-browser-smoke" },
   async ({ page }) => {
     await openVideo(page, { thumbnail: UNREADABLE, url: LINK });
+    await page.clock.install();
 
     // Clicked, as it's chosen only once the copy is uploaded, which this fails.
     await choice(page, "On the picture").click();
+    await page.clock.fastForward(650);
 
     const failed = selectionBar(page).getByTestId("play-failed");
     await expect(failed).toContainText("The play button couldn't be added");
@@ -289,6 +294,7 @@ test(
     // Picking another choice clears the failure alert cleanly.
     await change(thumbField, UNREADABLE);
     await choice(page, "On the picture").click();
+    await page.clock.fastForward(650);
     await expect(failed).toBeVisible();
     await choice(page, "None").click();
     expect(await blockProps(page)).toMatchObject({ play: "none" });

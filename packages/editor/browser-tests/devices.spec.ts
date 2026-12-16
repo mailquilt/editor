@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import type { Browser, Locator, Page } from "@playwright/test";
+import type { BrowserContext, Locator, Page } from "@playwright/test";
 
 import type { MailquiltEditor } from "../src/index.js";
 import { PHONE_WIDTH } from "../src/top-bar.js";
@@ -26,6 +26,7 @@ import {
   morePanel,
   moveCursorToLineEnd,
   moveTo,
+  openBlank,
   openEmail,
   openMore,
   openRowsDrawer,
@@ -75,51 +76,33 @@ const fontSizeOf = (locator: Locator) =>
   locator.evaluate((element) => getComputedStyle(element).fontSize);
 
 /**
- * Reads the export in a page `width` px wide, as an email client that keeps the
- * email's styles draws it. The page closes even when the read fails.
+ * Reads the export in one reused page at desktop (600px) and phone widths, as
+ * an email client that keeps the email's styles draws it. The page closes even
+ * when the read fails.
  */
-const readExport = async <Read>(
-  browser: Browser,
+const readExportAtWidths = async <Read>(
+  context: BrowserContext,
   html: string,
-  width: number,
   read: (page: Page) => Promise<Read>
-) => {
-  const page = await browser.newPage({ viewport: { height: 800, width } });
+): Promise<{ desktop: Read; phone: Read }> => {
+  const page = await context.newPage();
   try {
+    await page.setViewportSize({ height: 800, width: 600 });
     await page.setContent(html);
-    return await read(page);
+    const desktop = await read(page);
+    await page.setViewportSize({ height: 800, width: PHONE_WIDTH });
+    const phone = await read(page);
+    return { desktop, phone };
   } finally {
     await page.close();
   }
 };
 
-/** A Text Block's font size in the export, at this width. */
-const exportedFontSize = (
-  browser: Browser,
-  html: string,
-  width: number,
-  text: string
-) =>
-  readExport(browser, html, width, (page) =>
-    fontSizeOf(page.locator("p", { hasText: text }))
-  );
-
-/** Whether the export shows `text` at this width. */
-const exportShows = (
-  browser: Browser,
-  html: string,
-  width: number,
-  text: string
-) =>
-  readExport(browser, html, width, (page) =>
-    page.locator("p", { hasText: text }).isVisible()
-  );
-
 test.describe("Phone values", () => {
   test(
     "a font size changed in the Phone view is a Phone value, marked, and drawn as the export draws it at both widths",
     { tag: "@cross-browser" },
-    async ({ browser, page }) => {
+    async ({ context, page }) => {
       await openEmail(page, [[["Hello"]]]);
       await textOf(page, "Hello").click();
       await viewButton(page, "Phone").click();
@@ -140,18 +123,19 @@ test.describe("Phone values", () => {
       ).toBeVisible();
       const html = await exportHtml(page);
       expect(await fontSizeOf(textOf(page, "Hello"))).toBe("28px");
-      expect(await exportedFontSize(browser, html, PHONE_WIDTH, "Hello")).toBe(
-        "28px"
+      const exported = await readExportAtWidths(context, html, (opened) =>
+        fontSizeOf(opened.locator("p", { hasText: "Hello" }))
       );
+      expect(exported.phone).toBe("28px");
 
       await viewButton(page, "Desktop").click();
       await expect(size).toHaveValue("16");
       expect(await fontSizeOf(textOf(page, "Hello"))).toBe("16px");
-      expect(await exportedFontSize(browser, html, 600, "Hello")).toBe("16px");
+      expect(exported.desktop).toBe("16px");
     }
   );
 
-  test("the clear button inside a marked field goes back to the desktop value, from the keyboard", async ({
+  test("the clear button inside a marked field goes back to the desktop value from the keyboard, and switching views clears refused drafts", async ({
     page,
   }) => {
     await openEmail(page, [[["Hello"]]]);
@@ -171,6 +155,14 @@ test.describe("Phone values", () => {
     await page.keyboard.press("Enter");
 
     expect(await blockProps(page)).not.toHaveProperty("phone");
+    await expect(size).toHaveValue("16");
+
+    // Switching between Desktop and Phone clears refused settings drafts.
+    await size.fill("999");
+    await size.press("Enter");
+    await expect(size).toHaveAttribute("aria-invalid", "true");
+    await viewButton(page, "Desktop").click();
+    await expect(size).not.toHaveAttribute("aria-invalid", "true");
     await expect(size).toHaveValue("16");
   });
 
@@ -237,7 +229,7 @@ test.describe("Phone values in inline controls", () => {
   }) => {
     await serveImages(context);
     const email = emailWith([[[]]]);
-    await page.goto("/");
+    await openBlank(page);
     await setValue(page, {
       ...email,
       rows: email.rows.map((row) => ({
@@ -275,7 +267,7 @@ test.describe("showing on a device", () => {
   test(
     "a Block for phones only is a strip on the desktop, whole in the Phone view, and left out of the desktop export",
     { tag: "@cross-browser" },
-    async ({ browser, page }) => {
+    async ({ context, page }) => {
       await openEmail(page, [[["Shown"], ["Phones"]]]);
       await textOf(page, "Phones").click();
       const more = await openMore(page);
@@ -291,10 +283,10 @@ test.describe("showing on a device", () => {
         "Phones only"
       );
       const html = await exportHtml(page);
-      expect(await exportShows(browser, html, 600, "Phones")).toBe(false);
-      expect(await exportShows(browser, html, PHONE_WIDTH, "Phones")).toBe(
-        true
+      const shown = await readExportAtWidths(context, html, (opened) =>
+        opened.locator("p", { hasText: "Phones" }).isVisible()
       );
+      expect(shown).toStrictEqual({ desktop: false, phone: true });
 
       await viewButton(page, "Phone").click();
       await expect(strip).toHaveCount(0);
@@ -306,7 +298,7 @@ test.describe("showing on a device", () => {
     page,
   }) => {
     const email = emailWith([[["Left"], ["Right"]], [["Desk"]]]);
-    await page.goto("/");
+    await openBlank(page);
     await setValue(page, {
       ...email,
       rows: email.rows.map((row, index) =>
@@ -349,7 +341,7 @@ test.describe("showing on a device", () => {
     { tag: "@cross-browser-smoke" },
     async ({ page }) => {
       const email = emailWith([[["Shown"]], [["Desk"]]]);
-      await page.goto("/");
+      await openBlank(page);
       await setValue(page, {
         ...email,
         rows: email.rows.map((row, index) =>
@@ -432,7 +424,7 @@ test.describe("showing on a device", () => {
     if (block) {
       block.props = { ...block.props, showOn: "phone" };
     }
-    await page.goto("/");
+    await openBlank(page);
     await canvas(page).evaluate((element) => {
       const editor = element as MailquiltEditor;
       editor.notOnDevice = "fade";
@@ -469,7 +461,7 @@ test.describe("showing on a device", () => {
     if (block) {
       block.props = { ...block.props, showOn: "phone" };
     }
-    await page.goto("/");
+    await openBlank(page);
     await canvas(page).evaluate((element) => {
       (element as MailquiltEditor).notOnDevice = "hide";
     });
@@ -499,7 +491,7 @@ test.describe("showing on a device", () => {
     if (hiddenBlock) {
       hiddenBlock.props = { ...hiddenBlock.props, showOn: "phone" };
     }
-    await page.goto("/");
+    await openBlank(page);
     await canvas(page).evaluate((element) => {
       (element as MailquiltEditor).notOnDevice = "hide";
     });
@@ -552,7 +544,7 @@ test.describe("showing on a device", () => {
       if (foldedRow) {
         foldedRow.props = { ...foldedRow.props, showOn: "desktop" };
       }
-      await page.goto("/");
+      await openBlank(page);
       await setValue(page, email);
 
       // Select the Block in Row 2 while still on Desktop so selection stays on it in Phone view.
@@ -590,7 +582,7 @@ test.describe("showing on a device", () => {
     if (deskRow) {
       deskRow.props = { ...deskRow.props, showOn: "desktop" };
     }
-    await page.goto("/");
+    await openBlank(page);
     await canvas(page).evaluate((element) => {
       (element as MailquiltEditor).notOnDevice = "fold";
     });
@@ -623,22 +615,5 @@ test.describe("showing on a device", () => {
         row.columns.map((column) => column.blocks.map(({ type }) => type))
       )
     ).toStrictEqual([[["text"]], [["button"]]]);
-  });
-
-  test("switching between Desktop and Phone clears refused settings drafts", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["Hello"]]]);
-    await blockGroup(page, "Text").focus();
-    await viewButton(page, "Phone").click();
-
-    const size = field(page, "Font size (px)");
-    await size.fill("999");
-    await size.press("Enter");
-    await expect(size).toHaveAttribute("aria-invalid", "true");
-
-    await viewButton(page, "Desktop").click();
-    await expect(size).not.toHaveAttribute("aria-invalid", "true");
-    await expect(size).toHaveValue("16");
   });
 });

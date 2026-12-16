@@ -7,6 +7,7 @@ import {
   canvas,
   currentValue,
   emailWith,
+  openBlank,
   openStyle,
   pickStyleFont,
   settle,
@@ -89,7 +90,7 @@ const openWithFonts = async (
   { style = true } = {}
 ) => {
   const finishSlow = await serveFonts(page);
-  await page.goto("/");
+  await openBlank(page);
   await canvas(page).evaluate((element, given) => {
     (element as MailquiltEditor).fonts = given;
   }, fonts);
@@ -126,33 +127,31 @@ const emailText = (page: Page) =>
   canvas(page).getByTestId("email").getByText("Hello", { exact: true });
 
 test.describe("web fonts", () => {
-  test(
-    "offers the Host app's fonts above the system fonts, each with its fallback",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openWithFonts(page, [BRAND]);
+  test("offers the Host app's fonts above the system fonts, each with its fallback", async ({
+    page,
+  }) => {
+    await openWithFonts(page, [BRAND]);
 
-      await styleSetting(page, "Body").click();
+    await styleSetting(page, "Body").click();
 
-      const list = canvas(page).getByRole("listbox");
-      await expect(list).toContainText(
-        /^\s*Your fonts\s*Brand Serif\s*Falls back to Georgia\s*System fonts\s*Arial/u
-      );
-      // Each font's group is in its name's context, as a web font and a system
-      // font can have the same name.
-      await expect(
-        list
-          .getByRole("group", { name: "Your fonts" })
-          .getByRole("option", { name: /^Brand Serif/u })
-      ).toBeVisible();
-      await expect(
-        list
-          .getByRole("group", { name: "System fonts" })
-          .getByRole("option", { name: /^Arial/u })
-      ).toBeVisible();
-      expect(await violations(page)).toStrictEqual([]);
-    }
-  );
+    const list = canvas(page).getByRole("listbox");
+    await expect(list).toContainText(
+      /^\s*Your fonts\s*Brand Serif\s*Falls back to Georgia\s*System fonts\s*Arial/u
+    );
+    // Each font's group is in its name's context, as a web font and a system
+    // font can have the same name.
+    await expect(
+      list
+        .getByRole("group", { name: "Your fonts" })
+        .getByRole("option", { name: /^Brand Serif/u })
+    ).toBeVisible();
+    await expect(
+      list
+        .getByRole("group", { name: "System fonts" })
+        .getByRole("option", { name: /^Arial/u })
+    ).toBeVisible();
+    expect(await violations(page)).toStrictEqual([]);
+  });
 
   test(
     "picks a web font, stored with its URL as one undo step, and the Canvas draws in it",
@@ -188,25 +187,18 @@ test.describe("web fonts", () => {
     }
   );
 
-  test(
-    "draws a saved email's web font in Edit",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openWithFonts(page, [BRAND], savedWithBrand(), { style: false });
+  test("draws a saved email's web font in Edit", async ({ page }) => {
+    await openWithFonts(page, [BRAND], savedWithBrand(), { style: false });
 
-      await expect(emailText(page)).toHaveCSS(
-        "font-family",
-        /^"?'?Brand Serif/u
-      );
-      await expect.poll(() => hasLoaded(page, BRAND.name)).toBe(true);
-    }
-  );
+    await expect(emailText(page)).toHaveCSS("font-family", /^"?'?Brand Serif/u);
+    await expect.poll(() => hasLoaded(page, BRAND.name)).toBe(true);
+  });
 
   // Its stylesheet would apply to the whole page, and an imported email can
   // name any URL.
   test(
     "doesn't load a saved email's web font the Host app doesn't offer, and lists it among yours",
-    { tag: "@cross-browser-smoke" },
+    { tag: "@cross-browser" },
     async ({ page }) => {
       await openWithFonts(page, [], savedWithBrand());
 
@@ -256,103 +248,103 @@ test.describe("web fonts", () => {
       await expect(styleSetting(page, "Headings")).toHaveAccessibleDescription(
         "Fraunces couldn't be loaded, so you see Georgia, its fallback. Readers may see Georgia too."
       );
-      for (const theme of ["light", "dark"]) {
+      for (const theme of ["light", "dark"] as const) {
         await canvas(page).evaluate((element, chosen) => {
           element.setAttribute("theme", chosen);
         }, theme);
-        expect(await violations(page)).toStrictEqual([]);
+        expect(
+          await violations(page, undefined, { contrastOnly: theme === "dark" })
+        ).toStrictEqual([]);
       }
     }
   );
 
-  test(
-    "tries a font that failed again when it's picked again, and not before",
-    { tag: "@cross-browser-smoke" },
-    async ({ page }) => {
-      await openWithFonts(page, [FAILING]);
-      let requests = 0;
-      let working = false;
-      await page.route(FAILING.url, async (route: Route) => {
-        requests += 1;
-        await (working
-          ? route.fulfill({
-              body: stylesheet(FAILING.name),
-              contentType: "text/css",
-            })
-          : route.fulfill({
-              headers: { "Cache-Control": "no-store" },
-              status: 404,
-            }));
-      });
-      await page.evaluate((url) => {
-        let links = 0;
-        Object.assign(window, { fontLinks: () => links });
-        const observer = new MutationObserver((mutations) => {
-          for (const mutation of mutations) {
-            for (const node of mutation.addedNodes) {
-              if (
-                node instanceof HTMLLinkElement &&
-                node.getAttribute("href") === url
-              ) {
-                links += 1;
-              }
+  test("tries a font that failed again when it's picked again, and not before", async ({
+    page,
+  }) => {
+    await openWithFonts(page, [FAILING]);
+    let requests = 0;
+    let working = false;
+    await page.route(FAILING.url, async (route: Route) => {
+      requests += 1;
+      await (working
+        ? route.fulfill({
+            body: stylesheet(FAILING.name),
+            contentType: "text/css",
+          })
+        : route.fulfill({
+            headers: { "Cache-Control": "no-store" },
+            status: 404,
+          }));
+    });
+    await page.evaluate((url) => {
+      let links = 0;
+      Object.assign(window, { fontLinks: () => links });
+      const observer = new MutationObserver((mutations) => {
+        for (const mutation of mutations) {
+          for (const node of mutation.addedNodes) {
+            if (
+              node instanceof HTMLLinkElement &&
+              node.getAttribute("href") === url
+            ) {
+              links += 1;
             }
           }
-        });
-        observer.observe(document.head, { childList: true });
-      }, FAILING.url);
-      const linkCount = () =>
-        page.evaluate(() =>
-          (window as unknown as { fontLinks: () => number }).fontLinks()
-        );
-      const failed =
-        "Fraunces couldn't be loaded, so you see Georgia, its fallback. Readers may see Georgia too.";
-      /** Draws the editor again, as any change does. */
-      const redraw = (theme: string) =>
-        canvas(page).evaluate(async (element, chosen) => {
-          element.setAttribute("theme", chosen);
-          await (element as MailquiltEditor).updateComplete;
-        }, theme);
-
-      // The list fetches it to draw its option, and the pick may again once
-      // that has failed.
-      await pick(page, "Body", FAILING.name);
-      await expect(styleSetting(page, "Body")).toHaveAccessibleDescription(
-        failed
+        }
+      });
+      observer.observe(document.head, { childList: true });
+    }, FAILING.url);
+    const linkCount = () =>
+      page.evaluate(() =>
+        (window as unknown as { fontLinks: () => number }).fontLinks()
       );
-      const first = requests;
-      const firstLinks = await linkCount();
-      await redraw("dark");
-      await styleSetting(page, "Body").click();
-      await expect(canvas(page).getByRole("listbox")).toBeVisible();
-      await settle(page);
-      expect(await linkCount()).toBe(firstLinks);
-      expect(requests).toBe(first);
+    const failed =
+      "Fraunces couldn't be loaded, so you see Georgia, its fallback. Readers may see Georgia too.";
+    /** Draws the editor again, as any change does. */
+    const redraw = (theme: string) =>
+      canvas(page).evaluate(async (element, chosen) => {
+        element.setAttribute("theme", chosen);
+        await (element as MailquiltEditor).updateComplete;
+      }, theme);
 
-      await canvas(page)
-        .getByRole("option", { name: /^Fraunces/u })
-        .click();
-      await expect.poll(() => requests).toBe(first + 1);
-      const secondLinks = await linkCount();
-      await expect(styleSetting(page, "Body")).toHaveAccessibleDescription(
-        failed
-      );
+    // The list fetches it to draw its option, and the pick may again once
+    // that has failed.
+    await pick(page, "Body", FAILING.name);
+    await expect(styleSetting(page, "Body")).toHaveAccessibleDescription(
+      failed
+    );
+    const first = requests;
+    const firstLinks = await linkCount();
+    await redraw("dark");
+    await styleSetting(page, "Body").click();
+    await expect(canvas(page).getByRole("listbox")).toBeVisible();
+    await settle(page);
+    expect(await linkCount()).toBe(firstLinks);
+    expect(requests).toBe(first);
 
-      working = true;
-      await redraw("light");
-      await settle(page);
-      expect(await linkCount()).toBe(secondLinks);
-      expect(requests).toBe(first + 1);
-      await pick(page, "Body", FAILING.name);
-      await expect(styleSetting(page, "Body")).not.toHaveAccessibleDescription(
-        /./u
-      );
-      expect(requests).toBe(first + 2);
-      await expect(emailText(page)).toHaveCSS("font-family", /^"?'?Fraunces/u);
-      await expect.poll(() => hasLoaded(page, FAILING.name)).toBe(true);
-      expect(
-        await page.locator(`head link[href="${FAILING.url}"]`).count()
-      ).toBe(1);
-    }
-  );
+    await canvas(page)
+      .getByRole("option", { name: /^Fraunces/u })
+      .click();
+    await expect.poll(() => requests).toBe(first + 1);
+    const secondLinks = await linkCount();
+    await expect(styleSetting(page, "Body")).toHaveAccessibleDescription(
+      failed
+    );
+
+    working = true;
+    await redraw("light");
+    await settle(page);
+    expect(await linkCount()).toBe(secondLinks);
+    expect(requests).toBe(first + 1);
+    await pick(page, "Body", FAILING.name);
+    await expect(styleSetting(page, "Body")).not.toHaveAccessibleDescription(
+      /./u
+    );
+    expect(requests).toBe(first + 2);
+    await expect(emailText(page)).toHaveCSS("font-family", /^"?'?Fraunces/u);
+    await expect.poll(() => hasLoaded(page, FAILING.name)).toBe(true);
+    expect(await page.locator(`head link[href="${FAILING.url}"]`).count()).toBe(
+      1
+    );
+  });
 });

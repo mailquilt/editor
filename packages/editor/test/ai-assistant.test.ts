@@ -663,10 +663,13 @@ describe(createAiController, () => {
     expect(harness.controller.drawer.prompt).toBe("Make it punchier");
 
     harness.controller.drawer.error?.retry();
-    await vi.waitFor(() => {
-      expect(harness.controller.drawer.status).toBe("idle");
-      expect(harness.controller.diff?.entries).toHaveLength(2);
-    });
+    await vi.waitFor(
+      () => {
+        expect(harness.controller.drawer.status).toBe("idle");
+        expect(harness.controller.diff?.entries).toHaveLength(2);
+      },
+      { interval: 1 }
+    );
   });
 
   it("extracts Email style and applies style + settings in one batch", async () => {

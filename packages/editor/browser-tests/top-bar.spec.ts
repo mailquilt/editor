@@ -31,32 +31,27 @@ const modePanel = (page: Page, name: string) =>
   canvas(page).getByRole("tabpanel", { name });
 
 test.describe("the Modes", () => {
-  test(
-    "are chosen by pointer and by arrow keys, and say which one is chosen",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openEmail(page, [[["A"]]]);
-      await expect(mode(page, "Edit")).toHaveAttribute("aria-selected", "true");
-      await expect(modePanel(page, "Edit")).toBeVisible();
+  test("are chosen by pointer and by arrow keys, and say which one is chosen", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A"]]]);
+    await expect(mode(page, "Edit")).toHaveAttribute("aria-selected", "true");
+    await expect(modePanel(page, "Edit")).toBeVisible();
 
-      // One stop for Tab, with the arrow keys between Edit and Check.
-      await mode(page, "Edit").focus();
-      await page.keyboard.press("ArrowRight");
-      await expect(checkTab(page)).toBeFocused();
-      await expect(checkTab(page)).toHaveAttribute("aria-selected", "true");
-      await expect(mode(page, "Edit")).toHaveAttribute(
-        "aria-selected",
-        "false"
-      );
-      await expect(textOf(page, "A")).toBeHidden();
-      await page.keyboard.press("Home");
-      await expect(mode(page, "Edit")).toBeFocused();
-      await expect(textOf(page, "A")).toBeVisible();
-      await page.keyboard.press("Shift+Tab");
-      await page.keyboard.press("Tab");
-      await expect(mode(page, "Edit")).toBeFocused();
-    }
-  );
+    // One stop for Tab, with the arrow keys between Edit and Check.
+    await mode(page, "Edit").focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(checkTab(page)).toBeFocused();
+    await expect(checkTab(page)).toHaveAttribute("aria-selected", "true");
+    await expect(mode(page, "Edit")).toHaveAttribute("aria-selected", "false");
+    await expect(textOf(page, "A")).toBeHidden();
+    await page.keyboard.press("Home");
+    await expect(mode(page, "Edit")).toBeFocused();
+    await expect(textOf(page, "A")).toBeVisible();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(mode(page, "Edit")).toBeFocused();
+  });
 
   test("Check is off with nothing in the email, and says why", async ({
     page,
@@ -107,7 +102,7 @@ test.describe("the Modes", () => {
 test.describe("undo and redo", () => {
   test(
     "are off while there's nothing to undo or redo, and give way to each other",
-    { tag: "@cross-browser-smoke" },
+    { tag: "@cross-browser" },
     async ({ page }) => {
       await openBlocks(page, ["text"]);
       await expect(undoButton(page)).toBeDisabled();
@@ -130,30 +125,28 @@ test.describe("undo and redo", () => {
     }
   );
 
-  test(
-    "work in Check from the top bar and by key, and focus goes to the Mode when a new email takes undo away",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openEmail(page, [[["A"]]]);
-      await textOf(page, "A").click();
-      await page.keyboard.type("B");
-      const typed = await structure(page);
-      await checkTab(page).click();
+  test("work in Check from the top bar and by key, and focus goes to the Mode when a new email takes undo away", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A"]]]);
+    await textOf(page, "A").click();
+    await page.keyboard.type("B");
+    const typed = await structure(page);
+    await checkTab(page).click();
 
-      await undoButton(page).click();
-      expect(await structure(page)).toEqual([[["A"]]]);
-      await redoButton(page).click();
-      expect(await structure(page)).toEqual(typed);
-      await checkTab(page).focus();
-      await undoByKey(page);
-      expect(await structure(page)).toEqual([[["A"]]]);
+    await undoButton(page).click();
+    expect(await structure(page)).toEqual([[["A"]]]);
+    await redoButton(page).click();
+    expect(await structure(page)).toEqual(typed);
+    await checkTab(page).focus();
+    await undoByKey(page);
+    expect(await structure(page)).toEqual([[["A"]]]);
 
-      await redoButton(page).click();
-      await undoButton(page).focus();
-      await setValue(page, emailWith([[["C"]]]));
-      await expect(checkTab(page)).toBeFocused();
-    }
-  );
+    await redoButton(page).click();
+    await undoButton(page).focus();
+    await setValue(page, emailWith([[["C"]]]));
+    await expect(checkTab(page)).toBeFocused();
+  });
 });
 
 test.describe("the Desktop and Phone views", () => {

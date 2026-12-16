@@ -7,6 +7,7 @@ import {
   canvas,
   changesSince,
   emailWith,
+  openBlank,
   PHONE_VIEWPORT,
   setValue,
   structure,
@@ -29,7 +30,7 @@ const card = (page: Page, name: string) =>
 
 /** The test page, with an email of no Rows, and Starter emails if given. */
 const openEmpty = async (page: Page, starters?: StarterEmail[]) => {
-  await page.goto("/");
+  await openBlank(page);
   await canvas(page).evaluate((element, given) => {
     (element as MailquiltEditor).starterEmails = given;
   }, starters);
@@ -71,21 +72,19 @@ test("picking a Starter email makes the email a copy of it, in one undo step", a
   await expect(startScreen(page)).toHaveCount(0);
 });
 
-test(
-  "Blank closes the start screen, with focus on the email's first layout",
-  { tag: "@cross-browser" },
-  async ({ page }) => {
-    await openEmpty(page, [LETTER]);
-    await card(page, "Blank").focus();
+test("Blank closes the start screen, with focus on the email's first layout", async ({
+  page,
+}) => {
+  await openEmpty(page, [LETTER]);
+  await card(page, "Blank").focus();
 
-    await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
 
-    await expect(startScreen(page)).toHaveCount(0);
-    await expect(
-      canvas(page).getByTestId("start-row").getByRole("button").first()
-    ).toBeFocused();
-  }
-);
+  await expect(startScreen(page)).toHaveCount(0);
+  await expect(
+    canvas(page).getByTestId("start-row").getByRole("button").first()
+  ).toBeFocused();
+});
 
 test("there's no start screen without Starter emails or once the email has a Row, and a Starter email with no Rows closes it", async ({
   page,

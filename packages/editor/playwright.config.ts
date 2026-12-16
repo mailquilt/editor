@@ -3,6 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 import { playwrightPolicy } from "../../playwright-policy.ts";
 
 const port = Number(process.env.PLAYWRIGHT_PORT) || 4173;
+const skipHostBuild = Boolean(process.env.SKIP_HOST_BUILD);
 
 export default defineConfig({
   ...playwrightPolicy,
@@ -45,9 +46,14 @@ export default defineConfig({
   use: {
     ...playwrightPolicy.use,
     baseURL: `http://localhost:${port}`,
+    // Disable decorative CSS transitions/fades so axe-core and hover/sheet
+    // checks read settled geometry without waiting 120–240ms per transition.
+    reducedMotion: "reduce",
   },
   webServer: {
-    command: `vite build browser-tests/host && vite preview browser-tests/host --port ${port} --strictPort`,
+    command: skipHostBuild
+      ? `vite preview browser-tests/host --port ${port} --strictPort`
+      : `vite build browser-tests/host && vite preview browser-tests/host --port ${port} --strictPort`,
     port,
     // Never another run's server, which could be serving older code.
     reuseExistingServer: false,

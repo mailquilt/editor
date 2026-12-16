@@ -250,7 +250,10 @@ const prepareAll = async () => {
       workspaceFor(project, packed)
     );
     // Keep installs sequential to avoid pnpm global-store lock contention.
-    execFileSync("pnpm", ["install"], { cwd: dir, stdio: "inherit" });
+    execFileSync("pnpm", ["install", "--prefer-offline"], {
+      cwd: dir,
+      stdio: "inherit",
+    });
   }
 
   // Verify resolved tarballs and run independent framework builds in parallel.

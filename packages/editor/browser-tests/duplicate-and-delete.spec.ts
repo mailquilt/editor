@@ -8,6 +8,7 @@ import {
   blockWith,
   canvas,
   emailWith,
+  openBlank,
   openEmail,
   rowTools,
   selectedBlock,
@@ -162,7 +163,7 @@ test.describe("Delete and Backspace", () => {
     if (hiddenRow) {
       hiddenRow.props = { ...hiddenRow.props, showOn: "desktop" };
     }
-    await page.goto("/");
+    await openBlank(page);
     await canvas(page).evaluate((element) => {
       (element as MailquiltEditor).notOnDevice = "hide";
     });

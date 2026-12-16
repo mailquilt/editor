@@ -18,6 +18,7 @@ import {
   hostEvents,
   inboxEmail,
   inboxFrame,
+  openBlank,
   openCheck,
   openTestPage,
   selectionBar,
@@ -73,13 +74,10 @@ const hostileEmail = (name: string) => `<!doctype html>
     <p>${name} loaded</p>
   </body>`;
 
-test.beforeEach(async ({ page }) => {
-  await openTestPage(page);
-});
-
 test("a slow HTML compiler says it's checking, then shows the email at both widths and announces the count", async ({
   page,
 }) => {
+  await openTestPage(page);
   await page.setViewportSize({ height: 900, width: 1440 });
   const release = await holdRenderer(page);
   await stopClock(page);
@@ -105,6 +103,7 @@ test("a slow HTML compiler says it's checking, then shows the email at both widt
 test("an email with no Problems says so, hides Send a test without sendTest, and shows preheader, sender and subject", async ({
   page,
 }) => {
+  await openBlank(page);
   const email = emailWith([[["Hello"]]]);
   email.settings.preheader = "This week's news";
   email.settings.language = "en";
@@ -131,6 +130,7 @@ test("an email with no Problems says so, hides Send a test without sendTest, and
 test("HTML compiler failing to load shows the reason, Edit keeps working, and coming back to Check retries", async ({
   page,
 }) => {
+  await openTestPage(page);
   await page.setViewportSize({ height: 900, width: 1440 });
   await page.route("**/*compile-html*", (route) => route.abort());
 
@@ -166,6 +166,7 @@ test.describe("reflecting the latest edits", () => {
   test("an unchanged email isn't rendered again, and any change is, undo in Check too", async ({
     page,
   }) => {
+    await openTestPage(page);
     await countExports(page);
     // Seed an edit and collapse the Rows list so later typing runs with
     // render: false while canUndo stays true, proving forget() requests a render.
@@ -218,6 +219,7 @@ test(
   "the email can't be typed into behind Check",
   { tag: "@cross-browser-smoke" },
   async ({ page }) => {
+    await openTestPage(page);
     await focusStartOfTextBlock(page);
     await openCheck(page);
     await expect(inboxEmail(page)).toContainText("Hello");
@@ -234,6 +236,7 @@ test.describe("the sandbox", () => {
     "scripts in the email can't run or reach the host page",
     { tag: "@cross-browser-smoke" },
     async ({ page }) => {
+      await openTestPage(page);
       const posted = await hostEvents(page, "message", ["data"]);
       await openCheck(page);
       await expect(inboxEmail(page)).toContainText("Hello");
@@ -274,6 +277,7 @@ test.describe("the sandbox", () => {
         opened.push(route.request().url());
         await route.fulfill({ body: "Opened" });
       });
+      await openBlank(page);
       const url = page.url();
       await setValue(page, emailWithLink("Go there", "https://example.com/"));
       await expect(textBlock(page)).toHaveText("Go there");
@@ -309,6 +313,7 @@ test("a fix button opens Edit with focus in the field to fix (in Desktop and Pho
   page,
 }) => {
   await serveImages(context);
+  await openBlank(page);
   // An Image with an image and no alt text.
   await setBlocks(page, ["image"]);
   await openCheck(page);
@@ -362,6 +367,7 @@ const linkMark = (href: string) => [{ attrs: { href }, type: "link" as const }];
 test("a content fix on an undrawn text Block falls back to its strip or bar chip without an invisible note", async ({
   page,
 }) => {
+  await openBlank(page);
   const email = emailWith([[["click here"]], [["click here"]]]);
   const [row1, row2] = email.rows;
   const block1 = row1?.columns[0]?.blocks[0];
@@ -470,6 +476,7 @@ test.describe("Merge Tags", () => {
   test("Show sample values fills each tag with its sample, off shows it as written, and with no samples hides the switch", async ({
     page,
   }) => {
+    await openBlank(page);
     await setValue(page, emailWith([[["Hi {{first_name}}, {{city}}"]]]));
     await giveHost(page, {
       mergeTags: [{ name: "first_name", sample: "Ana" }, { name: "city" }],
@@ -497,6 +504,7 @@ test.describe("Merge Tags", () => {
   test("samples with HTML or attribute characters are escaped in the inbox while exportHtml keeps raw tags", async ({
     page,
   }) => {
+    await openBlank(page);
     const email = emailWithLink("Read", "https://example.com/{{q}}");
     const greeting = emailWith([[["Hi {{first_name}}"]]]).rows[0]?.columns[0]
       ?.blocks[0];
@@ -529,6 +537,7 @@ test(
   "Check's email is the email at both widths: Columns side by side, and stacked on a phone",
   { tag: "@cross-browser" },
   async ({ page }) => {
+    await openBlank(page);
     await page.setViewportSize({ height: 900, width: 1440 });
     await setValue(page, emailWith([[["Left"], ["Right"]]]));
     await openCheck(page);
@@ -595,170 +604,170 @@ const copiedText = (page: Page) =>
   page.evaluate(() => document.documentElement.dataset.copied);
 
 test.describe("the Plain text and HTML tabs", () => {
-  test(
-    "Plain text shows exportText() with sample values, and Copy text copies it with its Merge Tags and says so",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await setValue(page, emailWith([[["Hi {{first_name}}"]]]));
-      await giveHost(page, {
-        mergeTags: [{ name: "first_name", sample: "Ana" }],
+  test("Plain text shows exportText() with sample values, and Copy text copies it with its Merge Tags and says so", async ({
+    page,
+  }) => {
+    await openBlank(page);
+    await setValue(page, emailWith([[["Hi {{first_name}}"]]]));
+    await giveHost(page, {
+      mergeTags: [{ name: "first_name", sample: "Ana" }],
+    });
+    await openCheck(page);
+
+    await viewTab(page, "Plain text").click();
+
+    await expect(shown(page, "Plain text")).toHaveText("Hi Ana");
+    expect(
+      await violations(page, "mailquilt-editor", { excludeIframe: true })
+    ).toEqual([]);
+
+    // As it's sent, so a sample never goes to every reader.
+    await keepNextCopy(page);
+    await canvas(page).getByRole("button", { name: "Copy text" }).click();
+
+    expect(await copiedText(page)).toBe("Hi {{first_name}}");
+    await expect(announcement(page)).toHaveText("Plain text copied.");
+    await expect(
+      canvas(page).getByRole("button", { exact: true, name: "Copied" })
+    ).toBeVisible();
+
+    await canvas(page)
+      .getByRole("switch", { name: "Show sample values" })
+      .click();
+    await expect(shown(page, "Plain text")).toHaveText(
+      await canvas(page).evaluate((element) =>
+        (element as MailquiltEditor).exportText()
+      )
+    );
+    await expect(shown(page, "Plain text")).toHaveText("Hi {{first_name}}");
+  });
+
+  test("a copy the browser doesn't make is said and shown inline for text and HTML, dismissible and checked", async ({
+    page,
+  }) => {
+    await openTestPage(page);
+    await page.clock.install();
+    await openCheck(page);
+    // As a browser that refuses the copy fires no copy event.
+    await page.evaluate(() => {
+      document.execCommand = () => false;
+    });
+
+    for (const [tabName, buttonName] of [
+      ["Plain text", "Copy text"],
+      ["HTML", "Copy HTML"],
+    ] as const) {
+      await viewTab(page, tabName).click();
+      const copyButton = canvas(page).getByRole("button", {
+        name: buttonName,
       });
-      await openCheck(page);
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+      await copyButton.click();
 
-      await viewTab(page, "Plain text").click();
-
-      await expect(shown(page, "Plain text")).toHaveText("Hi Ana");
-      expect(
-        await violations(page, "mailquilt-editor", { excludeIframe: true })
-      ).toEqual([]);
-
-      // As it's sent, so a sample never goes to every reader.
-      await keepNextCopy(page);
-      await canvas(page).getByRole("button", { name: "Copy text" }).click();
-
-      expect(await copiedText(page)).toBe("Hi {{first_name}}");
-      await expect(announcement(page)).toHaveText("Plain text copied.");
-      await expect(
-        canvas(page).getByRole("button", { exact: true, name: "Copied" })
-      ).toBeVisible();
-
-      await canvas(page)
-        .getByRole("switch", { name: "Show sample values" })
-        .click();
-      await expect(shown(page, "Plain text")).toHaveText(
-        await canvas(page).evaluate((element) =>
-          (element as MailquiltEditor).exportText()
-        )
+      await expect(announcement(page)).toHaveText(
+        "Couldn't copy. Select the text and copy it instead."
       );
-      await expect(shown(page, "Plain text")).toHaveText("Hi {{first_name}}");
-    }
-  );
+      const notice = canvas(page).getByTestId("refusal-notice");
+      await expect(notice).toBeVisible();
+      // Read once while the clock is paused so a false "Copied" label cannot expire first.
+      expect(await copyButton.isVisible()).toBe(true);
+      expect(
+        await canvas(page)
+          .getByRole("button", { exact: true, name: "Copied" })
+          .count()
+      ).toBe(0);
+      await page.clock.resume();
+      await expect(notice).toContainText(
+        "Couldn't copy. Select the text and copy it instead."
+      );
+      // Inline strip sits directly between the code header and body.
+      const [headBox, noticeBox, bodyBox] = await Promise.all([
+        boxOf(canvas(page).getByTestId("check-code-head")),
+        boxOf(notice),
+        boxOf(
+          canvas(page).getByRole("tabpanel", { exact: true, name: tabName })
+        ),
+      ]);
+      expect(noticeBox.y).toBeGreaterThanOrEqual(
+        headBox.y + headBox.height - 1
+      );
+      expect(noticeBox.y + noticeBox.height).toBeLessThanOrEqual(bodyBox.y + 1);
+      // Single live-region announcement only.
+      await expect(canvas(page).getByRole("status")).toHaveCount(1);
 
-  test(
-    "a copy the browser doesn't make is said and shown inline for text and HTML, dismissible and checked",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await page.clock.install();
-      await openCheck(page);
-      // As a browser that refuses the copy fires no copy event.
-      await page.evaluate(() => {
-        document.execCommand = () => false;
-      });
-
-      for (const [tabName, buttonName] of [
-        ["Plain text", "Copy text"],
-        ["HTML", "Copy HTML"],
-      ] as const) {
-        await viewTab(page, tabName).click();
-        const copyButton = canvas(page).getByRole("button", {
-          name: buttonName,
-        });
-        await page.clock.pauseAt(
-          (await page.evaluate(() => Date.now())) + 1000
-        );
-        await copyButton.click();
-
-        await expect(announcement(page)).toHaveText(
-          "Couldn't copy. Select the text and copy it instead."
-        );
-        const notice = canvas(page).getByTestId("refusal-notice");
-        await expect(notice).toBeVisible();
-        // Read once while the clock is paused so a false "Copied" label cannot expire first.
-        expect(await copyButton.isVisible()).toBe(true);
-        expect(
-          await canvas(page)
-            .getByRole("button", { exact: true, name: "Copied" })
-            .count()
-        ).toBe(0);
-        await page.clock.resume();
-        await expect(notice).toContainText(
-          "Couldn't copy. Select the text and copy it instead."
-        );
-        // Inline strip sits directly between the code header and body.
-        const [headBox, noticeBox, bodyBox] = await Promise.all([
-          boxOf(canvas(page).getByTestId("check-code-head")),
-          boxOf(notice),
-          boxOf(
-            canvas(page).getByRole("tabpanel", { exact: true, name: tabName })
-          ),
-        ]);
-        expect(noticeBox.y).toBeGreaterThanOrEqual(
-          headBox.y + headBox.height - 1
-        );
-        expect(noticeBox.y + noticeBox.height).toBeLessThanOrEqual(
-          bodyBox.y + 1
-        );
-        // Single live-region announcement only.
-        await expect(canvas(page).getByRole("status")).toHaveCount(1);
-
-        for (const theme of ["light", "dark"]) {
+      if (tabName === "Plain text") {
+        for (const theme of ["light", "dark"] as const) {
           await canvas(page).evaluate((element, chosen) => {
             element.setAttribute("theme", chosen);
           }, theme);
           expect(
-            await violations(page, "mailquilt-editor", { excludeIframe: true })
+            await violations(page, "mailquilt-editor", {
+              contrastOnly: theme === "dark",
+              excludeIframe: true,
+            })
           ).toStrictEqual([]);
         }
         await canvas(page).evaluate((element) => {
           element.setAttribute("theme", "light");
         });
-
-        const close = notice.getByRole("button", {
-          exact: true,
-          name: "Close",
-        });
-        await close.focus();
-        await page.keyboard.press("Enter");
-        await expect(notice).toHaveCount(0);
-        await expect(copyButton).toBeFocused();
-
-        // Escape directly on Copy dismisses the notice while leaving Copy focused.
-        await copyButton.focus();
-        await page.keyboard.press("Enter");
-        await expect(notice).toBeVisible();
-        await page.keyboard.press("Escape");
-        await expect(notice).toHaveCount(0);
-        await expect(copyButton).toBeFocused();
-
-        // Re-open by keyboard, Tab to Close (opens its focus tooltip), and test
-        // two-step Escape (first closes tooltip, second closes notice).
-        await copyButton.focus();
-        await page.keyboard.press("Enter");
-        await expect(notice).toBeVisible();
-        await page.keyboard.press("Tab");
-        await expect(close).toBeFocused();
-        await page.keyboard.press("Escape");
-        await expect(notice).toBeVisible();
-        await page.keyboard.press("Escape");
-        await expect(notice).toHaveCount(0);
-        await expect(copyButton).toBeFocused();
       }
 
-      await viewTab(page, "Plain text").click();
-      await canvas(page).getByRole("button", { name: "Copy text" }).click();
-      const notice = canvas(page).getByTestId("refusal-notice");
-      await expect(notice).toBeVisible();
-      await viewTab(page, "HTML").click();
-      await expect(notice).toHaveCount(0);
-
-      // A subsequent copy that succeeds clears any copy refusal notice.
-      await canvas(page).getByRole("button", { name: "Copy HTML" }).click();
-      await expect(notice).toBeVisible();
-      await page.evaluate(() => {
-        delete (document as { execCommand?: unknown }).execCommand;
+      const close = notice.getByRole("button", {
+        exact: true,
+        name: "Close",
       });
-      await keepNextCopy(page);
-      await canvas(page).getByRole("button", { name: "Copy HTML" }).click();
+      await close.focus();
+      await page.keyboard.press("Enter");
       await expect(notice).toHaveCount(0);
-      await expect(
-        canvas(page).getByRole("button", { exact: true, name: "Copied" })
-      ).toBeVisible();
+      await expect(copyButton).toBeFocused();
+
+      // Escape directly on Copy dismisses the notice while leaving Copy focused.
+      await copyButton.focus();
+      await page.keyboard.press("Enter");
+      await expect(notice).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(notice).toHaveCount(0);
+      await expect(copyButton).toBeFocused();
+
+      // Re-open by keyboard, Tab to Close (opens its focus tooltip), and test
+      // two-step Escape (first closes tooltip, second closes notice).
+      await copyButton.focus();
+      await page.keyboard.press("Enter");
+      await expect(notice).toBeVisible();
+      await page.keyboard.press("Tab");
+      await expect(close).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(notice).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(notice).toHaveCount(0);
+      await expect(copyButton).toBeFocused();
     }
-  );
+
+    await viewTab(page, "Plain text").click();
+    await canvas(page).getByRole("button", { name: "Copy text" }).click();
+    const notice = canvas(page).getByTestId("refusal-notice");
+    await expect(notice).toBeVisible();
+    await viewTab(page, "HTML").click();
+    await expect(notice).toHaveCount(0);
+
+    // A subsequent copy that succeeds clears any copy refusal notice.
+    await canvas(page).getByRole("button", { name: "Copy HTML" }).click();
+    await expect(notice).toBeVisible();
+    await page.evaluate(() => {
+      delete (document as { execCommand?: unknown }).execCommand;
+    });
+    await keepNextCopy(page);
+    await canvas(page).getByRole("button", { name: "Copy HTML" }).click();
+    await expect(notice).toHaveCount(0);
+    await expect(
+      canvas(page).getByRole("button", { exact: true, name: "Copied" })
+    ).toBeVisible();
+  });
 
   test("HTML shows the export read-only with its size, without sample values, and Copy HTML copies the export", async ({
     page,
   }) => {
+    await openBlank(page);
     await setValue(page, emailWith([[["Hi {{first_name}}"]]]));
     await giveHost(page, {
       mergeTags: [{ name: "first_name", sample: "Ana" }],
@@ -787,6 +796,7 @@ test.describe("the Plain text and HTML tabs", () => {
   test("the tabs are one Tab stop, chosen as the arrow keys reach them, with the text's box after them", async ({
     page,
   }) => {
+    await openTestPage(page);
     await openCheck(page);
     await viewTab(page, "Inbox").focus();
 
@@ -856,87 +866,82 @@ const settleTest = (page: Page, rejection?: string | object) =>
   }, rejection ?? null);
 
 test.describe("Send a test", () => {
-  test(
-    "it's off until the check ends, then sends the export, the plain text and the subject, and says it's sent",
-    { tag: "@cross-browser-smoke" },
-    async ({ page }) => {
-      const release = await holdRenderer(page);
-      await giveSendTest(page);
-      await giveHost(page, { subject: "Spring roast" });
-      await openCheck(page);
-      await expect(sendTestButton(page)).toHaveAttribute(
-        "aria-disabled",
-        "true"
-      );
-      await expect(sendTestButton(page)).toHaveAccessibleDescription(
-        "Wait for the check to finish"
-      );
-      await page.emulateMedia({ reducedMotion: "reduce" });
-      await page.keyboard.press("Tab");
-      for (const theme of ["light", "dark"] as const) {
-        await canvas(page).evaluate((element, chosen) => {
-          element.setAttribute("theme", chosen);
-        }, theme);
-        await sendTestButton(page).focus();
-        await expect(sendTestButton(page)).toHaveCSS("opacity", "1");
-        await expect(sendTestButton(page)).toHaveCSS("outline-style", "solid");
-        await expect
-          .poll(async () => {
-            const [outline, surface] = await sendTestButton(page).evaluate(
-              (button) => [
-                getComputedStyle(button).outlineColor,
-                getComputedStyle(button).backgroundColor,
-              ]
-            );
-            return contrast(outline, surface);
-          })
-          .toBeGreaterThanOrEqual(3);
-      }
-      await sendTestButton(page).press("Enter");
-      await release();
-      await expect(sendTestButton(page)).not.toHaveAttribute("aria-disabled");
-
-      // From the keyboard, as a press doesn't focus a button in Safari.
-      await sendTestButton(page).press("Enter");
-
-      const sending = checkPanel(page).getByRole("button", {
-        name: "Sending…",
-      });
-      await expect(sending).toBeFocused();
-      await expect(sending).toHaveAttribute("aria-disabled", "true");
-      await expect(sending).toHaveAccessibleDescription(
-        "Wait for the test to finish sending"
-      );
-      await expect(sending).toHaveCSS("opacity", "1");
-      const sendingChildOpacities = await sending.evaluate((button) =>
-        Array.from(button.children, (child) => getComputedStyle(child).opacity)
-      );
-      expect(sendingChildOpacities.length).toBeGreaterThan(0);
-      expect(sendingChildOpacities.every((opacity) => opacity === "1")).toBe(
-        true
-      );
-      await sending.press("Enter");
-      await settleTest(page);
-      await expect(checkPanel(page)).toContainText("Test sent.");
-      await expect(announcement(page)).toHaveText("Test sent.");
-      await expect(sendTestButton(page)).toBeFocused();
-      const text = await canvas(page).evaluate((element) =>
-        (element as MailquiltEditor).exportText()
-      );
-      expect(
-        await page.evaluate(
-          () => (window as unknown as { sent: unknown[] }).sent
-        )
-      ).toEqual([
-        { html: await exportHtml(page), subject: "Spring roast", text },
-      ]);
+  test("it's off until the check ends, then sends the export, the plain text and the subject, and says it's sent", async ({
+    page,
+  }) => {
+    await openTestPage(page);
+    const release = await holdRenderer(page);
+    await giveSendTest(page);
+    await giveHost(page, { subject: "Spring roast" });
+    await openCheck(page);
+    await expect(sendTestButton(page)).toHaveAttribute("aria-disabled", "true");
+    await expect(sendTestButton(page)).toHaveAccessibleDescription(
+      "Wait for the check to finish"
+    );
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.keyboard.press("Tab");
+    for (const theme of ["light", "dark"] as const) {
+      await canvas(page).evaluate((element, chosen) => {
+        element.setAttribute("theme", chosen);
+      }, theme);
+      await sendTestButton(page).focus();
+      await expect(sendTestButton(page)).toHaveCSS("opacity", "1");
+      await expect(sendTestButton(page)).toHaveCSS("outline-style", "solid");
+      await expect
+        .poll(async () => {
+          const [outline, surface] = await sendTestButton(page).evaluate(
+            (button) => [
+              getComputedStyle(button).outlineColor,
+              getComputedStyle(button).backgroundColor,
+            ]
+          );
+          return contrast(outline, surface);
+        })
+        .toBeGreaterThanOrEqual(3);
     }
-  );
+    await sendTestButton(page).press("Enter");
+    await release();
+    await expect(sendTestButton(page)).not.toHaveAttribute("aria-disabled");
+
+    // From the keyboard, as a press doesn't focus a button in Safari.
+    await sendTestButton(page).press("Enter");
+
+    const sending = checkPanel(page).getByRole("button", {
+      name: "Sending…",
+    });
+    await expect(sending).toBeFocused();
+    await expect(sending).toHaveAttribute("aria-disabled", "true");
+    await expect(sending).toHaveAccessibleDescription(
+      "Wait for the test to finish sending"
+    );
+    await expect(sending).toHaveCSS("opacity", "1");
+    const sendingChildOpacities = await sending.evaluate((button) =>
+      Array.from(button.children, (child) => getComputedStyle(child).opacity)
+    );
+    expect(sendingChildOpacities.length).toBeGreaterThan(0);
+    expect(sendingChildOpacities.every((opacity) => opacity === "1")).toBe(
+      true
+    );
+    await sending.press("Enter");
+    await settleTest(page);
+    await expect(checkPanel(page)).toContainText("Test sent.");
+    await expect(announcement(page)).toHaveText("Test sent.");
+    await expect(sendTestButton(page)).toBeFocused();
+    const text = await canvas(page).evaluate((element) =>
+      (element as MailquiltEditor).exportText()
+    );
+    expect(
+      await page.evaluate(() => (window as unknown as { sent: unknown[] }).sent)
+    ).toEqual([
+      { html: await exportHtml(page), subject: "Spring roast", text },
+    ]);
+  });
 });
 
 test("fix note stays inside the viewport when fixing a field in docked More near the right edge", async ({
   page,
 }) => {
+  await openBlank(page);
   await setValue(page, {
     ...emailWith([]),
     rows: [

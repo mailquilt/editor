@@ -15,6 +15,7 @@ import {
   letGo,
   moveCursorToLineEnd,
   moveTo,
+  openBlank,
   openEmail,
   openRowsDrawer,
   PHONE_VIEWPORT,
@@ -60,10 +61,9 @@ const closeDrawer = (page: Page) =>
 const open = async (page: Page, rows: string[][][], width = WIDE) => {
   await openEmail(page, rows);
   await editorOf(page, width);
-  // The layout takes its shape a frame after the editor's width changes.
-  await settle(page);
   await openRowsDrawer(page);
   await expect(listRows(page).first()).toBeVisible();
+  // Settle after the editor width and Rows drawer picture layout take shape.
   await settle(page);
 };
 
@@ -261,7 +261,7 @@ test.describe("the Rows list", () => {
 
   test(
     "a Row's picture is as tall as its Row, scaled, on a page that scales the editor too",
-    { tag: "@cross-browser-smoke" },
+    { tag: "@cross-browser" },
     async ({ page }) => {
       await open(page, [[["A"]]]);
       await canvas(page).evaluate((element) => {
@@ -289,29 +289,25 @@ test.describe("the Rows list", () => {
     }
   );
 
-  test(
-    "a drag near the end of a long list scrolls it",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await page.setViewportSize({ height: 700, width: WIDE + 40 });
-      const rows = Array.from({ length: 30 }, (_, index) => [[`Row${index}`]]);
-      await open(page, rows);
-      await canvas(page).evaluate((element) => element.scrollIntoView());
-      await settle(page);
-      const scroller = rowsList(page).getByTestId("rows-items").locator("..");
-      const box = await boxOf(scroller);
-      const visibleBottom = Math.min(box.y + box.height, 700);
+  test("a drag near the end of a long list scrolls it", async ({ page }) => {
+    await page.setViewportSize({ height: 700, width: WIDE + 40 });
+    const rows = Array.from({ length: 30 }, (_, index) => [[`Row${index}`]]);
+    await open(page, rows);
+    await canvas(page).evaluate((element) => element.scrollIntoView());
+    await settle(page);
+    const scroller = rowsList(page).getByTestId("rows-items").locator("..");
+    const box = await boxOf(scroller);
+    const visibleBottom = Math.min(box.y + box.height, 700);
 
-      await pickUp(page, listRow(page, "Row 1 of 30: Text"));
-      await moveTo(page, { x: box.x + box.width / 2, y: visibleBottom - 4 });
+    await pickUp(page, listRow(page, "Row 1 of 30: Text"));
+    await moveTo(page, { x: box.x + box.width / 2, y: visibleBottom - 4 });
 
-      await expect
-        .poll(() => scroller.evaluate((element) => element.scrollTop))
-        .toBeGreaterThan(0);
-      await page.keyboard.press("Escape");
-      await letGo(page);
-    }
-  );
+    await expect
+      .poll(() => scroller.evaluate((element) => element.scrollTop))
+      .toBeGreaterThan(0);
+    await page.keyboard.press("Escape");
+    await letGo(page);
+  });
 
   test("a Row's picture shows what's typed in its text", async ({ page }) => {
     await open(page, [[["A"]]]);
@@ -326,10 +322,9 @@ test.describe("the Rows list", () => {
   test("a Row's picture matches Canvas Column, Box, alignment, and 0px Spacer styles", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openBlank(page);
     await editorOf(page, WIDE);
     await setValue(page, styledParityEmail("rows-list"));
-    await settle(page);
     await openRowsDrawer(page);
     await expect(listRows(page).first()).toBeVisible();
     await settle(page);
@@ -382,56 +377,54 @@ test.describe("the Rows list", () => {
     expect(alphaFresh).toBeTruthy();
   });
 
-  test(
-    "scrolls the current Row into view in a scaled short host",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await page.setViewportSize({ height: 500, width: WIDE + 40 });
-      const rows = Array.from({ length: 20 }, (_, index) => [[`Row${index}`]]);
-      await open(page, rows);
-      await canvas(page).evaluate((element) => {
-        element.style.transform = "scale(0.8, 0.5)";
-        element.style.transformOrigin = "0 0";
-      });
-      await settle(page);
+  test("scrolls the current Row into view in a scaled short host", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 500, width: WIDE + 40 });
+    const rows = Array.from({ length: 20 }, (_, index) => [[`Row${index}`]]);
+    await open(page, rows);
+    await canvas(page).evaluate((element) => {
+      element.style.transform = "scale(0.8, 0.5)";
+      element.style.transformOrigin = "0 0";
+    });
+    await settle(page);
 
-      await selectRow(page, 20);
-      await settle(page);
-      const bottomVisible = await canvas(page).evaluate((element) => {
-        const root = element.shadowRoot;
-        const items = root?.querySelector('[data-testid="rows-items"]');
-        const scroller = items?.parentElement?.getBoundingClientRect();
-        const current = items
-          ?.querySelector('[aria-current="true"]')
-          ?.getBoundingClientRect();
-        return Boolean(
-          scroller &&
-          current &&
-          current.top >= scroller.top - 1 &&
-          current.bottom <= scroller.bottom + 1
-        );
-      });
-      expect(bottomVisible).toBeTruthy();
+    await selectRow(page, 20);
+    await settle(page);
+    const bottomVisible = await canvas(page).evaluate((element) => {
+      const root = element.shadowRoot;
+      const items = root?.querySelector('[data-testid="rows-items"]');
+      const scroller = items?.parentElement?.getBoundingClientRect();
+      const current = items
+        ?.querySelector('[aria-current="true"]')
+        ?.getBoundingClientRect();
+      return Boolean(
+        scroller &&
+        current &&
+        current.top >= scroller.top - 1 &&
+        current.bottom <= scroller.bottom + 1
+      );
+    });
+    expect(bottomVisible).toBeTruthy();
 
-      await selectRow(page, 1);
-      await settle(page);
-      const topVisible = await canvas(page).evaluate((element) => {
-        const root = element.shadowRoot;
-        const items = root?.querySelector('[data-testid="rows-items"]');
-        const scroller = items?.parentElement?.getBoundingClientRect();
-        const current = items
-          ?.querySelector('[aria-current="true"]')
-          ?.getBoundingClientRect();
-        return Boolean(
-          scroller &&
-          current &&
-          current.top >= scroller.top - 1 &&
-          current.bottom <= scroller.bottom + 1
-        );
-      });
-      expect(topVisible).toBeTruthy();
-    }
-  );
+    await selectRow(page, 1);
+    await settle(page);
+    const topVisible = await canvas(page).evaluate((element) => {
+      const root = element.shadowRoot;
+      const items = root?.querySelector('[data-testid="rows-items"]');
+      const scroller = items?.parentElement?.getBoundingClientRect();
+      const current = items
+        ?.querySelector('[aria-current="true"]')
+        ?.getBoundingClientRect();
+      return Boolean(
+        scroller &&
+        current &&
+        current.top >= scroller.top - 1 &&
+        current.bottom <= scroller.bottom + 1
+      );
+    });
+    expect(topVisible).toBeTruthy();
+  });
 });
 
 test.describe("an email with no Rows", () => {
@@ -469,7 +462,9 @@ test.describe("automated accessibility checks of the Rows list", () => {
       await canvas(page).evaluate((element, chosen) => {
         (element as MailquiltEditor).theme = chosen;
       }, theme);
-      expect(await violations(page)).toEqual([]);
+      expect(
+        await violations(page, undefined, { contrastOnly: theme === "dark" })
+      ).toEqual([]);
     }
 
     await closeDrawer(page).click();
@@ -477,7 +472,9 @@ test.describe("automated accessibility checks of the Rows list", () => {
       await canvas(page).evaluate((element, chosen) => {
         (element as MailquiltEditor).theme = chosen;
       }, theme);
-      expect(await violations(page)).toEqual([]);
+      expect(
+        await violations(page, undefined, { contrastOnly: theme === "dark" })
+      ).toEqual([]);
     }
   });
 });

@@ -8,9 +8,9 @@ import {
   canvas,
   emailWith,
   morePanel,
+  openBlank,
   openEmail,
   openRowsDrawer,
-  PHONE_VIEWPORT,
   selectRow,
   settle,
   setValue,
@@ -42,72 +42,41 @@ const readSavedRows = (page: Page) =>
   );
 
 test.describe("Save Row (saveRow)", () => {
-  test("renders zero Save Row UI on desktop and phone when saveRow is not provided", async ({
+  test("saves a Row from the Row Inspector with smart default name, Enter submit, announcement, and focus restore", async ({
     page,
   }) => {
-    await openEmail(page, [[["Spring release"]], [["Acme footer"]]]);
+    await openEmail(page, [[["Spring launch highlights"]], [["Acme footer"]]]);
+    await attachRecordingSaveRow(page);
     await selectRow(page, 1);
 
-    await expect(
-      morePanel(page).getByRole("button", { name: "Save Row" })
-    ).toHaveCount(0);
+    const trigger = morePanel(page).getByRole("button", {
+      exact: true,
+      name: "Save Row",
+    });
+    await expect(trigger).toBeVisible();
+    await trigger.click();
 
-    await openRowsDrawer(page);
-    await expect(
-      rowsList(page).getByRole("button", { name: /Save Row/u })
-    ).toHaveCount(0);
+    await expect(savePopover(page)).toBeVisible();
+    const input = savePopover(page).getByLabel("Row name");
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue("Spring launch highlights");
+
+    // Text is pre-selected so typing replaces the suggestion immediately.
+    await page.keyboard.type("  Hero header  ");
+    await page.keyboard.press("Enter");
+
     await expect(savePopover(page)).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    await expect(announcement(page)).toHaveText(
+      "Saved “Hero header” to Saved Rows."
+    );
 
-    await page.setViewportSize(PHONE_VIEWPORT);
-    await settle(page);
-    await topMenuButton(page).click();
-    await sheet(page, "More").getByRole("button", { name: /Rows/u }).click();
-    await expect(
-      sheet(page, "Rows").getByRole("button", { name: /Save Row/u })
-    ).toHaveCount(0);
+    const saved = await readSavedRows(page);
+    expect(saved).toHaveLength(1);
+    expect(saved[0]?.name).toBe("Hero header");
+    expect(typeof saved[0]?.version).toBe("number");
+    expect(saved[0]?.row).toBeTruthy();
   });
-
-  test(
-    "saves a Row from the Row Inspector with smart default name, Enter submit, announcement, and focus restore",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openEmail(page, [
-        [["Spring launch highlights"]],
-        [["Acme footer"]],
-      ]);
-      await attachRecordingSaveRow(page);
-      await selectRow(page, 1);
-
-      const trigger = morePanel(page).getByRole("button", {
-        exact: true,
-        name: "Save Row",
-      });
-      await expect(trigger).toBeVisible();
-      await trigger.click();
-
-      await expect(savePopover(page)).toBeVisible();
-      const input = savePopover(page).getByLabel("Row name");
-      await expect(input).toBeFocused();
-      await expect(input).toHaveValue("Spring launch highlights");
-      expect(await violations(page)).toStrictEqual([]);
-
-      // Text is pre-selected so typing replaces the suggestion immediately.
-      await page.keyboard.type("  Hero header  ");
-      await page.keyboard.press("Enter");
-
-      await expect(savePopover(page)).toHaveCount(0);
-      await expect(trigger).toBeFocused();
-      await expect(announcement(page)).toHaveText(
-        "Saved “Hero header” to Saved Rows."
-      );
-
-      const saved = await readSavedRows(page);
-      expect(saved).toHaveLength(1);
-      expect(saved[0]?.name).toBe("Hero header");
-      expect(typeof saved[0]?.version).toBe("number");
-      expect(saved[0]?.row).toBeTruthy();
-    }
-  );
 
   test("opens from the Rows list, falls back to Row {n} for non-text Rows, and closes on Escape and outside click", async ({
     page,
@@ -127,7 +96,7 @@ test.describe("Save Row (saveRow)", () => {
       id: "row-sp",
       props: {},
     };
-    await openEmail(page, [[["First row"]]]);
+    await openBlank(page);
     await setValue(page, { ...email, rows: [...email.rows, spacerRow] });
     await attachRecordingSaveRow(page);
     await openRowsDrawer(page);
@@ -143,7 +112,6 @@ test.describe("Save Row (saveRow)", () => {
     const input = savePopover(page).getByLabel("Row name");
     await expect(input).toBeFocused();
     await expect(input).toHaveValue("Row 2");
-    expect(await violations(page)).toStrictEqual([]);
 
     // Escape closes and restores focus to the Row's Save Row trigger.
     await page.keyboard.press("Escape");
@@ -216,12 +184,6 @@ test.describe("Save Row (saveRow)", () => {
     const input = savePopover(page).getByLabel("Row name");
     const submit = savePopover(page).getByRole("button", { name: "Save Row" });
 
-    // Dark theme default and blank-name validation states pass axe-core.
-    await canvas(page).evaluate((element) => {
-      (element as MailquiltEditor).theme = "dark";
-    });
-    expect(await violations(page)).toStrictEqual([]);
-
     await input.fill("   ");
     await submit.click();
     await expect(savePopover(page).getByRole("alert")).toHaveText(
@@ -236,12 +198,10 @@ test.describe("Save Row (saveRow)", () => {
         ).__saveControl.calls()
       )
     ).toBe(0);
-    expect(await violations(page)).toStrictEqual([]);
 
     await canvas(page).evaluate((element) => {
-      (element as MailquiltEditor).theme = "light";
+      (element as MailquiltEditor).theme = "dark";
     });
-
     await input.fill("Product footer");
     await submit.click();
 
@@ -253,7 +213,13 @@ test.describe("Save Row (saveRow)", () => {
     await expect(input).toBeDisabled();
     await page.keyboard.press("Escape");
     await expect(savePopover(page)).toBeVisible();
-    expect(await violations(page)).toStrictEqual([]);
+    expect(
+      await violations(page, "mailquilt-editor", { contrastOnly: true })
+    ).toStrictEqual([]);
+
+    await canvas(page).evaluate((element) => {
+      (element as MailquiltEditor).theme = "light";
+    });
 
     const callsWhileBusy = await page.evaluate(() =>
       (

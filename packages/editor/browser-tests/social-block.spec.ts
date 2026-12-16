@@ -20,6 +20,7 @@ import {
   setting,
   holdRenderer,
   inboxEmail,
+  openBlank,
   openCheck,
   openMore,
   selectionBar,
@@ -61,7 +62,7 @@ const openSocial = async (page: Page, links: BlockProps["social"]["links"]) => {
     props: { links },
     type: "social",
   });
-  await page.goto("/");
+  await openBlank(page);
   await canvas(page).evaluate((element, url) => {
     (element as MailquiltEditor).socialIconsUrl = url;
   }, ICONS);
@@ -150,7 +151,7 @@ test("draws a failed-load stand-in when socialIconsUrl fails, and recovers when 
     },
     type: "social",
   });
-  await page.goto("/");
+  await openBlank(page);
   await canvas(page).evaluate((element, url) => {
     (element as MailquiltEditor).socialIconsUrl = url;
   }, broken);
@@ -183,7 +184,7 @@ test("sets the email's language on linked Social icons and leaves unlinked ones 
     },
     type: "social",
   });
-  await page.goto("/");
+  await openBlank(page);
   await canvas(page).evaluate((element, url) => {
     (element as MailquiltEditor).socialIconsUrl = url;
   }, ICONS);
@@ -221,29 +222,27 @@ const around = async (icon: Locator, holder: Locator) => {
   return { bottom, top };
 };
 
-test(
-  "icons that wrap have the gap between icons between their lines too, on the canvas and in the export",
-  { tag: "@cross-browser" },
-  async ({ page }) => {
-    await openSocial(page, ALL_LINKS);
-    await blockGroup(page, "Social").click();
-    const iconSize = await setting(page, "Icon size");
-    await iconSize.selectOption("48");
-    expect(await blockProps(page)).toMatchObject({ iconSize: 48 });
-    await expect(icons(page).first()).toHaveJSProperty("width", 48);
+test("icons that wrap have the gap between icons between their lines too, on the canvas and in the export", async ({
+  page,
+}) => {
+  await openSocial(page, ALL_LINKS);
+  await blockGroup(page, "Social").click();
+  const iconSize = await setting(page, "Icon size");
+  await iconSize.selectOption("48");
+  expect(await blockProps(page)).toMatchObject({ iconSize: 48 });
+  await expect(icons(page).first()).toHaveJSProperty("width", 48);
 
-    // Every network's 48px icon and the 24px gaps are wider than the email.
-    expect(await spaceBetweenLines(icons(page))).toBeCloseTo(24, 0);
-    await openCheck(page);
-    await expect(inboxEmail(page)).toBeVisible();
-    const exported = inboxEmail(page).getByRole("img");
-    await expect(exported).toHaveCount(ALL_LINKS.length);
-    for (const icon of await exported.all()) {
-      await expect(icon).toHaveJSProperty("complete", true);
-    }
-    expect(await spaceBetweenLines(exported)).toBeCloseTo(24, 0);
+  // Every network's 48px icon and the 24px gaps are wider than the email.
+  expect(await spaceBetweenLines(icons(page))).toBeCloseTo(24, 0);
+  await openCheck(page);
+  await expect(inboxEmail(page)).toBeVisible();
+  const exported = inboxEmail(page).getByRole("img");
+  await expect(exported).toHaveCount(ALL_LINKS.length);
+  for (const icon of await exported.all()) {
+    await expect(icon).toHaveJSProperty("complete", true);
   }
-);
+  expect(await spaceBetweenLines(exported)).toBeCloseTo(24, 0);
+});
 
 /** Where each line of icons starts and ends, from the top line down, in px. */
 const lineEdges = async (images: Locator) => {
@@ -263,48 +262,46 @@ const lineEdges = async (images: Locator) => {
     .map(([, edges]) => edges);
 };
 
-test(
-  "icons that wrap, aligned right or center, line up the same on every line, on the canvas and in the export",
-  { tag: "@cross-browser" },
-  async ({ page }) => {
-    await openSocial(page, ALL_LINKS);
-    await blockGroup(page, "Social").click();
-    const iconSize = await setting(page, "Icon size");
-    await iconSize.selectOption("48");
-    await expect(icons(page).first()).toHaveJSProperty("width", 48);
+test("icons that wrap, aligned right or center, line up the same on every line, on the canvas and in the export", async ({
+  page,
+}) => {
+  await openSocial(page, ALL_LINKS);
+  await blockGroup(page, "Social").click();
+  const iconSize = await setting(page, "Icon size");
+  await iconSize.selectOption("48");
+  await expect(icons(page).first()).toHaveJSProperty("width", 48);
 
-    for (const align of ["right", "center"] as const) {
-      await choose(page, "Alignment", ALIGN_LABELS[align]);
-      /** The end of each line for right, and its middle for center. */
-      const placeOf = ({ end, start }: { end: number; start: number }) =>
-        Math.round(align === "right" ? end : (start + end) / 2);
-      const places = async (images: Locator) => {
-        const lines = await lineEdges(images);
-        return new Set(lines.map(placeOf)).size;
-      };
+  for (const align of ["right", "center"] as const) {
+    await choose(page, "Alignment", ALIGN_LABELS[align]);
+    /** The end of each line for right, and its middle for center. */
+    const placeOf = ({ end, start }: { end: number; start: number }) =>
+      Math.round(align === "right" ? end : (start + end) / 2);
+    const places = async (images: Locator) => {
+      const lines = await lineEdges(images);
+      return new Set(lines.map(placeOf)).size;
+    };
 
-      expect(await lineEdges(icons(page))).toHaveLength(2);
-      expect(await places(icons(page))).toBe(1);
-      await openCheck(page);
-      await expect(inboxEmail(page)).toBeVisible();
-      await expect(
-        inboxEmail(page).locator(`table[align="${align}"]`).first()
-      ).toBeVisible();
-      const exported = inboxEmail(page).getByRole("img");
-      await expect(exported).toHaveCount(ALL_LINKS.length);
-      for (const icon of await exported.all()) {
-        await expect(icon).toHaveJSProperty("complete", true);
-      }
-      expect(await lineEdges(exported)).toHaveLength(2);
-      expect(await places(exported)).toBe(1);
+    expect(await lineEdges(icons(page))).toHaveLength(2);
+    expect(await places(icons(page))).toBe(1);
+    await openCheck(page);
+    await expect(inboxEmail(page)).toBeVisible();
+    await expect(
+      inboxEmail(page).locator(`table[align="${align}"]`).first()
+    ).toBeVisible();
+    const exported = inboxEmail(page).getByRole("img");
+    await expect(exported).toHaveCount(ALL_LINKS.length);
+    for (const icon of await exported.all()) {
+      await expect(icon).toHaveJSProperty("complete", true);
+    }
+    expect(await lineEdges(exported)).toHaveLength(2);
+    expect(await places(exported)).toBe(1);
 
-      if (align === "right") {
-        await canvas(page).getByRole("tab", { name: "Edit" }).click();
-        await blockGroup(page, "Social").click();
-      }
+    if (align === "right") {
+      await canvas(page).getByRole("tab", { name: "Edit" }).click();
+      await blockGroup(page, "Social").click();
     }
   }
-);
+});
 
 test(
   "one line of icons is no taller than the icons and the Block's padding, on the canvas and in the export",

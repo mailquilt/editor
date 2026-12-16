@@ -21,7 +21,7 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import packageJson from "../package.json" with { type: "json" };
 import { renderEmail } from "../src/index.js";
 import { socialIconUrl } from "../src/internal.js";
-import { emailWith, readable } from "./email-with.js";
+import { emailWith, isDistFresh, readable } from "./email-with.js";
 
 const social = (props: Record<string, unknown>) => ({
   props,
@@ -202,8 +202,8 @@ describe("@mailquilt/renderer/internal", () => {
 
       let resolvedMain = nodePath.resolve(internalDir, manifest.main);
       let resolvedTypes = nodePath.resolve(internalDir, manifest.types);
-      if (!(existsSync(resolvedMain) && existsSync(resolvedTypes))) {
-        // Fallback when tests run before a package build.
+      if (!isDistFresh(pkgRoot, resolvedMain, resolvedTypes)) {
+        // Fallback when tests run before a package build or after local src/ edits.
         const tempPkg = mkdtempSync(
           nodePath.join(tmpdir(), "mq-renderer-internal-")
         );

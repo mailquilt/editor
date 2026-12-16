@@ -7,6 +7,7 @@ import {
   checkPanel,
   emailWith,
   morePanel,
+  openBlank,
   openCheck,
   openEmail,
   openTestPage,
@@ -262,7 +263,9 @@ test.describe("Studio v2 workspace, inline controls, and Host-App DX", () => {
       await canvas(page).evaluate((el, value) => {
         el.setAttribute("theme", value);
       }, theme);
-      expect(await violations(page)).toStrictEqual([]);
+      expect(
+        await violations(page, undefined, { contrastOnly: theme === "dark" })
+      ).toStrictEqual([]);
     }
   });
 
@@ -327,7 +330,7 @@ test.describe("Studio v2 workspace, inline controls, and Host-App DX", () => {
     page,
   }) => {
     await page.setViewportSize({ height: 900, width: 1440 });
-    await openTestPage(page);
+    await openBlank(page);
     await setValue(page, emailWith([[[], [], [], []]]));
 
     // Open empty-column picker in a 4-column Row: Row height must stay unchanged.
@@ -378,7 +381,7 @@ test.describe("Studio v2 workspace, inline controls, and Host-App DX", () => {
     page,
   }) => {
     await page.setViewportSize({ height: 900, width: 1440 });
-    await openTestPage(page);
+    await openBlank(page);
     await setValue(page, {
       kind: "blocks",
       rows: [

@@ -108,54 +108,48 @@ test.describe("the Add panel", () => {
 });
 
 test.describe("deleting a Block", () => {
-  test(
-    "undo brings back an editable Block with its text",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await textBlock(page).click();
-      await page.keyboard.type("!");
-      await expect(textBlock(page)).toHaveText("Hello!");
-      await deleteBlock(page).click();
-      await expect(textBlock(page)).toHaveCount(0);
+  test("undo brings back an editable Block with its text", async ({ page }) => {
+    await textBlock(page).click();
+    await page.keyboard.type("!");
+    await expect(textBlock(page)).toHaveText("Hello!");
+    await deleteBlock(page).click();
+    await expect(textBlock(page)).toHaveCount(0);
 
-      await undoByKey(page);
+    await undoByKey(page);
 
-      await expect(textBlock(page)).toHaveText("Hello!");
-      await textBlock(page).click();
-      await page.keyboard.type("?");
-      await expect(textBlock(page)).toHaveText("Hello!?");
-    }
-  );
+    await expect(textBlock(page)).toHaveText("Hello!");
+    await textBlock(page).click();
+    await page.keyboard.type("?");
+    await expect(textBlock(page)).toHaveText("Hello!?");
+  });
 
-  test(
-    "from the keyboard, focus moves straight to the next Block, or else the one before, and it's announced",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await setValue(page, emailWith([[["A", "B", "C"]]]));
-      await blockWith(page, "B").focus();
+  test("from the keyboard, focus moves straight to the next Block, or else the one before, and it's announced", async ({
+    page,
+  }) => {
+    await setValue(page, emailWith([[["A", "B", "C"]]]));
+    await blockWith(page, "B").focus();
 
-      await deleteBlock(page).focus();
-      // Where focus goes on the way, which a screen reader may say.
-      await canvas(page).evaluate((element) => {
-        const focused: string[] = [];
-        Object.assign(window, { focused });
-        element.shadowRoot?.addEventListener("focusin", ({ target }) => {
-          focused.push((target as HTMLElement).dataset.place ?? "");
-        });
+    await deleteBlock(page).focus();
+    // Where focus goes on the way, which a screen reader may say.
+    await canvas(page).evaluate((element) => {
+      const focused: string[] = [];
+      Object.assign(window, { focused });
+      element.shadowRoot?.addEventListener("focusin", ({ target }) => {
+        focused.push((target as HTMLElement).dataset.place ?? "");
       });
-      await page.keyboard.press("Enter");
-      await expect(blockWith(page, "C")).toBeFocused();
-      await expect(announcement(page)).toHaveText("Block deleted.");
-      await expect(
-        page.evaluate(() => Reflect.get(window, "focused"))
-      ).resolves.toStrictEqual(["block"]);
+    });
+    await page.keyboard.press("Enter");
+    await expect(blockWith(page, "C")).toBeFocused();
+    await expect(announcement(page)).toHaveText("Block deleted.");
+    await expect(
+      page.evaluate(() => Reflect.get(window, "focused"))
+    ).resolves.toStrictEqual(["block"]);
 
-      await deleteBlock(page).focus();
-      await page.keyboard.press("Enter");
-      await expect(blockWith(page, "A")).toBeFocused();
-      expect(await structure(page)).toStrictEqual([[["A"]]]);
-    }
-  );
+    await deleteBlock(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(blockWith(page, "A")).toBeFocused();
+    expect(await structure(page)).toStrictEqual([[["A"]]]);
+  });
 
   test("with the mouse, deleting leaves nothing selected", async ({ page }) => {
     await setValue(page, emailWith([[["A", "B"]]]));
@@ -256,7 +250,7 @@ test.describe("choosing a layout", () => {
 
   test(
     "keeps the moved Block's editor, and undo puts Blocks back in their Columns, still editable",
-    { tag: "@cross-browser-smoke" },
+    { tag: "@cross-browser" },
     async ({ page }) => {
       await chooseLayout(page, 1, "50/50");
       await addTextToColumn(page);

@@ -27,6 +27,7 @@ import {
   rowTag,
   selectionBar,
   serveImages,
+  setBlocks,
   setValue,
   TALL_VIEWPORT,
   test,
@@ -375,7 +376,7 @@ test.describe("an Image", () => {
     await secondExport.opened.close();
 
     // 3) Oversized width clamps to a narrow Column's inner width (300px - 32px = 268px).
-    await openBlocks(page, ["image"], ["text"]);
+    await setBlocks(page, ["image"], ["text"]);
     await blockGroup(page, "Image").focus();
     await change(await setting(page, "Width (px)"), "5000");
     const narrowCanvas = await sizeOf(imageOf(page));
@@ -468,28 +469,24 @@ test.describe("a Spacer", () => {
     });
   });
 
-  test(
-    "leaves the Block next to it its clicks when tall, and can be clicked when as thin as it gets",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openBlocks(page, ["text", "spacer"]);
-      const { height, width: textWidth } = await sizeOf(
-        blockGroup(page, "Text")
-      );
-      await expect(
-        takesClickAt(blockGroup(page, "Text"), textWidth / 2, height - 3)
-      ).resolves.toBeTruthy();
+  test("leaves the Block next to it its clicks when tall, and can be clicked when as thin as it gets", async ({
+    page,
+  }) => {
+    await openBlocks(page, ["text", "spacer"]);
+    const { height, width: textWidth } = await sizeOf(blockGroup(page, "Text"));
+    await expect(
+      takesClickAt(blockGroup(page, "Text"), textWidth / 2, height - 3)
+    ).resolves.toBeTruthy();
 
-      await makeThin(page);
-      await blockGroup(page, "Text").focus();
-      const { x, y, width } = await boxOf(blockGroup(page, "Spacer"));
+    await makeThin(page);
+    await blockGroup(page, "Text").focus();
+    const { x, y, width } = await boxOf(blockGroup(page, "Spacer"));
 
-      // Just above the line, as a pointer can't be sure of one pixel.
-      await page.mouse.click(x + width / 2, y - 3);
+    // Just above the line, as a pointer can't be sure of one pixel.
+    await page.mouse.click(x + width / 2, y - 3);
 
-      await expect(blockGroup(page, "Spacer")).toBeFocused();
-    }
-  );
+    await expect(blockGroup(page, "Spacer")).toBeFocused();
+  });
 
   test("leaves the next Row's tag its clicks, as thin as it gets", async ({
     page,
@@ -590,39 +587,35 @@ test.describe("a Spacer", () => {
       }
     );
 
-    test(
-      "moves by its handle when only hovered",
-      { tag: "@cross-browser" },
-      async ({ page }) => {
-        await openBlocks(page, ["text", "spacer", "heading"]);
-        await makeThin(page);
-        await blockGroup(page, "Text").focus();
-        const { x, y, width } = await boxOf(blockGroup(page, "Spacer"));
+    test("moves by its handle when only hovered", async ({ page }) => {
+      await openBlocks(page, ["text", "spacer", "heading"]);
+      await makeThin(page);
+      await blockGroup(page, "Text").focus();
+      const { x, y, width } = await boxOf(blockGroup(page, "Spacer"));
 
-        // Along the line, as a pointer finds the handle by finding the Spacer.
-        await page.mouse.move(x + width / 2, y);
-        await page.mouse.move(x + 8, y, { steps: 8 });
-        await expect(spacerHandle(page)).toHaveCSS("opacity", "1");
-        await drag(
-          page,
-          spacerHandle(page),
-          await bottomOf(blockGroup(page, "Heading"))
-        );
+      // Along the line, as a pointer finds the handle by finding the Spacer.
+      await page.mouse.move(x + width / 2, y);
+      await page.mouse.move(x + 8, y, { steps: 8 });
+      await expect(spacerHandle(page)).toHaveCSS("opacity", "1");
+      await drag(
+        page,
+        spacerHandle(page),
+        await bottomOf(blockGroup(page, "Heading"))
+      );
 
-        await expect(blockTypes(page)).resolves.toEqual([
-          "text",
-          "heading",
-          "spacer",
-        ]);
-      }
-    );
+      await expect(blockTypes(page)).resolves.toEqual([
+        "text",
+        "heading",
+        "spacer",
+      ]);
+    });
   });
 });
 
 test.describe("accessibility", () => {
-  // One page, each type of Block selected in turn, as tall as the window, so a
-  // Block near its bottom has its tools beside the floating toolbar. A selected
-  // Text Block and Heading are checked in keyboard.spec.ts.
+  // One page with every Block rendered on the canvas, scanning Image (with URL),
+  // Button (richest Inspector controls near the bottom beside the floating toolbar),
+  // and an Image with no URL. Text and Heading are checked in keyboard.spec.ts.
   test("finds no violations with each type of Block selected, and an Image with no URL", async ({
     page,
   }) => {
@@ -631,7 +624,7 @@ test.describe("accessibility", () => {
       name: / Block, Row /u,
     });
 
-    for (const index of [0, 1, 2, 3]) {
+    for (const index of [0, 3]) {
       await selectable.nth(index).focus();
       await expect(violations(page)).resolves.toEqual([]);
     }

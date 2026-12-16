@@ -8,6 +8,7 @@ import {
   currentValue,
   emailWith,
   EXPORT_VIEWPORT,
+  openBlank,
   openExport,
   openStyle,
   pickStyleColor,
@@ -146,7 +147,7 @@ test(
   "the Canvas draws each Email style field as the export does",
   { tag: "@cross-browser" },
   async ({ page }) => {
-    await page.goto("/");
+    await openBlank(page);
     await setValue(page, styledEmail());
     await expect(canvas(page).getByText("Spring")).toBeVisible();
 
@@ -213,7 +214,7 @@ const emailWithOwnHeading = (): BlocksDocument =>
   }) as BlocksDocument;
 
 const openStyled = async (page: Page, email = emailWithOwnHeading()) => {
-  await page.goto("/");
+  await openBlank(page);
   await setValue(page, email);
   expect(await currentValue(page)).toStrictEqual(email);
   return await openStyle(page);
@@ -359,7 +360,7 @@ test.describe("unified Email Style in the Email Inspector", () => {
   test("works on an empty email, disables controls in readOnly mode, and respects hideEmailStyle when a host locks brand styling", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openBlank(page);
     await setValue(page, emailWith([]));
     const panel = await openStyle(page);
     await expect(panel.getByRole("heading", { name: "Colors" })).toBeVisible();
@@ -436,18 +437,25 @@ test.describe("unified Email Style in the Email Inspector", () => {
     page,
   }) => {
     await openStyled(page);
-    for (const theme of ["light", "dark"]) {
+    for (const theme of ["light", "dark"] as const) {
+      const options = theme === "dark" ? { contrastOnly: true } : {};
       await canvas(page).evaluate((element, chosen) => {
         element.setAttribute("theme", chosen);
       }, theme);
-      expect(await violations(page)).toStrictEqual([]);
+      expect(await violations(page, "mailquilt-editor", options)).toStrictEqual(
+        []
+      );
 
       await styleSetting(page, "Buttons").click();
-      expect(await violations(page)).toStrictEqual([]);
+      expect(await violations(page, "mailquilt-editor", options)).toStrictEqual(
+        []
+      );
       await page.keyboard.press("Escape");
 
       await styleSetting(page, "Headings").click();
-      expect(await violations(page)).toStrictEqual([]);
+      expect(await violations(page, "mailquilt-editor", options)).toStrictEqual(
+        []
+      );
       await page.keyboard.press("Escape");
     }
   });

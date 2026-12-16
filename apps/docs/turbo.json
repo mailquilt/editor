@@ -31,6 +31,7 @@
       "passThroughEnv": ["PLAYWRIGHT_BROWSERS_PATH", "SKIP_BLUME_BUILD"]
     },
     "test:unit": {
+      "dependsOn": ["@mailquilt/core#build"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/PROJECT.md",

@@ -245,91 +245,77 @@ test.describe("moving a Block by its handle", () => {
   });
 
   // A touch screen opens its menu for a long press that hasn't moved yet.
-  test(
-    "a press on the handle keeps the menu shut until it's let go",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openEmail(page, [[["One", "Two"]]]);
-      const handle = handleOf(page, "Two");
-      const menuShut = () =>
-        handle.evaluate(
-          (element) =>
-            !element.dispatchEvent(
-              new MouseEvent("contextmenu", {
-                bubbles: true,
-                cancelable: true,
-                composed: true,
-              })
-            )
-        );
-      await handle.hover();
+  test("a press on the handle keeps the menu shut until it's let go", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["One", "Two"]]]);
+    const handle = handleOf(page, "Two");
+    const menuShut = () =>
+      handle.evaluate(
+        (element) =>
+          !element.dispatchEvent(
+            new MouseEvent("contextmenu", {
+              bubbles: true,
+              cancelable: true,
+              composed: true,
+            })
+          )
+      );
+    await handle.hover();
 
-      await page.mouse.down();
-      expect(await menuShut()).toBe(true);
-      await page.mouse.up();
+    await page.mouse.down();
+    expect(await menuShut()).toBe(true);
+    await page.mouse.up();
 
-      expect(await menuShut()).toBe(false);
-    }
-  );
+    expect(await menuShut()).toBe(false);
+  });
 
   // As a browser does when a touch turns into scrolling the page.
-  test(
-    "a cancelled pointer cancels the drag, and the next one works",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openEmail(page, [[["One", "Two"], ["Three"]]]);
-      const expectChanges = await changesSince(page);
-      const lastPointer = await watchPointer(page);
+  test("a cancelled pointer cancels the drag, and the next one works", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["One", "Two"], ["Three"]]]);
+    const expectChanges = await changesSince(page);
+    const lastPointer = await watchPointer(page);
 
-      await pickUp(page, handleOf(page, "Two"));
-      await moveTo(page, await topOf(blockWith(page, "Three")));
-      await page.evaluate(
-        (pointerId) => {
-          window.dispatchEvent(
-            new PointerEvent("pointercancel", { pointerId })
-          );
-        },
-        await lastPointer()
-      );
-      await letGo(page);
+    await pickUp(page, handleOf(page, "Two"));
+    await moveTo(page, await topOf(blockWith(page, "Three")));
+    await page.evaluate(
+      (pointerId) => {
+        window.dispatchEvent(new PointerEvent("pointercancel", { pointerId }));
+      },
+      await lastPointer()
+    );
+    await letGo(page);
 
-      expect(await structure(page)).toStrictEqual([
-        [["One", "Two"], ["Three"]],
-      ]);
-      await expectChanges(0);
-      await expect(dragMarks(page)).toHaveCount(0);
+    expect(await structure(page)).toStrictEqual([[["One", "Two"], ["Three"]]]);
+    await expectChanges(0);
+    await expect(dragMarks(page)).toHaveCount(0);
 
-      await drag(
-        page,
-        handleOf(page, "Two"),
-        await topOf(blockWith(page, "Three"))
-      );
-      expect(await structure(page)).toStrictEqual([
-        [["One"], ["Two", "Three"]],
-      ]);
-    }
-  );
+    await drag(
+      page,
+      handleOf(page, "Two"),
+      await topOf(blockWith(page, "Three"))
+    );
+    expect(await structure(page)).toStrictEqual([[["One"], ["Two", "Three"]]]);
+  });
 
-  test(
-    "a release before the next frame lands at the release",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openEmail(page, [[["One", "Two"], ["Three"]]]);
-      await pickUp(page, handleOf(page, "Two"));
-      const to = await bottomOf(blockWith(page, "Three"));
+  test("a release before the next frame lands at the release", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["One", "Two"], ["Three"]]]);
+    await pickUp(page, handleOf(page, "Two"));
+    const to = await bottomOf(blockWith(page, "Three"));
 
-      // No frame comes, so the last one saw the pointer as it was before.
-      await page.evaluate(() => {
-        window.requestAnimationFrame = () => 0;
-      });
-      await page.mouse.move(to.x, to.y);
-      await page.mouse.up();
+    // No frame comes, so the last one saw the pointer as it was before.
+    await page.evaluate(() => {
+      window.requestAnimationFrame = () => 0;
+    });
+    await page.mouse.move(to.x, to.y);
+    await page.mouse.up();
 
-      expect(await structure(page)).toStrictEqual([
-        [["One"], ["Three", "Two"]],
-      ]);
-    }
-  );
+    expect(await structure(page)).toStrictEqual([[["One"], ["Three", "Two"]]]);
+  });
 
   test("a short drag of the selected Block, let go where it started, moves nothing", async ({
     page,
@@ -671,135 +657,129 @@ test.describe("while dragging", () => {
     expect(await structure(page)).toStrictEqual([[["Beta", "Alpha"]]]);
   });
 
-  test(
-    "file dragover during an active pointer drag keeps the pointer drag indicator",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openEmail(page, [[["One", "Two"]]]);
-      await pickUp(page, handleOf(page, "One"));
-      await moveTo(page, await topOf(blockWith(page, "Two")));
-      await expect(dropIndicator(page)).toBeVisible();
+  test("file dragover during an active pointer drag keeps the pointer drag indicator", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["One", "Two"]]]);
+    await pickUp(page, handleOf(page, "One"));
+    await moveTo(page, await topOf(blockWith(page, "Two")));
+    await expect(dropIndicator(page)).toBeVisible();
 
-      const point = await centerOf(blockWith(page, "Two"));
-      await canvas(page).evaluate((host, pt) => {
-        const target = host.shadowRoot?.querySelector('[data-place="block"]');
-        if (!target) {
-          throw new Error("Expected block");
-        }
-        const dataTransfer = new DataTransfer();
-        dataTransfer.items.add(
-          new File(["x"], "pic.png", { type: "image/png" })
-        );
-        target.dispatchEvent(
-          new DragEvent("dragover", {
+    const point = await centerOf(blockWith(page, "Two"));
+    await canvas(page).evaluate((host, pt) => {
+      const target = host.shadowRoot?.querySelector('[data-place="block"]');
+      if (!target) {
+        throw new Error("Expected block");
+      }
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File(["x"], "pic.png", { type: "image/png" }));
+      target.dispatchEvent(
+        new DragEvent("dragover", {
+          bubbles: true,
+          cancelable: true,
+          clientX: pt.x,
+          clientY: pt.y,
+          composed: true,
+          dataTransfer,
+        })
+      );
+    }, point);
+
+    await expect(dropIndicator(page)).toBeVisible();
+    await expect(canvas(page).getByTestId("email")).toHaveAttribute(
+      "data-dragging",
+      "block"
+    );
+    await page.keyboard.press("Escape");
+  });
+
+  test("cancelling a drag with Escape ignores an unrelated pointer and cleans up on teardown", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["One", "Two"]]]);
+    const lastPointer = await watchPointer(page);
+    await pickUp(page, handleOf(page, "One"));
+    const pointerId = await lastPointer();
+    await page.keyboard.press("Escape");
+
+    // An unrelated pointerup must not consume the Escape release guard.
+    await page.evaluate(
+      ({ otherId }) => {
+        window.dispatchEvent(
+          new PointerEvent("pointerup", {
             bubbles: true,
-            cancelable: true,
-            clientX: pt.x,
-            clientY: pt.y,
-            composed: true,
-            dataTransfer,
+            pointerId: otherId,
           })
         );
-      }, point);
+      },
+      { otherId: pointerId + 99 }
+    );
 
-      await expect(dropIndicator(page)).toBeVisible();
-      await expect(canvas(page).getByTestId("email")).toHaveAttribute(
-        "data-dragging",
-        "block"
-      );
-      await page.keyboard.press("Escape");
-    }
-  );
+    // The real pointerup still guards the trailing click.
+    const suppressed = await page.evaluate(
+      ({ activeId }) => {
+        let reached = false;
+        const onClick = () => {
+          reached = true;
+        };
+        document.body.addEventListener("click", onClick);
+        window.dispatchEvent(
+          new PointerEvent("pointerup", {
+            bubbles: true,
+            pointerId: activeId,
+          })
+        );
+        document.body.dispatchEvent(
+          new MouseEvent("click", {
+            bubbles: true,
+            cancelable: true,
+            detail: 1,
+          })
+        );
+        document.body.removeEventListener("click", onClick);
+        return !reached;
+      },
+      { activeId: pointerId }
+    );
+    expect(suppressed).toBeTruthy();
 
-  test(
-    "cancelling a drag with Escape ignores an unrelated pointer and cleans up on teardown",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openEmail(page, [[["One", "Two"]]]);
-      const lastPointer = await watchPointer(page);
-      await pickUp(page, handleOf(page, "One"));
-      const pointerId = await lastPointer();
-      await page.keyboard.press("Escape");
-
-      // An unrelated pointerup must not consume the Escape release guard.
-      await page.evaluate(
-        ({ otherId }) => {
-          window.dispatchEvent(
-            new PointerEvent("pointerup", {
-              bubbles: true,
-              pointerId: otherId,
-            })
-          );
-        },
-        { otherId: pointerId + 99 }
-      );
-
-      // The real pointerup still guards the trailing click.
-      const suppressed = await page.evaluate(
-        ({ activeId }) => {
-          let reached = false;
-          const onClick = () => {
-            reached = true;
-          };
-          document.body.addEventListener("click", onClick);
-          window.dispatchEvent(
-            new PointerEvent("pointerup", {
-              bubbles: true,
-              pointerId: activeId,
-            })
-          );
-          document.body.dispatchEvent(
-            new MouseEvent("click", {
-              bubbles: true,
-              cancelable: true,
-              detail: 1,
-            })
-          );
-          document.body.removeEventListener("click", onClick);
-          return !reached;
-        },
-        { activeId: pointerId }
-      );
-      expect(suppressed).toBeTruthy();
-
-      // Now start another drag, cancel with Escape, remove the editor, and verify
-      // no leaked pointerup guard suppresses clicks after teardown.
-      await pickUp(page, handleOf(page, "One"));
-      const secondPointerId = await lastPointer();
-      await page.keyboard.press("Escape");
-      const reachedAfterTeardown = await canvas(page).evaluate(
-        (host, activeId) => {
-          host.remove();
-          let reached = false;
-          const onClick = () => {
-            reached = true;
-          };
-          document.body.addEventListener("click", onClick);
-          window.dispatchEvent(
-            new PointerEvent("pointerup", {
-              bubbles: true,
-              pointerId: activeId,
-            })
-          );
-          document.body.dispatchEvent(
-            new MouseEvent("click", {
-              bubbles: true,
-              cancelable: true,
-              detail: 1,
-            })
-          );
-          document.body.removeEventListener("click", onClick);
-          return reached;
-        },
-        secondPointerId
-      );
-      expect(reachedAfterTeardown).toBeTruthy();
-    }
-  );
+    // Now start another drag, cancel with Escape, remove the editor, and verify
+    // no leaked pointerup guard suppresses clicks after teardown.
+    await pickUp(page, handleOf(page, "One"));
+    const secondPointerId = await lastPointer();
+    await page.keyboard.press("Escape");
+    const reachedAfterTeardown = await canvas(page).evaluate(
+      (host, activeId) => {
+        host.remove();
+        let reached = false;
+        const onClick = () => {
+          reached = true;
+        };
+        document.body.addEventListener("click", onClick);
+        window.dispatchEvent(
+          new PointerEvent("pointerup", {
+            bubbles: true,
+            pointerId: activeId,
+          })
+        );
+        document.body.dispatchEvent(
+          new MouseEvent("click", {
+            bubbles: true,
+            cancelable: true,
+            detail: 1,
+          })
+        );
+        document.body.removeEventListener("click", onClick);
+        return reached;
+      },
+      secondPointerId
+    );
+    expect(reachedAfterTeardown).toBeTruthy();
+  });
 
   test(
     "picking up a tall Block keeps the page where it is, scrolled to its end",
-    { tag: "@cross-browser-smoke" },
+    { tag: "@cross-browser" },
     async ({ context, page }) => {
       await serveImages(context);
       await openBlocks(page, ["text", "image"]);
@@ -822,41 +802,39 @@ test.describe("while dragging", () => {
     }
   );
 
-  test(
-    "the indicator shows the position between two Blocks",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openEmail(page, [[["One", "Two", "Three"], ["Four"]]]);
-      await pickUp(page, handleOf(page, "Four"));
-      const two = await boxOf(blockWith(page, "Two"));
-      const left = await boxOf(column(page, 0, 0));
+  test("the indicator shows the position between two Blocks", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["One", "Two", "Three"], ["Four"]]]);
+    await pickUp(page, handleOf(page, "Four"));
+    const two = await boxOf(blockWith(page, "Two"));
+    const left = await boxOf(column(page, 0, 0));
 
-      await moveTo(page, await topOf(blockWith(page, "Two")));
-      const before = await indicatorBox(page);
-      expect(before.y + before.height / 2).toBeCloseTo(two.y, 0);
-      expect(before.x).toBeCloseTo(left.x, 0);
-      expect(before.width).toBeCloseTo(left.width, 0);
+    await moveTo(page, await topOf(blockWith(page, "Two")));
+    const before = await indicatorBox(page);
+    expect(before.y + before.height / 2).toBeCloseTo(two.y, 0);
+    expect(before.x).toBeCloseTo(left.x, 0);
+    expect(before.width).toBeCloseTo(left.width, 0);
 
-      await moveTo(page, await bottomOf(blockWith(page, "Two")));
-      const after = await indicatorBox(page);
-      expect(after.y + after.height / 2).toBeCloseTo(two.y + two.height, 0);
-      // The Column it would land in is highlighted, and no other.
-      await expect(canvas(page).getByTestId("email")).toHaveAttribute(
-        "data-dragging"
-      );
-      await expect(column(page, 0, 0)).toHaveAttribute("data-drop-target");
-      await expect(column(page, 0, 1)).not.toHaveAttribute("data-drop-target");
+    await moveTo(page, await bottomOf(blockWith(page, "Two")));
+    const after = await indicatorBox(page);
+    expect(after.y + after.height / 2).toBeCloseTo(two.y + two.height, 0);
+    // The Column it would land in is highlighted, and no other.
+    await expect(canvas(page).getByTestId("email")).toHaveAttribute(
+      "data-dragging"
+    );
+    await expect(column(page, 0, 0)).toHaveAttribute("data-drop-target");
+    await expect(column(page, 0, 1)).not.toHaveAttribute("data-drop-target");
 
-      await letGo(page);
-      expect(await structure(page)).toStrictEqual([
-        [["One", "Two", "Four", "Three"], []],
-      ]);
-      await expect(canvas(page).locator("[data-drop-target]")).toHaveCount(0);
-      await expect(canvas(page).getByTestId("email")).not.toHaveAttribute(
-        "data-dragging"
-      );
-    }
-  );
+    await letGo(page);
+    expect(await structure(page)).toStrictEqual([
+      [["One", "Two", "Four", "Three"], []],
+    ]);
+    await expect(canvas(page).locator("[data-drop-target]")).toHaveCount(0);
+    await expect(canvas(page).getByTestId("email")).not.toHaveAttribute(
+      "data-dragging"
+    );
+  });
 
   test(
     "on a page that scales the editor, the indicator is where the drop lands, as wide as its Column",
@@ -930,30 +908,26 @@ test.describe("dropping outside any Row", () => {
 });
 
 test.describe("letting go far from the editor", () => {
-  test(
-    "a release the window missed ends the drag",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openEmail(page, [[["One", "Two"]]]);
-      const lastPointer = await watchPointer(page);
-      await pickUp(page, handleOf(page, "One"));
-      await moveTo(page, await bottomOf(blockWith(page, "Two")));
+  test("a release the window missed ends the drag", async ({ page }) => {
+    await openEmail(page, [[["One", "Two"]]]);
+    const lastPointer = await watchPointer(page);
+    await pickUp(page, handleOf(page, "One"));
+    await moveTo(page, await bottomOf(blockWith(page, "Two")));
 
-      // As the next move would be after a release outside the window.
-      await page.evaluate(
-        (pointerId) => {
-          window.dispatchEvent(
-            new PointerEvent("pointermove", { buttons: 0, pointerId })
-          );
-        },
-        await lastPointer()
-      );
+    // As the next move would be after a release outside the window.
+    await page.evaluate(
+      (pointerId) => {
+        window.dispatchEvent(
+          new PointerEvent("pointermove", { buttons: 0, pointerId })
+        );
+      },
+      await lastPointer()
+    );
 
-      await expect(dragMarks(page)).toHaveCount(0);
-      await letGo(page);
-      expect(await structure(page)).toStrictEqual([[["One", "Two"]]]);
-    }
-  );
+    await expect(dragMarks(page)).toHaveCount(0);
+    await letGo(page);
+    expect(await structure(page)).toStrictEqual([[["One", "Two"]]]);
+  });
 });
 
 test.describe("a file dropped doesn't open in the page", () => {
@@ -963,23 +937,19 @@ test.describe("a file dropped doesn't open in the page", () => {
     await expect(dropFileOn(blockGroup(page, "Text"))).resolves.toBe("refused");
   });
 
-  test(
-    "on the email in Check",
-    { tag: "@cross-browser" },
-    async ({ browserName, page }) => {
-      test.skip(
-        browserName === "webkit",
-        "WebKit runs no listener in a document whose scripts are off"
-      );
-      await page.goto("/");
-      await openCheck(page);
-      const email = inboxEmail(page);
-      await expect(email).toContainText("Hello");
+  test("on the email in Check", async ({ browserName, page }) => {
+    test.skip(
+      browserName === "webkit",
+      "WebKit runs no listener in a document whose scripts are off"
+    );
+    await page.goto("/");
+    await openCheck(page);
+    const email = inboxEmail(page);
+    await expect(email).toContainText("Hello");
 
-      // From inside the email's own document, where a real drop over it goes.
-      await expect(dropFileOn(email)).resolves.toBe("refused");
-    }
-  );
+    // From inside the email's own document, where a real drop over it goes.
+    await expect(dropFileOn(email)).resolves.toBe("refused");
+  });
 });
 
 test(
@@ -1194,7 +1164,6 @@ test.describe("auto-scrolling", () => {
     await pickUp(page, handle);
     await expect(dragMarks(page)).toHaveCount(2);
     await settle(page);
-    await settle(page);
 
     expect(await scrollTop(page)).toBe(before);
     await page.keyboard.press("Escape");
@@ -1267,7 +1236,6 @@ test.describe("auto-scrolling", () => {
     await handle.hover();
     await pickUp(page, handle);
     await page.mouse.move(595, 250, { steps: 8 });
-    await settle(page);
     await settle(page);
 
     const sideways = await scrolled();

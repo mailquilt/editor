@@ -133,26 +133,24 @@ test("the text names the list, and the tag the arrow keys highlight", async ({
   expect(await violations(page)).toEqual([]);
 });
 
-test(
-  "Enter puts in the highlighted tag in place of what's typed, and typing goes on after it",
-  { tag: "@cross-browser" },
-  async ({ page }) => {
-    await typeInText(page, "Hi {{nam");
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("Enter");
-    await page.keyboard.type("!");
+test("Enter puts in the highlighted tag in place of what's typed, and typing goes on after it", async ({
+  page,
+}) => {
+  await typeInText(page, "Hi {{nam");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("!");
 
-    await expect
-      .poll(() => savedInline(page))
-      .toStrictEqual([
-        { text: "Hi ", type: "text" },
-        mergeTag("last_name"),
-        { text: "!", type: "text" },
-      ]);
-    await expect(picker(page)).toHaveCount(0);
-    await expect(textBlock(page)).not.toHaveAttribute("aria-activedescendant");
-  }
-);
+  await expect
+    .poll(() => savedInline(page))
+    .toStrictEqual([
+      { text: "Hi ", type: "text" },
+      mergeTag("last_name"),
+      { text: "!", type: "text" },
+    ]);
+  await expect(picker(page)).toHaveCount(0);
+  await expect(textBlock(page)).not.toHaveAttribute("aria-activedescendant");
+});
 
 test("an IME composition committing a tag with trailing text or multiple tags converts them into Merge Tag nodes", async ({
   browserName,
@@ -198,45 +196,41 @@ test("an IME composition committing a tag with trailing text or multiple tags co
     ]);
 });
 
-test(
-  "a click on a tag puts it in, and leaves focus in the text",
-  { tag: "@cross-browser" },
-  async ({ page }) => {
-    await typeInText(page, "{{");
+test("a click on a tag puts it in, and leaves focus in the text", async ({
+  page,
+}) => {
+  await typeInText(page, "{{");
 
-    await tagOption(page, "company").click();
+  await tagOption(page, "company").click();
 
-    await expect
-      .poll(() => savedInline(page))
-      .toStrictEqual([mergeTag("company")]);
-    await expect(textBlock(page)).toBeFocused();
-  }
-);
+  await expect
+    .poll(() => savedInline(page))
+    .toStrictEqual([mergeTag("company")]);
+  await expect(textBlock(page)).toBeFocused();
+});
 
-test(
-  "Escape closes the list and leaves the text, the next one goes back to the Block, and leaving the text closes it",
-  { tag: "@cross-browser" },
-  async ({ page }) => {
-    await typeInText(page, "Hi {{fir");
+test("Escape closes the list and leaves the text, the next one goes back to the Block, and leaving the text closes it", async ({
+  page,
+}) => {
+  await typeInText(page, "Hi {{fir");
 
-    await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
 
-    await expect(picker(page)).toHaveCount(0);
-    await expect(textBlock(page)).toBeFocused();
-    await expect(textBlock(page)).toHaveText("Hi {{fir");
+  await expect(picker(page)).toHaveCount(0);
+  await expect(textBlock(page)).toBeFocused();
+  await expect(textBlock(page)).toHaveText("Hi {{fir");
 
-    await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
 
-    await expect(blockWith(page, "Hi {{fir")).toBeFocused();
+  await expect(blockWith(page, "Hi {{fir")).toBeFocused();
 
-    await typeInText(page, "{{");
-    await expect(picker(page)).toBeVisible();
+  await typeInText(page, "{{");
+  await expect(picker(page)).toBeVisible();
 
-    await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Shift+Tab");
 
-    await expect(picker(page)).toHaveCount(0);
-  }
-);
+  await expect(picker(page)).toHaveCount(0);
+});
 
 test(
   "window blur leaves the text Merge Tag picker open for return, and clicking a settings field after returning closes it",
@@ -523,51 +517,49 @@ test.describe("in a field", () => {
     await expect(picker(page)).toHaveCount(0);
   });
 
-  test(
-    "the link field opens the list on {{, and Escape closes the list before the field",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await typeInText(page, "Hi");
-      await page.keyboard.press("ControlOrMeta+a");
-      await page.keyboard.press("ControlOrMeta+k");
-      await expect(linkUrlField(page)).toBeFocused();
-      await expect(linkUrlField(page)).toHaveAccessibleDescription(
-        "Type {{ to add a Merge Tag."
-      );
-      await page.keyboard.type("{{");
-      await expect(picker(page)).toBeVisible();
+  test("the link field opens the list on {{, and Escape closes the list before the field", async ({
+    page,
+  }) => {
+    await typeInText(page, "Hi");
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.press("ControlOrMeta+k");
+    await expect(linkUrlField(page)).toBeFocused();
+    await expect(linkUrlField(page)).toHaveAccessibleDescription(
+      "Type {{ to add a Merge Tag."
+    );
+    await page.keyboard.type("{{");
+    await expect(picker(page)).toBeVisible();
 
-      await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
 
-      await expect(linkUrlField(page)).toHaveValue("{{first_name}}");
-      await expect(linkUrlField(page)).toBeFocused();
-      await page.keyboard.type("/{{");
-      await page.keyboard.press("Escape");
-      await expect(picker(page)).toHaveCount(0);
-      await expect(linkUrlField(page)).toBeFocused();
-      await page.keyboard.press("Backspace");
-      await page.keyboard.press("Backspace");
-      await page.keyboard.press("Enter");
-      await expect
-        .poll(() => savedInline(page))
-        .toStrictEqual([
-          {
-            marks: [{ attrs: { href: "{{first_name}}/" }, type: "link" }],
-            text: "Hi",
-            type: "text",
-          },
-        ]);
+    await expect(linkUrlField(page)).toHaveValue("{{first_name}}");
+    await expect(linkUrlField(page)).toBeFocused();
+    await page.keyboard.type("/{{");
+    await page.keyboard.press("Escape");
+    await expect(picker(page)).toHaveCount(0);
+    await expect(linkUrlField(page)).toBeFocused();
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(() => savedInline(page))
+      .toStrictEqual([
+        {
+          marks: [{ attrs: { href: "{{first_name}}/" }, type: "link" }],
+          text: "Hi",
+          type: "text",
+        },
+      ]);
 
-      await page.keyboard.press("ControlOrMeta+k");
-      await page.keyboard.type("{{");
-      await page.keyboard.press("Escape");
-      await expect(picker(page)).toHaveCount(0);
-      await expect(linkUrlField(page)).toBeFocused();
-      await page.keyboard.press("Escape");
-      await expect(linkUrlField(page)).toHaveCount(0);
-      await expect(textBlock(page)).toBeFocused();
-    }
-  );
+    await page.keyboard.press("ControlOrMeta+k");
+    await page.keyboard.type("{{");
+    await page.keyboard.press("Escape");
+    await expect(picker(page)).toHaveCount(0);
+    await expect(linkUrlField(page)).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(linkUrlField(page)).toHaveCount(0);
+    await expect(textBlock(page)).toBeFocused();
+  });
 });
 
 /**

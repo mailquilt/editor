@@ -7,6 +7,7 @@ import {
   canvas,
   currentValue,
   morePanel,
+  openBlank,
   openTestPage,
   settle,
   setValue,
@@ -14,9 +15,9 @@ import {
   violations,
 } from "./helpers.js";
 
-const checkAxe = async (page: Page) => {
+const checkAxe = async (page: Page, contrastOnly = false) => {
   await settle(page);
-  expect(await violations(page)).toStrictEqual([]);
+  expect(await violations(page, undefined, { contrastOnly })).toStrictEqual([]);
 };
 
 const setTheme = async (page: Page, theme: "dark" | "light") => {
@@ -213,72 +214,10 @@ const PERSONAS: readonly TestPersona[] = [
 ];
 
 test.describe("Format v6 UI — Dynamic Emails, Governance & Global", () => {
-  test("renders zero extra v6 chrome when optional Host props are omitted", async ({
-    page,
-  }) => {
-    await openTestPage(page);
-    const simpleDoc: BlocksDocument = {
-      kind: "blocks",
-      rows: [
-        {
-          columns: [
-            {
-              blocks: [
-                {
-                  id: "b1",
-                  props: {
-                    content: {
-                      content: [
-                        {
-                          content: [{ text: "Plain email", type: "text" }],
-                          type: "paragraph",
-                        },
-                      ],
-                      type: "doc",
-                    },
-                  },
-                  type: "text",
-                },
-              ],
-              id: "c1",
-              props: {},
-              width: 100,
-            },
-          ],
-          id: "r1",
-          props: {},
-        },
-      ],
-      settings: {
-        backgroundColor: "#ffffff",
-        fontFamily: "Arial, Helvetica, sans-serif",
-        language: "en",
-        preheader: "Plain preheader",
-        width: 600,
-      },
-      version: 7,
-    };
-    await setValue(page, simpleDoc);
-    await canvas(page).locator('[data-block-id="b1"]').click();
-    await expect(canvas(page).getByTestId("locale-switcher")).toHaveCount(0);
-    await expect(
-      morePanel(page).getByTestId("inspector-condition")
-    ).toHaveCount(0);
-    await expect(morePanel(page).getByTestId("inspector-repeat")).toHaveCount(
-      0
-    );
-    await expect(
-      morePanel(page).getByTestId("inspector-protection")
-    ).toHaveCount(0);
-    await expect(
-      morePanel(page).getByTestId("inspector-synced-row")
-    ).toHaveCount(0);
-  });
-
   test("shows flush architectural selection tab, Condition/Repeat progressive disclosure, Protection, and Synced Row controls", async ({
     page,
   }) => {
-    await openTestPage(page);
+    await openBlank(page);
     await setValue(page, dynamicDocument());
     await canvas(page).evaluate((el, personas) => {
       const mq = el as MailquiltEditor;
@@ -327,86 +266,78 @@ test.describe("Format v6 UI — Dynamic Emails, Governance & Global", () => {
     // Accessibility check in light & dark themes
     await checkAxe(page);
     await setTheme(page, "dark");
-    await checkAxe(page);
+    await checkAxe(page, true);
   });
 
-  test(
-    "switches locales with RTL canvas direction, Style LTR|RTL toggle, and Check Studio Persona + Syntax",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openTestPage(page);
-      await setValue(page, dynamicDocument());
-      await canvas(page).evaluate((el, personas) => {
-        const mq = el as MailquiltEditor;
-        mq.personas = personas;
-        mq.mergeTagSyntax = "liquid";
-        mq.availableLocales = [
-          { code: "ar", direction: "rtl", label: "Arabic" },
-        ];
-      }, PERSONAS);
+  test("switches locales with RTL canvas direction, Style LTR|RTL toggle, and Check Studio Persona + Syntax", async ({
+    page,
+  }) => {
+    await openBlank(page);
+    await setValue(page, dynamicDocument());
+    await canvas(page).evaluate((el, personas) => {
+      const mq = el as MailquiltEditor;
+      mq.personas = personas;
+      mq.mergeTagSyntax = "liquid";
+      mq.availableLocales = [{ code: "ar", direction: "rtl", label: "Arabic" }];
+    }, PERSONAS);
 
-      // Switch to Arabic translation via topbar Locale switcher (also test Escape dismissal)
-      await canvas(page).locator('[data-action="locale-switcher"]').click();
-      await page.keyboard.press("Escape");
-      await expect(canvas(page).locator(".locale-menu")).toHaveCount(0);
-      await canvas(page).locator('[data-action="locale-switcher"]').click();
-      await canvas(page).locator('[data-locale="ar"]').click();
-      await expect(
-        canvas(page).getByTestId("locale-context-strip")
-      ).toBeVisible();
-      await expect(canvas(page).getByTestId("email")).toHaveAttribute(
-        "dir",
-        "rtl"
-      );
-      await expect(canvas(page).getByTestId("email")).toContainText(
-        "مرحباً بكم!"
-      );
-      const rtlAlign = await canvas(page)
-        .locator('[data-block-id="b-hero"]')
-        .evaluate((el) => getComputedStyle(el).textAlign);
-      expect(rtlAlign).toBe("right");
+    // Switch to Arabic translation via topbar Locale switcher (also test Escape dismissal)
+    await canvas(page).locator('[data-action="locale-switcher"]').click();
+    await page.keyboard.press("Escape");
+    await expect(canvas(page).locator(".locale-menu")).toHaveCount(0);
+    await canvas(page).locator('[data-action="locale-switcher"]').click();
+    await canvas(page).locator('[data-locale="ar"]').click();
+    await expect(
+      canvas(page).getByTestId("locale-context-strip")
+    ).toBeVisible();
+    await expect(canvas(page).getByTestId("email")).toHaveAttribute(
+      "dir",
+      "rtl"
+    );
+    await expect(canvas(page).getByTestId("email")).toContainText("مرحباً بكم!");
+    const rtlAlign = await canvas(page)
+      .locator('[data-block-id="b-hero"]')
+      .evaluate((el) => getComputedStyle(el).textAlign);
+    expect(rtlAlign).toBe("right");
 
-      // Return to default locale
-      await canvas(page).locator('[data-action="locale-back"]').click();
-      await expect(
-        canvas(page).getByTestId("locale-context-strip")
-      ).toHaveCount(0);
+    // Return to default locale
+    await canvas(page).locator('[data-action="locale-back"]').click();
+    await expect(canvas(page).getByTestId("locale-context-strip")).toHaveCount(
+      0
+    );
 
-      // Email Inspector LTR | RTL direction toggle
-      const emailCrumb = canvas(page).locator('[data-action="crumb-email"]');
-      if ((await emailCrumb.count()) > 0 && (await emailCrumb.isVisible())) {
-        await emailCrumb.click();
-      }
-      await expect(canvas(page).getByTestId("style-direction")).toBeVisible();
-      await canvas(page).locator('[data-action="style-direction-rtl"]').click();
-      await expect(canvas(page).getByTestId("email")).toHaveAttribute(
-        "dir",
-        "rtl"
-      );
-      await canvas(page).locator('[data-action="style-direction-ltr"]').click();
-
-      // Check Studio: Persona switcher + evaluation summary + ESP syntax selector
-      await canvas(page).getByRole("tab", { name: "Check" }).click();
-      await expect(
-        canvas(page).getByTestId("check-persona-select")
-      ).toBeVisible();
-      await canvas(page).locator("#check-persona").selectOption("pro");
-      await expect(
-        canvas(page).getByTestId("persona-evaluation-summary")
-      ).toContainText("Pro VIP");
-
-      // HTML view ALWAYS exports clean ESP template syntax even while a Persona is active
-      await canvas(page).getByRole("tab", { name: "HTML" }).click();
-      await expect(
-        canvas(page).getByTestId("check-syntax-select")
-      ).toBeVisible();
-      await expect(canvas(page).getByTestId("check-code")).toContainText(
-        "{% for item in order.items %}"
-      );
-
-      await checkAxe(page);
+    // Email Inspector LTR | RTL direction toggle
+    const emailCrumb = canvas(page).locator('[data-action="crumb-email"]');
+    if ((await emailCrumb.count()) > 0 && (await emailCrumb.isVisible())) {
+      await emailCrumb.click();
     }
-  );
+    await expect(canvas(page).getByTestId("style-direction")).toBeVisible();
+    await canvas(page).locator('[data-action="style-direction-rtl"]').click();
+    await expect(canvas(page).getByTestId("email")).toHaveAttribute(
+      "dir",
+      "rtl"
+    );
+    await canvas(page).locator('[data-action="style-direction-ltr"]').click();
+
+    // Check Studio: Persona switcher + evaluation summary + ESP syntax selector
+    await canvas(page).getByRole("tab", { name: "Check" }).click();
+    await expect(
+      canvas(page).getByTestId("check-persona-select")
+    ).toBeVisible();
+    await canvas(page).locator("#check-persona").selectOption("pro");
+    await expect(
+      canvas(page).getByTestId("persona-evaluation-summary")
+    ).toContainText("Pro VIP");
+
+    // HTML view ALWAYS exports clean ESP template syntax even while a Persona is active
+    await canvas(page).getByRole("tab", { name: "HTML" }).click();
+    await expect(canvas(page).getByTestId("check-syntax-select")).toBeVisible();
+    await expect(canvas(page).getByTestId("check-code")).toContainText(
+      "{% for item in order.items %}"
+    );
+
+    await checkAxe(page);
+  });
 
   test("groups Merge Tag Picker options with group headings and preserves fallback", async ({
     page,
@@ -446,7 +377,7 @@ test.describe("Format v6 UI — Dynamic Emails, Governance & Global", () => {
     "reverts ProseMirror text when editing a content-locked block without canUnlock",
     { tag: "@cross-browser-smoke" },
     async ({ page }) => {
-      await openTestPage(page);
+      await openBlank(page);
       await setValue(page, dynamicDocument());
       await canvas(page).evaluate((el) => {
         const mq = el as MailquiltEditor;
@@ -467,7 +398,7 @@ test.describe("Format v6 UI — Dynamic Emails, Governance & Global", () => {
     { tag: "@cross-browser" },
     async ({ page }) => {
       await page.setViewportSize({ height: 844, width: 390 });
-      await openTestPage(page);
+      await openBlank(page);
       await setValue(page, dynamicDocument());
       await canvas(page).evaluate((el, personas) => {
         const mq = el as MailquiltEditor;

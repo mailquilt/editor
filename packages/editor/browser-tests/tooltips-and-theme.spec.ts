@@ -42,35 +42,33 @@ const iconButtons = (page: Page) =>
   );
 
 test.describe("a tooltip", () => {
-  test(
-    "stays while the pointer moves over it",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openBlocks(page, ["text"]);
-      await undoButton(page).hover();
-      await expect(tooltip(page)).toBeVisible();
+  test("stays while the pointer moves over it", async ({ page }) => {
+    await openBlocks(page, ["text"]);
+    await undoButton(page).hover();
+    await expect(tooltip(page)).toBeVisible();
 
-      const { x, y } = await centerOf(tooltip(page));
-      await page.mouse.move(x, y, { steps: 4 });
+    const { x, y } = await centerOf(tooltip(page));
+    await page.mouse.move(x, y, { steps: 4 });
 
-      await expect(tooltip(page)).toBeVisible();
+    await expect(tooltip(page)).toBeVisible();
 
-      await page.mouse.move(5, 5);
-      await expect(tooltip(page)).toBeHidden();
-    }
-  );
+    await page.mouse.move(5, 5);
+    await expect(tooltip(page)).toBeHidden();
+  });
 
   test(
     "stays by its button on a page that transforms the editor",
     { tag: "@cross-browser-smoke" },
     async ({ page }) => {
       await openBlocks(page, ["text"]);
+      await page.clock.install();
       await canvas(page).evaluate((element) => {
         (element.parentElement as HTMLElement).style.transform =
           "translate(40px, 30px)";
       });
 
       await undoButton(page).hover();
+      await page.clock.fastForward(400);
 
       await expect(tooltip(page)).toBeVisible();
       const button = await boxOf(undoButton(page));
@@ -88,29 +86,30 @@ test.describe("a tooltip", () => {
     }
   );
 
-  test(
-    "closes with Escape while hovered with focus outside the editor or while editing text",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openBlocks(page, ["text"]);
-      await page.evaluate(() => {
-        (document.activeElement as HTMLElement | null)?.blur();
-      });
-      await undoButton(page).hover();
-      await expect(tooltip(page)).toBeVisible();
+  test("closes with Escape while hovered with focus outside the editor or while editing text", async ({
+    page,
+  }) => {
+    await openBlocks(page, ["text"]);
+    await page.clock.install();
+    await page.evaluate(() => {
+      (document.activeElement as HTMLElement | null)?.blur();
+    });
+    await undoButton(page).hover();
+    await page.clock.fastForward(400);
+    await expect(tooltip(page)).toBeVisible();
 
-      await page.keyboard.press("Escape");
-      await expect(tooltip(page)).toBeHidden();
+    await page.keyboard.press("Escape");
+    await expect(tooltip(page)).toBeHidden();
 
-      await textBlock(page).click();
-      await undoButton(page).hover();
-      await expect(tooltip(page)).toBeVisible();
+    await textBlock(page).click();
+    await undoButton(page).hover();
+    await page.clock.fastForward(400);
+    await expect(tooltip(page)).toBeVisible();
 
-      await page.keyboard.press("Escape");
-      await expect(tooltip(page)).toBeHidden();
-      await expect(blockGroup(page, "Text")).toBeFocused();
-    }
-  );
+    await page.keyboard.press("Escape");
+    await expect(tooltip(page)).toBeHidden();
+    await expect(blockGroup(page, "Text")).toBeFocused();
+  });
 
   test(
     "Escape on a Block tool only closes its tooltip, then goes back to the Block, in a host's dialog",
@@ -156,6 +155,7 @@ test.describe("a tooltip", () => {
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
+    await page.clock.install();
     await canvas(page).evaluate((element) => {
       (element as MailquiltEditor).strings = {
         "topBar.modeKeys":
@@ -166,6 +166,7 @@ test.describe("a tooltip", () => {
     await canvas(page)
       .getByRole("tab", { name: /^Check/u })
       .hover();
+    await page.clock.fastForward(400);
 
     const tip = tooltip(page);
     await expect(tip).toBeVisible();
@@ -183,9 +184,11 @@ test.describe("a tooltip", () => {
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
+    await page.clock.install();
     const edit = canvas(page).getByRole("tab", { exact: true, name: "Edit" });
     await page.mouse.move(0, 0);
     await undoButton(page).hover();
+    await page.clock.fastForward(400);
     await expect(tooltip(page)).toHaveText(/Undo/u);
 
     await edit.focus();
@@ -194,6 +197,7 @@ test.describe("a tooltip", () => {
 
     await page.mouse.move(0, 0);
     await undoButton(page).hover();
+    await page.clock.fastForward(400);
     await expect(tooltip(page)).toHaveText(/Undo/u);
     await page.keyboard.press("Escape");
     await expect(tooltip(page)).toBeHidden();
@@ -203,25 +207,26 @@ test.describe("a tooltip", () => {
     await expect(tooltip(page)).toHaveText(/Check/u);
   });
 
-  test(
-    "closes on a press, and doesn't open while the pointer is held",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openBlocks(page, ["text"]);
-      await canvas(page).locator('[data-action="rail-rows"]').hover();
-      await expect(tooltip(page)).toHaveText("Rows");
+  test("closes on a press, and doesn't open while the pointer is held", async ({
+    page,
+  }) => {
+    await openBlocks(page, ["text"]);
+    await page.clock.install();
+    await canvas(page).locator('[data-action="rail-rows"]').hover();
+    await page.clock.fastForward(400);
+    await expect(tooltip(page)).toHaveText("Rows");
 
-      await page.mouse.down();
-      await expect(tooltip(page)).toBeHidden();
+    await page.mouse.down();
+    await expect(tooltip(page)).toBeHidden();
 
-      // Undo shows its tooltip on hover, as above, but not with a button held.
-      const { x, y } = await centerOf(undoButton(page));
-      await page.mouse.move(x, y, { steps: 4 });
-      await settle(page);
-      await expect(tooltip(page)).toBeHidden();
-      await page.mouse.up();
-    }
-  );
+    // Undo shows its tooltip on hover, as above, but not with a button held.
+    const { x, y } = await centerOf(undoButton(page));
+    await page.mouse.move(x, y, { steps: 4 });
+    await page.clock.fastForward(400);
+    await settle(page);
+    await expect(tooltip(page)).toBeHidden();
+    await page.mouse.up();
+  });
 
   test("dismisses a keyboard-toggled info tooltip when tabbing away", async ({
     page,
@@ -305,55 +310,50 @@ test.describe("theme tokens", () => {
     await expect(frame).toHaveCSS("box-shadow", "none");
   });
 
-  test(
-    "theme dark is the built-in dark theme, a host's token still wins over it, and dark color-scheme reaches native controls",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openBlocks(page, ["text"]);
-      const workspace = canvas(page).getByTestId("workspace");
-      // The selected Block's outline.
-      const selected = blockGroup(page, "Text");
-      await textBlock(page).click();
-      await expect(workspace).toHaveCSS(
-        "background-color",
-        "rgb(236, 238, 241)"
-      );
+  test("theme dark is the built-in dark theme, a host's token still wins over it, and dark color-scheme reaches native controls", async ({
+    page,
+  }) => {
+    await openBlocks(page, ["text"]);
+    const workspace = canvas(page).getByTestId("workspace");
+    // The selected Block's outline.
+    const selected = blockGroup(page, "Text");
+    await textBlock(page).click();
+    await expect(workspace).toHaveCSS("background-color", "rgb(236, 238, 241)");
 
-      const alignment = canvas(page).getByLabel("Alignment");
-      // A host page's own scheme stops at the editor's surfaces.
-      await page.addStyleTag({ content: ":root { color-scheme: dark; }" });
-      await expect(alignment).toHaveCSS("color-scheme", "light");
+    const alignment = canvas(page).getByLabel("Alignment");
+    // A host page's own scheme stops at the editor's surfaces.
+    await page.addStyleTag({ content: ":root { color-scheme: dark; }" });
+    await expect(alignment).toHaveCSS("color-scheme", "light");
 
-      await canvas(page).evaluate((element) => {
-        element.style.setProperty("--mq-color-scheme", "dark");
-      });
-      await expect(alignment).toHaveCSS("color-scheme", "dark");
+    await canvas(page).evaluate((element) => {
+      element.style.setProperty("--mq-color-scheme", "dark");
+    });
+    await expect(alignment).toHaveCSS("color-scheme", "dark");
 
-      await canvas(page).evaluate((element) => {
-        element.style.removeProperty("--mq-color-scheme");
-      });
-      await expect(alignment).toHaveCSS("color-scheme", "light");
+    await canvas(page).evaluate((element) => {
+      element.style.removeProperty("--mq-color-scheme");
+    });
+    await expect(alignment).toHaveCSS("color-scheme", "light");
 
-      // As a property, which the attribute follows, as the theme is drawn from it.
-      await canvas(page).evaluate((element) => {
-        (element as MailquiltEditor).theme = "dark";
-      });
+    // As a property, which the attribute follows, as the theme is drawn from it.
+    await canvas(page).evaluate((element) => {
+      (element as MailquiltEditor).theme = "dark";
+    });
 
-      await expect(canvas(page)).toHaveAttribute("theme", "dark");
-      await expect(workspace).toHaveCSS("background-color", "rgb(12, 13, 16)");
-      await expect(selected).toHaveCSS("outline-color", "rgb(79, 104, 245)");
+    await expect(canvas(page)).toHaveAttribute("theme", "dark");
+    await expect(workspace).toHaveCSS("background-color", "rgb(12, 13, 16)");
+    await expect(selected).toHaveCSS("outline-color", "rgb(79, 104, 245)");
 
-      await canvas(page).evaluate((element) => {
-        element.style.setProperty("--mq-color-accent", "rgb(200, 0, 100)");
-      });
+    await canvas(page).evaluate((element) => {
+      element.style.setProperty("--mq-color-accent", "rgb(200, 0, 100)");
+    });
 
-      await expect(selected).toHaveCSS("outline-color", "rgb(200, 0, 100)");
-      await expect(workspace).toHaveCSS("background-color", "rgb(12, 13, 16)");
-      // What the browser draws itself, such as a dropdown's open list, is dark too.
-      await textBlock(page).click();
-      await expect(alignment).toHaveCSS("color-scheme", "dark");
-    }
-  );
+    await expect(selected).toHaveCSS("outline-color", "rgb(200, 0, 100)");
+    await expect(workspace).toHaveCSS("background-color", "rgb(12, 13, 16)");
+    // What the browser draws itself, such as a dropdown's open list, is dark too.
+    await textBlock(page).click();
+    await expect(alignment).toHaveCSS("color-scheme", "dark");
+  });
 
   test(
     "theme auto follows the system's color scheme",
@@ -387,12 +387,14 @@ test.describe("theme tokens", () => {
     page,
   }) => {
     await openBlocks(page, ["text"]);
+    await page.clock.install();
     await openAddPanel(page);
     await page.addStyleTag({
       content:
         "html, body, main { background: #000 !important; color: #fff !important; font-family: serif !important; }",
     });
     await undoButton(page).hover();
+    await page.clock.fastForward(400);
     await expect(tooltip(page)).toBeVisible();
 
     const surfaces = await canvas(page).evaluate((host) => {

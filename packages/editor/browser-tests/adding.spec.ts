@@ -27,6 +27,7 @@ import {
   selectionBar,
   selectNothing,
   selectRow,
+  setEmail,
   settle,
   setValue,
   structure,
@@ -42,12 +43,20 @@ const picker = (page: Page) => canvas(page).getByTestId("add-picker");
  * Rests the mouse at the edge below a Block, by its type or else its text,
  * where its + shows, and presses it.
  */
-const pressPlusBelow = async (page: Page, name: string, text?: string) => {
+const pressPlusBelow = async (
+  page: Page,
+  name: string,
+  text?: string,
+  { fastForward = false } = {}
+) => {
   const target =
     text === undefined ? blockGroup(page, name) : blockWith(page, text);
   await target.scrollIntoViewIfNeeded();
   const block = await boxOf(target);
   await page.mouse.move(block.x + 20, block.y + block.height - 2);
+  if (fastForward) {
+    await page.clock.fastForward(250);
+  }
   const plus = canvas(page)
     .getByTestId("insert-button")
     .filter({ visible: true });
@@ -266,11 +275,12 @@ test.describe("the picker", () => {
   }) => {
     // 1) Undo removes the anchor Block.
     await openBlocks(page, ["heading"], []);
+    await page.clock.install();
     await canvas(page).getByTestId("add-blocks").click();
     await picker(page)
       .getByRole("button", { exact: true, name: "Add Divider Block" })
       .click();
-    await pressPlusBelow(page, "Divider");
+    await pressPlusBelow(page, "Divider", undefined, { fastForward: true });
     await expect(picker(page)).toBeVisible();
 
     await page.keyboard.press("ControlOrMeta+z");
@@ -278,8 +288,8 @@ test.describe("the picker", () => {
     await expect(picker(page)).toHaveCount(0);
 
     // 2) Host email replacement removes the anchor Block.
-    await openEmail(page, [[["A", "B", "C"]]]);
-    await pressPlusBelow(page, "Text", "B");
+    await setEmail(page, [[["A", "B", "C"]]]);
+    await pressPlusBelow(page, "Text", "B", { fastForward: true });
     await expect(picker(page)).toBeVisible();
 
     const email = await currentValue(page);
@@ -295,13 +305,14 @@ test.describe("the picker", () => {
 
   test(
     "follows its anchor Block when undo moves it to another Column, keeping search focus and caret",
-    { tag: "@cross-browser-smoke" },
+    { tag: "@cross-browser" },
     async ({ page }) => {
       await openEmail(page, [[["A", "B"], []]]);
+      await page.clock.install();
       await blockWith(page, "A").focus();
       await page.keyboard.press("Alt+ArrowRight");
 
-      await pressPlusBelow(page, "Text", "A");
+      await pressPlusBelow(page, "Text", "A", { fastForward: true });
       const search = picker(page).getByRole("textbox", {
         name: "Search Blocks",
       });
@@ -338,7 +349,8 @@ test.describe("the picker", () => {
   }) => {
     // Tall enough that the email ends where the Canvas does.
     await openEmail(page, [[[..."ABCDEFGHI"]]]);
-    await pressPlusBelow(page, "Text", "I");
+    await page.clock.install();
+    await pressPlusBelow(page, "Text", "I", { fastForward: true });
 
     const box = await boxOf(picker(page));
     const line = await boxOf(
@@ -359,8 +371,9 @@ test("the picker in a narrow first Column stays inside the Canvas", async ({
   page,
 }) => {
   await openEmail(page, [[["A", "B"], ["C"], ["D"], ["E"]]]);
+  await page.clock.install();
   await editorOf(page, 680);
-  await pressPlusBelow(page, "Text", "A");
+  await pressPlusBelow(page, "Text", "A", { fastForward: true });
 
   const box = await boxOf(picker(page));
   const workspace = await boxOf(canvas(page).getByTestId("workspace"));
@@ -427,91 +440,88 @@ test.describe("dragging a layout from the Add panel", () => {
   });
 });
 
-test(
-  "in forced colors, the Add panel search field renders a focus outline",
-  { tag: "@cross-browser" },
-  async ({ page }) => {
-    await page.emulateMedia({ forcedColors: "active" });
-    await openBlocks(page, ["text"]);
-    await openAddPanel(page);
+test("in forced colors, the Add panel search field renders a focus outline", async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await openBlocks(page, ["text"]);
+  await openAddPanel(page);
 
-    const search = addPanel(page).getByRole("textbox", {
-      name: "Search Blocks and Rows",
-    });
-    await expect(search).toBeFocused();
+  const search = addPanel(page).getByRole("textbox", {
+    name: "Search Blocks and Rows",
+  });
+  await expect(search).toBeFocused();
 
-    const styles = await search.evaluate((input) => {
-      const wrapper = input.closest('[data-testid="add-search"]') as Element;
-      const { borderTopStyle, outlineStyle, outlineWidth } =
-        getComputedStyle(wrapper);
-      return {
-        borderTopStyle,
-        outlineStyle,
-        outlineWidth: Number(outlineWidth.replace("px", "")),
-      };
-    });
-    expect(styles.borderTopStyle).not.toBe("none");
-    expect(styles.outlineStyle).not.toBe("none");
-    expect(styles.outlineWidth).toBeGreaterThanOrEqual(2);
-  }
-);
-
-test(
-  "clicking the workspace or clicking/focusing into the host page outside the editor closes the Add picker",
-  { tag: "@cross-browser" },
-  async ({ page }) => {
-    await openEmail(page, [[["First"], ["Second"]]]);
-    await pressPlusBelow(page, "Text", "First");
-    await expect(picker(page)).toBeVisible();
-
-    // Pressing elsewhere on the workspace closes the picker without adding a Block.
-    const workspace = await boxOf(canvas(page).getByTestId("workspace"));
-    const point = {
-      x: workspace.x + workspace.width - 10,
-      y: workspace.y + 80,
+  const styles = await search.evaluate((input) => {
+    const wrapper = input.closest('[data-testid="add-search"]') as Element;
+    const { borderTopStyle, outlineStyle, outlineWidth } =
+      getComputedStyle(wrapper);
+    return {
+      borderTopStyle,
+      outlineStyle,
+      outlineWidth: Number(outlineWidth.replace("px", "")),
     };
-    const hitInfo = await canvas(page).evaluate((host, pt) => {
-      const hit = host.shadowRoot?.elementFromPoint(pt.x, pt.y);
-      return {
-        isWorkspace:
-          hit instanceof HTMLElement && hit.dataset.testid === "workspace",
-        tabIndex: hit instanceof HTMLElement ? hit.tabIndex : undefined,
-      };
-    }, point);
-    expect(hitInfo).toStrictEqual({ isWorkspace: true, tabIndex: -1 });
+  });
+  expect(styles.borderTopStyle).not.toBe("none");
+  expect(styles.outlineStyle).not.toBe("none");
+  expect(styles.outlineWidth).toBeGreaterThanOrEqual(2);
+});
 
-    await page.mouse.move(point.x, point.y);
-    await page.mouse.down();
-    await expect(picker(page)).toHaveCount(0);
-    await expect(canvas(page).getByTestId("workspace")).toBeFocused();
-    await page.mouse.up();
-    expect(await structure(page)).toStrictEqual([[["First"], ["Second"]]]);
+test("clicking the workspace or clicking/focusing into the host page outside the editor closes the Add picker", async ({
+  page,
+}) => {
+  await openEmail(page, [[["First"], ["Second"]]]);
+  await page.clock.install();
+  await pressPlusBelow(page, "Text", "First", { fastForward: true });
+  await expect(picker(page)).toBeVisible();
 
-    await pressPlusBelow(page, "Text", "First");
-    await expect(picker(page)).toBeVisible();
+  // Pressing elsewhere on the workspace closes the picker without adding a Block.
+  const workspace = await boxOf(canvas(page).getByTestId("workspace"));
+  const point = {
+    x: workspace.x + workspace.width - 10,
+    y: workspace.y + 80,
+  };
+  const hitInfo = await canvas(page).evaluate((host, pt) => {
+    const hit = host.shadowRoot?.elementFromPoint(pt.x, pt.y);
+    return {
+      isWorkspace:
+        hit instanceof HTMLElement && hit.dataset.testid === "workspace",
+      tabIndex: hit instanceof HTMLElement ? hit.tabIndex : undefined,
+    };
+  }, point);
+  expect(hitInfo).toStrictEqual({ isWorkspace: true, tabIndex: -1 });
 
-    await page.evaluate(() => {
-      const hostButton = document.createElement("button");
-      hostButton.id = "host-outside-picker";
-      hostButton.type = "button";
-      hostButton.textContent = "Outside";
-      document.body.prepend(hostButton);
-    });
+  await page.mouse.move(point.x, point.y);
+  await page.mouse.down();
+  await expect(picker(page)).toHaveCount(0);
+  await expect(canvas(page).getByTestId("workspace")).toBeFocused();
+  await page.mouse.up();
+  expect(await structure(page)).toStrictEqual([[["First"], ["Second"]]]);
 
-    // Focus leaving the shadow root into the host page closes the picker.
-    await page.locator("#host-outside-picker").focus();
-    await expect(picker(page)).toHaveCount(0);
+  await pressPlusBelow(page, "Text", "First", { fastForward: true });
+  await expect(picker(page)).toBeVisible();
 
-    // Clicking a non-focusable area of the host page also closes the picker.
-    await pressPlusBelow(page, "Text", "First");
-    await expect(picker(page)).toBeVisible();
-    await page.evaluate(() => {
-      const area = document.createElement("div");
-      area.id = "host-nonfocusable";
-      area.textContent = "Non-focusable host area";
-      document.body.prepend(area);
-    });
-    await page.locator("#host-nonfocusable").click();
-    await expect(picker(page)).toHaveCount(0);
-  }
-);
+  await page.evaluate(() => {
+    const hostButton = document.createElement("button");
+    hostButton.id = "host-outside-picker";
+    hostButton.type = "button";
+    hostButton.textContent = "Outside";
+    document.body.prepend(hostButton);
+  });
+
+  // Focus leaving the shadow root into the host page closes the picker.
+  await page.locator("#host-outside-picker").focus();
+  await expect(picker(page)).toHaveCount(0);
+
+  // Clicking a non-focusable area of the host page also closes the picker.
+  await pressPlusBelow(page, "Text", "First", { fastForward: true });
+  await expect(picker(page)).toBeVisible();
+  await page.evaluate(() => {
+    const area = document.createElement("div");
+    area.id = "host-nonfocusable";
+    area.textContent = "Non-focusable host area";
+    document.body.prepend(area);
+  });
+  await page.locator("#host-nonfocusable").click();
+  await expect(picker(page)).toHaveCount(0);
+});

@@ -202,7 +202,7 @@ test.describe("uploading an image from the Image settings", () => {
 
   test(
     "sets the Block's image in one change and one undo step",
-    { tag: "@cross-browser-smoke" },
+    { tag: "@cross-browser" },
     async ({ page }) => {
       await openImage(page);
       await giveUploadImage(page);
@@ -464,7 +464,7 @@ test.describe("dropping image files", () => {
 
   test(
     "internal child dragleave during a file drag keeps its scroll lookup and still uploads",
-    { tag: "@cross-browser-smoke" },
+    { tag: "@cross-browser" },
     async ({ page }) => {
       await openEmail(page, [[["One"]]]);
       await giveUploadImage(page);

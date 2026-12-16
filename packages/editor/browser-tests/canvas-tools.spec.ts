@@ -18,6 +18,7 @@ import {
   morePanel,
   moveCursorToLineEnd,
   openAddPanel,
+  openBlank,
   openBlocks,
   openEmail,
   openRowsDrawer,
@@ -67,39 +68,34 @@ test.describe("a Row on the canvas", () => {
     }
   );
 
-  test(
-    "from a selected Row, Tab passes its Blocks to the Inspector, and Escape goes back to its first Block",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openEmail(page, [[["A"]], [["B"]]]);
-      await blockWith(page, "A").focus();
-      await morePanel(page)
-        .getByRole("button", { exact: true, name: "Row 1" })
-        .press("Enter");
-      await expect(rowTools(page, 1)).toBeVisible();
-      const rowUp = canvas(page)
-        .getByRole("toolbar", { exact: true, name: "Row 1 settings" })
-        .getByRole("button", { exact: true, name: "Move Row up" });
-      await expect(rowUp).toBeFocused();
+  test("from a selected Row, Tab passes its Blocks to the Inspector, and Escape goes back to its first Block", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A"]], [["B"]]]);
+    await blockWith(page, "A").focus();
+    await morePanel(page)
+      .getByRole("button", { exact: true, name: "Row 1" })
+      .press("Enter");
+    await expect(rowTools(page, 1)).toBeVisible();
+    const rowUp = canvas(page)
+      .getByRole("toolbar", { exact: true, name: "Row 1 settings" })
+      .getByRole("button", { exact: true, name: "Move Row up" });
+    await expect(rowUp).toBeFocused();
 
-      await page.keyboard.press("Tab");
-      await expect(
-        morePanel(page).getByRole("button", { exact: true, name: "Email" })
-      ).toBeFocused();
-      await expect(rowTools(page, 1)).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(
+      morePanel(page).getByRole("button", { exact: true, name: "Email" })
+    ).toBeFocused();
+    await expect(rowTools(page, 1)).toBeVisible();
 
-      await page.keyboard.press("Shift+Tab");
-      await expect(rowUp).toBeFocused();
-      // The first only closes Move Row up's tooltip.
-      await page.keyboard.press("Escape");
-      await page.keyboard.press("Escape");
-      await expect(blockWith(page, "A")).toBeFocused();
-      await expect(blockWith(page, "A")).toHaveAttribute(
-        "aria-current",
-        "true"
-      );
-    }
-  );
+    await page.keyboard.press("Shift+Tab");
+    await expect(rowUp).toBeFocused();
+    // The first only closes Move Row up's tooltip.
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(blockWith(page, "A")).toBeFocused();
+    await expect(blockWith(page, "A")).toHaveAttribute("aria-current", "true");
+  });
 
   test("Escape in a selected Row's margin actions with no Block in the Row leaves nothing selected", async ({
     page,
@@ -127,7 +123,7 @@ test.describe("the email's language", () => {
   }) => {
     // So the image loads rather than showing its stand-in.
     await serveImages(page.context());
-    await page.goto("/");
+    await openBlank(page);
     const email = emailWith([[["A"]], [[]], [[]]]);
     email.settings.language = "de";
     const text = email.rows[0]?.columns[0]?.blocks[0]?.props as {
@@ -410,60 +406,54 @@ test.describe("the selected Block's tools", () => {
     }
   );
 
-  test(
-    "the format bar stays in reach as its text gets more lines",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      // Little room beside a narrow email, so the format bar is above the Block.
-      await page.setViewportSize({ height: 900, width: 930 });
-      await page.goto("/");
-      const email = emailWith([
-        [["A", "B", "C", "D", "E"], ["X"], ["Y"], ["Z"]],
-      ]);
-      email.settings.width = 300;
-      await setValue(page, email);
-      await textOf(page, "Z").click();
-      await moveCursorToLineEnd(page);
+  test("the format bar stays in reach as its text gets more lines", async ({
+    page,
+  }) => {
+    // Little room beside a narrow email, so the format bar is above the Block.
+    await page.setViewportSize({ height: 900, width: 930 });
+    await openBlank(page);
+    const email = emailWith([[["A", "B", "C", "D", "E"], ["X"], ["Y"], ["Z"]]]);
+    email.settings.width = 300;
+    await setValue(page, email);
+    await textOf(page, "Z").click();
+    await moveCursorToLineEnd(page);
 
-      // The first Column is taller, so only the Block grows.
-      for (const _ of [1, 2, 3]) {
-        await page.keyboard.press("Enter");
-      }
-
-      await expect.poll(() => unpressable(page)).toEqual([]);
+    // The first Column is taller, so only the Block grows.
+    for (const _ of [1, 2, 3]) {
+      await page.keyboard.press("Enter");
     }
-  );
 
-  test(
-    "the tools stay in reach when the host gets narrower",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await page.setViewportSize({ height: 720, width: 1600 });
-      await openEmail(page, [FOUR_COLUMNS]);
-      await openRowsDrawer(page);
-      await expect(canvas(page).getByTestId("rows-dock")).not.toHaveAttribute(
-        "data-floating"
-      );
-      await textOf(page, "Z").click();
-      await page.keyboard.press("ControlOrMeta+k");
-      await expect(linkUrlField(page)).toBeFocused();
-      const before = await boxOf(linkUrlField(page));
+    await expect.poll(() => unpressable(page)).toEqual([]);
+  });
 
-      // The Rows drawer switches from docked to floating, and the email and its tools move.
-      await page.setViewportSize({ height: 720, width: 1200 });
-      await expect(canvas(page).getByTestId("rows-dock")).toHaveAttribute(
-        "data-floating"
-      );
-      await expect
-        .poll(async () => {
-          const box = await boxOf(linkUrlField(page));
-          return box.x;
-        })
-        .not.toBe(before.x);
+  test("the tools stay in reach when the host gets narrower", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 720, width: 1600 });
+    await openEmail(page, [FOUR_COLUMNS]);
+    await openRowsDrawer(page);
+    await expect(canvas(page).getByTestId("rows-dock")).not.toHaveAttribute(
+      "data-floating"
+    );
+    await textOf(page, "Z").click();
+    await page.keyboard.press("ControlOrMeta+k");
+    await expect(linkUrlField(page)).toBeFocused();
+    const before = await boxOf(linkUrlField(page));
 
-      await expect.poll(() => unpressable(page)).toEqual([]);
-    }
-  );
+    // The Rows drawer switches from docked to floating, and the email and its tools move.
+    await page.setViewportSize({ height: 720, width: 1200 });
+    await expect(canvas(page).getByTestId("rows-dock")).toHaveAttribute(
+      "data-floating"
+    );
+    await expect
+      .poll(async () => {
+        const box = await boxOf(linkUrlField(page));
+        return box.x;
+      })
+      .not.toBe(before.x);
+
+    await expect.poll(() => unpressable(page)).toEqual([]);
+  });
 
   test(
     "a tooltip that shows for a tool moves with it",
@@ -558,23 +548,21 @@ test.describe("the selected Block's tools", () => {
     }
   );
 
-  test(
-    "margin actions hide while the link field is open so they don't cover it",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await page.setViewportSize({ height: 400, width: 720 });
-      await openEmail(page, [FOUR_COLUMNS]);
-      await editorOf(page, 680);
-      await settle(page);
-      await textOf(page, "W").click();
-      await expect(canvas(page).getByTestId("margin-actions")).toBeVisible();
-      await page.keyboard.press("ControlOrMeta+k");
-      await expect(linkUrlField(page)).toBeFocused();
-      await expect(canvas(page).getByTestId("margin-actions")).toBeHidden();
+  test("margin actions hide while the link field is open so they don't cover it", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 400, width: 720 });
+    await openEmail(page, [FOUR_COLUMNS]);
+    await editorOf(page, 680);
+    await settle(page);
+    await textOf(page, "W").click();
+    await expect(canvas(page).getByTestId("margin-actions")).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+k");
+    await expect(linkUrlField(page)).toBeFocused();
+    await expect(canvas(page).getByTestId("margin-actions")).toBeHidden();
 
-      expect(await unpressable(page)).toEqual([]);
-    }
-  );
+    expect(await unpressable(page)).toEqual([]);
+  });
 });
 
 test.describe("the narrow-desktop Inspector pill", () => {
@@ -677,27 +665,22 @@ test.describe("a click on the workspace, outside the email", () => {
     await expect(textBlock(page)).toHaveText("Words");
   });
 
-  test(
-    "leaves the selection after a drag that ends there",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await page.setViewportSize(TALL_VIEWPORT);
-      await openEmail(page, [[["A", "B"]]]);
-      await blockGroup(page, "Text").first().focus();
-      const area = await boxOf(canvas(page).getByTestId("workspace"));
+  test("leaves the selection after a drag that ends there", async ({
+    page,
+  }) => {
+    await page.setViewportSize(TALL_VIEWPORT);
+    await openEmail(page, [[["A", "B"]]]);
+    await blockGroup(page, "Text").first().focus();
+    const area = await boxOf(canvas(page).getByTestId("workspace"));
 
-      await drag(page, selectedBlock(page).getByTestId("drag-handle"), {
-        x: area.x + area.width - 10,
-        y: area.y + 80,
-      });
+    await drag(page, selectedBlock(page).getByTestId("drag-handle"), {
+      x: area.x + area.width - 10,
+      y: area.y + 80,
+    });
 
-      await expect(
-        canvas(page).getByTestId("email").locator('[aria-current="true"]')
-      ).toHaveCount(1);
-      await expect(blockWith(page, "A")).toHaveAttribute(
-        "aria-current",
-        "true"
-      );
-    }
-  );
+    await expect(
+      canvas(page).getByTestId("email").locator('[aria-current="true"]')
+    ).toHaveCount(1);
+    await expect(blockWith(page, "A")).toHaveAttribute("aria-current", "true");
+  });
 });

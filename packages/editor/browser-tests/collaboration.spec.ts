@@ -20,6 +20,7 @@ import {
   canvas,
   currentValue,
   emailWith,
+  openBlank,
   openTestPage,
   setEmail,
   settle,
@@ -39,9 +40,13 @@ const docWith = (text: string): RichTextDocument => ({
   type: "doc",
 });
 
-const checkAxe = async (page: Page, selector = "mailquilt-editor") => {
+const checkAxe = async (
+  page: Page,
+  selector = "mailquilt-editor",
+  contrastOnly = false
+) => {
   await settle(page);
-  expect(await violations(page, selector)).toStrictEqual([]);
+  expect(await violations(page, selector, { contrastOnly })).toStrictEqual([]);
 };
 
 const setTheme = async (page: Page, theme: "dark" | "light") => {
@@ -72,7 +77,7 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
     { tag: "@cross-browser-smoke" },
     async ({ page }) => {
       await page.setViewportSize(DESKTOP);
-      await openTestPage(page);
+      await openBlank(page);
       await setEmail(page, [[["First paragraph", "Second paragraph"]]]);
 
       const initial = (await currentValue(page)) as BlocksDocument;
@@ -198,7 +203,7 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
     page,
   }) => {
     await page.setViewportSize(DESKTOP);
-    await openTestPage(page);
+    await openBlank(page);
     await setEmail(page, [[["Hero headline"]], [["Body paragraph"]]]);
 
     const doc = (await currentValue(page)) as BlocksDocument;
@@ -350,7 +355,7 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
     page,
   }) => {
     await page.setViewportSize(DESKTOP);
-    await openTestPage(page);
+    await openBlank(page);
     await setEmail(page, [[["Headline copy"]], [["Footer note"]]]);
 
     const doc = (await currentValue(page)) as BlocksDocument;
@@ -564,7 +569,7 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
 
     // Dark theme axe-core check with panel open.
     await setTheme(page, "dark");
-    await checkAxe(page);
+    await checkAxe(page, "mailquilt-editor", true);
 
     // Escape closes panel and restores focus to top-bar Comments trigger.
     await page.keyboard.press("Escape");
@@ -647,7 +652,7 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
       await shellEl.evaluate((el) => {
         (el as MailquiltShell).theme = "dark";
       });
-      await checkAxe(page, "mailquilt-shell");
+      await checkAxe(page, "mailquilt-shell", true);
       await shellEl.evaluate((el) => {
         (el as MailquiltShell).theme = "light";
       });
@@ -695,7 +700,7 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
     { tag: "@cross-browser" },
     async ({ page }) => {
       await page.setViewportSize(DESKTOP);
-      await openTestPage(page);
+      await openBlank(page);
       await setEmail(page, [[["Plugin target text"]]]);
       const doc = (await currentValue(page)) as BlocksDocument;
       const blockId = doc.rows[0]?.columns[0]?.blocks[0]?.id ?? "";

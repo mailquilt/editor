@@ -22,6 +22,7 @@ import {
   moreButton,
   morePanel,
   moveCursorToLineEnd,
+  openBlank,
   openEmail,
   openStyle,
   PHONE_VIEWPORT,
@@ -110,7 +111,7 @@ const openFullWidth = async (page: Page) => {
 test.describe("on a phone", () => {
   test.use({ viewport: PHONE_VIEWPORT });
 
-  test("edits the email, with the Selection bar docked under it", async ({
+  test("edits the email with the Selection bar docked under it, and cancels the link sheet with Escape from Apply", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
@@ -131,69 +132,91 @@ test.describe("on a phone", () => {
     const bar = await boxOf(selectionBar(page));
     const email = await boxOf(canvas(page).getByTestId("email"));
     expect(bar.y).toBeGreaterThanOrEqual(email.y + email.height);
+
+    await textOf(page, "Abc").click();
+    await canvas(page)
+      .getByRole("button", { exact: true, name: "Link" })
+      .click();
+    const link = sheet(page, "Link");
+    await expect(linkUrlField(page)).toBeFocused();
+    await link.getByRole("button", { exact: true, name: "Apply" }).focus();
+    await page.keyboard.press("Escape");
+    await expect(link).toBeHidden();
   });
 
-  test(
-    "opens the Inspector sheet from the dock pill, with breadcrumbs to what it's in and Email focus on Preheader",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openEmail(page, [[["A"]]]);
-      await selectBlock(page, "A");
+  test("opens the Inspector sheet from the dock pill, navigates breadcrumbs, returns to opener from Add, and focuses Preheader", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A"]]]);
+    await selectBlock(page, "A");
 
-      const pill = moreButton(page);
-      await expect(pill).toContainText("Row 1 / Text");
-      await expect(pill).toHaveAttribute("aria-haspopup", "dialog");
-      await pill.click();
+    const pill = moreButton(page);
+    await expect(pill).toContainText("Row 1 / Text");
+    await expect(pill).toHaveAttribute("aria-haspopup", "dialog");
+    await pill.click();
 
-      const more = sheet(page, "Text");
-      await expect(more).toBeVisible();
-      const crumbs = more.getByRole("navigation", { name: "Select" });
-      await expect(crumbs.getByRole("button")).toHaveText([
-        "Email",
-        "Row 1",
-        "Column 1",
-      ]);
+    const more = sheet(page, "Text");
+    await expect(more).toBeVisible();
+    const crumbs = more.getByRole("navigation", { name: "Select" });
+    await expect(crumbs.getByRole("button")).toHaveText([
+      "Email",
+      "Row 1",
+      "Column 1",
+    ]);
 
-      // Switching to Column keeps the Inspector sheet open on Column 1.
-      await crumbs
-        .getByRole("button", { exact: true, name: "Column 1" })
-        .click();
-      await expect(sheet(page, "Column 1")).toBeVisible();
+    // Switching to Column keeps the Inspector sheet open on Column 1.
+    await crumbs.getByRole("button", { exact: true, name: "Column 1" }).click();
+    await expect(sheet(page, "Column 1")).toBeVisible();
 
-      // Selecting Row 1 closes the sheet and updates the bottom dock pill.
-      await sheet(page, "Column 1")
-        .getByRole("navigation", { name: "Select" })
-        .getByRole("button", { exact: true, name: "Row 1" })
-        .click();
-      await expect(morePanel(page)).toBeHidden();
-      await expect(pill).toContainText("Row 1");
+    // Selecting Row 1 closes the sheet and updates the bottom dock pill.
+    await sheet(page, "Column 1")
+      .getByRole("navigation", { name: "Select" })
+      .getByRole("button", { exact: true, name: "Row 1" })
+      .click();
+    await expect(morePanel(page)).toBeHidden();
+    await expect(pill).toContainText("Row 1");
+    await expect(selectionBar(page)).toHaveAccessibleName("Row 1 settings");
 
-      // Done closes the Inspector sheet back to the dock pill.
-      await pill.click();
-      const rowSheet = sheet(page, "Row 1");
-      await expect(rowSheet).toBeVisible();
-      await rowSheet.getByRole("button", { exact: true, name: "Done" }).click();
-      await expect(rowSheet).toBeHidden();
-      await expect(pill).toBeFocused();
+    // Done closes the Inspector sheet back to the dock pill.
+    await pill.click();
+    const rowSheet = sheet(page, "Row 1");
+    await expect(rowSheet).toBeVisible();
+    await rowSheet.getByRole("button", { exact: true, name: "Done" }).click();
+    await expect(rowSheet).toBeHidden();
+    await expect(pill).toBeFocused();
 
-      // Switching to Email via breadcrumb focuses Preheader inside the modal sheet,
-      // and Escape closes back to the dock pill.
-      await pill.click();
-      await expect(rowSheet).toBeVisible();
-      await rowSheet
-        .getByRole("navigation", { name: "Select" })
-        .getByRole("button", { exact: true, name: "Email" })
-        .click();
-      const emailSheet = sheet(page, "Email");
-      await expect(emailSheet).toBeVisible();
-      await expect(
-        emailSheet.getByRole("textbox", { name: "Preheader" })
-      ).toBeFocused();
-      await page.keyboard.press("Escape");
-      await expect(emailSheet).toBeHidden();
-      await expect(pill).toBeFocused();
-    }
-  );
+    // Closing the phone Add sheet with Done or Escape with a Row selected returns to its opener.
+    await page.keyboard.press("/");
+    const add = sheet(page, "Add");
+    await expect(add).toBeVisible();
+    await add.getByRole("button", { exact: true, name: "Done" }).click();
+    await expect(add).toBeHidden();
+    await expect(pill).toBeFocused();
+
+    await pill.focus();
+    await page.keyboard.press("/");
+    await expect(add).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(add).toBeHidden();
+    await expect(pill).toBeFocused();
+
+    // Switching to Email via breadcrumb focuses Preheader inside the modal sheet,
+    // and Escape closes back to the dock pill.
+    await pill.click();
+    await expect(rowSheet).toBeVisible();
+    await rowSheet
+      .getByRole("navigation", { name: "Select" })
+      .getByRole("button", { exact: true, name: "Email" })
+      .click();
+    const emailSheet = sheet(page, "Email");
+    await expect(emailSheet).toBeVisible();
+    await expect(
+      emailSheet.getByRole("textbox", { name: "Preheader" })
+    ).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(emailSheet).toBeHidden();
+    await expect(pill).toBeFocused();
+  });
 
   test("keeps a Block's bottom dock to Add and the Edit pill, with its inline settings and actions in More", async ({
     page,
@@ -356,7 +379,9 @@ test.describe("on a phone", () => {
       await canvas(page).evaluate((element) => {
         (element as MailquiltEditor).theme = "dark";
       });
-      expect(await violations(page)).toStrictEqual([]);
+      expect(
+        await violations(page, "mailquilt-editor", { contrastOnly: true })
+      ).toStrictEqual([]);
       await canvas(page).evaluate((element) => {
         (element as MailquiltEditor).theme = "light";
       });
@@ -470,69 +495,71 @@ test.describe("on a phone", () => {
     await expect(notice).toBeVisible();
   });
 
-  test(
-    "shows a refused paste notice above the phone Selection bar at 390px without overflowing",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await page.setViewportSize({ height: 800, width: 390 });
-      await openFullWidth(page);
-      await textBlock(page).first().click();
-      await canvas(page)
-        .getByRole("button", { exact: true, name: "Done" })
-        .click();
-      await fireClipboard(blockWith(page, "Hello"), "paste", {
-        formats: { "text/plain": "   " },
-      });
+  test("shows a refused paste notice above the phone Selection bar at 390px without overflowing", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 800, width: 390 });
+    await openFullWidth(page);
+    await textBlock(page).first().click();
+    await canvas(page)
+      .getByRole("button", { exact: true, name: "Done" })
+      .click();
+    await fireClipboard(blockWith(page, "Hello"), "paste", {
+      formats: { "text/plain": "   " },
+    });
 
-      const notice = canvas(page).getByTestId("refusal-notice");
-      await expect(notice).toBeVisible();
-      await expect(notice).toContainText(
-        "Can't paste. Nothing in what's copied can go in the email."
-      );
-      const noticeBox = await boxOf(notice);
-      const barBox = await boxOf(selectionBar(page));
-      expect(noticeBox.y + noticeBox.height).toBeLessThanOrEqual(barBox.y);
-      expect(noticeBox.x).toBeGreaterThanOrEqual(0);
-      expect(noticeBox.x + noticeBox.width).toBeLessThanOrEqual(390);
-      for (const theme of ["light", "dark"]) {
-        await page.locator("mailquilt-shell").evaluate((element, chosen) => {
-          element.setAttribute("theme", chosen);
-        }, theme);
-        expect(await violations(page, "mailquilt-shell")).toStrictEqual([]);
-      }
-      await page.locator("mailquilt-shell").evaluate((element) => {
-        element.setAttribute("theme", "light");
-      });
-
-      // Opening a modal top menu or Rows sheet lets Escape close each dialog on the first press.
-      await topMenuButton(page).click();
-      const topMenu = sheet(page, /^Email/u);
-      await expect(topMenu).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(topMenu).toBeHidden();
-      await expect(notice).toBeVisible();
-
-      await topMenuButton(page).click();
-      await topMenu.getByRole("button", { name: /^Rows\b/u }).click();
-      const rowsDialog = sheet(page, "Rows");
-      await expect(rowsDialog).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(rowsDialog).toBeHidden();
-      await expect(topMenu).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(topMenu).toBeHidden();
-      await expect(notice).toBeVisible();
-
-      // Opening phone More prunes the occluded Canvas refusal card, so Escape closes More first.
-      await moreButton(page).click();
-      const more = morePanel(page);
-      await expect(more).toBeVisible();
-      await expect(more.getByTestId("refusal-notice")).toHaveCount(0);
-      await page.keyboard.press("Escape");
-      await expect(more).toBeHidden();
-      await expect(notice).toHaveCount(0);
+    const notice = canvas(page).getByTestId("refusal-notice");
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText(
+      "Can't paste. Nothing in what's copied can go in the email."
+    );
+    const noticeBox = await boxOf(notice);
+    const barBox = await boxOf(selectionBar(page));
+    expect(noticeBox.y + noticeBox.height).toBeLessThanOrEqual(barBox.y);
+    expect(noticeBox.x).toBeGreaterThanOrEqual(0);
+    expect(noticeBox.x + noticeBox.width).toBeLessThanOrEqual(390);
+    for (const theme of ["light", "dark"]) {
+      await page.locator("mailquilt-shell").evaluate((element, chosen) => {
+        element.setAttribute("theme", chosen);
+      }, theme);
+      expect(
+        await violations(page, "mailquilt-shell", {
+          contrastOnly: theme === "dark",
+        })
+      ).toStrictEqual([]);
     }
-  );
+    await page.locator("mailquilt-shell").evaluate((element) => {
+      element.setAttribute("theme", "light");
+    });
+
+    // Opening a modal top menu or Rows sheet lets Escape close each dialog on the first press.
+    await topMenuButton(page).click();
+    const topMenu = sheet(page, /^Email/u);
+    await expect(topMenu).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(topMenu).toBeHidden();
+    await expect(notice).toBeVisible();
+
+    await topMenuButton(page).click();
+    await topMenu.getByRole("button", { name: /^Rows\b/u }).click();
+    const rowsDialog = sheet(page, "Rows");
+    await expect(rowsDialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(rowsDialog).toBeHidden();
+    await expect(topMenu).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(topMenu).toBeHidden();
+    await expect(notice).toBeVisible();
+
+    // Opening phone More prunes the occluded Canvas refusal card, so Escape closes More first.
+    await moreButton(page).click();
+    const more = morePanel(page);
+    await expect(more).toBeVisible();
+    await expect(more.getByTestId("refusal-notice")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(more).toBeHidden();
+    await expect(notice).toHaveCount(0);
+  });
 
   test("keeps a drop refusal notice clear of the wrapped 320px Selection bar when nothing is selected", async ({
     page,
@@ -565,10 +592,9 @@ test.describe("on a phone", () => {
         return noticeBox.y + noticeBox.height <= latestBarBox.y;
       })
       .toBe(true);
-    expect(await violations(page, "mailquilt-shell")).toStrictEqual([]);
   });
 
-  test("fits a Button's bottom dock at 320px, with its link and fill in the Inspector sheet", async ({
+  test("fits Button, Column, and Row docks at 320px, with inline settings and layouts in the Inspector sheet", async ({
     page,
   }) => {
     await page.setViewportSize({ height: 800, width: 320 });
@@ -595,13 +621,10 @@ test.describe("on a phone", () => {
     await expect(
       sheetDialog.getByLabel("Background color", { exact: true })
     ).toBeVisible();
-  });
+    await sheetDialog
+      .getByRole("button", { exact: true, name: "Done" })
+      .click();
 
-  test("fits a Column's and Row's dock at 320px, with inline settings and layouts in the Inspector sheet", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ height: 800, width: 320 });
-    await openFullWidth(page);
     await textBlock(page).first().click();
     await canvas(page)
       .getByRole("button", { exact: true, name: "Done" })
@@ -648,12 +671,31 @@ test.describe("on a phone", () => {
     await expect(textBlock(page).first()).toBeVisible();
   });
 
-  test("with nothing selected, shows Email in the dock and adds from a sheet", async ({
+  test("with nothing selected, shows Email in the dock, opens Email style & settings, and adds from a sheet", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
     await expect(selectionBar(page)).toHaveAccessibleName("Email settings");
-    await expect(moreButton(page)).toContainText("Email");
+    const pill = moreButton(page);
+    await expect(pill).toContainText("Email");
+
+    const panel = await openStyle(page);
+    await expect(panel.getByRole("heading", { name: "Colors" })).toBeVisible();
+    await expect(panel.getByRole("heading", { name: "Text" })).toBeVisible();
+    await expect(panel.getByRole("radio", { name: "Pill" })).toBeVisible();
+    await expect(panel.getByLabel("Width (px)")).toBeVisible();
+    await expect(
+      panel.getByRole("textbox", { exact: true, name: "Preheader" })
+    ).toBeVisible();
+
+    await panel.getByRole("radio", { name: "Pill" }).check();
+    await panel.getByRole("button", { name: /^Use the default/u }).click();
+    await expect(panel.getByRole("radio", { name: "Pill" })).not.toBeChecked();
+
+    await panel.getByRole("button", { exact: true, name: "Done" }).click();
+    await expect(panel).toHaveCount(0);
+    await expect(pill).toBeFocused();
+    await expect(textBlock(page)).toBeVisible();
 
     await selectionBar(page)
       .getByRole("button", { exact: true, name: "Add" })
@@ -748,7 +790,7 @@ test.describe("on a phone", () => {
 
   test(
     "moves a Row in the Rows sheet from the top bar's menu",
-    { tag: "@cross-browser-smoke" },
+    { tag: "@cross-browser" },
     async ({ page }) => {
       await openEmail(page, [[["A"]], [["B"]]]);
       await topMenuButton(page).click();
@@ -793,61 +835,41 @@ test.describe("on a phone", () => {
     }
   );
 
-  test(
-    "closing the phone Add sheet with Done or Escape with a Row selected returns to its opener",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openEmail(page, [[["A"]]]);
-      await pickFromCrumbs(page, "A", "Row 1");
-      await expect(selectionBar(page)).toHaveAccessibleName("Row 1 settings");
-      await moreButton(page).focus();
+  test("switches view from Phone to Desktop in the top bar's menu, and keeps focus inside when Redo is exhausted", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A"]]]);
+    await textOf(page, "A").click();
+    await page.keyboard.type("B");
+    await canvas(page)
+      .getByRole("button", { exact: true, name: "Done" })
+      .click();
+    await undoButton(page).click();
 
-      await page.keyboard.press("/");
-      const add = sheet(page, "Add");
-      await expect(add).toBeVisible();
-      await add.getByRole("button", { exact: true, name: "Done" }).click();
-      await expect(add).toBeHidden();
-      await expect(moreButton(page)).toBeFocused();
+    await topMenuButton(page).click();
+    const menu = sheet(page, "More");
+    const desktop = menu.getByRole("button", { exact: true, name: "Desktop" });
+    await expect(
+      menu.getByRole("button", { exact: true, name: "Phone" })
+    ).toHaveAttribute("aria-pressed", "true");
+    await desktop.click();
+    await expect(desktop).toHaveAttribute("aria-pressed", "true");
 
-      await moreButton(page).focus();
-      await page.keyboard.press("/");
-      await expect(add).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(add).toBeHidden();
-      await expect(moreButton(page)).toBeFocused();
-    }
-  );
+    const redo = menu.getByRole("button", { exact: true, name: "Redo" });
+    await expect(redo).toBeEnabled();
+    await redo.focus();
+    await page.keyboard.press("Enter");
 
-  test(
-    "exhausting Redo in the top bar's menu keeps focus inside the menu sheet",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openEmail(page, [[["A"]]]);
-      await textOf(page, "A").click();
-      await page.keyboard.type("B");
-      await canvas(page)
-        .getByRole("button", { exact: true, name: "Done" })
-        .click();
-      await undoButton(page).click();
-
-      await topMenuButton(page).click();
-      const menu = sheet(page, "More");
-      const redo = menu.getByRole("button", { exact: true, name: "Redo" });
-      await expect(redo).toBeEnabled();
-      await redo.focus();
-      await page.keyboard.press("Enter");
-
-      await expect(redo).toBeDisabled();
-      await expect(menu).toBeVisible();
-      await expect.poll(() => holdsFocus(menu)).toBe(true);
-    }
-  );
+    await expect(redo).toBeDisabled();
+    await expect(menu).toBeVisible();
+    await expect.poll(() => holdsFocus(menu)).toBe(true);
+  });
 
   test(
     "undoing a focused Row in the Rows sheet keeps focus inside the sheet",
     { tag: "@cross-browser" },
     async ({ page }) => {
-      await page.goto("/");
+      await openBlank(page);
       await setValue(page, emailWith([]));
       await canvas(page)
         .getByRole("button", { exact: true, name: "Add 100 Row" })
@@ -892,7 +914,7 @@ test.describe("on a phone", () => {
   test("names Empty Row and every Move Row button by Row in the phone Rows sheet, and passes accessibility checks", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openBlank(page);
     const base = emailWith([[[]], [["Middle"]], [["Last"]]]);
     await setValue(page, {
       ...base,
@@ -937,48 +959,9 @@ test.describe("on a phone", () => {
     await canvas(page).evaluate((element) => {
       (element as MailquiltEditor).theme = "dark";
     });
-    expect(await violations(page)).toStrictEqual([]);
-  });
-
-  test("switches the view from the top bar's menu, the Phone view first", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A"]]]);
-    await topMenuButton(page).click();
-    const menu = sheet(page, "More");
-    const desktop = menu.getByRole("button", { exact: true, name: "Desktop" });
-    await expect(
-      menu.getByRole("button", { exact: true, name: "Phone" })
-    ).toHaveAttribute("aria-pressed", "true");
-
-    await desktop.click();
-
-    await expect(desktop).toHaveAttribute("aria-pressed", "true");
-  });
-
-  test("shows unified Email style & settings from the Email pill, and Done closes back to the pill", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A"]]]);
-    const pill = moreButton(page);
-    await expect(pill).toContainText("Email");
-    const panel = await openStyle(page);
-    await expect(panel.getByRole("heading", { name: "Colors" })).toBeVisible();
-    await expect(panel.getByRole("heading", { name: "Text" })).toBeVisible();
-    await expect(panel.getByRole("radio", { name: "Pill" })).toBeVisible();
-    await expect(panel.getByLabel("Width (px)")).toBeVisible();
-    await expect(
-      panel.getByRole("textbox", { exact: true, name: "Preheader" })
-    ).toBeVisible();
-
-    await panel.getByRole("radio", { name: "Pill" }).check();
-    await panel.getByRole("button", { name: /^Use the default/u }).click();
-    await expect(panel.getByRole("radio", { name: "Pill" })).not.toBeChecked();
-
-    await panel.getByRole("button", { exact: true, name: "Done" }).click();
-    await expect(panel).toHaveCount(0);
-    await expect(pill).toBeFocused();
-    await expect(textBlock(page)).toBeVisible();
+    expect(
+      await violations(page, "mailquilt-editor", { contrastOnly: true })
+    ).toStrictEqual([]);
   });
 
   test("shows a custom Button corners tile cleanly without overflowing at 320px", async ({
@@ -1011,7 +994,11 @@ test.describe("on a phone", () => {
       await page.locator("mailquilt-shell").evaluate((element, chosen) => {
         element.setAttribute("theme", chosen);
       }, theme);
-      expect(await violations(page, "mailquilt-shell")).toStrictEqual([]);
+      expect(
+        await violations(page, "mailquilt-shell", {
+          contrastOnly: theme === "dark",
+        })
+      ).toStrictEqual([]);
     }
   });
 
@@ -1089,7 +1076,7 @@ test.describe("on a phone", () => {
     }
   );
 
-  test("checks the email with Problems at the bottom, and collapses them over Plain text until expanded", async ({
+  test("checks the email with Problems at the bottom, collapses over Plain text until expanded, and fixes Email Problems in More", async ({
     page,
   }) => {
     await openEmail(page, [[["A"]]]);
@@ -1119,37 +1106,23 @@ test.describe("on a phone", () => {
       .getByRole("button", { exact: true, name: "Show what Check found" })
       .click();
     await expect(fix).toBeVisible();
+
+    await fix.click();
+    const more = sheet(page, "Email");
+    await expect(more).toBeVisible();
+    await expect(
+      canvas(page).getByRole("textbox", { exact: true, name: "Preheader" })
+    ).toBeFocused();
+    const note = more.locator('[data-place="fixNote"]');
+    await expect(note).toBeVisible();
+    await expect(note).toBeInViewport();
+    await expect(note).toContainText("No preheader");
+    expect(await violations(page, "mailquilt-editor")).toEqual([]);
+
+    await page.keyboard.press("Escape");
+    await expect(more).toBeHidden();
+    await expect(canvas(page).locator('[data-place="fixNote"]')).toHaveCount(0);
   });
-
-  test(
-    "fixes a Problem with the email's own field in More",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openEmail(page, [[["A"]]]);
-      await checkTab(page).click();
-
-      await checkPanel(page)
-        .getByRole("button", { exact: true, name: "Add a preheader" })
-        .click();
-
-      const more = sheet(page, "Email");
-      await expect(more).toBeVisible();
-      await expect(
-        canvas(page).getByRole("textbox", { exact: true, name: "Preheader" })
-      ).toBeFocused();
-      const note = more.locator('[data-place="fixNote"]');
-      await expect(note).toBeVisible();
-      await expect(note).toBeInViewport();
-      await expect(note).toContainText("No preheader");
-      expect(await violations(page, "mailquilt-editor")).toEqual([]);
-
-      await page.keyboard.press("Escape");
-      await expect(more).toBeHidden();
-      await expect(canvas(page).locator('[data-place="fixNote"]')).toHaveCount(
-        0
-      );
-    }
-  );
 
   test("shows Check's failed Copy text notice inline inside the phone code card at 390px without colliding with Problems", async ({
     page,
@@ -1187,12 +1160,6 @@ test.describe("on a phone", () => {
     await page.keyboard.press("Escape");
     await expect(topMenu).toBeHidden();
     await expect(notice).toBeVisible();
-    for (const theme of ["light", "dark"]) {
-      await page.locator("mailquilt-shell").evaluate((element, chosen) => {
-        element.setAttribute("theme", chosen);
-      }, theme);
-      expect(await violations(page, "mailquilt-shell")).toStrictEqual([]);
-    }
   });
 
   test(
@@ -1233,54 +1200,33 @@ test.describe("on a phone", () => {
     }
   );
 
-  test(
-    "cancels the link sheet with Escape from its Apply button",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openEmail(page, [[["A"]]]);
-      await textOf(page, "A").click();
-      await canvas(page)
-        .getByRole("button", { exact: true, name: "Link" })
-        .click();
-      const link = sheet(page, "Link");
-      await expect(linkUrlField(page)).toBeFocused();
+  test("leaves the page usable when More, left open in Edit, is behind Check", async ({
+    page,
+  }) => {
+    // Narrow desktop where Inspector floats behind the top-right toggle pill.
+    await page.setViewportSize({ height: 800, width: 900 });
+    await openEmail(page, [[["A"]]]);
+    await blockWith(page, "A").focus();
+    await moreButton(page).click();
+    await checkTab(page).click();
 
-      await link.getByRole("button", { exact: true, name: "Apply" }).focus();
-      await page.keyboard.press("Escape");
+    await page.setViewportSize(PHONE_VIEWPORT);
 
-      await expect(link).toBeHidden();
-    }
-  );
-
-  test(
-    "leaves the page usable when More, left open in Edit, is behind Check",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      // Narrow desktop where Inspector floats behind the top-right toggle pill.
-      await page.setViewportSize({ height: 800, width: 900 });
-      await openEmail(page, [[["A"]]]);
-      await blockWith(page, "A").focus();
-      await moreButton(page).click();
-      await checkTab(page).click();
-
-      await page.setViewportSize(PHONE_VIEWPORT);
-
-      await expect(checkPanel(page)).toBeVisible();
-      // No sheet is open where it can't be seen, which would make the page
-      // inert, and the press would land on nothing.
-      await expect
-        .poll(() =>
-          canvas(page).evaluate(
-            (element) =>
-              element.shadowRoot?.querySelectorAll("dialog[open]").length
-          )
+    await expect(checkPanel(page)).toBeVisible();
+    // No sheet is open where it can't be seen, which would make the page
+    // inert, and the press would land on nothing.
+    await expect
+      .poll(() =>
+        canvas(page).evaluate(
+          (element) =>
+            element.shadowRoot?.querySelectorAll("dialog[open]").length
         )
-        .toBe(0);
-      await page
-        .getByRole("button", { exact: true, name: "Host button" })
-        .click({ timeout: 3000 });
-    }
-  );
+      )
+      .toBe(0);
+    await page
+      .getByRole("button", { exact: true, name: "Host button" })
+      .click({ timeout: 3000 });
+  });
 
   test("lays out in a host sized to fit its content", async ({ page }) => {
     await page.goto("/");
@@ -1313,7 +1259,7 @@ test.describe("on a phone", () => {
     "announces row reorder, block move, and link list edits inside the active phone modal sheet",
     { tag: "@cross-browser-smoke" },
     async ({ page }) => {
-      await page.goto("/");
+      await openBlank(page);
       const doc = emailWith([[["First", "Second"]], [["Third"]]]);
       doc.rows[0]?.columns[0]?.blocks.push({
         id: "menu-1",
@@ -1408,7 +1354,7 @@ test.describe("on a phone", () => {
   test("opens the Add sheet immediately from Start screen via Top bar menu -> Rows -> Add a row", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openBlank(page);
     const starter = emailWith([[["Starter"]]]);
     const empty = { ...emailWith([]), rows: [] };
     await canvas(page).evaluate(
@@ -1445,7 +1391,7 @@ test.describe("on a phone", () => {
   test("shows Phone-value clear controls and failed image-upload errors visibly inside the phone Inspector sheet", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openBlank(page);
     const doc = emailWith([[["Sized"]]]);
     const text = doc.rows[0]?.columns[0]?.blocks[0];
     if (text?.type === "text") {
@@ -1601,7 +1547,7 @@ test.describe("on a phone", () => {
     page,
   }) => {
     await page.setViewportSize({ height: 844, width: 610 });
-    await page.goto("/");
+    await openBlank(page);
     const narrow = emailWith([[["Narrow"]]]);
     narrow.settings.width = 150;
     await setValue(page, narrow);

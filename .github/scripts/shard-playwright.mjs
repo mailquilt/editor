@@ -8,6 +8,7 @@ let project = "";
 let shardSpec = "";
 let dryRun = false;
 const passthrough = [];
+const listFilters = [];
 
 for (let i = 0; i < args.length; i += 1) {
   const arg = args[i] ?? "";
@@ -22,6 +23,21 @@ for (let i = 0; i < args.length; i += 1) {
     shardSpec = arg.slice("--shard=".length);
   } else if (arg === "--shard" && args[i + 1]) {
     shardSpec = args[i + 1] ?? "";
+    i += 1;
+  } else if (
+    arg.startsWith("--grep=") ||
+    arg.startsWith("--grep-invert=") ||
+    arg.startsWith("-g=")
+  ) {
+    passthrough.push(arg);
+    listFilters.push(arg);
+  } else if (
+    (arg === "--grep" || arg === "--grep-invert" || arg === "-g") &&
+    args[i + 1]
+  ) {
+    const value = args[i + 1] ?? "";
+    passthrough.push(arg, value);
+    listFilters.push(arg, value);
     i += 1;
   } else {
     passthrough.push(arg);
@@ -64,7 +80,14 @@ if (shardIndex < 1 || shardIndex > shardTotal) {
 
 const listOutput = execFileSync(
   "pnpm",
-  ["exec", "playwright", "test", "--list", `--project=${project}`],
+  [
+    "exec",
+    "playwright",
+    "test",
+    "--list",
+    `--project=${project}`,
+    ...listFilters,
+  ],
   { encoding: "utf-8", maxBuffer: 16 * 1024 * 1024 }
 );
 
@@ -78,6 +101,13 @@ for (const line of listOutput.split("\n")) {
   if (file) {
     counts.set(file, (counts.get(file) ?? 0) + 1);
   }
+}
+
+if (counts.size === 0) {
+  console.error(
+    `Failed to parse any test files from \`playwright test --list --project=${project}\`.`
+  );
+  process.exit(1);
 }
 
 // Sort descending by test count, breaking ties deterministically by file name.
@@ -107,7 +137,7 @@ for (const [file, count] of sortedFiles) {
 const chosen = buckets[shardIndex - 1];
 if (!chosen || chosen.files.length === 0) {
   console.log(
-    `Shard ${shardIndex}/${shardTotal} for ${project} has 0 matching files; skipping.`
+    `Shard ${shardIndex}/${shardTotal} for ${project} has 0 assigned files (${counts.size} total files); skipping.`
   );
   process.exit(0);
 }

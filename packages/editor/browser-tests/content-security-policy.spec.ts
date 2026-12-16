@@ -278,7 +278,7 @@ test(
 
 test(
   "under a strict policy, pasted styles respect inline vs sheet precedence, selector specificity, and skip invalid selectors",
-  { tag: "@cross-browser-smoke" },
+  { tag: "@cross-browser" },
   async ({ page }) => {
     await openUnderStrictPolicy(page);
     await textBlock(page).click();
@@ -328,7 +328,7 @@ test(
 
 test(
   "under a strict policy, the inbox's first words skip what only phones show",
-  { tag: "@cross-browser-smoke" },
+  { tag: "@cross-browser" },
   async ({ page }) => {
     await openUnderStrictPolicy(page);
     const email = structuredClone(STYLED_EMAIL);

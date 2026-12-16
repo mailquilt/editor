@@ -102,23 +102,87 @@ test("typing during a slow landing export keeps the snapshot marked stale", asyn
   await expect(status).toContainText("This is the email as it is now.");
 });
 
-test("a keyboard user can skip past the landing page's editor", async ({
+test("the landing page supports skip link, theme/swatch recoloring, package tabs, and Row layout demo", async ({
   page,
 }) => {
+  await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
+  const editor = page.locator("mailquilt-editor");
   await expect(
     page.getByRole("textbox", { name: "Text Block" }).first()
   ).toBeVisible();
-  const skip = page.getByRole("link", { name: "Skip past the editor" });
 
+  // Keyboard user can skip past the live editor to the swatch controls.
+  const skip = page.getByRole("link", { name: "Skip past the editor" });
   await skip.focus();
   await expect(skip).toBeVisible();
   await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
-
   await expect(
     page.getByRole("button", { name: "Orange, to match this site" })
   ).toBeFocused();
+
+  // Swatches recolor the editor's accent token.
+  const swatch = (name: string) =>
+    page
+      .getByRole("group", { name: /recolored with theme tokens/u })
+      .getByRole("button", { name });
+  await swatch("Violet").click();
+  await expect(swatch("Violet")).toHaveAttribute("aria-pressed", "true");
+  await expect(swatch("Orange, to match this site")).toHaveAttribute(
+    "aria-pressed",
+    "false"
+  );
+  await expect
+    .poll(() =>
+      editor.evaluate((element) =>
+        getComputedStyle(element).getPropertyValue("--mq-color-accent").trim()
+      )
+    )
+    .toBe("#7c3aed");
+
+  // Editor follows the site's light and dark theme.
+  await expect(editor).toHaveAttribute("theme", "light");
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = "dark";
+  });
+  await expect(editor).toHaveAttribute("theme", "dark");
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = "light";
+  });
+  await expect(editor).toHaveAttribute("theme", "light");
+
+  // Package switcher shows one package at a time with keyboard navigation.
+  const panels = page.getByRole("tabpanel", {
+    name: /^(?:\+5 more|editor|core|renderer)$/u,
+  });
+  await expect(panels).toHaveCount(1);
+  await expect(panels).toContainText("@mailquilt/editor");
+  await page.getByRole("tab", { name: "core" }).click();
+  await expect(panels).toContainText("@mailquilt/core");
+  await page.keyboard.press("ArrowDown");
+  await expect(panels).toContainText("@mailquilt/core");
+  await page.keyboard.press("ArrowUp");
+  await expect(panels).toContainText("Optional packages");
+  await page.keyboard.press("End");
+  await expect(panels).toContainText("@mailquilt/renderer");
+
+  // Row layout picker updates the live demo columns.
+  const picker = page.getByRole("group", { name: "Row layout" });
+  const columns = page.getByTestId("row-demo-column");
+  await picker.getByRole("button", { name: "25, 25, 25, 25 percent" }).click();
+  await expect(
+    picker.getByRole("button", { name: "25, 25, 25, 25 percent" })
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    picker.getByRole("button", { name: "33, 67 percent" })
+  ).toHaveAttribute("aria-pressed", "false");
+  await expect(columns).toHaveText(["25", "25", "25", "25"]);
+  await picker
+    .getByRole("button", { exact: true, name: "100 percent" })
+    .click();
+  await expect(columns.first()).toHaveText("100");
+  await expect(columns.nth(1)).toBeHidden();
 });
 
 test("the landing page's editor stays inside its frame as the email grows", async ({
@@ -160,33 +224,6 @@ test("the landing page's editor stays inside its frame as the email grows", asyn
     scrollHeight: element.scrollHeight,
   }));
   expect(scrollHeight).toBeGreaterThan(clientHeight);
-});
-
-test("the landing page recolors its editor with the swatch chosen", async ({
-  page,
-}) => {
-  await page.goto("/");
-  const editor = page.locator("mailquilt-editor");
-  await expect(editor.getByRole("textbox").first()).toBeVisible();
-  const swatch = (name: string) =>
-    page
-      .getByRole("group", { name: /recolored with theme tokens/u })
-      .getByRole("button", { name });
-
-  await swatch("Violet").click();
-
-  await expect(swatch("Violet")).toHaveAttribute("aria-pressed", "true");
-  await expect(swatch("Orange, to match this site")).toHaveAttribute(
-    "aria-pressed",
-    "false"
-  );
-  await expect
-    .poll(() =>
-      editor.evaluate((element) =>
-        getComputedStyle(element).getPropertyValue("--mq-color-accent").trim()
-      )
-    )
-    .toBe("#7c3aed");
 });
 
 test("each example shows its whole email, with nothing to scroll inside it", async ({
@@ -269,26 +306,6 @@ test("in a narrow window, the landing page shows a picture and starts the live e
   await expect(page.locator("mailquilt-editor")).toBeVisible();
 });
 
-test("the landing page's editor follows the site's light and dark theme", async ({
-  page,
-}) => {
-  await page.emulateMedia({ colorScheme: "light" });
-  await page.goto("/");
-  const editor = page.locator("mailquilt-editor");
-  await expect(editor).toBeVisible();
-  await expect(editor).toHaveAttribute("theme", "light");
-
-  await page.evaluate(() => {
-    document.documentElement.dataset.theme = "dark";
-  });
-  await expect(editor).toHaveAttribute("theme", "dark");
-
-  await page.evaluate(() => {
-    document.documentElement.dataset.theme = "light";
-  });
-  await expect(editor).toHaveAttribute("theme", "light");
-});
-
 test("narrowing a live landing editor keeps its edits and hides the picture notes", async ({
   page,
 }) => {
@@ -359,29 +376,6 @@ test("the landing page shows only the default package before its script runs", a
   await navigation;
   await page.unroute("**/_astro/index.astro*.js");
   await expect(page.getByRole("tabpanel", { name: "editor" })).toBeVisible();
-});
-
-test("the landing page shows one package at a time, chosen by its tab", async ({
-  page,
-}) => {
-  await page.goto("/");
-  // The code beside it has tabs of its own.
-  const panels = page.getByRole("tabpanel", {
-    name: /^(?:\+5 more|editor|core|renderer)$/u,
-  });
-
-  await expect(panels).toHaveCount(1);
-  await expect(panels).toContainText("@mailquilt/editor");
-
-  await page.getByRole("tab", { name: "core" }).click();
-  await expect(panels).toContainText("@mailquilt/core");
-  // On the bottom row, down goes nowhere.
-  await page.keyboard.press("ArrowDown");
-  await expect(panels).toContainText("@mailquilt/core");
-  await page.keyboard.press("ArrowUp");
-  await expect(panels).toContainText("Optional packages");
-  await page.keyboard.press("End");
-  await expect(panels).toContainText("@mailquilt/renderer");
 });
 
 test.describe("without JavaScript", () => {
@@ -614,9 +608,10 @@ test("every page's links and assets resolve", async ({
   const missingAnchors: string[] = [];
   for (const anchor of anchors) {
     const hashIndex = anchor.indexOf("#");
-    const targetPath = pagePath(anchor.slice(0, hashIndex)) ?? "/";
+    const rawPath = anchor.slice(0, hashIndex) || "/";
+    const targetPath = pagePath(rawPath);
     const id = decodeURIComponent(anchor.slice(hashIndex + 1));
-    const knownIds = pageIds.get(targetPath);
+    const knownIds = targetPath ? pageIds.get(targetPath) : undefined;
     if (knownIds) {
       if (!knownIds.has(id)) {
         missingAnchors.push(anchor);
@@ -845,32 +840,6 @@ test("the landing page says when the browser refuses to copy", async ({
   await expect(
     page.getByRole("tabpanel", { name: "editor" }).getByRole("button")
   ).toHaveText("Couldn't copy");
-});
-
-test("the landing page's Row takes the layout chosen beside it", async ({
-  page,
-}) => {
-  await page.goto("/");
-  const picker = page.getByRole("group", { name: "Row layout" });
-  const columns = page.getByTestId("row-demo-column");
-
-  await picker.getByRole("button", { name: "25, 25, 25, 25 percent" }).click();
-
-  await expect(
-    picker.getByRole("button", { name: "25, 25, 25, 25 percent" })
-  ).toHaveAttribute("aria-pressed", "true");
-  await expect(
-    picker.getByRole("button", { name: "33, 67 percent" })
-  ).toHaveAttribute("aria-pressed", "false");
-  await expect(columns).toHaveText(["25", "25", "25", "25"]);
-
-  await picker
-    .getByRole("button", { exact: true, name: "100 percent" })
-    .click();
-
-  await expect(columns.first()).toHaveText("100");
-  // The others close to nothing.
-  await expect(columns.nth(1)).toBeHidden();
 });
 
 test("in the dark theme, the footer shows the logo drawn for it", async ({

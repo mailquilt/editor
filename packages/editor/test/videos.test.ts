@@ -234,17 +234,23 @@ describe(createVideos, () => {
       blob: () => Promise.resolve(new Blob(["png"], { type: "image/png" })),
       ok: true,
     } as Response);
-    await vi.waitFor(() => {
-      expect(videos.isAdding("v1")).toBe(false);
-    });
+    await vi.waitFor(
+      () => {
+        expect(videos.isAdding("v1")).toBe(false);
+      },
+      { interval: 1 }
+    );
     expect(uploadSpy).not.toHaveBeenCalled();
 
     // 2. Host returns rejected URL -> fails with invalid.imageUrl and whole play.failedSaid template.
     videos.choosePlay("v1", "on");
     await vi.advanceTimersByTimeAsync(600);
-    await vi.waitFor(() => {
-      expect(videos.failureOf("v1")).toBe("invalid.imageUrl");
-    });
+    await vi.waitFor(
+      () => {
+        expect(videos.failureOf("v1")).toBe("invalid.imageUrl");
+      },
+      { interval: 1 }
+    );
     expect(uploadSpy).toHaveBeenCalledOnce();
     expect(announcements.at(-1)).toBe(
       'play.failedSaid:{"reason":"invalid.imageUrl"}'
@@ -253,9 +259,12 @@ describe(createVideos, () => {
     // 3. Forced recovery with an unchanged thumbnail URL clears the failure and retries drawing.
     videos.wantPlay("v1");
     expect(videos.failureOf("v1")).toBeUndefined();
-    await vi.waitFor(() => {
-      expect(uploadSpy).toHaveBeenCalledTimes(2);
-    });
+    await vi.waitFor(
+      () => {
+        expect(uploadSpy).toHaveBeenCalledTimes(2);
+      },
+      { interval: 1 }
+    );
   });
 
   it("does not arm wanted or stay adding when choosing On the picture without a thumbnail", async () => {
@@ -348,9 +357,12 @@ describe(createVideos, () => {
       url: "https://video.example/1",
     });
     videos.onChange();
-    await vi.waitFor(() => {
-      expect(uploadSpy).toHaveBeenCalledOnce();
-    });
+    await vi.waitFor(
+      () => {
+        expect(uploadSpy).toHaveBeenCalledOnce();
+      },
+      { interval: 1 }
+    );
 
     // Undo restores the previous state that already has play "on" and playThumbnail.
     doc = docWithVideo({
@@ -407,9 +419,12 @@ describe(createVideos, () => {
     });
 
     videos.wantPlay("v1");
-    await vi.waitFor(() => {
-      expect(uploadSpy).toHaveBeenCalledOnce();
-    });
+    await vi.waitFor(
+      () => {
+        expect(uploadSpy).toHaveBeenCalledOnce();
+      },
+      { interval: 1 }
+    );
 
     // Thumbnail changes before upload resolves without calling onChange().
     doc = docWithVideo({
@@ -456,9 +471,12 @@ describe(createVideos, () => {
     });
 
     videos.wantPlay("v1");
-    await vi.waitFor(() => {
-      expect(videos.failureOf("v1")).toBe("play.cantDrawThis");
-    });
+    await vi.waitFor(
+      () => {
+        expect(videos.failureOf("v1")).toBe("play.cantDrawThis");
+      },
+      { interval: 1 }
+    );
     expect(close).toHaveBeenCalledOnce();
   });
 

@@ -13,6 +13,7 @@ import {
   change,
   emailWith,
   inboxEmail,
+  openBlank,
   openCheck,
   openMore,
   selectionBar,
@@ -35,7 +36,7 @@ const openMenu = async (page: Page, props: BlockProps["menu"]) => {
     props,
     type: "menu",
   });
-  await page.goto("/");
+  await openBlank(page);
   await setValue(page, email);
 };
 

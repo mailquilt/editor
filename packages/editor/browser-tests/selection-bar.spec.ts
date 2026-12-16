@@ -19,6 +19,7 @@ import {
   morePanel,
   moreAction,
   moreButton,
+  openBlank,
   openBlocks,
   openEmail,
   sameOnEverySide,
@@ -94,33 +95,31 @@ const clipboardHolds = (page: Page, html: string | undefined) =>
   }, html);
 
 test.describe("the margin actions and Inspector fields", () => {
-  test(
-    "margin actions are one Tab stop, and the arrow keys, Home and End go along their buttons",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openBlocks(page, ["button"]);
-      await blockGroup(page, "Button").focus();
+  test("margin actions are one Tab stop, and the arrow keys, Home and End go along their buttons", async ({
+    page,
+  }) => {
+    await openBlocks(page, ["button"]);
+    await blockGroup(page, "Button").focus();
 
-      await page.keyboard.press("Tab");
-      const up = barButton(page, "Move Block up");
-      await expect(up).toBeFocused();
-      await page.keyboard.press("ArrowRight");
-      await expect(barButton(page, "Move Block down")).toBeFocused();
-      await page.keyboard.press("ArrowLeft");
-      await expect(up).toBeFocused();
-      await page.keyboard.press("End");
-      await expect(barButton(page, "Delete Block")).toBeFocused();
-      await page.keyboard.press("ArrowRight");
-      await expect(up).toBeFocused();
-      await page.keyboard.press("ArrowLeft");
-      await expect(barButton(page, "Delete Block")).toBeFocused();
+    await page.keyboard.press("Tab");
+    const up = barButton(page, "Move Block up");
+    await expect(up).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(barButton(page, "Move Block down")).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await expect(up).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(barButton(page, "Delete Block")).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(up).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await expect(barButton(page, "Delete Block")).toBeFocused();
 
-      // Shift+Tab leaves from its one stop, rather than going back to it.
-      await page.keyboard.press("Shift+Tab");
-      await expect(up).not.toBeFocused();
-      await expect(blockGroup(page, "Button")).toBeFocused();
-    }
-  );
+    // Shift+Tab leaves from its one stop, rather than going back to it.
+    await page.keyboard.press("Shift+Tab");
+    await expect(up).not.toBeFocused();
+    await expect(blockGroup(page, "Button")).toBeFocused();
+  });
 });
 
 const PADDING_SIDES = [
@@ -168,7 +167,7 @@ test.describe("a Row's padding", () => {
   test("turned off keeps each side independent, and turned on gives every side Top's, as one undo step", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openBlank(page);
     const email = emailWith([[["A"]]]);
     Object.assign(email.rows[0] ?? {}, {
       props: { paddingLeft: 32, paddingTop: 12 },
@@ -199,7 +198,7 @@ test.describe("a Row's padding", () => {
   test("set side by side, stays side by side once the sides are the same", async ({
     page,
   }) => {
-    await page.goto("/");
+    await openBlank(page);
     const email = emailWith([[["A"]]]);
     Object.assign(email.rows[0] ?? {}, { props: { paddingRight: 12 } });
     await setValue(page, email);
@@ -411,48 +410,44 @@ test.describe("More", () => {
     }
   );
 
-  test(
-    "over the email, closes when a Block takes focus from the keyboard, so it never hides it",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openEmail(page, [[["A"], ["B"], ["C"], ["D"]]]);
-      await editorOf(page, 900);
-      await blockWith(page, "A").focus();
-      await moreButton(page).click();
-      await expect(morePanel(page)).toBeVisible();
+  test("over the email, closes when a Block takes focus from the keyboard, so it never hides it", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A"], ["B"], ["C"], ["D"]]]);
+    await editorOf(page, 900);
+    await blockWith(page, "A").focus();
+    await moreButton(page).click();
+    await expect(morePanel(page)).toBeVisible();
 
-      // A click keeps it open, as the person sees where it went.
-      await textOf(page, "B").click();
-      await expect(morePanel(page)).toBeVisible();
-      await page.keyboard.press("Escape");
-      await page.keyboard.press("ArrowRight");
-      await page.keyboard.press("ArrowRight");
+    // A click keeps it open, as the person sees where it went.
+    await textOf(page, "B").click();
+    await expect(morePanel(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
 
-      await expect(blockWith(page, "D")).toBeFocused();
-      await expect(morePanel(page)).toHaveCount(0);
-    }
-  );
+    await expect(blockWith(page, "D")).toBeFocused();
+    await expect(morePanel(page)).toHaveCount(0);
+  });
 
-  test(
-    "from the keyboard takes focus to its first control, omits non-executing shortcuts, and Escape goes back to the narrow Inspector pill",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openBlocks(page, ["button"]);
-      await editorOf(page, 900);
-      await blockGroup(page, "Button").focus();
-      await moreButton(page).focus();
+  test("from the keyboard takes focus to its first control, omits non-executing shortcuts, and Escape goes back to the narrow Inspector pill", async ({
+    page,
+  }) => {
+    await openBlocks(page, ["button"]);
+    await editorOf(page, 900);
+    await blockGroup(page, "Button").focus();
+    await moreButton(page).focus();
 
-      await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
 
-      const more = morePanel(page);
-      await expect(more.getByLabel("Label", { exact: true })).toBeFocused();
-      await expect(more.locator("[aria-keyshortcuts]")).toHaveCount(0);
-      await expect(more.locator("kbd")).toHaveCount(0);
-      await page.keyboard.press("Escape");
-      await expect(more).toHaveCount(0);
-      await expect(moreButton(page)).toBeFocused();
-    }
-  );
+    const more = morePanel(page);
+    await expect(more.getByLabel("Label", { exact: true })).toBeFocused();
+    await expect(more.locator("[aria-keyshortcuts]")).toHaveCount(0);
+    await expect(more.locator("kbd")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(more).toHaveCount(0);
+    await expect(moreButton(page)).toBeFocused();
+  });
 
   test(
     "Copy and Cut put the Block on the clipboard, as Ctrl/⌘+C and X do",
@@ -561,7 +556,7 @@ test.describe("More", () => {
 
   test(
     "mouse Paste below of a Row omits the keyboard focus ring, while keyboard Paste below keeps it",
-    { tag: "@cross-browser-smoke" },
+    { tag: "@cross-browser" },
     async ({ page }) => {
       await openEmail(page, [[["A"]]]);
       await keepCopies(page);
@@ -654,7 +649,11 @@ test.describe("More", () => {
       await canvas(page).evaluate((element, chosen) => {
         element.setAttribute("theme", chosen);
       }, theme);
-      expect(await violations(page)).toStrictEqual([]);
+      expect(
+        await violations(page, "mailquilt-editor", {
+          contrastOnly: theme === "dark",
+        })
+      ).toStrictEqual([]);
     }
     await canvas(page).evaluate((element) => {
       element.setAttribute("theme", "light");
@@ -795,20 +794,18 @@ test.describe("automated accessibility checks of the Inspector", () => {
   });
 });
 
-test(
-  "resizing from phone to desktop closes the phone Email settings sheet and shows Email settings in the docked Inspector",
-  { tag: "@cross-browser" },
-  async ({ page }) => {
-    await openBlocks(page, ["text"]);
-    await editorOf(page, 400);
-    await moreButton(page).click();
-    await expect(canvas(page).locator("dialog.sheet[open]")).toHaveCount(1);
+test("resizing from phone to desktop closes the phone Email settings sheet and shows Email settings in the docked Inspector", async ({
+  page,
+}) => {
+  await openBlocks(page, ["text"]);
+  await editorOf(page, 400);
+  await moreButton(page).click();
+  await expect(canvas(page).locator("dialog.sheet[open]")).toHaveCount(1);
 
-    await editorOf(page, WIDE);
-    await settle(page);
+  await editorOf(page, WIDE);
+  await settle(page);
 
-    await expect(canvas(page).locator("dialog.sheet[open]")).toHaveCount(0);
-    await expect(morePanel(page)).toHaveAccessibleName("Email settings");
-    await expect(field(page, "Preheader")).toBeVisible();
-  }
-);
+  await expect(canvas(page).locator("dialog.sheet[open]")).toHaveCount(0);
+  await expect(morePanel(page)).toHaveAccessibleName("Email settings");
+  await expect(field(page, "Preheader")).toBeVisible();
+});

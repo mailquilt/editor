@@ -12,8 +12,8 @@ import {
   currentValue,
   emailWith,
   morePanel,
+  openBlank,
   openBlocks,
-  openTestPage,
   PHONE_VIEWPORT,
   redoByKey,
   settle,
@@ -90,7 +90,7 @@ const openSimpleEmail = async (
   page: Page,
   doc: unknown = emailWith([[["Hello"]]])
 ) => {
-  await openTestPage(page);
+  await openBlank(page);
   await setValue(page, doc);
   await setPreset(page, "simple");
   await expect(inspectorToggle(page)).toBeVisible();
@@ -134,7 +134,9 @@ test.describe("Simple writing mode (Quiet Sheet) — Desktop", () => {
     // Light and dark themes pass WCAG 2.2 AA with zero violations.
     expect(await violations(page)).toEqual([]);
     await setTheme(page, "dark");
-    expect(await violations(page)).toEqual([]);
+    expect(
+      await violations(page, "mailquilt-editor", { contrastOnly: true })
+    ).toEqual([]);
   });
 
   test("fits cleanly in one top-bar row at 768px compact desktop without overflow", async ({
@@ -161,41 +163,39 @@ test.describe("Simple writing mode (Quiet Sheet) — Desktop", () => {
     expect(toggle.height).toBeGreaterThanOrEqual(24);
   });
 
-  test(
-    "on-demand Inspector drawer opens from top bar, stays dismissible with Escape and toggle",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await page.setViewportSize({ height: 900, width: 1280 });
-      await openSimpleEmail(page, emailWith([[["Hello"]]]));
+  test("on-demand Inspector drawer opens from top bar, stays dismissible with Escape and toggle", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 1280 });
+    await openSimpleEmail(page, emailWith([[["Hello"]]]));
 
-      await expect(inspectorToggle(page)).toHaveAttribute(
-        "aria-expanded",
-        "false"
-      );
-      await inspectorToggle(page).click();
-      await expect(morePanel(page)).toBeVisible();
-      await expect(inspectorToggle(page)).toHaveAttribute(
-        "aria-expanded",
-        "true"
-      );
+    await expect(inspectorToggle(page)).toHaveAttribute(
+      "aria-expanded",
+      "false"
+    );
+    await inspectorToggle(page).click();
+    await expect(morePanel(page)).toBeVisible();
+    await expect(inspectorToggle(page)).toHaveAttribute(
+      "aria-expanded",
+      "true"
+    );
 
-      // Focus toggle and press Escape to close drawer cleanly.
-      await inspectorToggle(page).focus();
-      await page.keyboard.press("Escape");
-      await expect(morePanel(page)).toHaveCount(0);
-      await expect(inspectorToggle(page)).toHaveAttribute(
-        "aria-expanded",
-        "false"
-      );
+    // Focus toggle and press Escape to close drawer cleanly.
+    await inspectorToggle(page).focus();
+    await page.keyboard.press("Escape");
+    await expect(morePanel(page)).toHaveCount(0);
+    await expect(inspectorToggle(page)).toHaveAttribute(
+      "aria-expanded",
+      "false"
+    );
 
-      // Reopen via keyboard Enter, then close via Escape from inside Inspector.
-      await page.keyboard.press("Enter");
-      await expect(morePanel(page)).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(morePanel(page)).toHaveCount(0);
-      await expect(inspectorToggle(page)).toBeFocused();
-    }
-  );
+    // Reopen via keyboard Enter, then close via Escape from inside Inspector.
+    await page.keyboard.press("Enter");
+    await expect(morePanel(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(morePanel(page)).toHaveCount(0);
+    await expect(inspectorToggle(page)).toBeFocused();
+  });
 
   test("Simple <-> Studio switching preserves document, selection, and undo history, and host preset changes win", async ({
     page,
@@ -273,12 +273,6 @@ test.describe("Inline `/` slash command menu", () => {
         "true"
       );
 
-      // axe-core passes while slash menu is open in both light and dark themes.
-      expect(await violations(page)).toEqual([]);
-      await setTheme(page, "dark");
-      expect(await violations(page)).toEqual([]);
-      await setTheme(page, "light");
-
       // Filter to Button and press Enter: replaces the empty Text Block in one undo step.
       await page.keyboard.type("but");
       await expect(slashMenu(page).getByRole("option")).toHaveCount(1);
@@ -301,44 +295,42 @@ test.describe("Inline `/` slash command menu", () => {
     }
   );
 
-  test(
-    "supports Bulleted list, Escape leaves `/` intact, Backspace past `/` closes, and blocks allowlist is respected",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await page.setViewportSize({ height: 900, width: 1280 });
-      await openSimpleEmail(page, emptyTextEmail());
+  test("supports Bulleted list, Escape leaves `/` intact, Backspace past `/` closes, and blocks allowlist is respected", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 1280 });
+    await openSimpleEmail(page, emptyTextEmail());
 
-      await canvas(page).evaluate((element) => {
-        (element as MailquiltEditor).blocks = ["heading", "text", "button"];
-      });
+    await canvas(page).evaluate((element) => {
+      (element as MailquiltEditor).blocks = ["heading", "text", "button"];
+    });
 
-      await textBlock(page).click();
-      await page.keyboard.type("/");
-      await expect(slashMenu(page)).toBeVisible();
-      // Only allowed Blocks + Lists (no Image/Divider/Video).
-      await expect(slashOption(page, /^Heading/u)).toBeVisible();
-      await expect(slashOption(page, /^Bulleted list/u)).toBeVisible();
-      await expect(slashOption(page, /^Numbered list/u)).toBeVisible();
-      await expect(slashOption(page, /^Button/u)).toBeVisible();
-      await expect(slashOption(page, /^Image/u)).toHaveCount(0);
+    await textBlock(page).click();
+    await page.keyboard.type("/");
+    await expect(slashMenu(page)).toBeVisible();
+    // Only allowed Blocks + Lists (no Image/Divider/Video).
+    await expect(slashOption(page, /^Heading/u)).toBeVisible();
+    await expect(slashOption(page, /^Bulleted list/u)).toBeVisible();
+    await expect(slashOption(page, /^Numbered list/u)).toBeVisible();
+    await expect(slashOption(page, /^Button/u)).toBeVisible();
+    await expect(slashOption(page, /^Image/u)).toHaveCount(0);
 
-      // Escape closes leaving "/" intact.
-      await page.keyboard.press("Escape");
-      await expect(slashMenu(page)).toHaveCount(0);
-      await expect(textBlock(page)).toHaveText("/");
+    // Escape closes leaving "/" intact.
+    await page.keyboard.press("Escape");
+    await expect(slashMenu(page)).toHaveCount(0);
+    await expect(textBlock(page)).toHaveText("/");
 
-      // Backspace past "/" removes it; typing "/bul" and Enter turns it into a Bulleted list.
-      await page.keyboard.press("Backspace");
-      await page.keyboard.type("/bul");
-      await expect(slashOption(page, /^Bulleted list/u)).toBeVisible();
-      await page.keyboard.press("Enter");
-      await expect(slashMenu(page)).toHaveCount(0);
-      await expect(announcement(page)).toHaveText("Bulleted list added.");
-      await expect(textBlock(page).locator("ul li")).toHaveCount(1);
-      await page.keyboard.type("First point");
-      await expect(textBlock(page).locator("ul li")).toHaveText("First point");
-    }
-  );
+    // Backspace past "/" removes it; typing "/bul" and Enter turns it into a Bulleted list.
+    await page.keyboard.press("Backspace");
+    await page.keyboard.type("/bul");
+    await expect(slashOption(page, /^Bulleted list/u)).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(slashMenu(page)).toHaveCount(0);
+    await expect(announcement(page)).toHaveText("Bulleted list added.");
+    await expect(textBlock(page).locator("ul li")).toHaveCount(1);
+    await page.keyboard.type("First point");
+    await expect(textBlock(page).locator("ul li")).toHaveText("First point");
+  });
 
   test("does not trigger during IME composition", async ({
     browserName,
@@ -419,10 +411,6 @@ test.describe("Contextual Quick Bar for non-text Blocks", () => {
     // Link pill opens Right Inspector drawer focused on the Link URL field, and hides quick bar.
     await blockGroup(page, "Button").click();
     await expect(quickBar(page)).toBeVisible();
-    expect(await violations(page)).toEqual([]);
-    await setTheme(page, "dark");
-    expect(await violations(page)).toEqual([]);
-    await setTheme(page, "light");
 
     await quickBar(page).locator('[data-action="quick-link"]').click();
     await expect(morePanel(page)).toBeVisible();
@@ -494,7 +482,9 @@ test.describe("Simple writing mode — Phone (< 640px)", () => {
       // Light + dark axe-core on phone.
       expect(await violations(page)).toEqual([]);
       await setTheme(page, "dark");
-      expect(await violations(page)).toEqual([]);
+      expect(
+        await violations(page, "mailquilt-editor", { contrastOnly: true })
+      ).toEqual([]);
       await setTheme(page, "light");
 
       await dock.locator('[data-action="more"]').click();

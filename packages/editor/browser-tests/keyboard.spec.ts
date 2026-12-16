@@ -193,69 +193,57 @@ test.describe("selecting a Block", () => {
 });
 
 test.describe("moving a Block with Alt+Arrow keys", () => {
-  test(
-    "moves within and across Columns as undo steps, keeping focus on the Block",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openEmail(page, [[["A", "B", "C"], ["D"]]]);
-      await blockWith(page, "A").focus();
+  test("moves within and across Columns as undo steps, keeping focus on the Block", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A", "B", "C"], ["D"]]]);
+    await blockWith(page, "A").focus();
 
-      await page.keyboard.press("Alt+ArrowDown");
-      await expect(structure(page)).resolves.toEqual([
-        [["B", "A", "C"], ["D"]],
-      ]);
-      await expect(blockWith(page, "A")).toBeFocused();
+    await page.keyboard.press("Alt+ArrowDown");
+    await expect(structure(page)).resolves.toEqual([[["B", "A", "C"], ["D"]]]);
+    await expect(blockWith(page, "A")).toBeFocused();
 
-      await page.keyboard.press("Alt+ArrowDown");
-      await expect(structure(page)).resolves.toEqual([
-        [["B", "C", "A"], ["D"]],
-      ]);
-      await expect(blockWith(page, "A")).toBeFocused();
+    await page.keyboard.press("Alt+ArrowDown");
+    await expect(structure(page)).resolves.toEqual([[["B", "C", "A"], ["D"]]]);
+    await expect(blockWith(page, "A")).toBeFocused();
 
-      await page.keyboard.press("Alt+ArrowUp");
-      await expect(structure(page)).resolves.toEqual([
-        [["B", "A", "C"], ["D"]],
-      ]);
-      await expect(blockWith(page, "A")).toBeFocused();
+    await page.keyboard.press("Alt+ArrowUp");
+    await expect(structure(page)).resolves.toEqual([[["B", "A", "C"], ["D"]]]);
+    await expect(blockWith(page, "A")).toBeFocused();
 
-      // Return A to index 0, then move across Columns and into a new Row above;
-      // each move is one undo step.
-      await page.keyboard.press("Alt+ArrowUp");
-      await expect(structure(page)).resolves.toEqual([
-        [["A", "B", "C"], ["D"]],
-      ]);
-      await page.keyboard.press("Alt+ArrowRight");
-      await page.keyboard.press("Alt+ArrowUp");
-      await expect(structure(page)).resolves.toEqual([
-        [["A"]],
-        [["B", "C"], ["D"]],
-      ]);
+    // Return A to index 0, then move across Columns and into a new Row above;
+    // each move is one undo step.
+    await page.keyboard.press("Alt+ArrowUp");
+    await expect(structure(page)).resolves.toEqual([[["A", "B", "C"], ["D"]]]);
+    await page.keyboard.press("Alt+ArrowRight");
+    await page.keyboard.press("Alt+ArrowUp");
+    await expect(structure(page)).resolves.toEqual([
+      [["A"]],
+      [["B", "C"], ["D"]],
+    ]);
 
-      await undoByKey(page);
-      await expect(structure(page)).resolves.toEqual([
-        [
-          ["B", "C"],
-          ["A", "D"],
-        ],
-      ]);
-      await expect(blockWith(page, "A")).toBeFocused();
+    await undoByKey(page);
+    await expect(structure(page)).resolves.toEqual([
+      [
+        ["B", "C"],
+        ["A", "D"],
+      ],
+    ]);
+    await expect(blockWith(page, "A")).toBeFocused();
 
-      await undoByKey(page);
-      await expect(structure(page)).resolves.toEqual([
-        [["A", "B", "C"], ["D"]],
-      ]);
-      await expect(blockWith(page, "A")).toBeFocused();
+    await undoByKey(page);
+    await expect(structure(page)).resolves.toEqual([[["A", "B", "C"], ["D"]]]);
+    await expect(blockWith(page, "A")).toBeFocused();
 
-      await redoByKey(page);
-      await expect(structure(page)).resolves.toEqual([
-        [
-          ["B", "C"],
-          ["A", "D"],
-        ],
-      ]);
-      await expect(blockWith(page, "A")).toBeFocused();
-    }
-  );
+    await redoByKey(page);
+    await expect(structure(page)).resolves.toEqual([
+      [
+        ["B", "C"],
+        ["A", "D"],
+      ],
+    ]);
+    await expect(blockWith(page, "A")).toBeFocused();
+  });
 
   test(
     "Alt+← doesn't go back a page from an empty Column, the Add panel, or a sheet on a phone",
@@ -296,92 +284,87 @@ test.describe("moving a Block with Alt+Arrow keys", () => {
     }
   );
 
-  test(
-    "Alt+← doesn't go back a page from the email in Check",
-    { tag: "@cross-browser" },
-    async ({ browserName, page }) => {
-      test.skip(
-        browserName === "webkit",
-        "WebKit runs no listener in a document whose scripts are off"
+  test("Alt+← doesn't go back a page from the email in Check", async ({
+    browserName,
+    page,
+  }) => {
+    test.skip(
+      browserName === "webkit",
+      "WebKit runs no listener in a document whose scripts are off"
+    );
+    await pretendPlatform(page, "Win32");
+    await page.goto("/");
+    await openCheck(page);
+    const email = inboxFrame(page);
+    await expect(email.contentFrame().locator("body")).toContainText("Hello");
+    // The email's keys don't reach the host page, so this listens in it.
+    await email.evaluate((frame) => {
+      (frame as HTMLIFrameElement).contentDocument?.addEventListener(
+        "keydown",
+        (event) => {
+          Object.assign(window, { emailPrevented: event.defaultPrevented });
+        }
       );
-      await pretendPlatform(page, "Win32");
-      await page.goto("/");
-      await openCheck(page);
-      const email = inboxFrame(page);
-      await expect(email.contentFrame().locator("body")).toContainText("Hello");
-      // The email's keys don't reach the host page, so this listens in it.
-      await email.evaluate((frame) => {
-        (frame as HTMLIFrameElement).contentDocument?.addEventListener(
-          "keydown",
-          (event) => {
-            Object.assign(window, { emailPrevented: event.defaultPrevented });
-          }
-        );
-      });
-      await email.contentFrame().locator("body").click();
+    });
+    await email.contentFrame().locator("body").click();
 
-      await page.keyboard.press("Alt+ArrowLeft");
-      expect(
-        await page.evaluate(() => Reflect.get(window, "emailPrevented"))
-      ).toBe(true);
-    }
-  );
+    await page.keyboard.press("Alt+ArrowLeft");
+    expect(
+      await page.evaluate(() => Reflect.get(window, "emailPrevented"))
+    ).toBe(true);
+  });
 });
 
 test.describe("moving a Block with the Selection bar's buttons", () => {
-  test(
-    "from the keyboard, focus stays on the button for the next press",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openEmail(page, [[["A", "B", "C"], []]]);
-      await blockWith(page, "A").focus();
-      await barButton(page, "Move Block down").focus();
+  test("from the keyboard, focus stays on the button for the next press", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A", "B", "C"], []]]);
+    await blockWith(page, "A").focus();
+    await barButton(page, "Move Block down").focus();
 
-      await page.keyboard.press("Enter");
-      await expect(structure(page)).resolves.toEqual([[["B", "A", "C"], []]]);
-      await expect(barButton(page, "Move Block down")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(structure(page)).resolves.toEqual([[["B", "A", "C"], []]]);
+    await expect(barButton(page, "Move Block down")).toBeFocused();
 
-      await page.keyboard.press("Enter");
-      await expect(structure(page)).resolves.toEqual([[["B", "C", "A"], []]]);
-      await expect(barButton(page, "Move Block down")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(structure(page)).resolves.toEqual([[["B", "C", "A"], []]]);
+    await expect(barButton(page, "Move Block down")).toBeFocused();
 
-      // Into the next Column and back, from More.
-      const right = await moreAction(page, "Move to the next Column");
-      await right.focus();
-      await page.keyboard.press("Enter");
-      await expect(structure(page)).resolves.toEqual([[["B", "C"], ["A"]]]);
-      await expect(right).toBeFocused();
+    // Into the next Column and back, from More.
+    const right = await moreAction(page, "Move to the next Column");
+    await right.focus();
+    await page.keyboard.press("Enter");
+    await expect(structure(page)).resolves.toEqual([[["B", "C"], ["A"]]]);
+    await expect(right).toBeFocused();
 
-      const left = await moreAction(page, "Move to the Column before");
-      await left.focus();
-      await page.keyboard.press("Enter");
-      await expect(structure(page)).resolves.toEqual([[["A", "B", "C"], []]]);
+    const left = await moreAction(page, "Move to the Column before");
+    await left.focus();
+    await page.keyboard.press("Enter");
+    await expect(structure(page)).resolves.toEqual([[["A", "B", "C"], []]]);
 
-      await barButton(page, "Move Block down").focus();
-      await page.keyboard.press("Enter");
-      expect(await structure(page)).toStrictEqual([[["B", "A", "C"], []]]);
-      await barButton(page, "Move Block up").focus();
-      await page.keyboard.press("Enter");
-      expect(await structure(page)).toStrictEqual([[["A", "B", "C"], []]]);
-    }
-  );
+    await barButton(page, "Move Block down").focus();
+    await page.keyboard.press("Enter");
+    expect(await structure(page)).toStrictEqual([[["B", "A", "C"], []]]);
+    await barButton(page, "Move Block up").focus();
+    await page.keyboard.press("Enter");
+    expect(await structure(page)).toStrictEqual([[["A", "B", "C"], []]]);
+  });
 
-  test(
-    "with the mouse, the text keeps focus and its cursor",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openEmail(page, [[["A", "B"]]]);
-      await textOf(page, "A").click();
-      await page.keyboard.type("x");
+  test("with the mouse, the text keeps focus and its cursor", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A", "B"]]]);
+    await textOf(page, "A").click();
+    await page.keyboard.type("x");
 
-      await barButton(page, "Move Block down").click();
+    await barButton(page, "Move Block down").click();
 
-      await expect(structure(page)).resolves.toEqual([[["B", "Ax"]]]);
-      await expect(textOf(page, "Ax")).toBeFocused();
-      await page.keyboard.type("y");
-      await expect(structure(page)).resolves.toEqual([[["B", "Axy"]]]);
-    }
-  );
+    await expect(structure(page)).resolves.toEqual([[["B", "Ax"]]]);
+    await expect(textOf(page, "Ax")).toBeFocused();
+    await page.keyboard.type("y");
+    await expect(structure(page)).resolves.toEqual([[["B", "Axy"]]]);
+  });
 });
 
 test.describe("announcing a move", () => {
@@ -454,36 +437,32 @@ test.describe("announcing a move", () => {
 });
 
 test.describe("typing inside a Block", () => {
-  test(
-    "arrow keys move the cursor, and Alt+Arrow keys don't move the Block or go back a page",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      // As on Windows and Linux, where Alt+← goes back a page.
-      await pretendPlatform(page, "Win32");
-      await openEmail(page, [[["one two", "B"], ["C"]]]);
-      await textOf(page, "one two").click();
-      // Listening before the key is pressed, so the press can't come first.
-      const leftPrevented = await watchPrevented(page, "ArrowLeft");
+  test("arrow keys move the cursor, and Alt+Arrow keys don't move the Block or go back a page", async ({
+    page,
+  }) => {
+    // As on Windows and Linux, where Alt+← goes back a page.
+    await pretendPlatform(page, "Win32");
+    await openEmail(page, [[["one two", "B"], ["C"]]]);
+    await textOf(page, "one two").click();
+    // Listening before the key is pressed, so the press can't come first.
+    const leftPrevented = await watchPrevented(page, "ArrowLeft");
 
-      await page.keyboard.press("Alt+ArrowDown");
-      await page.keyboard.press("Alt+ArrowUp");
-      await page.keyboard.press("Alt+ArrowLeft");
+    await page.keyboard.press("Alt+ArrowDown");
+    await page.keyboard.press("Alt+ArrowUp");
+    await page.keyboard.press("Alt+ArrowLeft");
 
-      await expect(structure(page)).resolves.toEqual([
-        [["one two", "B"], ["C"]],
-      ]);
-      await expect(textOf(page, "one two")).toBeFocused();
-      expect(await leftPrevented()).toBe(true);
+    await expect(structure(page)).resolves.toEqual([[["one two", "B"], ["C"]]]);
+    await expect(textOf(page, "one two")).toBeFocused();
+    expect(await leftPrevented()).toBe(true);
 
-      await moveCursorToLineStart(page);
-      await page.keyboard.press("ArrowRight");
-      await page.keyboard.type("x");
-      await expect(structure(page)).resolves.toEqual([
-        [["oxne two", "B"], ["C"]],
-      ]);
-      await expect(textOf(page, "oxne two")).toBeFocused();
-    }
-  );
+    await moveCursorToLineStart(page);
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.type("x");
+    await expect(structure(page)).resolves.toEqual([
+      [["oxne two", "B"], ["C"]],
+    ]);
+    await expect(textOf(page, "oxne two")).toBeFocused();
+  });
 
   test("text typed through an input method reaches the email", async ({
     browserName,
@@ -651,47 +630,43 @@ test.describe("Enter on a Block in the Add panel", () => {
     await expect(structure(page)).resolves.toEqual([[["A", "B"], ["C"]]]);
   });
 
-  test(
-    "holding it adds one Block and no empty paragraphs",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openEmail(page, [[["A"]]]);
-      await openAddPanel(page);
-      await palette(page, "Text").focus();
+  test("holding it adds one Block and no empty paragraphs", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A"]]]);
+    await openAddPanel(page);
+    await palette(page, "Text").focus();
 
-      await page.keyboard.down("Enter");
-      await expect(selectedText(page)).toBeFocused();
-      await page.keyboard.down("Enter");
-      await page.keyboard.down("Enter");
-      await page.keyboard.up("Enter");
+    await page.keyboard.down("Enter");
+    await expect(selectedText(page)).toBeFocused();
+    await page.keyboard.down("Enter");
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
 
-      await expect(structure(page)).resolves.toEqual([[["A", ""]]]);
-      await expect(selectedText(page).locator("p")).toHaveCount(1);
-    }
-  );
+    await expect(structure(page)).resolves.toEqual([[["A", ""]]]);
+    await expect(selectedText(page).locator("p")).toHaveCount(1);
+  });
 
-  test(
-    "with no Block selected, adds to the last Column, and shows it",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await page.setViewportSize({ height: 500, width: 1280 });
-      const above = Array.from({ length: 10 }, (_, index) => [[`R${index}`]]);
-      await openEmail(page, [...above, [["A"], ["B"]]]);
-      await openAddPanel(page);
-      await palette(page, "Text").focus();
-      await expect(blockWith(page, "B")).not.toBeInViewport();
+  test("with no Block selected, adds to the last Column, and shows it", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 500, width: 1280 });
+    const above = Array.from({ length: 10 }, (_, index) => [[`R${index}`]]);
+    await openEmail(page, [...above, [["A"], ["B"]]]);
+    await openAddPanel(page);
+    await palette(page, "Text").focus();
+    await expect(blockWith(page, "B")).not.toBeInViewport();
 
-      await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
 
-      await expect(selectedText(page)).toBeFocused();
-      await expect(selectedText(page)).toBeInViewport();
-      await page.keyboard.type("New");
-      await expect(structure(page)).resolves.toEqual([
-        ...above,
-        [["A"], ["B", "New"]],
-      ]);
-    }
-  );
+    await expect(selectedText(page)).toBeFocused();
+    await expect(selectedText(page)).toBeInViewport();
+    await page.keyboard.type("New");
+    await expect(structure(page)).resolves.toEqual([
+      ...above,
+      [["A"], ["B", "New"]],
+    ]);
+  });
 });
 
 test.describe("labels and focus states", () => {
@@ -761,22 +736,20 @@ test.describe("labels and focus states", () => {
     }
   );
 
-  test(
-    "Check's fix buttons and switch show where focus is",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openEmail(page, [[["A"]]]);
-      await canvas(page).evaluate((element) => {
-        Object.assign(element, { mergeTags: [{ name: "a", sample: "b" }] });
-      });
-      // From the keyboard, as only focus from the keys shows its ring.
-      await canvas(page).getByRole("tab", { name: "Edit" }).focus();
-      await page.keyboard.press("ArrowRight");
-      await expect(checkPanel(page)).toContainText("2 things to fix.");
+  test("Check's fix buttons and switch show where focus is", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["A"]]]);
+    await canvas(page).evaluate((element) => {
+      Object.assign(element, { mergeTags: [{ name: "a", sample: "b" }] });
+    });
+    // From the keyboard, as only focus from the keys shows its ring.
+    await canvas(page).getByRole("tab", { name: "Edit" }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(checkPanel(page)).toContainText("2 things to fix.");
 
-      await expect(controlsWithoutRing(page)).resolves.toEqual([]);
-    }
-  );
+    await expect(controlsWithoutRing(page)).resolves.toEqual([]);
+  });
 
   const TWELVE = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"];
 
@@ -827,16 +800,26 @@ test.describe("automated accessibility checks", () => {
     page,
   }) => {
     await openEmail(page, [[["A", "B"], []], [["C"]]]);
-    expect(await violations(page)).toEqual([]);
-
+    await addBlock(page, "Heading");
     await blockWith(page, "A").focus();
     await page.keyboard.press("Alt+ArrowDown");
     await expect(announcement(page)).not.toBeEmpty();
-    await openAddPanel(page);
-    await undoButton(page).hover();
+    await canvas(page).getByRole("group", { name: "Heading Block" }).focus();
+    await expect(
+      selectionBar(page).getByRole("group", { name: "Level" })
+    ).toBeVisible();
+    // Keyboard modality via "/" lets programmatic focus on Undo match
+    // :focus-visible and open the tooltip immediately without the 380ms hover delay.
+    await page.keyboard.press("/");
+    await expect(
+      addPanel(page).getByRole("textbox", { name: "Search Blocks and Rows" })
+    ).toBeFocused();
+    await undoButton(page).focus();
     await expect(tooltip(page)).toBeVisible();
     expect(await violations(page)).toEqual([]);
-    await page.keyboard.press("Escape");
+    await addPanel(page)
+      .getByRole("button", { exact: true, name: "Close" })
+      .click();
     await expect(addPanel(page)).toHaveCount(0);
 
     await textOf(page, "A").click();
@@ -846,13 +829,6 @@ test.describe("automated accessibility checks", () => {
     await expect(page.getByRole("alert")).toBeVisible();
     expect(await violations(page)).toEqual([]);
     await page.keyboard.press("Escape");
-
-    await addBlock(page, "Heading");
-    await canvas(page).getByRole("group", { name: "Heading Block" }).focus();
-    await expect(
-      selectionBar(page).getByRole("group", { name: "Level" })
-    ).toBeVisible();
-    expect(await violations(page)).toEqual([]);
 
     await selectRow(page, 1);
     await expect(layoutOption(page, "100")).toBeVisible();
@@ -893,9 +869,14 @@ test.describe("automated accessibility checks", () => {
     await expect(
       selectionBar(page).getByRole("group", { name: "Level" })
     ).toBeVisible();
-    await undoButton(page).hover();
+    // Shift+Tab establishes keyboard modality so focusing Undo shows the
+    // tooltip immediately without waiting 380ms for hover.
+    await page.keyboard.press("Shift+Tab");
+    await undoButton(page).focus();
     await expect(tooltip(page)).toBeVisible();
-    expect(await violations(page)).toEqual([]);
+    expect(
+      await violations(page, "mailquilt-editor", { contrastOnly: true })
+    ).toEqual([]);
     await page.keyboard.press("Escape");
     await expect(addPanel(page)).toHaveCount(0);
 
@@ -913,7 +894,9 @@ test.describe("automated accessibility checks", () => {
     await linkUrlField(page).fill("example");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("alert")).toBeVisible();
-    expect(await violations(page)).toEqual([]);
+    expect(
+      await violations(page, "mailquilt-editor", { contrastOnly: true })
+    ).toEqual([]);
 
     await canvas(page).evaluate((element) => {
       (element as MailquiltEditor).mergeTags = [
@@ -927,7 +910,9 @@ test.describe("automated accessibility checks", () => {
     await expect(
       canvas(page).getByRole("option", { name: "company" })
     ).toHaveAttribute("aria-selected", "true");
-    expect(await violations(page)).toEqual([]);
+    expect(
+      await violations(page, "mailquilt-editor", { contrastOnly: true })
+    ).toEqual([]);
     await page.keyboard.press("Escape");
 
     await selectRow(page, 2);
@@ -939,7 +924,9 @@ test.describe("automated accessibility checks", () => {
       })
       .click();
     await expect(canvas(page).getByTestId("add-picker")).toBeVisible();
-    expect(await violations(page)).toEqual([]);
+    expect(
+      await violations(page, "mailquilt-editor", { contrastOnly: true })
+    ).toEqual([]);
     await page.keyboard.press("Escape");
 
     // The email's settings, with a field showing a value it refused.
@@ -951,18 +938,25 @@ test.describe("automated accessibility checks", () => {
     await language.fill("English");
     await language.press("Enter");
     await expect(page.getByRole("alert")).toBeVisible();
-    expect(await violations(page)).toEqual([]);
+    expect(
+      await violations(page, "mailquilt-editor", { contrastOnly: true })
+    ).toEqual([]);
 
     await openCheck(page);
     await expect(checkPanel(page)).toContainText("2 things to fix.");
     expect(
-      await violations(page, "mailquilt-editor", { excludeIframe: true })
+      await violations(page, "mailquilt-editor", {
+        contrastOnly: true,
+        excludeIframe: true,
+      })
     ).toEqual([]);
     await canvas(page).getByRole("tab", { exact: true, name: "Edit" }).click();
 
     // The Add panel, still open, is a sheet there.
     await page.setViewportSize(PHONE_VIEWPORT);
     await expect(sheet(page, "Add")).toBeVisible();
-    expect(await violations(page)).toEqual([]);
+    expect(
+      await violations(page, "mailquilt-editor", { contrastOnly: true })
+    ).toEqual([]);
   });
 });

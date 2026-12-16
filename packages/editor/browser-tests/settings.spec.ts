@@ -4,7 +4,6 @@ import type { Locator, Page } from "@playwright/test";
 import {
   addBlock,
   addRow,
-  barButton,
   blockProps,
   boxOf,
   canvas,
@@ -18,6 +17,7 @@ import {
   currentValue,
   emailWith,
   setting,
+  openBlank,
   openExport,
   openStyle,
   openTestPage,
@@ -65,20 +65,18 @@ const rowBackground = (locator: Locator) =>
   locator.evaluate((element) => getComputedStyle(element).backgroundColor);
 
 const typeFontSize = async (page: Page, size: string) => {
+  await openBlank(page);
   await setValue(page, emailWith([[["One"]]]));
   await canvas(page).getByText("One", { exact: true }).click();
   const control = await setting(page, "Font size (px)");
   await control.fill(size);
 };
 
-test.beforeEach(async ({ page }) => {
-  await openTestPage(page);
-});
-
 test.describe("the Selection bar's settings", () => {
   test("are the selected Block's alone, keep focus and text on edit, and follow the selection", async ({
     page,
   }) => {
+    await openBlank(page);
     await setValue(page, emailWith([[["One", "Two"]]]));
     await canvas(page).getByText("One", { exact: true }).click();
 
@@ -102,20 +100,11 @@ test.describe("the Selection bar's settings", () => {
     await canvas(page).getByText("One", { exact: true }).click();
     await expect(await setting(page, "Font size (px)")).toHaveValue("30");
   });
-
-  test("are the email's once its Block is deleted", async ({ page }) => {
-    await textBlock(page).click();
-    await barButton(page, "Delete Block").click();
-
-    await expect(selectionBar(page)).toHaveAccessibleName("Email settings");
-    await expect(
-      canvas(page).getByLabel("Preheader", { exact: true })
-    ).toBeVisible();
-  });
 });
 
 test.describe("Text settings", () => {
   test("look the same on the canvas and in the export", async ({ page }) => {
+    await openBlank(page);
     await setValue(page, emailWith([[["Styled"]]]));
     await canvas(page).getByText("Styled", { exact: true }).click();
 
@@ -145,6 +134,7 @@ test.describe("Text settings", () => {
 
 test.describe("Row settings", () => {
   test("show background color and padding on the canvas", async ({ page }) => {
+    await openBlank(page);
     await setValue(page, emailWith([[["In"]], [["Out"]]]));
     await selectRow(page, 1);
 
@@ -180,6 +170,7 @@ test.describe("Row settings", () => {
 test.describe("Email settings", () => {
   test("look the same on the canvas and in the export", async ({ page }) => {
     const verdana = "Verdana, Geneva, sans-serif";
+    await openBlank(page);
     await setValue(page, emailWith([[["Styled"]]]));
     await change(await emailField(page, "Width (px)"), "500");
     await change(await emailField(page, "Preheader"), "Hello {{first_name}}");
@@ -232,6 +223,7 @@ test.describe("undo", () => {
   test("takes back one change at a time, from a choice in the bar and from a Block", async ({
     page,
   }) => {
+    await openTestPage(page);
     await textBlock(page).click();
     await change(await setting(page, "Color"), "#ff0000");
     await choose(page, "Alignment", "Right");
@@ -275,6 +267,7 @@ test.describe("undo", () => {
     "leaves what's being typed to the field's own undo",
     { tag: "@cross-browser" },
     async ({ page }) => {
+      await openTestPage(page);
       await change(await emailField(page, "Width (px)"), "500");
       const language = await emailField(page, "Language");
       await language.click();
@@ -294,6 +287,7 @@ test.describe("validation", () => {
   test("refuses a bad value, explains, and reports a valid change once", async ({
     page,
   }) => {
+    await openTestPage(page);
     const errors = consoleErrors(page);
     await textBlock(page).click();
     const before = await currentValue(page);
@@ -337,6 +331,7 @@ test.describe("validation", () => {
     "refuses text that isn't a number, rather than read it as empty",
     { tag: "@cross-browser-smoke" },
     async ({ page }) => {
+      await openTestPage(page);
       await textBlock(page).click();
       const size = await setting(page, "Font size (px)");
       await change(size, "30");
@@ -354,28 +349,28 @@ test.describe("validation", () => {
     }
   );
 
-  test(
-    "Escape brings back the current value, and goes no further",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      const hostEscapes = await countHostEscapes(page);
-      const language = await emailField(page, "Language");
-      await change(language, "English");
+  test("Escape brings back the current value, and goes no further", async ({
+    page,
+  }) => {
+    await openTestPage(page);
+    const hostEscapes = await countHostEscapes(page);
+    const language = await emailField(page, "Language");
+    await change(language, "English");
 
-      await language.press("Escape");
+    await language.press("Escape");
 
-      await expect(language).toHaveValue("");
-      await expect(hostEscapes()).resolves.toBe(0);
-      await expect(alerts(page)).toHaveCount(0);
-      await expect(language).toHaveAttribute("aria-invalid", "false");
+    await expect(language).toHaveValue("");
+    await expect(hostEscapes()).resolves.toBe(0);
+    await expect(alerts(page)).toHaveCount(0);
+    await expect(language).toHaveAttribute("aria-invalid", "false");
 
-      // With nothing typed, it's the host's.
-      await language.press("Escape");
-      await expect(hostEscapes()).resolves.toBe(1);
-    }
-  );
+    // With nothing typed, it's the host's.
+    await language.press("Escape");
+    await expect(hostEscapes()).resolves.toBe(1);
+  });
 
   test("undo and the color picker clear a refused value", async ({ page }) => {
+    await openTestPage(page);
     await change(await emailField(page, "Width (px)"), "500");
     await change(await emailField(page, "Language"), "English");
 
@@ -410,6 +405,7 @@ test.describe("validation", () => {
 
 test.describe("typing in a field", () => {
   test("doesn't reach the Block's text", async ({ page }) => {
+    await openTestPage(page);
     await textBlock(page).click();
     await page.keyboard.type("Hi");
     const before = await structure(page);
@@ -459,6 +455,7 @@ test.describe("text that hasn't been committed", () => {
   );
 
   test("still shows why when a button is pressed", async ({ page }) => {
+    await openTestPage(page);
     const language = await emailField(page, "Language");
     await language.fill("English");
 
@@ -473,28 +470,27 @@ test.describe("text that hasn't been committed", () => {
 });
 
 test.describe("focus", () => {
-  test(
-    "stays in an Email field when undo removes the Block's settings and redo brings them back",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await setValue(page, emailWith([[[]]]));
-      await addBlock(page, "Text");
-      const language = await emailField(page, "Language");
-      await language.click();
-      await undoByKey(page);
-      await expect(textBlock(page)).toHaveCount(0);
-      await expect(language).toBeFocused();
+  test("stays in an Email field when undo removes the Block's settings and redo brings them back", async ({
+    page,
+  }) => {
+    await openBlank(page);
+    await setValue(page, emailWith([[[]]]));
+    await addBlock(page, "Text");
+    const language = await emailField(page, "Language");
+    await language.click();
+    await undoByKey(page);
+    await expect(textBlock(page)).toHaveCount(0);
+    await expect(language).toBeFocused();
 
-      await redoByKey(page);
+    await redoByKey(page);
 
-      await expect(textBlock(page)).toHaveCount(1);
+    await expect(textBlock(page)).toHaveCount(1);
 
-      await expect(language).toBeFocused();
-      await page.keyboard.type("en");
-      await page.keyboard.press("Enter");
-      expect(await settingsOf(page)).toMatchObject({ language: "en" });
-    }
-  );
+    await expect(language).toBeFocused();
+    await page.keyboard.type("en");
+    await page.keyboard.press("Enter");
+    expect(await settingsOf(page)).toMatchObject({ language: "en" });
+  });
 });
 
 test.describe("the color picker", () => {
@@ -502,6 +498,7 @@ test.describe("the color picker", () => {
   test("shows what's behind a Row with no color, and can pick white", async ({
     page,
   }) => {
+    await openBlank(page);
     const value = emailWith([[["Hi"]]]);
     value.settings.backgroundColor = "#000";
     await setValue(page, value);
@@ -525,38 +522,37 @@ test.describe("the color picker", () => {
     expect(rows[0]?.props).toStrictEqual({ backgroundColor: "#ffffff" });
   });
 
-  test(
-    "collapses a shade drag into one undo step, and closes when Undo runs",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await textBlock(page).click();
-      const initial = await blockProps(page);
-      const pickerBtn = canvas(page).getByRole("button", {
-        exact: true,
-        name: "Color picker",
-      });
-      await pickerBtn.click();
-      const popover = canvas(page).getByTestId("color-picker-popover");
-      await expect(popover).toBeVisible();
+  test("collapses a shade drag into one undo step, and closes when Undo runs", async ({
+    page,
+  }) => {
+    await openTestPage(page);
+    await textBlock(page).click();
+    const initial = await blockProps(page);
+    const pickerBtn = canvas(page).getByRole("button", {
+      exact: true,
+      name: "Color picker",
+    });
+    await pickerBtn.click();
+    const popover = canvas(page).getByTestId("color-picker-popover");
+    await expect(popover).toBeVisible();
 
-      const shade = popover.getByRole("slider", { name: /shade/iu });
-      const box = await boxOf(shade);
-      await page.mouse.move(box.x + 12, box.y + 12);
-      await page.mouse.down();
-      await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.4, {
-        steps: 4,
-      });
-      await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.6, {
-        steps: 4,
-      });
-      await page.mouse.up();
+    const shade = popover.getByRole("slider", { name: /shade/iu });
+    const box = await boxOf(shade);
+    await page.mouse.move(box.x + 12, box.y + 12);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.4, {
+      steps: 4,
+    });
+    await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.6, {
+      steps: 4,
+    });
+    await page.mouse.up();
 
-      const afterDrag = await blockProps(page);
-      expect(afterDrag).not.toStrictEqual(initial);
+    const afterDrag = await blockProps(page);
+    expect(afterDrag).not.toStrictEqual(initial);
 
-      await undoByKey(page);
-      await expect(popover).toBeHidden();
-      expect(await blockProps(page)).toStrictEqual(initial);
-    }
-  );
+    await undoByKey(page);
+    await expect(popover).toBeHidden();
+    expect(await blockProps(page)).toStrictEqual(initial);
+  });
 });

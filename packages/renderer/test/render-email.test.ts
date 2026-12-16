@@ -1,6 +1,5 @@
 import { execFileSync } from "node:child_process";
 import {
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -15,7 +14,7 @@ import type { Block, BlocksDocument } from "@mailquilt/core";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { renderEmail } from "../src/index.js";
-import { emailWith, readable } from "./email-with.js";
+import { emailWith, isDistFresh, readable } from "./email-with.js";
 
 /** A Text Block's email, on a background other than white. */
 const emailWithParagraphs = (paragraphs: unknown[]): BlocksDocument => {
@@ -1341,14 +1340,13 @@ describe(renderEmail, () => {
       onTestFinished(() => {
         rmSync(tempDir, { force: true, recursive: true });
       });
-      const distEntry = fileURLToPath(
-        new URL("../dist/index.js", import.meta.url)
-      );
+      const pkgRoot = fileURLToPath(new URL("..", import.meta.url));
+      const distEntry = nodePath.join(pkgRoot, "dist/index.js");
       let entryFile = distEntry;
-      if (!existsSync(distEntry)) {
+      if (!isDistFresh(pkgRoot, distEntry)) {
         const { build } = await import("tsdown");
         await build({
-          cwd: fileURLToPath(new URL("..", import.meta.url)),
+          cwd: pkgRoot,
           dts: false,
           logLevel: "silent",
           outDir: tempDir,

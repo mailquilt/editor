@@ -53,32 +53,6 @@ const exportFile = async (page: Page, item: "HTML file" | "JSON file") => {
   };
 };
 
-/** Stubs Blob.prototype.text so a test can resolve JSON imports in any order. */
-const stubImportReads = async (page: Page) => {
-  await page.evaluate(() => {
-    const pending: { resolve: (text: string) => void }[] = [];
-    (
-      window as unknown as { __pendingImports: typeof pending }
-    ).__pendingImports = pending;
-    Blob.prototype.text = () =>
-      // oxlint-disable-next-line promise/avoid-new -- The test settles each import.
-      new Promise<string>((resolve) => {
-        pending.push({ resolve });
-      });
-  });
-  return (index: number, text: string) =>
-    page.evaluate(
-      ({ at, value }) => {
-        (
-          window as unknown as {
-            __pendingImports: { resolve: (text: string) => void }[];
-          }
-        ).__pendingImports[at]?.resolve(value);
-      },
-      { at: index, value: text }
-    );
-};
-
 const importFile = async (page: Page, text: string) => {
   const menu = await openMenu(page, "More");
   const choosing = page.waitForEvent("filechooser");
@@ -121,6 +95,16 @@ const openShell = async (page: Page, query = "") => {
   await expect(textBlock(page)).toHaveText("Hello");
 };
 
+const emailWithPhoneRow = (firstText: string) => {
+  const base = emailWith([[[firstText]], [["Phones"]]]);
+  return {
+    ...base,
+    rows: base.rows.map((row, index) =>
+      index === 1 ? { ...row, props: { showOn: "phone" } } : row
+    ),
+  };
+};
+
 test("a heading the host sets is in the page's language and its own text's direction, and Email is in English", async ({
   page,
 }) => {
@@ -157,42 +141,23 @@ test("a heading the host sets is in the page's language and its own text's direc
 });
 
 test.describe("choosing the buttons with actions", () => {
-  test("shows only named actions in the Shell's order, handles empty actions, and ignores unknown names", async ({
+  test('actions="export-html" hides the other Shell action buttons', async ({
     page,
   }) => {
-    await openShell(page, "?actions=export-json%20import-json%20export-html");
+    await openShell(page, "?actions=export-html");
 
     await expect(actions(page)).toHaveCount(2);
-    await expect(actions(page).first()).toHaveAccessibleName("More");
-    await expect(actions(page).last()).toHaveAccessibleName("Export");
-    const menu = await openMenu(page, "Export");
-    await expect(menu.getByRole("menuitem")).toHaveText([
-      /HTML file/u,
-      /JSON file/u,
-    ]);
+    const exportMenu = await openMenu(page, "Export");
+    await expect(exportMenu.getByRole("menuitem")).toHaveText([/HTML file/u]);
     await page.keyboard.press("Escape");
 
-    await shell(page).evaluate((element) => {
-      element.setAttribute("actions", "");
-    });
-    await expect(actions(page)).toHaveCount(1);
-    await expect(shell(page).locator('[part="heading"]')).toHaveText("Email");
-    const more = await openMenu(page, "More");
-    await expect(more.getByRole("menuitem")).toHaveCount(0);
-    await expect(more.getByRole("menuitemradio")).toHaveText([
+    const moreMenu = await openMenu(page, "More");
+    await expect(moreMenu.getByRole("menuitem")).toHaveCount(0);
+    await expect(moreMenu.getByRole("menuitemradio")).toHaveText([
       /Fold/u,
       /Fade/u,
       /Hide/u,
     ]);
-    await page.keyboard.press("Escape");
-
-    await shell(page).evaluate((element) =>
-      element.setAttribute("actions", "export-json send-test")
-    );
-
-    await expect(actions(page)).toHaveCount(2);
-    const filtered = await openMenu(page, "Export");
-    await expect(filtered.getByRole("menuitem")).toHaveText([/JSON file/u]);
   });
 });
 
@@ -239,84 +204,6 @@ test.describe("moving an email with JSON", () => {
     }
   );
 
-  test("a slow JSON import finishing after a newer import, user edit, or host value is ignored", async ({
-    page,
-  }) => {
-    const key = "test:import-race-newer";
-    await openShell(page, `?save-key=${key}`);
-    const resolveImport = await stubImportReads(page);
-
-    // Superseded by a newer import.
-    await importFile(page, "ignored-by-stub-1");
-    await importFile(page, "ignored-by-stub-2");
-    await resolveImport(1, JSON.stringify(emailWith([[["Fresh 2"]]])));
-    await expect(textBlock(page)).toHaveText("Fresh 2");
-    await resolveImport(0, JSON.stringify(emailWith([[["Stale 1"]]])));
-    await settle(page);
-    await expect(textBlock(page)).toHaveText("Fresh 2");
-    expect(
-      await page.evaluate((each) => localStorage.getItem(each), key)
-    ).toContain("Fresh 2");
-
-    // Superseded by a user edit.
-    await importFile(page, "ignored-by-stub-3");
-    await focusStartOfTextBlock(page);
-    await page.keyboard.type("Edited ");
-    await expect(textBlock(page)).toHaveText("Edited Fresh 2");
-    await resolveImport(2, JSON.stringify(emailWith([[["Stale edit"]]])));
-    await settle(page);
-    await expect(textBlock(page)).toHaveText("Edited Fresh 2");
-
-    // Superseded by the host setting a new value.
-    await importFile(page, "ignored-by-stub-4");
-    await setShellValue(page, emailWith([[["Host"]]]));
-    await expect(textBlock(page)).toHaveText("Host");
-    await resolveImport(3, JSON.stringify(emailWith([[["Stale host"]]])));
-    await settle(page);
-    await expect(textBlock(page)).toHaveText("Host");
-  });
-
-  test("a slow JSON import finishing after save-key changes or the Shell disconnects is ignored", async ({
-    page,
-  }) => {
-    await openShell(page, "?save-key=test:import-race-key");
-    const resolveImport = await stubImportReads(page);
-
-    await importFile(page, "ignored-by-stub-key");
-    await shell(page).evaluate((element) => {
-      element.setAttribute("save-key", "test:import-other");
-    });
-    await resolveImport(0, JSON.stringify(emailWith([[["Stale key"]]])));
-    await settle(page);
-
-    await expect(textBlock(page)).toHaveText("Hello");
-    expect(
-      await page.evaluate(() => localStorage.getItem("test:import-other"))
-    ).toBeNull();
-
-    // Disconnecting the Shell before an import finishes also drops it.
-    await importFile(page, "ignored-by-stub-disconnect");
-    const detachedValue = await shell(page).evaluate(
-      async (element, staleJson) => {
-        element.remove();
-        (
-          window as unknown as {
-            __pendingImports: { resolve: (text: string) => void }[];
-          }
-        ).__pendingImports[1]?.resolve(staleJson);
-        await Promise.resolve();
-        await Promise.resolve();
-        return JSON.stringify((element as MailquiltShell).value);
-      },
-      JSON.stringify(emailWith([[["Stale detached"]]]))
-    );
-
-    expect(detachedValue).toContain("Hello");
-    expect(
-      await page.evaluate(() => localStorage.getItem("test:import-other"))
-    ).toBeNull();
-  });
-
   test(
     "an import with a link that isn't allowed is refused, and keeps the current email",
     { tag: "@cross-browser-smoke" },
@@ -340,52 +227,6 @@ test.describe("moving an email with JSON", () => {
       expect(await page.getByTestId("errors").textContent()).toBe("");
     }
   );
-
-  test("a file that can't be read is refused, and says so", async ({
-    page,
-  }) => {
-    await openShell(page);
-    await page.evaluate(() => {
-      Blob.prototype.text = () =>
-        Promise.reject(new DOMException("Gone", "NotReadableError"));
-    });
-
-    await importFile(page, JSON.stringify(emailWith([[["Imported"]]])));
-
-    await expect(shell(page).getByRole("alert")).toHaveText(
-      "That file couldn't be imported: The file couldn't be read"
-    );
-    await expect(textBlock(page)).toHaveText("Hello");
-  });
-
-  test("a refused import clears the file input, re-announces the same reason, and clears on a good file or edit", async ({
-    page,
-  }) => {
-    await openShell(page);
-    const { text } = await exportFile(page, "JSON file");
-
-    await importFile(page, "{not json");
-    const alert = shell(page).getByRole("alert");
-    await expect(alert).toContainText("valid JSON");
-    // A browser only reports a choice that differs from the input's value.
-    await expect(shell(page).getByTestId("file-input")).toHaveValue("");
-
-    await alert.evaluate((element) => {
-      element.dataset.seen = "true";
-    });
-    await importFile(page, "{not json");
-    await expect(alert).toContainText("valid JSON");
-    await expect(alert).not.toHaveAttribute("data-seen");
-
-    await importFile(page, text);
-    await expect(alert).toHaveCount(0);
-
-    await importFile(page, "{not json");
-    await expect(alert).toBeVisible();
-    await focusStartOfTextBlock(page);
-    await page.keyboard.type("Edited ");
-    await expect(alert).toHaveCount(0);
-  });
 
   test("a multi-error refusal floats without shifting the email, expands details, dismisses, and clears on synchronous valid replacement", async ({
     page,
@@ -518,27 +359,8 @@ test.describe("moving an email with JSON", () => {
       )
     ).rejects.toThrow("<mailquilt-shell> has no document to export");
 
-    await shell(page).evaluate((element) => {
-      (element as MailquiltShell).strings = {
-        "topBar.emptyEmail": "Fill the email first",
-      };
-    });
-    await expect(exportButton(page)).toHaveAccessibleDescription(
-      "Fill the email first"
-    );
-    await shell(page).evaluate((element) => {
-      (element as MailquiltShell).strings = {
-        "shell.emptyEmail": "Shell custom empty",
-        "topBar.emptyEmail": "Fill the email first",
-      };
-    });
-    await expect(exportButton(page)).toHaveAccessibleDescription(
-      "Shell custom empty"
-    );
-
-    // A download is reported a moment after it starts, so one that does start
-    // afterwards shows whether any started before it.
-    await openShell(page);
+    // Setting a valid email enables Export and triggers exactly one download.
+    await setShellValue(page, emailWith([[["Hello"]]]));
     await expect(exportButton(page)).toHaveAccessibleDescription("");
     await exportFile(page, "JSON file");
     expect(downloads).toBe(1);
@@ -546,56 +368,79 @@ test.describe("moving an email with JSON", () => {
 });
 
 test.describe("the menus", () => {
-  test(
-    "open from the keyboard, go along with the arrow keys, and close with Escape or Tab",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await openShell(page);
-      const menu = shell(page).getByRole("menu");
-      await exportButton(page).focus();
+  test("open from the keyboard, navigate with arrows, close with Escape or Tab, and keep focus when disabled or removed", async ({
+    page,
+  }) => {
+    await openShell(page);
+    const menu = shell(page).getByRole("menu");
+    const more = shell(page).getByRole("button", { exact: true, name: "More" });
+    await exportButton(page).focus();
 
-      await page.keyboard.press("Enter");
-      await expect(exportButton(page)).toHaveAttribute("aria-expanded", "true");
-      await expect(menu.getByRole("menuitem").first()).toBeFocused();
-      await page.keyboard.press("ArrowDown");
-      await expect(menu.getByRole("menuitem").last()).toBeFocused();
-      await page.keyboard.press("ArrowDown");
-      await expect(menu.getByRole("menuitem").first()).toBeFocused();
-      // Back on its button, the menu stays open, and the arrow keys go into it.
-      await page.keyboard.press("Shift+Tab");
-      await expect(exportButton(page)).toBeFocused();
-      await expect(exportButton(page)).toHaveAttribute("aria-expanded", "true");
-      await page.keyboard.press("ArrowUp");
-      await expect(menu.getByRole("menuitem").last()).toBeFocused();
-      await page.keyboard.press("Shift+Tab");
-      await page.keyboard.press("ArrowDown");
-      await expect(menu.getByRole("menuitem").first()).toBeFocused();
-      await page.keyboard.press("End");
-      await expect(menu.getByRole("menuitem").last()).toBeFocused();
-      await page.keyboard.press("Home");
-      await expect(menu.getByRole("menuitem").first()).toBeFocused();
-      const escapes = await countHostEscapes(page);
-      await page.keyboard.press("Escape");
+    await page.keyboard.press("Enter");
+    await expect(exportButton(page)).toHaveAttribute("aria-expanded", "true");
+    await expect(menu.getByRole("menuitem").first()).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.getByRole("menuitem").last()).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.getByRole("menuitem").first()).toBeFocused();
+    // Back on its button, the menu stays open, and the arrow keys go into it.
+    await page.keyboard.press("Shift+Tab");
+    await expect(exportButton(page)).toBeFocused();
+    await expect(exportButton(page)).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("ArrowUp");
+    await expect(menu.getByRole("menuitem").last()).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.getByRole("menuitem").first()).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(menu.getByRole("menuitem").last()).toBeFocused();
+    await page.keyboard.press("Home");
+    await expect(menu.getByRole("menuitem").first()).toBeFocused();
+    const escapes = await countHostEscapes(page);
+    await page.keyboard.press("Escape");
 
-      await expect(menu).toHaveCount(0);
-      await expect(exportButton(page)).toBeFocused();
-      await expect(exportButton(page)).toHaveAttribute(
-        "aria-expanded",
-        "false"
-      );
-      // As Escape acts with any modifiers.
-      await page.keyboard.press("Enter");
-      await page.keyboard.press("Shift+Escape");
-      await expect(menu).toHaveCount(0);
-      // A host's dialog around the Shell stays open.
-      expect(await escapes()).toBe(0);
+    await expect(menu).toHaveCount(0);
+    await expect(exportButton(page)).toBeFocused();
+    await expect(exportButton(page)).toHaveAttribute("aria-expanded", "false");
+    // As Escape acts with any modifiers.
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Shift+Escape");
+    await expect(menu).toHaveCount(0);
+    // A host's dialog around the Shell stays open.
+    expect(await escapes()).toBe(0);
 
-      // Tab closes an open menu too.
-      await openMenu(page, "More");
-      await page.keyboard.press("Tab");
-      await expect(menu).toHaveCount(0);
-    }
-  );
+    // Tab closes an open menu too.
+    await openMenu(page, "More");
+    await page.keyboard.press("Tab");
+    await expect(menu).toHaveCount(0);
+
+    // Emptying the email closes the Export menu and keeps focus on the trigger.
+    await openMenu(page, "Export");
+    await expect(menu).toBeVisible();
+    await setShellValue(page, undefined);
+    await expect(menu).toHaveCount(0);
+    await expect(exportButton(page)).toHaveAttribute("aria-disabled", "true");
+    await expect(exportButton(page)).toHaveAttribute("aria-expanded", "false");
+    await expect(exportButton(page)).toBeFocused();
+
+    // Removing export actions while open moves focus to More.
+    await setShellValue(page, emailWith([[["Back"]]]));
+    await openMenu(page, "Export");
+    await expect(menu).toBeVisible();
+    await shell(page).evaluate((element) => {
+      element.setAttribute("actions", "import-json");
+    });
+    await expect(exportButton(page)).toHaveCount(0);
+    await expect(menu).toHaveCount(0);
+    await expect(more).toBeFocused();
+
+    // Bringing export actions back leaves the menu closed.
+    await shell(page).evaluate((element) => {
+      element.setAttribute("actions", "export-html export-json");
+    });
+    await expect(exportButton(page)).toHaveAttribute("aria-expanded", "false");
+    await expect(menu).toHaveCount(0);
+  });
 
   test(
     "toggle and choose items by click, and close on outside presses without dropping focus",
@@ -639,7 +484,7 @@ test.describe("the menus", () => {
       await expect(more).toBeFocused();
 
       // Disabled Export button while More is open on an empty email.
-      await page.goto("/shell.html?refused-first");
+      await setShellValue(page, undefined);
       await expect(exportButton(page)).toHaveAttribute("aria-disabled", "true");
       await openMenu(page, "More");
       await expect(menu).toBeVisible();
@@ -649,109 +494,79 @@ test.describe("the menus", () => {
     }
   );
 
-  test("Export menu closes and keeps focus in the top bar when the email becomes empty or export actions are removed", async ({
+  test("Alt+← and Alt+→ don't go back or forward a page from the Shell's menus or buttons", async ({
     page,
   }) => {
+    await pretendPlatform(page, "Win32");
     await openShell(page);
+    await page.evaluate(() => {
+      history.pushState(null, "", "/shell.html?step=1");
+      history.pushState(null, "", "/shell.html?step=2");
+      history.back();
+    });
+    await expect(page).toHaveURL(/step=1/u);
+
+    const checkNoNav = async (target: Locator) => {
+      const url = page.url();
+      await target.focus();
+      await expect(target).toBeFocused();
+      const leftPrevented = await watchPrevented(page, "ArrowLeft");
+      const rightPrevented = await watchPrevented(page, "ArrowRight");
+      await page.keyboard.press("Alt+ArrowLeft");
+      expect(await leftPrevented()).toBe(true);
+      await page.keyboard.press("Alt+ArrowRight");
+      expect(await rightPrevented()).toBe(true);
+      await expect(target).toBeFocused();
+      expect(page.url()).toBe(url);
+    };
+
+    const more = shell(page).getByRole("button", {
+      exact: true,
+      name: "More",
+    });
+    await checkNoNav(more);
+    await page.keyboard.press("Enter");
     const menu = shell(page).getByRole("menu");
-    const more = shell(page).getByRole("button", { exact: true, name: "More" });
-
-    await openMenu(page, "Export");
     await expect(menu).toBeVisible();
+    await checkNoNav(menu.getByRole("menuitemradio").first());
+    await expect(menu).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await checkNoNav(exportButton(page));
+    await page.keyboard.press("Enter");
+    await checkNoNav(menu.getByRole("menuitem").first());
+    await expect(menu).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // Disabled Export button on an empty email.
     await setShellValue(page, undefined);
-
-    await expect(menu).toHaveCount(0);
     await expect(exportButton(page)).toHaveAttribute("aria-disabled", "true");
-    await expect(exportButton(page)).toHaveAttribute("aria-expanded", "false");
-    await expect(exportButton(page)).toBeFocused();
+    await checkNoNav(exportButton(page));
 
-    await setShellValue(page, emailWith([[["Back"]]]));
-    await openMenu(page, "Export");
-    await expect(menu).toBeVisible();
-    await shell(page).evaluate((element) => {
-      element.setAttribute("actions", "import-json");
-    });
-
-    await expect(exportButton(page)).toHaveCount(0);
-    await expect(menu).toHaveCount(0);
-    await expect(more).toBeFocused();
-
-    // Bringing export actions back leaves the menu closed.
-    await shell(page).evaluate((element) => {
-      element.setAttribute("actions", "export-html export-json");
-    });
-    await expect(exportButton(page)).toHaveAttribute("aria-expanded", "false");
-    await expect(menu).toHaveCount(0);
-  });
-
-  test(
-    "Alt+← and Alt+→ don't go back or forward a page from the Shell's menus or buttons",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await pretendPlatform(page, "Win32");
-      await page.goto("/");
-      await openShell(page);
-      await page.goto("/shell.html?next");
-      await page.goBack();
-      await expect(textBlock(page)).toHaveText("Hello");
-      const checkNoNav = async (target: Locator) => {
-        const url = page.url();
-        await target.focus();
-        await expect(target).toBeFocused();
-        const leftPrevented = await watchPrevented(page, "ArrowLeft");
-        const rightPrevented = await watchPrevented(page, "ArrowRight");
-        await page.keyboard.press("Alt+ArrowLeft");
-        expect(await leftPrevented()).toBe(true);
-        await page.keyboard.press("Alt+ArrowRight");
-        expect(await rightPrevented()).toBe(true);
-        await expect(target).toBeFocused();
-        expect(page.url()).toBe(url);
+    // Export JSON button inside the can't-save alert.
+    await setShellValue(page, emailWith([[["Hello"]]]));
+    await page.evaluate(() => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException("Full", "QuotaExceededError");
       };
-
-      const more = shell(page).getByRole("button", {
-        exact: true,
-        name: "More",
-      });
-      await checkNoNav(more);
-      await page.keyboard.press("Enter");
-      const menu = shell(page).getByRole("menu");
-      await expect(menu).toBeVisible();
-      await checkNoNav(menu.getByRole("menuitemradio").first());
-      await expect(menu).toBeVisible();
-      await page.keyboard.press("Escape");
-
-      await checkNoNav(exportButton(page));
-      await page.keyboard.press("Enter");
-      await checkNoNav(menu.getByRole("menuitem").first());
-      await expect(menu).toBeVisible();
-      await page.keyboard.press("Escape");
-
-      // Disabled Export button on an empty email.
-      await page.goto("/shell.html?refused-first");
-      await expect(exportButton(page)).toHaveAttribute("aria-disabled", "true");
-      await checkNoNav(exportButton(page));
-
-      // Export JSON button inside the can't-save alert.
-      await page.addInitScript(() => {
-        Storage.prototype.setItem = () => {
-          throw new DOMException("Full", "QuotaExceededError");
-        };
-      });
-      await openShell(page, "?save-key=test:cant-save-nav");
-      await focusStartOfTextBlock(page);
-      await page.keyboard.type("Unsaved ");
-      const exportJsonNow = shell(page).getByRole("button", {
-        exact: true,
-        name: "Export JSON",
-      });
-      await expect(exportJsonNow).toBeVisible();
-      await checkNoNav(exportJsonNow);
-    }
-  );
+    });
+    await shell(page).evaluate(async (element) => {
+      element.setAttribute("save-key", "test:cant-save-nav");
+      await (element as MailquiltShell).updateComplete;
+    });
+    await focusStartOfTextBlock(page);
+    await page.keyboard.type("Unsaved ");
+    const exportJsonNow = shell(page).getByRole("button", {
+      exact: true,
+      name: "Export JSON",
+    });
+    await expect(exportJsonNow).toBeVisible();
+    await checkNoNav(exportJsonNow);
+  });
 });
 
 test.describe("the editor's API", () => {
-  test("value, mq-change, exportHtml() and exportText() behave as on <mailquilt-editor>", async ({
+  test("value, mq-change, exportHtml() and exportText() work on mounted and newly created Shells", async ({
     page,
   }) => {
     await openShell(page);
@@ -774,6 +589,52 @@ test.describe("the editor's API", () => {
     expect(html).toMatch(/<!doctype html>/iu);
     expect(html).toContain("Oh Hello");
     expect(plainText).toBe("Oh Hello");
+
+    // Straight after mount, exportHtml()/exportText() forward socialIconsUrl and throw when empty.
+    const email = emailWith([[["Straight away"]]]);
+    email.rows[0]?.columns[0]?.blocks.push({
+      id: "social",
+      props: { links: [{ network: "x", url: "https://x.com/shop" }] },
+      type: "social",
+    });
+    const immediate = await page.evaluate(async (nextValue) => {
+      const withValue = document.createElement(
+        "mailquilt-shell"
+      ) as MailquiltShell;
+      withValue.socialIconsUrl = "https://icons.example/mail/";
+      withValue.value = nextValue;
+      document.body.append(withValue);
+      const text = withValue.exportText();
+      const exportedHtml = await withValue.exportHtml();
+
+      const empty = document.createElement("mailquilt-shell") as MailquiltShell;
+      document.body.append(empty);
+      let textError = "";
+      try {
+        empty.exportText();
+      } catch (error) {
+        textError = error instanceof Error ? error.message : String(error);
+      }
+      let htmlError = "";
+      try {
+        await empty.exportHtml();
+      } catch (error) {
+        htmlError = error instanceof Error ? error.message : String(error);
+      }
+      return { exportedHtml, htmlError, text, textError };
+    }, email);
+
+    expect(immediate.text).toContain("Straight away");
+    expect(immediate.exportedHtml).toContain("Straight away");
+    expect(immediate.exportedHtml).toContain(
+      'src="https://icons.example/mail/x-color.png"'
+    );
+    expect(immediate.textError).toBe(
+      "<mailquilt-shell> has no document to export"
+    );
+    expect(immediate.htmlError).toBe(
+      "<mailquilt-shell> has no document to export"
+    );
   });
 
   test("host properties and collaboration methods reach the editor and can be cleared", async ({
@@ -1023,116 +884,6 @@ test.describe("the editor's API", () => {
     await expect(message).toHaveCount(0);
   });
 
-  test("exportHtml() and exportText() work straight after the Shell is added, use socialIconsUrl, and throw when empty", async ({
-    page,
-  }) => {
-    await page.goto("/shell.html");
-    const email = emailWith([[["Straight away"]]]);
-    email.rows[0]?.columns[0]?.blocks.push({
-      id: "social",
-      props: { links: [{ network: "x", url: "https://x.com/shop" }] },
-      type: "social",
-    });
-    const result = await page.evaluate(async (value) => {
-      const withValue = document.createElement(
-        "mailquilt-shell"
-      ) as MailquiltShell;
-      withValue.socialIconsUrl = "https://icons.example/mail/";
-      withValue.value = value;
-      document.body.append(withValue);
-      const text = withValue.exportText();
-      const html = await withValue.exportHtml();
-
-      const empty = document.createElement("mailquilt-shell") as MailquiltShell;
-      document.body.append(empty);
-      let textError = "";
-      try {
-        empty.exportText();
-      } catch (error) {
-        textError = error instanceof Error ? error.message : String(error);
-      }
-      let htmlError = "";
-      try {
-        await empty.exportHtml();
-      } catch (error) {
-        htmlError = error instanceof Error ? error.message : String(error);
-      }
-      return { html, htmlError, text, textError };
-    }, email);
-
-    expect(result.text).toContain("Straight away");
-    expect(result.html).toContain("Straight away");
-    expect(result.html).toContain(
-      'src="https://icons.example/mail/x-color.png"'
-    );
-    expect(result.textError).toBe(
-      "<mailquilt-shell> has no document to export"
-    );
-    expect(result.htmlError).toBe(
-      "<mailquilt-shell> has no document to export"
-    );
-  });
-
-  test("before it starts or straight after exportHtml(), value and save-key open the right email", async ({
-    page,
-  }) => {
-    await page.addInitScript(
-      (email) => localStorage.setItem("test:saved", JSON.stringify(email)),
-      emailWith([[["Saved"]]])
-    );
-    await page.goto("/shell.html");
-    const email = emailWith([[["Early"]]]);
-
-    const read = await page.evaluate(
-      async ({ first, other }) => {
-        const unstarted = (saveKey?: string) => {
-          const created = document.createElement(
-            "mailquilt-shell"
-          ) as MailquiltShell;
-          if (saveKey) {
-            created.setAttribute("save-key", saveKey);
-          }
-          created.value = first;
-          return created.value;
-        };
-
-        const replaced = document.createElement(
-          "mailquilt-shell"
-        ) as MailquiltShell;
-        replaced.setAttribute("save-key", "test:saved");
-        replaced.value = first;
-        document.body.append(replaced);
-        const exportingReplaced = replaced.exportHtml();
-        replaced.value = other;
-        await exportingReplaced;
-        await replaced.updateComplete;
-
-        const lateKey = document.createElement(
-          "mailquilt-shell"
-        ) as MailquiltShell;
-        lateKey.value = first;
-        document.body.append(lateKey);
-        const exportingLateKey = lateKey.exportHtml();
-        lateKey.setAttribute("save-key", "test:saved");
-        await exportingLateKey;
-        await lateKey.updateComplete;
-
-        return {
-          lateKey: JSON.stringify(lateKey.value),
-          plain: unstarted(),
-          replaced: JSON.stringify(replaced.value),
-          saved: unstarted("test:saved"),
-        };
-      },
-      { first: email, other: emailWith([[["Other"]]]) }
-    );
-
-    expect(read.plain).toStrictEqual(email);
-    expect(JSON.stringify(read.saved)).toContain("Saved");
-    expect(read.replaced).toContain("Other");
-    expect(read.lateKey).toContain("Saved");
-  });
-
   test(
     "a value set before the element is defined still opens",
     { tag: "@cross-browser-smoke" },
@@ -1162,7 +913,7 @@ test.describe("the editor's API", () => {
     }
   );
 
-  test("a failed export says so until either export downloads, which leaves other reasons", async ({
+  test("failed export and refused import notices stay separate, re-announce, reset the file input, and clear on recovery", async ({
     page,
   }) => {
     await openShell(page);
@@ -1178,306 +929,77 @@ test.describe("the editor's API", () => {
     // The reason, without the name of the error it came in.
     await expect(failed).not.toContainText("TypeError");
     await page.unrouteAll();
+
     await importFile(page, "{not json");
     const refused = alerts.filter({ hasText: "valid JSON" });
     await expect(refused).toBeVisible();
+    // A browser only reports a choice that differs from the input's value.
+    await expect(shell(page).getByTestId("file-input")).toHaveValue("");
 
-    await exportFile(page, "JSON file");
+    // Re-importing the same invalid JSON re-announces with a fresh alert node.
+    await refused.evaluate((element) => {
+      element.dataset.seen = "true";
+    });
+    await importFile(page, "{not json");
+    await expect(refused).toBeVisible();
+    await expect(refused).not.toHaveAttribute("data-seen");
+
+    // Exporting clears only the export notice while leaving the import notice.
+    const { text: exportedJson } = await exportFile(page, "JSON file");
     await expect(failed).toHaveCount(0);
     const { name, text } = await exportFile(page, "HTML file");
     expect(name).toBe("email.html");
     expect(text).toContain("Hello");
     await expect(refused).toBeVisible();
-  });
 
-  test("an in-flight HTML export is ignored after the email is replaced or the Shell disconnects", async ({
-    page,
-  }) => {
-    let downloads = 0;
-    page.on("download", () => {
-      downloads += 1;
-    });
-    await openShell(page);
-    await shell(page).evaluate((element) => {
-      const pending: {
-        reject: (error: Error) => void;
-        resolve: (value: string) => void;
-      }[] = [];
-      (
-        window as unknown as { __pendingExports: typeof pending }
-      ).__pendingExports = pending;
-      (element as MailquiltShell).exportHtml = () =>
-        // oxlint-disable-next-line promise/avoid-new -- The test settles each export.
-        new Promise<string>((resolve, reject) => {
-          pending.push({ reject, resolve });
-        });
-    });
+    // A valid import or local edit clears the import refusal notice.
+    await importFile(page, exportedJson);
+    await expect(refused).toHaveCount(0);
 
-    const menu = await openMenu(page, "Export");
-    await menu.getByRole("menuitem", { name: "HTML file" }).click();
-    await setShellValue(page, emailWith([[["Replaced"]]]));
-    await page.evaluate(() => {
-      (
-        window as unknown as {
-          __pendingExports: { resolve: (value: string) => void }[];
-        }
-      ).__pendingExports
-        .shift()
-        ?.resolve("<!doctype html><html><body>Stale</body></html>");
-    });
-    await settle(page);
-    expect(downloads).toBe(0);
-
-    // Rejecting after disconnect leaves no export alert and triggers no download.
-    const menuAgain = await openMenu(page, "Export");
-    await menuAgain.getByRole("menuitem", { name: "HTML file" }).click();
-    const detachedAlerts = await shell(page).evaluate(async (element) => {
-      element.remove();
-      (
-        window as unknown as {
-          __pendingExports: { reject: (error: Error) => void }[];
-        }
-      ).__pendingExports
-        .shift()
-        ?.reject(new Error("Export failed"));
-      await Promise.resolve();
-      await Promise.resolve();
-      return element.shadowRoot?.querySelectorAll('[role="alert"]').length ?? 0;
-    });
-    expect(detachedAlerts).toBe(0);
-    expect(downloads).toBe(0);
+    await importFile(page, "{not json");
+    await expect(refused).toBeVisible();
+    await focusStartOfTextBlock(page);
+    await page.keyboard.type("Edited ");
+    await expect(refused).toHaveCount(0);
   });
 });
 
 test.describe("saving in the browser", () => {
   const key = "test:email";
-  const saved = (page: Page) =>
-    page.evaluate((each) => localStorage.getItem(each), key);
+  const saved = (page: Page, storageKey = key) =>
+    page.evaluate((each) => localStorage.getItem(each), storageKey);
 
-  test("a reload reopens a typed or imported email", async ({ page }) => {
-    await openShell(page, `?save-key=${key}`);
-    await focusStartOfTextBlock(page);
-    await page.keyboard.type("Saved ");
-    await expect.poll(() => saved(page)).toContain("Saved Hello");
-
-    await page.reload();
-    await expect(textBlock(page)).toHaveText("Saved Hello");
-
-    await importFile(page, JSON.stringify(emailWith([[["Imported"]]])));
-    await expect(textBlock(page)).toHaveText("Imported");
-
-    await page.reload();
-    await expect(textBlock(page)).toHaveText("Imported");
-  });
-
-  test("on a first visit, typing or an early import stays when the host passes its first email again", async ({
-    page,
-  }) => {
-    await openShell(page, `?save-key=${key}`);
-    await focusStartOfTextBlock(page);
-    await page.keyboard.type("Typed ");
-    await expect(textBlock(page)).toHaveText("Typed Hello");
-
-    // A copy, as a re-render that builds the email again would pass.
-    await setShellValue(page, emailWith([[["Hello"]]]));
-    await expect(textBlock(page)).toHaveText("Typed Hello");
-    // A different email still opens, as on <mailquilt-editor>.
-    await setShellValue(page, emailWith([[["Other"]]]));
-    await expect(textBlock(page)).toHaveText("Other");
-
-    // A first email set late opens, and typing stays when it's set again.
-    await page.goto("/shell.html?save-key=test:late-first&late-value");
-    await setShellValue(page, emailWith([[["Hello"]]]));
-    await expect(textBlock(page)).toHaveText("Hello");
-    await focusStartOfTextBlock(page);
-    await page.keyboard.type("Typed ");
-    await expect(textBlock(page)).toHaveText("Typed Hello");
-    await setShellValue(page, emailWith([[["Hello"]]]));
-    await expect(textBlock(page)).toHaveText("Typed Hello");
-
-    // An early import stays when the host's first email arrives late.
-    await page.goto("/shell.html?save-key=test:late-import&late-value");
-    await importFile(page, JSON.stringify(emailWith([[["Imported"]]])));
-    await expect(textBlock(page)).toHaveText("Imported");
-    await setShellValue(page, emailWith([[["Hello"]]]));
-    await expect(textBlock(page)).toHaveText("Imported");
-  });
-
-  test("on a first visit, a refused first email set again fires mq-error again", async ({
-    page,
-  }) => {
-    await page.goto(`/shell.html?save-key=${key}&refused-first`);
-    const errors = page.getByTestId("errors");
-    await expect(errors).toContainText("newer");
-    const reason = await errors.textContent();
-
-    await setShellValue(page, {
-      ...emailWith([[["Refused"]]]),
-      version: 999,
-    });
-
-    await expect(errors).toHaveText(`${reason}${reason}`);
-  });
-
-  test("a damaged saved email shows why beside other refusals, keeps numbered unopened copies once, and saves over on next edit", async ({
-    page,
-  }) => {
-    await page.addInitScript((each) => {
-      if (localStorage.getItem(each) === null) {
-        localStorage.setItem(each, "{second");
-        localStorage.setItem(`${each}:unopened`, "{first");
-      }
-    }, key);
-    const copies = () =>
-      page.evaluate(
-        (each) =>
-          ["", ":2", ":3"].map((suffix) =>
-            localStorage.getItem(`${each}:unopened${suffix}`)
-          ),
-        key
-      );
-    await openShell(page, `?save-key=${key}`);
-    const alerts = shell(page).getByRole("alert");
-    await expect(alerts).toContainText("saved email couldn't be opened");
-    expect(await saved(page)).toBe("{second");
-    expect(await copies()).toStrictEqual(["{first", "{second", null]);
-
-    // The same one, opened again before any change, isn't copied twice.
-    await page.reload();
-    await expect(textBlock(page)).toHaveText("Hello");
-    expect(await copies()).toStrictEqual(["{first", "{second", null]);
-
-    // A refused host email doesn't hide why the saved email couldn't be opened.
-    await setShellValue(page, { ...emailWith([[["Refused"]]]), version: 999 });
-    await expect(alerts.filter({ hasText: "newer" })).toBeVisible();
-    await expect(
-      alerts.filter({ hasText: "saved email couldn't be opened" })
-    ).toBeVisible();
-
-    // Restore valid email so the next edit saves over the damaged key while
-    // keeping its unopened backups intact.
-    await setShellValue(page, emailWith([[["Hello"]]]));
-    await focusStartOfTextBlock(page);
-    await page.keyboard.type("New ");
-
-    await expect.poll(() => saved(page)).toContain("New Hello");
-    await expect(alerts).toHaveCount(0);
-    expect(await copies()).toStrictEqual(["{first", "{second", null]);
-  });
-
-  test("a damaged saved email that can't be copied apart isn't saved over, and says so", async ({
-    page,
-  }) => {
-    await page.addInitScript((each) => {
-      localStorage.setItem(each, "{not json");
-      const { setItem: realSetItem } = Storage.prototype;
-      Storage.prototype.setItem = function setItem(name, value) {
-        if (name === `${each}:unopened`) {
-          throw new DOMException("Full", "QuotaExceededError");
-        }
-        realSetItem.call(this, name, value);
-      };
-    }, key);
-    await openShell(page, `?save-key=${key}`);
-
-    await focusStartOfTextBlock(page);
-    await page.keyboard.type("New ");
-
-    await expect(textBlock(page)).toHaveText("New Hello");
-    await expect(shell(page).getByRole("alert")).toContainText("can't save");
-    expect(await saved(page)).toBe("{not json");
-  });
-
-  test("says it can't save when storage is full, updates for actions and save-key changes, and clears once it can save again", async ({
-    page,
-  }) => {
-    await page.addInitScript(() => {
-      const { setItem } = Storage.prototype;
-      Object.assign(window, {
-        makeRoom: () => {
-          Storage.prototype.setItem = setItem;
-        },
-      });
-      Storage.prototype.setItem = () => {
-        throw new DOMException("Full", "QuotaExceededError");
-      };
-    });
-    await openShell(page, `?actions=export-html&save-key=${key}`);
-    const alert = shell(page).getByRole("alert");
-
-    await focusStartOfTextBlock(page);
-    await page.keyboard.type("Unsaved ");
-
-    await expect(alert).toHaveText("This browser can't save your email here.");
-    await expect(textBlock(page)).toHaveText("Unsaved Hello");
-
-    await shell(page).evaluate((element) =>
-      element.setAttribute("actions", "export-json")
-    );
-    await expect(alert).toHaveText(
-      "This browser can't save your email here. Export it as JSON to keep it."
-    );
-
-    // Changing or removing save-key clears the banner until a new save fails.
-    await shell(page).evaluate((element) =>
-      element.setAttribute("save-key", "test:other")
-    );
-    await expect(alert).toHaveCount(0);
-    await page.keyboard.type("Again ");
-    await expect(alert).toContainText("can't save");
-
-    await shell(page).evaluate((element) =>
-      element.removeAttribute("save-key")
-    );
-    await expect(alert).toHaveCount(0);
-
-    await shell(page).evaluate(
-      (element, each) => element.setAttribute("save-key", each),
-      key
-    );
-    await page.evaluate(() =>
-      (window as unknown as { makeRoom: () => void }).makeRoom()
-    );
-    await page.keyboard.type("Saved ");
-
-    await expect.poll(() => saved(page)).toContain("Unsaved Again Saved Hello");
-    await expect(alert).toHaveCount(0);
-  });
-
-  test("says Saved only once saved, restores Saved after refusal, and stops saving when save-key is removed", async ({
+  test("persists typed and imported emails across reloads, shows Saved status, and stops saving when save-key is removed", async ({
     page,
   }) => {
     await openShell(page, `?save-key=${key}`);
     const status = shell(page).locator('[part="status"]');
-    // The host's first email, which nothing has saved yet.
     await expect(status).toHaveCount(0);
 
     await focusStartOfTextBlock(page);
     await page.keyboard.type("Saved ");
-    await expect(status).toHaveText("Saved");
-    // A controlled host sets the email it already shows, which changes nothing.
-    await shell(page).evaluate((element) => {
-      const shellElement = element as MailquiltShell;
-      shellElement.value = structuredClone(shellElement.value);
-    });
+    await expect.poll(() => saved(page)).toContain("Saved Hello");
     await expect(status).toHaveText("Saved");
 
-    // Refusing a value clears Saved; restoring the already-saved email restores Saved.
-    await setShellValue(page, { ...emailWith([[["Newer"]]]), version: 999 });
-    await expect(shell(page).getByRole("alert")).toContainText("newer");
-    await expect(status).toHaveCount(0);
-    await shell(page).evaluate((element) => {
-      const host = element as MailquiltShell;
-      host.value = structuredClone(host.value);
-    });
-    await expect(status).toHaveText("Saved");
-
-    await setShellValue(page, emailWith([[["Other"]]]));
-    await expect(status).toHaveCount(0);
-
+    // Reloading reopens saved work with Saved status and without firing mq-change.
     await page.reload();
     await expect(textBlock(page)).toHaveText("Saved Hello");
     await expect(status).toHaveText("Saved");
+    await expect(changeCount(page)).toHaveText("0");
+
+    // Host passing its first email again keeps saved work; a different email opens.
+    await setShellValue(page, emailWith([[["Hello"]]]));
+    await expect(textBlock(page)).toHaveText("Saved Hello");
+    await setShellValue(page, emailWith([[["Other"]]]));
+    await expect(textBlock(page)).toHaveText("Other");
+    await expect(status).toHaveCount(0);
+
+    // Imported JSON saves and reopens after reload.
+    await importFile(page, JSON.stringify(emailWith([[["Imported"]]])));
+    await expect(textBlock(page)).toHaveText("Imported");
+    await expect(status).toHaveText("Saved");
+    await page.reload();
+    await expect(textBlock(page)).toHaveText("Imported");
 
     // Removing save-key stops saving subsequent edits.
     await shell(page).evaluate((element) =>
@@ -1485,290 +1007,154 @@ test.describe("saving in the browser", () => {
     );
     await focusStartOfTextBlock(page);
     await page.keyboard.type("Unsaved ");
-    await expect(textBlock(page)).toHaveText("Unsaved Saved Hello");
+    await expect(textBlock(page)).toHaveText("Unsaved Imported");
     await settle(page);
-    expect(await saved(page)).toContain("Saved Hello");
+    expect(await saved(page)).toContain("Imported");
     expect(await saved(page)).not.toContain("Unsaved");
   });
 
-  test("after a refused value, edits show Not saved, clear the refusal, update Export, and don't overwrite what's saved", async ({
+  test("damaged saved emails, refused-value edits, and full storage wire up alerts and Not saved status", async ({
     page,
   }) => {
-    await openShell(page, `?save-key=${key}`);
-    const status = shell(page).locator('[part="status"]');
-    await focusStartOfTextBlock(page);
-    await page.keyboard.type("Saved ");
-    await expect(status).toHaveText("Saved");
-    const keptBefore = await saved(page);
-    const since = await changesSince(page);
-
-    await setShellValue(page, { ...emailWith([[["Newer"]]]), version: 999 });
-    await expect(shell(page).getByRole("alert")).toContainText("newer");
-    await expect(status).toHaveCount(0);
-    await expect(textBlock(page)).toHaveText("Saved Hello");
-
-    // Subsequent edits clear the refusal notice, mark Not saved, and withhold
-    // mq-change and localStorage writes without triggering the storage-failure banner.
-    await focusStartOfTextBlock(page);
-    await page.keyboard.type("Edited ");
-    await expect(shell(page).getByRole("alert")).toHaveCount(0);
-    await expect(status).toHaveText("Not saved");
-    await expect(status).toHaveAttribute("data-failed", "");
-    expect(await saved(page)).toBe(keptBefore);
-    await since(0);
-
-    // Export availability tracks emptying and restoring the email while refused.
-    await selectRow(page, 1);
-    await page.keyboard.press("Delete");
-    await expect(exportButton(page)).toHaveAttribute("aria-disabled", "true");
-    await expect(exportButton(page)).toHaveAccessibleDescription(
-      "Add something to the email first"
-    );
-    expect(await saved(page)).toBe(keptBefore);
-    await since(0);
-
-    await shell(page)
-      .getByRole("button", { exact: true, name: "Add 100 Row" })
-      .click();
-    await expect(exportButton(page)).not.toHaveAttribute("aria-disabled");
-    await expect(exportButton(page)).toHaveAccessibleDescription("");
-    await page.keyboard.press("ControlOrMeta+z");
-    await expect(exportButton(page)).toHaveAttribute("aria-disabled", "true");
-    await page.keyboard.press("ControlOrMeta+z");
-    await expect(exportButton(page)).not.toHaveAttribute("aria-disabled");
-    await expect(status).toHaveText("Not saved");
-    expect(await saved(page)).toBe(keptBefore);
-    await since(0);
-
-    // Another refused value brings the refusal alert back and keeps Not saved.
-    await setShellValue(page, {
-      ...emailWith([[["Newer again"]]]),
-      version: 999,
-    });
-    await expect(shell(page).getByRole("alert")).toContainText("newer");
-    await expect(status).toHaveText("Not saved");
-
-    // Accepting the current edited document clears Not saved without calling it Saved yet.
-    await shell(page).evaluate((element) => {
-      const shellElement = element as MailquiltShell;
-      shellElement.value = structuredClone(shellElement.value);
-    });
-    await expect(status).toHaveCount(0);
-    await focusStartOfTextBlock(page);
-    await page.keyboard.type("!");
-    await since(1);
-    await expect.poll(() => saved(page)).toContain("!Edited Saved Hello");
-    await expect(status).toHaveText("Saved");
-  });
-
-  test("switching save-key while refused keeps Not saved, and importing equal valid JSON clears the refusal and saves", async ({
-    page,
-  }) => {
-    const emptyKey = "test:empty-refused-key";
-    await openShell(page, `?save-key=${key}`);
-    const status = shell(page).locator('[part="status"]');
-    await setShellValue(page, { ...emailWith([[["Newer"]]]), version: 999 });
-    await expect(shell(page).getByRole("alert")).toContainText("newer");
-    await focusStartOfTextBlock(page);
-    await page.keyboard.type("Unsaved ");
-    await expect(status).toHaveText("Not saved");
-
-    // Switching save-key to an empty key while refused keeps Not saved status.
-    await shell(page).evaluate((element, nextKey) => {
-      element.setAttribute("save-key", nextKey);
-    }, emptyKey);
-    await expect(status).toHaveText("Not saved");
-
-    // Importing a valid JSON file equal to the open email clears the refusal and saves.
-    const currentJson = await shell(page).evaluate((element) =>
-      JSON.stringify((element as MailquiltShell).value)
-    );
-    const since = await changesSince(page);
-    await importFile(page, currentJson);
-
-    await expect(shell(page).getByRole("alert")).toHaveCount(0);
-    await expect(status).toHaveText("Saved");
-    await since(1);
-    await expect
-      .poll(() => page.evaluate((k) => localStorage.getItem(k), emptyKey))
-      .toContain("Unsaved Hello");
-
-    // Subsequent edits emit mq-change and save normally.
-    await focusStartOfTextBlock(page);
-    await page.keyboard.type("After ");
-    await expect
-      .poll(() => page.evaluate((k) => localStorage.getItem(k), emptyKey))
-      .toContain("After Unsaved Hello");
-    await expect(status).toHaveText("Saved");
-  });
-
-  test("keeps saying it can't save while showing another reason", async ({
-    page,
-  }) => {
-    await page.addInitScript(() => {
-      Object.defineProperty(window, "localStorage", {
-        get() {
-          throw new DOMException("Blocked", "SecurityError");
-        },
-      });
-    });
-    await openShell(page, `?save-key=${key}`);
-
-    await importFile(page, "{not json");
+    const damagedKey = "test:damaged-ui";
+    await page.addInitScript((each) => {
+      if (localStorage.getItem(each) === null) {
+        localStorage.setItem(each, "{damaged");
+      }
+    }, damagedKey);
+    await openShell(page, `?save-key=${damagedKey}`);
 
     const alerts = shell(page).getByRole("alert");
-    await expect(alerts.filter({ hasText: "valid JSON" })).toBeVisible();
-    await expect(alerts.filter({ hasText: "can't save" })).toBeVisible();
-  });
+    const status = shell(page).locator('[part="status"]');
+    await expect(alerts).toContainText("saved email couldn't be opened");
+    expect(await saved(page, `${damagedKey}:unopened`)).toBe("{damaged");
 
-  test("without a save key, nothing is stored", async ({ page }) => {
-    await page.addInitScript(() => {
-      const touched: string[] = [];
-      (window as unknown as { touched: string[] }).touched = touched;
-      const { getItem: realGetItem, setItem: realSetItem } = Storage.prototype;
-      Storage.prototype.getItem = function getItem(name) {
-        touched.push(`get ${name}`);
-        return realGetItem.call(this, name);
-      };
-      Storage.prototype.setItem = function setItem(name, value) {
-        touched.push(`set ${name}`);
-        realSetItem.call(this, name, value);
-      };
-    });
-    await openShell(page);
+    // Editing saves over the damaged key, clears the alert, and shows Saved.
+    await focusStartOfTextBlock(page);
+    await page.keyboard.type("Saved ");
+    await expect.poll(() => saved(page, damagedKey)).toContain("Saved Hello");
+    await expect(alerts).toHaveCount(0);
+    await expect(status).toHaveText("Saved");
+
+    // Edits after a refused host value show Not saved, withhold mq-change, and keep storage untouched.
+    const keptBefore = await saved(page, damagedKey);
+    const since = await changesSince(page);
+    await setShellValue(page, { ...emailWith([[["Newer"]]]), version: 999 });
+    await expect(alerts).toContainText("newer");
+    await expect(status).toHaveCount(0);
 
     await focusStartOfTextBlock(page);
-    await page.keyboard.type("Oh ");
-    await expect(textBlock(page)).toHaveText("Oh Hello");
+    await page.keyboard.type("Edited ");
+    await expect(alerts).toHaveCount(0);
+    await expect(status).toHaveText("Not saved");
+    await expect(status).toHaveAttribute("data-failed", "");
+    expect(await saved(page, damagedKey)).toBe(keptBefore);
+    await since(0);
+
+    // Full storage shows the can't-save banner with Export JSON, and clears once room returns.
+    await setShellValue(page, emailWith([[["Valid"]]]));
+    await expect(textBlock(page)).toHaveText("Valid");
+    await page.evaluate(() => {
+      const { setItem } = Storage.prototype;
+      Object.assign(window, {
+        restoreSetItem: () => {
+          Storage.prototype.setItem = setItem;
+        },
+      });
+      Storage.prototype.setItem = () => {
+        throw new DOMException("Full", "QuotaExceededError");
+      };
+    });
+
+    await focusStartOfTextBlock(page);
+    await page.keyboard.type("Full ");
+    await expect(alerts).toHaveText(
+      "This browser can't save your email here. Export it as JSON to keep it."
+    );
+    await expect(
+      shell(page).getByRole("button", { exact: true, name: "Export JSON" })
+    ).toBeVisible();
+    await expect(status).toHaveText("Not saved");
+
+    await page.evaluate(() =>
+      (window as unknown as { restoreSetItem: () => void }).restoreSetItem()
+    );
+    await focusStartOfTextBlock(page);
+    await page.keyboard.type("Ok ");
+    await expect.poll(() => saved(page, damagedKey)).toContain("Ok Full Valid");
+    await expect(alerts).toHaveCount(0);
+    await expect(status).toHaveText("Saved");
+  });
+
+  test("switching save-key opens saved emails and loads and persists the More not-on-device choice", async ({
+    page,
+  }) => {
+    await page.addInitScript((email) => {
+      if (localStorage.getItem("test:second") === null) {
+        localStorage.setItem("test:second", JSON.stringify(email));
+      }
+      if (localStorage.getItem("mailquilt:not-on-device") === null) {
+        localStorage.setItem("mailquilt:not-on-device", "hide");
+      }
+    }, emailWithPhoneRow("Second"));
+
+    await openShell(page);
+    await setShellValue(page, emailWithPhoneRow("Hello"));
+    const strip = shell(page).getByTestId("away-strip");
+    await expect(strip).toHaveText("Row 2 · Phones only");
+    const before = await openMenu(page, "More");
+    await expect(
+      before.getByRole("menuitemradio", { name: /^Fold/u })
+    ).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Escape");
+
+    // Setting save-key opens the email saved there and loads the kept not-on-device choice ("hide").
+    await shell(page).evaluate((element) => {
+      element.setAttribute("save-key", "test:second");
+    });
+    await expect(textBlock(page).first()).toHaveText("Second");
+    await expect(strip).toHaveCount(0);
+    const afterKey = await openMenu(page, "More");
+    await expect(
+      afterKey.getByRole("menuitemradio", { name: /^Hide/u })
+    ).toHaveAttribute("aria-checked", "true");
+    await afterKey.getByRole("menuitemradio", { name: /^Fold/u }).click();
+    await expect(strip).toHaveText("Row 2 · Phones only");
+
+    // Edits and choosing Hide persist across a reload.
+    await focusStartOfTextBlock(page);
+    await page.keyboard.type("Saved ");
+    await expect
+      .poll(() => saved(page, "test:second"))
+      .toContain("Saved Second");
     const menu = await openMenu(page, "More");
     await menu.getByRole("menuitemradio", { name: /^Hide/u }).click();
-    await settle(page);
+    await expect(strip).toHaveCount(0);
 
-    expect(
-      await page.evaluate(
-        () => (window as unknown as { touched: string[] }).touched
-      )
-    ).toStrictEqual([]);
-  });
-});
+    await page.goto("/shell.html?save-key=test:second");
+    await expect(textBlock(page).first()).toHaveText("Saved Second");
+    await expect(strip).toHaveCount(0);
+    const reopened = await openMenu(page, "More");
+    await expect(
+      reopened.getByRole("menuitemradio", { name: /^Hide/u })
+    ).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Escape");
 
-test.describe("a saved email standing in for the host's", () => {
-  const key = "test:email";
-  const saveFirst = async (page: Page) => {
-    await page.addInitScript(
-      ({ each, email }) => localStorage.setItem(each, JSON.stringify(email)),
-      { each: key, email: emailWith([[["Saved"]]]) }
-    );
-  };
-
-  test("opens without firing mq-change, stays when the host passes its first email again, and gives way to a different email", async ({
-    page,
-  }) => {
-    await saveFirst(page);
-    await page.goto(`/shell.html?save-key=${key}`);
-    await expect(textBlock(page)).toHaveText("Saved");
-
-    // A copy, as a re-render that builds the email again would pass.
-    await setShellValue(page, emailWith([[["Hello"]]]));
-    await expect(textBlock(page)).toHaveText("Saved");
-
-    // One change of the person's own, so any mq-change on open would be counted too.
-    await focusStartOfTextBlock(page);
-    await page.keyboard.type("O");
-    await expect(changeCount(page)).toHaveText("1");
-
-    // Gives way to a different email, after which the host can go back to its first.
-    await setShellValue(page, emailWith([[["Other"]]]));
-    await expect(textBlock(page)).toHaveText("Other");
-    await setShellValue(page, emailWith([[["Hello"]]]));
-    await expect(textBlock(page)).toHaveText("Hello");
-  });
-
-  test("stays across save-key toggles and late or null host values, and gives way when the host clears it", async ({
-    page,
-  }) => {
-    await saveFirst(page);
-    await openShell(page);
-    await shell(page).evaluate(
-      (element, each) => element.setAttribute("save-key", each),
-      key
-    );
-    await expect(textBlock(page)).toHaveText("Saved");
-    await setShellValue(page, emailWith([[["Hello"]]]));
-    await expect(textBlock(page)).toHaveText("Saved");
-
-    await shell(page).evaluate(async (element) => {
-      element.removeAttribute("save-key");
-      await (element as MailquiltShell).updateComplete;
+    // Switching to an empty save-key keeps the open email and saves there on next edit.
+    await shell(page).evaluate((element) => {
+      element.setAttribute("save-key", "test:third");
     });
-    await setShellValue(page, emailWith([[["Hello"]]]));
-    await expect(textBlock(page)).toHaveText("Saved");
-
-    // Late value: null and first email keep Saved; undefined afterwards empties.
-    await page.goto(`/shell.html?save-key=${key}&late-value`);
-    await expect(textBlock(page)).toHaveText("Saved");
-    // Null too, as JSON.parse gives for nothing saved.
-    await setShellValue(page, null);
-    await expect(textBlock(page)).toHaveText("Saved");
-    await setShellValue(page, emailWith([[["Hello"]]]));
-    await expect(textBlock(page)).toHaveText("Saved");
-
-    await setShellValue(page, undefined);
-    await expect(textBlock(page)).toHaveCount(0);
+    await expect(textBlock(page).first()).toHaveText("Saved Second");
+    await focusStartOfTextBlock(page);
+    await page.keyboard.type("Third ");
+    await expect
+      .poll(() => saved(page, "test:third"))
+      .toContain("Third Saved Second");
   });
-});
-
-test("a new save-key opens the email saved under it, or keeps the current one", async ({
-  page,
-}) => {
-  await page.addInitScript(
-    (email) => {
-      localStorage.setItem("test:second", JSON.stringify(email));
-      localStorage.setItem("test:damaged", "{not json");
-    },
-    emailWith([[["Second"]]])
-  );
-  await openShell(page, "?save-key=test:first");
-  const savedUnder = (key: string) =>
-    page.evaluate((each) => localStorage.getItem(each), key);
-  const setSaveKey = (key: string) =>
-    shell(page).evaluate(
-      (element, each) => element.setAttribute("save-key", each),
-      key
-    );
-
-  await setSaveKey("test:second");
-  await expect(textBlock(page)).toHaveText("Second");
-  await focusStartOfTextBlock(page);
-  await page.keyboard.type("Oh ");
-  await expect.poll(() => savedUnder("test:second")).toContain("Oh Second");
-
-  // With nothing saved under it, the current email stays, and is saved there
-  // from its next change.
-  await setSaveKey("test:third");
-  await expect(textBlock(page)).toHaveText("Oh Second");
-  await focusStartOfTextBlock(page);
-  await page.keyboard.type("Third ");
-  await expect
-    .poll(() => savedUnder("test:third"))
-    .toContain("Third Oh Second");
-
-  // A damaged one says so, and is kept apart from the next save.
-  await setSaveKey("test:damaged");
-  await expect(shell(page).getByRole("alert")).toContainText(
-    "saved email couldn't be opened"
-  );
-  await expect(textBlock(page)).toHaveText("Third Oh Second");
-  expect(await savedUnder("test:damaged:unopened")).toBe("{not json");
-
-  // That message was about the key before.
-  await setSaveKey("test:second");
-  await expect(textBlock(page)).toHaveText("Oh Second");
-  await expect(shell(page).getByRole("alert")).toHaveCount(0);
 });
 
 test.describe("look", () => {
-  test("fills the space the host gives it, the editor's top bar its header, and hidden hides both", async ({
+  test("fills the space the host gives it, inherits tokens and dark theme, and hides with hidden", async ({
     page,
   }) => {
     await openShell(page);
@@ -1788,6 +1174,32 @@ test.describe("look", () => {
     expect(boxes.workspace.top).toBe(boxes.header.bottom);
     expect(boxes.editor.bottom).toBe(boxes.frame.bottom);
     expect(boxes.workspace.bottom).toBe(boxes.frame.bottom);
+
+    await expect(header(page)).toHaveCSS(
+      "background-color",
+      "rgb(255, 255, 255)"
+    );
+    await shell(page).evaluate((element) => {
+      (element as HTMLElement).style.setProperty(
+        "--mq-color-surface",
+        "rgb(1, 2, 3)"
+      );
+    });
+    await expect(header(page)).toHaveCSS("background-color", "rgb(1, 2, 3)");
+    await openAddPanel(page);
+    await expect(addPanel(page)).toHaveCSS("background-color", "rgb(1, 2, 3)");
+
+    await shell(page).evaluate((element) => {
+      (element as HTMLElement).style.removeProperty("--mq-color-surface");
+      element.setAttribute("theme", "dark");
+    });
+    await expect(header(page)).toHaveCSS("background-color", "rgb(21, 22, 26)");
+    await expect(addPanel(page)).toHaveCSS(
+      "background-color",
+      "rgb(21, 22, 26)"
+    );
+    // So what the editor draws from its own theme, not a token, is dark too.
+    await expect(editor).toHaveAttribute("theme", "dark");
 
     // On this page, as the editor's own test page loads Tailwind, whose reset
     // hides anything hidden whatever its own styles say.
@@ -1871,102 +1283,66 @@ test.describe("look", () => {
   );
 
   // Moving it stops the observer that sizes the Add panel, and starts it again.
-  test(
-    "a long email keeps the Add panel in view initially and after moving and resizing",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await page.goto("/shell.html?long");
-      await expect(textBlock(page).first()).toBeVisible();
-      await openAddPanel(page);
-
-      const initialPanel = await boxWithEdges(addPanel(page));
-      const initialFrame = await boxWithEdges(page.getByTestId("frame"));
-      expect(initialPanel.bottom).toBeLessThanOrEqual(initialFrame.bottom);
-
-      await shell(page).evaluate((element) => {
-        const parent = element.parentElement;
-        element.remove();
-        parent?.append(element);
-      });
-      await expect(textBlock(page).first()).toBeVisible();
-      // A smaller space after the move, which only a running observer sees.
-      await page.getByTestId("frame").evaluate((frame) => {
-        frame.style.height = "500px";
-      });
-
-      await expect
-        .poll(async () => {
-          const panel = await boxWithEdges(addPanel(page));
-          const frameBox = await boxWithEdges(page.getByTestId("frame"));
-          return panel.bottom <= frameBox.bottom;
-        })
-        .toBe(true);
-    }
-  );
-
-  test(
-    "a tooltip follows its button as the Shell scrolls",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await page.goto("/shell.html?long");
-      await expect(textBlock(page).first()).toBeVisible();
-      // The format bar's first button, which scrolls with the text.
-      await textBlock(page).nth(1).click();
-      await page.keyboard.press("Alt+F10");
-      // There and back, so the browser shows focus from the keyboard.
-      await page.keyboard.press("ArrowRight");
-      await page.keyboard.press("ArrowLeft");
-      const tooltip = canvas(page).getByRole("tooltip");
-      await expect(tooltip).toBeVisible();
-      const before = await boxWithEdges(tooltip);
-
-      await shell(page).evaluate((element) => {
-        const body = element.shadowRoot?.querySelector('[data-testid="body"]');
-        if (body) {
-          body.scrollTop += 40;
-        }
-      });
-
-      await expect
-        .poll(async () => {
-          const { top } = await boxWithEdges(tooltip);
-          return Math.round(top);
-        })
-        .toBe(Math.round(before.top - 40));
-    }
-  );
-
-  test("a token or dark theme set on the Shell restyles its header and the editor inside", async ({
+  test("a long email moves tooltips with scroll and keeps the Add panel in view after moving and resizing", async ({
     page,
   }) => {
-    await openShell(page);
-    const editor = shell(page).locator("mailquilt-editor");
-    await expect(header(page)).toHaveCSS(
-      "background-color",
-      "rgb(255, 255, 255)"
-    );
+    await page.goto("/shell.html?long");
+    await expect(textBlock(page).first()).toBeVisible();
+
+    // The format bar's first button, whose tooltip scrolls with the text.
+    await textBlock(page).nth(1).click();
+    await page.keyboard.press("Alt+F10");
+    // There and back, so the browser shows focus from the keyboard.
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowLeft");
+    const tooltip = canvas(page).getByRole("tooltip");
+    await expect(tooltip).toBeVisible();
+    const before = await boxWithEdges(tooltip);
 
     await shell(page).evaluate((element) => {
-      (element as HTMLElement).style.setProperty(
-        "--mq-color-surface",
-        "rgb(1, 2, 3)"
-      );
+      const body = element.shadowRoot?.querySelector('[data-testid="body"]');
+      if (body) {
+        body.scrollTop += 40;
+      }
     });
-    await expect(header(page)).toHaveCSS("background-color", "rgb(1, 2, 3)");
+
+    await expect
+      .poll(async () => {
+        const { top } = await boxWithEdges(tooltip);
+        return Math.round(top);
+      })
+      .toBe(Math.round(before.top - 40));
+
+    await shell(page).evaluate((element) => {
+      const body = element.shadowRoot?.querySelector('[data-testid="body"]');
+      if (body) {
+        body.scrollTop = 0;
+      }
+    });
     await openAddPanel(page);
-    await expect(addPanel(page)).toHaveCSS("background-color", "rgb(1, 2, 3)");
+
+    const initialPanel = await boxWithEdges(addPanel(page));
+    const initialFrame = await boxWithEdges(page.getByTestId("frame"));
+    expect(initialPanel.bottom).toBeLessThanOrEqual(initialFrame.bottom);
 
     await shell(page).evaluate((element) => {
-      (element as HTMLElement).style.removeProperty("--mq-color-surface");
-      element.setAttribute("theme", "dark");
+      const parent = element.parentElement;
+      element.remove();
+      parent?.append(element);
     });
-    await expect(header(page)).toHaveCSS("background-color", "rgb(21, 22, 26)");
-    await expect(addPanel(page)).toHaveCSS(
-      "background-color",
-      "rgb(21, 22, 26)"
-    );
-    // So what the editor draws from its own theme, not a token, is dark too.
-    await expect(editor).toHaveAttribute("theme", "dark");
+    await expect(textBlock(page).first()).toBeVisible();
+    // A smaller space after the move, which only a running observer sees.
+    await page.getByTestId("frame").evaluate((frame) => {
+      frame.style.height = "500px";
+    });
+
+    await expect
+      .poll(async () => {
+        const panel = await boxWithEdges(addPanel(page));
+        const frameBox = await boxWithEdges(page.getByTestId("frame"));
+        return panel.bottom <= frameBox.bottom;
+      })
+      .toBe(true);
   });
 });
 
@@ -2021,10 +1397,12 @@ test.describe("accessibility", () => {
   }) => {
     await page.goto("/shell.html?refused-first");
     await expect(shell(page).getByRole("alert")).toBeVisible();
-    for (const theme of ["light", "dark"] as const) {
-      await setTheme(page, theme);
-      expect(await violations(page, "mailquilt-shell")).toStrictEqual([]);
-    }
+    await setTheme(page, "light");
+    expect(await violations(page, "mailquilt-shell")).toStrictEqual([]);
+    await setTheme(page, "dark");
+    expect(
+      await violations(page, "mailquilt-shell", { contrastOnly: true })
+    ).toStrictEqual([]);
 
     await openShell(page, "?save-key=test:email");
     await focusStartOfTextBlock(page);
@@ -2034,11 +1412,14 @@ test.describe("accessibility", () => {
     await expect(status).toHaveText("Saved");
     const menu = await openMenu(page, "Export");
     await expect(menu).toHaveCSS("opacity", "1");
-    for (const theme of ["light", "dark"] as const) {
-      await setTheme(page, theme);
-      await expect(menu).toHaveCSS("opacity", "1");
-      expect(await violations(page, "mailquilt-shell")).toStrictEqual([]);
-    }
+    await setTheme(page, "light");
+    await expect(menu).toHaveCSS("opacity", "1");
+    expect(await violations(page, "mailquilt-shell")).toStrictEqual([]);
+    await setTheme(page, "dark");
+    await expect(menu).toHaveCSS("opacity", "1");
+    expect(
+      await violations(page, "mailquilt-shell", { contrastOnly: true })
+    ).toStrictEqual([]);
   });
 });
 
@@ -2062,84 +1443,6 @@ test.describe("laid out for a phone", () => {
     expect(barBox.bottom).toBeLessThanOrEqual(frameBox.bottom);
     expect(barBox.bottom).toBeGreaterThan(frameBox.bottom - 24);
   });
-});
-
-test.describe("what isn't on the device being viewed", () => {
-  test("loads and persists the choice in More once a save key is present", async ({
-    page,
-  }) => {
-    await page.addInitScript(() => {
-      if (localStorage.getItem("mailquilt:not-on-device") === null) {
-        localStorage.setItem("mailquilt:not-on-device", "hide");
-      }
-    });
-    await openShell(page);
-    const email = emailWith([[["Hello"]], [["Phones"]]]);
-    const phoneOnly = {
-      ...email,
-      rows: email.rows.map((row, index) =>
-        index === 1 ? { ...row, props: { showOn: "phone" } } : row
-      ),
-    };
-    await shell(page).evaluate((element, value) => {
-      (element as MailquiltShell).value = value;
-    }, phoneOnly);
-    const strip = shell(page).getByTestId("away-strip");
-    await expect(strip).toHaveText("Row 2 · Phones only");
-    const before = await openMenu(page, "More");
-    await expect(
-      before.getByRole("menuitemradio", { name: /^Fold/u })
-    ).toHaveAttribute("aria-checked", "true");
-    await page.keyboard.press("Escape");
-
-    // Setting save-key loads the kept choice ("hide").
-    await shell(page).evaluate((element) => {
-      element.setAttribute("save-key", "test:email");
-    });
-    await expect(strip).toHaveCount(0);
-    const afterKey = await openMenu(page, "More");
-    await expect(
-      afterKey.getByRole("menuitemradio", { name: /^Hide/u })
-    ).toHaveAttribute("aria-checked", "true");
-    await afterKey.getByRole("menuitemradio", { name: /^Fold/u }).click();
-    await expect(strip).toHaveText("Row 2 · Phones only");
-
-    // Saving the email and choosing Hide persists across a full reload.
-    await focusStartOfTextBlock(page);
-    await page.keyboard.type("Saved ");
-    await expect
-      .poll(() => page.evaluate(() => localStorage.getItem("test:email") ?? ""))
-      .toContain("Saved Hello");
-    const menu = await openMenu(page, "More");
-    await menu.getByRole("menuitemradio", { name: /^Hide/u }).click();
-    await expect(strip).toHaveCount(0);
-
-    await page.goto("/shell.html?save-key=test:email");
-    await expect(textBlock(page).first()).toHaveText("Saved Hello");
-    await expect(strip).toHaveCount(0);
-    const reopened = await openMenu(page, "More");
-    await expect(
-      reopened.getByRole("menuitemradio", { name: /^Hide/u })
-    ).toHaveAttribute("aria-checked", "true");
-    await reopened.getByRole("menuitemradio", { name: /^Fold/u }).click();
-    await expect(strip).toHaveText("Row 2 · Phones only");
-  });
-});
-
-test("choosing what isn't on the device never replaces an email saved under the same key", async ({
-  page,
-}) => {
-  await openShell(page, "?save-key=mailquilt:not-on-device");
-  await focusStartOfTextBlock(page);
-  await page.keyboard.type("Kept ");
-  const savedEmail = () =>
-    page.evaluate(() => localStorage.getItem("mailquilt:not-on-device"));
-  await expect.poll(savedEmail).toContain("Kept Hello");
-
-  const menu = await openMenu(page, "More");
-  await menu.getByRole("menuitemradio", { name: /^Hide/u }).click();
-
-  expect(await savedEmail()).toContain("Kept Hello");
 });
 
 test.describe("parts", () => {

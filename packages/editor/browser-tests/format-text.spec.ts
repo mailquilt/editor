@@ -133,50 +133,48 @@ const shownTag = (page: Page) =>
   textBlock(page).first().locator("[data-merge-tag]");
 
 test.describe("Merge Tags", () => {
-  test(
-    "typing }} makes a tag one unit, copied as {{name}}, stepped over, and removed whole by Backspace and Delete",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await selectAllInBlock(page);
-      await page.keyboard.type("Hi {{first_name}}");
+  test("typing }} makes a tag one unit, copied as {{name}}, stepped over, and removed whole by Backspace and Delete", async ({
+    page,
+  }) => {
+    await selectAllInBlock(page);
+    await page.keyboard.type("Hi {{first_name}}");
 
-      await expect
-        .poll(() => savedInline(page))
-        .toStrictEqual([{ text: "Hi ", type: "text" }, mergeTag("first_name")]);
+    await expect
+      .poll(() => savedInline(page))
+      .toStrictEqual([{ text: "Hi ", type: "text" }, mergeTag("first_name")]);
 
-      await selectAll(page);
-      await expect(
-        copySelection(textBlock(page).first())
-      ).resolves.toMatchObject({ text: "Hi {{first_name}}" });
+    await selectAll(page);
+    await expect(copySelection(textBlock(page).first())).resolves.toMatchObject(
+      { text: "Hi {{first_name}}" }
+    );
 
-      await pressArrow(page, "ArrowRight");
-      await page.keyboard.press("Backspace");
+    await pressArrow(page, "ArrowRight");
+    await page.keyboard.press("Backspace");
 
-      await expect
-        .poll(() => savedInline(page))
-        .toStrictEqual([{ text: "Hi ", type: "text" }]);
+    await expect
+      .poll(() => savedInline(page))
+      .toStrictEqual([{ text: "Hi ", type: "text" }]);
 
-      await selectAll(page);
-      await page.keyboard.type("{{a}}b");
-      await pressArrow(page, "ArrowLeft");
-      await pressArrow(page, "ArrowLeft");
-      await page.keyboard.type("x");
+    await selectAll(page);
+    await page.keyboard.type("{{a}}b");
+    await pressArrow(page, "ArrowLeft");
+    await pressArrow(page, "ArrowLeft");
+    await page.keyboard.type("x");
 
-      await expect
-        .poll(() => savedInline(page))
-        .toStrictEqual([
-          { text: "x", type: "text" },
-          mergeTag("a"),
-          { text: "b", type: "text" },
-        ]);
+    await expect
+      .poll(() => savedInline(page))
+      .toStrictEqual([
+        { text: "x", type: "text" },
+        mergeTag("a"),
+        { text: "b", type: "text" },
+      ]);
 
-      await page.keyboard.press("Delete");
+    await page.keyboard.press("Delete");
 
-      await expect
-        .poll(() => savedInline(page))
-        .toStrictEqual([{ text: "xb", type: "text" }]);
-    }
-  );
+    await expect
+      .poll(() => savedInline(page))
+      .toStrictEqual([{ text: "xb", type: "text" }]);
+  });
 
   test("a tag typed with an input method becomes one unit once it's composed", async ({
     browserName,
@@ -202,40 +200,38 @@ test.describe("Merge Tags", () => {
 
   // A tab would show at a tab stop on the canvas, which no email client can
   // draw, and as one space in the export.
-  test(
-    "pasted text turns Merge Tags into units and tabs into spaces",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await selectAllInBlock(page);
+  test("pasted text turns Merge Tags into units and tabs into spaces", async ({
+    page,
+  }) => {
+    await selectAllInBlock(page);
 
-      await pasteText(textBlock(page).first(), "{{a}} and {{ b }}");
+    await pasteText(textBlock(page).first(), "{{a}} and {{ b }}");
 
-      await expect
-        .poll(() => savedInline(page))
-        .toStrictEqual([
-          mergeTag("a"),
-          { text: " and ", type: "text" },
-          mergeTag(" b "),
-        ]);
+    await expect
+      .poll(() => savedInline(page))
+      .toStrictEqual([
+        mergeTag("a"),
+        { text: " and ", type: "text" },
+        mergeTag(" b "),
+      ]);
 
-      await selectAll(page);
-      await pasteText(textBlock(page).first(), "Name\tEmail");
+    await selectAll(page);
+    await pasteText(textBlock(page).first(), "Name\tEmail");
 
-      await expect
-        .poll(() => savedInline(page))
-        .toStrictEqual([{ text: "Name Email", type: "text" }]);
+    await expect
+      .poll(() => savedInline(page))
+      .toStrictEqual([{ text: "Name Email", type: "text" }]);
 
-      await selectAll(page);
-      await pasteHtml(
-        textBlock(page).first(),
-        `<div style="white-space:pre">\tcode</div>`
-      );
+    await selectAll(page);
+    await pasteHtml(
+      textBlock(page).first(),
+      `<div style="white-space:pre">\tcode</div>`
+    );
 
-      await expect
-        .poll(() => savedInline(page))
-        .toStrictEqual([{ text: " code", type: "text" }]);
-    }
-  );
+    await expect
+      .poll(() => savedInline(page))
+      .toStrictEqual([{ text: " code", type: "text" }]);
+  });
 });
 
 test.describe("the toolbar", () => {
@@ -428,23 +424,21 @@ const helloAsList = async (page: Page) => {
 };
 
 test.describe("Lists", () => {
-  test(
-    "Enter starts a new item, and on an empty one leaves the List",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await helloAsList(page);
+  test("Enter starts a new item, and on an empty one leaves the List", async ({
+    page,
+  }) => {
+    await helloAsList(page);
 
-      await page.keyboard.press("Enter");
-      await page.keyboard.type("x");
-      await page.keyboard.press("Enter");
-      await page.keyboard.press("Enter");
-      await page.keyboard.type("y");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("x");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("y");
 
-      await expect
-        .poll(() => savedOutline(page))
-        .toStrictEqual([{ bulletList: ["Hello", "x"] }, "y"]);
-    }
-  );
+    await expect
+      .poll(() => savedOutline(page))
+      .toStrictEqual([{ bulletList: ["Hello", "x"] }, "y"]);
+  });
 
   test(
     "Tab in an item moves focus on",
@@ -460,7 +454,7 @@ test.describe("Lists", () => {
 
   test(
     "Shift+Ctrl/⌘+8 turns on a bulleted List on any layout",
-    { tag: "@cross-browser-smoke" },
+    { tag: "@cross-browser" },
     async ({ page }) => {
       await selectAllInBlock(page);
 
@@ -517,22 +511,18 @@ test.describe("Lists", () => {
     await expect(textBlock(page).first()).toBeFocused();
   });
 
-  test(
-    "a pasted List comes in as a List, one level deep",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await selectAllInBlock(page);
+  test("a pasted List comes in as a List, one level deep", async ({ page }) => {
+    await selectAllInBlock(page);
 
-      await pasteHtml(
-        textBlock(page).first(),
-        "<ol><li>one<ul><li>inner</li></ul></li><li>two</li></ol>"
-      );
+    await pasteHtml(
+      textBlock(page).first(),
+      "<ol><li>one<ul><li>inner</li></ul></li><li>two</li></ol>"
+    );
 
-      await expect
-        .poll(() => savedOutline(page))
-        .toStrictEqual([{ orderedList: ["one", "inner", "two"] }]);
-    }
-  );
+    await expect
+      .poll(() => savedOutline(page))
+      .toStrictEqual([{ orderedList: ["one", "inner", "two"] }]);
+  });
 });
 
 test.describe("links", () => {
@@ -609,45 +599,43 @@ test.describe("links", () => {
       ]);
   });
 
-  test(
-    "Escape, Cancel, or clicking back into the Block closes the field unchanged",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await selectAllInBlock(page);
-      await formatButton(page, "Link").click();
-      await linkUrlField(page).fill("https://example.com");
+  test("Escape, Cancel, or clicking back into the Block closes the field unchanged", async ({
+    page,
+  }) => {
+    await selectAllInBlock(page);
+    await formatButton(page, "Link").click();
+    await linkUrlField(page).fill("https://example.com");
 
-      await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
 
-      await expect(linkUrlField(page)).toBeHidden();
-      await expect(textBlock(page).first()).toBeFocused();
-      await settle(page);
-      expect(await savedInline(page)).toStrictEqual([
-        { text: "Hello", type: "text" },
-      ]);
+    await expect(linkUrlField(page)).toBeHidden();
+    await expect(textBlock(page).first()).toBeFocused();
+    await settle(page);
+    expect(await savedInline(page)).toStrictEqual([
+      { text: "Hello", type: "text" },
+    ]);
 
-      // Clicking back into the Block closes the field too.
-      await formatButton(page, "Link").click();
-      await expect(linkUrlField(page)).toBeFocused();
-      await textBlock(page).first().click();
-      await expect(linkUrlField(page)).toBeHidden();
+    // Clicking back into the Block closes the field too.
+    await formatButton(page, "Link").click();
+    await expect(linkUrlField(page)).toBeFocused();
+    await textBlock(page).first().click();
+    await expect(linkUrlField(page)).toBeHidden();
 
-      // Cancel does the same and keeps the selection.
-      await selectAllInBlock(page);
-      await formatButton(page, "Link").click();
-      await linkUrlField(page).fill("https://example.com");
-      await formatButton(page, "Cancel").click();
+    // Cancel does the same and keeps the selection.
+    await selectAllInBlock(page);
+    await formatButton(page, "Link").click();
+    await linkUrlField(page).fill("https://example.com");
+    await formatButton(page, "Cancel").click();
 
-      await expect(linkUrlField(page)).toBeHidden();
-      await expect(textBlock(page).first()).toBeFocused();
-      await settle(page);
-      expect(await savedInline(page)).toStrictEqual([
-        { text: "Hello", type: "text" },
-      ]);
-      await page.keyboard.type("x");
-      await expect(textBlock(page).first()).toHaveText("x");
-    }
-  );
+    await expect(linkUrlField(page)).toBeHidden();
+    await expect(textBlock(page).first()).toBeFocused();
+    await settle(page);
+    expect(await savedInline(page)).toStrictEqual([
+      { text: "Hello", type: "text" },
+    ]);
+    await page.keyboard.type("x");
+    await expect(textBlock(page).first()).toHaveText("x");
+  });
 
   test("moving the element closes the field, because its selection is gone", async ({
     page,
@@ -675,40 +663,38 @@ test.describe("links", () => {
       await expect(formatButton(page, "Edit link")).toBeVisible();
     });
 
-    test(
-      "the field shows its URL, and changing it changes the whole link and keeps the cursor",
-      { tag: "@cross-browser" },
-      async ({ page }) => {
-        // A cursor in the middle of the link, with no selection.
-        await pressArrow(page, "ArrowLeft");
-        await pressArrow(page, "ArrowRight");
-        await pressArrow(page, "ArrowRight");
-        await expect(formatButton(page, "Edit link")).toBeVisible();
+    test("the field shows its URL, and changing it changes the whole link and keeps the cursor", async ({
+      page,
+    }) => {
+      // A cursor in the middle of the link, with no selection.
+      await pressArrow(page, "ArrowLeft");
+      await pressArrow(page, "ArrowRight");
+      await pressArrow(page, "ArrowRight");
+      await expect(formatButton(page, "Edit link")).toBeVisible();
 
-        await formatButton(page, "Edit link").click();
-        await expect(formatButton(page, "Edit link")).toHaveAttribute(
-          "aria-expanded",
-          "true"
-        );
-        await expect(linkUrlField(page)).toHaveValue("https://example.com");
-        await linkUrlField(page).fill("https://example.org");
-        await page.keyboard.press("Enter");
+      await formatButton(page, "Edit link").click();
+      await expect(formatButton(page, "Edit link")).toHaveAttribute(
+        "aria-expanded",
+        "true"
+      );
+      await expect(linkUrlField(page)).toHaveValue("https://example.com");
+      await linkUrlField(page).fill("https://example.org");
+      await page.keyboard.press("Enter");
 
-        await expect
-          .poll(() => savedInline(page))
-          .toStrictEqual([
-            {
-              marks: [{ attrs: { href: "https://example.org" }, type: "link" }],
-              text: "Hello",
-              type: "text",
-            },
-          ]);
-        // With only a cursor, the cursor stays where it was.
-        await expect(textBlock(page).first()).toBeFocused();
-        await page.keyboard.type("x");
-        await expect(textBlock(page).first()).toHaveText("Hexllo");
-      }
-    );
+      await expect
+        .poll(() => savedInline(page))
+        .toStrictEqual([
+          {
+            marks: [{ attrs: { href: "https://example.org" }, type: "link" }],
+            text: "Hello",
+            type: "text",
+          },
+        ]);
+      // With only a cursor, the cursor stays where it was.
+      await expect(textBlock(page).first()).toBeFocused();
+      await page.keyboard.type("x");
+      await expect(textBlock(page).first()).toHaveText("Hexllo");
+    });
 
     test(
       "clicking it puts the cursor in it, and a page's router doesn't follow it",
@@ -764,26 +750,24 @@ test.describe("undo and redo", () => {
     await expect(textBlock(page).first()).toHaveText("x");
   });
 
-  test(
-    "undoing a text edit of the same length still moves the cursor to it",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await selectAllInBlock(page);
-      await pressArrow(page, "ArrowLeft");
-      await page.keyboard.press("Shift+ArrowRight");
-      await settle(page);
-      await page.keyboard.type("x");
-      await expect(textBlock(page).first()).toHaveText("xello");
-      await selectAll(page);
-      await pressArrow(page, "ArrowRight");
+  test("undoing a text edit of the same length still moves the cursor to it", async ({
+    page,
+  }) => {
+    await selectAllInBlock(page);
+    await pressArrow(page, "ArrowLeft");
+    await page.keyboard.press("Shift+ArrowRight");
+    await settle(page);
+    await page.keyboard.type("x");
+    await expect(textBlock(page).first()).toHaveText("xello");
+    await selectAll(page);
+    await pressArrow(page, "ArrowRight");
 
-      await undoByKey(page);
-      await expect(textBlock(page).first()).toHaveText("Hello");
-      await page.keyboard.type("!");
+    await undoByKey(page);
+    await expect(textBlock(page).first()).toHaveText("Hello");
+    await page.keyboard.type("!");
 
-      await expect(textBlock(page).first()).toHaveText("H!ello");
-    }
-  );
+    await expect(textBlock(page).first()).toHaveText("H!ello");
+  });
 
   test("turning a List on doesn't merge with the typing before or after it", async ({
     page,
@@ -809,7 +793,7 @@ test.describe("undo and redo", () => {
 
   test(
     "redoing bold that made a typed tag one unit shows it, and keeps the text",
-    { tag: "@cross-browser-smoke" },
+    { tag: "@cross-browser" },
     async ({ page }) => {
       await setValue(page, emailWith([[["{{x}}"]]]));
       await selectAllInBlock(page);
@@ -901,44 +885,40 @@ test.describe("undo and redo", () => {
 });
 
 test.describe("copy and paste", () => {
-  test(
-    "formatted text keeps its formatting between Blocks",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await addSecondTextBlock(page);
-      await expect(textBlock(page).nth(1)).toHaveText("Hello");
-      await selectAllInBlock(page);
-      await page.keyboard.press("ControlOrMeta+b");
-      const { html } = await copySelection(textBlock(page).first());
+  test("formatted text keeps its formatting between Blocks", async ({
+    page,
+  }) => {
+    await addSecondTextBlock(page);
+    await expect(textBlock(page).nth(1)).toHaveText("Hello");
+    await selectAllInBlock(page);
+    await page.keyboard.press("ControlOrMeta+b");
+    const { html } = await copySelection(textBlock(page).first());
 
-      await textBlock(page).nth(1).click();
-      await expect(textBlock(page).nth(1)).toBeFocused();
-      await selectAll(page);
-      await pasteHtml(textBlock(page).nth(1), html);
+    await textBlock(page).nth(1).click();
+    await expect(textBlock(page).nth(1)).toBeFocused();
+    await selectAll(page);
+    await pasteHtml(textBlock(page).nth(1), html);
 
-      await expect
-        .poll(() => savedInline(page, 1))
-        .toStrictEqual([
-          { marks: [{ type: "bold" }], text: "Hello", type: "text" },
-        ]);
-    }
-  );
+    await expect
+      .poll(() => savedInline(page, 1))
+      .toStrictEqual([
+        { marks: [{ type: "bold" }], text: "Hello", type: "text" },
+      ]);
+  });
 
-  test(
-    "copying gives plain text with its lines and paragraphs",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await cursorAtEndOfBlock(page);
-      await page.keyboard.press("Shift+Enter");
-      await page.keyboard.type("A");
-      await page.keyboard.press("Enter");
-      await page.keyboard.type("B");
-      await selectAll(page);
+  test("copying gives plain text with its lines and paragraphs", async ({
+    page,
+  }) => {
+    await cursorAtEndOfBlock(page);
+    await page.keyboard.press("Shift+Enter");
+    await page.keyboard.type("A");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("B");
+    await selectAll(page);
 
-      const { text } = await copySelection(textBlock(page).first());
-      expect(text).toBe("Hello\nA\n\nB");
-    }
-  );
+    const { text } = await copySelection(textBlock(page).first());
+    expect(text).toBe("Hello\nA\n\nB");
+  });
 
   test(
     "pasted content is reduced to the allowed formatting and safe links only",

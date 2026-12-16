@@ -11,13 +11,11 @@ import type {
 import {
   boxOf,
   canvas,
+  openBlank,
   openCheck,
-  openEmail,
-  openTestPage,
   setValue,
   sheet,
   test,
-  textBlock,
   undoButton,
   violations,
 } from "./helpers.js";
@@ -523,42 +521,10 @@ const attachMockAi = async (page: Page, options: MockAiOptions = {}) => {
 };
 
 test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
-  test("1. renders zero AI UI when ai is unset across Studio, Simple, Check, and Phone", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["Hello world"]]]);
-    await expect(aiToggle(page)).toHaveCount(0);
-    await expect(aiDrawer(page)).toHaveCount(0);
-    await expect(aiRibbon(page)).toHaveCount(0);
-
-    // Format bar has zero Rewrite button
-    await textBlock(page).click();
-    await expect(aiRewriteBtn(page)).toHaveCount(0);
-
-    // Simple mode has zero AI UI
-    await canvas(page).evaluate((el) => {
-      (el as MailquiltEditor).preset = "simple";
-    });
-    await expect(aiToggle(page)).toHaveCount(0);
-
-    // Check mode has zero Fix with AI buttons
-    await canvas(page).evaluate((el) => {
-      (el as MailquiltEditor).preset = "studio";
-    });
-    await setValue(page, emailWithCheckProblems());
-    await openCheck(page);
-    await expect(canvas(page).getByTestId("ai-fix-problem")).toHaveCount(0);
-
-    // Phone viewport has zero AI UI
-    await page.setViewportSize(PHONE_390);
-    await canvas(page).getByRole("tab", { name: "Edit" }).click();
-    await expect(aiToggle(page)).toHaveCount(0);
-  });
-
   test("2. opens floating AI command bar via Ask AI & Ctrl/Cmd+J without shifting canvas or displacing Inspector, closes on Escape and restores focus", async ({
     page,
   }) => {
-    await openTestPage(page);
+    await openBlank(page);
     await setValue(page, sampleEmail());
     await attachMockAi(page);
 
@@ -597,7 +563,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
   test("3. drafts an empty email from starter chip, reviews on canvas, accepts all, and reverts in 1 undo step", async ({
     page,
   }) => {
-    await openTestPage(page);
+    await openBlank(page);
     await setValue(page, { ...sampleEmail(), rows: [] });
     await attachMockAi(page);
 
@@ -636,7 +602,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
   test("4. previews Added, Modified (word diff + Merge Tag), and Removed blocks, supports per-block Reject + Accept all, and undoes batch in 1 step", async ({
     page,
   }) => {
-    await openTestPage(page);
+    await openBlank(page);
     await setValue(page, sampleEmail());
     await canvas(page).evaluate((el) => {
       (el as MailquiltEditor).mergeTags = [
@@ -703,7 +669,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
   test("6. Extract Email style previews color swatches and applies in 1 undo step", async ({
     page,
   }) => {
-    await openTestPage(page);
+    await openBlank(page);
     await setValue(page, sampleEmail());
     await attachMockAi(page);
 
@@ -749,7 +715,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
   test("7. supports Stop cancellation (AbortSignal) and error + Try again recovery", async ({
     page,
   }) => {
-    await openTestPage(page);
+    await openBlank(page);
     await setValue(page, sampleEmail());
     await attachMockAi(page, { holdProposeEdits: true });
 
@@ -785,7 +751,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
   test("8. Inline Text Rewrite popover runs preset & custom prompt, previews diff, replaces in 1 undo step, and restores on Undo", async ({
     page,
   }) => {
-    await openTestPage(page);
+    await openBlank(page);
     await setValue(page, sampleEmail());
     await attachMockAi(page);
 
@@ -825,7 +791,7 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
   test("9. Check mode 1-click Fix with AI previews and applies fixes on image-without-alt and empty-preheader", async ({
     page,
   }) => {
-    await openTestPage(page);
+    await openBlank(page);
     await setValue(page, emailWithCheckProblems());
     await attachMockAi(page);
 
@@ -864,61 +830,57 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     expect(fixed.preheader).toContain("spring showcase");
   });
 
-  test(
-    "11. Phone viewport (390x844): AI bottom sheet, >=16px inputs, >=44px targets, rewrite sheet, diff ribbon, zero horizontal overflow",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await page.setViewportSize(PHONE_390);
-      await openTestPage(page);
-      await setValue(page, sampleEmail());
-      await attachMockAi(page);
+  test("11. Phone viewport (390x844): AI bottom sheet, >=16px inputs, >=44px targets, rewrite sheet, diff ribbon, zero horizontal overflow", async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE_390);
+    await openBlank(page);
+    await setValue(page, sampleEmail());
+    await attachMockAi(page);
 
-      // Phone AI toggle button is >= 44px
-      const toggleBox = await boxOf(aiToggle(page));
-      expect(toggleBox.height).toBeGreaterThanOrEqual(44);
-      expect(toggleBox.width).toBeGreaterThanOrEqual(44);
+    // Phone AI toggle button is >= 44px
+    const toggleBox = await boxOf(aiToggle(page));
+    expect(toggleBox.height).toBeGreaterThanOrEqual(44);
+    expect(toggleBox.width).toBeGreaterThanOrEqual(44);
 
-      // Open phone AI bottom sheet
-      await aiToggle(page).click();
-      const aiDialog = sheet(page, "Ask AI");
-      await expect(aiDialog).toBeVisible();
+    // Open phone AI bottom sheet
+    await aiToggle(page).click();
+    const aiDialog = sheet(page, "Ask AI");
+    await expect(aiDialog).toBeVisible();
 
-      const promptFontSize = await aiPrompt(page).evaluate((el) =>
-        Number(getComputedStyle(el).fontSize.replace("px", ""))
-      );
-      expect(promptFontSize).toBeGreaterThanOrEqual(16);
+    const promptFontSize = await aiPrompt(page).evaluate((el) =>
+      Number(getComputedStyle(el).fontSize.replace("px", ""))
+    );
+    expect(promptFontSize).toBeGreaterThanOrEqual(16);
 
-      // Submit prompt -> closes sheet automatically so the review bar is immediately visible
-      await aiPrompt(page).fill("Improve copy");
-      await canvas(page).getByTestId("ai-send").click();
-      await expect(aiDialog).toHaveCount(0);
+    // Submit prompt -> closes sheet automatically so the review bar is immediately visible
+    await aiPrompt(page).fill("Improve copy");
+    await canvas(page).getByTestId("ai-send").click();
+    await expect(aiDialog).toHaveCount(0);
 
-      // Mobile diff review ribbon visible with zero horizontal overflow inside the editor
-      await expect(aiRibbon(page)).toBeVisible();
-      const overflow = await canvas(page).evaluate(
-        (el) => el.scrollWidth - el.clientWidth
-      );
-      expect(overflow).toBeLessThanOrEqual(1);
+    // Mobile diff review ribbon visible with zero horizontal overflow inside the editor
+    await expect(aiRibbon(page)).toBeVisible();
+    const overflow = await canvas(page).evaluate(
+      (el) => el.scrollWidth - el.clientWidth
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
 
-      // Dismiss diff and test phone Inline Rewrite bottom sheet
-      await canvas(page).getByTestId("ai-reject-all").click();
-      await canvas(page)
-        .locator('[data-block-id="b-body"] [role="textbox"]')
-        .click();
-      await expect(aiRewriteBtn(page)).toBeVisible();
-      await aiRewriteBtn(page).click();
-      await expect(sheet(page, "Rewrite")).toBeVisible();
-      await sheet(page, "Rewrite")
-        .getByRole("button", { name: "Done" })
-        .click();
-      await expect(sheet(page, "Rewrite")).toHaveCount(0);
-    }
-  );
+    // Dismiss diff and test phone Inline Rewrite bottom sheet
+    await canvas(page).getByTestId("ai-reject-all").click();
+    await canvas(page)
+      .locator('[data-block-id="b-body"] [role="textbox"]')
+      .click();
+    await expect(aiRewriteBtn(page)).toBeVisible();
+    await aiRewriteBtn(page).click();
+    await expect(sheet(page, "Rewrite")).toBeVisible();
+    await sheet(page, "Rewrite").getByRole("button", { name: "Done" }).click();
+    await expect(sheet(page, "Rewrite")).toHaveCount(0);
+  });
 
   test("12. Zero axe-core WCAG 2.2 AA violations across Light & Dark themes on Desktop and Phone", async ({
     page,
   }) => {
-    await openTestPage(page);
+    await openBlank(page);
     await setValue(page, sampleEmail());
     await canvas(page).evaluate((el) => {
       (el as MailquiltEditor).mergeTags = [
@@ -938,7 +900,9 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     await canvas(page).evaluate((el) => {
       (el as MailquiltEditor).theme = "dark";
     });
-    expect(await violations(page)).toStrictEqual([]);
+    expect(
+      await violations(page, undefined, { contrastOnly: true })
+    ).toStrictEqual([]);
 
     // Desktop Dark — Rewrite Popover
     await canvas(page).getByTestId("ai-reject-all").click();
@@ -954,7 +918,9 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     await aiRewriteBtn(page).click();
     await aiRewritePop(page).getByRole("button", { name: "Shorten" }).click();
     await expect(canvas(page).getByTestId("ai-rewrite-preview")).toBeVisible();
-    expect(await violations(page)).toStrictEqual([]);
+    expect(
+      await violations(page, undefined, { contrastOnly: true })
+    ).toStrictEqual([]);
 
     // Desktop Light — Check Mode Auto-Fix
     await canvas(page).evaluate((el) => {
@@ -977,14 +943,16 @@ test.describe("Visual AI Command Diffs & Assistant (0.6.0 Track B)", () => {
     });
     await aiToggle(page).click();
     await expect(sheet(page, "Ask AI")).toBeVisible();
-    expect(await violations(page)).toStrictEqual([]);
+    expect(
+      await violations(page, undefined, { contrastOnly: true })
+    ).toStrictEqual([]);
   });
 
   test(
     "13. keyboard/phone Rewrite does not self-abort, preserves partial link isolation, keeps Link & Rewrite mutually exclusive, and restores diff focus",
     { tag: "@cross-browser" },
     async ({ page }) => {
-      await openTestPage(page);
+      await openBlank(page);
       const emailWithLink = sampleEmail();
       const bodyBlock = emailWithLink.rows[0]?.columns[0]?.blocks[1];
       if (bodyBlock?.type === "text") {

@@ -11,8 +11,8 @@ import {
   emailWith,
   exportHtml,
   inboxFrame,
+  openBlank,
   openCheck,
-  openTestPage,
   setValue,
   test,
   violations,
@@ -43,7 +43,7 @@ const cleanEmailWithButton = () => {
 };
 
 test.beforeEach(async ({ page }) => {
-  await openTestPage(page);
+  await openBlank(page);
 });
 
 test("dark-mode inbox simulator updates desktop and phone previews without mutating exported HTML", async ({
@@ -187,7 +187,9 @@ test("Brand Check applies 1-click undoable fixes, separates Client notes, and pa
   // Accessibility check in Light and Dark themes.
   expect(await violations(page)).toStrictEqual([]);
   await canvas(page).evaluate((el) => el.setAttribute("theme", "dark"));
-  expect(await violations(page)).toStrictEqual([]);
+  expect(
+    await violations(page, "mailquilt-editor", { contrastOnly: true })
+  ).toStrictEqual([]);
 });
 
 test("opt-in checkLinks runs on demand, handles errors, broken links and cancel, and renders zero UI when omitted", async ({

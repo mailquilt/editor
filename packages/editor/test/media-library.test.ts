@@ -162,9 +162,12 @@ describe(createMediaLibrary, () => {
     expect(controller.isOpen).toBe(false);
     expect(list).not.toHaveBeenCalled();
 
-    await vi.waitFor(() => {
-      expect(applied).toHaveLength(1);
-    });
+    await vi.waitFor(
+      () => {
+        expect(applied).toHaveLength(1);
+      },
+      { interval: 1 }
+    );
 
     expect(contexts[0]).toMatchObject({
       blockId: "img1",
@@ -236,17 +239,23 @@ describe(createMediaLibrary, () => {
     });
 
     controller.open("v1", "video-thumbnail");
-    await vi.waitFor(() => {
-      expect(controller.errorOf("v1")).toBeDefined();
-    });
+    await vi.waitFor(
+      () => {
+        expect(controller.errorOf("v1")).toBeDefined();
+      },
+      { interval: 1 }
+    );
     expect(controller.errorOf("v1")?.count).toBe(1);
     expect(controller.errorOf("v1")?.message).toContain("https:");
 
     mode = "reject";
     controller.open("v1", "video-thumbnail");
-    await vi.waitFor(() => {
-      expect(controller.errorOf("v1")?.message).toBe("Picker offline");
-    });
+    await vi.waitFor(
+      () => {
+        expect(controller.errorOf("v1")?.message).toBe("Picker offline");
+      },
+      { interval: 1 }
+    );
     expect(controller.errorOf("v1")?.count).toBe(1);
   });
 

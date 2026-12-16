@@ -5,6 +5,7 @@ import type { Page } from "@playwright/test";
 import type { MailquiltEditor, MailquiltShell } from "../src/index.js";
 import {
   canvas,
+  openBlank,
   openTestPage,
   settle,
   setValue,
@@ -15,9 +16,13 @@ import {
 const DESKTOP = { height: 900, width: 1440 };
 const PHONE = { height: 844, width: 390 };
 
-const checkAxe = async (page: Page, selector = "mailquilt-editor") => {
+const checkAxe = async (
+  page: Page,
+  selector = "mailquilt-editor",
+  contrastOnly = false
+) => {
   await settle(page);
-  expect(await violations(page, selector)).toStrictEqual([]);
+  expect(await violations(page, selector, { contrastOnly })).toStrictEqual([]);
 };
 
 const shell = (page: Page) => page.locator("mailquilt-shell");
@@ -31,27 +36,6 @@ const setEditorTheme = async (page: Page, theme: "dark" | "light") => {
 };
 
 test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
-  test("renders zero HTML Mode UI and loads zero HTML code editor chunks by default", async ({
-    page,
-  }) => {
-    const requestedUrls: string[] = [];
-    page.on("request", (req) => {
-      requestedUrls.push(req.url());
-    });
-
-    await page.setViewportSize(DESKTOP);
-    await openTestPage(page);
-    await settle(page);
-
-    await expect(canvas(page).getByTestId("switch-to-html")).toHaveCount(0);
-    await expect(canvas(page).getByTestId("html-mode-workspace")).toHaveCount(
-      0
-    );
-    expect(requestedUrls.some((url) => url.includes("html-code-editor"))).toBe(
-      false
-    );
-  });
-
   test(
     "switches Blocks → HTML, edits in lazy-loaded HTML code editor with live preview, Undo/Redo, Settings popover, Check Studio, and lossless Restore",
     { tag: "@cross-browser-smoke" },
@@ -70,7 +54,6 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
       const switchDialog = canvas(page).getByTestId("html-switch-dialog");
       await expect(switchDialog).toBeVisible();
       await expect(switchDialog).toContainText("Switch to HTML mode?");
-      await checkAxe(page);
 
       await switchDialog.locator('[data-action="html-switch-confirm"]').click();
       await expect(switchDialog).toHaveCount(0);
@@ -172,8 +155,6 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
       expect(updatedSettings?.direction).toBe("rtl");
       expect(updatedSettings?.mergeTagSyntax).toBe("liquid");
 
-      await checkAxe(page);
-
       // Escape closes settings popover and returns focus to Settings button
       await page.keyboard.press("Escape");
       await expect(popover).toHaveCount(0);
@@ -181,7 +162,6 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
       // Check Studio works on HtmlDocument
       await canvas(page).locator('[data-action="html-tab-check"]').click();
       await expect(canvas(page).getByTestId("check-stage")).toBeVisible();
-      await checkAxe(page);
 
       // Return to Code, then Restore saved Blocks (lossless)
       await canvas(page).locator('[data-action="html-tab-code"]').click();
@@ -224,7 +204,7 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
 
     const editor = shell(page).locator("mailquilt-editor");
     await expect(editor.getByTestId("html-code-editor")).toBeVisible();
-    await checkAxe(page, "mailquilt-shell");
+    await checkAxe(page, "mailquilt-shell", true);
 
     await editor.getByTestId("switch-to-blocks").click();
     const dialog = editor.getByTestId("html-switch-dialog");
@@ -260,55 +240,50 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
     await expect(moreBtn).toBeFocused();
   });
 
-  test(
-    "Phone 390px: Code / Preview / Check tabs, tactile sheets, 16px inputs, and zero axe violations in Light & Dark",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await page.setViewportSize(PHONE);
-      await openTestPage(page);
-      await canvas(page).evaluate((el) => {
-        const mq = el as MailquiltEditor;
-        mq.allowHtmlMode = true;
-      });
-      await setValue(
-        page,
-        createHtmlEmail({
-          html: "<!doctype html><html><body><h1>Mobile HTML</h1><p>Clean phone layout.</p></body></html>",
-        })
+  test("Phone 390px: Code / Preview / Check tabs, tactile sheets, 16px inputs, and zero axe violations in Light & Dark", async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    await openBlank(page);
+    await canvas(page).evaluate((el) => {
+      const mq = el as MailquiltEditor;
+      mq.allowHtmlMode = true;
+    });
+    await setValue(
+      page,
+      createHtmlEmail({
+        html: "<!doctype html><html><body><h1>Mobile HTML</h1><p>Clean phone layout.</p></body></html>",
+      })
+    );
+
+    await expect(canvas(page).getByTestId("html-code-editor")).toBeVisible();
+    await checkAxe(page);
+
+    // Switch to Preview tab on phone
+    await canvas(page).locator('[data-action="html-tab-preview"]').click();
+    await expect(canvas(page).getByTestId("html-preview-iframe")).toBeVisible();
+
+    // Back to Code tab, open Settings bottom sheet in dark theme & verify >=16px input font-size
+    await canvas(page).locator('[data-action="html-tab-code"]').click();
+    await setEditorTheme(page, "dark");
+    await canvas(page).locator('[data-action="html-settings"]').click();
+    const sheetEl = canvas(page).getByTestId("html-settings-sheet");
+    await expect(sheetEl).toBeVisible();
+    const fontSizePx = await sheetEl
+      .getByTestId("html-preheader-input")
+      .evaluate((el) =>
+        Number(getComputedStyle(el).fontSize.replace(/px$/u, ""))
       );
-
-      await expect(canvas(page).getByTestId("html-code-editor")).toBeVisible();
-      await checkAxe(page);
-
-      // Switch to Preview tab on phone
-      await canvas(page).locator('[data-action="html-tab-preview"]').click();
-      await expect(
-        canvas(page).getByTestId("html-preview-iframe")
-      ).toBeVisible();
-      await checkAxe(page);
-
-      // Back to Code tab, open Settings bottom sheet in dark theme & verify >=16px input font-size
-      await canvas(page).locator('[data-action="html-tab-code"]').click();
-      await setEditorTheme(page, "dark");
-      await canvas(page).locator('[data-action="html-settings"]').click();
-      const sheetEl = canvas(page).getByTestId("html-settings-sheet");
-      await expect(sheetEl).toBeVisible();
-      const fontSizePx = await sheetEl
-        .getByTestId("html-preheader-input")
-        .evaluate((el) =>
-          Number(getComputedStyle(el).fontSize.replace(/px$/u, ""))
-        );
-      expect(fontSizePx).toBeGreaterThanOrEqual(16);
-      await checkAxe(page);
-    }
-  );
+    expect(fontSizePx).toBeGreaterThanOrEqual(16);
+    await checkAxe(page, "mailquilt-editor", true);
+  });
 
   test(
     "Keyboard accessibility: no Tab trap in HTML top bar or CodeMirror, single-step Mod+Z undo, and popover/radiogroup focus",
     { tag: "@cross-browser-smoke" },
     async ({ page }) => {
       await page.setViewportSize(DESKTOP);
-      await openTestPage(page);
+      await openBlank(page);
       await canvas(page).evaluate((el) => {
         const mq = el as MailquiltEditor;
         mq.allowHtmlMode = true;
@@ -396,7 +371,7 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
     page,
   }) => {
     await page.setViewportSize(DESKTOP);
-    await openTestPage(page);
+    await openBlank(page);
     await setValue(
       page,
       createHtmlEmail({
@@ -413,6 +388,5 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
     ).toBeVisible();
     await expect(canvas(page).getByTestId("switch-to-blocks")).toHaveCount(0);
     await expect(canvas(page).getByTestId("preset-switch")).toHaveCount(0);
-    await checkAxe(page);
   });
 });

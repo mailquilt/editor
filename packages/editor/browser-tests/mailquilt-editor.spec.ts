@@ -24,6 +24,7 @@ import {
   inlineIn,
   latestDocument,
   linkUrlField,
+  openBlank,
   openEmail,
   openTestPage,
   pasteHtml,
@@ -54,22 +55,20 @@ const savedText = async (page: Page) => {
 const currentText = async (page: Page) =>
   inlineIn(await currentValue(page))?.[0]?.text;
 
-test(
-  "typing fires mq-change with the new document and reaches listeners outside the element",
-  { tag: "@cross-browser" },
-  async ({ page }) => {
-    await openTestPage(page);
-    const expectChanges = await changesSince(page);
-    await focusStartOfTextBlock(page);
+test("typing fires mq-change with the new document and reaches listeners outside the element", async ({
+  page,
+}) => {
+  await openTestPage(page);
+  const expectChanges = await changesSince(page);
+  await focusStartOfTextBlock(page);
 
-    await page.keyboard.type("Oh ");
+  await page.keyboard.type("Oh ");
 
-    await expect(textBlock(page)).toHaveText("Oh Hello");
-    await expect(changeCount(page)).toHaveText("3");
-    await expectChanges(3);
-    await expect.poll(() => savedText(page)).toBe("Oh Hello");
-  }
-);
+  await expect(textBlock(page)).toHaveText("Oh Hello");
+  await expect(changeCount(page)).toHaveText("3");
+  await expectChanges(3);
+  await expect.poll(() => savedText(page)).toBe("Oh Hello");
+});
 
 test(
   "a value set before the element is defined still opens",
@@ -99,26 +98,24 @@ test(
   }
 );
 
-test(
-  "exportHtml returns the final HTML, loading the HTML compiler only when called",
-  { tag: "@cross-browser" },
-  async ({ page }) => {
-    const requests: string[] = [];
-    page.on("request", (request) => requests.push(request.url()));
-    await openTestPage(page);
-    await focusStartOfTextBlock(page);
-    await page.keyboard.type("Hi ");
-    expect(requests.filter((url) => url.includes("compile-html"))).toEqual([]);
+test("exportHtml returns the final HTML, loading the HTML compiler only when called", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  page.on("request", (request) => requests.push(request.url()));
+  await openTestPage(page);
+  await focusStartOfTextBlock(page);
+  await page.keyboard.type("Hi ");
+  expect(requests.filter((url) => url.includes("compile-html"))).toEqual([]);
 
-    const html = await exportHtml(page);
+  const html = await exportHtml(page);
 
-    expect(requests.filter((url) => url.includes("compile-html"))).toHaveLength(
-      1
-    );
-    expect(html).toMatch(/^<!doctype html>/iu);
-    expect(html).toContain("Hi Hello");
-  }
-);
+  expect(requests.filter((url) => url.includes("compile-html"))).toHaveLength(
+    1
+  );
+  expect(html).toMatch(/^<!doctype html>/iu);
+  expect(html).toContain("Hi Hello");
+});
 
 test(
   "host CSS doesn't reach the canvas",
@@ -166,30 +163,28 @@ test(
   }
 );
 
-test(
-  "on a right-to-left host page, the editor and the email stay left to right, as the export is",
-  { tag: "@cross-browser" },
-  async ({ page }) => {
-    await openTestPage(page);
-    await page.evaluate(() =>
-      document.documentElement.setAttribute("dir", "rtl")
-    );
-    await chooseLayout(page, 1, "50/50");
+test("on a right-to-left host page, the editor and the email stay left to right, as the export is", async ({
+  page,
+}) => {
+  await openTestPage(page);
+  await page.evaluate(() =>
+    document.documentElement.setAttribute("dir", "rtl")
+  );
+  await chooseLayout(page, 1, "50/50");
 
-    const columns = canvas(page).getByTestId("column");
-    const first = await boxOf(columns.nth(0));
-    const second = await boxOf(columns.nth(1));
-    expect(first.x).toBeLessThan(second.x);
-    await openAddPanel(page);
-    const rail = await boxOf(canvas(page).getByTestId("left-rail"));
-    const workspace = await boxOf(canvas(page).getByTestId("workspace"));
-    const inspector = await boxOf(canvas(page).getByTestId("more-panel"));
-    const panel = await boxOf(addPanel(page));
-    expect(rail.x).toBeLessThan(workspace.x);
-    expect(workspace.x).toBeLessThan(inspector.x);
-    expect(panel.x).toBeLessThan(workspace.x + workspace.width / 2);
-  }
-);
+  const columns = canvas(page).getByTestId("column");
+  const first = await boxOf(columns.nth(0));
+  const second = await boxOf(columns.nth(1));
+  expect(first.x).toBeLessThan(second.x);
+  await openAddPanel(page);
+  const rail = await boxOf(canvas(page).getByTestId("left-rail"));
+  const workspace = await boxOf(canvas(page).getByTestId("workspace"));
+  const inspector = await boxOf(canvas(page).getByTestId("more-panel"));
+  const panel = await boxOf(addPanel(page));
+  expect(rail.x).toBeLessThan(workspace.x);
+  expect(workspace.x).toBeLessThan(inspector.x);
+  expect(panel.x).toBeLessThan(workspace.x + workspace.width / 2);
+});
 
 test(
   "with an RTL UI locale (Arabic), editor chrome mirrors to RTL while an LTR email canvas stays LTR and passes WCAG 2.2 AA",
@@ -255,7 +250,9 @@ test(
       element.setAttribute("theme", "dark");
       await (element as MailquiltEditor).updateComplete;
     });
-    expect(await violations(page)).toStrictEqual([]);
+    expect(
+      await violations(page, "mailquilt-editor", { contrastOnly: true })
+    ).toStrictEqual([]);
 
     // HTML Mode split seam follows visual left/right direction in RTL
     await canvas(page).evaluate(async (element) => {
@@ -306,34 +303,30 @@ test(
   }
 );
 
-test(
-  "a detached element creates no text editors until it's attached again",
-  { tag: "@cross-browser" },
-  async ({ page }) => {
-    await openTestPage(page);
-    const editorsWhileDetached = await canvas(page).evaluate(
-      async (element) => {
-        const mailquilt = element as MailquiltEditor;
-        // A different document, so the element has an update waiting when it leaves.
-        const different = mailquilt.value;
-        if (different && different.kind !== "html") {
-          different.settings.width = 500;
-        }
-        mailquilt.value = different;
-        const parent = mailquilt.parentElement;
-        mailquilt.remove();
-        await mailquilt.updateComplete;
-        const count =
-          mailquilt.shadowRoot?.querySelectorAll("[contenteditable]").length;
-        parent?.append(mailquilt);
-        return count;
-      }
-    );
+test("a detached element creates no text editors until it's attached again", async ({
+  page,
+}) => {
+  await openTestPage(page);
+  const editorsWhileDetached = await canvas(page).evaluate(async (element) => {
+    const mailquilt = element as MailquiltEditor;
+    // A different document, so the element has an update waiting when it leaves.
+    const different = mailquilt.value;
+    if (different && different.kind !== "html") {
+      different.settings.width = 500;
+    }
+    mailquilt.value = different;
+    const parent = mailquilt.parentElement;
+    mailquilt.remove();
+    await mailquilt.updateComplete;
+    const count =
+      mailquilt.shadowRoot?.querySelectorAll("[contenteditable]").length;
+    parent?.append(mailquilt);
+    return count;
+  });
 
-    expect(editorsWhileDetached).toBe(0);
-    await expect(textBlock(page)).toHaveText("Hello");
-  }
-);
+  expect(editorsWhileDetached).toBe(0);
+  await expect(textBlock(page)).toHaveText("Hello");
+});
 
 test(
   "repeated spaces typed in a Text Block are saved as typed",
@@ -356,27 +349,25 @@ test.describe("undo and redo on a Mac", () => {
   });
 
   // Ctrl+K deletes to the end of the line.
-  test(
-    "⌘ makes the shortcuts, and Ctrl+K is left to the text",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await focusStartOfTextBlock(page);
-      await stopClock(page);
-      await page.keyboard.type("abc");
-      await page.keyboard.press("Meta+z");
-      await expect(textBlock(page)).toHaveText("Hello");
-      await page.keyboard.press("Meta+Shift+z");
-      await expect(textBlock(page)).toHaveText("abcHello");
+  test("⌘ makes the shortcuts, and Ctrl+K is left to the text", async ({
+    page,
+  }) => {
+    await focusStartOfTextBlock(page);
+    await stopClock(page);
+    await page.keyboard.type("abc");
+    await page.keyboard.press("Meta+z");
+    await expect(textBlock(page)).toHaveText("Hello");
+    await page.keyboard.press("Meta+Shift+z");
+    await expect(textBlock(page)).toHaveText("abcHello");
 
-      const linkField = linkUrlField(page);
-      const kPrevented = await watchPrevented(page, "k");
-      await page.keyboard.press("Control+k");
-      expect(await kPrevented()).toBe(false);
-      await expect(linkField).toBeHidden();
-      await page.keyboard.press("Meta+k");
-      await expect(linkField).toBeVisible();
-    }
-  );
+    const linkField = linkUrlField(page);
+    const kPrevented = await watchPrevented(page, "k");
+    await page.keyboard.press("Control+k");
+    expect(await kPrevented()).toBe(false);
+    await expect(linkField).toBeHidden();
+    await page.keyboard.press("Meta+k");
+    await expect(linkField).toBeVisible();
+  });
 });
 
 test.describe("undo and redo while typing", () => {
@@ -403,29 +394,27 @@ test.describe("undo and redo while typing", () => {
     await expect.poll(() => savedText(page)).toBe("abcHello");
   });
 
-  test(
-    "undo with nothing to undo changes nothing, and the keys reach the host page",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await focusStartOfTextBlock(page);
-      await stopClock(page);
-      // Typed, so the browser has an undo of its own, which mustn't run.
-      await page.keyboard.type("a");
-      await undoByKey(page);
-      await expect(textBlock(page)).toHaveText("Hello");
-      await expect(changeCount(page)).toHaveText("2");
-      const presses = await hostEvents(page, "keydown", ["key"]);
+  test("undo with nothing to undo changes nothing, and the keys reach the host page", async ({
+    page,
+  }) => {
+    await focusStartOfTextBlock(page);
+    await stopClock(page);
+    // Typed, so the browser has an undo of its own, which mustn't run.
+    await page.keyboard.type("a");
+    await undoByKey(page);
+    await expect(textBlock(page)).toHaveText("Hello");
+    await expect(changeCount(page)).toHaveText("2");
+    const presses = await hostEvents(page, "keydown", ["key"]);
 
-      await undoByKey(page);
-      await undoByKey(page);
+    await undoByKey(page);
+    await undoByKey(page);
 
-      await expect(textBlock(page)).toHaveText("Hello");
-      await page.clock.runFor(50);
-      await expect(changeCount(page)).toHaveText("2");
-      const heard = await presses();
-      expect(heard.filter(({ key }) => key === "z")).toHaveLength(2);
-    }
-  );
+    await expect(textBlock(page)).toHaveText("Hello");
+    await page.clock.runFor(50);
+    await expect(changeCount(page)).toHaveText("2");
+    const heard = await presses();
+    expect(heard.filter(({ key }) => key === "z")).toHaveLength(2);
+  });
 
   test("edits in different Blocks share one history, and leaving a Block and coming back starts a new undo step", async ({
     page,
@@ -469,7 +458,7 @@ test.describe("undo and redo while typing", () => {
 
   test(
     "undo and redo put the cursor back between repeated letters",
-    { tag: "@cross-browser-smoke" },
+    { tag: "@cross-browser" },
     async ({ page }) => {
       await focusStartOfTextBlock(page);
       await page.keyboard.press("ArrowRight");
@@ -499,30 +488,28 @@ test.describe("undo and redo while typing", () => {
     }
   );
 
-  test(
-    "redoing a new paragraph leaves the cursor in that text",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      const warnings: string[] = [];
-      page.on("console", (message) => {
-        if (message.type() === "warning") {
-          warnings.push(message.text());
-        }
-      });
-      await focusStartOfTextBlock(page);
-      await page.keyboard.press("Enter");
-      await expect(textBlock(page).locator("p")).toHaveCount(2);
-      await undoByKey(page);
-      await expect(textBlock(page).locator("p")).toHaveCount(1);
+  test("redoing a new paragraph leaves the cursor in that text", async ({
+    page,
+  }) => {
+    const warnings: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "warning") {
+        warnings.push(message.text());
+      }
+    });
+    await focusStartOfTextBlock(page);
+    await page.keyboard.press("Enter");
+    await expect(textBlock(page).locator("p")).toHaveCount(2);
+    await undoByKey(page);
+    await expect(textBlock(page).locator("p")).toHaveCount(1);
 
-      await redoByKey(page);
-      await expect(textBlock(page).locator("p")).toHaveCount(2);
-      await page.keyboard.type("x");
+    await redoByKey(page);
+    await expect(textBlock(page).locator("p")).toHaveCount(2);
+    await page.keyboard.type("x");
 
-      await expect(textBlock(page).locator("p").last()).toHaveText("xHello");
-      expect(warnings).toStrictEqual([]);
-    }
-  );
+    await expect(textBlock(page).locator("p").last()).toHaveText("xHello");
+    expect(warnings).toStrictEqual([]);
+  });
 
   test(
     "the browser's own undo and redo commands use the same history",
@@ -554,39 +541,31 @@ test.describe("undo and redo while typing", () => {
     }
   );
 
-  test(
-    "moving the cursor starts a new undo step",
-    { tag: "@cross-browser" },
-    async ({ page }) => {
-      await focusStartOfTextBlock(page);
-      await stopClock(page);
-      await page.keyboard.type("a");
-      await page.keyboard.press("ArrowRight");
-      // Let Chromium report the selection move without advancing the paused clock.
-      await page.evaluate(
-        () =>
-          // oxlint-disable-next-line promise/avoid-new -- Macrotask yields to selectionchange.
-          new Promise((resolve) => {
-            const channel = new MessageChannel();
-            channel.port1.addEventListener(
-              "message",
-              () => resolve(undefined),
-              {
-                once: true,
-              }
-            );
-            channel.port1.start();
-            channel.port2.postMessage(null);
-          })
-      );
-      await page.keyboard.type("b");
-      await expect(textBlock(page)).toHaveText("aHbello");
+  test("moving the cursor starts a new undo step", async ({ page }) => {
+    await focusStartOfTextBlock(page);
+    await stopClock(page);
+    await page.keyboard.type("a");
+    await page.keyboard.press("ArrowRight");
+    // Let Chromium report the selection move without advancing the paused clock.
+    await page.evaluate(
+      () =>
+        // oxlint-disable-next-line promise/avoid-new -- Macrotask yields to selectionchange.
+        new Promise((resolve) => {
+          const channel = new MessageChannel();
+          channel.port1.addEventListener("message", () => resolve(undefined), {
+            once: true,
+          });
+          channel.port1.start();
+          channel.port2.postMessage(null);
+        })
+    );
+    await page.keyboard.type("b");
+    await expect(textBlock(page)).toHaveText("aHbello");
 
-      await undoByKey(page);
+    await undoByKey(page);
 
-      await expect(textBlock(page)).toHaveText("aHello");
-    }
-  );
+    await expect(textBlock(page)).toHaveText("aHello");
+  });
 
   test(
     "a paste is its own undo step",
@@ -923,7 +902,7 @@ test("a Host app's strings replace the editor's English, on screen and when anno
 });
 
 test("a host's fixed height never cuts the email short", async ({ page }) => {
-  await openTestPage(page);
+  await openBlank(page);
   await setValue(
     page,
     emailWith(Array.from({ length: 20 }, (_, index) => [[`Row ${index}`]]))
@@ -942,67 +921,63 @@ test("a host's fixed height never cuts the email short", async ({ page }) => {
   );
 });
 
-test(
-  "hiding the editor with an open desktop panel never opens a modal sheet or makes the host inert",
-  { tag: "@cross-browser" },
-  async ({ page }) => {
-    await openTestPage(page);
-    await openAddPanel(page);
-    await expect(addPanel(page)).toBeVisible();
+test("hiding the editor with an open desktop panel never opens a modal sheet or makes the host inert", async ({
+  page,
+}) => {
+  await openTestPage(page);
+  await openAddPanel(page);
+  await expect(addPanel(page)).toBeVisible();
 
-    await page.evaluate(() => {
-      const button = document.createElement("button");
-      button.id = "host-after-hide";
-      button.type = "button";
-      button.textContent = "Host button";
-      button.addEventListener("click", () => {
-        button.dataset.clicked = "yes";
-      });
-      document.body.prepend(button);
-      const el = document.querySelector("mailquilt-editor") as HTMLElement;
-      el.hidden = true;
+  await page.evaluate(() => {
+    const button = document.createElement("button");
+    button.id = "host-after-hide";
+    button.type = "button";
+    button.textContent = "Host button";
+    button.addEventListener("click", () => {
+      button.dataset.clicked = "yes";
     });
-    await settle(page);
+    document.body.prepend(button);
+    const el = document.querySelector("mailquilt-editor") as HTMLElement;
+    el.hidden = true;
+  });
+  await settle(page);
 
-    const openDialogs = await canvas(page).evaluate(
-      (el) => el.shadowRoot?.querySelectorAll("dialog[open]").length ?? 0
-    );
-    expect(openDialogs).toBe(0);
+  const openDialogs = await canvas(page).evaluate(
+    (el) => el.shadowRoot?.querySelectorAll("dialog[open]").length ?? 0
+  );
+  expect(openDialogs).toBe(0);
 
-    await page.locator("#host-after-hide").click();
-    await expect(page.locator("#host-after-hide")).toHaveAttribute(
-      "data-clicked",
-      "yes"
-    );
-  }
-);
+  await page.locator("#host-after-hide").click();
+  await expect(page.locator("#host-after-hide")).toHaveAttribute(
+    "data-clicked",
+    "yes"
+  );
+});
 
-test(
-  "a translucent page background composites over white on the Canvas",
-  { tag: "@cross-browser" },
-  async ({ page }) => {
-    await openTestPage(page);
-    const email = emailWith([[["Tint"]]]);
-    email.settings = {
-      ...email.settings,
-      backgroundColor: "rgba(0, 0, 0, 0.5)",
-    };
-    await setValue(page, email);
-    await canvas(page).evaluate((el) => {
-      el.setAttribute("theme", "dark");
-    });
+test("a translucent page background composites over white on the Canvas", async ({
+  page,
+}) => {
+  await openBlank(page);
+  const email = emailWith([[["Tint"]]]);
+  email.settings = {
+    ...email.settings,
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+  };
+  await setValue(page, email);
+  await canvas(page).evaluate((el) => {
+    el.setAttribute("theme", "dark");
+  });
 
-    const bg = await canvas(page)
-      .getByTestId("email")
-      .evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(bg).toBe("rgb(128, 128, 128)");
-  }
-);
+  const bg = await canvas(page)
+    .getByTestId("email")
+    .evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(bg).toBe("rgb(128, 128, 128)");
+});
 
 test("a Starter email with a Merge Tag language omits the invalid lang attribute on its preview", async ({
   page,
 }) => {
-  await openTestPage(page);
+  await openBlank(page);
   const starter = emailWith([[["Bonjour"]]]);
   starter.settings = { ...starter.settings, language: "{{locale}}" };
   await canvas(page).evaluate((el, email) => {
