@@ -257,6 +257,122 @@ describe("custom Block", () => {
       ])
     );
   });
+
+  it("handles malformed unvalidated Custom Block data safely in check, renderHtml, and renderText", () => {
+    const malformed = {
+      backgroundColor: 123,
+      digitColor: null,
+      expiredMessage: true,
+      imageUrl: 456,
+      label: 789,
+      labelColor: {},
+      style: 99,
+      targetDate: 123,
+    } as never;
+    const renderCtx = {
+      settings: {
+        backgroundColor: "#ffffff",
+        fontFamily: "Arial, sans-serif",
+        width: 600,
+      },
+      style: {},
+    };
+    const checkCtx = {
+      settings: renderCtx.settings,
+      style: {},
+    };
+
+    expect(() => countdownBlock.check?.(malformed, checkCtx)).not.toThrow();
+    expect(() => countdownBlock.renderHtml(malformed, renderCtx)).not.toThrow();
+    expect(() =>
+      countdownBlock.renderText?.(malformed, renderCtx)
+    ).not.toThrow();
+
+    const unsafeUrlHtml = countdownBlock.renderHtml(
+      {
+        // oxlint-disable-next-line no-script-url -- Adversarial XSS test case.
+        imageUrl: "javascript:alert(1)",
+        targetDate: "2099-01-01T00:00:00Z",
+      },
+      renderCtx
+    );
+    // oxlint-disable-next-line no-script-url -- Adversarial XSS test assertion.
+    expect(unsafeUrlHtml).not.toContain("javascript:");
+  });
+
+  it("rejects non-JSON values and prototype keys in Custom Block data", () => {
+    const { editor } = setup();
+    const doc = editor.getDocument();
+
+    const withData = (id: string, data: Record<string, unknown>) => {
+      const next = structuredClone(doc);
+      next.rows[0]?.columns[0]?.blocks.push({
+        id,
+        props: { customType: "any-custom", data },
+        type: "custom",
+      });
+      return next;
+    };
+
+    expect({
+      fn: loadDocument(withData("custom-fn", { cb: () => "nope" })).ok,
+      nan: loadDocument(withData("custom-nan", { score: Number.NaN })).ok,
+      proto: loadDocument(
+        withData(
+          "custom-proto",
+          JSON.parse('{"nested":{"__proto__":{"polluted":true}}}')
+        )
+      ).ok,
+    }).toStrictEqual({ fn: false, nan: false, proto: false });
+  });
+
+  it("deep-clones nested Custom Block data on insert, update, and loadDocument", () => {
+    const { columnId, editor } = setup();
+    const getCustomData = (
+      doc: ReturnType<typeof editor.getDocument>,
+      id: string
+    ) => {
+      const block = doc.rows[0]?.columns[0]?.blocks.find((b) => b.id === id);
+      return block?.type === "custom" ? block.props.data : undefined;
+    };
+
+    const nested = { tag: "v1" };
+    const inserted = editor.apply({
+      blockType: "custom",
+      columnId,
+      index: 0,
+      props: { customType: "free-custom", data: { nested } },
+      type: "insertBlock",
+    });
+    nested.tag = "mutated-after-insert";
+    const blockId = inserted.ok ? (inserted.createdId ?? "") : "";
+    expect(getCustomData(editor.getDocument(), blockId)).toStrictEqual({
+      nested: { tag: "v1" },
+    });
+
+    const nextNested = { tag: "v2" };
+    editor.apply({
+      blockId,
+      props: { data: { nested: nextNested } },
+      type: "updateBlockProps",
+    });
+    nextNested.tag = "mutated-after-update";
+    expect(getCustomData(editor.getDocument(), blockId)).toStrictEqual({
+      nested: { tag: "v2" },
+    });
+
+    const rawDoc = editor.getDocument();
+    const loaded = loadDocument(rawDoc);
+    const rawData = getCustomData(rawDoc, blockId);
+    if (rawData) {
+      (rawData.nested as { tag: string }).tag = "mutated-input";
+    }
+    expect(
+      loaded.ok && loaded.document.kind === "blocks"
+        ? getCustomData(loaded.document, blockId)
+        : undefined
+    ).toStrictEqual({ nested: { tag: "v2" } });
+  });
 });
 
 describe("html Block", () => {

@@ -119,6 +119,12 @@ export const createHtmlEmail = (
   ...(options.previousBlocks
     ? { previousBlocks: structuredClone(options.previousBlocks) }
     : {}),
-  settings: options.settings ? structuredClone(options.settings) : {},
+  settings: options.settings
+    ? (Object.fromEntries(
+        Object.entries(structuredClone(options.settings)).filter(
+          ([, value]) => value !== undefined
+        )
+      ) as HtmlEmailSettings)
+    : {},
   version: DOCUMENT_VERSION,
 });

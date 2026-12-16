@@ -436,10 +436,10 @@ describe(createEditorController, () => {
     const blockId = inserted.ok ? (inserted.createdId ?? "") : "";
 
     expect(ctrl.getCustomFieldValue(blockId, "title")).toBe("Coffee");
-    expect(ctrl.setCustomFieldValue(blockId, "title", "Espresso").ok).toBe(
-      true
-    );
-    expect(ctrl.getCustomFieldValue(blockId, "title")).toBe("Espresso");
+    expect({
+      ok: ctrl.setCustomFieldValue(blockId, "title", "Espresso").ok,
+      title: ctrl.getCustomFieldValue(blockId, "title"),
+    }).toStrictEqual({ ok: true, title: "Espresso" });
 
     expect(
       ctrl.updateCustomData(blockId, { badge: "Sale", title: "Kenya AA" }).ok
@@ -448,5 +448,165 @@ describe(createEditorController, () => {
       ctrl.getCustomFieldValue(blockId, "title"),
       ctrl.getCustomFieldValue(blockId, "badge"),
     ]).toStrictEqual(["Kenya AA", "Sale"]);
+
+    // updateCustomData clears on null and ignores undefined
+    ctrl.updateCustomData(blockId, { badge: null, title: undefined });
+    expect([
+      ctrl.getCustomFieldValue(blockId, "badge"),
+      ctrl.getCustomFieldValue(blockId, "title"),
+    ]).toStrictEqual([undefined, "Kenya AA"]);
+  });
+
+  it("updates selection and snapshot before firing subscribeOperations and survives throwing op listeners", () => {
+    const ctrl = createEditorController({ document: createEmail() });
+    let seenSelection: unknown;
+    let seenSnapshotDocRowCount = 0;
+    let stateNotifications = 0;
+
+    ctrl.subscribeOperations(() => {
+      seenSelection = ctrl.getSelection();
+      const snap = ctrl.getSnapshot();
+      seenSnapshotDocRowCount =
+        snap.document.kind === "blocks" ? snap.document.rows.length : 0;
+      throw new Error("op listener boom");
+    });
+    ctrl.subscribe(() => {
+      stateNotifications += 1;
+    });
+
+    expect(() => ctrl.insertBlock("button", { label: "Go" })).toThrow(
+      "op listener boom"
+    );
+    expect({
+      seenSelection,
+      seenSnapshotDocRowCount,
+      stateNotifications,
+    }).toMatchObject({
+      seenSelection: { blockId: expect.any(String) },
+      seenSnapshotDocRowCount: 2,
+      stateNotifications: 1,
+    });
+  });
+
+  it("guards prototype keys and clones selection targets", () => {
+    const ctrl = createEditorController({ document: createEmail() });
+    const inserted = ctrl.insertBlock("button", { label: "Buy" });
+    const btnId = inserted.ok ? (inserted.createdId ?? "") : "";
+
+    expect({
+      clearPhone: ctrl.clearPhoneOverride({ blockId: btnId }, "toString"),
+      draft: ctrl.getDraft("toString"),
+      field: ctrl.getFieldValue({ blockId: btnId }, "toString").value,
+    }).toMatchObject({
+      clearPhone: { code: "unchanged", ok: false },
+      draft: undefined,
+      field: undefined,
+    });
+
+    const target = { blockId: btnId };
+    ctrl.select(target);
+    target.blockId = "mutated";
+    const got = ctrl.getSelection();
+    if (got && "blockId" in got) {
+      (got as { blockId: string }).blockId = "mutated-2";
+    }
+    expect(ctrl.getSelection()).toStrictEqual({ blockId: btnId });
+  });
+
+  it("notifies once on commitDraft and splits mixed locale patches", () => {
+    const ctrl = createEditorController({ document: createEmail() });
+    const inserted = ctrl.insertBlock("button", { label: "Buy" });
+    const btnId = inserted.ok ? (inserted.createdId ?? "") : "";
+
+    ctrl.setDraft("btn:label", "Shop now");
+    let count = 0;
+    const unsub = ctrl.subscribe(() => {
+      count += 1;
+    });
+    ctrl.commitDraft("btn:label", () =>
+      ctrl.setFieldValue({ blockId: btnId }, "label", "Shop now")
+    );
+    unsub();
+    expect({ count, draft: ctrl.getDraft("btn:label") }).toStrictEqual({
+      count: 1,
+      draft: undefined,
+    });
+
+    ctrl.setLocale("fr");
+    const mixed = ctrl.apply({
+      blockId: btnId,
+      props: { backgroundColor: "#111111", label: "Acheter" },
+      type: "updateBlockProps",
+    });
+    const baseDoc = ctrl.getDocument();
+    const baseBtn =
+      baseDoc.kind === "blocks" ? findBlock(baseDoc, btnId) : undefined;
+    expect({
+      baseProps: baseBtn?.type === "button" ? baseBtn.props : undefined,
+      frLabel: ctrl.getFieldValue({ blockId: btnId }, "label").value,
+      ok: mixed.ok,
+    }).toMatchObject({
+      baseProps: { backgroundColor: "#111111", label: "Shop now" },
+      frLabel: "Acheter",
+      ok: true,
+    });
+
+    // Re-applying identical mixed patch returns unchanged without notifying
+    let noopNotifications = 0;
+    const stopNoop = ctrl.subscribe(() => {
+      noopNotifications += 1;
+    });
+    const noopResult = ctrl.apply({
+      blockId: btnId,
+      props: { backgroundColor: "#111111", label: "Acheter" },
+      type: "updateBlockProps",
+    });
+    stopNoop();
+    expect({ noopNotifications, noopResult }).toMatchObject({
+      noopNotifications: 0,
+      noopResult: { code: "unchanged", ok: false },
+    });
+  });
+
+  it("delivers re-entrant subscribeOperations batches in FIFO order and stops stale ops after load()", () => {
+    const ctrl = createEditorController({ document: createEmail() });
+    const doc = ctrl.getDocument();
+    const blockId =
+      doc.kind === "blocks"
+        ? (doc.rows[0]?.columns[0]?.blocks[0]?.id ?? "")
+        : "";
+    const seenByB: number[] = [];
+    let stateCalls = 0;
+    let triggered = false;
+
+    ctrl.subscribeOperations((ops) => {
+      if (!triggered && ops[0]?.type === "setProps") {
+        triggered = true;
+        ctrl.apply({
+          blockId,
+          props: { paddingTop: 20 },
+          type: "updateBlockProps",
+        });
+      }
+    });
+    ctrl.subscribeOperations((ops) => {
+      const [first] = ops;
+      if (first?.type === "setProps" && "blockId" in first) {
+        seenByB.push(first.props.paddingTop ?? -1);
+      }
+    });
+    ctrl.subscribe(() => {
+      stateCalls += 1;
+    });
+
+    ctrl.apply({
+      blockId,
+      props: { paddingTop: 10 },
+      type: "updateBlockProps",
+    });
+    expect({ seenByB, stateCalls }).toStrictEqual({
+      seenByB: [10, 20],
+      stateCalls: 1,
+    });
   });
 });

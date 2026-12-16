@@ -131,6 +131,78 @@ const mergeSetProps = (
   }
 };
 
+/** Whether an `insert` or `remove` Operation contains the target of `setProps`. */
+const structuralOpTouchesTarget = (
+  operation: Operation,
+  target: SetPropsOperation
+): boolean => {
+  if (
+    "emailSettings" in target ||
+    (operation.type !== "insert" && operation.type !== "remove")
+  ) {
+    return false;
+  }
+  if ("rowId" in target) {
+    return "row" in operation && operation.row.id === target.rowId;
+  }
+  if ("columnId" in target) {
+    if ("column" in operation) {
+      return operation.column.id === target.columnId;
+    }
+    if ("row" in operation) {
+      return operation.row.columns.some((col) => col.id === target.columnId);
+    }
+    return false;
+  }
+  if ("block" in operation) {
+    return operation.block.id === target.blockId;
+  }
+  if ("column" in operation) {
+    return operation.column.blocks.some((block) => block.id === target.blockId);
+  }
+  return operation.row.columns.some((col) =>
+    col.blocks.some((block) => block.id === target.blockId)
+  );
+};
+
+/**
+ * Finds the index of the latest Operation in `openStep` that `operation` can
+ * safely coalesce with, stopping before any structural Operation that removes
+ * or re-inserts the same target.
+ */
+const findMergeableIndex = (
+  openStep: readonly Operation[],
+  operation: Operation
+): number => {
+  if (operation.type === "setTranslations") {
+    for (let i = openStep.length - 1; i >= 0; i -= 1) {
+      if (openStep[i]?.type === "setTranslations") {
+        return i;
+      }
+    }
+    return -1;
+  }
+  if (operation.type !== "setProps") {
+    return -1;
+  }
+  for (let i = openStep.length - 1; i >= 0; i -= 1) {
+    const earlier = openStep[i];
+    if (!earlier) {
+      continue;
+    }
+    if (
+      earlier.type === "setProps" &&
+      mergeSetProps(earlier, operation) !== undefined
+    ) {
+      return i;
+    }
+    if (structuralOpTouchesTarget(earlier, operation)) {
+      return -1;
+    }
+  }
+  return -1;
+};
+
 /**
  * An Editor for a document that `loadDocument` accepted, which it doesn't check
  * again. It keeps that document as its own, so nothing else may change it.
@@ -249,35 +321,40 @@ export const editorOfLoaded = (
       const openStep = undoStack.at(-1);
       if (openStep && mergeKey !== undefined && mergeKey === openMergeKey) {
         for (const operation of operations) {
-          // One Operation per thing, from its first props to its latest, so a
-          // step doesn't keep a copy of a Block's text for every keystroke.
-          // Each setProps holds the whole props before and after, so it joins
-          // the latest change to the same thing, whatever came between. That
-          // holds while no Command puts back a Block or Row it removed, whose
-          // insert would hold a copy of its props.
-          const index =
-            operation.type === "setProps"
-              ? openStep.findLastIndex(
-                  (earlier) =>
-                    earlier.type === "setProps" &&
-                    mergeSetProps(earlier, operation) !== undefined
-                )
-              : -1;
+          // One Operation per thing, from its first props/translations to its
+          // latest, stopping before any intervening insert/remove touching that
+          // target so undo order stays exact.
+          const index = findMergeableIndex(openStep, operation);
           const earlier = openStep[index];
-          const merged =
-            earlier?.type === "setProps" && operation.type === "setProps"
-              ? mergeSetProps(earlier, operation)
-              : undefined;
-          if (merged) {
-            // Back where it started, as when a character is typed and deleted.
-            if (isSameDocument(merged.props, merged.previousProps)) {
+          if (earlier?.type === "setProps" && operation.type === "setProps") {
+            const merged = mergeSetProps(earlier, operation);
+            if (merged) {
+              // Back where it started, as when a character is typed and deleted.
+              if (isSameDocument(merged.props, merged.previousProps)) {
+                openStep.splice(index, 1);
+              } else {
+                openStep[index] = merged;
+              }
+              continue;
+            }
+          } else if (
+            earlier?.type === "setTranslations" &&
+            operation.type === "setTranslations"
+          ) {
+            const merged = {
+              ...earlier,
+              translations: operation.translations,
+            };
+            if (
+              isSameDocument(merged.translations, merged.previousTranslations)
+            ) {
               openStep.splice(index, 1);
             } else {
               openStep[index] = merged;
             }
-          } else {
-            openStep.push(operation);
+            continue;
           }
+          openStep.push(operation);
         }
         openMergeKey = mergeKey;
         // A step that changes nothing would make an undo seem to do nothing.

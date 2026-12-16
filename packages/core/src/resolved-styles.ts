@@ -13,7 +13,13 @@ import {
   TEXT_LOOK,
   VIDEO_LOOK,
 } from "./block-look.js";
-import type { Align, SocialIconSize, SocialIconStyle } from "./blocks.js";
+import type {
+  Align,
+  BlockProps,
+  BlockType,
+  SocialIconSize,
+  SocialIconStyle,
+} from "./blocks.js";
 import type { BorderProps, BorderStyle, PaddingProps } from "./box-settings.js";
 import type { VerticalAlign } from "./column-settings.js";
 import { isHiddenOn, onPhone } from "./device-settings.js";
@@ -310,13 +316,20 @@ const resolveBlockSpecificStyle = (
   }
 };
 
+type BlockStyleInput = {
+  [Type in BlockType]: {
+    readonly props: BlockProps[Type];
+    readonly type: Type;
+  };
+}[BlockType];
+
 /**
  * Resolves a Block's effective visual properties by cascading Phone overrides
  * (when `device === "phone"`), the Block's own props, `settings.style`, and
  * Mailquilt's built-in defaults.
  */
 export const resolveBlockStyle = (
-  rawBlock: Pick<Block, "props" | "type">,
+  rawBlock: BlockStyleInput,
   options: ResolveStyleOptions = {}
 ): ResolvedBlockStyle => {
   const device = options.device ?? "desktop";

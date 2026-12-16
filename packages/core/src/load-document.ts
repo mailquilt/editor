@@ -291,7 +291,9 @@ export const createDocumentLoader =
       : {
           // Safe: each Block's props were checked by its own type's schema,
           // which the variant's type doesn't tie to the Block's type.
-          document: parsed.output as EmailDocument,
+          // Deep copy so caller-held nested objects (e.g. Custom Block data)
+          // cannot alias the returned document.
+          document: copyData(parsed.output) as EmailDocument,
           ok: true,
         };
   };

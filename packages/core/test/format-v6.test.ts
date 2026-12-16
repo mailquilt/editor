@@ -407,4 +407,272 @@ describe("Format v6 — RTL & Translated Emails", () => {
     editor.undo();
     expect(editor.getDocument().translations?.ar?.direction).toBe("rtl");
   });
+
+  it("enforces lock.content and block schema invariants on setTranslation and removeTranslation", () => {
+    const editor = createEditor({ document: createEmail() });
+    const columnId = editor.getDocument().rows[0]?.columns[0]?.id as string;
+    const textId = editor.getDocument().rows[0]?.columns[0]?.blocks[0]
+      ?.id as string;
+    const headingRes = editor.apply({
+      blockType: "heading",
+      columnId,
+      index: 1,
+      type: "insertBlock",
+    });
+    const headingId = headingRes.ok ? (headingRes.createdId ?? "") : "";
+    const btnRes = editor.apply({
+      blockType: "button",
+      columnId,
+      index: 2,
+      props: { label: "Buy" },
+      type: "insertBlock",
+    });
+    const btnId = btnRes.ok ? (btnRes.createdId ?? "") : "";
+    const imgRes = editor.apply({
+      blockType: "image",
+      columnId,
+      index: 3,
+      props: { decorative: true, src: "https://cdn.example/a.png" },
+      type: "insertBlock",
+    });
+    const imgId = imgRes.ok ? (imgRes.createdId ?? "") : "";
+
+    // Lock text content
+    editor.apply(
+      {
+        blockId: textId,
+        props: { lock: { content: true } },
+        type: "updateBlockProps",
+      },
+      { bypassLocks: true }
+    );
+
+    const lockedSet = editor.apply({
+      locale: "fr",
+      type: "setTranslation",
+      variant: { blocks: { [textId]: { content: paragraph("Bonjour") } } },
+    });
+    const bypassedSet = editor.apply(
+      {
+        locale: "fr",
+        type: "setTranslation",
+        variant: { blocks: { [textId]: { content: paragraph("Bonjour") } } },
+      },
+      { bypassLocks: true }
+    );
+    const lockedRemove = editor.apply({
+      locale: "fr",
+      type: "removeTranslation",
+    });
+
+    expect({ bypassedSet, lockedRemove, lockedSet }).toMatchObject({
+      bypassedSet: { ok: true },
+      lockedRemove: { code: "locked", ok: false },
+      lockedSet: { code: "locked", ok: false },
+    });
+
+    expect({
+      blankBtn: editor.apply({
+        locale: "es",
+        type: "setTranslation",
+        variant: { blocks: { [btnId]: { label: "   " } } },
+      }),
+      decorativeImg: editor.apply({
+        locale: "es",
+        type: "setTranslation",
+        variant: { blocks: { [imgId]: { alt: "Photo" } } },
+      }),
+      headingList: editor.apply({
+        locale: "es",
+        type: "setTranslation",
+        variant: {
+          blocks: {
+            [headingId]: {
+              content: {
+                content: [
+                  {
+                    content: [
+                      {
+                        content: [
+                          {
+                            content: [{ text: "Bullet", type: "text" }],
+                            type: "paragraph",
+                          },
+                        ],
+                        type: "listItem",
+                      },
+                    ],
+                    type: "bulletList",
+                  },
+                ],
+                type: "doc",
+              },
+            },
+          },
+        },
+      }),
+    }).toMatchObject({
+      blankBtn: { code: "invalidProps", ok: false },
+      decorativeImg: { code: "invalidProps", ok: false },
+      headingList: { code: "invalidProps", ok: false },
+    });
+
+    // Saved document with blank button override still resolves to a loadDocument()-valid doc
+    const docWithBadOverride = structuredClone(editor.getDocument());
+    docWithBadOverride.translations = {
+      de: { blocks: { [btnId]: { label: "   " }, [imgId]: { alt: "Bad" } } },
+    };
+    expect(
+      loadDocument(resolveDocumentLocale(docWithBadOverride, "de")).ok
+    ).toBe(true);
+  });
+
+  it("keeps legacy title overrides loadable, linked-image blank alt safe, and unrelated locale edits unblocked", () => {
+    const editor = createEditor({ document: createEmail() });
+    const colId = editor.getDocument().rows[0]?.columns[0]?.id as string;
+    const textId = editor.getDocument().rows[0]?.columns[0]?.blocks[0]
+      ?.id as string;
+    const imgRes = editor.apply({
+      blockType: "image",
+      columnId: colId,
+      index: 1,
+      props: { alt: "Hero", src: "https://cdn.example/hero.png" },
+      type: "insertBlock",
+    });
+    const imgId = imgRes.ok ? (imgRes.createdId ?? "") : "";
+
+    editor.apply({
+      locale: "fr",
+      type: "setTranslation",
+      variant: { blocks: { [imgId]: { alt: "" } } },
+    });
+    editor.apply({
+      blockId: imgId,
+      props: { href: "https://example.com" },
+      type: "updateBlockProps",
+    });
+    const resolvedLinked = resolveDocumentLocale(editor.getDocument(), "fr");
+    expect(loadDocument(resolvedLinked).ok).toBe(true);
+
+    editor.apply({
+      blockId: imgId,
+      props: { alt: null, decorative: true, href: null },
+      type: "updateBlockProps",
+    });
+    const prevFr = editor.getDocument().translations?.fr;
+    const editOther = editor.apply({
+      locale: "fr",
+      type: "setTranslation",
+      variant: {
+        ...prevFr,
+        blocks: {
+          ...prevFr?.blocks,
+          [textId]: { content: paragraph("Salut") },
+        },
+      },
+    });
+    expect(editOther).toStrictEqual({ ok: true });
+
+    const legacy = structuredClone(editor.getDocument());
+    legacy.translations = { es: { blocks: { [textId]: { title: "Legacy" } } } };
+    expect(loadDocument(legacy).ok).toBe(true);
+  });
+
+  it("rejects prototype keys in translations maps and blocks unsafe paths", () => {
+    const doc = createEmail();
+    const withProtoLocale = structuredClone(doc) as unknown as Record<
+      string,
+      unknown
+    >;
+    withProtoLocale.translations = JSON.parse(
+      '{"__proto__":{"direction":"ltr"}}'
+    );
+    const withProtoBlock = structuredClone(doc) as unknown as Record<
+      string,
+      unknown
+    >;
+    withProtoBlock.translations = {
+      fr: { blocks: JSON.parse('{"__proto__":{"label":"x"}}') },
+    };
+    const poisoned = JSON.parse(
+      '{"__proto__":{"polluted":1},"constructor":"evil"}'
+    ) as Record<string, unknown>;
+
+    expect({
+      ctorPath: resolvePathValue(poisoned, "constructor"),
+      protoBlock: loadDocument(withProtoBlock).ok,
+      protoLocale: loadDocument(withProtoLocale).ok,
+      protoPath: resolvePathValue(poisoned, "__proto__"),
+    }).toStrictEqual({
+      ctorPath: undefined,
+      protoBlock: false,
+      protoLocale: false,
+      protoPath: undefined,
+    });
+  });
+
+  it("validates condition comparisons, finite rule values, and video thumbnail content locks", () => {
+    expect({
+      missingEq: evaluateCondition(
+        {
+          match: "all",
+          rules: [{ field: "missing", operator: "equals", value: "undefined" }],
+        },
+        {}
+      ),
+      nullEq: evaluateCondition(
+        {
+          match: "all",
+          rules: [{ field: "empty", operator: "equals", value: "null" }],
+        },
+        { empty: null }
+      ),
+      objEq: evaluateCondition(
+        {
+          match: "all",
+          rules: [
+            { field: "obj", operator: "equals", value: "[object Object]" },
+          ],
+        },
+        { obj: { a: 1 } }
+      ),
+    }).toStrictEqual({ missingEq: false, nullEq: false, objEq: false });
+
+    const editor = createEditor({ document: createEmail() });
+    const rowId = editor.getDocument().rows[0]?.id as string;
+    const columnId = editor.getDocument().rows[0]?.columns[0]?.id as string;
+    const vid = editor.apply({
+      blockType: "video",
+      columnId,
+      index: 1,
+      props: {
+        label: "Watch",
+        lock: { design: true },
+        url: "https://example.com/v",
+      },
+      type: "insertBlock",
+    });
+    const vidId = vid.ok ? (vid.createdId ?? "") : "";
+
+    expect({
+      nanRule: editor.apply({
+        props: {
+          condition: {
+            match: "all",
+            rules: [{ field: "total", operator: "gt", value: Number.NaN }],
+          },
+        },
+        rowId,
+        type: "updateRowProps",
+      }),
+      videoThumb: editor.apply({
+        blockId: vidId,
+        props: { thumbnail: "https://cdn.example/thumb.png" },
+        type: "updateBlockProps",
+      }),
+    }).toMatchObject({
+      nanRule: { code: "invalidProps", ok: false },
+      videoThumb: { ok: true },
+    });
+  });
 });

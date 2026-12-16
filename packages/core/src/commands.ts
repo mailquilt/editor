@@ -34,6 +34,7 @@ import type { Operation, SetPropsOperation } from "./operations.js";
 import { LAYOUT_WIDTHS, rowLayoutOf } from "./row-layouts.js";
 import type { RowLayout } from "./row-layouts.js";
 import { rowPropsSchema } from "./row-settings.js";
+import { overlayBlockTranslationProps } from "./translations.js";
 import type { TranslationVariant } from "./translations.js";
 import { describeIssues, parseProps } from "./validation.js";
 
@@ -113,7 +114,7 @@ const planProps = <Props extends object>(
   }
   return {
     ok: true,
-    operations: [toOperation(next, { ...current })],
+    operations: [toOperation(structuredClone(next), structuredClone(current))],
   };
 };
 
@@ -422,7 +423,11 @@ const newBlock = (
     finalProps = checked.props;
   }
   // The cast is safe, as the definition was found by this type.
-  const block = { id: createId(), props: finalProps, type: blockType };
+  const block = {
+    id: createId(),
+    props: structuredClone(finalProps),
+    type: blockType,
+  };
   return { block: block as Block, ok: true as const };
 };
 
@@ -872,11 +877,85 @@ const planSyncRowFromInstance = (
   return { ok: true, operations };
 };
 
+const checkTranslationBlockLock = (
+  document: BlocksDocument,
+  blockId: string,
+  bypassLocks: boolean
+): CommandPlan | undefined => {
+  if (bypassLocks) {
+    return undefined;
+  }
+  const position = findBlockPosition(document, blockId);
+  if (!position) {
+    return undefined;
+  }
+  const row = document.rows[position.rowIndex];
+  const lock = effectiveLock(row?.props.lock, position.block.props.lock);
+  if (lock.content) {
+    return refused(
+      "locked",
+      `Block "${blockId}" is locked against content edits (pass { bypassLocks: true } to override)`
+    );
+  }
+  return undefined;
+};
+
 const planSetTranslation = (
   document: BlocksDocument,
   locale: string,
-  variant: TranslationVariant
+  variant: TranslationVariant,
+  bypassLocks = false
 ): CommandPlan => {
+  const prevVariant =
+    document.translations && Object.hasOwn(document.translations, locale)
+      ? document.translations[locale]
+      : undefined;
+  const prevBlocks = prevVariant?.blocks ?? {};
+  const nextBlocks = variant.blocks ?? {};
+
+  // Check content locks on every added, modified, or removed block override.
+  for (const blockId of new Set([
+    ...Object.keys(prevBlocks),
+    ...Object.keys(nextBlocks),
+  ])) {
+    const prevOverride = Object.hasOwn(prevBlocks, blockId)
+      ? prevBlocks[blockId]
+      : undefined;
+    const nextOverride = Object.hasOwn(nextBlocks, blockId)
+      ? nextBlocks[blockId]
+      : undefined;
+    if (!isSameDocument(prevOverride, nextOverride)) {
+      const lockRefusal = checkTranslationBlockLock(
+        document,
+        blockId,
+        bypassLocks
+      );
+      if (lockRefusal) {
+        return lockRefusal;
+      }
+    }
+  }
+
+  // Validate each added or modified block override against its target Block's schema
+  // (leaving untouched legacy/stale overrides alone so unrelated edits aren't blocked).
+  for (const [blockId, override] of Object.entries(nextBlocks)) {
+    const prevOverride = Object.hasOwn(prevBlocks, blockId)
+      ? prevBlocks[blockId]
+      : undefined;
+    if (isSameDocument(prevOverride, override)) {
+      continue;
+    }
+    const block = findBlock(document, blockId);
+    if (!block) {
+      continue;
+    }
+    const candidateProps = overlayBlockTranslationProps(block, override);
+    const checked = validateProps(block, candidateProps);
+    if (!checked.ok) {
+      return refused("invalidProps", checked.reason);
+    }
+  }
+
   const previousTranslations = document.translations
     ? structuredClone(document.translations)
     : undefined;
@@ -901,10 +980,25 @@ const planSetTranslation = (
 
 const planRemoveTranslation = (
   document: BlocksDocument,
-  locale: string
+  locale: string,
+  bypassLocks = false
 ): CommandPlan => {
   if (!document.translations || !Object.hasOwn(document.translations, locale)) {
     return refused("unchanged", `No translation for locale "${locale}"`);
+  }
+  const existingBlocks = document.translations[locale]?.blocks ?? {};
+  for (const [blockId, override] of Object.entries(existingBlocks)) {
+    if (Object.keys(override).length === 0) {
+      continue;
+    }
+    const lockRefusal = checkTranslationBlockLock(
+      document,
+      blockId,
+      bypassLocks
+    );
+    if (lockRefusal) {
+      return lockRefusal;
+    }
   }
   const previousTranslations = structuredClone(document.translations);
   const { [locale]: _removed, ...rest } = previousTranslations;
@@ -958,10 +1052,15 @@ const planGovernanceOrLayoutCommand = (
       return planSyncRowFromInstance(document, output.rowId, bypassLocks);
     }
     case "setTranslation": {
-      return planSetTranslation(document, output.locale, output.variant);
+      return planSetTranslation(
+        document,
+        output.locale,
+        output.variant,
+        bypassLocks
+      );
     }
     case "removeTranslation": {
-      return planRemoveTranslation(document, output.locale);
+      return planRemoveTranslation(document, output.locale, bypassLocks);
     }
     default: {
       throw new Error("Unknown Command");

@@ -677,4 +677,109 @@ describe("subscribing to Operations", () => {
     expect(removedCalls).toHaveLength(1);
     expect(removedCalls[0]).toContain("First");
   });
+
+  it("coalesces sequential setTranslation edits under a mergeKey and drops no-op steps", () => {
+    const { blockId, document, editor } = setup();
+    const opBatches: Operation[][] = [];
+    editor.subscribe((ops) => opBatches.push(ops));
+
+    editor.apply(
+      {
+        locale: "fr",
+        type: "setTranslation",
+        variant: { blocks: { [blockId]: { content: paragraph("B") } } },
+      },
+      { mergeKey: "tr-typing" }
+    );
+    editor.apply(
+      {
+        locale: "fr",
+        type: "setTranslation",
+        variant: { blocks: { [blockId]: { content: paragraph("Bo") } } },
+      },
+      { mergeKey: "tr-typing" }
+    );
+    editor.apply(
+      {
+        locale: "fr",
+        type: "setTranslation",
+        variant: { blocks: { [blockId]: { content: paragraph("Bon") } } },
+      },
+      { mergeKey: "tr-typing" }
+    );
+
+    opBatches.length = 0;
+    expect(editor.undo()).toBe(true);
+    expect(opBatches[0]).toHaveLength(1);
+    expect(editor.getDocument()).toStrictEqual(document);
+
+    // Reverting back to the initial translation value pops the open step completely
+    editor.apply({
+      locale: "fr",
+      type: "setTranslation",
+      variant: { blocks: { [blockId]: { content: paragraph("Start") } } },
+    });
+    const afterStart = editor.getDocument();
+    editor.apply(
+      {
+        locale: "fr",
+        type: "setTranslation",
+        variant: { blocks: { [blockId]: { content: paragraph("Start!") } } },
+      },
+      { mergeKey: "tr-edit" }
+    );
+    editor.apply(
+      {
+        locale: "fr",
+        type: "setTranslation",
+        variant: { blocks: { [blockId]: { content: paragraph("Start") } } },
+      },
+      { mergeKey: "tr-edit" }
+    );
+    expect(editor.getDocument()).toStrictEqual(afterStart);
+    editor.undo();
+    expect(editor.getDocument()).toStrictEqual(document);
+  });
+
+  it("does not corrupt undo when a mergeKey step replaces a Row between setProps ops", () => {
+    const { editor } = setup();
+    const row1Id = editor.getDocument().rows[0]?.id as string;
+    editor.apply({
+      props: { backgroundColor: "#fafafa", syncedRowId: "footer-v1" },
+      rowId: row1Id,
+      type: "updateRowProps",
+    });
+    const inserted = editor.apply({
+      index: 1,
+      layout: "100",
+      props: { backgroundColor: "#ffffff", syncedRowId: "footer-v1" },
+      type: "insertRow",
+    });
+    const row2Id = inserted.ok ? (inserted.createdId ?? "") : "";
+    const baseline = editor.getDocument();
+
+    editor.apply(
+      {
+        props: { backgroundColor: "#111111" },
+        rowId: row2Id,
+        type: "updateRowProps",
+      },
+      { mergeKey: "sync-combo" }
+    );
+    editor.apply(
+      { rowId: row1Id, type: "syncRowFromInstance" },
+      { mergeKey: "sync-combo" }
+    );
+    editor.apply(
+      {
+        props: { backgroundColor: "#222222" },
+        rowId: row2Id,
+        type: "updateRowProps",
+      },
+      { mergeKey: "sync-combo" }
+    );
+
+    expect(editor.undo()).toBe(true);
+    expect(editor.getDocument()).toStrictEqual(baseline);
+  });
 });

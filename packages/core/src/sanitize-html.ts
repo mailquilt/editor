@@ -339,6 +339,9 @@ const isTagNameChar = (char: string) =>
   char === "-" ||
   char === ":";
 
+// oxlint-disable-next-line no-control-regex -- Intentionally matching ASCII control bytes to prevent scheme and CSS escape obfuscation.
+const CONTROL_CHAR_PATTERN = /[\u0000-\u001F\u007F]/u;
+
 const stripControlChars = (value: string) =>
   // oxlint-disable-next-line no-control-regex -- Intentionally stripping ASCII control bytes to prevent scheme obfuscation.
   value.replaceAll(/[\u0000-\u001F\u007F]/gu, "");
@@ -361,7 +364,10 @@ const decodeEntities = (value: string) =>
         return code > 0 && code <= 0x10_ff_ff ? String.fromCodePoint(code) : "";
       }
       if (groups.named !== undefined) {
-        const mapped = NAMED_ENTITIES[groups.named.toLowerCase()];
+        const key = groups.named.toLowerCase();
+        const mapped = Object.hasOwn(NAMED_ENTITIES, key)
+          ? NAMED_ENTITIES[key]
+          : undefined;
         if (mapped !== undefined && match.endsWith(";")) {
           return mapped;
         }
@@ -421,7 +427,8 @@ const splitCssDeclarations = (css: string) => {
   for (let index = 0; index < css.length; index += 1) {
     const char = css[index] as string;
     if (quote !== undefined) {
-      if (char === quote) {
+      // Per CSS Syntax Level 3 §4.3.5, an unescaped newline ends a string as a bad-string token.
+      if (char === quote || char === "\n" || char === "\r" || char === "\f") {
         quote = undefined;
       }
     } else if (char === '"' || char === "'") {
@@ -437,6 +444,20 @@ const splitCssDeclarations = (css: string) => {
   }
   parts.push(css.slice(start));
   return parts;
+};
+
+const hasUnbalancedQuotes = (value: string) => {
+  let quote: string | undefined;
+  for (const char of value) {
+    if (quote !== undefined) {
+      if (char === quote) {
+        quote = undefined;
+      }
+    } else if (char === '"' || char === "'") {
+      quote = char;
+    }
+  }
+  return quote !== undefined;
 };
 
 const DANGEROUS_CSS_VALUE =
@@ -505,6 +526,9 @@ const sanitizeStyleDeclaration = (
   if (!part.trim()) {
     return { kind: "empty" };
   }
+  if (CONTROL_CHAR_PATTERN.test(part)) {
+    return { kind: "removed" };
+  }
   const colon = part.indexOf(":");
   if (colon === -1) {
     return { kind: "removed" };
@@ -519,6 +543,9 @@ const sanitizeStyleDeclaration = (
   const value = part.slice(colon + 1).trim();
   if (!value) {
     return { kind: "empty" };
+  }
+  if (hasUnbalancedQuotes(value)) {
+    return { kind: "removed" };
   }
   const withoutMergeTags = value.replaceAll(MERGE_TAGS_GLOBAL, "");
   if (/[<>{}\\]/u.test(withoutMergeTags)) {
@@ -582,7 +609,9 @@ const isAllowedAttribute = (tag: string, name: string) => {
     return false;
   }
   return (
-    GLOBAL_ATTRIBUTES.has(name) || (TAG_ATTRIBUTES[tag]?.has(name) ?? false)
+    GLOBAL_ATTRIBUTES.has(name) ||
+    (Object.hasOwn(TAG_ATTRIBUTES, tag) &&
+      (TAG_ATTRIBUTES[tag]?.has(name) ?? false))
   );
 };
 
@@ -800,38 +829,56 @@ const sanitizeAttributes = (
 
 /** Finds the end of a comment starting at `start` (after `<!--`), handling both `-->` and `--!>`. */
 const findCommentEnd = (html: string, start: number) => {
-  const normal = html.indexOf("-->", start);
-  const bang = html.indexOf("--!>", start);
-  if (normal === -1 && bang === -1) {
-    return { contentEnd: html.length, end: html.length, isBang: false };
+  let cursor = start;
+  while (cursor < html.length) {
+    const dashes = html.indexOf("--", cursor);
+    if (dashes === -1) {
+      return { contentEnd: html.length, end: html.length, isBang: false };
+    }
+    if (html[dashes + 2] === ">") {
+      return { contentEnd: dashes, end: dashes + 3, isBang: false };
+    }
+    if (html[dashes + 2] === "!" && html[dashes + 3] === ">") {
+      return { contentEnd: dashes, end: dashes + 4, isBang: true };
+    }
+    cursor = dashes + 1;
   }
-  if (bang !== -1 && (normal === -1 || bang < normal)) {
-    return { contentEnd: bang, end: bang + 4, isBang: true };
-  }
-  return { contentEnd: normal, end: normal + 3, isBang: false };
+  return { contentEnd: html.length, end: html.length, isBang: false };
 };
 
-/** Finds the matching `<!--<![endif]-->` for a downlevel-revealed MSO conditional. */
-const findRevealedEndif = (html: string, start: number) => {
-  let depth = 1;
-  let pos = start;
-  const pattern = /<!--\[if\s+[^\]]+\]><!-->|<!--<!\[endif\]-->/giu;
-  pattern.lastIndex = pos;
+const REVEALED_MSO_OPEN = /<!--\[if\s+(?<cond>[^\]<>-]{1,128})\]><!-->/iuy;
+const HIDDEN_MSO_OPEN = /<!--\[if\s+(?<cond>[^\]<>-]{1,128})\]>/iuy;
+const REVEALED_MSO_TOKEN =
+  /<!--\[if\s+[^\]<>-]{1,128}\]><!-->|<!--<!\[endif\]-->/giu;
+
+type RevealedMsoIndex = ReadonlyMap<
+  number,
+  { contentEnd: number; end: number }
+>;
+
+/** Indexes matching `<!--[if ...]><!-->` / `<!--<![endif]-->` pairs in one O(N) pass. */
+const buildRevealedMsoIndex = (html: string): RevealedMsoIndex => {
+  const matches = new Map<number, { contentEnd: number; end: number }>();
+  const stack: number[] = [];
+  REVEALED_MSO_TOKEN.lastIndex = 0;
   for (
-    let match = pattern.exec(html);
+    let match = REVEALED_MSO_TOKEN.exec(html);
     match !== null;
-    match = pattern.exec(html)
+    match = REVEALED_MSO_TOKEN.exec(html)
   ) {
     if (match[0].toLowerCase().startsWith("<!--[if")) {
-      depth += 1;
+      stack.push(match.index);
     } else {
-      depth -= 1;
-      if (depth === 0) {
-        return { contentEnd: match.index, end: match.index + match[0].length };
+      const openPos = stack.pop();
+      if (openPos !== undefined) {
+        matches.set(openPos, {
+          contentEnd: match.index,
+          end: match.index + match[0].length,
+        });
       }
     }
-    pos = pattern.lastIndex;
   }
+  return matches;
 };
 
 /** Skips a raw-text dangerous element's content up to its matching closing tag. */
@@ -879,18 +926,18 @@ const sanitizeComment = (
   pos: number,
   allowMsoConditionals: boolean,
   msoDepth: number,
+  getRevealedIndex: () => RevealedMsoIndex,
   counter?: SanitizeCounter
 ): { end: number; output: string } => {
-  const rest = html.slice(pos);
-
   if (allowMsoConditionals && msoDepth < MAX_MSO_DEPTH) {
-    const revealedMatch = /^<!--\[if\s+(?<cond>[^\]]+)\]><!-->/iu.exec(rest);
+    REVEALED_MSO_OPEN.lastIndex = pos;
+    const revealedMatch = REVEALED_MSO_OPEN.exec(html);
     if (
       revealedMatch?.groups?.cond &&
       SAFE_MSO_CONDITION.test(revealedMatch.groups.cond)
     ) {
       const innerStart = pos + revealedMatch[0].length;
-      const found = findRevealedEndif(html, innerStart);
+      const found = getRevealedIndex().get(pos);
       if (found) {
         const cleanCond = revealedMatch.groups.cond.trim();
         const inner = sanitizePass(
@@ -906,7 +953,8 @@ const sanitizeComment = (
       }
     }
 
-    const hiddenMatch = /^<!--\[if\s+(?<cond>[^\]]+)\]>/iu.exec(rest);
+    HIDDEN_MSO_OPEN.lastIndex = pos;
+    const hiddenMatch = HIDDEN_MSO_OPEN.exec(html);
     if (
       hiddenMatch?.groups?.cond &&
       SAFE_MSO_CONDITION.test(hiddenMatch.groups.cond)
@@ -984,9 +1032,7 @@ const consumeOpeningTag = (
       counter.removed += 1;
     }
     return {
-      end: parsed.selfClosing
-        ? parsed.end
-        : skipRawElement(html, parsed.end, tag),
+      end: skipRawElement(html, parsed.end, tag),
       output: "",
     };
   }
@@ -1026,6 +1072,11 @@ const sanitizePass = (
   const output: string[] = [];
   let pos = 0;
   const len = html.length;
+  let revealedIndex: RevealedMsoIndex | undefined;
+  const getRevealedIndex = () => {
+    revealedIndex ??= buildRevealedMsoIndex(html);
+    return revealedIndex;
+  };
 
   while (pos < len) {
     const nextTag = html.indexOf("<", pos);
@@ -1044,6 +1095,7 @@ const sanitizePass = (
         pos,
         allowMsoConditionals,
         msoDepth,
+        getRevealedIndex,
         counter
       );
       if (result.output) {

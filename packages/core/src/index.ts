@@ -213,6 +213,7 @@ export {
   isRtlLanguage,
   resolveDocumentLocale,
   rewriteCommandForLocale,
+  rewriteCommandsForLocale,
   TEXT_DIRECTIONS,
 } from "./translations.js";
 export type {
