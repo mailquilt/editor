@@ -391,8 +391,8 @@ export const mediaLibraryStyles = css`
 
   .media-head {
     align-items: center;
-    background: var(--mq-color-surface);
-    border-block-end: 1px solid var(--mq-color-border);
+    background: var(--_mq-surface-raised);
+    border-block-end: 1px solid var(--_mq-hairline);
     display: flex;
     flex: none;
     gap: var(--mq-space-2);
@@ -432,8 +432,8 @@ export const mediaLibraryStyles = css`
 
   /* ==================== SEARCH, UPLOAD & FOLDERS ==================== */
   .media-toolbar {
-    background: var(--mq-color-surface);
-    border-block-end: 1px solid var(--mq-color-border);
+    background: var(--_mq-surface-raised);
+    border-block-end: 1px solid var(--_mq-hairline);
     display: flex;
     flex: none;
     flex-direction: column;
@@ -895,8 +895,8 @@ export const mediaLibraryStyles = css`
 
   /* ==================== SKELETON LOADING ==================== */
   .media-skeleton-tile {
-    background: var(--mq-color-surface);
-    border: 1.5px solid var(--mq-color-border);
+    background: var(--_mq-surface-raised);
+    border: 1px solid var(--_mq-hairline);
     border-radius: var(--mq-radius);
     display: flex;
     flex-direction: column;
@@ -906,7 +906,7 @@ export const mediaLibraryStyles = css`
   .media-skeleton-thumb {
     aspect-ratio: 16 / 10;
     background: var(--mq-color-surface-hover);
-    border-block-end: 1px solid var(--mq-color-border);
+    border-block-end: 1px solid var(--_mq-hairline);
   }
 
   .media-skeleton-meta {

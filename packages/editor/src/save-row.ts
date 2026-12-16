@@ -637,7 +637,7 @@ export const saveRowStyles = css`
     border-radius: var(--mq-radius-small);
     box-shadow: var(--_mq-ctrl-shadow);
     color: var(--mq-color-text);
-    height: 32px;
+    height: var(--_mq-ctrl-h-input);
     padding: 0 10px;
     transition:
       background-color 120ms ease,
@@ -651,21 +651,29 @@ export const saveRowStyles = css`
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .save-row-input:hover:not(:disabled, [aria-invalid="true"]) {
+    .save-row-input:hover:not(:disabled, :focus, [aria-invalid="true"]) {
       border-color: var(--_mq-ctrl-border-hover);
     }
   }
 
   .save-row-input:focus {
     background: var(--_mq-surface-raised);
+    border-color: transparent;
+    box-shadow: 0 0 0 4px var(--mq-color-accent-soft);
+    outline: 2px solid var(--mq-color-accent);
+    outline-offset: -1px;
   }
 
   .save-row-input[aria-invalid="true"] {
     border-color: var(--mq-color-danger);
   }
 
-  .save-row-input[aria-invalid="true"]:focus-visible {
-    outline-color: var(--mq-color-danger);
+  .save-row-input[aria-invalid="true"]:focus {
+    border-color: transparent;
+    box-shadow: 0 0 0 4px
+      color-mix(in srgb, var(--mq-color-danger) 14%, transparent);
+    outline: 2px solid var(--mq-color-danger);
+    outline-offset: -1px;
   }
 
   .save-row-input:disabled {

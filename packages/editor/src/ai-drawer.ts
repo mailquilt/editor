@@ -437,9 +437,10 @@ export const aiDrawerStyles = css`
 
   .ai-textarea,
   .ai-input {
-    background: var(--mq-color-surface-muted);
-    border: 1px solid transparent;
-    border-radius: 8px;
+    background: var(--_mq-surface-well);
+    border: 1px solid var(--_mq-ctrl-border);
+    border-radius: var(--mq-radius-small);
+    box-shadow: var(--_mq-ctrl-shadow);
     color: var(--mq-color-text);
     font-family: var(--mq-font-family);
     font-size: var(--mq-font-size-small);
@@ -449,6 +450,13 @@ export const aiDrawerStyles = css`
       background-color 140ms ease,
       border-color 140ms ease;
     width: 100%;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .ai-textarea:hover:not(:disabled, :focus),
+    .ai-input:hover:not(:disabled, :focus) {
+      border-color: var(--_mq-ctrl-border-hover);
+    }
   }
 
   .ai-textarea {
@@ -466,11 +474,11 @@ export const aiDrawerStyles = css`
     height: 44px;
   }
 
-  .ai-textarea:focus-visible,
-  .ai-input:focus-visible {
-    background: var(--mq-color-surface);
+  .ai-textarea:focus,
+  .ai-input:focus {
+    background: var(--_mq-surface-raised);
     border-color: transparent;
-    box-shadow: 0 0 0 3px var(--mq-color-accent-soft);
+    box-shadow: 0 0 0 4px var(--mq-color-accent-soft);
     outline: 2px solid var(--mq-color-accent);
     outline-offset: -1px;
   }
