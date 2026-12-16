@@ -147,9 +147,11 @@ export const mergeTagPickerStyles = css`
     }
   }
 
-  .merge-tag-fallback-input:focus-visible {
+  .merge-tag-fallback-input:focus {
     background: var(--_mq-surface-raised);
-    border-color: var(--mq-color-accent);
+    border-color: transparent;
+    box-shadow: 0 0 0 4px var(--mq-color-accent-soft);
+    outline: 2px solid var(--mq-color-accent);
     outline-offset: -1px;
   }
 

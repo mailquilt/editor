@@ -753,11 +753,15 @@ export const stylePanelStyles = css`
   }
 
   .style-direction-segments {
+    border-radius: var(--mq-radius-small);
+    padding: 2px;
     width: 100%;
   }
 
   .style-direction-segments .segment {
+    border-radius: calc(var(--mq-radius-small) - 2px);
     flex: 1 1 0;
+    height: calc(var(--_mq-ctrl-h-input, 30px) - 4px);
     justify-content: center;
   }
 

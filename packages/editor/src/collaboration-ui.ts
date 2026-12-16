@@ -139,7 +139,7 @@ export const collaborationStyles = css`
     border-block-end: 1px solid var(--_mq-hairline);
     color: var(--mq-color-text-muted);
     display: flex;
-    font-size: 11px;
+    font-size: var(--_mq-font-size-tag);
     font-variant-numeric: tabular-nums;
     font-weight: 600;
     justify-content: space-between;
@@ -194,7 +194,7 @@ export const collaborationStyles = css`
 
   .collab-peer-name {
     color: var(--mq-color-text);
-    font-size: 12.5px;
+    font-size: var(--mq-font-size);
     font-weight: 500;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -203,7 +203,7 @@ export const collaborationStyles = css`
 
   .collab-peer-where {
     color: var(--mq-color-text-muted);
-    font-size: 11px;
+    font-size: var(--_mq-font-size-tag);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -500,7 +500,7 @@ export const collaborationStyles = css`
 
   .comments-title {
     color: var(--mq-color-text);
-    font-size: 13.5px;
+    font-size: var(--_mq-font-size-bar-title);
     font-weight: 600;
     letter-spacing: -0.01em;
     margin: 0;
@@ -516,10 +516,14 @@ export const collaborationStyles = css`
   .comments-tabs > .segment {
     border-radius: calc(var(--mq-radius-small) - 2px);
     flex: 1 1 0;
-    font-size: 12px;
+    font-size: var(--mq-font-size-small);
     font-variant-numeric: tabular-nums;
-    height: 26px;
+    height: calc(var(--_mq-ctrl-h-input, 30px) - 4px);
     padding: 0 8px;
+  }
+
+  .comments-sheet .comments-tabs > .segment {
+    height: 36px;
   }
 
   .comments-feed {
@@ -551,14 +555,14 @@ export const collaborationStyles = css`
 
   .comments-empty-title {
     color: var(--mq-color-text);
-    font-size: 13px;
+    font-size: var(--mq-font-size);
     font-weight: 500;
     margin: 2px 0 0;
   }
 
   .comments-empty-hint {
     color: var(--mq-color-text-muted);
-    font-size: 12px;
+    font-size: var(--mq-font-size-small);
     line-height: 1.45;
     margin: 0;
     max-width: 220px;
@@ -595,7 +599,7 @@ export const collaborationStyles = css`
     display: inline-flex;
     flex: 1;
     font:
-      500 11.5px / 1.3 var(--mq-font-family),
+      500 var(--mq-font-size-small) / 1.3 var(--mq-font-family),
       sans-serif;
     gap: 5px;
     margin-inline-start: -4px;
@@ -626,7 +630,7 @@ export const collaborationStyles = css`
   .comment-target-secondary {
     color: var(--mq-color-text-muted);
     flex: none;
-    font-size: 11px;
+    font-size: var(--_mq-font-size-tag);
   }
 
   .comment-thread-actions {
@@ -703,7 +707,7 @@ export const collaborationStyles = css`
 
   .comment-msg-author {
     color: var(--mq-color-text);
-    font-size: 12.5px;
+    font-size: var(--mq-font-size);
     font-weight: 600;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -713,7 +717,7 @@ export const collaborationStyles = css`
   .comment-msg-time {
     color: var(--mq-color-text-muted);
     flex: none;
-    font-size: 11px;
+    font-size: var(--_mq-font-size-tag);
     font-variant-numeric: tabular-nums;
   }
 
@@ -735,7 +739,7 @@ export const collaborationStyles = css`
 
   .comment-msg-body {
     color: var(--mq-color-text);
-    font-size: 13px;
+    font-size: var(--mq-font-size);
     line-height: 1.48;
     margin: 0;
     overflow-wrap: anywhere;
@@ -744,7 +748,7 @@ export const collaborationStyles = css`
 
   .comment-resolved-note {
     color: var(--mq-color-text-muted);
-    font-size: 11px;
+    font-size: var(--_mq-font-size-tag);
     margin: 0;
   }
 
@@ -771,7 +775,7 @@ export const collaborationStyles = css`
     align-items: center;
     color: var(--mq-color-text-muted);
     display: flex;
-    font-size: 11.5px;
+    font-size: var(--mq-font-size-small);
     gap: 6px;
     justify-content: space-between;
   }
@@ -788,7 +792,7 @@ export const collaborationStyles = css`
     color: var(--mq-color-accent-strong);
     cursor: pointer;
     font:
-      500 11px / 1 var(--mq-font-family),
+      500 var(--_mq-font-size-tag) / 1 var(--mq-font-family),
       sans-serif;
     padding: 3px 5px;
   }
@@ -806,7 +810,7 @@ export const collaborationStyles = css`
     box-shadow: var(--_mq-ctrl-shadow);
     color: var(--mq-color-text);
     font:
-      400 13px / 1.45 var(--mq-font-family),
+      400 var(--mq-font-size) / 1.45 var(--mq-font-family),
       sans-serif;
     min-height: 54px;
     padding: 7px 9px;
@@ -825,6 +829,10 @@ export const collaborationStyles = css`
 
   .comment-textarea:focus {
     background: var(--_mq-surface-raised);
+    border-color: transparent;
+    box-shadow: 0 0 0 4px var(--mq-color-accent-soft);
+    outline: 2px solid var(--mq-color-accent);
+    outline-offset: -1px;
   }
 
   .app[data-phone] .comment-textarea {
@@ -845,15 +853,6 @@ export const collaborationStyles = css`
     padding: 0 6px;
   }
 
-  .comment-textarea:focus {
-    border-color: var(--mq-color-accent);
-  }
-
-  .comment-textarea:focus-visible {
-    outline: 2px solid var(--mq-color-accent);
-    outline-offset: 1px;
-  }
-
   .comment-form-foot {
     align-items: center;
     display: flex;
@@ -863,7 +862,7 @@ export const collaborationStyles = css`
 
   .comment-hint {
     color: var(--mq-color-text-muted);
-    font-size: 11px;
+    font-size: var(--_mq-font-size-tag);
   }
 
   .comment-submit {
@@ -875,7 +874,7 @@ export const collaborationStyles = css`
     cursor: pointer;
     display: inline-flex;
     font:
-      500 12px / 1 var(--mq-font-family),
+      500 var(--mq-font-size-small) / 1 var(--mq-font-family),
       sans-serif;
     gap: 5px;
     height: 28px;
@@ -905,7 +904,7 @@ export const collaborationStyles = css`
       color-mix(in srgb, var(--mq-color-danger) 28%, var(--mq-color-border));
     border-radius: var(--mq-radius-small);
     color: var(--mq-color-danger);
-    font-size: 12px;
+    font-size: var(--mq-font-size-small);
     line-height: 1.4;
     padding: 6px 9px;
   }
@@ -923,7 +922,7 @@ export const collaborationStyles = css`
     color: var(--mq-color-text-muted);
     cursor: pointer;
     font:
-      500 12px / 1 var(--mq-font-family),
+      500 var(--mq-font-size-small) / 1 var(--mq-font-family),
       sans-serif;
     margin-inline-start: 27px;
     padding: 4px 6px;

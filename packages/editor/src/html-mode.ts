@@ -1568,7 +1568,7 @@ export const htmlModeStyles = css`
   }
 
   .html-card-title {
-    font-size: 12.5px;
+    font-size: var(--mq-font-size);
     font-weight: 600;
   }
 
@@ -1581,7 +1581,7 @@ export const htmlModeStyles = css`
     align-items: center;
     color: var(--mq-color-text-muted);
     display: inline-flex;
-    font-size: 11.5px;
+    font-size: var(--_mq-font-size-tag);
     font-variant-numeric: tabular-nums;
     gap: 7px;
     white-space: nowrap;
@@ -1691,7 +1691,7 @@ export const htmlModeStyles = css`
     display: grid;
     flex: 1 1 auto;
     font-family: var(--_mq-font-family-code);
-    font-size: 12.5px;
+    font-size: var(--_mq-font-size-code);
     grid-template-columns: 40px minmax(0, 1fr);
     line-height: 1.7;
     overflow: hidden;
@@ -1747,7 +1747,7 @@ export const htmlModeStyles = css`
     direction: ltr;
     flex: 1 1 auto;
     font-family: var(--_mq-font-family-code);
-    font-size: 12.5px;
+    font-size: var(--_mq-font-size-code);
     line-height: 1.7;
     padding: 12px 14px;
     resize: none;
@@ -1835,7 +1835,7 @@ export const htmlModeStyles = css`
     color: var(--mq-color-text-muted);
     display: flex;
     flex: none;
-    font-size: 11.5px;
+    font-size: var(--_mq-font-size-tag);
     gap: 6px;
     margin: -4px 0 0;
     max-width: 600px;
@@ -1909,7 +1909,7 @@ export const htmlModeStyles = css`
   }
 
   .html-popover-title {
-    font-size: 13px;
+    font-size: var(--_mq-font-size-bar-title);
     font-weight: 600;
     margin: 0;
   }
@@ -2116,7 +2116,7 @@ export const htmlModeStyles = css`
   }
 
   .html-modal-title {
-    font-size: 15px;
+    font-size: var(--_mq-font-size-panel-title);
     font-weight: 600;
     letter-spacing: -0.01em;
     margin: 0;
