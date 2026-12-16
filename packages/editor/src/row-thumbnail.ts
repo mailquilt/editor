@@ -12,14 +12,10 @@ export const rowThumbnailStyles = css`
     width: 100%;
   }
 
+  /* A layout is told apart by its Columns' edges and subtle fill, so edges stay at 3:1 across every surface. */
   .thumbnail > span {
-    background: var(--mq-color-surface-muted);
-    border: 1px solid
-      color-mix(
-        in srgb,
-        var(--mq-color-border-strong) 55%,
-        var(--mq-color-surface)
-      );
+    background: color-mix(in srgb, currentColor 14%, transparent);
+    border: 1px solid var(--mq-color-border-strong);
     border-radius: 3px;
     flex-basis: 0;
     transition:
