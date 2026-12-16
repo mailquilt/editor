@@ -16,7 +16,11 @@ import {
 } from "prosemirror-transform";
 
 import { mergeTagPicker, mergeTagsFromText, pickerOf } from "./merge-tags.js";
-import type { MergeTag, MergeTagPickerState } from "./merge-tags.js";
+import type {
+  MergeTag,
+  MergeTagPickerOptions,
+  MergeTagPickerState,
+} from "./merge-tags.js";
 import { pastedHtmlParser, withoutStyles } from "./pasted-html.js";
 import { asPasted } from "./pasted-text.js";
 import { createTextCommands, LIST_FORMATTING } from "./text-commands.js";
@@ -27,14 +31,20 @@ import type { TextSchema } from "./text-schema.js";
 
 export {
   closeMergeTagPicker,
+  MERGE_TAG_PICKER_ID,
   mergeTagPicker,
+  mergeTagPickerOptionId,
   mergeTagsFromText,
   moveInMergeTagPicker,
   pickerOf,
   pickMergeTag,
   startMergeTag,
 } from "./merge-tags.js";
-export type { MergeTag, MergeTagPickerState } from "./merge-tags.js";
+export type {
+  MergeTag,
+  MergeTagPickerOptions,
+  MergeTagPickerState,
+} from "./merge-tags.js";
 export { pastedHtmlParser, withoutStyles } from "./pasted-html.js";
 export { asPasted, pastedContent } from "./pasted-text.js";
 export { LIST_FORMATTING } from "./text-commands.js";
@@ -115,8 +125,15 @@ export interface RichTextSessionViewProps {
   readonly transformPastedHTML: (html: string) => string;
 }
 
+/** Content type emitted by `createRichTextSession()` based on `lists`. */
+export type RichTextSessionContent<Lists extends boolean = boolean> = [
+  Lists,
+] extends [false]
+  ? RichTextHeadingDocument
+  : RichTextDocument;
+
 /** Options for `createRichTextSession()`. */
-export interface RichTextSessionOptions {
+export interface RichTextSessionOptions<Lists extends boolean = boolean> {
   /** Block ID prefix used to scope undo `mergeKey` strings. */
   readonly blockId: string;
   /** Whether bold toggling/pasting is enabled (`false` for Headings, which are always bold). Defaults to `true`. */
@@ -125,15 +142,23 @@ export interface RichTextSessionOptions {
   readonly content: RichTextDocument | RichTextHeadingDocument;
   /** Optional extra ProseMirror plugins (such as `y-prosemirror` or keymaps). */
   readonly extraPlugins?: readonly Plugin[] | undefined;
+  /**
+   * Optional DOM predicate returning `true` when focus moves into a custom
+   * headless Merge Tag picker so editor blur does not close the picker.
+   */
+  readonly isInPicker?: MergeTagPickerOptions["isInPicker"];
   /** Enables bullet/ordered lists (`true` for Text Blocks, `false` for Headings). Defaults to `true`. */
-  readonly lists?: boolean | undefined;
+  readonly lists?: Lists | undefined;
   /** Optional Merge Tags provider enabling `{{` autocomplete picker state via `session.picker()`. */
   readonly mergeTags?: (() => readonly MergeTag[]) | undefined;
   /** Optional clock for typing-pause batching (defaults to `performance.now`). */
   readonly now?: (() => number) | undefined;
   /** Called on every user edit with Format `v7`-clean JSON and typing-pause `mergeKey`. */
   readonly onChange?:
-    | ((content: RichTextDocument, meta: RichTextChangeMeta) => void)
+    | ((
+        content: RichTextSessionContent<Lists>,
+        meta: RichTextChangeMeta
+      ) => void)
     | undefined;
   /** Called after every dispatched transaction (selection, storedMarks, picker, or doc change). */
   readonly onStateChange?: ((state: EditorState) => void) | undefined;
@@ -179,8 +204,8 @@ export interface RichTextSession {
  * picker state, CSP-safe paste cleaning, typing-pause `mergeKey` batching, and
  * cursor-preserving external `setContent()` reconciliation.
  */
-export const createRichTextSession = (
-  options: RichTextSessionOptions
+export const createRichTextSession = <Lists extends boolean = boolean>(
+  options: RichTextSessionOptions<Lists>
 ): RichTextSession => {
   const lists = options.lists ?? true;
   const canBold = options.canBold ?? true;
@@ -196,7 +221,13 @@ export const createRichTextSession = (
         schema,
         (transaction) => transaction.getMeta(FROM_SET_CONTENT) === true
       ),
-      ...(options.mergeTags ? [mergeTagPicker(options.mergeTags)] : []),
+      ...(options.mergeTags
+        ? [
+            mergeTagPicker(options.mergeTags, {
+              isInPicker: options.isInPicker,
+            }),
+          ]
+        : []),
       ...(options.extraPlugins ?? []),
     ],
   });
@@ -242,7 +273,9 @@ export const createRichTextSession = (
         breakTypingSession();
       }
       const mergeKey = `${options.blockId}:${typingSession}`;
-      const cleaned = cleanRichTextJson(after.doc.toJSON()) as RichTextDocument;
+      const cleaned = cleanRichTextJson(
+        after.doc.toJSON()
+      ) as RichTextSessionContent<Lists>;
       options.onChange?.(cleaned, { isTyping, mergeKey });
       if (!isTyping) {
         breakTypingSession();
@@ -261,6 +294,7 @@ export const createRichTextSession = (
       if (!tr) {
         return;
       }
+      breakTypingSession();
       const { state: after } = currentState.applyTransaction(tr);
       currentState = after;
       options.onStateChange?.(after);

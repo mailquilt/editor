@@ -869,4 +869,40 @@ describe(createCheck, () => {
       checked.problems.some((problem) => problem.code === "empty-preheader")
     ).toBe(true);
   });
+
+  it("clears stale selectedPersonaId when the host removes that persona", async () => {
+    const email = createEmail();
+    let activePersonas: {
+      id: string;
+      name: string;
+      values: Record<string, unknown>;
+    }[] = [{ id: "p-vip", name: "VIP", values: { plan: "pro" } }];
+    const check = createCheck({
+      email: () => email,
+      exportHtml: () => Promise.resolve("<html><body><p>Hi</p></body></html>"),
+      exportText: () => "Hi",
+      isShown: () => true,
+      mergeTags: () => [{ name: "first_name", sample: "Maya" }],
+      personas: () => activePersonas,
+      requestUpdate: () => {},
+      say: () => {},
+      sendTest: () => {},
+      subject: () => {},
+      text: (id) => id,
+    });
+
+    check.selectPersona("p-vip");
+    expect(check.personaId).toBe("p-vip");
+
+    activePersonas = [];
+    check.forget();
+    check.ensure();
+    await vi.waitFor(
+      () => {
+        expect(check.run?.result && "html" in check.run.result).toBe(true);
+      },
+      { interval: 1 }
+    );
+    expect(check.personaId).toBeUndefined();
+  });
 });

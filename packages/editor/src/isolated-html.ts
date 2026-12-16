@@ -86,6 +86,28 @@ const blockShadowLinkNavigation = (event: Event) => {
  */
 let isolatedHtmlDefined = false;
 
+let isolatedHtmlSheet: CSSStyleSheet | undefined;
+
+const getIsolatedHtmlSheet = (): CSSStyleSheet | undefined => {
+  if (isolatedHtmlSheet) {
+    return isolatedHtmlSheet;
+  }
+  if (
+    typeof CSSStyleSheet === "undefined" ||
+    typeof CSSStyleSheet.prototype.replaceSync !== "function"
+  ) {
+    return undefined;
+  }
+  try {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(ISOLATED_HTML_STYLES);
+    isolatedHtmlSheet = sheet;
+    return sheet;
+  } catch {
+    return undefined;
+  }
+};
+
 /** Registers `<mq-isolated-html>` once in browsers without relying on module side effects. */
 export const ensureIsolatedHtmlDefined = () => {
   if (
@@ -103,11 +125,25 @@ export const ensureIsolatedHtmlDefined = () => {
       constructor() {
         super();
         const root = this.attachShadow({ mode: "open" });
-        const style = this.ownerDocument.createElement("style");
-        style.textContent = ISOLATED_HTML_STYLES;
+        const sheet = getIsolatedHtmlSheet();
         this.#body = this.ownerDocument.createElement("div");
         this.#body.className = "isolated-body";
-        root.append(style, this.#body);
+        let adopted = false;
+        if (sheet && "adoptedStyleSheets" in root) {
+          try {
+            root.adoptedStyleSheets = [sheet];
+            adopted = true;
+          } catch {
+            adopted = false;
+          }
+        }
+        if (adopted) {
+          root.append(this.#body);
+        } else {
+          const style = this.ownerDocument.createElement("style");
+          style.textContent = ISOLATED_HTML_STYLES;
+          root.append(style, this.#body);
+        }
         root.addEventListener("click", blockShadowLinkNavigation);
         root.addEventListener("auxclick", blockShadowLinkNavigation);
       }

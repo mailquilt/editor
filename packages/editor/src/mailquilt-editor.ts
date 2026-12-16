@@ -149,6 +149,7 @@ import {
   renderLocaleSwitcher,
   renderPhoneLocaleSection,
   rewriteCommandForLocale,
+  rewriteCommandsForLocale,
 } from "./locale-switcher.js";
 import type { createMediaLibrary } from "./media-library.js";
 import {
@@ -929,11 +930,6 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
    */
   declare theme: MailquiltTheme | undefined;
   /**
-   * How the Canvas shows what isn't on the device being viewed, which the
-   * Shell's menu sets. Folded until it's set. The Shell's own, and not yet a
-   * promise to hosts.
-   */
-  /**
    * How Rows and Blocks hidden on the active preview device (`showOn`) display
    * on the Canvas: `"fold"` (default collapsed strip), `"fade"` (dimmed), or
    * `"hide"` (omitted from the Canvas).
@@ -966,6 +962,9 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   readonly #text = createText(() => this.strings);
   #editor: InternalEditor | undefined;
   #htmlEditor: HtmlEditor | undefined;
+  #documentGeneration = 0;
+  #operationGeneration = 0;
+  readonly #assetUploadControllers = new Set<AbortController>();
   #htmlEditSession = 0;
   #renderedHtml: HtmlDocument | undefined;
   readonly #operationListeners = new Set<
@@ -1066,6 +1065,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     hasSelectedBlock: () =>
       this.#selection.blockId !== undefined &&
       findBlock(this.renderRoot, this.#selection.blockId) !== null,
+    isReadOnly: () => Boolean(this.readOnly),
     requestUpdate: () => this.requestUpdate(),
   });
   readonly #rowsList = createRowsList({
@@ -1330,6 +1330,9 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       isPhone: () => this.#phone,
       mergeTagSyntax: () => this.mergeTagSyntax,
       onReplaceDocument: (next, announcement) => {
+        if (this.readOnly || !this.allowHtmlMode) {
+          return;
+        }
         const loaded = loadDocument(next);
         if (!loaded.ok) {
           return;
@@ -1386,7 +1389,9 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         const ctrl = this.#initHtmlMode(mod);
         const pending = this.#pendingHtmlAction;
         this.#pendingHtmlAction = undefined;
-        pending?.(ctrl);
+        if (!this.readOnly && this.allowHtmlMode) {
+          pending?.(ctrl);
+        }
         this.requestUpdate();
       } catch (error) {
         this.#failedLazyLoads.add("html");
@@ -1415,12 +1420,22 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       focus: this.#focus,
       media: () => this.media,
       onRefusal: (blockId, message) => {
+        const block =
+          blockId && this.#editor
+            ? locate(this.#editor.getDocument(), blockId)?.block
+            : undefined;
+        const rendersInlineMediaError =
+          block?.type === "image" || block?.type === "video";
         const inspectorVisible =
           !this.#phone && !this.#simple
             ? this.#layout.docksMore(this.#width) ||
               this.#barPanels.state.moreOpen
             : this.#barPanels.state.moreOpen;
-        if (!(inspectorVisible && this.#selection.blockId === blockId)) {
+        if (!(
+          rendersInlineMediaError &&
+          inspectorVisible &&
+          this.#selection.blockId === blockId
+        )) {
           this.#showRefusal({ message });
         }
       },
@@ -1465,11 +1480,19 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         const ctrl = this.#initMediaLibrary(mod);
         const pending = this.#pendingMediaAction;
         this.#pendingMediaAction = undefined;
-        pending?.(ctrl);
+        if (!this.readOnly) {
+          pending?.(ctrl);
+        }
         this.requestUpdate();
       } catch (error) {
         this.#failedLazyLoads.add("media");
         console.error("<mailquilt-editor> couldn't load Media Library", error);
+        if (this.isConnected && this.#pendingMediaAction) {
+          const message = this.#text("media.loadFailed");
+          this.#announcements.say(message);
+          this.#showRefusal({ message });
+          this.requestUpdate();
+        }
       } finally {
         this.#pendingMediaAction = undefined;
         this.#mediaLoading = undefined;
@@ -1499,6 +1522,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         }
       },
       focus: this.#focus,
+      hideEmailStyle: () => Boolean(this.hideEmailStyle),
       isPhone: () => this.#phone,
       mergeTags: () =>
         this.#mergeTags?.map(({ label, name, sample, unsubscribe }) => ({
@@ -1566,13 +1590,19 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         const ctrl = this.#initAi(mod);
         const pending = this.#pendingAiAction;
         this.#pendingAiAction = undefined;
-        if (this.ai && this.#mode !== "check") {
+        if (!this.readOnly && this.ai && this.#mode !== "check") {
           pending?.(ctrl);
         }
         this.requestUpdate();
       } catch (error) {
         this.#failedLazyLoads.add("ai");
         console.error("<mailquilt-editor> couldn't load AI assistant", error);
+        if (this.isConnected && this.#pendingAiAction) {
+          const message = this.#text("ai.errorFallback");
+          this.#announcements.say(message);
+          this.#showRefusal({ message });
+          this.requestUpdate();
+        }
       } finally {
         this.#pendingAiAction = undefined;
         this.#aiLoading = undefined;
@@ -1580,7 +1610,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     })();
   }
 
-  #ensureCollabLoaded() {
+  #ensureCollabLoaded(retry = false) {
     if (this.#collabMod) {
       return;
     }
@@ -1588,6 +1618,9 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       this.#collabMod = cachedCollabMod;
       this.#adoptLazyStyles([cachedCollabMod.collaborationStyles]);
       return;
+    }
+    if (retry) {
+      this.#failedLazyLoads.delete("collab");
     }
     if (this.#collabLoading || this.#failedLazyLoads.has("collab")) {
       return;
@@ -1859,7 +1892,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     },
     stepHistory: (step) => (this.readOnly ? false : this.#stepHistory(step)),
     toggleAi: (fromKeyboard) => {
-      if (this.ai && this.#mode !== "check") {
+      if (!this.readOnly && this.ai && this.#mode !== "check") {
         this.#ensureAiLoaded((ctrl) => {
           ctrl.toggleDrawer(fromKeyboard);
         });
@@ -2170,6 +2203,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   });
   readonly #colorPicker = createColorPicker({
     isPhone: () => this.#phone,
+    isReadOnly: () => Boolean(this.readOnly),
     requestUpdate: () => this.requestUpdate(),
     root: () => this.renderRoot as ShadowRoot,
   });
@@ -2216,7 +2250,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     setImage: (blockId, src, wantPlay = false) =>
       this.#setImage(blockId, src, { wantPlay }),
     text: this.#text,
-    uploadImage: () => this.uploadImage,
+    uploadImage: () => (this.readOnly ? undefined : this.uploadImage),
   });
   readonly #videos = createVideos({
     announcements: this.#announcements,
@@ -2226,9 +2260,10 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         { keepRefusal: true, refusable: true }
       ),
     email: () => this.#editor?.getDocument(),
+    isReadOnly: () => Boolean(this.readOnly),
     requestUpdate: () => this.requestUpdate(),
     text: this.#text,
-    uploadImage: () => this.uploadImage,
+    uploadImage: () => (this.readOnly ? undefined : this.uploadImage),
   });
   readonly #uploadImage = (blockId: string, file: File, wantPlay = false) => {
     void this.#uploads.upload(blockId, file, false, wantPlay);
@@ -2727,14 +2762,13 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     if (!editor) {
       throw new Error("<mailquilt-editor> has no document");
     }
-    const effectiveCommands = commands.map(
-      (command) =>
-        rewriteCommandForLocale(
-          editor.getDocument(),
-          this.#activeLocale,
-          command
-        ) ?? command
+    const before = editor.getDocument();
+    const effectiveCommands = rewriteCommandsForLocale(
+      before,
+      this.#activeLocale,
+      commands
     );
+    const opsBefore = this.#operationGeneration;
     let result: ApplyResult | undefined;
     let listenerError: { error: unknown } | undefined;
     try {
@@ -2748,9 +2782,11 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       this.#reportApplyFailure(result, true);
       return result;
     }
-    this.#refusal = undefined;
-    this.requestUpdate();
-    this.#emitChange(editor.getDocument());
+    if (this.#operationGeneration !== opsBefore) {
+      this.#refusal = undefined;
+      this.requestUpdate();
+      this.#emitChange(editor.getDocument());
+    }
     if (listenerError) {
       throw listenerError.error;
     }
@@ -2893,9 +2929,13 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     }
   }
 
-  /** Opens the Inspector panel (on-demand drawer in Simple mode, or More sheet on phones). */
+  /** Opens the Inspector panel (on-demand drawer in Simple/narrow mode, or More sheet on phones). */
   openInspector(): void {
-    if (this.#phone || this.#preset === "simple") {
+    if (
+      this.#phone ||
+      this.#preset === "simple" ||
+      !this.#layout.docksMore(this.#width)
+    ) {
       this.#ai?.closeDrawer(false);
       this.#commentsOpen = false;
       if (!this.#barPanels.state.moreOpen) {
@@ -3298,6 +3338,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     this.#toolFitting = undefined;
     this.#tooltips?.tooltips.destroy();
     this.#tooltips = undefined;
+    this.#documentGeneration += 1;
+    this.#abortAssetUploads();
     this.#uploads.clear();
     this.#mediaLibrary?.clear();
     // A play button still waiting to be drawn isn't, for an email no one sees.
@@ -3409,6 +3451,29 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     }
   }
 
+  #closeMutatingOverlaysForReadOnly() {
+    this.#abortAssetUploads();
+    this.#uploads.clear();
+    this.#videos.clear();
+    this.#drafts.clear();
+    this.#barPanels.closePopover(false);
+    this.#stylePanel.forget();
+    this.#colorPicker.close(false);
+    this.#adding.closePanel(false);
+    this.#adding.closePicker(false);
+    this.#saveRow.close(false);
+    this.#ai?.reset();
+    this.#linkForm.close();
+    this.#mediaLibrary?.clear();
+    this.#htmlMode?.closeSwitchDialog(false);
+    this.#htmlMode?.closeSettings(false);
+    this.#html.clear();
+    this.#table.clear();
+    this.#customBlock.clear();
+    this.#backgroundImage.closeUrlEditor();
+    this.#closeTextPickersExcept();
+  }
+
   #syncChangedHostProps(changed: PropertyValues<this>) {
     if (changed.has("customBlocks")) {
       this.#syncCustomBlocks();
@@ -3422,10 +3487,13 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       if (this.#colorPicker.openId?.startsWith("style-color:")) {
         this.#colorPicker.close(false);
       }
+      if (this.#ai?.drawer.mode === "extractStyle") {
+        this.#ai.setDrawerMode("chat");
+        this.#ai.dismissExtractedStyle();
+      }
     }
     if (changed.has("readOnly") && this.readOnly) {
-      this.#stylePanel.forget();
-      this.#colorPicker.close(false);
+      this.#closeMutatingOverlaysForReadOnly();
     }
     if (changed.has("richTextPlugins")) {
       for (const view of this.#views.values()) {
@@ -3469,7 +3537,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     if (currentValue && isHtmlDocument(currentValue)) {
       this.#rendered = undefined;
       this.#renderedHtml = currentValue;
-      if (changed.has("allowHtmlMode")) {
+      if (changed.has("allowHtmlMode") || changed.has("readOnly")) {
         this.#htmlMode?.onDocumentChanged(currentValue, true);
       }
       return;
@@ -3934,6 +4002,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   #toggleCommentsPanel(fromKeyboard: boolean) {
     this.#commentsOpen = !this.#commentsOpen;
     if (this.#commentsOpen) {
+      this.#ensureCollabLoaded(true);
       this.#presencePopoverOpen = false;
       this.#localeMenuOpen = false;
       this.#ai?.closeDrawer(false);
@@ -3979,6 +4048,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     this.#activeThreadId = matching?.id;
     this.#presencePopoverOpen = false;
     this.#commentsOpen = true;
+    this.#ensureCollabLoaded(true);
     this.#closeInspectorPopovers();
     if (!this.#layout.docksMore(this.#width) || this.#simple) {
       this.#barPanels.closeMore(false);
@@ -4355,7 +4425,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         htmlDoc || this.allowHtmlMode
           ? {
               active: htmlDoc !== undefined,
-              canSwitch: Boolean(this.allowHtmlMode),
+              canSwitch: Boolean(this.allowHtmlMode && !this.readOnly),
               hideSwitchToHtml: shellHtmlMenuEditors.has(this),
               phoneTab: this.#htmlMode?.phoneTab ?? "code",
             }
@@ -4462,6 +4532,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     }
     return aiMod.renderAiPhoneSheet({
       controller: ai,
+      hideEmailStyle: Boolean(this.hideEmailStyle),
       isEmpty: !email.rows.length,
       scopeLabel: this.#aiScopeLabel(email),
       text,
@@ -4486,16 +4557,17 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         </div>
       `;
     }
+    const editableHtmlMode = Boolean(this.allowHtmlMode && !this.readOnly);
     const labelledBy =
       phone &&
-      this.allowHtmlMode &&
+      editableHtmlMode &&
       (this.#htmlMode?.phoneTab ?? "code") === "preview"
         ? "mode-tab-html-preview"
         : modeTabId("edit");
     let workspaceContent: unknown = nothing;
     if (this.#htmlMod && this.#htmlMode) {
       workspaceContent = this.#htmlMod.renderHtmlWorkspace({
-        allowHtmlMode: Boolean(this.allowHtmlMode),
+        allowHtmlMode: editableHtmlMode,
         controller: this.#htmlMode,
         doc: htmlDoc,
         onUpdateHtml: (next) => this.#applyHtmlEdit(next),
@@ -4712,7 +4784,10 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   /** Whether the start screen shows in Edit's place, as an email starts. */
   #showsStart(email: BlocksDocument) {
     return (
-      !this.#started && email.rows.length === 0 && this.#starters.length > 0
+      !this.readOnly &&
+      !this.#started &&
+      email.rows.length === 0 &&
+      this.#starters.length > 0
     );
   }
 
@@ -4748,7 +4823,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
    */
   #startFrom(starter: OfferedStarter) {
     const editor = this.#editor;
-    if (!editor) {
+    if (!editor || this.readOnly) {
       return;
     }
     let result: ApplyResult | undefined;
@@ -4936,6 +5011,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     }
     return this.#aiMod.renderAiFloatingBar({
       controller: this.#ai,
+      hideEmailStyle: Boolean(this.hideEmailStyle),
       indexedDiff,
       isEmpty: !email.rows.length,
       phone,
@@ -5023,6 +5099,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       checksLinks: Boolean(this.checkLinks),
       email: checkDoc,
       events: this.#checkEvents,
+      hideEmailStyle: Boolean(this.hideEmailStyle),
       mergeTags: this.#mergeTags,
       mergeTagSyntax: this.mergeTagSyntax,
       personas: isHtmlDocument(checkDoc) ? undefined : this.personas,
@@ -5567,20 +5644,41 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         );
       },
       updateSyncedRow: (rowId: string) => {
+        if (this.readOnly) {
+          return;
+        }
         const currentDoc = this.#editor?.getDocument();
         const row = currentDoc?.rows.find((r) => r.id === rowId);
-        if (row?.props.syncedRowId && this.updateSyncedRow) {
-          void this.updateSyncedRow({
+        const handler = this.updateSyncedRow;
+        if (row?.props.syncedRowId && handler) {
+          const payload = {
             row: structuredClone(row),
             syncedRowId: row.props.syncedRowId,
-          });
+          };
+          void (async () => {
+            try {
+              await handler(payload);
+            } catch (error) {
+              console.error(
+                "<mailquilt-editor> couldn't update Synced Row",
+                error
+              );
+            }
+          })();
         }
       },
     };
   }
 
+  #abortAssetUploads() {
+    for (const controller of this.#assetUploadControllers) {
+      controller.abort();
+    }
+    this.#assetUploadControllers.clear();
+  }
+
   #mediaPanelHooks() {
-    const hasPicker = Boolean(this.pickImage || this.media);
+    const hasPicker = !this.readOnly && Boolean(this.pickImage || this.media);
     return {
       mediaErrorOf: (blockId: string) => this.#mediaLibrary?.errorOf(blockId),
       mediaPickerMode: this.#mediaPickerMode,
@@ -5591,6 +5689,9 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
             opener?: HTMLElement,
             fromKeyboard?: boolean
           ) => {
+            if (this.readOnly) {
+              return;
+            }
             this.#ensureMediaLoaded((ctrl) => {
               ctrl.open(blockId, kind, opener, fromKeyboard);
             });
@@ -5600,15 +5701,97 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         ? (options: {
             currentSrc?: string | undefined;
             fromKeyboard: boolean;
-            onPicked: (url: string) => void;
+            onPicked: (url: string) => boolean | undefined;
             opener?: HTMLElement | undefined;
             targetId: string;
           }) => {
+            if (this.readOnly) {
+              return;
+            }
             this.#ensureMediaLoaded((ctrl) => {
               ctrl.openForCallback(options);
             });
           }
         : undefined,
+    };
+  }
+
+  #uploadAssetHook(): PanelApi["uploadAsset"] {
+    if (this.readOnly || !this.uploadImage) {
+      return undefined;
+    }
+    return (file, onUploaded, onFailed) => {
+      const uploadFn = this.uploadImage;
+      if (!uploadFn || this.readOnly) {
+        return;
+      }
+      if (!UPLOADABLE_TYPES.includes(file.type)) {
+        const wrongType = this.#text("upload.wrongType");
+        this.#announcements.say(wrongType);
+        onFailed?.(wrongType);
+        return;
+      }
+      const controller = new AbortController();
+      const generation = this.#documentGeneration;
+      this.#assetUploadControllers.add(controller);
+      this.#announcements.say(this.#text("upload.started"));
+      void (async () => {
+        try {
+          const result = await uploadWithHost(
+            uploadFn,
+            file,
+            controller.signal
+          );
+          if (
+            !this.isConnected ||
+            this.readOnly ||
+            generation !== this.#documentGeneration ||
+            controller.signal.aborted
+          ) {
+            return;
+          }
+          if (result.ok) {
+            onUploaded(result.url);
+            this.#announcements.say(this.#text("upload.done"));
+          } else {
+            const message = result.message ?? this.#text("upload.failed");
+            this.#announcements.say(message);
+            onFailed?.(message);
+          }
+        } finally {
+          this.#assetUploadControllers.delete(controller);
+        }
+      })();
+    };
+  }
+
+  #editablePanelHooks() {
+    if (this.readOnly) {
+      return {
+        ai: undefined,
+        allowHtmlBlock: false,
+        colorPicker: undefined,
+        htmlBlock: undefined,
+        renderAiRewrite: undefined,
+        saveRow: undefined,
+        table: undefined,
+        uploadImage: undefined,
+      };
+    }
+    return {
+      ai: this.ai ? this.#ai : undefined,
+      allowHtmlBlock: Boolean(this.allowHtmlBlock),
+      colorPicker: this.#colorPicker,
+      htmlBlock: this.#html,
+      renderAiRewrite: this.#aiMod?.renderAiRewrite,
+      saveRow: this.saveRow
+        ? {
+            open: this.#saveRow.open,
+            state: this.#saveRow.state,
+          }
+        : undefined,
+      table: this.#table,
+      uploadImage: this.uploadImage ? this.#uploadImage : undefined,
     };
   }
 
@@ -5619,10 +5802,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     return {
       ...this.#panelActions,
       ...this.#mediaPanelHooks(),
+      ...this.#editablePanelHooks(),
       adding: this.#adding.state,
-      ai: this.ai && !this.readOnly ? this.#ai : undefined,
-      renderAiRewrite: this.readOnly ? undefined : this.#aiMod?.renderAiRewrite,
-      allowHtmlBlock: Boolean(this.allowHtmlBlock),
       allowedBlocks: this.#allowedBlocks,
       readOnly: Boolean(this.readOnly),
       backgroundImage: this.#backgroundImage,
@@ -5634,7 +5815,6 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         this.#phone && this.#mode === "edit"
           ? (this.#fixNote?.render() ?? nothing)
           : nothing,
-      htmlBlock: this.#html,
       offersBuiltinCustomBlocks: this.#offersBuiltinCustomBlocks,
       refusalNotice:
         this.#refusal?.inMore && this.#moreOverlaysCanvas()
@@ -5642,43 +5822,11 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
           : nothing,
       notOnDevice: this.#notOnDevice,
       phone: this.#phone,
-      table: this.#table,
-      uploadAsset: this.uploadImage
-        ? (file, onUploaded, onFailed) => {
-            const uploadFn = this.uploadImage;
-            if (!uploadFn) {
-              return;
-            }
-            if (!UPLOADABLE_TYPES.includes(file.type)) {
-              const wrongType = this.#text("upload.wrongType");
-              this.#announcements.say(wrongType);
-              onFailed?.(wrongType);
-              return;
-            }
-            const controller = new AbortController();
-            this.#announcements.say(this.#text("upload.started"));
-            void (async () => {
-              const result = await uploadWithHost(
-                uploadFn,
-                file,
-                controller.signal
-              );
-              if (result.ok) {
-                onUploaded(result.url);
-                this.#announcements.say(this.#text("upload.done"));
-              } else {
-                const message = result.message ?? this.#text("upload.failed");
-                this.#announcements.say(message);
-                onFailed?.(message);
-              }
-            })();
-          }
-        : undefined,
+      uploadAsset: this.#uploadAssetHook(),
       bar: {
         ...this.#barPanels.state,
         docked: !this.#simple && this.#layout.docksMore(this.#width),
       },
-      colorPicker: this.#colorPicker,
       editingText: this.#selection.editingText,
       email,
       emailStyle: this.#stylePanel,
@@ -5693,12 +5841,6 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       insertMergeTag: offersTags ? this.#insertMergeTag : undefined,
       linkField: this.#linkForm.state,
       rowsList: this.#rowsList.state,
-      saveRow: this.saveRow
-        ? {
-            open: this.#saveRow.open,
-            state: this.#saveRow.state,
-          }
-        : undefined,
       savedRows: this.#savedRows,
       // In the email it's added to, so its look is the email's.
       savedRowPicture: (saved) =>
@@ -5722,7 +5864,6 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       slashMenu: this.#slashMenu,
       text: this.#text,
       uploadErrorOf: this.#uploads.errorOf,
-      uploadImage: this.uploadImage ? this.#uploadImage : undefined,
       videos: this.#videos,
     };
   }
@@ -6034,10 +6175,17 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         reason: "No email is open.",
       };
     }
+    const before = editor.getDocument();
+    const effectiveCommands = rewriteCommandsForLocale(
+      before,
+      this.#activeLocale,
+      commands
+    );
+    const opsBefore = this.#operationGeneration;
     let result: ApplyResult | undefined;
     let listenerError: { error: unknown } | undefined;
     try {
-      result = editor.applyAll(commands, {
+      result = editor.applyAll(effectiveCommands, {
         bypassLocks: Boolean(this.canUnlock),
       });
     } catch (error) {
@@ -6046,9 +6194,11 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     if (!listenerError && result && !result.ok) {
       return result;
     }
-    this.#refusal = undefined;
-    this.requestUpdate();
-    this.#emitChange(editor.getDocument());
+    if (this.#operationGeneration !== opsBefore) {
+      this.#refusal = undefined;
+      this.requestUpdate();
+      this.#emitChange(editor.getDocument());
+    }
     if (listenerError) {
       throw listenerError.error;
     }
@@ -6262,6 +6412,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
    * listener.
    */
   readonly #onOperations = (operations: Operation[], meta: ChangeMeta) => {
+    this.#operationGeneration += 1;
     const localBlockId = this.#localTextCommit;
     this.#localTextCommit = undefined;
     this.#reconcileTextViewsFromOperations(
@@ -6424,6 +6575,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
 
   /** Opens an email that `loadDocument` accepted, or none. */
   #show(loaded: Extract<LoadResult, { ok: true }> | undefined) {
+    this.#documentGeneration += 1;
+    this.#abortAssetUploads();
     const hadFocus = Boolean(this.shadowRoot?.activeElement);
     this.#check?.forget({ clearPrevious: true });
     this.#announcements.clear();

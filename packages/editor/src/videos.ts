@@ -193,6 +193,7 @@ interface VideosHost {
   ) => ApplyResult | undefined;
   uploadImage: () => HostAppProperties["uploadImage"];
   announcements: Pick<Announcements, "say">;
+  isReadOnly?: () => boolean;
   requestUpdate: () => void;
   text: Text;
 }
@@ -203,6 +204,7 @@ export const createVideos = ({
   announcements,
   apply,
   email: current,
+  isReadOnly,
   requestUpdate,
   text,
   uploadImage: hostUploadImage,
@@ -363,6 +365,9 @@ export const createVideos = ({
      * a drawing that's running.
      */
     choosePlay: (blockId: string, play: "below" | "none" | "on") => {
+      if (isReadOnly?.()) {
+        return;
+      }
       const props = propsOf(blockId);
       if (!props) {
         return;
@@ -407,6 +412,9 @@ export const createVideos = ({
       changes: Record<string, unknown>,
       force = false
     ) => {
+      if (isReadOnly?.()) {
+        return;
+      }
       const props = propsOf(blockId);
       if (
         (force || props?.play === "on") &&
@@ -453,6 +461,9 @@ export const createVideos = ({
      * changed by the time it's found.
      */
     fillThumbnail: async (blockId: string, link: string) => {
+      if (isReadOnly?.()) {
+        return;
+      }
       const id = youTubeId(link);
       if (!id || propsOf(blockId)?.thumbnail !== undefined) {
         return;
@@ -502,6 +513,9 @@ export const createVideos = ({
      * to be uploaded from the failure's Upload a thumbnail.
      */
     wantPlay: (blockId: string) => {
+      if (isReadOnly?.()) {
+        return;
+      }
       failures.delete(blockId);
       wanted.add(blockId);
       drawIfWanted(blockId);

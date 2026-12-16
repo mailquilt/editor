@@ -110,6 +110,7 @@ interface OpenColorPicker extends ColorPickerOpenOptions {
 
 export interface ColorPickerHost {
   isPhone: () => boolean;
+  isReadOnly?: () => boolean;
   requestUpdate: () => void;
   root: () => ShadowRoot;
 }
@@ -687,6 +688,9 @@ export const createColorPicker = (host: ColorPickerHost) => {
   };
 
   const open = (options: ColorPickerOpenOptions) => {
+    if (host.isReadOnly?.()) {
+      return;
+    }
     if (state?.id === options.id) {
       close(options.fromKeyboard);
       return;

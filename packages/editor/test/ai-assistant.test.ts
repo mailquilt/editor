@@ -981,4 +981,64 @@ describe(createAiController, () => {
       "Impossible d'appliquer ce changement."
     );
   });
+
+  it("blocks extractStyle mode, extraction, and application when hideEmailStyle is true", async () => {
+    const editor = createEditor({ document: makeSampleEmail() });
+    const extractSpy = vi.fn<() => Promise<never>>();
+    const client = {
+      ...makeStubClient(),
+      extractEmailStyle: extractSpy,
+    };
+    const controller = createAiController({
+      ai: () => client,
+      announcements: { say: vi.fn<() => void>() },
+      applyBatch: () => ({ ok: true }),
+      email: () => editor.getDocument(),
+      focus: {
+        focus: vi.fn<() => boolean>(() => true),
+        focusWhenRendered: vi.fn<() => void>(),
+      },
+      hideEmailStyle: () => true,
+      mergeTags: () => {},
+      replaceRewriteRange: () => true,
+      requestUpdate: vi.fn<() => void>(),
+      rewriteTarget: () => {},
+      selection: () => {},
+      text: createText(() => {}),
+    });
+
+    controller.setDrawerMode("extractStyle");
+    controller.setExtractSource("brand website");
+    await controller.runExtractEmailStyle();
+
+    const styleOnlyBlocked = createAiController({
+      ai: () => client,
+      announcements: { say: vi.fn<() => void>() },
+      applyBatch: () => ({ ok: true }),
+      canEditMode: () => false,
+      email: () => editor.getDocument(),
+      focus: {
+        focus: vi.fn<() => boolean>(() => true),
+        focusWhenRendered: vi.fn<() => void>(),
+      },
+      hideEmailStyle: () => true,
+      mergeTags: () => {},
+      replaceRewriteRange: () => true,
+      requestUpdate: vi.fn<() => void>(),
+      rewriteTarget: () => {},
+      selection: () => {},
+      text: createText(() => {}),
+    });
+    styleOnlyBlocked.openDrawer();
+
+    expect({
+      extractCalled: extractSpy.mock.calls.length,
+      mode: controller.drawer.mode,
+      styleOnlyDrawerOpen: styleOnlyBlocked.drawer.open,
+    }).toStrictEqual({
+      extractCalled: 0,
+      mode: "chat",
+      styleOnlyDrawerOpen: false,
+    });
+  });
 });

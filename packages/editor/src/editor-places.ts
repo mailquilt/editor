@@ -209,8 +209,6 @@ export const PLACES = {
   checkPlainText: {},
   /** A Block's text, made by ProseMirror. */
   text: {},
-  /** The Style Mode's panel, of the email's Email style. */
-  stylePanel: {},
   /** The scrollable body of the Style panel. */
   styleBody: {},
   /** Inputs in Style popovers, which commit on change. */
@@ -287,6 +285,9 @@ const selectorOf = (places: readonly Place[]) =>
 
 const ANY_PLACE = `[data-place]${NOT_GHOST}`;
 
+const isNativeElement = (node: Element): boolean =>
+  typeof Element !== "undefined" && node instanceof Element;
+
 /**
  * The innermost of `places` that `element` is in, or is. Traverses through
  * `assignedSlot` boundaries so light-DOM controls slotted into the editor's
@@ -296,9 +297,15 @@ export const closestPlace = (element: Element, ...places: Place[]) => {
   const selector = selectorOf(places);
   let node: Element | null = element;
   while (node) {
-    const found = node.closest<HTMLElement>(selector);
-    if (found) {
-      return found;
+    if (isNativeElement(node)) {
+      if (node.matches(selector)) {
+        return node as HTMLElement;
+      }
+    } else {
+      const found = node.closest<HTMLElement>(selector);
+      if (found) {
+        return found;
+      }
     }
     node = node.assignedSlot ?? node.parentElement;
   }
@@ -349,14 +356,27 @@ export const placeOf = <Accepted extends Place>(
   element: Element,
   accepts: (name: string) => name is Accepted
 ): Accepted | undefined => {
-  for (
-    let at = element.closest<HTMLElement>(ANY_PLACE);
-    at;
-    at = at.parentElement?.closest<HTMLElement>(ANY_PLACE) ?? null
-  ) {
-    const { place: name = "" } = at.dataset;
-    if (accepts(name)) {
-      return name;
+  let node: Element | null = element;
+  while (node) {
+    if (isNativeElement(node)) {
+      if (node.matches(ANY_PLACE)) {
+        const name = (node as HTMLElement).dataset?.place ?? "";
+        if (accepts(name)) {
+          return name;
+        }
+      }
+      node = node.assignedSlot ?? node.parentElement;
+    } else {
+      const found: HTMLElement | null = node.closest<HTMLElement>(ANY_PLACE);
+      if (found) {
+        const { place: name = "" } = found.dataset;
+        if (accepts(name)) {
+          return name;
+        }
+        node = found.assignedSlot ?? found.parentElement;
+      } else {
+        node = node.assignedSlot ?? node.parentElement;
+      }
     }
   }
   return undefined;

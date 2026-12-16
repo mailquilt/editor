@@ -7,7 +7,10 @@ import type { AvailableLocale } from "./host-app.js";
 import { ICONS } from "./icons.js";
 import type { Text } from "./text.js";
 
-export { rewriteCommandForLocale } from "@mailquilt/core";
+export {
+  rewriteCommandForLocale,
+  rewriteCommandsForLocale,
+} from "@mailquilt/core";
 
 export interface LocaleOption {
   readonly code: string | undefined;

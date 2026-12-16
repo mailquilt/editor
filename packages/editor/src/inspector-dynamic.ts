@@ -670,6 +670,7 @@ const renderSyncedRowSection = (row: Row, api: PanelApi) => {
   if (!(row.props.syncedRowId && dynamic)) {
     return nothing;
   }
+  const readOnly = Boolean(api.readOnly);
   const label = row.props.syncedRowName || row.props.syncedRowId;
   return html`
     <div class="dyn-section" data-testid="inspector-synced-row">
@@ -685,6 +686,7 @@ const renderSyncedRowSection = (row: Row, api: PanelApi) => {
                   <button
                     class="dyn-text-btn"
                     data-action="synced-update-all"
+                    ?disabled=${readOnly}
                     type="button"
                     @click=${() => dynamic.updateSyncedRow(row.id)}
                   >
@@ -696,6 +698,7 @@ const renderSyncedRowSection = (row: Row, api: PanelApi) => {
           <button
             class="dyn-text-btn muted"
             data-action="synced-detach"
+            ?disabled=${readOnly}
             type="button"
             @click=${() => dynamic.detachSyncedRow(row.id)}
           >
@@ -712,14 +715,11 @@ const renderSyncedRowSection = (row: Row, api: PanelApi) => {
  * sections for a selected Row or Block. Emits `nothing` when no dynamic or
  * governance props are configured and the item carries no v6 metadata.
  */
-export const renderDynamicInspectorSections = (
-  target: Target,
-  api: PanelApi
+const resolveDynamicSectionFlags = (
+  target: Extract<Target, { kind: "block" | "row" }>,
+  dynamic: NonNullable<PanelApi["dynamic"]>,
+  readOnly: boolean
 ) => {
-  const { dynamic, text } = api;
-  if (!dynamic || (target.kind !== "row" && target.kind !== "block")) {
-    return nothing;
-  }
   const item: Row | Block =
     target.kind === "row" ? target.position.row : target.position.block;
   const { condition, lock } = item.props;
@@ -731,12 +731,40 @@ export const renderDynamicInspectorSections = (
     target.kind === "row" ? target.position.row.props.loop : undefined;
   const isLocked = effective.content || effective.design;
   const isAllLocked =
-    effective.content && effective.design && !dynamic.canUnlock;
-  const showCondition = dynamic.hasDynamicProps || condition !== undefined;
-  const showRepeat =
-    target.kind === "row" && (dynamic.hasDynamicProps || loop !== undefined);
-  const showProtection = dynamic.canLock || dynamic.canUnlock || isLocked;
-  const canEditLock = isLocked ? dynamic.canUnlock : dynamic.canLock;
+    readOnly || (effective.content && effective.design && !dynamic.canUnlock);
+  return {
+    canEditLock: !readOnly && (isLocked ? dynamic.canUnlock : dynamic.canLock),
+    condition,
+    effective,
+    isAllLocked,
+    item,
+    loop,
+    showCondition: dynamic.hasDynamicProps || condition !== undefined,
+    showProtection: dynamic.canLock || dynamic.canUnlock || isLocked,
+    showRepeat:
+      target.kind === "row" && (dynamic.hasDynamicProps || loop !== undefined),
+  };
+};
+
+export const renderDynamicInspectorSections = (
+  target: Target,
+  api: PanelApi
+) => {
+  const { dynamic, text } = api;
+  if (!dynamic || (target.kind !== "row" && target.kind !== "block")) {
+    return nothing;
+  }
+  const {
+    canEditLock,
+    condition,
+    effective,
+    isAllLocked,
+    item,
+    loop,
+    showCondition,
+    showProtection,
+    showRepeat,
+  } = resolveDynamicSectionFlags(target, dynamic, Boolean(api.readOnly));
 
   return html`
     ${

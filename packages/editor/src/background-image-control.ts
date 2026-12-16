@@ -517,6 +517,7 @@ export const backgroundImageStyles = css`
     background: var(--_mq-segments-track);
     border: 1px solid var(--mq-color-border);
     border-radius: var(--mq-radius-small);
+    direction: ltr;
     display: grid;
     gap: 3px;
     grid-template-columns: repeat(3, 24px);
@@ -673,6 +674,9 @@ const renderUrlEditor = (
               (event.currentTarget as HTMLInputElement).value
             )}
           @keydown=${(event: KeyboardEvent) => {
+            if (event.isComposing) {
+              return;
+            }
             if (event.key === "Enter") {
               event.preventDefault();
               controller.commitUrl(
@@ -770,9 +774,7 @@ const openPickerOrUrl = (
     api.pickImageAsset({
       currentSrc: target.backgroundImage?.url,
       fromKeyboard,
-      onPicked: (url) => {
-        controller.commitUrlById(kind, targetId, url);
-      },
+      onPicked: (url) => controller.commitUrlById(kind, targetId, url),
       opener,
       targetId,
     });

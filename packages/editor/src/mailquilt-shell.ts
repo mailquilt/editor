@@ -1187,18 +1187,12 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
   /** As on `<mailquilt-editor>`, and also straight after `value` is set. */
   async exportHtml(options?: Parameters<MailquiltEditor["exportHtml"]>[0]) {
     this.#requireDocument();
-    // Forward export-affecting properties if called before the first update.
-    this.#editor.customBlocks = this.customBlocks;
-    this.#editor.mergeTagSyntax = this.mergeTagSyntax;
-    this.#editor.socialIconsUrl = this.socialIconsUrl;
     return await this.#editor.exportHtml(options);
   }
 
   /** As on `<mailquilt-editor>`, and also straight after `value` is set. */
   exportText(options?: Parameters<MailquiltEditor["exportText"]>[0]) {
     this.#requireDocument();
-    this.#editor.customBlocks = this.customBlocks;
-    this.#editor.mergeTagSyntax = this.mergeTagSyntax;
     return this.#editor.exportText(options);
   }
 
@@ -1427,23 +1421,16 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
     this.#closeMenu();
   }
 
+  protected override async getUpdateComplete(): Promise<boolean> {
+    const result = await super.getUpdateComplete();
+    if (this.#editorInstance) {
+      await this.#editorInstance.updateComplete;
+    }
+    return result;
+  }
+
   protected override willUpdate(changed: PropertyValues<this>) {
-    for (const name of HOST_APP_PROPERTIES) {
-      if (changed.has(name)) {
-        Object.assign(this.#editor, { [name]: this[name] });
-      }
-    }
-    // The tokens reach the editor anyway, as it inherits them, but what it
-    // draws from its own theme, such as a color swatch's edge, needs this.
-    if (changed.has("theme")) {
-      this.#editor.theme = this.theme;
-    }
-    if (changed.has("chrome")) {
-      this.#editor.chrome = this.chrome;
-    }
-    if (changed.has("preset")) {
-      this.#editor.preset = this.preset;
-    }
+    this.#syncEditorProps(changed);
     this.#openSaved();
   }
 
@@ -2233,9 +2220,30 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
     next[binding.action]?.focus();
   };
 
+  /** Forwards Shell host properties to the inner `<mailquilt-editor>`. */
+  #syncEditorProps(changed?: PropertyValues<this>) {
+    for (const name of HOST_APP_PROPERTIES) {
+      if (!changed || changed.has(name)) {
+        Object.assign(this.#editor, { [name]: this[name] });
+      }
+    }
+    // The tokens reach the editor anyway, as it inherits them, but what it
+    // draws from its own theme, such as a color swatch's edge, needs this.
+    if (!changed || changed.has("theme")) {
+      this.#editor.theme = this.theme;
+    }
+    if (!changed || changed.has("chrome")) {
+      this.#editor.chrome = this.chrome;
+    }
+    if (!changed || changed.has("preset")) {
+      this.#editor.preset = this.preset;
+    }
+  }
+
   /** Starts the Shell early if a caller reads or exports before the first update. */
   #ensureOpened() {
     void this.#editor;
+    this.#syncEditorProps();
     if (this.#opening.state === "waiting") {
       this.#openSaved();
     }

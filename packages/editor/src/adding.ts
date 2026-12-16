@@ -54,12 +54,15 @@ interface AddingHost {
   focus: Pick<EditorFocus, "current" | "focusWhenRendered">;
   /** Whether a Block is selected and reachable on the Canvas, to return focus to. */
   hasSelectedBlock: () => boolean;
+  /** Whether the editor is currently read-only. */
+  isReadOnly?: () => boolean;
   requestUpdate: () => void;
 }
 
 export const createAdding = ({
   focus,
   hasSelectedBlock,
+  isReadOnly,
   requestUpdate,
 }: AddingHost) => {
   let panel: AddingState["panel"];
@@ -131,6 +134,9 @@ export const createAdding = ({
      * a touch leaves the search alone, or the keyboard would cover the sheet.
      */
     openPanel(fromKeyboard: boolean, toSearch = true) {
+      if (isReadOnly?.()) {
+        return;
+      }
       const from = focus.current();
       if (!(from?.on === "adding" && from.in === "addPanel")) {
         // From the picker, which closes, back where the picker came from.
@@ -154,6 +160,9 @@ export const createAdding = ({
 
     /** Opens the picker at a place, with focus in it. */
     openPicker(at: AddPlace, fromKeyboard: boolean) {
+      if (isReadOnly?.()) {
+        return;
+      }
       pickerOpenedFrom = focus.current();
       picker = { at, fromKeyboard, query: "" };
       focus.focusWhenRendered(

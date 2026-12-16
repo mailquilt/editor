@@ -63,6 +63,13 @@ export const morePanelStyles = [
   inspectorControlStyles,
   inspectorDynamicStyles,
   css`
+    .ins-readonly-group {
+      border: 0;
+      margin: 0;
+      min-width: 0;
+      padding: 0;
+    }
+
     /* Show on's three choices, sharing the Inspector's width without overflowing. */
     .show-on .segments {
       border-radius: var(--mq-radius-small);
@@ -810,13 +817,28 @@ const renderPrimaryFields = (
   if (target.kind === "block") {
     const { block } = target.position;
     if (block.type === "table") {
-      return renderTableInspector(block, section, api);
+      return html`<fieldset
+        class="ins-readonly-group"
+        ?disabled=${Boolean(api.readOnly)}
+      >
+        ${renderTableInspector(block, section, api)}
+      </fieldset>`;
     }
     if (block.type === "html") {
-      return renderHtmlInspector(block, api);
+      return html`<fieldset
+        class="ins-readonly-group"
+        ?disabled=${Boolean(api.readOnly)}
+      >
+        ${renderHtmlInspector(block, api)}
+      </fieldset>`;
     }
     if (block.type === "custom") {
-      return renderCustomBlockInspector(block, api);
+      return html`<fieldset
+        class="ins-readonly-group"
+        ?disabled=${Boolean(api.readOnly)}
+      >
+        ${renderCustomBlockInspector(block, api)}
+      </fieldset>`;
     }
   }
   const isVideo =
@@ -842,7 +864,7 @@ const renderPrimaryFields = (
         visible.length > 0 || bgTarget || isEmail
           ? html`
               <div class="section">
-                <fieldset>
+                <fieldset ?disabled=${Boolean(api.readOnly)}>
                   <legend class=${isEmail ? nothing : "visually-hidden"}>
                     ${isEmail ? api.text("style.layoutAndInbox") : section.legend}
                   </legend>
@@ -866,7 +888,16 @@ const renderPrimaryFields = (
             `
           : nothing
       }
-      ${isVideo ? renderInspectorPlay(section, target, api) : nothing}
+      ${
+        isVideo
+          ? html`<fieldset
+              class="ins-readonly-group"
+              ?disabled=${Boolean(api.readOnly)}
+            >
+              ${renderInspectorPlay(section, target, api)}
+            </fieldset>`
+          : nothing
+      }
     </div>
   `;
 };
@@ -884,31 +915,33 @@ const renderBox = (position: BlockPosition, api: PanelApi) => {
       f.key === "borderRadius" && f.type === "number"
   );
   return html`
-    ${renderInlinePadding(section, api)}
-    <div class="settings box" data-place=${place("settings")}>
-      <div class="section">
-        <fieldset>
-          <legend>${section.legend}</legend>
-          ${bgField ? renderSingleField(section, bgField, api) : nothing}
-          ${renderInlineBorder(section, api)}
-          ${
-            radiusField
-              ? renderCornerControl(
-                  section,
-                  radiusField,
-                  api,
-                  position.block.type === "button",
-                  Number(
-                    section.values.borderRadius ?? radiusField.default ?? 0
-                  ) > 0
-                    ? text("more.squareInOutlook")
-                    : undefined
-                )
-              : nothing
-          }
-        </fieldset>
+    <fieldset class="ins-readonly-group" ?disabled=${Boolean(api.readOnly)}>
+      ${renderInlinePadding(section, api)}
+      <div class="settings box" data-place=${place("settings")}>
+        <div class="section">
+          <fieldset ?disabled=${Boolean(api.readOnly)}>
+            <legend>${section.legend}</legend>
+            ${bgField ? renderSingleField(section, bgField, api) : nothing}
+            ${renderInlineBorder(section, api)}
+            ${
+              radiusField
+                ? renderCornerControl(
+                    section,
+                    radiusField,
+                    api,
+                    position.block.type === "button",
+                    Number(
+                      section.values.borderRadius ?? radiusField.default ?? 0
+                    ) > 0
+                      ? text("more.squareInOutlook")
+                      : undefined
+                  )
+                : nothing
+            }
+          </fieldset>
+        </div>
       </div>
-    </div>
+    </fieldset>
   `;
 };
 
@@ -932,7 +965,7 @@ const renderShowOn = (section: SettingsSection, api: PanelApi) => {
   return html`
     <div class="settings show-on" data-place=${place("settings")}>
       <div class="section">
-        <fieldset>
+        <fieldset ?disabled=${Boolean(api.readOnly)}>
           <legend>${legend}</legend>
           <span class="segments">
             ${SHOW_ON_FIELD.options.map(
@@ -980,7 +1013,12 @@ const renderMoreBody = (
     target.kind === "row"
       ? html`
           <div class="ins-section">
-            ${renderRowLayoutControl(target.position.row, api)}
+            <fieldset
+              class="ins-readonly-group"
+              ?disabled=${Boolean(api.readOnly)}
+            >
+              ${renderRowLayoutControl(target.position.row, api)}
+            </fieldset>
             <div
               aria-label=${api.text("bar.around")}
               class="ins-row-cols"
@@ -1019,14 +1057,24 @@ const renderMoreBody = (
   ${renderPrimaryFields(target, section, api)}
   ${
     target.kind === "row" || target.kind === "column"
-      ? renderInlinePadding(section, api)
+      ? html`<fieldset
+          class="ins-readonly-group"
+          ?disabled=${Boolean(api.readOnly)}
+        >
+          ${renderInlinePadding(section, api)}
+        </fieldset>`
       : nothing
   }
   ${
     target.kind === "column"
-      ? html`<div class="settings ins-section" data-place=${place("settings")}>
-          ${renderInlineBorder(section, api)}
-        </div>`
+      ? html`<fieldset
+          class="ins-readonly-group"
+          ?disabled=${Boolean(api.readOnly)}
+        >
+          <div class="settings ins-section" data-place=${place("settings")}>
+            ${renderInlineBorder(section, api)}
+          </div>
+        </fieldset>`
       : nothing
   }
   ${target.kind === "block" ? renderBox(target.position, api) : nothing}

@@ -1428,6 +1428,7 @@ const renderBlockOverlays = (
     ${rich ? renderMergeTagPicker(api) : nothing}
     ${rich && api.simple ? renderSlashMenu(api) : nothing}
     ${
+      !api.readOnly &&
       !api.phone &&
       api.simple &&
       !rich &&

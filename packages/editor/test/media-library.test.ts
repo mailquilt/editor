@@ -410,4 +410,111 @@ describe(createMediaLibrary, () => {
       vi.useRealTimers();
     }
   });
+
+  it("reports pickImage errors in openForCallback and keeps modal open when onPicked returns false", async () => {
+    const announcements: string[] = [];
+    const pickRejected = createMediaLibrary({
+      announcements: {
+        say: (words) => {
+          announcements.push(words);
+        },
+      },
+      email: () => docWithBlocks([]),
+      focus: { focusWhenRendered: () => {} },
+      media: () => {},
+      phone: () => false,
+      pickImage: () => () => Promise.reject(new Error("Picker crashed")),
+      requestUpdate: () => {},
+      selectBlock: () => {},
+      setImage: () => ({ ok: true }),
+      text: defaultText(),
+      uploadImage: () => {},
+    });
+
+    pickRejected.openForCallback({
+      onPicked: () => true,
+      targetId: "r1",
+    });
+    await vi.waitFor(() => {
+      expect(announcements).toContain("Picker crashed");
+    });
+
+    const modalAnnouncements: string[] = [];
+    const modal = createMediaLibrary({
+      announcements: {
+        say: (words) => {
+          modalAnnouncements.push(words);
+        },
+      },
+      email: () => docWithBlocks([]),
+      focus: { focusWhenRendered: () => {} },
+      media: () => ({
+        list: () =>
+          Promise.resolve({
+            items: [
+              // oxlint-disable-next-line no-script-url -- Adversarial URL refusal test.
+              { id: "bad", name: "bad.png", url: "javascript:alert(1)" },
+            ],
+          }),
+      }),
+      phone: () => false,
+      pickImage: () => {},
+      requestUpdate: () => {},
+      selectBlock: () => {},
+      setImage: () => ({ ok: true }),
+      text: defaultText(),
+      uploadImage: () => {},
+    });
+
+    modal.openForCallback({
+      onPicked: () => false,
+      targetId: "r1",
+    });
+    const findSelectHandler = (template: unknown): (() => void) | undefined => {
+      if (typeof template !== "object" || template === null) {
+        return undefined;
+      }
+      if (Array.isArray(template)) {
+        for (const item of template) {
+          const found = findSelectHandler(item);
+          if (found) {
+            return found;
+          }
+        }
+        return undefined;
+      }
+      const { strings, values } = template as {
+        strings?: readonly string[];
+        values?: readonly unknown[];
+      };
+      if (!(strings && values)) {
+        return undefined;
+      }
+      const dblIdx = strings.findIndex((s) => s.includes("@dblclick="));
+      if (dblIdx !== -1 && typeof values[dblIdx] === "function") {
+        return values[dblIdx] as () => void;
+      }
+      for (const value of values) {
+        const found = findSelectHandler(value);
+        if (found) {
+          return found;
+        }
+      }
+      return undefined;
+    };
+
+    let dblclick: (() => void) | undefined;
+    await vi.waitFor(() => {
+      dblclick = findSelectHandler(modal.render());
+      expect(dblclick).toBeDefined();
+    });
+    dblclick?.();
+    expect({
+      isOpen: modal.isOpen,
+      refusalCount: modalAnnouncements.length,
+    }).toStrictEqual({
+      isOpen: true,
+      refusalCount: 1,
+    });
+  });
 });
