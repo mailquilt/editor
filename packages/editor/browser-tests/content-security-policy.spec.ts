@@ -454,7 +454,8 @@ test(
     const previewIframe = canvas(page).getByTestId("html-preview-iframe");
     await expect(previewIframe).toBeVisible();
     const previewLink = previewIframe.contentFrame().locator("#preview-link");
-    await expect(previewLink).toHaveAttribute("href", "#mq-preview-noop");
+    await expect(previewLink).toBeVisible();
+    await expect(previewLink).not.toHaveAttribute("href");
     await previewLink.click();
     await expect(previewLink).toBeVisible();
 

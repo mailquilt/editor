@@ -910,9 +910,10 @@ const guardHtmlPreview = (event: Event) => {
   doc.addEventListener("click", preventPreviewLinkClick);
   doc.addEventListener("auxclick", preventPreviewLinkClick);
   // WebKit suppresses JS event listeners inside sandboxed iframes without
-  // allow-scripts, so neutralize link targets directly in the preview DOM too.
+  // allow-scripts, and resolves fragment hrefs against the parent page URL in
+  // srcdoc frames; removing href/target prevents any preview navigation.
   for (const link of doc.querySelectorAll("a[href], area[href]")) {
-    link.setAttribute("href", "#mq-preview-noop");
+    link.removeAttribute("href");
     link.removeAttribute("target");
   }
 };
