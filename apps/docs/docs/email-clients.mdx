@@ -96,7 +96,7 @@ In dark mode, clients do one of three things to an email:
 | Light backgrounds are darkened, and dark text lightened | Gmail app on Android, Outlook.com, new Outlook, Outlook for Mac, Yahoo |
 | Every color is inverted, dark Rows and buttons included | Classic Outlook for Windows, Gmail app on iOS |
 
-Nothing in an email can turn this off in classic Outlook or the Gmail app on iOS. What helps is choosing colors that read either way:
+Nothing in an email can turn this off in classic Outlook, and Gmail on iOS still ignores `prefers-color-scheme` and `color-scheme` meta tags when forcing inversion. What helps is choosing colors that read either way:
 
 - **Buttons.** A button that's clearly dark, such as navy or black, or clearly light, stays readable when it's inverted. A middle color, such as green or orange, can end up with text in nearly its own color: in the test, Yahoo turned the dark text on an orange button pale, and the Gmail app on iOS turned the white text on a green button dark.
 - **Images.** Most clients don't change images, but in dark mode the Gmail app on Android recolors them: it turned white icons black and made some colored ones lighter. A logo drawn on its own dark background shows as a dark box on a Row that was inverted to light. Use a PNG with a transparent background, in a color that reads on light and dark. [Social icons](./social-icons#dark-mode) says which of its icons show where.

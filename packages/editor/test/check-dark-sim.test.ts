@@ -39,4 +39,12 @@ describe(simulateDarkModeHtml, () => {
     expect(simulated).toContain("filter:invert(1) hue-rotate(180deg)");
     expect(simulated).toContain("img,picture,video,svg");
   });
+
+  it("preserves #hex fragments inside background url() declarations in darken mode", () => {
+    const htmlWithBgUrl = `<div style="background:#ffffff url('https://cdn.example/hero.jpg#ffffff') center/cover no-repeat">Hero</div>`;
+    const simulated = simulateDarkModeHtml(htmlWithBgUrl, "darken");
+
+    expect(simulated).toContain("url('https://cdn.example/hero.jpg#ffffff')");
+    expect(simulated).not.toContain("background:#ffffff");
+  });
 });

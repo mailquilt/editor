@@ -816,6 +816,7 @@ export const he: MailquiltLocale = {
   "check.linksTryAgain": "נסו שוב",
   "check.clientNotes": "הערות תאימות",
   "check.whereDetail": "{where} · {detail}",
+  "check.subjectField": "נושא",
   "check.showInEdit": "הצגה בעריכה",
   "check.undoFix": "בטל",
   "check.fixUseColor": "שימוש ב-{color}",
@@ -894,7 +895,25 @@ export const he: MailquiltLocale = {
   "problem.unsubscribe": "אין קישור להסרה מרשימת התפוצה",
   "problem.unsubscribeWhy":
     "ייתכן שספק השליחה שלך או החוק במקום מגורי הקוראים מחייבים קישור כזה.",
+  "problem.unsubscribePlainTextWhy":
+    "הטקסט הפשוט המותאם אישית אינו כולל את תגית ההסרה מרשימת התפוצה.",
   "problem.unsubscribeFix": "הוספת קישור",
+  "problem.emptyPlainText": "הטקסט הפשוט המותאם אישית ריק",
+  "problem.emptyPlainTextWhy":
+    "לקוחות אימייל לטקסט בלבד יקבלו הודעה ריקה. כתבו טקסט פשוט או אפסו לאוטומטי.",
+  "problem.emptyPlainTextFix": "עריכת טקסט פשוט",
+  "problem.malformedMergeTag": "תגית מיזוג פגומה",
+  "problem.malformedMergeTagWhy":
+    "סוגריים לא סגורים או ריקים כמו {tag} לא יוחלפו על ידי ספק השליחה.",
+  "problem.placeholderLink": "הקישור מצביע ליעד זמני",
+  "problem.placeholderLinkWhy":
+    "קישורים אל # או localhost אינם עובדים עבור הנמענים.",
+  "problem.styleTooLarge": "סגנונות CSS לא ייטענו ב-Gmail",
+  "problem.styleTooLargeWhy":
+    "Gmail מסיר בלוקי <style> מעל 16 KB או כאלה שנמצאים בתוך <body>.",
+  "problem.unsupportedDynamic": "לוגיקה דינמית אינה נתמכת בתחביר זה",
+  "problem.unsupportedDynamicWhy":
+    "תחביר תגיות המיזוג שנבחר אינו תומך בלולאות או בתנאי תצוגה מרובי כללים.",
   "problem.customBlock": "בעיה בבלוק מותאם אישית",
   "problem.customBlockWhy": "בדקו את הגדרות הבלוק לפני הייצוא.",
   "problem.brandColor": "צבע מחוץ למותג",
@@ -916,7 +935,7 @@ export const he: MailquiltLocale = {
     "Outlook קלאסי ל-Windows אינו תומך ברקעי RGBA שקופים ועלול להתעלם מהם או לשטח אותם.",
   "problem.compatBgFallback": "לתמונת רקע אין צבע חלופי",
   "problem.compatBgFallbackWhy":
-    "Outlook קלאסי ל-Windows מתעלם מתמונות רקע ב-CSS ללא חלופת VML; הגדירו צבע רקע אטום מאחוריה.",
+    "הגדירו צבע רקע אטום מאחורי תמונת רקע כדי שהטקסט יישאר קריא כשהתמונות חסומות או במצב כהה.",
   "problem.compatBorderRadius": "פינות מעוגלות",
   "problem.compatBorderRadiusWhy":
     "Outlook קלאסי ל-Windows אינו תומך ב-border-radius ומציג פינות חדות.",
@@ -929,6 +948,33 @@ export const he: MailquiltLocale = {
   "problem.compatHtmlCss": "תמיכת CSS מוגבלת בבלוק HTML",
   "problem.compatHtmlCssWhy":
     "כללי <style> מוטמעים או CSS מורכב בבלוק HTML עלולים להימחק על ידי Gmail ו-Outlook קלאסי.",
+  "problem.compatDarkContrast": "ניגודיות כפתור במצב כהה",
+  "problem.compatDarkContrastWhy":
+    "הכפתור עובר במצב בהיר, אך הכהיית צבעים במצב כהה עלולה להקשות על קריאת התווית.",
+  "problem.compatEmailWide": "האימייל רחב מ-680 פיקסלים",
+  "problem.compatEmailWideWhy":
+    "אימיילים רחבים מ-680 פיקסלים עלולים לגרום לגלילה אופקית בחלונות קריאה במחשב.",
+  "problem.compatGmailSize": "מתקרב למגבלת החיתוך של 102 KB ב-Gmail",
+  "problem.compatGmailSizeWhy":
+    "גודל ה-HTML מעל 85 KB. מעקב קישורים וערכי תגיות מיזוג בשליחה עלולים לעבור 102 KB.",
+  "problem.compatHeadingOrder": "רמת כותרת מדולגת",
+  "problem.compatHeadingOrderWhy":
+    "קפיצה ברמות כותרות (כגון H1 ל-H3) שוברת את מבנה המסמך עבור קוראי מסך.",
+  "problem.compatHtmlTags": "קוד HTML לא נתמך או חלקי",
+  "problem.compatHtmlTagsWhy":
+    'לקוחות אימייל מסירים תגיות כמו <form> או <script>, דורשים width על <img> ב-Outlook ומצפים ל-role="presentation" בטבלאות פריסה.',
+  "problem.compatImageFormat": "פורמט תמונה לא נתמך",
+  "problem.compatImageFormatWhy":
+    "תמונות SVG, AVIF, WebP ו-data: אינן נטענות ב-Gmail או Outlook. השתמשו ב-PNG, JPEG או GIF מאוחסנים.",
+  "problem.compatInsecureImage": "כתובת תמונה http:// לא מאובטחת",
+  "problem.compatInsecureImageWhy":
+    "שירותי דואר בדפדפן עלולים לחסום תמונות http:// כתוכן מעורב. השתמשו בכתובות https://.",
+  "problem.compatSmallFont": "גודל טקסט קטן (מתחת ל-13 פיקסלים)",
+  "problem.compatSmallFontWhy":
+    "טקסט קטן מ-13 פיקסלים קשה לקריאה בנייד וגורם להגדלה אוטומטית ב-iOS Mail.",
+  "problem.compatUrlShortener": "הקישור משתמש במקצר כתובות",
+  "problem.compatUrlShortenerWhy":
+    "מקצרי כתובות ציבוריים (כמו bit.ly או tinyurl.com) מפעילים לעיתים קרובות מסנני ספאם.",
   "problem.customRule": "בעיה בכלל מותאם אישית",
 
   // The Shell.

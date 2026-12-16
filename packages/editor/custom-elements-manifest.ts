@@ -360,6 +360,14 @@ const SHARED_FIELDS: readonly CemField[] = [
     type: { text: "boolean | undefined" },
   },
   {
+    default: "false",
+    description:
+      "When true, Check Mode flags Merge Tags in Text and Heading Blocks that have no fallback value.",
+    kind: "field",
+    name: "requireMergeTagFallbacks",
+    type: { text: "boolean | undefined" },
+  },
+  {
     description:
       "Brand check guardrails (approved colors, fonts, domains, required footer links).",
     kind: "field",

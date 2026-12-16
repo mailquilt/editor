@@ -3,7 +3,12 @@ import {
   loadDocument,
   sanitizeEmailHtml,
 } from "@mailquilt/core";
-import type { Block, BlocksDocument, RichTextParagraph } from "@mailquilt/core";
+import type {
+  Block,
+  BlocksDocument,
+  RichTextParagraph,
+  TestPersona,
+} from "@mailquilt/core";
 import {
   isHiddenOn,
   menuLinks,
@@ -13,6 +18,7 @@ import {
 
 import type { ExtractedLinkLocation } from "./check-brand.js";
 import type { Problem } from "./check-email.js";
+import { prepareDynamicDocument } from "./dynamic-render.js";
 import { drawnPieces } from "./text-to-html.js";
 
 /** Result returned by a host-supplied `checkLinks` callback for a single URL. */
@@ -217,15 +223,38 @@ export const collectCheckableLinks = (
   return results;
 };
 
+/**
+ * Strips standard HTML comments (`<!-- ... -->`) while keeping Outlook MSO
+ * conditional comments (`<!--[if ...]>...<![endif]-->` and `<!--[if !mso]><!-->...<!--<![endif]-->`)
+ * intact so scanners ignore commented-out markup without blinding MSO blocks.
+ */
+export const stripHtmlComments = (rawHtml: string): string =>
+  rawHtml.replaceAll(/<!--[\s\S]*?-->/gu, (comment) => {
+    if (
+      /^<!--\[if\b/iu.test(comment) ||
+      /^<!--<!\[endif\]-->$/iu.test(comment) ||
+      /^<!-->$/u.test(comment)
+    ) {
+      return comment;
+    }
+    return "";
+  });
+
 /** Extracts all checkable external `http:`/`https:` href links from raw HTML. */
 export const collectHtmlCheckableLinks = (
   rawHtml: string
 ): ExtractedLinkLocation[] => {
+  const cleaned = stripHtmlComments(rawHtml);
   const locations: ExtractedLinkLocation[] = [];
-  for (const match of rawHtml.matchAll(
-    /<a\b[^>]*\bhref\s*=\s*(?:"(?<dq>[^"]*)"|'(?<sq>[^']*)')/giu
+  for (const match of cleaned.matchAll(
+    /<a\b[^>]*\bhref\s*=\s*(?:"(?<dq>[^"]*)"|'(?<sq>[^']*)'|(?<uq>[^\s"'=<>`]+))/giu
   )) {
-    const href = (match.groups?.dq ?? match.groups?.sq ?? "").trim();
+    const href = (
+      match.groups?.dq ??
+      match.groups?.sq ??
+      match.groups?.uq ??
+      ""
+    ).trim();
     if (isCheckableHttpUrl(href)) {
       locations.push({ field: "html", url: href });
     }
@@ -369,13 +398,32 @@ export const writtenLinksIn = (block: Block): string[] =>
  * that `checkLinks` would inspect.
  * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
-export const checkableLinkUrls = (document: unknown): readonly string[] => {
+export const checkableLinkUrls = (
+  document: unknown,
+  options?: {
+    locale?: string | undefined;
+    persona?: TestPersona | undefined;
+  }
+): readonly string[] => {
   const loaded = loadDocument(document);
   if (!loaded.ok) {
     return [];
   }
-  const locations = isHtmlDocument(loaded.document)
-    ? collectHtmlCheckableLinks(loaded.document.html)
-    : collectCheckableLinks(loaded.document, writtenLinksIn, linksIn);
+  if (isHtmlDocument(loaded.document)) {
+    return [
+      ...new Set(
+        collectHtmlCheckableLinks(loaded.document.html).map(({ url }) => url)
+      ),
+    ];
+  }
+  const { document: targetDocument } = prepareDynamicDocument(
+    loaded.document,
+    options
+  );
+  const locations = collectCheckableLinks(
+    targetDocument,
+    writtenLinksIn,
+    linksIn
+  );
   return [...new Set(locations.map(({ url }) => url))];
 };

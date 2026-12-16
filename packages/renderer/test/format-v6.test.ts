@@ -543,4 +543,141 @@ describe("Format v6 checkEmail governance rules", () => {
     );
     expect(v6Codes).toStrictEqual([]);
   });
+
+  it("scopes loop itemAlias variables without false-positive unknown-merge-tag and validates loop/condition fields", async () => {
+    const doc = buildDynamicDocument();
+    doc.settings.language = "en";
+    doc.settings.preheader = "Your order";
+
+    const validProblems = await checkEmail(doc, {
+      mergeTags: [
+        { name: "first_name" },
+        { name: "company" },
+        { name: "user_id" },
+        { name: "plan" },
+        { name: "order.items" },
+      ],
+    });
+    expect(
+      validProblems.filter((problem) => problem.code === "unknown-merge-tag")
+    ).toStrictEqual([]);
+
+    const missingFields = await checkEmail(doc, {
+      mergeTags: [
+        { name: "first_name" },
+        { name: "company" },
+        { name: "user_id" },
+      ],
+    });
+    const unknownFields = missingFields
+      .filter((problem) => problem.code === "unknown-merge-tag")
+      .map((problem) => `${problem.field}:${problem.mergeTag}`)
+      .toSorted();
+    expect(unknownFields).toStrictEqual([
+      "condition:order.items",
+      "condition:plan",
+      "loop:order.items",
+    ]);
+  });
+
+  it("evaluates unsubscribe and unknown-merge-tag against template tags even when a persona is active", async () => {
+    const doc = createEmail();
+    doc.settings.language = "en";
+    doc.settings.preheader = "Update";
+    doc.rows = [
+      {
+        columns: [
+          {
+            blocks: [
+              {
+                id: "t1",
+                props: {
+                  content: {
+                    content: [
+                      {
+                        content: [
+                          { text: "Hi ", type: "text" },
+                          { attrs: { name: "typo_tag" }, type: "mergeTag" },
+                        ],
+                        type: "paragraph",
+                      },
+                    ],
+                    type: "doc",
+                  },
+                },
+                type: "text",
+              },
+              {
+                id: "b1",
+                props: {
+                  href: "{{unsubscribe_url}}",
+                  label: "Unsubscribe from updates",
+                },
+                type: "button",
+              },
+            ],
+            id: "c1",
+            props: {},
+            width: 100,
+          },
+        ],
+        id: "r1",
+        props: {},
+      },
+    ];
+
+    const problems = await checkEmail(doc, {
+      mergeTags: [
+        { name: "first_name" },
+        { name: "unsubscribe_url", unsubscribe: true },
+      ],
+      persona: {
+        id: "p1",
+        name: "Ada",
+        values: {
+          typo_tag: "ResolvedByPersona",
+          unsubscribe_url: "https://acme.example/unsub",
+        },
+      },
+    });
+    expect(problems.some((p) => p.code === "no-unsubscribe-link")).toBe(false);
+    expect(
+      problems.some(
+        (p) => p.code === "unknown-merge-tag" && p.mergeTag === "typo_tag"
+      )
+    ).toBe(true);
+  });
+
+  it("checks rtl-direction-mismatch on the active locale and targets missing-translation fields accurately", async () => {
+    const enBase = buildDynamicDocument();
+    enBase.settings.language = "en";
+    enBase.settings.preheader = "Order update";
+    enBase.translations = {
+      ar: {
+        blocks: {},
+        direction: "ltr",
+      },
+    };
+    const arProblems = await checkEmail(enBase, { locale: "ar" });
+    expect(arProblems.some((p) => p.code === "rtl-direction-mismatch")).toBe(
+      true
+    );
+    const missingPreheader = arProblems.find(
+      (p) => p.code === "missing-translation"
+    );
+    expect(missingPreheader?.field).toBe("preheader");
+    expect(missingPreheader?.blockId).toBeUndefined();
+
+    // French translation on an Arabic base left in LTR must not report rtl-direction-mismatch.
+    const arBase = createEmail();
+    arBase.settings.language = "ar";
+    arBase.settings.preheader = "تحديث";
+    arBase.translations = {
+      fr: { blocks: {}, direction: "ltr", preheader: "Mise à jour" },
+    };
+    const frProblems = await checkEmail(arBase, { locale: "fr" });
+    expect(frProblems.some((p) => p.code === "rtl-direction-mismatch")).toBe(
+      false
+    );
+  });
 });

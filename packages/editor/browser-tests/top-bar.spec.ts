@@ -212,6 +212,7 @@ test("stays in sight above the email as the page scrolls", async ({ page }) => {
 });
 
 test("meets WCAG 2.2 AA in each Mode", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await openEmail(page, [[["A"]]]);
   for (const name of ["Edit", "Style", "Check"]) {
     await mode(page, name).click();

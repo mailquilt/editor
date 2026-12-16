@@ -877,6 +877,7 @@ export const STRINGS = {
   "check.clientNotes": "Client notes",
   /** Combines a Problem's location with its specific setting, e.g. "Email · Page". */
   "check.whereDetail": "{where} · {detail}",
+  "check.subjectField": "Subject",
   /** 1-click Brand/Custom fix confirmation & secondary link. */
   "check.showInEdit": "Show in Edit",
   "check.undoFix": "Undo",
@@ -956,7 +957,25 @@ export const STRINGS = {
   "problem.unsubscribe": "No unsubscribe link",
   "problem.unsubscribeWhy":
     "Your sending service, or the law where your readers live, may require one.",
+  "problem.unsubscribePlainTextWhy":
+    "Your custom plain text doesn't include the unsubscribe Merge Tag.",
   "problem.unsubscribeFix": "Add the link",
+  "problem.emptyPlainText": "Custom plain text is empty",
+  "problem.emptyPlainTextWhy":
+    "Text-only email clients receive a blank message. Write plain text or reset to auto.",
+  "problem.emptyPlainTextFix": "Edit plain text",
+  "problem.malformedMergeTag": "Broken Merge Tag",
+  "problem.malformedMergeTagWhy":
+    "Unclosed or empty braces like {tag} won't be filled in by your sending service.",
+  "problem.placeholderLink": "Link points to a placeholder",
+  "problem.placeholderLinkWhy":
+    "Links to # or localhost don't work for recipients.",
+  "problem.styleTooLarge": "CSS styles won't load in Gmail",
+  "problem.styleTooLargeWhy":
+    "Gmail drops <style> blocks over 16 KB or placed inside <body>.",
+  "problem.unsupportedDynamic": "Dynamic logic unsupported by syntax",
+  "problem.unsupportedDynamicWhy":
+    "Loops or multi-rule display conditions aren't supported by the selected Merge Tag syntax.",
   "problem.customBlock": "Custom block issue",
   "problem.customBlockWhy": "Check this block's settings before exporting.",
   "problem.brandColor": "Off-brand color",
@@ -979,7 +998,7 @@ export const STRINGS = {
     "Classic Outlook for Windows doesn't support transparent RGBA backgrounds and may ignore or flatten them.",
   "problem.compatBgFallback": "Background image has no fallback color",
   "problem.compatBgFallbackWhy":
-    "Classic Outlook for Windows ignores CSS background images without a VML fallback; set a solid background color behind it.",
+    "Set a solid background color behind a background image so text stays readable when images are blocked or in dark mode.",
   "problem.compatBorderRadius": "Rounded corners",
   "problem.compatBorderRadiusWhy":
     "Classic Outlook for Windows doesn't support border-radius and draws corners square.",
@@ -992,6 +1011,33 @@ export const STRINGS = {
   "problem.compatHtmlCss": "Limited CSS support in HTML block",
   "problem.compatHtmlCssWhy":
     "Embedded <style> rules or complex CSS in an HTML block may be stripped by Gmail and Classic Outlook.",
+  "problem.compatDarkContrast": "Button contrast in dark mode",
+  "problem.compatDarkContrastWhy":
+    "This button passes light mode, but dark-mode color darkening can make its label hard to read.",
+  "problem.compatEmailWide": "Email wider than 680px",
+  "problem.compatEmailWideWhy":
+    "Emails over 680px can force horizontal scrolling inside desktop inbox reading panes.",
+  "problem.compatGmailSize": "Approaching Gmail's 102 KB clip limit",
+  "problem.compatGmailSizeWhy":
+    "HTML is over 85 KB. Link tracking and Merge Tag values at send time can push it past 102 KB.",
+  "problem.compatHeadingOrder": "Skipped heading level",
+  "problem.compatHeadingOrderWhy":
+    "Jumping heading levels (such as H1 to H3) breaks the document outline for screen reader users.",
+  "problem.compatHtmlTags": "Unsupported or incomplete HTML markup",
+  "problem.compatHtmlTagsWhy":
+    'Email clients strip interactive tags like <form> or <script>, need width on <img> for Outlook, and expect role="presentation" on layout tables.',
+  "problem.compatImageFormat": "Unsupported image format",
+  "problem.compatImageFormatWhy":
+    "SVG, AVIF, WebP, and data: URI images fail to render in Gmail or Outlook. Use hosted PNG, JPEG, or GIF.",
+  "problem.compatInsecureImage": "Insecure http:// image URL",
+  "problem.compatInsecureImageWhy":
+    "Webmail clients may block http:// images as mixed content. Use https:// URLs.",
+  "problem.compatSmallFont": "Small text size (under 13px)",
+  "problem.compatSmallFontWhy":
+    "Text smaller than 13px is hard to read on phones and triggers iOS Mail auto-zoom.",
+  "problem.compatUrlShortener": "Link uses a URL shortener",
+  "problem.compatUrlShortenerWhy":
+    "Public URL shorteners (such as bit.ly or tinyurl.com) frequently trigger spam filters.",
   "problem.customRule": "Custom rule issue",
 
   // The Shell.

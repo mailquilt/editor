@@ -831,6 +831,7 @@ export const ar: MailquiltLocale = {
   "check.linksTryAgain": "حاول مرة أخرى",
   "check.clientNotes": "ملاحظات عملاء البريد",
   "check.whereDetail": "{where} · {detail}",
+  "check.subjectField": "الموضوع",
   "check.showInEdit": "عرض في التعديل",
   "check.undoFix": "تراجع",
   "check.fixUseColor": "استخدام {color}",
@@ -909,7 +910,25 @@ export const ar: MailquiltLocale = {
   "problem.unsubscribe": "لا يوجد رابط إلغاء اشتراك",
   "problem.unsubscribeWhy":
     "قد تشترطه خدمة الإرسال لديك أو القوانين المعمول بها في بلد القراء.",
+  "problem.unsubscribePlainTextWhy":
+    "النص العادي المخصّص لا يتضمّن وسم دمج إلغاء الاشتراك.",
   "problem.unsubscribeFix": "إضافة الرابط",
+  "problem.emptyPlainText": "النص العادي المخصّص فارغ",
+  "problem.emptyPlainTextWhy":
+    "ستتلقى تطبيقات البريد النصية رسالة فارغة. اكتب نصًا عاديًا أو أعد التعيين إلى الوضع التلقائي.",
+  "problem.emptyPlainTextFix": "تعديل النص العادي",
+  "problem.malformedMergeTag": "وسم دمج غير صالح",
+  "problem.malformedMergeTagWhy":
+    "لن تعبّئ خدمة الإرسال الأقواس غير المغلقة أو الفارغة مثل {tag}.",
+  "problem.placeholderLink": "الرابط يشير إلى عنوان مؤقّت",
+  "problem.placeholderLinkWhy":
+    "الروابط إلى # أو localhost لا تعمل لدى المستلمين.",
+  "problem.styleTooLarge": "أنماط CSS لن تُحمَّل في Gmail",
+  "problem.styleTooLargeWhy":
+    "يزيل Gmail كتل <style> التي تتجاوز 16 كيلوبايت أو الموضوعة داخل <body>.",
+  "problem.unsupportedDynamic": "المنطق الديناميكي غير مدعوم بهذه الصيغة",
+  "problem.unsupportedDynamicWhy":
+    "صيغة وسوم الدمج المختارة لا تدعم التكرارات أو شروط العرض متعدّدة القواعد.",
   "problem.customBlock": "مشكلة في مكوّن مخصّص",
   "problem.customBlockWhy": "راجع إعدادات هذا المكوّن قبل التصدير.",
   "problem.brandColor": "لون خارج هوية العلامة التجارية",
@@ -933,7 +952,7 @@ export const ar: MailquiltLocale = {
     "لا يدعم Classic Outlook على Windows خلفيات RGBA الشفافة وقد يتجاهلها أو يزيل شفافيتها.",
   "problem.compatBgFallback": "صورة الخلفية بدون لون بديل",
   "problem.compatBgFallbackWhy":
-    "يتجاهل Classic Outlook على Windows صور خلفية CSS بدون بديل VML؛ عيّن لون خلفية مصمتًا خلفها.",
+    "عيّن لون خلفية مصمتًا خلف صورة الخلفية ليبقى النص مقروءًا عند حجب الصور أو في الوضع الداكن.",
   "problem.compatBorderRadius": "زوايا مستديرة",
   "problem.compatBorderRadiusWhy":
     "لا يدعم Classic Outlook على Windows خاصية border-radius ويعرض الزوايا مربعة.",
@@ -946,6 +965,33 @@ export const ar: MailquiltLocale = {
   "problem.compatHtmlCss": "دعم محدود لـ CSS في مكوّن HTML",
   "problem.compatHtmlCssWhy":
     "قد يزيل Gmail وClassic Outlook قواعد <style> المضمّنة أو أكواد CSS المعقّدة داخل مكوّن HTML.",
+  "problem.compatDarkContrast": "تباين الزر في الوضع الداكن",
+  "problem.compatDarkContrastWhy":
+    "يجتاز هذا الزر الوضع الفاتح، لكن تغميق الألوان في الوضع الداكن قد يجعل نصّه صعب القراءة.",
+  "problem.compatEmailWide": "عرض البريد يتجاوز 680 بكسل",
+  "problem.compatEmailWideWhy":
+    "الرسائل الأعرض من 680 بكسل قد تسبّب تمريرًا أفقيًا في لوحات القراءة على سطح المكتب.",
+  "problem.compatGmailSize": "يقترب من حدّ الاقتطاع في Gmail (102 كيلوبايت)",
+  "problem.compatGmailSizeWhy":
+    "حجم HTML يتجاوز 85 كيلوبايت. قد تدفعه روابط التتبّع وقيم وسوم الدمج عند الإرسال إلى ما فوق 102 كيلوبايت.",
+  "problem.compatHeadingOrder": "تخطّي مستوى عنوان",
+  "problem.compatHeadingOrderWhy":
+    "القفز بين مستويات العناوين (مثل H1 إلى H3) يربك بنية المستند لدى مستخدمي قارئات الشاشة.",
+  "problem.compatHtmlTags": "وسوم HTML غير مدعومة أو غير مكتملة",
+  "problem.compatHtmlTagsWhy":
+    'تزيل تطبيقات البريد الوسوم التفاعلية مثل <form> و<script>، وتحتاج سمة width على <img> في Outlook، وتتوقّع role="presentation" لجداول التخطيط.',
+  "problem.compatImageFormat": "تنسيق صورة غير مدعوم",
+  "problem.compatImageFormatWhy":
+    "لا تظهر صور SVG وAVIF وWebP وروابط data: في Gmail أو Outlook. استخدم صور PNG أو JPEG أو GIF مستضافة.",
+  "problem.compatInsecureImage": "رابط صورة غير آمن (http://)",
+  "problem.compatInsecureImageWhy":
+    "قد تحجب تطبيقات البريد عبر الويب صور http:// كمحتوى مختلط. استخدم روابط https://.",
+  "problem.compatSmallFont": "حجم نص صغير (أقل من 13 بكسل)",
+  "problem.compatSmallFontWhy":
+    "النص الأصغر من 13 بكسل يصعب قراءته على الهواتف ويؤدّي إلى تكبير تلقائي في iOS Mail.",
+  "problem.compatUrlShortener": "الرابط يستخدم مختصر روابط",
+  "problem.compatUrlShortenerWhy":
+    "مختصرات الروابط العامة (مثل bit.ly أو tinyurl.com) تثير غالبًا مرشّحات البريد العشوائي.",
   "problem.customRule": "مشكلة في قاعدة مخصّصة",
 
   // The Shell.

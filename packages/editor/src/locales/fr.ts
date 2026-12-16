@@ -903,6 +903,7 @@ export const fr: MailquiltLocale = {
   "check.linksTryAgain": "Réessayer",
   "check.clientNotes": "Notes de compatibilité",
   "check.whereDetail": "{where} · {detail}",
+  "check.subjectField": "Objet",
   "check.showInEdit": "Voir dans Modifier",
   "check.undoFix": "Annuler",
   "check.fixUseColor": "Utiliser {color}",
@@ -991,7 +992,26 @@ export const fr: MailquiltLocale = {
   "problem.unsubscribe": "Aucun lien de désinscription",
   "problem.unsubscribeWhy":
     "Votre service d'envoi ou la réglementation applicable à vos destinataires peut en exiger un.",
+  "problem.unsubscribePlainTextWhy":
+    "Votre texte brut personnalisé n'inclut pas la balise de désinscription.",
   "problem.unsubscribeFix": "Ajouter le lien",
+  "problem.emptyPlainText": "Le texte brut personnalisé est vide",
+  "problem.emptyPlainTextWhy":
+    "Les clients texte uniquement recevront un message vide. Rédigez un texte ou revenez au mode auto.",
+  "problem.emptyPlainTextFix": "Modifier le texte brut",
+  "problem.malformedMergeTag": "Balise de fusion mal formée",
+  "problem.malformedMergeTagWhy":
+    "Les accolades non fermées ou vides comme {tag} ne seront pas remplacées par votre service d'envoi.",
+  "problem.placeholderLink": "Le lien pointe vers un emplacement fictif",
+  "problem.placeholderLinkWhy":
+    "Les liens vers # ou localhost ne fonctionnent pas pour les destinataires.",
+  "problem.styleTooLarge": "Les styles CSS ne se chargeront pas dans Gmail",
+  "problem.styleTooLargeWhy":
+    "Gmail supprime les blocs <style> dépassant 16 Ko ou placés dans <body>.",
+  "problem.unsupportedDynamic":
+    "Logique dynamique non prise en charge par la syntaxe",
+  "problem.unsupportedDynamicWhy":
+    "La syntaxe sélectionnée ne prend pas en charge les boucles ni les conditions d'affichage multi-règles.",
   "problem.customBlock": "Problème dans un bloc personnalisé",
   "problem.customBlockWhy":
     "Vérifiez les paramètres de ce bloc avant d'exporter.",
@@ -1019,7 +1039,7 @@ export const fr: MailquiltLocale = {
   "problem.compatBgFallback":
     "L'image d'arrière-plan n'a pas de couleur de secours",
   "problem.compatBgFallbackWhy":
-    "Outlook classique pour Windows ignore les images d'arrière-plan CSS sans secours VML\u00A0; définissez une couleur unie en dessous.",
+    "Définissez une couleur d'arrière-plan unie derrière l'image afin que le texte reste lisible lorsque les images sont bloquées ou en mode sombre.",
   "problem.compatBorderRadius": "Coins arrondis",
   "problem.compatBorderRadiusWhy":
     "Outlook classique pour Windows ne prend pas en charge border-radius et affiche des coins carrés.",
@@ -1032,6 +1052,33 @@ export const fr: MailquiltLocale = {
   "problem.compatHtmlCss": "Prise en charge CSS limitée dans le bloc HTML",
   "problem.compatHtmlCssWhy":
     "Les règles <style> intégrées ou le CSS complexe dans un bloc HTML peuvent être supprimés par Gmail et Outlook classique.",
+  "problem.compatDarkContrast": "Contraste du bouton en mode sombre",
+  "problem.compatDarkContrastWhy":
+    "Ce bouton passe en mode clair, mais l'assombrissement automatique peut rendre son texte difficile à lire.",
+  "problem.compatEmailWide": "E-mail plus large que 680 px",
+  "problem.compatEmailWideWhy":
+    "Au-delà de 680 px, l'e-mail peut imposer un défilement horizontal dans les boîtes de réception sur ordinateur.",
+  "problem.compatGmailSize": "Proche de la limite de troncature Gmail (102 Ko)",
+  "problem.compatGmailSizeWhy":
+    "Le HTML dépasse 85 Ko. Le suivi des liens et les valeurs dynamiques à l'envoi peuvent faire dépasser 102 Ko.",
+  "problem.compatHeadingOrder": "Niveau de titre sauté",
+  "problem.compatHeadingOrderWhy":
+    "Sauter un niveau de titre (par exemple de H1 à H3) perturbe le plan du document pour les lecteurs d'écran.",
+  "problem.compatHtmlTags": "Balisage HTML non pris en charge ou incomplet",
+  "problem.compatHtmlTagsWhy":
+    'Les clients suppriment les balises interactives comme <form> ou <script>, exigent width sur <img> pour Outlook et attendent role="presentation" sur les tableaux de mise en page.',
+  "problem.compatImageFormat": "Format d'image non pris en charge",
+  "problem.compatImageFormatWhy":
+    "Les images SVG, AVIF, WebP et data: échouent dans Gmail ou Outlook. Utilisez des images PNG, JPEG ou GIF hébergées.",
+  "problem.compatInsecureImage": "URL d'image http:// non sécurisée",
+  "problem.compatInsecureImageWhy":
+    "Les webmails peuvent bloquer les images http:// comme contenu mixte. Utilisez des URL https://.",
+  "problem.compatSmallFont": "Taille de texte trop petite (moins de 13 px)",
+  "problem.compatSmallFontWhy":
+    "Un texte inférieur à 13 px est difficile à lire sur mobile et déclenche un zoom automatique dans iOS Mail.",
+  "problem.compatUrlShortener": "Le lien utilise un raccourcisseur d'URL",
+  "problem.compatUrlShortenerWhy":
+    "Les raccourcisseurs publics (comme bit.ly ou tinyurl.com) déclenchent souvent les filtres anti-spam.",
   "problem.customRule": "Problème de règle personnalisée",
 
   // The Shell.

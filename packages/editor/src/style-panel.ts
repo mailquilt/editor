@@ -2833,13 +2833,19 @@ export const createStylePanel = ({
     /** Switches phone section if needed and focuses the named Style setting. */
     showSetting(key: string) {
       phoneSection = sectionOf(key);
-      const radius =
-        key === CORNERS_SETTING.key
-          ? (email?.settings.style?.buttonBorderRadius ?? CORNERS[0].radius)
-          : undefined;
+      let action = `style-${key}`;
+      if (key === CORNERS_SETTING.key) {
+        const radius =
+          email?.settings.style?.buttonBorderRadius ?? CORNERS[0].radius;
+        action = `style-corner-${radius}`;
+      } else if (key === "direction") {
+        const dir =
+          email?.settings.direction ??
+          (isRtlLanguage(email?.settings.language) ? "rtl" : "ltr");
+        action = `style-direction-${dir}`;
+      }
       focus.focusWhenRendered({
-        action:
-          radius === undefined ? `style-${key}` : `style-corner-${radius}`,
+        action,
         on: "style",
       });
       requestUpdate();
