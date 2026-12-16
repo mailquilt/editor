@@ -608,8 +608,7 @@ export const mediaLibraryStyles = css`
     text-align: start;
     transition:
       background-color 140ms ease,
-      color 140ms ease,
-      transform var(--_mq-dur-press) var(--_mq-ease-out);
+      color 140ms ease;
     width: 100%;
   }
 
@@ -617,6 +616,7 @@ export const mediaLibraryStyles = css`
     flex: none;
     height: 14px;
     opacity: 0.72;
+    transition: opacity 140ms ease;
     width: 14px;
   }
 
@@ -656,10 +656,6 @@ export const mediaLibraryStyles = css`
   .media-folders .media-folder-label {
     overflow: visible;
     text-overflow: clip;
-  }
-
-  .media-folder-item:active {
-    transform: scale(var(--_mq-press-scale));
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -758,7 +754,6 @@ export const mediaLibraryStyles = css`
     text-align: start;
     transition:
       border-color 140ms ease,
-      box-shadow 140ms ease,
       transform var(--_mq-dur-press) var(--_mq-ease-out);
   }
 
