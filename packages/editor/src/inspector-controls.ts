@@ -592,11 +592,6 @@ export const inspectorControlStyles = css`
     height: 44px;
   }
 
-  .ins-layout-btn .thumbnail > span {
-    background: color-mix(in srgb, currentColor 14%, transparent);
-    border-color: var(--mq-color-border-strong);
-  }
-
   .ins-layout-btn:active {
     transform: scale(var(--_mq-press-scale));
   }

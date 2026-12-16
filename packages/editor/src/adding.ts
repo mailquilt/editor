@@ -485,11 +485,6 @@ export const addingStyles = css`
     width: 100%;
   }
 
-  /* A layout is told apart by its Columns' edges alone, so they're at 3:1. */
-  .add-tile .thumbnail > span {
-    border-color: var(--mq-color-border-strong);
-  }
-
   @media (hover: hover) and (pointer: fine) {
     .add-tile:hover .thumbnail > span {
       background: var(--mq-color-accent-soft);
