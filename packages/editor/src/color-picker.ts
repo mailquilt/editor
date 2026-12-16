@@ -118,13 +118,20 @@ export const colorPickerStyles = css`
     overflow-y: auto;
     padding: 10px;
     position: fixed;
+    transition:
+      opacity var(--_mq-dur-pop) var(--_mq-ease-out),
+      transform var(--_mq-dur-pop) var(--_mq-ease-out);
     width: 224px;
     z-index: var(--_mq-layer-popover);
-    transition: opacity var(--_mq-dur-pop) var(--_mq-ease-out);
 
     @starting-style {
       opacity: 0;
+      transform: scale(var(--_mq-pop-scale));
     }
+  }
+
+  .color-popover[data-instant] {
+    transition-duration: 0ms;
   }
 
   .color-popover > * {
@@ -444,12 +451,74 @@ export const colorPickerStyles = css`
   }
 `;
 
-const positionPopover = (root: ShadowRoot, opener: HTMLElement) => {
-  const popover = findPlace(root, "colorPopover");
-  if (!popover || popover.tagName === "DIALOG") {
-    return;
+const clampedOriginPx = (
+  anchorCenter: number,
+  edge: number,
+  size: number,
+  scale: number
+) =>
+  `${Math.round(Math.max(0, Math.min(size, anchorCenter - edge)) / scale)}px`;
+
+interface PopoverGeometry {
+  clampedHeight: number;
+  fallbackLeft: number;
+  gapX: number;
+  gapY: number;
+  isRtl: boolean;
+  marginX: number;
+  maxBottom: number;
+  minTop: number;
+  openerCenterX: number;
+  openerCenterY: number;
+  popWidth: number;
+  rect: DOMRect;
+  scaleX: number;
+  scaleY: number;
+}
+
+const placeBesideInspector = (
+  inspector: HTMLElement,
+  g: PopoverGeometry
+): { left: number; originX: string; originY: string; top: number } => {
+  const panelRect = inspector.getBoundingClientRect();
+  const besideLeft = g.isRtl
+    ? panelRect.right + g.gapX
+    : panelRect.left - g.gapX - g.popWidth;
+  const placedBeside = g.isRtl
+    ? besideLeft + g.popWidth <= window.innerWidth - g.marginX
+    : besideLeft >= g.marginX;
+  const left = placedBeside ? besideLeft : g.fallbackLeft;
+  const top = Math.max(
+    g.minTop,
+    Math.min(g.rect.top - 12 * g.scaleY, g.maxBottom - g.clampedHeight)
+  );
+  let originX: string;
+  if (placedBeside) {
+    originX = g.isRtl ? "left" : "right";
+  } else {
+    originX = clampedOriginPx(g.openerCenterX, left, g.popWidth, g.scaleX);
   }
-  if (!opener.isConnected || opener.getClientRects().length === 0) {
+  const originY = clampedOriginPx(
+    g.openerCenterY,
+    top,
+    g.clampedHeight,
+    g.scaleY
+  );
+  return { left, originX, originY, top };
+};
+
+const positionPopover = (
+  root: ShadowRoot,
+  opener: HTMLElement,
+  containingBlock: { left: number; top: number }
+) => {
+  const popover = findPlace(root, "colorPopover");
+  if (
+    !popover ||
+    popover.tagName === "DIALOG" ||
+    !opener.isConnected ||
+    opener.getClientRects().length === 0
+  ) {
     return;
   }
   const rect = opener.getBoundingClientRect();
@@ -462,11 +531,15 @@ const positionPopover = (root: ShadowRoot, opener: HTMLElement) => {
     editor instanceof HTMLElement
       ? scaleOf(editor.getBoundingClientRect().height, editor.offsetHeight)
       : 1;
-  const prevLeft = Number(popover.style.left.replace("px", "")) || 0;
-  const prevTop = Number(popover.style.top.replace("px", "")) || 0;
-  const prevRect = popover.getBoundingClientRect();
-  const cbLeft = popover.style.left ? prevRect.left - prevLeft * scaleX : 0;
-  const cbTop = popover.style.top ? prevRect.top - prevTop * scaleY : 0;
+  // Refresh the fixed-position containing-block offset only when the popover
+  // is not mid-scale transition, so scale(0.97) never shifts the anchor.
+  if (popover.style.left && getComputedStyle(popover).transform === "none") {
+    const prevLeft = Number(popover.style.left.replace("px", "")) || 0;
+    const prevTop = Number(popover.style.top.replace("px", "")) || 0;
+    const prevRect = popover.getBoundingClientRect();
+    containingBlock.left = prevRect.left - prevLeft * scaleX;
+    containingBlock.top = prevRect.top - prevTop * scaleY;
+  }
 
   const room = roomFor(opener, scaleY);
   const marginX = VIEWPORT_MARGIN_PX * scaleX;
@@ -482,42 +555,49 @@ const positionPopover = (root: ShadowRoot, opener: HTMLElement) => {
     room.bottom - marginY
   );
   const maxHeight = Math.max(180 * scaleY, maxBottom - minTop);
-
-  // If opened inside the right Inspector panel, float cleanly to the left of the panel.
+  const clampedHeight = Math.min(popHeight, maxHeight);
+  const openerCenterX = rect.left + rect.width / 2;
+  const openerCenterY = rect.top + rect.height / 2;
+  const fallbackLeft = Math.max(
+    marginX,
+    Math.min(rect.left, window.innerWidth - marginX - popWidth)
+  );
   const inspector = findPlace(root, "morePanel");
-  let left: number;
-  let top: number;
+  const isRtl = getComputedStyle(opener).direction === "rtl";
+
+  let placed: { left: number; originX: string; originY: string; top: number };
   if (inspector?.contains(opener)) {
-    const panelRect = inspector.getBoundingClientRect();
-    const besideLeft = panelRect.left - gapX - popWidth;
-    left =
-      besideLeft >= marginX
-        ? besideLeft
-        : Math.max(
-            marginX,
-            Math.min(rect.left, window.innerWidth - marginX - popWidth)
-          );
-    top = Math.max(
-      minTop,
-      Math.min(
-        rect.top - 12 * scaleY,
-        maxBottom - Math.min(popHeight, maxHeight)
-      )
-    );
-  } else {
-    left = Math.max(
+    placed = placeBesideInspector(inspector, {
+      clampedHeight,
+      fallbackLeft,
+      gapX,
+      gapY,
+      isRtl,
       marginX,
-      Math.min(rect.left, window.innerWidth - marginX - popWidth)
-    );
+      maxBottom,
+      minTop,
+      openerCenterX,
+      openerCenterY,
+      popWidth,
+      rect,
+      scaleX,
+      scaleY,
+    });
+  } else {
     const below = rect.bottom + gapY;
-    const above = rect.top - gapY - Math.min(popHeight, maxHeight);
-    top =
-      below + Math.min(popHeight, maxHeight) <= maxBottom
+    const placedBelow = below + clampedHeight <= maxBottom;
+    placed = {
+      left: fallbackLeft,
+      originX: clampedOriginPx(openerCenterX, fallbackLeft, popWidth, scaleX),
+      originY: placedBelow ? "top" : "bottom",
+      top: placedBelow
         ? below
-        : Math.max(minTop, above);
+        : Math.max(minTop, rect.top - gapY - clampedHeight),
+    };
   }
-  popover.style.left = `${Math.round((left - cbLeft) / scaleX)}px`;
-  popover.style.top = `${Math.round((top - cbTop) / scaleY)}px`;
+  popover.style.transformOrigin = `${placed.originX} ${placed.originY}`;
+  popover.style.left = `${Math.round((placed.left - containingBlock.left) / scaleX)}px`;
+  popover.style.top = `${Math.round((placed.top - containingBlock.top) / scaleY)}px`;
   popover.style.maxHeight = `${Math.round(maxHeight / scaleY)}px`;
 };
 
@@ -528,6 +608,7 @@ export const createColorPicker = (host: ColorPickerHost) => {
   let returnFocusTo: HTMLElement | undefined;
   let positionCleanup: (() => void) | undefined;
   let session = 0;
+  let containingBlock = { left: 0, top: 0 };
 
   const stopPositionTracking = () => {
     positionCleanup?.();
@@ -550,7 +631,7 @@ export const createColorPicker = (host: ColorPickerHost) => {
         close(false);
         return;
       }
-      positionPopover(host.root(), state.opener);
+      positionPopover(host.root(), state.opener, containingBlock);
     };
     const scrollRoots: EventTarget[] = [
       window,
@@ -932,6 +1013,7 @@ export const createColorPicker = (host: ColorPickerHost) => {
     place() {
       if (!state) {
         stopPositionTracking();
+        containingBlock = { left: 0, top: 0 };
         const target = returnFocusTo;
         returnFocusTo = undefined;
         if (target?.isConnected) {
@@ -942,7 +1024,7 @@ export const createColorPicker = (host: ColorPickerHost) => {
       if (host.isPhone()) {
         stopPositionTracking();
       } else {
-        positionPopover(host.root(), state.opener);
+        positionPopover(host.root(), state.opener, containingBlock);
         startPositionTracking();
       }
       if (pendingFocus === "open") {
@@ -987,6 +1069,7 @@ export const createColorPicker = (host: ColorPickerHost) => {
         <div
           aria-label=${current.label}
           class="ui color-popover thin-scrollbar"
+          ?data-instant=${current.fromKeyboard}
           data-place=${place("colorPopover")}
           data-testid="color-picker-popover"
           role="dialog"

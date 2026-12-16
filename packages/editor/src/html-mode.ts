@@ -1634,7 +1634,7 @@ export const htmlModeStyles = css`
     transition:
       background-color 140ms ease,
       color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
     white-space: nowrap;
   }
 

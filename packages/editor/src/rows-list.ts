@@ -250,7 +250,6 @@ export const rowsListStyles = css`
         ) -
         2 * var(--_mq-float-gap)
     );
-    transform-origin: top var(--_mq-origin-start, left);
   }
 
   /* Docked chrome: flush vertical panel beside the left rail (except when floating). */

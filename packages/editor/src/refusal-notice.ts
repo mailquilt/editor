@@ -150,12 +150,23 @@ export const refusalNoticeStyles = css`
   }
 
   .refusal-notice.card {
-    transition: opacity var(--_mq-dur-pop) var(--_mq-ease-out);
+    transition:
+      opacity var(--_mq-dur-pop) var(--_mq-ease-out),
+      transform var(--_mq-dur-pop) var(--_mq-ease-out);
   }
 
   @starting-style {
     .refusal-notice.card {
       opacity: 0;
+      transform: translateY(8px) scale(var(--_mq-pop-scale));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    @starting-style {
+      .refusal-notice.card {
+        transform: none;
+      }
     }
   }
 

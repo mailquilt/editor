@@ -358,8 +358,7 @@ export const mediaLibraryStyles = css`
     padding-inline: 32px 34px;
     transition:
       background-color 120ms ease,
-      border-color 120ms ease,
-      box-shadow 120ms ease;
+      border-color 120ms ease;
     width: 100%;
   }
 
@@ -458,7 +457,7 @@ export const mediaLibraryStyles = css`
       background-color 140ms ease,
       border-color 140ms ease,
       color 140ms ease,
-      transform 140ms var(--_mq-ease-out);
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
     white-space: nowrap;
   }
 
@@ -467,10 +466,8 @@ export const mediaLibraryStyles = css`
     padding: 0 14px;
   }
 
-  @media (prefers-reduced-motion: no-preference) {
-    .media-folder-pill:active {
-      transform: scale(0.97);
-    }
+  .media-folder-pill:active {
+    transform: scale(var(--_mq-press-scale));
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -545,7 +542,13 @@ export const mediaLibraryStyles = css`
     padding: 0;
     position: relative;
     text-align: start;
-    transition: border-color 140ms ease;
+    transition:
+      border-color 140ms ease,
+      transform var(--_mq-dur-press) var(--_mq-ease-out);
+  }
+
+  .media-tile:active {
+    transform: scale(var(--_mq-press-scale));
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -721,7 +724,7 @@ export const mediaLibraryStyles = css`
   @media (prefers-reduced-motion: no-preference) {
     .media-skeleton-thumb,
     .media-skeleton-line {
-      animation: media-pulse 1.4s ease-in-out infinite;
+      animation: media-pulse 1.4s ease-in-out 250ms infinite;
     }
   }
 

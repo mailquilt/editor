@@ -575,8 +575,13 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
         height: 13px;
         margin-inline-start: -2px;
         opacity: 0.8;
-        transition: transform var(--_mq-dur-pop) var(--_mq-ease-out);
         width: 13px;
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .export > .icon:last-child {
+          transition: transform var(--_mq-dur-pop) var(--_mq-ease-out);
+        }
       }
 
       .export[aria-expanded="true"] > .icon:last-child {
@@ -912,15 +917,15 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
         min-height: 24px;
         padding: 0 6px;
         transition:
-          background 120ms var(--_mq-ease-out),
-          color 120ms var(--_mq-ease-out);
+          background-color 120ms ease,
+          color 120ms ease;
       }
 
       .message-action + .message-action {
         margin-inline-start: 0;
       }
 
-      @media (hover: hover) {
+      @media (hover: hover) and (pointer: fine) {
         .message-action:hover {
           background: var(--mq-color-surface-hover);
           color: var(--mq-color-text);

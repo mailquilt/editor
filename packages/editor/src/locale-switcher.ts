@@ -132,7 +132,7 @@ export const localeSwitcherStyles = css`
     min-width: 210px;
     padding: 4px;
     position: absolute;
-    transform-origin: top right;
+    transform-origin: top var(--_mq-origin-end, right);
     transition:
       opacity var(--_mq-dur-pop) var(--_mq-ease-out),
       transform var(--_mq-dur-pop) var(--_mq-ease-out);

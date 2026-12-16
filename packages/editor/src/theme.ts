@@ -300,6 +300,7 @@ export const uiStyles = css`
     --_mq-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
     --_mq-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
     --_mq-dur-press: 140ms;
+    --_mq-dur-tip: 125ms;
     --_mq-dur-pop: 150ms;
     --_mq-dur-sheet-in: 180ms;
     --_mq-dur-sheet-out: 160ms;
@@ -338,21 +339,18 @@ export const uiStyles = css`
 
   /*
    * Collapse spatial motion under reduced motion while preserving gentle
-   * opacity and color transitions that aid state comprehension.
+   * color transitions that aid state comprehension.
    */
   @media (prefers-reduced-motion: reduce) {
     :host {
       --_mq-dur-press: 0ms;
+      --_mq-dur-tip: 0ms;
       --_mq-dur-pop: 0ms;
       --_mq-dur-sheet-in: 0ms;
       --_mq-dur-sheet-out: 0ms;
       --_mq-press-scale: 1;
       --_mq-pop-scale: 1;
       --_mq-sheet-offset: 0px;
-    }
-
-    .ui input[role="switch"]::before {
-      transition: none;
     }
   }
 
@@ -609,8 +607,13 @@ export const uiStyles = css`
     inset-block-start: 2px;
     inset-inline-start: 2px;
     position: absolute;
-    transition: transform 160ms var(--_mq-ease-out);
     width: 16px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .ui input[role="switch"]::before {
+      transition: transform 160ms var(--_mq-ease-out);
+    }
   }
 
   .ui input[role="switch"]:checked {
@@ -846,8 +849,8 @@ export const uiStyles = css`
     transform: scale(1);
     transform-origin: bottom center;
     transition:
-      opacity 125ms var(--_mq-ease-out),
-      transform 125ms var(--_mq-ease-out);
+      opacity var(--_mq-dur-tip) var(--_mq-ease-out),
+      transform var(--_mq-dur-tip) var(--_mq-ease-out);
     white-space: normal;
     z-index: var(--_mq-layer-tooltip);
 
@@ -862,7 +865,7 @@ export const uiStyles = css`
   }
 
   .tooltip[data-side="end"] {
-    transform-origin: left center;
+    transform-origin: var(--_mq-origin-start, left) center;
   }
 
   .tooltip[data-instant] {
