@@ -221,7 +221,7 @@ export const mediaLibraryStyles = css`
       "folders body"
       "foot    foot";
     grid-template-columns: 204px minmax(0, 1fr);
-    grid-template-rows: 52px auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(52px, auto) auto minmax(0, 1fr) auto;
   }
 
   dialog.media-dialog:focus {
@@ -287,7 +287,7 @@ export const mediaLibraryStyles = css`
     border-block-end: 0;
     border-inline-end: 1px solid var(--_mq-hairline);
     min-height: 52px;
-    padding-block: 0;
+    padding-block: 10px;
     padding-inline: 20px 12px;
   }
 
@@ -327,7 +327,7 @@ export const mediaLibraryStyles = css`
     padding-inline: 28px 28px;
   }
 
-  dialog.media-dialog[data-has-folders] .media-search input {
+  dialog.media-dialog[data-has-folders] .media-search input:not(:focus) {
     background: var(--_mq-surface-well-nested);
   }
 
@@ -581,7 +581,7 @@ export const mediaLibraryStyles = css`
   }
 
   .media-sidebar-label {
-    color: color-mix(in srgb, var(--mq-color-text-muted) 82%, transparent);
+    color: var(--mq-color-text-muted);
     flex: none;
     font-size: var(--_mq-font-size-tag);
     font-weight: 600;
@@ -852,7 +852,7 @@ export const mediaLibraryStyles = css`
     border-radius: 50%;
     box-shadow:
       0 0 0 2px var(--_mq-surface-raised),
-      0 2px 6px rgb(0 0 0 / 20%);
+      var(--mq-shadow-small);
     color: var(--mq-color-on-accent);
     display: inline-flex;
     height: 18px;
@@ -1059,6 +1059,11 @@ export const mediaLibraryStyles = css`
   .media-refusal-slot {
     flex: none;
     padding: 0 20px 10px;
+  }
+
+  dialog.media-dialog[data-has-folders] .media-refusal-slot {
+    border-block-start: 1px solid var(--_mq-hairline);
+    padding-block-start: 10px;
   }
 
   .media-sheet .media-refusal-slot {
